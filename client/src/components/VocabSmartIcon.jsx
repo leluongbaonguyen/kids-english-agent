@@ -1,14 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { getCustomSvgForWord } from '../constants/floraFaunaSvgLibrary.js';
 import { getColorSvgForWord } from '../constants/colorSvgLibrary.js';
 import { getNumberSvgForWord } from '../constants/numberSvgLibrary.js';
-import { CLAY_3D_SVGS } from '../constants/clay3dSvgLibrary.js';
-import { getFluentEmojiUrl } from '../utils/fluentEmojiMap.js';
 import { normalizeSvg } from '../utils/svgNormalizer.js';
 
 /**
- * VocabSmartIcon - Microsoft Fluent 3D & 3D Claymorphic Icon Engine
- * Renders high-resolution 3D clay emojis (matching Microsoft Fluent 3D) and volumetric 3D SVGs
+ * VocabSmartIcon - Clean, Crisp Vector & Unicode Icon Engine (Flat & Modern, No 3D Effects)
  * 
  * @param {Object} props
  * @param {Object} [props.item] - Vocabulary object with .word, .image, .hex, .svg
@@ -20,14 +17,6 @@ import { normalizeSvg } from '../utils/svgNormalizer.js';
  * @param {boolean} [props.animate] - Whether to enable physics-based bouncing (default: true)
  * @param {boolean} [props.dance] - Whether to use rhythmic dance instead of squash-hop (default: false)
  */
-export const CLAY_3D_ASSETS = {
-  'crossing': '/images/vocab_3d/crossing_clean.png',
-  'pollution': '/images/vocab_3d/pollution_clean.png',
-  'country': '/images/vocab_3d/country_clean.png',
-  'foreign': '/images/vocab_3d/foreign_clean.png',
-  'challenge': '/images/vocab_3d/challenge_clean.png'
-};
-
 export default function VocabSmartIcon({
   item,
   word,
@@ -42,35 +31,13 @@ export default function VocabSmartIcon({
   const fallbackImage = item?.image || image;
   const hexColor = item?.hex;
   const animClass = animate ? (dance ? 'icon-dance' : 'icon-bounce-playful') : '';
-  const [imgFailed, setImgFailed] = useState(false);
 
-  // 0. Check if there is a pixel-perfect photorealistic 3D Clay Diorama Asset (matching reference cards)
-  const clay3dAsset = useMemo(() => {
-    if (!targetWord) return null;
-    const key = targetWord.toLowerCase().trim();
-    return CLAY_3D_ASSETS[key] || null;
-  }, [targetWord]);
-
-  // 1. Check if there is a handcrafted 3D Clay SVG (table, skirt, triceratops, stegosaurus, etc.)
-  const clay3dSvg = useMemo(() => {
-    if (!targetWord) return null;
-    const key = targetWord.toLowerCase().trim();
-    return CLAY_3D_SVGS[key] || null;
-  }, [targetWord]);
-
-  // 2. Check if there is an official Microsoft Fluent 3D WebP emoji asset
-  const fluent3dUrl = useMemo(() => {
-    if (!fallbackImage) return null;
-    return getFluentEmojiUrl(fallbackImage);
-  }, [fallbackImage]);
-
-  // 3. Find other vector SVGs (Flora/Fauna, Colors, Numbers, direct item.svg)
+  // Find vector SVG from libraries or direct item.svg
   const rawSvg = useMemo(() => {
-    if (clay3dSvg) return clay3dSvg;
     if (item?.svg) return item.svg;
     if (!targetWord) return null;
-    return getColorSvgForWord(targetWord) || getNumberSvgForWord(targetWord) || getCustomSvgForWord(targetWord);
-  }, [clay3dSvg, item?.svg, targetWord]);
+    return getCustomSvgForWord(targetWord) || getColorSvgForWord(targetWord) || getNumberSvgForWord(targetWord);
+  }, [item?.svg, targetWord]);
 
   // Normalized SVG string with width="100%", height="100%"
   const processedSvg = useMemo(() => {
@@ -80,30 +47,7 @@ export default function VocabSmartIcon({
 
   const styleObj = size ? { width: `${size}px`, height: `${size}px` } : {};
 
-  // Branch 0: Pixel-Perfect High-Res 3D Clay Diorama Asset (from reference cards)
-  if (clay3dAsset && !imgFailed) {
-    return (
-      <div
-        className={`vocab-smart-icon vocab-clay-3d-diorama ${animClass} relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
-        style={styleObj}
-        title={targetWord}
-      >
-        <img
-          src={clay3dAsset}
-          alt={targetWord}
-          className="w-full h-full object-contain filter drop-shadow-xl select-none pointer-events-none transform-gpu transition-transform duration-300"
-          loading="eager"
-          decoding="async"
-          onError={() => setImgFailed(true)}
-        />
-        {showBadge && (
-          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-cyan-400 ring-2 ring-slate-950" />
-        )}
-      </div>
-    );
-  }
-
-  // Branch 1: Handcrafted 3D Clay or specialized Vector SVG (Table, Skirt, Dinosaurs, etc.)
+  // 1. Vector SVG branch (Flora/Fauna, Colors, Numbers, etc.) - Clean flat vector
   if (processedSvg) {
     return (
       <div
@@ -112,7 +56,7 @@ export default function VocabSmartIcon({
         title={targetWord}
       >
         <div
-          className="w-full h-full [&>svg]:w-full [&>svg]:h-full [&>svg]:max-w-full [&>svg]:max-h-full [&>svg]:block [&>svg]:shrink-0 filter drop-shadow-sm"
+          className="w-full h-full [&>svg]:w-full [&>svg]:h-full [&>svg]:max-w-full [&>svg]:max-h-full [&>svg]:block [&>svg]:shrink-0"
           dangerouslySetInnerHTML={{ __html: processedSvg }}
         />
         {showBadge && (
@@ -122,30 +66,7 @@ export default function VocabSmartIcon({
     );
   }
 
-  // Branch 2: Microsoft Fluent 3D Emoji (High-Resolution Claymorphic 3D WebP)
-  if (fluent3dUrl && !imgFailed) {
-    return (
-      <span
-        className={`vocab-smart-icon vocab-fluent-3d ${animClass} relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
-        style={styleObj}
-        title={targetWord}
-      >
-        <img
-          src={fluent3dUrl}
-          alt={targetWord || fallbackImage}
-          className="w-full h-full object-contain filter drop-shadow-md select-none pointer-events-none transform-gpu transition-transform duration-200"
-          loading="lazy"
-          decoding="async"
-          onError={() => setImgFailed(true)}
-        />
-        {showBadge && (
-          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-pink-400 ring-2 ring-slate-950" />
-        )}
-      </span>
-    );
-  }
-
-  // Branch 3: Standard Native Unicode Emoji fallback
+  // 2. Unicode Emoji branch - Clean, natural, vivid emoji rendering
   if (fallbackImage) {
     return (
       <span
@@ -163,7 +84,7 @@ export default function VocabSmartIcon({
     );
   }
 
-  // Branch 4: Clean Color Swatch Circle
+  // 3. Clean Color Swatch Circle (Flat & crisp, no 3D marble glint)
   if (hexColor) {
     return (
       <span
@@ -178,7 +99,7 @@ export default function VocabSmartIcon({
     );
   }
 
-  // Branch 5: Default Fallback icon
+  // 4. Default Fallback icon
   return (
     <span
       className={`vocab-smart-icon vocab-emoji ${animClass} relative inline-flex items-center justify-center shrink-0 select-none font-emoji leading-none ${className}`}
