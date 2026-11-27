@@ -13,6 +13,7 @@ import {
   ACCENT_PROFILES,
   SPEED_PRESETS
 } from '../services/nativeSpeechEngine.js';
+import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 
 /**
  * Helper: Smart Syllable Splitting for English words
@@ -165,11 +166,10 @@ export default function SuperDetailedAudioBar({
     setActiveMode('slow');
     setIsSpeaking(true);
 
-    // Slow mode is distinctly and audibly slower for phonics learning
-    const slowRate = settings.rate && settings.rate < 0.8 ? 0.5 : 0.65;
+    // Slow mode scales cleanly with user's global speed setting
+    const slowRate = Math.max(0.4, Math.min(0.85, +((settings.rate || 0.92) * 0.68).toFixed(2)));
 
     speakWord(word, {
-      rate: slowRate,
       slow: true,
       accent: settings.accent || 'US',
       onStart: () => {
@@ -193,7 +193,6 @@ export default function SuperDetailedAudioBar({
     setIsSpeaking(true);
 
     speakWord(syllableText, {
-      rate: 0.55,
       slow: true,
       accent: settings.accent || 'US',
       onStart: () => {
@@ -325,7 +324,7 @@ export default function SuperDetailedAudioBar({
               Nghe Chậm
             </span>
             <span className="text-[11px] sm:text-xs opacity-90 font-mono-code font-bold bg-white/20 px-1.5 py-0.5 rounded-full border border-white/20">
-              {settings.rate && settings.rate < 0.8 ? '0.5x' : '0.65x'}
+              {Math.max(0.4, Math.min(0.85, +((settings.rate || 0.92) * 0.68).toFixed(2))).toFixed(2)}x
             </span>
           </div>
 
@@ -481,14 +480,15 @@ export default function SuperDetailedAudioBar({
             </div>
           </div>
 
-          {/* Row B: Granular Speed Presets */}
-          <div className="space-y-1">
+          {/* Row B: Interactive Speed & Volume Sliders + Presets */}
+          <div className="space-y-2">
             <span className="text-[11px] font-bold text-slate-300">
-              2. Tùy Chọn Tốc Độ Đọc Chuẩn:
+              2. Thanh Trượt Tốc Độ &amp; Âm Lượng Siêu Chi Tiết:
             </span>
+            <GlobalSpeechControlBar langMode="en" variant="compact" />
             <div className="grid grid-cols-5 gap-1">
               {SPEED_PRESETS.map((sp) => {
-                const isSelected = (settings.rate || 1.0) === sp.value;
+                const isSelected = Math.abs((settings.rate || 0.92) - sp.value) < 0.035;
                 return (
                   <button
                     key={sp.value}

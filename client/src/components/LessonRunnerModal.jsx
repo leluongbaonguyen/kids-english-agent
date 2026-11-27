@@ -7,8 +7,12 @@ import {
 } from 'lucide-react';
 
 import { OnlineVocabFetcher } from '../services/onlineVocabFetcher';
-import { speakWord } from '../services/nativeSpeechEngine.js';
+import { speakWord, speakBilingualWord } from '../services/nativeSpeechEngine.js';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
+import VocabSmartIcon from './VocabSmartIcon.jsx';
+import CopyVocabButton from './CopyVocabButton.jsx';
+import FunnyExampleCard from './FunnyExampleCard.jsx';
+import { getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
 export default function LessonRunnerModal({
@@ -417,13 +421,25 @@ export default function LessonRunnerModal({
               </div>
 
               <div className="relative max-w-sm mx-auto p-6 rounded-3xl border-2 border-cyan-400/50 bg-slate-900 shadow-2xl space-y-4">
-                <div className="text-8xl animate-bounce drop-shadow-2xl">{currentWord.image}</div>
-                <h3 className="text-3xl font-black font-heading text-white tracking-tight">{currentWord.word}</h3>
+                <div className="flex justify-center">
+                  <VocabSmartIcon item={currentWord} className="w-28 h-28 sm:w-32 sm:h-32 text-8xl drop-shadow-2xl" />
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <h3 className="text-3xl font-black font-heading text-white tracking-tight">{currentWord.word}</h3>
+                  <CopyVocabButton item={currentWord} addToast={addToast} />
+                </div>
                 <p className="text-sm font-mono-code text-cyan-300 font-bold">{currentWord.ipa}</p>
                 <p className="text-lg font-black text-amber-300">"{currentWord.meaning}"</p>
                 <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-300 italic">
                   "{currentWord.example}"
                 </div>
+
+                <FunnyExampleCard
+                  item={currentWord}
+                  info={getSuperDetailedVocabInfo(currentWord)}
+                  addToast={addToast}
+                  className="max-w-md mx-auto"
+                />
 
                 {/* Interactive Audio Speed Adjustment Bar */}
                 <div className="space-y-3 pt-2">
@@ -474,7 +490,10 @@ export default function LessonRunnerModal({
               </div>
 
               <div
-                onClick={() => setIsFlipped(!isFlipped)}
+                onClick={() => {
+                  setIsFlipped(!isFlipped);
+                  speakBilingualWord(currentWord);
+                }}
                 className={`max-w-md mx-auto min-h-[280px] rounded-3xl border-2 p-6 cursor-pointer transition-all duration-500 transform backdrop-blur-xl flex flex-col justify-between shadow-2xl ${
                   isFlipped
                     ? 'border-amber-400 bg-gradient-to-br from-slate-900 via-amber-950/40 to-slate-900'
@@ -483,7 +502,9 @@ export default function LessonRunnerModal({
               >
                 {!isFlipped ? (
                   <div className="my-auto space-y-4">
-                    <div className="text-8xl animate-pulse">{currentWord.image}</div>
+                    <div className="flex justify-center">
+                      <VocabSmartIcon item={currentWord} className="w-28 h-28 sm:w-32 sm:h-32 text-8xl" />
+                    </div>
                     <div className="text-xs font-bold text-slate-400">Bấm vào thẻ để xem đáp án tiếng Việt!</div>
                     <button
                       onClick={(e) => { e.stopPropagation(); playAudio(currentWord.word); }}
@@ -493,11 +514,21 @@ export default function LessonRunnerModal({
                     </button>
                   </div>
                 ) : (
-                  <div className="my-auto space-y-3">
+                  <div className="my-auto max-h-[290px] overflow-y-auto custom-scrollbar px-1 space-y-3">
                     <div className="text-4xl font-black font-heading text-yellow-300">{currentWord.word.toUpperCase()}</div>
                     <div className="text-sm font-mono-code text-cyan-300">{currentWord.ipa}</div>
                     <div className="text-xl font-extrabold text-white">"{currentWord.meaning}"</div>
                     <p className="text-xs text-slate-300 italic font-medium">"{currentWord.example}"</p>
+                    <FunnyExampleCard
+                      item={currentWord}
+                      info={getSuperDetailedVocabInfo(currentWord)}
+                      compact
+                      addToast={addToast}
+                      className="max-w-md mx-auto"
+                    />
+                    <div className="pt-1 flex justify-center" onClick={(e) => e.stopPropagation()}>
+                      <CopyVocabButton item={currentWord} mode="full" label="Sao chép thẻ" addToast={addToast} />
+                    </div>
                   </div>
                 )}
               </div>
@@ -639,7 +670,7 @@ export default function LessonRunnerModal({
                           : 'border-slate-800 bg-slate-900 hover:border-cyan-400 hover:bg-slate-800'
                       }`}
                     >
-                      <div className="text-6xl">{wOption.image}</div>
+                      <VocabSmartIcon item={wOption} className="w-16 h-16 mx-auto text-6xl" animate={false} />
                       <div className="font-extrabold text-sm text-white">{wOption.word}</div>
                       <div className="text-xs text-amber-300 font-medium">"{wOption.meaning}"</div>
                     </button>
@@ -657,7 +688,9 @@ export default function LessonRunnerModal({
               </div>
 
               <div className="max-w-md mx-auto p-6 rounded-3xl border-2 border-purple-500/40 bg-slate-900 space-y-4 shadow-2xl">
-                <div className="text-7xl animate-pulse">{currentWord.image}</div>
+                <div className="flex justify-center">
+                  <VocabSmartIcon item={currentWord} className="w-24 h-24 text-7xl" />
+                </div>
                 <h3 className="text-3xl font-black font-heading text-white">{currentWord.word}</h3>
                 <p className="text-xs font-mono-code text-purple-300">{currentWord.ipa}</p>
 
@@ -707,7 +740,9 @@ export default function LessonRunnerModal({
               </div>
 
               <div className="max-w-md mx-auto p-6 rounded-3xl border border-slate-800 bg-slate-900 space-y-5 shadow-2xl">
-                <div className="text-6xl">{currentWord.image}</div>
+                <div className="flex justify-center">
+                  <VocabSmartIcon item={currentWord} className="w-20 h-20 text-6xl" />
+                </div>
                 <div className="text-sm font-extrabold text-amber-300">"{currentWord.meaning}"</div>
 
                 {/* Target Letter Slot Boxes */}
@@ -924,7 +959,7 @@ export default function LessonRunnerModal({
                       }}
                       className="w-24 h-28 rounded-full bg-gradient-to-t from-pink-600 to-purple-500 text-white font-black text-sm shadow-2xl flex flex-col items-center justify-center hover:scale-110 transition cursor-pointer animate-bounce"
                     >
-                      <span className="text-2xl">{w.image}</span>
+                      <VocabSmartIcon item={w} className="w-11 h-11 text-2xl" animate={false} />
                       <span>{w.word}</span>
                     </button>
                   ))}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Volume2, Sparkles, Star, Search, Filter, Download, Play, Pause,
@@ -12,9 +12,17 @@ import {
   VOCABULARY_DATABASE,
   getSuperDetailedVocabInfo
 } from '../constants/kidsVocabularyDatabase.js';
+import {
+  LOGICAL_VOCAB_TOPICS,
+  getLogicalTopicForItem
+} from '../constants/courseCurriculum.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
+import CopyVocabButton from './CopyVocabButton.jsx';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
-import { speakWord } from '../services/nativeSpeechEngine.js';
+import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
+import FunnyExampleCard from './FunnyExampleCard.jsx';
+import { VocabGridSkeleton } from './LoadingSkeleton.jsx';
+import { speakWord, speakBilingualWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
@@ -102,6 +110,290 @@ const LEVEL_THEMES = {
   }
 };
 
+// Memoized Flashcard Item: prevents whole-grid re-renders on flip/audio & lazy-mounts heavy back-face
+const VocabFlashcardItem = React.memo(function VocabFlashcardItem({
+  item,
+  theme,
+  catInfo,
+  isMastered,
+  isSpeaking,
+  isFlipped,
+  toggleCardFlip,
+  toggleMastered,
+  playAudio,
+  addToast,
+  setActiveSpotlight
+}) {
+  const superDetail = useMemo(
+    () => (isFlipped ? getSuperDetailedVocabInfo(item) : null),
+    [isFlipped, item]
+  );
+
+  return (
+    <div className="w-full h-[400px] sm:h-[415px] select-none card-flip-item group vocab-card-perf min-w-0">
+      <div className={`card-flip-inner transition-transform duration-300 ${isFlipped ? 'is-flipped' : ''}`}>
+        {/* ---------------- CARD FACE 1 (FRONT) ---------------- */}
+        <div
+          onClick={() => toggleCardFlip(item.id, item)}
+          className={`card-flip-face card-flip-back rounded-3xl border p-4 bg-slate-900 shadow-lg flex flex-col justify-between cursor-pointer overflow-hidden ${
+            isSpeaking
+              ? 'border-yellow-400 ring-2 ring-yellow-400/80'
+              : 'border-slate-800 hover:border-cyan-400/80'
+          }`}
+        >
+          {isSpeaking && (
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow flex items-center gap-1 z-30">
+              <Volume2 className="h-3 w-3" />
+              <span>ĐANG PHÁT ÂM...</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-800/80">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${theme.bgBadge}`}>
+                {item.level} • {theme.icon}
+              </span>
+              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                {item.type || 'Danh từ'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleMastered?.(item.id, item.word);
+                }}
+                className={`p-1.5 rounded-xl transition ${
+                  isMastered
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'bg-slate-800 text-slate-500 hover:text-yellow-300'
+                }`}
+                title={isMastered ? 'Đã thuộc từ này' : 'Bấm để đánh dấu đã thuộc'}
+              >
+                <Star className={`h-4 w-4 ${isMastered ? 'fill-emerald-400 text-emerald-400' : ''}`} />
+              </button>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleCardFlip(item.id, item);
+                }}
+                className="px-2 py-1 rounded-xl bg-pink-950/80 hover:bg-pink-900 border border-pink-500/40 text-pink-300 text-[10px] font-black flex items-center gap-1 shadow-sm transition active:scale-95"
+                title="Lật thẻ 3D xem mặt sau & đọc song ngữ"
+              >
+                <RotateCw className="h-3 w-3" />
+                <span>Lật Thẻ</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="text-center py-2 space-y-1.5 my-auto">
+            <div className="vocab-icon-stage-3d flex justify-center items-center py-1 select-none">
+              <VocabSmartIcon item={item} className="w-16 h-16 sm:w-20 sm:h-20 text-6xl" />
+            </div>
+
+            <div className="min-w-0 max-w-full px-1">
+              <h3 className="text-2xl sm:text-3xl font-black font-heading text-white tracking-tight group-hover:text-cyan-300 transition-colors safe-text-wrap leading-tight line-clamp-2">
+                {item.word}
+              </h3>
+              <div className="flex items-center justify-center gap-1.5 mt-0.5 max-w-full">
+                <span className="text-xs font-mono-code text-cyan-300 font-bold bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-500/30 truncate max-w-full">
+                  {item.ipa}
+                </span>
+              </div>
+              {item.vietnamesePhonetic && (
+                <div className="text-[11px] font-bold text-pink-300 bg-pink-950/60 px-2.5 py-0.5 rounded-full inline-block border border-pink-500/30 mt-1 truncate max-w-full">
+                  Đọc: "{item.vietnamesePhonetic}"
+                </div>
+              )}
+            </div>
+
+            <div className="text-[11px] font-bold text-amber-300/90 bg-amber-950/30 px-3 py-1 rounded-xl border border-amber-500/20 inline-flex items-center gap-1">
+              <span>💡 Chạm thẻ để lật xem nghĩa & ví dụ 3D</span>
+            </div>
+          </div>
+
+          <div className="text-[10px] text-slate-400 pt-2 flex items-center justify-between border-t border-slate-800/60">
+            <span className="truncate max-w-[130px]">{catInfo.name || `Unit ${item.unit || 1}`}</span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playAudio(item.word, false);
+                }}
+                className="p-1 px-1.5 rounded-lg bg-blue-600/30 hover:bg-blue-600 text-cyan-200 hover:text-white border border-blue-500/40 transition flex items-center gap-1 shadow-sm active:scale-95 cursor-pointer"
+                title="Nghe chuẩn 1.0x"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playAudio(item.word, true);
+                }}
+                className="px-1.5 py-0.5 rounded-lg bg-amber-600/30 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-500/40 text-[9px] font-black transition flex items-center gap-0.5 shadow-sm active:scale-95 cursor-pointer"
+                title="Nghe chậm cho bé 0.75x"
+              >
+                <span className="text-[10px]">🐢</span>
+                <span>0.75x</span>
+              </button>
+
+              <CopyVocabButton
+                item={item}
+                addToast={addToast}
+                className="p-1 rounded-lg bg-slate-800 text-cyan-300 hover:bg-cyan-600 hover:text-white transition cursor-pointer"
+                iconClassName="h-3.5 w-3.5"
+              />
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveSpotlight(item);
+                }}
+                className="p-1 rounded-lg bg-slate-800 text-pink-300 hover:bg-pink-600 hover:text-white transition"
+                title="Phóng lớn chi tiết"
+              >
+                <Eye className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* ---------------- CARD FACE 2 (BACK - LAZY MOUNTED WHEN FLIPPED) ---------------- */}
+        <div
+          onClick={() => toggleCardFlip(item.id, item)}
+          className="card-flip-face card-flip-front rounded-3xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950 p-4 flex flex-col justify-between cursor-pointer"
+        >
+          {isFlipped && (
+            <>
+              <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-amber-500/30">
+                <span className="px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40 flex items-center gap-1">
+                  <span>🇻🇳</span> MẶT SAU CHI TIẾT
+                </span>
+
+                <div className="flex items-center gap-1">
+                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${theme.bgBadge}`}>
+                    {item.level}
+                  </span>
+                  <CopyVocabButton
+                    item={item}
+                    mode="full"
+                    addToast={addToast}
+                    className="p-1 rounded-xl bg-slate-800 text-cyan-300 hover:bg-cyan-600 hover:text-white transition cursor-pointer"
+                    iconClassName="h-3 w-3"
+                  />
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleCardFlip(item.id, item);
+                    }}
+                    className="px-2 py-1 rounded-xl bg-amber-500 text-slate-950 text-[10px] font-black flex items-center gap-1 shadow-sm transition active:scale-95 hover:bg-amber-400"
+                    title="Lật thẻ & đọc song ngữ"
+                  >
+                    <RotateCw className="h-3 w-3" />
+                    <span>Mặt Trước</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="my-auto overflow-y-auto custom-scrollbar max-h-[290px] py-1 pr-1 space-y-2 text-center">
+                <div className="text-xl sm:text-2xl font-black text-amber-300 font-heading bg-amber-950/60 p-2.5 rounded-2xl border border-amber-500/40 shadow-inner">
+                  {item.meaning}
+                </div>
+
+                <div className="space-y-0.5">
+                  <div className="text-xs font-mono-code text-cyan-300 font-bold">
+                    {item.word} • {item.ipa}
+                  </div>
+                  {item.vietnamesePhonetic && (
+                    <div className="text-[11px] font-bold text-pink-300">
+                      🗣️ Đọc chuẩn: "{item.vietnamesePhonetic}"
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-2.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-[11px] text-left space-y-1">
+                  <div className="font-bold text-slate-200">"{item.example}"</div>
+                  <div className="text-amber-200/90 italic text-[10px]">👉 {item.exampleVi}</div>
+                </div>
+
+                <FunnyExampleCard item={item} info={superDetail} compact addToast={addToast} />
+
+                {(superDetail?.memoryTip || superDetail?.funFact) && (
+                  <div className="text-[10px] text-cyan-200/90 bg-cyan-950/40 p-1.5 rounded-xl border border-cyan-500/30 text-left line-clamp-2">
+                    💡 {superDetail.memoryTip || superDetail.funFact}
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playAudio(item.word);
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-400/40 font-black text-[10px] flex items-center gap-1 transition active:scale-95"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>Phát Âm</span>
+                </button>
+
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveSpotlight(item);
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-400/40 font-black text-[10px] flex items-center gap-1 transition active:scale-95"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Xem Toàn Bộ</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+});
+
+const VocabCompactCard = React.memo(function VocabCompactCard({
+  item,
+  isSpeaking,
+  addToast,
+  setActiveSpotlight,
+  playAudio
+}) {
+  return (
+    <div
+      onClick={() => {
+        setActiveSpotlight(item);
+        playAudio(item.word);
+      }}
+      className={`p-3 rounded-2xl border bg-slate-900 shadow text-center space-y-1.5 cursor-pointer hover:scale-[1.03] transition-transform overflow-hidden min-w-0 vocab-card-perf ${
+        isSpeaking ? 'border-yellow-400 ring-2 ring-yellow-400' : 'border-slate-800 hover:border-cyan-400'
+      }`}
+    >
+      <div className="flex justify-center items-center py-0.5">
+        <VocabSmartIcon item={item} className="w-10 h-10 text-3xl" />
+      </div>
+      <div className="flex items-center justify-center gap-1">
+        <div className="text-sm font-black text-white truncate">{item.word}</div>
+        <CopyVocabButton
+          item={item}
+          addToast={addToast}
+          className="p-1 rounded-lg bg-slate-800/80 hover:bg-cyan-600/40 text-slate-400 hover:text-cyan-200 transition shrink-0 cursor-pointer"
+          iconClassName="h-3 w-3"
+        />
+      </div>
+      <div className="text-[10px] font-mono-code text-cyan-300">{item.ipa}</div>
+      <div className="text-xs font-bold text-amber-300 truncate">{item.meaning}</div>
+    </div>
+  );
+});
+
 export default function FullSystemVocabularyView({
   vocabList = VOCABULARY_DATABASE,
   masteredCards = [],
@@ -112,6 +404,7 @@ export default function FullSystemVocabularyView({
   const { isChildLocked, activateLock, requestUnlock, lockedTarget } = useChildLock();
 
   // Navigation & Filtering States
+  const [selectedLogicalTopic, setSelectedLogicalTopic] = useState('all'); // 'all' | 12 logical domains
   const [selectedLevel, setSelectedLevel] = useState('all'); // 'all' | 'L1'..'L6'
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedWordType, setSelectedWordType] = useState('all');
@@ -123,11 +416,19 @@ export default function FullSystemVocabularyView({
   const [flippedCards, setFlippedCards] = useState({});
   const [flipAllMode, setFlipAllMode] = useState(false);
 
-  const toggleCardFlip = useCallback((cardKey) => {
+  const toggleCardFlip = useCallback((cardKey, item) => {
     setFlippedCards(prev => ({
       ...prev,
       [cardKey]: prev[cardKey] !== undefined ? !prev[cardKey] : !flipAllMode
     }));
+    if (item?.word || item?.meaning) {
+      const clean = (item.word || '').toLowerCase();
+      setSpeakingWord(clean);
+      speakBilingualWord(item, {
+        onStart: () => setSpeakingWord(clean),
+        onEnd: () => setSpeakingWord(null)
+      });
+    }
   }, [flipAllMode]);
   
   // If locked to a specific level and category, keep it locked
@@ -196,13 +497,29 @@ export default function FullSystemVocabularyView({
     });
   }, []);
 
-  // Filter Logic: 100% Unlocked, High Performance
+  // Filter Logic: 100% Unlocked, High Performance (Deferred search + O(1) mastery lookup + 12 Logical Topics)
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const masteredSet = useMemo(() => new Set(masteredCards), [masteredCards]);
+
+  const topicWordCounts = useMemo(() => {
+    const counts = {};
+    const source = Array.isArray(vocabList) && vocabList.length > 0 ? vocabList : VOCABULARY_DATABASE;
+    for (const item of source) {
+      const tid = getLogicalTopicForItem(item);
+      if (tid) counts[tid] = (counts[tid] || 0) + 1;
+    }
+    return counts;
+  }, [vocabList]);
+
   const filteredList = useMemo(() => {
     const source = Array.isArray(vocabList) && vocabList.length > 0 ? vocabList : VOCABULARY_DATABASE;
-    const q = (searchQuery || '').toLowerCase().trim();
+    const q = (deferredSearchQuery || '').toLowerCase().trim();
 
     return source.filter((item) => {
       if (!item) return false;
+
+      // Logical Super-Topic filter
+      if (selectedLogicalTopic !== 'all' && getLogicalTopicForItem(item) !== selectedLogicalTopic) return false;
 
       // Level filter
       if (selectedLevel !== 'all' && item.level !== selectedLevel) return false;
@@ -213,8 +530,8 @@ export default function FullSystemVocabularyView({
       // Word type filter
       if (selectedWordType !== 'all' && item.type !== selectedWordType) return false;
 
-      // Mastery filter
-      const isMastered = masteredCards.includes(item.id) || masteredCards.includes(item.word);
+      // Mastery filter (O(1) Set lookup)
+      const isMastered = masteredSet.has(item.id) || masteredSet.has(item.word);
       if (masteryFilter === 'mastered' && !isMastered) return false;
       if (masteryFilter === 'unmastered' && isMastered) return false;
 
@@ -235,7 +552,7 @@ export default function FullSystemVocabularyView({
 
       return true;
     });
-  }, [vocabList, selectedLevel, selectedCategory, selectedWordType, masteryFilter, searchQuery, masteredCards, categoryMap]);
+  }, [vocabList, selectedLogicalTopic, selectedLevel, selectedCategory, selectedWordType, masteryFilter, deferredSearchQuery, masteredSet, categoryMap]);
 
   // Reset page when filters change and scroll up to the top of cards
   const isFilterInitialMount = useRef(true);
@@ -246,7 +563,7 @@ export default function FullSystemVocabularyView({
     }
     setCurrentPage(1);
     scrollToVocabCards(cardsTopRef, 85);
-  }, [selectedLevel, selectedCategory, selectedWordType, masteryFilter, searchQuery, pageSize]);
+  }, [selectedLogicalTopic, selectedLevel, selectedCategory, selectedWordType, masteryFilter, searchQuery, pageSize]);
 
   // Automatically scroll to the top of vocabulary cards when currentPage changes
   const isPageInitialMount = useRef(true);
@@ -265,6 +582,39 @@ export default function FullSystemVocabularyView({
     const start = (currentPage - 1) * pageSize;
     return filteredList.slice(start, start + pageSize);
   }, [filteredList, currentPage, pageSize]);
+
+  // Progressive Chunked Loading Guard: streams 24 items at a time to prevent DOM overflow & UI breakage
+  const CHUNK_BATCH_SIZE = 24;
+  const [renderLimit, setRenderLimit] = useState(CHUNK_BATCH_SIZE);
+  const [isChunkLoading, setIsChunkLoading] = useState(false);
+  const loadMoreSentinelRef = useRef(null);
+
+  useEffect(() => {
+    setRenderLimit(Math.min(CHUNK_BATCH_SIZE, paginatedList.length));
+    setIsChunkLoading(false);
+  }, [paginatedList, viewMode]);
+
+  const visibleList = useMemo(
+    () => paginatedList.slice(0, renderLimit),
+    [paginatedList, renderLimit]
+  );
+  const hasMoreInChunk = renderLimit < paginatedList.length;
+
+  useEffect(() => {
+    if (!hasMoreInChunk || isChunkLoading || typeof IntersectionObserver === 'undefined') return;
+    const el = loadMoreSentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setRenderLimit((prev) => Math.min(paginatedList.length, prev + CHUNK_BATCH_SIZE));
+        }
+      },
+      { rootMargin: '260px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMoreInChunk, isChunkLoading, paginatedList.length]);
 
   // Autoplay Slideshow Effect
   useEffect(() => {
@@ -360,26 +710,22 @@ export default function FullSystemVocabularyView({
   return (
     <div className="w-full space-y-6 animate-fadeIn pb-12 select-none">
       {/* ========================================================================= */}
-      {/* 1. HERO HEADER: TỔNG QUAN KHO TỪ VỰNG SIÊU CHI TIẾT 900 TỪ                */}
+      {/* 1. HERO HEADER: TỔNG QUAN KHO TỪ VỰNG SIÊU CHI TIẾT */}
       {/* ========================================================================= */}
-      <div className="relative rounded-2xl sm:rounded-3xl border-2 border-cyan-400/60 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-950 p-3.5 sm:p-6 md:p-8 shadow-2xl overflow-hidden backdrop-blur-2xl">
-        {/* Glow ambient effects */}
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -mb-10 -ml-10 h-72 w-72 rounded-full bg-pink-500/20 blur-3xl pointer-events-none" />
-
+      <div className="relative rounded-2xl sm:rounded-3xl border-2 border-cyan-400/60 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-950 p-3.5 sm:p-6 md:p-8 shadow-xl overflow-hidden">
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
           <div className="space-y-1.5 sm:space-y-2 max-w-3xl">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-[10px] sm:text-xs font-black uppercase tracking-wider shadow-sm">
-              <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-300 animate-spin" />
+              <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-300" />
               <span>KHO DỮ LIỆU TỪ VỰNG CHÍNH THỨC • 100% ĐẦY ĐỦ & KHÔNG KHÓA</span>
             </div>
 
             <h1 className="text-xl sm:text-3xl md:text-4xl font-black font-heading text-white tracking-tight leading-tight">
-              TOÀN BỘ 1,402 TỪ VỰNG HỆ THỐNG <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-300">SIÊU CHI TIẾT</span>
+              TOÀN BỘ {(stats.total || vocabList.length).toLocaleString()} TỪ VỰNG HỆ THỐNG <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-300">SIÊU CHI TIẾT</span>
             </h1>
 
             <p className="text-[11px] sm:text-xs md:text-sm text-slate-300 leading-relaxed font-medium">
-              Khám phá toàn bộ 1,402 từ vựng cốt lõi chuẩn CEFR & Cambridge qua 6 cấp độ (L1–L6) cùng các Chuyên đề Bách Khoa Động Thực Vật (BIO), Sắc Màu (COLOR), Số Đếm (NUM) và Bách Khoa Toàn Thư (ENC). Đầy đủ phiên âm IPA, tiếng Việt bồi, câu ví dụ song ngữ & giọng phát âm chuẩn bản ngữ!
+              Khám phá toàn bộ {(stats.total || vocabList.length).toLocaleString()} từ vựng cốt lõi chuẩn CEFR & Cambridge qua 6 cấp độ (L1–L6) cùng các Chuyên đề Bách Khoa Động Thực Vật (BIO), Sắc Màu (COLOR), Số Đếm (NUM) và Bách Khoa Toàn Thư (ENC). Đầy đủ phiên âm IPA, tiếng Việt bồi, câu ví dụ song ngữ & giọng phát âm chuẩn bản ngữ!
             </p>
           </div>
 
@@ -401,7 +747,7 @@ export default function FullSystemVocabularyView({
                 window.location.hash = '#/game-lat-the';
               }}
               className="flex items-center justify-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-pink-400/50"
-              title="Mở Siêu Game Lật Thẻ Trí Nhớ với toàn bộ 1,402 từ vựng"
+              title={`Mở Siêu Game Lật Thẻ Trí Nhớ với toàn bộ ${stats.total || vocabList.length} từ vựng`}
             >
               <span className="text-sm">🃏</span>
               <span>GAME LẬT THẺ</span>
@@ -486,9 +832,14 @@ export default function FullSystemVocabularyView({
       </div>
 
       {/* ========================================================================= */}
+      {/* GLOBAL SPEED & VOLUME SLIDERS FOR ALL ENGLISH VOCABULARY                  */}
+      {/* ========================================================================= */}
+      <GlobalSpeechControlBar langMode="en" />
+
+      {/* ========================================================================= */}
       {/* 2. SMART CONTROLS & FILTER BAR                                            */}
       {/* ========================================================================= */}
-      <div className="rounded-3xl border border-slate-800 bg-slate-950/90 p-4 sm:p-5 shadow-xl space-y-4 backdrop-blur-xl">
+      <div className="rounded-3xl border border-slate-800 bg-slate-950/95 p-4 sm:p-5 shadow-xl space-y-4">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Live Search Box */}
           <div className="relative flex-1">
@@ -554,6 +905,7 @@ export default function FullSystemVocabularyView({
             {viewMode === 'detailed_cards' && (
               <button
                 onClick={() => {
+                  stopSpeaking();
                   setFlipAllMode(prev => !prev);
                   setFlippedCards({});
                 }}
@@ -575,6 +927,59 @@ export default function FullSystemVocabularyView({
         {/* Symmetrical 4-Filter Grid (2 cols on mobile, 4 cols on desktop)          */}
         {/* ========================================================================= */}
         <div className="pt-3 border-t border-slate-900 space-y-3">
+          {/* 12 Logical Super-Topics Bar (1,500 Words Partitioned Logically) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-400">
+              <span className="flex items-center gap-1 text-cyan-300 font-black uppercase tracking-wider">
+                <span>🗂️</span>
+                <span>12 Chủ Đề Logic Riêng Biệt ({(stats.total || vocabList.length).toLocaleString()} Từ):</span>
+              </span>
+              {selectedLogicalTopic !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedLogicalTopic('all')}
+                  className="text-[10.5px] text-pink-400 hover:text-pink-300 font-bold cursor-pointer"
+                >
+                  ✕ Xem tất cả chủ đề
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              <button
+                type="button"
+                onClick={() => setSelectedLogicalTopic('all')}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black transition shrink-0 cursor-pointer border ${
+                  selectedLogicalTopic === 'all'
+                    ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-cyan-400 shadow'
+                    : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800'
+                }`}
+              >
+                🌈 Tất Cả 12 Chủ Đề ({vocabList?.length || VOCABULARY_DATABASE.length})
+              </button>
+              {LOGICAL_VOCAB_TOPICS.map((topic) => {
+                const isActive = selectedLogicalTopic === topic.id;
+                const count = topicWordCounts[topic.id] || 0;
+                return (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    onClick={() => setSelectedLogicalTopic(isActive ? 'all' : topic.id)}
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition shrink-0 cursor-pointer border flex items-center gap-1 ${
+                      isActive
+                        ? `bg-gradient-to-r ${topic.color} text-white border-white/50 shadow-md`
+                        : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800 hover:border-slate-700'
+                    }`}
+                    title={topic.description}
+                  >
+                    <span>{topic.icon}</span>
+                    <span>{topic.shortName}</span>
+                    <span className="text-[9.5px] opacity-80 font-mono-code">({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
             {/* 1. Level Filter */}
             <div className="relative">
@@ -671,11 +1076,12 @@ export default function FullSystemVocabularyView({
                 Đang hiển thị: <strong className="text-cyan-300 font-black">{filteredList.length}</strong> / {stats.total || vocabList.length} từ
               </span>
 
-              {(selectedLevel !== 'all' || selectedCategory !== 'all' || selectedWordType !== 'all' || masteryFilter !== 'all' || searchQuery) && (
+              {(selectedLogicalTopic !== 'all' || selectedLevel !== 'all' || selectedCategory !== 'all' || selectedWordType !== 'all' || masteryFilter !== 'all' || searchQuery) && (
                 <button
                   onClick={() => {
                     if (isChildLocked) {
                       requestUnlock(() => {
+                        setSelectedLogicalTopic('all');
                         setSelectedLevel('all');
                         setSelectedCategory('all');
                         setSelectedWordType('all');
@@ -684,6 +1090,7 @@ export default function FullSystemVocabularyView({
                       }, 'Bé muốn đặt lại toàn bộ bộ lọc');
                       return;
                     }
+                    setSelectedLogicalTopic('all');
                     setSelectedLevel('all');
                     setSelectedCategory('all');
                     setSelectedWordType('all');
@@ -728,8 +1135,15 @@ export default function FullSystemVocabularyView({
               </span>
             </button>
 
-            {/* Right: Page Size Selector */}
-            <div className="flex items-center justify-center sm:justify-end gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold shrink-0">
+            {/* Right: Copy Page + Page Size Selector */}
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 shrink-0">
+              <CopyVocabButton
+                list={paginatedList}
+                label={`Chép Trang (${paginatedList.length})`}
+                addToast={addToast}
+                className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-950/80 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 hover:text-white text-[11px] font-black transition shadow-sm active:scale-95 cursor-pointer"
+              />
+              <div className="flex items-center justify-center sm:justify-end gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold shrink-0">
               <span className="text-[10px] text-slate-500 uppercase tracking-wider px-1.5 hidden md:inline">Xem:</span>
               {[24, 48, 96, 9999].map((size) => (
                 <button
@@ -742,6 +1156,7 @@ export default function FullSystemVocabularyView({
                   {size === 9999 ? 'Tất Cả' : `${size}/Trang`}
                 </button>
               ))}
+              </div>
             </div>
           </div>
         </div>
@@ -753,249 +1168,35 @@ export default function FullSystemVocabularyView({
       {/* ========================================================================= */}
       {/* 3. VIEW MODE 1: ULTRA-DETAILED FLASHCARDS (LẬT THẺ 3D SIÊU CHI TIẾT)        */}
       {/* ========================================================================= */}
+      {isChunkLoading ? (
+        <VocabGridSkeleton count={viewMode === 'compact_grid' ? 12 : 8} compact={viewMode === 'compact_grid'} />
+      ) : (
+      <>
       {viewMode === 'detailed_cards' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 card-flip-perspective">
-          {paginatedList.map((item, idx) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 card-flip-perspective safe-grid-container">
+          {visibleList.map((item, idx) => {
             const cardKey = item.id || `card-${idx}`;
             const theme = LEVEL_THEMES[item.level] || LEVEL_THEMES.L1;
-            const isMastered = masteredCards.includes(item.id) || masteredCards.includes(item.word);
+            const isMastered = masteredSet.has(item.id) || masteredSet.has(item.word);
             const isSpeaking = speakingWord === item.word?.toLowerCase();
-            const superDetail = getSuperDetailedVocabInfo(item);
             const catInfo = categoryMap[item.category] || {};
             const isFlipped = flippedCards[cardKey] !== undefined ? flippedCards[cardKey] : flipAllMode;
 
             return (
-              <div
+              <VocabFlashcardItem
                 key={cardKey}
-                className="w-full h-[400px] sm:h-[415px] select-none card-flip-item group"
-              >
-                <div className={`card-flip-inner transition-transform duration-500 ${isFlipped ? 'is-flipped' : ''}`}>
-                  
-                  {/* ---------------- CARD FACE 1 (FRONT): TỪ VỰNG TIẾNG ANH & HÌNH MINH HỌA ---------------- */}
-                  <div
-                    onClick={() => toggleCardFlip(cardKey)}
-                    className={`card-flip-face card-flip-back rounded-3xl border p-4 bg-slate-900/95 backdrop-blur-xl shadow-xl flex flex-col justify-between cursor-pointer ${
-                      isSpeaking
-                        ? 'border-yellow-400 ring-2 ring-yellow-400/80 shadow-[0_0_25px_rgba(250,204,21,0.5)]'
-                        : 'border-slate-800 hover:border-cyan-400/80 hover:shadow-cyan-500/30'
-                    }`}
-                  >
-                    {/* Speaking Ribbon Indicator */}
-                    {isSpeaking && (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1 z-30 animate-bounce">
-                        <Volume2 className="h-3 w-3 animate-pulse" />
-                        <span>ĐANG PHÁT ÂM...</span>
-                      </div>
-                    )}
-
-                    {/* Top Metadata Row */}
-                    <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-800/80">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${theme.bgBadge}`}>
-                          {item.level} • {theme.icon}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
-                          {item.type || 'Danh từ'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleMastered?.(item.id, item.word);
-                          }}
-                          className={`p-1.5 rounded-xl transition ${
-                            isMastered
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                              : 'bg-slate-800 text-slate-500 hover:text-yellow-300'
-                          }`}
-                          title={isMastered ? 'Đã thuộc từ này' : 'Bấm để đánh dấu đã thuộc'}
-                        >
-                          <Star className={`h-4 w-4 ${isMastered ? 'fill-emerald-400 text-emerald-400' : ''}`} />
-                        </button>
-
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleCardFlip(cardKey);
-                          }}
-                          className="px-2 py-1 rounded-xl bg-pink-950/80 hover:bg-pink-900 border border-pink-500/40 text-pink-300 text-[10px] font-black flex items-center gap-1 shadow-sm transition active:scale-95"
-                          title="Lật thẻ 3D xem mặt sau siêu chi tiết"
-                        >
-                          <RotateCw className="h-3 w-3" />
-                          <span>Lật Thẻ</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Card Center: Big Icon & Word */}
-                    <div className="text-center py-2 space-y-1.5 my-auto">
-                      <div className="vocab-icon-stage-3d flex justify-center items-center py-1 select-none">
-                        <VocabSmartIcon item={item} className="w-16 h-16 sm:w-20 sm:h-20 text-6xl" />
-                      </div>
-
-                      <div>
-                        <h3 className="text-2xl sm:text-3xl font-black font-heading text-white tracking-tight group-hover:text-cyan-300 transition-colors">
-                          {item.word}
-                        </h3>
-                        <div className="flex items-center justify-center gap-1.5 mt-0.5">
-                          <span className="text-xs font-mono-code text-cyan-300 font-bold bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-500/30">
-                            {item.ipa}
-                          </span>
-                        </div>
-                        {item.vietnamesePhonetic && (
-                          <div className="text-[11px] font-bold text-pink-300 bg-pink-950/60 px-2.5 py-0.5 rounded-full inline-block border border-pink-500/30 mt-1">
-                            Đọc: "{item.vietnamesePhonetic}"
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Hint to Flip */}
-                      <div className="text-[11px] font-bold text-amber-300/90 bg-amber-950/30 px-3 py-1 rounded-xl border border-amber-500/20 inline-flex items-center gap-1">
-                        <span>💡 Chạm thẻ để lật xem nghĩa & ví dụ 3D</span>
-                      </div>
-                    </div>
-
-                    {/* Bottom Toolbar */}
-                    <div className="text-[10px] text-slate-400 pt-2 flex items-center justify-between border-t border-slate-800/60">
-                      <span className="truncate max-w-[130px]">{catInfo.name || `Unit ${item.unit || 1}`}</span>
-                      <div className="flex items-center gap-1 shrink-0">
-                        {/* Speak Normal 1.0x */}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            playAudio(item.word, false);
-                          }}
-                          className="p-1 px-1.5 rounded-lg bg-blue-600/30 hover:bg-blue-600 text-cyan-200 hover:text-white border border-blue-500/40 transition flex items-center gap-1 shadow-sm active:scale-95 cursor-pointer"
-                          title="Nghe chuẩn 1.0x"
-                        >
-                          <Volume2 className="h-3.5 w-3.5" />
-                        </button>
-
-                        {/* Speak Slow 0.75x */}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            playAudio(item.word, true);
-                          }}
-                          className="px-1.5 py-0.5 rounded-lg bg-amber-600/30 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-500/40 text-[9px] font-black transition flex items-center gap-0.5 shadow-sm active:scale-95 cursor-pointer"
-                          title="Nghe chậm cho bé 0.75x"
-                        >
-                          <span className="text-[10px]">🐢</span>
-                          <span>0.75x</span>
-                        </button>
-
-                        {/* Zoom details */}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveSpotlight(item);
-                          }}
-                          className="p-1 rounded-lg bg-slate-800 text-pink-300 hover:bg-pink-600 hover:text-white transition"
-                          title="Phóng lớn chi tiết"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* ---------------- CARD FACE 2 (BACK): NGHĨA SIÊU CHI TIẾT & VÍ DỤ SONG NGỮ ---------------- */}
-                  <div
-                    onClick={() => toggleCardFlip(cardKey)}
-                    className="card-flip-face card-flip-front rounded-3xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950/95 backdrop-blur-xl shadow-[0_0_25px_rgba(245,158,11,0.35)] p-4 flex flex-col justify-between cursor-pointer"
-                  >
-                    {/* Top Row: Back Metadata */}
-                    <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-amber-500/30">
-                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40 flex items-center gap-1">
-                        <span>🇻🇳</span> MẶT SAU CHI TIẾT
-                      </span>
-
-                      <div className="flex items-center gap-1">
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${theme.bgBadge}`}>
-                          {item.level}
-                        </span>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleCardFlip(cardKey);
-                          }}
-                          className="px-2 py-1 rounded-xl bg-amber-500 text-slate-950 text-[10px] font-black flex items-center gap-1 shadow-sm transition active:scale-95 hover:bg-amber-400"
-                          title="Lật lại mặt trước tiếng Anh"
-                        >
-                          <RotateCw className="h-3 w-3" />
-                          <span>Mặt Trước</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Back Body: Super Detailed Content */}
-                    <div className="my-auto py-1 space-y-2 text-center">
-                      {/* Vietnamese Meaning (Big & Bright) */}
-                      <div className="text-xl sm:text-2xl font-black text-amber-300 font-heading bg-amber-950/60 p-2.5 rounded-2xl border border-amber-500/40 shadow-inner">
-                        {item.meaning}
-                      </div>
-
-                      {/* Pronunciation & Word Reading */}
-                      <div className="space-y-0.5">
-                        <div className="text-xs font-mono-code text-cyan-300 font-bold">
-                          {item.word} • {item.ipa}
-                        </div>
-                        {item.vietnamesePhonetic && (
-                          <div className="text-[11px] font-bold text-pink-300">
-                            🗣️ Đọc chuẩn: "{item.vietnamesePhonetic}"
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Bilingual Example Sentence */}
-                      <div className="p-2.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-[11px] text-left space-y-1">
-                        <div className="font-bold text-slate-200">
-                          "{item.example}"
-                        </div>
-                        <div className="text-amber-200/90 italic text-[10px]">
-                          👉 {item.exampleVi}
-                        </div>
-                      </div>
-
-                      {/* Memory Tip / Fun Fact */}
-                      {(superDetail?.memoryTip || superDetail?.funFact) && (
-                        <div className="text-[10px] text-cyan-200/90 bg-cyan-950/40 p-1.5 rounded-xl border border-cyan-500/30 text-left line-clamp-2">
-                          💡 {superDetail.memoryTip || superDetail.funFact}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Bottom Action Bar */}
-                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playAudio(item.word);
-                        }}
-                        className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-400/40 font-black text-[10px] flex items-center gap-1 transition active:scale-95"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" />
-                        <span>Phát Âm</span>
-                      </button>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveSpotlight(item);
-                        }}
-                        className="px-2.5 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-400/40 font-black text-[10px] flex items-center gap-1 transition active:scale-95"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>Xem Toàn Bộ</span>
-                      </button>
-                    </div>
-
-                  </div>
-
-                </div>
-              </div>
+                item={item}
+                theme={theme}
+                catInfo={catInfo}
+                isMastered={isMastered}
+                isSpeaking={isSpeaking}
+                isFlipped={isFlipped}
+                toggleCardFlip={toggleCardFlip}
+                toggleMastered={toggleMastered}
+                playAudio={playAudio}
+                addToast={addToast}
+                setActiveSpotlight={setActiveSpotlight}
+              />
             );
           })}
         </div>
@@ -1025,10 +1226,10 @@ export default function FullSystemVocabularyView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80">
-                {paginatedList.map((item, idx) => {
+                {visibleList.map((item, idx) => {
                   const globalIndex = pageSize === 9999 ? idx + 1 : (currentPage - 1) * pageSize + idx + 1;
                   const theme = LEVEL_THEMES[item.level] || LEVEL_THEMES.L1;
-                  const isMastered = masteredCards.includes(item.id) || masteredCards.includes(item.word);
+                  const isMastered = masteredSet.has(item.id) || masteredSet.has(item.word);
                   const isSpeaking = speakingWord === item.word?.toLowerCase();
                   const catInfo = categoryMap[item.category] || {};
 
@@ -1045,7 +1246,15 @@ export default function FullSystemVocabularyView({
                         <VocabSmartIcon item={item} className="w-8 h-8 text-xl mx-auto" />
                       </td>
                       <td className="py-2.5 px-4 font-black text-white text-sm">
-                        <span className="hover:text-cyan-300">{item.word}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="hover:text-cyan-300">{item.word}</span>
+                          <CopyVocabButton
+                            item={item}
+                            addToast={addToast}
+                            className="p-1 rounded-lg bg-slate-800/80 hover:bg-cyan-600/40 text-slate-400 hover:text-cyan-200 transition cursor-pointer"
+                            iconClassName="h-3 w-3"
+                          />
+                        </div>
                       </td>
                       <td className="py-2.5 px-3 font-mono-code text-cyan-300 font-medium">{item.ipa}</td>
                       <td className="py-2.5 px-3 text-pink-300 font-bold">{item.vietnamesePhonetic || '-'}</td>
@@ -1116,31 +1325,32 @@ export default function FullSystemVocabularyView({
       {/* 5. VIEW MODE 3: COMPACT GRID (LƯỚI TINH GỌN)                              */}
       {/* ========================================================================= */}
       {viewMode === 'compact_grid' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {paginatedList.map((item, idx) => {
-            const isMastered = masteredCards.includes(item.id) || masteredCards.includes(item.word);
-            const isSpeaking = speakingWord === item.word?.toLowerCase();
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 safe-grid-container">
+          {visibleList.map((item, idx) => (
+            <VocabCompactCard
+              key={item.id || idx}
+              item={item}
+              isSpeaking={speakingWord === item.word?.toLowerCase()}
+              addToast={addToast}
+              setActiveSpotlight={setActiveSpotlight}
+              playAudio={playAudio}
+            />
+          ))}
+        </div>
+      )}
+      </>
+      )}
 
-            return (
-              <div
-                key={item.id || idx}
-                onClick={() => {
-                  setActiveSpotlight(item);
-                  playAudio(item.word);
-                }}
-                className={`p-3 rounded-2xl border bg-slate-900/90 shadow-lg text-center space-y-1.5 cursor-pointer hover:scale-105 transition ${
-                  isSpeaking ? 'border-yellow-400 ring-2 ring-yellow-400' : 'border-slate-800 hover:border-cyan-400'
-                }`}
-              >
-                <div className="flex justify-center items-center py-0.5">
-                  <VocabSmartIcon item={item} className="w-10 h-10 text-3xl" />
-                </div>
-                <div className="text-sm font-black text-white truncate">{item.word}</div>
-                <div className="text-[10px] font-mono-code text-cyan-300">{item.ipa}</div>
-                <div className="text-xs font-bold text-amber-300 truncate">{item.meaning}</div>
-              </div>
-            );
-          })}
+      {/* Progressive Chunk Streaming Sentinel */}
+      {!isChunkLoading && hasMoreInChunk && (
+        <div ref={loadMoreSentinelRef} className="py-4 flex flex-col items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => setRenderLimit((prev) => Math.min(paginatedList.length, prev + CHUNK_BATCH_SIZE))}
+            className="px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 text-cyan-200 font-black text-xs shadow-lg transition active:scale-95 cursor-pointer"
+          >
+            ⬇️ Đang nạp mượt mà ({visibleList.length}/{paginatedList.length} từ) • Bấm để tải thêm +{Math.min(CHUNK_BATCH_SIZE, paginatedList.length - visibleList.length)} từ
+          </button>
         </div>
       )}
 
@@ -1246,9 +1456,12 @@ export default function FullSystemVocabularyView({
                 </div>
 
                 <div>
-                  <h2 className="text-3xl sm:text-4xl font-black font-heading tracking-tight text-white leading-tight">
-                    {activeSpotlight.word}
-                  </h2>
+                  <div className="flex items-center justify-center gap-2">
+                    <h2 className="text-3xl sm:text-4xl font-black font-heading tracking-tight text-white leading-tight">
+                      {activeSpotlight.word}
+                    </h2>
+                    <CopyVocabButton item={activeSpotlight} addToast={addToast} />
+                  </div>
                   <div className="flex items-center justify-center gap-2 mt-1 flex-wrap">
                     <span className="text-sm sm:text-base font-mono-code text-cyan-300 font-bold bg-cyan-950/60 px-2.5 py-0.5 rounded-lg border border-cyan-500/30">
                       {activeSpotlight.ipa}
@@ -1263,6 +1476,15 @@ export default function FullSystemVocabularyView({
 
                 <div className="text-2xl sm:text-3xl font-black text-amber-300 font-heading">
                   {activeSpotlight.meaning}
+                </div>
+                <div className="pt-1 flex justify-center">
+                  <CopyVocabButton
+                    item={activeSpotlight}
+                    mode="full"
+                    label="Sao Chép Từ, IPA & Ví Dụ"
+                    addToast={addToast}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-cyan-900/50 border border-cyan-500/40 text-cyan-200 text-xs font-black transition active:scale-95 cursor-pointer"
+                  />
                 </div>
               </div>
 
@@ -1295,6 +1517,9 @@ export default function FullSystemVocabularyView({
                         </div>
                       )}
                     </div>
+
+                    {/* Funny Witty Example */}
+                    <FunnyExampleCard item={activeSpotlight} info={detail} addToast={addToast} />
 
                     {/* Memory Tip Box */}
                     <div className="p-3 sm:p-3.5 rounded-2xl bg-purple-950/60 border border-purple-500/40 text-xs text-purple-200 leading-relaxed space-y-1">

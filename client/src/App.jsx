@@ -1,15 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Header } from './components/Header.jsx';
-import { KidsEnglishDashboard } from './components/KidsEnglishDashboard.jsx';
 import { BackgroundMusicPlayer } from './components/BackgroundMusicPlayer.jsx';
 import { Dynamic3DBackground } from './components/Dynamic3DBackground.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
 import { MobileBottomBar } from './components/MobileBottomBar.jsx';
 import { PageLocationBar, ROUTE_MAP } from './components/PageLocationBar.jsx';
 import AuthGateScreen from './components/AuthGateScreen.jsx';
-import LandingIntroHero from './components/LandingIntroHero.jsx';
-import AdminSuperCrudStudioModal from './components/AdminSuperCrudStudioModal.jsx';
-import AdminDashboardView from './components/AdminDashboardView.jsx';
 import { errorReporter } from './services/errorReporter.js';
 import SmartErrorAlertBanner from './components/SmartErrorAlertBanner.jsx';
 import { scrollToTop } from './utils/scrollHelper.js';
@@ -18,6 +14,14 @@ import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx
 import ParentalUnlockModal from './components/ParentalUnlockModal.jsx';
 import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
 import KioskExitOverlay from './components/KioskExitOverlay.jsx';
+import { AppShellSkeleton } from './components/LoadingSkeleton.jsx';
+
+const KidsEnglishDashboard = lazy(() =>
+  import('./components/KidsEnglishDashboard.jsx').then((m) => ({ default: m.KidsEnglishDashboard }))
+);
+const LandingIntroHero = lazy(() => import('./components/LandingIntroHero.jsx'));
+const AdminSuperCrudStudioModal = lazy(() => import('./components/AdminSuperCrudStudioModal.jsx'));
+const AdminDashboardView = lazy(() => import('./components/AdminDashboardView.jsx'));
 
 const getTabFromHash = () => {
   try {
@@ -112,9 +116,9 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
       localStorage.setItem('kids_active_actor', actorId);
       if (userObj) localStorage.setItem('v5_user_info', JSON.stringify(userObj));
     } catch (e) {}
-    setActiveTab('flashcards');
+    setActiveTab('home');
     try {
-      window.location.hash = '#/tu-vung-toan-he-thong';
+      window.location.hash = '#/trung-tam-hoc-tap';
     } catch (e) {}
   };
 
@@ -237,7 +241,7 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
         <LandingIntroHero
           onEnterApp={() => {
             if (isAuthenticated) {
-              handleSafeSetActiveTab('flashcards');
+              handleSafeSetActiveTab('home');
             } else {
               handleSafeSetActiveTab('auth');
             }
@@ -353,7 +357,7 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
       {/* Auto-Responsive Main Application Container */}
       <div className="w-full mx-auto px-2 sm:px-4 md:px-6 lg:px-8 xl:px-10 flex flex-col items-center">
         {/* Sticky Minimal Navigation Header */}
-        <div className="sticky top-0 z-30 w-full pt-2 pb-1 backdrop-blur-2xl bg-[#070a12]/80 shadow-lg transition-all duration-300">
+        <div className="sticky top-0 z-30 w-full pt-2 pb-1 bg-[#060913]/95 border-b border-white/[0.06] shadow-md">
           <Header
             currentActor={currentActor}
             onSwitchActor={handleSafeSwitchActor}
@@ -366,6 +370,7 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
             onOpenUserProfile={() => setUserProfileTrigger((prev) => prev + 1)}
             onOpenCMS={() => setCmsTrigger((prev) => prev + 1)}
             onOpenHomework={() => setHomeworkTrigger((prev) => prev + 1)}
+            addToast={addToast}
           />
         </div>
 
@@ -432,12 +437,14 @@ export default function App() {
 
   return (
     <ChildLockProvider onToast={addToast}>
-      <MainAppContent
-        toasts={toasts}
-        addToast={addToast}
-        activeSystemError={activeSystemError}
-        setActiveSystemError={setActiveSystemError}
-      />
+      <Suspense fallback={<AppShellSkeleton />}>
+        <MainAppContent
+          toasts={toasts}
+          addToast={addToast}
+          activeSystemError={activeSystemError}
+          setActiveSystemError={setActiveSystemError}
+        />
+      </Suspense>
     </ChildLockProvider>
   );
 }

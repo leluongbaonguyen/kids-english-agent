@@ -47,6 +47,8 @@ const allowedOrigins = rawOrigins
   .filter(Boolean);
 
 const defaultOrigins = [
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
   'http://localhost:5173',
   'http://localhost:3000',
   'http://127.0.0.1:5173',
@@ -1314,17 +1316,21 @@ const server = startServer(PORT);
 function shutdown(signal) {
   console.log(`\n⚠️ Received ${signal}. Shutting down gracefully...`);
   if (server && server.close) {
+    server.closeIdleConnections?.();
     server.close(() => {
       console.log('🛑 HTTP server closed.');
       process.exit(0);
     });
+    setTimeout(() => {
+      server.closeAllConnections?.();
+    }, 300).unref();
   } else {
     process.exit(0);
   }
   setTimeout(() => {
-    console.error('❌ Forced shutdown after 10s timeout');
+    console.error('❌ Forced shutdown after 3s timeout');
     process.exit(1);
-  }, 10000);
+  }, 3000).unref();
 }
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));

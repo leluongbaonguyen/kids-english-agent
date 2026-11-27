@@ -4,6 +4,7 @@ import { fetchSrsDueItems, fetchSrsStats, submitSrsEvidence, SRS_CONFIG } from '
 import SrsReviewCard from './SrsReviewCard';
 import SrsSessionSummary from './SrsSessionSummary';
 import VocabSmartIcon from './VocabSmartIcon';
+import CopyVocabButton from './CopyVocabButton.jsx';
 import { scrollToTop } from '../utils/scrollHelper.js';
 
 export default function ReviewCyclesPage({
@@ -131,10 +132,10 @@ export default function ReviewCyclesPage({
   const activeItem = sessionItems[currentIndex];
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-8 p-4 md:p-6 font-sans">
+    <div className="w-full max-w-7xl mx-auto space-y-6 px-2 sm:px-4 py-3 font-sans">
       
       {/* SECTION 1: HERO SRS HEADER */}
-      <div className="relative overflow-hidden rounded-3xl border-2 border-purple-500/50 bg-gradient-to-br from-purple-950 via-slate-900 to-slate-950 p-6 md:p-8 shadow-2xl space-y-4 backdrop-blur-2xl">
+      <div className="relative overflow-hidden rounded-3xl border border-purple-500/40 bg-gradient-to-br from-purple-950/90 via-slate-900 to-slate-950 p-5 sm:p-7 shadow-2xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-purple-500/30 pb-4">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 to-purple-600 text-white font-black text-2xl shadow-lg border border-pink-300">
@@ -360,6 +361,7 @@ export default function ReviewCyclesPage({
                       <div>
                         <div className="text-xs font-black text-white flex items-center gap-2">
                           <span>{item.word}</span>
+                          <CopyVocabButton item={item} addToast={addToast} iconClassName="h-3 w-3" />
                           <span className="text-[9px] font-mono-code text-cyan-300 bg-cyan-950 px-2 py-0.5 rounded-full border border-cyan-500/30">
                             {item.stageCode || 'D1'}
                           </span>

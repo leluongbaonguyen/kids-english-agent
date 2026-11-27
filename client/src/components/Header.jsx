@@ -1,8 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { LogOut, Sparkles, UserCheck, Volume2, Lock, Unlock, ShieldCheck } from 'lucide-react';
-import { ROUTE_MAP } from './PageLocationBar.jsx';
+import { createPortal } from 'react-dom';
+import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X } from 'lucide-react';
+import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
-import { getVoiceSettings, subscribeVoiceSettings } from '../services/nativeSpeechEngine.js';
+import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
+import {
+  getVoiceSettings,
+  subscribeVoiceSettings,
+  subscribeSpeechCountdown,
+  getCountdownState,
+  skipPreSpeechDelay,
+  stopSpeaking
+} from '../services/nativeSpeechEngine.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
@@ -12,72 +21,192 @@ export function Header({
   currentActor,
   onSwitchActor,
   onLogout,
+  onOpenLongman,
+  onOpenUserProfile,
   addToast
 }) {
   const isMinhAnh = currentActor === 'minh_anh';
-  const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['flashcards'];
+  const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
   const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState(false);
+  const [isQuickAudioOpen, setIsQuickAudioOpen] = useState(false);
   const [voiceSettings, setVoiceSettings] = useState(getVoiceSettings);
+  const [countdown, setCountdown] = useState(getCountdownState);
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
+  const isZhRoute = activeTab === 'chinese_dict';
+  const activeDelaySec = ((voiceSettings.startDelayMs ?? 2000) / 1000).toFixed(1);
+  const activeRateDisplay = isZhRoute && voiceSettings.syncGlobalSpeech === false
+    ? (voiceSettings.zhRate ?? 0.9)
+    : (voiceSettings.rate ?? 0.92);
+  const activeVolDisplay = Math.round(
+    (isZhRoute && voiceSettings.syncGlobalSpeech === false
+      ? (voiceSettings.zhVolume ?? voiceSettings.volume ?? 1.0)
+      : (voiceSettings.volume ?? 1.0)) * 100
+  );
 
   useEffect(() => {
     const unsub = subscribeVoiceSettings(setVoiceSettings);
-    return unsub;
+    const unsubCd = subscribeSpeechCountdown(setCountdown);
+    return () => {
+      unsub();
+      unsubCd();
+    };
   }, []);
+
+  const navigateSafe = (tabId, reason) => {
+    if (isChildLocked && tabId !== activeTab) {
+      requestUnlock(() => {
+        setActiveTab?.(tabId);
+        scrollToTop(true);
+      }, reason || `Bé muốn chuyển sang ${ROUTE_MAP[tabId]?.path || tabId}`);
+      return;
+    }
+    setActiveTab?.(tabId);
+    scrollToTop(true);
+  };
 
   return (
     <>
-      <header className="w-full rounded-2xl md:rounded-3xl p-2 sm:p-3 border border-white/15 bg-slate-950/80 backdrop-blur-xl shadow-2xl transition-all duration-300 mb-2 sm:mb-4 select-none">
-        <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-          
-          {/* Brand Logo & Active Location Indicator */}
-          <div 
-            onClick={() => {
-              if (isChildLocked) {
-                requestUnlock(() => {
-                  setActiveTab?.('intro');
-                  scrollToTop(true);
-                }, 'Bé bấm vào logo để chuyển trang');
-                return;
-              }
-              setActiveTab?.('intro');
-              scrollToTop(true);
-            }} 
-            className="flex items-center gap-2 sm:gap-3 cursor-pointer group min-w-0"
-            title="Xem Trang Giới Thiệu V6.1"
+      <header className="w-full max-w-7xl mx-auto rounded-2xl px-2.5 sm:px-4 py-2 border border-white/[0.09] bg-[#080d1a]/95 shadow-lg mb-2 select-none">
+        <div className="flex items-center justify-between gap-2">
+          {/* Left: Clean Brand Emblem -> navigates to Learning Hub ('home') */}
+          <button
+            type="button"
+            onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
+            className="flex items-center gap-2.5 cursor-pointer group min-w-0 text-left shrink-0"
+            title="Về Trung Tâm Học Tập V7.0"
           >
-            <div className="relative flex h-8 w-8 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-tr from-pink-500 via-purple-600 to-indigo-600 text-lg sm:text-2xl border border-white/40 group-hover:scale-105 transition-all duration-200 shadow-md">
+            <div className="relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-pink-500 text-lg sm:text-xl border border-white/25 group-hover:scale-105 transition-transform shadow-md">
               <span className="vocab-emoji">🦄</span>
-              <Sparkles className="absolute -top-1 -right-1 h-3.5 w-3.5 sm:h-4 sm:w-4 text-yellow-300 animate-spin" />
             </div>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1 sm:gap-1.5">
-                <h1 className="text-xs sm:text-base font-black tracking-tight text-white font-heading whitespace-nowrap">
-                  KIDS ENGLISH
-                </h1>
-                <span className="px-1 py-0.2 rounded-full bg-pink-500/20 text-pink-300 border border-pink-400/40 text-[8px] sm:text-[9px] font-black uppercase shrink-0">
-                  V6.1
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs sm:text-sm font-black tracking-tight text-white font-heading whitespace-nowrap">
+                  KIDS ACADEMY
                 </span>
-                {isChildLocked && (
-                  <span className="hidden sm:flex px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 border border-amber-300 text-[8px] sm:text-[9px] font-black uppercase tracking-wider shrink-0 items-center gap-0.5 animate-pulse shadow-sm">
-                    <Lock className="h-2.5 w-2.5" /> KHÓA
-                  </span>
-                )}
+                <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[9px] font-black uppercase">
+                  V7.0
+                </span>
               </div>
-              <div className="flex items-center gap-1 text-[9px] sm:text-xs text-slate-300 font-medium truncate max-w-[100px] xs:max-w-[140px] sm:max-w-none">
-                <span className="flex items-center gap-1 text-pink-300 font-bold truncate">
-                  {currentRoute.icon} {currentRoute.title}
-                </span>
+              <div className="text-[10px] text-slate-400 font-semibold truncate max-w-[130px] sm:max-w-[180px] xl:hidden">
+                {currentRoute.icon} {currentRoute.path}
               </div>
             </div>
-          </div>
+          </button>
 
-          {/* Action Controls */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            
-            {/* Quick Button: Parental Kid-Lock */}
+          {/* Center: Unified Desktop Navigation Rail (No Duplicate/Bouncing Bar!) */}
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden xl:flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-white/[0.07]"
+          >
+            {PRIMARY_NAV_ITEMS.map((item) => {
+              const isActive =
+                activeTab === item.id ||
+                (item.id === 'memory_game' && (activeTab === 'games' || activeTab === 'quiz'));
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateSafe(item.id)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-gradient-to-r from-cyan-500/25 via-indigo-500/25 to-pink-500/25 text-white border border-cyan-400/40 shadow-sm'
+                      : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
+                  }`}
+                >
+                  <span className="text-xs">{item.icon}</span>
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right: Streamlined Utilities */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Quick Longman Lookup */}
+            {onOpenLongman && (
+              <button
+                type="button"
+                onClick={onOpenLongman}
+                className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-cyan-300 hover:text-white hover:border-cyan-400/40 transition items-center gap-1 cursor-pointer"
+                title="Tra nhanh Từ điển Anh–Anh–Việt Longman"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden 2xl:inline">Tra Anh</span>
+              </button>
+            )}
+
+            {/* Native Voice Speed & Volume Quick Sliders + Studio Trigger */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsQuickAudioOpen((prev) => !prev)}
+                className={`px-2 py-1.5 rounded-xl text-[11px] font-bold border transition flex items-center gap-1 cursor-pointer ${
+                  isQuickAudioOpen
+                    ? 'bg-indigo-600/35 border-indigo-400 text-white'
+                    : 'bg-slate-900 border-indigo-400/35 text-indigo-200 hover:text-white hover:border-indigo-400'
+                }`}
+                title="Mở nhanh thanh trượt Tốc Độ & Âm Lượng toàn hệ thống"
+              >
+                {activeVolDisplay === 0 ? (
+                  <VolumeX className="h-3.5 w-3.5 text-rose-400" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5 text-cyan-300" />
+                )}
+                <span className="hidden sm:inline font-mono-code">
+                  {activeRateDisplay.toFixed(2)}x • {activeVolDisplay}% • {activeDelaySec}s
+                </span>
+                <span className="sm:hidden font-mono-code text-[10px]">
+                  {activeRateDisplay.toFixed(1)}x
+                </span>
+              </button>
+
+              {isQuickAudioOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setIsQuickAudioOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 z-50 rounded-3xl bg-slate-950/98 border border-indigo-400/50 shadow-2xl p-3.5 space-y-2.5 animate-fadeIn">
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+                      <span className="text-xs font-black text-white">
+                        🎛️ Tốc Độ &amp; Âm Lượng Toàn Hệ Thống
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsQuickAudioOpen(false);
+                          setIsVoiceStudioOpen(true);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/40 border border-indigo-400/40 text-[10px] font-black text-indigo-200 cursor-pointer"
+                      >
+                        Studio Đầy Đủ →
+                      </button>
+                    </div>
+                    <GlobalSpeechControlBar
+                      langMode={isZhRoute ? 'zh' : 'en'}
+                      variant="compact"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* User Profile */}
+            {onOpenUserProfile && (
+              <button
+                type="button"
+                onClick={onOpenUserProfile}
+                className="hidden lg:inline-flex p-1.5 rounded-xl bg-slate-900 border border-white/10 text-amber-300 hover:text-white hover:border-amber-400/40 transition cursor-pointer"
+                title="Hồ sơ học tập & Sao thành tích"
+              >
+                <Award className="h-3.5 w-3.5" />
+              </button>
+            )}
+
+            {/* Kid Lock */}
             <button
+              type="button"
               onClick={() => {
                 if (isChildLocked) {
                   requestUnlock(null, 'Phụ huynh bấm mở khóa trên thanh tiêu đề');
@@ -85,94 +214,43 @@ export function Header({
                   activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
                 }
               }}
-              className={`px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-xl text-[10px] sm:text-[11px] font-black transition flex items-center gap-1 cursor-pointer shadow-sm active:scale-95 ${
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border ${
                 isChildLocked
-                  ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.6)] animate-pulse'
-                  : 'bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 border border-amber-500/40 text-amber-300 hover:text-white hover:border-amber-400'
+                  ? 'bg-amber-400 text-slate-950 border-amber-200'
+                  : 'bg-slate-900 border-white/10 text-amber-300 hover:text-white hover:border-amber-400/40'
               }`}
-              title={isChildLocked ? 'Đang bật khóa trẻ em - Bấm để Phụ huynh mở khóa' : 'Bật khóa trẻ em - Ngăn bé bấm lung tung hoặc thoát ra'}
+              title={isChildLocked ? 'Đang bật Khóa Trẻ Em' : 'Bật Khóa Trẻ Em an toàn'}
             >
-              {isChildLocked ? (
-                <>
-                  <Lock className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-slate-950" />
-                  <span className="hidden sm:inline">ĐÃ KHÓA TRẺ EM</span>
-                  <span className="sm:hidden text-[10px]">Đã Khóa</span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-400" />
-                  <span className="hidden sm:inline">Khóa Trẻ Em</span>
-                  <span className="sm:hidden text-[10px]">Khóa Bé</span>
-                </>
-              )}
+              {isChildLocked ? <Lock className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+              <span className="hidden md:inline">{isChildLocked ? 'Đã Khóa' : 'Khóa Bé'}</span>
             </button>
 
-            {/* Quick Button: Native Voice & Speed Studio */}
+            {/* Showcase Intro Link */}
             <button
-              onClick={() => setIsVoiceStudioOpen(true)}
-              className="px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-xl text-[10px] sm:text-[11px] font-black bg-gradient-to-r from-indigo-900/80 via-purple-900/80 to-slate-900 border border-indigo-400/50 text-indigo-200 hover:text-white hover:border-pink-400 transition flex items-center gap-1 cursor-pointer shadow-sm active:scale-95 group"
-              title="Cài đặt tốc độ đọc & giọng chuẩn bản ngữ 100% toàn hệ thống"
-            >
-              <Volume2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-pink-400 group-hover:scale-110 transition-transform animate-pulse" />
-              <span className="hidden sm:inline">Giọng Bản Ngữ ({voiceSettings.rate.toFixed(2)}x • {voiceSettings.accent})</span>
-              <span className="sm:hidden font-mono-code text-[10px]">{voiceSettings.rate.toFixed(1)}x</span>
-            </button>
-
-            {/* Quick Nav to Memory Card Flip Game (Hidden on mobile because it's prominent in the bottom bar!) */}
-            <button
-              onClick={() => {
-                if (isChildLocked && activeTab !== 'memory_game') {
-                  requestUnlock(() => {
-                    setActiveTab?.('memory_game');
-                    scrollToTop(true);
-                  }, 'Bé muốn chuyển sang Game Lật Thẻ');
-                  return;
-                }
-                setActiveTab?.('memory_game');
-                scrollToTop(true);
-              }}
-              className={`hidden sm:inline-flex px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl text-[10px] sm:text-[11px] font-black transition items-center gap-1 cursor-pointer shadow-sm border active:scale-95 ${
-                activeTab === 'memory_game'
-                  ? 'bg-gradient-to-r from-pink-600 to-amber-500 text-white border-yellow-300 scale-105 shadow-[0_0_15px_rgba(236,72,153,0.6)]'
-                  : 'bg-gradient-to-r from-purple-900/60 to-pink-900/60 border-purple-400/40 text-pink-200 hover:text-white hover:bg-pink-600/30'
+              type="button"
+              onClick={() => navigateSafe('intro', 'Bé muốn xem trang Giới Thiệu')}
+              className={`hidden md:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer ${
+                activeTab === 'intro'
+                  ? 'bg-pink-500/20 text-pink-200 border-pink-400/40'
+                  : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white hover:border-pink-400/40'
               }`}
-              title="Chơi Siêu Game Lật Thẻ Trí Nhớ 1,402 Từ Vựng"
+              title="Trang Giới Thiệu Hệ Thống V7.0"
             >
-              <span className="text-xs sm:text-sm vocab-emoji">🃏</span>
-              <span>Game Lật Thẻ</span>
+              <Sparkles className="h-3.5 w-3.5 text-pink-300" />
+              <span className="hidden lg:inline">Giới Thiệu</span>
             </button>
 
-            {/* Quick Nav to Intro Landing Page (Desktop only, mobile has bottom bar) */}
-            <button
-              onClick={() => {
-                if (isChildLocked && activeTab !== 'intro') {
-                  requestUnlock(() => {
-                    setActiveTab?.('intro');
-                    scrollToTop(true);
-                  }, 'Bé muốn chuyển sang Giới Thiệu');
-                  return;
-                }
-                setActiveTab?.('intro');
-                scrollToTop(true);
-              }}
-              className="hidden md:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-gradient-to-r from-pink-500/20 via-purple-500/20 to-indigo-500/20 border border-pink-400/40 text-pink-200 hover:text-white hover:bg-pink-600/30 transition items-center gap-1 cursor-pointer shadow-sm active:scale-95"
-              title="Xem Trang Giới Thiệu Toàn Hệ Thống"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
-              <span>Giới Thiệu V6.1</span>
-            </button>
-            
-            {/* Admin Switcher */}
             {!isMinhAnh && (
               <button
+                type="button"
                 onClick={() => {
                   if (isChildLocked) {
-                    requestUnlock(() => onSwitchActor?.('minh_anh'), 'Xác thực để đổi chế độ người dùng');
+                    requestUnlock(() => onSwitchActor?.('minh_anh'), 'Xác thực để đổi chế độ');
                     return;
                   }
                   onSwitchActor?.('minh_anh');
                 }}
-                className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-900 border border-purple-500/40 text-purple-300 hover:text-white hover:bg-purple-950 transition items-center gap-1 cursor-pointer"
+                className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-purple-500/40 text-purple-300 hover:text-white transition items-center gap-1 cursor-pointer"
                 title="Chế độ Học sinh"
               >
                 <UserCheck className="h-3.5 w-3.5 text-pink-400" />
@@ -180,8 +258,9 @@ export function Header({
               </button>
             )}
 
-            {/* Secure Logout Button */}
+            {/* Logout */}
             <button
+              type="button"
               onClick={() => {
                 if (isChildLocked) {
                   requestUnlock(onLogout, 'Xác thực phụ huynh để đăng xuất');
@@ -189,23 +268,74 @@ export function Header({
                 }
                 onLogout();
               }}
-              className="p-1 sm:px-2.5 sm:py-1.5 rounded-xl text-[11px] font-bold bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-rose-300 transition cursor-pointer flex items-center gap-1 active:scale-95"
+              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-slate-400 hover:text-rose-300 transition cursor-pointer flex items-center gap-1"
               title="Đăng xuất"
             >
-              <LogOut className="h-3.5 w-3.5 text-slate-400" />
-              <span className="hidden md:inline">Thoát</span>
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">Thoát</span>
             </button>
           </div>
-
         </div>
       </header>
 
-      {/* Global Native Voice Studio Modal */}
       <NativeVoiceStudioModal
         isOpen={isVoiceStudioOpen}
         onClose={() => setIsVoiceStudioOpen(false)}
         addToast={addToast}
+        initialLangTab={isZhRoute ? 'zh' : 'en'}
       />
+
+      {/* GLOBAL FLOATING 2-SECOND PRE-SPEECH COUNTDOWN INDICATOR */}
+      {countdown.remainingMs > 0 &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed bottom-4 right-4 z-[99990] max-w-xs w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Timer className="h-4 w-4 text-amber-300 shrink-0" />
+                <span className="text-xs font-black text-white truncate">
+                  Chuẩn bị đọc: <span className="text-amber-300">"{countdown.word}"</span>
+                </span>
+              </div>
+              <span className="px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-mono-code text-xs font-black shrink-0">
+                {(countdown.remainingMs / 1000).toFixed(1)}s
+              </span>
+            </div>
+
+            <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-amber-400 to-cyan-400 transition-[width] duration-75"
+                style={{
+                  width: `${
+                    countdown.totalMs > 0
+                      ? Math.max(0, Math.min(100, (countdown.remainingMs / countdown.totalMs) * 100))
+                      : 0
+                  }%`
+                }}
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={skipPreSpeechDelay}
+                className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 text-[11px] font-black cursor-pointer flex items-center gap-1"
+              >
+                <Zap className="h-3 w-3" />
+                <span>Đọc Ngay</span>
+              </button>
+              <button
+                type="button"
+                onClick={stopSpeaking}
+                className="px-2.5 py-1 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-400/40 text-[11px] font-black cursor-pointer flex items-center gap-1"
+              >
+                <X className="h-3 w-3" />
+                <span>Hủy</span>
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }

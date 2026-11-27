@@ -159,58 +159,51 @@ export default function LandingIntroHero({
   return (
     <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] text-white font-sans overflow-x-hidden selection:bg-pink-500 selection:text-white">
       
-      {/* FULLSCREEN VIDEO BACKGROUND WITH BACKUP GRADIENT */}
+      {/* LIGHTWEIGHT AMBIENT GRADIENT BACKGROUND (NO HEAVY GPU BLUR LAYERS) */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="absolute inset-0 w-full h-full object-cover opacity-45 mix-blend-screen scale-105 filter saturate-150"
-          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260314_131748_f2ca2a28-fed7-44c8-b9a9-bd9acdd5ec31.mp4"
+        <div
+          className="absolute inset-0 opacity-85"
+          style={{
+            backgroundImage:
+              'radial-gradient(at 15% 10%, rgba(6, 182, 212, 0.16) 0px, transparent 52%), radial-gradient(at 85% 20%, rgba(236, 72, 153, 0.15) 0px, transparent 48%), radial-gradient(at 50% 90%, rgba(99, 102, 241, 0.14) 0px, transparent 55%)'
+          }}
         />
-        {/* Ambient Gradient Glow Lights */}
-        <div className="absolute -top-40 -left-40 w-[600px] h-[600px] bg-pink-600/20 rounded-full blur-[120px]" />
-        <div className="absolute top-1/3 -right-40 w-[600px] h-[600px] bg-purple-600/20 rounded-full blur-[130px]" />
-        <div className="absolute -bottom-40 left-1/4 w-[700px] h-[700px] bg-cyan-600/15 rounded-full blur-[140px]" />
-        <div className="absolute inset-0 bg-radial-vignette opacity-70" />
       </div>
 
       {/* TOP NAVIGATION BAR */}
-      <header className="sticky top-0 z-50 w-full backdrop-blur-2xl bg-[#070a14]/85 border-b border-white/10 shadow-xl transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-50 w-full bg-[#060913]/95 border-b border-white/[0.08] shadow-xl">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           
           {/* Brand Logo */}
           <div 
-            onClick={() => handleNav('flashcards')}
+            onClick={() => handleNav('home')}
             className="flex items-center gap-3 cursor-pointer select-none group"
           >
-            <div className="relative flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 via-purple-600 to-indigo-600 text-xl sm:text-2xl shadow-[0_0_25px_rgba(236,72,153,0.6)] border-2 border-white/40 group-hover:scale-105 group-hover:rotate-3 transition duration-300">
+            <div className="relative flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-pink-500 text-xl sm:text-2xl shadow-lg border border-white/30 group-hover:scale-105 transition duration-200">
               <span>🦄</span>
-              <Sparkles className="absolute -top-1 -right-1 h-4 w-4 text-yellow-300 animate-spin" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-base sm:text-xl font-black tracking-tight text-white font-heading bg-gradient-to-r from-white via-pink-100 to-pink-300 bg-clip-text text-transparent">
-                  KIDS ENGLISH AGENT
+                <span className="text-base sm:text-xl font-black tracking-tight text-white font-heading bg-gradient-to-r from-white via-cyan-100 to-pink-200 bg-clip-text text-transparent">
+                  KIDS ACADEMY PRO
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-pink-500/20 border border-pink-400/40 text-pink-300 text-[10px] font-black uppercase tracking-wider">
-                  V6.1
+                <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[10px] font-black uppercase tracking-wider">
+                  V7.0 Song Ngữ
                 </span>
               </div>
-              <p className="text-[10px] sm:text-xs text-pink-200/80 font-bold hidden sm:block">
-                Bách Khoa Toàn Thư Tiếng Anh Trẻ Em & Tiểu Học Chuẩn Quốc Tế
+              <p className="text-[10px] sm:text-xs text-slate-300 font-semibold hidden sm:block">
+                Học Viện Song Ngữ Anh 3D & Tiếng Trung HSK 1–6 Toàn Diện
               </p>
             </div>
           </div>
 
           {/* Nav Quick Links */}
           <nav className="hidden lg:flex items-center gap-6 text-xs font-bold text-slate-300">
-            <a href="#stats" className="hover:text-pink-300 transition">Thống Kê Khủng</a>
-            <a href="#curriculum" className="hover:text-pink-300 transition">10 Cấp Độ (1,402 Từ)</a>
-            <a href="#galleries" className="hover:text-pink-300 transition">3 Triển Lãm SVG</a>
-            <a href="#features" className="hover:text-pink-300 transition">Tính Năng Đột Phá</a>
-            <a href="#exports" className="hover:text-pink-300 transition">Tài Liệu Xuất Bản</a>
+            <a href="#stats" className="hover:text-cyan-300 transition">Quy Mô 3,736+ Từ</a>
+            <a href="#curriculum" className="hover:text-cyan-300 transition">10 Cấp Độ Anh Ngữ</a>
+            <a href="#galleries" className="hover:text-cyan-300 transition">3 Triển Lãm SVG</a>
+            <a href="#features" className="hover:text-cyan-300 transition">Công Nghệ AI & HSK</a>
+            <a href="#exports" className="hover:text-cyan-300 transition">Xuất Tài Liệu</a>
           </nav>
 
           {/* Action Header Buttons */}
@@ -218,14 +211,14 @@ export default function LandingIntroHero({
             {!isAuthenticated ? (
               <button
                 onClick={() => onOpenAuth ? onOpenAuth() : handleNav('auth')}
-                className="px-3.5 py-2 rounded-xl text-xs font-black bg-slate-900/90 hover:bg-slate-800 text-pink-300 border border-pink-500/40 hover:border-pink-400 transition cursor-pointer flex items-center gap-1.5 shadow-md"
+                className="px-3.5 py-2 rounded-xl text-xs font-black bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-500/35 hover:border-cyan-400 transition cursor-pointer flex items-center gap-1.5 shadow-md"
                 title="Đăng nhập tài khoản"
               >
                 <span>🔑</span>
                 <span>Đăng Nhập</span>
               </button>
             ) : (
-              <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500/10 border border-pink-400/30 text-pink-200 text-xs font-bold">
+              <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">
                 <span>👧</span>
                 <span>Bé Minh Anh</span>
               </div>
@@ -233,7 +226,7 @@ export default function LandingIntroHero({
 
             <button
               onClick={handleCopyShare}
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 transition cursor-pointer"
               title="Chia sẻ đường dẫn"
             >
               {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <ExternalLink className="w-3.5 h-3.5" />}
@@ -245,12 +238,12 @@ export default function LandingIntroHero({
                 if (!isAuthenticated && onQuickLogin) {
                   onQuickLogin('minh_anh');
                 } else {
-                  handleNav('flashcards');
+                  handleNav('home');
                 }
               }}
-              className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black text-slate-950 bg-gradient-to-r from-amber-300 via-pink-400 to-purple-400 hover:scale-105 active:scale-95 transition-all shadow-[0_0_25px_rgba(244,114,182,0.6)] border border-white/50 cursor-pointer flex items-center gap-2 group"
+              className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 hover:scale-105 active:scale-95 transition-all shadow-lg border border-white/50 cursor-pointer flex items-center gap-2 group"
             >
-              <span>Vào Học Ngay 🚀</span>
+              <span>Vào Trung Tâm 🚀</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>
           </div>
@@ -259,83 +252,83 @@ export default function LandingIntroHero({
       </header>
 
       {/* HERO SECTION */}
-      <section className="relative z-10 pt-10 sm:pt-16 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto flex flex-col items-center text-center">
+      <section className="relative z-10 pt-10 sm:pt-14 pb-14 sm:pb-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto flex flex-col items-center text-center">
         
         {/* Child Dedicated VIP Badge */}
-        <div className="inline-flex items-center gap-2.5 px-4 sm:px-5 py-2 rounded-full bg-pink-500/20 border border-pink-400/50 text-pink-200 text-xs sm:text-sm font-black mb-6 backdrop-blur-xl shadow-lg animate-bounce">
+        <div className="inline-flex items-center gap-2.5 px-4 sm:px-5 py-2 rounded-full bg-white/[0.06] border border-cyan-400/35 text-cyan-200 text-xs sm:text-sm font-black mb-6 shadow-lg">
           <Heart className="w-4 h-4 text-pink-400 fill-pink-400" />
-          <span>Dành Riêng Cho Bé Nguyễn Ngọc Minh Anh & Thiếu Nhi Toàn Quốc</span>
+          <span>Dành Riêng Cho Bé Nguyễn Ngọc Minh Anh & Học Viên Song Ngữ</span>
           <Sparkles className="w-4 h-4 text-amber-300" />
         </div>
 
         {/* Main Title */}
-        <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight leading-[1.15] text-white font-heading max-w-5xl">
-          HỆ THỐNG BÁCH KHOA TOÀN THƯ
-          <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-pink-300 via-amber-200 to-cyan-300 drop-shadow-[0_0_35px_rgba(244,114,182,0.7)]">
-            TIẾNG ANH THẾ HỆ MỚI V6.1
+        <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight leading-[1.14] text-white font-heading max-w-5xl">
+          HỌC VIỆN SONG NGỮ 3D
+          <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-200">
+            ANH NGỮ & TIẾNG TRUNG V7.0
           </span>
         </h1>
 
         {/* Subtitle */}
-        <p className="max-w-3xl mt-5 sm:mt-7 text-sm sm:text-base md:text-lg text-slate-200/90 leading-relaxed font-medium">
-          Đột phá toàn diện với <span className="text-pink-300 font-black">1,402 từ vựng chuẩn quốc tế</span>, <span className="text-amber-300 font-black">100% Vector SVG bespoke vẽ riêng</span>, Trợ lý AI chấm phát âm chuẩn Anh - Mỹ, Thuật toán ghi nhớ vĩnh cửu <span className="text-cyan-300 font-black">SRS SuperMemo SM-2</span>, 18 Poster Sách Giáo Khoa và Bộ 3 Triển lãm Bách khoa tương tác đỉnh cao! 🌟
+        <p className="max-w-3xl mt-5 sm:mt-6 text-sm sm:text-base md:text-lg text-slate-300 leading-relaxed font-medium">
+          Tích hợp <span className="text-cyan-300 font-black">1,500 từ Tiếng Anh 3D</span>, <span className="text-rose-300 font-black">2,310 từ Tiếng Trung HSK 3.0 &amp; Du học TQ</span>, <span className="text-indigo-300 font-black">100 bài Giáo Trình 3.0 (500 bài tập)</span>, <span className="text-emerald-300 font-black">Ôn thi 5 Kỹ Năng &amp; Cẩm nang CSC</span> &amp; Giọng Đọc Bản Ngữ Neural! 🌟
         </p>
 
         {/* Hero CTA Action Group */}
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 sm:mt-10">
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 sm:mt-9">
           <button
             onClick={() => {
               if (!isAuthenticated && onQuickLogin) {
                 onQuickLogin('minh_anh');
               } else {
-                handleNav('flashcards');
+                handleNav('home');
               }
             }}
-            className="px-7 sm:px-10 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-base font-black text-slate-950 bg-gradient-to-r from-amber-300 via-pink-400 to-purple-400 shadow-[0_0_35px_rgba(244,114,182,0.8)] border-2 border-white hover:scale-105 active:scale-95 transition-all flex items-center gap-3 cursor-pointer group"
+            className="px-7 sm:px-9 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-base font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 shadow-xl border border-white hover:scale-105 active:scale-95 transition-all flex items-center gap-2.5 cursor-pointer group"
           >
             <Play className="w-5 h-5 fill-slate-950 text-slate-950" />
-            <span>KHÁM PHÁ TOÀN BỘ 1,402 TỪ VỰNG</span>
-            <ArrowRight className="w-5 h-5 group-hover:translate-x-1.5 transition-transform" />
+            <span>MỞ TRUNG TÂM HỌC TẬP V7.0</span>
+            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
           </button>
 
           <button
-            onClick={() => handleNav('detailed_path')}
-            className="px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-base font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 shadow-xl hover:border-pink-400/60 transition-all flex items-center gap-2.5 cursor-pointer"
+            onClick={() => handleNav('flashcards')}
+            className="px-6 py-3.5 sm:py-4 rounded-2xl text-sm font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/40 shadow-lg transition-all flex items-center gap-2 cursor-pointer"
           >
-            <Compass className="w-5 h-5 text-pink-400" />
-            <span>Xem Lộ Trình 6 Cấp Độ</span>
+            <BookOpen className="w-4 h-4 text-cyan-400" />
+            <span>1,500 Từ Anh 3D</span>
           </button>
 
           <button
-            onClick={() => handleNav('poster')}
-            className="px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-base font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 shadow-xl hover:border-cyan-400/60 transition-all flex items-center gap-2.5 cursor-pointer"
+            onClick={() => handleNav('chinese_dict')}
+            className="px-6 py-3.5 sm:py-4 rounded-2xl text-sm font-black text-white bg-gradient-to-r from-rose-900/90 to-amber-950/90 hover:from-rose-800 hover:to-amber-800 border border-amber-400/50 shadow-lg transition-all flex items-center gap-2 cursor-pointer"
           >
-            <Palette className="w-5 h-5 text-cyan-400" />
-            <span>18 Poster Bài Học Khổ Lớn</span>
+            <span className="text-lg">🀄</span>
+            <span>2,310 Từ Trung • 3.0 &amp; Du Học TQ</span>
           </button>
 
           <button
             onClick={() => handleNav('memory_game')}
-            className="px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-base font-black text-white bg-gradient-to-r from-purple-900/90 via-pink-900/90 to-amber-950/90 hover:from-purple-800 hover:to-pink-800 border-2 border-pink-400/80 shadow-[0_0_25px_rgba(236,72,153,0.5)] hover:scale-105 active:scale-95 transition-all flex items-center gap-2.5 cursor-pointer"
+            className="px-6 py-3.5 sm:py-4 rounded-2xl text-sm font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-pink-400/50 shadow-lg transition-all flex items-center gap-2 cursor-pointer"
           >
-            <span className="text-xl">🃏</span>
-            <span>Chơi Siêu Game Lật Thẻ (1,402 Từ)</span>
+            <span className="text-lg">🃏</span>
+            <span>Game Lật Thẻ 3D</span>
           </button>
         </div>
 
         {/* Feature Highlights Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 mt-10 text-xs font-bold text-slate-300">
-          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-slate-800 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> 100% Phát Âm Bản Ngữ Chuẩn
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mt-9 text-xs font-bold text-slate-300">
+          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> 3,736+ Từ Vựng Song Ngữ Anh – Trung
           </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-slate-800 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Phiên Âm Tiếng Việt Trực Quan
+          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> 532 Icon 3D Pixar & Phiên Âm Việt
           </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-slate-800 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Ví Dụ Song Ngữ Chuẩn Ngữ Cảnh
+          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> 100 Bài HSK 3.0 (Bậc 1–9) &amp; 100 Đề Thi
           </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-slate-800 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Hoạt Động Offline & Đồng Bộ Realtime
+          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Nhắc Ôn Tập SRS SuperMemo SM-2
           </span>
         </div>
 
@@ -346,61 +339,61 @@ export default function LandingIntroHero({
         <div className="text-center space-y-2 mb-10">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-400/40 text-amber-300 text-xs font-black uppercase">
             <Trophy className="w-3.5 h-3.5" />
-            <span>QUY MÔ & TẦM VÓC HỆ THỐNG</span>
+            <span>QUY MÔ HỆ THỐNG SONG NGỮ V7.0</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white">
-            Các Con Số Kỷ Lục Đầy Tự Hào
+            Các Con Số Thực Tế Toàn Hệ Thống
           </h2>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-pink-500/50 backdrop-blur-xl transition text-center space-y-1 group">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-rose-400 group-hover:scale-110 transition-transform">
-              1,402
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-cyan-500/50 transition text-center space-y-1">
+            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">
+              1,500
             </div>
-            <div className="text-xs font-bold text-white">Từ Vựng Độc Bản</div>
-            <div className="text-[11px] text-slate-400 font-medium">L1-L6 & 4 Bách Khoa</div>
+            <div className="text-xs font-bold text-white">Từ Vựng Tiếng Anh</div>
+            <div className="text-[11px] text-slate-400 font-medium">L1–L6 & 4 Bách Khoa</div>
           </div>
 
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-purple-500/50 backdrop-blur-xl transition text-center space-y-1 group">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-indigo-400 group-hover:scale-110 transition-transform">
-              140
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-rose-500/50 transition text-center space-y-1">
+            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-amber-400">
+              2,310
             </div>
-            <div className="text-xs font-bold text-white">Chủ Đề Toàn Diện</div>
-            <div className="text-[11px] text-slate-400 font-medium">Bao phủ mọi lĩnh vực</div>
+            <div className="text-xs font-bold text-white">Từ Trung HSK 3.0</div>
+            <div className="text-[11px] text-slate-400 font-medium">Bậc 1–9 &amp; Du học CSC</div>
           </div>
 
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-emerald-500/50 backdrop-blur-xl transition text-center space-y-1 group">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400 group-hover:scale-110 transition-transform">
-              300+
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 transition text-center space-y-1">
+            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-400">
+              100 Bài
             </div>
-            <div className="text-xs font-bold text-white">Vector SVG Độc Quyền</div>
-            <div className="text-[11px] text-slate-400 font-medium">Vẽ tay 100% chuẩn xác</div>
+            <div className="text-xs font-bold text-white">Giáo Trình HSK 3.0</div>
+            <div className="text-[11px] text-slate-400 font-medium">500 bài tập &amp; 100 đề thi</div>
           </div>
 
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-amber-500/50 backdrop-blur-xl transition text-center space-y-1 group">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-400 group-hover:scale-110 transition-transform">
-              18
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/50 transition text-center space-y-1">
+            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">
+              532
             </div>
-            <div className="text-xs font-bold text-white">Poster Sách Giáo Khoa</div>
-            <div className="text-[11px] text-slate-400 font-medium">50 từ/poster trực quan</div>
+            <div className="text-xs font-bold text-white">Icon 3D Pixar</div>
+            <div className="text-[11px] text-slate-400 font-medium">Phủ cả Anh & Trung</div>
           </div>
 
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/50 backdrop-blur-xl transition text-center space-y-1 group">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400 group-hover:scale-110 transition-transform">
-              10
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-purple-500/50 transition text-center space-y-1">
+            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-indigo-400">
+              140+
             </div>
-            <div className="text-xs font-bold text-white">Cấp Độ & Chuyên Đề</div>
-            <div className="text-[11px] text-slate-400 font-medium">Lộ trình học bài bản</div>
+            <div className="text-xs font-bold text-white">Bài Học & 18 Poster</div>
+            <div className="text-[11px] text-slate-400 font-medium">Sách giáo khoa trực quan</div>
           </div>
 
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-rose-500/50 backdrop-blur-xl transition text-center space-y-1 group">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-pink-400 group-hover:scale-110 transition-transform">
-              14 Sheets
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-pink-500/50 transition text-center space-y-1">
+            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-rose-400">
+              SM-2
             </div>
-            <div className="text-xs font-bold text-white">Xuất Excel Chuẩn</div>
-            <div className="text-[11px] text-slate-400 font-medium">Kèm file Word bài tập A4</div>
+            <div className="text-xs font-bold text-white">Trí Nhớ SRS & AI</div>
+            <div className="text-[11px] text-slate-400 font-medium">Chấm phát âm bản ngữ</div>
           </div>
 
         </div>
@@ -583,7 +576,7 @@ export default function LandingIntroHero({
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           
-          <div className="p-6 rounded-3xl bg-slate-900/70 border border-slate-800 hover:border-pink-500/50 backdrop-blur-xl transition space-y-3">
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-pink-500/50 transition space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-pink-500/20 border border-pink-400/40 flex items-center justify-center text-pink-300 text-2xl">
               🎤
             </div>
@@ -593,7 +586,7 @@ export default function LandingIntroHero({
             </p>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-900/70 border border-slate-800 hover:border-purple-500/50 backdrop-blur-xl transition space-y-3">
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-purple-500/50 transition space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-purple-300 text-2xl">
               🧠
             </div>
@@ -603,7 +596,7 @@ export default function LandingIntroHero({
             </p>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/50 backdrop-blur-xl transition space-y-3">
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-cyan-500/50 transition space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300 text-2xl">
               🎮
             </div>
@@ -613,7 +606,7 @@ export default function LandingIntroHero({
             </p>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-900/70 border border-slate-800 hover:border-amber-500/50 backdrop-blur-xl transition space-y-3">
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 transition space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 text-2xl">
               🎨
             </div>
@@ -623,7 +616,7 @@ export default function LandingIntroHero({
             </p>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-900/70 border border-slate-800 hover:border-emerald-500/50 backdrop-blur-xl transition space-y-3">
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/50 transition space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 text-2xl">
               📊
             </div>
@@ -633,7 +626,7 @@ export default function LandingIntroHero({
             </p>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-900/70 border border-slate-800 hover:border-rose-500/50 backdrop-blur-xl transition space-y-3">
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-rose-500/50 transition space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300 text-2xl">
               💎
             </div>
@@ -658,7 +651,7 @@ export default function LandingIntroHero({
               Tải Toàn Bộ Cơ Sở Dữ Liệu & Sách Bài Tập In Ấn
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Hệ thống tự động biên soạn và đồng bộ hóa toàn bộ 1,402 từ vựng ra hai định dạng chuẩn mực cao cấp: file Excel 14 sheets phân loại chi tiết và file Word bài tập A4 in màu cho bé học tại bàn!
+              Hệ thống tự động biên soạn và đồng bộ hóa toàn bộ 1,500 từ vựng ra hai định dạng chuẩn mực cao cấp: file Excel 14 sheets phân loại chi tiết và file Word bài tập A4 in màu cho bé học tại bàn!
             </p>
           </div>
 
@@ -693,19 +686,25 @@ export default function LandingIntroHero({
         </div>
 
         <h2 className="text-3xl sm:text-5xl font-black text-white font-heading">
-          Sẵn Sàng Cho Hành Trình Chinh Phục Tiếng Anh?
+          Sẵn Sàng Cho Hành Trình Chinh Phục Song Ngữ?
         </h2>
 
         <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto font-medium">
-          Chỉ 15 phút mỗi ngày cùng Kids English Agent giúp bé tự tin giao tiếp, phản xạ tự nhiên và sở hữu vốn từ vựng phong phú vượt bậc!
+          Chỉ 15 phút mỗi ngày cùng Kids Academy Pro giúp bé tự tin phát âm Tiếng Anh 3D & thông thạo Tiếng Trung HSK 1–6 một cách tự nhiên!
         </p>
 
         <div className="pt-4">
           <button
-            onClick={() => handleNav('flashcards')}
-            className="px-10 sm:px-14 py-4 sm:py-5 rounded-full text-base sm:text-xl font-black text-slate-950 bg-gradient-to-r from-amber-300 via-pink-400 to-purple-400 hover:scale-105 active:scale-95 transition-all shadow-[0_0_40px_rgba(244,114,182,0.9)] border-2 border-white cursor-pointer inline-flex items-center gap-3 group"
+            onClick={() => {
+              if (!isAuthenticated && onQuickLogin) {
+                onQuickLogin('minh_anh');
+              } else {
+                handleNav('home');
+              }
+            }}
+            className="px-10 sm:px-14 py-4 sm:py-5 rounded-full text-base sm:text-xl font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 hover:scale-105 active:scale-95 transition-all shadow-2xl border-2 border-white cursor-pointer inline-flex items-center gap-3 group"
           >
-            <span>BẮT ĐẦU VÀO HỌC NGAY BÂY GIỜ 🚀</span>
+            <span>BẮT ĐẦU VÀO TRUNG TÂM HỌC TẬP 🚀</span>
             <ArrowRight className="w-6 h-6 group-hover:translate-x-2 transition-transform" />
           </button>
         </div>
@@ -714,12 +713,12 @@ export default function LandingIntroHero({
       {/* FOOTER */}
       <footer className="relative z-10 py-8 px-4 sm:px-6 lg:px-8 border-t border-slate-800 text-center text-xs text-slate-400 space-y-2">
         <div className="flex items-center justify-center gap-2 text-slate-300 font-bold">
-          <span>🦄 Kids English Agent V6.1 Enterprise</span>
+          <span>🦄 Kids Academy Pro V7.0 Bilingual Studio</span>
           <span>•</span>
-          <span>Designed & Architected with Love for Minh Anh</span>
+          <span>Designed &amp; Architected with Love for Minh Anh</span>
         </div>
         <p className="text-slate-500">
-          Công nghệ: React 18, Vite, TailwindCSS, Web Speech API, SuperMemo SM-2 SRS, 100% Vector SVG Icons.
+          Công nghệ: React 18, Vite, TailwindCSS, Web Speech API, SuperMemo SM-2 SRS, 532 Pixar 3D Icons &amp; 100 Đề HSK.
         </p>
       </footer>
 

@@ -5,6 +5,8 @@ import { COURSE_LEVELS, VOCAB_CATEGORIES } from '../constants/kidsVocabularyData
 import { DBSyncEngine } from '../services/dbSyncEngine';
 import { saveCustomVocabItem, saveCustomCourse } from '../services/localPersistentStore';
 import PaginationControl from './PaginationControl.jsx';
+import VocabSmartIcon from './VocabSmartIcon.jsx';
+import CopyVocabButton from './CopyVocabButton.jsx';
 
 export default function CMSContentAuthoringModal({
   isOpen,
@@ -553,8 +555,13 @@ export default function CMSContentAuthoringModal({
                       .slice((vocabPage - 1) * vocabPageSize, vocabPage * vocabPageSize)
                       .map((v, i) => (
                         <tr key={v.id || i} className="hover:bg-slate-900/60 transition">
-                          <td className="p-3 text-lg">{v.imageEmoji || v.image || '🌟'}</td>
-                          <td className="p-3 font-bold text-cyan-300">{v.word}</td>
+                          <td className="p-3"><VocabSmartIcon item={v} image={v.imageEmoji || v.image} className="w-8 h-8 text-lg" animate={false} /></td>
+                          <td className="p-3 font-bold text-cyan-300">
+                            <div className="flex items-center gap-1.5">
+                              <span>{v.word}</span>
+                              <CopyVocabButton item={v} addToast={addToast} iconClassName="h-3 w-3" />
+                            </div>
+                          </td>
                           <td className="p-3">{v.meaning}</td>
                           <td className="p-3 text-slate-400 font-mono-code">{v.phonetics || v.ipa}</td>
                           <td className="p-3 text-amber-300 font-bold">{v.level}</td>

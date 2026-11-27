@@ -30,13 +30,14 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
     if (!ctx) return;
 
     let animationFrameId;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    const SCALE = 0.5;
+    let width = (canvas.width = Math.max(320, Math.floor(window.innerWidth * SCALE)));
+    let height = (canvas.height = Math.max(240, Math.floor(window.innerHeight * SCALE)));
 
     const handleResize = () => {
       if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+      width = canvas.width = Math.max(320, Math.floor(window.innerWidth * SCALE));
+      height = canvas.height = Math.max(240, Math.floor(window.innerHeight * SCALE));
     };
 
     window.addEventListener('resize', handleResize);
@@ -49,7 +50,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
       if (scrollTimeout) clearTimeout(scrollTimeout);
       scrollTimeout = setTimeout(() => {
         isScrolling = false;
-      }, 200);
+      }, 220);
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
 
@@ -62,16 +63,16 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
         x: Math.random() * width - width / 2,
         y: Math.random() * height - height / 2,
         z: Math.random() * 1000 + 1,
-        radius: Math.random() * 2 + 0.8,
+        radius: Math.random() * 1.4 + 0.6,
         color: ['#f472b6', '#c084fc', '#818cf8', '#38bdf8', '#fef08a'][i % 5],
-        speedZ: (Math.random() * 1.5 + 0.5) * config.speed,
+        speedZ: (Math.random() * 1.4 + 0.4) * config.speed,
         angle: Math.random() * Math.PI * 2,
       });
     }
 
     let waveAngle = 0;
     let lastFrameTime = 0;
-    const TARGET_FPS = 24; // Smooth, ultra-low CPU background
+    const TARGET_FPS = 15; // Calm, ultra-low CPU/GPU background
     const FRAME_INTERVAL = 1000 / TARGET_FPS;
 
     const render = (timestamp) => {
@@ -199,17 +200,18 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('scroll', handleScroll);
+      if (scrollTimeout) clearTimeout(scrollTimeout);
       cancelAnimationFrame(animationFrameId);
     };
   }, [effectiveTheme, config.speed, config.theme, config.customUrl]);
 
   return (
     <div
-      className="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden select-none transition-all duration-700"
+      className="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       style={{
         opacity: config.opacity !== undefined ? config.opacity : 0.85,
         filter: config.blur ? `blur(${config.blur}px)` : 'none',
-        willChange: 'transform', // GPU compositing hint
       }}
     >
       {/* Render Custom Image or Video Background with Horizontal Continuous 3D Scrolling if Image set */}

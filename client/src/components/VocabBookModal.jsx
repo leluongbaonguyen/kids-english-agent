@@ -3,6 +3,10 @@ import { createPortal } from 'react-dom';
 import { X, Volume2, Download, Star, Sparkles, Filter, Search, RotateCw, CheckCircle2, AlertTriangle, ShieldCheck } from 'lucide-react';
 import PaginationControl from './PaginationControl.jsx';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
+import CopyVocabButton from './CopyVocabButton.jsx';
+import FunnyExampleCard from './FunnyExampleCard.jsx';
+import { VocabGridSkeleton } from './LoadingSkeleton.jsx';
+import { getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.js';
 import { speakWord } from '../services/nativeSpeechEngine.js';
 
 export default function VocabBookModal({
@@ -83,6 +87,13 @@ export default function VocabBookModal({
           </div>
 
           <div className="flex items-center gap-2">
+            <CopyVocabButton
+              list={filteredVocab}
+              label={`Chép DS (${filteredVocab.length})`}
+              addToast={addToast}
+              className="px-3 py-2 rounded-2xl bg-cyan-600/30 text-cyan-200 border border-cyan-500/50 hover:bg-cyan-600/50 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+              iconClassName="h-4 w-4"
+            />
             <a
               href="/Kids_English_Vocabulary_Full_Database.xlsx"
               download="Kids_English_Vocabulary_Full_Database.xlsx"
@@ -162,11 +173,8 @@ export default function VocabBookModal({
 
         {/* VOCABULARY CARDS GRID */}
         {isLoading ? (
-          <div className="p-12 rounded-3xl bg-slate-950/80 border border-emerald-500/30 flex flex-col items-center justify-center gap-3 animate-pulse my-4">
-            <RotateCw className="h-8 w-8 text-emerald-400 animate-spin" />
-            <span className="text-xs font-bold text-emerald-300 font-mono-code">
-              ⚡ Đang nạp Sổ từ vựng thông minh (Phân trang mượt mà)...
-            </span>
+          <div className="my-2">
+            <VocabGridSkeleton count={6} compact />
           </div>
         ) : (
           <>
@@ -177,7 +185,7 @@ export default function VocabBookModal({
                 return (
                   <div
                     key={w.id || w.word}
-                    className="p-4 rounded-3xl border border-slate-800 bg-slate-900/90 space-y-2 hover:border-emerald-400 transition shadow"
+                    className="p-4 rounded-3xl border border-slate-800 bg-slate-900/90 space-y-2 hover:border-emerald-400 transition shadow min-w-0 overflow-hidden vocab-card-perf"
                   >
                     <div className="flex items-center justify-between">
                       <VocabSmartIcon item={w} className="w-10 h-10 text-3xl" />
@@ -190,8 +198,21 @@ export default function VocabBookModal({
                       </span>
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="text-lg font-black text-white font-heading">{w.word}</div>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <div className="text-lg font-black text-white font-heading safe-text-wrap min-w-0">{w.word}</div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <CopyVocabButton item={w} addToast={addToast} iconClassName="h-3.5 w-3.5" />
+                          <CopyVocabButton
+                            item={w}
+                            mode="full"
+                            label="Đầy đủ"
+                            addToast={addToast}
+                            className="px-2 py-1 rounded-xl bg-slate-800 hover:bg-cyan-600/30 border border-slate-700 hover:border-cyan-400/50 text-[10px] font-bold text-slate-300 hover:text-cyan-200 transition inline-flex items-center gap-1 cursor-pointer"
+                            iconClassName="h-3 w-3"
+                          />
+                        </div>
+                      </div>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-xs font-mono-code text-cyan-300 font-bold">{w.ipa}</span>
                         {w.vietnamesePhonetic && (
@@ -212,6 +233,12 @@ export default function VocabBookModal({
                           {w.exampleVi && <div className="text-slate-400 italic text-[10px]">({w.exampleVi})</div>}
                         </div>
                       )}
+                      <FunnyExampleCard
+                        item={w}
+                        info={getSuperDetailedVocabInfo(w)}
+                        compact
+                        addToast={addToast}
+                      />
                     </div>
 
                     <div className="pt-2 border-t border-slate-800/80 flex justify-between gap-1.5">

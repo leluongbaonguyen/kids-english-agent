@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Volume2, Sparkles, Award, Star, RefreshCw, CheckCircle2, RotateCw, Trophy, Flame,
@@ -12,22 +12,35 @@ import LongmanEngine from '../services/longmanDictionary.js';
 import { DBSyncEngine } from '../services/dbSyncEngine.js';
 import { getCombinedVocabDatabase } from '../services/localPersistentStore.js';
 
-import LessonRunnerModal from './LessonRunnerModal.jsx';
-import ParentDashboardModal from './ParentDashboardModal.jsx';
-import AvatarPetCustomizationModal from './AvatarPetCustomizationModal.jsx';
-import VocabBookModal from './VocabBookModal.jsx';
-import UserProfileAuthModal from './UserProfileAuthModal.jsx';
-import CMSContentAuthoringModal from './CMSContentAuthoringModal.jsx';
-import { ExcelImportWizardModal } from './ExcelImportWizardModal.jsx';
-import HomeworkGradingStudioModal from './HomeworkGradingStudioModal.jsx';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
-import Detailed6LevelPathPage from './Detailed6LevelPathPage.jsx';
-import ReviewCyclesPage from './ReviewCyclesPage.jsx';
+import CopyVocabButton from './CopyVocabButton.jsx';
+import FunnyExampleCard from './FunnyExampleCard.jsx';
 import PaginationControl from './PaginationControl.jsx';
-import FullSystemVocabularyView from './FullSystemVocabularyView.jsx';
-import MemoryMatchGame from './MemoryMatchGame.jsx';
+import { DashboardTabSkeleton } from './LoadingSkeleton.jsx';
+import { PageLocationBar } from './PageLocationBar.jsx';
 import { speakWord } from '../services/nativeSpeechEngine.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
+
+const HomeHubPage = lazy(() => import('./HomeHubPage.jsx'));
+
+const LessonRunnerModal = lazy(() => import('./LessonRunnerModal.jsx'));
+const ParentDashboardModal = lazy(() => import('./ParentDashboardModal.jsx'));
+const AvatarPetCustomizationModal = lazy(() => import('./AvatarPetCustomizationModal.jsx'));
+const VocabBookModal = lazy(() => import('./VocabBookModal.jsx'));
+const UserProfileAuthModal = lazy(() => import('./UserProfileAuthModal.jsx'));
+const CMSContentAuthoringModal = lazy(() => import('./CMSContentAuthoringModal.jsx'));
+const ExcelImportWizardModal = lazy(() =>
+  import('./ExcelImportWizardModal.jsx').then((m) => ({ default: m.ExcelImportWizardModal }))
+);
+const HomeworkGradingStudioModal = lazy(() => import('./HomeworkGradingStudioModal.jsx'));
+const Detailed6LevelPathPage = lazy(() => import('./Detailed6LevelPathPage.jsx'));
+const ReviewCyclesPage = lazy(() => import('./ReviewCyclesPage.jsx'));
+const FullSystemVocabularyView = lazy(() => import('./FullSystemVocabularyView.jsx'));
+const MemoryMatchGame = lazy(() => import('./MemoryMatchGame.jsx'));
+const ChineseDictionaryPage = lazy(() => import('./ChineseDictionaryPage.jsx'));
+const ChineseFlipCardGame = lazy(() => import('./ChineseFlipCardGame.jsx'));
+
+const TabSuspenseFallback = <DashboardTabSkeleton />;
 
 // ============================================================
 // SCROLL BOUNCE CARD - Tự phóng to & nhún nhảy khi scroll đến
@@ -103,7 +116,7 @@ if (typeof document !== 'undefined' && !document.getElementById('zoom-modal-styl
   document.head.appendChild(s);
 }
 
-function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMastered, onVoiceRecord, superDetail, getPhonetic, onNextWord, onPrevWord, hasNext, hasPrev }) {
+function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMastered, onVoiceRecord, superDetail, getPhonetic, onNextWord, onPrevWord, hasNext, hasPrev, addToast }) {
   if (!card) return null;
   const lvl = LEVEL_COLOR_MAP[card.level] || LEVEL_COLOR_MAP.L1;
   const example = card.example || card.sentence || '';
@@ -183,20 +196,28 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
             {lvl.label}
           </div>
 
-          {/* Giant Emoji */}
+          {/* Giant Emoji / 3D Artwork */}
           <div
             onClick={() => onPlayAudio?.(card.word, false)}
             className="zoom-emoji-pop text-center text-6xl sm:text-7xl md:text-8xl drop-shadow-2xl leading-none mb-1 cursor-pointer hover:scale-105 active:scale-95 transition-transform"
             title="Bấm vào hình để nghe đọc"
           >
-            {card.image}
+            <VocabSmartIcon item={card} animate={false} className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 mx-auto text-6xl sm:text-7xl md:text-8xl" />
           </div>
 
           {/* Word & IPA */}
           <div className="text-center">
-            <h2 className="shimmer-text text-4xl sm:text-5xl font-black tracking-tight drop-shadow-2xl leading-tight">
-              {card.word}
-            </h2>
+            <div className="inline-flex items-center justify-center gap-2">
+              <h2 className="shimmer-text text-4xl sm:text-5xl font-black tracking-tight drop-shadow-2xl leading-tight">
+                {card.word}
+              </h2>
+              <CopyVocabButton
+                item={card}
+                addToast={addToast}
+                className="p-2 rounded-full bg-black/35 hover:bg-black/60 border border-white/25 text-white transition active:scale-90 cursor-pointer shrink-0"
+                iconClassName="h-4 w-4"
+              />
+            </div>
             <p className="mt-1 text-white/80 font-mono text-sm sm:text-base tracking-wider">{card.ipa}</p>
             {phonetic && (
               <div className="mt-1.5 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-black/40 border border-white/20 text-pink-200 font-black text-xs sm:text-sm">
@@ -240,6 +261,14 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
             </button>
           </div>
 
+          <CopyVocabButton
+            item={card}
+            mode="full"
+            label="Sao Chép Từ, IPA & Ví Dụ"
+            addToast={addToast}
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-2xl bg-slate-800/90 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-200 font-black text-xs shadow active:scale-95 transition cursor-pointer"
+          />
+
           {/* Example Sentence */}
           {example && (
             <div className="rounded-2xl bg-slate-800/80 border border-slate-600/40 p-3 space-y-1.5 text-xs">
@@ -250,6 +279,9 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
               )}
             </div>
           )}
+
+          {/* Funny Witty Example */}
+          <FunnyExampleCard item={card} info={superDetail} addToast={addToast} />
 
           {/* Memory Tip */}
           {hint && (
@@ -318,36 +350,11 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
   return typeof document !== 'undefined' ? createPortal(modalElement, document.body) : modalElement;
 }
 
-function ScrollBounceCard({ children, delay = 0, className = '', style = {}, ...props }) {
-  const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
-  const [hasAnimated, setHasAnimated] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !hasAnimated) {
-          setTimeout(() => {
-            setVisible(true);
-            setHasAnimated(true);
-          }, delay);
-        }
-      },
-      { threshold: 0.25, rootMargin: '0px 0px -30px 0px' }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [delay, hasAnimated]);
-
+function ScrollBounceCard({ children, className = '', style = {}, ...props }) {
   return (
     <div
-      ref={ref}
-      className={`${className} ${visible ? 'scroll-pop-bounce' : 'opacity-0'}`}
-      style={{ ...style }}
+      className={`${className} vocab-card-perf`}
+      style={style}
       {...props}
     >
       {children}
@@ -370,7 +377,7 @@ export function KidsEnglishDashboard({
   const [selectedLevel, setSelectedLevel] = useState('all'); // 'all' | 'L1' | 'L2' | 'L3' | 'L4'
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [internalActiveTab, setInternalActiveTab] = useState('flashcards');
+  const [internalActiveTab, setInternalActiveTab] = useState('home');
   const activeTab = propActiveTab !== undefined ? propActiveTab : internalActiveTab;
   const setActiveTab = propSetActiveTab || setInternalActiveTab;
   const [activePosterPage, setActivePosterPage] = useState(1); // 1 | 2 | 3 | 4 | 5 | 'all'
@@ -489,14 +496,17 @@ export function KidsEnglishDashboard({
     });
   }, []);
 
-  // Sync to DB when stars or mastered cards update
+  // Sync to DB when stars or mastered cards update (debounced to keep rapid flips 60fps)
   useEffect(() => {
-    DBSyncEngine.syncProgress({
-      stars,
-      masteredWords: masteredCards,
-      unlockedLevels: adminLevelOverrides,
-      updatedAt: new Date().toISOString()
-    });
+    const timer = setTimeout(() => {
+      DBSyncEngine.syncProgress({
+        stars,
+        masteredWords: masteredCards,
+        unlockedLevels: adminLevelOverrides,
+        updatedAt: new Date().toISOString()
+      });
+    }, 500);
+    return () => clearTimeout(timer);
   }, [stars, masteredCards, adminLevelOverrides]);
 
   // Configurable AI Voice Selection Engine (Male / Female Toggle with Clear EN & VI Speech Synthesis)
@@ -563,7 +573,7 @@ export function KidsEnglishDashboard({
 
     speakWord(text, {
       slow,
-      rate: rateOverride || (slow ? 0.55 : undefined),
+      rate: rateOverride ?? undefined,
       onStart: () => setCurrentlySpeakingWord(cleanWord),
       onEnd: () => setCurrentlySpeakingWord(null)
     });
@@ -1975,14 +1985,6 @@ export function KidsEnglishDashboard({
     requiredPrevLevel: null,
     currentPrevPct: 0
   });
-  const [mascotQuoteIndex, setMascotQuoteIndex] = useState(0);
-  const mascotQuotes = [
-    "💖 Tặng con gái yêu NGUYỄN NGỌC MINH ANH - Chúc con luôn luôn học giỏi, ngoan ngoãn và xinh đẹp! 🎀✨",
-    "🦄 Minh Anh ơi! Mỗi từ vựng con thuộc là thêm 1 Ngôi Sao Bé Ngoan rực rỡ tặng con đấy! ⭐💖",
-    "👑 Chúc công chúa Nguyễn Ngọc Minh Anh luôn chinh phục 400 từ vựng Tiếng Anh thật dễ dàng nhé! 🚀",
-    "🔊 Minh Anh bấm biểu tượng Loa hoặc bấm trực tiếp vào Icon đang chạy để nghe phát âm giọng chuẩn nhé! 🎶",
-    "🤖 AI Trợ Lý: Minh Anh hãy cùng học thật vui và khám phá các bài học hôm nay nhé! 🌟",
-  ];
 
   // Automated Target Milestones & Reward System for Minh Anh
   const TARGET_MILESTONES = useMemo(() => [
@@ -2024,22 +2026,18 @@ export function KidsEnglishDashboard({
     try {
       localStorage.setItem('kids_earned_stars_2000', stars.toString());
       localStorage.setItem('kids_mastered_words_2000', JSON.stringify(masteredCards));
-      
-      // Auto Sync with server backend
+    } catch (e) {}
+
+    const timer = setTimeout(() => {
+      // Auto Sync with server backend (debounced)
       fetch('/api/kids/progress', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ stars, masteredCards, quizScore }),
       }).catch(() => {});
-    } catch (e) {}
+    }, 600);
+    return () => clearTimeout(timer);
   }, [stars, masteredCards, quizScore]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setMascotQuoteIndex((prev) => (prev + 1) % mascotQuotes.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Admin Vocabulary CRUD Operations
   const handleOpenAddModal = () => {
@@ -2638,24 +2636,7 @@ export function KidsEnglishDashboard({
   }, [quizAnswered, activeTab, isQuizStarted, isQuizPaused]);
 
   return (
-    <div className="w-full space-y-4 sm:space-y-6 animate-fadeIn font-sans relative">
-      {/* GLOBAL SYSTEM-WIDE FLOATING ANIMATED AMBIENT PARTICLES (BACKGROUND FX) */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        {['✨', '⭐', '🦄', '🏆', '👑', '🌟', '🚀', '💖', '🔥', '🎈', '✨', '⭐'].map((emoji, idx) => (
-          <div
-            key={idx}
-            className="absolute text-xl sm:text-3xl opacity-20 animate-bounce select-none"
-            style={{
-              top: `${(idx * 13) % 85}%`,
-              left: `${(idx * 19) % 92}%`,
-              animationDuration: `${2.5 + (idx % 4) * 0.8}s`,
-              animationDelay: `${(idx % 3) * 0.4}s`
-            }}
-          >
-            {emoji}
-          </div>
-        ))}
-      </div>
+    <div className="w-full space-y-4 sm:space-y-5 animate-fadeIn font-sans relative">
 
       {/* Full-Screen Fireworks Overlay */}
       {showFireworksOverlay && (
@@ -2742,174 +2723,74 @@ export function KidsEnglishDashboard({
 
       {/* Admin reminder box removed */}
 
-      {/* Sleek Compact AI Voice Selector & Controls Bar (Desktop only, mobile uses Header Studio) */}
-      <div className="hidden sm:flex p-2.5 sm:p-3 rounded-2xl bg-slate-950/80 border border-purple-500/20 shadow-md backdrop-blur-md items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
-          <div className="flex items-center gap-2">
-            <Volume2 className="h-4 w-4 text-pink-400 shrink-0" />
-            <span className="text-xs font-extrabold text-slate-200">
-              Giọng AI: <strong className="text-pink-300">{voiceGender === 'female' ? '👩 Nữ' : '👨 Nam'}</strong> ({speechRate || 1.0}x)
-            </span>
-          </div>
-
-          {/* Quick Gender Toggle Buttons */}
-          <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
-            <button
-              onClick={() => handleVoiceGenderChange('female')}
-              className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition cursor-pointer ${
-                voiceGender === 'female' ? 'bg-pink-500 text-white shadow' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              👩 Nữ
-            </button>
-            <button
-              onClick={() => handleVoiceGenderChange('male')}
-              className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition cursor-pointer ${
-                voiceGender === 'male' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              👨 Nam
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto justify-end">
-          {/* Speed Adjustment Buttons */}
-          <div className="flex items-center gap-0.5 bg-slate-900 p-1 rounded-xl border border-slate-800 overflow-x-auto max-w-full">
-            {[
-              { rate: 0.75, label: '0.75x' },
-              { rate: 1.0, label: '1.0x' },
-              { rate: 1.25, label: '1.25x' }
-            ].map(sp => (
-              <button
-                key={sp.rate}
-                onClick={() => handleSpeechRateChange(sp.rate)}
-                className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition cursor-pointer ${
-                  speechRate === sp.rate
-                    ? 'bg-amber-400 text-slate-950 font-extrabold'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {sp.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            onClick={() => playWordAudio("Hello Bé Minh Anh! Welcome to English class!")}
-            className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-pink-950/80 text-pink-300 border border-pink-500/30 hover:bg-pink-900 transition flex items-center gap-1 cursor-pointer"
-          >
-            <Volume2 className="h-3 w-3" />
-            <span>Thử Âm</span>
-          </button>
-
-          {currentActor === 'bao_nguyen' && (
-            <button
-              onClick={handleReloadMasterVocabDatabase}
-              className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-900 transition flex items-center gap-1 cursor-pointer"
-              title="Nạp lại kho từ vựng V6.0"
-            >
-              <Database className="h-3 w-3" />
-              <span>Reset DB</span>
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* GLOBAL SYSTEM TAB LOADING OVERLAY BANNER */}
       {isTabLoading && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[999999] px-6 py-2.5 rounded-full bg-slate-950/95 border-2 border-amber-400 text-amber-300 font-black text-xs shadow-2xl flex items-center gap-3 backdrop-blur-xl animate-bounce pointer-events-none">
-          <RotateCw className="h-4 w-4 animate-spin text-amber-400" />
-          <span>✨ Đang đồng bộ CSDL từ vựng V6.0, SRS Engine & Giao diện...</span>
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[999999] px-5 py-2 rounded-full bg-slate-950/95 border border-cyan-400/50 text-cyan-200 font-bold text-xs shadow-2xl flex items-center gap-2.5 pointer-events-none">
+          <RotateCw className="h-3.5 w-3.5 animate-spin text-cyan-400" />
+          <span>Đang đồng bộ dữ liệu học tập...</span>
         </div>
       )}
 
-      {/* Menu Chính Navigation Status Bar (Desktop / Tablet view) */}
-      <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-slate-950/90 border border-slate-800 shadow-xl gpu-accelerated">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-black uppercase tracking-wider text-pink-400 flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-yellow-300 animate-pulse" /> Menu Chức Năng:
-          </span>
-          <span className="px-3 py-1 rounded-full text-xs font-black bg-pink-500/20 text-pink-200 border border-pink-400/40">
-            {activeTab === 'flashcards' && '🌟 Toàn Bộ Kho Từ Vựng Siêu Chi Tiết (1,402 Từ)'}
-            {activeTab === 'detailed_path' && '🗺️ Lộ Trình 6 Cấp Độ'}
-            {activeTab === 'poster' && `📖 Khóa Học (${posterPages.length} Trang)`}
-            {(activeTab === 'quiz' || activeTab === 'games') && '🎮 Bài Tập & Game ⏰'}
-            {activeTab === 'memory_game' && '🃏 Siêu Game Lật Thẻ Trí Nhớ (1,402 Từ)'}
-            {activeTab === 'review_cycles' && '🔄 Chu Kỳ Ôn Tập'}
-            {activeTab === 'db_table' && '🗃️ CSDL & Excel'}
-            {activeTab === 'import_wizard' && '🚀 Wizard Nhập Dữ Liệu'}
-            {activeTab === 'trash_can' && `🗑️ Thùng Rác (${trashCan.length})`}
-            {activeTab === 'audit_log' && `📜 Audit Log (${auditLogs.length})`}
-            {activeTab === 'qa_checklist' && `📊 QA Checklist (${qaMetrics.completenessScore}%)`}
-          </span>
-        </div>
+      {/* Clean Contextual Location Breadcrumb & Quick Actions */}
+      <PageLocationBar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        onOpenLongman={() => handleOpenLongmanModal('apple')}
+      />
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <button
-            onClick={() => setActiveTab('flashcards')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-              activeTab === 'flashcards' ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md scale-105' : 'bg-slate-900 text-slate-400 hover:text-white'
-            }`}
-          >
-            <span className="animate-pulse">📚</span> Toàn Bộ Từ Vựng
-          </button>
+      {/* ========================================================================= */}
+      {/* VIEW 00: BILINGUAL STUDIO COMMAND CENTER HUB ('home') */}
+      {/* ========================================================================= */}
+      {activeTab === 'home' && (
+        <Suspense fallback={TabSuspenseFallback}>
+          <HomeHubPage
+            vocabDatabase={vocabDatabase}
+            masteredCards={masteredCards}
+            stars={stars}
+            streakCount={streakCount}
+            currentActor={currentActorProps}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            onOpenLongman={() => handleOpenLongmanModal('apple')}
+            onOpenUserProfile={() => setIsUserProfileOpen(true)}
+          />
+        </Suspense>
+      )}
 
-          <button
-            onClick={() => setActiveTab('detailed_path')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-              activeTab === 'detailed_path' ? 'bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 text-white shadow-md scale-105 border border-purple-300 animate-pulse' : 'bg-slate-900 text-purple-300 hover:text-white'
-            }`}
-          >
-            <span className="animate-bounce">🗺️</span> Lộ Trình 6 Cấp Độ
-          </button>
+      {/* ========================================================================= */}
+      {/* VIEW CHINESE DICTIONARY: HSK 1-6 ULTRA DETAILED WITH 3D VOCAB ICONS */}
+      {/* ========================================================================= */}
+      {activeTab === 'chinese_dict' && (
+        <Suspense fallback={TabSuspenseFallback}>
+          <ChineseDictionaryPage
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            addToast={addToast}
+          />
+        </Suspense>
+      )}
 
-          <button
-            onClick={() => setActiveTab('poster')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-              activeTab === 'poster' ? 'bg-gradient-to-r from-pink-600 to-indigo-600 text-white shadow-md scale-105' : 'bg-slate-900 text-slate-400 hover:text-white'
-            }`}
-          >
-            <span className="animate-bounce">📖</span> Khóa Học
-          </button>
-
-          <button
-            onClick={() => setActiveTab('games')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-              (activeTab === 'quiz' || activeTab === 'games') ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md scale-105' : 'bg-slate-900 text-slate-400 hover:text-white'
-            }`}
-          >
-            <span className="animate-bounce">🎮</span> Game
-          </button>
-
-          <button
-            onClick={() => setActiveTab('memory_game')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-              activeTab === 'memory_game' ? 'bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-white shadow-md scale-105 border border-yellow-300' : 'bg-slate-900 text-pink-300 hover:text-white border border-pink-500/30'
-            }`}
-            title="Chơi Siêu Game Lật Thẻ Trí Nhớ 1,402 Từ Vựng"
-          >
-            <span className="animate-bounce">🃏</span> Game Lật Thẻ
-          </button>
-
-          <button
-            onClick={() => handleOpenLongmanModal('apple')}
-            className="px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-md hover:scale-105 flex items-center gap-1"
-          >
-            <span className="animate-pulse">📖</span> Tra Từ Điển
-          </button>
-        </div>
-      </div>
+      {/* ============================================================== */}
+      {/* VIEW: GAME LẬT THẺ TIẾNG TRUNG HSK 1-6                        */}
+      {/* ============================================================== */}
+      {activeTab === 'zh_flip_game' && (
+        <Suspense fallback={TabSuspenseFallback}>
+          <ChineseFlipCardGame
+            addToast={addToast}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+          />
+        </Suspense>
+      )}
 
       {/* ========================================================================= */}
       {/* VIEW DETAILED PATH: 6 LEVEL PROGRESSION & 5 CORE GATEWAYS */}
       {/* ========================================================================= */}
       {activeTab === 'detailed_path' && (
-        <Detailed6LevelPathPage
-          onNavigateTab={(tab) => setActiveTab(tab)}
-          addToast={addToast}
-          currentActor={currentActor}
-        />
+        <Suspense fallback={TabSuspenseFallback}>
+          <Detailed6LevelPathPage
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            addToast={addToast}
+            currentActor={currentActor}
+          />
+        </Suspense>
       )}
 
 
@@ -2923,7 +2804,7 @@ export function KidsEnglishDashboard({
       {activeTab === 'poster' && (
         <div className="space-y-6 animate-fadeIn font-sans">
           {/* Header Banner & Page Selector Bar */}
-          <div className="rounded-3xl border-2 border-pink-400/60 bg-gradient-to-r from-purple-950/90 via-slate-900 to-pink-950/90 p-3.5 sm:p-5 shadow-2xl backdrop-blur-xl space-y-4">
+          <div className="rounded-3xl border-2 border-pink-400/60 bg-gradient-to-r from-purple-950/95 via-slate-900 to-pink-950/95 p-3.5 sm:p-5 shadow-xl space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
@@ -3100,7 +2981,7 @@ export function KidsEnglishDashboard({
             return (
               <div
                 key={pageObj.pageNumber}
-                className="relative rounded-3xl border-2 border-slate-800 bg-slate-950/90 p-5 md:p-6 space-y-6 shadow-2xl backdrop-blur-xl overflow-hidden"
+                className="relative rounded-3xl border-2 border-slate-800 bg-slate-950 p-5 md:p-6 space-y-6 shadow-xl overflow-hidden"
               >
                 {!isUnlocked && (
                   <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md text-center space-y-4 border-2 border-rose-500/50 rounded-3xl">
@@ -3191,6 +3072,14 @@ export function KidsEnglishDashboard({
                               <span>Thêm Từ</span>
                             </button>
 
+                            <CopyVocabButton
+                              list={sectionVocab}
+                              label="Chép Bài"
+                              addToast={addToast}
+                              className="px-2.5 py-1 rounded-xl text-[10px] font-black bg-black/40 hover:bg-cyan-600/80 text-cyan-200 border border-cyan-400/40 flex items-center gap-1 transition shadow hover:scale-105 active:scale-95 cursor-pointer"
+                              iconClassName="h-3 w-3"
+                            />
+
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/30 text-white border border-white/20">
                               {sectionVocab.length} Từ
                             </span>
@@ -3245,8 +3134,8 @@ export function KidsEnglishDashboard({
                               </div>
 
                               {/* Card Emoji Icon */}
-                              <div className={`text-3xl sm:text-4xl py-1 drop-shadow-md transition-transform duration-300 ${isActiveCard ? 'scale-125' : 'group-hover:scale-125'}`}>
-                                <VocabSmartIcon item={item} className="w-12 h-12 mx-auto drop-shadow-md text-3xl sm:text-4xl" />
+                              <div className={`text-3xl sm:text-4xl py-1 transition-transform duration-200 ${isActiveCard ? 'scale-125' : 'group-hover:scale-110'}`}>
+                                <VocabSmartIcon item={item} className="w-12 h-12 mx-auto text-3xl sm:text-4xl" />
                               </div>
 
                               {/* Card Text & Phonetics */}
@@ -3278,6 +3167,13 @@ export function KidsEnglishDashboard({
                                   <Volume2 className="h-3 w-3" />
                                   <span>Phát Âm</span>
                                 </button>
+
+                                <CopyVocabButton
+                                  item={item}
+                                  addToast={addToast}
+                                  className="p-1 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition cursor-pointer"
+                                  iconClassName="h-3 w-3"
+                                />
 
                                 <button
                                   onClick={(e) => {
@@ -3319,12 +3215,14 @@ export function KidsEnglishDashboard({
       {/* VIEW 1: TOÀN BỘ 900 TỪ VỰNG HỆ THỐNG SIÊU CHI TIẾT (100% ĐẦY ĐỦ)          */}
       {/* ========================================================================= */}
       {activeTab === 'flashcards' && (
-        <FullSystemVocabularyView
-          vocabList={vocabDatabase}
-          masteredCards={masteredCards}
-          toggleMastered={toggleMastered}
-          addToast={addToast}
-        />
+        <Suspense fallback={TabSuspenseFallback}>
+          <FullSystemVocabularyView
+            vocabList={vocabDatabase}
+            masteredCards={masteredCards}
+            toggleMastered={toggleMastered}
+            addToast={addToast}
+          />
+        </Suspense>
       )}
 
       {/* ========================================================================= */}
@@ -3334,10 +3232,12 @@ export function KidsEnglishDashboard({
       {/* VIEW: SIÊU TRÒ CHƠI LẬT THẺ TRÍ NHỚ (STANDALONE TAB)                     */}
       {/* ========================================================================= */}
       {activeTab === 'memory_game' && (
-        <MemoryMatchGame
-          addToast={addToast}
-          onNavigateTab={setActiveTab}
-        />
+        <Suspense fallback={TabSuspenseFallback}>
+          <MemoryMatchGame
+            addToast={addToast}
+            onNavigateTab={setActiveTab}
+          />
+        </Suspense>
       )}
 
       {(activeTab === 'quiz' || activeTab === 'games') && (
@@ -3353,7 +3253,7 @@ export function KidsEnglishDashboard({
               }`}
             >
               <span>🃏</span>
-              <span>Game Lật Thẻ (1,402 Từ)</span>
+              <span>Game Lật Thẻ (1,500 Từ)</span>
             </button>
             <button
               onClick={() => setGameSubTab('quiz')}
@@ -3369,9 +3269,11 @@ export function KidsEnglishDashboard({
           </div>
 
           {gameSubTab === 'memory' ? (
-            <MemoryMatchGame addToast={addToast} onNavigateTab={setActiveTab} />
+            <Suspense fallback={TabSuspenseFallback}>
+              <MemoryMatchGame addToast={addToast} onNavigateTab={setActiveTab} />
+            </Suspense>
           ) : (
-        <div className="glass-panel max-w-3xl mx-auto rounded-3xl border-2 border-pink-400/50 bg-slate-900/95 p-4 sm:p-6 md:p-8 space-y-6 shadow-2xl backdrop-blur-2xl relative overflow-hidden mb-12 sm:mb-6">
+        <div className="glass-panel max-w-3xl mx-auto rounded-3xl border-2 border-pink-400/50 bg-slate-900 p-4 sm:p-6 md:p-8 space-y-6 shadow-xl relative overflow-hidden mb-12 sm:mb-6">
           {selectedLevel !== 'all' && !isLevelUnlocked(selectedLevel) ? (
             <div className="p-8 rounded-3xl border-2 border-rose-500/60 bg-gradient-to-r from-rose-950/90 via-slate-950 to-slate-900 shadow-2xl text-center space-y-4">
               <div className="text-6xl animate-bounce">🔒</div>
@@ -3555,9 +3457,6 @@ export function KidsEnglishDashboard({
           {/* Main Quiz Area: Either Super Detailed Start Screen or Active Quiz */}
           {!isQuizStarted ? (
             <div className="rounded-3xl border-2 border-dashed border-pink-500/50 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 p-6 sm:p-8 text-center space-y-6 shadow-2xl relative overflow-hidden animate-fadeIn">
-              {/* Background Ambient Glow */}
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-48 bg-pink-500/10 blur-3xl pointer-events-none rounded-full" />
-              <div className="absolute bottom-0 right-10 w-72 h-36 bg-cyan-500/10 blur-2xl pointer-events-none rounded-full" />
 
               {/* Mascot & Hero Header */}
               <div className="flex flex-col items-center justify-center space-y-2 relative z-10">
@@ -3728,8 +3627,8 @@ export function KidsEnglishDashboard({
 
                   {quizMode === 'image_to_word' && (
                     <>
-                      <div className="text-8xl md:text-9xl animate-bounce drop-shadow-2xl">
-                        {currentQuizCard.image}
+                      <div className="flex justify-center">
+                        <VocabSmartIcon item={currentQuizCard} className="w-28 h-28 md:w-36 md:h-36 text-8xl md:text-9xl drop-shadow-2xl" />
                       </div>
                       <div>
                         <div className="text-xs font-bold uppercase tracking-wider text-pink-300">Hình ảnh ngộ nghĩnh này có tên Tiếng Anh là gì?</div>
@@ -3904,11 +3803,13 @@ export function KidsEnglishDashboard({
       {/* VIEW: SPACED REPETITION REVIEW CYCLES (5 STEPS & 1-30 DAYS) */}
       {/* ========================================================================= */}
       {activeTab === 'review_cycles' && (
-        <ReviewCyclesPage
-          learnerId="minh_anh"
-          currentActor={currentActorProps || 'student'}
-          addToast={addToast}
-        />
+        <Suspense fallback={TabSuspenseFallback}>
+          <ReviewCyclesPage
+            learnerId="minh_anh"
+            currentActor={currentActorProps || 'student'}
+            addToast={addToast}
+          />
+        </Suspense>
       )}
 
       {/* ========================================================================= */}
@@ -4031,6 +3932,7 @@ export function KidsEnglishDashboard({
                         >
                           <Volume2 className="h-3.5 w-3.5 text-cyan-400" />
                         </button>
+                        <CopyVocabButton item={item} addToast={addToast} iconClassName="h-3.5 w-3.5" />
                       </div>
                       <div className="font-mono-code text-[11px] text-cyan-300 font-bold">{item.ipa || '/.../'}</div>
                     </td>
@@ -4267,7 +4169,9 @@ export function KidsEnglishDashboard({
 
             {/* Target Word Info */}
             <div className="p-4 rounded-2xl border border-slate-800 bg-slate-950/90 space-y-2 relative">
-              <div className="text-5xl md:text-6xl animate-bounce">{voiceTargetWord.image}</div>
+              <div className="flex justify-center">
+                <VocabSmartIcon item={voiceTargetWord} className="w-20 h-20 md:w-24 md:h-24 text-5xl md:text-6xl" />
+              </div>
               <div className="text-3xl font-black font-heading text-white tracking-tight">{voiceTargetWord.word}</div>
               <div className="font-mono-code text-sm text-cyan-300 font-bold">{voiceTargetWord.ipa}</div>
               <div className="text-xs text-yellow-300 font-bold">"{voiceTargetWord.meaning}"</div>
@@ -4593,6 +4497,7 @@ export function KidsEnglishDashboard({
                         <td className="p-3 font-black text-white text-sm">
                           <div className="flex items-center gap-1.5">
                             <span>{item.word}</span>
+                            <CopyVocabButton item={item} addToast={addToast} iconClassName="h-3 w-3" />
                             {item.isLongmanVerified && (
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-500/40" title="Đã đối soát từ điển Longman">
                                 📖 Longman
@@ -5175,7 +5080,7 @@ export function KidsEnglishDashboard({
                     trashCan.map((item, idx) => (
                       <tr key={item.id} className="hover:bg-slate-800/50 transition">
                         <td className="p-3 text-center text-slate-400 font-mono-code">{idx + 1}</td>
-                        <td className="p-3 text-center text-2xl">{item.image}</td>
+                        <td className="p-3 text-center"><VocabSmartIcon item={item} className="w-9 h-9 mx-auto text-2xl" animate={false} /></td>
                         <td className="p-3 font-black text-white text-sm">{item.word}</td>
                         <td className="p-3 font-bold text-yellow-300">{item.meaning}</td>
                         <td className="p-3 text-center font-bold text-slate-400">{item.level || 'L1'}</td>
@@ -5673,7 +5578,7 @@ export function KidsEnglishDashboard({
                               const sInfo = getSuperDetailedVocabInfo(item);
                               return (
                                 <div key={item.id} className="rounded-xl border border-slate-800 bg-slate-900 p-2 text-center space-y-1 flex flex-col justify-between hover:border-cyan-400 transition">
-                                  <div className="text-2xl">{item.image}</div>
+                                  <VocabSmartIcon item={item} className="w-10 h-10 mx-auto text-2xl" />
                                   <div className="font-bold text-xs text-white line-clamp-1">{item.word}</div>
                                   <div className="text-[9px] font-extrabold text-pink-300 bg-pink-950 px-1 rounded line-clamp-1">
                                     {sInfo?.vietnamesePhoneticDisplay || item.vietnamesePhonetic}
@@ -5681,6 +5586,12 @@ export function KidsEnglishDashboard({
                                   <div className="text-[10px] text-yellow-300 line-clamp-1">{item.meaning}</div>
 
                                   <div className="pt-1 flex items-center justify-center gap-1">
+                                    <CopyVocabButton
+                                      item={item}
+                                      addToast={addToast}
+                                      className="p-1 rounded bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 text-[9px] font-bold cursor-pointer"
+                                      iconClassName="h-3 w-3"
+                                    />
                                     <button
                                       onClick={() => handleOpenSuperEdit(item)}
                                       className="p-1 rounded bg-amber-500/20 text-amber-300 hover:bg-amber-500 hover:text-slate-950 text-[9px] font-bold"
@@ -6243,6 +6154,7 @@ export function KidsEnglishDashboard({
             onPrevWord={handlePrevZoomWord}
             hasNext={hasNext}
             hasPrev={hasPrev}
+            addToast={addToast}
           />
         );
       })()}
@@ -6303,7 +6215,7 @@ export function KidsEnglishDashboard({
                     <div className="space-y-5">
                       <div className="p-6 rounded-2xl bg-slate-900/90 border-2 border-purple-500/40 text-center space-y-3 shadow-xl">
                         <div className="flex items-center justify-center gap-3">
-                          <span className="text-6xl animate-pulse">{q.targetWord.image || '⭐'}</span>
+                          <VocabSmartIcon item={q.targetWord} className="w-20 h-20 text-6xl" />
                           <button
                             onClick={() => playWordAudio(q.targetWord.word, false)}
                             className="p-3 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400 hover:bg-cyan-500/40 transition active:scale-95 shadow-lg"
@@ -6342,7 +6254,7 @@ export function KidsEnglishDashboard({
                               }`}
                             >
                               <div className="flex items-center gap-3">
-                                <span className="text-2xl">{choice.image || '⭐'}</span>
+                                <VocabSmartIcon item={choice} className="w-10 h-10 text-2xl shrink-0" animate={false} />
                                 <div>
                                   <div className="text-white font-extrabold text-base">
                                     {q.qType === 'meaning' ? choice.meaning : choice.word}
@@ -6619,6 +6531,7 @@ export function KidsEnglishDashboard({
       {/* ========================================================================= */}
       {/* MODULAR LEARNING MODALS (100-POINT BUSINESS SPECIFICATIONS) */}
       {/* ========================================================================= */}
+      <Suspense fallback={null}>
       {isLessonRunnerOpen && (
         <LessonRunnerModal
           isOpen={isLessonRunnerOpen}
@@ -6721,6 +6634,7 @@ export function KidsEnglishDashboard({
           onAddStars={(amt) => setStars((s) => s + amt)}
         />
       )}
+      </Suspense>
 
     </div>
   );

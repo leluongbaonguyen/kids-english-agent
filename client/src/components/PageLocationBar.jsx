@@ -1,16 +1,20 @@
-import React from 'react';
-import { Compass } from 'lucide-react';
+﻿import React from 'react';
+import { Home, Search } from 'lucide-react';
+import { scrollToTop } from '../utils/scrollHelper.js';
 
 export const ROUTE_MAP = {
-  'intro': { slug: 'gioi-thieu', title: '✨ Trang Giới Thiệu V6.1 Siêu Chi Tiết', icon: '✨', path: 'Giới thiệu', badge: '1,402 Từ' },
-  'auth': { slug: 'dang-nhap', title: '🔐 Đăng Nhập Hệ Thống', icon: '🔐', path: 'Đăng nhập', badge: 'Bảo Mật' },
-  'flashcards': { slug: 'tu-vung-toan-he-thong', title: 'Toàn Bộ 1,402 Từ Vựng Siêu Chi Tiết', icon: '🌟', path: 'Từ vựng toàn hệ thống', badge: '1,402 Từ' },
-  'detailed_path': { slug: 'lo-trinh-6-cap-do', title: '🗺️ Lộ Trình 6 Cấp Độ Siêu Chi Tiết', icon: '🗺️', path: 'Lộ trình 6 cấp độ', badge: 'L1 - L6' },
-  'poster': { slug: 'khoa-hoc', title: 'Khóa Học & 90 Bài Học', icon: '🎨', path: 'Khóa học', badge: '90 Bài' },
-  'quiz': { slug: 'bai-tap-game', title: 'Bài Tập & Game Center', icon: '🎮', path: 'Bài tập & Games', badge: 'Games' },
-  'games': { slug: 'games', title: 'Bài Tập & Trò Chơi Games', icon: '🎮', path: 'Bài tập & Games', badge: 'Games' },
-  'memory_game': { slug: 'game-lat-the', title: '🃏 Siêu Game Lật Thẻ Trí Nhớ 1,402 Từ Vựng', icon: '🃏', path: 'Game Lật Thẻ', badge: '1,402 Từ' },
-  'review_cycles': { slug: 'chu-ky-on-tap', title: 'Chu Kỳ Ôn Tập SRS', icon: '🔄', path: 'Chu kỳ SRS', badge: 'SRS' },
+  'intro': { slug: 'gioi-thieu', title: 'Giới Thiệu Hệ Thống Song Ngữ V7.0', icon: '✨', path: 'Giới thiệu', badge: '3,736+ Từ' },
+  'auth': { slug: 'dang-nhap', title: 'Đăng Nhập Hệ Thống', icon: '🔐', path: 'Đăng nhập', badge: 'Bảo Mật' },
+  'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ', icon: '🏠', path: 'Trung tâm', badge: 'V7.0 Hub' },
+  'flashcards': { slug: 'tu-vung-toan-he-thong', title: 'Kho Từ Vựng Tiếng Anh 3D', icon: '🌟', path: 'Tiếng Anh 3D', badge: '1,500 Từ' },
+  'chinese_dict': { slug: 'tu-dien-tieng-trung', title: 'Từ Điển Tiếng Trung • HSK 3.0 & Du Học TQ', icon: '🀄', path: 'Tiếng Trung', badge: '2,310 Từ • 3.0' },
+  'detailed_path': { slug: 'lo-trinh-6-cap-do', title: 'Lộ Trình 4 Giai Đoạn • 10 Khóa Học', icon: '🗺️', path: 'Lộ trình', badge: '140 Units' },
+  'poster': { slug: 'khoa-hoc', title: 'Khóa Học & 18 Poster Minh Họa', icon: '🎨', path: '18 Poster', badge: '50 Từ/Trang' },
+  'review_cycles': { slug: 'chu-ky-on-tap', title: 'Ôn Tập Giãn Cách SRS SM-2', icon: '🔁', path: 'Ôn tập SRS', badge: 'D1–D30' },
+  'quiz': { slug: 'bai-tap-game', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena' },
+  'games': { slug: 'games', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena' },
+  'memory_game': { slug: 'game-lat-the', title: 'Siêu Game Lật Thẻ Trí Nhớ 3D', icon: '🃏', path: 'Lật Thẻ 3D', badge: '10 Cấp' },
+  'zh_flip_game': { slug: 'game-lat-the-tieng-trung', title: 'Game Lật Thẻ Tiếng Trung HSK 1–6', icon: '🀄', path: 'Lật Thẻ TQ', badge: 'HSK 1–6' },
   'db_table': { slug: 'quan-ly-csdl', title: 'Quản Lý CSDL & Excel', icon: '📁', path: 'Admin CSDL', badge: 'Admin' },
   'import_wizard': { slug: 'nhap-du-lieu', title: 'Wizard Nhập Dữ Liệu', icon: '📤', path: 'Nhập dữ liệu', badge: 'Admin' },
   'trash_can': { slug: 'thung-rac', title: 'Thùng Rác Khôi Phục', icon: '🗑️', path: 'Thùng rác', badge: 'Admin' },
@@ -18,21 +22,59 @@ export const ROUTE_MAP = {
   'qa_checklist': { slug: 'kiem-thu-qa', title: 'Checklist Kiểm Thử QA', icon: '✅', path: 'QA Checklist', badge: 'Admin' },
 };
 
-export function PageLocationBar({ activeTab }) {
-  const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['flashcards'];
+export const PRIMARY_NAV_ITEMS = [
+  { id: 'home', label: 'Trung Tâm', icon: '🏠' },
+  { id: 'flashcards', label: 'Anh Ngữ 3D', icon: '📚' },
+  { id: 'chinese_dict', label: 'Tiếng Trung', icon: '🀄' },
+  { id: 'detailed_path', label: 'Lộ Trình', icon: '🗺️' },
+  { id: 'poster', label: '18 Poster', icon: '🎨' },
+  { id: 'review_cycles', label: 'Ôn Tập SRS', icon: '🔁' },
+  { id: 'memory_game', label: 'Game 3D', icon: '🃏' },
+  { id: 'zh_flip_game', label: 'Lật Thẻ TQ', icon: '🀄' },
+];
+
+export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
+  const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
 
   return (
-    <div className="w-full glass-panel rounded-xl px-3 py-1.5 border border-pink-500/25 shadow-sm mb-2.5 flex items-center justify-between text-xs bg-slate-900/80 backdrop-blur-md">
-      <div className="flex items-center gap-2 text-slate-300 font-semibold truncate">
-        <span className="text-pink-300 text-sm">{currentRoute.icon}</span>
-        <span className="text-slate-400 text-[11px]">Vị trí:</span>
-        <span className="font-extrabold text-white truncate">{currentRoute.title}</span>
-        <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-400/40 text-[9px] font-black uppercase">
+    <div className="w-full max-w-7xl mx-auto rounded-2xl px-3 sm:px-4 py-2 border border-white/[0.08] bg-slate-950/90 shadow-sm mb-3 flex items-center justify-between gap-2 text-xs">
+      <div className="flex items-center gap-2 text-slate-300 font-semibold min-w-0">
+        {activeTab !== 'home' && setActiveTab && (
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('home');
+              scrollToTop(true);
+            }}
+            className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition"
+            title="Quay về Trung Tâm Học Tập"
+          >
+            <Home className="h-3 w-3 text-cyan-300" />
+            <span className="hidden sm:inline">Trung Tâm</span>
+          </button>
+        )}
+        <span className="text-sm shrink-0">{currentRoute.icon}</span>
+        <span className="font-black text-white truncate">{currentRoute.title}</span>
+        <span className="hidden xs:inline-flex px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[10px] font-black shrink-0">
           {currentRoute.badge}
         </span>
       </div>
-      <div className="hidden sm:flex items-center gap-1 font-mono-code text-[11px] text-cyan-300 bg-cyan-950/80 px-2.5 py-0.5 rounded-lg border border-cyan-500/30">
-        <span>#/{currentRoute.slug}</span>
+
+      <div className="flex items-center gap-2 shrink-0">
+        {onOpenLongman && (
+          <button
+            type="button"
+            onClick={onOpenLongman}
+            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyan-600/20 border border-white/10 hover:border-cyan-400/40 text-cyan-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+            title="Mở nhanh từ điển Anh–Anh–Việt Longman"
+          >
+            <Search className="h-3 w-3" />
+            <span className="hidden sm:inline">Tra Nhanh Longman</span>
+          </button>
+        )}
+        <span className="hidden md:inline-flex font-mono-code text-[11px] text-slate-400 bg-slate-900/90 px-2.5 py-0.5 rounded-lg border border-white/[0.06]">
+          #/{currentRoute.slug}
+        </span>
       </div>
     </div>
   );

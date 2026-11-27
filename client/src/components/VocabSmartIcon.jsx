@@ -1,14 +1,11 @@
-import React, { useMemo } from 'react';
-import { getCustomSvgForWord } from '../constants/floraFaunaSvgLibrary.js';
-import { getColorSvgForWord } from '../constants/colorSvgLibrary.js';
-import { getNumberSvgForWord } from '../constants/numberSvgLibrary.js';
-import { normalizeSvg } from '../utils/svgNormalizer.js';
+import React, { useMemo, useState, useEffect, memo } from 'react';
+import { getVocabIconUrl } from '../constants/vocabIcons.js';
 
 /**
- * VocabSmartIcon - Clean, Crisp Vector & Unicode Icon Engine (Flat & Modern, No 3D Effects)
- * 
+ * VocabSmartIcon - Single Unified 3D Artwork & Emoji Icon Component
+ *
  * @param {Object} props
- * @param {Object} [props.item] - Vocabulary object with .word, .image, .hex, .svg
+ * @param {Object} [props.item] - Vocabulary object with .id, .word, .image, .hex
  * @param {string} [props.word] - English word
  * @param {string} [props.image] - Fallback emoji
  * @param {string} [props.className] - Tailwind CSS classes for size & styling
@@ -17,14 +14,14 @@ import { normalizeSvg } from '../utils/svgNormalizer.js';
  * @param {boolean} [props.animate] - Whether to enable physics-based bouncing (default: true)
  * @param {boolean} [props.dance] - Whether to use rhythmic dance instead of squash-hop (default: false)
  */
-export default function VocabSmartIcon({
+function VocabSmartIcon({
   item,
   word,
   image,
   className = 'w-8 h-8',
   size,
   showBadge = false,
-  animate = true,
+  animate = false,
   dance = false
 }) {
   const targetWord = (item?.word || word || '').trim();
@@ -32,32 +29,31 @@ export default function VocabSmartIcon({
   const hexColor = item?.hex;
   const animClass = animate ? (dance ? 'icon-dance' : 'icon-bounce-playful') : '';
 
-  // Find vector SVG from libraries or direct item.svg
-  const rawSvg = useMemo(() => {
-    if (item?.svg) return item.svg;
-    if (!targetWord) return null;
-    return getCustomSvgForWord(targetWord) || getColorSvgForWord(targetWord) || getNumberSvgForWord(targetWord);
-  }, [item?.svg, targetWord]);
+  const icon3dUrl = useMemo(() => getVocabIconUrl(item, targetWord), [item, targetWord]);
+  const [imgError, setImgError] = useState(false);
 
-  // Normalized SVG string with width="100%", height="100%"
-  const processedSvg = useMemo(() => {
-    if (!rawSvg) return null;
-    return normalizeSvg(rawSvg);
-  }, [rawSvg]);
+  useEffect(() => {
+    setImgError(false);
+  }, [icon3dUrl]);
 
   const styleObj = size ? { width: `${size}px`, height: `${size}px` } : {};
 
-  // 1. Vector SVG branch (Flora/Fauna, Colors, Numbers, etc.) - Clean flat vector
-  if (processedSvg) {
+  // 1. Unified 3D Pixar / PBR WebP icon
+  if (icon3dUrl && !imgError) {
     return (
       <div
         className={`vocab-smart-icon ${animClass} relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
         style={styleObj}
         title={targetWord}
       >
-        <div
-          className="w-full h-full [&>svg]:w-full [&>svg]:h-full [&>svg]:max-w-full [&>svg]:max-h-full [&>svg]:block [&>svg]:shrink-0"
-          dangerouslySetInnerHTML={{ __html: processedSvg }}
+        <img
+          src={icon3dUrl}
+          alt={targetWord}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setImgError(true)}
+          className="w-full h-full object-contain select-none pointer-events-none"
         />
         {showBadge && (
           <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-950" />
@@ -66,7 +62,7 @@ export default function VocabSmartIcon({
     );
   }
 
-  // 2. Unicode Emoji branch - Clean, natural, vivid emoji rendering
+  // 2. Database Unicode Emoji fallback for remaining words
   if (fallbackImage) {
     return (
       <span
@@ -84,7 +80,7 @@ export default function VocabSmartIcon({
     );
   }
 
-  // 3. Clean Color Swatch Circle (Flat & crisp, no 3D marble glint)
+  // 3. Clean Color Swatch Circle
   if (hexColor) {
     return (
       <span
@@ -112,3 +108,5 @@ export default function VocabSmartIcon({
     </span>
   );
 }
+
+export default memo(VocabSmartIcon);

@@ -1,0 +1,1512 @@
+import React, { useState, useMemo, useEffect, useCallback, useDeferredValue, memo } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Search, Volume2, Star, Sparkles, BookOpen, X, ChevronLeft, ChevronRight,
+  Layers, CheckCircle2, HelpCircle, Globe, Filter, Compass
+} from 'lucide-react';
+import {
+  HSK_LEVELS,
+  TONE_MARKS_GUIDE,
+  CHINESE_DICTIONARY_DATABASE,
+  CHINESE_TOPICS,
+  CHINESE_DICT_STATS,
+  PINYIN_TO_VI_RULES_GUIDE,
+  RADICAL_FILTER_GROUPS,
+  RADICAL_FILTER_MAP,
+  searchChineseEntries,
+  segmentChineseSentence,
+  getWordFamilyForEntry,
+  normalizeForSearch
+} from '../constants/chineseDictionaryDatabase.js';
+import VocabSmartIcon from './VocabSmartIcon.jsx';
+import {
+  speakChineseWord,
+  speakChineseDetailed,
+  speakChineseShadowing,
+  speakWord,
+  stopSpeaking
+} from '../services/nativeSpeechEngine.js';
+import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
+import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
+import { scrollToTop } from '../utils/scrollHelper.js';
+
+const HskExamSuite = React.lazy(() => import('./HskExamSuite.jsx'));
+const Hsk30CurriculumSuite = React.lazy(() => import('./Hsk30CurriculumSuite.jsx'));
+const HskStudyAbroadPrepSuite = React.lazy(() => import('./HskStudyAbroadPrepSuite.jsx'));
+
+const STORAGE_MASTERED_KEY = 'kids_zh_dict_mastered_v1';
+const STORAGE_RECENT_SEARCH_KEY = 'kids_zh_recent_searches_v1';
+const ITEMS_PER_PAGE = 30;
+
+const SEARCH_SCOPES = [
+  { id: 'all', label: '🌐 Tất Cả Trường' },
+  { id: 'hanzi_radical', label: '🀄 Chữ Hán & Bộ Thủ' },
+  { id: 'pinyin', label: '🔤 Pinyin & Thanh Số' },
+  { id: 'meaning_hanviet', label: '🇻🇳 Hán–Việt & Nghĩa' },
+  { id: 'example', label: '💬 Trong Câu Ví Dụ' }
+];
+
+const QUICK_PINYIN_TONES = ['ā', 'á', 'ǎ', 'à', 'ō', 'ó', 'ǒ', 'ò', 'ē', 'é', 'ě', 'è', 'ī', 'í', 'ǐ', 'ì', 'ū', 'ú', 'ǔ', 'ù', 'ǖ', 'ǘ', 'ǚ', 'ǜ'];
+
+const QUICK_SEARCH_DEMOS = [
+  { label: 'ni3 hao3 (Thanh số)', value: 'ni3 hao3' },
+  { label: 'zfb (Viết tắt 支付宝)', value: 'zfb' },
+  { label: '氵 (Bộ Thủy)', value: '氵' },
+  { label: '#hsk4 <=12n (Lọc cú pháp)', value: '#hsk4 <=12n' },
+  { label: '高铁 (Tàu cao tốc TQ)', value: '高铁' },
+  { label: '我坐高铁去北京留学 (Tách câu)', value: '我坐高铁去北京留学' }
+];
+
+const HSK_META_BY_LEVEL = Object.fromEntries(HSK_LEVELS.map((lvl) => [lvl.level, lvl]));
+
+const POS_FILTERS = [
+  { id: 'all', label: '🏷️ Tất Cả Từ Loại' },
+  { id: 'pronoun', label: '🗣️ Đại Từ & Nghi Vấn', re: /Đại từ|Nghi vấn/i },
+  { id: 'particle', label: '✨ Trợ Từ & Ngữ Khí', re: /Trợ từ|Thán từ|Ngữ khí/i },
+  { id: 'adverb_conj', label: '🔗 Phó / Giới / Liên Từ', re: /Phó từ|Giới từ|Liên từ/i },
+  { id: 'measure', label: '📏 Lượng Từ (个/只/辆...)', re: /Lượng từ/i },
+  { id: 'verb', label: '⚡ Động Từ & Hành Động', re: /Động từ|Năng nguyện|Bổ ngữ/i },
+  { id: 'adj', label: '🎨 Tính Từ & Trạng Thái', re: /Tính từ|Hình dung từ/i },
+  { id: 'noun', label: '📦 Danh Từ', re: /Danh từ/i },
+  { id: 'number', label: '🔢 Số Từ & Toán Học', re: /Số từ/i },
+  { id: 'idiom', label: '🏮 Thành Ngữ & Khẩu Ngữ', re: /Thành ngữ|Cụm từ|Khẩu ngữ/i }
+];
+
+const POS_REGEX_MAP = Object.fromEntries(POS_FILTERS.filter((p) => p.re).map((p) => [p.id, p.re]));
+
+// Memoized Dictionary Card (Zero heavy blur/infinite animation for 60fps scrolling)
+const ChineseDictCard = memo(function ChineseDictCard({
+  entry,
+  matchReasons,
+  isMastered,
+  showTraditional,
+  onToggleMastered,
+  onOpenDetail,
+  onSpeakZh
+}) {
+  const lvlMeta = HSK_META_BY_LEVEL[entry.hsk] || HSK_LEVELS[0];
+  const displayChar = showTraditional && entry.traditional ? entry.traditional : entry.hanzi;
+  const altChar = showTraditional
+    ? (entry.hanzi !== entry.traditional ? `Giản: ${entry.hanzi}` : null)
+    : (entry.traditional && entry.traditional !== entry.hanzi ? `Phồn: ${entry.traditional}` : null);
+
+  return (
+    <div
+      onClick={() => onOpenDetail(entry)}
+      className={`group rounded-3xl border bg-slate-900/95 p-4 flex flex-col justify-between gap-3 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 hover:border-amber-400/70 shadow-lg ${
+        isMastered ? 'border-emerald-500/50 bg-emerald-950/15' : 'border-slate-800'
+      }`}
+    >
+      {/* Card Top Meta */}
+      <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-800/80">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border shrink-0 ${lvlMeta.badgeClass}`}>
+            {lvlMeta.icon} HSK {entry.hsk}
+          </span>
+          <span className="px-1.5 py-0.5 rounded-md text-[9px] font-mono-code font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
+            {entry.hsk30Band === 7 ? '3.0:7–9' : `3.0:B${entry.hsk30Band}`} • {entry.strokes}n
+          </span>
+          {entry.studyAbroadTag && (
+            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 shrink-0">
+              ✈️ Du học TQ
+            </span>
+          )}
+          {entry.has3DIcon && (
+            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 shrink-0">
+              3D Icon
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleMastered(entry.id);
+            }}
+            className={`p-1.5 rounded-xl transition cursor-pointer ${
+              isMastered
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                : 'bg-slate-800 text-slate-500 hover:text-amber-300'
+            }`}
+            title={isMastered ? 'Đã thuộc từ này' : 'Đánh dấu đã thuộc'}
+          >
+            <Star className={`h-3.5 w-3.5 ${isMastered ? 'fill-emerald-400 text-emerald-400' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Match Reasons Chips when searching */}
+      {matchReasons && matchReasons.length > 0 && (
+        <div className="flex flex-wrap gap-1 -mt-1">
+          {matchReasons.map((r, i) => (
+            <span
+              key={i}
+              className="px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[9px] font-black text-amber-200"
+            >
+              {r}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Main Visual Stage: Icon Example + Hanzi / Pinyin / Han-Viet */}
+      <div className="flex items-center gap-3.5">
+        <div className="shrink-0 w-20 h-20 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center p-1.5 relative shadow-inner">
+          <VocabSmartIcon
+            item={entry.vocabItem}
+            className="w-14 h-14 text-4xl"
+          />
+          {entry.enWord && (
+            <span className="text-[9px] font-bold text-slate-400 truncate max-w-full leading-none mt-0.5">
+              {entry.enWord}
+            </span>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <h3 className="text-2xl sm:text-3xl font-black text-white leading-none tracking-tight group-hover:text-amber-300 transition-colors">
+              {displayChar}
+            </h3>
+            {altChar && (
+              <span className="text-[10px] font-bold text-slate-400 bg-slate-800/80 px-1.5 py-0.5 rounded">
+                {altChar}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs sm:text-sm font-mono-code font-black text-cyan-300 bg-cyan-950/70 px-2 py-0.5 rounded-lg border border-cyan-500/30">
+              {entry.pinyin}
+            </span>
+            {entry.hanViet && (
+              <span className="text-[10px] font-black text-amber-300 bg-amber-950/60 px-2 py-0.5 rounded-lg border border-amber-500/30">
+                {entry.hanViet}
+              </span>
+            )}
+          </div>
+
+          <div className="text-sm font-extrabold text-pink-200 line-clamp-2 leading-snug">
+            {entry.meaning}
+          </div>
+        </div>
+      </div>
+
+      {/* Pedagogical Micro Badges: Phonetic + Radical + Measure Word */}
+      <div className="space-y-1.5 pt-1 text-[11px]">
+        <div className="flex items-center justify-between gap-2 text-slate-200 bg-gradient-to-r from-pink-950/50 to-rose-950/30 px-2.5 py-1.5 rounded-xl border border-pink-500/30">
+          <span className="truncate text-slate-300 flex items-center gap-1.5">
+            <span className="text-pink-400 font-bold shrink-0">🗣️ Đọc:</span>
+            <strong className="text-pink-200 font-black tracking-wide text-xs">
+              {entry.viPhonetic}
+            </strong>
+          </span>
+          <span className="text-[10px] text-slate-400 shrink-0 font-medium">{entry.pos.split('(')[0].trim()}</span>
+        </div>
+
+        <div className="text-[10px] text-slate-400 line-clamp-1 px-1">
+          ✍️ Chiết tự: <span className="text-slate-300">{entry.radical}</span>
+        </div>
+
+        <div className="p-2 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-0.5">
+          <div className="text-xs font-bold text-slate-100 line-clamp-1">{entry.exampleZh}</div>
+          <div className="text-[10px] text-cyan-300/90 font-mono-code line-clamp-1">{entry.examplePinyin}</div>
+          {entry.exampleViPhonetic && (
+            <div className="text-[10px] text-pink-300 font-black line-clamp-1">
+              🗣️ Đọc: {entry.exampleViPhonetic}
+            </div>
+          )}
+          <div className="text-[10px] text-amber-200/90 italic line-clamp-1">👉 {entry.exampleVi}</div>
+        </div>
+      </div>
+
+      {/* Action Footer */}
+      <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1.5">
+        <span className="text-[10px] text-slate-400 truncate max-w-[110px]" title={entry.topic}>
+          {entry.topic.split('(')[0].trim()}
+        </span>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSpeakZh(entry, false);
+            }}
+            className="px-2 py-1 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/40 text-[10px] font-black flex items-center gap-1 transition cursor-pointer"
+            title="Phát âm tiếng Trung chuẩn (1.0x)"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            <span>Đọc</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSpeakZh(entry, true);
+            }}
+            className="px-1.5 py-1 rounded-lg bg-amber-600/25 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-500/40 text-[10px] font-black transition cursor-pointer"
+            title="Nghe chậm luyện thanh điệu (0.65x)"
+          >
+            🐢
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDetail(entry);
+            }}
+            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white text-[10px] font-black transition cursor-pointer"
+            title="Xem giải thích siêu chi tiết"
+          >
+            Chi Tiết
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
+  const [activeSection, setActiveSection] = useState(() => {
+    try {
+      const target = sessionStorage.getItem('kids_zh_target_section');
+      if (target) {
+        sessionStorage.removeItem('kids_zh_target_section');
+        return target;
+      }
+    } catch {}
+    return 'dictionary'; // 'dictionary' | 'curriculum_30' | 'exams'
+  });
+  const [searchQuery, setSearchQuery] = useState('');
+  const deferredQuery = useDeferredValue(searchQuery);
+  const [searchScope, setSearchScope] = useState('all'); // 'all' | 'hanzi_radical' | 'pinyin' | 'meaning_hanviet' | 'example'
+  const [selectedHsk, setSelectedHsk] = useState('all');
+  const [selectedHsk30, setSelectedHsk30] = useState('all'); // 'all' | '1'..'6' | '7'
+  const [selectedTopic, setSelectedTopic] = useState('all');
+  const [selectedPos, setSelectedPos] = useState('all');
+  const [selectedRadical, setSelectedRadical] = useState('all');
+  const [strokeRange, setStrokeRange] = useState('all'); // 'all' | '1-6' | '7-12' | '13-20' | '21+'
+  const [charLenFilter, setCharLenFilter] = useState('all'); // 'all' | '1' | '2' | '3' | '4+'
+  const [studyAbroadOnly, setStudyAbroadOnly] = useState(false);
+  const [sortBy, setSortBy] = useState('relevance'); // 'relevance' | 'hsk_asc' | 'hsk_desc' | 'strokes_asc' | 'strokes_desc'
+  const [showAdvFilters, setShowAdvFilters] = useState(false);
+  const [iconFilter, setIconFilter] = useState('all'); // 'all' | '3d' | 'emoji'
+  const [showTraditional, setShowTraditional] = useState(false);
+  const [showToneGuide, setShowToneGuide] = useState(false);
+  const [toneGuideTab, setToneGuideTab] = useState('tones'); // 'tones' | 'rules'
+  const [currentPage, setCurrentPage] = useState(1);
+  const [selectedEntry, setSelectedEntry] = useState(null);
+  const [showZhVoiceStudio, setShowZhVoiceStudio] = useState(false);
+  const [highlightedCharIdx, setHighlightedCharIdx] = useState(-1);
+
+  const [recentSearches, setRecentSearches] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_RECENT_SEARCH_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const commitRecentSearch = useCallback((q) => {
+    const clean = String(q || '').trim();
+    if (!clean || clean.length < 1) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((x) => x !== clean)].slice(0, 8);
+      try {
+        localStorage.setItem(STORAGE_RECENT_SEARCH_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onHighlight = (e) => {
+      if (e.detail && typeof e.detail.charIndex === 'number') {
+        setHighlightedCharIdx(e.detail.charIndex);
+      }
+    };
+    const onSectionSwitch = (e) => {
+      if (e.detail?.section) setActiveSection(e.detail.section);
+    };
+    window.addEventListener('kids-zh-char-highlight', onHighlight);
+    window.addEventListener('kids-open-zh-section', onSectionSwitch);
+    return () => {
+      window.removeEventListener('kids-zh-char-highlight', onHighlight);
+      window.removeEventListener('kids-open-zh-section', onSectionSwitch);
+    };
+  }, []);
+
+  const [masteredIds, setMasteredIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_MASTERED_KEY);
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+
+  const handleToggleMastered = useCallback((id) => {
+    setMasteredIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      try {
+        localStorage.setItem(STORAGE_MASTERED_KEY, JSON.stringify([...next]));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const handleSpeakZh = useCallback((entry, slow = false, bilingual = false) => {
+    const cleanZh = String(entry.hanzi || '').split('/')[0].trim();
+    speakChineseWord(cleanZh, entry.meaning, { slow, bilingual });
+  }, []);
+
+  const handleSpeakSentence = useCallback((entry, bilingual = true) => {
+    const textZh = String(entry.exampleZh || '').trim();
+    if (!textZh) return;
+    if (bilingual) {
+      speakChineseWord(textZh, entry.exampleVi, { bilingual: true, slow: false });
+    } else {
+      speakWord(textZh, { lang: 'zh-CN' });
+    }
+  }, []);
+
+  const facetFiltered = useMemo(() => {
+    const radGroup = RADICAL_FILTER_MAP[selectedRadical];
+    return CHINESE_DICTIONARY_DATABASE.filter((entry) => {
+      if (selectedHsk !== 'all' && entry.hsk !== Number(selectedHsk)) return false;
+      if (selectedHsk30 !== 'all' && Number(entry.hsk30Band) !== Number(selectedHsk30)) return false;
+      if (studyAbroadOnly && !entry.studyAbroadTag) return false;
+      if (selectedTopic !== 'all' && entry.topic !== selectedTopic) return false;
+      if (selectedPos !== 'all') {
+        const re = POS_REGEX_MAP[selectedPos];
+        if (re && !re.test(String(entry.pos || ''))) return false;
+      }
+      if (selectedRadical !== 'all' && radGroup && radGroup.keys.length > 0) {
+        const radText = `${entry.hanziClean} ${entry.radical || ''} ${entry.radicalNorm || ''}`.toLowerCase();
+        if (!radGroup.keys.some((k) => radText.includes(k.toLowerCase()))) return false;
+      }
+      if (strokeRange === '1-6' && entry.strokes > 6) return false;
+      if (strokeRange === '7-12' && (entry.strokes < 7 || entry.strokes > 12)) return false;
+      if (strokeRange === '13-20' && (entry.strokes < 13 || entry.strokes > 20)) return false;
+      if (strokeRange === '21+' && entry.strokes < 21) return false;
+      if (charLenFilter === '1' && entry.charCount !== 1) return false;
+      if (charLenFilter === '2' && entry.charCount !== 2) return false;
+      if (charLenFilter === '3' && entry.charCount !== 3) return false;
+      if (charLenFilter === '4+' && entry.charCount < 4) return false;
+      if (iconFilter === '3d' && !entry.has3DIcon) return false;
+      if (iconFilter === 'emoji' && entry.has3DIcon) return false;
+      return true;
+    });
+  }, [
+    selectedHsk,
+    selectedHsk30,
+    studyAbroadOnly,
+    selectedTopic,
+    selectedPos,
+    selectedRadical,
+    strokeRange,
+    charLenFilter,
+    iconFilter
+  ]);
+
+  const rankedResults = useMemo(() => {
+    const results = searchChineseEntries(facetFiltered, deferredQuery, searchScope);
+    if (sortBy === 'relevance') return results;
+    const copy = [...results];
+    if (sortBy === 'hsk_asc') copy.sort((a, b) => a.entry.hsk - b.entry.hsk || b.score - a.score);
+    else if (sortBy === 'hsk_desc') copy.sort((a, b) => b.entry.hsk - a.entry.hsk || b.score - a.score);
+    else if (sortBy === 'strokes_asc') copy.sort((a, b) => a.entry.strokes - b.entry.strokes);
+    else if (sortBy === 'strokes_desc') copy.sort((a, b) => b.entry.strokes - a.entry.strokes);
+    else if (sortBy === 'len_asc') copy.sort((a, b) => a.entry.charCount - b.entry.charCount);
+    return copy;
+  }, [facetFiltered, deferredQuery, searchScope, sortBy]);
+
+  const sentenceTokens = useMemo(() => segmentChineseSentence(deferredQuery), [deferredQuery]);
+
+  const filteredEntries = useMemo(() => rankedResults.map((r) => r.entry), [rankedResults]);
+  const matchReasonsById = useMemo(
+    () => new Map(rankedResults.map((r) => [r.entry.id, r.matchReasons])),
+    [rankedResults]
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    deferredQuery,
+    searchScope,
+    selectedHsk,
+    selectedHsk30,
+    studyAbroadOnly,
+    selectedTopic,
+    selectedPos,
+    selectedRadical,
+    strokeRange,
+    charLenFilter,
+    iconFilter,
+    sortBy
+  ]);
+
+  const selectedWordFamily = useMemo(
+    () => (selectedEntry ? getWordFamilyForEntry(selectedEntry, 12) : []),
+    [selectedEntry]
+  );
+
+  const resetAllFilters = useCallback(() => {
+    setSearchQuery('');
+    setSearchScope('all');
+    setSelectedHsk('all');
+    setSelectedHsk30('all');
+    setStudyAbroadOnly(false);
+    setSelectedTopic('all');
+    setSelectedPos('all');
+    setSelectedRadical('all');
+    setStrokeRange('all');
+    setCharLenFilter('all');
+    setIconFilter('all');
+    setSortBy('relevance');
+  }, []);
+
+  const totalPages = Math.max(1, Math.ceil(filteredEntries.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const visibleEntries = useMemo(() => {
+    const start = (safePage - 1) * ITEMS_PER_PAGE;
+    return filteredEntries.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredEntries, safePage]);
+
+  const selectedIdxInFiltered = useMemo(() => {
+    if (!selectedEntry) return -1;
+    return filteredEntries.findIndex((e) => e.id === selectedEntry.id);
+  }, [selectedEntry, filteredEntries]);
+
+  const handleStepModal = (delta) => {
+    if (filteredEntries.length === 0) return;
+    const base = selectedIdxInFiltered >= 0 ? selectedIdxInFiltered : 0;
+    const nextIdx = (base + delta + filteredEntries.length) % filteredEntries.length;
+    setSelectedEntry(filteredEntries[nextIdx]);
+  };
+
+  useEffect(() => {
+    return () => stopSpeaking();
+  }, []);
+
+  return (
+    <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 py-3 space-y-5 animate-fadeIn">
+      {/* TOP MODE SWITCHER: DICTIONARY <-> HSK 3.0 EXAM & STUDY ABROAD <-> 100 HSK 3.0 CURRICULUM <-> 100 MOCK EXAMS */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setActiveSection('dictionary')}
+            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 ${
+              activeSection === 'dictionary'
+                ? 'bg-gradient-to-r from-rose-600 to-amber-500 text-white shadow-lg'
+                : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-amber-400/50'
+            }`}
+          >
+            <span>🀄</span>
+            <span>Từ Điển {CHINESE_DICT_STATS.totalEntries.toLocaleString()} Từ</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSection('study_abroad_prep')}
+            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 ${
+              activeSection === 'study_abroad_prep'
+                ? 'bg-gradient-to-r from-emerald-500 to-cyan-600 text-slate-950 shadow-lg'
+                : 'bg-slate-900 text-emerald-200 border border-emerald-500/40 hover:border-emerald-400'
+            }`}
+          >
+            <span>✈️</span>
+            <span>Ôn Thi 3.0 &amp; Du Học TQ</span>
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-emerald-400 text-slate-950 font-black">CSC + HSKK</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSection('curriculum_30')}
+            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 ${
+              activeSection === 'curriculum_30'
+                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg'
+                : 'bg-slate-900 text-cyan-200 border border-cyan-500/35 hover:border-cyan-400'
+            }`}
+          >
+            <span>🎓</span>
+            <span>100 Bài Giáo Trình 3.0</span>
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-cyan-400 text-slate-950 font-black">500 Bài Tập</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSection('exams')}
+            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 ${
+              activeSection === 'exams'
+                ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg'
+                : 'bg-slate-900 text-purple-200 border border-purple-500/40 hover:border-purple-400'
+            }`}
+          >
+            <span>📝</span>
+            <span>100 Đề Thi HSK 2–3</span>
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-amber-400 text-slate-950 font-black">1,000 Câu</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowZhVoiceStudio(true)}
+          className="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500/20 to-amber-500/20 hover:from-rose-500/35 hover:to-amber-500/35 border border-rose-400/50 text-rose-200 text-xs font-black flex items-center gap-1.5 cursor-pointer transition shrink-0"
+          title="Mở Studio tinh chỉnh giọng Bắc Kinh / Đài Loan, Tách từng chữ & Shadowing 3x"
+        >
+          <Volume2 className="h-4 w-4 text-amber-300" />
+          <span>🎙️ Studio Giọng Trung</span>
+        </button>
+      </div>
+
+      {/* GLOBAL SPEED & VOLUME SLIDERS (SYNCED FOR DICTIONARY, HSK 3.0 & STUDY-ABROAD) */}
+      <GlobalSpeechControlBar
+        langMode="zh"
+        onOpenStudio={() => setShowZhVoiceStudio(true)}
+      />
+
+      {activeSection === 'study_abroad_prep' ? (
+        <React.Suspense
+          fallback={
+            <div className="rounded-3xl border border-slate-800 bg-slate-950 p-10 text-center text-emerald-300 font-black">
+              ⏳ Đang nạp Trung Tâm Ôn Thi HSK 3.0 &amp; Cẩm Nang Du Học Trung Quốc...
+            </div>
+          }
+        >
+          <HskStudyAbroadPrepSuite
+            onOpenChineseVoiceStudio={() => setShowZhVoiceStudio(true)}
+            onOpenCurriculum30={() => {
+              setActiveSection('curriculum_30');
+              scrollToTop(true);
+            }}
+            onOpenMockExams={() => {
+              setActiveSection('exams');
+              scrollToTop(true);
+            }}
+            onJumpToStudyAbroadVocab={() => {
+              resetAllFilters();
+              setStudyAbroadOnly(true);
+              setActiveSection('dictionary');
+              scrollToTop(true);
+            }}
+          />
+        </React.Suspense>
+      ) : activeSection === 'curriculum_30' ? (
+        <React.Suspense
+          fallback={
+            <div className="rounded-3xl border border-slate-800 bg-slate-950 p-10 text-center text-cyan-300 font-black">
+              ⏳ Đang nạp Bộ 100 Bài Tập Giáo Trình Mới HSK 3.0...
+            </div>
+          }
+        >
+          <Hsk30CurriculumSuite onOpenChineseVoiceStudio={() => setShowZhVoiceStudio(true)} />
+        </React.Suspense>
+      ) : activeSection === 'exams' ? (
+        <React.Suspense
+          fallback={
+            <div className="rounded-3xl border border-slate-800 bg-slate-950 p-10 text-center text-amber-300 font-black">
+              ⏳ Đang nạp Bộ 100 Đề Thi HSK 2–3 Siêu Chi Tiết...
+            </div>
+          }
+        >
+          <HskExamSuite />
+        </React.Suspense>
+      ) : (
+        <>
+      {/* 1. CHINESE DICTIONARY HERO BANNER */}
+      <div className="rounded-3xl p-4 sm:p-6 border border-rose-500/40 bg-gradient-to-br from-slate-950 via-rose-950/35 to-amber-950/25 shadow-2xl relative overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-2 max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-black uppercase tracking-wider">
+              <span>🀄</span>
+              <span>Bách Khoa Từ Điển Tiếng Trung Toàn Diện • HSK 1 → HSK 6</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white font-heading leading-tight">
+              TỪ ĐIỂN TIẾNG TRUNG SIÊU CHI TIẾT
+              <span className="block text-sm sm:text-base font-bold text-amber-300 mt-1">
+                Kết Nối Trực Tiếp Toàn Bộ {CHINESE_DICT_STATS.unique3dCovered}/{CHINESE_DICT_STATS.totalUnique3dInApp} Icon 3D &amp; Biểu Tượng Làm Ví Dụ Trực Quan
+              </span>
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Trang bị đầy đủ <strong className="text-cyan-300">Giản Thể / Phồn Thể</strong>, <strong className="text-pink-300">Pinyin chuẩn 5 thanh điệu</strong>, <strong className="text-amber-300">Âm Hán–Việt</strong>, <strong className="text-emerald-300">Chiết tự Bộ Thủ</strong>, <strong className="text-white">Lượng từ</strong>, giọng đọc <strong className="text-rose-300">Phổ thông Bắc Kinh (zh-CN)</strong> và ví dụ tam ngữ Trung–Pinyin–Việt!
+            </p>
+          </div>
+
+          {/* Stat Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5 shrink-0">
+            <div className="p-3 rounded-2xl bg-slate-900/95 border border-rose-500/30 text-center">
+              <div className="text-xl font-black text-amber-300 font-mono-code">
+                {CHINESE_DICT_STATS.totalEntries}
+              </div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">Mục Từ HSK 1–6</div>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-900/95 border border-cyan-500/30 text-center">
+              <div className="text-xl font-black text-cyan-300 font-mono-code">
+                {CHINESE_DICT_STATS.unique3dCovered}/{CHINESE_DICT_STATS.totalUnique3dInApp}
+              </div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">Icon 3D Độc Bản</div>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-900/95 border border-emerald-500/30 text-center">
+              <div className="text-xl font-black text-emerald-300 font-mono-code">
+                {masteredIds.size}
+              </div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">Đã Thuộc</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowToneGuide((prev) => !prev)}
+              className="p-3 rounded-2xl bg-gradient-to-br from-rose-600/30 to-amber-600/30 hover:from-rose-600/50 hover:to-amber-600/50 border border-amber-400/50 text-center cursor-pointer transition flex flex-col items-center justify-center"
+            >
+              <div className="text-sm font-black text-white">🎵 5 Thanh Điệu</div>
+              <div className="text-[10px] text-amber-200 font-bold">
+                {showToneGuide ? 'Ẩn hướng dẫn ▲' : 'Mở bí kíp ▼'}
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible Tone Marks & Pronunciation Interactive Guide */}
+        {showToneGuide && (
+          <div className="mt-5 pt-4 border-t border-white/10 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setToneGuideTab('tones')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+                    toneGuideTab === 'tones'
+                      ? 'bg-amber-400 text-slate-950 font-black shadow'
+                      : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>🎵 5 Thanh Điệu &amp; Biến Điệu</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setToneGuideTab('rules')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+                    toneGuideTab === 'rules'
+                      ? 'bg-pink-500 text-white font-black shadow'
+                      : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  <span>🗣️ 6 Quy Tắc Đọc Pinyin → Tiếng Việt</span>
+                </button>
+              </div>
+
+              <span className="text-[11px] text-slate-300">
+                ⚡ Mẹo vàng: Hai thanh 3 đứng cạnh nhau → chữ đầu đọc thành thanh 2 (ví dụ: nǐ hǎo → ní hǎo)
+              </span>
+            </div>
+
+            {toneGuideTab === 'tones' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                {TONE_MARKS_GUIDE.map((t) => (
+                  <div
+                    key={t.tone}
+                    className="p-3 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-1"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-rose-300">{t.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => speakWord(t.example.split(' ')[0], { lang: 'zh-CN', slow: true })}
+                        className="p-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-rose-200 cursor-pointer"
+                        title="Nghe mẫu thanh điệu"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="text-sm font-mono-code font-black text-cyan-300">{t.mark}</div>
+                    <div className="text-[10px] font-bold text-amber-300">{t.pitch}</div>
+                    <div className="text-[11px] font-bold text-white">{t.example}</div>
+                    <p className="text-[10px] text-slate-400 leading-snug">{t.desc}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {PINYIN_TO_VI_RULES_GUIDE.map((r, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-2xl bg-slate-950/90 border border-pink-500/30 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black font-mono-code text-cyan-300 bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-500/30">
+                        {r.group}
+                      </span>
+                      <span className="text-[10px] text-pink-300 font-bold">Mẹo #{idx + 1}</span>
+                    </div>
+                    <div className="text-xs font-bold text-white leading-snug">
+                      👉 {r.rule}
+                    </div>
+                    <div className="text-[11px] text-amber-200 italic font-mono-code bg-slate-900/80 p-1.5 rounded-xl border border-slate-800">
+                      Ví dụ: {r.sample}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 2. SUPER-DETAILED CHINESE SEARCH & MULTI-FACET FILTER ENGINE */}
+      <div className="rounded-3xl border border-slate-800 bg-slate-950/95 p-3.5 sm:p-5 space-y-3.5 shadow-xl">
+        {/* Search Input + Quick Action Buttons */}
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-amber-300" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitRecentSearch(searchQuery);
+              }}
+              onBlur={() => commitRecentSearch(searchQuery)}
+              placeholder="Tra Giản/Phồn thể (高铁), Pinyin thanh số (ni3 hao3), viết tắt (tsg, zfb), Bộ thủ (氵), #hsk4 <=12n, hoặc dán cả câu..."
+              className="w-full pl-10 pr-10 py-3 rounded-2xl bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                title="Xóa ô tìm kiếm"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setStudyAbroadOnly((v) => !v)}
+              className={`px-3 py-2.5 rounded-2xl text-xs font-black border transition cursor-pointer ${
+                studyAbroadOnly
+                  ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400 shadow'
+                  : 'bg-slate-900 text-emerald-300 border-emerald-500/35 hover:border-emerald-400'
+              }`}
+              title="Lọc riêng bộ từ sống còn Du học Trung Quốc (CSC, Visa, Alipay, 12306...)"
+            >
+              ✈️ {studyAbroadOnly ? 'Đang Lọc Du Học TQ' : 'Từ Du Học TQ (74)'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowAdvFilters((v) => !v)}
+              className={`px-3 py-2.5 rounded-2xl text-xs font-black border transition cursor-pointer flex items-center gap-1.5 ${
+                showAdvFilters
+                  ? 'bg-amber-500 text-slate-950 border-amber-300'
+                  : 'bg-slate-900 text-amber-200 border-amber-500/40 hover:border-amber-400'
+              }`}
+            >
+              <Filter className="h-3.5 w-3.5" />
+              <span>Bộ Lọc Chi Tiết {showAdvFilters ? '▲' : '▼'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowTraditional((v) => !v)}
+              className={`px-3 py-2.5 rounded-2xl text-xs font-black border transition cursor-pointer ${
+                showTraditional
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400'
+                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-amber-400/50'
+              }`}
+              title="Chuyển đổi hiển thị Giản Thể ↔ Phồn Thể"
+            >
+              {showTraditional ? '繁 Phồn Thể' : '简 Giản Thể'}
+            </button>
+          </div>
+        </div>
+
+        {/* Search Scope Selector + Quick Syntax / Example Pills */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[10px] font-black uppercase text-slate-400 mr-1">Phạm vi khớp:</span>
+            {SEARCH_SCOPES.map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => setSearchScope(sc.id)}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                  searchScope === sc.id
+                    ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60'
+                    : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                }`}
+              >
+                {sc.label}
+              </button>
+            ))}
+          </div>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer"
+            title="Sắp xếp thứ tự kết quả"
+          >
+            <option value="relevance">🎯 Sắp xếp: Độ khớp cao nhất</option>
+            <option value="hsk_asc">📈 Cấp HSK: Thấp → Cao</option>
+            <option value="hsk_desc">📉 Cấp HSK: Cao → Thấp</option>
+            <option value="strokes_asc">✍️ Số nét: Ít → Nhiều nét</option>
+            <option value="strokes_desc">✍️ Số nét: Nhiều → Ít nét</option>
+            <option value="len_asc">📏 Độ dài: Từ đơn 1 chữ → Ghép</option>
+          </select>
+        </div>
+
+        {/* Quick Search Demos & Recent Search History */}
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="text-[10px] font-black uppercase text-amber-300">Thử tra thông minh:</span>
+          {QUICK_SEARCH_DEMOS.map((d) => (
+            <button
+              key={d.value}
+              type="button"
+              onClick={() => {
+                setSearchQuery(d.value);
+                commitRecentSearch(d.value);
+              }}
+              className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-400/50 text-slate-300 hover:text-amber-200 transition cursor-pointer"
+            >
+              {d.label}
+            </button>
+          ))}
+          {recentSearches.length > 0 && (
+            <>
+              <span className="text-[10px] font-black uppercase text-slate-500 ml-2">Gần đây:</span>
+              {recentSearches.map((rq) => (
+                <button
+                  key={rq}
+                  type="button"
+                  onClick={() => setSearchQuery(rq)}
+                  className="px-2 py-0.5 rounded-lg bg-cyan-950/50 border border-cyan-500/30 text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+                >
+                  🕒 {rq}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+
+        {/* Expanded Super-Detailed Filter Drawer */}
+        {showAdvFilters && (
+          <div className="p-3.5 rounded-2xl bg-slate-900/95 border border-amber-500/30 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <select
+                value={selectedTopic}
+                onChange={(e) => setSelectedTopic(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
+              >
+                <option value="all">📚 Tất Cả Chủ Đề ({CHINESE_DICTIONARY_DATABASE.length})</option>
+                {CHINESE_TOPICS.map((t) => (
+                  <option key={t.topic} value={t.topic}>
+                    {t.topic} ({t.count})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedRadical}
+                onChange={(e) => setSelectedRadical(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-amber-200 cursor-pointer"
+              >
+                {RADICAL_FILTER_GROUPS.map((rg) => (
+                  <option key={rg.id} value={rg.id}>
+                    {rg.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedPos}
+                onChange={(e) => setSelectedPos(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
+              >
+                {POS_FILTERS.map((pf) => (
+                  <option key={pf.id} value={pf.id}>
+                    {pf.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={strokeRange}
+                onChange={(e) => setStrokeRange(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-cyan-200 cursor-pointer"
+              >
+                <option value="all">📐 Số Nét: Tất Cả</option>
+                <option value="1-6">✍️ 1–6 nét (Chữ đơn dễ viết)</option>
+                <option value="7-12">✍️ 7–12 nét (Thông dụng)</option>
+                <option value="13-20">✍️ 13–20 nét (Từ ghép 2 chữ)</option>
+                <option value="21+">✍️ 21+ nét (Chữ dài / Thành ngữ)</option>
+              </select>
+
+              <select
+                value={charLenFilter}
+                onChange={(e) => setCharLenFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-pink-200 cursor-pointer"
+              >
+                <option value="all">🔢 Độ Dài: Mọi Từ</option>
+                <option value="1">1️⃣ Từ Đơn 1 Chữ</option>
+                <option value="2">2️⃣ Từ Ghép 2 Chữ</option>
+                <option value="3">3️⃣ Cụm 3 Chữ</option>
+                <option value="4+">4️⃣ Thành Ngữ / 4+ Chữ</option>
+              </select>
+            </div>
+
+            {/* Pinyin Tone Insert Keyboard + HSK 3.0 Band Filter + Icon 3D Filter */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1 flex-wrap">
+                <span className="text-[10px] font-black text-cyan-300 mr-1">Phím thanh điệu:</span>
+                {QUICK_PINYIN_TONES.map((ch) => (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => setSearchQuery((q) => q + ch)}
+                    className="w-6 h-6 rounded bg-slate-950 hover:bg-cyan-500/30 border border-slate-800 text-xs font-mono-code text-cyan-200 cursor-pointer"
+                  >
+                    {ch}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={selectedHsk30}
+                  onChange={(e) => setSelectedHsk30(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-emerald-500/40 text-xs font-bold text-emerald-200 cursor-pointer"
+                >
+                  <option value="all">🎓 Chuẩn HSK 3.0: Mọi Bậc</option>
+                  <option value="1">Bậc 1 (Sơ cấp 3.0)</option>
+                  <option value="2">Bậc 2 (Sơ cấp 3.0)</option>
+                  <option value="3">Bậc 3 (Sơ cấp 3.0)</option>
+                  <option value="4">Bậc 4 (Trung cấp 3.0)</option>
+                  <option value="5">Bậc 5 (Trung cấp 3.0)</option>
+                  <option value="6">Bậc 6 (Trung cấp 3.0)</option>
+                  <option value="7">Bậc 7–9 (Cao cấp / Thành ngữ)</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setIconFilter((f) => (f === '3d' ? 'all' : '3d'))}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                    iconFilter === '3d'
+                      ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400'
+                      : 'bg-slate-950 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  🎨 Icon 3D ({CHINESE_DICT_STATS.with3DIconEntries})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-black cursor-pointer"
+                >
+                  ↺ Đặt Lại Tất Cả
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Live Sentence Segmenter Banner when user enters/pastes a Chinese sentence */}
+        {sentenceTokens.length >= 2 && (
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-cyan-950/60 to-indigo-950/50 border border-cyan-400/40 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black text-cyan-200 flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-amber-300" />
+                <span>🔍 Tách Từ Thông Minh Trong Câu Bạn Vừa Nhập ({sentenceTokens.length} từ nhận diện):</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => speakChineseWord(deferredQuery.trim())}
+                className="px-3 py-1 rounded-xl bg-rose-500/25 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-400/40 text-[11px] font-black cursor-pointer flex items-center gap-1"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                <span>Nghe Cả Câu</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {sentenceTokens.map((tok, i) => (
+                <button
+                  key={`${tok.entry.id}-${i}`}
+                  type="button"
+                  onClick={() => setSelectedEntry(tok.entry)}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950/90 hover:bg-slate-900 border border-cyan-500/30 hover:border-amber-400 text-left cursor-pointer transition"
+                  title="Bấm để xem chi tiết từ này"
+                >
+                  <div className="text-sm font-black text-white">{tok.surface}</div>
+                  <div className="text-[10px] font-mono-code text-cyan-300">{tok.entry.pinyin}</div>
+                  <div className="text-[10px] text-amber-200 truncate max-w-[140px]">{tok.entry.meaning}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* HSK 1 → HSK 6 Progression Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <button
+            type="button"
+            onClick={() => setSelectedHsk('all')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black shrink-0 border transition cursor-pointer ${
+              selectedHsk === 'all'
+                ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white border-amber-300 shadow'
+                : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
+            }`}
+          >
+            🌈 Tất Cả ({CHINESE_DICT_STATS.totalEntries})
+          </button>
+          {HSK_LEVELS.map((lvl) => {
+            const active = Number(selectedHsk) === lvl.level;
+            return (
+              <button
+                key={lvl.level}
+                type="button"
+                onClick={() => setSelectedHsk(String(lvl.level))}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black shrink-0 border transition cursor-pointer flex items-center gap-1 ${
+                  active
+                    ? `bg-gradient-to-r ${lvl.color} text-white border-white/50 shadow`
+                    : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
+                }`}
+                title={lvl.subtitle}
+              >
+                <span>{lvl.icon}</span>
+                <span>HSK {lvl.level}</span>
+                <span className="opacity-80 text-[10px]">({CHINESE_DICT_STATS.byHsk[lvl.level]})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Filter Result Info + Pagination Top Summary */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1 border-t border-slate-900">
+          <span>
+            Tìm thấy <strong className="text-amber-300">{filteredEntries.length}</strong> từ vựng phù hợp • Trang{' '}
+            <strong className="text-white">{safePage}/{totalPages}</strong>
+          </span>
+
+          {onNavigateTab && (
+            <button
+              type="button"
+              onClick={() => {
+                onNavigateTab('flashcards');
+                scrollToTop(true);
+              }}
+              className="text-cyan-300 hover:text-cyan-200 font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <span>⇄ Quay lại Kho 1,500 Từ Vựng Tiếng Anh</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 3. DICTIONARY CARD GRID */}
+      {visibleEntries.length === 0 ? (
+        <div className="rounded-3xl border border-slate-800 bg-slate-950/90 p-10 text-center space-y-3">
+          <div className="text-5xl">🐼</div>
+          <h3 className="text-lg font-black text-white">Không tìm thấy từ tiếng Trung phù hợp</h3>
+          <p className="text-xs text-slate-400">
+            Thử gõ Pinyin không dấu (ví dụ: <code>gaotie</code>, <code>liuxuesheng</code>), thanh số (<code>ni3 hao3</code>), Bộ thủ (<code>氵</code>) hoặc đặt lại bộ lọc.
+          </p>
+          <button
+            type="button"
+            onClick={resetAllFilters}
+            className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black text-xs cursor-pointer"
+          >
+            Xem Toàn Bộ {CHINESE_DICT_STATS.totalEntries} Từ Vựng
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {visibleEntries.map((entry) => (
+            <ChineseDictCard
+              key={entry.id}
+              entry={entry}
+              matchReasons={matchReasonsById.get(entry.id)}
+              isMastered={masteredIds.has(entry.id)}
+              showTraditional={showTraditional}
+              onToggleMastered={handleToggleMastered}
+              onOpenDetail={setSelectedEntry}
+              onSpeakZh={handleSpeakZh}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* 4. PAGINATION BAR */}
+      {totalPages > 1 && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-2 pb-6">
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => {
+              setCurrentPage((p) => Math.max(1, p - 1));
+              scrollToTop(true);
+            }}
+            className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1 hover:border-amber-400"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>Trang Trước</span>
+          </button>
+
+          <span className="px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-black text-amber-300 font-mono-code">
+            Trang {safePage} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => {
+              setCurrentPage((p) => Math.min(totalPages, p + 1));
+              scrollToTop(true);
+            }}
+            className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1 hover:border-amber-400"
+          >
+            <span>Trang Sau</span>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* 5. ULTRA-DETAILED CHINESE ENTRY MODAL */}
+      {selectedEntry &&
+        createPortal(
+          <div
+            onClick={() => setSelectedEntry(null)}
+            className="fixed inset-0 z-[100] bg-slate-950/85 flex items-center justify-center p-2 sm:p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-3xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-rose-950/40 text-white shadow-2xl overflow-hidden"
+            >
+              {/* Modal Top Bar */}
+              <div className="px-4 sm:px-6 py-3.5 bg-slate-950/90 border-b border-white/10 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className={`px-2.5 py-1 rounded-xl text-xs font-black border ${(HSK_META_BY_LEVEL[selectedEntry.hsk] || HSK_LEVELS[0]).badgeClass}`}>
+                    {(HSK_META_BY_LEVEL[selectedEntry.hsk] || HSK_LEVELS[0]).badge}
+                  </span>
+                  <span className="text-xs font-bold text-slate-300">
+                    {selectedEntry.topic}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleStepModal(-1)}
+                    className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    title="Từ trước"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStepModal(1)}
+                    className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    title="Từ tiếp theo"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEntry(null)}
+                    className="p-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white cursor-pointer"
+                    title="Đóng"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Scroll Body */}
+              <div className="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-5">
+                {/* Visual Icon Example + Big Characters */}
+                <div className="flex flex-col sm:flex-row items-center gap-5 bg-slate-900/90 rounded-3xl p-4 sm:p-5 border border-white/10">
+                  <div className="shrink-0 flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-slate-950 border border-cyan-500/30 shadow-inner">
+                    <VocabSmartIcon
+                      item={selectedEntry.vocabItem}
+                      className="w-24 h-24 sm:w-28 sm:h-28 text-6xl"
+                    />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                      {selectedEntry.has3DIcon ? '🎨 Icon 3D Ví Dụ' : '✨ Biểu Tượng Ví Dụ'}
+                    </span>
+                    {selectedEntry.enWord && (
+                      <span className="text-xs font-bold text-slate-300">
+                        EN: <strong className="text-white">{selectedEntry.enWord}</strong>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 text-center sm:text-left space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-baseline justify-center sm:justify-start gap-3">
+                      <span className="text-4xl sm:text-5xl font-black text-white tracking-wide">
+                        {selectedEntry.hanzi}
+                      </span>
+                      {selectedEntry.traditional && selectedEntry.traditional !== selectedEntry.hanzi && (
+                        <span className="text-base sm:text-lg font-bold text-slate-300 bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-700">
+                          Phồn thể: <strong className="text-amber-300">{selectedEntry.traditional}</strong>
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                      <span className="text-base sm:text-lg font-mono-code font-black text-cyan-300 bg-cyan-950/80 px-3 py-1 rounded-xl border border-cyan-500/40">
+                        {selectedEntry.pinyin}
+                      </span>
+                      {selectedEntry.hanViet && (
+                        <span className="text-xs sm:text-sm font-black text-amber-300 bg-amber-950/70 px-3 py-1 rounded-xl border border-amber-500/40">
+                          Hán–Việt: {selectedEntry.hanViet}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-xl sm:text-2xl font-black text-pink-200">
+                      {selectedEntry.meaning}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleSpeakZh(selectedEntry, false)}
+                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer shadow hover:brightness-110"
+                      >
+                        <Volume2 className="h-4 w-4" />
+                        <span>Đọc Chuẩn</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => speakChineseDetailed(selectedEntry.hanzi, selectedEntry.meaning, { includeMeaning: false })}
+                        className="px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 border border-cyan-400/50 font-black text-xs cursor-pointer"
+                        title="Đọc cả từ -> Tách chậm từng Hán tự phát sáng -> Đọc lại hoàn chỉnh"
+                      >
+                        🧩 Tách Từng Chữ
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => speakChineseShadowing(String(selectedEntry.hanzi || '').split('/')[0].trim())}
+                        className="px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 text-purple-200 border border-purple-400/50 font-black text-xs cursor-pointer"
+                        title="Luyện Shadowing 3 tốc độ (0.60x -> 0.85x -> 1.02x)"
+                      >
+                        🔁 3 Tốc Độ
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSpeakZh(selectedEntry, false, true)}
+                        className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/50 font-black text-xs cursor-pointer"
+                      >
+                        🇨🇳🇻🇳 Song Ngữ
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Syllable-by-Syllable Character Breakdown Pills */}
+                {selectedEntry.wordBreakdown && selectedEntry.wordBreakdown.length > 0 && (
+                  <div className="bg-slate-900/90 rounded-2xl p-3 sm:p-4 border border-pink-500/30 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-black text-pink-300 flex items-center gap-1.5">
+                        <span>🧩 Đọc Từng Chữ (Bấm vào chữ để nghe phát âm riêng)</span>
+                      </span>
+                      <span className="text-[11px] text-slate-300">
+                        Đọc liền: <strong className="text-pink-300 font-black text-xs px-2 py-0.5 rounded bg-pink-950/70 border border-pink-500/30">{selectedEntry.viPhonetic}</strong>
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedEntry.wordBreakdown.map((b, i) => {
+                        const isGlowing = highlightedCharIdx === i;
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => speakWord(b.char, { lang: 'zh-CN', slow: true })}
+                            className={`px-3 py-2 rounded-2xl border flex flex-col items-center min-w-[70px] cursor-pointer transition shadow group ${
+                              isGlowing
+                                ? 'bg-amber-500/25 border-amber-400 scale-105 ring-2 ring-amber-400/60'
+                                : 'bg-slate-950 border-slate-800 hover:border-pink-400 hover:scale-105'
+                            }`}
+                            title={`Bấm để nghe phát âm chữ "${b.char}"`}
+                          >
+                            <span className={`text-2xl font-black transition-colors ${isGlowing ? 'text-amber-300' : 'text-white group-hover:text-amber-300'}`}>
+                              {b.char}
+                            </span>
+                            <span className="text-xs font-mono-code font-black text-cyan-300">
+                              {b.pinyin}
+                            </span>
+                            <span className="text-[11px] font-black text-pink-300 bg-pink-950/60 px-2 py-0.5 rounded-lg border border-pink-500/30 mt-1">
+                              🗣️ {b.vi}
+                            </span>
+                            <span className="text-[9px] text-amber-300/90 font-medium mt-0.5">
+                              {b.toneLabel}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 4 Detailed Linguistic Analysis Panels */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+                    <div className="text-[10px] font-black uppercase text-pink-300">1. Thanh Điệu &amp; Phát Âm Việt</div>
+                    <div className="font-bold text-white">🎵 {selectedEntry.tone}</div>
+                    <div className="text-slate-300">
+                      🗣️ Mẹo đọc gần âm: <strong className="text-pink-300">"{selectedEntry.viPhonetic}"</strong>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+                    <div className="text-[10px] font-black uppercase text-amber-300">2. Chiết Tự Bộ Thủ &amp; Nét Chữ</div>
+                    <div className="font-bold text-white">✍️ {selectedEntry.radical}</div>
+                    <div className="text-slate-400">
+                      Khoảng <strong className="text-amber-300">{selectedEntry.strokes} nét</strong> • Từ loại: <strong className="text-slate-200">{selectedEntry.pos}</strong>
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+                    <div className="text-[10px] font-black uppercase text-emerald-300">3. Lượng Từ Chuẩn &amp; Cụm Từ Kết Hợp</div>
+                    <div className="font-bold text-emerald-200">📏 {selectedEntry.measureWord}</div>
+                  </div>
+                </div>
+
+                {/* Bilingual / Trilingual Example Card */}
+                <div className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/30 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black uppercase text-cyan-300">
+                      💬 Câu Ví Dụ Thực Tế (Trung – Pinyin – Việt)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleSpeakSentence(selectedEntry, true)}
+                      className="px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-200 border border-cyan-400/40 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                      <span>Nghe Cả Câu</span>
+                    </button>
+                  </div>
+
+                  <div className="text-base sm:text-lg font-black text-white leading-relaxed">
+                    {selectedEntry.exampleZh}
+                  </div>
+                  <div className="text-xs sm:text-sm font-mono-code text-cyan-300">
+                    {selectedEntry.examplePinyin}
+                  </div>
+                  {selectedEntry.exampleViPhonetic && (
+                    <div className="p-2.5 rounded-xl bg-pink-950/40 border border-pink-500/40 flex items-start gap-2">
+                      <span className="text-xs font-black text-pink-400 shrink-0">🗣️ Phiên âm đọc:</span>
+                      <span className="text-xs sm:text-sm font-black text-pink-200 tracking-wide leading-relaxed">
+                        {selectedEntry.exampleViPhonetic}
+                      </span>
+                    </div>
+                  )}
+                  <div className="text-xs sm:text-sm text-amber-200 italic pt-1 border-t border-white/10">
+                    👉 {selectedEntry.exampleVi}
+                  </div>
+                </div>
+
+                {/* Sinological & Cultural Usage Note */}
+                {selectedEntry.usageNote && (
+                  <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-xs sm:text-sm text-amber-100 leading-relaxed">
+                    {selectedEntry.usageNote}
+                  </div>
+                )}
+
+                {/* HSK 3.0 Grading Standard + Study-in-China Metadata */}
+                <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="space-y-0.5">
+                    <div className="font-black text-emerald-300">
+                      🎓 Quy chuẩn Tân HSK 3.0: {selectedEntry.hsk30Band === 7 ? 'Bậc 7–9 (Cao Đẳng)' : `Bậc ${selectedEntry.hsk30Band}`}
+                      {selectedEntry.studyAbroadTag ? ` • ✈️ ${selectedEntry.studyAbroadTag}` : ''}
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      Nguyên tắc 认写分流: {selectedEntry.hsk30Write ? 'Ưu tiên nhận diện & luyện viết tay chuẩn nét' : 'Ưu tiên nhận diện nhanh ngữ cảnh & gõ Pinyin'} • Pinyin số: <code className="text-cyan-300">{selectedEntry.pinyinTones}</code>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Hanzi Word Family Panel (Instant Cross-Lookup) */}
+                {selectedWordFamily.length > 0 && (
+                  <div className="p-4 rounded-2xl bg-slate-900/90 border border-indigo-500/35 space-y-2.5">
+                    <div className="text-xs font-black text-indigo-300">
+                      🧬 Gia Đình Chữ Hán (Từ ghép mở rộng chứa chung Hán tự — bấm để nhảy tới từ đó):
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedWordFamily.map(({ sharedChar, entry: famEntry }) => (
+                        <button
+                          key={famEntry.id}
+                          type="button"
+                          onClick={() => setSelectedEntry(famEntry)}
+                          className="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-indigo-950/70 border border-slate-800 hover:border-indigo-400 text-left cursor-pointer transition"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-black text-white">{famEntry.hanzi}</span>
+                            <span className="text-[9px] font-bold px-1 rounded bg-indigo-500/20 text-indigo-200">
+                              chung {sharedChar}
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-mono-code text-cyan-300">{famEntry.pinyin}</div>
+                          <div className="text-[10px] text-slate-300 truncate max-w-[145px]">{famEntry.meaning}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Bottom Action */}
+              <div className="px-4 sm:px-6 py-3 bg-slate-950/90 border-t border-white/10 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => handleToggleMastered(selectedEntry.id)}
+                  className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition ${
+                    masteredIds.has(selectedEntry.id)
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'bg-slate-800 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>{masteredIds.has(selectedEntry.id) ? 'Đã Thuộc Từ Này' : 'Đánh Dấu Đã Thuộc'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedEntry(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black cursor-pointer"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+        </>
+      )}
+
+      <NativeVoiceStudioModal
+        isOpen={showZhVoiceStudio}
+        onClose={() => setShowZhVoiceStudio(false)}
+        addToast={addToast}
+        initialLangTab="zh"
+      />
+    </div>
+  );
+}

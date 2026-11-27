@@ -3,17 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bách Khoa Động Thực Vật Toàn Cầu • 120 Icon Vector Siêu Chi Tiết</title>
+  <title>Bách Khoa Động Thực Vật Toàn Cầu • Icon 3D & Từ Vựng</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .glass { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(12px); }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
-  <!-- Top Hero Header -->
   <header class="border-b border-slate-800 bg-slate-900/80 sticky top-0 z-50 backdrop-blur-md">
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
@@ -22,13 +20,10 @@
           <h1 class="text-xl sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400">
             BÁCH KHOA TOÀN THƯ ĐỘNG THỰC VẬT
           </h1>
-          <p class="text-xs text-slate-400">120 Icon Vector Chuẩn Sinh Học • 10 Chủ Đề • Độ Sắc Nét Tuyệt Đối</p>
+          <p class="text-xs text-slate-400">114 Từ Vựng Sinh Học • 10 Chủ Đề • Icon 3D & Sao Chép Nhanh</p>
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
-          ✨ 78 Bản Vẽ SVG Độc Bản
-        </span>
         <a href="/" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black transition">
           Trở Lại Ứng Dụng
         </a>
@@ -36,107 +31,137 @@
     </div>
   </header>
 
-  <!-- Filter & Stats Bar -->
   <div class="max-w-7xl mx-auto px-4 py-6">
     <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-slate-900 border border-slate-800">
       <div class="flex flex-wrap items-center gap-2" id="unitFilterButtons">
         <button class="unit-filter-btn px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold transition" data-unit="all">
-          Tất Cả (120 Từ)
+          Tất Cả (114 Từ)
         </button>
       </div>
       <div class="text-xs text-slate-400">
-        Hiển thị: <strong id="wordCountText" class="text-white font-bold">120</strong> từ vựng
+        Hiển thị: <strong id="wordCountText" class="text-white font-bold">114</strong> từ vựng
       </div>
     </div>
 
-    <!-- Cards Grid -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5 mt-6" id="cardsGrid">
-      <!-- Injected by JavaScript -->
-    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5 mt-6" id="cardsGrid"></div>
   </div>
 
-  <script type="module">
-    import { FLORA_FAUNA_SVGS } from '/src/constants/floraFaunaSvgLibrary.js';
-
+  <script>
+    const bioVocab = [{"id":"vocab-BIO-U01-W01","word":"lion","ipa":"/ˈlaɪ.ən/","vietnamesePhonetic":"Lai-ơn 🦁","meaning":"sư tử kiêu hãnh","image":"🦁","category":"BIO-U01"},{"id":"vocab-BIO-U01-W02","word":"elephant","ipa":"/ˈel.ɪ.fənt/","vietnamesePhonetic":"É-lơ-phần-t 🐘","meaning":"con voi khổng lồ","image":"🐘","category":"BIO-U01"},{"id":"vocab-BIO-U01-W03","word":"giraffe","ipa":"/dʒɪˈrɑːf/","vietnamesePhonetic":"Dzi-ráp 🦒","meaning":"hươu cao cổ","image":"🦒","category":"BIO-U01"},{"id":"vocab-BIO-U01-W04","word":"zebra","ipa":"/ˈzeb.rə/","vietnamesePhonetic":"Dép-brơ 🦓","meaning":"ngựa vằn thảo nguyên","image":"🦓","category":"BIO-U01"},{"id":"vocab-BIO-U01-W05","word":"rhinoceros","ipa":"/raɪˈnɒs.ər.əs/","vietnamesePhonetic":"Rai-no-sơ-rớt 🦏","meaning":"tê giác sừng lớn","image":"🦏","category":"BIO-U01"},{"id":"vocab-BIO-U01-W06","word":"hippopotamus","ipa":"/ˌhɪp.əˈpɒt.ə.məs/","vietnamesePhonetic":"Híp-pô-pót-tơ-mớt 🦛","meaning":"hà mã đầm lầy","image":"🦛","category":"BIO-U01"},{"id":"vocab-BIO-U01-W07","word":"cheetah","ipa":"/ˈtʃiː.tə/","vietnamesePhonetic":"Chi-tờ 🐆","meaning":"báo săn tốc độ","image":"🐆","category":"BIO-U01"},{"id":"vocab-BIO-U01-W08","word":"kangaroo","ipa":"/ˌkæŋ.ɡərˈuː/","vietnamesePhonetic":"Keng-gơ-ru 🦘","meaning":"chuột túi túi trước","image":"🦘","category":"BIO-U01"},{"id":"vocab-BIO-U01-W09","word":"koala","ipa":"/kəʊˈɑː.lə/","vietnamesePhonetic":"Cầu-a-lờ 🐨","meaning":"gấu túi koala","image":"🐨","category":"BIO-U01"},{"id":"vocab-BIO-U01-W10","word":"camel","ipa":"/ˈkæm.əl/","vietnamesePhonetic":"Kém-mồ 🐪","meaning":"lạc đà sa mạc","image":"🐪","category":"BIO-U01"},{"id":"vocab-BIO-U01-W11","word":"bison","ipa":"/ˈbaɪ.sən/","vietnamesePhonetic":"Bai-sơn 🦬","meaning":"bò rừng bizon Bắc Mỹ","image":"🦬","category":"BIO-U01"},{"id":"vocab-BIO-U01-W12","word":"gazelle","ipa":"/ɡəˈzel/","vietnamesePhonetic":"Gơ-deo 🦌","meaning":"linh dương thoăn thoắt","image":"🦌","category":"BIO-U01"},{"id":"vocab-BIO-U02-W01","word":"tiger","ipa":"/ˈtaɪ.ɡər/","vietnamesePhonetic":"Tai-gờ 🐅","meaning":"hổ chúa sơn lâm","image":"🐅","category":"BIO-U02"},{"id":"vocab-BIO-U02-W02","word":"gorilla","ipa":"/ɡəˈrɪl.ə/","vietnamesePhonetic":"Gơ-ri-lờ 🦍","meaning":"khỉ đột lưng bạc","image":"🦍","category":"BIO-U02"},{"id":"vocab-BIO-U02-W03","word":"chimpanzee","ipa":"/ˌtʃɪm.pænˈziː/","vietnamesePhonetic":"Chim-pen-di 🦧","meaning":"tinh tinh thông minh","image":"🦧","category":"BIO-U02"},{"id":"vocab-BIO-U02-W04","word":"panda","ipa":"/ˈpæn.də/","vietnamesePhonetic":"Pen-đờ 🐼","meaning":"gấu trúc ăn tre","image":"🐼","category":"BIO-U02"},{"id":"vocab-BIO-U02-W05","word":"polar bear","ipa":"/ˌpəʊ.lə ˈbeər/","vietnamesePhonetic":"Pâu-lơ Be 🐻‍❄️","meaning":"gấu trắng bắc cực","image":"🐻‍❄️","category":"BIO-U02"},{"id":"vocab-BIO-U02-W06","word":"grizzly bear","ipa":"/ˈɡrɪz.li beər/","vietnamesePhonetic":"Gờ-rít-zli Be 🐻","meaning":"gấu xám bắt cá","image":"🐻","category":"BIO-U02"},{"id":"vocab-BIO-U02-W07","word":"wolf","ipa":"/wʊlf/","vietnamesePhonetic":"Uất-ph 🐺","meaning":"chó sói hoang dã","image":"🐺","category":"BIO-U02"},{"id":"vocab-BIO-U02-W08","word":"fox","ipa":"/fɒks/","vietnamesePhonetic":"Phóc-s 🦊","meaning":"con cáo mưu trí","image":"🦊","category":"BIO-U02"},{"id":"vocab-BIO-U02-W09","word":"leopard","ipa":"/ˈlep.əd/","vietnamesePhonetic":"Lép-pợt 🐆","meaning":"báo hoa mai leo cây","image":"🐆","category":"BIO-U02"},{"id":"vocab-BIO-U02-W10","word":"sloth","ipa":"/sləʊθ/","vietnamesePhonetic":"Sơ-lâu-th 🦥","meaning":"con lười chậm chạp","image":"🦥","category":"BIO-U02"},{"id":"vocab-BIO-U02-W11","word":"otter","ipa":"/ˈɒt.ər/","vietnamesePhonetic":"Ót-tờ 🦦","meaning":"rái cá bơi lội","image":"🦦","category":"BIO-U02"},{"id":"vocab-BIO-U02-W12","word":"beaver","ipa":"/ˈbiː.vər/","vietnamesePhonetic":"Bi-vờ 🦫","meaning":"hải ly đắp đập","image":"🦫","category":"BIO-U02"},{"id":"vocab-BIO-U03-W01","word":"eagle","ipa":"/ˈiː.ɡəl/","vietnamesePhonetic":"Y-gồ 🦅","meaning":"đại bàng dũng mãnh","image":"🦅","category":"BIO-U03"},{"id":"vocab-BIO-U03-W02","word":"owl","ipa":"/aʊl/","vietnamesePhonetic":"Ao-l 🦉","meaning":"cú mèo thông thái","image":"🦉","category":"BIO-U03"},{"id":"vocab-BIO-U03-W03","word":"parrot","ipa":"/ˈpær.ət/","vietnamesePhonetic":"Pe-rợt 🦜","meaning":"vẹt biết nói","image":"🦜","category":"BIO-U03"},{"id":"vocab-BIO-U03-W04","word":"flamingo","ipa":"/fləˈmɪŋ.ɡəʊ/","vietnamesePhonetic":"Phlơ-ming-gô 🦩","meaning":"chim hồng hạc","image":"🦩","category":"BIO-U03"},{"id":"vocab-BIO-U03-W05","word":"peacock","ipa":"/ˈpiː.kɒk/","vietnamesePhonetic":"Pi-cóc 🦚","meaning":"chim công xòe đuôi","image":"🦚","category":"BIO-U03"},{"id":"vocab-BIO-U03-W06","word":"penguin","ipa":"/ˈpeŋ.ɡwɪn/","vietnamesePhonetic":"Pén-gwin 🐧","meaning":"chim cánh cụt","image":"🐧","category":"BIO-U03"},{"id":"vocab-BIO-U03-W07","word":"swan","ipa":"/swɒn/","vietnamesePhonetic":"Soan 🦢","meaning":"thiên nga kiêu sa","image":"🦢","category":"BIO-U03"},{"id":"vocab-BIO-U03-W08","word":"hummingbird","ipa":"/ˈhʌm.ɪŋ.bɜːd/","vietnamesePhonetic":"Hăm-ming-bớt 🐦","meaning":"chim ruồi tí hon","image":"🐦","category":"BIO-U03"},{"id":"vocab-BIO-U03-W09","word":"toucan","ipa":"/ˈtuː.kæn/","vietnamesePhonetic":"Tu-kèn 🪶","meaning":"chim tu-căng mỏ lớn","image":"🪶","category":"BIO-U03"},{"id":"vocab-BIO-U03-W10","word":"woodpecker","ipa":"/ˈwʊdˌpek.ər/","vietnamesePhonetic":"Uất-péc-kờ 🪵","meaning":"chim gõ kiến","image":"🪵","category":"BIO-U03"},{"id":"vocab-BIO-U03-W11","word":"pelican","ipa":"/ˈpel.ɪ.kən/","vietnamesePhonetic":"Pé-li-cần 🪿","meaning":"bồ nông túi cổ","image":"🪿","category":"BIO-U03"},{"id":"vocab-BIO-U03-W12","word":"ostrich","ipa":"/ˈɒs.trɪtʃ/","vietnamesePhonetic":"Ót-trít-ch 🦤","meaning":"đà điểu châu Phi","image":"🦤","category":"BIO-U03"},{"id":"vocab-BIO-U04-W01","word":"blue whale","ipa":"/bluː weɪl/","vietnamesePhonetic":"Bờ-lu Oeo 🐋","meaning":"cá voi xanh khổng lồ","image":"🐋","category":"BIO-U04"},{"id":"vocab-BIO-U04-W02","word":"dolphin","ipa":"/ˈdɒl.fɪn/","vietnamesePhonetic":"Đón-phần 🐬","meaning":"cá heo thân thiện","image":"🐬","category":"BIO-U04"},{"id":"vocab-BIO-U04-W03","word":"great white shark","ipa":"/ɡreɪt waɪt ʃɑːk/","vietnamesePhonetic":"Gờ-rét Oai Sác 🦈","meaning":"cá mập trắng săn mồi","image":"🦈","category":"BIO-U04"},{"id":"vocab-BIO-U04-W04","word":"giant squid","ipa":"/ˈdʒaɪ.ənt skwɪd/","vietnamesePhonetic":"Dzi-ơn S-quít 🦑","meaning":"mực ống khổng lồ","image":"🦑","category":"BIO-U04"},{"id":"vocab-BIO-U04-W05","word":"manta ray","ipa":"/ˈmæn.tə reɪ/","vietnamesePhonetic":"Mén-tơ Rây 🌊","meaning":"cá đuối khổng lồ","image":"🐟","category":"BIO-U04"},{"id":"vocab-BIO-U04-W06","word":"sea turtle","ipa":"/siː ˈtɜː.təl/","vietnamesePhonetic":"Si Tơ-tồ 🐢","meaning":"rùa biển nhiệt đới","image":"🐢","category":"BIO-U04"},{"id":"vocab-BIO-U04-W08","word":"clownfish","ipa":"/ˈklaʊn.fɪʃ/","vietnamesePhonetic":"Cờ-lao-n-phít-s 🐠","meaning":"cá hề Nemo","image":"🐠","category":"BIO-U04"},{"id":"vocab-BIO-U04-W10","word":"walrus","ipa":"/ˈwɔːl.rəs/","vietnamesePhonetic":"Ooa-rớt 🦭","meaning":"hải mã hai ngà","image":"🦭","category":"BIO-U04"},{"id":"vocab-BIO-U04-W11","word":"coral reef","ipa":"/ˈkɒr.əl riːf/","vietnamesePhonetic":"Co-rồ Ríp-ph 🪸","meaning":"rạn san hô rực rỡ","image":"🪸","category":"BIO-U04"},{"id":"vocab-BIO-U05-W01","word":"crocodile","ipa":"/ˈkrɒk.ə.daɪl/","vietnamesePhonetic":"Cờ-ró-cơ-đai 🐊","meaning":"cá sấu đầm lầy","image":"🐊","category":"BIO-U05"},{"id":"vocab-BIO-U05-W02","word":"chameleon","ipa":"/kəˈmiː.li.ən/","vietnamesePhonetic":"Cơ-mi-li-ơn 🦎","meaning":"tắc kè hoa đổi màu","image":"🦎","category":"BIO-U05"},{"id":"vocab-BIO-U05-W03","word":"cobra","ipa":"/ˈkəʊ.brə/","vietnamesePhonetic":"Cầu-brơ 🐍","meaning":"rắn hổ mang chúa","image":"🐍","category":"BIO-U05"},{"id":"vocab-BIO-U05-W04","word":"tree frog","ipa":"/triː frɒɡ/","vietnamesePhonetic":"Tri Phrót-g 🐸","meaning":"ếch cây mắt đỏ","image":"🐸","category":"BIO-U05"},{"id":"vocab-BIO-U05-W05","word":"komodo dragon","ipa":"/kəˌməʊ.dəʊ ˈdræɡ.ən/","vietnamesePhonetic":"Cờ-mâu-đâu Đờ-re-gần 🐉","meaning":"rồng Komodo khổng lồ","image":"🐉","category":"BIO-U05"},{"id":"vocab-BIO-U05-W06","word":"tortoise","ipa":"/ˈtɔː.təs/","vietnamesePhonetic":"To-tớt 🐢","meaning":"rùa cạn trường thọ","image":"🐢","category":"BIO-U05"},{"id":"vocab-BIO-U05-W07","word":"iguana","ipa":"/ɪˈɡwɑː.nə/","vietnamesePhonetic":"I-goa-nơ 🌴","meaning":"kỳ đà cự đà xanh","image":"🌴","category":"BIO-U05"},{"id":"vocab-BIO-U05-W08","word":"salamander","ipa":"/ˈsæl.ə.mæn.dər/","vietnamesePhonetic":"Se-lơ-men-đờ ♨️","meaning":"kỳ nhông lửa","image":"🔥","category":"BIO-U05"},{"id":"vocab-BIO-U05-W09","word":"toad","ipa":"/təʊd/","vietnamesePhonetic":"Tầu-đ 🪨","meaning":"con cóc sần sùi","image":"🐸","category":"BIO-U05"},{"id":"vocab-BIO-U05-W10","word":"anaconda","ipa":"/ˌæn.əˈkɒn.də/","vietnamesePhonetic":"En-nơ-con-đờ 🌊","meaning":"trăn nước anaconda","image":"🐍","category":"BIO-U05"},{"id":"vocab-BIO-U05-W11","word":"dinosaur","ipa":"/ˈdaɪ.nə.sɔːr/","vietnamesePhonetic":"Đai-nơ-so 🦖","meaning":"khủng long tiền sử","image":"🦖","category":"BIO-U05"},{"id":"vocab-BIO-U05-W12","word":"gecko","ipa":"/ˈɡek.əʊ/","vietnamesePhonetic":"Géc-câu 🧱","meaning":"tắc kè bám tường","image":"🦎","category":"BIO-U05"},{"id":"vocab-BIO-U06-W01","word":"monarch butterfly","ipa":"/ˈmɒn.ək ˈbʌt.ə.flaɪ/","vietnamesePhonetic":"Mo-nợc Bắt-tơ-phlai 🦋","meaning":"bướm chúa rực rỡ","image":"🦋","category":"BIO-U06"},{"id":"vocab-BIO-U06-W02","word":"honeybee","ipa":"/ˈhʌn.i.biː/","vietnamesePhonetic":"Hăn-ni-bi 🐝","meaning":"ong mật chăm chỉ","image":"🐝","category":"BIO-U06"},{"id":"vocab-BIO-U06-W03","word":"praying mantis","ipa":"/ˌpreɪ.ɪŋ ˈmæn.tɪs/","vietnamesePhonetic":"Pờ-rây-ing Mén-tịt-s 🦗","meaning":"con bọ ngựa xanh","image":"🦗","category":"BIO-U06"},{"id":"vocab-BIO-U06-W05","word":"firefly","ipa":"/ˈfaɪə.flaɪ/","vietnamesePhonetic":"Phai-ơ-phlai ✨","meaning":"con đom đóm sáng","image":"✨","category":"BIO-U06"},{"id":"vocab-BIO-U06-W07","word":"scarab beetle","ipa":"/ˈskær.əb ˈbiː.təl/","vietnamesePhonetic":"S-ke-rắp Bi-tồ 🪲","meaning":"bọ hung cánh cứng","image":"🪲","category":"BIO-U06"},{"id":"vocab-BIO-U06-W08","word":"tarantula","ipa":"/təˈræn.tʃə.lə/","vietnamesePhonetic":"Tơ-ran-chơ-lờ 🕷️","meaning":"nhện lông tarantula","image":"🕷️","category":"BIO-U06"},{"id":"vocab-BIO-U06-W09","word":"scorpion","ipa":"/ˈskɔː.pi.ən/","vietnamesePhonetic":"S-co-pi-ơn 🦂","meaning":"con bọ cạp đuôi độc","image":"🦂","category":"BIO-U06"},{"id":"vocab-BIO-U06-W10","word":"grasshopper","ipa":"/ˈɡrɑːsˌhɒp.ər/","vietnamesePhonetic":"Gờ-rát-s-hóp-pờ 🌾","meaning":"cào cào đồng cỏ","image":"🌾","category":"BIO-U06"},{"id":"vocab-BIO-U06-W12","word":"earthworm","ipa":"/ˈɜːθ.wɜːm/","vietnamesePhonetic":"Ớt-th-uơm 🪱","meaning":"con giun đất","image":"🪱","category":"BIO-U06"},{"id":"vocab-BIO-U07-W01","word":"oak tree","ipa":"/əʊk triː/","vietnamesePhonetic":"Âu-k Tri 🌳","meaning":"cây sồi cổ thụ","image":"🌳","category":"BIO-U07"},{"id":"vocab-BIO-U07-W02","word":"pine tree","ipa":"/paɪn triː/","vietnamesePhonetic":"Pain Tri 🌲","meaning":"cây thông lá kim","image":"🌲","category":"BIO-U07"},{"id":"vocab-BIO-U07-W03","word":"maple tree","ipa":"/ˈmeɪ.pəl triː/","vietnamesePhonetic":"Mây-pồ Tri 🍁","meaning":"cây phong lá đỏ","image":"🍁","category":"BIO-U07"},{"id":"vocab-BIO-U07-W04","word":"baobab","ipa":"/ˈbeɪ.oʊ.bæb/","vietnamesePhonetic":"Bây-ô-bép 🪵","meaning":"cây bao báp khổng lồ","image":"🌳","category":"BIO-U07"},{"id":"vocab-BIO-U07-W05","word":"redwood","ipa":"/ˈred.wʊd/","vietnamesePhonetic":"Rét-uất 🏔️","meaning":"cây cù tùng cao lớn","image":"🌲","category":"BIO-U07"},{"id":"vocab-BIO-U07-W06","word":"bamboo","ipa":"/bæmˈbuː/","vietnamesePhonetic":"Bem-bu 🎋","meaning":"cây tre dẻo dai","image":"🎋","category":"BIO-U07"},{"id":"vocab-BIO-U07-W07","word":"willow","ipa":"/ˈwɪl.əʊ/","vietnamesePhonetic":"Ouy-lầu 🌿","meaning":"cây liễu rủ bóng","image":"🌿","category":"BIO-U07"},{"id":"vocab-BIO-U07-W08","word":"palm tree","ipa":"/pɑːm triː/","vietnamesePhonetic":"Pam Tri 🌴","meaning":"cây dừa / cọ nhiệt đới","image":"🌴","category":"BIO-U07"},{"id":"vocab-BIO-U07-W09","word":"eucalyptus","ipa":"/ˌjuː.kəˈlɪp.təs/","vietnamesePhonetic":"Du-cơ-líp-tớt 🐨","meaning":"cây bạch đàn khuynh diệp","image":"🐨","category":"BIO-U07"},{"id":"vocab-BIO-U07-W10","word":"cherry blossom","ipa":"/ˈtʃer.i ˈblɒs.əm/","vietnamesePhonetic":"Che-ri Bờ-lót-sơm 🌸","meaning":"hoa anh đào nở rộ","image":"🌸","category":"BIO-U07"},{"id":"vocab-BIO-U07-W11","word":"mangrove","ipa":"/ˈmæŋ.ɡrəʊv/","vietnamesePhonetic":"Men-gờ-rầu 🌊","meaning":"cây ngập mặn chắn sóng","image":"🌊","category":"BIO-U07"},{"id":"vocab-BIO-U07-W12","word":"bonsai","ipa":"/ˈbɒn.saɪ/","vietnamesePhonetic":"Bon-sai 🪴","meaning":"cây cảnh bonsai uốn thế","image":"🪴","category":"BIO-U07"},{"id":"vocab-BIO-U08-W01","word":"rose","ipa":"/rəʊz/","vietnamesePhonetic":"Rầu-z 🌹","meaning":"hoa hồng ngát hương","image":"🌹","category":"BIO-U08"},{"id":"vocab-BIO-U08-W02","word":"sunflower","ipa":"/ˈsʌnˌflaʊ.ər/","vietnamesePhonetic":"Săn-phlao-ơ 🌻","meaning":"hoa hướng dương vàng","image":"🌻","category":"BIO-U08"},{"id":"vocab-BIO-U08-W03","word":"lotus","ipa":"/ˈləʊ.təs/","vietnamesePhonetic":"Lâu-tớt 🪷","meaning":"hoa sen thanh khiết","image":"🪷","category":"BIO-U08"},{"id":"vocab-BIO-U08-W04","word":"tulip","ipa":"/ˈtʃuː.lɪp/","vietnamesePhonetic":"Chiu-líp 🌷","meaning":"hoa uất kim hương tulip","image":"🌷","category":"BIO-U08"},{"id":"vocab-BIO-U08-W05","word":"orchid","ipa":"/ˈɔː.kɪd/","vietnamesePhonetic":"O-kịt 🌺","meaning":"hoa phong lan quý phái","image":"🌺","category":"BIO-U08"},{"id":"vocab-BIO-U08-W06","word":"lavender","ipa":"/ˈlæv.ɪn.dər/","vietnamesePhonetic":"Le-vần-đờ 🪻","meaning":"hoa oải hương tím","image":"🪻","category":"BIO-U08"},{"id":"vocab-BIO-U08-W07","word":"daisy","ipa":"/ˈdeɪ.zi/","vietnamesePhonetic":"Đây-zi 🌼","meaning":"hoa cúc họa mi","image":"🌼","category":"BIO-U08"},{"id":"vocab-BIO-U08-W08","word":"hibiscus","ipa":"/hɪˈbɪs.kəs/","vietnamesePhonetic":"Hi-bít-s-kớt 🏵️","meaning":"hoa dâm bụt đỏ thắm","image":"🏵️","category":"BIO-U08"},{"id":"vocab-BIO-U08-W09","word":"water lily","ipa":"/ˈwɔː.tə ˌlɪl.i/","vietnamesePhonetic":"Oa-tờ Li-li 💧","meaning":"hoa súng mặt hồ","image":"🪷","category":"BIO-U08"},{"id":"vocab-BIO-U08-W10","word":"dandelion","ipa":"/ˈdæn.dɪ.laɪ.ən/","vietnamesePhonetic":"Đen-đi-lai-ơn 🌾","meaning":"hoa bồ công anh","image":"🌾","category":"BIO-U08"},{"id":"vocab-BIO-U08-W11","word":"marigold","ipa":"/ˈmær.ɪ.ɡəʊld/","vietnamesePhonetic":"Me-ri-gầu-đ 🧡","meaning":"hoa cúc vạn thọ","image":"🧡","category":"BIO-U08"},{"id":"vocab-BIO-U08-W12","word":"carnation","ipa":"/kɑːˈneɪ.ʃən/","vietnamesePhonetic":"Ca-nây-sần 💮","meaning":"hoa cẩm chướng","image":"💮","category":"BIO-U08"},{"id":"vocab-BIO-U09-W01","word":"mushroom","ipa":"/ˈmʌʃ.ruːm/","vietnamesePhonetic":"Mắt-s-rum 🍄","meaning":"cây nấm rừng","image":"🍄","category":"BIO-U09"},{"id":"vocab-BIO-U09-W02","word":"cactus","ipa":"/ˈkæk.təs/","vietnamesePhonetic":"Kéc-tớt 🌵","meaning":"xương rồng sa mạc","image":"🌵","category":"BIO-U09"},{"id":"vocab-BIO-U09-W03","word":"moss","ipa":"/mɒs/","vietnamesePhonetic":"Mót-s 🟩","meaning":"thảm rêu xanh ẩm","image":"🟩","category":"BIO-U09"},{"id":"vocab-BIO-U09-W04","word":"fern","ipa":"/fɜːn/","vietnamesePhonetic":"Phơn 🌿","meaning":"cây dương xỉ rừng","image":"🌿","category":"BIO-U09"},{"id":"vocab-BIO-U09-W05","word":"four-leaf clover","ipa":"/ˌfɔː.liːf ˈkləʊ.vər/","vietnamesePhonetic":"Pho-líp Cờ-lâu-vờ 🍀","meaning":"cỏ bốn lá may mắn","image":"🍀","category":"BIO-U09"},{"id":"vocab-BIO-U09-W06","word":"seaweed","ipa":"/ˈsiː.wiːd/","vietnamesePhonetic":"Si-uýt 🪸","meaning":"rong biển đại dương","image":"🪸","category":"BIO-U09"},{"id":"vocab-BIO-U09-W07","word":"aloe vera","ipa":"/ˌæl.əʊ ˈvɪə.rə/","vietnamesePhonetic":"A-lô Ve-rơ 🪴","meaning":"cây nha đam lô hội","image":"🪴","category":"BIO-U09"},{"id":"vocab-BIO-U09-W08","word":"Venus flytrap","ipa":"/ˌviː.nəs ˈflaɪ.træp/","vietnamesePhonetic":"Vi-nớt-s Phlai-trép 🪰","meaning":"cây bắt ruồi ăn thịt","image":"🪴","category":"BIO-U09"},{"id":"vocab-BIO-U09-W09","word":"pitcher plant","ipa":"/ˈpɪtʃ.ər plɑːnt/","vietnamesePhonetic":"Pít-chơ Pờ-lan-t 🫙","meaning":"cây nắp ấm bắt mồi","image":"🫙","category":"BIO-U09"},{"id":"vocab-BIO-U09-W10","word":"lichen","ipa":"/ˈlaɪ.kən/","vietnamesePhonetic":"Lai-cần 🪨","meaning":"địa y cộng sinh","image":"🪨","category":"BIO-U09"},{"id":"vocab-BIO-U09-W11","word":"mint","ipa":"/mɪnt/","vietnamesePhonetic":"Min-t 🍃","meaning":"lá bạc hà the mát","image":"🍃","category":"BIO-U09"},{"id":"vocab-BIO-U09-W12","word":"sea grass","ipa":"/siː ɡrɑːs/","vietnamesePhonetic":"Si Gờ-rát-s 🌾","meaning":"đồng cỏ biển ngầm","image":"🌾","category":"BIO-U09"},{"id":"vocab-BIO-U10-W01","word":"feather","ipa":"/ˈfeð.ər/","vietnamesePhonetic":"Phe-đờ 🪶","meaning":"lông vũ nhẹ tênh","image":"🪶","category":"BIO-U10"},{"id":"vocab-BIO-U10-W02","word":"talon","ipa":"/ˈtæl.ən/","vietnamesePhonetic":"Te-lần 🦅","meaning":"móng vuốt đại bàng","image":"🦅","category":"BIO-U10"},{"id":"vocab-BIO-U10-W03","word":"beak","ipa":"/biːk/","vietnamesePhonetic":"Bíc 🦜","meaning":"mỏ chim cứng cáp","image":"🦜","category":"BIO-U10"},{"id":"vocab-BIO-U10-W04","word":"fur","ipa":"/fɜːr/","vietnamesePhonetic":"Phơ 🐻","meaning":"bộ lông thú ấm áp","image":"🐻","category":"BIO-U10"},{"id":"vocab-BIO-U10-W05","word":"antler","ipa":"/ˈænt.lər/","vietnamesePhonetic":"Ént-lờ 🦌","meaning":"gạc hươu phân nhánh","image":"🦌","category":"BIO-U10"},{"id":"vocab-BIO-U10-W06","word":"tusk","ipa":"/tʌsk/","vietnamesePhonetic":"Tát-s-c 🐘","meaning":"cặp ngà voi dài","image":"🐘","category":"BIO-U10"},{"id":"vocab-BIO-U10-W07","word":"root","ipa":"/ruːt/","vietnamesePhonetic":"Rút 🪴","meaning":"rễ cây hút nước","image":"🌱","category":"BIO-U10"},{"id":"vocab-BIO-U10-W08","word":"trunk","ipa":"/trʌŋk/","vietnamesePhonetic":"Trăng-c 🪵","meaning":"thân cây gỗ to lớn","image":"🪵","category":"BIO-U10"},{"id":"vocab-BIO-U10-W09","word":"petal","ipa":"/ˈpet.əl/","vietnamesePhonetic":"Pé-tồ 🌸","meaning":"cánh hoa mềm mại","image":"🌸","category":"BIO-U10"},{"id":"vocab-BIO-U10-W10","word":"pollen","ipa":"/ˈpɒl.ən/","vietnamesePhonetic":"Pó-lần 🌼","meaning":"hạt phấn hoa vàng","image":"✨","category":"BIO-U10"},{"id":"vocab-BIO-U10-W11","word":"bark","ipa":"/bɑːk/","vietnamesePhonetic":"Bác 🛡️","meaning":"lớp vỏ cây bảo vệ","image":"🪵","category":"BIO-U10"},{"id":"vocab-BIO-U10-W12","word":"camouflage","ipa":"/ˈkæm.ə.flɑːʒ/","vietnamesePhonetic":"Kém-mơ-phla-zh 🦎","meaning":"sự ngụy trang tự nhiên","image":"🦎","category":"BIO-U10"}];
     const UNITS = [
-      { id: 'BIO-U01', name: '01. Thú Thảo Nguyên (Savannah)', icon: '🦁' },
-      { id: 'BIO-U02', name: '02. Rừng Nhiệt Đới (Jungle)', icon: '🐅' },
-      { id: 'BIO-U03', name: '03. Chim Muông Toàn Cầu (Birds)', icon: '🦅' },
-      { id: 'BIO-U04', name: '04. Sinh Vật Biển & Đại Dương (Marine)', icon: '🐋' },
-      { id: 'BIO-U05', name: '05. Bò Sát & Lưỡng Cư (Reptiles)', icon: '🐊' },
-      { id: 'BIO-U06', name: '06. Côn Trùng & Chân Khớp (Insects)', icon: '🦋' },
-      { id: 'BIO-U07', name: '07. Cây Rừng & Đại Thụ (Trees)', icon: '🌲' },
-      { id: 'BIO-U08', name: '08. Các Loài Hoa (Flowers)', icon: '🌺' },
-      { id: 'BIO-U09', name: '09. Nấm, Rêu & Sa Mạc (Flora)', icon: '🍄' },
-      { id: 'BIO-U10', name: '10. Giải Phẫu & Sinh Thái (Anatomy)', icon: '🪶' }
+      { id: 'BIO-U01', name: '01. Thú Thảo Nguyên', icon: '🦁' },
+      { id: 'BIO-U02', name: '02. Rừng Nhiệt Đới', icon: '🐅' },
+      { id: 'BIO-U03', name: '03. Chim Muông', icon: '🦅' },
+      { id: 'BIO-U04', name: '04. Sinh Vật Biển', icon: '🐋' },
+      { id: 'BIO-U05', name: '05. Bò Sát & Lưỡng Cư', icon: '🐊' },
+      { id: 'BIO-U06', name: '06. Côn Trùng', icon: '🦋' },
+      { id: 'BIO-U07', name: '07. Cây Rừng', icon: '🌲' },
+      { id: 'BIO-U08', name: '08. Các Loài Hoa', icon: '🌺' },
+      { id: 'BIO-U09', name: '09. Nấm & Sa Mạc', icon: '🍄' },
+      { id: 'BIO-U10', name: '10. Sinh Thái', icon: '🪶' }
     ];
 
-    async function loadData() {
-      const res = await fetch('/data/master_vocabulary_900.json');
-      const allVocab = await res.json();
-      const bioVocab = allVocab.filter(w => w.level === 'BIO');
-
-      const filterContainer = document.getElementById('unitFilterButtons');
-      UNITS.forEach(u => {
-        const btn = document.createElement('button');
-        btn.className = 'unit-filter-btn px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition';
-        btn.setAttribute('data-unit', u.id);
-        btn.innerHTML = `${u.icon} ${u.id.replace('BIO-', '')}`;
-        filterContainer.appendChild(btn);
-      });
-
-      function renderCards(filterUnit = 'all') {
-        const grid = document.getElementById('cardsGrid');
-        grid.innerHTML = '';
-        const list = filterUnit === 'all' ? bioVocab : bioVocab.filter(w => w.category === filterUnit);
-        document.getElementById('wordCountText').innerText = list.length;
-
-        list.forEach(w => {
-          const card = document.createElement('div');
-          card.className = 'p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/80 transition shadow-lg flex flex-col justify-between group';
-          
-          const svgCode = FLORA_FAUNA_SVGS[w.word.toLowerCase()];
-          const iconHtml = svgCode 
-            ? `<div class="w-16 h-16 mx-auto group-hover:scale-115 transition-transform duration-300 drop-shadow-md">${svgCode}</div>`
-            : `<div class="text-5xl mx-auto py-2 group-hover:scale-115 transition-transform duration-300">${w.image}</div>`;
-
-          card.innerHTML = `
-            <div>
-              <div class="flex items-center justify-between text-[10px] text-slate-400 pb-1">
-                <span class="font-bold text-emerald-400">${w.category}</span>
-                ${svgCode ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">SVG Vector</span>' : '<span class="text-slate-500">Emoji</span>'}
-              </div>
-              <div class="py-2 text-center">
-                ${iconHtml}
-              </div>
-              <div class="text-center space-y-0.5">
-                <div class="font-black text-white text-sm group-hover:text-cyan-300 transition-colors">${w.word}</div>
-                <div class="text-[10px] mono text-cyan-300">${w.ipa}</div>
-                <div class="text-xs font-bold text-amber-300 truncate">${w.meaning}</div>
-              </div>
-            </div>
-            <div class="mt-2 pt-2 border-t border-slate-800/80 text-[10px] text-slate-400 text-center">
-              ${w.vietnamesePhonetic || ''}
-            </div>
-          `;
-          grid.appendChild(card);
-        });
+    function copyVocabWord(word, btn) {
+      var text = String(word || '').trim();
+      if (!text) return;
+      function done() {
+        if (btn) {
+          var orig = btn.getAttribute('data-orig') || btn.innerHTML;
+          btn.setAttribute('data-orig', orig);
+          btn.innerHTML = '✓';
+          btn.style.color = '#34d399';
+          clearTimeout(btn.__t);
+          btn.__t = setTimeout(function() { btn.innerHTML = orig; btn.style.color = ''; }, 1400);
+        }
+        if (typeof showToast === 'function') {
+          showToast('Đã sao chép từ: "' + text + '"');
+        } else {
+          var el = document.getElementById('copyToast') || (function() {
+            var d = document.createElement('div');
+            d.id = 'copyToast';
+            d.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999;padding:10px 16px;border-radius:12px;background:#0f172a;border:1px solid #22d3ee;color:#fff;font-size:12px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,0.45);transition:all .25s ease;pointer-events:none;';
+            document.body.appendChild(d);
+            return d;
+          })();
+          el.textContent = '📋 Đã sao chép từ: "' + text + '"';
+          el.style.opacity = '1';
+          clearTimeout(window.__ct);
+          window.__ct = setTimeout(function() { el.style.opacity = '0'; }, 1800);
+        }
       }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(fallback);
+      } else { fallback(); }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.cssText = 'position:fixed;top:-9999px;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    }
+    function renderIconHtml(slug, emoji, sizeClass) {
+      var safeEmoji = String(emoji || '📖').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+      return '<img src="/images/vocab_3d/' + slug + '.webp" alt="" loading="lazy" class="' + (sizeClass || 'w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]') + '" onerror="this.outerHTML=\'<span class=&quot;text-5xl leading-none select-none&quot;>' + safeEmoji + '</span>\'" />';
+    }
 
-      renderCards('all');
+    const filterContainer = document.getElementById('unitFilterButtons');
+    UNITS.forEach(u => {
+      const btn = document.createElement('button');
+      btn.className = 'unit-filter-btn px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition';
+      btn.setAttribute('data-unit', u.id);
+      btn.innerHTML = `${u.icon} ${u.id.replace('BIO-', '')}`;
+      filterContainer.appendChild(btn);
+    });
 
-      document.querySelectorAll('.unit-filter-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          document.querySelectorAll('.unit-filter-btn').forEach(b => {
-            b.className = 'unit-filter-btn px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition';
-          });
-          e.currentTarget.className = 'unit-filter-btn px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold transition';
-          renderCards(e.currentTarget.getAttribute('data-unit'));
-        });
+    function renderCards(filterUnit = 'all') {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = '';
+      const list = filterUnit === 'all' ? bioVocab : bioVocab.filter(w => w.category === filterUnit);
+      document.getElementById('wordCountText').innerText = list.length;
+
+      list.forEach(w => {
+        const slug = w.word.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        const safeWord = w.word.replace(/"/g, '&quot;');
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/80 transition shadow-lg flex flex-col justify-between group';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between text-[10px] text-slate-400 pb-1">
+              <span class="font-bold text-emerald-400">${w.category}</span>
+            </div>
+            <div class="py-2 text-center">
+              <div class="w-16 h-16 mx-auto flex items-center justify-center group-hover:scale-110 transition-transform duration-300">${renderIconHtml(slug, w.image)}</div>
+            </div>
+            <div class="text-center space-y-0.5">
+              <div class="font-black text-white text-sm group-hover:text-cyan-300 transition-colors inline-flex items-center justify-center gap-1.5">
+                <span>${w.word}</span>
+                <button onclick="copyVocabWord(this.getAttribute('data-word'), this)" data-word="${safeWord}" class="px-1 py-0.5 rounded bg-slate-800/80 hover:bg-cyan-600 text-slate-400 hover:text-white text-[10px] transition cursor-pointer" title="Sao chép từ vựng">📋</button>
+              </div>
+              <div class="text-[10px] mono text-cyan-300">${w.ipa}</div>
+              <div class="text-xs font-bold text-amber-300 truncate">${w.meaning}</div>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-800/80 text-[10px] text-slate-400 text-center">
+            ${w.vietnamesePhonetic || ''}
+          </div>
+        `;
+        grid.appendChild(card);
       });
     }
 
-    loadData();
+    renderCards('all');
+    document.querySelectorAll('.unit-filter-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.unit-filter-btn').forEach(b => {
+          b.className = 'unit-filter-btn px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition';
+        });
+        e.currentTarget.className = 'unit-filter-btn px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold transition';
+        renderCards(e.currentTarget.getAttribute('data-unit'));
+      });
+    });
   </script>
 </body>
 </html>

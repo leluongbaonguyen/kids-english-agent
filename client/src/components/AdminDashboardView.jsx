@@ -12,6 +12,8 @@ import { FsrsMemoryEngine } from '../services/oop/FsrsMemoryEngine.js';
 import { EloAdaptiveEngine } from '../services/oop/EloAdaptiveEngine.js';
 import { PhoneticSimilarityEngine } from '../services/oop/PhoneticSimilarityEngine.js';
 import { VocabEntity, UserEntity, SrsEntity } from '../services/oop/DomainModels.js';
+import VocabSmartIcon from './VocabSmartIcon.jsx';
+import CopyVocabButton from './CopyVocabButton.jsx';
 
 export default function AdminDashboardView({
   currentActor,
@@ -383,7 +385,7 @@ export default function AdminDashboardView({
     <div className="w-full min-h-screen bg-transparent text-slate-100 font-sans flex flex-col relative z-10">
       
       {/* HEADER (ULTRA-TRANSLUCENT) */}
-      <header className="sticky top-0 z-50 bg-slate-950/40 border-b border-purple-500/20 px-6 py-3 flex flex-wrap items-center justify-between gap-3 backdrop-blur-md shadow-lg">
+      <header className="sticky top-0 z-50 bg-slate-950/92 border-b border-purple-500/20 px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 via-purple-600 to-indigo-600 text-white font-black text-2xl shadow-lg border border-amber-300">
             ⚡
@@ -412,48 +414,48 @@ export default function AdminDashboardView({
         </div>
 
         <div className="flex items-center gap-2">
-          <button onClick={handleExportData} className="px-3.5 py-2 rounded-xl bg-purple-950/50 border border-purple-500/40 text-purple-200 text-xs font-bold hover:bg-purple-900/60 transition flex items-center gap-1.5 cursor-pointer shadow backdrop-blur-md">
+          <button onClick={handleExportData} className="px-3.5 py-2 rounded-xl bg-purple-950/80 border border-purple-500/40 text-purple-200 text-xs font-bold hover:bg-purple-900/80 transition flex items-center gap-1.5 cursor-pointer shadow">
             <Download className="h-4 w-4 text-purple-300" />
             <span>Xuất DB (JSON)</span>
           </button>
-          <button onClick={onOpenStudentPreview} className="px-3.5 py-2 rounded-xl bg-indigo-950/50 border border-indigo-500/40 text-indigo-200 text-xs font-bold hover:bg-indigo-900/60 transition flex items-center gap-1.5 cursor-pointer shadow backdrop-blur-md">
+          <button onClick={onOpenStudentPreview} className="px-3.5 py-2 rounded-xl bg-indigo-950/80 border border-indigo-500/40 text-indigo-200 text-xs font-bold hover:bg-indigo-900/80 transition flex items-center gap-1.5 cursor-pointer shadow">
             <Eye className="h-4 w-4 text-cyan-300" />
             <span>Chế Độ Học Sinh</span>
           </button>
-          <button onClick={() => setShowTrashModal(true)} className="px-3.5 py-2 rounded-xl bg-rose-950/50 border border-rose-500/50 text-rose-200 text-xs font-bold hover:bg-rose-900/60 transition flex items-center gap-1.5 cursor-pointer backdrop-blur-md">
+          <button onClick={() => setShowTrashModal(true)} className="px-3.5 py-2 rounded-xl bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs font-bold hover:bg-rose-900/80 transition flex items-center gap-1.5 cursor-pointer">
             <Trash className="h-4 w-4 text-rose-400" />
             <span>Thùng Rác ({trashList.length})</span>
           </button>
-          <button onClick={onLogout} className="px-3.5 py-2 rounded-xl bg-slate-900/50 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-rose-900/60 hover:text-white transition flex items-center gap-1.5 cursor-pointer backdrop-blur-md">
+          <button onClick={onLogout} className="px-3.5 py-2 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-rose-900/80 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
             <LogOut className="h-4 w-4 text-rose-400" />
             <span>Đăng Xuất</span>
           </button>
         </div>
       </header>
 
-      {/* METRICS COUNTERS STRIP (CORE BUSINESS METRICS ONLY - ULTRA-TRANSLUCENT) */}
-      <div className="bg-slate-950/20 border-b border-purple-500/20 px-6 py-2.5 grid grid-cols-2 sm:grid-cols-6 gap-2 backdrop-blur-md">
-        <div className="p-2 rounded-xl bg-slate-950/30 border border-purple-500/40 text-center shadow backdrop-blur-md">
+      {/* METRICS COUNTERS STRIP */}
+      <div className="bg-slate-950/80 border-b border-purple-500/20 px-6 py-2.5 grid grid-cols-2 sm:grid-cols-6 gap-2">
+        <div className="p-2 rounded-xl bg-slate-900/80 border border-purple-500/40 text-center shadow">
           <span className="text-[9px] font-black text-purple-300 uppercase block">📚Từ Vựng</span>
           <span className="text-base font-black font-mono-code text-white">{vocabList.length}</span>
         </div>
-        <div className="p-2 rounded-xl bg-slate-950/30 border border-cyan-500/40 text-center shadow backdrop-blur-md">
+        <div className="p-2 rounded-xl bg-slate-900/80 border border-cyan-500/40 text-center shadow">
           <span className="text-[9px] font-black text-cyan-300 uppercase block">👥 Người Dùng</span>
           <span className="text-base font-black font-mono-code text-cyan-300">{usersList.length}</span>
         </div>
-        <div className="p-2 rounded-xl bg-slate-950/30 border border-emerald-500/40 text-center shadow backdrop-blur-md">
+        <div className="p-2 rounded-xl bg-slate-900/80 border border-emerald-500/40 text-center shadow">
           <span className="text-[9px] font-black text-emerald-300 uppercase block">🛡️ Cấp Độ L1–L6</span>
           <span className="text-base font-black font-mono-code text-emerald-300">6 Levels</span>
         </div>
-        <div className="p-2 rounded-xl bg-slate-950/30 border border-amber-500/40 text-center shadow backdrop-blur-md">
+        <div className="p-2 rounded-xl bg-slate-900/80 border border-amber-500/40 text-center shadow">
           <span className="text-[9px] font-black text-amber-300 uppercase block">🗺️ Units Giáo Trình</span>
           <span className="text-base font-black font-mono-code text-amber-300">{lessonsList.length}</span>
         </div>
-        <div className="p-2 rounded-xl bg-slate-950/30 border border-pink-500/40 text-center shadow backdrop-blur-md">
+        <div className="p-2 rounded-xl bg-slate-900/80 border border-pink-500/40 text-center shadow">
           <span className="text-[9px] font-black text-pink-300 uppercase block">📝 Bài Tập Về Nhà</span>
           <span className="text-base font-black font-mono-code text-pink-300">{homeworkList.length}</span>
         </div>
-        <div className="p-2 rounded-xl bg-slate-950/30 border border-indigo-500/40 text-center shadow backdrop-blur-md">
+        <div className="p-2 rounded-xl bg-slate-900/80 border border-indigo-500/40 text-center shadow">
           <span className="text-[9px] font-black text-indigo-300 uppercase block">🧠 Ôn Tập SRS</span>
           <span className="text-base font-black font-mono-code text-indigo-300">{srsList.length}</span>
         </div>
@@ -462,8 +464,8 @@ export default function AdminDashboardView({
       {/* MAIN CONTAINER */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
         
-        {/* SIDEBAR TABS (ULTRA-TRANSLUCENT) */}
-        <aside className="w-full md:w-64 bg-slate-950/30 backdrop-blur-md border-r border-purple-500/20 p-3 space-y-1 shrink-0 overflow-y-auto custom-scrollbar flex flex-col justify-between">
+        {/* SIDEBAR TABS */}
+        <aside className="w-full md:w-64 bg-slate-950/90 border-r border-purple-500/20 p-3 space-y-1 shrink-0 overflow-y-auto custom-scrollbar flex flex-col justify-between">
           <div className="space-y-1">
             <div className="text-[10px] font-black text-purple-400 uppercase tracking-wider px-2 mb-1">
               DANH MỤC QUẢN TRỊ ADMIN V7.0
@@ -803,8 +805,13 @@ export default function AdminDashboardView({
                   <tbody className="divide-y divide-slate-800 font-medium">
                     {filteredVocab.slice(0, 50).map((item) => (
                       <tr key={item.id} className="hover:bg-purple-950/30 transition">
-                        <td className="p-3 text-2xl">{item.image || item.imageEmoji || '📖'}</td>
-                        <td className="p-3 font-black text-white">{item.word}</td>
+                        <td className="p-3"><VocabSmartIcon item={item} image={item.image || item.imageEmoji} className="w-9 h-9 text-2xl" animate={false} /></td>
+                        <td className="p-3 font-black text-white">
+                          <div className="flex items-center gap-1.5">
+                            <span>{item.word}</span>
+                            <CopyVocabButton item={item} addToast={addToast} iconClassName="h-3 w-3" />
+                          </div>
+                        </td>
                         <td className="p-3 font-mono-code text-cyan-300">{item.ipa || `/${item.word}/`}</td>
                         <td className="p-3 text-amber-300 font-bold">{item.meaning || item.meaning_vi}</td>
                         <td className="p-3 font-mono-code text-purple-300">{item.level || 'L1'} • {item.ageGroup || '3-6'}</td>

@@ -137,24 +137,24 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
       {/* Dynamic Background Glow */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(236,72,153,0.15),transparent_70%)] pointer-events-none"></div>
 
-      <div className="relative w-full max-w-lg my-auto rounded-3xl border-2 border-indigo-500/50 bg-slate-900/90 p-6 sm:p-8 text-white shadow-2xl backdrop-blur-2xl space-y-6">
+      <div className="relative w-full max-w-lg my-auto rounded-3xl border border-indigo-400/35 bg-slate-900/95 p-6 sm:p-8 text-white shadow-2xl space-y-6">
         
         {/* LOGO & TITLE */}
         <div className="text-center space-y-2">
-          <div className="inline-flex p-3 rounded-3xl bg-gradient-to-br from-pink-500 via-purple-600 to-indigo-600 text-white shadow-lg text-4xl animate-bounce">
+          <div className="inline-flex p-3 rounded-3xl bg-gradient-to-br from-cyan-500 via-indigo-600 to-pink-500 text-white shadow-lg text-4xl">
             🦄
           </div>
           <div className="flex items-center justify-center gap-2">
             <ShieldCheck className="h-5 w-5 text-emerald-400" />
             <span className="px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-black tracking-wide">
-              XÁC THỰC BẢO MẬT BẮT BUỘC
+              XÁC THỰC BẢO MẬT V7.0
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black font-heading text-white tracking-wide">
-            KIDS ENGLISH AGENT
+            KIDS ACADEMY PRO
           </h1>
           <p className="text-xs text-slate-400 font-medium">
-            Hệ thống yêu cầu đăng nhập tài khoản bảo mật để truy cập ứng dụng!
+            Học Viện Song Ngữ 3D (1,500 Từ Anh • 2,236 Từ Trung HSK • 100 Đề Thi)
           </p>
         </div>
 

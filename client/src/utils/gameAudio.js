@@ -1,7 +1,11 @@
 // Ultra-Rich Web Audio Synthesizer & Speech Synthesis Engine for Kids Memory Game
 // Pure Web Audio API: 100% offline, zero-latency, cross-platform (Chrome, iOS Safari, Android, Edge, Firefox)
 
-import { speakWord as nativeSpeakWord } from '../services/nativeSpeechEngine.js';
+import {
+  speakWord as nativeSpeakWord,
+  speakBilingualWord as nativeSpeakBilingualWord,
+  speakFunnyExample as nativeSpeakFunnyExample
+} from '../services/nativeSpeechEngine.js';
 
 let audioCtx = null;
 
@@ -504,6 +508,26 @@ export function playTurnAlertSound() {
 export function speakWord(text, { slow = false, onEnd = null, onStart = null } = {}) {
   if (!soundSettings.voice) return;
   return nativeSpeakWord(text, {
+    slow: slow || soundSettings.slowMode,
+    rate: soundSettings.speechRate || undefined,
+    onStart,
+    onEnd
+  });
+}
+
+export function speakBilingualWord(itemOrWord, { slow = false, onEnd = null, onStart = null } = {}) {
+  if (!soundSettings.voice) return;
+  return nativeSpeakBilingualWord(itemOrWord, {
+    slow: slow || soundSettings.slowMode,
+    rate: soundSettings.speechRate || undefined,
+    onStart,
+    onEnd
+  });
+}
+
+export function speakFunnyExample(itemOrPair, { slow = false, onEnd = null, onStart = null } = {}) {
+  if (!soundSettings.voice) return;
+  return nativeSpeakFunnyExample(itemOrPair, {
     slow: slow || soundSettings.slowMode,
     rate: soundSettings.speechRate || undefined,
     onStart,

@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Volume2, VolumeX, Mic, Play, Sparkles, CheckCircle2, RotateCw, HelpCircle, ArrowRight, ShieldCheck, Heart } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
+import CopyVocabButton from './CopyVocabButton.jsx';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
-import { speakWord } from '../services/nativeSpeechEngine.js';
+import FunnyExampleCard from './FunnyExampleCard.jsx';
+import { getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.js';
+import { speakWord, speakBilingualWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
 
 export default function SrsReviewCard({
   item,
@@ -25,6 +28,7 @@ export default function SrsReviewCard({
 
   useEffect(() => {
     // Reset state on item change
+    stopSpeaking();
     setStep(1);
     setRevealed(false);
     setVoiceResult(null);
@@ -152,6 +156,7 @@ export default function SrsReviewCard({
               onClick={() => {
                 setRevealed(true);
                 setStep(2);
+                speakBilingualWord(item);
               }}
               className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-2xl bg-gradient-to-r from-purple-500 via-pink-500 to-indigo-600 text-white font-black text-xs sm:text-sm shadow-xl hover:scale-105 active:scale-95 transition cursor-pointer flex items-center gap-2 mx-auto"
             >
@@ -161,9 +166,12 @@ export default function SrsReviewCard({
           </div>
         ) : (
           <div className="space-y-2.5 animate-fadeIn">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black font-heading tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-pink-300 via-purple-200 to-cyan-200">
-              {item.word}
-            </h2>
+            <div className="flex items-center justify-center gap-2">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-black font-heading tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-pink-300 via-purple-200 to-cyan-200">
+                {item.word}
+              </h2>
+              <CopyVocabButton item={item} />
+            </div>
             <div className="flex items-center justify-center gap-2 flex-wrap">
               <span className="text-xs sm:text-sm font-mono-code font-bold text-cyan-300 bg-cyan-950/80 px-2.5 py-0.5 rounded-xl border border-cyan-400/40">
                 {item.ipa}
@@ -234,6 +242,11 @@ export default function SrsReviewCard({
               </p>
             </div>
           )}
+
+          <FunnyExampleCard
+            item={item}
+            info={getSuperDetailedVocabInfo({ ...item, id: item.vocabId || item.id })}
+          />
 
           {/* STEP 5: SELF-RATING BUTTONS (AGAIN, HARD, GOOD, EASY) */}
           <div className="space-y-3 pt-2">

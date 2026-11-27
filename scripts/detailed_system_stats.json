@@ -5,7 +5,7 @@
       "id": "L1",
       "name": "Cấp độ L1: Khởi Động (4–5 tuổi)",
       "icon": "🐣",
-      "oldTarget": 150,
+      "oldTarget": 143,
       "actualWords": 143,
       "unitCount": 15,
       "units": [
@@ -105,7 +105,7 @@
       "id": "L2",
       "name": "Cấp độ L2: Cơ Bản (5–7 tuổi)",
       "icon": "🦁",
-      "oldTarget": 150,
+      "oldTarget": 142,
       "actualWords": 142,
       "unitCount": 15,
       "units": [
@@ -205,7 +205,7 @@
       "id": "L3",
       "name": "Cấp độ L3: Mở Rộng (7–9 tuổi)",
       "icon": "🚀",
-      "oldTarget": 150,
+      "oldTarget": 137,
       "actualWords": 137,
       "unitCount": 15,
       "units": [
@@ -305,7 +305,7 @@
       "id": "L4",
       "name": "Cấp độ L4: Nâng Cao Cho Bé (8–10 tuổi)",
       "icon": "👑",
-      "oldTarget": 150,
+      "oldTarget": 147,
       "actualWords": 147,
       "unitCount": 15,
       "units": [
@@ -405,7 +405,7 @@
       "id": "L5",
       "name": "Cấp độ L5: Tiên Phong (10–12 tuổi)",
       "icon": "🌟",
-      "oldTarget": 150,
+      "oldTarget": 131,
       "actualWords": 131,
       "unitCount": 15,
       "units": [
@@ -505,7 +505,7 @@
       "id": "L6",
       "name": "Cấp độ L6: Hội Nhập Quốc Tế (12+ tuổi)",
       "icon": "🌎",
-      "oldTarget": 150,
+      "oldTarget": 125,
       "actualWords": 125,
       "unitCount": 15,
       "units": [
@@ -605,7 +605,7 @@
       "id": "BIO",
       "name": "Chuyên Đề: Bách Khoa Động Thực Vật Toàn Cầu (Flora & Fauna)",
       "icon": "🌿",
-      "oldTarget": 120,
+      "oldTarget": 114,
       "actualWords": 114,
       "unitCount": 10,
       "units": [
@@ -675,7 +675,7 @@
       "id": "COLOR",
       "name": "Chuyên Đề: Bách Khoa Sắc Màu Toàn Cầu (Colors of the World)",
       "icon": "🎨",
-      "oldTarget": 120,
+      "oldTarget": 115,
       "actualWords": 115,
       "unitCount": 10,
       "units": [
@@ -745,7 +745,7 @@
       "id": "NUM",
       "name": "Chuyên Đề: Bách Khoa Số Đếm & Số Thứ Tự Toàn Cầu",
       "icon": "🔢",
-      "oldTarget": 120,
+      "oldTarget": 118,
       "actualWords": 118,
       "unitCount": 10,
       "units": [
@@ -815,7 +815,7 @@
       "id": "ENC",
       "name": "Bách Khoa Toàn Thư Thế Giới (World Encyclopedia)",
       "icon": "🌍",
-      "oldTarget": 300,
+      "oldTarget": 230,
       "actualWords": 230,
       "unitCount": 20,
       "units": [

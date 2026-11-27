@@ -4,13 +4,22 @@ import {
   Award, Clock, Target, Zap, BookOpen, Search, Filter, CheckCircle2,
   Volume2, VolumeX, Shuffle, ChevronDown, ChevronUp, Layers, Eye,
   Smile, Share2, Crown, Settings, Mic, ArrowRight, X, Compass, Check,
-  Users, Globe, Bot, ShieldAlert, MessageCircle, Wifi
+  Users, Globe, Bot, ShieldAlert, MessageCircle, Wifi, Lock, Unlock
 } from 'lucide-react';
 import {
   COURSE_LEVELS,
   VOCAB_CATEGORIES,
-  VOCABULARY_DATABASE
+  VOCABULARY_DATABASE,
+  getSuperDetailedVocabInfo
 } from '../constants/kidsVocabularyDatabase.js';
+import {
+  MEMORY_CAMPAIGN_STAGES,
+  getCampaignStageByNumber,
+  loadMemoryCampaignState,
+  saveMemoryCampaignState,
+  pickProgressiveVocabSubset
+} from '../constants/memoryCampaignStages.js';
+import FunnyExampleCard from './FunnyExampleCard.jsx';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
 import {
@@ -27,6 +36,7 @@ import {
   playEmotePopSound,
   playTurnAlertSound,
   speakWord,
+  speakBilingualWord,
   soundSettings,
   saveSoundSettings
 } from '../utils/gameAudio.js';
@@ -111,6 +121,7 @@ const LEVEL_BADGE_MAP = {
   BIO: { name: 'BIO: Sinh Vật', color: 'bg-lime-500/20 text-lime-300 border-lime-400/40' },
   COLOR: { name: 'COLOR: Màu Sắc', color: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/40' },
   NUM: { name: 'NUM: Số Đếm', color: 'bg-orange-500/20 text-orange-300 border-orange-400/40' },
+  ENC: { name: 'ENC: Bách Khoa', color: 'bg-sky-500/20 text-sky-300 border-sky-400/40' },
 };
 
 // Auto-Responsive Grid Configurations for Mobile, Tablet & Desktop
@@ -121,10 +132,21 @@ const DIFFICULTY_CONFIG = {
     shortName: '🐣 Dễ',
     pairs: 3,
     cardsCount: 6,
-    gridClass: 'grid-cols-2 xs:grid-cols-3 sm:grid-cols-3 max-w-md',
+    gridClass: 'grid-cols-2 sm:grid-cols-3 max-w-md',
     timeLimit: 45,
     starThresholdMoves: 5,
     badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+  },
+  starter: {
+    id: 'starter',
+    name: '🐥 Tập Sự (8 Thẻ)',
+    shortName: '🐥 Tập Sự',
+    pairs: 4,
+    cardsCount: 8,
+    gridClass: 'grid-cols-2 sm:grid-cols-4 max-w-xl',
+    timeLimit: 60,
+    starThresholdMoves: 7,
+    badgeColor: 'bg-lime-500/20 text-lime-300 border-lime-400/40'
   },
   medium: {
     id: 'medium',
@@ -212,14 +234,113 @@ const GAME_MODES = [
 ];
 
 export default function MemoryMatchGame({ addToast, onNavigateTab }) {
-  // 1. Filter States
-  const [selectedLevel, setSelectedLevel] = useState('all');
+  // 0. Progressive 10-Level Campaign Ladder State (Low -> High: L1 -> L6)
+  const initialCampaign = useMemo(() => loadMemoryCampaignState(), []);
+  const initialStageObj = useMemo(
+    () => getCampaignStageByNumber(initialCampaign.currentStage),
+    [initialCampaign.currentStage]
+  );
+
+  const [campaignState, setCampaignState] = useState(initialCampaign);
+  const [justUnlockedStage, setJustUnlockedStage] = useState(null);
+
+  // 1. Filter States (defaults synced cleanly with initial progressive stage)
+  const [selectedLevel, setSelectedLevel] = useState(() =>
+    initialCampaign.playStyle === 'campaign' ? initialStageObj.levelId : 'all'
+  );
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [difficultyKey, setDifficultyKey] = useState('medium');
+  const [difficultyKey, setDifficultyKey] = useState(() =>
+    initialCampaign.playStyle === 'campaign' ? initialStageObj.defaultDifficulty : 'medium'
+  );
   const [gameMode, setGameMode] = useState('image_word');
   const [timerMode, setTimerMode] = useState('zen'); // 'zen' | 'countdown'
   const [showFilters, setShowFilters] = useState(false);
+
+  const activeCampaignStage = useMemo(
+    () => getCampaignStageByNumber(campaignState.currentStage),
+    [campaignState.currentStage]
+  );
+  const nextCampaignStage = useMemo(
+    () =>
+      campaignState.currentStage < MEMORY_CAMPAIGN_STAGES.length
+        ? getCampaignStageByNumber(campaignState.currentStage + 1)
+        : null,
+    [campaignState.currentStage]
+  );
+  const conqueredStagesCount = useMemo(
+    () => Object.keys(campaignState.stageRecords || {}).filter((k) => (campaignState.stageRecords[k]?.wins || 0) > 0).length,
+    [campaignState.stageRecords]
+  );
+  const totalCampaignStars = useMemo(
+    () => Object.values(campaignState.stageRecords || {}).reduce((acc, r) => acc + (r?.stars || 0), 0),
+    [campaignState.stageRecords]
+  );
+
+  const updateCampaignState = useCallback((updater) => {
+    setCampaignState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveMemoryCampaignState(next);
+      return next;
+    });
+  }, []);
+
+  const handleSelectCampaignStage = useCallback((stage) => {
+    const canPlay =
+      stage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll;
+    if (!canPlay) {
+      addToast?.(
+        `🔒 Bé hãy hoàn thành Cấp ${campaignState.unlockedStage} trước, hoặc bấm "Mở Tất Cả Cấp" để thử sức vượt cấp nhé!`,
+        'warning'
+      );
+      return;
+    }
+    playClickSound();
+    setJustUnlockedStage(null);
+    updateCampaignState((prev) => ({
+      ...prev,
+      playStyle: 'campaign',
+      currentStage: stage.stageNumber
+    }));
+    setSelectedLevel(stage.levelId);
+    setSelectedCategory('all');
+    setSearchQuery('');
+    setDifficultyKey(stage.defaultDifficulty);
+    addToast?.(
+      `🎯 Đã chọn Cấp ${stage.stageNumber}: ${stage.title} (${stage.vocabTier})!`,
+      'info'
+    );
+  }, [campaignState.unlockedStage, campaignState.unlockAll, updateCampaignState, addToast]);
+
+  const handleSwitchPlayStyle = useCallback((nextStyle) => {
+    playClickSound();
+    setJustUnlockedStage(null);
+    if (nextStyle === 'campaign') {
+      const stage = getCampaignStageByNumber(campaignState.currentStage);
+      updateCampaignState((prev) => ({ ...prev, playStyle: 'campaign' }));
+      setSelectedLevel(stage.levelId);
+      setSelectedCategory('all');
+      setSearchQuery('');
+      setDifficultyKey(stage.defaultDifficulty);
+    } else {
+      updateCampaignState((prev) => ({ ...prev, playStyle: 'free' }));
+      setShowFilters(true);
+    }
+  }, [campaignState.currentStage, updateCampaignState]);
+
+  const handleToggleUnlockAll = useCallback(() => {
+    playClickSound();
+    updateCampaignState((prev) => {
+      const nextUnlockAll = !prev.unlockAll;
+      addToast?.(
+        nextUnlockAll
+          ? '🔓 Đã mở khóa tất cả 10 Cấp Độ! Bé có thể nhảy tới bất kỳ cấp nào.'
+          : '🔒 Đã bật lại chế độ mở khóa tuần tự từ thấp đến cao.',
+        'info'
+      );
+      return { ...prev, unlockAll: nextUnlockAll };
+    });
+  }, [updateCampaignState, addToast]);
 
   // 2. Audio Settings State
   const [audioSettings, setAudioSettings] = useState(() => ({
@@ -387,9 +508,18 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     if (turnTimerIntervalRef.current) clearInterval(turnTimerIntervalRef.current);
     playShuffleSound();
 
-    // Pick N random unique words from pool
-    const shuffledPool = [...filteredVocabPool].sort(() => Math.random() - 0.5);
-    const selectedVocabs = shuffledPool.slice(0, currentDiff.pairs);
+    // Pick N random unique words from pool (Progressive Simplicity Bias in Campaign Mode)
+    let selectedVocabs = [];
+    if (campaignState.playStyle === 'campaign') {
+      selectedVocabs = pickProgressiveVocabSubset(
+        filteredVocabPool,
+        currentDiff.pairs,
+        activeCampaignStage?.simplicityBias || 'balanced'
+      );
+    } else {
+      const shuffledPool = [...filteredVocabPool].sort(() => Math.random() - 0.5);
+      selectedVocabs = shuffledPool.slice(0, currentDiff.pairs);
+    }
 
     // Build pair cards according to chosen gameMode
     const newCards = [];
@@ -516,8 +646,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       realtimeGameService.sendGameDeck(finalDeck, { difficultyKey, gameMode });
     }
 
-    addToast?.(`🎮 Đã tạo bàn lật thẻ mới: ${currentDiff.name} (${currentDiff.cardsCount} Thẻ)!`, 'info');
-  }, [filteredVocabPool, currentDiff, gameMode, timerMode, pvpMode, aiLevel, connectionState.role, addToast]);
+    const stageNote = campaignState.playStyle === 'campaign' && activeCampaignStage
+      ? ` • Cấp ${activeCampaignStage.stageNumber}: ${activeCampaignStage.title}`
+      : '';
+    addToast?.(`🎮 Đã tạo bàn lật thẻ mới: ${currentDiff.name} (${currentDiff.cardsCount} Thẻ)${stageNote}!`, 'info');
+  }, [filteredVocabPool, currentDiff, gameMode, timerMode, pvpMode, aiLevel, connectionState.role, campaignState.playStyle, activeCampaignStage, addToast]);
 
   // Initial Game Mount
   useEffect(() => {
@@ -876,7 +1009,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     if (matchedPairIds.has(clickedCard.pairId) || flippedIndices.includes(cardIndex)) {
       if (clickedCard.type === 'audio' || flippedIndices.includes(cardIndex)) {
         setCurrentlySpeakingCardId(clickedCard.cardId);
-        speakWord(clickedCard.vocab.word, {
+        speakBilingualWord(clickedCard.vocab, {
           slow: audioSettings.slowMode,
           onEnd: () => setCurrentlySpeakingCardId(null)
         });
@@ -893,7 +1026,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
     if (audioSettings.voice) {
       setCurrentlySpeakingCardId(clickedCard.cardId);
-      speakWord(clickedCard.vocab.word, {
+      speakBilingualWord(clickedCard.vocab, {
         slow: audioSettings.slowMode,
         onEnd: () => setCurrentlySpeakingCardId(null)
       });
@@ -1036,7 +1169,52 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         localStorage.setItem('kids_memory_high_scores_v1', JSON.stringify(nextHighScores));
       } catch {}
 
-      addToast?.(`🎉 XUẤT SẮC! Bé Minh Anh đã hoàn thành xuất sắc thử thách ${currentDiff.name}!`, 'success');
+      // Progressive 10-Stage Campaign Records & Unlocks
+      if (campaignState.playStyle === 'campaign' && activeCampaignStage) {
+        const earnedStars = calculateStarRating(moves + 1);
+        const stageId = activeCampaignStage.id;
+        const prevRec = campaignState.stageRecords?.[stageId] || { stars: 0, bestMoves: 999, bestTime: 999, wins: 0 };
+        const updatedStageRecord = {
+          stars: Math.max(prevRec.stars || 0, earnedStars),
+          bestMoves: Math.min(prevRec.bestMoves || 999, moves + 1),
+          bestTime: Math.min(prevRec.bestTime || 999, currentElapsed),
+          wins: (prevRec.wins || 0) + 1,
+          completedAt: new Date().toISOString()
+        };
+
+        const nextUnlocked = Math.max(
+          campaignState.unlockedStage,
+          Math.min(MEMORY_CAMPAIGN_STAGES.length, activeCampaignStage.stageNumber + 1)
+        );
+
+        const isNewlyUnlocked = nextUnlocked > campaignState.unlockedStage;
+        const nextStageObj = nextUnlocked > activeCampaignStage.stageNumber
+          ? getCampaignStageByNumber(activeCampaignStage.stageNumber + 1)
+          : null;
+
+        if (isNewlyUnlocked && nextStageObj) {
+          setJustUnlockedStage(nextStageObj);
+        } else {
+          setJustUnlockedStage(null);
+        }
+
+        updateCampaignState(prev => ({
+          ...prev,
+          unlockedStage: nextUnlocked,
+          stageRecords: {
+            ...prev.stageRecords,
+            [stageId]: updatedStageRecord
+          }
+        }));
+
+        if (isNewlyUnlocked && nextStageObj) {
+          addToast?.(`🌟 XUẤT SẮC! Bé đã vượt qua Cấp ${activeCampaignStage.stageNumber} và MỞ KHÓA THÀNH CÔNG CẤP ${nextStageObj.stageNumber}: ${nextStageObj.title}! 🎉`, 'success');
+        } else {
+          addToast?.(`🎉 BÉ THẮNG CẤP ${activeCampaignStage.stageNumber}: ${activeCampaignStage.title}! Đạt ${earnedStars} sao ⭐!`, 'success');
+        }
+      } else {
+        addToast?.(`🎉 XUẤT SẮC! Bé Minh Anh đã hoàn thành xuất sắc thử thách ${currentDiff.name}!`, 'success');
+      }
     } else {
       setShowPvpPodium(true);
       addToast?.(`🏆 TRẬN ĐẤU KẾT THÚC! Hãy cùng xem bục vinh quang nào!`, 'success');
@@ -1236,7 +1414,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs md:text-sm text-slate-300 font-medium line-clamp-1 sm:line-clamp-none mt-0.5">
-                Toàn bộ <strong className="text-pink-300 font-extrabold">1,402 từ vựng</strong> • Kèm dịch nghĩa chi tiết từng tranh • Giọng đọc AI bản ngữ chuẩn Cambridge!
+                Toàn bộ <strong className="text-pink-300 font-extrabold">1,500 từ vựng</strong> • Kèm dịch nghĩa chi tiết từng tranh • Giọng đọc AI bản ngữ chuẩn Cambridge!
               </p>
             </div>
           </div>
@@ -1311,8 +1489,216 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. SUPER CONFIGURATION & FILTERS BAR (RESPONSIVE FLUID GRID)             */}
+      {/* 1.5. PROGRESSIVE 10-LEVEL CAMPAIGN LADDER (LEVEL TỪ THẤP ĐẾN CAO)         */}
       {/* ========================================================================= */}
+      <div className="glass-panel rounded-2xl sm:rounded-3xl p-3 sm:p-4.5 border border-amber-400/30 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 shadow-2xl mb-3 sm:mb-4 relative overflow-hidden">
+        {/* Glowing Top Line */}
+        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400" />
+
+        {/* Header Controls & Summary */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-white/10">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs sm:text-sm font-black text-white font-heading flex items-center gap-1.5">
+              <span>🏆</span>
+              <span>HÀNH TRÌNH VƯỢT CẤP (TỪ CƠ BẢN ĐẾN NÂNG CAO)</span>
+            </span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-400/40">
+              10 Cấp Độ Chuẩn CEFR
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap justify-between sm:justify-end">
+            {/* Mode Switcher */}
+            <div className="inline-flex p-0.5 rounded-xl bg-slate-900 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => handleSwitchPlayStyle('campaign')}
+                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black transition cursor-pointer flex items-center gap-1 ${
+                  campaignState.playStyle === 'campaign'
+                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <span>🏆 Vượt Cấp</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchPlayStyle('free')}
+                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black transition cursor-pointer flex items-center gap-1 ${
+                  campaignState.playStyle === 'free'
+                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <span>🎲 Tự Do ({filteredVocabPool.length})</span>
+              </button>
+            </div>
+
+            {/* Stars & Progress Summary */}
+            <div className="flex items-center gap-1 text-[11px] font-bold text-amber-300 bg-amber-950/60 px-2 py-1 rounded-xl border border-amber-500/30">
+              <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+              <span>{totalCampaignStars}/30</span>
+              <span className="text-slate-400 font-normal">({conqueredStagesCount}/10 Cấp)</span>
+            </div>
+
+            {/* Unlock All Toggle */}
+            <button
+              type="button"
+              onClick={handleToggleUnlockAll}
+              className={`px-2 py-1 rounded-xl text-[10.5px] font-bold border transition cursor-pointer flex items-center gap-1 ${
+                campaignState.unlockAll
+                  ? 'bg-emerald-950/80 text-emerald-300 border-emerald-400 shadow-sm'
+                  : 'bg-slate-900 text-slate-400 hover:text-white border-slate-800'
+              }`}
+              title={campaignState.unlockAll ? 'Nhấn để khóa lại theo thứ tự vượt cấp' : 'Mở khóa tất cả 10 cấp độ để bé tự do chọn cấp'}
+            >
+              {campaignState.unlockAll ? <Unlock className="h-3 w-3 text-emerald-400" /> : <Lock className="h-3 w-3" />}
+              <span>{campaignState.unlockAll ? 'Đã Mở Tất Cả Cấp' : 'Mở Tất Cả'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 10-Stage Horizontal Stepper Track */}
+        <div className="pt-2.5">
+          <div className="flex items-stretch gap-2 overflow-x-auto pb-2 no-scrollbar scroll-smooth">
+            {MEMORY_CAMPAIGN_STAGES.map((stg) => {
+              const isLocked = stg.stageNumber > campaignState.unlockedStage && !campaignState.unlockAll;
+              const isActive = campaignState.playStyle === 'campaign' && activeCampaignStage?.stageNumber === stg.stageNumber;
+              const stgRecord = campaignState.stageRecords?.[stg.id] || {};
+              const stgStars = stgRecord.stars || 0;
+              const isConquered = (stgRecord.wins || 0) > 0;
+
+              return (
+                <button
+                  key={stg.id}
+                  type="button"
+                  onClick={() => handleSelectCampaignStage(stg)}
+                  className={`min-w-[155px] sm:min-w-[175px] max-w-[185px] p-2.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer relative flex flex-col justify-between shrink-0 group ${
+                    isActive
+                      ? 'bg-gradient-to-b from-amber-950/90 via-slate-900 to-slate-950 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.35)] scale-102 ring-2 ring-amber-400/50'
+                      : isLocked
+                      ? 'bg-slate-950/60 border-slate-800/80 text-slate-500 opacity-65 hover:opacity-85'
+                      : 'bg-slate-900/85 hover:bg-slate-850 border-slate-750 hover:border-slate-600 text-slate-200'
+                  }`}
+                >
+                  {/* Top Row: Number, Icon, Lock / Check */}
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-[10px] font-black uppercase font-mono-code px-1.5 py-0.2 rounded bg-white/10 text-slate-300">
+                      CẤP {stg.stageNumber}
+                    </span>
+                    <span className="text-xl group-hover:scale-115 transition-transform">{stg.icon}</span>
+                    {isLocked ? (
+                      <span className="p-1 rounded-lg bg-slate-900 text-slate-500 border border-slate-800" title="Chưa mở khóa">
+                        <Lock className="h-3 w-3" />
+                      </span>
+                    ) : isConquered ? (
+                      <span className="p-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/40" title="Đã vượt qua cấp này">
+                        <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                      </span>
+                    ) : (
+                      <span className="p-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-400/20" title="Sẵn sàng thử sức">
+                        <Play className="h-2.5 w-2.5" />
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Title & Level Info */}
+                  <div className="my-1.5">
+                    <div className="text-xs sm:text-[13px] font-black font-heading text-white truncate">
+                      {stg.title}
+                    </div>
+                    <div className="text-[10px] font-semibold text-amber-300 truncate mt-0.5">
+                      {stg.vocabTier}
+                    </div>
+                    <div className="text-[9px] text-slate-400 line-clamp-1 mt-0.5">
+                      {stg.description}
+                    </div>
+                  </div>
+
+                  {/* Bottom Row: Stars & Difficulty Badge */}
+                  <div className="flex items-center justify-between pt-1.5 border-t border-white/10 text-[9.5px]">
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3].map((starI) => (
+                        <Star
+                          key={starI}
+                          className={`h-2.5 w-2.5 ${
+                            starI <= stgStars
+                              ? 'text-yellow-400 fill-yellow-400 drop-shadow-[0_0_6px_#facc15]'
+                              : 'text-slate-700'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className={`px-1.5 py-0.2 rounded font-bold uppercase text-[8.5px] ${
+                      stg.defaultDifficulty === 'easy' || stg.defaultDifficulty === 'starter'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : stg.defaultDifficulty === 'medium'
+                        ? 'bg-cyan-500/20 text-cyan-300'
+                        : stg.defaultDifficulty === 'hard'
+                        ? 'bg-purple-500/20 text-purple-300'
+                        : 'bg-rose-500/20 text-rose-300'
+                    }`}>
+                      {DIFFICULTY_CONFIG[stg.defaultDifficulty]?.shortName || stg.defaultDifficulty}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Active Stage Callout / Guidance */}
+        {campaignState.playStyle === 'campaign' && activeCampaignStage && (
+          <div className="mt-2 p-2.5 sm:p-3 rounded-2xl bg-gradient-to-r from-amber-950/70 via-purple-950/50 to-slate-900 border border-amber-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl">{activeCampaignStage.icon}</span>
+              <div>
+                <div className="font-black text-white text-xs sm:text-sm flex items-center gap-1.5 flex-wrap">
+                  <span>Cấp {activeCampaignStage.stageNumber}: {activeCampaignStage.title}</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30">
+                    {activeCampaignStage.vocabTier}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300 mt-0.5">
+                  {activeCampaignStage.description} • Kho từ vựng: <strong className="text-cyan-300">{filteredVocabPool.length} từ</strong>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0 justify-end">
+              {activeCampaignStage.stageNumber > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectCampaignStage(getCampaignStageByNumber(activeCampaignStage.stageNumber - 1))}
+                  className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-bold cursor-pointer transition active:scale-95"
+                >
+                  ⬅️ Cấp {activeCampaignStage.stageNumber - 1}
+                </button>
+              )}
+              {nextCampaignStage && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectCampaignStage(nextCampaignStage)}
+                  disabled={nextCampaignStage.stageNumber > campaignState.unlockedStage && !campaignState.unlockAll}
+                  className={`px-3 py-1 rounded-xl text-[11px] font-black cursor-pointer transition active:scale-95 flex items-center gap-1 border ${
+                    nextCampaignStage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 border-yellow-300 shadow-md'
+                      : 'bg-slate-900 text-slate-500 border-slate-800 opacity-60 cursor-not-allowed'
+                  }`}
+                >
+                  <span>Cấp {nextCampaignStage.stageNumber}: {nextCampaignStage.title}</span>
+                  {nextCampaignStage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll ? (
+                    <ArrowRight className="h-3 w-3" />
+                  ) : (
+                    <Lock className="h-3 w-3" />
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* ========================================================================= */}
       {/* 2. SUPER CONFIGURATION & FILTERS BAR (RESPONSIVE FLUID GRID)             */}
       {/* ========================================================================= */}
@@ -1488,7 +1874,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                     : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
                 }`}
               >
-                🌈 Toàn Bộ 1,402 Từ
+                🌈 Toàn Bộ 1,500 Từ
               </button>
 
               {COURSE_LEVELS.map(lvl => (
@@ -1736,7 +2122,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   <div className="relative flex flex-col items-center justify-center my-auto">
                     <div className="flex items-center justify-center h-8 w-8 xs:h-10 xs:w-10 sm:h-12 sm:w-12 md:h-14 md:w-14 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-pink-500/30 via-purple-600/30 to-indigo-600/30 border border-white/40 shadow-inner group-hover:scale-105 transition-transform duration-200">
                       <span className="vocab-emoji text-lg xs:text-xl sm:text-2xl md:text-3xl">🦄</span>
-                      <Sparkles className="absolute -top-1 -right-1 h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-300 animate-spin" />
+                      <Sparkles className="absolute -top-1 -right-1 h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-300" />
                     </div>
 
                     <span className="mt-1 text-[8px] xs:text-[9px] sm:text-[10px] md:text-xs font-black uppercase tracking-wider text-pink-200/90 font-heading text-center truncate max-w-full px-0.5">
@@ -2036,6 +2422,16 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               })}
             </div>
 
+            {/* Newly Unlocked Stage Banner */}
+            {justUnlockedStage && (
+              <div className="my-2.5 p-3 rounded-2xl bg-gradient-to-r from-amber-500/25 via-pink-500/25 to-purple-500/25 border-2 border-yellow-400 text-xs text-amber-200 flex items-center justify-center gap-2 animate-pulse shadow-lg">
+                <Sparkles className="h-5 w-5 text-yellow-300 shrink-0" />
+                <span className="font-heading">
+                  🎉 <strong>MỞ KHÓA THÀNH CÔNG:</strong> Cấp {justUnlockedStage.stageNumber} • {justUnlockedStage.title} ({justUnlockedStage.vocabTier})!
+                </span>
+              </div>
+            )}
+
             {/* Scoreboard Statistics Card */}
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-2xl bg-slate-950/90 border border-slate-800 text-xs font-mono-code mb-4 sm:mb-5">
               <div>
@@ -2060,12 +2456,26 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
             {/* Action Buttons */}
             <div className="flex items-center justify-center gap-2 flex-wrap">
+              {/* Advance to Next Campaign Stage Button */}
+              {campaignState.playStyle === 'campaign' && nextCampaignStage && (nextCampaignStage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll) && (
+                <button
+                  onClick={() => {
+                    setIsGameWon(false);
+                    handleSelectCampaignStage(nextCampaignStage);
+                  }}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition flex items-center justify-center gap-2 border border-yellow-200 cursor-pointer animate-bounce"
+                >
+                  <span>Tiến Lên Cấp {nextCampaignStage.stageNumber}: {nextCampaignStage.title}</span>
+                  <ArrowRight className="h-4 w-4 stroke-[3]" />
+                </button>
+              )}
+
               <button
                 onClick={() => { setIsGameWon(false); startNewGame(); }}
                 className="w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition flex items-center justify-center gap-2 border border-emerald-300 cursor-pointer"
               >
                 <RotateCw className="h-4 w-4" />
-                <span>Chơi Ván Mới Tiếp Theo</span>
+                <span>{campaignState.playStyle === 'campaign' ? 'Chơi Lại Cấp Này' : 'Chơi Ván Mới'}</span>
               </button>
 
               <button
@@ -2073,7 +2483,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 className="w-full sm:w-auto px-4 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-xl hover:scale-105 transition flex items-center justify-center gap-1.5 border border-pink-400 cursor-pointer"
               >
                 <BookOpen className="h-4 w-4" />
-                <span>Ôn Tập Sổ Từ Vừa Học ({currentMatchVocabs.length})</span>
+                <span>Ôn Tập Sổ Từ ({currentMatchVocabs.length})</span>
               </button>
 
               <button
@@ -2206,7 +2616,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             {/* Drawer Footer */}
             <div className="p-3 sm:p-3.5 border-t border-slate-800 bg-slate-900/90 flex items-center justify-between text-xs">
               <span className="text-slate-400 text-[10px] sm:text-xs">
-                Toàn bộ dữ liệu nằm trong hệ thống 1,402 từ vựng song ngữ
+                Toàn bộ dữ liệu nằm trong hệ thống 1,500 từ vựng song ngữ
               </span>
               <button
                 onClick={() => setShowVocabDrawer(false)}
