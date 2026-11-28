@@ -1715,10 +1715,12 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   ]);
 
   // ── Online PvP Status & Message Listeners (Chinese Flip Card 2 Players) ──
+  const zhInitialSyncedRef = useRef(false);
   useEffect(() => {
     const unsubStatus = realtimeGameService.onStatusChange((st) => {
       setOnlineConnState(st);
-      if (st.status === 'connected' && st.role === 'host' && playRule.id === 'online_pvp' && cards.length > 0) {
+      if (st.isNewConnection && st.status === 'connected' && st.role === 'host' && playRule.id === 'online_pvp' && cards.length > 0 && !zhInitialSyncedRef.current) {
+        zhInitialSyncedRef.current = true;
         realtimeGameService.send({
           type: 'ZH_SYNC_DECK',
           deck: cards,

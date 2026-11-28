@@ -595,6 +595,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     aiMemory.current = new Map();
 
     if (pvpMode === 'online_pvp' && connectionState.role === 'host') {
+      initialDeckSyncedRef.current = true;
       realtimeGameService.sendGameDeck(finalDeck, { difficultyKey: targetDiffKey, gameMode: targetGameMode });
     }
 
@@ -706,7 +707,20 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     }
   }, []);
 
-  // WebRTC & BroadcastChannel Event Listeners
+  const networkMsgHandlerRef = useRef(null);
+  const startNewGameRef = useRef(null);
+  const cardsRef = useRef(cards);
+  const diffRef = useRef(difficultyKey);
+  const modeRef = useRef(gameMode);
+  useEffect(() => {
+    cardsRef.current = cards;
+    diffRef.current = difficultyKey;
+    modeRef.current = gameMode;
+    startNewGameRef.current = startNewGame;
+  }, [cards, difficultyKey, gameMode, startNewGame]);
+
+  // WebRTC, Edge WS & BroadcastChannel Event Listeners (Subscribed ONCE, never reset mid-game!)
+  const initialDeckSyncedRef = useRef(false);
   useEffect(() => {
     const unsubStatus = realtimeGameService.onStatusChange((state) => {
       setConnectionState(state);
@@ -718,25 +732,26 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
           avatar: state.opponentInfo.avatar || '👦'
         }));
       }
-      if (state.status === 'connected') {
-        addToast?.(`🟢 Đã kết nối thành công với ${state.opponentInfo?.name || 'Đối thủ'}!`, 'success');
-        if (state.role === 'host' && cards.length > 0) {
-          realtimeGameService.sendGameDeck(cards, { difficultyKey, gameMode });
+      if (state.isNewConnection && state.status === 'connected') {
+        addToast?.(`🟢 Đã kết nối với ${state.opponentInfo?.name || 'Đối thủ'}! Chủ phòng đi lượt đầu tiên.`, 'success');
+        if (state.role === 'host' && !initialDeckSyncedRef.current) {
+          initialDeckSyncedRef.current = true;
+          // Start a fresh synchronized deck so Host & Guest boards are 100% identical
+          setTimeout(() => startNewGameRef.current?.(), 80);
         }
       }
     });
 
     const unsubMsg = realtimeGameService.onMessage((msg) => {
-      handleIncomingNetworkMessage(msg);
+      networkMsgHandlerRef.current?.(msg);
     });
 
     return () => {
       unsubStatus();
       unsubMsg();
     };
-  }, [cards, difficultyKey, gameMode]);
+  }, [addToast]);
 
-  const initialDeckSyncedRef = useRef(false);
   useEffect(() => {
     if (
       pvpMode === 'online_pvp' &&
@@ -757,6 +772,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     switch (msg.type) {
       case 'SYNC_GAME_DECK':
         if (msg.cards && msg.cards.length > 0) {
+          setPvpMode('online_pvp');
           setCards(msg.cards);
           setFlippedIndices([]);
           setMatchedPairIds(new Set());
@@ -861,7 +877,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     }
   }, [cards, connectionState.role, startNewGame, addToast]);
 
-  // PvP Turn Countdown Interval
+  useEffect(() => {
+    networkMsgHandlerRef.current = handleIncomingNetworkMessage;
+  }, [handleIncomingNetworkMessage]);
+
+  // PvP Turn Countdown Interval (Authoritative host-driven turn timeout in online_pvp)
   useEffect(() => {
     if (pvpMode === 'solo' || !isGameActive || isGameWon || isChecking) {
       if (turnTimerIntervalRef.current) clearInterval(turnTimerIntervalRef.current);
@@ -871,7 +891,9 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     turnTimerIntervalRef.current = setInterval(() => {
       setTurnTimer(prev => {
         if (prev <= 1) {
-          // Timeout reached: clear any single open card and switch turn
+          if (pvpMode === 'online_pvp' && connectionState.role !== 'host') {
+            return 1; // Wait for authoritative Host TURN_CHANGE packet
+          }
           if (flippedIndices.length === 1) {
             setFlippedIndices([]);
           }
@@ -1293,12 +1315,16 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
   // Online Lobby Handlers
   const handleCreateOnlineRoom = (profile) => {
+    initialDeckSyncedRef.current = false;
+    setPvpMode('online_pvp');
     setPlayer1(prev => ({ ...prev, name: profile.name, avatar: profile.avatar }));
     const code = realtimeGameService.createRoom(null, profile);
     setOnlineRoomCode(code);
   };
 
   const handleJoinOnlineRoom = (code, profile) => {
+    initialDeckSyncedRef.current = false;
+    setPvpMode('online_pvp');
     setPlayer1(prev => ({ ...prev, name: profile.name, avatar: profile.avatar }));
     realtimeGameService.joinRoom(code, profile);
     setOnlineRoomCode(code);

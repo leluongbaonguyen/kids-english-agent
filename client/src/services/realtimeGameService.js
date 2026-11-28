@@ -43,7 +43,8 @@ class RealtimeGameEngine {
     this.pingInterval = null;
     this.guestRetryTimer = null;
     this.guestRetryCount = 0;
-    this.transportMode = 'none'; // 'none' | 'webrtc' | 'broadcast'
+    this.transportMode = 'none'; // 'none' | 'webrtc' | 'broadcast' | 'edge-ws'
+    this.hasNotifiedConnected = false;
   }
 
   getState() {
@@ -82,6 +83,17 @@ class RealtimeGameEngine {
   }
 
   emitStatus(status, extra = {}) {
+    // Never downgrade an already-connected room back to waiting/connecting from a slower transport
+    if (this.status === 'connected' && (status === 'waiting' || status === 'connecting')) {
+      return;
+    }
+
+    let isNewConnection = false;
+    if (status === 'connected' && !extra.isLatencyUpdate && !this.hasNotifiedConnected) {
+      this.hasNotifiedConnected = true;
+      isNewConnection = true;
+    }
+
     this.status = status;
     const state = {
       status,
@@ -90,6 +102,8 @@ class RealtimeGameEngine {
       latency: this.latency,
       opponentInfo: this.opponentInfo,
       myInfo: this.myInfo,
+      transportMode: this.transportMode,
+      isNewConnection,
       ...extra
     };
     this.listeners.statusChange.forEach(cb => {
@@ -318,8 +332,9 @@ class RealtimeGameEngine {
     this.connection = conn;
 
     conn.on('open', () => {
+      this.transportMode = 'webrtc';
       this.emitStatus('connected', {
-        message: 'Kết nối thành công!'
+        message: 'Kết nối WebRTC thành công!'
       });
 
       // Send introduction
@@ -336,10 +351,13 @@ class RealtimeGameEngine {
     });
 
     conn.on('close', () => {
-      this.emitStatus('disconnected', {
-        message: 'Đối thủ đã ngắt kết nối hoặc rời phòng.'
-      });
-      this.stopHeartbeat();
+      const wsStillOpen = this.wsRelay && this.wsRelay.readyState === WebSocket.OPEN;
+      if (!wsStillOpen) {
+        this.emitStatus('disconnected', {
+          message: 'Đối thủ đã ngắt kết nối hoặc rời phòng.'
+        });
+        this.stopHeartbeat();
+      }
     });
 
     conn.on('error', (err) => {
@@ -366,17 +384,20 @@ class RealtimeGameEngine {
 
     // Handle internal handshake messages
     if (data.type === 'HOST_WELCOME' || data.type === 'GUEST_HELLO' || data.type === 'PLAYER_INFO_UPDATE') {
+      const prevOpponentId = this.opponentInfo?.id;
       this.transportMode = transport || this.transportMode;
       if (data.playerInfo) {
         this.opponentInfo = data.playerInfo;
       }
+      const isFreshPeer = !prevOpponentId && Boolean(this.opponentInfo);
       this.emitStatus('connected', {
         opponentInfo: this.opponentInfo,
         transportMode: this.transportMode,
+        isLatencyUpdate: !isFreshPeer && this.hasNotifiedConnected,
         message: `Đã kết nối với ${this.opponentInfo?.name || 'Bạn học'}!`
       });
 
-      // If Host receiving GUEST_HELLO over BroadcastChannel without WebRTC, acknowledge back
+      // If Host receiving GUEST_HELLO over BroadcastChannel or Edge WS, acknowledge back once
       if (this.role === 'host' && data.type === 'GUEST_HELLO') {
         this.send({
           type: 'HOST_WELCOME',
@@ -398,7 +419,7 @@ class RealtimeGameEngine {
     if (data.type === 'PONG') {
       if (data.origTime) {
         this.latency = Math.max(1, Math.round((Date.now() - data.origTime) / 2));
-        this.emitStatus(this.status);
+        this.emitStatus(this.status, { isLatencyUpdate: true });
       }
       return;
     }
@@ -663,6 +684,7 @@ class RealtimeGameEngine {
     this.opponentInfo = null;
     this.latency = 0;
     this.transportMode = 'none';
+    this.hasNotifiedConnected = false;
     this.seenMessageIds.clear();
     this.emitStatus('idle');
   }

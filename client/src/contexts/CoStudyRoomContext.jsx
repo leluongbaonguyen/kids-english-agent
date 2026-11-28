@@ -41,7 +41,7 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
   useEffect(() => {
     const unsubStatus = realtimeGameService.onStatusChange((nextState) => {
       setRoomState(nextState);
-      if (nextState.status === 'connected' && nextState.opponentInfo) {
+      if (nextState.isNewConnection && nextState.opponentInfo) {
         appendChat({
           kind: 'system',
           text: `🎉 ${nextState.opponentInfo.name || 'Bạn học'} đã vào phòng ${nextState.roomCode}!`

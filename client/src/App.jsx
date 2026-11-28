@@ -42,7 +42,7 @@ const getTabFromHash = () => {
   return 'intro';
 };
 
-function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemError }) {
+function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, setActiveSystemError }) {
   const { isChildLocked, requestUnlock } = useChildLock();
 
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
@@ -296,7 +296,7 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
   if (activeTab === 'intro') {
     return (
       <div className="relative w-full min-h-screen bg-[#070a12]">
-        <ToastContainer toasts={toasts} />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <ParentalUnlockModal />
         <ChildLockFloatingBadge />
         <KioskExitOverlay />
@@ -344,7 +344,7 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
   if (!isAuthenticated || activeTab === 'auth') {
     return (
       <div className="relative w-full min-h-screen bg-[#070a12]">
-        <ToastContainer toasts={toasts} />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <ParentalUnlockModal />
         <ChildLockFloatingBadge />
         <KioskExitOverlay />
@@ -364,7 +364,7 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
     return (
       <div className="relative w-full min-h-screen bg-[#070a12] text-slate-100 font-sans overflow-x-hidden">
         <Dynamic3DBackground activeTab="admin" customBgConfig={bgConfig} />
-        <ToastContainer toasts={toasts} />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <ParentalUnlockModal />
         <ChildLockFloatingBadge />
         <KioskExitOverlay />
@@ -404,7 +404,7 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
       <Dynamic3DBackground activeTab={activeTab} customBgConfig={bgConfig} />
 
       {/* Toast Notifications */}
-      <ToastContainer toasts={toasts} />
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
       {/* Real-time Ultra Smart Error Alert Banner */}
       <SmartErrorAlertBanner
@@ -527,11 +527,20 @@ export default function App() {
   const [toasts, setToasts] = useState([]);
 
   const addToast = (message, type = 'info') => {
-    const id = Date.now() + Math.random().toString();
-    setToasts((prev) => [...prev, { id, message, type }]);
+    if (!message) return;
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => {
+      // Prevent identical message spam stacking over the game board
+      if (prev.some((t) => t.message === message)) return prev;
+      return [...prev.slice(-1), { id, message, type }];
+    });
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 5000);
+    }, 3000);
+  };
+
+  const dismissToast = (id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
   useEffect(() => {
@@ -555,6 +564,7 @@ export default function App() {
             <MainAppContent
               toasts={toasts}
               addToast={addToast}
+              dismissToast={dismissToast}
               activeSystemError={activeSystemError}
               setActiveSystemError={setActiveSystemError}
             />
