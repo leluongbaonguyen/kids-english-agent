@@ -13,6 +13,7 @@ import {
 import { speakChineseWord, speakChineseDetailed } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
+import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
 
 const STORAGE_KEY_ZH_MASTERED = 'kids_zh_theory_mastered_v1';
 
@@ -26,6 +27,7 @@ const TIER_FILTERS = [
 
 export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
   const [subTab, setSubTab] = useState('encyclopedia'); // 'encyclopedia' | 'measure' | 'radicals' | 'chengyu' | 'quiz'
+  const [readMode, setReadMode] = useState('book'); // 'book' | 'list'
   const [tierFilter, setTierFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDomainId, setSelectedDomainId] = useState(CHINESE_THEORY_DOMAINS[0].id);
@@ -238,6 +240,55 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       {/* ═══════════ TAB 1: ENCYCLOPEDIA ═══════════ */}
       {subTab === 'encyclopedia' && (
         <div className="space-y-4">
+          {/* Reader Mode Toggle: Flip-Book (Default) vs Scroll List */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <span className="text-xs font-bold text-slate-400">
+              {readMode === 'book'
+                ? '📖 Đang mở chế độ Sách Lật Trang 2 Mặt (bên trái: Cấu trúc & Giải thích • bên phải: Ví dụ Hán/Pinyin & Bẫy HSK)'
+                : '📋 Đang mở chế độ Danh Sách Cuộn toàn bộ'}
+            </span>
+            <div className="inline-flex rounded-2xl bg-slate-900 border border-white/15 p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => { playClickSound(); setReadMode('book'); }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition ${
+                  readMode === 'book'
+                    ? 'bg-gradient-to-r from-rose-400 to-amber-400 text-slate-950 shadow'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                📖 Sách Lật Trang
+              </button>
+              <button
+                type="button"
+                onClick={() => { playClickSound(); setReadMode('list'); }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition ${
+                  readMode === 'list'
+                    ? 'bg-rose-500/25 text-rose-200 border border-rose-400/50'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                📋 Danh Sách Cuộn
+              </button>
+            </div>
+          </div>
+
+          {readMode === 'book' ? (
+            <TheoryFlipBookReader
+              lang="zh"
+              bookTitle="Cẩm Nang Ngữ Pháp & Lý Thuyết Tiếng Trung Toàn Tập"
+              bookSubtitle="Học từng trang logic từ HSK 1 Sơ Cấp đến HSK 6 & Bậc 7–9 Siêu Nâng Cao: mỗi trang mở đôi đối chiếu Cấu trúc + Công thức ↔ Ví dụ Hán tự/Pinyin/Âm thanh + Bẫy HSK."
+              bookBadge="Ấn Bản Sách Điện Tử HSK 1 → 9"
+              accentGradient="from-rose-300 via-amber-300 to-pink-300"
+              domains={CHINESE_THEORY_DOMAINS}
+              masteredTopics={masteredTopics}
+              onToggleMastered={toggleMasteredTopic}
+              onSpeakExample={(ex) => speakZh(ex.zh, ex.pinyin)}
+              onSpeakDetailed={(ex) => speakChineseDetailed(ex.zh.split(/[，。！]/)[0], ex.vi)}
+              storageKeyPrefix="kids_zh_theory_book"
+            />
+          ) : (
+            <>
           <div className="rounded-3xl border border-white/10 bg-slate-900/85 p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
@@ -455,6 +506,8 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
               )}
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
 

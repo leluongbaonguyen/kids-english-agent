@@ -13,6 +13,7 @@ import {
 import { speakWord } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
+import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
 
 const STORAGE_KEY_MASTERED_TOPICS = 'kids_en_theory_mastered_v1';
 
@@ -26,6 +27,7 @@ const TIER_FILTERS = [
 
 export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
   const [subTab, setSubTab] = useState('encyclopedia'); // 'encyclopedia' | 'irregular' | 'phrasal' | 'quiz'
+  const [readMode, setReadMode] = useState('book'); // 'book' | 'list'
   const [tierFilter, setTierFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDomainId, setSelectedDomainId] = useState(ENGLISH_THEORY_DOMAINS[0].id);
@@ -236,7 +238,55 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
       {/* ═══════════ TAB 1: ENCYCLOPEDIA (10 DOMAINS A0 -> C2) ═══════════ */}
       {subTab === 'encyclopedia' && (
         <div className="space-y-4">
-          {/* Search + Tier Filter */}
+          {/* Reader Mode Toggle: Flip-Book (Default) vs Scroll List */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <span className="text-xs font-bold text-slate-400">
+              {readMode === 'book'
+                ? '📖 Đang mở chế độ Sách Lật Trang 2 Mặt (bên trái: Công thức & Lý thuyết • bên phải: Ví dụ & Bẫy thi)'
+                : '📋 Đang mở chế độ Danh Sách Cuộn toàn bộ'}
+            </span>
+            <div className="inline-flex rounded-2xl bg-slate-900 border border-white/15 p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => { playClickSound(); setReadMode('book'); }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition ${
+                  readMode === 'book'
+                    ? 'bg-gradient-to-r from-amber-400 to-cyan-400 text-slate-950 shadow'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                📖 Sách Lật Trang
+              </button>
+              <button
+                type="button"
+                onClick={() => { playClickSound(); setReadMode('list'); }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition ${
+                  readMode === 'list'
+                    ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/50'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                📋 Danh Sách Cuộn
+              </button>
+            </div>
+          </div>
+
+          {readMode === 'book' ? (
+            <TheoryFlipBookReader
+              lang="en"
+              bookTitle="Cẩm Nang Ngữ Pháp & Lý Thuyết Tiếng Anh Toàn Tập"
+              bookSubtitle="Học từng trang logic từ A0 Cơ Bản đến C2 Siêu Nâng Cao (IELTS 8.0+ / CPE): mỗi chủ điểm gồm 2 trang đối chiếu Công thức + Giải thích ↔ Ví dụ nghe trực tiếp + Bẫy hay sai."
+              bookBadge="Ấn Bản Sách Điện Tử A0 → C2"
+              accentGradient="from-amber-300 via-pink-300 to-cyan-300"
+              domains={ENGLISH_THEORY_DOMAINS}
+              masteredTopics={masteredTopics}
+              onToggleMastered={toggleMasteredTopic}
+              onSpeakExample={(ex) => speakSample(ex.en)}
+              storageKeyPrefix="kids_en_theory_book"
+            />
+          ) : (
+            <>
+              {/* Search + Tier Filter */}
           <div className="rounded-3xl border border-white/10 bg-slate-900/85 p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
@@ -450,6 +500,8 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
               )}
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
 
