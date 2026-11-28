@@ -195,6 +195,13 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
             >
               🗣️ Bảng 44 Âm IPA →
             </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('chinese_theory')}
+              className="px-3 py-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-black cursor-pointer"
+            >
+              🇨🇳 Lý Thuyết Trung HSK 1–9 →
+            </button>
           </div>
         </div>
 

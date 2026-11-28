@@ -1,0 +1,660 @@
+import React, { useState, useMemo, useCallback } from 'react';
+import {
+  Search, Volume2, CheckCircle2, Sparkles, ArrowRight, Crown, Layers
+} from 'lucide-react';
+import {
+  CHINESE_THEORY_DOMAINS,
+  CHINESE_MEASURE_WORDS,
+  CHINESE_CORE_RADICALS,
+  CHINESE_CHENGYU_LIST,
+  CHINESE_THEORY_QUIZ_BANK,
+  CHINESE_THEORY_STATS
+} from '../data/chineseTheoryEncyclopedia.js';
+import { speakChineseWord, speakChineseDetailed } from '../services/nativeSpeechEngine.js';
+import { awardLearningStars } from '../services/learningProgressHub.js';
+import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
+
+const STORAGE_KEY_ZH_MASTERED = 'kids_zh_theory_mastered_v1';
+
+const TIER_FILTERS = [
+  { id: 'all', label: '🌐 Tất Cả (HSK 1 → 9)' },
+  { id: 'basic', label: '🌱 Sơ Cấp (HSK 1–3)' },
+  { id: 'core', label: '⚡ Xương Sống (HSK 3–5)' },
+  { id: 'advanced', label: '🚀 Nâng Cao (HSK 4–6)' },
+  { id: 'master', label: '👑 Siêu Nâng Cao (HSK 6 & 7–9)' }
+];
+
+export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
+  const [subTab, setSubTab] = useState('encyclopedia'); // 'encyclopedia' | 'measure' | 'radicals' | 'chengyu' | 'quiz'
+  const [tierFilter, setTierFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDomainId, setSelectedDomainId] = useState(CHINESE_THEORY_DOMAINS[0].id);
+  const [slowSpeech, setSlowSpeech] = useState(false);
+
+  const [masteredTopics, setMasteredTopics] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_ZH_MASTERED) || '[]');
+      return new Set(Array.isArray(saved) ? saved : []);
+    } catch {
+      return new Set();
+    }
+  });
+
+  const [mwSearch, setMwSearch] = useState('');
+  const [radSearch, setRadSearch] = useState('');
+  const [cySearch, setCySearch] = useState('');
+
+  // Quiz state
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizAnswer, setQuizAnswer] = useState(null);
+  const [quizStats, setQuizStats] = useState({ correct: 0, total: 0 });
+
+  const toggleMasteredTopic = useCallback((topicId, topicTitle) => {
+    setMasteredTopics((prev) => {
+      const next = new Set(prev);
+      if (next.has(topicId)) {
+        next.delete(topicId);
+      } else {
+        next.add(topicId);
+        playMatchSound();
+        awardLearningStars(2, 'chinese_theory', `Nắm vững lý thuyết Tiếng Trung: ${topicTitle}`);
+        addToast?.(`⭐ +2 Sao! Đã đánh dấu nắm vững "${topicTitle}"`, 'success');
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_ZH_MASTERED, JSON.stringify([...next]));
+      } catch {}
+      return next;
+    });
+  }, [addToast]);
+
+  const speakZh = useCallback((zhText, pinyin = '') => {
+    if (!zhText) return;
+    speakChineseWord(zhText, pinyin, { slow: slowSpeech, zhMode: 'natural', delayMs: 0 });
+  }, [slowSpeech]);
+
+  // Filtered Domains & Topics
+  const visibleDomains = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return CHINESE_THEORY_DOMAINS.filter((d) => {
+      if (tierFilter !== 'all' && d.tier !== tierFilter) return false;
+      if (!q) return true;
+      if (d.title.toLowerCase().includes(q) || d.summary.toLowerCase().includes(q)) return true;
+      return d.topics.some(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.formulas.some((f) => f.toLowerCase().includes(q)) ||
+          t.details.some((dt) => dt.toLowerCase().includes(q)) ||
+          t.examples.some((ex) => ex.zh.toLowerCase().includes(q) || ex.pinyin.toLowerCase().includes(q) || ex.vi.toLowerCase().includes(q)) ||
+          (t.trap && t.trap.toLowerCase().includes(q))
+      );
+    });
+  }, [tierFilter, searchQuery]);
+
+  const activeDomain = useMemo(() => {
+    return visibleDomains.find((d) => d.id === selectedDomainId) || visibleDomains[0] || null;
+  }, [visibleDomains, selectedDomainId]);
+
+  const activeTopics = useMemo(() => {
+    if (!activeDomain) return [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return activeDomain.topics;
+    const matches = activeDomain.topics.filter(
+      (t) =>
+        t.title.toLowerCase().includes(q) ||
+        t.formulas.some((f) => f.toLowerCase().includes(q)) ||
+        t.details.some((dt) => dt.toLowerCase().includes(q)) ||
+        t.examples.some((ex) => ex.zh.toLowerCase().includes(q) || ex.pinyin.toLowerCase().includes(q) || ex.vi.toLowerCase().includes(q)) ||
+        (t.trap && t.trap.toLowerCase().includes(q))
+    );
+    return matches.length > 0 ? matches : activeDomain.topics;
+  }, [activeDomain, searchQuery]);
+
+  const filteredMw = useMemo(() => {
+    const q = mwSearch.trim().toLowerCase();
+    if (!q) return CHINESE_MEASURE_WORDS;
+    return CHINESE_MEASURE_WORDS.filter(
+      (m) =>
+        m.mw.toLowerCase().includes(q) ||
+        m.usage.toLowerCase().includes(q) ||
+        m.ex.toLowerCase().includes(q)
+    );
+  }, [mwSearch]);
+
+  const filteredRadicals = useMemo(() => {
+    const q = radSearch.trim().toLowerCase();
+    if (!q) return CHINESE_CORE_RADICALS;
+    return CHINESE_CORE_RADICALS.filter(
+      (r) =>
+        r.rad.toLowerCase().includes(q) ||
+        r.name.toLowerCase().includes(q) ||
+        r.meaning.toLowerCase().includes(q) ||
+        r.chars.toLowerCase().includes(q)
+    );
+  }, [radSearch]);
+
+  const filteredChengyu = useMemo(() => {
+    const q = cySearch.trim().toLowerCase();
+    if (!q) return CHINESE_CHENGYU_LIST;
+    return CHINESE_CHENGYU_LIST.filter(
+      (c) =>
+        c.zh.toLowerCase().includes(q) ||
+        c.pinyin.toLowerCase().includes(q) ||
+        c.hv.toLowerCase().includes(q) ||
+        c.meaning.toLowerCase().includes(q)
+    );
+  }, [cySearch]);
+
+  const currentQuiz = CHINESE_THEORY_QUIZ_BANK[quizIdx % CHINESE_THEORY_QUIZ_BANK.length];
+
+  const handleSelectQuizOption = (opt) => {
+    if (quizAnswer !== null || !currentQuiz) return;
+    setQuizAnswer(opt);
+    const isCorrect = opt === currentQuiz.answer;
+    setQuizStats((s) => ({
+      correct: s.correct + (isCorrect ? 1 : 0),
+      total: s.total + 1
+    }));
+    if (isCorrect) {
+      playMatchSound();
+      awardLearningStars(3, 'chinese_theory_quiz', `Trả lời đúng lý thuyết Tiếng Trung ${currentQuiz.level}`);
+      addToast?.('🎉 Chính xác tuyệt đối! +3 ⭐', 'success');
+    } else {
+      playMismatchSound();
+    }
+  };
+
+  return (
+    <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 space-y-4 sm:space-y-5">
+      {/* Hero Banner */}
+      <section className="rounded-3xl border border-rose-400/25 bg-gradient-to-br from-slate-900/95 via-rose-950/55 to-slate-950/95 p-4 sm:p-6 shadow-2xl space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1.5 text-center lg:text-left">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/35 text-rose-300 text-[11px] font-black uppercase tracking-wider">
+              <Crown className="w-3.5 h-3.5 text-amber-300" />
+              <span>Bách Khoa Toàn Thư Ngữ Pháp &amp; Lý Thuyết Tiếng Trung</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading">
+              Kho Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → HSK 6 &amp; Bậc 7–9) 🀄
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl mx-auto lg:mx-0">
+              Hệ thống hóa {CHINESE_THEORY_STATS.totalDomains} chuyên đề lõi ({CHINESE_THEORY_STATS.totalTopics} chủ điểm HSK 1–9, Biến điệu, 7 Bổ ngữ, Câu 把/被, Hư từ 书面语), {CHINESE_THEORY_STATS.totalMeasureWords} Lượng từ vàng, {CHINESE_THEORY_STATS.totalRadicals} Bộ thủ cốt lõi &amp; {CHINESE_THEORY_STATS.totalChengyu} Thành ngữ Tứ tự.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2">
+            <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black">
+              ✅ Đã nắm: {masteredTopics.size}/{CHINESE_THEORY_STATS.totalTopics} mục
+            </div>
+            <button
+              type="button"
+              onClick={() => setSlowSpeech((s) => !s)}
+              className={`px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
+                slowSpeech
+                  ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                  : 'bg-slate-900 border-white/15 text-slate-300'
+              }`}
+            >
+              {slowSpeech ? '🐢 Đọc Chậm: BẬT' : '🔊 Tốc Độ Chuẩn'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('english_theory')}
+              className="px-3 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer"
+            >
+              🇬🇧 Lý Thuyết Anh A0–C2 →
+            </button>
+          </div>
+        </div>
+
+        {/* Sub-navigation Tabs */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-3 border-t border-white/10">
+          {[
+            { id: 'encyclopedia', label: `10 Chuyên Đề (${CHINESE_THEORY_STATS.totalTopics})`, icon: '📖' },
+            { id: 'measure', label: `Lượng Từ (${CHINESE_THEORY_STATS.totalMeasureWords})`, icon: '📏' },
+            { id: 'radicals', label: `Bộ Thủ (${CHINESE_THEORY_STATS.totalRadicals})`, icon: '✍️' },
+            { id: 'chengyu', label: `Thành Ngữ (${CHINESE_THEORY_STATS.totalChengyu})`, icon: '🏮' },
+            { id: 'quiz', label: `Kiểm Tra (${CHINESE_THEORY_STATS.totalQuizzes})`, icon: '🧪' }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                playClickSound();
+                setSubTab(tab.id);
+              }}
+              className={`px-3 py-2.5 rounded-2xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer border ${
+                subTab === tab.id
+                  ? 'bg-gradient-to-r from-rose-500/25 via-amber-500/20 to-pink-500/25 border-rose-400/60 text-white shadow-lg'
+                  : 'bg-slate-900/75 border-white/10 text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <span>{tab.icon}</span>
+              <span className="truncate">{tab.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* ═══════════ TAB 1: ENCYCLOPEDIA ═══════════ */}
+      {subTab === 'encyclopedia' && (
+        <div className="space-y-4">
+          <div className="rounded-3xl border border-white/10 bg-slate-900/85 p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm kiếm ngữ pháp Tiếng Trung (VD: 把, 被, 了, 的地得, bổ ngữ, ly hợp, 才/就, 书面语...)"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
+                />
+              </div>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="px-4 py-2 rounded-2xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                >
+                  Xóa lọc
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {TIER_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setTierFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                    tierFilter === f.id
+                      ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                      : 'bg-slate-950 border-white/10 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <aside className="lg:col-span-4 space-y-2">
+              {visibleDomains.length === 0 ? (
+                <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6 text-center text-xs text-slate-400">
+                  Không tìm thấy chuyên đề khớp từ khóa "{searchQuery}".
+                </div>
+              ) : (
+                visibleDomains.map((domain) => {
+                  const isActive = activeDomain?.id === domain.id;
+                  const doneCount = domain.topics.filter((t) => masteredTopics.has(t.id)).length;
+                  return (
+                    <button
+                      key={domain.id}
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        setSelectedDomainId(domain.id);
+                      }}
+                      className={`w-full text-left p-3.5 rounded-2xl border transition cursor-pointer flex items-start gap-3 ${
+                        isActive
+                          ? 'bg-gradient-to-r from-rose-500/20 via-amber-500/15 to-slate-900 border-rose-400/60 shadow-lg'
+                          : 'bg-slate-900/80 border-white/10 hover:bg-slate-800/80 hover:border-white/20'
+                      }`}
+                    >
+                      <span className="text-2xl shrink-0 mt-0.5">{domain.icon}</span>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-black uppercase text-rose-300">
+                            Chuyên đề {domain.order} • {domain.levelRange}
+                          </span>
+                          <span className="text-[10px] font-mono-code text-emerald-300">
+                            {doneCount}/{domain.topics.length} ✓
+                          </span>
+                        </div>
+                        <div className="text-xs sm:text-sm font-black text-white leading-snug">
+                          {domain.title}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </aside>
+
+            <div className="lg:col-span-8 space-y-4">
+              {activeDomain && (
+                <>
+                  <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={`px-3 py-1 rounded-full text-[11px] font-black border ${activeDomain.badgeClass}`}>
+                        Chuyên đề {activeDomain.order} • {activeDomain.levelRange}
+                      </span>
+                      <span className="text-xs text-slate-400 font-bold">{activeDomain.subtitle}</span>
+                    </div>
+                    <h2 className="text-lg sm:text-xl font-black text-white">
+                      {activeDomain.icon} {activeDomain.title}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{activeDomain.summary}</p>
+                  </div>
+
+                  {activeTopics.map((topic) => {
+                    const isDone = masteredTopics.has(topic.id);
+                    return (
+                      <article
+                        key={topic.id}
+                        className={`rounded-3xl border p-5 space-y-4 transition ${
+                          isDone
+                            ? 'bg-slate-900/90 border-emerald-400/40'
+                            : 'bg-slate-900/85 border-white/10'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-black">
+                              {topic.level}
+                            </span>
+                            <h3 className="text-base sm:text-lg font-black text-white">{topic.title}</h3>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleMasteredTopic(topic.id, topic.title)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer flex items-center gap-1.5 transition shrink-0 ${
+                              isDone
+                                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                : 'bg-slate-950 border-white/15 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{isDone ? 'Đã Nắm Vững ✓' : 'Đánh Dấu Đã Hiểu (+2⭐)'}</span>
+                          </button>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                            <span>📐</span>
+                            <span>Cấu Trúc &amp; Công Thức Vàng</span>
+                          </div>
+                          <div className="space-y-1.5">
+                            {topic.formulas.map((f, idx) => (
+                              <div
+                                key={idx}
+                                className="px-3.5 py-2.5 rounded-2xl bg-slate-950/90 border border-amber-400/25 text-xs sm:text-sm font-bold text-amber-100 leading-relaxed"
+                              >
+                                {f}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="text-xs font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                            <span>🧠</span>
+                            <span>Giải Thích Chuyên Sâu &amp; Ngoại Lệ</span>
+                          </div>
+                          <ul className="space-y-1.5">
+                            {topic.details.map((dt, idx) => (
+                              <li key={idx} className="text-xs sm:text-sm text-slate-200 leading-relaxed flex items-start gap-2">
+                                <span className="text-rose-400 mt-1 shrink-0">•</span>
+                                <span>{dt}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                            <span>🔊</span>
+                            <span>Ví Dụ Song Ngữ (Bấm Nghe Giọng Chuẩn)</span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2">
+                            {topic.examples.map((ex, idx) => (
+                              <div
+                                key={idx}
+                                className="p-3 rounded-2xl bg-slate-950/80 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                              >
+                                <div className="space-y-0.5">
+                                  <div className="text-sm sm:text-base font-black text-white">{ex.zh}</div>
+                                  <div className="text-xs font-mono-code text-cyan-300">{ex.pinyin}</div>
+                                  <div className="text-[11px] sm:text-xs text-slate-400">{ex.vi}</div>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => speakZh(ex.zh, ex.pinyin)}
+                                    className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-black flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Volume2 className="w-3.5 h-3.5" />
+                                    <span>Nghe</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => speakChineseDetailed(ex.zh.split(/[，。！]/)[0], ex.vi)}
+                                    className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-black cursor-pointer"
+                                    title="Đọc chậm tách chữ"
+                                  >
+                                    <Sparkles className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {topic.trap && (
+                          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-400/35 text-xs sm:text-sm text-rose-200 font-semibold leading-relaxed">
+                            {topic.trap}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════ TAB 2: MEASURE WORDS (28 LƯỢNG TỪ) ═══════════ */}
+      {subTab === 'measure' && (
+        <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
+          <div>
+            <h2 className="text-lg font-black text-white">
+              📏 Bảng 28 Lượng Từ Vàng Tiếng Trung ({filteredMw.length} lượng từ)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Lượng từ là thành phần bắt buộc giữa Số từ/Đại từ chỉ định và Danh từ. Bấm vào hàng để nghe đọc ví dụ!
+            </p>
+          </div>
+
+          <input
+            type="text"
+            value={mwSearch}
+            onChange={(e) => setMwSearch(e.target.value)}
+            placeholder="Tìm lượng từ hoặc đồ vật (VD: 个, 本, 张, sách, xe, chó mèo...)"
+            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filteredMw.map((item, idx) => (
+              <div
+                key={idx}
+                onClick={() => speakZh(item.ex)}
+                className="rounded-2xl bg-slate-950/85 border border-white/10 hover:border-rose-400/45 p-4 flex items-center justify-between gap-3 cursor-pointer transition"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-base sm:text-lg font-black text-amber-300">{item.mw}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-black text-cyan-300">
+                      {item.level}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-200">{item.usage}</div>
+                  <div className="text-xs font-bold text-rose-200">VD: {item.ex}</div>
+                </div>
+                <span className="p-2 rounded-xl bg-rose-500/15 text-rose-300 shrink-0">
+                  <Volume2 className="w-4 h-4" />
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════ TAB 3: CORE RADICALS (30 BỘ THỦ) ═══════════ */}
+      {subTab === 'radicals' && (
+        <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
+          <div>
+            <h2 className="text-lg font-black text-white">
+              ✍️ 30 Bộ Thủ Cốt Lõi Chiết Tự Nhớ Nhanh ({filteredRadicals.length} bộ)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Học 30 bộ thủ này giúp đoán nghĩa tới 80% chữ Hán HSK 1–6 ngay từ cái nhìn đầu tiên!
+            </p>
+          </div>
+
+          <input
+            type="text"
+            value={radSearch}
+            onChange={(e) => setRadSearch(e.target.value)}
+            placeholder="Tìm bộ thủ, tên Hán-Việt hoặc nghĩa (VD: 氵, nhân, nước, tâm...)"
+            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredRadicals.map((r, idx) => (
+              <div
+                key={idx}
+                onClick={() => speakZh(r.chars)}
+                className="rounded-2xl bg-slate-950/85 border border-white/10 hover:border-amber-400/45 p-4 space-y-2 cursor-pointer transition"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl font-black text-white">
+                      {r.rad}
+                    </span>
+                    <div>
+                      <div className="text-sm font-black text-amber-300">{r.name}</div>
+                      <div className="text-[11px] font-mono-code text-cyan-300">{r.pinyin}</div>
+                    </div>
+                  </div>
+                  <Volume2 className="w-4 h-4 text-rose-300 shrink-0" />
+                </div>
+                <div className="text-xs text-slate-200 font-semibold">{r.meaning}</div>
+                <div className="text-xs text-slate-400">Chữ mẫu: <span className="text-white font-bold">{r.chars}</span></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════ TAB 4: CHENGYU (24 THÀNH NGỮ TỨ TỰ) ═══════════ */}
+      {subTab === 'chengyu' && (
+        <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
+          <div>
+            <h2 className="text-lg font-black text-white">
+              🏮 Kho 24 Thành Ngữ Tứ Tự Đỉnh Cao (成语 HSK 4–9)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Chìa khóa ghi điểm tuyệt đối phần Đọc hiểu & Viết luận HSK 5–6 và HSK 3.0 bậc 7–9.
+            </p>
+          </div>
+
+          <input
+            type="text"
+            value={cySearch}
+            onChange={(e) => setCySearch(e.target.value)}
+            placeholder="Tìm thành ngữ theo Hán tự, Hán-Việt hoặc nghĩa..."
+            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredChengyu.map((cy) => (
+              <div
+                key={cy.id}
+                onClick={() => speakZh(cy.zh, cy.pinyin)}
+                className="rounded-2xl bg-slate-950/85 border border-white/10 hover:border-amber-400/50 p-4 space-y-2 cursor-pointer transition flex flex-col justify-between"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-lg font-black text-amber-300">{cy.zh}</span>
+                    <Volume2 className="w-4 h-4 text-rose-300 shrink-0" />
+                  </div>
+                  <div className="text-xs font-mono-code text-cyan-300">{cy.pinyin}</div>
+                  <div className="text-[11px] font-black text-pink-300 uppercase">Hán–Việt: {cy.hv}</div>
+                  <div className="text-xs text-slate-200 pt-1">{cy.meaning}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════ TAB 5: CHINESE THEORY QUIZ LAB ═══════════ */}
+      {subTab === 'quiz' && currentQuiz && (
+        <div className="rounded-3xl border border-rose-400/30 bg-slate-900/90 p-5 sm:p-7 max-w-3xl mx-auto space-y-5 shadow-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+            <span className="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-black">
+              Câu {(quizIdx % CHINESE_THEORY_QUIZ_BANK.length) + 1} / {CHINESE_THEORY_QUIZ_BANK.length} • {currentQuiz.level}
+            </span>
+            <div className="text-xs font-black text-emerald-300">
+              Điểm đúng: {quizStats.correct}/{quizStats.total}
+            </div>
+          </div>
+
+          <h3 className="text-base sm:text-xl font-black text-white leading-snug">
+            {currentQuiz.question}
+          </h3>
+
+          <div className="grid grid-cols-1 gap-2.5">
+            {currentQuiz.options.map((opt, idx) => {
+              const isChosen = quizAnswer === opt;
+              const isCorrect = opt === currentQuiz.answer;
+              let cls = 'bg-slate-950/90 hover:bg-slate-800 border-white/15 text-slate-100';
+              if (quizAnswer !== null) {
+                if (isCorrect) cls = 'bg-emerald-500/25 border-emerald-400 text-emerald-200';
+                else if (isChosen) cls = 'bg-rose-500/25 border-rose-400 text-rose-200';
+                else cls = 'bg-slate-950/50 border-white/5 text-slate-500';
+              }
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={quizAnswer !== null}
+                  onClick={() => handleSelectQuizOption(opt)}
+                  className={`w-full text-left px-4 py-3.5 rounded-2xl border-2 text-xs sm:text-sm font-bold transition cursor-pointer ${cls}`}
+                >
+                  <span className="font-mono-code text-rose-300 mr-2">{String.fromCharCode(65 + idx)}.</span>
+                  <span>{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {quizAnswer !== null && (
+            <div className="space-y-3 pt-2">
+              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-400/35 text-xs sm:text-sm text-rose-100 leading-relaxed">
+                <span className="font-black text-amber-300">💡 Giải thích chi tiết: </span>
+                {currentQuiz.explain}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuizAnswer(null);
+                  setQuizIdx((i) => i + 1);
+                }}
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-400 to-amber-400 text-slate-950 font-black text-sm cursor-pointer flex items-center justify-center gap-2"
+              >
+                <span>Câu Tiếp Theo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

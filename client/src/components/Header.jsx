@@ -132,6 +132,21 @@ export function Header({
               </span>
             </button>
 
+            {/* Quick Chinese Theory Link */}
+            <button
+              type="button"
+              onClick={() => navigateSafe('chinese_theory', 'Bé muốn mở Kho Lý Thuyết Tiếng Trung HSK 1–9')}
+              className={`inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'chinese_theory'
+                  ? 'bg-rose-500/25 border-rose-400 text-white'
+                  : 'bg-slate-900 border-rose-500/30 text-rose-200 hover:text-white hover:border-rose-400'
+              }`}
+              title="Mở Kho Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → 9)"
+            >
+              <span>🏮</span>
+              <span className="hidden xl:inline">Lý Thuyết TQ</span>
+            </button>
+
             {/* Quick Mobile Theory Entry (md:hidden since desktop uses 10-tab rail) */}
             <button
               type="button"

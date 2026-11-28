@@ -744,18 +744,27 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                   <span>🗣️ 6 Quy Tắc Đọc Pinyin → Tiếng Việt</span>
                 </button>
                 {onNavigateTab && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      try {
-                        sessionStorage.setItem('kids_phonetics_target_tab', 'zh');
-                      } catch {}
-                      onNavigateTab('phonetics');
-                    }}
-                    className="px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 bg-gradient-to-r from-rose-600/85 to-amber-500/85 hover:from-rose-500 hover:to-amber-400 text-white shadow"
-                  >
-                    <span>🧮 Mở Ma Trận Pinyin 24×37 →</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          sessionStorage.setItem('kids_phonetics_target_tab', 'zh');
+                        } catch {}
+                        onNavigateTab('phonetics');
+                      }}
+                      className="px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 bg-gradient-to-r from-rose-600/85 to-amber-500/85 hover:from-rose-500 hover:to-amber-400 text-white shadow"
+                    >
+                      <span>🧮 Mở Ma Trận Pinyin 24×37 →</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('chinese_theory')}
+                      className="px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 bg-slate-900 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 shadow"
+                    >
+                      <span>🏮 Lý Thuyết TQ HSK 1–9 →</span>
+                    </button>
+                  </>
                 )}
               </div>
 
