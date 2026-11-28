@@ -708,7 +708,7 @@ export default function FullSystemVocabularyView({
   }, [vocabList, masteredCards]);
 
   return (
-    <div className="w-full space-y-6 animate-fadeIn pb-12 select-none">
+    <div className="w-full max-w-7xl mx-auto space-y-5 sm:space-y-6 animate-fadeIn pb-12 select-none">
       {/* ========================================================================= */}
       {/* 1. HERO HEADER: TỔNG QUAN KHO TỪ VỰNG SIÊU CHI TIẾT */}
       {/* ========================================================================= */}
@@ -791,8 +791,8 @@ export default function FullSystemVocabularyView({
           </div>
         </div>
 
-        {/* 9 Level Breakdown Pills Bar (L1-L6 + BIO + COLOR + NUM) */}
-        <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-3 lg:grid-cols-9 gap-1.5 sm:gap-2 pt-4 sm:pt-6 border-t border-slate-800/80 mt-4 sm:mt-6">
+        {/* 10 Level Breakdown Pills Bar (5x2 Even Balanced Grid on Tablet/Desktop, 2x5 on Mobile) */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-4 sm:pt-6 border-t border-slate-800/80 mt-4 sm:mt-6">
           {COURSE_LEVELS.map((lvl) => {
             const theme = LEVEL_THEMES[lvl.id] || LEVEL_THEMES.L1;
             const count = stats.levelCounts[lvl.id] || 150;
@@ -862,7 +862,7 @@ export default function FullSystemVocabularyView({
           </div>
 
           {/* View Mode Switcher */}
-          <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-2xl border border-slate-800 self-center shrink-0">
+          <div className="flex flex-wrap items-center justify-center gap-1 bg-slate-900 p-1 rounded-2xl border border-slate-800 self-center shrink-0 max-w-full">
             <button
               onClick={() => setViewMode('detailed_cards')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
@@ -944,7 +944,7 @@ export default function FullSystemVocabularyView({
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 pb-1">
               <button
                 type="button"
                 onClick={() => setSelectedLogicalTopic('all')}
@@ -1068,10 +1068,10 @@ export default function FullSystemVocabularyView({
             </div>
           </div>
 
-          {/* Unified Action & Status Bar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-900/80">
+          {/* Unified Action & Status Bar (Evenly Balanced 3-Zone Grid) */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 items-center gap-2.5 pt-2.5 border-t border-slate-900/80">
             {/* Left: Results Count & Quick Reset Filter */}
-            <div className="flex items-center justify-between sm:justify-start gap-2 text-xs">
+            <div className="flex items-center justify-center lg:justify-start gap-2 text-xs">
               <span className="font-medium text-slate-400 whitespace-nowrap">
                 Đang hiển thị: <strong className="text-cyan-300 font-black">{filteredList.length}</strong> / {stats.total || vocabList.length} từ
               </span>
@@ -1120,7 +1120,7 @@ export default function FullSystemVocabularyView({
                   });
                 }
               }}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-black transition cursor-pointer shadow-md active:scale-95 ${
+              className={`justify-self-center flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-black transition cursor-pointer shadow-md active:scale-95 ${
                 isChildLocked
                   ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.6)] animate-pulse'
                   : 'bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 border border-amber-500/40 text-amber-300 hover:text-white hover:border-amber-400'
@@ -1136,20 +1136,20 @@ export default function FullSystemVocabularyView({
             </button>
 
             {/* Right: Copy Page + Page Size Selector */}
-            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 shrink-0">
+            <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2 shrink-0">
               <CopyVocabButton
                 list={paginatedList}
                 label={`Chép Trang (${paginatedList.length})`}
                 addToast={addToast}
-                className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-950/80 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 hover:text-white text-[11px] font-black transition shadow-sm active:scale-95 cursor-pointer"
+                className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-cyan-950/80 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 hover:text-white text-[11px] font-black transition shadow-sm active:scale-95 cursor-pointer"
               />
-              <div className="flex items-center justify-center sm:justify-end gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold shrink-0">
-              <span className="text-[10px] text-slate-500 uppercase tracking-wider px-1.5 hidden md:inline">Xem:</span>
+              <div className="flex flex-wrap items-center justify-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-[10.5px] sm:text-[11px] font-bold">
+              <span className="text-[10px] text-slate-500 uppercase tracking-wider px-1.5 hidden xl:inline">Xem:</span>
               {[24, 48, 96, 9999].map((size) => (
                 <button
                   key={size}
                   onClick={() => setPageSize(size)}
-                  className={`px-2.5 py-1 rounded-lg transition whitespace-nowrap cursor-pointer ${
+                  className={`px-2 py-1 rounded-lg transition whitespace-nowrap cursor-pointer ${
                     pageSize === size ? 'bg-cyan-600 text-white font-black shadow-sm' : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -1358,7 +1358,7 @@ export default function FullSystemVocabularyView({
       {/* 6. BOTTOM PAGINATION CONTROLS (IF NOT ALL ITEMS)                          */}
       {/* ========================================================================= */}
       {pageSize !== 9999 && totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-5">
+        <div className="flex flex-wrap items-center justify-center sm:justify-between gap-3 border-t border-slate-800 pt-5">
           <button
             onClick={() => {
               setCurrentPage((p) => Math.max(1, p - 1));

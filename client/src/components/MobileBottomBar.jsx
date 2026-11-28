@@ -52,8 +52,8 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
   ];
 
   return (
-    <div className="no-print xl:hidden fixed bottom-0 left-0 right-0 z-[45] bg-[#060913]/95 border-t border-white/10 px-1 sm:px-2 py-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] shadow-[0_-8px_24px_rgba(0,0,0,0.8)] select-none">
-      <div className="flex items-center justify-around w-full max-w-xl mx-auto gap-0.5 sm:gap-1">
+    <div className="no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] bg-[#060913]/95 backdrop-blur-md border-t border-white/10 px-1.5 py-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] shadow-[0_-8px_24px_rgba(0,0,0,0.8)] select-none">
+      <div className="grid grid-cols-6 w-full max-w-lg mx-auto gap-1 items-center">
         {tabs.map((tab) => {
           const MainIcon = tab.mainIcon;
           const isActive =
@@ -75,12 +75,12 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
                 setActiveTab?.(tab.id);
                 scrollToTop(true);
               }}
-              className={`relative flex flex-col items-center justify-center py-1 px-1.5 sm:px-2.5 rounded-2xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 group ${
+              className={`relative flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 group min-w-0 ${
                 isActive ? '-translate-y-0.5' : 'opacity-75 hover:opacity-100'
               }`}
             >
               <div
-                className={`relative flex items-center justify-center h-9 w-9 sm:h-10 sm:w-10 rounded-xl transition-colors duration-150 ${
+                className={`relative flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-xl transition-colors duration-150 ${
                   isActive
                     ? `bg-gradient-to-tr ${tab.gradient} border border-white/40 shadow-md`
                     : 'bg-slate-900 border border-white/10 group-hover:border-white/25'
@@ -99,7 +99,7 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
               </div>
 
               <span
-                className={`text-[9px] sm:text-[10px] font-bold mt-0.5 truncate max-w-[65px] ${
+                className={`text-[9px] sm:text-[10px] font-bold mt-0.5 truncate w-full text-center ${
                   isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-200'
                 }`}
               >

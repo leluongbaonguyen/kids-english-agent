@@ -388,9 +388,9 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
       />
 
       {/* Auto-Responsive Main Application Container */}
-      <div className="w-full mx-auto px-2 sm:px-4 md:px-6 lg:px-8 xl:px-10 flex flex-col items-center">
+      <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 md:px-6 flex flex-col items-center">
         {/* Sticky Minimal Navigation Header */}
-        <div className="sticky top-0 z-30 w-full pt-2 pb-1 bg-[#060913]/95 border-b border-white/[0.06] shadow-md">
+        <div className="sticky top-0 z-30 w-full pt-2 pb-1 bg-[#060913]/95 backdrop-blur-md border-b border-white/[0.06] shadow-md flex justify-center">
           <Header
             currentActor={currentActor}
             onSwitchActor={handleSafeSwitchActor}
@@ -408,7 +408,7 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
         </div>
 
         {/* Main Learning Dashboard Workspace */}
-        <main className="w-full flex flex-col items-center pt-2 sm:pt-4 pb-24 sm:pb-12">
+        <main className="w-full max-w-7xl mx-auto flex flex-col items-center pt-2 sm:pt-4 pb-24 sm:pb-12">
           <KidsEnglishDashboard
             plan={null}
             addToast={addToast}

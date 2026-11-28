@@ -919,7 +919,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       : 'grid-cols-4 sm:grid-cols-5 md:grid-cols-6';
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 pb-20 flex flex-col gap-4 animate-fadeIn">
+    <div className="w-full max-w-7xl mx-auto pb-16 flex flex-col gap-4 animate-fadeIn">
       {/* ── HEADER ── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-1">
         <div>
@@ -1222,20 +1222,21 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       {/* ── ACTIVE BOARD HUD ── */}
       {hasStarted && (
         <>
-          <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {[
-              { icon: <Clock size={13} />, label: 'Thời Gian', value: formatTime(timeElapsed), color: 'text-cyan-300' },
-              { icon: <Target size={13} />, label: 'Lượt Lật', value: moves, color: 'text-amber-300' },
-              { icon: <Zap size={13} />, label: 'Combo', value: `×${combo}`, color: combo >= 2 ? 'text-yellow-300' : 'text-purple-300' },
-              { icon: <Star size={13} />, label: 'Điểm Tạm Tính', value: score, color: 'text-emerald-300' },
+              { icon: <Clock size={13} />, label: 'Thời Gian', value: formatTime(timeElapsed), color: 'text-cyan-300', span: '' },
+              { icon: <Target size={13} />, label: 'Lượt Lật', value: moves, color: 'text-amber-300', span: '' },
+              { icon: <Zap size={13} />, label: 'Combo', value: `×${combo}`, color: combo >= 2 ? 'text-yellow-300' : 'text-purple-300', span: '' },
+              { icon: <Star size={13} />, label: 'Điểm Tạm Tính', value: score, color: 'text-emerald-300', span: '' },
               {
                 icon: <Heart size={13} />,
                 label: playRule.maxLives ? 'Mạng (Thử Thách)' : 'Chế Độ',
                 value: playRule.maxLives ? '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, playRule.maxLives - lives)) : '🧘 Thư Giãn',
-                color: playRule.maxLives && lives === 1 ? 'text-rose-400 animate-pulse' : 'text-rose-300'
+                color: playRule.maxLives && lives === 1 ? 'text-rose-400 animate-pulse' : 'text-rose-300',
+                span: 'col-span-2 sm:col-span-1'
               }
-            ].map(({ icon, label, value, color }) => (
-              <div key={label} className="flex flex-col items-center bg-slate-900/85 border border-slate-800 rounded-2xl py-2 px-2 shadow">
+            ].map(({ icon, label, value, color, span }) => (
+              <div key={label} className={`flex flex-col items-center justify-center bg-slate-900/85 border border-slate-800 rounded-2xl py-2 px-2 shadow ${span}`}>
                 <div className={`flex items-center gap-1 ${color} text-[10px] font-bold uppercase`}>
                   {icon}
                   <span>{label}</span>

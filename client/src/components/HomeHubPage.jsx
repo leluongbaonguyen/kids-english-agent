@@ -207,7 +207,7 @@ export default function HomeHubPage({
   ];
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-1 sm:px-2 py-2 space-y-6 animate-fadeIn font-sans">
+    <div className="w-full max-w-7xl mx-auto py-2 space-y-6 animate-fadeIn font-sans">
       {/* 1. PERSONAL COMMAND HERO BENTO */}
       <section className="studio-surface rounded-3xl p-5 sm:p-7 relative overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-400 opacity-85" />

@@ -73,16 +73,17 @@ export function Header({
 
   return (
     <>
-      <header className="w-full max-w-7xl mx-auto rounded-2xl px-2.5 sm:px-4 py-2 border border-white/[0.09] bg-[#080d1a]/95 shadow-lg mb-2 select-none">
-        <div className="flex items-center justify-between gap-2">
+      <header className="w-full max-w-7xl mx-auto rounded-2xl px-2.5 sm:px-4 py-2 border border-white/[0.09] bg-[#080d1a]/95 shadow-lg mb-1.5 select-none">
+        {/* Tier 1: Balanced Top Bar (Logo Left · Controls Right) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Left: Clean Brand Emblem -> navigates to Learning Hub ('home') */}
           <button
             type="button"
             onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
-            className="flex items-center gap-2.5 cursor-pointer group min-w-0 text-left shrink-0"
+            className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group min-w-0 text-left shrink-0"
             title="Về Trung Tâm Học Tập V7.0"
           >
-            <div className="relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-pink-500 text-lg sm:text-xl border border-white/25 group-hover:scale-105 transition-transform shadow-md">
+            <div className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-pink-500 text-base sm:text-lg border border-white/25 group-hover:scale-105 transition-transform shadow-md">
               <span className="vocab-emoji">🦄</span>
             </div>
 
@@ -92,54 +93,27 @@ export function Header({
                   KIDS ACADEMY
                 </span>
                 <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[9px] font-black uppercase">
-                  V7.0
+                  V8.0
                 </span>
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold truncate max-w-[130px] sm:max-w-[180px] xl:hidden">
+              <div className="text-[10px] text-slate-400 font-semibold truncate max-w-[140px] sm:max-w-[220px] md:hidden">
                 {currentRoute.icon} {currentRoute.path}
               </div>
             </div>
           </button>
 
-          {/* Center: Unified Desktop Navigation Rail (No Duplicate/Bouncing Bar!) */}
-          <nav
-            aria-label="Điều hướng chính"
-            className="hidden xl:flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-white/[0.07]"
-          >
-            {PRIMARY_NAV_ITEMS.map((item) => {
-              const isActive =
-                activeTab === item.id ||
-                (item.id === 'memory_game' && (activeTab === 'games' || activeTab === 'quiz'));
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateSafe(item.id)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                    isActive
-                      ? 'bg-gradient-to-r from-cyan-500/25 via-indigo-500/25 to-pink-500/25 text-white border border-cyan-400/40 shadow-sm'
-                      : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
-                  }`}
-                >
-                  <span className="text-xs">{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right: Streamlined Utilities */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Right: Evenly Spaced, Wrap-Safe Utility Strip */}
+          <div className="flex items-center justify-end gap-1 sm:gap-1.5 flex-wrap min-w-0">
             {/* Quick Longman Lookup */}
             {onOpenLongman && (
               <button
                 type="button"
                 onClick={onOpenLongman}
-                className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-cyan-300 hover:text-white hover:border-cyan-400/40 transition items-center gap-1 cursor-pointer"
+                className="inline-flex px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-cyan-300 hover:text-white hover:border-cyan-400/40 transition items-center gap-1 cursor-pointer"
                 title="Tra nhanh Từ điển Anh–Anh–Việt Longman"
               >
                 <Search className="h-3.5 w-3.5" />
-                <span className="hidden 2xl:inline">Tra Anh</span>
+                <span className="hidden lg:inline">Tra Anh</span>
               </button>
             )}
 
@@ -174,7 +148,7 @@ export function Header({
                     className="fixed inset-0 z-40"
                     onClick={() => setIsQuickAudioOpen(false)}
                   />
-                  <div className="absolute right-0 mt-2 w-80 sm:w-96 z-50 rounded-3xl bg-slate-950/98 border border-indigo-400/50 shadow-2xl p-3.5 space-y-2.5 animate-fadeIn">
+                  <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-16 sm:top-full sm:mt-2 sm:w-96 max-w-[94vw] mx-auto z-50 rounded-3xl bg-slate-950/98 border border-indigo-400/50 shadow-2xl p-3.5 space-y-2.5 animate-fadeIn">
                     <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
                       <span className="text-xs font-black text-white">
                         🎛️ Tốc Độ &amp; Âm Lượng Toàn Hệ Thống
@@ -204,13 +178,13 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenUserProfile}
-                className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-slate-900 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-xl bg-slate-900 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black"
                 title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
               >
                 <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300" />
                 <span className="font-mono-code">{progressSnap.stars}</span>
                 {progressSnap.streakDays > 0 && (
-                  <span className="hidden md:inline-flex items-center gap-0.5 pl-1 border-l border-white/10 text-emerald-300">
+                  <span className="hidden xs:inline-flex items-center gap-0.5 pl-1 border-l border-white/10 text-emerald-300">
                     <Flame className="h-3 w-3" />
                     {progressSnap.streakDays}d
                   </span>
@@ -236,19 +210,19 @@ export function Header({
               title={isChildLocked ? 'Đang bật Khóa Trẻ Em' : 'Bật Khóa Trẻ Em an toàn'}
             >
               {isChildLocked ? <Lock className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
-              <span className="hidden md:inline">{isChildLocked ? 'Đã Khóa' : 'Khóa Bé'}</span>
+              <span className="hidden lg:inline">{isChildLocked ? 'Đã Khóa' : 'Khóa Bé'}</span>
             </button>
 
             {/* Showcase Intro Link */}
             <button
               type="button"
               onClick={() => navigateSafe('intro', 'Bé muốn xem trang Giới Thiệu')}
-              className={`hidden md:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer ${
+              className={`hidden sm:inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer ${
                 activeTab === 'intro'
                   ? 'bg-pink-500/20 text-pink-200 border-pink-400/40'
                   : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white hover:border-pink-400/40'
               }`}
-              title="Trang Giới Thiệu Hệ Thống V7.0"
+              title="Trang Giới Thiệu Hệ Thống"
             >
               <Sparkles className="h-3.5 w-3.5 text-pink-300" />
               <span className="hidden lg:inline">Giới Thiệu</span>
@@ -264,11 +238,11 @@ export function Header({
                   }
                   onSwitchActor?.('minh_anh');
                 }}
-                className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-purple-500/40 text-purple-300 hover:text-white transition items-center gap-1 cursor-pointer"
+                className="hidden sm:inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-purple-500/40 text-purple-300 hover:text-white transition items-center gap-1 cursor-pointer"
                 title="Chế độ Học sinh"
               >
                 <UserCheck className="h-3.5 w-3.5 text-pink-400" />
-                <span>Học Sinh</span>
+                <span className="hidden lg:inline">Học Sinh</span>
               </button>
             )}
 
@@ -282,7 +256,7 @@ export function Header({
                 }
                 onLogout();
               }}
-              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-slate-400 hover:text-rose-300 transition cursor-pointer flex items-center gap-1"
+              className="p-1.5 sm:px-2 sm:py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-slate-400 hover:text-rose-300 transition cursor-pointer flex items-center gap-1"
               title="Đăng xuất"
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -290,6 +264,34 @@ export function Header({
             </button>
           </div>
         </div>
+
+        {/* Tier 2: Evenly Divided, Centered 8-Tab Navigation Bar (4x2 Tablet, 8x1 Laptop/Desktop) */}
+        <nav
+          aria-label="Điều hướng chính"
+          className="hidden md:grid grid-cols-4 lg:grid-cols-8 gap-1.5 mt-2 pt-2 border-t border-white/[0.06] w-full"
+        >
+          {PRIMARY_NAV_ITEMS.map((item) => {
+            const isActive =
+              activeTab === item.id ||
+              (item.id === 'memory_game' && (activeTab === 'games' || activeTab === 'quiz'));
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateSafe(item.id)}
+                className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer truncate ${
+                  isActive
+                    ? 'bg-gradient-to-r from-cyan-500/25 via-indigo-500/25 to-pink-500/25 text-white border border-cyan-400/50 shadow-sm'
+                    : 'bg-slate-900/60 text-slate-300 hover:text-white hover:bg-slate-800/80 border border-white/[0.05]'
+                }`}
+                title={item.label}
+              >
+                <span className="text-xs shrink-0">{item.icon}</span>
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
       <NativeVoiceStudioModal
@@ -303,7 +305,7 @@ export function Header({
       {countdown.remainingMs > 0 &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed bottom-24 xl:bottom-5 right-4 z-[99990] max-w-xs w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
+          <div className="fixed bottom-24 md:bottom-5 right-3 sm:right-4 z-[99990] max-w-[calc(100vw-24px)] w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Timer className="h-4 w-4 text-amber-300 shrink-0" />

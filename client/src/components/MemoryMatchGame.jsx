@@ -1387,7 +1387,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   }, [cards]);
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-1.5 sm:px-4 py-2 sm:py-3 select-none relative">
+    <div className="w-full max-w-7xl mx-auto py-2 sm:py-3 select-none relative">
       {/* Confetti Overlay */}
       <canvas
         ref={canvasRef}

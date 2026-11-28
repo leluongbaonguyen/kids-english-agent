@@ -337,7 +337,7 @@ export default function GlobalSpeechControlBar({
               </button>
             </div>
 
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-3 xs:grid-cols-5 gap-1">
               {SPEED_PRESETS.map((sp) => {
                 const active = Math.abs(activeRate - sp.value) < 0.035;
                 return (
@@ -420,7 +420,7 @@ export default function GlobalSpeechControlBar({
               </button>
             </div>
 
-            <div className="grid grid-cols-6 gap-1">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
               {VOLUME_PRESETS.map((vp) => {
                 const active = Math.abs(activeVol - vp.value) < 0.04;
                 return (

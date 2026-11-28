@@ -498,7 +498,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   }, []);
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 py-3 space-y-5 animate-fadeIn">
+    <div className="w-full max-w-7xl mx-auto py-2 space-y-5 animate-fadeIn">
       {/* TOP MODE SWITCHER: DICTIONARY <-> HSK 3.0 EXAM & STUDY ABROAD <-> 100 HSK 3.0 CURRICULUM <-> 100 MOCK EXAMS */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg">
         <div className="flex items-center gap-2 flex-wrap">
