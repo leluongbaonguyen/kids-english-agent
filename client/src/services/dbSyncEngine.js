@@ -8,8 +8,17 @@
  * - Standardized API envelope response handling
  */
 
+import { shouldProbeBackendApi, markBackendApiUnavailable } from './learningProgressHub.js';
+
 const API_V1_BASE = '/api/v1';
 const API_LEGACY_BASE = '/api';
+
+async function safeJsonResponse(res) {
+  if (!res || !res.ok) return null;
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) return null;
+  return res.json();
+}
 
 function getAuthHeaders() {
   const headers = { 'Content-Type': 'application/json' };
@@ -50,13 +59,20 @@ export class DBSyncEngine {
       console.warn('Local event log save error:', e);
     }
 
-    fetch(`${API_LEGACY_BASE}/analytics/events`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(eventRecord),
-    }).catch(() => {
-      DBSyncEngine.enqueueOfflineAttempt('event_track', eventRecord);
-    });
+    if (shouldProbeBackendApi()) {
+      fetch(`${API_LEGACY_BASE}/analytics/events`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(eventRecord),
+      })
+        .then((res) => {
+          if (!res.ok) markBackendApiUnavailable();
+        })
+        .catch(() => {
+          markBackendApiUnavailable();
+          DBSyncEngine.enqueueOfflineAttempt('event_track', eventRecord);
+        });
+    }
 
     return eventRecord;
   }
@@ -73,6 +89,7 @@ export class DBSyncEngine {
         payload,
         createdAt: new Date().toISOString()
       });
+      if (queue.length > 100) queue.splice(0, queue.length - 100);
       localStorage.setItem('v5_offline_queue', JSON.stringify(queue));
     } catch (e) {
       console.warn('Queue enqueue error:', e);
@@ -80,6 +97,7 @@ export class DBSyncEngine {
   }
 
   static async flushOfflineQueue() {
+    if (!shouldProbeBackendApi()) return;
     let queue = [];
     try {
       queue = JSON.parse(localStorage.getItem('v5_offline_queue') || '[]');
@@ -108,18 +126,22 @@ export class DBSyncEngine {
   // 3. PROGRESS SYNC & AUTOSAVE
   // -------------------------------------------------------------------------
   static async fetchProgress() {
-    try {
-      const res = await fetch(`${API_V1_BASE}/kids/progress`, { headers: getAuthHeaders() });
-      if (res.ok) {
-        const json = await res.json();
-        const data = json.data || json.progress || json;
-        if (data) {
-          localStorage.setItem('kids_progress_cached_v5', JSON.stringify(data));
-          return data;
+    if (shouldProbeBackendApi()) {
+      try {
+        const res = await fetch(`${API_V1_BASE}/kids/progress`, { headers: getAuthHeaders() });
+        const json = await safeJsonResponse(res);
+        if (json) {
+          const data = json.data || json.progress || json;
+          if (data) {
+            localStorage.setItem('kids_progress_cached_v5', JSON.stringify(data));
+            return data;
+          }
+        } else if (!res.ok) {
+          markBackendApiUnavailable();
         }
+      } catch {
+        markBackendApiUnavailable();
       }
-    } catch (e) {
-      console.warn('⚠️ Server unreachable. Loading V5 Local Storage cache:', e.message);
     }
 
     try {
@@ -137,20 +159,24 @@ export class DBSyncEngine {
       console.warn('LocalStorage save error:', e);
     }
 
+    if (!shouldProbeBackendApi()) {
+      return { synced: true, localOnly: true, progress: progressData };
+    }
+
     try {
       const res = await fetch(`${API_V1_BASE}/kids/progress`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify(progressData),
       });
-      if (res.ok) {
-        const json = await res.json();
+      const json = await safeJsonResponse(res);
+      if (json) {
         const updated = json.data || json.progress || progressData;
-        DBSyncEngine.trackEvent('sync_success', { status: 'ok' });
         return { synced: true, progress: updated };
       }
-    } catch (e) {
-      DBSyncEngine.trackEvent('sync_error', { error: e.message });
+      markBackendApiUnavailable();
+    } catch {
+      markBackendApiUnavailable();
       DBSyncEngine.enqueueOfflineAttempt('progress_sync', progressData);
     }
 
@@ -161,18 +187,19 @@ export class DBSyncEngine {
   // 4. SPACED REPETITION SYSTEM (SRS) & SERVER RECORDING
   // -------------------------------------------------------------------------
   static async recordSrsReview(vocabId, accuracy, interactionType = 'flashcard') {
-    try {
-      const res = await fetch(`${API_V1_BASE}/srs/evidence`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ vocabId, accuracy, interactionType })
-      });
-      if (res.ok) {
-        const json = await res.json();
-        return json.data || json;
+    if (shouldProbeBackendApi()) {
+      try {
+        const res = await fetch(`${API_V1_BASE}/srs/evidence`, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ vocabId, accuracy, interactionType })
+        });
+        const json = await safeJsonResponse(res);
+        if (json) return json.data || json;
+      } catch {
+        markBackendApiUnavailable();
+        DBSyncEngine.enqueueOfflineAttempt('srs_evidence', { vocabId, accuracy, interactionType });
       }
-    } catch (e) {
-      DBSyncEngine.enqueueOfflineAttempt('srs_evidence', { vocabId, accuracy, interactionType });
     }
     return DBSyncEngine.calculateSRSNextReview({ seenCount: 1, correctCount: accuracy >= 0.8 ? 1 : 0 });
   }

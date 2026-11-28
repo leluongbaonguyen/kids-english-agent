@@ -28,6 +28,11 @@ import {
 } from '../services/nativeSpeechEngine.js';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
+import {
+  getZhMasteredIds,
+  toggleZhMasteredId,
+  subscribeLearningProgress
+} from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 
 const HskExamSuite = React.lazy(() => import('./HskExamSuite.jsx'));
@@ -342,26 +347,21 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
     };
   }, []);
 
-  const [masteredIds, setMasteredIds] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_MASTERED_KEY);
-      return saved ? new Set(JSON.parse(saved)) : new Set();
-    } catch {
-      return new Set();
-    }
-  });
+  const [masteredIds, setMasteredIds] = useState(() => new Set(getZhMasteredIds()));
 
-  const handleToggleMastered = useCallback((id) => {
-    setMasteredIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      try {
-        localStorage.setItem(STORAGE_MASTERED_KEY, JSON.stringify([...next]));
-      } catch {}
-      return next;
+  useEffect(() => {
+    return subscribeLearningProgress((snap) => {
+      setMasteredIds(new Set(snap.zhMasteredIds || []));
     });
   }, []);
+
+  const handleToggleMastered = useCallback((id) => {
+    const res = toggleZhMasteredId(id, true);
+    setMasteredIds(new Set(res.ids));
+    if (res.mastered && addToast) {
+      addToast(`⭐ Đã thuộc thêm 1 từ HSK (+${res.starsAdded} Sao)!`, 'success');
+    }
+  }, [addToast]);
 
   const handleSpeakZh = useCallback((entry, slow = false, bilingual = false) => {
     const cleanZh = String(entry.hanzi || '').split('/')[0].trim();
@@ -556,6 +556,26 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             <span>100 Đề Thi HSK 2–3</span>
             <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-amber-400 text-slate-950 font-black">1,000 Câu</span>
           </button>
+
+          {onNavigateTab && (
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  sessionStorage.setItem(
+                    'kids_zh_flip_preset',
+                    JSON.stringify({ hsk: selectedHsk === 'all' ? 'all' : Number(selectedHsk) })
+                  );
+                } catch {}
+                onNavigateTab('zh_flip_game');
+              }}
+              className="px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 bg-gradient-to-r from-pink-600/30 to-amber-500/30 hover:from-pink-500 hover:to-amber-500 text-amber-100 hover:text-slate-950 border border-amber-400/50 shadow-md"
+              title="Luyện trí nhớ với Game Lật Thẻ Tiếng Trung ngay theo bộ HSK đang chọn"
+            >
+              <span>🎴</span>
+              <span>Game Lật Thẻ TQ</span>
+            </button>
+          )}
         </div>
 
         <button

@@ -16,6 +16,7 @@ import {
   stopSpeaking
 } from '../services/nativeSpeechEngine.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
+import { awardLearningStars } from '../services/learningProgressHub.js';
 
 const STORAGE_PROGRESS_KEY = 'kids_hsk30_progress_v1';
 const LESSONS_PER_PAGE = 18;
@@ -192,6 +193,7 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
     if (answeredCount === exs.length) {
       const score = Math.round((correctCount / exs.length) * 100);
       setProgressMap((prev) => {
+        const wasDone = Boolean(prev[lesson.id]?.completed);
         const oldScore = prev[lesson.id]?.score ?? 0;
         const next = {
           ...prev,
@@ -205,6 +207,9 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
         try {
           localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(next));
         } catch {}
+        if (!wasDone) {
+          awardLearningStars(8, 'hsk30_lesson_complete', `${lesson.title} (${score}%)`);
+        }
         return next;
       });
     }

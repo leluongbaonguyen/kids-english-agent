@@ -312,7 +312,15 @@ export default function LandingIntroHero({
             className="px-6 py-3.5 sm:py-4 rounded-2xl text-sm font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-pink-400/50 shadow-lg transition-all flex items-center gap-2 cursor-pointer"
           >
             <span className="text-lg">🃏</span>
-            <span>Game Lật Thẻ 3D</span>
+            <span>Lật Thẻ Anh 3D</span>
+          </button>
+
+          <button
+            onClick={() => handleNav('zh_flip_game')}
+            className="px-6 py-3.5 sm:py-4 rounded-2xl text-sm font-black text-white bg-gradient-to-r from-indigo-900/90 to-rose-900/90 hover:from-indigo-800 hover:to-rose-800 border border-rose-400/50 shadow-lg transition-all flex items-center gap-2 cursor-pointer"
+          >
+            <span className="text-lg">🀄</span>
+            <span>Lật Thẻ Trung HSK</span>
           </button>
         </div>
 

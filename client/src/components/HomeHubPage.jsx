@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   ArrowRight, BookOpen, Compass, Gamepad2, Globe, Sparkles,
   Volume2, Shuffle, Flame, Star, ShieldCheck, Layers, Search,
@@ -6,6 +6,11 @@ import {
 } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { CHINESE_DICT_STATS } from '../constants/chineseDictionaryDatabase.js';
+import {
+  getUnifiedProgressSnapshot,
+  subscribeLearningProgress
+} from '../services/learningProgressHub.js';
 
 const BILINGUAL_SPOTLIGHT_PAIRS = [
   {
@@ -117,6 +122,12 @@ export default function HomeHubPage({
   onOpenUserProfile
 }) {
   const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const [liveSnap, setLiveSnap] = useState(getUnifiedProgressSnapshot);
+
+  useEffect(() => {
+    setLiveSnap(getUnifiedProgressSnapshot());
+    return subscribeLearningProgress(setLiveSnap);
+  }, []);
 
   const actorDisplayName =
     currentActor === 'parent_user'
@@ -126,25 +137,17 @@ export default function HomeHubPage({
         : 'Bé Nguyễn Ngọc Minh Anh';
 
   const masteredEnCount = useMemo(() => {
-    if (!masteredCards) return 0;
-    if (masteredCards instanceof Set) return masteredCards.size;
-    if (Array.isArray(masteredCards)) return masteredCards.length;
-    return 0;
-  }, [masteredCards]);
+    if (masteredCards instanceof Set && masteredCards.size > 0) return masteredCards.size;
+    if (Array.isArray(masteredCards) && masteredCards.length > 0) return masteredCards.length;
+    return liveSnap.enMasteredCount;
+  }, [masteredCards, liveSnap.enMasteredCount]);
 
-  const masteredZhCount = useMemo(() => {
-    try {
-      const saved = localStorage.getItem('kids_zh_dict_mastered_v1');
-      if (!saved) return 0;
-      const parsed = JSON.parse(saved);
-      return Array.isArray(parsed) ? parsed.length : 0;
-    } catch {
-      return 0;
-    }
-  }, []);
+  const masteredZhCount = liveSnap.zhMasteredCount;
+  const effectiveStars = Math.max(Number(stars) || 0, liveSnap.stars || 0);
+  const effectiveStreak = Math.max(Number(streakCount) || 0, liveSnap.streakDays || 0);
 
   const totalEn = vocabDatabase.length || 1500;
-  const totalZh = 2310;
+  const totalZh = CHINESE_DICT_STATS.totalEntries || 2310;
   const enPct = Math.min(100, Math.round((masteredEnCount / totalEn) * 100));
   const zhPct = Math.min(100, Math.round((masteredZhCount / totalZh) * 100));
 
@@ -249,6 +252,16 @@ export default function HomeHubPage({
                 <ArrowRight className="h-4 w-4" />
               </button>
 
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('zh_flip_game')}
+                className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center gap-2 cursor-pointer active:scale-95 border border-purple-400/30"
+              >
+                <span>🎴</span>
+                <span>Lật Thẻ Trung</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+
               {onOpenUserProfile && (
                 <button
                   type="button"
@@ -293,7 +306,10 @@ export default function HomeHubPage({
             <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-amber-500/25 flex items-center justify-between">
               <div>
                 <div className="text-[11px] font-bold text-amber-300">Sao Thưởng</div>
-                <div className="text-xl font-black text-white font-mono-code">{stars.toLocaleString('en-US')}</div>
+                <div className="text-xl font-black text-white font-mono-code">{effectiveStars.toLocaleString('en-US')}</div>
+                <div className="text-[10px] text-slate-400 font-semibold">
+                  {liveSnap.hskLessonsDone}/100 bài 3.0 • {liveSnap.hskExamsPassed} đề đạt
+                </div>
               </div>
               <div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
                 <Star className="h-5 w-5 text-amber-300 fill-amber-300" />
@@ -302,8 +318,11 @@ export default function HomeHubPage({
 
             <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-emerald-500/25 flex items-center justify-between">
               <div>
-                <div className="text-[11px] font-bold text-emerald-300">Chuỗi Combo</div>
-                <div className="text-xl font-black text-white font-mono-code">{streakCount}🔥</div>
+                <div className="text-[11px] font-bold text-emerald-300">Chuỗi Ngày Học</div>
+                <div className="text-xl font-black text-white font-mono-code">{effectiveStreak}🔥</div>
+                <div className="text-[10px] text-slate-400 font-semibold">
+                  Game: {liveSnap.zhFlipGamesPlayed} ván TQ • {liveSnap.memoryStars}⭐ 3D
+                </div>
               </div>
               <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center">
                 <Flame className="h-5 w-5 text-emerald-300" />
@@ -504,6 +523,16 @@ export default function HomeHubPage({
                     className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[11px] font-black transition cursor-pointer"
                   >
                     📝 100 Đề Thi Thử
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigateTab?.('zh_flip_game');
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 text-[11px] font-black transition cursor-pointer"
+                  >
+                    🎴 Game Lật Thẻ TQ
                   </button>
                 </div>
               </div>

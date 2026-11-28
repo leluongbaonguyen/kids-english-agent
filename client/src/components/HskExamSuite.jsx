@@ -4,7 +4,8 @@ import {
   Play, RotateCcw, Search, Sparkles, Volume2, XCircle, ArrowLeft, Target
 } from 'lucide-react';
 import { HSK_EXAMS_DATABASE, HSK_EXAMS_STATS } from '../constants/hskExamsDatabase.js';
-import { speakWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
+import { speakChineseWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
+import { awardLearningStars } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 
 const STORAGE_RESULTS_KEY = 'kids_hsk_exam_results_v1';
@@ -147,6 +148,8 @@ export default function HskExamSuite() {
   const saveExamResult = useCallback((exam, finalScore, correctCount) => {
     setResultsMap((prev) => {
       const oldBest = prev[exam.id]?.score ?? -1;
+      const wasPassed = oldBest >= exam.passScore;
+      const nowPassed = finalScore >= exam.passScore;
       const next = {
         ...prev,
         [exam.id]: {
@@ -159,6 +162,12 @@ export default function HskExamSuite() {
       try {
         localStorage.setItem(STORAGE_RESULTS_KEY, JSON.stringify(next));
       } catch {}
+
+      if (oldBest < 0) {
+        awardLearningStars(nowPassed ? 10 : 3, 'hsk_mock_exam', `${exam.title} (${finalScore}/100)`);
+      } else if (!wasPassed && nowPassed) {
+        awardLearningStars(8, 'hsk_mock_exam_pass', `${exam.title} (${finalScore}/100)`);
+      }
       return next;
     });
   }, []);
@@ -417,7 +426,7 @@ export default function HskExamSuite() {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => speakWord(currentQ.promptZh.replace(/[★______]/g, ' '), { lang: 'zh-CN' })}
+                    onClick={() => speakChineseWord(currentQ.promptZh.replace(/[★______]/g, ' '), '', { zhMode: 'natural' })}
                     className="px-3 py-1 rounded-xl bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/40 text-xs font-black flex items-center gap-1 cursor-pointer"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
@@ -425,7 +434,7 @@ export default function HskExamSuite() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => speakWord(currentQ.promptZh.replace(/[★______]/g, ' '), { lang: 'zh-CN', slow: true })}
+                    onClick={() => speakChineseWord(currentQ.promptZh.replace(/[★______]/g, ' '), '', { slow: true })}
                     className="px-2 py-1 rounded-xl bg-amber-600/25 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-500/40 text-xs font-black cursor-pointer"
                     title="Nghe chậm 0.65x"
                   >

@@ -505,31 +505,34 @@ export function playTurnAlertSound() {
  * Master Native Speech Engine
  * Pronounces English words clearly with 100% native accent, studio audio & granular speed controls
  */
-export function speakWord(text, { slow = false, onEnd = null, onStart = null } = {}) {
+export function speakWord(text, { slow = false, rate = undefined, delayMs = 0, onEnd = null, onStart = null } = {}) {
   if (!soundSettings.voice) return;
   return nativeSpeakWord(text, {
     slow: slow || soundSettings.slowMode,
-    rate: soundSettings.speechRate || undefined,
+    rate,
+    delayMs,
     onStart,
     onEnd
   });
 }
 
-export function speakBilingualWord(itemOrWord, { slow = false, onEnd = null, onStart = null } = {}) {
+export function speakBilingualWord(itemOrWord, { slow = false, rate = undefined, delayMs = 0, onEnd = null, onStart = null } = {}) {
   if (!soundSettings.voice) return;
   return nativeSpeakBilingualWord(itemOrWord, {
     slow: slow || soundSettings.slowMode,
-    rate: soundSettings.speechRate || undefined,
+    rate,
+    delayMs,
     onStart,
     onEnd
   });
 }
 
-export function speakFunnyExample(itemOrPair, { slow = false, onEnd = null, onStart = null } = {}) {
+export function speakFunnyExample(itemOrPair, { slow = false, rate = undefined, delayMs = undefined, onEnd = null, onStart = null } = {}) {
   if (!soundSettings.voice) return;
   return nativeSpeakFunnyExample(itemOrPair, {
     slow: slow || soundSettings.slowMode,
-    rate: soundSettings.speechRate || undefined,
+    rate,
+    delayMs,
     onStart,
     onEnd
   });

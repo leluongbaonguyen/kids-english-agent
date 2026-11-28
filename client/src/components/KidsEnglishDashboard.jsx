@@ -19,6 +19,12 @@ import PaginationControl from './PaginationControl.jsx';
 import { DashboardTabSkeleton } from './LoadingSkeleton.jsx';
 import { PageLocationBar } from './PageLocationBar.jsx';
 import { speakWord } from '../services/nativeSpeechEngine.js';
+import {
+  awardLearningStars,
+  subscribeLearningProgress,
+  getDailyStreakState,
+  emitProgressUpdated
+} from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 
 const HomeHubPage = lazy(() => import('./HomeHubPage.jsx'));
@@ -384,8 +390,13 @@ export function KidsEnglishDashboard({
   const [currentPage, setCurrentPage] = useState(1);
   const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
   const [isHomeworkGradingOpen, setIsHomeworkGradingOpen] = useState(false);
-  const [gameSubTab, setGameSubTab] = useState('memory');
+  const [gameSubTab, setGameSubTab] = useState(() => (activeTab === 'quiz' ? 'quiz' : 'memory'));
+  const [dailyStreakDays, setDailyStreakDays] = useState(() => getDailyStreakState().count || 1);
   const pageSize = 12;
+
+  useEffect(() => {
+    if (activeTab === 'quiz') setGameSubTab('quiz');
+  }, [activeTab]);
 
   // Scroll to top when changing poster pages or game subtabs
   const isPosterInitialMount = useRef(true);
@@ -482,7 +493,7 @@ export function KidsEnglishDashboard({
     }
   });
 
-  // Auto Database Synchronization Engine (PostgreSQL / Server DB <-> Local Storage)
+  // Auto Database Synchronization Engine (PostgreSQL / Server DB <-> Local Storage + Unified Hub)
   useEffect(() => {
     DBSyncEngine.fetchProgress().then((remoteProgress) => {
       if (remoteProgress) {
@@ -494,6 +505,11 @@ export function KidsEnglishDashboard({
         }
       }
     });
+    const unsubHub = subscribeLearningProgress((snap) => {
+      setStars(snap.stars);
+      setDailyStreakDays(snap.streakDays || 1);
+    });
+    return () => unsubHub();
   }, []);
 
   // Sync to DB when stars or mastered cards update (debounced to keep rapid flips 60fps)
@@ -607,17 +623,15 @@ export function KidsEnglishDashboard({
         addToast?.(`Đã bỏ đánh dấu thuộc từ "${wordText}"`, 'info');
       } else {
         updated = [...prev, targetKey];
-        setStars((s) => {
-          const newS = s + 2;
-          try { localStorage.setItem('kids_stars_2000', newS.toString()); } catch(e){}
-          return newS;
-        });
+        const res = awardLearningStars(2, 'en_vocab_master', wordText);
+        setStars(res.stars);
         addToast?.(`⭐ Giỏi quá Minh Anh ơi! Đã thuộc từ "${wordText}" (+2 Sao)!`, 'success');
         playWordAudio(`Xuất sắc! Bé Minh Anh đã thuộc từ ${wordText}!`);
       }
       try {
         localStorage.setItem('kids_mastered_words_2000', JSON.stringify(updated));
       } catch (e) {}
+      emitProgressUpdated('en_mastered', { count: updated.length });
       return updated;
     });
   };
@@ -806,11 +820,8 @@ export function KidsEnglishDashboard({
               });
             }
 
-            setStars((prevStars) => {
-              const newS = prevStars + 50;
-              try { localStorage.setItem('kids_stars_2000', newS.toString()); } catch(e){}
-              return newS;
-            });
+            const levelUpRw = awardLearningStars(50, 'level_up_test', testLevelId);
+            setStars(levelUpRw.stars);
 
             playWordAudio(`Chúc mừng con gái Nguyễn Ngọc Minh Anh đã xuất sắc vượt qua bài test trình độ ${testLevelId}! Con đã được mở khóa cấp độ mới và nhận thêm 50 ngôi sao!`);
             addToast?.(`🎉 Xuất sắc! Minh Anh đã đỗ bài test ${testLevelId} (+50 ⭐) và mở khóa Cấp độ tiếp theo!`, 'success');
@@ -858,11 +869,8 @@ export function KidsEnglishDashboard({
           });
         }
 
-        setStars((prev) => {
-          const newS = prev + 50;
-          try { localStorage.setItem('kids_stars_2000', newS.toString()); } catch(e){}
-          return newS;
-        });
+        const levelUpNextRw = awardLearningStars(50, 'level_up_test', testLevelId);
+        setStars(levelUpNextRw.stars);
 
         playWordAudio(`Chúc mừng con gái Nguyễn Ngọc Minh Anh đã xuất sắc vượt qua bài test trình độ ${testLevelId}! Con đã được mở khóa cấp độ mới và nhận thêm 50 ngôi sao!`);
         addToast?.(`🎉 Xuất sắc! Minh Anh đã đỗ bài test ${testLevelId} (+50 ⭐) và mở khóa Cấp độ tiếp theo!`, 'success');
@@ -2597,9 +2605,8 @@ export function KidsEnglishDashboard({
         if (addToast) addToast(`🎉 Hoan hô bé! Đúng rồi (+${bonusStars} Stars ⭐)`, 'success');
       }
 
-      const nextStars = stars + bonusStars + streakBonus;
-      setStars(nextStars);
-      localStorage.setItem('kids_earned_stars_2000', String(nextStars));
+      const rewardRes = awardLearningStars(bonusStars + streakBonus, 'en_quiz', currentQuizCard?.word || '');
+      setStars(rewardRes.stars);
       playWordAudio(currentQuizCard.word);
     } else {
       setStreakCount(0);
@@ -2747,7 +2754,7 @@ export function KidsEnglishDashboard({
             vocabDatabase={vocabDatabase}
             masteredCards={masteredCards}
             stars={stars}
-            streakCount={streakCount}
+            streakCount={dailyStreakDays}
             currentActor={currentActorProps}
             onNavigateTab={(tab) => setActiveTab(tab)}
             onOpenLongman={() => handleOpenLongmanModal('apple')}
@@ -3243,34 +3250,49 @@ export function KidsEnglishDashboard({
       {(activeTab === 'quiz' || activeTab === 'games') && (
         <div className="w-full flex flex-col items-center">
           {/* Game Center Sub-Navigation Tabs */}
-          <div className="flex items-center justify-center gap-2 mb-4 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 max-w-md mx-auto shadow-xl">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-4 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 max-w-2xl w-full mx-auto shadow-xl">
             <button
               onClick={() => setGameSubTab('memory')}
-              className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
                 gameSubTab === 'memory'
-                  ? 'bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-white shadow-lg scale-105 border border-yellow-300'
+                  ? 'bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-white shadow-lg scale-102 border border-yellow-300'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
               <span>🃏</span>
-              <span>Game Lật Thẻ (1,500 Từ)</span>
+              <span>Lật Thẻ Anh 3D</span>
+            </button>
+            <button
+              onClick={() => setGameSubTab('zh_flip')}
+              className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                gameSubTab === 'zh_flip'
+                  ? 'bg-gradient-to-r from-rose-600 via-amber-500 to-orange-500 text-white shadow-lg scale-102 border border-amber-300'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <span>🀄</span>
+              <span>Lật Thẻ Trung HSK</span>
             </button>
             <button
               onClick={() => setGameSubTab('quiz')}
-              className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
                 gameSubTab === 'quiz'
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg scale-105 border border-purple-300'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg scale-102 border border-purple-300'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
               <span>🎮</span>
-              <span>100 Bài Tập Trắc Nghiệm</span>
+              <span>100 Bài Trắc Nghiệm</span>
             </button>
           </div>
 
           {gameSubTab === 'memory' ? (
             <Suspense fallback={TabSuspenseFallback}>
               <MemoryMatchGame addToast={addToast} onNavigateTab={setActiveTab} />
+            </Suspense>
+          ) : gameSubTab === 'zh_flip' ? (
+            <Suspense fallback={TabSuspenseFallback}>
+              <ChineseFlipCardGame addToast={addToast} onNavigateTab={setActiveTab} />
             </Suspense>
           ) : (
         <div className="glass-panel max-w-3xl mx-auto rounded-3xl border-2 border-pink-400/50 bg-slate-900 p-4 sm:p-6 md:p-8 space-y-6 shadow-xl relative overflow-hidden mb-12 sm:mb-6">
@@ -6542,7 +6564,8 @@ export function KidsEnglishDashboard({
           voiceGender={voiceGender}
           onCompleteLesson={(res) => {
             setIsLessonRunnerOpen(false);
-            setStars((s) => s + (res.stars || 3));
+            const rw = awardLearningStars(res.stars || 3, 'lesson_runner', activeRunnerTopic?.name || 'lesson');
+            setStars(rw.stars);
             addToast?.(`🎉 Xuất sắc! Bé đã hoàn thành bài học (+${res.xp || 25} XP)!`, 'success');
           }}
           addToast={addToast}
@@ -6558,7 +6581,7 @@ export function KidsEnglishDashboard({
           childName="Bé Minh Anh"
           totalXP={stars * 10 + 120}
           totalStars={stars}
-          streakDays={5}
+          streakDays={dailyStreakDays}
           masteredCount={masteredCards.length}
           totalWords={vocabDatabase.length}
           selectedLevel={selectedLevel === 'all' ? 'L1' : selectedLevel}
@@ -6631,7 +6654,10 @@ export function KidsEnglishDashboard({
           currentActor={currentActor}
           studentName="Nguyễn Ngọc Minh Anh"
           addToast={addToast}
-          onAddStars={(amt) => setStars((s) => s + amt)}
+          onAddStars={(amt) => {
+            const rw = awardLearningStars(amt, 'homework_grading', 'Bài tập về nhà');
+            setStars(rw.stars);
+          }}
         />
       )}
       </Suspense>

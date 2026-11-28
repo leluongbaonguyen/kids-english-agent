@@ -9,6 +9,11 @@ import AuthGateScreen from './components/AuthGateScreen.jsx';
 import { errorReporter } from './services/errorReporter.js';
 import SmartErrorAlertBanner from './components/SmartErrorAlertBanner.jsx';
 import { scrollToTop } from './utils/scrollHelper.js';
+import {
+  shouldProbeBackendApi,
+  markBackendApiUnavailable,
+  recordDailyActivity
+} from './services/learningProgressHub.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import ParentalUnlockModal from './components/ParentalUnlockModal.jsx';
@@ -64,6 +69,10 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
   });
 
   const [activeTab, setActiveTab] = useState(() => getTabFromHash());
+  const [pendingTargetTab, setPendingTargetTab] = useState(() => {
+    const initial = getTabFromHash();
+    return initial && initial !== 'intro' && initial !== 'auth' ? initial : null;
+  });
   const [longmanTrigger, setLongmanTrigger] = useState(0);
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
   const [cmsTrigger, setCmsTrigger] = useState(0);
@@ -82,29 +91,40 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
     return { theme: 'galaxy3d', customUrl: '', customType: 'image', opacity: 0.85, blur: 0, speed: 1.0 };
   });
 
-  // Verify server session on load
+  // Verify server session on load (skips seamlessly on static hosts or local token_v6_ sessions)
   useEffect(() => {
     const token = localStorage.getItem('v5_auth_token');
-    if (token) {
-      fetch('/api/v1/me', {
-        headers: { Authorization: `Bearer ${token}` }
+    if (!token || !shouldProbeBackendApi()) return;
+
+    fetch('/api/v1/me', {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(async (res) => {
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          markBackendApiUnavailable();
+          return null;
+        }
+        const data = await res.json();
+        return { status: res.status, data };
       })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success && data.data?.user) {
-            const user = data.data.user;
-            setCurrentUser(user);
-            setIsAuthenticated(true);
-            const actor = user.role === 'admin' ? 'bao_nguyen' : 'minh_anh';
-            setCurrentActor(actor);
-            localStorage.setItem('kids_active_actor', actor);
-            localStorage.setItem('v5_user_info', JSON.stringify(user));
-          } else {
-            handleLogout();
-          }
-        })
-        .catch(() => {});
-    }
+      .then((payload) => {
+        if (!payload) return;
+        if (payload.data?.success && payload.data?.data?.user) {
+          const user = payload.data.data.user;
+          setCurrentUser(user);
+          setIsAuthenticated(true);
+          const actor = user.role === 'admin' ? 'bao_nguyen' : 'minh_anh';
+          setCurrentActor(actor);
+          localStorage.setItem('kids_active_actor', actor);
+          localStorage.setItem('v5_user_info', JSON.stringify(user));
+        } else if (payload.status === 401 || payload.status === 403) {
+          handleLogout();
+        }
+      })
+      .catch(() => {
+        markBackendApiUnavailable();
+      });
   }, []);
 
   const handleLoginSuccess = (actorId, userObj) => {
@@ -114,11 +134,23 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
     try {
       localStorage.setItem('kids_authenticated', 'true');
       localStorage.setItem('kids_active_actor', actorId);
+      if (!localStorage.getItem('v5_auth_token')) {
+        localStorage.setItem('v5_auth_token', `token_v6_session_${Date.now()}`);
+      }
       if (userObj) localStorage.setItem('v5_user_info', JSON.stringify(userObj));
     } catch (e) {}
-    setActiveTab('home');
+
+    recordDailyActivity('login');
+
+    const destTab =
+      pendingTargetTab && pendingTargetTab !== 'intro' && pendingTargetTab !== 'auth'
+        ? pendingTargetTab
+        : (activeTab !== 'intro' && activeTab !== 'auth' ? activeTab : 'home');
+    setPendingTargetTab(null);
+    setActiveTab(destTab);
     try {
-      window.location.hash = '#/trung-tam-hoc-tap';
+      const slug = ROUTE_MAP[destTab]?.slug || destTab;
+      window.location.hash = `#/${slug}`;
     } catch (e) {}
   };
 
@@ -248,6 +280,7 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
           }}
           onNavigateTab={(tab) => {
             if (!isAuthenticated && tab !== 'intro') {
+              if (tab !== 'auth') setPendingTargetTab(tab);
               handleSafeSetActiveTab('auth');
             } else {
               handleSafeSetActiveTab(tab);

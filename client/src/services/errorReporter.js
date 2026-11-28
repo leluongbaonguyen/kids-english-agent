@@ -1,3 +1,5 @@
+import { shouldProbeBackendApi, markBackendApiUnavailable } from './learningProgressHub.js';
+
 // Real-time Telemetry & Global Error Reporter for V7.0 Smart Error Center
 class ErrorReporter {
   constructor() {
@@ -30,9 +32,12 @@ class ErrorReporter {
 
     // Global Window Error Handler
     window.onerror = (message, source, lineno, colno, error) => {
+      const msgStr = String(message || '');
+      // Ignore benign ResizeObserver or aborted media warnings
+      if (/ResizeObserver loop|AbortError/i.test(msgStr)) return;
       const payload = {
         code: 'CLIENT_RUNTIME_ERROR',
-        message: String(message),
+        message: msgStr,
         source: 'frontend',
         file: source || 'window.onerror',
         line: lineno || 1,
@@ -46,9 +51,11 @@ class ErrorReporter {
 
     // Global Unhandled Promise Rejection Handler
     window.onunhandledrejection = (event) => {
+      const reasonMsg = String(event.reason?.message || event.reason || 'Unhandled Promise Rejection');
+      if (/AbortError|NotAllowedError|play\(\) request was interrupted/i.test(reasonMsg)) return;
       const payload = {
         code: 'UNHANDLED_PROMISE_REJECTION',
-        message: String(event.reason?.message || event.reason || 'Unhandled Promise Rejection'),
+        message: reasonMsg,
         source: 'frontend',
         file: 'async/promise',
         line: 1,
@@ -62,14 +69,16 @@ class ErrorReporter {
   }
 
   async reportError(errorPayload) {
+    if (!shouldProbeBackendApi()) return;
     try {
-      await fetch('/api/v1/telemetry/errors', {
+      const res = await fetch('/api/v1/telemetry/errors', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(errorPayload)
       });
-    } catch (err) {
-      console.warn('Failed to send error telemetry:', err);
+      if (!res.ok) markBackendApiUnavailable();
+    } catch {
+      markBackendApiUnavailable();
     }
   }
 

@@ -18,6 +18,11 @@ import {
   stopSpeaking
 } from '../services/nativeSpeechEngine.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
+import {
+  getUnifiedProgressSnapshot,
+  subscribeLearningProgress,
+  awardLearningStars
+} from '../services/learningProgressHub.js';
 
 const STORAGE_CHECKLIST_KEY = 'kids_china_checklist_v1';
 const STORAGE_PREP_DONE_KEY = 'kids_hsk30_prep_done_v1';
@@ -30,20 +35,23 @@ export default function HskStudyAbroadPrepSuite({
 }) {
   const [subTab, setSubTab] = useState('roadmap'); // 'roadmap' | 'skills_5' | 'survival_csc'
 
-  // Live progress summary across existing app trackers
-  const liveProgress = useMemo(() => {
-    try {
-      const mastered = JSON.parse(localStorage.getItem('kids_zh_dict_mastered_v1') || '[]');
-      const lessons = JSON.parse(localStorage.getItem('kids_hsk30_progress_v1') || '{}');
-      const exams = JSON.parse(localStorage.getItem('kids_hsk_exam_results_v1') || '{}');
-      return {
-        masteredCount: Array.isArray(mastered) ? mastered.length : 0,
-        lessonsDone: Object.values(lessons).filter((x) => x?.completed).length,
-        examsPassed: Object.values(exams).filter((x) => x && x.score >= 60).length
-      };
-    } catch {
-      return { masteredCount: 0, lessonsDone: 0, examsPassed: 0 };
-    }
+  const [liveProgress, setLiveProgress] = useState(() => {
+    const snap = getUnifiedProgressSnapshot();
+    return {
+      masteredCount: snap.zhMasteredCount,
+      lessonsDone: snap.hskLessonsDone,
+      examsPassed: snap.hskExamsPassed
+    };
+  });
+
+  useEffect(() => {
+    return subscribeLearningProgress((snap) => {
+      setLiveProgress({
+        masteredCount: snap.zhMasteredCount,
+        lessonsDone: snap.hskLessonsDone,
+        examsPassed: snap.hskExamsPassed
+      });
+    });
   }, []);
 
   // Checklist persistence
@@ -59,11 +67,13 @@ export default function HskStudyAbroadPrepSuite({
   const toggleChecklistItem = useCallback((id) => {
     setCheckedSteps((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const added = !next.has(id);
+      if (added) next.add(id);
+      else next.delete(id);
       try {
         localStorage.setItem(STORAGE_CHECKLIST_KEY, JSON.stringify([...next]));
       } catch {}
+      if (added) awardLearningStars(2, 'china_study_checklist', id);
       return next;
     });
   }, []);

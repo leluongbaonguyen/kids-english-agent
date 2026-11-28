@@ -41,6 +41,7 @@ import {
   saveSoundSettings
 } from '../utils/gameAudio.js';
 import { realtimeGameService } from '../services/realtimeGameService.js';
+import { awardLearningStars } from '../services/learningProgressHub.js';
 import MemoryPvpArenaBar from './MemoryPvpArenaBar.jsx';
 import MemoryOnlineLobbyModal from './MemoryOnlineLobbyModal.jsx';
 import MemoryLiveEmotesOverlay from './MemoryLiveEmotesOverlay.jsx';
@@ -1212,8 +1213,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         } else {
           addToast?.(`🎉 BÉ THẮNG CẤP ${activeCampaignStage.stageNumber}: ${activeCampaignStage.title}! Đạt ${earnedStars} sao ⭐!`, 'success');
         }
+        awardLearningStars(earnedStars * 4 + 5, 'en_memory_campaign', `Cấp ${activeCampaignStage.stageNumber}`);
       } else {
-        addToast?.(`🎉 XUẤT SẮC! Bé Minh Anh đã hoàn thành xuất sắc thử thách ${currentDiff.name}!`, 'success');
+        const freeReward = Math.max(5, Math.min(15, Math.round((score + 200) / 150)));
+        awardLearningStars(freeReward, 'en_memory_game', currentDiff.name);
+        addToast?.(`🎉 XUẤT SẮC! Bé Minh Anh đã hoàn thành xuất sắc thử thách ${currentDiff.name} (+${freeReward} ⭐)!`, 'success');
       }
     } else {
       setShowPvpPodium(true);

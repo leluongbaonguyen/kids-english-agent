@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   CheckCircle2, ChevronDown, ChevronUp, BookOpen,
   Layers, ArrowRight, Trophy, Clock, Target, GraduationCap, Compass, Volume2
@@ -14,21 +14,24 @@ import {
   getLogicalTopicForItem
 } from '../constants/courseCurriculum.js';
 import { speakWord } from '../services/nativeSpeechEngine.js';
+import {
+  getUnifiedProgressSnapshot,
+  subscribeLearningProgress
+} from '../services/learningProgressHub.js';
 
 export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
   const [activeView, setActiveView] = useState('tracks'); // 'tracks' | 'topics'
   const [selectedPhase, setSelectedPhase] = useState('all'); // 'all' | 'phase_1'..'phase_4'
   const [expandedTrackId, setExpandedTrackId] = useState('L1');
+  const [enMasteredIds, setEnMasteredIds] = useState(() => getUnifiedProgressSnapshot().enMasteredIds);
 
-  const masteredSet = useMemo(() => {
-    try {
-      const saved = localStorage.getItem('kids_mastered_words_2000');
-      const parsed = saved ? JSON.parse(saved) : [];
-      return new Set(Array.isArray(parsed) ? parsed : []);
-    } catch {
-      return new Set();
-    }
+  useEffect(() => {
+    return subscribeLearningProgress((snap) => {
+      setEnMasteredIds(snap.enMasteredIds || []);
+    });
   }, []);
+
+  const masteredSet = useMemo(() => new Set(enMasteredIds || []), [enMasteredIds]);
 
   const trackMetrics = useMemo(() => {
     const map = {};

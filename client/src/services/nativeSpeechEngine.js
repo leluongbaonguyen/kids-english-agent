@@ -388,7 +388,10 @@ export function skipPreSpeechDelay() {
  */
 export async function waitPreSpeechDelay(myToken, labelText = '', options = {}) {
   const settings = getVoiceSettings();
-  const isZhTarget = options.isChinese ?? /[\u4E00-\u9FFF]/.test(String(labelText || ''));
+  const isZhTarget =
+    options.isChinese ??
+    (String(options.lang || '').toLowerCase().startsWith('zh') ||
+      /[\u4E00-\u9FFF]/.test(String(labelText || '')));
   const targetVol = options.volume ?? (isZhTarget ? (settings.zhVolume ?? settings.volume ?? 1.0) : (settings.volume ?? 1.0));
   if (Number(targetVol) <= 0.005) {
     emitCountdownState(0, 0, null);

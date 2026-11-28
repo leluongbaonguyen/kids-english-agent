@@ -58,7 +58,7 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
           const MainIcon = tab.mainIcon;
           const isActive =
             activeTab === tab.id ||
-            (tab.id === 'games' && (activeTab === 'memory_game' || activeTab === 'quiz'));
+            (tab.id === 'games' && (activeTab === 'memory_game' || activeTab === 'quiz' || activeTab === 'zh_flip_game'));
 
           return (
             <button

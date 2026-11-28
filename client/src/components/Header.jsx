@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X } from 'lucide-react';
+import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X, Star, Flame } from 'lucide-react';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
@@ -12,6 +12,10 @@ import {
   skipPreSpeechDelay,
   stopSpeaking
 } from '../services/nativeSpeechEngine.js';
+import {
+  getUnifiedProgressSnapshot,
+  subscribeLearningProgress
+} from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
@@ -31,8 +35,9 @@ export function Header({
   const [isQuickAudioOpen, setIsQuickAudioOpen] = useState(false);
   const [voiceSettings, setVoiceSettings] = useState(getVoiceSettings);
   const [countdown, setCountdown] = useState(getCountdownState);
+  const [progressSnap, setProgressSnap] = useState(getUnifiedProgressSnapshot);
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
-  const isZhRoute = activeTab === 'chinese_dict';
+  const isZhRoute = activeTab === 'chinese_dict' || activeTab === 'zh_flip_game';
   const activeDelaySec = ((voiceSettings.startDelayMs ?? 2000) / 1000).toFixed(1);
   const activeRateDisplay = isZhRoute && voiceSettings.syncGlobalSpeech === false
     ? (voiceSettings.zhRate ?? 0.9)
@@ -46,9 +51,11 @@ export function Header({
   useEffect(() => {
     const unsub = subscribeVoiceSettings(setVoiceSettings);
     const unsubCd = subscribeSpeechCountdown(setCountdown);
+    const unsubProg = subscribeLearningProgress(setProgressSnap);
     return () => {
       unsub();
       unsubCd();
+      unsubProg();
     };
   }, []);
 
@@ -192,15 +199,22 @@ export function Header({
               )}
             </div>
 
-            {/* User Profile */}
+            {/* User Profile + Live Stars / Streak */}
             {onOpenUserProfile && (
               <button
                 type="button"
                 onClick={onOpenUserProfile}
-                className="hidden lg:inline-flex p-1.5 rounded-xl bg-slate-900 border border-white/10 text-amber-300 hover:text-white hover:border-amber-400/40 transition cursor-pointer"
-                title="Hồ sơ học tập & Sao thành tích"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-slate-900 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black"
+                title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
               >
-                <Award className="h-3.5 w-3.5" />
+                <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300" />
+                <span className="font-mono-code">{progressSnap.stars}</span>
+                {progressSnap.streakDays > 0 && (
+                  <span className="hidden md:inline-flex items-center gap-0.5 pl-1 border-l border-white/10 text-emerald-300">
+                    <Flame className="h-3 w-3" />
+                    {progressSnap.streakDays}d
+                  </span>
+                )}
               </button>
             )}
 
@@ -289,7 +303,7 @@ export function Header({
       {countdown.remainingMs > 0 &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed bottom-4 right-4 z-[99990] max-w-xs w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
+          <div className="fixed bottom-24 xl:bottom-5 right-4 z-[99990] max-w-xs w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Timer className="h-4 w-4 text-amber-300 shrink-0" />

@@ -5,6 +5,12 @@
  */
 
 import { VOCABULARY_DATABASE as vocabDatabase } from '../constants/kidsVocabularyDatabase.js';
+import {
+  shouldProbeBackendApi,
+  markBackendApiUnavailable,
+  getUnifiedProgressSnapshot,
+  awardLearningStars
+} from './learningProgressHub.js';
 
 export const SRS_CONFIG = {
   stages: [
@@ -38,24 +44,29 @@ function getWordEmoji(v, defaultWord = '') {
  * Fetch Due SRS Items from Backend API with local fallback
  */
 export async function fetchSrsDueItems(learnerId = 'minh_anh', ageGroup = '4-6', stage = null) {
-  try {
-    const token = localStorage.getItem('v5_auth_token');
-    const url = `/api/v1/srs/due?studentId=${encodeURIComponent(learnerId)}&ageGroup=${encodeURIComponent(ageGroup)}${stage ? `&stage=${stage}` : ''}`;
-    
-    const res = await fetch(url, {
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      }
-    });
+  if (shouldProbeBackendApi()) {
+    try {
+      const token = localStorage.getItem('v5_auth_token');
+      const url = `/api/v1/srs/due?studentId=${encodeURIComponent(learnerId)}&ageGroup=${encodeURIComponent(ageGroup)}${stage ? `&stage=${stage}` : ''}`;
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data.success && data.data) {
-        return normalizeDueItems(data.data);
+      const res = await fetch(url, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
+
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        if (data.success && data.data) {
+          return normalizeDueItems(data.data);
+        }
+      } else {
+        markBackendApiUnavailable();
       }
+    } catch {
+      markBackendApiUnavailable();
     }
-  } catch (err) {
-    console.warn('Network error fetching SRS due items, utilizing local fallback:', err);
   }
 
   // Local Fallback Queue using vocabDatabase
@@ -63,37 +74,67 @@ export async function fetchSrsDueItems(learnerId = 'minh_anh', ageGroup = '4-6',
 }
 
 /**
- * Fetch Overall SRS Stats
+ * Fetch Overall SRS Stats (Reads live user mastered/streak/review records when offline)
  */
 export async function fetchSrsStats(learnerId = 'minh_anh') {
-  try {
-    const token = localStorage.getItem('v5_auth_token');
-    const res = await fetch(`/api/v1/srs/stats?studentId=${encodeURIComponent(learnerId)}`, {
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      }
-    });
+  if (shouldProbeBackendApi()) {
+    try {
+      const token = localStorage.getItem('v5_auth_token');
+      const res = await fetch(`/api/v1/srs/stats?studentId=${encodeURIComponent(learnerId)}`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data.success && data.data) {
-        return data.data;
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        if (data.success && data.data) {
+          return data.data;
+        }
+      } else {
+        markBackendApiUnavailable();
       }
+    } catch {
+      markBackendApiUnavailable();
     }
-  } catch (err) {
-    console.warn('Network error fetching SRS stats, utilizing local fallback:', err);
   }
+
+  const snap = getUnifiedProgressSnapshot();
+  let srsReviews = [];
+  try {
+    srsReviews = JSON.parse(localStorage.getItem('srs_offline_queue_v1') || '[]');
+  } catch {}
+  const stageCounts = { D1: 0, D3: 0, D7: 0, D14: 0, D30: 0 };
+  let weakCount = 0;
+  let strongCount = 0;
+  for (const rev of srsReviews) {
+    if (rev.rating === 'AGAIN' || rev.rating === 'HARD') {
+      weakCount += 1;
+      stageCounts.D1 += 1;
+    } else if (rev.rating === 'EASY') {
+      strongCount += 1;
+      stageCounts.D14 += 1;
+    } else {
+      strongCount += 1;
+      stageCounts.D3 += 1;
+    }
+  }
+  const totalReviewed = srsReviews.length;
+  const retention = totalReviewed > 0
+    ? `${Math.min(100, Math.round((strongCount / totalReviewed) * 100))}%`
+    : '100%';
 
   return {
     learnerId,
-    totalVocab: vocabDatabase.length || 900,
-    dueToday: 8,
-    overdue: 2,
-    weakWords: 3,
-    mastered: 120,
-    retentionRate: '94.5%',
-    streakDays: 7,
-    stageCounts: { D1: 15, D3: 18, D7: 12, D14: 8, D30: 5 }
+    totalVocab: vocabDatabase.length || 1500,
+    dueToday: Math.max(8, (vocabDatabase.length || 1500) - snap.enMasteredCount),
+    overdue: weakCount,
+    weakWords: weakCount,
+    mastered: snap.enMasteredCount,
+    retentionRate: retention,
+    streakDays: snap.streakDays,
+    stageCounts: totalReviewed > 0 ? stageCounts : { D1: 5, D3: 3, D7: 2, D14: 1, D30: snap.enMasteredCount }
   };
 }
 
@@ -112,35 +153,46 @@ export async function submitSrsEvidence(evidenceData) {
     durationMs: evidenceData.durationMs || 5000
   };
 
-  try {
-    const token = localStorage.getItem('v5_auth_token');
-    const res = await fetch('/api/v1/srs/evidence', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify(payload)
-    });
+  const rewardStars = payload.rating === 'EASY' ? 3 : payload.rating === 'GOOD' ? 2 : 1;
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data.success) return data.data;
+  if (shouldProbeBackendApi()) {
+    try {
+      const token = localStorage.getItem('v5_auth_token');
+      const res = await fetch('/api/v1/srs/evidence', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        if (data.success) {
+          awardLearningStars(rewardStars, 'srs_review', payload.vocabId);
+          return data.data;
+        }
+      } else {
+        markBackendApiUnavailable();
+      }
+    } catch {
+      markBackendApiUnavailable();
     }
-  } catch (err) {
-    console.warn('Network error submitting SRS evidence, saving to local sync queue:', err);
   }
 
-  // Offline Local Queue Fallback
+  // Offline Local Queue Fallback + Unified Reward Sync
   saveOfflineEvidence(payload);
+  awardLearningStars(rewardStars, 'srs_review', payload.vocabId);
 
   return {
     success: true,
     offlinePending: true,
     vocabId: payload.vocabId,
     stageBefore: 'D1',
-    stageAfter: payload.rating === 'GOOD' ? 'D3' : 'D1',
-    reward: { stars: 2, xp: 20 }
+    stageAfter: payload.rating === 'EASY' ? 'D7' : payload.rating === 'GOOD' ? 'D3' : 'D1',
+    reward: { stars: rewardStars, xp: rewardStars * 10 }
   };
 }
 
