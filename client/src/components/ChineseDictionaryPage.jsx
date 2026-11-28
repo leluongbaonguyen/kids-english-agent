@@ -34,10 +34,11 @@ import {
   subscribeLearningProgress
 } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
+import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 
-const HskExamSuite = React.lazy(() => import('./HskExamSuite.jsx'));
-const Hsk30CurriculumSuite = React.lazy(() => import('./Hsk30CurriculumSuite.jsx'));
-const HskStudyAbroadPrepSuite = React.lazy(() => import('./HskStudyAbroadPrepSuite.jsx'));
+const HskExamSuite = lazyWithRetry(() => import('./HskExamSuite.jsx'));
+const Hsk30CurriculumSuite = lazyWithRetry(() => import('./Hsk30CurriculumSuite.jsx'));
+const HskStudyAbroadPrepSuite = lazyWithRetry(() => import('./HskStudyAbroadPrepSuite.jsx'));
 
 const STORAGE_MASTERED_KEY = 'kids_zh_dict_mastered_v1';
 const STORAGE_RECENT_SEARCH_KEY = 'kids_zh_recent_searches_v1';

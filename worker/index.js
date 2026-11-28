@@ -201,7 +201,36 @@ export default {
       }
     }
 
-    // 4. Static SPA assets (./client/dist)
-    return env.ASSETS.fetch(request);
+    // 4. Static SPA assets (./client/dist) with safe cache policies:
+    // - Never cache HTML entrypoint (`index.html`) so tabs never reference deleted chunk hashes
+    // - Never serve HTML fallback for missing `/assets/*.js` chunks
+    const assetRes = await env.ASSETS.fetch(request);
+
+    if (url.pathname.startsWith('/assets/')) {
+      const ct = (assetRes.headers.get('content-type') || '').toLowerCase();
+      if (!assetRes.ok || ct.includes('text/html')) {
+        return new Response('Chunk outdated or missing after deploy', {
+          status: 404,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-store'
+          }
+        });
+      }
+      return assetRes;
+    }
+
+    const resCt = (assetRes.headers.get('content-type') || '').toLowerCase();
+    if (resCt.includes('text/html') || url.pathname === '/' || url.pathname.endsWith('.html')) {
+      const freshHeaders = new Headers(assetRes.headers);
+      freshHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+      return new Response(assetRes.body, {
+        status: assetRes.status,
+        statusText: assetRes.statusText,
+        headers: freshHeaders
+      });
+    }
+
+    return assetRes;
   }
 };

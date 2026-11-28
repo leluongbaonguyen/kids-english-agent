@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
+import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from './utils/lazyWithRetry.js';
 import { Header } from './components/Header.jsx';
 import { BackgroundMusicPlayer } from './components/BackgroundMusicPlayer.jsx';
 import { Dynamic3DBackground } from './components/Dynamic3DBackground.jsx';
@@ -35,15 +36,15 @@ import {
   notifyActiveRouteChange
 } from './services/resourceLifecycleManager.js';
 
-const UserVaultStatusModal = lazy(() => import('./components/UserVaultStatusModal.jsx'));
-const EcoSleepControlModal = lazy(() => import('./components/EcoSleepControlModal.jsx'));
+const UserVaultStatusModal = lazyWithRetry(() => import('./components/UserVaultStatusModal.jsx'));
+const EcoSleepControlModal = lazyWithRetry(() => import('./components/EcoSleepControlModal.jsx'));
 
-const KidsEnglishDashboard = lazy(() =>
+const KidsEnglishDashboard = lazyWithRetry(() =>
   import('./components/KidsEnglishDashboard.jsx').then((m) => ({ default: m.KidsEnglishDashboard }))
 );
-const LandingIntroHero = lazy(() => import('./components/LandingIntroHero.jsx'));
-const AdminSuperCrudStudioModal = lazy(() => import('./components/AdminSuperCrudStudioModal.jsx'));
-const AdminDashboardView = lazy(() => import('./components/AdminDashboardView.jsx'));
+const LandingIntroHero = lazyWithRetry(() => import('./components/LandingIntroHero.jsx'));
+const AdminSuperCrudStudioModal = lazyWithRetry(() => import('./components/AdminSuperCrudStudioModal.jsx'));
+const AdminDashboardView = lazyWithRetry(() => import('./components/AdminDashboardView.jsx'));
 
 const STORAGE_KEY_SESSION_GUARD = 'kids_session_lock_guard';
 const STORAGE_KEY_LAST_TAB = 'kids_last_active_tab';
@@ -691,6 +692,9 @@ class GlobalRenderBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     console.error('[GlobalRenderBoundary]', error, info);
+    if (isChunkLoadError(error)) {
+      safeReloadForNewVersion('GlobalRenderBoundary');
+    }
   }
 
   render() {

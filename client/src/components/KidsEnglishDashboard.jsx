@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, Suspense } from 'react';
 import { createPortal } from 'react-dom';
+import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from '../utils/lazyWithRetry.js';
 import {
   Volume2, Sparkles, Award, Star, RefreshCw, CheckCircle2, RotateCw, Trophy, Flame,
   Search, Check, X, Clock, ShieldCheck, Plus, Edit, Trash2, Download, Upload,
@@ -27,29 +28,29 @@ import {
 } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 
-const HomeHubPage = lazy(() => import('./HomeHubPage.jsx'));
+const HomeHubPage = lazyWithRetry(() => import('./HomeHubPage.jsx'));
 
-const LessonRunnerModal = lazy(() => import('./LessonRunnerModal.jsx'));
-const ParentDashboardModal = lazy(() => import('./ParentDashboardModal.jsx'));
-const AvatarPetCustomizationModal = lazy(() => import('./AvatarPetCustomizationModal.jsx'));
-const VocabBookModal = lazy(() => import('./VocabBookModal.jsx'));
-const UserProfileAuthModal = lazy(() => import('./UserProfileAuthModal.jsx'));
-const CMSContentAuthoringModal = lazy(() => import('./CMSContentAuthoringModal.jsx'));
-const ExcelImportWizardModal = lazy(() =>
+const LessonRunnerModal = lazyWithRetry(() => import('./LessonRunnerModal.jsx'));
+const ParentDashboardModal = lazyWithRetry(() => import('./ParentDashboardModal.jsx'));
+const AvatarPetCustomizationModal = lazyWithRetry(() => import('./AvatarPetCustomizationModal.jsx'));
+const VocabBookModal = lazyWithRetry(() => import('./VocabBookModal.jsx'));
+const UserProfileAuthModal = lazyWithRetry(() => import('./UserProfileAuthModal.jsx'));
+const CMSContentAuthoringModal = lazyWithRetry(() => import('./CMSContentAuthoringModal.jsx'));
+const ExcelImportWizardModal = lazyWithRetry(() =>
   import('./ExcelImportWizardModal.jsx').then((m) => ({ default: m.ExcelImportWizardModal }))
 );
-const HomeworkGradingStudioModal = lazy(() => import('./HomeworkGradingStudioModal.jsx'));
-const Detailed6LevelPathPage = lazy(() => import('./Detailed6LevelPathPage.jsx'));
-const ReviewCyclesPage = lazy(() => import('./ReviewCyclesPage.jsx'));
-const FullSystemVocabularyView = lazy(() => import('./FullSystemVocabularyView.jsx'));
-const MemoryMatchGame = lazy(() => import('./MemoryMatchGame.jsx'));
-const ChineseDictionaryPage = lazy(() => import('./ChineseDictionaryPage.jsx'));
-const ChineseFlipCardGame = lazy(() => import('./ChineseFlipCardGame.jsx'));
-const PhoneticMasterChartsPage = lazy(() => import('./PhoneticMasterChartsPage.jsx'));
-const CoStudyMultiplayerHub = lazy(() => import('./CoStudyMultiplayerHub.jsx'));
-const EnglishTheoryMasterPage = lazy(() => import('./EnglishTheoryMasterPage.jsx'));
-const ChineseTheoryMasterPage = lazy(() => import('./ChineseTheoryMasterPage.jsx'));
-const ChineseWritingStudio = lazy(() => import('./ChineseWritingStudio.jsx'));
+const HomeworkGradingStudioModal = lazyWithRetry(() => import('./HomeworkGradingStudioModal.jsx'));
+const Detailed6LevelPathPage = lazyWithRetry(() => import('./Detailed6LevelPathPage.jsx'));
+const ReviewCyclesPage = lazyWithRetry(() => import('./ReviewCyclesPage.jsx'));
+const FullSystemVocabularyView = lazyWithRetry(() => import('./FullSystemVocabularyView.jsx'));
+const MemoryMatchGame = lazyWithRetry(() => import('./MemoryMatchGame.jsx'));
+const ChineseDictionaryPage = lazyWithRetry(() => import('./ChineseDictionaryPage.jsx'));
+const ChineseFlipCardGame = lazyWithRetry(() => import('./ChineseFlipCardGame.jsx'));
+const PhoneticMasterChartsPage = lazyWithRetry(() => import('./PhoneticMasterChartsPage.jsx'));
+const CoStudyMultiplayerHub = lazyWithRetry(() => import('./CoStudyMultiplayerHub.jsx'));
+const EnglishTheoryMasterPage = lazyWithRetry(() => import('./EnglishTheoryMasterPage.jsx'));
+const ChineseTheoryMasterPage = lazyWithRetry(() => import('./ChineseTheoryMasterPage.jsx'));
+const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
 
@@ -71,24 +72,40 @@ class TabErrorBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     console.error('[KidsEnglishDashboard TabErrorBoundary]', error, info);
+    if (isChunkLoadError(error)) {
+      safeReloadForNewVersion('TabErrorBoundary');
+    }
   }
 
   render() {
     if (this.state.hasError) {
+      const isChunkErr = isChunkLoadError(this.state.message);
       return (
         <div className="my-6 mx-auto max-w-2xl rounded-3xl border border-rose-500/40 bg-slate-900/95 p-6 text-center shadow-2xl space-y-4">
-          <div className="text-3xl">🦄💫</div>
-          <h3 className="text-lg font-black text-white">Phân hệ vừa gặp chút trục trặc tải dữ liệu</h3>
+          <div className="text-3xl">{isChunkErr ? '🚀✨' : '🦄💫'}</div>
+          <h3 className="text-lg font-black text-white">
+            {isChunkErr ? 'Hệ thống vừa có bản nâng cấp mới!' : 'Phân hệ vừa gặp chút trục trặc tải dữ liệu'}
+          </h3>
           <p className="text-xs text-slate-300 font-mono-code break-words bg-slate-950/80 border border-slate-800 rounded-xl p-3">
-            {this.state.message}
+            {isChunkErr
+              ? 'Phiên bản trình duyệt của bạn vừa đồng bộ lệch với bản deploy mới nhất. Bấm nút dưới để nạp phiên bản mới (100% giữ nguyên trạng thái & vị trí hiện tại).'
+              : this.state.message}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => this.setState({ hasError: false, message: '' })}
+              onClick={() => {
+                if (isChunkErr) {
+                  if (!safeReloadForNewVersion('manual_button')) {
+                    window.location.reload();
+                  }
+                  return;
+                }
+                this.setState({ hasError: false, message: '' });
+              }}
               className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black transition cursor-pointer"
             >
-              🔄 Thử Tải Lại Phân Hệ
+              {isChunkErr ? '⚡ Nạp Phiên Bản Mới Ngay' : '🔄 Thử Tải Lại Phân Hệ'}
             </button>
             <button
               type="button"

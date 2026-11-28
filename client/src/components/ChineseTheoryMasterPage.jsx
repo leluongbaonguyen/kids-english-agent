@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useCallback, Suspense } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import {
   Search, Volume2, CheckCircle2, Sparkles, ArrowRight, Crown, Layers
 } from 'lucide-react';
@@ -16,8 +17,8 @@ import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStat
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
 
-// True Lazy Loading: only load HanziWriter bundle when user clicks "Viết Từng Nét"!
-const ChineseWritingStudio = lazy(() => import('./ChineseWritingStudio.jsx'));
+// True Lazy Loading with automatic chunk-mismatch retry/recovery
+const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
 
 const STORAGE_KEY_ZH_MASTERED = 'kids_zh_theory_mastered_v1';
 

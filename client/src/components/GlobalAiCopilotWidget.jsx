@@ -1,10 +1,11 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { putSubsystemToSleep } from '../services/resourceLifecycleManager.js';
+import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 
-// True On-Demand Lazy Drawer: Zero heavy AI/Dictionary JS downloaded until clicked!
-const GlobalAiCopilotDrawer = lazy(() => import('./GlobalAiCopilotDrawer.jsx'));
+// True On-Demand Lazy Drawer with stale-chunk auto-recovery
+const GlobalAiCopilotDrawer = lazyWithRetry(() => import('./GlobalAiCopilotDrawer.jsx'));
 
 export default function GlobalAiCopilotWidget({
   activeTab = 'home',
