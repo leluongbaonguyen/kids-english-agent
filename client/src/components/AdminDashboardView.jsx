@@ -384,50 +384,50 @@ export default function AdminDashboardView({
   return (
     <div className="w-full min-h-screen bg-transparent text-slate-100 font-sans flex flex-col relative z-10">
       
-      {/* HEADER (ULTRA-TRANSLUCENT) */}
-      <header className="sticky top-0 z-50 bg-slate-950/92 border-b border-purple-500/20 px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 via-purple-600 to-indigo-600 text-white font-black text-2xl shadow-lg border border-amber-300">
+      {/* HEADER (ULTRA-TRANSLUCENT & WRAP-SAFE) */}
+      <header className="sticky top-0 z-50 bg-slate-950/92 backdrop-blur-md border-b border-purple-500/20 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 via-purple-600 to-indigo-600 text-white font-black text-2xl shadow-lg border border-amber-300">
             ⚡
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-rose-600/30 text-rose-300 border border-rose-500/40 text-[9px] font-black uppercase tracking-wider flex items-center gap-1">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full bg-rose-600/30 text-rose-300 border border-rose-500/40 text-[9px] font-black uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping"></span>
                 PRODUCTION ENV
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[9px] font-mono-code font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[9px] font-mono-code font-bold whitespace-nowrap">
                 API/DB: 100% HEALTHY
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 text-[9px] font-mono-code font-bold flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 text-[9px] font-mono-code font-bold flex items-center gap-1 whitespace-nowrap">
                 <span className={`w-1.5 h-1.5 rounded-full ${isSyncing ? 'bg-amber-400 animate-ping' : 'bg-cyan-400 animate-pulse'}`}></span>
                 REALTIME SYNC: {lastSyncTime}
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/40 text-[9px] font-mono-code font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/40 text-[9px] font-mono-code font-bold whitespace-nowrap">
                 V7.0-REALTIME-LIVE
               </span>
             </div>
-            <h1 className="text-base font-black text-white tracking-wide font-heading">
+            <h1 className="text-sm sm:text-base font-black text-white tracking-wide font-heading truncate">
               KIDS ENGLISH AGENT • ADMIN CONTROL CENTER V7.0
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button onClick={handleExportData} className="px-3.5 py-2 rounded-xl bg-purple-950/80 border border-purple-500/40 text-purple-200 text-xs font-bold hover:bg-purple-900/80 transition flex items-center gap-1.5 cursor-pointer shadow">
-            <Download className="h-4 w-4 text-purple-300" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <button onClick={handleExportData} className="px-3 sm:px-3.5 py-2 rounded-xl bg-purple-950/80 border border-purple-500/40 text-purple-200 text-xs font-bold hover:bg-purple-900/80 transition flex items-center gap-1.5 cursor-pointer shadow whitespace-nowrap touch-anchor-btn">
+            <Download className="h-4 w-4 text-purple-300 shrink-0" />
             <span>Xuất DB (JSON)</span>
           </button>
-          <button onClick={onOpenStudentPreview} className="px-3.5 py-2 rounded-xl bg-indigo-950/80 border border-indigo-500/40 text-indigo-200 text-xs font-bold hover:bg-indigo-900/80 transition flex items-center gap-1.5 cursor-pointer shadow">
-            <Eye className="h-4 w-4 text-cyan-300" />
+          <button onClick={onOpenStudentPreview} className="px-3 sm:px-3.5 py-2 rounded-xl bg-indigo-950/80 border border-indigo-500/40 text-indigo-200 text-xs font-bold hover:bg-indigo-900/80 transition flex items-center gap-1.5 cursor-pointer shadow whitespace-nowrap touch-anchor-btn">
+            <Eye className="h-4 w-4 text-cyan-300 shrink-0" />
             <span>Chế Độ Học Sinh</span>
           </button>
-          <button onClick={() => setShowTrashModal(true)} className="px-3.5 py-2 rounded-xl bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs font-bold hover:bg-rose-900/80 transition flex items-center gap-1.5 cursor-pointer">
-            <Trash className="h-4 w-4 text-rose-400" />
+          <button onClick={() => setShowTrashModal(true)} className="px-3 sm:px-3.5 py-2 rounded-xl bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs font-bold hover:bg-rose-900/80 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap touch-anchor-btn">
+            <Trash className="h-4 w-4 text-rose-400 shrink-0" />
             <span>Thùng Rác ({trashList.length})</span>
           </button>
-          <button onClick={onLogout} className="px-3.5 py-2 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-rose-900/80 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
-            <LogOut className="h-4 w-4 text-rose-400" />
+          <button onClick={onLogout} className="px-3 sm:px-3.5 py-2 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-rose-900/80 hover:text-white transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap touch-anchor-btn">
+            <LogOut className="h-4 w-4 text-rose-400 shrink-0" />
             <span>Đăng Xuất</span>
           </button>
         </div>

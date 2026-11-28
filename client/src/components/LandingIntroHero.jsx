@@ -157,7 +157,7 @@ export default function LandingIntroHero({
   ];
 
   return (
-    <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] text-white font-sans overflow-x-hidden selection:bg-pink-500 selection:text-white">
+    <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] text-white font-sans overflow-x-clip selection:bg-pink-500 selection:text-white">
       
       {/* LIGHTWEIGHT AMBIENT GRADIENT BACKGROUND (NO HEAVY GPU BLUR LAYERS) */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
@@ -170,84 +170,103 @@ export default function LandingIntroHero({
         />
       </div>
 
-      {/* TOP NAVIGATION BAR */}
-      <header className="sticky top-0 z-50 w-full bg-[#060913]/95 border-b border-white/[0.08] shadow-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          
-          {/* Brand Logo */}
-          <div 
-            onClick={() => handleNav('home')}
-            className="flex items-center gap-3 cursor-pointer select-none group"
-          >
-            <div className="relative flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-pink-500 text-xl sm:text-2xl shadow-lg border border-white/30 group-hover:scale-105 transition duration-200">
-              <span>🦄</span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base sm:text-xl font-black tracking-tight text-white font-heading bg-gradient-to-r from-white via-cyan-100 to-pink-200 bg-clip-text text-transparent">
-                  KIDS ACADEMY PRO
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[10px] font-black uppercase tracking-wider">
-                  V7.0 Song Ngữ
-                </span>
+      {/* TOP NAVIGATION BAR: 2-TIER ADAPTIVE ANCHOR (ZERO FIXED-HEIGHT CLIPPING) */}
+      <header className="sticky top-0 z-50 w-full bg-[#060913]/95 backdrop-blur-md border-b border-white/[0.08] shadow-xl">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-col gap-2">
+          {/* Tier 1: Brand Left · Non-wrapping Action Buttons Right */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {/* Brand Logo */}
+            <button
+              type="button"
+              onClick={() => handleNav('home')}
+              className="flex items-center gap-2.5 cursor-pointer select-none group min-w-0 text-left"
+            >
+              <div className="relative flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-pink-500 text-lg sm:text-2xl shadow-lg border border-white/30 group-hover:scale-105 transition duration-200">
+                <span>🦄</span>
               </div>
-              <p className="text-[10px] sm:text-xs text-slate-300 font-semibold hidden sm:block">
-                Học Viện Song Ngữ Anh 3D & Tiếng Trung HSK 1–6 Toàn Diện
-              </p>
-            </div>
-          </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm sm:text-lg lg:text-xl font-black tracking-tight text-white font-heading bg-gradient-to-r from-white via-cyan-100 to-pink-200 bg-clip-text text-transparent whitespace-nowrap">
+                    KIDS ACADEMY PRO
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0">
+                    V7.0 Song Ngữ
+                  </span>
+                </div>
+                <p className="text-[10px] sm:text-xs text-slate-300 font-semibold hidden md:block truncate max-w-md">
+                  Học Viện Song Ngữ Anh 3D &amp; Tiếng Trung HSK 1–6 Toàn Diện
+                </p>
+              </div>
+            </button>
 
-          {/* Nav Quick Links */}
-          <nav className="hidden lg:flex items-center gap-6 text-xs font-bold text-slate-300">
-            <a href="#stats" className="hover:text-cyan-300 transition">Quy Mô 3,736+ Từ</a>
-            <a href="#curriculum" className="hover:text-cyan-300 transition">10 Cấp Độ Anh Ngữ</a>
-            <a href="#galleries" className="hover:text-cyan-300 transition">3 Triển Lãm SVG</a>
-            <a href="#features" className="hover:text-cyan-300 transition">Công Nghệ AI & HSK</a>
-            <a href="#exports" className="hover:text-cyan-300 transition">Xuất Tài Liệu</a>
-          </nav>
+            {/* Action Header Buttons (wrap-safe, whitespace-nowrap on every button) */}
+            <div className="flex items-center justify-end gap-2 shrink-0 flex-wrap">
+              {!isAuthenticated ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth ? onOpenAuth() : handleNav('auth')}
+                  className="px-3.5 py-2 rounded-xl text-xs font-black bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-500/35 hover:border-cyan-400 transition cursor-pointer flex items-center gap-1.5 shadow-md whitespace-nowrap shrink-0 touch-anchor-btn"
+                  title="Đăng nhập tài khoản"
+                >
+                  <span>🔑</span>
+                  <span>Đăng Nhập</span>
+                </button>
+              ) : (
+                <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold whitespace-nowrap shrink-0">
+                  <span>👧</span>
+                  <span>Bé Minh Anh</span>
+                </div>
+              )}
 
-          {/* Action Header Buttons */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {!isAuthenticated ? (
               <button
-                onClick={() => onOpenAuth ? onOpenAuth() : handleNav('auth')}
-                className="px-3.5 py-2 rounded-xl text-xs font-black bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-500/35 hover:border-cyan-400 transition cursor-pointer flex items-center gap-1.5 shadow-md"
-                title="Đăng nhập tài khoản"
+                type="button"
+                onClick={handleCopyShare}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn"
+                title="Chia sẻ đường dẫn"
               >
-                <span>🔑</span>
-                <span>Đăng Nhập</span>
+                {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <ExternalLink className="w-3.5 h-3.5 shrink-0" />}
+                <span>{copiedLink ? 'Đã sao chép!' : 'Chia Sẻ'}</span>
               </button>
-            ) : (
-              <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">
-                <span>👧</span>
-                <span>Bé Minh Anh</span>
-              </div>
-            )}
 
-            <button
-              onClick={handleCopyShare}
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 transition cursor-pointer"
-              title="Chia sẻ đường dẫn"
-            >
-              {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <ExternalLink className="w-3.5 h-3.5" />}
-              <span>{copiedLink ? 'Đã sao chép!' : 'Chia Sẻ'}</span>
-            </button>
-
-            <button
-              onClick={() => {
-                if (!isAuthenticated && onQuickLogin) {
-                  onQuickLogin('minh_anh');
-                } else {
-                  handleNav('home');
-                }
-              }}
-              className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 hover:scale-105 active:scale-95 transition-all shadow-lg border border-white/50 cursor-pointer flex items-center gap-2 group"
-            >
-              <span>Vào Trung Tâm 🚀</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isAuthenticated && onQuickLogin) {
+                    onQuickLogin('minh_anh');
+                  } else {
+                    handleNav('home');
+                  }
+                }}
+                className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 hover:scale-105 active:scale-95 transition-all shadow-lg border border-white/50 cursor-pointer flex items-center gap-1.5 group whitespace-nowrap shrink-0 touch-anchor-btn"
+              >
+                <span>Vào Trung Tâm 🚀</span>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
+              </button>
+            </div>
           </div>
 
+          {/* Tier 2: Evenly Divided 5-Column Section Anchor Rail (Desktop & Tablet) */}
+          <nav
+            aria-label="Mục giới thiệu"
+            className="hidden md:grid grid-cols-5 gap-2 pt-2 border-t border-white/[0.06] w-full text-xs font-bold text-slate-300"
+          >
+            {[
+              { id: 'stats', label: 'Quy Mô 3,736+ Từ' },
+              { id: 'curriculum', label: '10 Cấp Độ Anh Ngữ' },
+              { id: 'galleries', label: '3 Triển Lãm SVG' },
+              { id: 'features', label: 'Công Nghệ AI & HSK' },
+              { id: 'exports', label: 'Xuất Tài Liệu' }
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' })}
+                className="w-full py-1.5 px-2 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-white/[0.05] hover:border-cyan-400/40 text-center hover:text-cyan-300 transition cursor-pointer whitespace-nowrap truncate"
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
         </div>
       </header>
 
@@ -426,51 +445,58 @@ export default function LandingIntroHero({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-          {levelCards.map((lvl) => (
-            <div
-              key={lvl.id}
-              onClick={() => handleNav('flashcards')}
-              className={`p-6 rounded-3xl bg-slate-900/80 border ${lvl.border} hover:scale-[1.02] transition-all duration-300 shadow-xl flex flex-col justify-between cursor-pointer group hover:bg-slate-900`}
-            >
-              <div>
-                {/* Card Top */}
-                <div className="flex items-center justify-between gap-2 mb-4">
-                  <span className="text-3xl p-2 rounded-2xl bg-slate-950/80 border border-slate-800 shadow-md vocab-emoji">
-                    {lvl.icon}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${lvl.badge}`}>
-                      {lvl.units}
+        {[levelCards.slice(0, 6), levelCards.slice(6)].map((group, groupIdx) => (
+          <div
+            key={groupIdx}
+            className={`grid grid-cols-1 sm:grid-cols-2 ${
+              group.length === 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+            } gap-5 sm:gap-6 ${groupIdx > 0 ? 'mt-6' : ''}`}
+          >
+            {group.map((lvl) => (
+              <div
+                key={lvl.id}
+                onClick={() => handleNav('flashcards')}
+                className={`p-6 rounded-3xl bg-slate-900/80 border ${lvl.border} hover:scale-[1.02] transition-all duration-300 shadow-xl flex flex-col justify-between cursor-pointer group hover:bg-slate-900`}
+              >
+                <div>
+                  {/* Card Top */}
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <span className="text-3xl p-2 rounded-2xl bg-slate-950/80 border border-slate-800 shadow-md vocab-emoji">
+                      {lvl.icon}
                     </span>
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-slate-800 text-slate-200">
-                      {lvl.count}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase whitespace-nowrap ${lvl.badge}`}>
+                        {lvl.units}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-slate-800 text-slate-200 whitespace-nowrap">
+                        {lvl.count}
+                      </span>
+                    </div>
                   </div>
+
+                  {/* Title */}
+                  <h3 className="text-lg sm:text-xl font-black text-white group-hover:text-pink-300 transition">
+                    {lvl.title}
+                  </h3>
+                  <div className="text-xs font-semibold text-slate-400 mt-0.5">
+                    {lvl.subtitle}
+                  </div>
+
+                  {/* Description */}
+                  <p className="text-xs sm:text-[13px] text-slate-300/90 leading-relaxed mt-3 font-normal">
+                    {lvl.desc}
+                  </p>
                 </div>
 
-                {/* Title */}
-                <h3 className="text-lg sm:text-xl font-black text-white group-hover:text-pink-300 transition">
-                  {lvl.title}
-                </h3>
-                <div className="text-xs font-semibold text-slate-400 mt-0.5">
-                  {lvl.subtitle}
+                {/* Card Bottom CTA */}
+                <div className="pt-4 mt-4 border-t border-slate-800 flex items-center justify-between text-xs font-black text-pink-300 group-hover:text-pink-200">
+                  <span>Vào Khám Phá Thẻ Học</span>
+                  <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
-
-                {/* Description */}
-                <p className="text-xs sm:text-[13px] text-slate-300/90 leading-relaxed mt-3 font-normal">
-                  {lvl.desc}
-                </p>
               </div>
-
-              {/* Card Bottom CTA */}
-              <div className="pt-4 mt-4 border-t border-slate-800 flex items-center justify-between text-xs font-black text-pink-300 group-hover:text-pink-200">
-                <span>Vào Khám Phá Thẻ Học</span>
-                <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ))}
       </section>
 
       {/* INTERACTIVE GALLERIES SECTION */}

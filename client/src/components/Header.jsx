@@ -178,14 +178,14 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenUserProfile}
-                className="inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-xl bg-slate-900 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-xl bg-slate-900 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black whitespace-nowrap shrink-0"
                 title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
               >
-                <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300" />
+                <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
                 <span className="font-mono-code">{progressSnap.stars}</span>
                 {progressSnap.streakDays > 0 && (
                   <span className="hidden xs:inline-flex items-center gap-0.5 pl-1 border-l border-white/10 text-emerald-300">
-                    <Flame className="h-3 w-3" />
+                    <Flame className="h-3 w-3 shrink-0" />
                     {progressSnap.streakDays}d
                   </span>
                 )}
@@ -202,14 +202,14 @@ export function Header({
                   activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
                 }
               }}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border ${
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
                 isChildLocked
                   ? 'bg-amber-400 text-slate-950 border-amber-200'
                   : 'bg-slate-900 border-white/10 text-amber-300 hover:text-white hover:border-amber-400/40'
               }`}
               title={isChildLocked ? 'Đang bật Khóa Trẻ Em' : 'Bật Khóa Trẻ Em an toàn'}
             >
-              {isChildLocked ? <Lock className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+              {isChildLocked ? <Lock className="h-3.5 w-3.5 shrink-0" /> : <ShieldCheck className="h-3.5 w-3.5 shrink-0" />}
               <span className="hidden lg:inline">{isChildLocked ? 'Đã Khóa' : 'Khóa Bé'}</span>
             </button>
 
@@ -217,14 +217,14 @@ export function Header({
             <button
               type="button"
               onClick={() => navigateSafe('intro', 'Bé muốn xem trang Giới Thiệu')}
-              className={`hidden sm:inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer ${
+              className={`hidden sm:inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'intro'
                   ? 'bg-pink-500/20 text-pink-200 border-pink-400/40'
                   : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white hover:border-pink-400/40'
               }`}
               title="Trang Giới Thiệu Hệ Thống"
             >
-              <Sparkles className="h-3.5 w-3.5 text-pink-300" />
+              <Sparkles className="h-3.5 w-3.5 text-pink-300 shrink-0" />
               <span className="hidden lg:inline">Giới Thiệu</span>
             </button>
 
@@ -238,10 +238,10 @@ export function Header({
                   }
                   onSwitchActor?.('minh_anh');
                 }}
-                className="hidden sm:inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-purple-500/40 text-purple-300 hover:text-white transition items-center gap-1 cursor-pointer"
+                className="hidden sm:inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-purple-500/40 text-purple-300 hover:text-white transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                 title="Chế độ Học sinh"
               >
-                <UserCheck className="h-3.5 w-3.5 text-pink-400" />
+                <UserCheck className="h-3.5 w-3.5 text-pink-400 shrink-0" />
                 <span className="hidden lg:inline">Học Sinh</span>
               </button>
             )}
@@ -256,10 +256,10 @@ export function Header({
                 }
                 onLogout();
               }}
-              className="p-1.5 sm:px-2 sm:py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-slate-400 hover:text-rose-300 transition cursor-pointer flex items-center gap-1"
+              className="p-1.5 sm:px-2 sm:py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-slate-400 hover:text-rose-300 transition cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
               title="Đăng xuất"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden lg:inline">Thoát</span>
             </button>
           </div>
