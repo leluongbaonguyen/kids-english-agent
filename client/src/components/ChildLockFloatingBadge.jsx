@@ -26,7 +26,7 @@ export default function ChildLockFloatingBadge() {
   return (
     <aside 
       aria-label="Khóa Trẻ Em Đang Hoạt Động"
-      className="fixed bottom-20 right-2 sm:bottom-auto sm:top-3 sm:right-4 z-[99999998] flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2 pl-2.5 sm:pl-3 rounded-2xl bg-slate-950/95 backdrop-blur-xl border-2 border-amber-400 text-white shadow-[0_0_25px_rgba(245,158,11,0.55)] select-none animate-fadeIn max-w-[92vw] touch-manipulation"
+      className="fixed bottom-[126px] right-2 sm:bottom-auto sm:top-3 sm:right-4 z-[99999998] flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2 pl-2.5 sm:pl-3 rounded-2xl bg-slate-950/95 backdrop-blur-xl border-2 border-amber-400 text-white shadow-[0_0_25px_rgba(245,158,11,0.55)] select-none animate-fadeIn max-w-[92vw] touch-manipulation"
     >
       {/* Blinking Status Light */}
       <span className="relative flex h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0">

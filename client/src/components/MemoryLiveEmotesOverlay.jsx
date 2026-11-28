@@ -69,8 +69,8 @@ export default function MemoryLiveEmotesOverlay({
         })}
       </div>
 
-      {/* 2. COMPACT EMOTE & CHAT BAR */}
-      <div className="fixed bottom-3 right-3 sm:right-6 z-30 flex items-center gap-1.5 p-1.5 rounded-2xl glass-panel bg-slate-950/90 border border-white/15 shadow-2xl">
+      {/* 2. COMPACT EMOTE & CHAT BAR (Positioned above bottom-right AI launcher) */}
+      <div className="fixed bottom-[126px] md:bottom-16 right-3 sm:right-4 z-30 flex items-center gap-1.5 p-1.5 rounded-2xl glass-panel bg-slate-950/90 border border-white/15 shadow-2xl">
         {/* Emoji Quick Buttons */}
         <div className="hidden xs:flex items-center gap-1">
           {QUICK_EMOJIS.slice(0, 5).map(emoji => (
