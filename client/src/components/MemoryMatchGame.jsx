@@ -286,49 +286,6 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     });
   }, []);
 
-  const handleSelectCampaignStage = useCallback((stage) => {
-    const canPlay =
-      stage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll;
-    if (!canPlay) {
-      addToast?.(
-        `🔒 Bé hãy hoàn thành Cấp ${campaignState.unlockedStage} trước, hoặc bấm "Mở Tất Cả Cấp" để thử sức vượt cấp nhé!`,
-        'warning'
-      );
-      return;
-    }
-    playClickSound();
-    setJustUnlockedStage(null);
-    updateCampaignState((prev) => ({
-      ...prev,
-      playStyle: 'campaign',
-      currentStage: stage.stageNumber
-    }));
-    setSelectedLevel(stage.levelId);
-    setSelectedCategory('all');
-    setSearchQuery('');
-    setDifficultyKey(stage.defaultDifficulty);
-    addToast?.(
-      `🎯 Đã chọn Cấp ${stage.stageNumber}: ${stage.title} (${stage.vocabTier})!`,
-      'info'
-    );
-  }, [campaignState.unlockedStage, campaignState.unlockAll, updateCampaignState, addToast]);
-
-  const handleSwitchPlayStyle = useCallback((nextStyle) => {
-    playClickSound();
-    setJustUnlockedStage(null);
-    if (nextStyle === 'campaign') {
-      const stage = getCampaignStageByNumber(campaignState.currentStage);
-      updateCampaignState((prev) => ({ ...prev, playStyle: 'campaign' }));
-      setSelectedLevel(stage.levelId);
-      setSelectedCategory('all');
-      setSearchQuery('');
-      setDifficultyKey(stage.defaultDifficulty);
-    } else {
-      updateCampaignState((prev) => ({ ...prev, playStyle: 'free' }));
-      setShowFilters(true);
-    }
-  }, [campaignState.currentStage, updateCampaignState]);
-
   const handleToggleUnlockAll = useCallback(() => {
     playClickSound();
     updateCampaignState((prev) => {
@@ -432,6 +389,8 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
   const canvasRef = useRef(null);
   const timerIntervalRef = useRef(null);
+  const checkingSafetyTimerRef = useRef(null);
+  const hasMountedRef = useRef(false);
   const currentDiff = DIFFICULTY_CONFIG[difficultyKey] || DIFFICULTY_CONFIG.medium;
 
   // Filter available vocabulary pool based on Level, Category, and Search
@@ -499,116 +458,93 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   };
 
   // Generate and start a brand new game board
-  const startNewGame = useCallback(() => {
-    if (filteredVocabPool.length < currentDiff.pairs) {
-      addToast?.(`⚠️ Kho từ hiện tại chỉ có ${filteredVocabPool.length} từ, không đủ ${currentDiff.pairs} cặp. Hãy nới lỏng bộ lọc nhé!`, 'warning');
-      return;
-    }
-
+  const startNewGame = useCallback((options = {}) => {
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     if (turnTimerIntervalRef.current) clearInterval(turnTimerIntervalRef.current);
-    playShuffleSound();
+    if (checkingSafetyTimerRef.current) clearTimeout(checkingSafetyTimerRef.current);
 
-    // Pick N random unique words from pool (Progressive Simplicity Bias in Campaign Mode)
-    let selectedVocabs = [];
-    if (campaignState.playStyle === 'campaign') {
-      selectedVocabs = pickProgressiveVocabSubset(
-        filteredVocabPool,
-        currentDiff.pairs,
-        activeCampaignStage?.simplicityBias || 'balanced'
+    const stage = options.stage || null;
+    const targetStageNumber = stage ? stage.stageNumber : campaignState.currentStage;
+    const stageObj = stage || getCampaignStageByNumber(targetStageNumber);
+
+    const targetPlayStyle = options.playStyle || (stage ? 'campaign' : campaignState.playStyle);
+    const targetDiffKey = options.difficulty || (stage ? stage.defaultDifficulty : difficultyKey);
+    const targetLevel = options.level !== undefined ? options.level : (stage ? stage.levelId : selectedLevel);
+    const targetGameMode = options.gameMode || gameMode;
+    const targetTimerMode = options.timerMode || timerMode;
+
+    const diffConfig = DIFFICULTY_CONFIG[targetDiffKey] || DIFFICULTY_CONFIG.medium;
+    const requiredPairs = diffConfig.pairs;
+
+    // Resilient vocabulary pool resolution with automatic expansion fallback
+    let pool = VOCABULARY_DATABASE;
+    if (targetLevel && targetLevel !== 'all') {
+      const levelSubset = pool.filter(v => v.level === targetLevel);
+      if (levelSubset.length > 0) pool = levelSubset;
+    }
+    const cat = options.stage ? 'all' : (options.category !== undefined ? options.category : selectedCategory);
+    if (cat && cat !== 'all') {
+      const catSubset = pool.filter(v => v.category === cat);
+      if (catSubset.length >= requiredPairs) {
+        pool = catSubset;
+      }
+    }
+    const query = options.stage ? '' : (options.search !== undefined ? options.search.trim().toLowerCase() : searchQuery.trim().toLowerCase());
+    if (query) {
+      const querySubset = pool.filter(v =>
+        v.word.toLowerCase().includes(query) ||
+        (v.meaning && v.meaning.toLowerCase().includes(query)) ||
+        (v.vietnamesePhonetic && v.vietnamesePhonetic.toLowerCase().includes(query))
       );
-    } else {
-      const shuffledPool = [...filteredVocabPool].sort(() => Math.random() - 0.5);
-      selectedVocabs = shuffledPool.slice(0, currentDiff.pairs);
+      if (querySubset.length >= requiredPairs) {
+        pool = querySubset;
+      }
     }
 
-    // Build pair cards according to chosen gameMode
+    if (pool.length < requiredPairs) {
+      pool = VOCABULARY_DATABASE;
+    }
+
+    playShuffleSound();
+
+    let selectedVocabs = [];
+    const simplicityBias = stageObj?.simplicityBias || 'balanced';
+    if (targetPlayStyle === 'campaign') {
+      selectedVocabs = pickProgressiveVocabSubset(pool, requiredPairs, simplicityBias);
+    } else {
+      selectedVocabs = [...pool].sort(() => Math.random() - 0.5).slice(0, requiredPairs);
+    }
+    if (selectedVocabs.length < requiredPairs) {
+      const remaining = pool.filter(v => !selectedVocabs.some(s => s.id === v.id));
+      selectedVocabs = [...selectedVocabs, ...remaining.slice(0, requiredPairs - selectedVocabs.length)];
+    }
+
+    // Build pair cards according to targetGameMode
     const newCards = [];
-
     selectedVocabs.forEach((vocab, idx) => {
-      const pairId = `pair-${vocab.id || idx}-${Math.random()}`;
+      const pairId = `pair-${vocab.id || idx}-${Date.now()}-${Math.random()}`;
 
-      if (gameMode === 'image_word') {
-        newCards.push({
-          cardId: `${pairId}-img`,
-          pairId,
-          type: 'image',
-          vocab,
-          content: vocab.word
-        });
-        newCards.push({
-          cardId: `${pairId}-word`,
-          pairId,
-          type: 'word',
-          vocab,
-          content: vocab.word
-        });
-      } else if (gameMode === 'image_meaning') {
-        newCards.push({
-          cardId: `${pairId}-img`,
-          pairId,
-          type: 'image',
-          vocab,
-          content: vocab.word
-        });
-        newCards.push({
-          cardId: `${pairId}-meaning`,
-          pairId,
-          type: 'meaning',
-          vocab,
-          content: vocab.meaning
-        });
-      } else if (gameMode === 'word_meaning') {
-        newCards.push({
-          cardId: `${pairId}-word`,
-          pairId,
-          type: 'word',
-          vocab,
-          content: vocab.word
-        });
-        newCards.push({
-          cardId: `${pairId}-meaning`,
-          pairId,
-          type: 'meaning',
-          vocab,
-          content: vocab.meaning
-        });
-      } else if (gameMode === 'audio_word') {
-        newCards.push({
-          cardId: `${pairId}-audio`,
-          pairId,
-          type: 'audio',
-          vocab,
-          content: vocab.word
-        });
-        newCards.push({
-          cardId: `${pairId}-img`,
-          pairId,
-          type: 'image',
-          vocab,
-          content: vocab.word
-        });
+      if (targetGameMode === 'image_word') {
+        newCards.push({ cardId: `${pairId}-img`, pairId, type: 'image', vocab, content: vocab.word });
+        newCards.push({ cardId: `${pairId}-word`, pairId, type: 'word', vocab, content: vocab.word });
+      } else if (targetGameMode === 'image_meaning') {
+        newCards.push({ cardId: `${pairId}-img`, pairId, type: 'image', vocab, content: vocab.word });
+        newCards.push({ cardId: `${pairId}-meaning`, pairId, type: 'meaning', vocab, content: vocab.meaning });
+      } else if (targetGameMode === 'word_meaning') {
+        newCards.push({ cardId: `${pairId}-word`, pairId, type: 'word', vocab, content: vocab.word });
+        newCards.push({ cardId: `${pairId}-meaning`, pairId, type: 'meaning', vocab, content: vocab.meaning });
+      } else if (targetGameMode === 'audio_word') {
+        newCards.push({ cardId: `${pairId}-audio`, pairId, type: 'audio', vocab, content: vocab.word });
+        newCards.push({ cardId: `${pairId}-img`, pairId, type: 'image', vocab, content: vocab.word });
       } else {
-        newCards.push({
-          cardId: `${pairId}-twin-1`,
-          pairId,
-          type: 'twin',
-          vocab,
-          content: vocab.word
-        });
-        newCards.push({
-          cardId: `${pairId}-twin-2`,
-          pairId,
-          type: 'twin',
-          vocab,
-          content: vocab.word
-        });
+        newCards.push({ cardId: `${pairId}-twin-1`, pairId, type: 'twin', vocab, content: vocab.word });
+        newCards.push({ cardId: `${pairId}-twin-2`, pairId, type: 'twin', vocab, content: vocab.word });
       }
     });
 
-    // Shuffle final deck
     const finalDeck = newCards.sort(() => Math.random() - 0.5);
 
+    // Atomically reset all play states
     setCards(finalDeck);
     setFlippedIndices([]);
     setMatchedPairIds(new Set());
@@ -622,8 +558,26 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     setIsHintActive(false);
     setIsGameWon(false);
     setIsTimeUp(false);
-    setTimerSeconds(timerMode === 'countdown' ? currentDiff.timeLimit : 0);
+    setTimerSeconds(targetTimerMode === 'countdown' ? diffConfig.timeLimit : 0);
     setIsGameActive(true);
+
+    // State synchronization
+    if (stage) {
+      updateCampaignState(prev => ({
+        ...prev,
+        playStyle: 'campaign',
+        currentStage: stage.stageNumber
+      }));
+      setSelectedLevel(stage.levelId);
+      setSelectedCategory('all');
+      setSearchQuery('');
+      setDifficultyKey(stage.defaultDifficulty);
+    } else if (options.difficulty) {
+      setDifficultyKey(options.difficulty);
+    } else if (options.level !== undefined) {
+      setSelectedLevel(options.level);
+      if (options.category !== undefined) setSelectedCategory(options.category);
+    }
 
     // Reset PvP states
     setPlayer1(prev => ({ ...prev, score: 0, streak: 0, pairsCount: 0 }));
@@ -642,25 +596,97 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     setRematchWaiting(false);
     aiMemory.current = new Map();
 
-    // If Online Host, broadcast new deck
     if (pvpMode === 'online_pvp' && connectionState.role === 'host') {
-      realtimeGameService.sendGameDeck(finalDeck, { difficultyKey, gameMode });
+      realtimeGameService.sendGameDeck(finalDeck, { difficultyKey: targetDiffKey, gameMode: targetGameMode });
     }
 
-    const stageNote = campaignState.playStyle === 'campaign' && activeCampaignStage
-      ? ` • Cấp ${activeCampaignStage.stageNumber}: ${activeCampaignStage.title}`
+    const stageNote = targetPlayStyle === 'campaign' && stageObj
+      ? ` • Cấp ${stageObj.stageNumber}: ${stageObj.title}`
       : '';
-    addToast?.(`🎮 Đã tạo bàn lật thẻ mới: ${currentDiff.name} (${currentDiff.cardsCount} Thẻ)${stageNote}!`, 'info');
-  }, [filteredVocabPool, currentDiff, gameMode, timerMode, pvpMode, aiLevel, connectionState.role, campaignState.playStyle, activeCampaignStage, addToast]);
+    addToast?.(`🎮 Đã tạo bàn lật thẻ mới: ${diffConfig.name} (${diffConfig.cardsCount} Thẻ)${stageNote}!`, 'info');
+  }, [
+    campaignState.playStyle,
+    campaignState.currentStage,
+    difficultyKey,
+    selectedLevel,
+    selectedCategory,
+    searchQuery,
+    gameMode,
+    timerMode,
+    pvpMode,
+    aiLevel,
+    connectionState.role,
+    updateCampaignState,
+    addToast
+  ]);
+
+  // Handle stage selection directly with atomic board generation
+  const handleSelectCampaignStage = useCallback((stage) => {
+    const canPlay =
+      stage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll;
+    if (!canPlay) {
+      addToast?.(
+        `🔒 Bé hãy hoàn thành Cấp ${campaignState.unlockedStage} trước, hoặc bấm "Mở Tất Cả Cấp" để thử sức vượt cấp nhé!`,
+        'warning'
+      );
+      return;
+    }
+    playClickSound();
+    setJustUnlockedStage(null);
+    setIsGameWon(false);
+    setIsTimeUp(false);
+    startNewGame({ stage });
+  }, [campaignState.unlockedStage, campaignState.unlockAll, startNewGame, addToast]);
+
+  const handleSwitchPlayStyle = useCallback((nextStyle) => {
+    playClickSound();
+    setJustUnlockedStage(null);
+    setIsGameWon(false);
+    setIsTimeUp(false);
+    if (nextStyle === 'campaign') {
+      const stage = getCampaignStageByNumber(campaignState.currentStage);
+      startNewGame({ stage, playStyle: 'campaign' });
+    } else {
+      setShowFilters(true);
+      startNewGame({ playStyle: 'free' });
+    }
+  }, [campaignState.currentStage, startNewGame]);
 
   // Initial Game Mount
   useEffect(() => {
-    startNewGame();
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      startNewGame();
+    }
     return () => {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       if (turnTimerIntervalRef.current) clearInterval(turnTimerIntervalRef.current);
+      if (checkingSafetyTimerRef.current) clearTimeout(checkingSafetyTimerRef.current);
     };
-  }, [difficultyKey, gameMode, selectedLevel, selectedCategory, pvpMode, aiLevel]);
+  }, [startNewGame]);
+
+  // Keyboard Shortcuts (R to restart, H for hint, Escape to close modals)
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        setIsGameWon(false);
+        setIsTimeUp(false);
+        startNewGame();
+      } else if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        handleUseHint();
+      } else if (e.key === 'Escape') {
+        setIsGameWon(false);
+        setIsTimeUp(false);
+        setShowVocabDrawer(false);
+        setShowPvpPodium(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [startNewGame]);
 
   // Auto-detect Room Code from URL query/hash parameter
   useEffect(() => {
@@ -1033,110 +1059,138 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       });
     }
 
-    if (flippedIndices.length === 0) {
-      setFlippedIndices([cardIndex]);
-      return;
-    }
-
-    if (flippedIndices.length === 1) {
-      const firstIndex = flippedIndices[0];
-      const firstCard = cards[firstIndex];
-      const newFlipped = [firstIndex, cardIndex];
-      setFlippedIndices(newFlipped);
-      setMoves(prev => prev + 1);
-
-      // Check Match
-      if (firstCard.pairId === clickedCard.pairId) {
-        setIsChecking(true);
-        const currentActiveStreak = pvpMode === 'solo'
-          ? streak
-          : (activeTurn === 'p1' ? player1.streak : player2.streak);
-        const newStreak = currentActiveStreak + 1;
-        setStreak(newStreak);
-        setMaxStreak(prev => Math.max(prev, newStreak));
-
-        const comboBonus = Math.min(newStreak * 50, 250);
-        const matchPoints = 100 + comboBonus;
-        setScore(prev => prev + matchPoints);
-
-        // Update PvP score for active player
-        if (pvpMode !== 'solo') {
-          if (activeTurn === 'p1') {
-            setPlayer1(prev => ({
-              ...prev,
-              score: prev.score + matchPoints,
-              streak: newStreak,
-              maxStreak: Math.max(prev.maxStreak, newStreak),
-              pairsCount: (prev.pairsCount || 0) + 1
-            }));
-          } else {
-            setPlayer2(prev => ({
-              ...prev,
-              score: prev.score + matchPoints,
-              streak: newStreak,
-              maxStreak: Math.max(prev.maxStreak, newStreak),
-              pairsCount: (prev.pairsCount || 0) + 1
-            }));
-          }
-          setIsBonusTurn(true);
-          setTurnTimer(15);
-        }
-
-        setTimeout(() => {
-          playMatchSound();
-          if (newStreak > 1) {
-            setTimeout(() => playComboSound(newStreak), 200);
-          }
-
-          setMatchedPairIds(prev => {
-            const next = new Set(prev);
-            next.add(firstCard.pairId);
-
-            if (next.size === currentDiff.pairs) {
-              handleGameVictory(newStreak);
-            }
-            return next;
-          });
-
-          setFlippedIndices([]);
-          setIsChecking(false);
-        }, 500);
-
-      } else {
-        setIsChecking(true);
-        setStreak(0);
-        setMismatchedIndices(newFlipped);
-
-        if (pvpMode !== 'solo') {
-          if (activeTurn === 'p1') {
-            setPlayer1(prev => ({ ...prev, streak: 0 }));
-          } else {
-            setPlayer2(prev => ({ ...prev, streak: 0 }));
-          }
-          setIsBonusTurn(false);
-        }
-
-        setTimeout(() => {
-          playMismatchSound();
-        }, 300);
-
-        setTimeout(() => {
-          setFlippedIndices([]);
-          setMismatchedIndices([]);
-          setIsChecking(false);
-
-          // Pass Turn in PvP
-          if (pvpMode !== 'solo') {
-            const nextTurn = activeTurn === 'p1' ? 'p2' : 'p1';
-            setActiveTurn(nextTurn);
-            setTurnTimer(15);
-            const isMyTurnNow = (pvpMode === 'online_pvp')
-              ? ((connectionState.role === 'host' && nextTurn === 'p1') || (connectionState.role === 'guest' && nextTurn === 'p2'))
-              : true;
-            playTurnChangeSound(isMyTurnNow);
-          }
-        }, 850);
+    try {
+      if (flippedIndices.length === 0) {
+        setFlippedIndices([cardIndex]);
+        return;
       }
+
+      if (flippedIndices.length >= 1) {
+        const firstIndex = flippedIndices[0];
+        const firstCard = cards[firstIndex];
+        if (!firstCard || firstIndex === cardIndex) {
+          setFlippedIndices([cardIndex]);
+          return;
+        }
+
+        const newFlipped = [firstIndex, cardIndex];
+        setFlippedIndices(newFlipped);
+        setMoves(prev => prev + 1);
+
+        // Check Match
+        if (firstCard.pairId === clickedCard.pairId) {
+          setIsChecking(true);
+          clearTimeout(checkingSafetyTimerRef.current);
+          checkingSafetyTimerRef.current = setTimeout(() => {
+            setIsChecking(false);
+            setFlippedIndices([]);
+          }, 1800);
+
+          const currentActiveStreak = pvpMode === 'solo'
+            ? streak
+            : (activeTurn === 'p1' ? player1.streak : player2.streak);
+          const newStreak = currentActiveStreak + 1;
+          setStreak(newStreak);
+          setMaxStreak(prev => Math.max(prev, newStreak));
+
+          const comboBonus = Math.min(newStreak * 50, 250);
+          const matchPoints = 100 + comboBonus;
+          setScore(prev => prev + matchPoints);
+
+          // Update PvP score for active player
+          if (pvpMode !== 'solo') {
+            if (activeTurn === 'p1') {
+              setPlayer1(prev => ({
+                ...prev,
+                score: prev.score + matchPoints,
+                streak: newStreak,
+                maxStreak: Math.max(prev.maxStreak, newStreak),
+                pairsCount: (prev.pairsCount || 0) + 1
+              }));
+            } else {
+              setPlayer2(prev => ({
+                ...prev,
+                score: prev.score + matchPoints,
+                streak: newStreak,
+                maxStreak: Math.max(prev.maxStreak, newStreak),
+                pairsCount: (prev.pairsCount || 0) + 1
+              }));
+            }
+            setIsBonusTurn(true);
+            setTurnTimer(15);
+          }
+
+          setTimeout(() => {
+            clearTimeout(checkingSafetyTimerRef.current);
+            playMatchSound();
+            if (newStreak > 1) {
+              setTimeout(() => playComboSound(newStreak), 200);
+            }
+
+            setMatchedPairIds(prev => {
+              const next = new Set(prev);
+              next.add(firstCard.pairId);
+
+              const totalPairsOnBoard = new Set(cards.map(c => c.pairId)).size;
+              if (totalPairsOnBoard > 0 && next.size >= totalPairsOnBoard) {
+                handleGameVictory(newStreak);
+              }
+              return next;
+            });
+
+            setFlippedIndices([]);
+            setIsChecking(false);
+          }, 500);
+
+        } else {
+          setIsChecking(true);
+          clearTimeout(checkingSafetyTimerRef.current);
+          checkingSafetyTimerRef.current = setTimeout(() => {
+            setIsChecking(false);
+            setFlippedIndices([]);
+            setMismatchedIndices([]);
+          }, 1800);
+
+          setStreak(0);
+          setMismatchedIndices(newFlipped);
+
+          if (pvpMode !== 'solo') {
+            if (activeTurn === 'p1') {
+              setPlayer1(prev => ({ ...prev, streak: 0 }));
+            } else {
+              setPlayer2(prev => ({ ...prev, streak: 0 }));
+            }
+            setIsBonusTurn(false);
+          }
+
+          setTimeout(() => {
+            playMismatchSound();
+          }, 300);
+
+          setTimeout(() => {
+            clearTimeout(checkingSafetyTimerRef.current);
+            setFlippedIndices([]);
+            setMismatchedIndices([]);
+            setIsChecking(false);
+
+            // Pass Turn in PvP
+            if (pvpMode !== 'solo') {
+              const nextTurn = activeTurn === 'p1' ? 'p2' : 'p1';
+              setActiveTurn(nextTurn);
+              setTurnTimer(15);
+              const isMyTurnNow = (pvpMode === 'online_pvp')
+                ? ((connectionState.role === 'host' && nextTurn === 'p1') || (connectionState.role === 'guest' && nextTurn === 'p2'))
+                : true;
+              playTurnChangeSound(isMyTurnNow);
+            }
+          }, 850);
+        }
+      }
+    } catch (err) {
+      console.warn('[MemoryMatchGame] handleCardClick safe recovery:', err);
+      setIsChecking(false);
+      setFlippedIndices([]);
+      setMismatchedIndices([]);
     }
   };
 
@@ -1811,7 +1865,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               return (
                 <button
                   key={diff.id}
-                  onClick={() => setDifficultyKey(diff.id)}
+                  onClick={() => {
+                    setDifficultyKey(diff.id);
+                    startNewGame({ difficulty: diff.id });
+                  }}
                   className={`px-2.5 xs:px-3 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black transition-all shrink-0 cursor-pointer flex items-center gap-1 border ${
                     isActive
                       ? 'bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 text-white border-pink-400 shadow-md scale-102'
@@ -1871,7 +1928,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               </span>
 
               <button
-                onClick={() => { setSelectedLevel('all'); setSelectedCategory('all'); }}
+                onClick={() => {
+                  setSelectedLevel('all');
+                  setSelectedCategory('all');
+                  startNewGame({ level: 'all', category: 'all' });
+                }}
                 className={`px-2.5 py-1 rounded-xl text-xs font-black transition shrink-0 cursor-pointer ${
                   selectedLevel === 'all'
                     ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md scale-105'
@@ -1884,7 +1945,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               {COURSE_LEVELS.map(lvl => (
                 <button
                   key={lvl.id}
-                  onClick={() => { setSelectedLevel(lvl.id); setSelectedCategory('all'); }}
+                  onClick={() => {
+                    setSelectedLevel(lvl.id);
+                    setSelectedCategory('all');
+                    startNewGame({ level: lvl.id, category: 'all' });
+                  }}
                   className={`px-2.5 py-1 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer flex items-center gap-1 ${
                     selectedLevel === lvl.id
                       ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md scale-105 border border-cyan-400'
@@ -1906,7 +1971,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 </label>
                 <select
                   value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  onChange={(e) => {
+                    const cat = e.target.value;
+                    setSelectedCategory(cat);
+                    startNewGame({ category: cat });
+                  }}
                   className="w-full rounded-xl bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-pink-500 font-medium"
                 >
                   <option value="all">🌈 Tất cả chủ đề ({filteredVocabPool.length} từ)</option>
@@ -1950,7 +2019,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 </label>
                 <select
                   value={gameMode}
-                  onChange={(e) => setGameMode(e.target.value)}
+                  onChange={(e) => {
+                    const m = e.target.value;
+                    setGameMode(m);
+                    startNewGame({ gameMode: m });
+                  }}
                   className="w-full rounded-xl bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500 font-bold"
                 >
                   {GAME_MODES.map(mode => (
@@ -1968,7 +2041,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 </label>
                 <div className="flex items-center gap-1.5">
                   <button
-                    onClick={() => setTimerMode(prev => prev === 'zen' ? 'countdown' : 'zen')}
+                    onClick={() => {
+                      const next = timerMode === 'zen' ? 'countdown' : 'zen';
+                      setTimerMode(next);
+                      startNewGame({ timerMode: next });
+                    }}
                     className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition cursor-pointer border flex items-center justify-center gap-1 ${
                       timerMode === 'countdown'
                         ? 'bg-rose-950 text-rose-300 border-rose-500/50'
@@ -2461,7 +2538,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             {/* Action Buttons */}
             <div className="flex items-center justify-center gap-2 flex-wrap">
               {/* Advance to Next Campaign Stage Button */}
-              {campaignState.playStyle === 'campaign' && nextCampaignStage && (nextCampaignStage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll) && (
+              {campaignState.playStyle === 'campaign' && nextCampaignStage && (
                 <button
                   onClick={() => {
                     setIsGameWon(false);
@@ -2474,8 +2551,25 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 </button>
               )}
 
+              {/* Conquered All 10 Stages */}
+              {campaignState.playStyle === 'campaign' && !nextCampaignStage && (
+                <button
+                  onClick={() => {
+                    setIsGameWon(false);
+                    handleSelectCampaignStage(getCampaignStageByNumber(1));
+                  }}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-500 text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition flex items-center justify-center gap-2 border border-yellow-200 cursor-pointer"
+                >
+                  <span>👑 Phá Đảo 10 Cấp! Chơi Lại Cấp 1</span>
+                  <ArrowRight className="h-4 w-4 stroke-[3]" />
+                </button>
+              )}
+
               <button
-                onClick={() => { setIsGameWon(false); startNewGame(); }}
+                onClick={() => {
+                  setIsGameWon(false);
+                  startNewGame({ stage: campaignState.playStyle === 'campaign' ? activeCampaignStage : null });
+                }}
                 className="w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition flex items-center justify-center gap-2 border border-emerald-300 cursor-pointer"
               >
                 <RotateCw className="h-4 w-4" />
@@ -2492,6 +2586,58 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
               <button
                 onClick={() => setIsGameWon(false)}
+                className="w-full sm:w-auto px-4 py-2 rounded-2xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 5.1. TIME'S UP RESCUE MODAL (ĐẾM NGƯỢC HẾT GIỜ - CỨU NGUY & CHƠI LẠI NGAY) */}
+      {/* ========================================================================= */}
+      {isTimeUp && !isGameWon && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fadeIn select-none">
+          <div className="glass-panel w-full max-w-md rounded-3xl border-2 border-rose-500/70 bg-gradient-to-b from-slate-950 via-slate-900 to-rose-950/90 shadow-[0_0_50px_rgba(244,63,94,0.4)] p-5 sm:p-6 text-center space-y-4">
+            <div className="text-5xl sm:text-6xl animate-bounce">⏰ 🥺</div>
+            <h3 className="text-xl sm:text-2xl font-black text-white font-heading tracking-tight uppercase">
+              HẾT THỜI GIAN RỒI BÉ ƠI!
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Bé đừng nản lòng nhé! Trò chơi đếm ngược cần một chút tốc độ. Bé muốn chơi lại ngay để vượt qua thử thách này hay chuyển sang chế độ Thư Giãn (Zen)?
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2">
+              <button
+                onClick={() => {
+                  setIsTimeUp(false);
+                  startNewGame({ stage: campaignState.playStyle === 'campaign' ? activeCampaignStage : null });
+                }}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition flex items-center justify-center gap-2 border border-emerald-300 cursor-pointer"
+              >
+                <RotateCw className="h-4 w-4" />
+                <span>Thử Lại Cấp Này</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsTimeUp(false);
+                  setTimerMode('zen');
+                  startNewGame({
+                    stage: campaignState.playStyle === 'campaign' ? activeCampaignStage : null,
+                    timerMode: 'zen'
+                  });
+                  addToast?.('⏱️ Đã chuyển sang chế độ Thư Giãn (Zen) không giới hạn thời gian!', 'info');
+                }}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-2xl font-bold text-xs bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow hover:scale-105 transition flex items-center justify-center gap-1.5 cursor-pointer border border-cyan-400/40"
+              >
+                <span>Chơi Thư Giãn (Zen)</span>
+              </button>
+
+              <button
+                onClick={() => setIsTimeUp(false)}
                 className="w-full sm:w-auto px-4 py-2 rounded-2xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
               >
                 Đóng
