@@ -309,24 +309,29 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   }));
 
   // 3. PvP & Multiplayer Modes
-  const [pvpMode, setPvpMode] = useState('solo'); // 'solo' | 'pass_and_play' | 'online_pvp' | 'vs_ai'
+  const [pvpMode, setPvpMode] = useState(() =>
+    realtimeGameService.getState().status === 'connected' ? 'online_pvp' : 'solo'
+  ); // 'solo' | 'pass_and_play' | 'online_pvp' | 'vs_ai'
   const [player1, setPlayer1] = useState(() => {
     try {
-      const savedName = localStorage.getItem('kids_player_name') || 'Bé Minh Anh';
-      const savedAvatar = localStorage.getItem('kids_player_avatar') || '👧';
+      const savedName = localStorage.getItem('kids_coop_player_name') || localStorage.getItem('kids_player_name') || 'Bé Minh Anh';
+      const savedAvatar = localStorage.getItem('kids_coop_player_avatar') || localStorage.getItem('kids_player_avatar') || '👧';
       return { name: savedName, avatar: savedAvatar, score: 0, streak: 0, maxStreak: 0, pairsCount: 0 };
     } catch {
       return { name: 'Bé Minh Anh', avatar: '👧', score: 0, streak: 0, maxStreak: 0, pairsCount: 0 };
     }
   });
 
-  const [player2, setPlayer2] = useState({
-    name: 'Người Chơi 2',
-    avatar: '👦',
-    score: 0,
-    streak: 0,
-    maxStreak: 0,
-    pairsCount: 0
+  const [player2, setPlayer2] = useState(() => {
+    const opp = realtimeGameService.getState().opponentInfo;
+    return {
+      name: opp?.name || 'Người Chơi 2',
+      avatar: opp?.avatar || '👦',
+      score: 0,
+      streak: 0,
+      maxStreak: 0,
+      pairsCount: 0
+    };
   });
 
   const [activeTurn, setActiveTurn] = useState('p1'); // 'p1' | 'p2'
@@ -339,15 +344,8 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
   // 4. Online Real-time State (PeerJS WebRTC + BroadcastChannel)
   const [showOnlineLobby, setShowOnlineLobby] = useState(false);
-  const [onlineRoomCode, setOnlineRoomCode] = useState(null);
-  const [connectionState, setConnectionState] = useState({
-    status: 'idle',
-    role: null,
-    roomCode: null,
-    latency: 0,
-    opponentInfo: null,
-    message: ''
-  });
+  const [onlineRoomCode, setOnlineRoomCode] = useState(() => realtimeGameService.getState().roomCode);
+  const [connectionState, setConnectionState] = useState(() => realtimeGameService.getState());
 
   // 5. Live Emotes & Quick Chat Reactions
   const [activeFloatingItems, setActiveFloatingItems] = useState([]);
@@ -737,6 +735,20 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       unsubMsg();
     };
   }, [cards, difficultyKey, gameMode]);
+
+  const initialDeckSyncedRef = useRef(false);
+  useEffect(() => {
+    if (
+      pvpMode === 'online_pvp' &&
+      connectionState.status === 'connected' &&
+      connectionState.role === 'host' &&
+      cards.length > 0 &&
+      !initialDeckSyncedRef.current
+    ) {
+      initialDeckSyncedRef.current = true;
+      realtimeGameService.sendGameDeck(cards, { difficultyKey, gameMode });
+    }
+  }, [pvpMode, connectionState.status, connectionState.role, cards, difficultyKey, gameMode]);
 
   // Handle incoming network messages
   const handleIncomingNetworkMessage = useCallback((msg) => {

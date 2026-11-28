@@ -259,7 +259,7 @@ export default function HomeHubPage({
               </p>
             </div>
 
-            <div className={`grid grid-cols-1 xs:grid-cols-2 ${onOpenUserProfile ? 'xl:grid-cols-4' : 'sm:grid-cols-3'} gap-2.5 pt-1`}>
+            <div className={`grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 ${onOpenUserProfile ? 'xl:grid-cols-5' : 'xl:grid-cols-4'} gap-2.5 pt-1`}>
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
@@ -287,6 +287,16 @@ export default function HomeHubPage({
               >
                 <span className="shrink-0">🎴</span>
                 <span className="truncate">Lật Thẻ Trung</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('co_study')}
+                className="w-full px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 border border-emerald-300/30 touch-anchor-btn"
+              >
+                <span className="shrink-0">👥</span>
+                <span className="truncate">Học &amp; Chơi 2 Máy</span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </button>
 

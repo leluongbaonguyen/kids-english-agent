@@ -1,16 +1,28 @@
-// Real-Time P2P WebRTC & BroadcastChannel Engine for Kids Memory Card Game
+// Real-Time P2P WebRTC & BroadcastChannel Engine for Kids Academy Co-Study & Multiplayer Games
 // Supports:
-// 1. Cross-device WebRTC P2P DataChannels via PeerJS with public STUN servers
+// 1. Cross-device WebRTC P2P DataChannels via PeerJS with multi-region STUN servers & auto-retry
 // 2. Zero-latency BroadcastChannel fallback for dual-tab/same-machine play
-// 3. Automated room matchmaking (ROOM-XXX), latency ping/pong, and message deduplication
+// 3. Automated room matchmaking (STAR-782), latency ping/pong, message deduplication
+// 4. Unified events for Co-Study Flashcards, Live Whiteboard, Speed Quiz Battle, EN Memory & ZH Flip Card PvP
 
-import { Peer } from 'peerjs';
+import PeerPackage from 'peerjs';
+const Peer = PeerPackage?.Peer || PeerPackage;
+
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: 'stun:global.stun.twilio.com:3478' }
+];
 
 class RealtimeGameEngine {
   constructor() {
     this.peer = null;
     this.connection = null;
     this.broadcastChannel = null;
+    this.wsRelay = null;
+    this.wsPingInterval = null;
     this.roomCode = null;
     this.role = null; // 'host' | 'guest'
     this.status = 'idle'; // 'idle' | 'connecting' | 'waiting' | 'connected' | 'disconnected' | 'error'
@@ -29,6 +41,21 @@ class RealtimeGameEngine {
 
     this.seenMessageIds = new Set();
     this.pingInterval = null;
+    this.guestRetryTimer = null;
+    this.guestRetryCount = 0;
+    this.transportMode = 'none'; // 'none' | 'webrtc' | 'broadcast'
+  }
+
+  getState() {
+    return {
+      status: this.status,
+      role: this.role,
+      roomCode: this.roomCode,
+      latency: this.latency,
+      opponentInfo: this.opponentInfo,
+      myInfo: this.myInfo,
+      transportMode: this.transportMode
+    };
   }
 
   // Generate a friendly, kid-memorable room code like "STAR-782" or "KIDS-391"
@@ -103,6 +130,70 @@ class RealtimeGameEngine {
     }
   }
 
+  // Setup Cloudflare Durable Object Edge WebSocket Relay (100% reliable across 4G/5G/NAT)
+  setupEdgeWebSocketRelay(code) {
+    if (typeof window === 'undefined' || typeof window.WebSocket === 'undefined') return;
+    // Skip Edge WS on Vite local dev port unless explicitly using wrangler dev
+    const isViteDev = window.location.hostname === 'localhost' && window.location.port === '5174';
+    if (isViteDev) return;
+
+    try {
+      if (this.wsRelay) {
+        try { this.wsRelay.close(); } catch {}
+        this.wsRelay = null;
+      }
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${proto}//${window.location.host}/ws/room/${encodeURIComponent(code)}?role=${encodeURIComponent(this.role || 'guest')}&clientId=${encodeURIComponent(this.myInfo.id)}`;
+      const ws = new WebSocket(wsUrl);
+      this.wsRelay = ws;
+
+      ws.onopen = () => {
+        if (this.wsRelay !== ws) return;
+        this.send({
+          type: this.role === 'host' ? 'HOST_WELCOME' : 'GUEST_HELLO',
+          playerInfo: this.myInfo
+        });
+        this.startHeartbeat();
+        clearInterval(this.wsPingInterval);
+        this.wsPingInterval = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            try { ws.send('__PING__'); } catch {}
+          }
+        }, 20000);
+      };
+
+      ws.onmessage = (event) => {
+        if (typeof event.data !== 'string' || event.data === '__PONG__') return;
+        try {
+          const parsed = JSON.parse(event.data);
+          if (parsed?.type === 'RELAY_PEER_LEFT') {
+            if (!this.connection || !this.connection.open) {
+              this.emitStatus('disconnected', {
+                message: 'Bạn học ở máy kia đã rời phòng.'
+              });
+              this.stopHeartbeat();
+            }
+            return;
+          }
+          this.handleIncomingRaw(parsed, 'edge-ws');
+        } catch {
+          // Ignore malformed frame
+        }
+      };
+
+      ws.onerror = () => {
+        // Silent fallback to PeerJS WebRTC / BroadcastChannel
+      };
+
+      ws.onclose = () => {
+        clearInterval(this.wsPingInterval);
+        if (this.wsRelay === ws) this.wsRelay = null;
+      };
+    } catch (e) {
+      console.warn('Edge WebSocket Relay setup skipped:', e);
+    }
+  }
+
   // Create a Room as Host
   createRoom(customCode = null, playerInfo = null) {
     this.disconnect();
@@ -112,24 +203,19 @@ class RealtimeGameEngine {
 
     this.emitStatus('connecting', { message: 'Đang khởi tạo phòng thi đấu...' });
     this.setupBroadcastChannel(this.roomCode);
+    this.setupEdgeWebSocketRelay(this.roomCode);
 
     const peerId = `kids-card-pvp-${this.roomCode}-host`;
 
     try {
       this.peer = new Peer(peerId, {
         debug: 1,
-        config: {
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' },
-            { urls: 'stun:stun.cloudflare.com:3478' }
-          ]
-        }
+        config: { iceServers: ICE_SERVERS }
       });
 
       this.peer.on('open', (id) => {
         this.emitStatus('waiting', {
-          message: 'Phòng đã sẵn sàng! Chờ người chơi 2 tham gia...',
+          message: 'Phòng đã sẵn sàng! Gửi mã phòng hoặc link mời cho bạn ở máy khác...',
           peerId: id
         });
       });
@@ -140,23 +226,24 @@ class RealtimeGameEngine {
 
       this.peer.on('error', (err) => {
         console.warn('Peer error (host):', err);
-        // If ID taken, generate random suffix
         if (err.type === 'unavailable-id') {
           const fallbackCode = this.generateRoomCode();
           this.createRoom(fallbackCode, playerInfo);
         } else {
-          this.emitStatus('error', { error: err.message || 'Lỗi kết nối mạng P2P' });
+          this.emitStatus('waiting', {
+            message: 'Đang dùng kênh kết nối dự phòng / chờ bạn tham gia...',
+            warning: err.message
+          });
         }
       });
 
       this.peer.on('disconnected', () => {
         if (this.peer && !this.peer.destroyed) {
-          this.peer.reconnect();
+          try { this.peer.reconnect(); } catch {}
         }
       });
     } catch (e) {
       console.error('Failed to create host peer:', e);
-      // Fallback to local broadcast channel
       this.emitStatus('waiting', {
         message: 'Đang kết nối qua kênh nội bộ BroadcastChannel...'
       });
@@ -169,51 +256,61 @@ class RealtimeGameEngine {
   joinRoom(roomCode, playerInfo = null) {
     this.disconnect();
     this.role = 'guest';
-    this.roomCode = roomCode.toUpperCase().trim();
+    this.roomCode = String(roomCode || '').toUpperCase().trim();
+    this.guestRetryCount = 0;
     if (playerInfo) this.myInfo = { ...this.myInfo, ...playerInfo };
 
     this.emitStatus('connecting', { message: `Đang kết nối vào phòng ${this.roomCode}...` });
     this.setupBroadcastChannel(this.roomCode);
+    this.setupEdgeWebSocketRelay(this.roomCode);
 
     const guestPeerId = `kids-card-pvp-${this.roomCode}-guest-${Math.random().toString(36).substring(2, 7)}`;
     const hostPeerId = `kids-card-pvp-${this.roomCode}-host`;
 
+    const attemptConnectToHost = () => {
+      if (!this.peer || this.peer.destroyed || this.status === 'connected') return;
+      try {
+        const conn = this.peer.connect(hostPeerId, { reliable: true });
+        this.setupConnection(conn);
+      } catch (e) {
+        console.warn('Guest connect attempt failed:', e);
+      }
+      this.send({
+        type: 'GUEST_HELLO',
+        playerInfo: this.myInfo
+      });
+    };
+
     try {
       this.peer = new Peer(guestPeerId, {
         debug: 1,
-        config: {
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' },
-            { urls: 'stun:stun.cloudflare.com:3478' }
-          ]
-        }
+        config: { iceServers: ICE_SERVERS }
       });
 
       this.peer.on('open', () => {
-        // Connect to host peer
-        const conn = this.peer.connect(hostPeerId, {
-          reliable: true
-        });
-        this.setupConnection(conn);
-
-        // Also ping over broadcast channel
-        this.send({
-          type: 'GUEST_HELLO',
-          playerInfo: this.myInfo
-        });
+        attemptConnectToHost();
       });
 
       this.peer.on('error', (err) => {
         console.warn('Peer error (guest):', err);
-        // Even if WebRTC fails, BroadcastChannel might work locally
+        if (err.type === 'peer-unavailable' && this.guestRetryCount < 4) {
+          this.guestRetryCount += 1;
+          this.emitStatus('connecting', {
+            message: `Đang tìm phòng ${this.roomCode} (thử lại ${this.guestRetryCount}/4)...`
+          });
+          clearTimeout(this.guestRetryTimer);
+          this.guestRetryTimer = setTimeout(attemptConnectToHost, 1600);
+          return;
+        }
         this.emitStatus('connecting', {
-          message: 'Đang thử kết nối nội bộ...'
+          message: 'Đang thử kết nối trực tiếp / nội bộ...'
         });
       });
     } catch (e) {
       console.error('Failed to create guest peer:', e);
     }
+
+    return this.roomCode;
   }
 
   // Setup connection handlers
@@ -269,12 +366,14 @@ class RealtimeGameEngine {
 
     // Handle internal handshake messages
     if (data.type === 'HOST_WELCOME' || data.type === 'GUEST_HELLO' || data.type === 'PLAYER_INFO_UPDATE') {
+      this.transportMode = transport || this.transportMode;
       if (data.playerInfo) {
         this.opponentInfo = data.playerInfo;
       }
       this.emitStatus('connected', {
         opponentInfo: this.opponentInfo,
-        message: `Đã kết nối với ${this.opponentInfo?.name || 'Đối thủ'}!`
+        transportMode: this.transportMode,
+        message: `Đã kết nối với ${this.opponentInfo?.name || 'Bạn học'}!`
       });
 
       // If Host receiving GUEST_HELLO over BroadcastChannel without WebRTC, acknowledge back
@@ -327,7 +426,16 @@ class RealtimeGameEngine {
       }
     }
 
-    // 2. Also send via BroadcastChannel for dual-tab/local instant sync
+    // 2. Send via Cloudflare Edge WebSocket Relay if open
+    if (this.wsRelay && this.wsRelay.readyState === WebSocket.OPEN) {
+      try {
+        this.wsRelay.send(JSON.stringify(enriched));
+      } catch (e) {
+        console.warn('Edge WebSocket send failed:', e);
+      }
+    }
+
+    // 3. Also send via BroadcastChannel for dual-tab/local instant sync
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage(enriched);
@@ -429,9 +537,111 @@ class RealtimeGameEngine {
     });
   }
 
+  // ── Co-Study & Cross-Device Collaboration Helpers ──
+  sendTextChat(text) {
+    this.send({
+      type: 'TEXT_CHAT',
+      text,
+      senderName: this.myInfo.name,
+      senderAvatar: this.myInfo.avatar
+    });
+  }
+
+  sendActivityNavigate(activityId, tabId = null, extra = {}) {
+    this.send({
+      type: 'ACTIVITY_NAVIGATE',
+      activityId,
+      tabId,
+      extra,
+      senderName: this.myInfo.name
+    });
+  }
+
+  sendCoStudySync(payload) {
+    this.send({
+      type: 'CO_STUDY_SYNC',
+      ...payload,
+      senderName: this.myInfo.name
+    });
+  }
+
+  sendCoStudyAudio(payload) {
+    this.send({
+      type: 'CO_STUDY_AUDIO',
+      ...payload,
+      senderName: this.myInfo.name
+    });
+  }
+
+  sendCoStudyPopQuiz(quizData) {
+    this.send({
+      type: 'CO_STUDY_POP_QUIZ',
+      quizData,
+      senderName: this.myInfo.name
+    });
+  }
+
+  sendCoStudyPopAnswer(answerResult) {
+    this.send({
+      type: 'CO_STUDY_POP_ANSWER',
+      ...answerResult,
+      senderName: this.myInfo.name
+    });
+  }
+
+  sendWhiteboardStroke(stroke) {
+    this.send({
+      type: 'WHITEBOARD_STROKE',
+      stroke
+    });
+  }
+
+  sendWhiteboardClear() {
+    this.send({
+      type: 'WHITEBOARD_CLEAR',
+      senderName: this.myInfo.name
+    });
+  }
+
+  // ── Live Speed Quiz Battle Helpers ──
+  sendQuizDeck(questions, config) {
+    this.send({
+      type: 'QUIZ_SYNC_DECK',
+      questions,
+      config,
+      hostInfo: this.myInfo
+    });
+  }
+
+  sendQuizAnswer(questionIdx, isCorrect, scoreDelta, combo, elapsedMs) {
+    this.send({
+      type: 'QUIZ_PLAYER_ANSWER',
+      questionIdx,
+      isCorrect,
+      scoreDelta,
+      combo,
+      elapsedMs,
+      senderName: this.myInfo.name
+    });
+  }
+
+  sendQuizNext(questionIdx) {
+    this.send({
+      type: 'QUIZ_NEXT_QUESTION',
+      questionIdx
+    });
+  }
+
   // Disconnect & cleanup
   disconnect() {
+    clearTimeout(this.guestRetryTimer);
+    clearInterval(this.wsPingInterval);
     this.stopHeartbeat();
+
+    if (this.wsRelay) {
+      try { this.wsRelay.close(); } catch (e) {}
+      this.wsRelay = null;
+    }
 
     if (this.connection) {
       try { this.connection.close(); } catch (e) {}
@@ -452,6 +662,7 @@ class RealtimeGameEngine {
     this.roomCode = null;
     this.opponentInfo = null;
     this.latency = 0;
+    this.transportMode = 'none';
     this.seenMessageIds.clear();
     this.emitStatus('idle');
   }

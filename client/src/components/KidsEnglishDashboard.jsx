@@ -46,6 +46,7 @@ const MemoryMatchGame = lazy(() => import('./MemoryMatchGame.jsx'));
 const ChineseDictionaryPage = lazy(() => import('./ChineseDictionaryPage.jsx'));
 const ChineseFlipCardGame = lazy(() => import('./ChineseFlipCardGame.jsx'));
 const PhoneticMasterChartsPage = lazy(() => import('./PhoneticMasterChartsPage.jsx'));
+const CoStudyMultiplayerHub = lazy(() => import('./CoStudyMultiplayerHub.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
 
@@ -2840,6 +2841,19 @@ export function KidsEnglishDashboard({
           <ChineseFlipCardGame
             addToast={addToast}
             onNavigateTab={(tab) => setActiveTab(tab)}
+          />
+        </Suspense>
+      )}
+
+      {/* ============================================================== */}
+      {/* VIEW: PHÒNG HỌC & CHƠI 2 NGƯỜI KHÁC MÁY (CO-STUDY & PVP HUB)   */}
+      {/* ============================================================== */}
+      {activeTab === 'co_study' && (
+        <Suspense fallback={TabSuspenseFallback}>
+          <CoStudyMultiplayerHub
+            addToast={addToast}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            currentActor={currentActorProps}
           />
         </Suspense>
       )}

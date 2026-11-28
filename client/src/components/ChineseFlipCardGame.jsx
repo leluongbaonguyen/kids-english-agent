@@ -69,6 +69,7 @@ import {
   playShuffleSound,
   playTickSound
 } from '../utils/gameAudio.js';
+import { realtimeGameService } from '../services/realtimeGameService.js';
 
 // ─── CONSTANTS & CONFIGURATION ───────────────────────────────────────────────
 
@@ -171,11 +172,12 @@ const CARD_BACKS = [
 ];
 
 const PLAY_RULES = [
-  { id: 'relaxed',   label: '🧘 Thư Giãn',     desc: 'Không giới hạn mạng, đếm xuôi thời gian',             maxLives: null, mult: 1.0 },
-  { id: 'challenge', label: '🔥 Thử Thách',    desc: '5 Tim • Đoán sai trừ tim, ×1.25 điểm',                maxLives: 5,    mult: 1.25 },
-  { id: 'blitz',     label: '⚡ Siêu Tốc',     desc: 'Đếm ngược theo số cặp! Hoàn thành sớm ×1.5 điểm',     maxLives: null, mult: 1.5 },
-  { id: 'vs_bot',    label: '🤖 Đấu AI Panda', desc: 'Thi lật thẻ luân phiên với Gấu Trúc Sư Phụ thông minh', maxLives: null, mult: 1.35 },
-  { id: 'daily',     label: '📅 Đề Hàng Ngày', desc: 'Cùng 1 bộ 8 cặp mỗi ngày • Thưởng +15⭐ lần đầu!',     maxLives: 5,    mult: 1.4 }
+  { id: 'relaxed',    label: '🧘 Thư Giãn',     desc: 'Không giới hạn mạng, đếm xuôi thời gian',               maxLives: null, mult: 1.0 },
+  { id: 'challenge',  label: '🔥 Thử Thách',    desc: '5 Tim • Đoán sai trừ tim, ×1.25 điểm',                  maxLives: 5,    mult: 1.25 },
+  { id: 'blitz',      label: '⚡ Siêu Tốc',     desc: 'Đếm ngược theo số cặp! Hoàn thành sớm ×1.5 điểm',       maxLives: null, mult: 1.5 },
+  { id: 'vs_bot',     label: '🤖 Đấu AI Panda', desc: 'Thi lật thẻ luân phiên với Gấu Trúc Sư Phụ thông minh',   maxLives: null, mult: 1.35 },
+  { id: 'online_pvp', label: '🌐 Đấu 2 Máy',    desc: 'Chơi đối kháng trực tiếp 2 người trên 2 máy khác nhau',   maxLives: null, mult: 1.5 },
+  { id: 'daily',      label: '📅 Đề Hàng Ngày', desc: 'Cùng 1 bộ 8 cặp mỗi ngày • Thưởng +15⭐ lần đầu!',       maxLives: 5,    mult: 1.4 }
 ];
 
 const TONE_COLOR_CLASSES = {
@@ -1067,7 +1069,13 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   const [onlyHardWords, setOnlyHardWords] = useState(false);
   const [gridSize, setGridSize] = useState(GRID_SIZES[1]); // 8 pairs default
   const [cardBack, setCardBack] = useState(CARD_BACKS[0]);
-  const [playRule, setPlayRule] = useState(PLAY_RULES[0]);
+  const [playRule, setPlayRule] = useState(() =>
+    realtimeGameService.getState().status === 'connected'
+      ? PLAY_RULES.find((r) => r.id === 'online_pvp') || PLAY_RULES[0]
+      : PLAY_RULES[0]
+  );
+  const [onlineConnState, setOnlineConnState] = useState(() => realtimeGameService.getState());
+  const [onlineJoinInput, setOnlineJoinInput] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [showAudioControls, setShowAudioControls] = useState(false);
   const [showToneLegend, setShowToneLegend] = useState(false);
@@ -1371,6 +1379,16 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
     setLastMatchedInfo(null);
     setInspectEntry(null);
 
+    if (activeRule.id === 'online_pvp' && realtimeGameService.getState().status === 'connected' && realtimeGameService.getState().role === 'host') {
+      realtimeGameService.send({
+        type: 'ZH_SYNC_DECK',
+        deck,
+        entries,
+        modeId: activeMode.id,
+        pairsCount
+      });
+    }
+
     if (peekOnStart) {
       lockRef.current = true;
       setFlippedIds(deck.map((c) => c.id));
@@ -1581,6 +1599,8 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         }
         if (playRule.id === 'vs_bot') {
           setCurrentTurn(actor === 'player' ? 'bot' : 'player');
+        } else if (playRule.id === 'online_pvp') {
+          setCurrentTurn(actor === 'player' ? 'peer' : 'player');
         }
       }, 880);
     }
@@ -1599,7 +1619,6 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
 
     lockRef.current = true;
     botTimerRef.current = setTimeout(() => {
-      // Look for a known pair in bot memory (~75% recall probability so game is fun)
       let pick1 = null;
       let pick2 = null;
       if (Math.random() < 0.75) {
@@ -1622,7 +1641,6 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       if (!pick1 || !pick2) {
         const shuffled = shuffleArray(unmatched);
         pick1 = shuffled[0];
-        // Check if bot remembers pick1's partner
         const knownPartner = Math.random() < 0.72
           ? unmatched.find((c) => c.id !== pick1.id && c.pairId === pick1.pairId && botMemoryRef.current.has(c.id))
           : null;
@@ -1644,15 +1662,32 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
     };
   }, [playRule.id, currentTurn, isWon, isGameOver, hasStarted, cards, matchedIds, resolveFlippedPair]);
 
-  // ── Handle Human Card Click ──
-  const handleCardClick = useCallback((cardId) => {
+  // ── Handle Human Card Click (and Remote Online PvP Flips) ──
+  const handleCardClick = useCallback((cardId, isRemoteFlip = false) => {
     if (lockRef.current || isWon || isGameOver) return;
     if (playRule.id === 'vs_bot' && currentTurn === 'bot') return;
+    if (playRule.id === 'online_pvp' && !isRemoteFlip) {
+      if (onlineConnState.status !== 'connected') {
+        addToast?.('⚠️ Hãy kết nối phòng 2 máy trước khi lật thẻ!', 'warning');
+        return;
+      }
+      const isMyTurn =
+        (onlineConnState.role === 'host' && currentTurn === 'player') ||
+        (onlineConnState.role === 'guest' && currentTurn === 'peer');
+      if (!isMyTurn) {
+        addToast?.('⏳ Đợi bạn ở máy kia lật xong lượt này nhé!', 'info');
+        return;
+      }
+    }
     if (matchedIds.has(cardId)) return;
     if (flippedIds.length >= 2 || flippedIds.includes(cardId)) return;
 
     if (!isRunning) setIsRunning(true);
     playCardFlip();
+
+    if (playRule.id === 'online_pvp' && !isRemoteFlip) {
+      realtimeGameService.send({ type: 'ZH_CARD_FLIP', cardId });
+    }
 
     const card = cards.find((c) => c.id === cardId);
     const newFlipped = [...flippedIds, cardId];
@@ -1668,12 +1703,68 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
 
     if (newFlipped.length === 2) {
       lockRef.current = true;
-      resolveFlippedPair(newFlipped[0], newFlipped[1], 'player');
+      const actor = isRemoteFlip
+        ? (onlineConnState.role === 'host' ? 'peer' : 'player')
+        : (onlineConnState.role === 'guest' && playRule.id === 'online_pvp' ? 'peer' : 'player');
+      resolveFlippedPair(newFlipped[0], newFlipped[1], actor);
     }
   }, [
-    isWon, isGameOver, playRule.id, currentTurn, matchedIds, flippedIds,
-    isRunning, cards, mode.frontKey, mode.backKey, speakCardChinese, resolveFlippedPair
+    isWon, isGameOver, playRule.id, currentTurn, onlineConnState.status, onlineConnState.role,
+    matchedIds, flippedIds, isRunning, cards, mode.frontKey, mode.backKey,
+    speakCardChinese, resolveFlippedPair, addToast
   ]);
+
+  // ── Online PvP Status & Message Listeners (Chinese Flip Card 2 Players) ──
+  useEffect(() => {
+    const unsubStatus = realtimeGameService.onStatusChange((st) => {
+      setOnlineConnState(st);
+      if (st.status === 'connected' && st.role === 'host' && playRule.id === 'online_pvp' && cards.length > 0) {
+        realtimeGameService.send({
+          type: 'ZH_SYNC_DECK',
+          deck: cards,
+          entries: roundEntries,
+          modeId: mode.id,
+          pairsCount: cards.length / 2
+        });
+      }
+    });
+
+    const unsubMsg = realtimeGameService.onMessage((msg) => {
+      if (!msg || !msg.type) return;
+      if (msg.type === 'ZH_SYNC_DECK' && Array.isArray(msg.deck)) {
+        const onlineRule = PLAY_RULES.find((r) => r.id === 'online_pvp');
+        if (onlineRule) setPlayRule(onlineRule);
+        if (msg.modeId) {
+          const foundMode = GAME_MODES.find((m) => m.id === msg.modeId);
+          if (foundMode) setMode(foundMode);
+        }
+        setCards(msg.deck);
+        if (Array.isArray(msg.entries)) setRoundEntries(msg.entries);
+        setMatchedIds(new Set());
+        setBotMatchedIds(new Set());
+        setMismatchIds(new Set());
+        setFlippedIds([]);
+        setMoves(0);
+        setCombo(0);
+        setMaxCombo(0);
+        setPlayerPairsCount(0);
+        setBotPairsCount(0);
+        setCurrentTurn('player');
+        setIsWon(false);
+        setIsGameOver(false);
+        setHasStarted(true);
+        lockRef.current = false;
+        addToast?.('🀄 Bàn Lật Thẻ Tiếng Trung 2 Máy đã đồng bộ!', 'success');
+      } else if (msg.type === 'ZH_CARD_FLIP' && msg.cardId) {
+        handleCardClick(msg.cardId, true);
+      }
+    });
+
+    return () => {
+      unsubStatus();
+      unsubMsg();
+    };
+  }, [playRule.id, cards, roundEntries, mode.id, handleCardClick, addToast]);
 
   // ── Hint ──
   const handleHint = useCallback(() => {
@@ -2423,6 +2514,79 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
           {combo >= 2 && (
             <div className="bg-amber-500/15 border border-amber-400/50 rounded-2xl px-4 py-1.5 text-center text-amber-200 text-xs sm:text-sm font-black animate-pulse">
               🔥 SIÊU COMBO ×{combo}! Càng nối nhanh càng nhiều điểm &amp; Sao thưởng!
+            </div>
+          )}
+
+          {playRule.id === 'online_pvp' && (
+            <div className="rounded-2xl border border-cyan-400/40 bg-slate-900/90 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+              {onlineConnState.status === 'connected' ? (
+                <>
+                  <div className="flex items-center gap-2 text-xs font-black">
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="text-emerald-300">
+                      Phòng {onlineConnState.roomCode} • Đấu với {onlineConnState.opponentInfo?.avatar || '🐼'} {onlineConnState.opponentInfo?.name || 'Bạn học'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs font-black">
+                    <span className={`px-3 py-1 rounded-full ${
+                      ((onlineConnState.role === 'host' && currentTurn === 'player') ||
+                       (onlineConnState.role === 'guest' && currentTurn === 'peer'))
+                        ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 animate-pulse'
+                        : 'bg-slate-800 text-slate-300 border border-white/10'
+                    }`}>
+                      {((onlineConnState.role === 'host' && currentTurn === 'player') ||
+                        (onlineConnState.role === 'guest' && currentTurn === 'peer'))
+                        ? '🟢 LƯỢT CỦA BẠN!'
+                        : `⏳ LƯỢT CỦA ${onlineConnState.opponentInfo?.name || 'BẠN HỌC'}...`}
+                    </span>
+                    <span className="text-cyan-300">Bạn: {onlineConnState.role === 'host' ? playerPairsCount : botPairsCount} cặp</span>
+                    <span className="text-pink-300">Đối thủ: {onlineConnState.role === 'host' ? botPairsCount : playerPairsCount} cặp</span>
+                  </div>
+                </>
+              ) : (
+                <div className="w-full flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-amber-200">
+                    {onlineConnState.status === 'waiting'
+                      ? `⏳ Mã phòng: ${onlineConnState.roomCode} — Đang chờ bạn ở máy khác nhập mã...`
+                      : '🌐 Tạo phòng hoặc nhập mã phòng để thi đấu Tiếng Trung 2 máy:'}
+                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const code = realtimeGameService.createRoom(null, {
+                          name: localStorage.getItem('kids_coop_player_name') || 'Bé Minh Anh',
+                          avatar: localStorage.getItem('kids_coop_player_avatar') || '🐼'
+                        });
+                        addToast?.(`✨ Đã tạo phòng ${code}!`, 'success');
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-cyan-500 text-slate-950 text-xs font-black cursor-pointer"
+                    >
+                      + Tạo Phòng
+                    </button>
+                    <input
+                      type="text"
+                      value={onlineJoinInput}
+                      onChange={(e) => setOnlineJoinInput(e.target.value.toUpperCase())}
+                      placeholder="Mã phòng..."
+                      className="w-28 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-xs font-mono-code text-white uppercase"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!onlineJoinInput.trim()) return;
+                        realtimeGameService.joinRoom(onlineJoinInput.trim(), {
+                          name: localStorage.getItem('kids_coop_player_name') || 'Bạn Học',
+                          avatar: localStorage.getItem('kids_coop_player_avatar') || '🦄'
+                        });
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-pink-500 text-white text-xs font-black cursor-pointer"
+                    >
+                      Vào Phòng
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

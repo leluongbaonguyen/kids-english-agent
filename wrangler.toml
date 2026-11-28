@@ -1,5 +1,15 @@
 name = "kids-english-agent"
+main = "worker/index.js"
 compatibility_date = "2026-08-14"
 
 [assets]
 directory = "./client/dist"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "CO_STUDY_ROOM"
+class_name = "CoStudyRoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CoStudyRoomDO"]

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X, Star, Flame } from 'lucide-react';
+import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X, Star, Flame, Users } from 'lucide-react';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
+import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 import {
@@ -37,6 +38,8 @@ export function Header({
   const [countdown, setCountdown] = useState(getCountdownState);
   const [progressSnap, setProgressSnap] = useState(getUnifiedProgressSnapshot);
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
+  const coStudyRoom = useCoStudyRoom();
+  const isCoStudyConnected = coStudyRoom?.isConnected;
   const isZhRoute = activeTab === 'chinese_dict' || activeTab === 'zh_flip_game';
   const activeDelaySec = ((voiceSettings.startDelayMs ?? 2000) / 1000).toFixed(1);
   const activeRateDisplay = isZhRoute && voiceSettings.syncGlobalSpeech === false
@@ -104,6 +107,29 @@ export function Header({
 
           {/* Right: Evenly Spaced, Wrap-Safe Utility Strip */}
           <div className="flex items-center justify-end gap-1 sm:gap-1.5 flex-wrap min-w-0">
+            {/* 2-Player Co-Study & Multiplayer Room Button */}
+            <button
+              type="button"
+              onClick={() => navigateSafe('co_study', 'Bé muốn mở Phòng Học & Chơi 2 Người Khác Máy')}
+              className={`inline-flex px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-black border transition items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                isCoStudyConnected
+                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
+                  : activeTab === 'co_study'
+                  ? 'bg-cyan-500/25 border-cyan-400 text-white'
+                  : 'bg-slate-900 border-cyan-500/35 text-cyan-200 hover:text-white hover:border-cyan-400'
+              }`}
+              title="Học cùng & Chơi game 2 người khác máy (P2P Real-Time)"
+            >
+              {isCoStudyConnected ? (
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              ) : (
+                <Users className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+              )}
+              <span className="hidden xs:inline">
+                {isCoStudyConnected ? coStudyRoom.roomState.roomCode : '2 Máy'}
+              </span>
+            </button>
+
             {/* Quick Mobile Phonetics Entry (md:hidden since desktop uses 9-tab rail) */}
             <button
               type="button"

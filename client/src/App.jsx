@@ -16,6 +16,7 @@ import {
 } from './services/learningProgressHub.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
+import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
 import ParentalUnlockModal from './components/ParentalUnlockModal.jsx';
 import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
 import KioskExitOverlay from './components/KioskExitOverlay.jsx';
@@ -30,7 +31,8 @@ const AdminDashboardView = lazy(() => import('./components/AdminDashboardView.js
 
 const getTabFromHash = () => {
   try {
-    const hash = window.location.hash.replace(/^#\/?/, '').trim();
+    const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+    const hash = rawHash.split('?')[0].trim();
     if (!hash || hash === 'intro' || hash === 'gioi-thieu') return 'intro';
     if (hash === 'auth' || hash === 'dang-nhap') return 'auth';
     for (const [tabKey, info] of Object.entries(ROUTE_MAP)) {
@@ -238,14 +240,30 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
     }
   }, [activeTab, currentActor, currentUser]);
 
-  // Synchronize activeTab with URL hash
+  // Synchronize activeTab with URL hash (preserving ?room= invite query if present)
   useEffect(() => {
     const currentSlug = ROUTE_MAP[activeTab]?.slug || activeTab;
-    const targetHash = `#/${currentSlug}`;
+    const existingQuery = window.location.hash.includes('?')
+      ? `?${window.location.hash.split('?')[1]}`
+      : '';
+    const targetHash = `#/${currentSlug}${existingQuery}`;
     if (window.location.hash !== targetHash) {
       window.history.replaceState(null, '', targetHash);
     }
   }, [activeTab]);
+
+  // Listen for CoStudyRoom cross-tab navigation sync
+  useEffect(() => {
+    const handler = (e) => {
+      const targetTab = e?.detail?.tabId;
+      if (targetTab) {
+        setActiveTab(targetTab);
+        scrollToTop(true);
+      }
+    };
+    window.addEventListener('kids-costudy-navigate', handler);
+    return () => window.removeEventListener('kids-costudy-navigate', handler);
+  }, []);
 
   // Automatically scroll to the top of the page whenever activeTab changes
   useEffect(() => {
@@ -527,14 +545,21 @@ export default function App() {
   return (
     <GlobalRenderBoundary>
       <ChildLockProvider onToast={addToast}>
-        <Suspense fallback={<AppShellSkeleton />}>
-          <MainAppContent
-            toasts={toasts}
-            addToast={addToast}
-            activeSystemError={activeSystemError}
-            setActiveSystemError={setActiveSystemError}
-          />
-        </Suspense>
+        <CoStudyRoomProvider
+          addToast={addToast}
+          onNavigateTab={(tabId) => {
+            window.dispatchEvent(new CustomEvent('kids-costudy-navigate', { detail: { tabId } }));
+          }}
+        >
+          <Suspense fallback={<AppShellSkeleton />}>
+            <MainAppContent
+              toasts={toasts}
+              addToast={addToast}
+              activeSystemError={activeSystemError}
+              setActiveSystemError={setActiveSystemError}
+            />
+          </Suspense>
+        </CoStudyRoomProvider>
       </ChildLockProvider>
     </GlobalRenderBoundary>
   );
