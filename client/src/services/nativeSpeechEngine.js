@@ -443,6 +443,9 @@ export function stopSpeaking() {
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       window.speechSynthesis.cancel();
     } catch (e) {}
   }
@@ -820,14 +823,27 @@ async function playSingleUtterance(cleanText, options, myToken) {
         };
         ['loadstart', 'loadedmetadata', 'canplay', 'play', 'playing'].forEach(ev => audio.addEventListener(ev, reapplyRate));
         let hasEnded = false;
+        let stallTimer = null;
+        const clearStallTimer = () => {
+          if (stallTimer) {
+            clearTimeout(stallTimer);
+            stallTimer = null;
+          }
+        };
         const finish = (success = true) => {
           if (hasEnded) return;
           hasEnded = true;
+          clearStallTimer();
           if (currentAudioElement === audio) currentAudioElement = null;
           if (myToken !== playbackToken) { resolve(false); return; }
           if (success) resolve(true);
           else playViaWebSpeech().then(resolve);
         };
+        audio.addEventListener('playing', clearStallTimer, { once: true });
+        stallTimer = setTimeout(() => {
+          try { audio.pause(); } catch (e) {}
+          finish(false);
+        }, 3500);
         audio.onended = () => finish(true);
         audio.onerror = () => finish(false);
         audio.play().then(reapplyRate).catch(() => finish(false));

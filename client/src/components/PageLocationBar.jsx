@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Home, Search } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
 

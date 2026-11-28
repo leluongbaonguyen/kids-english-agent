@@ -336,7 +336,7 @@ export default function HomeHubPage({
                 <div className="text-[11px] font-bold text-amber-300">Sao Thưởng</div>
                 <div className="text-xl font-black text-white font-mono-code">{effectiveStars.toLocaleString('en-US')}</div>
                 <div className="text-[10px] text-slate-400 font-semibold">
-                  {liveSnap.hskLessonsDone}/100 bài 3.0 • {liveSnap.hskExamsPassed} đề đạt
+                  {liveSnap.hskLessonsDone}/100 bài 3.0 • {liveSnap.hskExamsPassed} đề • {liveSnap.phoneticsQuizCount || 0} quiz âm
                 </div>
               </div>
               <div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
@@ -349,7 +349,7 @@ export default function HomeHubPage({
                 <div className="text-[11px] font-bold text-emerald-300">Chuỗi Ngày Học</div>
                 <div className="text-xl font-black text-white font-mono-code">{effectiveStreak}🔥</div>
                 <div className="text-[10px] text-slate-400 font-semibold">
-                  Game: {liveSnap.zhFlipGamesPlayed} ván TQ • {liveSnap.memoryStars}⭐ 3D
+                  Game: {liveSnap.zhFlipGamesPlayed} ván TQ • {liveSnap.memoryStars}⭐ 3D • {liveSnap.zhFlipHardWordsCount || 0} thẻ khó
                 </div>
               </div>
               <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center">

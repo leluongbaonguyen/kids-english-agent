@@ -399,7 +399,8 @@ export default function FullSystemVocabularyView({
   masteredCards = [],
   toggleMastered,
   addToast,
-  onOpenZoomModal
+  onOpenZoomModal,
+  onNavigateTab
 }) {
   const { isChildLocked, activateLock, requestUnlock, lockedTarget } = useChildLock();
 
@@ -409,7 +410,34 @@ export default function FullSystemVocabularyView({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedWordType, setSelectedWordType] = useState('all');
   const [masteryFilter, setMasteryFilter] = useState('all'); // 'all' | 'mastered' | 'unmastered'
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      const q = sessionStorage.getItem('kids_en_search_query');
+      if (q) {
+        sessionStorage.removeItem('kids_en_search_query');
+        return q;
+      }
+    } catch {}
+    return '';
+  });
+
+  useEffect(() => {
+    const onSearchJump = (e) => {
+      const q = typeof e?.detail?.query === 'string' ? e.detail.query.trim() : '';
+      if (!q) return;
+      try {
+        sessionStorage.removeItem('kids_en_search_query');
+      } catch {}
+      setSelectedLogicalTopic('all');
+      setSelectedLevel('all');
+      setSelectedCategory('all');
+      setSelectedWordType('all');
+      setMasteryFilter('all');
+      setSearchQuery(q);
+    };
+    window.addEventListener('kids-open-en-search', onSearchJump);
+    return () => window.removeEventListener('kids-open-en-search', onSearchJump);
+  }, []);
   const [viewMode, setViewMode] = useState('detailed_cards'); // 'detailed_cards' | 'data_table' | 'compact_grid'
   
   // 3D Card Flip States for Ultra-Detailed Flashcards
@@ -743,8 +771,13 @@ export default function FullSystemVocabularyView({
 
             {/* Quick Play Memory Game Button */}
             <button
+              type="button"
               onClick={() => {
-                window.location.hash = '#/game-lat-the';
+                if (onNavigateTab) {
+                  onNavigateTab('memory_game');
+                } else {
+                  window.location.hash = '#/game-lat-the';
+                }
               }}
               className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-pink-400/50 whitespace-nowrap touch-anchor-btn"
               title={`Mở Siêu Game Lật Thẻ Trí Nhớ với toàn bộ ${stats.total || vocabList.length} từ vựng`}
@@ -759,8 +792,13 @@ export default function FullSystemVocabularyView({
               onClick={() => {
                 try {
                   sessionStorage.setItem('kids_phonetics_target_tab', 'en');
+                  window.dispatchEvent(new CustomEvent('kids-open-phonetics-tab', { detail: { tab: 'en' } }));
                 } catch {}
-                window.location.hash = '#/bang-phien-am';
+                if (onNavigateTab) {
+                  onNavigateTab('phonetics');
+                } else {
+                  window.location.hash = '#/bang-phien-am';
+                }
               }}
               className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-cyan-300/40 whitespace-nowrap touch-anchor-btn"
               title="Mở Bảng 44 Âm Phiên Âm Quốc Tế Tiếng Anh IPA"

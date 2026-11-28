@@ -104,6 +104,21 @@ export function Header({
 
           {/* Right: Evenly Spaced, Wrap-Safe Utility Strip */}
           <div className="flex items-center justify-end gap-1 sm:gap-1.5 flex-wrap min-w-0">
+            {/* Quick Mobile Phonetics Entry (md:hidden since desktop uses 9-tab rail) */}
+            <button
+              type="button"
+              onClick={() => navigateSafe('phonetics', 'Bé muốn mở 2 Bảng Phiên Âm Anh – Trung')}
+              className={`md:hidden inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'phonetics'
+                  ? 'bg-cyan-500/25 border-cyan-400 text-white'
+                  : 'bg-slate-900 border-cyan-500/30 text-cyan-200 hover:text-white'
+              }`}
+              title="Mở 2 Bảng Phiên Âm Anh (44 IPA) & Trung (Pinyin)"
+            >
+              <span>🗣️</span>
+              <span className="hidden xs:inline">Phiên Âm</span>
+            </button>
+
             {/* Quick Longman Lookup */}
             {onOpenLongman && (
               <button

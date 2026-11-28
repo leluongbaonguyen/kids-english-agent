@@ -96,10 +96,15 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
     const token = localStorage.getItem('v5_auth_token');
     if (!token || !shouldProbeBackendApi()) return;
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 1800);
+
     fetch('/api/v1/me', {
-      headers: { Authorization: `Bearer ${token}` }
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal
     })
       .then(async (res) => {
+        clearTimeout(timeoutId);
         const ct = res.headers.get('content-type') || '';
         if (!ct.includes('application/json')) {
           markBackendApiUnavailable();
@@ -123,8 +128,14 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
         }
       })
       .catch(() => {
+        clearTimeout(timeoutId);
         markBackendApiUnavailable();
       });
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, []);
 
   const handleLoginSuccess = (actorId, userObj) => {
@@ -190,7 +201,8 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
   };
 
   const handleSafeSetActiveTab = (newTab) => {
-    if (isChildLocked && newTab !== activeTab) {
+    if (newTab === activeTab) return;
+    if (isChildLocked) {
       requestUnlock(() => {
         setActiveTab(newTab);
         scrollToTop(true);

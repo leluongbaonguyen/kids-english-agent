@@ -287,7 +287,16 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
     } catch {}
     return 'dictionary'; // 'dictionary' | 'curriculum_30' | 'exams'
   });
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      const q = sessionStorage.getItem('kids_zh_search_query');
+      if (q) {
+        sessionStorage.removeItem('kids_zh_search_query');
+        return q;
+      }
+    } catch {}
+    return '';
+  });
   const deferredQuery = useDeferredValue(searchQuery);
   const [searchScope, setSearchScope] = useState('all'); // 'all' | 'hanzi_radical' | 'pinyin' | 'meaning_hanviet' | 'example'
   const [selectedHsk, setSelectedHsk] = useState('all');
@@ -339,11 +348,23 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
     const onSectionSwitch = (e) => {
       if (e.detail?.section) setActiveSection(e.detail.section);
     };
+    const onSearchJump = (e) => {
+      const q = typeof e.detail?.query === 'string' ? e.detail.query.trim() : '';
+      if (!q) return;
+      try {
+        sessionStorage.removeItem('kids_zh_search_query');
+      } catch {}
+      setSearchQuery(q);
+      setActiveSection('dictionary');
+      setCurrentPage(1);
+    };
     window.addEventListener('kids-zh-char-highlight', onHighlight);
     window.addEventListener('kids-open-zh-section', onSectionSwitch);
+    window.addEventListener('kids-open-zh-search', onSearchJump);
     return () => {
       window.removeEventListener('kids-zh-char-highlight', onHighlight);
       window.removeEventListener('kids-open-zh-section', onSectionSwitch);
+      window.removeEventListener('kids-open-zh-search', onSearchJump);
     };
   }, []);
 

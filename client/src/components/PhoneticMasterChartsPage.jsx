@@ -121,7 +121,16 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
   // ── English IPA State ──
   const [enCategory, setEnCategory] = useState('all'); // 'all' | 'monophthong' | 'diphthong' | 'consonant'
   const [enVoicing, setEnVoicing] = useState('all'); // 'all' | 'unvoiced' | 'voiced'
-  const [enSearch, setEnSearch] = useState('');
+  const [enSearch, setEnSearch] = useState(() => {
+    try {
+      const q = sessionStorage.getItem('kids_phonetics_search');
+      if (q) {
+        sessionStorage.removeItem('kids_phonetics_search');
+        return q;
+      }
+    } catch {}
+    return '';
+  });
   const [selectedIpa, setSelectedIpa] = useState(ENGLISH_MONOPHTHONGS[0]);
 
   // ── Chinese Pinyin State ──
@@ -147,10 +156,42 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
     const handler = (e) => {
       const target = e?.detail?.tab;
       if (['en', 'zh', 'lab'].includes(target)) setActiveChart(target);
+      if (typeof e?.detail?.query === 'string' && e.detail.query.trim()) {
+        try { sessionStorage.removeItem('kids_phonetics_search'); } catch {}
+        setEnSearch(e.detail.query.trim());
+      }
     };
     window.addEventListener('kids-open-phonetics-tab', handler);
     return () => window.removeEventListener('kids-open-phonetics-tab', handler);
   }, []);
+
+  const openEnDictWord = useCallback((wordText) => {
+    const q = String(wordText || '').trim();
+    if (!q) return;
+    try {
+      sessionStorage.setItem('kids_en_search_query', q);
+      window.dispatchEvent(new CustomEvent('kids-open-en-search', { detail: { query: q } }));
+    } catch {}
+    if (onNavigateTab) {
+      onNavigateTab('flashcards');
+    } else {
+      window.location.hash = '#/tu-vung-toan-he-thong';
+    }
+  }, [onNavigateTab]);
+
+  const openZhDictWord = useCallback((hanziText) => {
+    const q = String(hanziText || '').trim();
+    if (!q) return;
+    try {
+      sessionStorage.setItem('kids_zh_search_query', q);
+      window.dispatchEvent(new CustomEvent('kids-open-zh-search', { detail: { query: q } }));
+    } catch {}
+    if (onNavigateTab) {
+      onNavigateTab('chinese_dict');
+    } else {
+      window.location.hash = '#/tu-dien-tieng-trung';
+    }
+  }, [onNavigateTab]);
 
   // ── Speech Helpers ──
   const playEnSample = useCallback((wordText) => {
@@ -553,20 +594,32 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                 {/* 3 Clickable Practice Words */}
                 <div className="lg:col-span-7 grid grid-cols-1 xs:grid-cols-3 gap-2">
                   {selectedIpa.examples.map((ex) => (
-                    <button
+                    <div
                       key={ex.word}
-                      type="button"
-                      onClick={() => playEnSample(ex.word)}
-                      className="p-3 rounded-2xl bg-slate-950/85 hover:bg-slate-900 border border-slate-800 hover:border-cyan-400/60 text-left transition cursor-pointer flex flex-col justify-between gap-1 group"
+                      className="p-3 rounded-2xl bg-slate-950/85 hover:bg-slate-900 border border-slate-800 hover:border-cyan-400/60 text-left transition flex flex-col justify-between gap-2 group"
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-sm sm:text-base font-black text-white group-hover:text-cyan-300">{ex.word}</span>
-                        <Volume2 size={14} className="text-cyan-400 shrink-0" />
-                      </div>
-                      <div className="text-xs font-mono-code text-cyan-300">{ex.ipa}</div>
-                      <div className="text-[11px] text-pink-300 font-bold">🗣️ {ex.vi}</div>
-                      <div className="text-[11px] text-slate-400">{ex.meaning}</div>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => playEnSample(ex.word)}
+                        className="text-left flex-1 flex flex-col justify-between gap-1 cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-1 w-full">
+                          <span className="text-sm sm:text-base font-black text-white group-hover:text-cyan-300">{ex.word}</span>
+                          <Volume2 size={14} className="text-cyan-400 shrink-0" />
+                        </div>
+                        <div className="text-xs font-mono-code text-cyan-300">{ex.ipa}</div>
+                        <div className="text-[11px] text-pink-300 font-bold">🗣️ {ex.vi}</div>
+                        <div className="text-[11px] text-slate-400">{ex.meaning}</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEnDictWord(ex.word)}
+                        className="w-full py-1 px-2 rounded-lg bg-slate-900 hover:bg-cyan-500/20 border border-slate-700/80 hover:border-cyan-400/50 text-[10px] font-bold text-cyan-300 transition flex items-center justify-center gap-1 cursor-pointer"
+                        title={`Mở thẻ 3D từ "${ex.word}"`}
+                      >
+                        <span>🔍 Tra thẻ 3D</span>
+                      </button>
+                    </div>
                   ))}
                 </div>
 
@@ -918,21 +971,33 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                     </div>
                     <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
                       {matchedDictWords.map((item) => (
-                        <button
+                        <div
                           key={item.id}
-                          type="button"
-                          onClick={() => playZhSyllableOrWord(item.hanziClean || item.hanzi)}
-                          className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-emerald-400/60 text-left transition cursor-pointer flex items-center justify-between gap-2"
+                          className="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-emerald-400/60 transition flex flex-col justify-between gap-1.5"
                         >
-                          <div className="min-w-0">
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-base font-black text-white">{item.hanziClean || item.hanzi}</span>
-                              <span className="text-[10px] font-mono-code text-cyan-300 truncate">{item.pinyin}</span>
+                          <button
+                            type="button"
+                            onClick={() => playZhSyllableOrWord(item.hanziClean || item.hanzi)}
+                            className="text-left flex items-center justify-between gap-1.5 w-full cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-base font-black text-white">{item.hanziClean || item.hanzi}</span>
+                                <span className="text-[10px] font-mono-code text-cyan-300 truncate">{item.pinyin}</span>
+                              </div>
+                              <div className="text-[10px] text-slate-400 truncate">{item.meaning}</div>
                             </div>
-                            <div className="text-[10px] text-slate-400 truncate">{item.meaning}</div>
-                          </div>
-                          <Volume2 size={13} className="text-emerald-400 shrink-0" />
-                        </button>
+                            <Volume2 size={13} className="text-emerald-400 shrink-0" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openZhDictWord(item.hanziClean || item.hanzi)}
+                            className="w-full py-0.5 px-1.5 rounded-md bg-slate-950/80 hover:bg-emerald-500/20 border border-slate-800 hover:border-emerald-400/40 text-[10px] font-bold text-emerald-300 transition cursor-pointer text-center"
+                            title={`Tra từ "${item.hanziClean || item.hanzi}" trong Từ Điển HSK`}
+                          >
+                            📖 Từ Điển
+                          </button>
+                        </div>
                       ))}
                     </div>
                   </div>

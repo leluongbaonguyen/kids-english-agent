@@ -49,6 +49,61 @@ const PhoneticMasterChartsPage = lazy(() => import('./PhoneticMasterChartsPage.j
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
 
+class TabErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Lỗi hiển thị phân hệ' };
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  componentDidCatch(error, info) {
+    console.error('[KidsEnglishDashboard TabErrorBoundary]', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="my-6 mx-auto max-w-2xl rounded-3xl border border-rose-500/40 bg-slate-900/95 p-6 text-center shadow-2xl space-y-4">
+          <div className="text-3xl">🦄💫</div>
+          <h3 className="text-lg font-black text-white">Phân hệ vừa gặp chút trục trặc tải dữ liệu</h3>
+          <p className="text-xs text-slate-300 font-mono-code break-words bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+            {this.state.message}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, message: '' })}
+              className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black transition cursor-pointer"
+            >
+              🔄 Thử Tải Lại Phân Hệ
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, message: '' });
+                this.props.onResetHome?.();
+              }}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-xs font-bold transition cursor-pointer"
+            >
+              🏠 Về Trung Tâm
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 // ============================================================
 // SCROLL BOUNCE CARD - Tự phóng to & nhún nhảy khi scroll đến
 // ============================================================
@@ -2749,6 +2804,7 @@ export function KidsEnglishDashboard({
       {/* ========================================================================= */}
       {/* VIEW 00: BILINGUAL STUDIO COMMAND CENTER HUB ('home') */}
       {/* ========================================================================= */}
+      <TabErrorBoundary resetKey={activeTab} onResetHome={() => setActiveTab('home')}>
       {activeTab === 'home' && (
         <Suspense fallback={TabSuspenseFallback}>
           <HomeHubPage
@@ -3241,6 +3297,7 @@ export function KidsEnglishDashboard({
             masteredCards={masteredCards}
             toggleMastered={toggleMastered}
             addToast={addToast}
+            onNavigateTab={setActiveTab}
           />
         </Suspense>
       )}
@@ -5448,6 +5505,7 @@ export function KidsEnglishDashboard({
           </div>
         </div>
       )}
+      </TabErrorBoundary>
 
       {/* ========================================================================= */}
       {/* MODAL 1: AI POSTER IMAGE SCANNER & LIVE CRUD EDITOR SUITE */}

@@ -271,6 +271,11 @@ export function getUnifiedProgressSnapshot() {
   const prepDone = safeReadJson(PROGRESS_KEYS.PREP_CHALLENGES, []);
   const memoryCampaign = safeReadJson(PROGRESS_KEYS.MEMORY_CAMPAIGN, {});
   const zhFlipStats = safeReadJson(PROGRESS_KEYS.ZH_FLIP_STATS, {});
+  const zhHardWords = safeReadJson('zh_flip_hard_words_v1', []);
+  const rewardLogs = safeReadJson(PROGRESS_KEYS.REWARD_LOG, []);
+  const phoneticsQuizCount = Array.isArray(rewardLogs)
+    ? rewardLogs.filter((r) => r && r.source === 'phonetic_quiz').length
+    : 0;
 
   const lessonValues = hskLessons && typeof hskLessons === 'object' ? Object.values(hskLessons) : [];
   const hskLessonsDone = lessonValues.filter((x) => x && x.completed).length;
@@ -303,7 +308,9 @@ export function getUnifiedProgressSnapshot() {
     zhFlipGamesPlayed: Number(zhFlipStats?.totalGamesPlayed) || 0,
     zhFlipBestScore: Number(zhFlipStats?.bestScore) || 0,
     zhFlipBestStreak: Number(zhFlipStats?.bestCombo) || 0,
-    zhFlipPairsMatched: Number(zhFlipStats?.totalPairsMatched) || 0
+    zhFlipPairsMatched: Number(zhFlipStats?.totalPairsMatched) || 0,
+    zhFlipHardWordsCount: Array.isArray(zhHardWords) ? zhHardWords.length : 0,
+    phoneticsQuizCount
   };
 }
 

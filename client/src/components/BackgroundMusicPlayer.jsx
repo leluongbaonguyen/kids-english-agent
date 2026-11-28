@@ -130,6 +130,28 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
   const [isPlaying, setIsPlaying] = useState(false); // Music disabled by default on startup
   const [volume, setVolume] = useState(0.35);
   const [isMuted, setIsMuted] = useState(false);
+  const [isSpeechDucking, setIsSpeechDucking] = useState(false);
+  const effectiveVolume = isMuted ? 0 : isSpeechDucking ? Math.max(0.03, volume * 0.18) : volume;
+  const effectiveVolumeRef = useRef(effectiveVolume);
+  effectiveVolumeRef.current = effectiveVolume;
+  const duckRestoreTimerRef = useRef(null);
+
+  useEffect(() => {
+    const onSpeechState = (e) => {
+      const speaking = Boolean(e?.detail?.isSpeaking);
+      clearTimeout(duckRestoreTimerRef.current);
+      if (speaking) {
+        setIsSpeechDucking(true);
+      } else {
+        duckRestoreTimerRef.current = setTimeout(() => setIsSpeechDucking(false), 260);
+      }
+    };
+    window.addEventListener('kids-speaking-state-changed', onSpeechState);
+    return () => {
+      clearTimeout(duckRestoreTimerRef.current);
+      window.removeEventListener('kids-speaking-state-changed', onSpeechState);
+    };
+  }, []);
   const [showWidget, setShowWidget] = useState(() => {
     try {
       return typeof window !== 'undefined' && window.innerWidth >= 640;
@@ -224,7 +246,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
 
         osc.frequency.setValueAtTime(freq, ctx.currentTime);
 
-        const currentVol = isMuted ? 0 : volume * 0.12;
+        const currentVol = (effectiveVolumeRef.current ?? (isMuted ? 0 : volume)) * 0.12;
         gainNode.gain.setValueAtTime(0.001, ctx.currentTime);
         gainNode.gain.linearRampToValueAtTime(currentVol, ctx.currentTime + 0.15);
         gainNode.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.95);
@@ -276,14 +298,21 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
       } else {
         audioElemRef.current.src = currentTrack.url;
       }
-      audioElemRef.current.volume = isMuted ? 0 : volume;
+      audioElemRef.current.volume = effectiveVolumeRef.current ?? (isMuted ? 0 : volume);
       audioElemRef.current.play().catch((err) => {
         if (err.name !== 'AbortError') {
           console.warn('Custom URL audio playback error:', err);
         }
       });
     }
-  }, [isPlaying, currentTrackIndex, volume, isMuted]);
+  }, [isPlaying, currentTrackIndex]);
+
+  // Smoothly update HTML5 Audio volume on slider or TTS auto-ducking without restarting playback
+  useEffect(() => {
+    if (audioElemRef.current) {
+      audioElemRef.current.volume = effectiveVolume;
+    }
+  }, [effectiveVolume]);
 
   const handleTogglePlay = () => {
     setIsPlaying((prev) => !prev);
