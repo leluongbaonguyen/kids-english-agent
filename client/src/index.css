@@ -1154,4 +1154,11 @@ svg.lucide.animate-spin,
   -webkit-backdrop-filter: none !important;
 }
 
+/* CHILD LOCK FOCUS MODE: Pure Lesson Content Only — Hide All Menus & Non-Study Distractions */
+[data-child-locked="true"] .child-lock-hide,
+[data-child-locked="true"] header,
+[data-child-locked="true"] nav[aria-label="Điều hướng chính"] {
+  display: none !important;
+}
+
 

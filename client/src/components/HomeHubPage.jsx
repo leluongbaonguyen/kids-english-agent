@@ -646,7 +646,7 @@ export default function HomeHubPage({
           <button
             type="button"
             onClick={() => onNavigateTab?.('intro')}
-            className="text-xs font-bold text-pink-300 hover:text-pink-200 cursor-pointer"
+            className="child-lock-hide text-xs font-bold text-pink-300 hover:text-pink-200 cursor-pointer"
           >
             Xem Trang Giới Thiệu Hệ Thống →
           </button>

@@ -210,20 +210,24 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
             >
               {slowSpeech ? '🐢 Đọc Chậm: BẬT' : '🔊 Tốc Độ Chuẩn'}
             </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.('phonetics')}
-              className="px-3 py-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-black cursor-pointer"
-            >
-              🗣️ Bảng 44 Âm IPA →
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.('chinese_theory')}
-              className="px-3 py-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-black cursor-pointer"
-            >
-              🇨🇳 Lý Thuyết Trung HSK 1–9 →
-            </button>
+            {onNavigateTab && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab?.('phonetics')}
+                  className="child-lock-hide px-3 py-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-black cursor-pointer"
+                >
+                  🗣️ Bảng 44 Âm IPA →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab?.('chinese_theory')}
+                  className="child-lock-hide px-3 py-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-black cursor-pointer"
+                >
+                  🇨🇳 Lý Thuyết Trung HSK 1–9 →
+                </button>
+              </>
+            )}
           </div>
         </div>
 

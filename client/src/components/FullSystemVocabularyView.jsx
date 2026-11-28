@@ -759,10 +759,10 @@ export default function FullSystemVocabularyView({
 
           {/* Quick Action Buttons (Symmetric 2x2 / 4x1 Grid) */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 w-full lg:w-auto shrink-0">
-            {/* Download Excel Button */}
+            {/* Download Excel Button (Hidden in Child Lock) */}
             <button
               onClick={handleDownloadExcel}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-emerald-400/50 whitespace-nowrap touch-anchor-btn"
+              className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-emerald-400/50 whitespace-nowrap touch-anchor-btn"
               title="Tải về file Excel chứa toàn bộ từ vựng"
             >
               <Download className="h-4 w-4 shrink-0" />
@@ -770,42 +770,36 @@ export default function FullSystemVocabularyView({
             </button>
 
             {/* Quick Play Memory Game Button */}
-            <button
-              type="button"
-              onClick={() => {
-                if (onNavigateTab) {
-                  onNavigateTab('memory_game');
-                } else {
-                  window.location.hash = '#/game-lat-the';
-                }
-              }}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-pink-400/50 whitespace-nowrap touch-anchor-btn"
-              title={`Mở Siêu Game Lật Thẻ Trí Nhớ với toàn bộ ${stats.total || vocabList.length} từ vựng`}
-            >
-              <span className="text-sm shrink-0">🃏</span>
-              <span>GAME LẬT THẺ</span>
-            </button>
+            {onNavigateTab && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('memory_game')}
+                className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-pink-400/50 whitespace-nowrap touch-anchor-btn"
+                title={`Mở Siêu Game Lật Thẻ Trí Nhớ với toàn bộ ${stats.total || vocabList.length} từ vựng`}
+              >
+                <span className="text-sm shrink-0">🃏</span>
+                <span>GAME LẬT THẺ</span>
+              </button>
+            )}
 
             {/* Quick Open 44 IPA Chart */}
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  sessionStorage.setItem('kids_phonetics_target_tab', 'en');
-                  window.dispatchEvent(new CustomEvent('kids-open-phonetics-tab', { detail: { tab: 'en' } }));
-                } catch {}
-                if (onNavigateTab) {
+            {onNavigateTab && (
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    sessionStorage.setItem('kids_phonetics_target_tab', 'en');
+                    window.dispatchEvent(new CustomEvent('kids-open-phonetics-tab', { detail: { tab: 'en' } }));
+                  } catch {}
                   onNavigateTab('phonetics');
-                } else {
-                  window.location.hash = '#/bang-phien-am';
-                }
-              }}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-cyan-300/40 whitespace-nowrap touch-anchor-btn"
-              title="Mở Bảng 44 Âm Phiên Âm Quốc Tế Tiếng Anh IPA"
-            >
-              <span className="shrink-0">🗣️</span>
-              <span>BẢNG 44 ÂM IPA</span>
-            </button>
+                }}
+                className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-cyan-300/40 whitespace-nowrap touch-anchor-btn"
+                title="Mở Bảng 44 Âm Phiên Âm Quốc Tế Tiếng Anh IPA"
+              >
+                <span className="shrink-0">🗣️</span>
+                <span>BẢNG 44 ÂM IPA</span>
+              </button>
+            )}
 
             {/* Autoplay Slideshow Button */}
             <button

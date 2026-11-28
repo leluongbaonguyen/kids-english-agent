@@ -420,7 +420,7 @@ export default function ChineseWritingStudio({
                   window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { prompt, autoSend: true } }));
                 }
               }}
-              className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-fuchsia-600/35 to-cyan-600/35 hover:from-fuchsia-500/50 hover:to-cyan-500/50 border border-fuchsia-400/45 text-white text-xs font-black cursor-pointer transition flex items-center gap-1.5"
+              className="child-lock-hide px-3.5 py-2 rounded-2xl bg-gradient-to-r from-fuchsia-600/35 to-cyan-600/35 hover:from-fuchsia-500/50 hover:to-cyan-500/50 border border-fuchsia-400/45 text-white text-xs font-black cursor-pointer transition flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
               AI Chiết Tự "{activeChar}"

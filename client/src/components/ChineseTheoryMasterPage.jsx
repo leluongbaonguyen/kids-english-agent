@@ -246,13 +246,15 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             >
               {slowSpeech ? '🐢 Đọc Chậm: BẬT' : '🔊 Tốc Độ Chuẩn'}
             </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.('english_theory')}
-              className="px-3 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer"
-            >
-              🇬🇧 Lý Thuyết Anh A0–C2 →
-            </button>
+            {onNavigateTab && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('english_theory')}
+                className="child-lock-hide px-3 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer"
+              >
+                🇬🇧 Lý Thuyết Anh A0–C2 →
+              </button>
+            )}
           </div>
         </div>
 

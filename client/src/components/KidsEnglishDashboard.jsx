@@ -27,6 +27,7 @@ import {
   emitProgressUpdated
 } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
+import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
 const HomeHubPage = lazyWithRetry(() => import('./HomeHubPage.jsx'));
 
@@ -458,6 +459,7 @@ export function KidsEnglishDashboard({
   onSwitchActorProps
 }) {
   const [selectedLevel, setSelectedLevel] = useState('all'); // 'all' | 'L1' | 'L2' | 'L3' | 'L4'
+  const { isChildLocked } = useChildLock();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [internalActiveTab, setInternalActiveTab] = useState('home');
@@ -2817,12 +2819,14 @@ export function KidsEnglishDashboard({
         </div>
       )}
 
-      {/* Clean Contextual Location Breadcrumb & Quick Actions */}
-      <PageLocationBar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        onOpenLongman={() => handleOpenLongmanModal('apple')}
-      />
+      {/* Clean Contextual Location Breadcrumb & Quick Actions (Hidden in Child Lock Focus Mode) */}
+      {!isChildLocked && (
+        <PageLocationBar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          onOpenLongman={() => handleOpenLongmanModal('apple')}
+        />
+      )}
 
       {/* ========================================================================= */}
       {/* VIEW 00: BILINGUAL STUDIO COMMAND CENTER HUB ('home') */}
@@ -2837,8 +2841,8 @@ export function KidsEnglishDashboard({
             streakCount={dailyStreakDays}
             currentActor={currentActorProps}
             onNavigateTab={(tab) => setActiveTab(tab)}
-            onOpenLongman={() => handleOpenLongmanModal('apple')}
-            onOpenUserProfile={() => setIsUserProfileOpen(true)}
+            onOpenLongman={isChildLocked ? undefined : () => handleOpenLongmanModal('apple')}
+            onOpenUserProfile={isChildLocked ? undefined : () => setIsUserProfileOpen(true)}
           />
         </Suspense>
       )}
@@ -2849,7 +2853,7 @@ export function KidsEnglishDashboard({
       {activeTab === 'chinese_dict' && (
         <Suspense fallback={TabSuspenseFallback}>
           <ChineseDictionaryPage
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
             addToast={addToast}
           />
         </Suspense>
@@ -2862,7 +2866,7 @@ export function KidsEnglishDashboard({
         <Suspense fallback={TabSuspenseFallback}>
           <ChineseFlipCardGame
             addToast={addToast}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
           />
         </Suspense>
       )}
@@ -2874,7 +2878,7 @@ export function KidsEnglishDashboard({
         <Suspense fallback={TabSuspenseFallback}>
           <EnglishTheoryMasterPage
             addToast={addToast}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
           />
         </Suspense>
       )}
@@ -2886,7 +2890,7 @@ export function KidsEnglishDashboard({
         <Suspense fallback={TabSuspenseFallback}>
           <ChineseTheoryMasterPage
             addToast={addToast}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
           />
         </Suspense>
       )}
@@ -2907,7 +2911,7 @@ export function KidsEnglishDashboard({
         <Suspense fallback={TabSuspenseFallback}>
           <CoStudyMultiplayerHub
             addToast={addToast}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
             currentActor={currentActorProps}
           />
         </Suspense>
@@ -2920,7 +2924,7 @@ export function KidsEnglishDashboard({
         <Suspense fallback={TabSuspenseFallback}>
           <PhoneticMasterChartsPage
             addToast={addToast}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
           />
         </Suspense>
       )}
@@ -2931,7 +2935,7 @@ export function KidsEnglishDashboard({
       {activeTab === 'detailed_path' && (
         <Suspense fallback={TabSuspenseFallback}>
           <Detailed6LevelPathPage
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
             addToast={addToast}
             currentActor={currentActor}
           />
@@ -2961,10 +2965,10 @@ export function KidsEnglishDashboard({
                 </p>
               </div>
 
-              <div className={`grid grid-cols-1 xs:grid-cols-2 ${currentActor === 'bao_nguyen' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2 w-full lg:w-auto shrink-0`}>
+              <div className={`grid grid-cols-1 xs:grid-cols-2 ${currentActor === 'bao_nguyen' && !isChildLocked ? 'sm:grid-cols-3' : isChildLocked ? 'sm:grid-cols-1' : 'sm:grid-cols-2'} gap-2 w-full lg:w-auto shrink-0`}>
                 <button
                   onClick={handleReloadMasterVocabDatabase}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer border border-amber-300 active:scale-95 whitespace-nowrap touch-anchor-btn"
+                  className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer border border-amber-300 active:scale-95 whitespace-nowrap touch-anchor-btn"
                   title="Nạp lại chuẩn từ vựng hệ thống V6.1"
                 >
                   <RefreshCw className="h-4 w-4 text-slate-950 animate-spin-slow shrink-0" />
@@ -2982,7 +2986,7 @@ export function KidsEnglishDashboard({
                 {currentActor === 'bao_nguyen' && (
                   <button
                     onClick={() => setShowScanModal(true)}
-                    className="xs:col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 text-white text-xs font-black shadow-xl hover:scale-105 transition border border-cyan-300/40 active:scale-95 whitespace-nowrap touch-anchor-btn"
+                    className="child-lock-hide xs:col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 text-white text-xs font-black shadow-xl hover:scale-105 transition border border-cyan-300/40 active:scale-95 whitespace-nowrap touch-anchor-btn"
                   >
                     <Camera className="h-4 w-4 text-yellow-300 animate-pulse shrink-0" />
                     <span>📷 AI Quét &amp; Chuyển Tranh ⚡</span>
@@ -3366,7 +3370,7 @@ export function KidsEnglishDashboard({
             masteredCards={masteredCards}
             toggleMastered={toggleMastered}
             addToast={addToast}
-            onNavigateTab={setActiveTab}
+            onNavigateTab={isChildLocked ? undefined : setActiveTab}
           />
         </Suspense>
       )}
@@ -3381,7 +3385,7 @@ export function KidsEnglishDashboard({
         <Suspense fallback={TabSuspenseFallback}>
           <MemoryMatchGame
             addToast={addToast}
-            onNavigateTab={setActiveTab}
+            onNavigateTab={isChildLocked ? undefined : setActiveTab}
           />
         </Suspense>
       )}
@@ -3389,7 +3393,7 @@ export function KidsEnglishDashboard({
       {(activeTab === 'quiz' || activeTab === 'games') && (
         <div className="w-full flex flex-col items-center">
           {/* Game Center Sub-Navigation Tabs */}
-          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-4 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 max-w-2xl w-full mx-auto shadow-xl">
+          <div className="child-lock-hide flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-4 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 max-w-2xl w-full mx-auto shadow-xl">
             <button
               onClick={() => setGameSubTab('memory')}
               className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${

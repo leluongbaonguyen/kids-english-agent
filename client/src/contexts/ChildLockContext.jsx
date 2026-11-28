@@ -168,6 +168,9 @@ export function ChildLockProvider({ children, onToast }) {
   }, [isLocked]);
 
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-child-locked', isLocked ? 'true' : 'false');
+    }
     if (!isLocked) return;
     const updateElapsed = () => {
       const diff = Math.floor((Date.now() - lockedTime) / 60000);

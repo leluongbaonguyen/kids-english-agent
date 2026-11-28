@@ -99,7 +99,7 @@ const getTabFromHash = () => {
 };
 
 function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, setActiveSystemError }) {
-  const { isChildLocked, requestUnlock } = useChildLock();
+  const { isChildLocked, requestUnlock, lockedTarget } = useChildLock();
 
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     try {
@@ -452,8 +452,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     />
   );
 
-  // 1. FIRST RENDER: LANDING INTRO HERO PAGE
-  if (activeTab === 'intro') {
+  // 1. FIRST RENDER: LANDING INTRO HERO PAGE (never trap locked children on Marketing Intro)
+  if (activeTab === 'intro' && (!isChildLocked || !isAuthenticated)) {
     return (
       <div className="relative w-full min-h-screen bg-[#070a12]">
         {renderSessionGuardModal()}
@@ -499,12 +499,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           isAuthenticated={isAuthenticated}
           currentActor={currentActor}
         />
-        <BackgroundMusicPlayer
-          currentActor={currentActor}
-          addToast={addToast}
-          onBgConfigChange={setBgConfig}
-          currentBgConfig={bgConfig}
-        />
+        {!isChildLocked && (
+          <BackgroundMusicPlayer
+            currentActor={currentActor}
+            addToast={addToast}
+            onBgConfigChange={setBgConfig}
+            currentBgConfig={bgConfig}
+          />
+        )}
       </div>
     );
   }
@@ -527,9 +529,12 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }
 
   const isAdmin = currentActor === 'bao_nguyen' || (currentUser && currentUser.role === 'admin');
+  const effectiveActiveTab = isChildLocked && (activeTab === 'intro' || activeTab === 'auth')
+    ? (lockedTarget?.tab && lockedTarget.tab !== 'intro' ? lockedTarget.tab : 'home')
+    : activeTab;
 
-  // 3. ADMIN SYSTEM WORKSPACE
-  if (isAdmin && !studentPreviewMode) {
+  // 3. ADMIN SYSTEM WORKSPACE (When Child Lock activates, force pure student study focus only)
+  if (isAdmin && !studentPreviewMode && !isChildLocked) {
     return (
       <div className="relative w-full min-h-screen bg-[#070a12] text-slate-100 font-sans overflow-x-hidden">
         {renderSessionGuardModal()}
@@ -551,15 +556,19 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }
 
   return (
-    <div className="min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-hidden flex flex-col items-center justify-start pb-36 sm:pb-28 xl:pb-8">
+    <div
+      className={`min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-hidden flex flex-col items-center justify-start ${
+        isChildLocked ? 'pt-14 sm:pt-12 pb-8' : 'pb-36 sm:pb-28 xl:pb-8'
+      }`}
+    >
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
-      {renderSessionGuardModal()}
+      {!isChildLocked && renderSessionGuardModal()}
       <ParentalUnlockModal />
       <ChildLockFloatingBadge />
       <KioskExitOverlay />
 
-      {/* Admin Student Preview Mode Alert Banner */}
-      {isAdmin && studentPreviewMode && (
+      {/* Admin Student Preview Mode Alert Banner (Hidden in Child Lock Focus Mode) */}
+      {!isChildLocked && isAdmin && studentPreviewMode && (
         <div className="sticky top-0 z-[99999] w-full bg-amber-500 text-slate-950 text-xs font-black py-1.5 px-4 flex items-center justify-between shadow-lg">
           <span>👁️ Đang ở Chế Độ Xem Trước Giao Diện Học Sinh (Admin Student Preview Mode)</span>
           <button
@@ -572,52 +581,56 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       )}
 
       {/* 3D Canvas Background */}
-      <Dynamic3DBackground activeTab={activeTab} customBgConfig={bgConfig} />
+      <Dynamic3DBackground activeTab={effectiveActiveTab} customBgConfig={bgConfig} />
 
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
-      {/* Real-time Ultra Smart Error Alert Banner */}
-      <SmartErrorAlertBanner
-        activeError={activeSystemError}
-        onClose={() => setActiveSystemError(null)}
-        onSelfDiagnose={(err) => {
-          setAdminCrudOpen(true);
-          setActiveSystemError(null);
-          addToast('🔧 Đã kích hoạt Self-Diagnosis & Tự động mở Smart Error Studio!', 'success');
-        }}
-      />
+      {/* Real-time Ultra Smart Error Alert Banner (Hidden in Child Lock Focus Mode) */}
+      {!isChildLocked && (
+        <SmartErrorAlertBanner
+          activeError={activeSystemError}
+          onClose={() => setActiveSystemError(null)}
+          onSelfDiagnose={(err) => {
+            setAdminCrudOpen(true);
+            setActiveSystemError(null);
+            addToast('🔧 Đã kích hoạt Self-Diagnosis & Tự động mở Smart Error Studio!', 'success');
+          }}
+        />
+      )}
 
       {/* Auto-Responsive Main Application Container */}
       <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 md:px-6 flex flex-col items-center">
-        {/* Sticky Minimal Navigation Header */}
-        <div className="sticky top-0 z-30 w-full pt-2 pb-1 bg-[#060913]/95 backdrop-blur-md border-b border-white/[0.06] shadow-md flex justify-center">
-          <Header
-            currentActor={currentActor}
-            onSwitchActor={handleSafeSwitchActor}
-            onLogout={handleSafeLogout}
-            sessionLockEnabled={sessionLockEnabled}
-            onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
-            onOpenVault={() => setVaultModalOpen(true)}
-            onOpenEcoSleep={() => setEcoModalOpen(true)}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={handleToggleFullscreen}
-            activeTab={activeTab}
-            setActiveTab={handleSafeSetActiveTab}
-            onOpenLongman={() => setLongmanTrigger((prev) => prev + 1)}
-            onOpenUserProfile={() => setUserProfileTrigger((prev) => prev + 1)}
-            onOpenCMS={() => setCmsTrigger((prev) => prev + 1)}
-            onOpenHomework={() => setHomeworkTrigger((prev) => prev + 1)}
-            addToast={addToast}
-          />
-        </div>
+        {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
+        {!isChildLocked && (
+          <div className="sticky top-0 z-30 w-full pt-2 pb-1 bg-[#060913]/95 backdrop-blur-md border-b border-white/[0.06] shadow-md flex justify-center">
+            <Header
+              currentActor={currentActor}
+              onSwitchActor={handleSafeSwitchActor}
+              onLogout={handleSafeLogout}
+              sessionLockEnabled={sessionLockEnabled}
+              onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
+              onOpenVault={() => setVaultModalOpen(true)}
+              onOpenEcoSleep={() => setEcoModalOpen(true)}
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={handleToggleFullscreen}
+              activeTab={effectiveActiveTab}
+              setActiveTab={handleSafeSetActiveTab}
+              onOpenLongman={() => setLongmanTrigger((prev) => prev + 1)}
+              onOpenUserProfile={() => setUserProfileTrigger((prev) => prev + 1)}
+              onOpenCMS={() => setCmsTrigger((prev) => prev + 1)}
+              onOpenHomework={() => setHomeworkTrigger((prev) => prev + 1)}
+              addToast={addToast}
+            />
+          </div>
+        )}
 
         {/* Main Learning Dashboard Workspace */}
-        <main className="w-full max-w-7xl mx-auto flex flex-col items-center pt-2 sm:pt-4 pb-24 sm:pb-12">
+        <main className="w-full max-w-7xl mx-auto flex flex-col items-center pt-2 sm:pt-4 pb-8">
           <KidsEnglishDashboard
             plan={null}
             addToast={addToast}
-            activeTab={activeTab}
+            activeTab={effectiveActiveTab}
             setActiveTab={handleSafeSetActiveTab}
             longmanTrigger={longmanTrigger}
             userProfileTrigger={userProfileTrigger}
@@ -629,53 +642,53 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         </main>
       </div>
 
-      {/* iOS Native Mobile Bottom Navigation Bar */}
-      <MobileBottomBar
-        activeTab={activeTab}
-        setActiveTab={handleSafeSetActiveTab}
-      />
+      {/* Non-Study Chrome, Floating Docks & Modals — 100% Hidden During Child Lock Focus Mode */}
+      {!isChildLocked && (
+        <>
+          <MobileBottomBar
+            activeTab={effectiveActiveTab}
+            setActiveTab={handleSafeSetActiveTab}
+          />
 
-      {/* Background Music Player */}
-      <BackgroundMusicPlayer
-        currentActor={currentActor}
-        addToast={addToast}
-        onBgConfigChange={setBgConfig}
-        currentBgConfig={bgConfig}
-      />
+          <BackgroundMusicPlayer
+            currentActor={currentActor}
+            addToast={addToast}
+            onBgConfigChange={setBgConfig}
+            currentBgConfig={bgConfig}
+          />
 
-      {/* Admin Super CRUD Studio Modal */}
-      <AdminSuperCrudStudioModal
-        isOpen={adminCrudOpen}
-        onClose={() => setAdminCrudOpen(false)}
-        addToast={addToast}
-      />
+          <AdminSuperCrudStudioModal
+            isOpen={adminCrudOpen}
+            onClose={() => setAdminCrudOpen(false)}
+            addToast={addToast}
+          />
 
-      {/* Lazy-loaded Zero-Loss Vault & Smart Auto-Sleep Modals (Zero boot memory) */}
-      <Suspense fallback={null}>
-        {vaultModalOpen && (
-          <UserVaultStatusModal
-            isOpen={vaultModalOpen}
-            onClose={() => setVaultModalOpen(false)}
+          <Suspense fallback={null}>
+            {vaultModalOpen && (
+              <UserVaultStatusModal
+                isOpen={vaultModalOpen}
+                onClose={() => setVaultModalOpen(false)}
+                onNavigateTab={handleSafeSetActiveTab}
+                addToast={addToast}
+              />
+            )}
+            {ecoModalOpen && (
+              <EcoSleepControlModal
+                isOpen={ecoModalOpen}
+                onClose={() => setEcoModalOpen(false)}
+                addToast={addToast}
+              />
+            )}
+          </Suspense>
+
+          <GlobalAiCopilotWidget
+            activeTab={effectiveActiveTab}
+            currentUser={currentUser}
             onNavigateTab={handleSafeSetActiveTab}
             addToast={addToast}
           />
-        )}
-        {ecoModalOpen && (
-          <EcoSleepControlModal
-            isOpen={ecoModalOpen}
-            onClose={() => setEcoModalOpen(false)}
-            addToast={addToast}
-          />
-        )}
-      </Suspense>
-
-      {/* System-Wide Floating AI Bilingual Copilot */}
-      <GlobalAiCopilotWidget
-        activeTab={activeTab}
-        currentUser={currentUser}
-        onNavigateTab={handleSafeSetActiveTab}
-        addToast={addToast}
-      />
+        </>
+      )}
     </div>
   );
 }
