@@ -46,10 +46,10 @@ export default function GlobalAiCopilotWidget({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="no-print fixed bottom-20 md:bottom-5 left-3 sm:left-5 z-[9990] group flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 text-white font-black text-xs sm:text-sm shadow-[0_8px_28px_rgba(168,85,247,0.45)] border border-white/30 hover:scale-105 active:scale-95 transition cursor-pointer"
+          className="no-print fixed bottom-[74px] right-2.5 sm:bottom-20 sm:right-4 md:bottom-4 md:right-4 z-40 group flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-full bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 text-white font-black text-xs sm:text-sm shadow-[0_8px_28px_rgba(168,85,247,0.45)] border border-white/30 hover:scale-105 active:scale-95 transition cursor-pointer"
           title="Mở Siêu Gia Sư AI Song Ngữ (Đang ngủ tiết kiệm RAM — Bấm để đánh thức)"
         >
-          <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
+          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-200 shrink-0" />
           <span>Siêu Gia Sư AI</span>
           <span className="hidden sm:inline px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-black">
             V8.0
@@ -60,7 +60,7 @@ export default function GlobalAiCopilotWidget({
       {isOpen && (
         <Suspense
           fallback={
-            <div className="no-print fixed bottom-20 left-4 z-[99995] px-4 py-3 rounded-2xl bg-slate-950/95 border border-fuchsia-400/50 text-xs text-white font-black flex items-center gap-2 shadow-2xl">
+            <div className="no-print fixed bottom-24 right-4 z-[99995] px-4 py-3 rounded-2xl bg-slate-950/95 border border-fuchsia-400/50 text-xs text-white font-black flex items-center gap-2 shadow-2xl">
               <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
               Đang đánh thức Siêu Gia Sư AI...
             </div>

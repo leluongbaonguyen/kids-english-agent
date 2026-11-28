@@ -183,7 +183,7 @@ export default function GlobalAiCopilotDrawer({
   };
 
   const drawerUi = (
-    <div className="no-print fixed inset-0 sm:inset-auto sm:bottom-4 sm:left-4 z-[99995] w-full sm:w-[460px] md:w-[510px] h-[100dvh] sm:h-[640px] sm:max-h-[88vh] flex flex-col sm:rounded-3xl border border-fuchsia-400/40 bg-[#070b16]/98 backdrop-blur-xl shadow-[0_20px_70px_rgba(0,0,0,0.85)] overflow-hidden animate-fadeIn">
+    <div className="no-print fixed inset-0 sm:inset-auto sm:bottom-4 sm:right-4 z-[99995] w-full sm:w-[460px] md:w-[510px] h-[100dvh] sm:h-[640px] sm:max-h-[88vh] flex flex-col sm:rounded-3xl border border-fuchsia-400/40 bg-[#070b16]/98 backdrop-blur-xl shadow-[0_20px_70px_rgba(0,0,0,0.85)] overflow-hidden animate-fadeIn">
       <div className="px-4 py-3 bg-gradient-to-r from-fuchsia-950/90 via-indigo-950/90 to-slate-900 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-fuchsia-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shrink-0">

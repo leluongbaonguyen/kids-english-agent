@@ -451,7 +451,7 @@ export function Header({
       {countdown.remainingMs > 0 &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed bottom-24 md:bottom-5 right-3 sm:right-4 z-[99990] max-w-[calc(100vw-24px)] w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
+          <div className="fixed bottom-[132px] md:bottom-20 right-3 sm:right-4 z-[99990] max-w-[calc(100vw-24px)] w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Timer className="h-4 w-4 text-amber-300 shrink-0" />
