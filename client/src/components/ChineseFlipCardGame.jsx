@@ -2467,13 +2467,27 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
               </span>
             </div>
             {onNavigateTab && (
-              <button
-                type="button"
-                onClick={() => onNavigateTab('chinese_dict')}
-                className="text-xs text-cyan-300 hover:text-cyan-200 transition cursor-pointer flex items-center gap-1 font-black"
-              >
-                📖 Mở Từ Điển Tiếng Trung <ArrowRight size={12} />
-              </button>
+              <div className="flex items-center gap-3 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('kids_phonetics_target_tab', 'zh');
+                    } catch {}
+                    onNavigateTab('phonetics');
+                  }}
+                  className="text-xs text-amber-300 hover:text-amber-200 transition cursor-pointer flex items-center gap-1 font-black"
+                >
+                  🗣️ Bảng Pinyin 21×36
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('chinese_dict')}
+                  className="text-xs text-cyan-300 hover:text-cyan-200 transition cursor-pointer flex items-center gap-1 font-black"
+                >
+                  📖 Mở Từ Điển Tiếng Trung <ArrowRight size={12} />
+                </button>
+              </div>
             )}
           </div>
         </>

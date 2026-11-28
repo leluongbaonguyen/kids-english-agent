@@ -203,6 +203,34 @@ export default function HomeHubPage({
       subtitle: 'Anh–Anh–Việt & IPA tức thì',
       accent: 'text-cyan-300 border-cyan-500/25 hover:border-cyan-400/60 bg-cyan-950/15',
       action: onOpenLongman
+    },
+    {
+      id: 'phonetics_en',
+      icon: '🇬🇧',
+      title: 'Bảng 44 Âm IPA Anh',
+      subtitle: 'Nguyên âm, phụ âm & khẩu hình',
+      accent: 'text-sky-300 border-sky-500/25 hover:border-sky-400/60 bg-sky-950/15',
+      action: () => {
+        try {
+          sessionStorage.setItem('kids_phonetics_target_tab', 'en');
+          window.dispatchEvent(new CustomEvent('kids-open-phonetics-tab', { detail: { tab: 'en' } }));
+        } catch {}
+        onNavigateTab?.('phonetics');
+      }
+    },
+    {
+      id: 'phonetics_zh',
+      icon: '🇨🇳',
+      title: 'Bảng Pinyin Trung 21×36',
+      subtitle: 'Thanh mẫu, vận mẫu & biến điệu',
+      accent: 'text-rose-300 border-rose-500/25 hover:border-rose-400/60 bg-rose-950/15',
+      action: () => {
+        try {
+          sessionStorage.setItem('kids_phonetics_target_tab', 'zh');
+          window.dispatchEvent(new CustomEvent('kids-open-phonetics-tab', { detail: { tab: 'zh' } }));
+        } catch {}
+        onNavigateTab?.('phonetics');
+      }
     }
   ];
 
@@ -594,7 +622,7 @@ export default function HomeHubPage({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {quickTools.map((tool) => (
             <button
               key={tool.id}

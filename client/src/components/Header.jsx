@@ -265,10 +265,10 @@ export function Header({
           </div>
         </div>
 
-        {/* Tier 2: Evenly Divided, Centered 8-Tab Navigation Bar (4x2 Tablet, 8x1 Laptop/Desktop) */}
+        {/* Tier 2: Evenly Divided, Centered 9-Tab Navigation Bar (3x3 Tablet, 9x1 Laptop/Desktop) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:grid grid-cols-4 lg:grid-cols-8 gap-1.5 mt-2 pt-2 border-t border-white/[0.06] w-full"
+          className="hidden md:grid grid-cols-3 lg:grid-cols-9 gap-1.5 mt-2 pt-2 border-t border-white/[0.06] w-full"
         >
           {PRIMARY_NAV_ITEMS.map((item) => {
             const isActive =

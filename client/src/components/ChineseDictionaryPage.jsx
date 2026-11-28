@@ -698,7 +698,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         {showToneGuide && (
           <div className="mt-5 pt-4 border-t border-white/10 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setToneGuideTab('tones')}
@@ -722,6 +722,20 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                 >
                   <span>🗣️ 6 Quy Tắc Đọc Pinyin → Tiếng Việt</span>
                 </button>
+                {onNavigateTab && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        sessionStorage.setItem('kids_phonetics_target_tab', 'zh');
+                      } catch {}
+                      onNavigateTab('phonetics');
+                    }}
+                    className="px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 bg-gradient-to-r from-rose-600/85 to-amber-500/85 hover:from-rose-500 hover:to-amber-400 text-white shadow"
+                  >
+                    <span>🧮 Mở Ma Trận Pinyin 24×37 →</span>
+                  </button>
+                )}
               </div>
 
               <span className="text-[11px] text-slate-300">

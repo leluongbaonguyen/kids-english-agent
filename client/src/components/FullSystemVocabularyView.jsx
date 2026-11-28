@@ -729,16 +729,16 @@ export default function FullSystemVocabularyView({
             </p>
           </div>
 
-          {/* Quick Action Buttons (Balanced on Mobile) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full lg:w-auto shrink-0">
+          {/* Quick Action Buttons (Symmetric 2x2 / 4x1 Grid) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 w-full lg:w-auto shrink-0">
             {/* Download Excel Button */}
             <button
               onClick={handleDownloadExcel}
-              className="flex items-center justify-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-emerald-400/50"
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-emerald-400/50 whitespace-nowrap touch-anchor-btn"
               title="Tải về file Excel chứa toàn bộ từ vựng"
             >
-              <Download className="h-4 w-4" />
-              <span>XUẤT EXCEL (.XLSX)</span>
+              <Download className="h-4 w-4 shrink-0" />
+              <span>XUẤT EXCEL</span>
             </button>
 
             {/* Quick Play Memory Game Button */}
@@ -746,11 +746,27 @@ export default function FullSystemVocabularyView({
               onClick={() => {
                 window.location.hash = '#/game-lat-the';
               }}
-              className="flex items-center justify-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-pink-400/50"
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-pink-400/50 whitespace-nowrap touch-anchor-btn"
               title={`Mở Siêu Game Lật Thẻ Trí Nhớ với toàn bộ ${stats.total || vocabList.length} từ vựng`}
             >
-              <span className="text-sm">🃏</span>
+              <span className="text-sm shrink-0">🃏</span>
               <span>GAME LẬT THẺ</span>
+            </button>
+
+            {/* Quick Open 44 IPA Chart */}
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  sessionStorage.setItem('kids_phonetics_target_tab', 'en');
+                } catch {}
+                window.location.hash = '#/bang-phien-am';
+              }}
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-cyan-300/40 whitespace-nowrap touch-anchor-btn"
+              title="Mở Bảng 44 Âm Phiên Âm Quốc Tế Tiếng Anh IPA"
+            >
+              <span className="shrink-0">🗣️</span>
+              <span>BẢNG 44 ÂM IPA</span>
             </button>
 
             {/* Autoplay Slideshow Button */}
@@ -770,7 +786,7 @@ export default function FullSystemVocabularyView({
                   );
                 }
               }}
-              className={`flex items-center justify-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl sm:rounded-2xl font-black text-xs transition cursor-pointer shadow-lg active:scale-95 border ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl font-black text-xs transition cursor-pointer shadow-lg active:scale-95 border whitespace-nowrap touch-anchor-btn ${
                 isAutoPlay
                   ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 text-slate-950 border-yellow-200 animate-pulse'
                   : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white hover:border-pink-500'
@@ -778,12 +794,12 @@ export default function FullSystemVocabularyView({
             >
               {isAutoPlay ? (
                 <>
-                  <Pause className="h-4 w-4 fill-slate-950" />
+                  <Pause className="h-4 w-4 fill-slate-950 shrink-0" />
                   <span>DỪNG ({autoPlayTimer}s)</span>
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4 fill-white" />
+                  <Play className="h-4 w-4 fill-white shrink-0" />
                   <span>TỰ ĐỘNG ĐỌC</span>
                 </>
               )}

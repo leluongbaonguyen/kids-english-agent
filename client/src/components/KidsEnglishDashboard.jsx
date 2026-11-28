@@ -45,6 +45,7 @@ const FullSystemVocabularyView = lazy(() => import('./FullSystemVocabularyView.j
 const MemoryMatchGame = lazy(() => import('./MemoryMatchGame.jsx'));
 const ChineseDictionaryPage = lazy(() => import('./ChineseDictionaryPage.jsx'));
 const ChineseFlipCardGame = lazy(() => import('./ChineseFlipCardGame.jsx'));
+const PhoneticMasterChartsPage = lazy(() => import('./PhoneticMasterChartsPage.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
 
@@ -2781,6 +2782,18 @@ export function KidsEnglishDashboard({
       {activeTab === 'zh_flip_game' && (
         <Suspense fallback={TabSuspenseFallback}>
           <ChineseFlipCardGame
+            addToast={addToast}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+          />
+        </Suspense>
+      )}
+
+      {/* ============================================================== */}
+      {/* VIEW: 2 BẢNG PHIÊN ÂM ANH (44 IPA) & TRUNG (PINYIN 21×36)      */}
+      {/* ============================================================== */}
+      {activeTab === 'phonetics' && (
+        <Suspense fallback={TabSuspenseFallback}>
+          <PhoneticMasterChartsPage
             addToast={addToast}
             onNavigateTab={(tab) => setActiveTab(tab)}
           />
