@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X, Star, Flame, Users } from 'lucide-react';
+import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X, Star, Flame, Users, Database } from 'lucide-react';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
@@ -28,6 +28,7 @@ export function Header({
   onLogout,
   sessionLockEnabled = true,
   onOpenSessionGuard,
+  onOpenVault,
   onOpenLongman,
   onOpenUserProfile,
   addToast
@@ -145,6 +146,21 @@ export function Header({
             >
               <span>🏮</span>
               <span className="hidden xl:inline">Lý Thuyết TQ</span>
+            </button>
+
+            {/* Quick 214 Radicals & Hanzi Writing Studio Link */}
+            <button
+              type="button"
+              onClick={() => navigateSafe('chinese_writing', 'Bé muốn mở Studio Luyện Viết Chữ Hán & 214 Bộ Thủ')}
+              className={`inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'chinese_writing'
+                  ? 'bg-amber-500/25 border-amber-400 text-white'
+                  : 'bg-slate-900 border-amber-500/30 text-amber-200 hover:text-white hover:border-amber-400'
+              }`}
+              title="Luyện Viết Chữ Hán Từng Nét & Đủ 214 Bộ Thủ Khang Hy"
+            >
+              <span>✍️</span>
+              <span className="hidden xl:inline">Viết Hán 214</span>
             </button>
 
             {/* Quick Mobile Theory Entry (md:hidden since desktop uses 10-tab rail) */}
@@ -316,6 +332,19 @@ export function Header({
               >
                 <UserCheck className="h-3.5 w-3.5 text-pink-400 shrink-0" />
                 <span className="hidden lg:inline">Học Sinh</span>
+              </button>
+            )}
+
+            {/* Zero-Loss IndexedDB Vault Status & Recovery Drawer */}
+            {onOpenVault && (
+              <button
+                type="button"
+                onClick={onOpenVault}
+                className="px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border bg-slate-900 border-emerald-500/35 text-emerald-300 hover:text-white hover:border-emerald-400 whitespace-nowrap shrink-0"
+                title="Kho Lưu Trữ Thao Tác Vĩnh Viễn IndexedDB Vault (Chống mất dữ liệu khi thoát/reload)"
+              >
+                <Database className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden xl:inline">Vault</span>
               </button>
             )}
 

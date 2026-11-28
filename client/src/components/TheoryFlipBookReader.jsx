@@ -4,6 +4,7 @@ import {
   Volume2, Sparkles, Search, List, ArrowRight, RotateCcw
 } from 'lucide-react';
 import { playCardFlip, playClickSound } from '../utils/gameAudio.js';
+import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';
 
 const TIER_SECTION_LABELS = {
   basic: { title: 'Phần I • Nền Tảng Cơ Bản', icon: '🌱', cls: 'text-emerald-300 border-emerald-400/35 bg-emerald-500/10' },
@@ -51,13 +52,28 @@ export default function TheoryFlipBookReader({
     }
   });
 
-  // Start at Cover/TOC (0) or resume? Starting at 0 (Book Cover + Smart TOC) makes it look immediately like opening a real book!
-  const [currentPageIndex, setCurrentPageIndex] = useState(0); // 0 = Cover & TOC, 1..N = Topic Spreads
+  const savedBookUi = useMemo(
+    () => loadUiSlice(`flipbook_${storageKeyPrefix}`, {}),
+    [storageKeyPrefix]
+  );
+
+  // Restore exact reading page across reloads so users never lose where they stopped
+  const [currentPageIndex, setCurrentPageIndex] = useState(() => {
+    const idx = Number(savedBookUi.currentPageIndex);
+    return Number.isFinite(idx) && idx >= 0 && idx <= totalTopicPages ? idx : 0;
+  }); // 0 = Cover & TOC, 1..N = Topic Spreads
   const [flipDirection, setFlipDirection] = useState('next'); // 'next' | 'prev'
   const [flipAnimKey, setFlipAnimKey] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => savedBookUi.searchQuery || '');
   const [soundOnFlip, setSoundOnFlip] = useState(true);
   const touchStartXRef = useRef(null);
+
+  useEffect(() => {
+    saveUiSlice(`flipbook_${storageKeyPrefix}`, {
+      currentPageIndex,
+      searchQuery
+    });
+  }, [storageKeyPrefix, currentPageIndex, searchQuery]);
 
   const goToPage = useCallback((targetIdx, explicitDir = null) => {
     const clamped = Math.max(0, Math.min(totalTopicPages, targetIdx));
@@ -66,10 +82,18 @@ export default function TheoryFlipBookReader({
     setFlipDirection(dir);
     setFlipAnimKey((k) => k + 1);
     setCurrentPageIndex(clamped);
+    const pageMeta = clamped > 0 ? pages[clamped - 1] : null;
+    recordUserAction(
+      'book_flip',
+      pageMeta
+        ? `Đọc sách ${lang.toUpperCase()} trang ${clamped}: ${pageMeta.topic.title}`
+        : `Mở Bìa & Mục Lục Sách ${lang.toUpperCase()}`,
+      { lang, page: clamped }
+    );
     if (soundOnFlip) {
       try { playCardFlip(); } catch {}
     }
-  }, [currentPageIndex, totalTopicPages, soundOnFlip]);
+  }, [currentPageIndex, totalTopicPages, soundOnFlip, pages, lang]);
 
   const toggleBookmark = useCallback((pageNum) => {
     playClickSound();

@@ -13,3 +13,6 @@ class_name = "CoStudyRoomDO"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["CoStudyRoomDO"]
+
+[ai]
+binding = "AI"

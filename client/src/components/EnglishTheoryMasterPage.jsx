@@ -13,6 +13,7 @@ import {
 import { speakWord } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
+import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
 
 const STORAGE_KEY_MASTERED_TOPICS = 'kids_en_theory_mastered_v1';
@@ -26,12 +27,15 @@ const TIER_FILTERS = [
 ];
 
 export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
-  const [subTab, setSubTab] = useState('encyclopedia'); // 'encyclopedia' | 'irregular' | 'phrasal' | 'quiz'
-  const [readMode, setReadMode] = useState('book'); // 'book' | 'list'
-  const [tierFilter, setTierFilter] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDomainId, setSelectedDomainId] = useState(ENGLISH_THEORY_DOMAINS[0].id);
-  const [slowSpeech, setSlowSpeech] = useState(false);
+  const initialUi = useMemo(() => loadUiSlice('en_theory_master', {}), []);
+  const [subTab, setSubTab] = useState(() => initialUi.subTab || 'encyclopedia'); // 'encyclopedia' | 'irregular' | 'phrasal' | 'quiz'
+  const [readMode, setReadMode] = useState(() => initialUi.readMode || 'book'); // 'book' | 'list'
+  const [tierFilter, setTierFilter] = useState(() => initialUi.tierFilter || 'all');
+  const [searchQuery, setSearchQuery] = useState(() => initialUi.searchQuery || '');
+  const [selectedDomainId, setSelectedDomainId] = useState(
+    () => initialUi.selectedDomainId || ENGLISH_THEORY_DOMAINS[0].id
+  );
+  const [slowSpeech, setSlowSpeech] = useState(() => initialUi.slowSpeech ?? false);
 
   const [masteredTopics, setMasteredTopics] = useState(() => {
     try {
@@ -43,14 +47,30 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
   });
 
   // Irregular Verbs & Phrasal Verbs Filters
-  const [irregGroup, setIrregGroup] = useState('all');
-  const [irregSearch, setIrregSearch] = useState('');
-  const [pvSearch, setPvSearch] = useState('');
+  const [irregGroup, setIrregGroup] = useState(() => initialUi.irregGroup || 'all');
+  const [irregSearch, setIrregSearch] = useState(() => initialUi.irregSearch || '');
+  const [pvSearch, setPvSearch] = useState(() => initialUi.pvSearch || '');
 
   // Quiz Lab State
-  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizIdx, setQuizIdx] = useState(() => Number(initialUi.quizIdx) || 0);
   const [quizAnswer, setQuizAnswer] = useState(null);
-  const [quizStats, setQuizStats] = useState({ correct: 0, total: 0 });
+  const [quizStats, setQuizStats] = useState(() => initialUi.quizStats || { correct: 0, total: 0 });
+
+  React.useEffect(() => {
+    saveUiSlice('en_theory_master', {
+      subTab,
+      readMode,
+      tierFilter,
+      searchQuery,
+      selectedDomainId,
+      slowSpeech,
+      irregGroup,
+      irregSearch,
+      pvSearch,
+      quizIdx,
+      quizStats
+    });
+  }, [subTab, readMode, tierFilter, searchQuery, selectedDomainId, slowSpeech, irregGroup, irregSearch, pvSearch, quizIdx, quizStats]);
 
   const toggleMasteredTopic = useCallback((topicId, topicTitle) => {
     setMasteredTopics((prev) => {

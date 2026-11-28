@@ -49,6 +49,7 @@ const PhoneticMasterChartsPage = lazy(() => import('./PhoneticMasterChartsPage.j
 const CoStudyMultiplayerHub = lazy(() => import('./CoStudyMultiplayerHub.jsx'));
 const EnglishTheoryMasterPage = lazy(() => import('./EnglishTheoryMasterPage.jsx'));
 const ChineseTheoryMasterPage = lazy(() => import('./ChineseTheoryMasterPage.jsx'));
+const ChineseWritingStudio = lazy(() => import('./ChineseWritingStudio.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
 
@@ -2868,6 +2869,15 @@ export function KidsEnglishDashboard({
             addToast={addToast}
             onNavigateTab={(tab) => setActiveTab(tab)}
           />
+        </Suspense>
+      )}
+
+      {/* ============================================================== */}
+      {/* VIEW: STUDIO LUYỆN VIẾT CHỮ HÁN & ĐỦ 214 BỘ THỦ KHANG HY        */}
+      {/* ============================================================== */}
+      {activeTab === 'chinese_writing' && (
+        <Suspense fallback={TabSuspenseFallback}>
+          <ChineseWritingStudio addToast={addToast} />
         </Suspense>
       )}
 

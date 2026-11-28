@@ -21,7 +21,16 @@ import ParentalUnlockModal from './components/ParentalUnlockModal.jsx';
 import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
 import KioskExitOverlay from './components/KioskExitOverlay.jsx';
 import SessionGuardModal from './components/SessionGuardModal.jsx';
+import UserVaultStatusModal from './components/UserVaultStatusModal.jsx';
+import GlobalAiCopilotWidget from './components/GlobalAiCopilotWidget.jsx';
 import { AppShellSkeleton } from './components/LoadingSkeleton.jsx';
+import {
+  hydrateVaultOnBoot,
+  installVaultLifecycleHooks,
+  getSavedScrollPosition,
+  recordUserAction,
+  snapshotAllLocalStorageToVault
+} from './services/userStateVault.js';
 
 const KidsEnglishDashboard = lazy(() =>
   import('./components/KidsEnglishDashboard.jsx').then((m) => ({ default: m.KidsEnglishDashboard }))
@@ -124,7 +133,37 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [sessionLockEnabled, setSessionLockEnabled] = useState(() => isSessionGuardActive());
   const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
+  const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const allowIntroPeekRef = useRef(false);
+  const activeTabRef = useRef(activeTab);
+  const didBootScrollRestoreRef = useRef(false);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  // Boot Zero-Loss Vault (IndexedDB -> localStorage auto-recovery + continuous lifecycle flush)
+  useEffect(() => {
+    let cleanup = () => {};
+    hydrateVaultOnBoot().then(({ restoredCount }) => {
+      if (restoredCount > 0) {
+        addToast(`🛡️ Đã khôi phục ${restoredCount} mục trạng thái học tập từ IndexedDB Vault!`, 'success');
+        if (isLocalAuthActive() && !isAuthenticated) {
+          setIsAuthenticated(true);
+          try {
+            const actor = localStorage.getItem('kids_active_actor') || 'minh_anh';
+            setCurrentActor(actor);
+            const u = localStorage.getItem('v5_user_info');
+            if (u) setCurrentUser(JSON.parse(u));
+            const last = localStorage.getItem(STORAGE_KEY_LAST_TAB);
+            if (last && last !== 'intro' && last !== 'auth') setActiveTab(last);
+          } catch {}
+        }
+      }
+      cleanup = installVaultLifecycleHooks(() => activeTabRef.current);
+    });
+    return () => cleanup();
+  }, []);
 
   const handleToggleSessionLock = (nextVal) => {
     setSessionLockEnabled(nextVal);
@@ -308,6 +347,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       try {
         localStorage.setItem(STORAGE_KEY_LAST_TAB, activeTab);
       } catch {}
+      const routeTitle = ROUTE_MAP[activeTab]?.title || activeTab;
+      recordUserAction('navigate', `Mở trang: ${routeTitle}`, { tab: activeTab });
+      snapshotAllLocalStorageToVault();
     }
     const currentSlug = ROUTE_MAP[activeTab]?.slug || activeTab;
     const existingQuery = window.location.hash.includes('?')
@@ -332,9 +374,18 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return () => window.removeEventListener('kids-costudy-navigate', handler);
   }, []);
 
-  // Automatically scroll to the top of the page whenever activeTab changes
+  // Restore exact scroll offset on page reload, scroll top on subsequent navigation
   useEffect(() => {
+    if (!didBootScrollRestoreRef.current) {
+      didBootScrollRestoreRef.current = true;
+      const savedY = getSavedScrollPosition(activeTab);
+      if (savedY > 60) {
+        const t = setTimeout(() => window.scrollTo({ top: savedY, behavior: 'auto' }), 380);
+        return () => clearTimeout(t);
+      }
+    }
     scrollToTop(true);
+    return undefined;
   }, [activeTab]);
 
   // Handle URL hash changes with child lock + anti-intro-bounce protection
@@ -534,6 +585,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             onLogout={handleSafeLogout}
             sessionLockEnabled={sessionLockEnabled}
             onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
+            onOpenVault={() => setVaultModalOpen(true)}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
             activeTab={activeTab}
@@ -581,6 +633,22 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       <AdminSuperCrudStudioModal
         isOpen={adminCrudOpen}
         onClose={() => setAdminCrudOpen(false)}
+        addToast={addToast}
+      />
+
+      {/* Zero-Loss IndexedDB Vault Status & Recovery Modal */}
+      <UserVaultStatusModal
+        isOpen={vaultModalOpen}
+        onClose={() => setVaultModalOpen(false)}
+        onNavigateTab={handleSafeSetActiveTab}
+        addToast={addToast}
+      />
+
+      {/* System-Wide Floating AI Bilingual Copilot */}
+      <GlobalAiCopilotWidget
+        activeTab={activeTab}
+        currentUser={currentUser}
+        onNavigateTab={handleSafeSetActiveTab}
         addToast={addToast}
       />
     </div>

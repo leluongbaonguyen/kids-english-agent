@@ -91,7 +91,7 @@ export default {
       return stub.fetch(request);
     }
 
-    // 2. Relay health probe
+    // 2. Relay & AI Edge Health Probes
     if (url.pathname === '/api/room-health') {
       return Response.json({
         ok: true,
@@ -100,7 +100,91 @@ export default {
       });
     }
 
-    // 3. Static SPA assets (./client/dist)
+    if (url.pathname === '/api/ai/health') {
+      return Response.json({
+        ok: true,
+        workersAiConfigured: Boolean(env.AI && typeof env.AI.run === 'function'),
+        primaryModel: '@cf/qwen/qwen2.5-7b-instruct-awq',
+        fallbackModel: '@cf/meta/llama-3.1-8b-instruct',
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    // 3. Cloudflare Workers AI Bilingual Tutor Endpoint
+    if (url.pathname === '/api/ai/chat') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'POST, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type'
+          }
+        });
+      }
+
+      if (request.method !== 'POST') {
+        return Response.json({ ok: false, error: 'Method Not Allowed' }, { status: 405 });
+      }
+
+      if (!env.AI || typeof env.AI.run !== 'function') {
+        return Response.json(
+          { ok: false, error: 'Workers AI binding is unavailable in this environment' },
+          { status: 503 }
+        );
+      }
+
+      try {
+        const body = await request.json();
+        const messages = Array.isArray(body?.messages) ? body.messages.slice(-12) : [];
+        if (messages.length === 0) {
+          return Response.json({ ok: false, error: 'Missing chat messages' }, { status: 400 });
+        }
+
+        const runInference = async (modelId) => {
+          return env.AI.run(modelId, {
+            messages,
+            max_tokens: Number(body?.maxTokens) || 900,
+            temperature: typeof body?.temperature === 'number' ? body.temperature : 0.45
+          });
+        };
+
+        let modelUsed = '@cf/qwen/qwen2.5-7b-instruct-awq';
+        let aiResult;
+        try {
+          aiResult = await runInference(modelUsed);
+        } catch {
+          modelUsed = '@cf/meta/llama-3.1-8b-instruct';
+          aiResult = await runInference(modelUsed);
+        }
+
+        const reply =
+          aiResult?.response ||
+          aiResult?.choices?.[0]?.message?.content ||
+          (typeof aiResult === 'string' ? aiResult : '');
+
+        return Response.json(
+          {
+            ok: true,
+            provider: 'cloudflare-workers-ai',
+            model: modelUsed,
+            reply: String(reply || '').trim()
+          },
+          {
+            headers: {
+              'Access-Control-Allow-Origin': '*'
+            }
+          }
+        );
+      } catch (err) {
+        return Response.json(
+          { ok: false, error: err?.message || 'Workers AI inference failed' },
+          { status: 500 }
+        );
+      }
+    }
+
+    // 4. Static SPA assets (./client/dist)
     return env.ASSETS.fetch(request);
   }
 };

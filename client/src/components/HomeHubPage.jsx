@@ -243,8 +243,15 @@ export default function HomeHubPage({
       id: 'chinese_theory',
       icon: '🏮',
       title: 'Lý Thuyết Tiếng Trung HSK 1–9',
-      subtitle: 'Ngữ pháp, lượng từ, bộ thủ & thành ngữ',
+      subtitle: 'Ngữ pháp, lượng từ, 214 bộ thủ & thành ngữ',
       accent: 'text-rose-300 border-rose-500/25 hover:border-rose-400/60 bg-rose-950/15'
+    },
+    {
+      id: 'chinese_writing',
+      icon: '✍️',
+      title: 'Tập Viết Chữ Hán & 214 Bộ Thủ',
+      subtitle: 'Mô phỏng nét viết từng nét & chấm bút thuận',
+      accent: 'text-emerald-300 border-emerald-500/25 hover:border-emerald-400/60 bg-emerald-950/15'
     }
   ];
 

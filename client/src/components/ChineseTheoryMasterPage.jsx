@@ -5,15 +5,17 @@ import {
 import {
   CHINESE_THEORY_DOMAINS,
   CHINESE_MEASURE_WORDS,
-  CHINESE_CORE_RADICALS,
   CHINESE_CHENGYU_LIST,
   CHINESE_THEORY_QUIZ_BANK,
   CHINESE_THEORY_STATS
 } from '../data/chineseTheoryEncyclopedia.js';
+import { ALL_214_KANGXI_RADICALS, KANGXI_STROKE_GROUPS } from '../data/kangxi214Radicals.js';
 import { speakChineseWord, speakChineseDetailed } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
+import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
+import ChineseWritingStudio from './ChineseWritingStudio.jsx';
 
 const STORAGE_KEY_ZH_MASTERED = 'kids_zh_theory_mastered_v1';
 
@@ -26,12 +28,16 @@ const TIER_FILTERS = [
 ];
 
 export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
-  const [subTab, setSubTab] = useState('encyclopedia'); // 'encyclopedia' | 'measure' | 'radicals' | 'chengyu' | 'quiz'
-  const [readMode, setReadMode] = useState('book'); // 'book' | 'list'
-  const [tierFilter, setTierFilter] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDomainId, setSelectedDomainId] = useState(CHINESE_THEORY_DOMAINS[0].id);
-  const [slowSpeech, setSlowSpeech] = useState(false);
+  const initialUi = useMemo(() => loadUiSlice('zh_theory_master', {}), []);
+  const [subTab, setSubTab] = useState(() => initialUi.subTab || 'encyclopedia'); // 'encyclopedia' | 'measure' | 'radicals' | 'writing' | 'chengyu' | 'quiz'
+  const [readMode, setReadMode] = useState(() => initialUi.readMode || 'book'); // 'book' | 'list'
+  const [tierFilter, setTierFilter] = useState(() => initialUi.tierFilter || 'all');
+  const [searchQuery, setSearchQuery] = useState(() => initialUi.searchQuery || '');
+  const [selectedDomainId, setSelectedDomainId] = useState(
+    () => initialUi.selectedDomainId || CHINESE_THEORY_DOMAINS[0].id
+  );
+  const [slowSpeech, setSlowSpeech] = useState(() => initialUi.slowSpeech ?? false);
+  const [targetWriteChar, setTargetWriteChar] = useState(() => initialUi.targetWriteChar || '好');
 
   const [masteredTopics, setMasteredTopics] = useState(() => {
     try {
@@ -42,14 +48,47 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
     }
   });
 
-  const [mwSearch, setMwSearch] = useState('');
-  const [radSearch, setRadSearch] = useState('');
-  const [cySearch, setCySearch] = useState('');
+  const [mwSearch, setMwSearch] = useState(() => initialUi.mwSearch || '');
+  const [radSearch, setRadSearch] = useState(() => initialUi.radSearch || '');
+  const [radStrokeFilter, setRadStrokeFilter] = useState(() => initialUi.radStrokeFilter || 'all');
+  const [cySearch, setCySearch] = useState(() => initialUi.cySearch || '');
 
   // Quiz state
-  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizIdx, setQuizIdx] = useState(() => Number(initialUi.quizIdx) || 0);
   const [quizAnswer, setQuizAnswer] = useState(null);
-  const [quizStats, setQuizStats] = useState({ correct: 0, total: 0 });
+  const [quizStats, setQuizStats] = useState(() => initialUi.quizStats || { correct: 0, total: 0 });
+
+  React.useEffect(() => {
+    saveUiSlice('zh_theory_master', {
+      subTab,
+      readMode,
+      tierFilter,
+      searchQuery,
+      selectedDomainId,
+      slowSpeech,
+      targetWriteChar,
+      mwSearch,
+      radSearch,
+      radStrokeFilter,
+      cySearch,
+      quizIdx,
+      quizStats
+    });
+  }, [
+    subTab,
+    readMode,
+    tierFilter,
+    searchQuery,
+    selectedDomainId,
+    slowSpeech,
+    targetWriteChar,
+    mwSearch,
+    radSearch,
+    radStrokeFilter,
+    cySearch,
+    quizIdx,
+    quizStats
+  ]);
 
   const toggleMasteredTopic = useCallback((topicId, topicTitle) => {
     setMasteredTopics((prev) => {
@@ -124,15 +163,20 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
 
   const filteredRadicals = useMemo(() => {
     const q = radSearch.trim().toLowerCase();
-    if (!q) return CHINESE_CORE_RADICALS;
-    return CHINESE_CORE_RADICALS.filter(
-      (r) =>
+    return ALL_214_KANGXI_RADICALS.filter((r) => {
+      if (radStrokeFilter !== 'all' && r.strokes !== Number(radStrokeFilter)) return false;
+      if (!q) return true;
+      return (
+        String(r.id) === q ||
         r.rad.toLowerCase().includes(q) ||
-        r.name.toLowerCase().includes(q) ||
+        (r.variants && r.variants.toLowerCase().includes(q)) ||
+        r.hv.toLowerCase().includes(q) ||
+        r.pinyin.toLowerCase().includes(q) ||
         r.meaning.toLowerCase().includes(q) ||
-        r.chars.toLowerCase().includes(q)
-    );
-  }, [radSearch]);
+        r.ex.toLowerCase().includes(q)
+      );
+    });
+  }, [radSearch, radStrokeFilter]);
 
   const filteredChengyu = useMemo(() => {
     const q = cySearch.trim().toLowerCase();
@@ -179,7 +223,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
               Kho Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → HSK 6 &amp; Bậc 7–9) 🀄
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-3xl mx-auto lg:mx-0">
-              Hệ thống hóa {CHINESE_THEORY_STATS.totalDomains} chuyên đề lõi ({CHINESE_THEORY_STATS.totalTopics} chủ điểm HSK 1–9, Biến điệu, 7 Bổ ngữ, Câu 把/被, Hư từ 书面语), {CHINESE_THEORY_STATS.totalMeasureWords} Lượng từ vàng, {CHINESE_THEORY_STATS.totalRadicals} Bộ thủ cốt lõi &amp; {CHINESE_THEORY_STATS.totalChengyu} Thành ngữ Tứ tự.
+              Hệ thống hóa {CHINESE_THEORY_STATS.totalDomains} chuyên đề lõi ({CHINESE_THEORY_STATS.totalTopics} chủ điểm HSK 1–9, Biến điệu, 7 Bổ ngữ, Câu 把/被, Hư từ 书面语), {CHINESE_THEORY_STATS.totalMeasureWords} Lượng từ vàng, trọn bộ <strong className="text-amber-300">214 Bộ Thủ Khang Hy</strong>, Phòng Luyện Viết Nét Chữ Hán &amp; {CHINESE_THEORY_STATS.totalChengyu} Thành ngữ Tứ tự.
             </p>
           </div>
 
@@ -209,11 +253,12 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
         </div>
 
         {/* Sub-navigation Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-3 border-t border-white/10">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-3 border-t border-white/10">
           {[
             { id: 'encyclopedia', label: `10 Chuyên Đề (${CHINESE_THEORY_STATS.totalTopics})`, icon: '📖' },
+            { id: 'radicals', label: 'Đủ 214 Bộ Thủ', icon: '🀄' },
+            { id: 'writing', label: 'Viết Từng Nét', icon: '✍️' },
             { id: 'measure', label: `Lượng Từ (${CHINESE_THEORY_STATS.totalMeasureWords})`, icon: '📏' },
-            { id: 'radicals', label: `Bộ Thủ (${CHINESE_THEORY_STATS.totalRadicals})`, icon: '✍️' },
             { id: 'chengyu', label: `Thành Ngữ (${CHINESE_THEORY_STATS.totalChengyu})`, icon: '🏮' },
             { id: 'quiz', label: `Kiểm Tra (${CHINESE_THEORY_STATS.totalQuizzes})`, icon: '🧪' }
           ].map((tab) => (
@@ -223,6 +268,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
               onClick={() => {
                 playClickSound();
                 setSubTab(tab.id);
+                recordUserAction('zh_theory_subtab', `Chuyển mục Lý Thuyết Trung: ${tab.label}`);
               }}
               className={`px-3 py-2.5 rounded-2xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer border ${
                 subTab === tab.id
@@ -557,51 +603,129 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
         </div>
       )}
 
-      {/* ═══════════ TAB 3: CORE RADICALS (30 BỘ THỦ) ═══════════ */}
+      {/* ═══════════ TAB 3: FULL 214 KANGXI RADICALS ═══════════ */}
       {subTab === 'radicals' && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
-          <div>
-            <h2 className="text-lg font-black text-white">
-              ✍️ 30 Bộ Thủ Cốt Lõi Chiết Tự Nhớ Nhanh ({filteredRadicals.length} bộ)
-            </h2>
-            <p className="text-xs text-slate-400">
-              Học 30 bộ thủ này giúp đoán nghĩa tới 80% chữ Hán HSK 1–6 ngay từ cái nhìn đầu tiên!
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-black text-white">
+                🀄 Trọn Bộ 214 Bộ Thủ Khang Hy Đầy Đủ Nhất ({filteredRadicals.length}/214 bộ)
+              </h2>
+              <p className="text-xs text-slate-400">
+                Toàn bộ 214 bộ thủ Tiếng Trung từ 1 đến 17 nét kèm biến thể, âm Hán-Việt, Pinyin &amp; ví dụ. Bấm "Viết Từng Nét" trên bất kỳ bộ nào để tập viết ngay!
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                playClickSound();
+                setSubTab('writing');
+              }}
+              className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 text-white text-xs font-black cursor-pointer shadow-lg"
+            >
+              ✍️ Mở Studio Luyện Viết Ngay →
+            </button>
           </div>
 
           <input
             type="text"
             value={radSearch}
             onChange={(e) => setRadSearch(e.target.value)}
-            placeholder="Tìm bộ thủ, tên Hán-Việt hoặc nghĩa (VD: 氵, nhân, nước, tâm...)"
+            placeholder="Tìm số thứ tự (1–214), mặt chữ (氵, 亻), tên Hán-Việt (nhân, thủy, tâm...), Pinyin hoặc nghĩa..."
             className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filteredRadicals.map((r, idx) => (
-              <div
-                key={idx}
-                onClick={() => speakZh(r.chars)}
-                className="rounded-2xl bg-slate-950/85 border border-white/10 hover:border-amber-400/45 p-4 space-y-2 cursor-pointer transition"
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => setRadStrokeFilter('all')}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer whitespace-nowrap shrink-0 ${
+                radStrokeFilter === 'all'
+                  ? 'bg-amber-500 text-slate-950 border-amber-300'
+                  : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'
+              }`}
+            >
+              Tất cả 214
+            </button>
+            {KANGXI_STROKE_GROUPS.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setRadStrokeFilter(String(st))}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer whitespace-nowrap shrink-0 ${
+                  String(radStrokeFilter) === String(st)
+                    ? 'bg-rose-500 text-white border-rose-300'
+                    : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'
+                }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl font-black text-white">
-                      {r.rad}
-                    </span>
-                    <div>
-                      <div className="text-sm font-black text-amber-300">{r.name}</div>
-                      <div className="text-[11px] font-mono-code text-cyan-300">{r.pinyin}</div>
+                {st} nét
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            {filteredRadicals.map((r) => (
+              <div
+                key={r.id}
+                className="rounded-2xl bg-slate-950/90 border border-white/10 hover:border-amber-400/45 p-3.5 space-y-2 transition flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      onClick={() => speakZh(r.rad, r.pinyin)}
+                      className="flex items-center gap-2.5 cursor-pointer min-w-0"
+                    >
+                      <span className="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl font-black text-white shrink-0">
+                        {r.rad}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-black text-amber-300 truncate">
+                          #{r.id} {r.hv} {r.variants ? `(${r.variants})` : ''}
+                        </div>
+                        <div className="text-[11px] font-mono-code text-cyan-300">
+                          {r.pinyin} • {r.strokes} nét
+                        </div>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => speakZh(r.rad, r.pinyin)}
+                      className="p-1.5 rounded-lg bg-slate-900 border border-white/10 text-rose-300 hover:text-white cursor-pointer shrink-0"
+                      title="Nghe phát âm bộ thủ"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <Volume2 className="w-4 h-4 text-rose-300 shrink-0" />
+                  <div className="text-xs text-slate-200 font-semibold leading-snug">{r.meaning}</div>
+                  <div className="text-xs text-slate-400">
+                    Ví dụ: <span className="text-white font-bold">{r.ex}</span>
+                  </div>
                 </div>
-                <div className="text-xs text-slate-200 font-semibold">{r.meaning}</div>
-                <div className="text-xs text-slate-400">Chữ mẫu: <span className="text-white font-bold">{r.chars}</span></div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickSound();
+                    setTargetWriteChar(r.rad);
+                    setSubTab('writing');
+                    speakZh(r.rad, r.pinyin);
+                  }}
+                  className="w-full py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[11px] font-black cursor-pointer transition"
+                >
+                  ✍️ Viết Từng Nét "{r.rad}"
+                </button>
               </div>
             ))}
           </div>
         </div>
+      )}
+
+      {/* ═══════════ TAB 3B: STROKE ORDER WRITING STUDIO ═══════════ */}
+      {subTab === 'writing' && (
+        <ChineseWritingStudio
+          addToast={addToast}
+          initialChar={targetWriteChar}
+        />
       )}
 
       {/* ═══════════ TAB 4: CHENGYU (24 THÀNH NGỮ TỨ TỰ) ═══════════ */}
