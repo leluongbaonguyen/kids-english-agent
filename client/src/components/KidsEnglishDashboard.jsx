@@ -2811,43 +2811,43 @@ export function KidsEnglishDashboard({
       {activeTab === 'poster' && (
         <div className="space-y-6 animate-fadeIn font-sans">
           {/* Header Banner & Page Selector Bar */}
-          <div className="rounded-3xl border-2 border-pink-400/60 bg-gradient-to-r from-purple-950/95 via-slate-900 to-pink-950/95 p-3.5 sm:p-5 shadow-xl space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="cq-container rounded-3xl border-2 border-pink-400/60 bg-gradient-to-r from-purple-950/95 via-slate-900 to-pink-950/95 p-3.5 sm:p-5 shadow-xl space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-center lg:text-left">
               <div>
-                <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-yellow-300 animate-spin-slow" />
+                <h2 className="fluid-heading-2 font-black font-heading text-white flex items-center justify-center lg:justify-start gap-2">
+                  <Sparkles className="h-5 w-5 text-yellow-300 animate-spin-slow shrink-0" />
                   <span>BẢNG TỪ VỰNG MINH HỌA TRỰC QUAN ({posterPages.length} TRANG CHO BÉ)</span>
                 </h2>
                 <p className="text-xs text-slate-300 mt-1">
-                  Mô phỏng chính xác {posterPages.length} trang tranh minh họa (Toàn bộ từ vựng V6.1 siêu chi tiết • 6 Cấp độ), tự động chuyển đổi ảnh tranh AI & lưu trữ vào Database!
+                  Mô phỏng chính xác {posterPages.length} trang tranh minh họa (Toàn bộ từ vựng V6.1 siêu chi tiết • 6 Cấp độ), tự động chuyển đổi ảnh tranh AI &amp; lưu trữ vào Database!
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+              <div className={`grid grid-cols-1 xs:grid-cols-2 ${currentActor === 'bao_nguyen' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2 w-full lg:w-auto shrink-0`}>
                 <button
                   onClick={handleReloadMasterVocabDatabase}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer border border-amber-300 active:scale-95"
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer border border-amber-300 active:scale-95 whitespace-nowrap touch-anchor-btn"
                   title="Nạp lại chuẩn từ vựng hệ thống V6.1"
                 >
-                  <RefreshCw className="h-4 w-4 text-slate-950 animate-spin-slow" />
+                  <RefreshCw className="h-4 w-4 text-slate-950 animate-spin-slow shrink-0" />
                   <span>⚡ Nạp CSDL Chuẩn</span>
                 </button>
 
                 <button
                   onClick={() => playWordAudio(`Chào mừng bé Minh Anh đến với Bảng Từ Vựng Minh Họa ${posterPages.length} Trang Siêu Rực Rỡ!`)}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer active:scale-95"
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer active:scale-95 whitespace-nowrap touch-anchor-btn"
                 >
-                  <Volume2 className="h-4 w-4" />
+                  <Volume2 className="h-4 w-4 shrink-0" />
                   <span>Nghe Hướng Dẫn 🔊</span>
                 </button>
 
                 {currentActor === 'bao_nguyen' && (
                   <button
                     onClick={() => setShowScanModal(true)}
-                    className="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 text-white text-xs font-black shadow-xl hover:scale-105 transition border border-cyan-300/40 active:scale-95"
+                    className="xs:col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 text-white text-xs font-black shadow-xl hover:scale-105 transition border border-cyan-300/40 active:scale-95 whitespace-nowrap touch-anchor-btn"
                   >
-                    <Camera className="h-4 w-4 text-yellow-300 animate-pulse" />
-                    <span>📷 AI Quét & Chuyển Tranh ⚡</span>
+                    <Camera className="h-4 w-4 text-yellow-300 animate-pulse shrink-0" />
+                    <span>📷 AI Quét &amp; Chuyển Tranh ⚡</span>
                   </button>
                 )}
               </div>

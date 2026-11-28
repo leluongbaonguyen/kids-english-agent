@@ -37,8 +37,8 @@ export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
 
   return (
-    <div className="w-full max-w-7xl mx-auto rounded-2xl px-3 sm:px-4 py-2 border border-white/[0.08] bg-slate-950/90 shadow-sm mb-3 flex items-center justify-between gap-2 text-xs">
-      <div className="flex items-center gap-2 text-slate-300 font-semibold min-w-0">
+    <div className="w-full max-w-7xl mx-auto rounded-2xl px-3 sm:px-4 py-2 border border-white/[0.08] bg-slate-950/90 shadow-sm mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex items-center gap-2 text-slate-300 font-semibold min-w-0 flex-1">
         {activeTab !== 'home' && setActiveTab && (
           <button
             type="button"
@@ -46,16 +46,16 @@ export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
               setActiveTab('home');
               scrollToTop(true);
             }}
-            className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition"
+            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition whitespace-nowrap"
             title="Quay về Trung Tâm Học Tập"
           >
-            <Home className="h-3 w-3 text-cyan-300" />
+            <Home className="h-3 w-3 text-cyan-300 shrink-0" />
             <span className="hidden sm:inline">Trung Tâm</span>
           </button>
         )}
         <span className="text-sm shrink-0">{currentRoute.icon}</span>
         <span className="font-black text-white truncate">{currentRoute.title}</span>
-        <span className="hidden xs:inline-flex px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[10px] font-black shrink-0">
+        <span className="hidden xs:inline-flex px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[10px] font-black shrink-0 whitespace-nowrap">
           {currentRoute.badge}
         </span>
       </div>
@@ -65,14 +65,14 @@ export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
           <button
             type="button"
             onClick={onOpenLongman}
-            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyan-600/20 border border-white/10 hover:border-cyan-400/40 text-cyan-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyan-600/20 border border-white/10 hover:border-cyan-400/40 text-cyan-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
             title="Mở nhanh từ điển Anh–Anh–Việt Longman"
           >
-            <Search className="h-3 w-3" />
+            <Search className="h-3 w-3 shrink-0" />
             <span className="hidden sm:inline">Tra Nhanh Longman</span>
           </button>
         )}
-        <span className="hidden md:inline-flex font-mono-code text-[11px] text-slate-400 bg-slate-900/90 px-2.5 py-0.5 rounded-lg border border-white/[0.06]">
+        <span className="hidden md:inline-flex font-mono-code text-[11px] text-slate-400 bg-slate-900/90 px-2.5 py-0.5 rounded-lg border border-white/[0.06] whitespace-nowrap">
           #/{currentRoute.slug}
         </span>
       </div>

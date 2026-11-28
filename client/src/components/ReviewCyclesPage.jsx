@@ -132,57 +132,61 @@ export default function ReviewCyclesPage({
   const activeItem = sessionItems[currentIndex];
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-6 px-2 sm:px-4 py-3 font-sans">
+    <div className="cq-container w-full max-w-7xl mx-auto space-y-6 py-3 font-sans">
       
       {/* SECTION 1: HERO SRS HEADER */}
-      <div className="relative overflow-hidden rounded-3xl border border-purple-500/40 bg-gradient-to-br from-purple-950/90 via-slate-900 to-slate-950 p-5 sm:p-7 shadow-2xl space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-purple-500/30 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 to-purple-600 text-white font-black text-2xl shadow-lg border border-pink-300">
+      <div className="relative overflow-hidden rounded-3xl border border-purple-500/40 bg-gradient-to-br from-purple-950/90 via-slate-900 to-slate-950 p-4 sm:p-7 shadow-2xl space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-purple-500/30 pb-4">
+          <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 to-purple-600 text-white font-black text-2xl shadow-lg border border-pink-300">
               🧠
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3 text-emerald-400" />
+              <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
+                  <ShieldCheck className="h-3 w-3 text-emerald-400 shrink-0" />
                   Server Authoritative V6.2
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/40 text-[10px] font-mono-code font-bold">
+                <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/40 text-[10px] font-mono-code font-bold whitespace-nowrap">
                   HTTP 200 OK
                 </span>
               </div>
-              <h1 className="text-xl md:text-2xl font-black font-heading text-white tracking-wide mt-1">
+              <h1 className="fluid-heading-2 font-black font-heading text-white tracking-wide mt-1">
                 CHU KỲ ÔN TẬP – SPACED REPETITION SYSTEM (SRS)
               </h1>
             </div>
           </div>
 
-          {/* Age Group Selector - 5 Detailed Levels */}
-          <div className="flex items-center gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-purple-500/30 overflow-x-auto custom-scrollbar">
-            <span className="text-xs font-black text-purple-300 pl-2 whitespace-nowrap">Độ Tuổi:</span>
-            {[
-              { key: '3-4', label: '👶 3–4T (3 từ/ngày)' },
-              { key: '4-6', label: '👶 4–6T (5 từ/ngày)' },
-              { key: '7-10', label: '👦 7–10T (8 từ/ngày)' },
-              { key: '11-14', label: '🧑 11–14T (12 từ/ngày)' },
-              { key: '15+', label: '🎓 15+T (20 từ/ngày)' }
-            ].map((grp) => (
-              <button
-                key={grp.key}
-                onClick={() => setAgeGroup(grp.key)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition whitespace-nowrap ${
-                  ageGroup === grp.key
-                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white bg-slate-950/60'
-                }`}
-              >
-                {grp.label}
-              </button>
-            ))}
+          {/* Age Group Selector - 5 Balanced Cards */}
+          <div className="space-y-1 w-full xl:w-auto">
+            <div className="text-[10px] font-black uppercase tracking-wider text-purple-300 text-center xl:text-left">
+              Độ Tuổi &amp; Định Mức Từ Mỗi Ngày:
+            </div>
+            <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-purple-500/30">
+              {[
+                { key: '3-4', label: '👶 3–4T (3 từ)' },
+                { key: '4-6', label: '👶 4–6T (5 từ)' },
+                { key: '7-10', label: '👦 7–10T (8 từ)' },
+                { key: '11-14', label: '🧑 11–14T (12)' },
+                { key: '15+', label: '🎓 15+T (20 từ)' }
+              ].map((grp) => (
+                <button
+                  key={grp.key}
+                  onClick={() => setAgeGroup(grp.key)}
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-[11px] font-black transition whitespace-nowrap text-center touch-anchor-btn cursor-pointer ${
+                    ageGroup === grp.key
+                      ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md'
+                      : 'text-slate-400 hover:text-white bg-slate-950/60'
+                  }`}
+                >
+                  {grp.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <p className="text-xs md:text-sm text-purple-200 leading-relaxed max-w-3xl">
+        <p className="text-xs md:text-sm text-purple-200 leading-relaxed max-w-3xl text-center sm:text-left mx-auto sm:mx-0">
           Thuật toán lặp lại ngắt quãng <strong>1–3–7–14–30 ngày</strong> dựa trên đường cong quên của bộ não. Hệ thống tự động tính toán thời điểm chính xác cần ôn lại để đưa từ vựng từ bộ nhớ ngắn hạn vào <strong>trí nhớ dài hạn vĩnh viễn</strong>.
         </p>
 
@@ -220,29 +224,29 @@ export default function ReviewCyclesPage({
         </div>
       </div>
 
-      {/* SECTION 3: STAGE FILTER CHIPS (DAY 1, 3, 7, 14, 30) */}
+      {/* SECTION 3: STAGE FILTER CHIPS (6 ITEMS -> 2x3 / 3x2 / 6x1 CENTERED GRID) */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-black uppercase tracking-wider text-purple-300 flex items-center gap-2">
-            <Layers className="h-4 w-4 text-purple-400" />
-            Lọc Theo Mốc Thời Gian SRS 1–3–7–14–30 Ngày:
+            <Layers className="h-4 w-4 text-purple-400 shrink-0" />
+            <span>Lọc Theo Mốc Thời Gian SRS 1–3–7–14–30 Ngày</span>
           </h3>
           <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
             Toàn Bộ Kho Từ Vựng • Chỉ số Due thực từ Server
           </span>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 custom-scrollbar">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <button
             onClick={() => setActiveStageFilter(null)}
-            className={`px-4 py-2 rounded-2xl text-xs font-black transition whitespace-nowrap flex items-center gap-2 ${
+            className={`w-full px-3 py-2 rounded-2xl text-xs font-black transition flex items-center justify-between gap-1.5 cursor-pointer touch-anchor-btn ${
               activeStageFilter === null
                 ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
                 : 'bg-slate-900/90 text-slate-400 border border-slate-800 hover:text-slate-200'
             }`}
           >
-            <span>Tất Cả Đến Hạn</span>
-            <span className="px-2 py-0.5 rounded-full bg-purple-950 text-yellow-300 font-mono-code text-[10px]">
+            <span className="truncate">Tất Cả Hạn</span>
+            <span className="px-2 py-0.5 rounded-full bg-purple-950 text-yellow-300 font-mono-code text-[10px] shrink-0">
               {dueData.dueCount || 0}
             </span>
           </button>
@@ -254,14 +258,14 @@ export default function ReviewCyclesPage({
               <button
                 key={stg.code}
                 onClick={() => setActiveStageFilter(stg.code)}
-                className={`px-4 py-2 rounded-2xl text-xs font-black transition whitespace-nowrap flex items-center gap-2 ${
+                className={`w-full px-3 py-2 rounded-2xl text-xs font-black transition flex items-center justify-between gap-1.5 cursor-pointer touch-anchor-btn ${
                   isActive
                     ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
                     : 'bg-slate-900/90 text-slate-400 border border-slate-800 hover:text-slate-200'
                 }`}
               >
-                <span>{stg.label} ({stg.desc})</span>
-                <span className={`px-2 py-0.5 rounded-full font-mono-code text-[10px] ${
+                <span className="truncate">{stg.label} ({stg.desc})</span>
+                <span className={`px-2 py-0.5 rounded-full font-mono-code text-[10px] shrink-0 ${
                   count > 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40' : 'bg-slate-800 text-slate-500'
                 }`}>
                   {count}
@@ -388,17 +392,17 @@ export default function ReviewCyclesPage({
 
           {/* SECTION 6: 90 AUTOMATED HOMEWORK ASSIGNMENTS (1 PER UNIT / 10 WORDS) */}
           <div className="space-y-4 pt-6 border-t border-purple-500/30">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5 min-w-0">
                 <h3 className="text-base font-black text-white flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-                  📝 DANH SÁCH 90 BÀI TẬP VỀ NHÀ TỰ ĐỘNG (90 UNITS / 900 TỪ VỰNG)
+                  <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+                  <span>📝 DANH SÁCH 90 BÀI TẬP VỀ NHÀ TỰ ĐỘNG (90 UNITS / 900 TỪ VỰNG)</span>
                 </h3>
                 <p className="text-xs text-purple-200">
                   Mỗi Bài tập về nhà đại diện cho 1 Unit (10 từ vựng), tự động đồng bộ kết quả chấm điểm của Admin và Giáo viên.
                 </p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-xs font-black">
+              <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-xs font-black whitespace-nowrap shrink-0">
                 90 Units Complete
               </span>
             </div>

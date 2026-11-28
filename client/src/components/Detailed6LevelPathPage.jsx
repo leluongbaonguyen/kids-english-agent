@@ -116,18 +116,18 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
   ];
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 py-3 space-y-6 animate-fadeIn">
+    <div className="cq-container w-full max-w-7xl mx-auto py-3 space-y-6 animate-fadeIn">
       {/* 1. RESTRUCTURED CURRICULUM HERO */}
       <div className="glass-panel rounded-3xl p-4 sm:p-6 md:p-7 border border-cyan-500/30 bg-gradient-to-br from-slate-950 via-indigo-950/60 to-slate-950 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400" />
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black uppercase tracking-wider">
-              <GraduationCap className="h-3.5 w-3.5" />
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-center lg:text-left">
+          <div className="space-y-2 max-w-2xl mx-auto lg:mx-0">
+            <div className="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black uppercase tracking-wider mx-auto lg:mx-0">
+              <GraduationCap className="h-3.5 w-3.5 shrink-0" />
               <span>Kiến Trúc Khóa Học Toàn Diện V6.2</span>
             </div>
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-white font-heading leading-tight">
+            <h2 className="fluid-heading-2 font-black text-white font-heading leading-tight">
               LỘ TRÌNH 4 GIAI ĐOẠN • 10 KHÓA HỌC • 12 CHỦ ĐỀ LOGIC
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -136,7 +136,7 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0 w-full lg:w-auto">
             <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
               <div className="text-lg sm:text-xl font-black text-amber-300 font-mono-code">{VOCABULARY_DATABASE.length}</div>
               <div className="text-[10px] text-slate-400 font-bold uppercase">Từ Vựng Độc Bản</div>
@@ -156,40 +156,40 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
           </div>
         </div>
 
-        <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex p-1 rounded-2xl bg-slate-900 border border-slate-800">
+        <div className="mt-5 pt-4 border-t border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-900 border border-slate-800 w-full lg:w-auto">
             <button
               type="button"
               onClick={() => setActiveView('tracks')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
                 activeView === 'tracks'
                   ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Layers className="h-3.5 w-3.5" />
-              <span>10 Khóa Học Chi Tiết (4 Giai Đoạn)</span>
+              <Layers className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">10 Khóa Học (4 Giai Đoạn)</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveView('topics')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
                 activeView === 'topics'
                   ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Compass className="h-3.5 w-3.5" />
-              <span>12 Chủ Đề Logic ({VOCABULARY_DATABASE.length.toLocaleString('en-US')} Từ)</span>
+              <Compass className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">12 Chủ Đề ({VOCABULARY_DATABASE.length.toLocaleString('en-US')})</span>
             </button>
           </div>
 
           {activeView === 'tracks' && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div className="flex flex-wrap items-center justify-center lg:justify-end gap-1.5 w-full lg:w-auto">
               <button
                 type="button"
                 onClick={() => setSelectedPhase('all')}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black cursor-pointer border transition shrink-0 ${
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer border transition whitespace-nowrap touch-anchor-btn ${
                   selectedPhase === 'all'
                     ? 'bg-amber-500 text-slate-950 border-amber-300'
                     : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
@@ -197,21 +197,23 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
               >
                 🌈 Tất Cả 4 Giai Đoạn
               </button>
-              {COURSE_PHASES.map((ph) => (
-                <button
-                  key={ph.id}
-                  type="button"
-                  onClick={() => setSelectedPhase(ph.id)}
-                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer border transition shrink-0 flex items-center gap-1 ${
-                    selectedPhase === ph.id
-                      ? `bg-gradient-to-r ${ph.color} text-white border-white/50 shadow`
-                      : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
-                  }`}
-                >
-                  <span>{ph.icon}</span>
-                  <span>{ph.shortName}</span>
-                </button>
-              ))}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full sm:w-auto">
+                {COURSE_PHASES.map((ph) => (
+                  <button
+                    key={ph.id}
+                    type="button"
+                    onClick={() => setSelectedPhase(ph.id)}
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer border transition flex items-center justify-center gap-1 whitespace-nowrap touch-anchor-btn ${
+                      selectedPhase === ph.id
+                        ? `bg-gradient-to-r ${ph.color} text-white border-white/50 shadow`
+                        : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <span className="shrink-0">{ph.icon}</span>
+                    <span className="truncate">{ph.shortName}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -362,9 +364,9 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
         </div>
       )}
 
-      {/* 3. VIEW B: 12 DISTINCT LOGICAL TOPICS MAP */}
+      {/* 3. VIEW B: 12 DISTINCT LOGICAL TOPICS MAP (1 / 2x6 / 3x4 / 4x3) */}
       {activeView === 'topics' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {LOGICAL_VOCAB_TOPICS.map((topic) => {
             const tm = topicMetrics[topic.id] || { totalWords: 0, masteredCount: 0, percent: 0, sampleWords: [] };
             return (

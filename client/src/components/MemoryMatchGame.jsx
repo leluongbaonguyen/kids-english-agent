@@ -1387,7 +1387,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   }, [cards]);
 
   return (
-    <div className="w-full max-w-7xl mx-auto py-2 sm:py-3 select-none relative">
+    <div className="cq-container w-full max-w-7xl mx-auto py-2 sm:py-3 select-none relative">
       {/* Confetti Overlay */}
       <canvas
         ref={canvasRef}
@@ -1402,29 +1402,29 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
           {/* Main Brand Title & Description */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
             <div className="relative flex h-11 w-11 sm:h-14 sm:w-14 md:h-16 md:w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 via-purple-600 to-indigo-600 text-2xl sm:text-3xl md:text-4xl shadow-md border border-white/60">
               <span className="vocab-emoji">🃏</span>
               <Sparkles className="absolute -top-1 -right-1 h-4 w-4 text-yellow-300 animate-spin" />
             </div>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h2 className="text-base sm:text-xl md:text-2xl font-black text-white font-heading tracking-tight truncate">
+              <div className="flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
+                <h2 className="fluid-heading-2 font-black text-white font-heading tracking-tight">
                   SIÊU TRÒ CHƠI LẬT THẺ TRÍ NHỚ
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-pink-500 to-amber-500 text-slate-950 border border-yellow-300 shadow-sm shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-pink-500 to-amber-500 text-slate-950 border border-yellow-300 shadow-sm shrink-0 whitespace-nowrap">
                   V6.1 Master
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs md:text-sm text-slate-300 font-medium line-clamp-1 sm:line-clamp-none mt-0.5">
+              <p className="text-[11px] sm:text-xs md:text-sm text-slate-300 font-medium line-clamp-2 sm:line-clamp-none mt-0.5">
                 Toàn bộ <strong className="text-pink-300 font-extrabold">1,500 từ vựng</strong> • Kèm dịch nghĩa chi tiết từng tranh • Giọng đọc AI bản ngữ chuẩn Cambridge!
               </p>
             </div>
           </div>
 
-          {/* Controls Bar (Auto-fit row for all mobile devices) */}
-          <div className="flex items-center justify-between sm:justify-end gap-1.5 flex-wrap pt-1 lg:pt-0 border-t lg:border-t-0 border-white/10">
+          {/* Controls Bar (Centered on mobile, right-aligned on desktop) */}
+          <div className="flex items-center justify-center lg:justify-end gap-1.5 flex-wrap pt-2 lg:pt-0 border-t lg:border-t-0 border-white/10">
             {/* Toggle SFX Button */}
             <button
               onClick={toggleSfx}

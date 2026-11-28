@@ -347,19 +347,23 @@ export default function LandingIntroHero({
           </div>
         </div>
 
-        {/* Feature Highlights Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mt-9 text-xs font-bold text-slate-300">
-          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> 3,736+ Từ Vựng Song Ngữ Anh – Trung
+        {/* Feature Highlights Pills (Symmetric 1 / 2x2 / 4x1 Grid) */}
+        <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-2.5 w-full max-w-5xl mx-auto mt-9 text-xs font-bold text-slate-300">
+          <span className="px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center gap-1.5 text-center">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="truncate">3,736+ Từ Song Ngữ</span>
           </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> 532 Icon 3D Pixar & Phiên Âm Việt
+          <span className="px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center gap-1.5 text-center">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="truncate">532 Icon 3D Pixar</span>
           </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> 100 Bài HSK 3.0 (Bậc 1–9) &amp; 100 Đề Thi
+          <span className="px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center gap-1.5 text-center">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="truncate">100 Bài 3.0 &amp; 100 Đề</span>
           </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Nhắc Ôn Tập SRS SuperMemo SM-2
+          <span className="px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center gap-1.5 text-center">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="truncate">SRS SuperMemo SM-2</span>
           </span>
         </div>
 
@@ -693,23 +697,23 @@ export default function LandingIntroHero({
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-4 shrink-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto shrink-0">
             <a
               href="/Kids_English_Vocabulary_Full_Database.xlsx"
               download
-              className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 transition shadow-lg cursor-pointer"
+              className="w-full px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 transition shadow-lg cursor-pointer whitespace-nowrap touch-anchor-btn"
             >
-              <FileSpreadsheet className="w-4 h-4" />
+              <FileSpreadsheet className="w-4 h-4 shrink-0" />
               <span>Tải File Excel (.xlsx)</span>
             </a>
 
             <a
               href="/Kids_English_V6_Full_Vocab_Exercises.docx"
               download
-              className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 transition shadow-lg cursor-pointer"
+              className="w-full px-6 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 transition shadow-lg cursor-pointer whitespace-nowrap touch-anchor-btn"
             >
-              <FileText className="w-4 h-4" />
-              <span>Tải Sách Bài Tập Word (.docx)</span>
+              <FileText className="w-4 h-4 shrink-0" />
+              <span>Tải Sách Word (.docx)</span>
             </a>
           </div>
         </div>
