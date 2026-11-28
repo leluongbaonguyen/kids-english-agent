@@ -36,6 +36,7 @@ import {
 } from '../data/phoneticChartsData.js';
 import {
   CHINESE_DICTIONARY_DATABASE,
+  CHINESE_DICT_STATS,
   TONE_MARKS_GUIDE,
   normalizeForSearch
 } from '../constants/chineseDictionaryDatabase.js';

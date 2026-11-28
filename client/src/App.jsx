@@ -448,6 +448,50 @@ function MainAppContent({ toasts, addToast, activeSystemError, setActiveSystemEr
   );
 }
 
+class GlobalRenderBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMsg: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMsg: error?.message || String(error || 'Unknown UI Error') };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('[GlobalRenderBoundary]', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen w-full bg-[#070a12] text-white flex items-center justify-center p-4">
+          <div className="max-w-md w-full rounded-3xl bg-slate-900 border-2 border-rose-500/60 p-6 text-center space-y-4 shadow-2xl">
+            <div className="text-4xl">🛠️</div>
+            <h2 className="text-lg font-black text-rose-300">Phát Hiện Sự Cố Hiển Thị Trang</h2>
+            <p className="text-xs text-slate-300 font-mono-code bg-slate-950 p-3 rounded-xl border border-slate-800 break-words">
+              {this.state.errorMsg}
+            </p>
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.hash = '#/trung-tam-hoc-tap';
+                  window.location.reload();
+                }}
+                className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 font-black text-xs cursor-pointer"
+              >
+                🏠 Về Trung Tâm &amp; Tải Lại
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const [activeSystemError, setActiveSystemError] = useState(null);
   const [toasts, setToasts] = useState([]);
@@ -469,15 +513,17 @@ export default function App() {
   }, []);
 
   return (
-    <ChildLockProvider onToast={addToast}>
-      <Suspense fallback={<AppShellSkeleton />}>
-        <MainAppContent
-          toasts={toasts}
-          addToast={addToast}
-          activeSystemError={activeSystemError}
-          setActiveSystemError={setActiveSystemError}
-        />
-      </Suspense>
-    </ChildLockProvider>
+    <GlobalRenderBoundary>
+      <ChildLockProvider onToast={addToast}>
+        <Suspense fallback={<AppShellSkeleton />}>
+          <MainAppContent
+            toasts={toasts}
+            addToast={addToast}
+            activeSystemError={activeSystemError}
+            setActiveSystemError={setActiveSystemError}
+          />
+        </Suspense>
+      </ChildLockProvider>
+    </GlobalRenderBoundary>
   );
 }
