@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Header } from './components/Header.jsx';
 import { BackgroundMusicPlayer } from './components/BackgroundMusicPlayer.jsx';
 import { Dynamic3DBackground } from './components/Dynamic3DBackground.jsx';
@@ -20,6 +20,7 @@ import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
 import ParentalUnlockModal from './components/ParentalUnlockModal.jsx';
 import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
 import KioskExitOverlay from './components/KioskExitOverlay.jsx';
+import SessionGuardModal from './components/SessionGuardModal.jsx';
 import { AppShellSkeleton } from './components/LoadingSkeleton.jsx';
 
 const KidsEnglishDashboard = lazy(() =>
@@ -29,15 +30,54 @@ const LandingIntroHero = lazy(() => import('./components/LandingIntroHero.jsx'))
 const AdminSuperCrudStudioModal = lazy(() => import('./components/AdminSuperCrudStudioModal.jsx'));
 const AdminDashboardView = lazy(() => import('./components/AdminDashboardView.jsx'));
 
+const STORAGE_KEY_SESSION_GUARD = 'kids_session_lock_guard';
+const STORAGE_KEY_LAST_TAB = 'kids_last_active_tab';
+
+const isSessionGuardActive = () => {
+  try {
+    const val = localStorage.getItem(STORAGE_KEY_SESSION_GUARD);
+    return val === null ? true : val === 'true'; // Enabled by default to prevent accidental logout/intro bounce
+  } catch {
+    return true;
+  }
+};
+
+const isLocalAuthActive = () => {
+  try {
+    return localStorage.getItem('kids_authenticated') === 'true' && Boolean(localStorage.getItem('v5_auth_token'));
+  } catch {
+    return false;
+  }
+};
+
 const getTabFromHash = () => {
   try {
     const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
     const hash = rawHash.split('?')[0].trim();
-    if (!hash || hash === 'intro' || hash === 'gioi-thieu') return 'intro';
-    if (hash === 'auth' || hash === 'dang-nhap') return 'auth';
+    const authed = isLocalAuthActive();
+    const guardOn = isSessionGuardActive();
+
+    if (!hash || hash === 'intro' || hash === 'gioi-thieu') {
+      // If already logged in & session guard active, restore last learning tab instead of kicking out to Intro
+      if (authed && guardOn) {
+        const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
+        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth') return lastTab;
+        return 'home';
+      }
+      return 'intro';
+    }
+    if (hash === 'auth' || hash === 'dang-nhap') {
+      if (authed && guardOn) {
+        const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
+        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth') return lastTab;
+        return 'home';
+      }
+      return 'auth';
+    }
     for (const [tabKey, info] of Object.entries(ROUTE_MAP)) {
       if (info.slug === hash || tabKey === hash) return tabKey;
     }
+    if (authed && guardOn) return localStorage.getItem(STORAGE_KEY_LAST_TAB) || 'home';
   } catch (e) {}
   return 'intro';
 };
@@ -82,6 +122,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [adminCrudOpen, setAdminCrudOpen] = useState(false);
   const [studentPreviewMode, setStudentPreviewMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [sessionLockEnabled, setSessionLockEnabled] = useState(() => isSessionGuardActive());
+  const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
+  const allowIntroPeekRef = useRef(false);
+
+  const handleToggleSessionLock = (nextVal) => {
+    setSessionLockEnabled(nextVal);
+    try {
+      localStorage.setItem(STORAGE_KEY_SESSION_GUARD, String(Boolean(nextVal)));
+    } catch {}
+  };
 
   const [bgConfig, setBgConfig] = useState(() => {
     try {
@@ -96,7 +146,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   // Verify server session on load (skips seamlessly on static hosts or local token_v6_ sessions)
   useEffect(() => {
     const token = localStorage.getItem('v5_auth_token');
-    if (!token || !shouldProbeBackendApi()) return;
+    if (!token || token.startsWith('token_v6_') || !shouldProbeBackendApi()) return;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 1800);
@@ -126,7 +176,12 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           localStorage.setItem('kids_active_actor', actor);
           localStorage.setItem('v5_user_info', JSON.stringify(user));
         } else if (payload.status === 401 || payload.status === 403) {
-          handleLogout();
+          // Never force-kick authenticated learners out to Intro if session lock is enabled
+          if (!isSessionGuardActive()) {
+            handleLogout();
+          } else {
+            markBackendApiUnavailable();
+          }
         }
       })
       .catch(() => {
@@ -167,24 +222,26 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     } catch (e) {}
   };
 
-  const handleLogout = () => {
+  const handleLogout = (targetAfterLogout = 'auth') => {
     try {
       localStorage.removeItem('kids_authenticated');
       localStorage.removeItem('v5_auth_token');
       localStorage.removeItem('v5_user_info');
+      localStorage.removeItem(STORAGE_KEY_LAST_TAB);
     } catch (e) {}
     setIsAuthenticated(false);
     setCurrentUser(null);
-    setActiveTab('intro');
+    setGuardModal({ isOpen: false, mode: 'logout' });
+    setActiveTab(targetAfterLogout);
     addToast('🔒 Đã đăng xuất an toàn khỏi hệ thống!', 'info');
   };
 
   const handleSafeLogout = () => {
     if (isChildLocked) {
-      requestUnlock(() => handleLogout(), 'Xác thực phụ huynh để đăng xuất');
+      requestUnlock(() => setGuardModal({ isOpen: true, mode: 'logout' }), 'Xác thực phụ huynh để đăng xuất');
       return;
     }
-    handleLogout();
+    setGuardModal({ isOpen: true, mode: 'logout' });
   };
 
   const handleSwitchActor = (actorId) => {
@@ -204,6 +261,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   const handleSafeSetActiveTab = (newTab) => {
     if (newTab === activeTab) return;
+    if (isAuthenticated && sessionLockEnabled && (newTab === 'intro' || newTab === 'auth') && !allowIntroPeekRef.current) {
+      setGuardModal({ isOpen: true, mode: 'intro' });
+      return;
+    }
+    allowIntroPeekRef.current = false;
     if (isChildLocked) {
       requestUnlock(() => {
         setActiveTab(newTab);
@@ -240,8 +302,13 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     }
   }, [activeTab, currentActor, currentUser]);
 
-  // Synchronize activeTab with URL hash (preserving ?room= invite query if present)
+  // Persist last active learning tab & synchronize activeTab with URL hash
   useEffect(() => {
+    if (isAuthenticated && activeTab && activeTab !== 'intro' && activeTab !== 'auth') {
+      try {
+        localStorage.setItem(STORAGE_KEY_LAST_TAB, activeTab);
+      } catch {}
+    }
     const currentSlug = ROUTE_MAP[activeTab]?.slug || activeTab;
     const existingQuery = window.location.hash.includes('?')
       ? `?${window.location.hash.split('?')[1]}`
@@ -250,7 +317,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     if (window.location.hash !== targetHash) {
       window.history.replaceState(null, '', targetHash);
     }
-  }, [activeTab]);
+  }, [activeTab, isAuthenticated]);
 
   // Listen for CoStudyRoom cross-tab navigation sync
   useEffect(() => {
@@ -270,9 +337,20 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     scrollToTop(true);
   }, [activeTab]);
 
-  // Handle URL hash changes with child lock protection
+  // Handle URL hash changes with child lock + anti-intro-bounce protection
   useEffect(() => {
     const handleHashChange = () => {
+      const rawHash = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim();
+      const wantsIntroOrAuth = !rawHash || rawHash === 'intro' || rawHash === 'gioi-thieu' || rawHash === 'auth' || rawHash === 'dang-nhap';
+
+      // Intercept browser Back button or accidental #/gioi-thieu jump while logged in & guarded
+      if (isAuthenticated && sessionLockEnabled && wantsIntroOrAuth && !allowIntroPeekRef.current) {
+        const currentSlug = ROUTE_MAP[activeTab]?.slug || activeTab;
+        window.history.replaceState(null, '', `#/${currentSlug}`);
+        addToast('🛡️ Chế độ Giữ Phiên đang bật — đã chặn văng ra Trang Giới Thiệu!', 'info');
+        return;
+      }
+
       const newTab = getTabFromHash();
       if (newTab !== activeTab) {
         if (isChildLocked) {
@@ -290,12 +368,31 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [activeTab, isChildLocked, requestUnlock]);
+  }, [activeTab, isChildLocked, requestUnlock, isAuthenticated, sessionLockEnabled]);
+
+  const renderSessionGuardModal = () => (
+    <SessionGuardModal
+      isOpen={guardModal.isOpen}
+      mode={guardModal.mode}
+      sessionLockEnabled={sessionLockEnabled}
+      onToggleSessionLock={handleToggleSessionLock}
+      onStayInApp={() => setGuardModal({ isOpen: false, mode: 'logout' })}
+      onConfirmViewIntro={() => {
+        setGuardModal({ isOpen: false, mode: 'logout' });
+        allowIntroPeekRef.current = true;
+        setActiveTab('intro');
+        scrollToTop(true);
+      }}
+      onConfirmLogout={() => handleLogout('auth')}
+      addToast={addToast}
+    />
+  );
 
   // 1. FIRST RENDER: LANDING INTRO HERO PAGE
   if (activeTab === 'intro') {
     return (
       <div className="relative w-full min-h-screen bg-[#070a12]">
+        {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <ParentalUnlockModal />
         <ChildLockFloatingBadge />
@@ -303,7 +400,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <LandingIntroHero
           onEnterApp={() => {
             if (isAuthenticated) {
-              handleSafeSetActiveTab('home');
+              const backTab = (() => {
+                try {
+                  const last = localStorage.getItem(STORAGE_KEY_LAST_TAB);
+                  return last && last !== 'intro' && last !== 'auth' ? last : 'home';
+                } catch {
+                  return 'home';
+                }
+              })();
+              handleSafeSetActiveTab(backTab);
             } else {
               handleSafeSetActiveTab('auth');
             }
@@ -363,6 +468,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isAdmin && !studentPreviewMode) {
     return (
       <div className="relative w-full min-h-screen bg-[#070a12] text-slate-100 font-sans overflow-x-hidden">
+        {renderSessionGuardModal()}
         <Dynamic3DBackground activeTab="admin" customBgConfig={bgConfig} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <ParentalUnlockModal />
@@ -382,7 +488,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   return (
     <div className="min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-hidden flex flex-col items-center justify-start pb-36 sm:pb-28 xl:pb-8">
-      {/* Parental Unlock Modal & Floating Status Badge */}
+      {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
+      {renderSessionGuardModal()}
       <ParentalUnlockModal />
       <ChildLockFloatingBadge />
       <KioskExitOverlay />
@@ -425,6 +532,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             currentActor={currentActor}
             onSwitchActor={handleSafeSwitchActor}
             onLogout={handleSafeLogout}
+            sessionLockEnabled={sessionLockEnabled}
+            onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
             activeTab={activeTab}

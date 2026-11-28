@@ -233,13 +233,15 @@ export default function LandingIntroHero({
                 onClick={() => {
                   if (!isAuthenticated && onQuickLogin) {
                     onQuickLogin('minh_anh');
+                  } else if (onEnterApp) {
+                    onEnterApp();
                   } else {
                     handleNav('home');
                   }
                 }}
                 className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 hover:scale-105 active:scale-95 transition-all shadow-lg border border-white/50 cursor-pointer flex items-center gap-1.5 group whitespace-nowrap shrink-0 touch-anchor-btn"
               >
-                <span>Vào Trung Tâm 🚀</span>
+                <span>{isAuthenticated ? 'Quay Lại Trung Tâm 🚀' : 'Vào Trung Tâm 🚀'}</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
               </button>
             </div>

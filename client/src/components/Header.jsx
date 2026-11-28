@@ -26,6 +26,8 @@ export function Header({
   currentActor,
   onSwitchActor,
   onLogout,
+  sessionLockEnabled = true,
+  onOpenSessionGuard,
   onOpenLongman,
   onOpenUserProfile,
   addToast
@@ -287,7 +289,24 @@ export function Header({
               </button>
             )}
 
-            {/* Logout */}
+            {/* Session Anti-Logout Guard */}
+            {onOpenSessionGuard && (
+              <button
+                type="button"
+                onClick={onOpenSessionGuard}
+                className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
+                  sessionLockEnabled
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/30'
+                    : 'bg-slate-900 border-white/10 text-slate-400 hover:text-white'
+                }`}
+                title={sessionLockEnabled ? 'Chống đăng xuất & chống văng ra Trang Giới Thiệu đang BẬT' : 'Mở cài đặt Giữ Phiên Học'}
+              >
+                <ShieldCheck className={`h-3.5 w-3.5 shrink-0 ${sessionLockEnabled ? 'text-emerald-300' : 'text-slate-400'}`} />
+                <span className="hidden xl:inline">{sessionLockEnabled ? 'Giữ Phiên' : 'Mở Phiên'}</span>
+              </button>
+            )}
+
+            {/* Logout (Protected by 2-Step Anti-Logout Modal) */}
             <button
               type="button"
               onClick={() => {
@@ -298,7 +317,7 @@ export function Header({
                 onLogout();
               }}
               className="p-1.5 sm:px-2 sm:py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-slate-400 hover:text-rose-300 transition cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
-              title="Đăng xuất"
+              title="Đăng xuất (Có bảo vệ chống bấm nhầm)"
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden lg:inline">Thoát</span>
