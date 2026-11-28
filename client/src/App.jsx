@@ -21,7 +21,6 @@ import ParentalUnlockModal from './components/ParentalUnlockModal.jsx';
 import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
 import KioskExitOverlay from './components/KioskExitOverlay.jsx';
 import SessionGuardModal from './components/SessionGuardModal.jsx';
-import UserVaultStatusModal from './components/UserVaultStatusModal.jsx';
 import GlobalAiCopilotWidget from './components/GlobalAiCopilotWidget.jsx';
 import { AppShellSkeleton } from './components/LoadingSkeleton.jsx';
 import {
@@ -31,6 +30,13 @@ import {
   recordUserAction,
   snapshotAllLocalStorageToVault
 } from './services/userStateVault.js';
+import {
+  installResourceLifecycleHooks,
+  notifyActiveRouteChange
+} from './services/resourceLifecycleManager.js';
+
+const UserVaultStatusModal = lazy(() => import('./components/UserVaultStatusModal.jsx'));
+const EcoSleepControlModal = lazy(() => import('./components/EcoSleepControlModal.jsx'));
 
 const KidsEnglishDashboard = lazy(() =>
   import('./components/KidsEnglishDashboard.jsx').then((m) => ({ default: m.KidsEnglishDashboard }))
@@ -134,17 +140,20 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [sessionLockEnabled, setSessionLockEnabled] = useState(() => isSessionGuardActive());
   const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
+  const [ecoModalOpen, setEcoModalOpen] = useState(false);
   const allowIntroPeekRef = useRef(false);
   const activeTabRef = useRef(activeTab);
   const didBootScrollRestoreRef = useRef(false);
 
   useEffect(() => {
     activeTabRef.current = activeTab;
+    notifyActiveRouteChange(activeTab);
   }, [activeTab]);
 
-  // Boot Zero-Loss Vault (IndexedDB -> localStorage auto-recovery + continuous lifecycle flush)
+  // Boot Zero-Loss Vault + Smart Resource Auto-Sleep Manager
   useEffect(() => {
     let cleanup = () => {};
+    const cleanupEco = installResourceLifecycleHooks();
     hydrateVaultOnBoot().then(({ restoredCount }) => {
       if (restoredCount > 0) {
         addToast(`🛡️ Đã khôi phục ${restoredCount} mục trạng thái học tập từ IndexedDB Vault!`, 'success');
@@ -162,7 +171,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       }
       cleanup = installVaultLifecycleHooks(() => activeTabRef.current);
     });
-    return () => cleanup();
+    return () => {
+      cleanup();
+      cleanupEco();
+    };
   }, []);
 
   const handleToggleSessionLock = (nextVal) => {
@@ -586,6 +598,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             sessionLockEnabled={sessionLockEnabled}
             onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
             onOpenVault={() => setVaultModalOpen(true)}
+            onOpenEcoSleep={() => setEcoModalOpen(true)}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
             activeTab={activeTab}
@@ -636,13 +649,24 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         addToast={addToast}
       />
 
-      {/* Zero-Loss IndexedDB Vault Status & Recovery Modal */}
-      <UserVaultStatusModal
-        isOpen={vaultModalOpen}
-        onClose={() => setVaultModalOpen(false)}
-        onNavigateTab={handleSafeSetActiveTab}
-        addToast={addToast}
-      />
+      {/* Lazy-loaded Zero-Loss Vault & Smart Auto-Sleep Modals (Zero boot memory) */}
+      <Suspense fallback={null}>
+        {vaultModalOpen && (
+          <UserVaultStatusModal
+            isOpen={vaultModalOpen}
+            onClose={() => setVaultModalOpen(false)}
+            onNavigateTab={handleSafeSetActiveTab}
+            addToast={addToast}
+          />
+        )}
+        {ecoModalOpen && (
+          <EcoSleepControlModal
+            isOpen={ecoModalOpen}
+            onClose={() => setEcoModalOpen(false)}
+            addToast={addToast}
+          />
+        )}
+      </Suspense>
 
       {/* System-Wide Floating AI Bilingual Copilot */}
       <GlobalAiCopilotWidget

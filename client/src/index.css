@@ -1137,4 +1137,21 @@ svg.lucide.animate-spin,
   );
 }
 
+/* ECO SLEEP & LOW-RESOURCE GPU MODE: Pause decorative loops & heavy blurs cleanly */
+[data-eco-mode="eco"] .animate-float,
+[data-eco-mode="eco"] .animate-float-reverse,
+[data-eco-mode="eco"] .animate-wiggle,
+[data-eco-mode="eco"] .animate-runner-across,
+[data-eco-mode="eco"] .animate-horizontalPan,
+[data-eco-mode="eco"] .animate-pulse,
+[data-eco-mode="eco"] .animate-bounce {
+  animation-play-state: paused !important;
+  animation: none !important;
+}
+[data-eco-mode="eco"] .backdrop-blur-md,
+[data-eco-mode="eco"] .backdrop-blur-xl {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 

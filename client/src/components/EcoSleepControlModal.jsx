@@ -1,0 +1,205 @@
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Cpu, Moon, Zap, Trash2, X, CheckCircle2, PauseCircle, Sparkles, RefreshCw
+} from 'lucide-react';
+import {
+  ECO_MODES,
+  setEcoMode,
+  getLifecycleSnapshot,
+  subscribeLifecycle,
+  putSubsystemToSleep,
+  wakeSubsystem,
+  hibernateNonEssentialNow
+} from '../services/resourceLifecycleManager.js';
+
+const CATEGORY_LABELS = {
+  render: '🎨 Đồ họa 3D / Canvas',
+  ai: '🤖 Bộ Não AI & RAG',
+  audio: '🎵 Âm thanh WebAudio',
+  data: '📚 Kho Dữ Liệu Lớn',
+  timer: '⏱️ Tác vụ nền'
+};
+
+export default function EcoSleepControlModal({ isOpen, onClose, addToast }) {
+  const [snap, setSnap] = useState(() => getLifecycleSnapshot());
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    return subscribeLifecycle(setSnap);
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleHibernateAll = () => {
+    const count = hibernateNonEssentialNow('Người dùng bấm giải phóng RAM ngay');
+    addToast?.(
+      `🧹 Đã đưa ${count} module sang trạng thái Ngủ Đông (0% CPU) & xả cache RAM thành công!`,
+      'success'
+    );
+  };
+
+  const modalBody = (
+    <div className="fixed inset-0 z-[100000] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-cyan-400/35 bg-gradient-to-br from-slate-900 via-slate-950 to-emerald-950/45 p-4 sm:p-6 shadow-2xl space-y-4">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/10">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black">
+              <Moon className="w-3.5 h-3.5" />
+              SMART HIBERNATE • ON-DEMAND MEMORY GOVERNANCE
+            </div>
+            <h2 className="text-lg sm:text-xl font-black text-white">
+              🌿 Cơ Chế Ngủ Đông Tự Động &amp; Giải Phóng Bộ Nhớ
+            </h2>
+            <p className="text-xs text-slate-300">
+              Hệ thống chỉ tải và đánh thức dữ liệu/đồ họa khi bạn thực sự bấm dùng. Khi rảnh hoặc chuyển tab khác, Canvas 3D, WebAudio, HanziWriter SVG và Cache AI tự động giải phóng về 0% CPU.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-xl bg-slate-900 border border-white/10 text-slate-300 hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Performance / Eco Mode Picker */}
+        <div className="space-y-2">
+          <div className="text-xs font-black text-slate-300 uppercase tracking-wider">
+            ⚙️ Chế Độ Vận Hành Tài Nguyên Hệ Thống
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {Object.values(ECO_MODES).map((m) => {
+              const isSelected = snap.ecoMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setEcoMode(m.id);
+                    addToast?.(`Đã chuyển sang chế độ: ${m.label}`, 'info');
+                  }}
+                  className={`rounded-2xl p-3 text-left border cursor-pointer transition space-y-1 ${
+                    isSelected
+                      ? 'bg-gradient-to-br from-emerald-500/20 to-cyan-500/15 border-emerald-400 shadow-lg'
+                      : 'bg-slate-900/80 border-white/10 hover:border-white/25'
+                  }`}
+                >
+                  <div className="text-xs font-black text-white">{m.label}</div>
+                  <div className="text-[11px] text-slate-300 leading-snug">{m.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Telemetry Summary Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="rounded-2xl bg-slate-900/90 border border-white/10 p-3 text-center">
+            <div className="text-lg font-black text-emerald-300">{snap.sleepingCount}</div>
+            <div className="text-[11px] text-slate-400 font-semibold">Module Đang Ngủ</div>
+          </div>
+          <div className="rounded-2xl bg-slate-900/90 border border-white/10 p-3 text-center">
+            <div className="text-lg font-black text-cyan-300">{snap.activeCount}</div>
+            <div className="text-[11px] text-slate-400 font-semibold">Module Đang Chạy</div>
+          </div>
+          <div className="rounded-2xl bg-slate-900/90 border border-white/10 p-3 text-center">
+            <div className="text-lg font-black text-amber-300">~{snap.estSavedMB} MB</div>
+            <div className="text-[11px] text-slate-400 font-semibold">RAM Đã Giải Phóng</div>
+          </div>
+          <div className="rounded-2xl bg-slate-900/90 border border-white/10 p-3 text-center">
+            <div className="text-lg font-black text-pink-300">
+              {snap.heapUsedMB !== null ? `${snap.heapUsedMB} MB` : `${snap.totalReclaimedCount}x`}
+            </div>
+            <div className="text-[11px] text-slate-400 font-semibold">
+              {snap.heapUsedMB !== null ? 'JS Heap Thực Tế' : 'Lượt Thu Hồi'}
+            </div>
+          </div>
+        </div>
+
+        {/* 1-Click Hibernate Button */}
+        <button
+          type="button"
+          onClick={handleHibernateAll}
+          className="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition"
+        >
+          <Trash2 className="w-4 h-4" />
+          🧹 Ngủ Đông &amp; Giải Phóng Toàn Bộ Tài Nguyên Chưa Dùng Ngay Lập Tức
+        </button>
+
+        {/* Registered Subsystems Live Table */}
+        <div className="space-y-2">
+          <div className="text-xs font-black text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+            <Cpu className="w-3.5 h-3.5 text-cyan-300" />
+            Trạng Thái Từng Thành Phần Đã Đăng Ký ({snap.subsystems.length})
+          </div>
+
+          <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+            {snap.subsystems.length === 0 ? (
+              <div className="rounded-2xl bg-slate-900/80 border border-white/10 p-4 text-center text-xs text-slate-400">
+                Hiện chưa có module nặng nào đang chiếm bộ nhớ.
+              </div>
+            ) : (
+              snap.subsystems.map((sub) => {
+                const isSleeping = sub.state === 'sleeping';
+                const isIdle = sub.state === 'idle';
+                return (
+                  <div
+                    key={sub.id}
+                    className={`rounded-2xl border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      isSleeping
+                        ? 'bg-emerald-950/20 border-emerald-500/30'
+                        : isIdle
+                        ? 'bg-amber-950/20 border-amber-500/30'
+                        : 'bg-slate-900/90 border-white/10'
+                    }`}
+                  >
+                    <div className="space-y-0.5 min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-white truncate">{sub.name}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-slate-950 border border-white/10 text-[10px] text-slate-300 shrink-0">
+                          ~{sub.estMemoryMB} MB
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-2">
+                        <span>{CATEGORY_LABELS[sub.category] || sub.category}</span>
+                        {sub.sleepReason && (
+                          <span className="text-emerald-300 font-semibold">• {sub.sleepReason}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {isSleeping ? (
+                      <button
+                        type="button"
+                        onClick={() => wakeSubsystem(sub.id)}
+                        className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-[11px] font-black cursor-pointer flex items-center gap-1 shrink-0"
+                      >
+                        <Zap className="w-3 h-3" /> Đánh Thức
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => putSubsystemToSleep(sub.id, 'Cho ngủ thủ công')}
+                        className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-[11px] font-black cursor-pointer flex items-center gap-1 shrink-0"
+                      >
+                        <Moon className="w-3 h-3" /> Cho Ngủ Ngay
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(modalBody, document.body);
+  }
+  return modalBody;
+}

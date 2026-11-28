@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   Search, Volume2, CheckCircle2, Sparkles, ArrowRight, Crown, Layers
 } from 'lucide-react';
@@ -15,7 +15,9 @@ import { awardLearningStars } from '../services/learningProgressHub.js';
 import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
-import ChineseWritingStudio from './ChineseWritingStudio.jsx';
+
+// True Lazy Loading: only load HanziWriter bundle when user clicks "Viết Từng Nét"!
+const ChineseWritingStudio = lazy(() => import('./ChineseWritingStudio.jsx'));
 
 const STORAGE_KEY_ZH_MASTERED = 'kids_zh_theory_mastered_v1';
 
@@ -51,6 +53,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
   const [mwSearch, setMwSearch] = useState(() => initialUi.mwSearch || '');
   const [radSearch, setRadSearch] = useState(() => initialUi.radSearch || '');
   const [radStrokeFilter, setRadStrokeFilter] = useState(() => initialUi.radStrokeFilter || 'all');
+  const [radVisibleLimit, setRadVisibleLimit] = useState(36);
   const [cySearch, setCySearch] = useState(() => initialUi.cySearch || '');
 
   // Quiz state
@@ -664,7 +667,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-            {filteredRadicals.map((r) => (
+            {filteredRadicals.slice(0, radVisibleLimit).map((r) => (
               <div
                 key={r.id}
                 className="rounded-2xl bg-slate-950/90 border border-white/10 hover:border-amber-400/45 p-3.5 space-y-2 transition flex flex-col justify-between"
@@ -717,15 +720,42 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
               </div>
             ))}
           </div>
+
+          {filteredRadicals.length > radVisibleLimit && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setRadVisibleLimit((n) => n + 48)}
+                className="px-4 py-2 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer"
+              >
+                👁️ Nạp Thêm (+48 / Còn {filteredRadicals.length - radVisibleLimit} bộ)
+              </button>
+              <button
+                type="button"
+                onClick={() => setRadVisibleLimit(filteredRadicals.length)}
+                className="px-4 py-2 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-white/15 text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Hiển Thị Toàn Bộ ({filteredRadicals.length})
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       {/* ═══════════ TAB 3B: STROKE ORDER WRITING STUDIO ═══════════ */}
       {subTab === 'writing' && (
-        <ChineseWritingStudio
-          addToast={addToast}
-          initialChar={targetWriteChar}
-        />
+        <Suspense
+          fallback={
+            <div className="rounded-3xl border border-amber-400/30 bg-slate-900/90 p-8 text-center text-sm font-black text-amber-200">
+              ✍️ Đang đánh thức Studio Luyện Viết Chữ Hán &amp; 214 Bộ Thủ...
+            </div>
+          }
+        >
+          <ChineseWritingStudio
+            addToast={addToast}
+            initialChar={targetWriteChar}
+          />
+        </Suspense>
       )}
 
       {/* ═══════════ TAB 4: CHENGYU (24 THÀNH NGỮ TỨ TỰ) ═══════════ */}

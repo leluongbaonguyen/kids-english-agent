@@ -1344,6 +1344,7 @@ export function KidsEnglishDashboard({
     if (allPageWords.length === 0) return;
 
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setPosterAutoplayWordIndex((prev) => {
         const nextIdx = (prev + 1) % allPageWords.length;
         const currentW = allPageWords[nextIdx];
@@ -2415,6 +2416,7 @@ export function KidsEnglishDashboard({
     let interval = null;
     if (isAutoPlay && activeTab === 'flashcards' && filteredDatabase.length > 0) {
       interval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
         setAutoPlayTimer((prev) => {
           if (prev <= 1) {
             const currentCard = spotlightCardRef.current;

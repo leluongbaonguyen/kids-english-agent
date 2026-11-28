@@ -6,12 +6,37 @@ import {
   speakBilingualWord as nativeSpeakBilingualWord,
   speakFunnyExample as nativeSpeakFunnyExample
 } from '../services/nativeSpeechEngine.js';
+import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 
 let audioCtx = null;
+let audioIdleTimer = null;
+
+function suspendOrReleaseSfxAudio(closeCompletely = false) {
+  if (!audioCtx) return;
+  try {
+    if (closeCompletely && audioCtx.state !== 'closed') {
+      audioCtx.close().catch(() => {});
+      audioCtx = null;
+    } else if (audioCtx.state === 'running') {
+      audioCtx.suspend().catch(() => {});
+    }
+  } catch {}
+}
+
+registerSubsystem({
+  id: 'sfx_audio_engine',
+  name: 'Hiệu Ứng Âm Thanh WebAudio SFX',
+  category: 'audio',
+  estMemoryMB: 1.8,
+  canHibernate: true,
+  initialState: 'sleeping',
+  onIdle: () => suspendOrReleaseSfxAudio(false),
+  onSleep: () => suspendOrReleaseSfxAudio(true)
+});
 
 function getAudioContext() {
   if (typeof window === 'undefined') return null;
-  if (!audioCtx) {
+  if (!audioCtx || audioCtx.state === 'closed') {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (AudioContextClass) {
       audioCtx = new AudioContextClass();
@@ -19,6 +44,13 @@ function getAudioContext() {
   }
   if (audioCtx && audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {});
+  }
+  if (audioCtx) {
+    markSubsystemActive('sfx_audio_engine', 1.8);
+    if (audioIdleTimer) clearTimeout(audioIdleTimer);
+    audioIdleTimer = setTimeout(() => {
+      suspendOrReleaseSfxAudio(false);
+    }, 15000);
   }
   return audioCtx;
 }

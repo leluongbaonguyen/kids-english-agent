@@ -349,10 +349,11 @@ export function installVaultLifecycleHooks(getActiveTabFn) {
   window.addEventListener('beforeunload', handleFlush);
   document.addEventListener('visibilitychange', handleVisibility);
 
-  // Periodic background safeguard sync every 12 seconds
+  // Periodic background safeguard sync every 15s (sleeps when browser tab hidden)
   flushTimer = window.setInterval(() => {
+    if (typeof document !== 'undefined' && document.hidden) return;
     snapshotAllLocalStorageToVault();
-  }, 12000);
+  }, 15000);
 
   return () => {
     lifecycleInstalled = false;

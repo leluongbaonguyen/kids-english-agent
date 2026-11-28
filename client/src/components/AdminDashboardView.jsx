@@ -14,6 +14,7 @@ import { PhoneticSimilarityEngine } from '../services/oop/PhoneticSimilarityEngi
 import { VocabEntity, UserEntity, SrsEntity } from '../services/oop/DomainModels.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
+import { shouldProbeBackendApi, markBackendApiUnavailable } from '../services/learningProgressHub.js';
 
 export default function AdminDashboardView({
   currentActor,
@@ -216,10 +217,17 @@ export default function AdminDashboardView({
   const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
+    if (!shouldProbeBackendApi()) return undefined;
     const fetchSystemData = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setIsSyncing(true);
       try {
         const syncRes = await fetch('/api/v1/admin/sync/full');
+        const ct = syncRes.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          markBackendApiUnavailable();
+          return;
+        }
         if (syncRes.ok) {
           const res = await syncRes.json();
           const data = res.data || res;
@@ -238,7 +246,7 @@ export default function AdminDashboardView({
     };
 
     fetchSystemData();
-    const interval = setInterval(fetchSystemData, 5000);
+    const interval = setInterval(fetchSystemData, 15000);
     return () => clearInterval(interval);
   }, []);
 

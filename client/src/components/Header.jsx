@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X, Star, Flame, Users, Database } from 'lucide-react';
+import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X, Star, Flame, Users, Database, Moon } from 'lucide-react';
+import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
@@ -29,6 +30,7 @@ export function Header({
   sessionLockEnabled = true,
   onOpenSessionGuard,
   onOpenVault,
+  onOpenEcoSleep,
   onOpenLongman,
   onOpenUserProfile,
   addToast
@@ -40,6 +42,7 @@ export function Header({
   const [voiceSettings, setVoiceSettings] = useState(getVoiceSettings);
   const [countdown, setCountdown] = useState(getCountdownState);
   const [progressSnap, setProgressSnap] = useState(getUnifiedProgressSnapshot);
+  const [ecoSnap, setEcoSnap] = useState(getLifecycleSnapshot);
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
   const coStudyRoom = useCoStudyRoom();
   const isCoStudyConnected = coStudyRoom?.isConnected;
@@ -58,10 +61,12 @@ export function Header({
     const unsub = subscribeVoiceSettings(setVoiceSettings);
     const unsubCd = subscribeSpeechCountdown(setCountdown);
     const unsubProg = subscribeLearningProgress(setProgressSnap);
+    const unsubEco = subscribeLifecycle(setEcoSnap);
     return () => {
       unsub();
       unsubCd();
       unsubProg();
+      unsubEco();
     };
   }, []);
 
@@ -332,6 +337,28 @@ export function Header({
               >
                 <UserCheck className="h-3.5 w-3.5 text-pink-400 shrink-0" />
                 <span className="hidden lg:inline">Học Sinh</span>
+              </button>
+            )}
+
+            {/* Eco Auto-Sleep & RAM Optimizer Control */}
+            {onOpenEcoSleep && (
+              <button
+                type="button"
+                onClick={onOpenEcoSleep}
+                className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
+                  ecoSnap.ecoMode === 'eco'
+                    ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                    : 'bg-slate-900 border-cyan-500/35 text-cyan-200 hover:text-white hover:border-cyan-400'
+                }`}
+                title={`Chế độ tiết kiệm tài nguyên: ${ecoSnap.ecoModeMeta?.label || 'Tự động'} (${ecoSnap.sleepingCount} đang ngủ)`}
+              >
+                <Moon className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                <span className="hidden xl:inline">{ecoSnap.ecoModeMeta?.shortLabel || 'Eco'}</span>
+                {ecoSnap.sleepingCount > 0 && (
+                  <span className="px-1 rounded bg-emerald-500/20 text-emerald-300 font-mono-code text-[10px]">
+                    {ecoSnap.sleepingCount}💤
+                  </span>
+                )}
               </button>
             )}
 

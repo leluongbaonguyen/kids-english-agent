@@ -15,6 +15,7 @@ import {
   recordUserAction
 } from '../services/userStateVault.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
+import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 
 const STROKE_ORDER_RULES = [
   { id: 1, zh: '先横后竖', pinyin: 'Xiān héng hòu shù', vi: 'Ngang trước, Sổ sau', ex: '十, 干, 王', tip: 'Viết nét ngang trước rồi kéo nét sổ thẳng cắt qua.' },
@@ -87,15 +88,42 @@ export default function ChineseWritingStudio({
   const [writerLoadError, setWriterLoadError] = useState(false);
   const [masteryMap, setMasteryMap] = useState(() => getWritingMasteryMap());
 
-  // 214 Radicals Catalog filters
+  // 214 Radicals Catalog filters + Progressive DOM Windowing
   const [radSearch, setRadSearch] = useState(() => initialSaved.radSearch || '');
   const [strokeFilter, setStrokeFilter] = useState(() => initialSaved.strokeFilter || 'all');
   const [masteredFilter, setMasteredFilter] = useState(() => initialSaved.masteredFilter || 'all');
+  const [radVisibleLimit, setRadVisibleLimit] = useState(36);
+  const [studioSleeping, setStudioSleeping] = useState(false);
 
   const writerHostRef = useRef(null);
   const writerInstanceRef = useRef(null);
   const freeCanvasRef = useRef(null);
   const drawingRef = useRef(false);
+
+  // Register Studio & 214 Radicals DOM with Smart Auto-Sleep Engine
+  useEffect(() => {
+    const unregister = registerSubsystem({
+      id: 'hanzi_writing_studio',
+      name: 'Studio Luyện Viết Chữ Hán & HanziWriter',
+      category: 'render',
+      routeScope: ['chinese_writing', 'chinese_theory'],
+      estMemoryMB: 4.5,
+      canHibernate: true,
+      initialState: 'active',
+      onSleep: () => {
+        setStudioSleeping(true);
+        try {
+          writerInstanceRef.current?.cancelQuiz?.();
+        } catch {}
+        if (writerHostRef.current) writerHostRef.current.innerHTML = '';
+        writerInstanceRef.current = null;
+      },
+      onWake: () => {
+        setStudioSleeping(false);
+      }
+    });
+    return () => unregister();
+  }, []);
 
   // Respond when parent injects a new initialChar (e.g., from Dictionary or AI Copilot)
   useEffect(() => {
@@ -173,14 +201,15 @@ export default function ChineseWritingStudio({
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
   }, []);
 
-  // Initialize HanziWriter on character / mode / outline / speed change
+  // Initialize HanziWriter on character / mode / outline / speed change (pauses when sleeping)
   useEffect(() => {
     if (typeof window === 'undefined' || !writerHostRef.current) return undefined;
-    if (practiceMode === 'free' || writerLoadError) {
+    if (studioSleeping || practiceMode === 'free' || writerLoadError) {
       writerHostRef.current.innerHTML = '';
       writerInstanceRef.current = null;
       return undefined;
     }
+    markSubsystemActive('hanzi_writing_studio', 4.5);
 
     const target = writerHostRef.current;
     target.innerHTML = '';
@@ -266,7 +295,7 @@ export default function ChineseWritingStudio({
         writerInstanceRef.current?.cancelQuiz?.();
       } catch {}
     };
-  }, [activeChar, practiceMode, showOutline, speed, writerLoadError]);
+  }, [activeChar, practiceMode, showOutline, speed, writerLoadError, studioSleeping]);
 
   const handleSelectCharacter = useCallback((char, fullWord = null) => {
     playClickSound();
@@ -853,9 +882,9 @@ export default function ChineseWritingStudio({
             </div>
           </div>
 
-          {/* 214 Radicals Grid */}
+          {/* 214 Radicals Grid (Progressive DOM Windowing: renders 36 cards at a time) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-            {filteredRadicals.map((r) => {
+            {filteredRadicals.slice(0, radVisibleLimit).map((r) => {
               const isSelected = activeChar === r.rad;
               const isPracticed = Boolean(masteryMap[r.rad]);
               return (
@@ -910,6 +939,25 @@ export default function ChineseWritingStudio({
               );
             })}
           </div>
+
+          {filteredRadicals.length > radVisibleLimit && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-3">
+              <button
+                type="button"
+                onClick={() => setRadVisibleLimit((n) => n + 48)}
+                className="px-4 py-2 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer"
+              >
+                👁️ Nạp Thêm (+48 / Còn {filteredRadicals.length - radVisibleLimit} bộ)
+              </button>
+              <button
+                type="button"
+                onClick={() => setRadVisibleLimit(filteredRadicals.length)}
+                className="px-4 py-2 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-white/15 text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Hiển Thị Toàn Bộ ({filteredRadicals.length})
+              </button>
+            </div>
+          )}
         </section>
       )}
     </div>

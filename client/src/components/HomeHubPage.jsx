@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
-import { CHINESE_DICT_STATS } from '../constants/chineseDictionaryDatabase.js';
 import {
   getUnifiedProgressSnapshot,
   subscribeLearningProgress
@@ -147,7 +146,7 @@ export default function HomeHubPage({
   const effectiveStreak = Math.max(Number(streakCount) || 0, liveSnap.streakDays || 0);
 
   const totalEn = vocabDatabase.length || 1500;
-  const totalZh = CHINESE_DICT_STATS.totalEntries || 2310;
+  const totalZh = 2310;
   const enPct = Math.min(100, Math.round((masteredEnCount / totalEn) * 100));
   const zhPct = Math.min(100, Math.round((masteredZhCount / totalZh) * 100));
 

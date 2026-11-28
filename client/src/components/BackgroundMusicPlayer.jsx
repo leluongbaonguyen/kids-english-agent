@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Music, Play, Pause, Volume2, VolumeX, SkipForward, Plus, Trash2, Settings, Sparkles, Upload, Image as ImageIcon, Video, Eye, Shield } from 'lucide-react';
+import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 
 const DEFAULT_CUTE_TRACKS = [
   {
@@ -182,6 +183,45 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
   const synthTimerRef = useRef(null);
   const audioElemRef = useRef(null);
 
+  const releaseBgmHardware = (closeCtx = false) => {
+    if (synthTimerRef.current) {
+      clearInterval(synthTimerRef.current);
+      synthTimerRef.current = null;
+    }
+    if (audioElemRef.current) {
+      try {
+        audioElemRef.current.pause();
+      } catch {}
+    }
+    if (audioCtxRef.current) {
+      try {
+        if (closeCtx && audioCtxRef.current.state !== 'closed') {
+          audioCtxRef.current.close().catch(() => {});
+          audioCtxRef.current = null;
+        } else if (audioCtxRef.current.state === 'running') {
+          audioCtxRef.current.suspend().catch(() => {});
+        }
+      } catch {}
+    }
+  };
+
+  useEffect(() => {
+    const cleanup = registerSubsystem({
+      id: 'bgm_audio_synth',
+      name: 'Trình Phát Nhạc Nền WebAudio BGM',
+      category: 'audio',
+      estMemoryMB: 2.5,
+      canHibernate: true,
+      initialState: isPlaying ? 'active' : 'sleeping',
+      onIdle: () => releaseBgmHardware(false),
+      onSleep: () => {
+        setIsPlaying(false);
+        releaseBgmHardware(true);
+      }
+    });
+    return () => cleanup();
+  }, []);
+
   // Save tracks to localStorage
   const saveTracks = (newTracks) => {
     setTracks(newTracks);
@@ -231,6 +271,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     let noteIdx = 0;
 
     synthTimerRef.current = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       if (!audioCtxRef.current || isMuted || volume <= 0) return;
 
       try {
@@ -278,12 +319,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
   // Synchronize music state playback
   useEffect(() => {
     if (!isPlaying) {
-      stopSynthesizedMelody();
-      if (audioElemRef.current) {
-        audioElemRef.current.pause();
-      }
+      releaseBgmHardware(false);
       return;
     }
+    markSubsystemActive('bgm_audio_synth', 2.5);
 
     if (currentTrack.type === 'synth') {
       if (audioElemRef.current) {
