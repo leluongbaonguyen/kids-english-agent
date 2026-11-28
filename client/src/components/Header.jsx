@@ -168,6 +168,21 @@ export function Header({
               <span className="hidden xl:inline">Viết Hán 214</span>
             </button>
 
+            {/* Quick Bilingual Video Academy Link */}
+            <button
+              type="button"
+              onClick={() => navigateSafe('video_academy', 'Bé muốn mở Học Viện Video Anh – Trung')}
+              className={`inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'video_academy'
+                  ? 'bg-cyan-500/25 border-cyan-400 text-white'
+                  : 'bg-slate-900 border-cyan-500/30 text-cyan-200 hover:text-white hover:border-cyan-400'
+              }`}
+              title="Học Viện Video Giảng Dạy Tiếng Anh & Tiếng Trung Siêu Chi Tiết"
+            >
+              <span>🎬</span>
+              <span className="hidden xl:inline">Video Anh–Trung</span>
+            </button>
+
             {/* Quick Mobile Theory Entry (md:hidden since desktop uses 10-tab rail) */}
             <button
               type="button"

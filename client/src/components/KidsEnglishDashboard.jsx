@@ -52,6 +52,7 @@ const CoStudyMultiplayerHub = lazyWithRetry(() => import('./CoStudyMultiplayerHu
 const EnglishTheoryMasterPage = lazyWithRetry(() => import('./EnglishTheoryMasterPage.jsx'));
 const ChineseTheoryMasterPage = lazyWithRetry(() => import('./ChineseTheoryMasterPage.jsx'));
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
+const BilingualVideoAcademyPage = lazyWithRetry(() => import('./BilingualVideoAcademyPage.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
 
@@ -2901,6 +2902,18 @@ export function KidsEnglishDashboard({
       {activeTab === 'chinese_writing' && (
         <Suspense fallback={TabSuspenseFallback}>
           <ChineseWritingStudio addToast={addToast} />
+        </Suspense>
+      )}
+
+      {/* ============================================================== */}
+      {/* VIEW: HỌC VIỆN VIDEO GIẢNG DẠY ANH – TRUNG SIÊU CHI TIẾT       */}
+      {/* ============================================================== */}
+      {activeTab === 'video_academy' && (
+        <Suspense fallback={TabSuspenseFallback}>
+          <BilingualVideoAcademyPage
+            addToast={addToast}
+            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+          />
         </Suspense>
       )}
 

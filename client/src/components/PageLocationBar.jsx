@@ -19,6 +19,7 @@ export const ROUTE_MAP = {
   'english_theory': { slug: 'ly-thuyet-tieng-anh', title: 'Bách Khoa Lý Thuyết Tiếng Anh Toàn Tập (A0 → C2)', icon: '📖', path: 'Lý Thuyết Anh', badge: 'A0 → C2' },
   'chinese_theory': { slug: 'ly-thuyet-tieng-trung', title: 'Bách Khoa Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → 9)', icon: '🏮', path: 'Lý Thuyết Trung', badge: 'HSK 1–9' },
   'chinese_writing': { slug: 'tap-viet-chu-han', title: 'Luyện Viết Chữ Hán Từng Nét & Đủ 214 Bộ Thủ Khang Hy', icon: '✍️', path: 'Tập Viết & 214 Bộ', badge: '214 Bộ Thủ' },
+  'video_academy': { slug: 'video-bai-giang', title: 'Học Viện Video Giảng Dạy Anh – Trung Siêu Chi Tiết', icon: '🎬', path: 'Video Anh–Trung', badge: '16+ Video HD' },
   'co_study': { slug: 'hoc-cung-ban', title: 'Phòng Học & Chơi 2 Người Khác Máy', icon: '👥', path: 'Học 2 Máy', badge: 'Real-Time P2P' },
   'db_table': { slug: 'quan-ly-csdl', title: 'Quản Lý CSDL & Excel', icon: '📁', path: 'Admin CSDL', badge: 'Admin' },
   'import_wizard': { slug: 'nhap-du-lieu', title: 'Wizard Nhập Dữ Liệu', icon: '📤', path: 'Nhập dữ liệu', badge: 'Admin' },
