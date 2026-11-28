@@ -84,7 +84,7 @@ export function Header({
 
   return (
     <>
-      <header className="w-full max-w-7xl mx-auto rounded-2xl px-2.5 sm:px-4 py-2 border border-white/[0.09] bg-[#080d1a]/95 shadow-lg mb-1.5 select-none">
+      <header className="w-full max-w-7xl mx-auto rounded-3xl px-3 sm:px-4 py-2.5 border border-pink-300/25 bg-gradient-to-r from-[#16102b]/95 via-[#1a1335]/95 to-[#121836]/95 shadow-[0_10px_30px_rgba(236,72,153,0.18)] backdrop-blur-xl mb-2 select-none">
         {/* Tier 1: Balanced Top Bar (Logo Left · Controls Right) */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Left: Clean Brand Emblem -> navigates to Learning Hub ('home') */}
@@ -92,19 +92,19 @@ export function Header({
             type="button"
             onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
             className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group min-w-0 text-left shrink-0"
-            title="Về Trung Tâm Học Tập V7.0"
+            title="Về Trung Tâm Học Tập V8.0"
           >
-            <div className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-pink-500 text-base sm:text-lg border border-white/25 group-hover:scale-105 transition-transform shadow-md">
-              <span className="vocab-emoji">🦄</span>
+            <div className="relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-400 via-purple-500 to-cyan-400 text-lg sm:text-xl border-2 border-pink-200/70 group-hover:scale-110 transition-transform shadow-[0_4px_16px_rgba(244,114,182,0.45)]">
+              <span className="vocab-emoji animate-wiggle">🦄</span>
             </div>
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs sm:text-sm font-black tracking-tight text-white font-heading whitespace-nowrap">
+                <span className="text-xs sm:text-sm font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap">
                   KIDS ACADEMY
                 </span>
-                <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[9px] font-black uppercase">
-                  V8.0
+                <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-300/40 text-[9px] font-black uppercase">
+                  ✨ V8.0
                 </span>
               </div>
               <div className="text-[10px] text-slate-400 font-semibold truncate max-w-[140px] sm:max-w-[220px] md:hidden">
@@ -440,10 +440,10 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => navigateSafe(item.id)}
-                className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer truncate touch-anchor-btn ${
+                className={`w-full px-2 py-1.5 rounded-2xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer truncate touch-anchor-btn ${
                   isActive
-                    ? 'bg-gradient-to-r from-cyan-500/25 via-indigo-500/25 to-pink-500/25 text-white border border-cyan-400/50 shadow-sm'
-                    : 'bg-slate-900/60 text-slate-300 hover:text-white hover:bg-slate-800/80 border border-white/[0.05]'
+                    ? 'bg-gradient-to-r from-pink-500/30 via-purple-500/25 to-cyan-500/30 text-white border border-pink-300/60 shadow-[0_4px_14px_rgba(244,114,182,0.28)]'
+                    : 'bg-slate-900/65 text-pink-100/80 hover:text-white hover:bg-purple-950/60 border border-pink-300/10'
                 }`}
                 title={item.label}
               >

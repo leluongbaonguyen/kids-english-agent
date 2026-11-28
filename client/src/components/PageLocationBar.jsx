@@ -45,7 +45,7 @@ export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
 
   return (
-    <div className="w-full max-w-7xl mx-auto rounded-2xl px-3 sm:px-4 py-2 border border-white/[0.08] bg-slate-950/90 shadow-sm mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="w-full max-w-7xl mx-auto rounded-2xl px-3.5 sm:px-4 py-2 border border-pink-300/20 bg-gradient-to-r from-[#140f29]/90 via-[#121631]/90 to-[#140f29]/90 shadow-[0_6px_18px_rgba(236,72,153,0.12)] mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div className="flex items-center gap-2 text-slate-300 font-semibold min-w-0 flex-1">
         {activeTab !== 'home' && setActiveTab && (
           <button

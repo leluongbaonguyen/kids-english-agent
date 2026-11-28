@@ -52,7 +52,7 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
   ];
 
   return (
-    <div className="no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] bg-[#060913]/95 backdrop-blur-md border-t border-white/10 px-1.5 py-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] shadow-[0_-8px_24px_rgba(0,0,0,0.8)] select-none">
+    <div className="no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] rounded-t-3xl bg-gradient-to-r from-[#140d28]/95 via-[#181032]/95 to-[#101632]/95 backdrop-blur-xl border-t-2 border-pink-300/25 px-1.5 py-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] shadow-[0_-8px_28px_rgba(236,72,153,0.22)] select-none">
       <div className="grid grid-cols-6 w-full max-w-lg mx-auto gap-1 items-center">
         {tabs.map((tab) => {
           const MainIcon = tab.mainIcon;
