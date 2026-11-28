@@ -132,7 +132,22 @@ export function Header({
               </span>
             </button>
 
-            {/* Quick Mobile Phonetics Entry (md:hidden since desktop uses 9-tab rail) */}
+            {/* Quick Mobile Theory Entry (md:hidden since desktop uses 10-tab rail) */}
+            <button
+              type="button"
+              onClick={() => navigateSafe('english_theory', 'Bé muốn mở Kho Lý Thuyết Tiếng Anh A0–C2')}
+              className={`md:hidden inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'english_theory'
+                  ? 'bg-amber-500/25 border-amber-400 text-white'
+                  : 'bg-slate-900 border-amber-500/30 text-amber-200 hover:text-white'
+              }`}
+              title="Mở Kho Lý Thuyết Tiếng Anh Toàn Tập (A0 → C2)"
+            >
+              <span>📖</span>
+              <span className="hidden xs:inline">Lý Thuyết</span>
+            </button>
+
+            {/* Quick Mobile Phonetics Entry (md:hidden since desktop uses 10-tab rail) */}
             <button
               type="button"
               onClick={() => navigateSafe('phonetics', 'Bé muốn mở 2 Bảng Phiên Âm Anh – Trung')}
@@ -325,10 +340,10 @@ export function Header({
           </div>
         </div>
 
-        {/* Tier 2: Evenly Divided, Centered 9-Tab Navigation Bar (3x3 Tablet, 9x1 Laptop/Desktop) */}
+        {/* Tier 2: Evenly Divided, Centered 10-Tab Navigation Bar (5x2 Tablet, 10x1 Laptop/Desktop) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:grid grid-cols-3 lg:grid-cols-9 gap-1.5 mt-2 pt-2 border-t border-white/[0.06] w-full"
+          className="hidden md:grid grid-cols-5 lg:grid-cols-10 gap-1.5 mt-2 pt-2 border-t border-white/[0.06] w-full"
         >
           {PRIMARY_NAV_ITEMS.map((item) => {
             const isActive =

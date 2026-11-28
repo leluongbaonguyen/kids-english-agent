@@ -47,6 +47,7 @@ const ChineseDictionaryPage = lazy(() => import('./ChineseDictionaryPage.jsx'));
 const ChineseFlipCardGame = lazy(() => import('./ChineseFlipCardGame.jsx'));
 const PhoneticMasterChartsPage = lazy(() => import('./PhoneticMasterChartsPage.jsx'));
 const CoStudyMultiplayerHub = lazy(() => import('./CoStudyMultiplayerHub.jsx'));
+const EnglishTheoryMasterPage = lazy(() => import('./EnglishTheoryMasterPage.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
 
@@ -2839,6 +2840,18 @@ export function KidsEnglishDashboard({
       {activeTab === 'zh_flip_game' && (
         <Suspense fallback={TabSuspenseFallback}>
           <ChineseFlipCardGame
+            addToast={addToast}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+          />
+        </Suspense>
+      )}
+
+      {/* ============================================================== */}
+      {/* VIEW: BÁCH KHOA LÝ THUYẾT TIẾNG ANH TOÀN TẬP (A0 → C2)         */}
+      {/* ============================================================== */}
+      {activeTab === 'english_theory' && (
+        <Suspense fallback={TabSuspenseFallback}>
+          <EnglishTheoryMasterPage
             addToast={addToast}
             onNavigateTab={(tab) => setActiveTab(tab)}
           />

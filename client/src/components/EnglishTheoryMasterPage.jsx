@@ -1,0 +1,646 @@
+import React, { useState, useMemo, useCallback } from 'react';
+import {
+  BookOpen, Search, Volume2, Sparkles, CheckCircle2, AlertTriangle,
+  Award, Layers, HelpCircle, RotateCw, ChevronRight, ArrowRight, Crown
+} from 'lucide-react';
+import {
+  ENGLISH_THEORY_DOMAINS,
+  ENGLISH_IRREGULAR_VERBS,
+  ENGLISH_PHRASAL_VERBS,
+  ENGLISH_THEORY_QUIZ_BANK,
+  ENGLISH_THEORY_STATS
+} from '../data/englishTheoryEncyclopedia.js';
+import { speakWord } from '../services/nativeSpeechEngine.js';
+import { awardLearningStars } from '../services/learningProgressHub.js';
+import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
+
+const STORAGE_KEY_MASTERED_TOPICS = 'kids_en_theory_mastered_v1';
+
+const TIER_FILTERS = [
+  { id: 'all', label: '🌐 Tất Cả (A0 → C2)' },
+  { id: 'basic', label: '🌱 Cơ Bản (A0–A2)' },
+  { id: 'core', label: '⚡ Xương Sống (B1–B2)' },
+  { id: 'advanced', label: '🚀 Nâng Cao (B2–C1)' },
+  { id: 'master', label: '👑 Siêu Nâng Cao (C1–C2)' }
+];
+
+export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
+  const [subTab, setSubTab] = useState('encyclopedia'); // 'encyclopedia' | 'irregular' | 'phrasal' | 'quiz'
+  const [tierFilter, setTierFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDomainId, setSelectedDomainId] = useState(ENGLISH_THEORY_DOMAINS[0].id);
+  const [slowSpeech, setSlowSpeech] = useState(false);
+
+  const [masteredTopics, setMasteredTopics] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_MASTERED_TOPICS) || '[]');
+      return new Set(Array.isArray(saved) ? saved : []);
+    } catch {
+      return new Set();
+    }
+  });
+
+  // Irregular Verbs & Phrasal Verbs Filters
+  const [irregGroup, setIrregGroup] = useState('all');
+  const [irregSearch, setIrregSearch] = useState('');
+  const [pvSearch, setPvSearch] = useState('');
+
+  // Quiz Lab State
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizAnswer, setQuizAnswer] = useState(null);
+  const [quizStats, setQuizStats] = useState({ correct: 0, total: 0 });
+
+  const toggleMasteredTopic = useCallback((topicId, topicTitle) => {
+    setMasteredTopics((prev) => {
+      const next = new Set(prev);
+      if (next.has(topicId)) {
+        next.delete(topicId);
+      } else {
+        next.add(topicId);
+        playMatchSound();
+        awardLearningStars(2, 'english_theory', `Nắm vững lý thuyết: ${topicTitle}`);
+        addToast?.(`⭐ +2 Sao! Đã đánh dấu nắm vững "${topicTitle}"`, 'success');
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_MASTERED_TOPICS, JSON.stringify([...next]));
+      } catch {}
+      return next;
+    });
+  }, [addToast]);
+
+  const speakSample = useCallback((text) => {
+    if (!text) return;
+    speakWord(text, { slow: slowSpeech, delayMs: 0 });
+  }, [slowSpeech]);
+
+  // Filtered Domains & Topics
+  const visibleDomains = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return ENGLISH_THEORY_DOMAINS.filter((d) => {
+      if (tierFilter !== 'all' && d.tier !== tierFilter) return false;
+      if (!q) return true;
+      if (d.title.toLowerCase().includes(q) || d.summary.toLowerCase().includes(q)) return true;
+      return d.topics.some(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.formulas.some((f) => f.toLowerCase().includes(q)) ||
+          t.details.some((dt) => dt.toLowerCase().includes(q)) ||
+          t.examples.some((ex) => ex.en.toLowerCase().includes(q) || ex.vi.toLowerCase().includes(q)) ||
+          (t.trap && t.trap.toLowerCase().includes(q))
+      );
+    });
+  }, [tierFilter, searchQuery]);
+
+  const activeDomain = useMemo(() => {
+    return visibleDomains.find((d) => d.id === selectedDomainId) || visibleDomains[0] || null;
+  }, [visibleDomains, selectedDomainId]);
+
+  const activeTopics = useMemo(() => {
+    if (!activeDomain) return [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return activeDomain.topics;
+    const matches = activeDomain.topics.filter(
+      (t) =>
+        t.title.toLowerCase().includes(q) ||
+        t.formulas.some((f) => f.toLowerCase().includes(q)) ||
+        t.details.some((dt) => dt.toLowerCase().includes(q)) ||
+        t.examples.some((ex) => ex.en.toLowerCase().includes(q) || ex.vi.toLowerCase().includes(q)) ||
+        (t.trap && t.trap.toLowerCase().includes(q))
+    );
+    return matches.length > 0 ? matches : activeDomain.topics;
+  }, [activeDomain, searchQuery]);
+
+  const filteredIrregular = useMemo(() => {
+    const q = irregSearch.trim().toLowerCase();
+    return ENGLISH_IRREGULAR_VERBS.filter((v) => {
+      if (irregGroup !== 'all' && v.group !== irregGroup) return false;
+      if (!q) return true;
+      return (
+        v.v1.toLowerCase().includes(q) ||
+        v.v2.toLowerCase().includes(q) ||
+        v.v3.toLowerCase().includes(q) ||
+        v.vi.toLowerCase().includes(q)
+      );
+    });
+  }, [irregGroup, irregSearch]);
+
+  const filteredPhrasal = useMemo(() => {
+    const q = pvSearch.trim().toLowerCase();
+    return ENGLISH_PHRASAL_VERBS.filter((item) => {
+      if (!q) return true;
+      return (
+        item.pv.toLowerCase().includes(q) ||
+        item.meaning.toLowerCase().includes(q) ||
+        item.ex.toLowerCase().includes(q)
+      );
+    });
+  }, [pvSearch]);
+
+  const currentQuiz = ENGLISH_THEORY_QUIZ_BANK[quizIdx % ENGLISH_THEORY_QUIZ_BANK.length];
+
+  const handleSelectQuizOption = (opt) => {
+    if (quizAnswer !== null || !currentQuiz) return;
+    setQuizAnswer(opt);
+    const isCorrect = opt === currentQuiz.answer;
+    setQuizStats((s) => ({
+      correct: s.correct + (isCorrect ? 1 : 0),
+      total: s.total + 1
+    }));
+    if (isCorrect) {
+      playMatchSound();
+      awardLearningStars(3, 'english_theory_quiz', `Trả lời đúng lý thuyết ${currentQuiz.level}`);
+      addToast?.('🎉 Chính xác tuyệt đối! +3 ⭐', 'success');
+    } else {
+      playMismatchSound();
+    }
+  };
+
+  return (
+    <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 space-y-4 sm:space-y-5">
+      {/* Hero Banner */}
+      <section className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-slate-900/95 via-indigo-950/75 to-slate-950/95 p-4 sm:p-6 shadow-2xl space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1.5 text-center lg:text-left">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[11px] font-black uppercase tracking-wider">
+              <Crown className="w-3.5 h-3.5" />
+              <span>Bách Khoa Toàn Thư Ngữ Pháp &amp; Lý Thuyết Tiếng Anh</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading">
+              Kho Lý Thuyết Tiếng Anh Toàn Tập (Cơ Bản A0 → Siêu Nâng Cao C2) 📚
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl mx-auto lg:mx-0">
+              Hệ thống hóa trọn bộ {ENGLISH_THEORY_STATS.totalDomains} chuyên đề cốt lõi ({ENGLISH_THEORY_STATS.totalTopics} chủ điểm ngữ pháp, bẫy thường gặp, {ENGLISH_THEORY_STATS.totalIrregularVerbs} động từ bất quy tắc, {ENGLISH_THEORY_STATS.totalPhrasalVerbs} cụm động từ &amp; phát âm mẫu).
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2">
+            <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black">
+              ✅ Đã nắm: {masteredTopics.size}/{ENGLISH_THEORY_STATS.totalTopics} mục
+            </div>
+            <button
+              type="button"
+              onClick={() => setSlowSpeech((s) => !s)}
+              className={`px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
+                slowSpeech
+                  ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                  : 'bg-slate-900 border-white/15 text-slate-300'
+              }`}
+            >
+              {slowSpeech ? '🐢 Đọc Chậm: BẬT' : '🔊 Tốc Độ Chuẩn'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('phonetics')}
+              className="px-3 py-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-black cursor-pointer"
+            >
+              🗣️ Bảng 44 Âm IPA →
+            </button>
+          </div>
+        </div>
+
+        {/* Top Navigation Tabs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-3 border-t border-white/10">
+          {[
+            { id: 'encyclopedia', label: `10 Chuyên Đề A0–C2 (${ENGLISH_THEORY_STATS.totalTopics})`, icon: '📖' },
+            { id: 'irregular', label: `Động Từ Bất Quy Tắc (${ENGLISH_THEORY_STATS.totalIrregularVerbs})`, icon: '🔤' },
+            { id: 'phrasal', label: `Cụm Động Từ Vàng (${ENGLISH_THEORY_STATS.totalPhrasalVerbs})`, icon: '🚀' },
+            { id: 'quiz', label: `Kiểm Tra Lý Thuyết (${ENGLISH_THEORY_STATS.totalQuizzes})`, icon: '🧪' }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                playClickSound();
+                setSubTab(tab.id);
+              }}
+              className={`px-3 py-2.5 rounded-2xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer border ${
+                subTab === tab.id
+                  ? 'bg-gradient-to-r from-amber-400/25 via-pink-500/20 to-cyan-500/25 border-amber-400/60 text-white shadow-lg'
+                  : 'bg-slate-900/75 border-white/10 text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <span>{tab.icon}</span>
+              <span className="truncate">{tab.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* ═══════════ TAB 1: ENCYCLOPEDIA (10 DOMAINS A0 -> C2) ═══════════ */}
+      {subTab === 'encyclopedia' && (
+        <div className="space-y-4">
+          {/* Search + Tier Filter */}
+          <div className="rounded-3xl border border-white/10 bg-slate-900/85 p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm kiếm quy tắc, công thức, bẫy thi (VD: đảo ngữ, OSASCOMP, must have, used to, passive, -ed...)"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="px-4 py-2 rounded-2xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                >
+                  Xóa lọc
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {TIER_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setTierFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                    tierFilter === f.id
+                      ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                      : 'bg-slate-950 border-white/10 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 2-Column Domain Browser + Deep Content */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Left Sidebar: 10 Domains */}
+            <aside className="lg:col-span-4 space-y-2">
+              {visibleDomains.length === 0 ? (
+                <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6 text-center text-xs text-slate-400">
+                  Không tìm thấy chuyên đề khớp từ khóa "{searchQuery}".
+                </div>
+              ) : (
+                visibleDomains.map((domain) => {
+                  const isActive = activeDomain?.id === domain.id;
+                  const doneCount = domain.topics.filter((t) => masteredTopics.has(t.id)).length;
+                  return (
+                    <button
+                      key={domain.id}
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        setSelectedDomainId(domain.id);
+                      }}
+                      className={`w-full text-left p-3.5 rounded-2xl border transition cursor-pointer flex items-start gap-3 ${
+                        isActive
+                          ? 'bg-gradient-to-r from-cyan-500/20 via-indigo-500/20 to-slate-900 border-cyan-400/60 shadow-lg'
+                          : 'bg-slate-900/80 border-white/10 hover:bg-slate-800/80 hover:border-white/20'
+                      }`}
+                    >
+                      <span className="text-2xl shrink-0 mt-0.5">{domain.icon}</span>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-black uppercase text-cyan-300">
+                            Chuyên đề {domain.order} • {domain.levelRange}
+                          </span>
+                          <span className="text-[10px] font-mono-code text-emerald-300">
+                            {doneCount}/{domain.topics.length} ✓
+                          </span>
+                        </div>
+                        <div className="text-xs sm:text-sm font-black text-white leading-snug">
+                          {domain.title}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </aside>
+
+            {/* Right Reader: Detailed Topics */}
+            <div className="lg:col-span-8 space-y-4">
+              {activeDomain && (
+                <>
+                  <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={`px-3 py-1 rounded-full text-[11px] font-black border ${activeDomain.badgeClass}`}>
+                        Chuyên đề {activeDomain.order} • Trình độ {activeDomain.levelRange}
+                      </span>
+                      <span className="text-xs text-slate-400 font-bold">{activeDomain.subtitle}</span>
+                    </div>
+                    <h2 className="text-lg sm:text-xl font-black text-white">
+                      {activeDomain.icon} {activeDomain.title}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{activeDomain.summary}</p>
+                  </div>
+
+                  {activeTopics.map((topic) => {
+                    const isDone = masteredTopics.has(topic.id);
+                    return (
+                      <article
+                        key={topic.id}
+                        className={`rounded-3xl border p-5 space-y-4 transition ${
+                          isDone
+                            ? 'bg-slate-900/90 border-emerald-400/40'
+                            : 'bg-slate-900/85 border-white/10'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-[10px] font-black">
+                              {topic.level}
+                            </span>
+                            <h3 className="text-base sm:text-lg font-black text-white">{topic.title}</h3>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleMasteredTopic(topic.id, topic.title)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer flex items-center gap-1.5 transition shrink-0 ${
+                              isDone
+                                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                : 'bg-slate-950 border-white/15 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{isDone ? 'Đã Nắm Vững ✓' : 'Đánh Dấu Đã Hiểu (+2⭐)'}</span>
+                          </button>
+                        </div>
+
+                        {/* Core Formulas */}
+                        <div className="space-y-2">
+                          <div className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                            <span>📐</span>
+                            <span>Công Thức &amp; Quy Tắc Vàng</span>
+                          </div>
+                          <div className="space-y-1.5">
+                            {topic.formulas.map((f, idx) => (
+                              <div
+                                key={idx}
+                                className="px-3.5 py-2.5 rounded-2xl bg-slate-950/90 border border-amber-400/25 text-xs sm:text-sm font-bold text-amber-100 leading-relaxed"
+                              >
+                                {f}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Deep Explanation Details */}
+                        <div className="space-y-1.5">
+                          <div className="text-xs font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                            <span>🧠</span>
+                            <span>Giải Thích Chuyên Sâu &amp; Ngoại Lệ</span>
+                          </div>
+                          <ul className="space-y-1.5">
+                            {topic.details.map((dt, idx) => (
+                              <li key={idx} className="text-xs sm:text-sm text-slate-200 leading-relaxed flex items-start gap-2">
+                                <span className="text-cyan-400 mt-1 shrink-0">•</span>
+                                <span>{dt}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {/* Audio Interactive Examples */}
+                        <div className="space-y-2">
+                          <div className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                            <span>🔊</span>
+                            <span>Ví Dụ Minh Họa (Bấm Nghe Phát Âm Chuẩn)</span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2">
+                            {topic.examples.map((ex, idx) => (
+                              <div
+                                key={idx}
+                                className="p-3 rounded-2xl bg-slate-950/80 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                              >
+                                <div className="space-y-0.5">
+                                  <div className="text-xs sm:text-sm font-bold text-white">{ex.en}</div>
+                                  <div className="text-[11px] sm:text-xs text-slate-400">{ex.vi}</div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => speakSample(ex.en)}
+                                  className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-black flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-center"
+                                >
+                                  <Volume2 className="w-3.5 h-3.5" />
+                                  <span>Nghe</span>
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Common Trap Warning */}
+                        {topic.trap && (
+                          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-400/35 text-xs sm:text-sm text-rose-200 font-semibold leading-relaxed">
+                            {topic.trap}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════ TAB 2: IRREGULAR VERBS MASTER TABLE ═══════════ */}
+      {subTab === 'irregular' && (
+        <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-black text-white">
+                🔤 Bảng Động Từ Bất Quy Tắc Thiết Yếu ({filteredIrregular.length} từ)
+              </h2>
+              <p className="text-xs text-slate-400">
+                Chia theo 4 nhóm quy luật ghi nhớ nhanh (A-A-A, A-B-A, A-B-B, A-B-C) — bấm vào hàng để nghe đọc cả 3 cột V1–V2–V3!
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {['all', 'A-A-A', 'A-B-A', 'A-B-B', 'A-B-C'].map((grp) => (
+                <button
+                  key={grp}
+                  type="button"
+                  onClick={() => setIrregGroup(grp)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                    irregGroup === grp
+                      ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                      : 'bg-slate-950 border-white/10 text-slate-400'
+                  }`}
+                >
+                  {grp === 'all' ? 'Tất cả' : grp}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <input
+            type="text"
+            value={irregSearch}
+            onChange={(e) => setIrregSearch(e.target.value)}
+            placeholder="Tìm động từ (VD: go, went, buy, nghĩa tiếng Việt...)"
+            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
+          />
+
+          <div className="overflow-x-auto rounded-2xl border border-white/10">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead className="bg-slate-950 text-cyan-300 uppercase text-[11px] font-black">
+                <tr>
+                  <th className="p-3">V1 (Nguyên mẫu)</th>
+                  <th className="p-3">V2 (Quá khứ)</th>
+                  <th className="p-3">V3 (Phân từ 2)</th>
+                  <th className="p-3">Nghĩa Tiếng Việt</th>
+                  <th className="p-3 text-center">Nhóm</th>
+                  <th className="p-3 text-right">Nghe</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5 bg-slate-900/50">
+                {filteredIrregular.map((item, idx) => (
+                  <tr
+                    key={idx}
+                    onClick={() => speakSample(`${item.v1.split(' ')[0]}, ${item.v2.split(' ')[0]}, ${item.v3.split(' ')[0]}`)}
+                    className="hover:bg-slate-800/70 transition cursor-pointer"
+                  >
+                    <td className="p-3 font-black text-white">{item.v1}</td>
+                    <td className="p-3 font-bold text-amber-300">{item.v2}</td>
+                    <td className="p-3 font-bold text-pink-300">{item.v3}</td>
+                    <td className="p-3 text-slate-200">{item.vi}</td>
+                    <td className="p-3 text-center">
+                      <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono-code text-cyan-300">
+                        {item.group}
+                      </span>
+                    </td>
+                    <td className="p-3 text-right">
+                      <span className="inline-flex items-center justify-center p-1.5 rounded-lg bg-cyan-500/15 text-cyan-300">
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════ TAB 3: PHRASAL VERBS MATRIX ═══════════ */}
+      {subTab === 'phrasal' && (
+        <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-black text-white">
+                🚀 Kho Cụm Động Từ Vàng B1–C1 ({filteredPhrasal.length} cụm)
+              </h2>
+              <p className="text-xs text-slate-400">
+                Các Phrasal Verbs xuất hiện thường xuyên nhất trong giao tiếp bản xứ, TOEIC và IELTS Reading/Speaking.
+              </p>
+            </div>
+          </div>
+
+          <input
+            type="text"
+            value={pvSearch}
+            onChange={(e) => setPvSearch(e.target.value)}
+            placeholder="Tìm cụm động từ (VD: give up, put off, account for, mang lại...)"
+            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredPhrasal.map((pv, idx) => (
+              <div
+                key={idx}
+                className="rounded-2xl bg-slate-950/85 border border-white/10 hover:border-cyan-400/40 p-4 flex flex-col justify-between space-y-3 transition"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-base font-black text-cyan-300">{pv.pv}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[10px] font-black">
+                      {pv.level}
+                    </span>
+                  </div>
+                  <div className="text-xs sm:text-sm font-bold text-white">{pv.meaning}</div>
+                  <div className="text-xs text-slate-400 italic">"{pv.ex}"</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speakSample(`${pv.pv}. ${pv.ex}`)}
+                  className="w-full py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Nghe Phát Âm &amp; Câu Mẫu</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════ TAB 4: INTERACTIVE THEORY QUIZ LAB ═══════════ */}
+      {subTab === 'quiz' && currentQuiz && (
+        <div className="rounded-3xl border border-purple-400/30 bg-slate-900/90 p-5 sm:p-7 max-w-3xl mx-auto space-y-5 shadow-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200 text-xs font-black">
+                Câu {(quizIdx % ENGLISH_THEORY_QUIZ_BANK.length) + 1} / {ENGLISH_THEORY_QUIZ_BANK.length} • Trình độ {currentQuiz.level}
+              </span>
+            </div>
+            <div className="text-xs font-black text-emerald-300">
+              Điểm đúng: {quizStats.correct}/{quizStats.total}
+            </div>
+          </div>
+
+          <h3 className="text-base sm:text-xl font-black text-white leading-snug">
+            {currentQuiz.question}
+          </h3>
+
+          <div className="grid grid-cols-1 gap-2.5">
+            {currentQuiz.options.map((opt, idx) => {
+              const isChosen = quizAnswer === opt;
+              const isCorrect = opt === currentQuiz.answer;
+              let cls = 'bg-slate-950/90 hover:bg-slate-800 border-white/15 text-slate-100';
+              if (quizAnswer !== null) {
+                if (isCorrect) cls = 'bg-emerald-500/25 border-emerald-400 text-emerald-200';
+                else if (isChosen) cls = 'bg-rose-500/25 border-rose-400 text-rose-200';
+                else cls = 'bg-slate-950/50 border-white/5 text-slate-500';
+              }
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={quizAnswer !== null}
+                  onClick={() => handleSelectQuizOption(opt)}
+                  className={`w-full text-left px-4 py-3.5 rounded-2xl border-2 text-xs sm:text-sm font-bold transition cursor-pointer ${cls}`}
+                >
+                  <span className="font-mono-code text-cyan-300 mr-2">{String.fromCharCode(65 + idx)}.</span>
+                  <span>{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {quizAnswer !== null && (
+            <div className="space-y-3 pt-2">
+              <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-400/35 text-xs sm:text-sm text-cyan-100 leading-relaxed">
+                <span className="font-black text-cyan-300">💡 Giải thích chi tiết: </span>
+                {currentQuiz.explain}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuizAnswer(null);
+                  setQuizIdx((i) => i + 1);
+                }}
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-black text-sm cursor-pointer flex items-center justify-center gap-2"
+              >
+                <span>Câu Tiếp Theo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

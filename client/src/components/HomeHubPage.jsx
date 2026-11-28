@@ -231,6 +231,13 @@ export default function HomeHubPage({
         } catch {}
         onNavigateTab?.('phonetics');
       }
+    },
+    {
+      id: 'english_theory',
+      icon: '📚',
+      title: 'Lý Thuyết Tiếng Anh A0–C2',
+      subtitle: '10 chuyên đề ngữ pháp, bẫy thi & IELTS',
+      accent: 'text-amber-300 border-amber-500/25 hover:border-amber-400/60 bg-amber-950/15'
     }
   ];
 

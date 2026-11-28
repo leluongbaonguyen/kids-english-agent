@@ -16,6 +16,7 @@ export const ROUTE_MAP = {
   'memory_game': { slug: 'game-lat-the', title: 'Siêu Game Lật Thẻ Trí Nhớ 3D', icon: '🃏', path: 'Lật Thẻ 3D', badge: '10 Cấp' },
   'zh_flip_game': { slug: 'game-lat-the-tieng-trung', title: 'Game Lật Thẻ Tiếng Trung HSK 1–6', icon: '🀄', path: 'Lật Thẻ TQ', badge: 'HSK 1–6' },
   'phonetics': { slug: 'bang-phien-am', title: '2 Bảng Phiên Âm Anh (44 IPA) & Trung (Pinyin)', icon: '🗣️', path: 'Bảng Phiên Âm', badge: 'IPA + Pinyin' },
+  'english_theory': { slug: 'ly-thuyet-tieng-anh', title: 'Bách Khoa Lý Thuyết Tiếng Anh Toàn Tập (A0 → C2)', icon: '📖', path: 'Lý Thuyết Anh', badge: 'A0 → C2' },
   'co_study': { slug: 'hoc-cung-ban', title: 'Phòng Học & Chơi 2 Người Khác Máy', icon: '👥', path: 'Học 2 Máy', badge: 'Real-Time P2P' },
   'db_table': { slug: 'quan-ly-csdl', title: 'Quản Lý CSDL & Excel', icon: '📁', path: 'Admin CSDL', badge: 'Admin' },
   'import_wizard': { slug: 'nhap-du-lieu', title: 'Wizard Nhập Dữ Liệu', icon: '📤', path: 'Nhập dữ liệu', badge: 'Admin' },
@@ -34,6 +35,7 @@ export const PRIMARY_NAV_ITEMS = [
   { id: 'memory_game', label: 'Game 3D', icon: '🃏' },
   { id: 'zh_flip_game', label: 'Lật Thẻ TQ', icon: '🀄' },
   { id: 'phonetics', label: 'Phiên Âm', icon: '🗣️' },
+  { id: 'english_theory', label: 'Lý Thuyết A0–C2', icon: '📖' },
 ];
 
 export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
