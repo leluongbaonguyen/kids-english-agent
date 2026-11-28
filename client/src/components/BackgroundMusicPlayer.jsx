@@ -1,117 +1,167 @@
 import { useState, useEffect, useRef } from 'react';
-import { Music, Play, Pause, Volume2, VolumeX, SkipForward, Plus, Trash2, Settings, Sparkles, Upload, Image as ImageIcon, Video, Eye, Shield } from 'lucide-react';
+import { Music, Play, Pause, Volume2, VolumeX, SkipForward, ListMusic, Plus, Trash2, Settings, Sparkles, Upload, Image as ImageIcon, Shield, X } from 'lucide-react';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 
 const DEFAULT_CUTE_TRACKS = [
+  // === 🇬🇧 ENGLISH CHILL & LOFI STUDY TRACKS ===
+  {
+    id: 'en_chill_study_relax',
+    lang: 'en',
+    title: '☕ Study And Relax — Lofi Tiếng Anh Chill Thư Giãn',
+    artist: 'Kevin MacLeod (Royalty-Free)',
+    type: 'url',
+    url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Study%20And%20Relax.mp3',
+  },
+  {
+    id: 'en_chill_piano',
+    lang: 'en',
+    title: '🎹 Relaxing Piano Music — Piano Tiếng Anh Êm Dịu Sâu Lắng',
+    artist: 'Kevin MacLeod (Royalty-Free)',
+    type: 'url',
+    url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Relaxing%20Piano%20Music.mp3',
+  },
+  {
+    id: 'en_chill_bossa',
+    lang: 'en',
+    title: '🎷 Bossa Antigua — Acoustic Café Jazz Nhẹ Nhàng',
+    artist: 'Kevin MacLeod (Royalty-Free)',
+    type: 'url',
+    url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3',
+  },
+  {
+    id: 'en_chill_heartwarming',
+    lang: 'en',
+    title: '🍂 Heartwarming — Acoustic Piano Ấm Áp Thư Thái',
+    artist: 'Kevin MacLeod (Royalty-Free)',
+    type: 'url',
+    url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Heartwarming.mp3',
+  },
+  {
+    id: 'en_chill_wave',
+    lang: 'en',
+    title: '🌊 Chill Wave — Ambient Nhẹ Nhàng Dễ Ngủ & Tập Trung',
+    artist: 'Kevin MacLeod (Royalty-Free)',
+    type: 'url',
+    url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Chill%20Wave.mp3',
+  },
+  {
+    id: 'en_chill_morning',
+    lang: 'en',
+    title: '☀️ Morning Breeze — Bình Minh Nhẹ Nhàng Thư Giãn',
+    artist: 'Kevin MacLeod (Royalty-Free)',
+    type: 'url',
+    url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Morning.mp3',
+  },
+  {
+    id: 'en_chill_cozy_lofi',
+    lang: 'en',
+    title: '🎧 Cozy Alone Lofi — Mix Lofi Chill Đêm Khuya',
+    artist: 'Internet Archive Chill',
+    type: 'url',
+    url: 'https://archive.org/download/cozy-alone-lofi-chill-out-beats/Cozy%20Alone%20Lofi%20Chill%20Out%20Beats%20Music%20Mix.mp3',
+  },
+
+  // === 🇨🇳 CHINESE CHILL, GUZHENG & BAMBOO FLUTE TRACKS ===
+  {
+    id: 'zh_chill_ripples',
+    lang: 'zh',
+    title: '🎋 Ripples (Đàn Tranh Cổ Phong) — Trung Hoa Tĩnh Tâm',
+    artist: 'Kevin MacLeod (Royalty-Free)',
+    type: 'url',
+    url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ripples.mp3',
+  },
+  {
+    id: 'zh_chill_guzheng_city',
+    lang: 'zh',
+    title: '🏮 Guzheng City — Phố Cổ Đàn Tranh Trung Hoa Nhẹ Nhàng',
+    artist: 'Kevin MacLeod (Royalty-Free)',
+    type: 'url',
+    url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Guzheng%20City.mp3',
+  },
+  {
+    id: 'zh_chill_shenyang',
+    lang: 'zh',
+    title: '🍵 Shenyang (Nhị Hồ & Tỳ Bà) — Thẩm Dương Thư Giãn',
+    artist: 'Kevin MacLeod (Royalty-Free)',
+    type: 'url',
+    url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Shenyang.mp3',
+  },
+  {
+    id: 'zh_chill_zen_flute',
+    lang: 'zh',
+    title: '🌸 Guzheng & Sáo Trúc Thiền — Trung Hoa Cổ Phong Chill',
+    artist: 'Internet Archive Zen',
+    type: 'url',
+    url: 'https://archive.org/download/beautiful-chinese-music-guzheng-bamboo-flute-instrumental-zen-for-relax/Beautiful%20Chinese%20Music%20-%20Guzheng%20%26%20Bamboo%20Flute%2C%20Instrumental%20Zen%20For%20Relax.mp3',
+  },
+
+  // === ✨ OFFLINE WEBAUDIO CHILL SYNTHESIZER (LUÔN HOẠT ĐỘNG KỂ CẢ KHI MẤT MẠNG) ===
+  {
+    id: 'synth_zh_guzheng_moon',
+    lang: 'zh',
+    title: '🌙 Trăng Thanh Cổ Phong (Ngũ Cung Guzheng Synth)',
+    artist: 'ChronoFlow Chill Engine',
+    type: 'synth',
+    synthType: 'zh_pentatonic',
+    url: '',
+  },
+  {
+    id: 'synth_zh_bamboo_tea',
+    lang: 'zh',
+    title: '🎋 Trà Đạo Vườn Trúc (Ngũ Cung Sáo Trúc Êm Dịu)',
+    artist: 'ChronoFlow Chill Engine',
+    type: 'synth',
+    synthType: 'zh_bamboo',
+    url: '',
+  },
+  {
+    id: 'synth_en_lofi_jazz',
+    lang: 'en',
+    title: '☕ English Café Rhodes (Hợp Âm Jazz 9th Lofi Synth)',
+    artist: 'ChronoFlow Chill Engine',
+    type: 'synth',
+    synthType: 'lofi_gentle',
+    url: '',
+  },
+  {
+    id: 'synth_en_midnight_piano',
+    lang: 'en',
+    title: '🎹 Midnight Felt Piano (Piano Chill Tiếng Anh Offline)',
+    artist: 'ChronoFlow Chill Engine',
+    type: 'synth',
+    synthType: 'piano_calm',
+    url: '',
+  },
   {
     id: 'synth_soothing_1',
-    title: '🌸 Giai Điệu Dài Du Dương & Êm Diệu (Peaceful Lullaby Arpeggio)',
+    lang: 'ambient',
+    title: '🌸 Giai Điệu Dài Du Dương & Êm Dịu (Peaceful Lullaby)',
     artist: 'ChronoFlow Kids Studio',
     type: 'synth',
     synthType: 'soothing_long',
     url: '',
   },
   {
-    id: 'synth_soothing_2',
-    title: '🌈 Nhạc Lofi Dừa Thư Giãn Dành Cho Bé Học Tập (Relaxing Lofi Loop)',
-    artist: 'ChronoFlow Kids Studio',
-    type: 'synth',
-    synthType: 'lofi_gentle',
-    url: '',
-  },
-  {
-    id: 'synth_soothing_3',
-    title: '🦄 Tiếng Đàn Piano Dài & Thong Dong (Peaceful Piano Garden)',
-    artist: 'ChronoFlow Kids Studio',
-    type: 'synth',
-    synthType: 'piano_calm',
-    url: '',
-  },
-  {
-    id: 'synth_soothing_4',
-    title: '🎀 Vũ Điệu Hạc Giấy & Tiếng Đàn Tranh Ru Êm (Paper Crane Dreams)',
-    artist: 'ChronoFlow Kids Studio',
-    type: 'synth',
-    synthType: 'oriental_harp',
-    url: '',
-  },
-  {
     id: 'synth_soothing_5',
-    title: '✨ Bản Nhạc Ngôi Sao Đêm Lấp Lánh Du Dương (Starlight Celestial)',
+    lang: 'ambient',
+    title: '✨ Ngôi Sao Đêm Lấp Lánh (Starlight Celestial Chimes)',
     artist: 'ChronoFlow Kids Studio',
     type: 'synth',
     synthType: 'starlight_chime',
     url: '',
   },
-  {
-    id: 'synth_soothing_6',
-    title: '🍭 Tiệm Bánh Ngọt Ngào & Tiếng Chuông Gió (Sweet Bakery Chimes)',
-    artist: 'ChronoFlow Kids Studio',
-    type: 'synth',
-    synthType: 'sweet_bakery',
-    url: '',
-  },
-  {
-    id: 'synth_soothing_7',
-    title: '🌊 Tiếng Sóng Biển Hoàng Hôn Ru Giấc Ngủ (Ocean Sunset Lullaby)',
-    artist: 'ChronoFlow Kids Studio',
-    type: 'synth',
-    synthType: 'ocean_waves',
-    url: '',
-  },
-  {
-    id: 'synth_soothing_8',
-    title: '🧸 Gấu Bông Ôm Mơ Thư Giãn Học Tập (Bear Hug Study Breeze)',
-    artist: 'ChronoFlow Kids Studio',
-    type: 'synth',
-    synthType: 'bear_hug',
-    url: '',
-  },
-  {
-    id: 'synth_soothing_9',
-    title: '👑 Bản Hòa Tấu Hoàng Gia Êm Đềm (Royal Classical Serenade)',
-    artist: 'ChronoFlow Kids Studio',
-    type: 'synth',
-    synthType: 'royal_classical',
-    url: '',
-  },
-  {
-    id: 'synth_soothing_10',
-    title: '🎨 Cây Cọ Phép Thuật & Giai Điệu Trong Trẻo (Magic Brush Melody)',
-    artist: 'ChronoFlow Kids Studio',
-    type: 'synth',
-    synthType: 'magic_brush',
-    url: '',
-  },
-  {
-    id: 'stream_relaxing_11',
-    title: '🍭 Bản Nhạc Hòa Tấu Nhẹ Nhàng & Thư Thái MP3 (Soothing Ambient Track)',
-    artist: 'ChronoFlow Peaceful Audio',
-    type: 'url',
-    url: 'https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=lofi-study-112191.mp3',
-  },
-  {
-    id: 'stream_relaxing_12',
-    title: '🌙 Nhạc Piano Lofi Hoàng Hôn Thư Giãn (Pastel Twilight Chill MP3)',
-    artist: 'ChronoFlow Lofi Studio',
-    type: 'url',
-    url: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c8a8163f.mp3?filename=relaxing-mountains-141319.mp3',
-  },
-  {
-    id: 'stream_relaxing_13',
-    title: '🌸 Bản Nhạc Hòa Tấu Cây Cầu Vồng Dành Cho Bé MP3 (Rainbow Bridge Classical)',
-    artist: 'ChronoFlow Lofi Studio',
-    type: 'url',
-    url: 'https://cdn.pixabay.com/download/audio/2022/01/18/audio_d0a13f69d2.mp3?filename=sweet-love-111663.mp3',
-  },
-  {
-    id: 'stream_relaxing_14',
-    title: '🍃 Giai Điệu Thung Lũng Xanh & Tiếng Chim Hót MP3 (Green Valley Breeze)',
-    artist: 'ChronoFlow Nature Audio',
-    type: 'url',
-    url: 'https://cdn.pixabay.com/download/audio/2022/10/14/audio_9939b4b0e8.mp3?filename=relaxing-guitar-loop-124673.mp3',
-  },
 ];
+
+// Hợp nhất danh sách nhạc mặc định mới vào danh sách đã lưu (thay thế các link Pixabay cũ bị 403)
+function mergeWithDefaultTracks(saved) {
+  const defaultMap = new Map(DEFAULT_CUTE_TRACKS.map((t) => [t.id, t]));
+  const cleanedSaved = saved
+    .filter((t) => t && !(typeof t.url === 'string' && t.url.includes('cdn.pixabay.com')))
+    .map((t) => (defaultMap.has(t.id) ? { ...defaultMap.get(t.id), ...t, url: defaultMap.get(t.id).url } : t));
+  const existingIds = new Set(cleanedSaved.map((t) => t.id));
+  const missingDefaults = DEFAULT_CUTE_TRACKS.filter((t) => !existingIds.has(t.id));
+  return [...missingDefaults, ...cleanedSaved];
+}
 
 export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange, currentBgConfig }) {
   const [tracks, setTracks] = useState(() => {
@@ -119,7 +169,11 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
       const saved = localStorage.getItem('kids_bgm_tracks_v3');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const merged = mergeWithDefaultTracks(parsed);
+          localStorage.setItem('kids_bgm_tracks_v3', JSON.stringify(merged));
+          return merged;
+        }
       }
       return DEFAULT_CUTE_TRACKS;
     } catch {
@@ -127,8 +181,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     }
   });
 
-  const [currentTrackIndex, setCurrentTrackIndex] = useState(10); // Auto-default to Track #11
+  const [currentTrackIndex, setCurrentTrackIndex] = useState(0); // Mặc định bài #1: Study And Relax (English Chill)
   const [isPlaying, setIsPlaying] = useState(false); // Music disabled by default on startup
+  const [showPlaylist, setShowPlaylist] = useState(false);
+  const [playlistFilter, setPlaylistFilter] = useState('all'); // 'all' | 'en' | 'zh' | 'ambient'
   const [volume, setVolume] = useState(0.35);
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeechDucking, setIsSpeechDucking] = useState(false);
@@ -255,17 +311,47 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     }
 
     const noteFreqs = {
-      F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+      D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
       C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
-      C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.00,
+      C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00,
     };
 
-    const soothingChords = [
+    // Ngũ cung Trung Hoa (Guzheng / Sáo trúc) và Hợp âm Jazz Lofi Tiếng Anh
+    const chordBank = {
+      zh_pentatonic: [
+        ['D4', 'A4', 'D5', 'E5', 'G5', 'E5', 'D5', 'A4'],
+        ['G3', 'D4', 'G4', 'A4', 'B4', 'D5', 'B4', 'A4'],
+        ['E4', 'B4', 'E5', 'G5', 'A5', 'G5', 'E5', 'B4'],
+        ['A3', 'E4', 'A4', 'B4', 'D5', 'E5', 'D5', 'A4'],
+      ],
+      zh_bamboo: [
+        ['E4', 'G4', 'A4', 'B4', 'D5', 'B4', 'A4', 'G4'],
+        ['D4', 'E4', 'G4', 'A4', 'B4', 'A4', 'G4', 'E4'],
+        ['A3', 'D4', 'E4', 'G4', 'A4', 'G4', 'E4', 'D4'],
+      ],
+      lofi_gentle: [
+        ['C4', 'E4', 'G4', 'B4', 'D5', 'B4'],
+        ['A3', 'C4', 'E4', 'G4', 'B4', 'G4'],
+        ['F3', 'A3', 'C4', 'E4', 'G4', 'E4'],
+        ['G3', 'B3', 'D4', 'F4', 'A4', 'F4'],
+      ],
+      piano_calm: [
+        ['E4', 'G4', 'B4', 'D5', 'B4', 'G4'],
+        ['C4', 'E4', 'G4', 'B4', 'G4', 'E4'],
+        ['G3', 'B3', 'D4', 'G4', 'D4', 'B3'],
+        ['D4', 'F4', 'A4', 'D5', 'A4', 'F4'],
+      ],
+    };
+
+    const soothingChords = chordBank[synthType] || [
       ['C4', 'E4', 'G4', 'B4', 'C5', 'E5'],
       ['A3', 'C4', 'E4', 'G4', 'A4', 'C5'],
       ['F3', 'A3', 'C4', 'E4', 'F4', 'A4'],
       ['G3', 'B3', 'D4', 'F4', 'G4', 'B4'],
     ];
+
+    const isPluckedZh = synthType === 'zh_pentatonic';
+    const intervalMs = synthType === 'zh_bamboo' ? 750 : isPluckedZh ? 560 : 620;
 
     let chordIdx = 0;
     let noteIdx = 0;
@@ -279,7 +365,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         const osc = ctx.createOscillator();
         const gainNode = ctx.createGain();
 
-        osc.type = synthType.includes('lofi') ? 'triangle' : 'sine';
+        osc.type = synthType.includes('lofi') || isPluckedZh ? 'triangle' : 'sine';
 
         const currentChord = soothingChords[chordIdx % soothingChords.length];
         const noteName = currentChord[noteIdx % currentChord.length];
@@ -287,16 +373,33 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
 
         osc.frequency.setValueAtTime(freq, ctx.currentTime);
 
-        const currentVol = (effectiveVolumeRef.current ?? (isMuted ? 0 : volume)) * 0.12;
+        const currentVol = (effectiveVolumeRef.current ?? (isMuted ? 0 : volume)) * (isPluckedZh ? 0.14 : 0.12);
+        const attack = isPluckedZh ? 0.025 : 0.16;
+        const release = isPluckedZh ? 1.25 : 1.05;
         gainNode.gain.setValueAtTime(0.001, ctx.currentTime);
-        gainNode.gain.linearRampToValueAtTime(currentVol, ctx.currentTime + 0.15);
-        gainNode.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.95);
+        gainNode.gain.linearRampToValueAtTime(currentVol, ctx.currentTime + attack);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + release);
 
         osc.connect(gainNode);
         gainNode.connect(ctx.destination);
 
         osc.start();
-        osc.stop(ctx.currentTime + 1.0);
+        osc.stop(ctx.currentTime + release + 0.05);
+
+        // Nốt bass ấm ở đầu mỗi ô nhịp
+        if (noteIdx === 0) {
+          const bassOsc = ctx.createOscillator();
+          const bassGain = ctx.createGain();
+          bassOsc.type = 'sine';
+          bassOsc.frequency.setValueAtTime(freq / 2, ctx.currentTime);
+          bassGain.gain.setValueAtTime(0.001, ctx.currentTime);
+          bassGain.gain.linearRampToValueAtTime(currentVol * 0.55, ctx.currentTime + 0.18);
+          bassGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 2.1);
+          bassOsc.connect(bassGain);
+          bassGain.connect(ctx.destination);
+          bassOsc.start();
+          bassOsc.stop(ctx.currentTime + 2.15);
+        }
 
         noteIdx++;
         if (noteIdx >= currentChord.length) {
@@ -306,7 +409,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
       } catch (err) {
         console.warn('Synth playback step error:', err);
       }
-    }, 600);
+    }, intervalMs);
   };
 
   const stopSynthesizedMelody = () => {
@@ -337,10 +440,16 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
       } else {
         audioElemRef.current.src = currentTrack.url;
       }
+      const fallbackSynth = currentTrack.lang === 'zh' ? 'zh_pentatonic' : 'lofi_gentle';
+      audioElemRef.current.onerror = () => {
+        console.warn('MP3 stream unavailable, falling back to chill synth:', currentTrack.url);
+        playSynthesizedMelody(fallbackSynth);
+      };
       audioElemRef.current.volume = effectiveVolumeRef.current ?? (isMuted ? 0 : volume);
       audioElemRef.current.play().catch((err) => {
         if (err.name !== 'AbortError') {
-          console.warn('Custom URL audio playback error:', err);
+          console.warn('Custom URL audio playback error, falling back to synth:', err);
+          playSynthesizedMelody(fallbackSynth);
         }
       });
     }
@@ -470,10 +579,89 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
 
       {/* Floating BGM Music Player Widget (Mobile Optimized - Compact Pill) */}
       <div className="no-print fixed bottom-[72px] left-2.5 sm:bottom-20 sm:left-3 md:bottom-4 md:left-4 z-40 select-none font-sans touch-manipulation">
+        {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
+        {showWidget && showPlaylist && (
+          <div className="mb-2 w-[310px] sm:w-[350px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/60 bg-slate-950/95 backdrop-blur-xl shadow-2xl p-3 space-y-2.5 animate-fadeIn">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span className="text-xs font-black text-pink-200 flex items-center gap-1.5">
+                <ListMusic className="h-3.5 w-3.5 text-pink-400" />
+                Nhạc Chill Thư Giãn ({tracks.length} bài)
+              </span>
+              <button
+                onClick={() => setShowPlaylist(false)}
+                className="p-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
+                title="Đóng danh sách"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1 flex-wrap">
+              {[
+                { id: 'all', label: '✨ Tất cả' },
+                { id: 'en', label: '🇬🇧 Anh Chill' },
+                { id: 'zh', label: '🇨🇳 Trung Chill' },
+                { id: 'ambient', label: '🌙 Hòa Tấu' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setPlaylistFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-black transition cursor-pointer ${
+                    playlistFilter === tab.id
+                      ? 'bg-pink-500 text-white shadow'
+                      : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="max-h-56 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+              {tracks
+                .map((t, idx) => ({ t, idx }))
+                .filter(({ t }) => {
+                  if (playlistFilter === 'all') return true;
+                  if (playlistFilter === 'ambient') return !t.lang || t.lang === 'ambient';
+                  return t.lang === playlistFilter;
+                })
+                .map(({ t, idx }) => {
+                  const active = currentTrackIndex === idx;
+                  return (
+                    <button
+                      key={t.id || idx}
+                      onClick={() => {
+                        setCurrentTrackIndex(idx);
+                        setIsPlaying(true);
+                        if (addToast) addToast(`🎵 Đang phát: "${t.title}"`, 'info');
+                      }}
+                      className={`w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center justify-between gap-2 cursor-pointer ${
+                        active
+                          ? 'border-pink-400 bg-pink-950/60 text-white'
+                          : 'border-slate-800/80 bg-slate-900/70 text-slate-300 hover:border-slate-600 hover:text-white'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold truncate">{t.title}</div>
+                        <div className="text-[9px] text-slate-400 truncate">{t.artist}</div>
+                      </div>
+                      <span className="shrink-0 text-[10px] font-black text-pink-300">
+                        {active && isPlaying ? '🔊' : '▶️'}
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        )}
+
         {showWidget ? (
           <div className="flex items-center gap-2 p-2 sm:p-2.5 rounded-full md:rounded-3xl border-2 border-pink-400/80 bg-slate-950/90 shadow-[0_10px_30px_rgba(236,72,153,0.4)] backdrop-blur-xl animate-fadeIn max-w-[calc(100vw-24px)] overflow-hidden">
             <button
-              onClick={() => setShowWidget(false)}
+              onClick={() => {
+                setShowWidget(false);
+                setShowPlaylist(false);
+              }}
               className="relative flex h-9 w-9 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-full md:rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white font-black text-lg md:text-xl shadow-lg border border-pink-300 hover:scale-105 active:scale-95 transition cursor-pointer"
               title="Click để thu nhỏ trình phát nhạc"
             >
@@ -513,6 +701,18 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                   title="Bài nhạc tiếp theo"
                 >
                   <SkipForward className="h-3 w-3 md:h-3.5 md:w-3.5" />
+                </button>
+
+                <button
+                  onClick={() => setShowPlaylist((prev) => !prev)}
+                  className={`p-1 md:p-1.5 rounded-xl transition cursor-pointer ${
+                    showPlaylist
+                      ? 'bg-pink-500 text-white shadow'
+                      : 'bg-slate-800 text-pink-300 hover:bg-slate-700'
+                  }`}
+                  title="Chọn bài nhạc Chill Anh / Trung"
+                >
+                  <ListMusic className="h-3 w-3 md:h-3.5 md:w-3.5" />
                 </button>
 
                 <button
