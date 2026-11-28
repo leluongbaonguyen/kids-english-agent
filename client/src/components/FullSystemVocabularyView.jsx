@@ -708,19 +708,19 @@ export default function FullSystemVocabularyView({
   }, [vocabList, masteredCards]);
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-5 sm:space-y-6 animate-fadeIn pb-12 select-none">
+    <div className="cq-container w-full max-w-7xl mx-auto space-y-5 sm:space-y-6 animate-fadeIn pb-12 select-none">
       {/* ========================================================================= */}
       {/* 1. HERO HEADER: TỔNG QUAN KHO TỪ VỰNG SIÊU CHI TIẾT */}
       {/* ========================================================================= */}
       <div className="relative rounded-2xl sm:rounded-3xl border-2 border-cyan-400/60 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-950 p-3.5 sm:p-6 md:p-8 shadow-xl overflow-hidden">
-        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
-          <div className="space-y-1.5 sm:space-y-2 max-w-3xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-[10px] sm:text-xs font-black uppercase tracking-wider shadow-sm">
-              <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-300" />
+        <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-4 sm:gap-6 text-center lg:text-left">
+          <div className="space-y-1.5 sm:space-y-2 max-w-3xl mx-auto lg:mx-0">
+            <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-[10px] sm:text-xs font-black uppercase tracking-wider shadow-sm">
+              <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-300 shrink-0" />
               <span>KHO DỮ LIỆU TỪ VỰNG CHÍNH THỨC • 100% ĐẦY ĐỦ & KHÔNG KHÓA</span>
             </div>
 
-            <h1 className="text-xl sm:text-3xl md:text-4xl font-black font-heading text-white tracking-tight leading-tight">
+            <h1 className="fluid-heading-1 font-black font-heading text-white tracking-tight leading-tight">
               TOÀN BỘ {(stats.total || vocabList.length).toLocaleString()} TỪ VỰNG HỆ THỐNG <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-300">SIÊU CHI TIẾT</span>
             </h1>
 
@@ -927,35 +927,28 @@ export default function FullSystemVocabularyView({
         {/* Symmetrical 4-Filter Grid (2 cols on mobile, 4 cols on desktop)          */}
         {/* ========================================================================= */}
         <div className="pt-3 border-t border-slate-900 space-y-3">
-          {/* 12 Logical Super-Topics Bar (1,500 Words Partitioned Logically) */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-400">
-              <span className="flex items-center gap-1 text-cyan-300 font-black uppercase tracking-wider">
+          {/* 12 Logical Super-Topics Bar (1,500 Words Partitioned Logically - 2x6 / 3x4 / 4x3 / 6x2 Equal Grid) */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-400">
+              <span className="flex items-center gap-1.5 text-cyan-300 font-black uppercase tracking-wider">
                 <span>🗂️</span>
-                <span>12 Chủ Đề Logic Riêng Biệt ({(stats.total || vocabList.length).toLocaleString()} Từ):</span>
+                <span>12 Chủ Đề Logic Riêng Biệt ({(stats.total || vocabList.length).toLocaleString()} Từ)</span>
               </span>
-              {selectedLogicalTopic !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedLogicalTopic('all')}
-                  className="text-[10.5px] text-pink-400 hover:text-pink-300 font-bold cursor-pointer"
-                >
-                  ✕ Xem tất cả chủ đề
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 pb-1">
               <button
                 type="button"
                 onClick={() => setSelectedLogicalTopic('all')}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black transition shrink-0 cursor-pointer border ${
+                className={`px-3 py-1 rounded-xl text-[11px] font-black transition shrink-0 cursor-pointer border touch-anchor-btn ${
                   selectedLogicalTopic === 'all'
                     ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-cyan-400 shadow'
-                    : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800'
+                    : 'bg-slate-900 text-pink-300 hover:text-white border-slate-700 hover:border-pink-400/50'
                 }`}
               >
-                🌈 Tất Cả 12 Chủ Đề ({vocabList?.length || VOCABULARY_DATABASE.length})
+                {selectedLogicalTopic === 'all'
+                  ? `🌈 Đang xem tất cả (${vocabList?.length || VOCABULARY_DATABASE.length})`
+                  : `✕ Bỏ lọc • Tất cả (${vocabList?.length || VOCABULARY_DATABASE.length})`}
               </button>
+            </div>
+            <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 sm:gap-2 pb-1">
               {LOGICAL_VOCAB_TOPICS.map((topic) => {
                 const isActive = selectedLogicalTopic === topic.id;
                 const count = topicWordCounts[topic.id] || 0;
@@ -964,16 +957,18 @@ export default function FullSystemVocabularyView({
                     key={topic.id}
                     type="button"
                     onClick={() => setSelectedLogicalTopic(isActive ? 'all' : topic.id)}
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition shrink-0 cursor-pointer border flex items-center gap-1 ${
+                    className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-bold transition cursor-pointer border flex items-center justify-between gap-1.5 touch-anchor-btn ${
                       isActive
                         ? `bg-gradient-to-r ${topic.color} text-white border-white/50 shadow-md`
                         : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800 hover:border-slate-700'
                     }`}
                     title={topic.description}
                   >
-                    <span>{topic.icon}</span>
-                    <span>{topic.shortName}</span>
-                    <span className="text-[9.5px] opacity-80 font-mono-code">({count})</span>
+                    <span className="flex items-center gap-1.5 min-w-0 truncate">
+                      <span className="shrink-0">{topic.icon}</span>
+                      <span className="truncate">{topic.shortName}</span>
+                    </span>
+                    <span className="text-[9.5px] opacity-80 font-mono-code shrink-0">({count})</span>
                   </button>
                 );
               })}
@@ -1173,7 +1168,7 @@ export default function FullSystemVocabularyView({
       ) : (
       <>
       {viewMode === 'detailed_cards' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 card-flip-perspective safe-grid-container">
+        <div className="grid-auto-cards card-flip-perspective safe-grid-container">
           {visibleList.map((item, idx) => {
             const cardKey = item.id || `card-${idx}`;
             const theme = LEVEL_THEMES[item.level] || LEVEL_THEMES.L1;
@@ -1325,7 +1320,7 @@ export default function FullSystemVocabularyView({
       {/* 5. VIEW MODE 3: COMPACT GRID (LƯỚI TINH GỌN)                              */}
       {/* ========================================================================= */}
       {viewMode === 'compact_grid' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 safe-grid-container">
+        <div className="grid-auto-compact safe-grid-container">
           {visibleList.map((item, idx) => (
             <VocabCompactCard
               key={item.id || idx}

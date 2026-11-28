@@ -279,7 +279,7 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => navigateSafe(item.id)}
-                className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer truncate ${
+                className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer truncate touch-anchor-btn ${
                   isActive
                     ? 'bg-gradient-to-r from-cyan-500/25 via-indigo-500/25 to-pink-500/25 text-white border border-cyan-400/50 shadow-sm'
                     : 'bg-slate-900/60 text-slate-300 hover:text-white hover:bg-slate-800/80 border border-white/[0.05]'

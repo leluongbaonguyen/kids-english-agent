@@ -498,94 +498,93 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   }, []);
 
   return (
-    <div className="w-full max-w-7xl mx-auto py-2 space-y-5 animate-fadeIn">
-      {/* TOP MODE SWITCHER: DICTIONARY <-> HSK 3.0 EXAM & STUDY ABROAD <-> 100 HSK 3.0 CURRICULUM <-> 100 MOCK EXAMS */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg">
-        <div className="flex items-center gap-2 flex-wrap">
+    <div className="cq-container w-full max-w-7xl mx-auto py-2 space-y-5 animate-fadeIn">
+      {/* TOP MODE SWITCHER: EVENLY DIVIDED 2x3 / 3x2 / 6x1 CENTERED GRID */}
+      <div
+        className={`grid grid-cols-2 sm:grid-cols-3 ${
+          onNavigateTab ? 'lg:grid-cols-6' : 'lg:grid-cols-5'
+        } gap-2 w-full p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg`}
+      >
+        <button
+          type="button"
+          onClick={() => setActiveSection('dictionary')}
+          className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
+            activeSection === 'dictionary'
+              ? 'bg-gradient-to-r from-rose-600 to-amber-500 text-white shadow-lg'
+              : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-amber-400/50'
+          }`}
+        >
+          <span className="shrink-0">🀄</span>
+          <span className="truncate">Từ Điển {CHINESE_DICT_STATS.totalEntries.toLocaleString()}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('study_abroad_prep')}
+          className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
+            activeSection === 'study_abroad_prep'
+              ? 'bg-gradient-to-r from-emerald-500 to-cyan-600 text-slate-950 shadow-lg'
+              : 'bg-slate-900 text-emerald-200 border border-emerald-500/40 hover:border-emerald-400'
+          }`}
+        >
+          <span className="shrink-0">✈️</span>
+          <span className="truncate">Ôn 3.0 &amp; CSC</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('curriculum_30')}
+          className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
+            activeSection === 'curriculum_30'
+              ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg'
+              : 'bg-slate-900 text-cyan-200 border border-cyan-500/35 hover:border-cyan-400'
+          }`}
+        >
+          <span className="shrink-0">🎓</span>
+          <span className="truncate">100 Bài Giáo Trình</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('exams')}
+          className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
+            activeSection === 'exams'
+              ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg'
+              : 'bg-slate-900 text-purple-200 border border-purple-500/40 hover:border-purple-400'
+          }`}
+        >
+          <span className="shrink-0">📝</span>
+          <span className="truncate">100 Đề HSK 2–3</span>
+        </button>
+
+        {onNavigateTab && (
           <button
             type="button"
-            onClick={() => setActiveSection('dictionary')}
-            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 ${
-              activeSection === 'dictionary'
-                ? 'bg-gradient-to-r from-rose-600 to-amber-500 text-white shadow-lg'
-                : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-amber-400/50'
-            }`}
+            onClick={() => {
+              try {
+                sessionStorage.setItem(
+                  'kids_zh_flip_preset',
+                  JSON.stringify({ hsk: selectedHsk === 'all' ? 'all' : Number(selectedHsk) })
+                );
+              } catch {}
+              onNavigateTab('zh_flip_game');
+            }}
+            className="w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn bg-gradient-to-r from-pink-600/30 to-amber-500/30 hover:from-pink-500 hover:to-amber-500 text-amber-100 hover:text-slate-950 border border-amber-400/50 shadow-md"
+            title="Luyện trí nhớ với Game Lật Thẻ Tiếng Trung ngay theo bộ HSK đang chọn"
           >
-            <span>🀄</span>
-            <span>Từ Điển {CHINESE_DICT_STATS.totalEntries.toLocaleString()} Từ</span>
+            <span className="shrink-0">🎴</span>
+            <span className="truncate">Lật Thẻ TQ</span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSection('study_abroad_prep')}
-            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 ${
-              activeSection === 'study_abroad_prep'
-                ? 'bg-gradient-to-r from-emerald-500 to-cyan-600 text-slate-950 shadow-lg'
-                : 'bg-slate-900 text-emerald-200 border border-emerald-500/40 hover:border-emerald-400'
-            }`}
-          >
-            <span>✈️</span>
-            <span>Ôn Thi 3.0 &amp; Du Học TQ</span>
-            <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-emerald-400 text-slate-950 font-black">CSC + HSKK</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSection('curriculum_30')}
-            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 ${
-              activeSection === 'curriculum_30'
-                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg'
-                : 'bg-slate-900 text-cyan-200 border border-cyan-500/35 hover:border-cyan-400'
-            }`}
-          >
-            <span>🎓</span>
-            <span>100 Bài Giáo Trình 3.0</span>
-            <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-cyan-400 text-slate-950 font-black">500 Bài Tập</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSection('exams')}
-            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 ${
-              activeSection === 'exams'
-                ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg'
-                : 'bg-slate-900 text-purple-200 border border-purple-500/40 hover:border-purple-400'
-            }`}
-          >
-            <span>📝</span>
-            <span>100 Đề Thi HSK 2–3</span>
-            <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-amber-400 text-slate-950 font-black">1,000 Câu</span>
-          </button>
-
-          {onNavigateTab && (
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  sessionStorage.setItem(
-                    'kids_zh_flip_preset',
-                    JSON.stringify({ hsk: selectedHsk === 'all' ? 'all' : Number(selectedHsk) })
-                  );
-                } catch {}
-                onNavigateTab('zh_flip_game');
-              }}
-              className="px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 bg-gradient-to-r from-pink-600/30 to-amber-500/30 hover:from-pink-500 hover:to-amber-500 text-amber-100 hover:text-slate-950 border border-amber-400/50 shadow-md"
-              title="Luyện trí nhớ với Game Lật Thẻ Tiếng Trung ngay theo bộ HSK đang chọn"
-            >
-              <span>🎴</span>
-              <span>Game Lật Thẻ TQ</span>
-            </button>
-          )}
-        </div>
+        )}
 
         <button
           type="button"
           onClick={() => setShowZhVoiceStudio(true)}
-          className="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500/20 to-amber-500/20 hover:from-rose-500/35 hover:to-amber-500/35 border border-rose-400/50 text-rose-200 text-xs font-black flex items-center gap-1.5 cursor-pointer transition shrink-0"
+          className="w-full px-3 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500/20 to-amber-500/20 hover:from-rose-500/35 hover:to-amber-500/35 border border-rose-400/50 text-rose-200 text-xs font-black flex items-center justify-center gap-1.5 text-center cursor-pointer transition touch-anchor-btn"
           title="Mở Studio tinh chỉnh giọng Bắc Kinh / Đài Loan, Tách từng chữ & Shadowing 3x"
         >
-          <Volume2 className="h-4 w-4 text-amber-300" />
-          <span>🎙️ Studio Giọng Trung</span>
+          <Volume2 className="h-4 w-4 text-amber-300 shrink-0" />
+          <span className="truncate">Studio Giọng</span>
         </button>
       </div>
 
@@ -1152,7 +1151,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid-auto-cards items-stretch">
           {visibleEntries.map((entry) => (
             <ChineseDictCard
               key={entry.id}

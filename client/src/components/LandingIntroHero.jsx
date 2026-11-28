@@ -274,54 +274,58 @@ export default function LandingIntroHero({
           Tích hợp <span className="text-cyan-300 font-black">1,500 từ Tiếng Anh 3D</span>, <span className="text-rose-300 font-black">2,310 từ Tiếng Trung HSK 3.0 &amp; Du học TQ</span>, <span className="text-indigo-300 font-black">100 bài Giáo Trình 3.0 (500 bài tập)</span>, <span className="text-emerald-300 font-black">Ôn thi 5 Kỹ Năng &amp; Cẩm nang CSC</span> &amp; Giọng Đọc Bản Ngữ Neural! 🌟
         </p>
 
-        {/* Hero CTA Action Group */}
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 sm:mt-9">
-          <button
-            onClick={() => {
-              if (!isAuthenticated && onQuickLogin) {
-                onQuickLogin('minh_anh');
-              } else {
-                handleNav('home');
-              }
-            }}
-            className="px-7 sm:px-9 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-base font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 shadow-xl border border-white hover:scale-105 active:scale-95 transition-all flex items-center gap-2.5 cursor-pointer group"
-          >
-            <Play className="w-5 h-5 fill-slate-950 text-slate-950" />
-            <span>MỞ TRUNG TÂM HỌC TẬP V7.0</span>
-            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-          </button>
+        {/* Hero CTA Action Group: Focal Primary CTA + Symmetric 2x2 / 4x1 Module Grid */}
+        <div className="w-full max-w-4xl mx-auto mt-8 sm:mt-9 space-y-4">
+          <div className="flex justify-center">
+            <button
+              onClick={() => {
+                if (!isAuthenticated && onQuickLogin) {
+                  onQuickLogin('minh_anh');
+                } else {
+                  handleNav('home');
+                }
+              }}
+              className="px-7 sm:px-10 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-base font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 shadow-xl border border-white hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2.5 cursor-pointer group touch-anchor-btn"
+            >
+              <Play className="w-5 h-5 fill-slate-950 text-slate-950 shrink-0" />
+              <span>MỞ TRUNG TÂM HỌC TẬP V7.0</span>
+              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
+            </button>
+          </div>
 
-          <button
-            onClick={() => handleNav('flashcards')}
-            className="px-6 py-3.5 sm:py-4 rounded-2xl text-sm font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/40 shadow-lg transition-all flex items-center gap-2 cursor-pointer"
-          >
-            <BookOpen className="w-4 h-4 text-cyan-400" />
-            <span>1,500 Từ Anh 3D</span>
-          </button>
+          <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+            <button
+              onClick={() => handleNav('flashcards')}
+              className="w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/40 shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer touch-anchor-btn"
+            >
+              <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span className="truncate">1,500 Từ Anh 3D</span>
+            </button>
 
-          <button
-            onClick={() => handleNav('chinese_dict')}
-            className="px-6 py-3.5 sm:py-4 rounded-2xl text-sm font-black text-white bg-gradient-to-r from-rose-900/90 to-amber-950/90 hover:from-rose-800 hover:to-amber-800 border border-amber-400/50 shadow-lg transition-all flex items-center gap-2 cursor-pointer"
-          >
-            <span className="text-lg">🀄</span>
-            <span>2,310 Từ Trung • 3.0 &amp; Du Học TQ</span>
-          </button>
+            <button
+              onClick={() => handleNav('chinese_dict')}
+              className="w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-rose-900/90 to-amber-950/90 hover:from-rose-800 hover:to-amber-800 border border-amber-400/50 shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer touch-anchor-btn"
+            >
+              <span className="text-base shrink-0">🀄</span>
+              <span className="truncate">2,310 Từ Trung 3.0</span>
+            </button>
 
-          <button
-            onClick={() => handleNav('memory_game')}
-            className="px-6 py-3.5 sm:py-4 rounded-2xl text-sm font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-pink-400/50 shadow-lg transition-all flex items-center gap-2 cursor-pointer"
-          >
-            <span className="text-lg">🃏</span>
-            <span>Lật Thẻ Anh 3D</span>
-          </button>
+            <button
+              onClick={() => handleNav('memory_game')}
+              className="w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-pink-400/50 shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer touch-anchor-btn"
+            >
+              <span className="text-base shrink-0">🃏</span>
+              <span className="truncate">Lật Thẻ Anh 3D</span>
+            </button>
 
-          <button
-            onClick={() => handleNav('zh_flip_game')}
-            className="px-6 py-3.5 sm:py-4 rounded-2xl text-sm font-black text-white bg-gradient-to-r from-indigo-900/90 to-rose-900/90 hover:from-indigo-800 hover:to-rose-800 border border-rose-400/50 shadow-lg transition-all flex items-center gap-2 cursor-pointer"
-          >
-            <span className="text-lg">🀄</span>
-            <span>Lật Thẻ Trung HSK</span>
-          </button>
+            <button
+              onClick={() => handleNav('zh_flip_game')}
+              className="w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-indigo-900/90 to-rose-900/90 hover:from-indigo-800 hover:to-rose-800 border border-rose-400/50 shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer touch-anchor-btn"
+            >
+              <span className="text-base shrink-0">🎴</span>
+              <span className="truncate">Lật Thẻ Trung HSK</span>
+            </button>
+          </div>
         </div>
 
         {/* Feature Highlights Pills */}

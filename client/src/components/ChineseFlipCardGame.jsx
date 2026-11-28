@@ -194,7 +194,7 @@ const FlipCard = memo(function FlipCard({
   return (
     <div
       className={outerClasses}
-      style={{ perspective: '900px', height: '104px' }}
+      style={{ perspective: '900px', height: 'clamp(88px, 14vw, 114px)' }}
       onClick={handleCardPress}
       title={isMatched ? 'Bấm để xem chi tiết & phát âm lại' : 'Bấm để lật thẻ'}
     >
@@ -912,18 +912,22 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   const stars = calcStarRating(gridSize.pairs, moves, timeElapsed);
   const pairsMatched = matchedIds.size / 2;
 
-  const gridCols = gridSize.pairs <= 8
+  const gridCols = gridSize.pairs === 6
     ? 'grid-cols-3 sm:grid-cols-4'
-    : gridSize.pairs <= 10
-      ? 'grid-cols-4 sm:grid-cols-5'
-      : 'grid-cols-4 sm:grid-cols-5 md:grid-cols-6';
+    : gridSize.pairs === 8
+      ? 'grid-cols-4'
+      : gridSize.pairs === 10
+        ? 'grid-cols-4 sm:grid-cols-5'
+        : gridSize.pairs === 15
+          ? 'grid-cols-3 sm:grid-cols-5 md:grid-cols-6'
+          : 'grid-cols-4 sm:grid-cols-6';
 
   return (
-    <div className="w-full max-w-7xl mx-auto pb-16 flex flex-col gap-4 animate-fadeIn">
+    <div className="cq-container w-full max-w-7xl mx-auto pb-16 flex flex-col gap-4 animate-fadeIn">
       {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-1">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1 text-center sm:text-left">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-2 tracking-tight font-heading">
+          <h1 className="fluid-heading-2 font-black text-white flex items-center justify-center sm:justify-start gap-2 tracking-tight font-heading">
             <span>🎴</span>
             <span className="bg-gradient-to-r from-rose-400 via-amber-300 to-cyan-300 bg-clip-text text-transparent">
               Siêu Game Lật Thẻ Tiếng Trung
@@ -934,8 +938,8 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 bg-slate-900/90 rounded-xl px-3 py-1.5 border border-amber-500/30">
+        <div className="flex items-center justify-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 bg-slate-900/90 rounded-xl px-3 py-1.5 border border-amber-500/30 touch-anchor-btn">
             <Trophy size={14} className="text-amber-400" />
             <span className="text-xs text-amber-300 font-black font-mono-code">{bestScore.toLocaleString()}</span>
           </div>
@@ -943,7 +947,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
           <button
             type="button"
             onClick={() => setShowAudioControls((a) => !a)}
-            className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer touch-anchor-btn ${
               showAudioControls
                 ? 'bg-indigo-600/30 border-indigo-400 text-indigo-200'
                 : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-300'
@@ -956,7 +960,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
           <button
             type="button"
             onClick={() => setShowSettings((s) => !s)}
-            className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer touch-anchor-btn ${
               showSettings
                 ? 'bg-rose-600/30 border-rose-400 text-rose-200'
                 : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-300'

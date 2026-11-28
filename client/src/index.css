@@ -1001,3 +1001,90 @@ svg.lucide.animate-spin,
   overflow-x: hidden;
 }
 
+/* ========================================================================= */
+/* 9. V8.0 MODERN ADAPTIVE ANCHOR ARCHITECTURE                               */
+/* CSS Container Queries + Fluid Clamp + Intrinsic Auto-Fit + Safe Area      */
+/* ========================================================================= */
+:root {
+  --anchor-max-w: 80rem;
+  --anchor-gutter: clamp(0.625rem, 2vw, 1.5rem);
+  --anchor-header-offset: clamp(4.75rem, 9vw, 7.5rem);
+  --anchor-bottom-safe: calc(env(safe-area-inset-bottom, 0px) + 5rem);
+  --fluid-h1: clamp(1.375rem, 1.05rem + 1.65vw, 2.35rem);
+  --fluid-h2: clamp(1.125rem, 0.95rem + 0.95vw, 1.65rem);
+}
+
+.app-shell-center {
+  width: min(100%, var(--anchor-max-w));
+  margin-inline: auto;
+}
+
+.cq-container {
+  container-type: inline-size;
+  container-name: panel;
+  min-width: 0;
+  width: 100%;
+}
+
+/* Intrinsic Fluid Multi-Device Grids (Zero Orphan Gaps Across All Widths) */
+.grid-auto-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr));
+  gap: clamp(0.75rem, 1.5vw, 1rem);
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.grid-auto-compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 172px), 1fr));
+  gap: clamp(0.5rem, 1.2vw, 0.75rem);
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.grid-auto-even {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: clamp(0.625rem, 1.4vw, 1rem);
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.fluid-heading-1 {
+  font-size: var(--fluid-h1);
+  line-height: 1.15;
+}
+
+.fluid-heading-2 {
+  font-size: var(--fluid-h2);
+  line-height: 1.25;
+}
+
+/* Progressive CSS Subgrid alignment for structured cards */
+@supports (grid-template-rows: subgrid) {
+  .subgrid-card {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+}
+
+/* Touch Device Ergonomic Minimum Targets */
+@media (pointer: coarse) {
+  .touch-anchor-btn {
+    min-height: 40px;
+  }
+}
+
+/* Container-Aware Adaptive Tweaks inside narrowed panels */
+@container panel (max-width: 480px) {
+  .cq-center-mobile {
+    text-align: center;
+    justify-content: center;
+  }
+}
+
+
