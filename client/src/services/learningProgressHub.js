@@ -67,11 +67,6 @@ export function shouldProbeBackendApi() {
   if (typeof window === 'undefined') return false;
   if (backendApiDisabledInSession) return false;
   try {
-    const host = window.location.hostname || '';
-    // Static Cloudflare Workers deployment does not host /api/* Express endpoints
-    if (host.endsWith('.workers.dev') || host.endsWith('.pages.dev')) {
-      return false;
-    }
     const token = localStorage.getItem('v5_auth_token');
     if (isLocalOnlyToken(token)) {
       return false;

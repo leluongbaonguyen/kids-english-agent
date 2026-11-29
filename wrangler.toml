@@ -10,9 +10,17 @@ binding = "ASSETS"
 name = "CO_STUDY_ROOM"
 class_name = "CoStudyRoomDO"
 
+[[durable_objects.bindings]]
+name = "SYSTEM_ADMIN"
+class_name = "SystemAdminDO"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["CoStudyRoomDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["SystemAdminDO"]
 
 [ai]
 binding = "AI"

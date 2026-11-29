@@ -179,30 +179,30 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
 
   return (
     <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 space-y-4 sm:space-y-5">
-      {/* Hero Banner */}
+      {/* Hero Banner — Symmetrically Centered */}
       <section className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-slate-900/95 via-indigo-950/75 to-slate-950/95 p-4 sm:p-6 shadow-2xl space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[11px] font-black uppercase tracking-wider">
-              <Crown className="w-3.5 h-3.5" />
+        <div className="flex flex-col items-center text-center gap-3.5">
+          <div className="space-y-2 max-w-3xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[11px] font-black uppercase tracking-wider">
+              <Crown className="w-3.5 h-3.5 shrink-0" />
               <span>Bách Khoa Toàn Thư Ngữ Pháp &amp; Lý Thuyết Tiếng Anh</span>
             </div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading text-balance">
               Kho Lý Thuyết Tiếng Anh Toàn Tập (Cơ Bản A0 → Siêu Nâng Cao C2) 📚
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl mx-auto lg:mx-0">
+            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl mx-auto text-pretty">
               Hệ thống hóa trọn bộ {ENGLISH_THEORY_STATS.totalDomains} chuyên đề cốt lõi ({ENGLISH_THEORY_STATS.totalTopics} chủ điểm ngữ pháp, bẫy thường gặp, {ENGLISH_THEORY_STATS.totalIrregularVerbs} động từ bất quy tắc, {ENGLISH_THEORY_STATS.totalPhrasalVerbs} cụm động từ &amp; phát âm mẫu).
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black">
               ✅ Đã nắm: {masteredTopics.size}/{ENGLISH_THEORY_STATS.totalTopics} mục
             </div>
             <button
               type="button"
               onClick={() => setSlowSpeech((s) => !s)}
-              className={`px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
+              className={`px-3.5 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
                 slowSpeech
                   ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
                   : 'bg-slate-900 border-white/15 text-slate-300'
@@ -215,14 +215,14 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.('phonetics')}
-                  className="child-lock-hide px-3 py-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-black cursor-pointer"
+                  className="child-lock-hide px-3.5 py-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-black cursor-pointer"
                 >
                   🗣️ Bảng 44 Âm IPA →
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.('chinese_theory')}
-                  className="child-lock-hide px-3 py-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-black cursor-pointer"
+                  className="child-lock-hide px-3.5 py-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-black cursor-pointer"
                 >
                   🇨🇳 Lý Thuyết Trung HSK 1–9 →
                 </button>

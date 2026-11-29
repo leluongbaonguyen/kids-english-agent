@@ -18,18 +18,21 @@ const FEATURE_GROUPS = [
     id: 'en',
     title: '🇬🇧 Thế Giới Tiếng Anh (A0 → C2)',
     accent: 'border-cyan-400/30 bg-cyan-950/25',
+    gridCls: 'grid-cols-2 sm:grid-cols-3',
     items: [
       { id: 'flashcards', icon: '📚', label: 'Từ Vựng Anh 3D', desc: '1,500+ từ minh họa & phát âm' },
       { id: 'english_theory', icon: '📖', label: 'Lý Thuyết A0–C2', desc: 'Lật sách ngữ pháp toàn tập' },
       { id: 'phonetics', icon: '🗣️', label: 'Bảng 44 Âm IPA', desc: 'Phiên âm chuẩn Anh–Mỹ' },
       { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp', desc: '140 Units bài bản' },
       { id: 'poster', icon: '🎨', label: '18 Poster Chủ Đề', desc: 'Tranh học trực quan' },
+      { id: 'review_cycles', icon: '🔁', label: 'Ôn Tập SRS SM-2', desc: 'Ghi nhớ giãn cách D1–D30' },
     ],
   },
   {
     id: 'zh',
     title: '🇨🇳 Thế Giới Tiếng Trung (HSK 1 → 9)',
     accent: 'border-rose-400/30 bg-rose-950/25',
+    gridCls: 'grid-cols-2 sm:grid-cols-4',
     items: [
       { id: 'chinese_dict', icon: '🀄', label: 'Từ Điển HSK 3.0', desc: '2,310+ từ & du học TQ' },
       { id: 'chinese_theory', icon: '🏮', label: 'Lý Thuyết HSK 1–9', desc: 'Ngữ pháp & Pinyin chi tiết' },
@@ -39,15 +42,16 @@ const FEATURE_GROUPS = [
   },
   {
     id: 'media_game',
-    title: '🎬 Video, Ôn Tập & Đấu Trường Game',
+    title: '🎬 Video, Trung Tâm & Đấu Trường',
     accent: 'border-pink-400/30 bg-pink-950/25',
+    gridCls: 'grid-cols-2 sm:grid-cols-3',
     items: [
-      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: 'Tổng quan tiến độ V8.0' },
+      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: 'Tổng quan tiến độ V9.0' },
       { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '16+ khóa bài giảng chi tiết' },
-      { id: 'review_cycles', icon: '🔁', label: 'Ôn Tập SRS SM-2', desc: 'Ghi nhớ giãn cách D1–D30' },
       { id: 'memory_game', icon: '🃏', label: 'Game Lật Thẻ 3D', desc: '10 cấp độ trí nhớ' },
       { id: 'games', icon: '🎮', label: 'Đấu Trường Phản Xạ', desc: 'Quiz & Mini-Game' },
       { id: 'co_study', icon: '👥', label: 'Học 2 Máy (P2P)', desc: 'Học & thi đấu cùng bạn' },
+      { id: 'intro', icon: '✨', label: 'Giới Thiệu Hệ Thống', desc: 'Tổng quan tính năng' },
     ],
   },
 ];
@@ -112,11 +116,11 @@ export function AppLauncherDrawer({
         {/* Compact Fit-Screen Body */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 space-y-2.5">
         {/* Categorized Learning Modules */}
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {FEATURE_GROUPS.map((group) => (
-            <div key={group.id} className={`rounded-2xl border p-2.5 space-y-1.5 ${group.accent}`}>
-              <h3 className="text-[11px] font-black text-white tracking-wide px-0.5">{group.title}</h3>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+            <div key={group.id} className={`rounded-2xl border p-3 space-y-2 ${group.accent}`}>
+              <h3 className="text-[11px] font-black text-white tracking-wide text-center">{group.title}</h3>
+              <div className={`grid ${group.gridCls || 'grid-cols-2 sm:grid-cols-3'} gap-2`}>
                 {group.items.map((item) => {
                   const isActive = activeTab === item.id;
                   return (
@@ -127,18 +131,18 @@ export function AppLauncherDrawer({
                         onSelectTab(item.id, `Bé muốn mở ${item.label}`);
                         onClose();
                       }}
-                      className={`text-center p-2 rounded-xl border transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
+                      className={`h-full text-center p-2.5 rounded-xl border transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
                         isActive
                           ? 'bg-gradient-to-r from-pink-500/35 to-cyan-500/30 border-pink-300/80 text-white shadow-md'
                           : 'bg-slate-950/65 border-white/10 text-slate-200 hover:border-pink-300/45 hover:bg-slate-900/90'
                       }`}
                     >
-                      <span className="text-lg leading-none">{item.icon}</span>
-                      <div className="text-[10px] sm:text-[11px] font-black leading-tight line-clamp-2">
+                      <span className="text-xl leading-none">{item.icon}</span>
+                      <div className="text-[11px] font-black leading-tight text-center">
                         {item.label}
                       </div>
                       {item.id === 'co_study' && isCoStudyConnected && (
-                        <span className="px-1 rounded-full bg-emerald-500/25 text-emerald-300 text-[8px]">
+                        <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-[9px] font-mono-code">
                           {coStudyRoomCode}
                         </span>
                       )}
@@ -151,8 +155,8 @@ export function AppLauncherDrawer({
         </div>
 
         {/* System Controls & Utilities */}
-        <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-2.5 space-y-1.5">
-          <h3 className="text-[11px] font-black text-purple-200 tracking-wide px-0.5">
+        <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-3 space-y-2">
+          <h3 className="text-[11px] font-black text-purple-200 tracking-wide text-center">
             ⚙️ Tiện Ích &amp; Cài Đặt Hệ Thống
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">

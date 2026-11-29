@@ -738,27 +738,27 @@ export default function FullSystemVocabularyView({
   return (
     <div className="cq-container w-full max-w-7xl mx-auto space-y-5 sm:space-y-6 animate-fadeIn pb-12 select-none">
       {/* ========================================================================= */}
-      {/* 1. HERO HEADER: TỔNG QUAN KHO TỪ VỰNG SIÊU CHI TIẾT */}
+      {/* 1. HERO HEADER: TỔNG QUAN KHO TỪ VỰNG SIÊU CHI TIẾT (SYMMETRICALLY CENTERED) */}
       {/* ========================================================================= */}
-      <div className="relative rounded-2xl sm:rounded-3xl border-2 border-cyan-400/60 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-950 p-3.5 sm:p-6 md:p-8 shadow-xl overflow-hidden">
-        <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-4 sm:gap-6 text-center lg:text-left">
-          <div className="space-y-1.5 sm:space-y-2 max-w-3xl mx-auto lg:mx-0">
-            <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-[10px] sm:text-xs font-black uppercase tracking-wider shadow-sm">
+      <div className="relative rounded-2xl sm:rounded-3xl border-2 border-cyan-400/60 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-950 p-4 sm:p-6 md:p-8 shadow-xl overflow-hidden">
+        <div className="relative z-10 flex flex-col items-center text-center gap-4 sm:gap-5">
+          <div className="space-y-2 max-w-3xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-1.5 px-3 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-[10px] sm:text-xs font-black uppercase tracking-wider shadow-sm">
               <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-300 shrink-0" />
-              <span>KHO DỮ LIỆU TỪ VỰNG CHÍNH THỨC • 100% ĐẦY ĐỦ & KHÔNG KHÓA</span>
+              <span>KHO DỮ LIỆU TỪ VỰNG CHÍNH THỨC • 100% ĐẦY ĐỦ &amp; KHÔNG KHÓA</span>
             </div>
 
-            <h1 className="fluid-heading-1 font-black font-heading text-white tracking-tight leading-tight">
+            <h1 className="fluid-heading-1 font-black font-heading text-white tracking-tight leading-tight text-balance">
               TOÀN BỘ {(stats.total || vocabList.length).toLocaleString()} TỪ VỰNG HỆ THỐNG <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-300">SIÊU CHI TIẾT</span>
             </h1>
 
-            <p className="text-[11px] sm:text-xs md:text-sm text-slate-300 leading-relaxed font-medium">
-              Khám phá toàn bộ {(stats.total || vocabList.length).toLocaleString()} từ vựng cốt lõi chuẩn CEFR & Cambridge qua 6 cấp độ (L1–L6) cùng các Chuyên đề Bách Khoa Động Thực Vật (BIO), Sắc Màu (COLOR), Số Đếm (NUM) và Bách Khoa Toàn Thư (ENC). Đầy đủ phiên âm IPA, tiếng Việt bồi, câu ví dụ song ngữ & giọng phát âm chuẩn bản ngữ!
+            <p className="text-[11px] sm:text-xs md:text-sm text-slate-300 leading-relaxed font-medium max-w-2xl mx-auto text-pretty">
+              Khám phá toàn bộ {(stats.total || vocabList.length).toLocaleString()} từ vựng cốt lõi chuẩn CEFR &amp; Cambridge qua 6 cấp độ (L1–L6) cùng các Chuyên đề Bách Khoa Động Thực Vật (BIO), Sắc Màu (COLOR), Số Đếm (NUM) và Bách Khoa Toàn Thư (ENC).
             </p>
           </div>
 
-          {/* Quick Action Buttons (Symmetric 2x2 / 4x1 Grid) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 w-full lg:w-auto shrink-0">
+          {/* Quick Action Buttons (Symmetric 2x2 Mobile / 4x1 Desktop Grid) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-3xl">
             {/* Download Excel Button (Hidden in Child Lock) */}
             <button
               onClick={handleDownloadExcel}
@@ -860,7 +860,7 @@ export default function FullSystemVocabularyView({
                   setSelectedLevel(isSelected ? 'all' : lvl.id);
                   setSelectedCategory('all');
                 }}
-                className={`flex items-center gap-2 p-2.5 rounded-2xl border transition text-left cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-2xl border transition text-center cursor-pointer ${
                   isSelected
                     ? `bg-gradient-to-r ${theme.gradient} text-slate-950 font-black shadow-lg shadow-cyan-500/20 scale-105 border-white`
                     : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
@@ -976,16 +976,16 @@ export default function FullSystemVocabularyView({
         {/* ========================================================================= */}
         <div className="pt-3 border-t border-slate-900 space-y-3">
           {/* 12 Logical Super-Topics Bar (1,500 Words Partitioned Logically - 2x6 / 3x4 / 4x3 / 6x2 Equal Grid) */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-400">
-              <span className="flex items-center gap-1.5 text-cyan-300 font-black uppercase tracking-wider">
+          <div className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-2 text-[11px] font-bold text-slate-400 text-center">
+              <span className="flex items-center justify-center gap-1.5 text-cyan-300 font-black uppercase tracking-wider">
                 <span>🗂️</span>
                 <span>12 Chủ Đề Logic Riêng Biệt ({(stats.total || vocabList.length).toLocaleString()} Từ)</span>
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedLogicalTopic('all')}
-                className={`px-3 py-1 rounded-xl text-[11px] font-black transition shrink-0 cursor-pointer border touch-anchor-btn ${
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition shrink-0 cursor-pointer border touch-anchor-btn ${
                   selectedLogicalTopic === 'all'
                     ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-cyan-400 shadow'
                     : 'bg-slate-900 text-pink-300 hover:text-white border-slate-700 hover:border-pink-400/50'
@@ -996,7 +996,7 @@ export default function FullSystemVocabularyView({
                   : `✕ Bỏ lọc • Tất cả (${vocabList?.length || VOCABULARY_DATABASE.length})`}
               </button>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-1.5 sm:gap-2 pb-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 pb-1">
               {LOGICAL_VOCAB_TOPICS.map((topic) => {
                 const isActive = selectedLogicalTopic === topic.id;
                 const count = topicWordCounts[topic.id] || 0;
@@ -1005,7 +1005,7 @@ export default function FullSystemVocabularyView({
                     key={topic.id}
                     type="button"
                     onClick={() => setSelectedLogicalTopic(isActive ? 'all' : topic.id)}
-                    className={`w-full px-2 sm:px-2.5 py-2 rounded-xl text-[11px] font-bold transition cursor-pointer border flex items-center justify-between gap-1 touch-anchor-btn ${
+                    className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-bold transition cursor-pointer border flex flex-col items-center justify-center gap-0.5 text-center touch-anchor-btn ${
                       isActive
                         ? `bg-gradient-to-r ${topic.color} text-white border-white/50 shadow-md`
                         : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800 hover:border-slate-700'

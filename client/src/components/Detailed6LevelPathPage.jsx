@@ -121,22 +121,22 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
       <div className="glass-panel rounded-3xl p-4 sm:p-6 md:p-7 border border-cyan-500/30 bg-gradient-to-br from-slate-950 via-indigo-950/60 to-slate-950 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400" />
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-center lg:text-left">
-          <div className="space-y-2 max-w-2xl mx-auto lg:mx-0">
-            <div className="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black uppercase tracking-wider mx-auto lg:mx-0">
+        <div className="flex flex-col items-center text-center gap-4">
+          <div className="space-y-2 max-w-3xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black uppercase tracking-wider">
               <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-              <span>Kiến Trúc Khóa Học Toàn Diện V6.2</span>
+              <span>Kiến Trúc Khóa Học Toàn Diện V9.0</span>
             </div>
-            <h2 className="fluid-heading-2 font-black text-white font-heading leading-tight">
+            <h2 className="fluid-heading-2 font-black text-white font-heading leading-tight text-balance">
               LỘ TRÌNH 4 GIAI ĐOẠN • 10 KHÓA HỌC • 12 CHỦ ĐỀ LOGIC
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto text-pretty">
               Toàn bộ <strong className="text-amber-300">{VOCABULARY_DATABASE.length} từ vựng</strong> được tổ chức khoa học thành{' '}
               <strong className="text-cyan-300">140 bài học</strong> xuyên suốt từ Pre-A1 (4 tuổi) tới B2 IELTS Foundation (12+ tuổi), kết hợp 12 chủ đề liên môn.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0 w-full lg:w-auto">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full max-w-3xl">
             <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
               <div className="text-lg sm:text-xl font-black text-amber-300 font-mono-code">{VOCABULARY_DATABASE.length}</div>
               <div className="text-[10px] text-slate-400 font-bold uppercase">Từ Vựng Độc Bản</div>

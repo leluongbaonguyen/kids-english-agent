@@ -215,30 +215,30 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
 
   return (
     <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 space-y-4 sm:space-y-5">
-      {/* Hero Banner */}
+      {/* Hero Banner — Symmetrically Centered */}
       <section className="rounded-3xl border border-rose-400/25 bg-gradient-to-br from-slate-900/95 via-rose-950/55 to-slate-950/95 p-4 sm:p-6 shadow-2xl space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/35 text-rose-300 text-[11px] font-black uppercase tracking-wider">
-              <Crown className="w-3.5 h-3.5 text-amber-300" />
+        <div className="flex flex-col items-center text-center gap-3.5">
+          <div className="space-y-2 max-w-3xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/15 border border-rose-400/35 text-rose-300 text-[11px] font-black uppercase tracking-wider">
+              <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               <span>Bách Khoa Toàn Thư Ngữ Pháp &amp; Lý Thuyết Tiếng Trung</span>
             </div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading text-balance">
               Kho Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → HSK 6 &amp; Bậc 7–9) 🀄
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl mx-auto lg:mx-0">
+            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl mx-auto text-pretty">
               Hệ thống hóa {CHINESE_THEORY_STATS.totalDomains} chuyên đề lõi ({CHINESE_THEORY_STATS.totalTopics} chủ điểm HSK 1–9, Biến điệu, 7 Bổ ngữ, Câu 把/被, Hư từ 书面语), {CHINESE_THEORY_STATS.totalMeasureWords} Lượng từ vàng, trọn bộ <strong className="text-amber-300">214 Bộ Thủ Khang Hy</strong>, Phòng Luyện Viết Nét Chữ Hán &amp; {CHINESE_THEORY_STATS.totalChengyu} Thành ngữ Tứ tự.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black">
               ✅ Đã nắm: {masteredTopics.size}/{CHINESE_THEORY_STATS.totalTopics} mục
             </div>
             <button
               type="button"
               onClick={() => setSlowSpeech((s) => !s)}
-              className={`px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
+              className={`px-3.5 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
                 slowSpeech
                   ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
                   : 'bg-slate-900 border-white/15 text-slate-300'
@@ -250,7 +250,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('english_theory')}
-                className="child-lock-hide px-3 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer"
+                className="child-lock-hide px-3.5 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer"
               >
                 🇬🇧 Lý Thuyết Anh A0–C2 →
               </button>
@@ -566,12 +566,12 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       {/* ═══════════ TAB 2: MEASURE WORDS (28 LƯỢNG TỪ) ═══════════ */}
       {subTab === 'measure' && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
-          <div>
+          <div className="text-center space-y-1">
             <h2 className="text-lg font-black text-white">
               📏 Bảng 28 Lượng Từ Vàng Tiếng Trung ({filteredMw.length} lượng từ)
             </h2>
-            <p className="text-xs text-slate-400">
-              Lượng từ là thành phần bắt buộc giữa Số từ/Đại từ chỉ định và Danh từ. Bấm vào hàng để nghe đọc ví dụ!
+            <p className="text-xs text-slate-400 max-w-2xl mx-auto">
+              Lượng từ là thành phần bắt buộc giữa Số từ/Đại từ chỉ định và Danh từ. Bấm vào thẻ để nghe đọc ví dụ!
             </p>
           </div>
 
@@ -580,29 +580,27 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             value={mwSearch}
             onChange={(e) => setMwSearch(e.target.value)}
             placeholder="Tìm lượng từ hoặc đồ vật (VD: 个, 本, 张, sách, xe, chó mèo...)"
-            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
+            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white text-center focus:outline-none focus:border-rose-400"
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-stretch">
             {filteredMw.map((item, idx) => (
               <div
                 key={idx}
                 onClick={() => speakZh(item.ex)}
-                className="rounded-2xl bg-slate-950/85 border border-white/10 hover:border-rose-400/45 p-4 flex items-center justify-between gap-3 cursor-pointer transition"
+                className="h-full rounded-2xl bg-slate-950/85 border border-white/10 hover:border-rose-400/45 p-4 flex flex-col items-center justify-between text-center gap-2 cursor-pointer transition"
               >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base sm:text-lg font-black text-amber-300">{item.mw}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-black text-cyan-300">
-                      {item.level}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-200">{item.usage}</div>
-                  <div className="text-xs font-bold text-rose-200">VD: {item.ex}</div>
+                <div className="flex items-center justify-center gap-2">
+                  <span className="text-base sm:text-lg font-black text-amber-300">{item.mw}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-black text-cyan-300">
+                    {item.level}
+                  </span>
                 </div>
-                <span className="p-2 rounded-xl bg-rose-500/15 text-rose-300 shrink-0">
-                  <Volume2 className="w-4 h-4" />
-                </span>
+                <div className="text-xs text-slate-200">{item.usage}</div>
+                <div className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-rose-200 px-3 py-1 rounded-xl bg-rose-500/10 border border-rose-400/20">
+                  <span>VD: {item.ex}</span>
+                  <Volume2 className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                </div>
               </div>
             ))}
           </div>
@@ -612,9 +610,9 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       {/* ═══════════ TAB 3: FULL 214 KANGXI RADICALS ═══════════ */}
       {subTab === 'radicals' && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-black text-white">
+          <div className="flex flex-col items-center text-center gap-3">
+            <div className="space-y-1 max-w-3xl">
+              <h2 className="text-lg sm:text-xl font-black text-white">
                 🀄 Trọn Bộ 214 Bộ Thủ Khang Hy Đầy Đủ Nhất ({filteredRadicals.length}/214 bộ)
               </h2>
               <p className="text-xs text-slate-400">
@@ -627,7 +625,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                 playClickSound();
                 setSubTab('writing');
               }}
-              className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 text-white text-xs font-black cursor-pointer shadow-lg"
+              className="px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 text-white text-xs font-black cursor-pointer shadow-lg"
             >
               ✍️ Mở Studio Luyện Viết Ngay →
             </button>
@@ -638,16 +636,17 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             value={radSearch}
             onChange={(e) => setRadSearch(e.target.value)}
             placeholder="Tìm số thứ tự (1–214), mặt chữ (氵, 亻), tên Hán-Việt (nhân, thủy, tâm...), Pinyin hoặc nghĩa..."
-            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
+            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white text-center focus:outline-none focus:border-rose-400"
           />
 
-          <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-9 gap-1.5 w-full">
+          {/* 18 Equal-Width Stroke Buttons: 3x6 Mobile, 6x3 Tablet, 9x2 Desktop (Zero Distortion) */}
+          <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-1.5 w-full">
             <button
               type="button"
               onClick={() => setRadStrokeFilter('all')}
-              className={`col-span-3 sm:col-span-1 w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
+              className={`w-full px-2 py-2 rounded-xl text-[11px] font-black border cursor-pointer text-center transition ${
                 radStrokeFilter === 'all'
-                  ? 'bg-amber-500 text-slate-950 border-amber-300'
+                  ? 'bg-amber-500 text-slate-950 border-amber-300 shadow'
                   : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'
               }`}
             >
@@ -658,9 +657,9 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                 key={st}
                 type="button"
                 onClick={() => setRadStrokeFilter(String(st))}
-                className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
+                className={`w-full px-2 py-2 rounded-xl text-[11px] font-black border cursor-pointer text-center transition ${
                   String(radStrokeFilter) === String(st)
-                    ? 'bg-rose-500 text-white border-rose-300'
+                    ? 'bg-rose-500 text-white border-rose-300 shadow'
                     : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'
                 }`}
               >
@@ -669,42 +668,42 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-stretch">
             {filteredRadicals.slice(0, radVisibleLimit).map((r) => (
               <div
                 key={r.id}
-                className="rounded-2xl bg-slate-950/90 border border-white/10 hover:border-amber-400/45 p-3.5 space-y-2 transition flex flex-col justify-between"
+                className="h-full rounded-2xl bg-slate-950/90 border border-white/10 hover:border-amber-400/45 p-3.5 space-y-2.5 transition flex flex-col items-center justify-between text-center"
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div
-                      onClick={() => speakZh(r.rad, r.pinyin)}
-                      className="flex items-center gap-2.5 cursor-pointer min-w-0"
-                    >
-                      <span className="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl font-black text-white shrink-0">
-                        {r.rad}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-sm font-black text-amber-300 truncate">
-                          #{r.id} {r.hv} {r.variants ? `(${r.variants})` : ''}
-                        </div>
-                        <div className="text-[11px] font-mono-code text-cyan-300">
-                          {r.pinyin} • {r.strokes} nét
-                        </div>
-                      </div>
-                    </div>
+                <div className="w-full space-y-2 flex flex-col items-center">
+                  <div className="flex items-center justify-center gap-2 w-full">
                     <button
                       type="button"
                       onClick={() => speakZh(r.rad, r.pinyin)}
-                      className="p-1.5 rounded-lg bg-slate-900 border border-white/10 text-rose-300 hover:text-white cursor-pointer shrink-0"
+                      className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl font-black text-white shrink-0 cursor-pointer hover:scale-105 transition"
                       title="Nghe phát âm bộ thủ"
                     >
-                      <Volume2 className="w-3.5 h-3.5" />
+                      {r.rad}
                     </button>
                   </div>
+                  <div className="space-y-0.5 w-full">
+                    <div className="text-sm font-black text-amber-300">
+                      #{r.id} {r.hv} {r.variants ? `(${r.variants})` : ''}
+                    </div>
+                    <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-mono-code text-cyan-300">
+                      <span>{r.pinyin} • {r.strokes} nét</span>
+                      <button
+                        type="button"
+                        onClick={() => speakZh(r.rad, r.pinyin)}
+                        className="p-1 rounded-lg bg-slate-900 border border-white/10 text-rose-300 hover:text-white cursor-pointer"
+                        title="Nghe phát âm bộ thủ"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
                   <div className="text-xs text-slate-200 font-semibold leading-snug">{r.meaning}</div>
-                  <div className="text-xs text-slate-400">
-                    Ví dụ: <span className="text-white font-bold">{r.ex}</span>
+                  <div className="text-[11px] text-slate-400">
+                    VD: <span className="text-white font-bold">{r.ex}</span>
                   </div>
                 </div>
 
@@ -716,9 +715,9 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                     setSubTab('writing');
                     speakZh(r.rad, r.pinyin);
                   }}
-                  className="w-full py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[11px] font-black cursor-pointer transition"
+                  className="w-full py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[11px] font-black cursor-pointer transition"
                 >
-                  ✍️ Viết Từng Nét "{r.rad}"
+                  ✍️ Viết Nét "{r.rad}"
                 </button>
               </div>
             ))}
@@ -764,12 +763,12 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       {/* ═══════════ TAB 4: CHENGYU (24 THÀNH NGỮ TỨ TỰ) ═══════════ */}
       {subTab === 'chengyu' && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
-          <div>
+          <div className="text-center space-y-1">
             <h2 className="text-lg font-black text-white">
               🏮 Kho 24 Thành Ngữ Tứ Tự Đỉnh Cao (成语 HSK 4–9)
             </h2>
-            <p className="text-xs text-slate-400">
-              Chìa khóa ghi điểm tuyệt đối phần Đọc hiểu & Viết luận HSK 5–6 và HSK 3.0 bậc 7–9.
+            <p className="text-xs text-slate-400 max-w-2xl mx-auto">
+              Chìa khóa ghi điểm tuyệt đối phần Đọc hiểu &amp; Viết luận HSK 5–6 và HSK 3.0 bậc 7–9.
             </p>
           </div>
 
@@ -778,18 +777,18 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             value={cySearch}
             onChange={(e) => setCySearch(e.target.value)}
             placeholder="Tìm thành ngữ theo Hán tự, Hán-Việt hoặc nghĩa..."
-            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
+            className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white text-center focus:outline-none focus:border-rose-400"
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-stretch">
             {filteredChengyu.map((cy) => (
               <div
                 key={cy.id}
                 onClick={() => speakZh(cy.zh, cy.pinyin)}
-                className="rounded-2xl bg-slate-950/85 border border-white/10 hover:border-amber-400/50 p-4 space-y-2 cursor-pointer transition flex flex-col justify-between"
+                className="h-full rounded-2xl bg-slate-950/85 border border-white/10 hover:border-amber-400/50 p-4 space-y-2 cursor-pointer transition flex flex-col items-center justify-between text-center"
               >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center justify-center gap-2">
                     <span className="text-lg font-black text-amber-300">{cy.zh}</span>
                     <Volume2 className="w-4 h-4 text-rose-300 shrink-0" />
                   </div>

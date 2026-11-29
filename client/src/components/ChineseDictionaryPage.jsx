@@ -35,6 +35,11 @@ import {
 } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
+import {
+  getLiveSystemSnapshot,
+  subscribeLiveSystemConfig,
+  applyChineseOverrides
+} from '../services/liveSystemConfig.js';
 
 const HskExamSuite = lazyWithRetry(() => import('./HskExamSuite.jsx'));
 const Hsk30CurriculumSuite = lazyWithRetry(() => import('./Hsk30CurriculumSuite.jsx'));
@@ -370,12 +375,23 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   }, []);
 
   const [masteredIds, setMasteredIds] = useState(() => new Set(getZhMasteredIds()));
+  const [liveConfigSnap, setLiveConfigSnap] = useState(() => getLiveSystemSnapshot());
 
   useEffect(() => {
-    return subscribeLearningProgress((snap) => {
+    const unsubProg = subscribeLearningProgress((snap) => {
       setMasteredIds(new Set(snap.zhMasteredIds || []));
     });
+    const unsubLive = subscribeLiveSystemConfig(setLiveConfigSnap);
+    return () => {
+      unsubProg();
+      unsubLive();
+    };
   }, []);
+
+  const mergedChineseDb = useMemo(
+    () => applyChineseOverrides(CHINESE_DICTIONARY_DATABASE, liveConfigSnap),
+    [liveConfigSnap]
+  );
 
   const handleToggleMastered = useCallback((id) => {
     const res = toggleZhMasteredId(id, true);
@@ -402,7 +418,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
   const facetFiltered = useMemo(() => {
     const radGroup = RADICAL_FILTER_MAP[selectedRadical];
-    return CHINESE_DICTIONARY_DATABASE.filter((entry) => {
+    return mergedChineseDb.filter((entry) => {
       if (selectedHsk !== 'all' && entry.hsk !== Number(selectedHsk)) return false;
       if (selectedHsk30 !== 'all' && Number(entry.hsk30Band) !== Number(selectedHsk30)) return false;
       if (studyAbroadOnly && !entry.studyAbroadTag) return false;
@@ -428,6 +444,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
       return true;
     });
   }, [
+    mergedChineseDb,
     selectedHsk,
     selectedHsk30,
     studyAbroadOnly,
@@ -664,30 +681,30 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         </React.Suspense>
       ) : (
         <>
-      {/* 1. CHINESE DICTIONARY HERO BANNER */}
+      {/* 1. CHINESE DICTIONARY HERO BANNER — SYMMETRICALLY CENTERED */}
       <div className="rounded-3xl p-4 sm:p-6 border border-rose-500/40 bg-gradient-to-br from-slate-950 via-rose-950/35 to-amber-950/25 shadow-2xl relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-2 max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-black uppercase tracking-wider">
+        <div className="flex flex-col items-center text-center gap-4">
+          <div className="space-y-2 max-w-3xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-black uppercase tracking-wider">
               <span>🀄</span>
               <span>Bách Khoa Từ Điển Tiếng Trung Toàn Diện • HSK 1 → HSK 6</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white font-heading leading-tight">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white font-heading leading-tight text-balance">
               TỪ ĐIỂN TIẾNG TRUNG SIÊU CHI TIẾT
               <span className="block text-sm sm:text-base font-bold text-amber-300 mt-1">
                 Kết Nối Trực Tiếp Toàn Bộ {CHINESE_DICT_STATS.unique3dCovered}/{CHINESE_DICT_STATS.totalUnique3dInApp} Icon 3D &amp; Biểu Tượng Làm Ví Dụ Trực Quan
               </span>
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto text-pretty">
               Trang bị đầy đủ <strong className="text-cyan-300">Giản Thể / Phồn Thể</strong>, <strong className="text-pink-300">Pinyin chuẩn 5 thanh điệu</strong>, <strong className="text-amber-300">Âm Hán–Việt</strong>, <strong className="text-emerald-300">Chiết tự Bộ Thủ</strong>, <strong className="text-white">Lượng từ</strong>, giọng đọc <strong className="text-rose-300">Phổ thông Bắc Kinh (zh-CN)</strong> và ví dụ tam ngữ Trung–Pinyin–Việt!
             </p>
           </div>
 
-          {/* Stat Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5 shrink-0">
+          {/* Stat Grid (4 Equal Centered Cards) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full max-w-3xl">
             <div className="p-3 rounded-2xl bg-slate-900/95 border border-rose-500/30 text-center">
               <div className="text-xl font-black text-amber-300 font-mono-code">
-                {CHINESE_DICT_STATS.totalEntries}
+                {mergedChineseDb.length.toLocaleString('en-US')}
               </div>
               <div className="text-[10px] text-slate-400 font-bold uppercase">Mục Từ HSK 1–6</div>
             </div>
@@ -775,13 +792,13 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             </div>
 
             {toneGuideTab === 'tones' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-stretch">
                 {TONE_MARKS_GUIDE.map((t) => (
                   <div
                     key={t.tone}
-                    className="p-3 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-1"
+                    className="h-full p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 flex flex-col items-center justify-between text-center gap-1.5"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="inline-flex items-center justify-center gap-1.5">
                       <span className="text-xs font-black text-rose-300">{t.name}</span>
                       <button
                         type="button"
@@ -800,13 +817,13 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 items-stretch">
                 {PINYIN_TO_VI_RULES_GUIDE.map((r, idx) => (
                   <div
                     key={idx}
-                    className="p-3 rounded-2xl bg-slate-950/90 border border-pink-500/30 space-y-1.5"
+                    className="h-full p-3.5 rounded-2xl bg-slate-950/90 border border-pink-500/30 flex flex-col items-center justify-between text-center gap-1.5"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="inline-flex items-center justify-center gap-2">
                       <span className="text-xs font-black font-mono-code text-cyan-300 bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-500/30">
                         {r.group}
                       </span>
@@ -815,7 +832,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     <div className="text-xs font-bold text-white leading-snug">
                       👉 {r.rule}
                     </div>
-                    <div className="text-[11px] text-amber-200 italic font-mono-code bg-slate-900/80 p-1.5 rounded-xl border border-slate-800">
+                    <div className="w-full text-[11px] text-amber-200 italic font-mono-code bg-slate-900/80 p-1.5 rounded-xl border border-slate-800">
                       Ví dụ: {r.sample}
                     </div>
                   </div>

@@ -358,19 +358,19 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
       {/* 1. HERO & NAVIGATION BETWEEN ENGLISH IPA / CHINESE PINYIN / LAB        */}
       {/* ══════════════════════════════════════════════════════════════════════ */}
       <div className="glass-panel rounded-3xl p-4 sm:p-6 border border-cyan-400/40 bg-gradient-to-br from-slate-950 via-indigo-950/50 to-slate-950 shadow-2xl space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-center lg:text-left">
-          <div className="space-y-1.5 max-w-3xl mx-auto lg:mx-0">
-            <div className="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black uppercase tracking-wider mx-auto lg:mx-0">
+        <div className="flex flex-col items-center text-center gap-3.5">
+          <div className="space-y-2 max-w-3xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black uppercase tracking-wider">
               <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
               <span>HỆ THỐNG NGỮ ÂM CHUẨN QUỐC TẾ SONG NGỮ V9.0</span>
             </div>
-            <h1 className="fluid-heading-1 font-black font-heading text-white tracking-tight leading-tight">
+            <h1 className="fluid-heading-1 font-black font-heading text-white tracking-tight leading-tight text-balance">
               2 BẢNG PHIÊN ÂM{' '}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300">
                 ANH (44 IPA) &amp; TRUNG (PINYIN 21×36)
               </span>
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto text-pretty">
               Chạm vào bất kỳ ký hiệu âm nào để nghe phát âm bản ngữ chuẩn, xem hướng dẫn khẩu hình Môi–Lưỡi–Hơi chi tiết, lỗi người Việt hay mắc và ghép âm trực tiếp cùng kho {CHINESE_DICT_STATS.totalEntries.toLocaleString()} từ vựng.
             </p>
           </div>
@@ -379,7 +379,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
             <button
               type="button"
               onClick={() => setSlowMode((s) => !s)}
-              className={`px-3.5 py-2 rounded-2xl border text-xs font-black flex items-center gap-1.5 cursor-pointer transition touch-anchor-btn whitespace-nowrap ${
+              className={`px-3.5 py-2 rounded-2xl border text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition touch-anchor-btn whitespace-nowrap ${
                 slowMode
                   ? 'bg-amber-500 text-slate-950 border-amber-300 shadow-lg'
                   : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
@@ -393,7 +393,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
             <button
               type="button"
               onClick={() => setShowAudioControls((a) => !a)}
-              className={`px-3.5 py-2 rounded-2xl border text-xs font-black flex items-center gap-1.5 cursor-pointer transition touch-anchor-btn whitespace-nowrap ${
+              className={`px-3.5 py-2 rounded-2xl border text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition touch-anchor-btn whitespace-nowrap ${
                 showAudioControls
                   ? 'bg-indigo-600/35 border-indigo-400 text-indigo-200'
                   : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
@@ -412,12 +412,12 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           </div>
         )}
 
-        {/* 3 Equal Mode Switcher Cards */}
+        {/* 3 Equal Centered Mode Switcher Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-white/10">
           <button
             type="button"
             onClick={() => setActiveChart('en')}
-            className={`w-full p-3 rounded-2xl border text-left transition cursor-pointer flex items-center gap-3 touch-anchor-btn ${
+            className={`w-full p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1.5 touch-anchor-btn ${
               activeChart === 'en'
                 ? 'bg-gradient-to-r from-cyan-600/90 to-blue-600/90 border-cyan-300/60 text-white shadow-lg'
                 : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-cyan-400/50'
@@ -425,15 +425,15 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           >
             <span className="text-2xl shrink-0">🇬🇧</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black truncate">Bảng 1: 44 Âm IPA Tiếng Anh</div>
-              <div className="text-[10.5px] opacity-85 truncate">20 Nguyên âm • 24 Phụ âm • Đuôi -s/-ed</div>
+              <div className="text-xs sm:text-sm font-black">Bảng 1: 44 Âm IPA Tiếng Anh</div>
+              <div className="text-[10.5px] opacity-85">20 Nguyên âm • 24 Phụ âm • Đuôi -s/-ed</div>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveChart('zh')}
-            className={`w-full p-3 rounded-2xl border text-left transition cursor-pointer flex items-center gap-3 touch-anchor-btn ${
+            className={`w-full p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1.5 touch-anchor-btn ${
               activeChart === 'zh'
                 ? 'bg-gradient-to-r from-rose-600/90 to-amber-500/90 border-amber-300/60 text-white shadow-lg'
                 : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-rose-400/50'
@@ -441,15 +441,15 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           >
             <span className="text-2xl shrink-0">🇨🇳</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black truncate">Bảng 2: Pinyin Tiếng Trung</div>
-              <div className="text-[10.5px] opacity-85 truncate">21 Thanh mẫu × 36 Vận mẫu • Biến điệu</div>
+              <div className="text-xs sm:text-sm font-black">Bảng 2: Pinyin Tiếng Trung</div>
+              <div className="text-[10.5px] opacity-85">21 Thanh mẫu × 36 Vận mẫu • Biến điệu</div>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveChart('lab')}
-            className={`w-full p-3 rounded-2xl border text-left transition cursor-pointer flex items-center gap-3 touch-anchor-btn ${
+            className={`w-full p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1.5 touch-anchor-btn ${
               activeChart === 'lab'
                 ? 'bg-gradient-to-r from-purple-600/90 to-pink-600/90 border-pink-300/60 text-white shadow-lg'
                 : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-purple-400/50'
@@ -457,8 +457,8 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           >
             <span className="text-2xl shrink-0">🎧</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black truncate">Phòng So Sánh &amp; Quiz Tai Nghe</div>
-              <div className="text-[10.5px] opacity-85 truncate">Minimal Pairs • Trắc nghiệm thưởng +2⭐</div>
+              <div className="text-xs sm:text-sm font-black">Phòng So Sánh &amp; Quiz Tai Nghe</div>
+              <div className="text-[10.5px] opacity-85">Minimal Pairs • Trắc nghiệm thưởng +2⭐</div>
             </div>
           </button>
         </div>

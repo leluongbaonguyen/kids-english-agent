@@ -66,6 +66,19 @@ html, body {
   button:active:not(:disabled) {
     transform: scale(0.96);
   }
+
+  /* Cân bằng tự động độ dài dòng chữ cho mọi tiêu đề & đoạn mô tả trên toàn hệ thống */
+  h1, h2, h3, h4, .font-heading {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button {
+    text-align: center;
+  }
 }
 
 /* Liquid Glass White-Pink Glowing Effect */

@@ -134,32 +134,36 @@ export default function ReviewCyclesPage({
   return (
     <div className="cq-container w-full max-w-7xl mx-auto space-y-6 py-3 font-sans">
       
-      {/* SECTION 1: HERO SRS HEADER */}
+      {/* SECTION 1: HERO SRS HEADER — SYMMETRICALLY CENTERED */}
       <div className="relative overflow-hidden rounded-3xl border border-purple-500/40 bg-gradient-to-br from-purple-950/90 via-slate-900 to-slate-950 p-4 sm:p-7 shadow-2xl space-y-4">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-purple-500/30 pb-4">
-          <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+        <div className="flex flex-col items-center text-center gap-4 border-b border-purple-500/30 pb-4">
+          <div className="flex flex-col items-center gap-2.5 text-center">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 to-purple-600 text-white font-black text-2xl shadow-lg border border-pink-300">
               🧠
             </div>
-            <div>
-              <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-center gap-2 flex-wrap">
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
                   <ShieldCheck className="h-3 w-3 text-emerald-400 shrink-0" />
-                  Server Authoritative V6.2
+                  Server Authoritative V9.0
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/40 text-[10px] font-mono-code font-bold whitespace-nowrap">
-                  HTTP 200 OK
+                  SM-2 + FSRS LIVE
                 </span>
               </div>
-              <h1 className="fluid-heading-2 font-black font-heading text-white tracking-wide mt-1">
+              <h1 className="fluid-heading-2 font-black font-heading text-white tracking-wide text-balance">
                 CHU KỲ ÔN TẬP – SPACED REPETITION SYSTEM (SRS)
               </h1>
             </div>
           </div>
 
+          <p className="text-xs md:text-sm text-purple-200 leading-relaxed max-w-2xl text-center mx-auto text-pretty">
+            Thuật toán lặp lại ngắt quãng <strong>1–3–7–14–30 ngày</strong> dựa trên đường cong quên của bộ não. Hệ thống tự động tính toán thời điểm chính xác cần ôn lại để đưa từ vựng từ bộ nhớ ngắn hạn vào <strong>trí nhớ dài hạn vĩnh viễn</strong>.
+          </p>
+
           {/* Age Group Selector - 5 Balanced Cards */}
-          <div className="space-y-1 w-full xl:w-auto">
-            <div className="text-[10px] font-black uppercase tracking-wider text-purple-300 text-center xl:text-left">
+          <div className="space-y-1.5 w-full max-w-3xl">
+            <div className="text-[10px] font-black uppercase tracking-wider text-purple-300 text-center">
               Độ Tuổi &amp; Định Mức Từ Mỗi Ngày:
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-purple-500/30">
@@ -173,7 +177,7 @@ export default function ReviewCyclesPage({
                 <button
                   key={grp.key}
                   onClick={() => setAgeGroup(grp.key)}
-                  className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-black transition whitespace-nowrap text-center touch-anchor-btn cursor-pointer ${
+                  className={`w-full px-2 py-2 rounded-xl text-[11px] font-black transition whitespace-nowrap text-center touch-anchor-btn cursor-pointer ${
                     idx === 4 ? 'col-span-2 sm:col-span-1' : ''
                   } ${
                     ageGroup === grp.key
@@ -187,10 +191,6 @@ export default function ReviewCyclesPage({
             </div>
           </div>
         </div>
-
-        <p className="text-xs md:text-sm text-purple-200 leading-relaxed max-w-3xl text-center sm:text-left mx-auto sm:mx-0">
-          Thuật toán lặp lại ngắt quãng <strong>1–3–7–14–30 ngày</strong> dựa trên đường cong quên của bộ não. Hệ thống tự động tính toán thời điểm chính xác cần ôn lại để đưa từ vựng từ bộ nhớ ngắn hạn vào <strong>trí nhớ dài hạn vĩnh viễn</strong>.
-        </p>
 
         {/* SECTION 2: TODAY SUMMARY KPIS */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">

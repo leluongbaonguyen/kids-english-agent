@@ -50,13 +50,16 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
   const performLoginCall = async (emailToUse, passToUse, roleToUse) => {
     try {
       let result = null;
+      let serverResponded = false;
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 1500);
-        const response = await fetch('/api/v1/auth/login', {
+        const timeoutId = setTimeout(() => controller.abort(), 4500);
+        const endpoint = isRegisterMode ? '/api/v1/auth/register' : '/api/v1/auth/login';
+        const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            name: registerName || emailToUse,
             email: emailToUse,
             password: passToUse,
             role: roleToUse
@@ -64,23 +67,29 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
           signal: controller.signal
         });
         clearTimeout(timeoutId);
-        if (response.ok) {
+        const ct = (response.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('application/json')) {
+          serverResponded = true;
           result = await response.json();
+          if (!response.ok || !result?.success) {
+            addToast?.(`❌ ${result?.error || 'Sai thông tin đăng nhập hoặc tài khoản bị khóa'}`, 'error');
+            return;
+          }
         }
       } catch (e) {
         console.warn('Server auth endpoint unavailable or timed out, using local persistent auth:', e);
       }
 
-      if (result && result.success && result.data?.token) {
+      if (serverResponded && result && result.success && result.data?.token) {
         const user = result.data.user || {};
         localStorage.setItem('v5_auth_token', result.data.token);
         localStorage.setItem('kids_authenticated', 'true');
         localStorage.setItem('v5_user_info', JSON.stringify(user));
-        
-        const actorId = user.role === 'admin' ? 'bao_nguyen' : (user.role === 'parent' ? 'parent_user' : 'minh_anh');
+
+        const actorId = user.role === 'admin' ? 'bao_nguyen' : (user.role === 'parent' ? 'parent_user' : (user.username || 'minh_anh'));
         localStorage.setItem('kids_active_actor', actorId);
 
-        addToast?.(`🎉 Đăng nhập thành công! Chào mừng ${user.name || 'bạn'}!`, 'success');
+        addToast?.(`🎉 Xác thực máy chủ thật thành công! Chào mừng ${user.displayName || user.name || 'bạn'}!`, 'success');
         onLoginSuccess(actorId, user);
         return;
       }
@@ -259,10 +268,11 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
           </button>
         </form>
 
-        {/* FOOTER ACCESSIBILITY */}
-        <div className="flex justify-between items-center text-xs text-slate-400 border-t border-slate-800 pt-3 flex-wrap gap-2">
+        {/* FOOTER ACCESSIBILITY — EVENLY CENTERED */}
+        <div className="flex flex-wrap justify-center items-center gap-3 text-xs text-slate-400 border-t border-slate-800 pt-3.5 text-center">
           {onGoToIntro && (
             <button
+              type="button"
               onClick={onGoToIntro}
               className="text-pink-300 font-bold hover:underline cursor-pointer"
             >
@@ -271,14 +281,15 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
           )}
 
           <button
+            type="button"
             onClick={() => setIsRegisterMode(!isRegisterMode)}
             className="text-amber-300 font-bold hover:underline cursor-pointer"
           >
             {isRegisterMode ? '◀ Về Đăng Nhập' : '✨ Đăng Ký Học Viên Mới'}
           </button>
-          
-          <div className="text-[11px] text-slate-500 font-mono">
-            SSL 256-bit
+
+          <div className="text-[11px] text-emerald-400 font-mono-code font-bold">
+            HMAC-SHA256 Live
           </div>
         </div>
 

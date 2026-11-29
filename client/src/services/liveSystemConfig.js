@@ -1,0 +1,330 @@
+/**
+ * liveSystemConfig.js — Live Production Configuration & CMS Sync Client (V9.0)
+ *
+ * Pulls authoritative Admin-managed state from Cloudflare Workers (`/api/v1/public/bootstrap`),
+ * caches it cleanly in localStorage for instant offline paint, and notifies every component
+ * across the entire app whenever Admin publishes an update on the live environment.
+ */
+
+export const LIVE_CONFIG_EVENT = 'kids-live-config-updated';
+const STORAGE_CACHE_KEY = 'kids_live_bootstrap_cache_v9';
+
+const DEFAULT_SNAPSHOT = {
+  revision: 0,
+  serverTime: null,
+  edgeLatencyMs: null,
+  connected: false,
+  systemConfig: {
+    appName: 'KIDS ACADEMY PRO',
+    heroBadge: 'Học Viện Song Ngữ V9.0 • 3D Studio',
+    versionLabel: 'V9.0 LIVE',
+    announcementEnabled: false,
+    announcementText: '',
+    announcementType: 'info',
+    maintenanceMode: false,
+    maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
+    theme3D: 'galaxy3d',
+    bgOpacity: 0.85,
+    musicVolume: 0.45,
+    soundEffectsEnabled: true,
+    autoSpeakOnCard: true,
+    speechRateEn: 0.92,
+    speechRateZh: 0.88,
+    maxDailyWords: 15,
+    srsThreshold: 0.8,
+    defaultChildLockPin: '1234',
+    strictFailClosedAuth: true,
+    sessionLockDefault: true,
+    overrideAutoProgression: false,
+    aiEnabled: true,
+    aiPrimaryModel: '@cf/qwen/qwen3-30b-a3b-fp8',
+    aiTemperature: 0.45,
+    aiMaxTokens: 950,
+    aiCustomSystemPrompt: ''
+  },
+  moduleControls: [],
+  featureFlags: [],
+  levelOverrides: { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true },
+  vocabOverrides: [],
+  chineseOverrides: [],
+  videoOverrides: [],
+  lessons: [],
+  ageGroups: [],
+  aiAgents: []
+};
+
+function readCachedSnapshot() {
+  if (typeof window === 'undefined') return DEFAULT_SNAPSHOT;
+  try {
+    const raw = localStorage.getItem(STORAGE_CACHE_KEY);
+    if (!raw) return DEFAULT_SNAPSHOT;
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_SNAPSHOT,
+      ...parsed,
+      systemConfig: { ...DEFAULT_SNAPSHOT.systemConfig, ...(parsed?.systemConfig || {}) }
+    };
+  } catch {
+    return DEFAULT_SNAPSHOT;
+  }
+}
+
+let currentSnapshot = readCachedSnapshot();
+let inflightPromise = null;
+let autoRefreshInstalled = false;
+
+function broadcastSnapshot() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent(LIVE_CONFIG_EVENT, { detail: currentSnapshot }));
+  } catch {}
+}
+
+export function getLiveSystemSnapshot() {
+  return currentSnapshot;
+}
+
+export async function refreshLiveSystemSnapshot(force = false) {
+  if (typeof window === 'undefined') return currentSnapshot;
+  if (inflightPromise && !force) return inflightPromise;
+
+  inflightPromise = (async () => {
+    try {
+      const res = await fetch('/api/v1/public/bootstrap', {
+        method: 'GET',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' }
+      });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok || !ct.includes('application/json')) {
+        return currentSnapshot;
+      }
+      const data = await res.json();
+      if (data && data.ok) {
+        currentSnapshot = {
+          ...DEFAULT_SNAPSHOT,
+          ...data,
+          connected: true,
+          systemConfig: {
+            ...DEFAULT_SNAPSHOT.systemConfig,
+            ...(data.systemConfig || {})
+          }
+        };
+        try {
+          localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(currentSnapshot));
+          if (currentSnapshot.levelOverrides) {
+            localStorage.setItem('kids_admin_level_overrides', JSON.stringify(currentSnapshot.levelOverrides));
+          }
+        } catch {}
+        broadcastSnapshot();
+      }
+    } catch {
+      // Offline or Vite local dev without Worker: keep cached snapshot gracefully
+    } finally {
+      inflightPromise = null;
+    }
+    return currentSnapshot;
+  })();
+
+  return inflightPromise;
+}
+
+export function installLiveSystemSync() {
+  if (typeof window === 'undefined' || autoRefreshInstalled) return () => {};
+  autoRefreshInstalled = true;
+  refreshLiveSystemSnapshot(true);
+
+  const onFocus = () => {
+    if (!document.hidden) refreshLiveSystemSnapshot(false);
+  };
+  window.addEventListener('focus', onFocus);
+  document.addEventListener('visibilitychange', onFocus);
+  const timer = setInterval(() => {
+    if (!document.hidden) refreshLiveSystemSnapshot(false);
+  }, 35000);
+
+  return () => {
+    autoRefreshInstalled = false;
+    window.removeEventListener('focus', onFocus);
+    document.removeEventListener('visibilitychange', onFocus);
+    clearInterval(timer);
+  };
+}
+
+export function subscribeLiveSystemConfig(callback) {
+  if (typeof window === 'undefined' || typeof callback !== 'function') return () => {};
+  const handler = (ev) => callback(ev?.detail || currentSnapshot);
+  window.addEventListener(LIVE_CONFIG_EVENT, handler);
+  return () => window.removeEventListener(LIVE_CONFIG_EVENT, handler);
+}
+
+export function isModuleEnabled(moduleKey, snap = currentSnapshot) {
+  if (!moduleKey || moduleKey === 'home') return true;
+  const list = snap?.moduleControls || [];
+  if (list.length === 0) return true;
+  const match = list.find((m) => m.moduleKey === moduleKey);
+  return match ? Boolean(match.enabled) : true;
+}
+
+export function applyVocabOverrides(baseList = [], snap = currentSnapshot) {
+  const overrides = Array.isArray(snap?.vocabOverrides) ? snap.vocabOverrides : [];
+  if (overrides.length === 0) return baseList;
+
+  const deletedIds = new Set();
+  const deletedWords = new Set();
+  const upsertById = new Map();
+  const upsertByWord = new Map();
+
+  for (const item of overrides) {
+    const wKey = String(item.word || '').trim().toLowerCase();
+    if (item.action === 'delete') {
+      if (item.id) deletedIds.add(String(item.id));
+      if (wKey) deletedWords.add(wKey);
+    } else {
+      if (item.id) upsertById.set(String(item.id), item);
+      if (wKey) upsertByWord.set(wKey, item);
+    }
+  }
+
+  const matchedOverrideIds = new Set();
+  const merged = [];
+
+  for (const base of baseList) {
+    const bId = String(base.id || '');
+    const bWord = String(base.word || '').trim().toLowerCase();
+    if (deletedIds.has(bId) || deletedWords.has(bWord)) continue;
+
+    const hit = upsertById.get(bId) || upsertByWord.get(bWord);
+    if (hit) {
+      matchedOverrideIds.add(hit.id);
+      merged.push({ ...base, ...hit, id: base.id || hit.id, isLiveEdited: true });
+    } else {
+      merged.push(base);
+    }
+  }
+
+  const brandNew = overrides
+    .filter((o) => o.action !== 'delete' && !matchedOverrideIds.has(o.id))
+    .map((o) => ({
+      ...o,
+      isCustom: true,
+      isLiveAdded: true
+    }));
+
+  return [...brandNew, ...merged];
+}
+
+export function applyChineseOverrides(baseList = [], snap = currentSnapshot) {
+  const overrides = Array.isArray(snap?.chineseOverrides) ? snap.chineseOverrides : [];
+  if (overrides.length === 0) return baseList;
+
+  const deletedIds = new Set();
+  const deletedHanzi = new Set();
+  const upsertById = new Map();
+  const upsertByHanzi = new Map();
+
+  for (const item of overrides) {
+    const hKey = String(item.hanzi || '').trim();
+    if (item.action === 'delete') {
+      if (item.id) deletedIds.add(String(item.id));
+      if (hKey) deletedHanzi.add(hKey);
+    } else {
+      if (item.id) upsertById.set(String(item.id), item);
+      if (hKey) upsertByHanzi.set(hKey, item);
+    }
+  }
+
+  const matchedIds = new Set();
+  const merged = [];
+
+  for (const base of baseList) {
+    const bId = String(base.id || '');
+    const bHanzi = String(base.hanzi || '').trim();
+    if (deletedIds.has(bId) || deletedHanzi.has(bHanzi)) continue;
+
+    const hit = upsertById.get(bId) || upsertByHanzi.get(bHanzi);
+    if (hit) {
+      matchedIds.add(hit.id);
+      merged.push({
+        ...base,
+        ...hit,
+        id: base.id || hit.id,
+        example: hit.example || base.example,
+        isLiveEdited: true
+      });
+    } else {
+      merged.push(base);
+    }
+  }
+
+  const brandNew = overrides
+    .filter((o) => o.action !== 'delete' && !matchedIds.has(o.id))
+    .map((o) => {
+      const hanziClean = String(o.hanzi || '').trim();
+      const exZh = o.example?.zh || o.exampleZh || hanziClean;
+      const exPy = o.example?.pinyin || o.examplePinyin || o.pinyin || '';
+      const exVi = o.example?.vi || o.exampleVi || o.meaning || '';
+      return {
+        id: o.id,
+        hanzi: hanziClean,
+        hanziClean,
+        traditional: o.traditional || hanziClean,
+        pinyin: o.pinyin || '',
+        hanViet: o.hanViet || '',
+        meaning: o.meaning || '',
+        hsk: Number(o.hsk) || 1,
+        hsk30Band: Number(o.hsk) || 1,
+        topic: o.category || 'HSK Live',
+        category: o.category || 'HSK Live',
+        pos: 'Từ vựng biên tập',
+        strokes: Number(o.strokes) || 6,
+        charCount: Array.from(hanziClean).length || 1,
+        exampleZh: exZh,
+        examplePinyin: exPy,
+        exampleVi: exVi,
+        example: { zh: exZh, pinyin: exPy, vi: exVi },
+        isCustom: true,
+        isLiveAdded: true
+      };
+    });
+
+  return [...brandNew, ...merged];
+}
+
+export function applyVideoOverrides(baseList = [], snap = currentSnapshot) {
+  const overrides = Array.isArray(snap?.videoOverrides) ? snap.videoOverrides : [];
+  if (overrides.length === 0) return baseList;
+
+  const deletedIds = new Set();
+  const upsertById = new Map();
+  for (const item of overrides) {
+    if (item.action === 'delete') deletedIds.add(String(item.id));
+    else upsertById.set(String(item.id), item);
+  }
+
+  const matchedIds = new Set();
+  const merged = [];
+
+  for (const base of baseList) {
+    const bId = String(base.id || '');
+    if (deletedIds.has(bId)) continue;
+    const hit = upsertById.get(bId);
+    if (hit) {
+      matchedIds.add(hit.id);
+      merged.push({ ...base, ...hit, id: base.id, isLiveEdited: true });
+    } else {
+      merged.push(base);
+    }
+  }
+
+  const brandNew = overrides
+    .filter((o) => o.action !== 'delete' && !matchedIds.has(o.id))
+    .map((o) => ({
+      ...o,
+      objectives: o.objectives || ['Bài giảng video song ngữ được xuất bản bởi Admin'],
+      keyPoints: o.keyPoints || [o.summary || 'Xem video và luyện phát âm theo mẫu câu bên dưới.'],
+      practicePhrases: Array.isArray(o.practicePhrases) ? o.practicePhrases : []
+    }));
+
+  return [...brandNew, ...merged];
+}

@@ -35,6 +35,13 @@ import {
   installResourceLifecycleHooks,
   notifyActiveRouteChange
 } from './services/resourceLifecycleManager.js';
+import {
+  getLiveSystemSnapshot,
+  installLiveSystemSync,
+  subscribeLiveSystemConfig,
+  refreshLiveSystemSnapshot,
+  isModuleEnabled
+} from './services/liveSystemConfig.js';
 
 const UserVaultStatusModal = lazyWithRetry(() => import('./components/UserVaultStatusModal.jsx'));
 const EcoSleepControlModal = lazyWithRetry(() => import('./components/EcoSleepControlModal.jsx'));
@@ -142,6 +149,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [ecoModalOpen, setEcoModalOpen] = useState(false);
+  const [liveConfig, setLiveConfig] = useState(() => getLiveSystemSnapshot());
+  const [dismissedAnnouncement, setDismissedAnnouncement] = useState('');
   const allowIntroPeekRef = useRef(false);
   const activeTabRef = useRef(activeTab);
   const didBootScrollRestoreRef = useRef(false);
@@ -151,10 +160,21 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     notifyActiveRouteChange(activeTab);
   }, [activeTab]);
 
-  // Boot Zero-Loss Vault + Smart Resource Auto-Sleep Manager
+  // Boot Zero-Loss Vault + Smart Resource Auto-Sleep Manager + Live Cloudflare Admin Sync
   useEffect(() => {
     let cleanup = () => {};
     const cleanupEco = installResourceLifecycleHooks();
+    const cleanupLive = installLiveSystemSync();
+    const unsubLive = subscribeLiveSystemConfig((snap) => {
+      setLiveConfig(snap);
+      if (snap?.systemConfig?.theme3D) {
+        setBgConfig((prev) => ({
+          ...prev,
+          theme: snap.systemConfig.theme3D || prev.theme,
+          opacity: typeof snap.systemConfig.bgOpacity === 'number' ? snap.systemConfig.bgOpacity : prev.opacity
+        }));
+      }
+    });
     hydrateVaultOnBoot().then(({ restoredCount }) => {
       if (restoredCount > 0) {
         addToast(`🛡️ Đã khôi phục ${restoredCount} mục trạng thái học tập từ IndexedDB Vault!`, 'success');
@@ -175,6 +195,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return () => {
       cleanup();
       cleanupEco();
+      cleanupLive();
+      unsubLive();
     };
   }, []);
 
@@ -486,15 +508,33 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             }
           }}
           onOpenAuth={() => handleSafeSetActiveTab('auth')}
-          onQuickLogin={(roleId = 'minh_anh') => {
-            const defaultProfiles = {
-              minh_anh: { id: 'minh_anh', name: 'Bé Nguyễn Ngọc Minh Anh', role: 'student' },
-              parent_user: { id: 'parent_user', name: 'Phụ Huynh Bé Minh Anh', role: 'parent' },
-              bao_nguyen: { id: 'bao_nguyen', name: 'Ba Bảo Nguyên', role: 'admin' }
+          onQuickLogin={async (roleId = 'minh_anh') => {
+            const credsByRole = {
+              minh_anh: { email: 'minhanh@kidsenglish.edu.vn', password: 'minhanh123', role: 'student', name: 'Bé Nguyễn Ngọc Minh Anh' },
+              parent_user: { email: 'parent@kidsenglish.edu.vn', password: 'parent123', role: 'parent', name: 'Phụ Huynh Bé Minh Anh' },
+              bao_nguyen: { email: 'baonguyen@kidsenglish.edu.vn', password: 'admin123', role: 'admin', name: 'Ba Bảo Nguyên' }
             };
-            const user = defaultProfiles[roleId] || defaultProfiles.minh_anh;
-            handleLoginSuccess(roleId, user);
-            addToast(`🎉 Đăng nhập nhanh thành công! Chào mừng ${user.name}!`, 'success');
+            const picked = credsByRole[roleId] || credsByRole.minh_anh;
+            try {
+              const res = await fetch('/api/v1/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: picked.email, password: picked.password, role: picked.role })
+              });
+              const ct = (res.headers.get('content-type') || '').toLowerCase();
+              if (res.ok && ct.includes('application/json')) {
+                const json = await res.json();
+                if (json?.success && json?.data?.token) {
+                  localStorage.setItem('v5_auth_token', json.data.token);
+                  handleLoginSuccess(roleId, json.data.user);
+                  addToast(`🎉 Đăng nhập máy chủ thật thành công! Chào mừng ${json.data.user?.displayName || picked.name}!`, 'success');
+                  return;
+                }
+              }
+            } catch {}
+            const fallbackUser = { id: roleId, name: picked.name, role: picked.role, email: picked.email };
+            handleLoginSuccess(roleId, fallbackUser);
+            addToast(`🎉 Đăng nhập nhanh thành công! Chào mừng ${picked.name}!`, 'success');
           }}
           isAuthenticated={isAuthenticated}
           currentActor={currentActor}
@@ -532,6 +572,50 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const effectiveActiveTab = isChildLocked && (activeTab === 'intro' || activeTab === 'auth')
     ? (lockedTarget?.tab && lockedTarget.tab !== 'intro' ? lockedTarget.tab : 'home')
     : activeTab;
+  const liveSysCfg = liveConfig?.systemConfig || {};
+  const isMaintenanceBlocked = Boolean(liveSysCfg.maintenanceMode) && !isAdmin;
+  const isCurrentModuleEnabled = isModuleEnabled(effectiveActiveTab, liveConfig);
+  const isAiCopilotAllowed = isModuleEnabled('ai_copilot', liveConfig) && liveSysCfg.aiEnabled !== false;
+
+  // 2.5 LIVE MAINTENANCE MODE SCREEN (Triggered by Super Admin on Production)
+  if (isMaintenanceBlocked) {
+    return (
+      <div className="min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-white flex flex-col items-center justify-center p-4 text-center">
+        <div className="w-full max-w-md rounded-3xl border border-amber-400/40 bg-slate-900/95 p-6 sm:p-8 shadow-2xl space-y-5 flex flex-col items-center">
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-3xl">
+            🛠️
+          </div>
+          <div className="space-y-2">
+            <span className="inline-flex px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[11px] font-black uppercase tracking-wider">
+              BẢO TRÌ HỆ THỐNG LIVE
+            </span>
+            <h1 className="text-xl sm:text-2xl font-black font-heading text-white text-balance">
+              {liveSysCfg.appName || 'KIDS ACADEMY PRO'} Đang Nâng Cấp
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-pretty">
+              {liveSysCfg.maintenanceMessage || 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!'}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full pt-2">
+            <button
+              type="button"
+              onClick={() => refreshLiveSystemSnapshot(true)}
+              className="w-full py-2.5 px-4 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs transition cursor-pointer"
+            >
+              🔄 Kiểm Tra Lại Ngay
+            </button>
+            <button
+              type="button"
+              onClick={() => handleLogout('auth')}
+              className="w-full py-2.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-amber-300 font-black text-xs transition cursor-pointer"
+            >
+              🔑 Đăng Nhập Admin
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // 3. ADMIN SYSTEM WORKSPACE (When Child Lock activates, force pure student study focus only)
   if (isAdmin && !studentPreviewMode && !isChildLocked) {
@@ -549,7 +633,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           onSwitchActor={handleSafeSwitchActor}
           onLogout={handleSafeLogout}
           addToast={addToast}
-          onOpenStudentPreview={() => setStudentPreviewMode(true)}
+          onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
+          onOpenStudentPreview={() => {
+            refreshLiveSystemSnapshot(true);
+            setStudentPreviewMode(true);
+          }}
         />
       </div>
     );
@@ -627,20 +715,68 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           </div>
         )}
 
+        {/* Live Global Announcement Banner Published by Admin */}
+        {!isChildLocked &&
+          liveSysCfg.announcementEnabled &&
+          String(liveSysCfg.announcementText || '').trim() &&
+          dismissedAnnouncement !== liveSysCfg.announcementText && (
+            <div
+              className={`w-full max-w-7xl mx-auto mt-2 px-4 py-2.5 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2.5 text-xs font-bold shadow-lg ${
+                liveSysCfg.announcementType === 'warning'
+                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
+                  : liveSysCfg.announcementType === 'success'
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                    : liveSysCfg.announcementType === 'promo'
+                      ? 'bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border-pink-400/50 text-white'
+                      : 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
+              }`}
+            >
+              <span>📢 {liveSysCfg.announcementText}</span>
+              <button
+                type="button"
+                onClick={() => setDismissedAnnouncement(liveSysCfg.announcementText)}
+                className="px-2 py-0.5 rounded-lg bg-slate-950/60 hover:bg-slate-900 border border-white/15 text-[10px] font-black text-slate-200 cursor-pointer"
+              >
+                Ẩn
+              </button>
+            </div>
+          )}
+
         {/* Main Learning Dashboard Workspace */}
         <main className="w-full max-w-7xl mx-auto flex flex-col items-center pt-2 sm:pt-4 pb-8">
-          <KidsEnglishDashboard
-            plan={null}
-            addToast={addToast}
-            activeTab={effectiveActiveTab}
-            setActiveTab={handleSafeSetActiveTab}
-            longmanTrigger={longmanTrigger}
-            userProfileTrigger={userProfileTrigger}
-            cmsTrigger={cmsTrigger}
-            homeworkTrigger={homeworkTrigger}
-            currentActorProps={currentActor}
-            onSwitchActorProps={handleSafeSwitchActor}
-          />
+          {!isCurrentModuleEnabled && !isAdmin ? (
+            <div className="my-8 w-full max-w-lg rounded-3xl border border-rose-400/35 bg-slate-900/95 p-6 sm:p-8 text-center space-y-4 shadow-2xl flex flex-col items-center">
+              <div className="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-3xl">
+                🔒
+              </div>
+              <h2 className="text-lg sm:text-xl font-black text-white font-heading text-balance">
+                Phân Hệ Đang Tạm Đóng Bởi Quản Trị Viên
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300 text-pretty">
+                Quản trị viên hiện đang tạm tắt phân hệ này trên hệ thống thật để cập nhật nội dung. Hãy chọn phân hệ khác hoặc quay lại sau nhé!
+              </p>
+              <button
+                type="button"
+                onClick={() => handleSafeSetActiveTab('home')}
+                className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-xs shadow-lg cursor-pointer"
+              >
+                🏠 Quay Về Trung Tâm Học Tập
+              </button>
+            </div>
+          ) : (
+            <KidsEnglishDashboard
+              plan={null}
+              addToast={addToast}
+              activeTab={effectiveActiveTab}
+              setActiveTab={handleSafeSetActiveTab}
+              longmanTrigger={longmanTrigger}
+              userProfileTrigger={userProfileTrigger}
+              cmsTrigger={cmsTrigger}
+              homeworkTrigger={homeworkTrigger}
+              currentActorProps={currentActor}
+              onSwitchActorProps={handleSafeSwitchActor}
+            />
+          )}
         </main>
       </div>
 
@@ -683,12 +819,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             )}
           </Suspense>
 
-          <GlobalAiCopilotWidget
-            activeTab={effectiveActiveTab}
-            currentUser={currentUser}
-            onNavigateTab={handleSafeSetActiveTab}
-            addToast={addToast}
-          />
+          {isAiCopilotAllowed && (
+            <GlobalAiCopilotWidget
+              activeTab={effectiveActiveTab}
+              currentUser={currentUser}
+              onNavigateTab={handleSafeSetActiveTab}
+              addToast={addToast}
+            />
+          )}
         </>
       )}
     </div>

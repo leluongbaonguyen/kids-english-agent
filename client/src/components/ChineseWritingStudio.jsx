@@ -807,18 +807,18 @@ export default function ChineseWritingStudio({
       {/* 3. ALL 214 KANGXI RADICALS ENCYCLOPEDIA */}
       {!compact && (
         <section className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-            <div>
-              <h3 className="text-lg sm:text-xl font-black text-white flex items-center gap-2">
-                <Compass className="w-5 h-5 text-amber-300" />
-                Trọn Bộ 214 Bộ Thủ Khang Hy Đầy Đủ Nhất (康熙 214 部首)
+          <div className="flex flex-col items-center text-center gap-3">
+            <div className="space-y-1 max-w-3xl">
+              <h3 className="text-lg sm:text-xl font-black text-white inline-flex items-center justify-center gap-2">
+                <Compass className="w-5 h-5 text-amber-300 shrink-0" />
+                <span>Trọn Bộ 214 Bộ Thủ Khang Hy Đầy Đủ Nhất (康熙 214 部首)</span>
               </h3>
               <p className="text-xs text-slate-400">
                 Đang hiển thị <strong className="text-amber-300">{filteredRadicals.length}</strong> / 214 bộ thủ (Từ 1 nét đến 17 nét). Bấm vào bất kỳ bộ nào để phát âm &amp; nạp vào Studio luyện viết từng nét ở trên!
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid grid-cols-3 gap-2 w-full max-w-md">
               {[
                 { id: 'all', label: 'Tất cả (214)' },
                 { id: 'practiced', label: `Đã viết (${practicedRadicalsCount})` },
@@ -828,7 +828,7 @@ export default function ChineseWritingStudio({
                   key={f.id}
                   type="button"
                   onClick={() => setMasteredFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                  className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-black border cursor-pointer transition text-center ${
                     masteredFilter === f.id
                       ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                       : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'
@@ -840,7 +840,7 @@ export default function ChineseWritingStudio({
             </div>
           </div>
 
-          {/* Search Bar + Stroke Count Filter Pills */}
+          {/* Search Bar + 18 Equal-Width Stroke Filter Pills */}
           <div className="space-y-3">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -849,15 +849,15 @@ export default function ChineseWritingStudio({
                 value={radSearch}
                 onChange={(e) => setRadSearch(e.target.value)}
                 placeholder="Tìm theo số thứ tự (1–214), mặt chữ (氵, 亻), tên Hán-Việt (nhân, thủy, mộc...), Pinyin hoặc nghĩa..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-400"
+                className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white text-center focus:outline-none focus:border-amber-400"
               />
             </div>
 
-            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-9 gap-1.5 w-full">
+            <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-1.5 w-full">
               <button
                 type="button"
                 onClick={() => setStrokeFilter('all')}
-                className={`col-span-3 sm:col-span-1 w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
+                className={`w-full px-2 py-2 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
                   strokeFilter === 'all'
                     ? 'bg-amber-500 text-slate-950 border-amber-300'
                     : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'

@@ -12,6 +12,7 @@ import { COURSE_LEVELS, VOCAB_CATEGORIES, VOCABULARY_DATABASE, ILLUSTRATED_POSTE
 import LongmanEngine from '../services/longmanDictionary.js';
 import { DBSyncEngine } from '../services/dbSyncEngine.js';
 import { getCombinedVocabDatabase } from '../services/localPersistentStore.js';
+import { subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
 
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
@@ -491,16 +492,19 @@ export function KidsEnglishDashboard({
   // 900 Vocabulary V6.0 + Persistent Custom Vocab Database Engine
   const [vocabDatabase, setVocabDatabase] = useState(() => getCombinedVocabDatabase());
 
-  // Ensure Base 900 V6.0 Words are synced without wiping custom user words
+  // Ensure Base Words + Live Cloudflare Admin Overrides are continuously synced
   useEffect(() => {
     try {
       const customWords = getCombinedVocabDatabase();
-      if (!Array.isArray(vocabDatabase) || vocabDatabase.length < VOCABULARY_DATABASE.length) {
-        setVocabDatabase(customWords);
-      }
+      setVocabDatabase(customWords);
     } catch (e) {
-      console.error('Error auto-syncing V6.0 database:', e);
+      console.error('Error auto-syncing database:', e);
     }
+    return subscribeLiveSystemConfig(() => {
+      try {
+        setVocabDatabase(getCombinedVocabDatabase());
+      } catch {}
+    });
   }, []);
 
   const vocabMap = useMemo(() => {

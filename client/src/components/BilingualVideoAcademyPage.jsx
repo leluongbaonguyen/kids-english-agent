@@ -16,6 +16,11 @@ import {
 } from 'lucide-react';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
+import {
+  getLiveSystemSnapshot,
+  subscribeLiveSystemConfig,
+  applyVideoOverrides
+} from '../services/liveSystemConfig.js';
 
 const STORAGE_WATCHED_KEY = 'kids_video_watched_v1';
 const STORAGE_BOOKMARK_KEY = 'kids_video_bookmarks_v1';
@@ -103,7 +108,14 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
     return () => cleanup();
   }, []);
 
-  const allVideos = useMemo(() => [...customVideos, ...VIDEO_LESSONS_DATABASE], [customVideos]);
+  const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
+
+  useEffect(() => subscribeLiveSystemConfig(setLiveSnap), []);
+
+  const allVideos = useMemo(
+    () => [...customVideos, ...applyVideoOverrides(VIDEO_LESSONS_DATABASE, liveSnap)],
+    [customVideos, liveSnap]
+  );
 
   const categories = useMemo(() => {
     const set = new Set(
@@ -208,52 +220,52 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
 
   return (
     <div className="space-y-5 animate-fadeIn">
-      {/* Header Banner */}
+      {/* Header Banner — Symmetrically Centered */}
       <div className="rounded-3xl border border-cyan-500/30 bg-gradient-to-br from-slate-900/95 via-indigo-950/75 to-slate-950/95 p-5 sm:p-6 shadow-2xl">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-black">
-              <Video className="h-3.5 w-3.5 text-cyan-300" />
-              HỌC VIỆN VIDEO SONG NGỮ ANH – TRUNG SIÊU CHI TIẾT
+        <div className="flex flex-col items-center text-center gap-4">
+          <div className="space-y-2 max-w-3xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-black">
+              <Video className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+              <span>HỌC VIỆN VIDEO SONG NGỮ ANH – TRUNG SIÊU CHI TIẾT</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight font-heading text-balance">
               🎬 Kho Video Giảng Dạy Chuẩn Quốc Tế ({allVideos.length} Bài Giảng Chọn Lọc)
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl">
+            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto text-pretty">
               Từ <strong>44 âm IPA &amp; 12 Thì Tiếng Anh → IELTS Shadowing</strong> và{' '}
               <strong>Pinyin, Bút Thuận Chữ Hán → HSK 1–5</strong>, kèm tóm tắt trọng tâm, mẫu câu luyện nói TTS &amp; theo dõi tiến độ.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="px-3 py-2 rounded-2xl bg-slate-900/80 border border-emerald-500/30 text-xs font-bold text-emerald-300">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="px-3.5 py-2 rounded-2xl bg-slate-900/80 border border-emerald-500/30 text-xs font-bold text-emerald-300">
               ✅ Đã xem: {watchedIds.length}/{allVideos.length}
             </div>
             <button
               type="button"
               onClick={() => setShowAddForm((prev) => !prev)}
-              className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white text-xs font-black shadow-lg hover:brightness-110 transition flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white text-xs font-black shadow-lg hover:brightness-110 transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5" />
-              Thêm Video YouTube
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span>Thêm Video YouTube</span>
             </button>
             {onNavigateTab && (
-              <div className="child-lock-hide flex items-center gap-1.5">
+              <>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('english_theory')}
-                  className="px-3 py-2 rounded-2xl bg-slate-900 border border-indigo-400/30 text-indigo-200 hover:text-white text-xs font-bold cursor-pointer"
+                  className="child-lock-hide px-3.5 py-2 rounded-2xl bg-slate-900 border border-indigo-400/30 text-indigo-200 hover:text-white text-xs font-bold cursor-pointer"
                 >
                   📖 Lý Thuyết Anh
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('chinese_theory')}
-                  className="px-3 py-2 rounded-2xl bg-slate-900 border border-rose-400/30 text-rose-200 hover:text-white text-xs font-bold cursor-pointer"
+                  className="child-lock-hide px-3.5 py-2 rounded-2xl bg-slate-900 border border-rose-400/30 text-rose-200 hover:text-white text-xs font-bold cursor-pointer"
                 >
                   🏮 Lý Thuyết Trung
                 </button>
-              </div>
+              </>
             )}
           </div>
         </div>
@@ -307,13 +319,13 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
         )}
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-900/80 border border-white/10 rounded-2xl p-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Filter Bar — Evenly Centered */}
+      <div className="flex flex-col items-center gap-3 bg-slate-900/80 border border-white/10 rounded-2xl p-3.5">
+        <div className="grid grid-cols-3 gap-2 w-full max-w-xl">
           {[
             { id: 'all', label: `✨ Tất cả (${allVideos.length})` },
-            { id: 'en', label: `🇬🇧 Tiếng Anh (${allVideos.filter((v) => v.lang === 'en').length})` },
-            { id: 'zh', label: `🇨🇳 Tiếng Trung (${allVideos.filter((v) => v.lang === 'zh').length})` },
+            { id: 'en', label: `🇬🇧 Anh (${allVideos.filter((v) => v.lang === 'en').length})` },
+            { id: 'zh', label: `🇨🇳 Trung (${allVideos.filter((v) => v.lang === 'zh').length})` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -322,7 +334,7 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
                 setLangFilter(tab.id);
                 setCategoryFilter('all');
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+              className={`w-full px-2.5 py-2 rounded-xl text-xs font-black transition cursor-pointer text-center ${
                 langFilter === tab.id
                   ? 'bg-cyan-500 text-slate-950 shadow'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -331,15 +343,15 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
               {tab.label}
             </button>
           ))}
+        </div>
 
-          <span className="h-4 w-px bg-white/10 mx-1 hidden sm:inline-block" />
-
+        <div className="flex flex-wrap items-center justify-center gap-1.5 w-full">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
-              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
                 categoryFilter === cat
                   ? 'bg-indigo-500/30 border border-indigo-400 text-white'
                   : 'bg-slate-950/60 border border-white/5 text-slate-400 hover:text-white'
@@ -350,14 +362,14 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
           ))}
         </div>
 
-        <div className="relative w-full md:w-64 shrink-0">
+        <div className="relative w-full max-w-md">
           <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Tìm IPA, 12 thì, Pinyin, HSK..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl bg-slate-950/80 border border-slate-700 pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+            className="w-full rounded-xl bg-slate-950/80 border border-slate-700 pl-8 pr-3 py-2 text-xs text-white text-center placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
           />
         </div>
       </div>
