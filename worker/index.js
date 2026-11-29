@@ -491,10 +491,58 @@ export default {
           return jsonResponse({ ok: false, error: 'Gia sư AI hiện đang tạm tắt bởi Quản trị viên hệ thống.' }, 503);
         }
 
+        // Check if caller is authenticated Admin -> Inject Live System Autopilot Context & Telemetry
+        const token = extractBearerToken(request);
+        let actorUser = null;
+        let adminContextPrompt = '';
+        if (token && env.SYSTEM_ADMIN) {
+          try {
+            actorUser = await getAdminStub().verifyToken(token);
+            if (actorUser && (actorUser.role === 'admin' || actorUser.actor === 'bao_nguyen')) {
+              const snap = await getAdminStub().getAdminFullSnapshot();
+              const openErrors = (snap.errorLogs || []).filter((e) => e.status !== 'resolved');
+              const activeUsers = (snap.users || []).filter((u) => u.status === 'active');
+              const enabledMods = (snap.modules || []).filter((m) => m.enabled);
+              adminContextPrompt = [
+                '=== SIÊU TRÍ TUỆ QUẢN TRỊ HỆ THỐNG TOÀN DIỆN (MASTER SYSTEM AUTOPILOT BRAIN) ===',
+                `Quản trị viên đăng nhập: "${actorUser.name || actorUser.displayName || 'Lê Lương Bảo Nguyên'}" (Role: ${actorUser.role}).`,
+                'Dữ liệu hiện trạng hệ sinh thái Cloudflare Workers & SQLite thời gian thực:',
+                `- Ứng dụng: ${snap.config?.appName || 'KIDS ACADEMY PRO'} | Phiên bản: ${snap.config?.versionLabel || 'V11.0'} | Revision: #${snap.telemetry?.revision || 1}`,
+                `- Chế độ bảo trì: ${snap.config?.maintenanceMode ? 'ĐANG BẬT' : 'Đang tắt'} | Nền 3D: ${snap.config?.theme3D} | Chuyển động: ${snap.config?.motion3dMode}`,
+                `- Module đang hoạt động: ${enabledMods.length}/${snap.modules?.length || 15} modules | Học viên: ${activeUsers.length} tài khoản`,
+                `- Kho Unit bài học: ${snap.lessons?.length || 0} | Bài tập về nhà: ${snap.homework?.length || 0} | Thẻ SRS: ${snap.srs?.length || 0}`,
+                `- Lỗi hệ thống chưa xử lý: ${openErrors.length} lỗi | Thùng rác: ${snap.trash?.length || 0} mục | Cờ tính năng: ${snap.featureFlags?.length || 0}`,
+                '',
+                'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG (SYSTEM ACTION PROTOCOL):',
+                'Khi người dùng yêu cầu chẩn đoán, thay đổi cấu hình, bật/tắt module, sửa/thêm từ vựng, dọn rác/lỗi, đổi theme hoặc sao lưu:',
+                'Hãy phân tích lý do bằng tiếng Việt chuyên nghiệp, VÀ ĐỒNG THỜI XUẤT KHỐI HÀNH ĐỘNG CÓ CẤU TRÚC SAU:',
+                ':::system_action',
+                '{',
+                '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_LESSON" | "ADD_HOMEWORK" | "SET_FEATURE_FLAG" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM",',
+                '  "label": "Tên hành động ngắn gọn",',
+                '  "summary": "Mô tả chi tiết những gì sẽ được ghi vào SQLite",',
+                '  "payload": { ...tham số tương ứng... }',
+                '}',
+                ':::',
+                'Giao diện người dùng sẽ tự động hiển thị nút bấm 1-Click "⚡ Thực Thi Ngay Vào Hệ Thống Thật" tương ứng.'
+              ].join('\n');
+            }
+          } catch (verifyErr) {
+            console.warn('AI Admin verification error:', verifyErr);
+          }
+        }
+
         const body = await safeReadBody(request);
-        let messages = Array.isArray(body?.messages) ? body.messages.slice(-12) : [];
+        let messages = Array.isArray(body?.messages) ? body.messages.slice(-14) : [];
         if (messages.length === 0) {
           return jsonResponse({ ok: false, error: 'Missing chat messages' }, 400);
+        }
+
+        if (adminContextPrompt) {
+          messages = [
+            { role: 'system', content: adminContextPrompt },
+            ...messages
+          ];
         }
 
         if (liveCfg.aiCustomSystemPrompt && String(liveCfg.aiCustomSystemPrompt).trim()) {
@@ -522,7 +570,7 @@ export default {
           try {
             const res = await env.AI.run(candidate, {
               messages,
-              max_tokens: Number(body?.maxTokens) || Number(liveCfg.aiMaxTokens) || 950,
+              max_tokens: Number(body?.maxTokens) || (adminContextPrompt ? 1400 : Number(liveCfg.aiMaxTokens) || 950),
               temperature:
                 typeof body?.temperature === 'number'
                   ? body.temperature

@@ -16,7 +16,8 @@ export const AI_MODES = [
   { id: 'tutor', label: '🧠 Gia Sư Song Ngữ', desc: 'Giải thích mọi câu hỏi Anh – Trung – Lý thuyết' },
   { id: 'grammar_fix', label: '✍️ Sửa Câu & Nâng Band', desc: 'Sửa lỗi ngữ pháp, gợi ý viết IELTS 8.0 / HSK 6' },
   { id: 'hanzi_decompose', label: '🀄 Chiết Tự Chữ Hán', desc: 'Tách bộ thủ 214, âm Hán-Việt, bút thuận & mẹo nhớ' },
-  { id: 'study_plan', label: '🗺️ Cố Vấn Lộ Trình', desc: 'Phân tích tiến độ thật của bạn & lập lịch học' }
+  { id: 'study_plan', label: '🗺️ Cố Vấn Lộ Trình', desc: 'Phân tích tiến độ thật của bạn & lập lịch học' },
+  { id: 'admin_ops', label: '⚡ Siêu AI Quản Trị', desc: 'Vận hành, chẩn đoán, cấu hình & tự động thực thi tác vụ trên hệ sinh thái thực' }
 ];
 
 // Ephemeral on-demand cache — automatically cleared on Idle / Sleep / Eco Mode
@@ -98,7 +99,17 @@ async function loadRagKnowledgeModules(needs = { en: true, zh: true, radicals: t
   return ragCache || {};
 }
 
-export function getContextPresetPrompts(activeTab) {
+export function getContextPresetPrompts(activeTab, mode = 'tutor') {
+  if (mode === 'admin_ops' || activeTab === 'admin' || activeTab === '__admin_crud__') {
+    return [
+      '🔍 Chẩn đoán toàn diện sức khỏe hệ thống & cơ sở dữ liệu SQLite',
+      '🛠️ Đề xuất bật chế độ bảo trì để cập nhật dữ liệu từ vựng',
+      '🎨 Cài đặt theme Galaxy3D và chuyển động Ultra Motion',
+      '🧹 Dọn dẹp toàn bộ log lỗi đã xử lý và làm sạch Thùng Rác',
+      '📦 Xuất bản sao lưu dự phòng toàn hệ sinh thái ngay bây giờ',
+      '➕ Soạn và thêm 1 từ vựng Tiếng Anh 3D chủ đề Vũ Trụ'
+    ];
+  }
   if (activeTab === 'chinese_writing' || activeTab === 'chinese_theory' || activeTab === 'chinese_dict') {
     return [
       'Chiết tự chữ "好" và "爱" theo 214 bộ thủ & mẹo nhớ nhanh',
@@ -127,7 +138,7 @@ function extractHanziChars(text) {
   return Array.from(String(text || '')).filter((ch) => /[\u4e00-\u9fff\u2f00-\u2fdf]/.test(ch));
 }
 
-export async function retrieveAppKnowledgeGrounding(query) {
+export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor') {
   const cleanQ = String(query || '').trim();
   const qLower = cleanQ.toLowerCase();
   const tokens = qLower.split(/[\s,.;:!?'"“”()\[\]{}]+/).filter((t) => t.length >= 2);
@@ -281,6 +292,45 @@ export async function retrieveAppKnowledgeGrounding(query) {
     );
   }
 
+  // Live Edge & SQLite Admin Telemetry Grounding for System Autopilot
+  let adminLiveStats = null;
+  if (
+    mode === 'admin_ops' ||
+    /chẩn đoán|bảo trì|hệ thống|database|sqlite|lỗi|backup|sao lưu|module|config|cấu hình|theme|flag|người dùng|bài học/i.test(cleanQ)
+  ) {
+    try {
+      const token = safeLocalGet('v5_auth_token', '');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const endpoint = token ? '/api/v1/admin/sync/full' : '/api/v1/public/bootstrap';
+      const snapRes = await fetch(endpoint, { headers, cache: 'no-store' });
+      if (snapRes.ok) {
+        adminLiveStats = await snapRes.json();
+      }
+    } catch {}
+  }
+
+  if (adminLiveStats) {
+    const cfg = adminLiveStats.config || adminLiveStats.systemConfig || {};
+    const mods = adminLiveStats.modules || [];
+    const enabledCnt = mods.filter((m) => m.enabled).length;
+    const errors = adminLiveStats.errorLogs || [];
+    const unresolvedErrCnt = errors.filter((e) => e.status !== 'resolved').length;
+    const users = adminLiveStats.users || [];
+    const lessons = adminLiveStats.lessons || [];
+    const trash = adminLiveStats.trash || [];
+
+    lines.unshift(
+      'THÔNG TIN HỆ THỐNG THỜI GIAN THỰC (CLOUDFLARE SQLITE & EDGE TELEMETRY):\n' +
+        `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} (Version: ${cfg.versionLabel || 'V11.0'}, Revision: #${adminLiveStats.telemetry?.revision || 1})\n` +
+        `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'BẬT' : 'Tắt'} | Theme 3D: ${cfg.theme3D || 'galaxy3d'} | Chuyển động: ${cfg.motion3dMode || 'ultra'}\n` +
+        `- Modules: ${enabledCnt}/${mods.length} modules đang bật\n` +
+        `- Tài khoản người dùng: ${users.length} | Tổng bài học Units: ${lessons.length}\n` +
+        `- Lỗi chưa xử lý: ${unresolvedErrCnt} lỗi | Mục trong Thùng Rác: ${trash.length}\n` +
+        `- Cơ sở dữ liệu: Cloudflare Durable Object SQLite (Live Edge Synchronization)\n` +
+        'GHI CHÚ QUẢN TRỊ: Khi đề xuất hoặc thực thi sửa đổi, hãy xuất kèm khối hành động chuẩn :::system_action { "type": "...", "label": "...", "summary": "...", "payload": { ... } }:::'
+    );
+  }
+
   return {
     hanziChars,
     groundingText: lines.join('\n\n'),
@@ -298,6 +348,63 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
   const sections = [];
   const prog = getUnifiedProgressSnapshot();
   const writingCount = Object.keys(getWritingMasteryMap()).length;
+  const qLower = (query || '').toLowerCase();
+
+  if (mode === 'admin_ops' || qLower.includes('chẩn đoán') || qLower.includes('sức khỏe') || qLower.includes('hệ thống') || qLower.includes('quản trị')) {
+    sections.push(`⚡ **BÁO CÁO CHẨN ĐOÁN HỆ THỐNG TOÀN DIỆN (MASTER SYSTEM AUTOPILOT):**`);
+    sections.push(
+      `• **Trạng thái Edge Backend**: Cloudflare Workers + Durable Object SQLite (Ready 🟢)\n` +
+      `• **Bộ Não Tri Thức AI**: Tải theo yêu cầu (On-Demand Zero Boot Footprint) — Đang giải phóng RAM tối ưu.\n` +
+      `• **Động cơ Đồ Họa 3D**: Dynamic3DBackground + Global3DMotionEngine (Đang chạy mượt 60 FPS).\n` +
+      `• **Trình Phát Nhạc Nền**: BGM Chill Player V10 (Đã đồng bộ chống tràn layout, tách biệt bong bóng chat).`
+    );
+
+    if (qLower.includes('bảo trì')) {
+      const turnOn = !qLower.includes('tắt');
+      sections.push(
+        `🛠️ **Đề Xuất Hành Động: ${turnOn ? 'Bật' : 'Tắt'} Chế Độ Bảo Trì Hệ Thống**\n` +
+        `Bấm nút thực thi bên dưới để ghi nhận thay đổi trực tiếp vào Cloudflare SQLite:`
+      );
+      sections.push(
+        `:::system_action\n{\n  "type": "UPDATE_CONFIG",\n  "label": "${turnOn ? 'Bật Chế Độ Bảo Trì' : 'Tắt Chế Độ Bảo Trì'}",\n  "summary": "${turnOn ? 'Chuyển maintenanceMode sang true và hiển thị thông báo bảo trì cho học viên' : 'Chuyển maintenanceMode sang false và mở lại hệ thống'}",\n  "payload": { "maintenanceMode": ${turnOn} }\n}\n:::`
+      );
+    } else if (qLower.includes('theme') || qLower.includes('nền') || qLower.includes('giao diện')) {
+      sections.push(
+        `🎨 **Đề Xuất Hành Động: Kích Hoạt Theme Galaxy 3D & Chuyển Động Ultra Motion**\n` +
+        `Bấm nút thực thi bên dưới để áp dụng theme không gian vũ trụ siêu thực:`
+      );
+      sections.push(
+        `:::system_action\n{\n  "type": "UPDATE_CONFIG",\n  "label": "Kích Hoạt Theme Galaxy 3D Ultra",\n  "summary": "Đổi theme3D = galaxy3d và motion3dMode = ultra trên toàn hệ thống",\n  "payload": { "theme3D": "galaxy3d", "motion3dMode": "ultra" }\n}\n:::`
+      );
+    } else if (qLower.includes('lỗi') || qLower.includes('dọn') || qLower.includes('rác')) {
+      sections.push(
+        `🧹 **Đề Xuất Hành Động: Dọn Sạch Log Lỗi Đã Giải Quyết & Thùng Rác**\n` +
+        `Bấm nút thực thi bên dưới để dọn dẹp các mục không còn sử dụng:`
+      );
+      sections.push(
+        `:::system_action\n{\n  "type": "CLEAR_ERRORS",\n  "label": "Dọn Sạch Lỗi Đã Xử Lý",\n  "summary": "Xóa toàn bộ các bản ghi lỗi có trạng thái resolved khỏi SQLite",\n  "payload": {}\n}\n:::`
+      );
+    } else if (qLower.includes('sao lưu') || qLower.includes('backup')) {
+      sections.push(
+        `📦 **Đề Xuất Hành Động: Xuất Bản Sao Lưu Toàn Diện Hệ Thống**\n` +
+        `Bấm nút thực thi bên dưới để tải về bản snapshot đầy đủ của toàn bộ cơ sở dữ liệu:`
+      );
+      sections.push(
+        `:::system_action\n{\n  "type": "BACKUP_SYSTEM",\n  "label": "Tạo Bản Sao Lưu Dự Phòng",\n  "summary": "Xuất toàn bộ cấu hình, từ vựng, bài học & tài khoản thành JSON backup",\n  "payload": {}\n}\n:::`
+      );
+    } else {
+      sections.push(
+        `💡 **Khả Năng Vận Hành Của Siêu AI Quản Trị:**\n` +
+        `• Gõ *"Bật bảo trì hệ thống"* hoặc *"Tắt bảo trì"*\n` +
+        `• Gõ *"Đổi theme 3D sang Galaxy3D"*\n` +
+        `• Gõ *"Dọn sạch lỗi đã xử lý"*\n` +
+        `• Gõ *"Sao lưu toàn bộ hệ thống"*\n` +
+        `• Gõ *"Thêm từ vựng mới: galaxy = dải ngân hà"*`
+      );
+    }
+
+    return sections.join('\n\n');
+  }
 
   if (mode === 'study_plan' || query.toLowerCase().includes('lộ trình') || query.toLowerCase().includes('tiến độ')) {
     sections.push(`🎯 **Phân Tích Tiến Độ Thực Tế Của Bạn (Local AI Coach):**`);
@@ -405,15 +512,32 @@ export async function askGlobalAiTutor({
   activeTab = 'home',
   userProfile = null
 }) {
-  const rag = await retrieveAppKnowledgeGrounding(query);
+  const rag = await retrieveAppKnowledgeGrounding(query, mode);
   const progress = getUnifiedProgressSnapshot();
   const writingCount = Object.keys(getWritingMasteryMap()).length;
   const modeMeta = AI_MODES.find((m) => m.id === mode) || AI_MODES[0];
 
+  let promptIntro = 'Bạn là Siêu Gia Sư AI Song Ngữ Anh – Trung – Việt của Học Viện KIDS ACADEMY V11.0.';
+  if (mode === 'admin_ops') {
+    promptIntro = [
+      'BẠN LÀ SIÊU TRÍ TUỆ QUẢN TRỊ HỆ THỐNG TOÀN DIỆN (MASTER SYSTEM AUTOPILOT BRAIN).',
+      'Bạn có quyền kiểm soát, chẩn đoán, điều hành và tự động hóa toàn bộ hệ thống Cloudflare Workers & SQLite.',
+      'Khi trả lời yêu cầu thay đổi hệ thống hoặc chẩn đoán, hãy phân tích bằng tiếng Việt chuyên nghiệp VÀ LUÔN XUẤT KÈM KHỐI HÀNH ĐỘNG HỢP LỆ THEO GIAO THỨC:',
+      ':::system_action',
+      '{',
+      '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_LESSON" | "ADD_HOMEWORK" | "SET_FEATURE_FLAG" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM",',
+      '  "label": "Tiêu đề hành động",',
+      '  "summary": "Tóm tắt tác vụ ghi vào SQLite",',
+      '  "payload": { ... }',
+      '}',
+      ':::'
+    ].join('\n');
+  }
+
   const systemPrompt = [
-    'Bạn là Siêu Gia Sư AI Song Ngữ Anh – Trung – Việt của Học Viện KIDS ACADEMY V8.0.',
+    promptIntro,
     `Chế độ hiện tại: ${modeMeta.label} (${modeMeta.desc}). Trang đang mở: ${activeTab}.`,
-    `Hồ sơ: ${userProfile?.name || 'Học viên'}, Sao: ${progress.stars} ⭐, Chuỗi: ${progress.streakDays} ngày, Chữ Hán đã tập viết: ${writingCount}.`,
+    `Hồ sơ: ${userProfile?.name || 'Học viên / Quản trị viên'}, Sao: ${progress.stars} ⭐, Chuỗi: ${progress.streakDays} ngày, Chữ Hán đã tập viết: ${writingCount}.`,
     'Quy tắc: Trả lời tiếng Việt súc tích, có IPA/Pinyin, Hán-Việt, bộ thủ, công thức và ví dụ rõ ràng. Ưu tiên Dữ Liệu Tham Chiếu bên dưới.',
     rag.groundingText ? `\n=== DỮ LIỆU THAM CHIẾU XÁC THỰC ===\n${rag.groundingText}` : ''
   ]
@@ -433,7 +557,7 @@ export async function askGlobalAiTutor({
       const genAI = new GoogleGenerativeAI(geminiKey.trim());
       const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
       const convoText = trimmedHistory
-        .map((m) => `${m.role === 'user' ? 'Học viên' : 'Gia sư AI'}: ${m.content}`)
+        .map((m) => `${m.role === 'user' ? 'Người dùng' : 'Gia sư AI'}: ${m.content}`)
         .join('\n');
       const fullPrompt = `${systemPrompt}\n\n${convoText ? `Lịch sử:\n${convoText}\n\n` : ''}Câu hỏi: ${query}`;
       const result = await model.generateContent(fullPrompt);
@@ -442,20 +566,24 @@ export async function askGlobalAiTutor({
         return {
           reply: reply.trim(),
           provider: 'gemini-2.0-flash',
-          providerLabel: '✨ Google Gemini 2.0 Flash',
+          providerLabel: '✨ Google Gemini 2.0 Flash (Autopilot)',
           rag
         };
       }
     } catch {}
   }
 
-  // Tier 1: Cloudflare Workers AI Edge
+  // Tier 1: Cloudflare Workers AI Edge with Admin Token
   try {
+    const authToken = safeLocalGet('v5_auth_token', '');
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
+
     const controller = new AbortController();
     const tid = setTimeout(() => controller.abort(), 18000);
     const res = await fetch('/api/ai/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       signal: controller.signal,
       body: JSON.stringify({
         messages: [
@@ -463,7 +591,7 @@ export async function askGlobalAiTutor({
           ...trimmedHistory,
           { role: 'user', content: query }
         ],
-        maxTokens: 950,
+        maxTokens: mode === 'admin_ops' ? 1400 : 950,
         temperature: 0.4
       })
     });

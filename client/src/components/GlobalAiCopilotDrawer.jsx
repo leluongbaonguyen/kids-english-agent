@@ -2,8 +2,9 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Sparkles, Send, X, Volume2, PenTool, BookOpen, Settings, Trash2,
-  Bot, Loader2, Key, Zap, ChevronDown
+  Bot, Loader2, Key, Zap, ChevronDown, ShieldCheck, CheckCircle
 } from 'lucide-react';
+import { adminApi } from '../services/adminApi.js';
 import {
   AI_MODES,
   GEMINI_KEY_STORAGE,
@@ -50,6 +51,24 @@ function renderFormattedLine(line, idx) {
   );
 }
 
+function parseAiMessageContent(rawContent) {
+  const text = String(rawContent || '');
+  const actionMatch = text.match(/:::system_action\s*([\s\S]*?)\s*:::/i);
+  let action = null;
+  let cleanText = text;
+
+  if (actionMatch) {
+    try {
+      action = JSON.parse(actionMatch[1]);
+      cleanText = text.replace(/:::system_action[\s\S]*?:::/gi, '').trim();
+    } catch (e) {
+      console.warn('Failed to parse system action JSON:', e);
+    }
+  }
+
+  return { cleanText, action };
+}
+
 export default function GlobalAiCopilotDrawer({
   activeTab = 'home',
   currentUser = null,
@@ -65,10 +84,12 @@ export default function GlobalAiCopilotDrawer({
   const [isLoading, setIsLoading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [geminiKeyInput, setGeminiKeyInput] = useState(() => safeLocalGet(GEMINI_KEY_STORAGE, '') || '');
+  const [isExecutingAction, setIsExecutingAction] = useState(null);
+  const [executedActions, setExecutedActions] = useState({});
   const [engineStatus, setEngineStatus] = useState({
     workersAiReady: false,
     hasGeminiKey: false,
-    activeLabel: '⚡ AI Song Ngữ V10 3D'
+    activeLabel: '⚡ AI Song Ngữ V11 3D'
   });
 
   const [messages, setMessages] = useState(() => {
@@ -76,11 +97,11 @@ export default function GlobalAiCopilotDrawer({
     if (Array.isArray(saved) && saved.length > 0) return saved;
     return [
       {
-        id: 'welcome_ai_v8',
+        id: 'welcome_ai_v11',
         role: 'assistant',
-        providerLabel: '⚡ Siêu Gia Sư Song Ngữ V10 3D',
+        providerLabel: '⚡ Siêu Trí Tuệ Quản Trị & Song Ngữ V11.0 3D',
         content:
-          'Xin chào! Mình là **Siêu Gia Sư AI Song Ngữ Anh – Trung** (tải theo yêu cầu để tiết kiệm 100% RAM khi chưa mở).\n\nBạn có thể hỏi ngữ pháp A0–C2 / HSK 1–9, gửi câu nhờ sửa band IELTS/HSK, hoặc bấm **"Chiết tự chữ Hán"** để tập viết từng nét!',
+          'Xin chào! Mình là **Siêu Trí Tuệ Quản Trị & Gia Sư AI Toàn Diện V11.0**.\n\n• **Dành cho Học Viên:** Hỏi ngữ pháp A0–C2 / HSK 1–9, sửa câu nâng band, chiết tự 214 bộ thủ & lập lộ trình.\n• **Dành cho Quản Trị Viên (Admin Autopilot):** Gõ lệnh chẩn đoán hệ thống, bật/tắt bảo trì, đổi theme 3D, thêm từ vựng, hoặc dọn lỗi — Mình sẽ chuẩn bị sẵn nút **"⚡ Thực thi ngay"** vào Cloudflare SQLite!',
         ts: Date.now()
       }
     ];
@@ -88,7 +109,88 @@ export default function GlobalAiCopilotDrawer({
 
   const scrollEndRef = useRef(null);
   const lastTokenRef = useRef(0);
-  const presetPrompts = useMemo(() => getContextPresetPrompts(activeTab), [activeTab]);
+  const presetPrompts = useMemo(() => getContextPresetPrompts(activeTab, mode), [activeTab, mode]);
+
+  const handleExecuteAction = async (msgId, action) => {
+    if (!action || !action.type) return;
+    setIsExecutingAction(msgId);
+    playClickSound();
+
+    try {
+      let resultMsg = '✅ Đã thực thi thành công tác vụ vào hệ thống thật!';
+      switch (action.type) {
+        case 'UPDATE_CONFIG':
+          await adminApi.updateConfig(action.payload || {});
+          resultMsg = '✅ Đã cập nhật cấu hình hệ thống lên Cloudflare SQLite!';
+          break;
+        case 'TOGGLE_MODULE':
+          if (action.payload?.moduleKey) {
+            await adminApi.updateModule(action.payload.moduleKey, {
+              enabled: action.payload.enabled !== undefined ? action.payload.enabled : true
+            });
+            resultMsg = `✅ Đã thay đổi trạng thái module "${action.payload.moduleKey}"!`;
+          }
+          break;
+        case 'ADD_VOCAB':
+          await adminApi.saveVocab({ ...(action.payload || {}), action: 'upsert' });
+          resultMsg = `✅ Đã lưu từ vựng Tiếng Anh "${action.payload?.word || ''}" vào SQLite!`;
+          break;
+        case 'ADD_CHINESE':
+          await adminApi.saveChinese({ ...(action.payload || {}), action: 'upsert' });
+          resultMsg = `✅ Đã lưu từ Tiếng Trung HSK "${action.payload?.hanzi || ''}" vào SQLite!`;
+          break;
+        case 'ADD_LESSON':
+          await adminApi.saveLesson(action.payload || {});
+          resultMsg = `✅ Đã tạo Unit bài học "${action.payload?.title || ''}"!`;
+          break;
+        case 'ADD_HOMEWORK':
+          await adminApi.saveHomework(action.payload || {});
+          resultMsg = `✅ Đã lưu bài tập cho học viên!`;
+          break;
+        case 'CLEAR_ERRORS':
+          await adminApi.clearResolvedErrors();
+          resultMsg = '🧹 Đã dọn sạch toàn bộ log lỗi đã xử lý!';
+          break;
+        case 'PURGE_TRASH':
+          await adminApi.purgeTrash(action.payload?.id || null);
+          resultMsg = '🔥 Đã dọn sạch các mục trong Thùng Rác!';
+          break;
+        case 'SET_FEATURE_FLAG':
+          await adminApi.saveFeatureFlag(action.payload || {});
+          resultMsg = `🚩 Đã lưu Feature Flag "${action.payload?.name || ''}"!`;
+          break;
+        case 'BACKUP_SYSTEM':
+          const backupData = await adminApi.exportBackup();
+          const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `kids_academy_backup_${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          resultMsg = '📦 Đã xuất và tải về bản sao lưu SQLite thành công!';
+          break;
+        default:
+          await adminApi.updateConfig(action.payload || {});
+          break;
+      }
+
+      setExecutedActions((prev) => ({ ...prev, [msgId]: true }));
+      addToast?.(resultMsg, 'success');
+      try { playMatchSound(); } catch {}
+      window.dispatchEvent(new CustomEvent('kids-system-config-updated'));
+    } catch (err) {
+      console.error('Execution error:', err);
+      addToast?.(
+        err?.status === 401
+          ? '🔒 Yêu cầu đăng nhập tài khoản Quản Trị Viên để thực thi!'
+          : `❌ Lỗi thực thi: ${err?.message || 'Không thể áp dụng'}`,
+        'error'
+      );
+    } finally {
+      setIsExecutingAction(null);
+    }
+  };
 
   useEffect(() => {
     probeAiEngineStatus().then(setEngineStatus);
@@ -208,8 +310,13 @@ export default function GlobalAiCopilotDrawer({
             <Bot className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-black text-white truncate">
-              Siêu Gia Sư AI Toàn Hệ Thống
+            <div className="text-sm font-black text-white truncate flex items-center gap-1.5">
+              <span>Siêu Trí Tuệ Quản Trị AI V11.0</span>
+              {mode === 'admin_ops' && (
+                <span className="px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-400 to-rose-400 text-slate-950 text-[9px] font-black uppercase shadow">
+                  ⚡ Autopilot
+                </span>
+              )}
             </div>
             <div className="text-[10px] font-bold text-cyan-300 truncate">
               {engineStatus.activeLabel}
@@ -277,30 +384,41 @@ export default function GlobalAiCopilotDrawer({
         </div>
       )}
 
-      <div className="px-3 py-2 bg-slate-950/90 border-b border-white/[0.07] grid grid-cols-2 sm:grid-cols-4 gap-1.5 shrink-0">
-        {AI_MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => setMode(m.id)}
-            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer truncate text-center transition ${
-              mode === m.id
-                ? 'bg-gradient-to-r from-fuchsia-500/30 to-cyan-500/30 border-cyan-400 text-white'
-                : 'bg-slate-900 border-white/10 text-slate-400 hover:text-white'
-            }`}
-          >
-            {m.label}
-          </button>
-        ))}
+      <div className="px-3 py-2 bg-slate-950/90 border-b border-white/[0.07] grid grid-cols-2 sm:grid-cols-5 gap-1.5 shrink-0">
+        {AI_MODES.map((m) => {
+          const isActive = mode === m.id;
+          const isAdmin = m.id === 'admin_ops';
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setMode(m.id)}
+              className={`w-full px-2 py-1.5 rounded-xl text-[10.5px] sm:text-[11px] font-black border cursor-pointer truncate text-center transition ${
+                isActive
+                  ? isAdmin
+                    ? 'bg-gradient-to-r from-amber-500/30 to-fuchsia-500/30 border-amber-400 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-gradient-to-r from-fuchsia-500/30 to-cyan-500/30 border-cyan-400 text-white'
+                  : 'bg-slate-900 border-white/10 text-slate-400 hover:text-white'
+              }`}
+              title={m.desc}
+            >
+              {m.label}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
         {messages.map((msg) => {
           const isUser = msg.role === 'user';
+          const { cleanText, action } = isUser
+            ? { cleanText: msg.content, action: null }
+            : parseAiMessageContent(msg.content);
+
           return (
             <div key={msg.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} space-y-1`}>
               <div
-                className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] space-y-1.5 ${
+                className={`max-w-[94%] sm:max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] space-y-1.5 ${
                   isUser
                     ? 'bg-gradient-to-r from-indigo-600 to-cyan-600 text-white font-semibold rounded-br-sm'
                     : 'bg-slate-900/95 border border-white/12 text-slate-100 rounded-bl-sm'
@@ -314,8 +432,62 @@ export default function GlobalAiCopilotDrawer({
                 )}
 
                 <div className="space-y-1">
-                  {String(msg.content || '').split('\n').map((line, idx) => renderFormattedLine(line, idx))}
+                  {cleanText.split('\n').map((line, idx) => renderFormattedLine(line, idx))}
                 </div>
+
+                {/* 1-Click Interactive Action Execution Card for Master System Brain */}
+                {action && (
+                  <div className="mt-2.5 p-3 rounded-2xl bg-gradient-to-br from-indigo-950/90 via-slate-900/95 to-slate-950 border border-cyan-400/50 shadow-xl space-y-2">
+                    <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
+                      <span className="text-[11px] font-black text-cyan-300 flex items-center gap-1.5 truncate">
+                        <ShieldCheck className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                        {action.label || 'Lệnh Quản Trị Hệ Thống'}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 text-[9px] font-bold uppercase tracking-wider shrink-0">
+                        {action.type}
+                      </span>
+                    </div>
+
+                    {action.summary && (
+                      <p className="text-[11px] text-slate-300 leading-relaxed font-medium">
+                        {action.summary}
+                      </p>
+                    )}
+
+                    <div className="pt-1 flex items-center justify-between gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        disabled={isExecutingAction === msg.id || executedActions[msg.id]}
+                        onClick={() => handleExecuteAction(msg.id, action)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition ${
+                          executedActions[msg.id]
+                            ? 'bg-emerald-500/30 border border-emerald-400 text-emerald-200'
+                            : isExecutingAction === msg.id
+                            ? 'bg-cyan-500/30 border border-cyan-400 text-cyan-200 animate-pulse'
+                            : 'bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 text-white shadow-lg hover:scale-102 active:scale-98'
+                        }`}
+                      >
+                        {executedActions[msg.id] ? (
+                          <>
+                            <CheckCircle className="w-3.5 h-3.5 text-emerald-300" /> Đã thực thi thành công!
+                          </>
+                        ) : isExecutingAction === msg.id ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-300" /> Đang ghi vào SQLite...
+                          </>
+                        ) : (
+                          <>
+                            <Zap className="w-3.5 h-3.5 text-amber-300 fill-current" /> Thực thi vào Hệ thống thật ⚡
+                          </>
+                        )}
+                      </button>
+
+                      <span className="text-[9px] text-slate-400 font-mono-code">
+                        Cloudflare SQLite
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {!isUser && (
                   <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-white/[0.08]">
