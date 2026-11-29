@@ -76,9 +76,10 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
               }`}
             >
               <div
-                className={`relative flex items-center justify-center h-8 w-8 rounded-xl transition-all duration-200 ${
+                data-4d-icon="true"
+                className={`icon-4d-nav relative flex items-center justify-center h-8 w-8 rounded-xl transition-all duration-200 ${
                   isActive
-                    ? `bg-gradient-to-tr ${tab.gradient} border border-white/60 shadow-[0_6px_16px_rgba(244,114,182,0.5),inset_0_1.5px_0_rgba(255,255,255,0.55)] -translate-y-0.5 scale-110`
+                    ? `icon-4d-nav-active bg-gradient-to-tr ${tab.gradient} border border-white/60 shadow-[0_6px_16px_rgba(244,114,182,0.5),inset_0_1.5px_0_rgba(255,255,255,0.55)] -translate-y-0.5 scale-110`
                     : isLauncher
                     ? 'bg-pink-500/20 border border-pink-300/35'
                     : 'bg-slate-900/90 border border-white/10 group-hover:border-pink-300/30'

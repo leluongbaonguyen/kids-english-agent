@@ -286,7 +286,12 @@ export function Header({
                 }`}
                 title={item.label}
               >
-                <span className="text-xs shrink-0">{item.icon}</span>
+                <span
+                  data-4d-icon="true"
+                  className={`icon-4d-nav text-xs shrink-0 ${isActive ? 'icon-4d-nav-active' : ''}`}
+                >
+                  {item.icon}
+                </span>
                 <span>{item.label}</span>
               </button>
             );

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { getEcoMode } from '../services/resourceLifecycleManager.js';
 
 const TILT_SELECTOR = '.studio-card, .glass-card, .card-3d-tilt, [data-3d-tilt]';
+const ICON_4D_SELECTOR = '[data-4d-icon="true"], .vocab-smart-icon, .icon-4d-nav';
 const SPARKLE_COLORS = ['#f472b6', '#38bdf8', '#fde047', '#c084fc', '#34d399', '#ffffff'];
 
 export function trigger3DSparkleBurst(x, y, count = 8) {
@@ -48,6 +49,7 @@ export function Global3DMotionEngine({ enabled = true }) {
     const isFinePointer = window.matchMedia?.('(pointer: fine)').matches;
 
     let activeCard = null;
+    let activeIcon = null;
     let rafId = null;
     let pendingEvent = null;
 
@@ -59,10 +61,39 @@ export function Global3DMotionEngine({ enabled = true }) {
       el.removeAttribute('data-3d-active');
     };
 
+    const resetIcon4D = (el) => {
+      if (!el) return;
+      el.style.setProperty('--ix', '0deg');
+      el.style.setProperty('--iy', '0deg');
+      el.removeAttribute('data-4d-active');
+    };
+
     const applyTilt = () => {
       rafId = null;
       if (!pendingEvent || getEcoMode() === 'eco' || prefersReduced) return;
       const { target, clientX, clientY } = pendingEvent;
+
+      // 1) V13.0 4D Hyper-Dimensional Icon Pointer Parallax (--ix / --iy up to ±14deg)
+      const iconEl = target instanceof Element ? target.closest(ICON_4D_SELECTOR) : null;
+      if (activeIcon && activeIcon !== iconEl) {
+        resetIcon4D(activeIcon);
+        activeIcon = null;
+      }
+      if (iconEl) {
+        const iRect = iconEl.getBoundingClientRect();
+        if (iRect.width >= 16 && iRect.height >= 16) {
+          activeIcon = iconEl;
+          const iRelX = Math.max(0, Math.min(1, (clientX - iRect.left) / iRect.width));
+          const iRelY = Math.max(0, Math.min(1, (clientY - iRect.top) / iRect.height));
+          const iy = (iRelX - 0.5) * 28;
+          const ix = (0.5 - iRelY) * 24;
+          iconEl.style.setProperty('--ix', `${ix.toFixed(1)}deg`);
+          iconEl.style.setProperty('--iy', `${iy.toFixed(1)}deg`);
+          iconEl.setAttribute('data-4d-active', 'true');
+        }
+      }
+
+      // 2) System-wide 3D Card Tilt
       const card = target instanceof Element ? target.closest(TILT_SELECTOR) : null;
 
       if (activeCard && activeCard !== card) {
@@ -114,15 +145,19 @@ export function Global3DMotionEngine({ enabled = true }) {
         resetCard(activeCard);
         activeCard = null;
       }
+      if (activeIcon && (!e.relatedTarget || !activeIcon.contains(e.relatedTarget))) {
+        resetIcon4D(activeIcon);
+        activeIcon = null;
+      }
     };
 
     const onClick = (e) => {
       if (getEcoMode() === 'eco' || prefersReduced) return;
-      const btn = e.target instanceof Element
-        ? e.target.closest('.btn-3d-kawaii, [data-sparkle-click]')
+      const el = e.target instanceof Element
+        ? e.target.closest('.btn-3d-kawaii, [data-sparkle-click], [data-4d-icon="true"]')
         : null;
-      if (btn) {
-        trigger3DSparkleBurst(e.clientX, e.clientY, 7);
+      if (el) {
+        trigger3DSparkleBurst(e.clientX, e.clientY, el.hasAttribute('data-4d-icon') ? 6 : 7);
       }
     };
 
@@ -140,6 +175,7 @@ export function Global3DMotionEngine({ enabled = true }) {
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
       if (activeCard) resetCard(activeCard);
+      if (activeIcon) resetIcon4D(activeIcon);
       document.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerout', onPointerOut);
       document.removeEventListener('click', onClick);

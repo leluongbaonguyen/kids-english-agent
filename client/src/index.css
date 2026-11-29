@@ -882,45 +882,117 @@ body {
 }
 
 /* ========================================================================= */
-/* CLEAN MODERN FLAT ICON SYSTEM (All 3D Effects Removed)                    */
+/* V13.0 HYPER-DIMENSIONAL 3D & 4D ANIMATED ICON ENGINE (WHOLE SYSTEM)       */
 /* ========================================================================= */
 
-/* 1. Universal Lucide & System Vector Icons - Clean Flat Rendering */
+@keyframes icon4DHyperFloat {
+  0%, 100% {
+    transform: perspective(650px) translate3d(0, 0px, 0px) rotateX(0deg) rotateY(-4deg) scale(1);
+    filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.55)) drop-shadow(0 0 8px rgba(244, 114, 182, 0.3));
+  }
+  25% {
+    transform: perspective(650px) translate3d(0, -4px, 8px) rotateX(5deg) rotateY(4deg) scale(1.03);
+    filter: drop-shadow(0 12px 18px rgba(15, 23, 42, 0.45)) drop-shadow(0 0 12px rgba(56, 189, 248, 0.4));
+  }
+  50% {
+    transform: perspective(650px) translate3d(0, -6px, 12px) rotateX(2deg) rotateY(6deg) scale(1.04);
+    filter: drop-shadow(0 15px 22px rgba(15, 23, 42, 0.4)) drop-shadow(0 0 14px rgba(192, 132, 252, 0.45));
+  }
+  75% {
+    transform: perspective(650px) translate3d(0, -3px, 6px) rotateX(-4deg) rotateY(-2deg) scale(1.02);
+    filter: drop-shadow(0 10px 15px rgba(15, 23, 42, 0.48)) drop-shadow(0 0 10px rgba(251, 191, 36, 0.35));
+  }
+}
+
+@keyframes icon4DOrbitRing {
+  0% {
+    transform: rotateX(70deg) rotateY(-14deg) rotateZ(0deg);
+  }
+  50% {
+    transform: rotateX(64deg) rotateY(14deg) rotateZ(180deg);
+  }
+  100% {
+    transform: rotateX(70deg) rotateY(-14deg) rotateZ(360deg);
+  }
+}
+
+@keyframes icon4DFloorPulse {
+  0%, 100% {
+    transform: scaleX(1) scaleY(1);
+    opacity: 0.48;
+  }
+  50% {
+    transform: scaleX(0.76) scaleY(0.8);
+    opacity: 0.25;
+  }
+}
+
+@keyframes icon4DPrismShift {
+  0%, 100% {
+    filter: hue-rotate(0deg) brightness(1.05);
+  }
+  50% {
+    filter: hue-rotate(32deg) brightness(1.16);
+  }
+}
+
+@keyframes icon4DGlintSweep {
+  0% {
+    transform: translateX(-160%) skewX(-22deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.75;
+  }
+  55% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+/* 1. Universal 3D/4D Lucide Vector Icons across all buttons, navs & cards */
 svg.lucide,
 .lucide,
 [data-lucide] {
   display: inline-block;
   vertical-align: middle;
-  filter: none !important;
-  transform: none !important;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.55));
+  transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.26s ease;
+  will-change: transform;
 }
 
-/* Maintain proper rotation for animated spinners */
-svg.lucide.animate-spin,
-.animate-spin svg.lucide,
-.animate-spin-slow svg.lucide {
-  transform: none !important;
+button:hover > svg.lucide:not(.animate-spin):not(.animate-bell-ring),
+a:hover > svg.lucide:not(.animate-spin):not(.animate-bell-ring),
+.group:hover svg.lucide:not(.animate-spin):not(.animate-bell-ring) {
+  transform: perspective(360px) translateY(-1.5px) rotateX(-10deg) rotateY(12deg) scale(1.14);
+  filter: drop-shadow(0 5px 10px rgba(244, 114, 182, 0.5)) drop-shadow(0 0 8px rgba(56, 189, 248, 0.45));
 }
 
-/* 2. Universal Clean Emoji Engine (Flat Natural Emoji, No 3D Shadows/Tilts) */
+button:active > svg.lucide:not(.animate-spin):not(.animate-bell-ring) {
+  transform: scale(0.92);
+}
+
+/* 2. Universal 3D/4D Emoji Engine */
 .vocab-smart-icon.vocab-emoji,
 .vocab-emoji,
-.font-emoji,
-.icon-3d-emoji-glyph {
+.font-emoji {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  filter: none !important;
-  transform: none !important;
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", "Android Emoji", sans-serif !important;
   font-style: normal !important;
   font-variant: normal !important;
   text-rendering: auto !important;
   -webkit-font-smoothing: antialiased !important;
+  filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.55)) drop-shadow(0 0 6px rgba(244, 114, 182, 0.22));
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.28s ease;
 }
 
-/* 3. VocabSmartIcon Core & Vector SVG (Clean, Flat, Centered) */
+/* 3. VocabSmartIcon Core 3D/4D Hyper-Dimensional Stage */
 .vocab-smart-icon {
   display: inline-flex !important;
   align-items: center !important;
@@ -928,60 +1000,127 @@ svg.lucide.animate-spin,
   flex-shrink: 0 !important;
   vertical-align: middle !important;
   position: relative !important;
-  transform: none !important;
-  filter: none !important;
+  perspective: 650px;
+  transform-style: preserve-3d;
+  --ix: 0deg;
+  --iy: 0deg;
+  --iz: 0px;
+  transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.26s ease;
+}
+
+.vocab-smart-icon .icon-4d-body {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: icon4DHyperFloat 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.vocab-smart-icon[data-4d-active="true"] .icon-4d-body {
+  animation: none;
+  transform: perspective(650px) rotateX(var(--ix, 0deg)) rotateY(var(--iy, 0deg)) translateZ(16px) scale(1.14);
+  filter: drop-shadow(0 16px 26px rgba(236, 72, 153, 0.55)) drop-shadow(0 0 18px rgba(56, 189, 248, 0.55));
+}
+
+.vocab-smart-icon .icon-4d-orbit {
+  position: absolute;
+  inset: -10%;
+  border-radius: 9999px;
+  border: 1.5px solid transparent;
+  background: conic-gradient(from 0deg, rgba(244, 114, 182, 0.75), rgba(56, 189, 248, 0.75), rgba(251, 191, 36, 0.75), rgba(168, 85, 247, 0.75), rgba(244, 114, 182, 0.75)) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.55;
+  animation: icon4DOrbitRing 6.5s linear infinite, icon4DPrismShift 4.5s ease-in-out infinite;
+}
+
+.vocab-smart-icon:hover .icon-4d-orbit,
+.group:hover .vocab-smart-icon .icon-4d-orbit {
+  opacity: 0.95;
+  animation-duration: 2.8s, 2.4s;
+}
+
+.vocab-smart-icon .icon-4d-floor {
+  position: absolute;
+  bottom: -6%;
+  left: 16%;
+  right: 16%;
+  height: 16%;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(168, 85, 247, 0.55) 0%, rgba(15, 23, 42, 0.4) 55%, transparent 80%);
+  filter: blur(3px);
+  pointer-events: none;
+  animation: icon4DFloorPulse 5.2s ease-in-out infinite;
+}
+
+.vocab-smart-icon .icon-4d-glint {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.vocab-smart-icon .icon-4d-glint::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 45%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), rgba(56, 189, 248, 0.35), transparent);
+  animation: icon4DGlintSweep 4.8s ease-in-out infinite;
 }
 
 .vocab-smart-icon svg {
   display: block !important;
   width: 100% !important;
   height: 100% !important;
-  min-width: 100% !important;
-  min-height: 100% !important;
-  max-width: 100% !important;
-  max-height: 100% !important;
   flex-shrink: 0 !important;
-  filter: none !important;
-  transform: none !important;
+  transform-origin: center bottom;
 }
 
-/* Performance Virtualization for Long Card Grids */
-.card-content-visibility {
-  content-visibility: auto;
-  contain-intrinsic-size: 0 340px;
+/* 4D Holographic Navigation & Feature Icon Classes */
+.icon-4d-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.5));
+  transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.26s ease;
 }
 
-/* 4. Complete Reset for any remaining legacy 3D Icon Classes */
-.icon-3d-root,
-.icon-3d-svg-container,
-.icon-3d-svg,
-.icon-3d-emoji-glyph,
-.icon-3d-interactive,
-.icon-3d-pedestal,
-.icon-3d-badge,
-.icon-3d-glow-gold,
-.icon-3d-glow-pink,
-.icon-3d-glow-cyan,
-.icon-3d-glow-emerald,
-.icon-3d-glow-purple,
-.vocab-icon-stage-3d {
-  transform: none !important;
-  filter: none !important;
-  box-shadow: none !important;
-  border: none !important;
-  background: transparent !important;
+.group:hover .icon-4d-nav,
+button:hover .icon-4d-nav {
+  transform: perspective(400px) translateY(-2px) rotateX(-10deg) rotateY(14deg) scale(1.18);
+  filter: drop-shadow(0 6px 12px rgba(244, 114, 182, 0.65)) drop-shadow(0 0 10px rgba(56, 189, 248, 0.5));
 }
 
-.icon-3d-ambient-glow,
-.icon-3d-sheen {
-  display: none !important;
+.icon-4d-nav-active {
+  animation: icon4DHyperFloat 4s ease-in-out infinite;
 }
 
-.animate-float-3d,
-.animate-pulse-3d {
+/* 3D Glossy Crystal Color Swatch Orb */
+.icon-3d-swatch {
+  box-shadow:
+    inset 0 3px 6px rgba(255, 255, 255, 0.72),
+    inset 0 -4px 8px rgba(15, 23, 42, 0.45),
+    0 6px 14px rgba(15, 23, 42, 0.55);
+}
+
+/* Eco Mode & Reduced Motion cleanly pause all 4D decorative loops */
+[data-eco-mode="eco"] .vocab-smart-icon .icon-4d-body,
+[data-eco-mode="eco"] .vocab-smart-icon .icon-4d-orbit,
+[data-eco-mode="eco"] .vocab-smart-icon .icon-4d-floor,
+[data-eco-mode="eco"] .vocab-smart-icon .icon-4d-glint::after,
+[data-eco-mode="eco"] .icon-4d-nav-active {
   animation: none !important;
-  transform: none !important;
-  filter: none !important;
 }
 
 /* ========================================================================= */
@@ -1310,19 +1449,7 @@ svg.lucide.animate-spin,
   }
 }
 
-/* ---------------- HIGH-FPS GPU-FRIENDLY ICON INTERACTIONS ---------------- */
-.vocab-smart-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transform-origin: center bottom;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.vocab-smart-icon svg {
-  transform-origin: center bottom;
-}
-
+/* ---------------- HIGH-FPS GPU-FRIENDLY ICON UTILITIES ---------------- */
 .vocab-emoji {
   display: inline-flex;
   align-items: center;
@@ -1332,15 +1459,6 @@ svg.lucide.animate-spin,
   font-feature-settings: "liga" 1, "dlig" 1;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-}
-
-.vocab-smart-icon:hover,
-.group:hover .vocab-smart-icon {
-  transform: scale(1.1) translateY(-2px);
-}
-
-.vocab-smart-icon:active {
-  transform: scale(0.95);
 }
 
 .icon-bounce-playful {
@@ -1368,7 +1486,13 @@ svg.lucide.animate-spin,
   .vocab-emoji,
   .icon-bounce-playful,
   .icon-dance,
-  .icon-float-bop {
+  .icon-float-bop,
+  .icon-4d-body,
+  .icon-4d-orbit,
+  .icon-4d-floor,
+  .icon-4d-glint::after,
+  .icon-4d-nav-active,
+  .icon-3d-swatch {
     animation: none !important;
     transform: none !important;
   }

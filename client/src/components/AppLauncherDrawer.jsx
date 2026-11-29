@@ -96,7 +96,7 @@ export function AppLauncherDrawer({
               <h2 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5 truncate">
                 <span>Menu Chức Năng</span>
                 <span className="px-1.5 py-0.5 rounded-full bg-pink-500/25 text-pink-100 border border-pink-300/50 text-[9px]">
-                  ✨ V10 3D
+                  ✨ V13 4D
                 </span>
               </h2>
             </div>
@@ -137,7 +137,12 @@ export function AppLauncherDrawer({
                           : 'bg-slate-950/65 border-white/10 text-slate-200 hover:border-pink-300/45 hover:bg-slate-900/90'
                       }`}
                     >
-                      <span className="text-xl leading-none">{item.icon}</span>
+                      <span
+                        data-4d-icon="true"
+                        className={`icon-4d-nav text-xl leading-none ${isActive ? 'icon-4d-nav-active' : ''}`}
+                      >
+                        {item.icon}
+                      </span>
                       <div className="text-[11px] font-black leading-tight text-center">
                         {item.label}
                       </div>
