@@ -1,8 +1,20 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Sparkles, Send, X, Volume2, PenTool, BookOpen, Settings, Trash2,
-  Bot, Loader2, Key, Zap, ChevronDown, ShieldCheck, CheckCircle
+  Send,
+  X,
+  Volume2,
+  PenTool,
+  BookOpen,
+  Settings,
+  Trash2,
+  Bot,
+  Loader2,
+  Key,
+  Zap,
+  ChevronDown,
+  ShieldCheck,
+  CheckCircle
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi.js';
 import {

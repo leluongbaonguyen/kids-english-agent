@@ -1,8 +1,14 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
-  ArrowRight, BookOpen, Compass, Gamepad2, Globe, Sparkles,
-  Volume2, Shuffle, Flame, Star, ShieldCheck, Layers, Search,
-  Award, GraduationCap, Repeat, Palette
+  ArrowRight,
+  BookOpen,
+  Sparkles,
+  Volume2,
+  Shuffle,
+  Flame,
+  Star,
+  Layers,
+  Award
 } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';

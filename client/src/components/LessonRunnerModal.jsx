@@ -1,9 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  X, Volume2, Mic, Star, Sparkles, CheckCircle2, RotateCw, Play, Pause,
-  ChevronRight, HelpCircle, Trophy, Flame, Heart, ArrowRight, ShieldCheck,
-  Smile, Frown, Meh, Award, RefreshCw, Wand2, Lock, Unlock
+  X,
+  Volume2,
+  Mic,
+  Star,
+  Sparkles,
+  CheckCircle2,
+  RotateCw,
+  Play,
+  ChevronRight,
+  Trophy,
+  Heart,
+  ShieldCheck,
+  Smile,
+  Frown,
+  Meh,
+  Award,
+  Wand2,
+  Lock
 } from 'lucide-react';
 
 import { OnlineVocabFetcher } from '../services/onlineVocabFetcher';

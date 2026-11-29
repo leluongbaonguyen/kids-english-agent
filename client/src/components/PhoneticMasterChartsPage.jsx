@@ -16,13 +16,19 @@
  */
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  Volume2, Sparkles, Search, BookOpen, Layers, CheckCircle2,
-  HelpCircle, Zap, Sliders, ChevronDown, ChevronUp, Headphones, Award, RotateCw
+  Volume2,
+  Sparkles,
+  Search,
+  CheckCircle2,
+  Zap,
+  Sliders,
+  ChevronDown,
+  ChevronUp,
+  Headphones,
+  RotateCw
 } from 'lucide-react';
 import {
   ENGLISH_MONOPHTHONGS,
-  ENGLISH_DIPHTHONGS,
-  ENGLISH_CONSONANTS,
   ALL_ENGLISH_IPA_SOUNDS,
   ENGLISH_SUFFIX_RULES,
   ENGLISH_MINIMAL_PAIRS_LAB,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Volume2, VolumeX, Mic, Play, Sparkles, CheckCircle2, RotateCw, HelpCircle, ArrowRight, ShieldCheck, Heart } from 'lucide-react';
+import { Mic, Sparkles } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';

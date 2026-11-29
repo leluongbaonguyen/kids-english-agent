@@ -2,11 +2,43 @@ import React, { useState, useMemo, useEffect, useRef, useCallback, Suspense } fr
 import { createPortal } from 'react-dom';
 import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from '../utils/lazyWithRetry.js';
 import {
-  Volume2, Sparkles, Award, Star, RefreshCw, CheckCircle2, RotateCw, Trophy, Flame,
-  Search, Check, X, Clock, ShieldCheck, Plus, Edit, Trash2, Download, Upload,
-  FileText, Mic, Camera, History, FileCheck, Lock, UploadCloud, Database,
-  AlertTriangle, AlertCircle, Archive, CheckSquare, FileSpreadsheet, Eye, EyeOff, Key,
-  Play, Pause, RotateCcw
+  Volume2,
+  Sparkles,
+  Award,
+  Star,
+  RefreshCw,
+  CheckCircle2,
+  RotateCw,
+  Trophy,
+  Flame,
+  Search,
+  Check,
+  X,
+  Clock,
+  ShieldCheck,
+  Plus,
+  Edit,
+  Trash2,
+  Download,
+  Upload,
+  FileText,
+  Mic,
+  Camera,
+  History,
+  FileCheck,
+  Lock,
+  UploadCloud,
+  Database,
+  AlertTriangle,
+  AlertCircle,
+  Archive,
+  CheckSquare,
+  FileSpreadsheet,
+  Eye,
+  EyeOff,
+  Play,
+  Pause,
+  RotateCcw
 } from 'lucide-react';
 import { COURSE_LEVELS, VOCAB_CATEGORIES, VOCABULARY_DATABASE, ILLUSTRATED_POSTER_PAGES, getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.js';
 import LongmanEngine from '../services/longmanDictionary.js';

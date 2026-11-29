@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MessageCircle, Smile, X, Send } from 'lucide-react';
+import { MessageCircle, Smile, X } from 'lucide-react';
 import { playEmotePopSound } from '../utils/gameAudio.js';
 import { ViewportFixedPortal } from './ViewportModalPortal.jsx';
 

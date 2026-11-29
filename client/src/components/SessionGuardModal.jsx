@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { ShieldCheck, Lock, LogOut, Sparkles, Home, X, Unlock, AlertTriangle } from 'lucide-react';
+import { ShieldCheck, Lock, LogOut, Sparkles, Home, X, AlertTriangle } from 'lucide-react';
 
 export default function SessionGuardModal({
   isOpen,

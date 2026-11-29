@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Sliders, Database, Users, ShieldCheck, CheckCircle2, RefreshCw, Sparkles, Radio } from 'lucide-react';
+import { X, Sliders, Database, Users, CheckCircle2, RefreshCw, Sparkles, Radio } from 'lucide-react';
 import { adminApi } from '../services/adminApi.js';
 import { refreshLiveSystemSnapshot } from '../services/liveSystemConfig.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';

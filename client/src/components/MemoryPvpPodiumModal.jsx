@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, Crown, Sparkles, RotateCw, BookOpen, X, Award, Flame, Star } from 'lucide-react';
+import { Trophy, RotateCw, BookOpen } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 export default function MemoryPvpPodiumModal({

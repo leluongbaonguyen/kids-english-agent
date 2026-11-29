@@ -1,11 +1,23 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  X, CheckCircle2, AlertCircle, Award, Star, Trophy, Sparkles, Send,
-  Volume2, Mic, Play, RefreshCw, Edit, Trash2, Plus, Clock, FileText,
-  UserCheck, ShieldCheck, Heart, MessageSquare, ThumbsUp, Filter, Search, Lock, Crown,
-  BarChart2, Zap, ArrowRight, RotateCcw, AlertTriangle, Layers, ListFilter,
-  CheckSquare, Eye, Sliders, History, Info, Activity, Pause
+  X,
+  CheckCircle2,
+  Volume2,
+  Mic,
+  Play,
+  Plus,
+  Clock,
+  FileText,
+  ShieldCheck,
+  Heart,
+  Search,
+  Crown,
+  BarChart2,
+  Zap,
+  RotateCcw,
+  History,
+  Info
 } from 'lucide-react';
 import { speakWord } from '../services/nativeSpeechEngine.js';
 

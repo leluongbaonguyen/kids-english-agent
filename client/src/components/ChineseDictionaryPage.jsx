@@ -1,8 +1,15 @@
 import React, { useState, useMemo, useEffect, useCallback, useDeferredValue, memo } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Search, Volume2, Star, Sparkles, BookOpen, X, ChevronLeft, ChevronRight,
-  Layers, CheckCircle2, HelpCircle, Globe, Filter, Compass
+  Search,
+  Volume2,
+  Star,
+  Sparkles,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  Filter
 } from 'lucide-react';
 import {
   HSK_LEVELS,
@@ -15,8 +22,7 @@ import {
   RADICAL_FILTER_MAP,
   searchChineseEntries,
   segmentChineseSentence,
-  getWordFamilyForEntry,
-  normalizeForSearch
+  getWordFamilyForEntry
 } from '../constants/chineseDictionaryDatabase.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import {

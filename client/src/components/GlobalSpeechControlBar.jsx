@@ -1,7 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Volume2, Volume1, VolumeX, Gauge, Link2, Unlink2, Play,
-  Sliders, ChevronDown, ChevronUp, RotateCcw, Minus, Plus, Timer, Zap
+  Volume2,
+  Volume1,
+  VolumeX,
+  Gauge,
+  Link2,
+  Unlink2,
+  Play,
+  Sliders,
+  ChevronDown,
+  ChevronUp,
+  Minus,
+  Plus,
+  Timer,
+  Zap
 } from 'lucide-react';
 import {
   getVoiceSettings,

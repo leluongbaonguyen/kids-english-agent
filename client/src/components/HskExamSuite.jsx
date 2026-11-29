@@ -1,7 +1,18 @@
 import React, { useState, useMemo, useEffect, useCallback, memo } from 'react';
 import {
-  Award, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Clock,
-  Play, RotateCcw, Search, Sparkles, Volume2, XCircle, ArrowLeft, Target
+  Award,
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Play,
+  RotateCcw,
+  Search,
+  Volume2,
+  XCircle,
+  ArrowLeft,
+  Target
 } from 'lucide-react';
 import { HSK_EXAMS_DATABASE, HSK_EXAMS_STATS } from '../constants/hskExamsDatabase.js';
 import { speakChineseWord, stopSpeaking } from '../services/nativeSpeechEngine.js';

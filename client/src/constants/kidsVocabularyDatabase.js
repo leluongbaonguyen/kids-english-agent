@@ -1,10 +1,5 @@
 // Official Core & World Encyclopedia English Vocabulary Database for Kids (10 Levels • 140 Units • 1,500 Unique Words • Exact Icons • Vietnamese Phonetics • Bilingual Examples)
-import {
-  ENCYCLOPEDIA_LEVEL,
-  ENCYCLOPEDIA_CATEGORIES,
-  WORLD_ENCYCLOPEDIA_WORDS,
-  ENCYCLOPEDIA_DETAILS
-} from './worldEncyclopediaDatabase.js';
+import { ENCYCLOPEDIA_LEVEL, ENCYCLOPEDIA_CATEGORIES, ENCYCLOPEDIA_DETAILS } from './worldEncyclopediaDatabase.js';
 import { VOCAB_FUNNY_EXAMPLES } from './vocabFunnyExamples.js';
 
 const FUNNY_BY_WORD_CACHE = new Map();

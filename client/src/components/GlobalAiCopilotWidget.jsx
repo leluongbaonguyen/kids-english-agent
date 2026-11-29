@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, Loader2, X, MessageSquareHeart } from 'lucide-react';
+import { Sparkles, Loader2, X } from 'lucide-react';
 import { putSubsystemToSleep } from '../services/resourceLifecycleManager.js';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
-import { playEmotePopSound, playClickSound } from '../utils/gameAudio.js';
+import { playEmotePopSound } from '../utils/gameAudio.js';
 
 // True On-Demand Lazy Drawer with stale-chunk auto-recovery
 const GlobalAiCopilotDrawer = lazyWithRetry(() => import('./GlobalAiCopilotDrawer.jsx'));

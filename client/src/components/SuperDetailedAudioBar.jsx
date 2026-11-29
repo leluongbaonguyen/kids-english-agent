@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Volume2, VolumeX, Sparkles, RotateCcw, Settings2, Sliders,
-  Check, Play, Pause, Zap, Compass, Info
+  Volume2,
+  VolumeX,
+  Sparkles,
+  Settings2,
+  Sliders
 } from 'lucide-react';
 import {
   speakWord,

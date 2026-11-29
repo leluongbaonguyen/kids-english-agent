@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Lock, User, Eye, EyeOff, Sparkles, CheckCircle2, Key, ArrowRight, Shield } from 'lucide-react';
+import { ShieldCheck, Lock, User, Eye, EyeOff, Sparkles, ArrowRight, Shield } from 'lucide-react';
 import { registerUserAccount, authenticateLocalUser } from '../services/localPersistentStore.js';
 
 export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }) {

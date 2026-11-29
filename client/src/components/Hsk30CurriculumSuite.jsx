@@ -1,7 +1,19 @@
 import React, { useState, useMemo, useEffect, useCallback, memo } from 'react';
 import {
-  ArrowLeft, Award, BookOpen, CheckCircle2, ChevronLeft, ChevronRight,
-  GraduationCap, Layers, Play, RotateCcw, Search, Sparkles, Volume2, XCircle, Repeat
+  ArrowLeft,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  Play,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Volume2,
+  XCircle,
+  Repeat
 } from 'lucide-react';
 import {
   HSK30_STAGES,

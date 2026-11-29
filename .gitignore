@@ -21,7 +21,11 @@ dist/
 dist-ssr/
 client/dist/
 
-# Local environment variables
+# Local environment & runtime cache directories
+.venv/
+.wrangler/
+*.tmp
+*.bak
 .env
 .env.local
 .env.development.local

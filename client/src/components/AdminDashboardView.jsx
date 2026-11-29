@@ -1,10 +1,35 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  Database, Users, Brain, Map, FileText, Plus, Edit, Trash2, Search,
-  ShieldCheck, RotateCw, Trash, RefreshCw, LogOut, Eye, Sparkles, Activity,
-  Settings, Zap, Award, Bot, Sliders, AlertTriangle, GitPullRequest, Cpu,
-  CheckCircle2, Lock, Unlock, Download, Upload, Video, Radio, Megaphone,
-  HardDrive, Wifi, Server, KeyRound, Power, RotateCcw
+  Database,
+  Users,
+  Map,
+  FileText,
+  Plus,
+  Edit,
+  Trash2,
+  Search,
+  ShieldCheck,
+  Trash,
+  RefreshCw,
+  LogOut,
+  Eye,
+  Sparkles,
+  Activity,
+  Bot,
+  AlertTriangle,
+  Lock,
+  Unlock,
+  Download,
+  Upload,
+  Video,
+  Radio,
+  Megaphone,
+  HardDrive,
+  Wifi,
+  Server,
+  KeyRound,
+  Power,
+  RotateCcw
 } from 'lucide-react';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';

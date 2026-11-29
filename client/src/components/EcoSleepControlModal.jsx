@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Cpu, Moon, Zap, Trash2, X, CheckCircle2, PauseCircle, Sparkles, RefreshCw
+  Cpu,
+  Moon,
+  Zap,
+  Trash2,
+  X
 } from 'lucide-react';
 import {
   ECO_MODES,

@@ -1,9 +1,23 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Sparkles, ArrowRight, BookOpen, Zap, Volume2, ShieldCheck,
-  CheckCircle2, ExternalLink, FileSpreadsheet, FileText,
-  Star, Heart, Palette, ChevronRight, Play, Trophy, Download,
-  Check, RotateCw, Shuffle, Users, Cpu, Layers, GraduationCap, Crown
+  Sparkles,
+  ArrowRight,
+  Volume2,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  Heart,
+  Palette,
+  ChevronRight,
+  Play,
+  Trophy,
+  Download,
+  Check,
+  RotateCw,
+  Shuffle,
+  Cpu,
+  GraduationCap,
+  Crown
 } from 'lucide-react';
 import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';

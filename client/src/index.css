@@ -81,36 +81,6 @@ html, body {
   }
 }
 
-/* Liquid Glass White-Pink Glowing Effect */
-.liquid-glass {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(252, 231, 243, 0.2) 50%, rgba(244, 114, 182, 0.24) 100%);
-  border: 1.5px solid rgba(255, 255, 255, 0.6);
-  box-shadow: 0 8px 24px 0 rgba(236, 72, 153, 0.28), inset 0 1px 2px 0 rgba(255, 255, 255, 0.85);
-  position: relative;
-  overflow: hidden;
-  transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
-}
-.liquid-glass::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.8px;
-  background: linear-gradient(180deg,
-    rgba(255,255,255,0.95) 0%, rgba(252,231,243,0.7) 30%,
-    rgba(244,114,182,0.4) 60%, rgba(236,72,153,0.85) 100%);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-.liquid-glass:hover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.25) 0%, rgba(252, 231, 243, 0.35) 50%, rgba(244, 114, 182, 0.45) 100%);
-  box-shadow: 0 12px 40px 0 rgba(236, 72, 153, 0.55), 0 0 25px rgba(255, 255, 255, 0.8), inset 0 1px 3px 0 rgba(255, 255, 255, 1);
-  border-color: rgba(255, 255, 255, 0.9);
-}
-
 /* White-Pink Solid & Gradient Button Classes */
 .btn-white-pink {
   background: linear-gradient(135deg, #ffffff 0%, #fce7f3 45%, #f472b6 100%);
@@ -127,27 +97,6 @@ html, body {
 }
 .btn-white-pink:active {
   transform: translateY(1px) scale(0.98);
-}
-
-/* Cinematic Fade Rise Animations (ends at transform: none so position: fixed descendants NEVER break) */
-@keyframes fade-rise {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: none; }
-}
-.animate-fade-rise { animation: fade-rise 0.55s ease-out both; }
-.animate-fade-rise-delay { animation: fade-rise 0.55s ease-out 0.14s both; }
-.animate-fade-rise-delay-2 { animation: fade-rise 0.55s ease-out 0.28s both; }
-
-
-/* Device Dynamic Viewport Height & Auto Length Scaling Helpers */
-.auto-device-height {
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
-.modal-device-fit {
-  max-height: 85vh;
-  max-height: 85dvh;
 }
 
 /* Global Locked Dead-Center Viewport Modal System (Never Drifts, Never Under Header) */
@@ -171,32 +120,12 @@ html, body {
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px);
 }
 
-@media (min-height: 700px) {
-  .modal-device-fit {
-    max-height: 88vh;
-    max-height: 88dvh;
-  }
-}
-
-@media (min-height: 900px) {
-  .modal-device-fit {
-    max-height: 92vh;
-    max-height: 92dvh;
-  }
-}
-
 .font-heading {
   font-family: var(--font-heading);
 }
 
 .font-mono-code {
   font-family: var(--font-mono);
-}
-
-/* High Performance Hardware Accelerated Layers */
-.gpu-accelerated {
-  will-change: transform;
-  backface-visibility: hidden;
 }
 
 @layer utilities {
@@ -209,12 +138,6 @@ html, body {
     --tw-scale-x: 0.98;
     --tw-scale-y: 0.98;
     transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
-  }
-  .bg-slate-850 {
-    background-color: #172033;
-  }
-  .border-slate-750 {
-    border-color: #293548;
   }
 }
 
@@ -464,23 +387,11 @@ html, body {
   background: linear-gradient(180deg, rgba(244, 114, 182, 0.9), rgba(168, 85, 247, 0.9));
 }
 
-@keyframes pulseGlow {
-  0%, 100% { opacity: 0.6; transform: scale(1); }
-  50% { opacity: 0.9; transform: scale(1.02); }
-}
-.animate-pulse-glow { animation: pulseGlow 3.5s infinite ease-in-out; }
-
 @keyframes floatSlow {
   0%, 100% { transform: translateY(0px); }
   50% { transform: translateY(-8px); }
 }
 .animate-float { animation: floatSlow 5s infinite ease-in-out; }
-
-@keyframes floatSlowReverse {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(8px); }
-}
-.animate-float-reverse { animation: floatSlowReverse 6s infinite ease-in-out; }
 
 @keyframes bounceWiggle {
   0%, 100% { transform: translateY(0) rotate(0deg); }
@@ -489,15 +400,6 @@ html, body {
   75% { transform: translateY(-2px) rotate(-2deg); }
 }
 .animate-wiggle { animation: bounceWiggle 3s infinite ease-in-out; }
-
-@keyframes runAcrossScreen {
-  0%   { left: -100px; transform: translateY(0px) scaleX(1); }
-  25%  { transform: translateY(-6px) scaleX(1); }
-  50%  { transform: translateY(0px) scaleX(1); }
-  75%  { transform: translateY(-6px) scaleX(1); }
-  100% { left: calc(100% + 100px); transform: translateY(0px) scaleX(1); }
-}
-.animate-runner-across { animation: runAcrossScreen 20s linear infinite; }
 
 /* Opacity-only fadeIn: NEVER retains transform so position: fixed descendants stay centered in viewport */
 @keyframes fadeIn {
@@ -522,108 +424,9 @@ html, body {
   animation: horizontalPan 35s linear infinite;
 }
 
-.custom-scrollbar::-webkit-scrollbar {
-  height: 6px;
-  width: 6px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.5);
-  border-radius: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(236, 72, 153, 0.5);
-  border-radius: 4px;
-}
-
-/* Native iOS Mobile Safe Areas & Touch Optimizations */
-.pb-safe {
-  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
-}
-.pt-safe {
-  padding-top: max(0.5rem, env(safe-area-inset-top));
-}
 .touch-manipulation {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* ========================================================================= */
-/* ULTRA-CUTE 3D NEON GLOW & GLOSSY UI UTILITIES (MATCHING DESIGN REFERENCE) */
-/* ========================================================================= */
-
-.neon-rainbow-card {
-  position: relative;
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(30, 41, 59, 0.98) 100%);
-  border: 3px solid transparent;
-  border-image: linear-gradient(135deg, #f472b6, #38bdf8, #facc15, #a855f7) 1;
-  border-radius: 32px;
-  box-shadow: 0 0 30px rgba(236, 72, 153, 0.25), 0 0 50px rgba(56, 189, 248, 0.2);
-}
-
-.neon-glow-pink {
-  border: 2.5px solid #ec4899;
-  box-shadow: 0 0 20px rgba(236, 72, 153, 0.5), inset 0 0 15px rgba(236, 72, 153, 0.2);
-}
-
-.neon-glow-cyan {
-  border: 2.5px solid #06b6d4;
-  box-shadow: 0 0 20px rgba(6, 182, 212, 0.5), inset 0 0 15px rgba(6, 182, 212, 0.2);
-}
-
-.neon-glow-yellow {
-  border: 2.5px solid #facc15;
-  box-shadow: 0 0 20px rgba(250, 204, 21, 0.5), inset 0 0 15px rgba(250, 204, 21, 0.2);
-}
-
-.btn-3d-pink {
-  background: linear-gradient(180deg, #ff65b5 0%, #e11d48 100%);
-  box-shadow: 0 6px 0 #9f1239, 0 10px 25px rgba(225, 29, 72, 0.5);
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.btn-3d-pink:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 0 #9f1239, 0 14px 28px rgba(225, 29, 72, 0.6);
-}
-.btn-3d-pink:active {
-  transform: translateY(4px);
-  box-shadow: 0 2px 0 #9f1239, 0 4px 10px rgba(225, 29, 72, 0.4);
-}
-
-.btn-3d-yellow {
-  background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
-  color: #0f172a;
-  box-shadow: 0 6px 0 #854d0e, 0 10px 25px rgba(234, 179, 8, 0.5);
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.btn-3d-yellow:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 0 #854d0e, 0 14px 28px rgba(234, 179, 8, 0.6);
-}
-.btn-3d-yellow:active {
-  transform: translateY(4px);
-  box-shadow: 0 2px 0 #854d0e, 0 4px 10px rgba(234, 179, 8, 0.4);
-}
-
-.btn-3d-cyan {
-  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-  color: #ffffff;
-  box-shadow: 0 6px 0 #075985, 0 10px 25px rgba(2, 132, 199, 0.5);
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.btn-3d-cyan:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 0 #075985, 0 14px 28px rgba(2, 132, 199, 0.6);
-}
-.btn-3d-cyan:active {
-  transform: translateY(4px);
-  box-shadow: 0 2px 0 #075985, 0 4px 10px rgba(2, 132, 199, 0.4);
 }
 
 .shimmer-text-rainbow {
@@ -658,33 +461,6 @@ html, body {
   animation: pulseGlow 2.5s infinite ease-in-out;
 }
 
-@keyframes floatUpDown {
-  0%, 100% { transform: translateY(0px) rotate(0deg); }
-  50% { transform: translateY(-12px) rotate(3deg); }
-}
-.animate-float-up-down {
-  animation: floatUpDown 3.5s infinite ease-in-out;
-}
-
-@keyframes rainbowBorder {
-  0% { border-color: #ec4899; }
-  25% { border-color: #38bdf8; }
-  50% { border-color: #facc15; }
-  75% { border-color: #a855f7; }
-  100% { border-color: #ec4899; }
-}
-.animate-rainbow-border {
-  animation: rainbowBorder 4s infinite linear;
-}
-
-@keyframes shimmerWave {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(200%); }
-}
-.animate-shimmer-wave {
-  animation: shimmerWave 2.5s infinite ease-in-out;
-}
-
 /* ========================================================================= */
 /* CLEAN MODERN FLAT ICON SYSTEM (All 3D Effects Removed)                    */
 /* ========================================================================= */
@@ -707,11 +483,10 @@ svg.lucide.animate-spin,
   transform: none !important;
 }
 
-/* 2. Universal Clean Emoji Engine (Flat Natural Emoji, No 3D Shadows/Tilts) */
+/* 2. Universal Clean Emoji Engine */
 .vocab-smart-icon.vocab-emoji,
 .vocab-emoji,
-.font-emoji,
-.icon-3d-emoji-glyph {
+.font-emoji {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -732,7 +507,8 @@ svg.lucide.animate-spin,
   flex-shrink: 0 !important;
   vertical-align: middle !important;
   position: relative !important;
-  transform: none !important;
+  transform-origin: center bottom;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   filter: none !important;
 }
 
@@ -746,46 +522,15 @@ svg.lucide.animate-spin,
   max-height: 100% !important;
   flex-shrink: 0 !important;
   filter: none !important;
-  transform: none !important;
+  transform-origin: center bottom;
 }
 
-/* Performance Virtualization for Long Card Grids */
-.card-content-visibility {
-  content-visibility: auto;
-  contain-intrinsic-size: 0 340px;
-}
-
-/* 4. Complete Reset for any remaining legacy 3D Icon Classes */
-.icon-3d-root,
-.icon-3d-svg-container,
-.icon-3d-svg,
-.icon-3d-emoji-glyph,
-.icon-3d-interactive,
-.icon-3d-pedestal,
-.icon-3d-badge,
-.icon-3d-glow-gold,
-.icon-3d-glow-pink,
-.icon-3d-glow-cyan,
-.icon-3d-glow-emerald,
-.icon-3d-glow-purple,
 .vocab-icon-stage-3d {
   transform: none !important;
   filter: none !important;
   box-shadow: none !important;
   border: none !important;
   background: transparent !important;
-}
-
-.icon-3d-ambient-glow,
-.icon-3d-sheen {
-  display: none !important;
-}
-
-.animate-float-3d,
-.animate-pulse-3d {
-  animation: none !important;
-  transform: none !important;
-  filter: none !important;
 }
 
 /* ========================================================================= */
@@ -906,19 +651,6 @@ svg.lucide.animate-spin,
   animation: cardWiggle 0.5s ease-in-out;
 }
 
-/* Holographic Foil Shimmer for Card Backs */
-@keyframes holoFoil {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
 .holo-foil-gradient {
   background: linear-gradient(
     135deg,
@@ -929,68 +661,9 @@ svg.lucide.animate-spin,
   );
 }
 
-/* Shimmer overlay glint */
-@keyframes glintSweep {
-  0% { transform: translateX(-150%) rotate(25deg); }
-  100% { transform: translateX(250%) rotate(25deg); }
-}
-
-.animate-glint-sweep {
-  animation: glintSweep 3s ease-in-out infinite;
-}
-
 /* ========================================================================= */
-/* 9. SUPER DETAILED ICON BOUNCE & DANCE ANIMATION SYSTEM (PHYSICS-BASED)    */
+/* 9. ICON DANCE & INTERACTION ANIMATION SYSTEM                              */
 /* ========================================================================= */
-
-/**
- * 1. Realistic Squash & Stretch Hop Physics (Nhún Lấy Đà -> Bật Nhảy -> Tiếp Đất Đàn Hồi)
- * Mimics classical 2D squash-and-stretch cartoon physics:
- * - 0% Idle
- * - 14% Crouch & squash down (nhún nén lấy đà)
- * - 28% Stretch & launch upward (bật vọt lên trời)
- * - 44% Apex hang-time with playful tilt (lơ lửng đỉnh cao và nghiêng nhẹ)
- * - 58% Gravity descent (hạ cánh)
- * - 70% Impact compression (chạm đất nhún nén lò xo)
- * - 82% Gentle spring rebound (bật nảy hồi phục)
- * - 100% Settle back to rest
- */
-@keyframes iconSquashHop {
-  0%, 100% {
-    transform: translateY(0) scale(1, 1) rotate(0deg);
-  }
-  14% {
-    /* Nhún người lấy đà (Squash) */
-    transform: translateY(2px) scale(1.08, 0.92) rotate(0deg);
-  }
-  28% {
-    /* Bật vọt lên cao (Stretch & Hop) */
-    transform: translateY(-8px) scale(0.92, 1.08) rotate(-2deg);
-  }
-  44% {
-    /* Lơ lửng đỉnh cao với độ nghiêng nhẹ (Apex float) */
-    transform: translateY(-11px) scale(1.03, 0.97) rotate(2.5deg);
-  }
-  58% {
-    /* Rơi xuống (Descent) */
-    transform: translateY(-4px) scale(0.96, 1.04) rotate(-1deg);
-  }
-  70% {
-    /* Tiếp đất nhún nén đàn hồi (Impact squash) */
-    transform: translateY(2.5px) scale(1.09, 0.91) rotate(0deg);
-  }
-  82% {
-    /* Bật nảy nhỏ hồi phục (Spring rebound) */
-    transform: translateY(-2px) scale(0.98, 1.02) rotate(0.5deg);
-  }
-  92% {
-    transform: translateY(0.5px) scale(1.01, 0.99) rotate(0deg);
-  }
-}
-
-/**
- * 2. Rhythmic Playful Dance & Bop (Nhún Nhảy Lắc Lư Theo Điệu Nhạc)
- */
 @keyframes iconPlayfulDance {
   0%, 100% {
     transform: translateY(0) rotate(0deg) scale(1);
@@ -1015,87 +688,6 @@ svg.lucide.animate-spin,
   }
 }
 
-/**
- * 3. Excited Hover Bounce (Nhảy Cẫng Lên Hào Hứng Khi Rê Chuột / Chạm)
- */
-@keyframes iconHoverExcited {
-  0% {
-    transform: translateY(0) scale(1) rotate(0deg);
-  }
-  20% {
-    transform: translateY(-7px) scale(1.15, 0.92) rotate(-5deg);
-  }
-  45% {
-    transform: translateY(-13px) scale(0.95, 1.18) rotate(5deg);
-  }
-  70% {
-    transform: translateY(-5px) scale(1.12, 0.95) rotate(-3deg);
-  }
-  85% {
-    transform: translateY(-9px) scale(1.04, 1.08) rotate(2deg);
-  }
-  100% {
-    transform: translateY(-3px) scale(1.1) rotate(0deg);
-  }
-}
-
-/**
- * 4. Tap / Click Spring Pop (Bấm Chạm Nảy Bật Đàn Hồi)
- */
-@keyframes iconTapSpring {
-  0% {
-    transform: scale(1) translateY(0);
-  }
-  25% {
-    transform: scale(0.8, 1.2) translateY(3px);
-  }
-  55% {
-    transform: scale(1.25, 0.85) translateY(-9px);
-  }
-  75% {
-    transform: scale(0.94, 1.06) translateY(-2px);
-  }
-  100% {
-    transform: scale(1) translateY(0);
-  }
-}
-
-/**
- * 5. Floating Cloud Bop (Lơ Lửng Nhẹ Nhàng Bồng Bềnh)
- */
-@keyframes iconFloatBop {
-  0%, 100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-6px) rotate(3deg);
-  }
-}
-
-/* ---------------- HIGH-FPS GPU-FRIENDLY ICON INTERACTIONS ---------------- */
-.vocab-smart-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transform-origin: center bottom;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.vocab-smart-icon svg {
-  transform-origin: center bottom;
-}
-
-.vocab-emoji {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transform-origin: center bottom;
-  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Twemoji Mozilla', 'Segoe UI Symbol', sans-serif !important;
-  font-feature-settings: "liga" 1, "dlig" 1;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-}
-
 .vocab-smart-icon:hover,
 .group:hover .vocab-smart-icon {
   transform: scale(1.1) translateY(-2px);
@@ -1114,22 +706,12 @@ svg.lucide.animate-spin,
   transform-origin: center bottom;
 }
 
-.icon-float-bop {
-  animation: iconFloatBop 2.2s ease-in-out infinite !important;
-  transform-origin: center center;
-}
-
-.icon-hover-excited:hover {
-  animation: iconHoverExcited 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1 !important;
-}
-
 /* Accessibility: Respect user's motion preferences */
 @media (prefers-reduced-motion: reduce) {
   .vocab-smart-icon,
   .vocab-emoji,
   .icon-bounce-playful,
-  .icon-dance,
-  .icon-float-bop {
+  .icon-dance {
     animation: none !important;
     transform: none !important;
   }
@@ -1287,11 +869,6 @@ svg.lucide.animate-spin,
   --fluid-h2: clamp(1.125rem, 0.95rem + 0.95vw, 1.65rem);
 }
 
-.app-shell-center {
-  width: min(100%, var(--anchor-max-w));
-  margin-inline: auto;
-}
-
 /* Removed container-type: inline-size because CSS Containment traps position: fixed modals inside panels */
 .cq-container {
   min-width: 0;
@@ -1317,15 +894,6 @@ svg.lucide.animate-spin,
   min-width: 0;
 }
 
-.grid-auto-even {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: clamp(0.625rem, 1.4vw, 1rem);
-  align-items: stretch;
-  width: 100%;
-  min-width: 0;
-}
-
 .fluid-heading-1 {
   font-size: var(--fluid-h1);
   line-height: 1.15;
@@ -1336,26 +904,10 @@ svg.lucide.animate-spin,
   line-height: 1.25;
 }
 
-/* Progressive CSS Subgrid alignment for structured cards */
-@supports (grid-template-rows: subgrid) {
-  .subgrid-card {
-    display: grid;
-    grid-template-rows: auto 1fr auto;
-  }
-}
-
 /* Touch Device Ergonomic Minimum Targets */
 @media (pointer: coarse) {
   .touch-anchor-btn {
     min-height: 40px;
-  }
-}
-
-/* Viewport-Aware Adaptive Tweaks inside narrowed mobile screens */
-@media (max-width: 480px) {
-  .cq-center-mobile {
-    text-align: center;
-    justify-content: center;
   }
 }
 
@@ -1514,16 +1066,6 @@ svg.lucide.animate-spin,
   transform-style: preserve-3d;
 }
 
-/* Soft Multi-Depth Floating Badges */
-@keyframes depthFloatGentle {
-  0%, 100% { transform: translateY(0px) rotate(-1deg); }
-  50% { transform: translateY(-6px) rotate(1deg); }
-}
-
-.depth-bob-1 { animation: depthFloatGentle 4.6s ease-in-out infinite; }
-.depth-bob-2 { animation: depthFloatGentle 5.4s ease-in-out 0.9s infinite; }
-.depth-bob-3 { animation: depthFloatGentle 6.1s ease-in-out 1.7s infinite; }
-
 /* Cute 3D Claymorphic Pastel Pill */
 .clay-3d-pill {
   background: linear-gradient(155deg, rgba(46, 32, 92, 0.92), rgba(20, 24, 58, 0.96));
@@ -1536,19 +1078,14 @@ svg.lucide.animate-spin,
 
 /* ECO SLEEP & LOW-RESOURCE GPU MODE: Pause decorative loops & heavy blurs cleanly */
 [data-eco-mode="eco"] .animate-float,
-[data-eco-mode="eco"] .animate-float-reverse,
 [data-eco-mode="eco"] .animate-wiggle,
-[data-eco-mode="eco"] .animate-runner-across,
 [data-eco-mode="eco"] .animate-horizontalPan,
 [data-eco-mode="eco"] .animate-pulse,
 [data-eco-mode="eco"] .animate-bounce,
 [data-eco-mode="eco"] .icon-3d-float,
 [data-eco-mode="eco"] .holo-3d-ring,
 [data-eco-mode="eco"] .holo-3d-ring-alt,
-[data-eco-mode="eco"] .cube-3d,
-[data-eco-mode="eco"] .depth-bob-1,
-[data-eco-mode="eco"] .depth-bob-2,
-[data-eco-mode="eco"] .depth-bob-3 {
+[data-eco-mode="eco"] .cube-3d {
   animation-play-state: paused !important;
   animation: none !important;
 }

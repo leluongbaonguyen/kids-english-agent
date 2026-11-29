@@ -77,6 +77,9 @@ export default defineConfig({
       },
     },
   },
+  esbuild: {
+    drop: ['debugger'],
+  },
   build: {
     target: 'esnext',
     cssCodeSplit: true,
@@ -88,6 +91,8 @@ export default defineConfig({
           if (normId.includes('node_modules')) {
             if (normId.includes('/lucide-react/')) return 'vendor-icons';
             if (normId.includes('/peerjs/')) return 'vendor-p2p';
+            if (normId.includes('/@google/generative-ai/')) return 'vendor-ai';
+            if (normId.includes('/hanzi-writer/')) return 'vendor-hanzi';
             if (
               normId.includes('/react/') ||
               normId.includes('/react-dom/') ||
@@ -97,7 +102,11 @@ export default defineConfig({
             }
             return 'vendor';
           }
-          if (normId.includes('kidsVocabularyDatabase') || normId.includes('vocabFunnyExamples')) {
+          if (
+            normId.includes('kidsVocabularyDatabase') ||
+            normId.includes('vocabFunnyExamples') ||
+            normId.includes('worldEncyclopediaDatabase')
+          ) {
             return 'vocab-database';
           }
           if (normId.includes('chineseDict') || normId.includes('chineseDictionaryDatabase')) {

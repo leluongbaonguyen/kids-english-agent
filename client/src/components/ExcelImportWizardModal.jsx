@@ -1,8 +1,17 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  FileSpreadsheet, Upload, Download, CheckCircle, AlertTriangle, XCircle, RefreshCw, Database,
-  ArrowRight, ArrowLeft, Shield, FileText, ChevronRight, Filter, Eye, RotateCcw, Sparkles
+  FileSpreadsheet,
+  Upload,
+  Download,
+  CheckCircle,
+  AlertTriangle,
+  XCircle,
+  RefreshCw,
+  ArrowRight,
+  Shield,
+  RotateCcw,
+  Sparkles
 } from 'lucide-react';
 import PaginationControl from './PaginationControl.jsx';
 

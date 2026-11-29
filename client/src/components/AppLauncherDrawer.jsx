@@ -9,8 +9,7 @@ import {
   LogOut,
   UserCheck,
   Search,
-  Lock,
-  Users,
+  Lock
 } from 'lucide-react';
 
 const FEATURE_GROUPS = [

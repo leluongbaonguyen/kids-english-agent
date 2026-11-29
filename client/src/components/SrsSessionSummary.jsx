@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, Star, Sparkles, CheckCircle2, RotateCw, ArrowRight, ShieldCheck, Flame } from 'lucide-react';
+import { Trophy, Star, ArrowRight } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 export default function SrsSessionSummary({

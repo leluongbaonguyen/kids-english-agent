@@ -11,7 +11,6 @@ export const NativePushService = {
     if ('serviceWorker' in navigator) {
       try {
         const registration = await navigator.serviceWorker.register('/sw.js');
-        console.log('ServiceWorker registered with scope:', registration.scope);
         return registration;
       } catch (err) {
         console.warn('ServiceWorker registration failed:', err);

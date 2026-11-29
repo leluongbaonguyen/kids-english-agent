@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, RotateCw, CheckCircle2, ShieldCheck, Play, Flame, Award, Heart, Star, HelpCircle, Layers, Calendar, Clock, BarChart3 } from 'lucide-react';
+import { Sparkles, CheckCircle2, ShieldCheck, Play, Layers } from 'lucide-react';
 import { fetchSrsDueItems, fetchSrsStats, submitSrsEvidence, SRS_CONFIG } from '../services/srsService';
 import SrsReviewCard from './SrsReviewCard';
 import SrsSessionSummary from './SrsSessionSummary';

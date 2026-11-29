@@ -1,9 +1,26 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
-  Users, Wifi, WifiOff, Copy, Check, Link2, Send, Sparkles, BookOpen,
-  Gamepad2, Zap, Volume2, RotateCw, ArrowLeft, ArrowRight, Trophy,
-  MessageCircle, Palette, Trash2, Grid, HelpCircle, Award, Play, LogOut,
-  Smile, ShieldCheck, Crown
+  Users,
+  Wifi,
+  WifiOff,
+  Copy,
+  Check,
+  Link2,
+  Send,
+  Sparkles,
+  Zap,
+  Volume2,
+  RotateCw,
+  ArrowLeft,
+  ArrowRight,
+  MessageCircle,
+  Palette,
+  Trash2,
+  Grid,
+  Play,
+  LogOut,
+  Smile,
+  Crown
 } from 'lucide-react';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { realtimeGameService } from '../services/realtimeGameService.js';

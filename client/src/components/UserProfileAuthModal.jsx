@@ -1,9 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  X, User, Lock, Mail, Phone, Calendar, Heart, ShieldCheck, Key, LogOut,
-  Edit, Plus, Trash2, CheckCircle2, Sparkles, Star, Trophy, Flame, Eye, EyeOff,
-  UserCheck, Award, Settings, Check, AlertTriangle, Shield, RefreshCw, Layers, Crown
+  X,
+  User,
+  ShieldCheck,
+  Key,
+  LogOut,
+  Edit,
+  Plus,
+  Trash2,
+  Sparkles,
+  Star,
+  Trophy,
+  Eye,
+  EyeOff,
+  UserCheck,
+  Crown
 } from 'lucide-react';
 
 export default function UserProfileAuthModal({

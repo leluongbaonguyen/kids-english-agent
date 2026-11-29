@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import {
-  X, Copy, Check, Users, Wifi, Globe, Share2, Sparkles,
-  ArrowRight, ShieldCheck, Play, RotateCw, AlertCircle
+  X,
+  Copy,
+  Check,
+  Globe,
+  Share2,
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
+  Play,
+  RotateCw
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 

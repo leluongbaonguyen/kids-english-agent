@@ -29,17 +29,38 @@ import React, {
   useState, useEffect, useCallback, useMemo, useRef, memo
 } from 'react';
 import {
-  Trophy, RotateCw, Play, Star, Zap, Clock, Target, Volume2, VolumeX,
-  Shuffle, ChevronDown, ChevronUp, CheckCircle2, BookOpen, Flame,
-  X, ArrowRight, Settings, Heart, Layers, Sparkles, Sliders,
-  Eye, Bot, Calendar, Award, Keyboard, Headphones, BookmarkPlus, AlertTriangle
+  Trophy,
+  RotateCw,
+  Play,
+  Star,
+  Zap,
+  Clock,
+  Target,
+  Volume2,
+  VolumeX,
+  Shuffle,
+  ChevronDown,
+  ChevronUp,
+  CheckCircle2,
+  BookOpen,
+  X,
+  ArrowRight,
+  Settings,
+  Heart,
+  Layers,
+  Sparkles,
+  Sliders,
+  Bot,
+  Calendar,
+  Keyboard,
+  Headphones,
+  AlertTriangle
 } from 'lucide-react';
 import {
   CHINESE_DICTIONARY_DATABASE,
   CHINESE_TOPICS,
   CHINESE_DICT_STATS,
   HSK_LEVELS,
-  TONE_MARKS_GUIDE,
   pinyinToToneNumbers,
   getCharacterReadingBreakdown,
   getWordFamilyForEntry

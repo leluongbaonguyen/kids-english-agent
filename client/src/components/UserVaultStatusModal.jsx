@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ShieldCheck, X, Download, Upload, RefreshCw, History, Database,
-  CheckCircle2, Sparkles, Compass, Trash2
+  ShieldCheck,
+  X,
+  Download,
+  Upload,
+  RefreshCw,
+  History,
+  Database,
+  CheckCircle2,
+  Trash2
 } from 'lucide-react';
 import {
   getVaultDiagnostics,

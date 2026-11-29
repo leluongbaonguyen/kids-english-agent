@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Clock, Trophy, Sparkles, Zap, Award, Bot, User, CheckCircle2 } from 'lucide-react';
+import { Flame, Trophy } from 'lucide-react';
 
 export default function MemoryPvpArenaBar({
   pvpMode, // 'pass_and_play' | 'online_pvp' | 'vs_ai'

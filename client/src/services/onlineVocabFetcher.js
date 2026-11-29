@@ -5,7 +5,6 @@
  */
 
 import { DBSyncEngine } from './dbSyncEngine';
-import { VOCAB_CATEGORIES } from '../constants/kidsVocabularyDatabase';
 
 // Map icon emoji tương ứng theo chủ đề
 const EMOJI_MAP = {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Lock, Unlock, Clock, Maximize, Minimize, ShieldCheck } from 'lucide-react';
+import { Lock, Unlock, Maximize } from 'lucide-react';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
 export default function ChildLockFloatingBadge() {

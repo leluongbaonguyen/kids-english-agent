@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { ShieldAlert, ShieldCheck, Lock, Unlock, X, Delete, KeyRound, HelpCircle, RefreshCw, Check, Monitor, Download, Smartphone, Laptop, Shield } from 'lucide-react';
+import { Lock, X, Delete, HelpCircle, RefreshCw, Check, Monitor, Download, Smartphone, Laptop, Shield } from 'lucide-react';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
 export default function ParentalUnlockModal() {

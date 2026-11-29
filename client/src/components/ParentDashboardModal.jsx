@@ -1,10 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { 
-  X, Award, ShieldCheck, BarChart3, Clock, Calendar, Star, Trophy, 
-  Download, Printer, CheckCircle2, Target, History, Sparkles, TrendingUp, 
-  AlertCircle, Settings, Bell, FileSpreadsheet, FileJson, Database, Image as ImageIcon,
-  Edit, Plus, Trash2, Save, RefreshCw, Flame, Medal, Check, Crown, QrCode
+import {
+  X,
+  ShieldCheck,
+  BarChart3,
+  Clock,
+  Calendar,
+  Star,
+  Trophy,
+  Download,
+  Printer,
+  CheckCircle2,
+  Target,
+  History,
+  Sparkles,
+  TrendingUp,
+  AlertCircle,
+  FileSpreadsheet,
+  FileJson,
+  Database,
+  Image as ImageIcon,
+  Edit,
+  Plus,
+  Trash2,
+  Save,
+  Flame,
+  Crown
 } from 'lucide-react';
 import { DBSyncEngine } from '../services/dbSyncEngine';
 import { NativePushService } from '../services/nativePushService';

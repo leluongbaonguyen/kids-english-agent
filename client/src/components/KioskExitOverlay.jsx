@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldAlert, Maximize2, Lock, Unlock, Sparkles, CheckCircle } from 'lucide-react';
+import { ShieldAlert, Maximize2, Lock } from 'lucide-react';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 

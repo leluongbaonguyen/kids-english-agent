@@ -1,7 +1,10 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import {
-  BookOpen, Search, Volume2, Sparkles, CheckCircle2, AlertTriangle,
-  Award, Layers, HelpCircle, RotateCw, ChevronRight, ArrowRight, Crown
+  Search,
+  Volume2,
+  CheckCircle2,
+  ArrowRight,
+  Crown
 } from 'lucide-react';
 import {
   ENGLISH_THEORY_DOMAINS,
@@ -13,7 +16,7 @@ import {
 import { speakWord } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
-import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';
+import { loadUiSlice, saveUiSlice } from '../services/userStateVault.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
 
 const STORAGE_KEY_MASTERED_TOPICS = 'kids_en_theory_mastered_v1';

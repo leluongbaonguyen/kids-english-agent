@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Sparkles, Trophy, Star, CheckCircle2, Lock, Heart, Wand2 } from 'lucide-react';
+import { X } from 'lucide-react';
 
 export default function AvatarPetCustomizationModal({
   isOpen,

@@ -1,7 +1,12 @@
 import React, { useState, useMemo, useCallback, Suspense } from 'react';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import {
-  Search, Volume2, CheckCircle2, Sparkles, ArrowRight, Crown, Layers
+  Search,
+  Volume2,
+  CheckCircle2,
+  Sparkles,
+  ArrowRight,
+  Crown
 } from 'lucide-react';
 import {
   CHINESE_THEORY_DOMAINS,

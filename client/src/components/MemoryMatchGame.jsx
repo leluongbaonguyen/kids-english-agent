@@ -1,17 +1,32 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
-  Sparkles, Trophy, Flame, RotateCw, Play, Pause, HelpCircle, Star,
-  Award, Clock, Target, Zap, BookOpen, Search, Filter, CheckCircle2,
-  Volume2, VolumeX, Shuffle, ChevronDown, ChevronUp, Layers, Eye,
-  Smile, Share2, Crown, Settings, Mic, ArrowRight, X, Compass, Check,
-  Users, Globe, Bot, ShieldAlert, MessageCircle, Wifi, Lock, Unlock
+  Sparkles,
+  Trophy,
+  RotateCw,
+  Play,
+  HelpCircle,
+  Star,
+  Clock,
+  Target,
+  BookOpen,
+  Search,
+  Filter,
+  CheckCircle2,
+  Volume2,
+  VolumeX,
+  ChevronDown,
+  ChevronUp,
+  Layers,
+  Mic,
+  ArrowRight,
+  X,
+  Check,
+  Globe,
+  Bot,
+  Lock,
+  Unlock
 } from 'lucide-react';
-import {
-  COURSE_LEVELS,
-  VOCAB_CATEGORIES,
-  VOCABULARY_DATABASE,
-  getSuperDetailedVocabInfo
-} from '../constants/kidsVocabularyDatabase.js';
+import { COURSE_LEVELS, VOCAB_CATEGORIES, VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
 import {
   MEMORY_CAMPAIGN_STAGES,
   getCampaignStageByNumber,
@@ -19,7 +34,6 @@ import {
   saveMemoryCampaignState,
   pickProgressiveVocabSubset
 } from '../constants/memoryCampaignStages.js';
-import FunnyExampleCard from './FunnyExampleCard.jsx';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
 import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';

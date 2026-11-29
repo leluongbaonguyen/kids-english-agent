@@ -1,10 +1,25 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Volume2, Sparkles, Star, Search, Filter, Download, Play, Pause,
-  ChevronLeft, ChevronRight, X, Eye, BookOpen, Layers, CheckCircle2,
-  Table, Grid, LayoutGrid, Clock, ArrowUpDown, RefreshCw, Zap, Award, HelpCircle,
-  Lock, Unlock, ShieldCheck, RotateCw
+  Volume2,
+  Sparkles,
+  Star,
+  Search,
+  Download,
+  Play,
+  Pause,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Eye,
+  BookOpen,
+  Table,
+  Grid,
+  LayoutGrid,
+  HelpCircle,
+  Lock,
+  ShieldCheck,
+  RotateCw
 } from 'lucide-react';
 import {
   COURSE_LEVELS,
@@ -23,7 +38,7 @@ import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 import FunnyExampleCard from './FunnyExampleCard.jsx';
 import { VocabGridSkeleton } from './LoadingSkeleton.jsx';
 import { speakWord, speakBilingualWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
-import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
+import { scrollToVocabCards } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
 // Color themes for CEFR Levels L1 - L6

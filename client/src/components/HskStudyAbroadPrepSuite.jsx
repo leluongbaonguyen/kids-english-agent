@@ -1,8 +1,15 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
-  Award, BookOpen, CheckCircle2, Compass, FileText, GraduationCap,
-  Mic, MicOff, Plane, Play, Repeat, RotateCcw, Search, ShieldCheck,
-  Sparkles, Target, Volume2, XCircle
+  CheckCircle2,
+  Mic,
+  MicOff,
+  Plane,
+  Repeat,
+  Search,
+  Sparkles,
+  Target,
+  Volume2,
+  XCircle
 } from 'lucide-react';
 import {
   HSK30_OFFICIAL_BANDS,

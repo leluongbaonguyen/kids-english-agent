@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, Edit3, Trash2, CheckCircle2, ShieldCheck, Lock, Unlock, Database, Layers, BookOpen, Volume2, Sparkles, AlertTriangle, ArrowUpRight, History, Save, RotateCcw, Download, UploadCloud, RefreshCw, Search, Wrench } from 'lucide-react';
+import { X, Plus, Unlock, Database, BookOpen, Sparkles, History, Save, Download, RefreshCw, Search, Wrench } from 'lucide-react';
 import { COURSE_LEVELS, VOCAB_CATEGORIES } from '../constants/kidsVocabularyDatabase';
 import { DBSyncEngine } from '../services/dbSyncEngine';
 import { saveCustomVocabItem, saveCustomCourse } from '../services/localPersistentStore';
