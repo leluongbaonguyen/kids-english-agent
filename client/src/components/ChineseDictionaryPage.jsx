@@ -897,16 +897,33 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           </div>
         </div>
 
-        {/* Search Scope Selector + Quick Syntax / Example Pills */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] font-black uppercase text-slate-400 mr-1">Phạm vi khớp:</span>
-            {SEARCH_SCOPES.map((sc) => (
+        {/* Search Scope Selector + Sort (Evenly Divided Grid, Zero Overflow) */}
+        <div className="space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span className="text-[10px] font-black uppercase text-slate-400">Phạm vi khớp:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="w-full sm:w-auto px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer"
+              title="Sắp xếp thứ tự kết quả"
+            >
+              <option value="relevance">🎯 Sắp xếp: Độ khớp cao nhất</option>
+              <option value="hsk_asc">📈 Cấp HSK: Thấp → Cao</option>
+              <option value="hsk_desc">📉 Cấp HSK: Cao → Thấp</option>
+              <option value="strokes_asc">✍️ Số nét: Ít → Nhiều nét</option>
+              <option value="strokes_desc">✍️ Số nét: Nhiều → Ít nét</option>
+              <option value="len_asc">📏 Độ dài: Từ đơn 1 chữ → Ghép</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 w-full">
+            {SEARCH_SCOPES.map((sc, idx) => (
               <button
                 key={sc.id}
                 type="button"
                 onClick={() => setSearchScope(sc.id)}
-                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer text-center truncate ${
+                  idx === 0 ? 'col-span-2 sm:col-span-1' : ''
+                } ${
                   searchScope === sc.id
                     ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60'
                     : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
@@ -916,52 +933,47 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
               </button>
             ))}
           </div>
-
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer"
-            title="Sắp xếp thứ tự kết quả"
-          >
-            <option value="relevance">🎯 Sắp xếp: Độ khớp cao nhất</option>
-            <option value="hsk_asc">📈 Cấp HSK: Thấp → Cao</option>
-            <option value="hsk_desc">📉 Cấp HSK: Cao → Thấp</option>
-            <option value="strokes_asc">✍️ Số nét: Ít → Nhiều nét</option>
-            <option value="strokes_desc">✍️ Số nét: Nhiều → Ít nét</option>
-            <option value="len_asc">📏 Độ dài: Từ đơn 1 chữ → Ghép</option>
-          </select>
         </div>
 
-        {/* Quick Search Demos & Recent Search History */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="text-[10px] font-black uppercase text-amber-300">Thử tra thông minh:</span>
-          {QUICK_SEARCH_DEMOS.map((d) => (
-            <button
-              key={d.value}
-              type="button"
-              onClick={() => {
-                setSearchQuery(d.value);
-                commitRecentSearch(d.value);
-              }}
-              className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-400/50 text-slate-300 hover:text-amber-200 transition cursor-pointer"
-            >
-              {d.label}
-            </button>
-          ))}
-          {recentSearches.length > 0 && (
-            <>
-              <span className="text-[10px] font-black uppercase text-slate-500 ml-2">Gần đây:</span>
-              {recentSearches.map((rq) => (
+        {/* Quick Search Demos & Recent Search History (Evenly Divided Grid) */}
+        <div className="space-y-2 text-[11px]">
+          <div className="space-y-1.5">
+            <span className="text-[10px] font-black uppercase text-amber-300 block">Thử tra thông minh:</span>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 w-full">
+              {QUICK_SEARCH_DEMOS.map((d) => (
                 <button
-                  key={rq}
+                  key={d.value}
                   type="button"
-                  onClick={() => setSearchQuery(rq)}
-                  className="px-2 py-0.5 rounded-lg bg-cyan-950/50 border border-cyan-500/30 text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+                  onClick={() => {
+                    setSearchQuery(d.value);
+                    commitRecentSearch(d.value);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-400/50 text-slate-300 hover:text-amber-200 transition cursor-pointer text-center truncate"
+                  title={d.label}
                 >
-                  🕒 {rq}
+                  {d.label}
                 </button>
               ))}
-            </>
+            </div>
+          </div>
+
+          {recentSearches.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-black uppercase text-slate-400 block">Gần đây:</span>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 w-full">
+                {recentSearches.map((rq) => (
+                  <button
+                    key={rq}
+                    type="button"
+                    onClick={() => setSearchQuery(rq)}
+                    className="w-full px-2 py-1 rounded-xl bg-cyan-950/50 border border-cyan-500/30 text-cyan-200 hover:bg-cyan-500/25 cursor-pointer text-center truncate"
+                    title={rq}
+                  >
+                    🕒 {rq}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
         </div>
 
@@ -1122,12 +1134,12 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           </div>
         )}
 
-        {/* HSK 1 → HSK 6 Progression Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        {/* HSK 1 → HSK 6 Progression Tabs (Evenly Divided Grid — Never Clips Off-Screen) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 w-full">
           <button
             type="button"
             onClick={() => setSelectedHsk('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black shrink-0 border transition cursor-pointer ${
+            className={`col-span-2 sm:col-span-2 lg:col-span-1 w-full px-2.5 py-2 rounded-xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-1 ${
               selectedHsk === 'all'
                 ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white border-amber-300 shadow'
                 : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
@@ -1142,7 +1154,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                 key={lvl.level}
                 type="button"
                 onClick={() => setSelectedHsk(String(lvl.level))}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black shrink-0 border transition cursor-pointer flex items-center gap-1 ${
+                className={`w-full px-2 py-2 rounded-xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-1 ${
                   active
                     ? `bg-gradient-to-r ${lvl.color} text-white border-white/50 shadow`
                     : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'

@@ -853,11 +853,11 @@ export default function ChineseWritingStudio({
               />
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-9 gap-1.5 w-full">
               <button
                 type="button"
                 onClick={() => setStrokeFilter('all')}
-                className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`col-span-2 sm:col-span-2 md:col-span-1 w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
                   strokeFilter === 'all'
                     ? 'bg-amber-500 text-slate-950 border-amber-300'
                     : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'
@@ -870,7 +870,7 @@ export default function ChineseWritingStudio({
                   key={st}
                   type="button"
                   onClick={() => setStrokeFilter(String(st))}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
                     String(strokeFilter) === String(st)
                       ? 'bg-rose-500 text-white border-rose-300'
                       : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'

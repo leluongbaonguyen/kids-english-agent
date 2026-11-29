@@ -657,8 +657,8 @@ export default function TheoryFlipBookReader({
           </div>
         </div>
 
-        {/* 10 Chapter Quick Bookmark Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {/* 10 Chapter Quick Bookmark Tabs (Evenly Divided Grid) */}
+        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 w-full">
           {domains.map((d) => {
             const startPg = domainStartPageMap[d.id] || 1;
             const isCurrentDomain = activeSpread?.domain.id === d.id;
@@ -667,7 +667,7 @@ export default function TheoryFlipBookReader({
                 key={d.id}
                 type="button"
                 onClick={() => goToPage(startPg)}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border whitespace-nowrap shrink-0 cursor-pointer transition flex items-center gap-1 ${
+                className={`w-full px-1.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition flex items-center justify-center gap-1 ${
                   isCurrentDomain
                     ? 'bg-cyan-500/25 border-cyan-400 text-white shadow'
                     : 'bg-slate-950/90 border-white/10 text-slate-300 hover:border-white/30'
