@@ -24,6 +24,7 @@ import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
 import KioskExitOverlay from './components/KioskExitOverlay.jsx';
 import SessionGuardModal from './components/SessionGuardModal.jsx';
 import GlobalAiCopilotWidget from './components/GlobalAiCopilotWidget.jsx';
+import { DailyAlarmOverlay } from './components/DailyAlarmOverlay.jsx';
 import { AppShellSkeleton } from './components/LoadingSkeleton.jsx';
 import {
   hydrateVaultOnBoot,
@@ -53,6 +54,7 @@ const KidsEnglishDashboard = lazyWithRetry(() =>
 const LandingIntroHero = lazyWithRetry(() => import('./components/LandingIntroHero.jsx'));
 const AdminSuperCrudStudioModal = lazyWithRetry(() => import('./components/AdminSuperCrudStudioModal.jsx'));
 const AdminDashboardView = lazyWithRetry(() => import('./components/AdminDashboardView.jsx'));
+const DailyPlannerPage = lazyWithRetry(() => import('./components/DailyPlannerPage.jsx'));
 
 const STORAGE_KEY_SESSION_GUARD = 'kids_session_lock_guard';
 const STORAGE_KEY_LAST_TAB = 'kids_last_active_tab';
@@ -781,6 +783,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 🏠 Quay Về Trung Tâm Học Tập
               </button>
             </div>
+          ) : effectiveActiveTab === 'daily_planner' ? (
+            <div key="daily_planner" className="w-full route-3d-enter">
+              <Suspense fallback={<AppShellSkeleton />}>
+                <DailyPlannerPage
+                  addToast={addToast}
+                  onNavigateTab={handleSafeSetActiveTab}
+                />
+              </Suspense>
+            </div>
           ) : (
             <div key={effectiveActiveTab} className="w-full route-3d-enter">
               <KidsEnglishDashboard
@@ -847,6 +858,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               addToast={addToast}
             />
           )}
+
+          <DailyAlarmOverlay
+            onNavigateTab={handleSafeSetActiveTab}
+            addToast={addToast}
+          />
         </>
       )}
     </div>

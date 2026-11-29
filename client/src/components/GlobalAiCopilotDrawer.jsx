@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi.js';
 import {
+  upsertDailyPlanItem,
+  batchImportDailyPlan,
+  deleteDailyPlanItem
+} from '../services/dailyPlannerService.js';
+import {
   AI_MODES,
   GEMINI_KEY_STORAGE,
   getContextPresetPrompts,
@@ -171,7 +176,7 @@ export default function GlobalAiCopilotDrawer({
           await adminApi.saveFeatureFlag(action.payload || {});
           resultMsg = `🚩 Đã lưu Feature Flag "${action.payload?.name || ''}"!`;
           break;
-        case 'BACKUP_SYSTEM':
+        case 'BACKUP_SYSTEM': {
           const backupData = await adminApi.exportBackup();
           const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
@@ -181,6 +186,45 @@ export default function GlobalAiCopilotDrawer({
           a.click();
           URL.revokeObjectURL(url);
           resultMsg = '📦 Đã xuất và tải về bản sao lưu SQLite thành công!';
+          break;
+        }
+        case 'ADMIN_HEALTH_AUTOFIX': {
+          const fix = await adminApi.runOmniAutofix();
+          resultMsg = `⚡ Omni Auto-Fix hoàn tất! Dọn ${fix.clearedResolvedErrors || 0} lỗi resolved • ${fix.plannerCount || 0} lịch trình • Rev #${fix.revision || 1}`;
+          break;
+        }
+        case 'PLANNER_UPSERT_ITEM':
+          await upsertDailyPlanItem(action.payload || {});
+          resultMsg = `📅 Đã lưu "${action.payload?.title || 'Mục lịch mới'}" vào Kế Hoạch Hằng Ngày!`;
+          onNavigateTab?.('daily_planner');
+          break;
+        case 'PLANNER_BATCH_GENERATE': {
+          const batchItems = Array.isArray(action.payload?.items) ? action.payload.items : [];
+          await batchImportDailyPlan(batchItems, action.payload?.mode || 'merge');
+          resultMsg = `📅 Siêu AI đã nạp thành công ${batchItems.length} mốc vào Kế Hoạch Hằng Ngày!`;
+          onNavigateTab?.('daily_planner');
+          break;
+        }
+        case 'PLANNER_DELETE_ITEM':
+          if (action.payload?.id) {
+            await deleteDailyPlanItem(action.payload.id);
+            resultMsg = '🗑️ Đã xóa mục khỏi Kế Hoạch Hằng Ngày!';
+          }
+          break;
+        case 'TEST_CUTE_BELL':
+          window.dispatchEvent(
+            new CustomEvent('kids-trigger-cute-alarm', {
+              detail: { toneId: action.payload?.toneId || 'kitty_bell', isTest: true }
+            })
+          );
+          resultMsg = '🔔 Đã kích hoạt Chuông Báo Siêu Cute!';
+          break;
+        case 'NAVIGATE_TO_TAB':
+          if (action.payload?.tab) {
+            onNavigateTab?.(action.payload.tab);
+            onClose?.();
+            resultMsg = `🚀 Đang mở phân hệ "${action.payload.tab}"!`;
+          }
           break;
         default:
           await adminApi.updateConfig(action.payload || {});
@@ -323,10 +367,10 @@ export default function GlobalAiCopilotDrawer({
           </div>
           <div className="min-w-0">
             <div className="text-sm font-black text-white truncate flex items-center gap-1.5">
-              <span>Siêu Trí Tuệ Quản Trị AI V11.0</span>
+              <span>Siêu Trí Tuệ Omni-Governor AI V12</span>
               {mode === 'admin_ops' && (
                 <span className="px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-400 to-rose-400 text-slate-950 text-[9px] font-black uppercase shadow">
-                  ⚡ Autopilot
+                  ⚡ Omni
                 </span>
               )}
             </div>

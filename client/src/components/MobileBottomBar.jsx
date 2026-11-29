@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, BookOpen, Video, Languages, LayoutGrid, Lock } from 'lucide-react';
+import { Home, BookOpen, Calendar, Languages, LayoutGrid, Lock } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
@@ -29,11 +29,11 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
       glowColor: 'text-rose-300',
     },
     {
-      id: 'video_academy',
-      label: 'Video HD',
-      mainIcon: Video,
-      gradient: 'from-cyan-400 to-emerald-500',
-      glowColor: 'text-cyan-300',
+      id: 'daily_planner',
+      label: 'Kế Hoạch',
+      mainIcon: Calendar,
+      gradient: 'from-amber-400 to-pink-500',
+      glowColor: 'text-amber-300',
     },
     {
       id: '__launcher__',

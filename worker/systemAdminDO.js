@@ -45,7 +45,8 @@ const DEFAULT_MODULES = [
   { module_key: 'chinese_theory', label: 'Lý Thuyết Trung HSK 1–9', group_name: 'theory', enabled: 1, badge: 'Ngữ Pháp', min_role: 'student', sort_order: 12 },
   { module_key: 'memory_game', label: 'Đấu Trường Trí Nhớ 3D', group_name: 'play', enabled: 1, badge: '10 Màn', min_role: 'student', sort_order: 13 },
   { module_key: 'co_study', label: 'Học & Chơi 2 Máy P2P', group_name: 'play', enabled: 1, badge: 'Realtime', min_role: 'student', sort_order: 14 },
-  { module_key: 'ai_copilot', label: 'Siêu Gia Sư AI Song Ngữ', group_name: 'ai', enabled: 1, badge: 'Workers AI', min_role: 'student', sort_order: 15 }
+  { module_key: 'ai_copilot', label: 'Siêu Gia Sư AI Song Ngữ', group_name: 'ai', enabled: 1, badge: 'Omni V12', min_role: 'student', sort_order: 15 },
+  { module_key: 'daily_planner', label: 'Kế Hoạch Hằng Ngày & Báo Thức', group_name: 'core', enabled: 1, badge: 'iPhone Bell', min_role: 'student', sort_order: 16 }
 ];
 
 const DEFAULT_LESSONS = [
@@ -365,6 +366,34 @@ export class SystemAdminDO extends DurableObject {
         proposal TEXT DEFAULT '',
         last_seen_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS daily_planner_items (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL DEFAULT 'global',
+        start_time TEXT NOT NULL,
+        end_time TEXT DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'work',
+        title TEXT NOT NULL,
+        detail TEXT DEFAULT '',
+        priority TEXT DEFAULT 'medium',
+        days_json TEXT DEFAULT '["daily"]',
+        bell_tone TEXT DEFAULT 'music_box',
+        remind_before INTEGER DEFAULT 5,
+        calories INTEGER DEFAULT 0,
+        water_ml INTEGER DEFAULT 0,
+        enabled INTEGER DEFAULT 1,
+        completed_dates_json TEXT DEFAULT '[]',
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL DEFAULT 'global',
+        endpoint TEXT NOT NULL,
+        keys_json TEXT DEFAULT '{}',
+        device_label TEXT DEFAULT 'iPhone / Web PWA',
+        created_at TEXT NOT NULL
+      );
     `);
   }
 
@@ -410,16 +439,13 @@ export class SystemAdminDO extends DurableObject {
       );
     }
 
-    // 4. Module controls
-    const modCount = sql.exec('SELECT COUNT(*) AS cnt FROM module_controls').one().cnt;
-    if (modCount === 0) {
-      for (const m of DEFAULT_MODULES) {
-        sql.exec(
-          `INSERT INTO module_controls (module_key, label, group_name, enabled, badge, min_role, sort_order, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          m.module_key, m.label, m.group_name, m.enabled, m.badge, m.min_role, m.sort_order, now
-        );
-      }
+    // 4. Module controls (ensure any new default module like daily_planner is seeded cleanly)
+    for (const m of DEFAULT_MODULES) {
+      sql.exec(
+        `INSERT OR IGNORE INTO module_controls (module_key, label, group_name, enabled, badge, min_role, sort_order, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        m.module_key, m.label, m.group_name, m.enabled, m.badge, m.min_role, m.sort_order, now
+      );
     }
 
     // 5. Default Users
@@ -1729,5 +1755,197 @@ export class SystemAdminDO extends DurableObject {
     const rev = this._bumpRevision(actor);
     this._recordAudit('SYSTEM.RESTORE', 'BACKUP', 'full_restore', `Phục hồi dữ liệu production từ bản sao lưu JSON (Rev #${rev})`, actor);
     return { ok: true, revision: rev };
+  }
+
+  // ==================== DAILY PLANNER & iPHONE PUSH ENGINE (V12.0) ====================
+
+  _formatPlannerRow(row) {
+    let days = ['daily'];
+    let completedDates = [];
+    try {
+      days = JSON.parse(row.days_json || '["daily"]');
+    } catch {}
+    try {
+      completedDates = JSON.parse(row.completed_dates_json || '[]');
+    } catch {}
+    return {
+      id: row.id,
+      ownerId: row.owner_id || 'global',
+      startTime: row.start_time || '07:00',
+      endTime: row.end_time || '',
+      category: row.category || 'work',
+      title: row.title || '',
+      detail: row.detail || '',
+      priority: row.priority || 'medium',
+      days: Array.isArray(days) ? days : ['daily'],
+      bellTone: row.bell_tone || 'music_box',
+      remindBefore: Number(row.remind_before) || 0,
+      calories: Number(row.calories) || 0,
+      waterMl: Number(row.water_ml) || 0,
+      enabled: Boolean(row.enabled),
+      completedDates: Array.isArray(completedDates) ? completedDates : [],
+      updatedAt: row.updated_at
+    };
+  }
+
+  getDailyPlan(ownerId = 'global') {
+    const sql = this.ctx.storage.sql;
+    const key = String(ownerId || 'global');
+    const rows = sql
+      .exec('SELECT * FROM daily_planner_items WHERE owner_id = ? ORDER BY start_time ASC, id ASC', key)
+      .toArray();
+    return {
+      ok: true,
+      ownerId: key,
+      items: rows.map((r) => this._formatPlannerRow(r))
+    };
+  }
+
+  saveDailyPlanItem(ownerId = 'global', item = {}) {
+    const sql = this.ctx.storage.sql;
+    const key = String(ownerId || 'global');
+    const now = new Date().toISOString();
+    const id = String(item.id || `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+    const startTime = String(item.startTime || item.start_time || '07:00').slice(0, 5);
+    const endTime = String(item.endTime || item.end_time || '').slice(0, 5);
+    const category = ['work', 'study', 'meal', 'health', 'personal'].includes(item.category)
+      ? item.category
+      : 'work';
+    const title = String(item.title || 'Mục kế hoạch mới').trim().slice(0, 160);
+    const detail = String(item.detail || '').trim().slice(0, 600);
+    const priority = ['high', 'medium', 'low'].includes(item.priority) ? item.priority : 'medium';
+    const daysJson = JSON.stringify(Array.isArray(item.days) && item.days.length ? item.days : ['daily']);
+    const bellTone = String(item.bellTone || item.bell_tone || 'music_box');
+    const remindBefore = Math.max(0, Math.min(60, Number(item.remindBefore ?? item.remind_before ?? 5) || 0));
+    const calories = Math.max(0, Number(item.calories) || 0);
+    const waterMl = Math.max(0, Number(item.waterMl ?? item.water_ml) || 0);
+    const enabled = item.enabled === false ? 0 : 1;
+
+    // Preserve completedDates if updating existing item
+    const existing = sql.exec('SELECT completed_dates_json FROM daily_planner_items WHERE id = ?', id).toArray()[0];
+    const completedDatesJson = Array.isArray(item.completedDates)
+      ? JSON.stringify(item.completedDates.slice(-60))
+      : existing?.completed_dates_json || '[]';
+
+    sql.exec(
+      `INSERT OR REPLACE INTO daily_planner_items
+        (id, owner_id, start_time, end_time, category, title, detail, priority, days_json, bell_tone, remind_before, calories, water_ml, enabled, completed_dates_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, key, startTime, endTime, category, title, detail, priority, daysJson, bellTone, remindBefore, calories, waterMl, enabled, completedDatesJson, now
+    );
+
+    const saved = sql.exec('SELECT * FROM daily_planner_items WHERE id = ?', id).one();
+    return { ok: true, item: this._formatPlannerRow(saved) };
+  }
+
+  batchSaveDailyPlan(ownerId = 'global', items = [], mode = 'merge') {
+    const sql = this.ctx.storage.sql;
+    const key = String(ownerId || 'global');
+    if (mode === 'replace') {
+      sql.exec('DELETE FROM daily_planner_items WHERE owner_id = ?', key);
+    }
+    const savedItems = [];
+    for (const raw of (Array.isArray(items) ? items : []).slice(0, 120)) {
+      if (!raw || !String(raw.title || '').trim()) continue;
+      const res = this.saveDailyPlanItem(key, raw);
+      if (res?.item) savedItems.push(res.item);
+    }
+    return {
+      ok: true,
+      mode,
+      importedCount: savedItems.length,
+      ...this.getDailyPlan(key)
+    };
+  }
+
+  toggleDailyPlanComplete(ownerId = 'global', itemId, dateStr) {
+    const sql = this.ctx.storage.sql;
+    const key = String(ownerId || 'global');
+    const row = sql
+      .exec('SELECT * FROM daily_planner_items WHERE id = ? AND owner_id = ?', String(itemId), key)
+      .toArray()[0];
+    if (!row) return { ok: false, error: 'Không tìm thấy mục kế hoạch' };
+
+    const targetDate = String(dateStr || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    let dates = [];
+    try {
+      dates = JSON.parse(row.completed_dates_json || '[]');
+    } catch {}
+    const set = new Set(Array.isArray(dates) ? dates : []);
+    let completed = false;
+    if (set.has(targetDate)) {
+      set.delete(targetDate);
+      completed = false;
+    } else {
+      set.add(targetDate);
+      completed = true;
+    }
+    const nextJson = JSON.stringify(Array.from(set).slice(-60));
+    sql.exec(
+      'UPDATE daily_planner_items SET completed_dates_json = ?, updated_at = ? WHERE id = ?',
+      nextJson,
+      new Date().toISOString(),
+      row.id
+    );
+    const updated = sql.exec('SELECT * FROM daily_planner_items WHERE id = ?', row.id).one();
+    return { ok: true, completed, item: this._formatPlannerRow(updated) };
+  }
+
+  deleteDailyPlanItem(ownerId = 'global', itemId) {
+    const sql = this.ctx.storage.sql;
+    const key = String(ownerId || 'global');
+    sql.exec('DELETE FROM daily_planner_items WHERE id = ? AND owner_id = ?', String(itemId), key);
+    return { ok: true, deletedId: itemId };
+  }
+
+  savePushSubscription(ownerId = 'global', sub = {}) {
+    const sql = this.ctx.storage.sql;
+    const endpoint = String(sub?.endpoint || '').trim();
+    if (!endpoint) return { ok: false, error: 'Missing push endpoint' };
+    const id = `push_${endpoint.slice(-24).replace(/[^a-zA-Z0-9]/g, '')}_${Date.now()}`;
+    const existing = sql.exec('SELECT id FROM push_subscriptions WHERE endpoint = ?', endpoint).toArray()[0];
+    const now = new Date().toISOString();
+    sql.exec(
+      `INSERT OR REPLACE INTO push_subscriptions (id, owner_id, endpoint, keys_json, device_label, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      existing?.id || id,
+      String(ownerId || 'global'),
+      endpoint,
+      JSON.stringify(sub?.keys || {}),
+      String(sub?.deviceLabel || 'iPhone / Web PWA').slice(0, 80),
+      now
+    );
+    const total = sql.exec('SELECT COUNT(*) AS cnt FROM push_subscriptions').one().cnt;
+    return { ok: true, subscriptionsCount: total };
+  }
+
+  getPushSubscriptionsCount() {
+    const sql = this.ctx.storage.sql;
+    return sql.exec('SELECT COUNT(*) AS cnt FROM push_subscriptions').one().cnt;
+  }
+
+  runOmniHealthAutofix(actor = 'Omni-AI') {
+    const sql = this.ctx.storage.sql;
+    const resolvedBefore = sql.exec("SELECT COUNT(*) AS cnt FROM telemetry_errors WHERE status = 'resolved'").one().cnt;
+    sql.exec("DELETE FROM telemetry_errors WHERE status = 'resolved'");
+    const openErrors = sql.exec("SELECT COUNT(*) AS cnt FROM telemetry_errors WHERE status != 'resolved'").one().cnt;
+    const plannerCount = sql.exec('SELECT COUNT(*) AS cnt FROM daily_planner_items').one().cnt;
+    const pushCount = sql.exec('SELECT COUNT(*) AS cnt FROM push_subscriptions').one().cnt;
+    const rev = this._bumpRevision(actor);
+    this._recordAudit(
+      'OMNI_AI.AUTOFIX',
+      'SYSTEM',
+      'health_autofix',
+      `Omni-AI quét & tối ưu toàn hệ thống: dọn ${resolvedBefore} lỗi resolved, ${openErrors} lỗi mở, ${plannerCount} lịch trình, ${pushCount} thiết bị Push (Rev #${rev})`,
+      actor
+    );
+    return {
+      ok: true,
+      clearedResolvedErrors: resolvedBefore,
+      openErrors,
+      plannerCount,
+      pushCount,
+      revision: rev
+    };
   }
 }

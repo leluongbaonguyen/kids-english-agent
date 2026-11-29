@@ -147,10 +147,11 @@ export const adminApi = {
   clearResolvedErrors: () =>
     adminRequest('/errors', { method: 'DELETE' }),
 
-  // Backup & Restore
+  // Backup & Restore + Omni-AI Health Auto-Fix
   exportBackup: () => adminRequest('/backup', { method: 'GET' }),
   restoreBackup: (backupJson) =>
     adminRequest('/restore', { method: 'POST', body: JSON.stringify(backupJson) }),
+  runOmniAutofix: () => adminRequest('/omni/autofix', { method: 'POST' }),
 
   // Re-authenticate as Admin directly inside the dashboard if session token is legacy local-only
   async loginAdmin(email, password) {

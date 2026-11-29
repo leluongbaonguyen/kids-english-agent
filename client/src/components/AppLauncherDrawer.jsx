@@ -45,7 +45,8 @@ const FEATURE_GROUPS = [
     accent: 'border-pink-400/30 bg-pink-950/25',
     gridCls: 'grid-cols-2 sm:grid-cols-3',
     items: [
-      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: 'Tổng quan tiến độ V9.0' },
+      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: 'Tổng quan tiến độ V12.0' },
+      { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch Hằng Ngày', desc: 'Việc làm, học tập, ăn uống + Excel & Chuông iPhone' },
       { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '16+ khóa bài giảng chi tiết' },
       { id: 'memory_game', icon: '🃏', label: 'Game Lật Thẻ 3D', desc: '10 cấp độ trí nhớ' },
       { id: 'games', icon: '🎮', label: 'Đấu Trường Phản Xạ', desc: 'Quiz & Mini-Game' },

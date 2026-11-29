@@ -1,6 +1,7 @@
 {
   "short_name": "Kids Academy",
-  "name": "Kids Academy V8.0 — Học Viện Song Ngữ Anh & Trung",
+  "name": "Kids Academy V12.0 — Siêu AI Quản Trị & Kế Hoạch Hằng Ngày",
+  "id": "/",
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -21,5 +22,21 @@
   "display": "standalone",
   "orientation": "portrait",
   "scope": "/",
-  "description": "Học Viện Song Ngữ Anh – Trung V8.0 siêu dễ thương: Từ điển 3D, HSK 1–9, 214 Bộ Thủ, Video HD & Siêu Gia Sư AI."
+  "shortcuts": [
+    {
+      "name": "Kế Hoạch Hằng Ngày",
+      "short_name": "Kế Hoạch",
+      "description": "Lịch làm việc, học tập, ăn uống & chuông nhắc siêu cute",
+      "url": "/#/ke-hoach-ngay",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Trung Tâm Học Tập 3D",
+      "short_name": "Trung Tâm",
+      "description": "Anh 3D, Tiếng Trung HSK 1-9 & Siêu AI",
+      "url": "/#/trung-tam-hoc-tap",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "description": "Học Viện Song Ngữ 3D, Siêu AI Omni-Governor V12.0 & Lịch Trình Hằng Ngày Thông Báo iPhone Chuẩn App."
 }

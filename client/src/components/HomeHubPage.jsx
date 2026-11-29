@@ -301,6 +301,13 @@ export default function HomeHubPage({
       accent: 'text-emerald-300 border-emerald-500/25 hover:border-emerald-400/60 bg-emerald-950/15'
     },
     {
+      id: 'daily_planner',
+      icon: '📅',
+      title: 'Kế Hoạch Hằng Ngày & Chuông iPhone',
+      subtitle: 'Việc làm, học tập, ăn uống • Nạp Excel & Báo thức Cute',
+      accent: 'text-pink-200 border-pink-400/45 hover:border-pink-300 bg-pink-950/25'
+    },
+    {
       id: 'video_academy',
       icon: '🎬',
       title: 'Học Viện Video Anh – Trung HD',

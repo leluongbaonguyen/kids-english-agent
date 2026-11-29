@@ -5,7 +5,8 @@ import { scrollToTop } from '../utils/scrollHelper.js';
 export const ROUTE_MAP = {
   'intro': { slug: 'gioi-thieu', title: 'Giới Thiệu Hệ Thống Song Ngữ V10.0 3D', icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ' },
   'auth': { slug: 'dang-nhap', title: 'Đăng Nhập Hệ Thống', icon: '🔐', path: 'Đăng nhập', badge: 'Bảo Mật' },
-  'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: 'V10.0 3D' },
+  'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: 'V12.0 3D' },
+  'daily_planner': { slug: 'ke-hoach-ngay', title: 'Kế Hoạch Hằng Ngày • Việc Làm • Học Tập • Ăn Uống', icon: '📅', path: 'Kế Hoạch Ngày', badge: 'iPhone Bell' },
   'flashcards': { slug: 'tu-vung-toan-he-thong', title: 'Kho Từ Vựng Tiếng Anh 3D', icon: '🌟', path: 'Tiếng Anh 3D', badge: '1,500 Từ' },
   'chinese_dict': { slug: 'tu-dien-tieng-trung', title: 'Từ Điển Tiếng Trung • HSK 3.0 & Du Học TQ', icon: '🀄', path: 'Tiếng Trung', badge: '2,310 Từ • 3.0' },
   'detailed_path': { slug: 'lo-trinh-6-cap-do', title: 'Lộ Trình 4 Giai Đoạn • 10 Khóa Học', icon: '🗺️', path: 'Lộ trình', badge: '140 Units' },
@@ -30,6 +31,7 @@ export const ROUTE_MAP = {
 
 export const PRIMARY_NAV_ITEMS = [
   { id: 'home', label: 'Trung Tâm', icon: '🏠' },
+  { id: 'daily_planner', label: 'Kế Hoạch', icon: '📅' },
   { id: 'flashcards', label: 'Anh 3D', icon: '📚' },
   { id: 'chinese_dict', label: 'Tiếng Trung', icon: '🀄' },
   { id: 'video_academy', label: 'Video HD', icon: '🎬' },

@@ -1,61 +1,88 @@
 /**
- * SERVICE WORKER FOR NATIVE iOS PWA & WEB PUSH NOTIFICATIONS
- * Supports offline caching & scheduled study alerts for Kids English V3
+ * SERVICE WORKER FOR NATIVE iPHONE PWA & DAILY PLANNER RICH NOTIFICATIONS (V12.0)
+ * Uses real PNG app icons (required by iOS Safari 16.4+ PWA) & deep-links directly to #/ke-hoach-ngay
  */
 
-const CACHE_NAME = 'kids-english-v3-cache-v1';
+const CACHE_NAME = 'kids-academy-v12-pwa';
 
-// Service Worker Install
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
-// Service Worker Activate
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-// Native Push Notification Listener
+function buildRichNotificationOptions(data = {}) {
+  const targetUrl = data.url || '/#/ke-hoach-ngay';
+  return {
+    body: data.body || 'Chuông báo siêu cute reng rồi nè! Bấm vào để xem chi tiết lịch trình hôm nay ✨',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-96.png',
+    vibrate: [180, 90, 180, 90, 260],
+    tag: data.tag || `kids-planner-${data.itemId || Date.now()}`,
+    renotify: true,
+    requireInteraction: true,
+    silent: false,
+    data: {
+      url: targetUrl,
+      itemId: data.itemId || null
+    },
+    actions: [
+      { action: 'open', title: '✨ Mở Kế Hoạch' },
+      { action: 'snooze', title: '⏰ Nhắc lại 5p' }
+    ]
+  };
+}
+
+// 1. Background Web Push Handler (works on iPhone PWA Standalone & Desktop even when app is closed)
 self.addEventListener('push', (event) => {
-  let data = { title: '🦄 Lumi Nhắc Học Tiếng Anh', body: 'Đã đến 15 phút học từ vựng hôm nay rồi bé ơi!' };
+  let data = {
+    title: '🔔 Chuông Nhắc Hằng Ngày • Kids Academy',
+    body: 'Đã đến lịch trình tiếp theo của bạn rồi!'
+  };
   if (event.data) {
     try {
-      data = event.data.json();
-    } catch (e) {
+      data = { ...data, ...event.data.json() };
+    } catch {
       data.body = event.data.text();
     }
   }
-
-  const options = {
-    body: data.body,
-    icon: 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦄</text></svg>',
-    badge: 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⭐</text></svg>',
-    vibrate: [200, 100, 200, 100, 200],
-    tag: 'kids-english-study-reminder',
-    renotify: true,
-    data: { url: '/' },
-    actions: [
-      { action: 'open', title: '🚀 Vào Học Ngay' },
-      { action: 'close', title: 'Đóng' }
-    ]
-  };
-
   event.waitUntil(
-    self.registration.showNotification(data.title, options)
+    self.registration.showNotification(data.title, buildRichNotificationOptions(data))
   );
 });
 
-// Notification Click Handler
+// 2. Foreground/Active Client Bridge (reliable native OS banner on iPhone PWA & Desktop)
+self.addEventListener('message', (event) => {
+  const payload = event.data;
+  if (!payload || payload.type !== 'SHOW_PLANNER_NOTIFICATION') return;
+  const title = payload.title || '🔔 Chuông Nhắc Hằng Ngày';
+  event.waitUntil(
+    self.registration.showNotification(title, buildRichNotificationOptions(payload))
+  );
+});
+
+// 3. Notification Tap Handler (focuses open PWA or launches straight to Daily Planner)
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  if (event.action === 'open' || !event.action) {
-    event.waitUntil(
-      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-        if (clientList.length > 0) {
-          return clientList[0].focus();
+  const notifData = event.notification.data || {};
+  const targetUrl = notifData.url || '/#/ke-hoach-ngay';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({
+            type: event.action === 'snooze' ? 'PLANNER_SNOOZE_FROM_NOTIF' : 'PLANNER_OPEN_FROM_NOTIF',
+            itemId: notifData.itemId,
+            url: targetUrl
+          });
+          return client;
         }
-        return self.clients.openWindow('/');
-      })
-    );
-  }
+      }
+      return self.clients.openWindow(targetUrl);
+    })
+  );
 });

@@ -247,6 +247,63 @@ export default {
       return jsonResponse({ ok: true, accepted: true, timestamp: new Date().toISOString() });
     }
 
+    // 4B. Daily Planner & iPhone Push Subscription Endpoints (Cloudflare SQLite Synced)
+    if (url.pathname.startsWith('/api/v1/planner')) {
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        const ownerId = user?.id || 'global';
+
+        if (url.pathname === '/api/v1/planner' && method === 'GET') {
+          const data = await adminStub.getDailyPlan(ownerId);
+          return jsonResponse(data);
+        }
+        if (url.pathname === '/api/v1/planner' && (method === 'POST' || method === 'PUT')) {
+          const body = await safeReadBody(request);
+          const data = await adminStub.saveDailyPlanItem(ownerId, body);
+          return jsonResponse(data);
+        }
+        if (url.pathname === '/api/v1/planner/batch' && method === 'POST') {
+          const body = await safeReadBody(request);
+          const data = await adminStub.batchSaveDailyPlan(ownerId, body?.items || [], body?.mode || 'merge');
+          return jsonResponse(data);
+        }
+        if (url.pathname === '/api/v1/planner/toggle' && method === 'POST') {
+          const body = await safeReadBody(request);
+          const data = await adminStub.toggleDailyPlanComplete(ownerId, body?.id, body?.date);
+          return jsonResponse(data);
+        }
+        if (url.pathname.startsWith('/api/v1/planner/') && method === 'DELETE') {
+          const itemId = decodeURIComponent(url.pathname.slice('/api/v1/planner/'.length));
+          const data = await adminStub.deleteDailyPlanItem(ownerId, itemId);
+          return jsonResponse(data);
+        }
+      } catch (err) {
+        return jsonResponse({ ok: false, error: err?.message || 'Planner API error' }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/v1/push/subscriptions') {
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        const ownerId = user?.id || 'global';
+        if (method === 'POST') {
+          const body = await safeReadBody(request);
+          const res = await adminStub.savePushSubscription(ownerId, body);
+          return jsonResponse(res, 201);
+        }
+        if (method === 'GET') {
+          const cnt = await adminStub.getPushSubscriptionsCount();
+          return jsonResponse({ ok: true, subscriptionsCount: cnt });
+        }
+      } catch (err) {
+        return jsonResponse({ ok: false, error: err?.message || 'Push subscription error' }, 500);
+      }
+    }
+
     // 5. Protected Real Admin Control Plane API (/api/v1/admin/*)
     if (url.pathname.startsWith('/api/v1/admin/')) {
       try {
@@ -263,6 +320,12 @@ export default {
 
         const actorName = actorUser.displayName || actorUser.username || 'Super Admin';
         const subPath = url.pathname.slice('/api/v1/admin/'.length);
+
+        // Omni-AI Health Auto-Fix
+        if (subPath === 'omni/autofix' && method === 'POST') {
+          const res = await adminStub.runOmniHealthAutofix(actorName);
+          return jsonResponse(res);
+        }
 
         // Full Live Sync
         if (subPath === 'sync/full' && method === 'GET') {
@@ -491,44 +554,60 @@ export default {
           return jsonResponse({ ok: false, error: 'Gia sư AI hiện đang tạm tắt bởi Quản trị viên hệ thống.' }, 503);
         }
 
-        // Check if caller is authenticated Admin -> Inject Live System Autopilot Context & Telemetry
+        // Check caller identity & inject Live Omni-Governor V12.0 Context (System + Daily Planner)
         const token = extractBearerToken(request);
         let actorUser = null;
         let adminContextPrompt = '';
-        if (token && env.SYSTEM_ADMIN) {
+        if (env.SYSTEM_ADMIN) {
           try {
-            actorUser = await getAdminStub().verifyToken(token);
+            if (token) actorUser = await getAdminStub().verifyToken(token);
+            const ownerId = actorUser?.id || 'global';
+            const planRes = await getAdminStub().getDailyPlan(ownerId);
+            const planItems = planRes?.items || [];
+            const planPreview = planItems
+              .slice(0, 12)
+              .map((p) => `${p.startTime}${p.endTime ? `-${p.endTime}` : ''} [${p.category}] ${p.title}`)
+              .join(' | ');
+
             if (actorUser && (actorUser.role === 'admin' || actorUser.actor === 'bao_nguyen')) {
               const snap = await getAdminStub().getAdminFullSnapshot();
               const openErrors = (snap.errorLogs || []).filter((e) => e.status !== 'resolved');
               const activeUsers = (snap.users || []).filter((u) => u.status === 'active');
               const enabledMods = (snap.modules || []).filter((m) => m.enabled);
+              const pushCount = await getAdminStub().getPushSubscriptionsCount();
               adminContextPrompt = [
-                '=== SIÊU TRÍ TUỆ QUẢN TRỊ HỆ THỐNG TOÀN DIỆN (MASTER SYSTEM AUTOPILOT BRAIN) ===',
+                '=== SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V12.0 (QUẢN TRỊ TOÀN HỆ THỐNG & LỊCH TRÌNH HẰNG NGÀY) ===',
                 `Quản trị viên đăng nhập: "${actorUser.name || actorUser.displayName || 'Lê Lương Bảo Nguyên'}" (Role: ${actorUser.role}).`,
                 'Dữ liệu hiện trạng hệ sinh thái Cloudflare Workers & SQLite thời gian thực:',
-                `- Ứng dụng: ${snap.config?.appName || 'KIDS ACADEMY PRO'} | Phiên bản: ${snap.config?.versionLabel || 'V11.0'} | Revision: #${snap.telemetry?.revision || 1}`,
+                `- Ứng dụng: ${snap.config?.appName || 'KIDS ACADEMY PRO'} | Phiên bản: ${snap.config?.versionLabel || 'V12.0'} | Revision: #${snap.telemetry?.revision || 1}`,
                 `- Chế độ bảo trì: ${snap.config?.maintenanceMode ? 'ĐANG BẬT' : 'Đang tắt'} | Nền 3D: ${snap.config?.theme3D} | Chuyển động: ${snap.config?.motion3dMode}`,
-                `- Module đang hoạt động: ${enabledMods.length}/${snap.modules?.length || 15} modules | Học viên: ${activeUsers.length} tài khoản`,
+                `- Module đang hoạt động: ${enabledMods.length}/${snap.modules?.length || 16} modules | Học viên: ${activeUsers.length} tài khoản | Thiết bị iPhone Push: ${pushCount}`,
                 `- Kho Unit bài học: ${snap.lessons?.length || 0} | Bài tập về nhà: ${snap.homework?.length || 0} | Thẻ SRS: ${snap.srs?.length || 0}`,
                 `- Lỗi hệ thống chưa xử lý: ${openErrors.length} lỗi | Thùng rác: ${snap.trash?.length || 0} mục | Cờ tính năng: ${snap.featureFlags?.length || 0}`,
+                `- Lịch trình Hằng Ngày (Daily Plan): ${planItems.length} mốc (${planPreview || 'Đang dùng lịch mặc định'})`,
                 '',
-                'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG (SYSTEM ACTION PROTOCOL):',
-                'Khi người dùng yêu cầu chẩn đoán, thay đổi cấu hình, bật/tắt module, sửa/thêm từ vựng, dọn rác/lỗi, đổi theme hoặc sao lưu:',
-                'Hãy phân tích lý do bằng tiếng Việt chuyên nghiệp, VÀ ĐỒNG THỜI XUẤT KHỐI HÀNH ĐỘNG CÓ CẤU TRÚC SAU:',
+                'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG V12.0 (OMNI ACTION PROTOCOL):',
+                'Khi người dùng yêu cầu quản trị hệ thống, sửa lỗi, tạo kế hoạch hằng ngày (việc làm, học tập, ăn uống), bật chuông cute, hoặc điều hướng:',
+                'Hãy phân tích siêu chi tiết bằng tiếng Việt chuyên nghiệp VÀ XUẤT KHỐI HÀNH ĐỘNG:',
                 ':::system_action',
                 '{',
-                '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_LESSON" | "ADD_HOMEWORK" | "SET_FEATURE_FLAG" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM",',
+                '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_LESSON" | "ADD_HOMEWORK" | "SET_FEATURE_FLAG" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "PLANNER_UPSERT_ITEM" | "PLANNER_BATCH_GENERATE" | "TEST_CUTE_BELL" | "NAVIGATE_TO_TAB",',
                 '  "label": "Tên hành động ngắn gọn",',
-                '  "summary": "Mô tả chi tiết những gì sẽ được ghi vào SQLite",',
+                '  "summary": "Mô tả chi tiết những gì sẽ được thực thi",',
                 '  "payload": { ...tham số tương ứng... }',
                 '}',
                 ':::',
-                'Giao diện người dùng sẽ tự động hiển thị nút bấm 1-Click "⚡ Thực Thi Ngay Vào Hệ Thống Thật" tương ứng.'
+                'Lưu ý với PLANNER_BATCH_GENERATE: payload = { "mode": "merge"|"replace", "items": [{ "startTime":"07:00","endTime":"07:30","category":"meal"|"work"|"study"|"health","title":"...","detail":"...","priority":"high"|"medium","bellTone":"music_box"|"kitty_bell"|"fairy_sparkle"|"morning_bird"|"anime_chime"|"candy_bubble","remindBefore":5,"calories":450,"waterMl":250 }] }.'
+              ].join('\n');
+            } else {
+              adminContextPrompt = [
+                '=== TRỢ LÝ AI HỌC TẬP & LẬP KẾ HOẠCH HẰNG NGÀY V12.0 ===',
+                `Lịch trình hằng ngày hiện tại (${planItems.length} mốc): ${planPreview || 'Chưa đồng bộ'}`,
+                'Nếu người dùng nhờ lập kế hoạch ngày, thêm lịch học/làm việc/ăn uống hoặc thử chuông cute, hãy xuất khối :::system_action với type "PLANNER_UPSERT_ITEM" hoặc "PLANNER_BATCH_GENERATE" hoặc "TEST_CUTE_BELL" hoặc "NAVIGATE_TO_TAB".'
               ].join('\n');
             }
           } catch (verifyErr) {
-            console.warn('AI Admin verification error:', verifyErr);
+            console.warn('AI Omni context error:', verifyErr);
           }
         }
 
