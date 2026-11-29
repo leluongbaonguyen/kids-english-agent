@@ -305,8 +305,8 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     const handlePointerMove = (e) => {
       const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
       const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
-      targetCamX = nx * 70;
-      targetCamY = ny * 48;
+      targetCamX = nx * 24;
+      targetCamY = ny * 16;
     };
 
     // 1. 3D Starfield + Kawaii Twinkle Stars
@@ -394,10 +394,10 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       };
     });
 
-    // 5. Shooting Comets
+    // 5. Calm Shooting Comets
     const comets = [
-      { x: -200, y: 120, vx: 6.5, vy: 2.8, life: 0, cooldown: 90 },
-      { x: width + 180, y: 80, vx: -5.5, vy: 2.4, life: 0, cooldown: 210 }
+      { x: -200, y: 120, vx: 3.6, vy: 1.5, life: 0, cooldown: 180 },
+      { x: width + 180, y: 80, vx: -3.2, vy: 1.3, life: 0, cooldown: 340 }
     ];
 
     let waveTime = 0;
@@ -444,11 +444,11 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       lastFrameTime = timestamp;
       waveTime += 0.018 * speedMult;
 
-      // Smooth autonomous orbital drift + pointer parallax blend
-      const autoX = Math.sin(waveTime * 0.55) * 24;
-      const autoY = Math.cos(waveTime * 0.42) * 16;
-      camX += (targetCamX + autoX - camX) * 0.05;
-      camY += (targetCamY + autoY - camY) * 0.05;
+      // Smooth calm orbital drift + gentle pointer parallax blend
+      const autoX = Math.sin(waveTime * 0.38) * 10;
+      const autoY = Math.cos(waveTime * 0.32) * 6;
+      camX += (targetCamX + autoX - camX) * 0.035;
+      camY += (targetCamY + autoY - camY) * 0.035;
 
       ctx.clearRect(0, 0, width, height);
       const cx = width / 2;
@@ -477,26 +477,26 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       ctx.fillRect(0, 0, width, height);
 
       if (effectiveTheme === 'galaxy3d' || effectiveTheme === 'nature') {
-        // 3D Warping Starfield + Twinkling 4-point Kawaii Stars
+        // 3D Starfield + Twinkling 4-point Kawaii Stars (Calm, Steady Depth)
         for (const st of stars) {
-          st.z -= 1.65 * speedMult;
+          st.z -= 0.65 * speedMult;
           if (st.z <= 40) {
             st.z = 1150;
             st.x = (Math.random() - 0.5) * 1800;
             st.y = (Math.random() - 0.5) * 1200;
           }
           const k = focal / st.z;
-          const sx = cx + (st.x - camX * 2.2) * k;
-          const sy = cy + (st.y - camY * 2.2) * k;
+          const sx = cx + (st.x - camX * 1.4) * k;
+          const sy = cy + (st.y - camY * 1.4) * k;
           if (sx < -20 || sx > width + 20 || sy < -20 || sy > height + 20) continue;
 
           const depthNorm = Math.max(0, Math.min(1, 1 - st.z / 1150));
-          const tw = 0.55 + 0.45 * Math.sin(waveTime * 2.8 + st.twinkle);
-          const alpha = depthNorm * tw * 0.92;
-          const sz = Math.max(0.7, depthNorm * st.r * 2.4);
+          const tw = 0.58 + 0.42 * Math.sin(waveTime * 2.2 + st.twinkle);
+          const alpha = depthNorm * tw * 0.85;
+          const sz = Math.max(0.7, depthNorm * st.r * 2.2);
 
           if (st.sparkle && depthNorm > 0.35) {
-            drawFourPointStar(ctx, sx, sy, sz * 2.6, alpha, st.color);
+            drawFourPointStar(ctx, sx, sy, sz * 2.4, alpha, st.color);
           } else {
             ctx.beginPath();
             ctx.arc(sx, sy, sz, 0, Math.PI * 2);
@@ -509,17 +509,17 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
 
         // 3D Orbiting Pastel Planets with Rings
         planets.forEach((pl, idx) => {
-          const px = cx + width * pl.orbitX - camX * pl.parallax + Math.cos(waveTime * 0.6 + idx * 2) * 16;
-          const py = cy + height * pl.orbitY - camY * pl.parallax + Math.sin(waveTime * 0.8 + idx * 2) * 14;
-          draw3DKawaiiPlanet(ctx, px, py, pl.radius, pl.tilt + Math.sin(waveTime * 0.5 + idx) * 0.08, pl.colors, 0.72);
+          const px = cx + width * pl.orbitX - camX * pl.parallax + Math.cos(waveTime * 0.4 + idx * 2) * 8;
+          const py = cy + height * pl.orbitY - camY * pl.parallax + Math.sin(waveTime * 0.5 + idx * 2) * 7;
+          draw3DKawaiiPlanet(ctx, px, py, pl.radius, pl.tilt + Math.sin(waveTime * 0.4 + idx) * 0.05, pl.colors, 0.72);
         });
 
         // 3D Rotating Floating Polyhedra
         for (const obj of polyhedra) {
-          obj.rx += obj.vrx * speedMult;
-          obj.ry += obj.vry * speedMult;
-          obj.rz += obj.vrz * speedMult;
-          const bobbed = { ...obj, y: obj.y + Math.sin(waveTime * 1.1 + obj.bobPhase) * 18 };
+          obj.rx += obj.vrx * 0.65 * speedMult;
+          obj.ry += obj.vry * 0.65 * speedMult;
+          obj.rz += obj.vrz * 0.65 * speedMult;
+          const bobbed = { ...obj, y: obj.y + Math.sin(waveTime * 0.7 + obj.bobPhase) * 8 };
           draw3DPolyhedron(ctx, bobbed, cx, cy, focal, camX, camY);
         }
 

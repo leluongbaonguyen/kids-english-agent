@@ -1,17 +1,19 @@
 import React from 'react';
 import { X, Save } from 'lucide-react';
 import { COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
+import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 function ModalFrame({ title, subtitle, accent = 'border-purple-500/50', onClose, onSubmit, submitLabel = 'Lưu Lên Hệ Thống Thật', isSaving = false, children }) {
   return (
-    <div
-      className="fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] animate-fadeIn"
-      onClick={onClose}
+    <ViewportModalPortal
+      onClose={onClose}
+      zIndexClass="z-[999940]"
+      backdropClassName="bg-slate-950/85 backdrop-blur-md"
     >
       <form
         onSubmit={onSubmit}
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-3xl border-2 ${accent} bg-slate-900 text-white shadow-2xl`}
+        className={`viewport-modal-panel w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-3xl border-2 ${accent} bg-slate-900 text-white shadow-2xl`}
       >
         <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-white/10 bg-slate-950/75">
           <div className="min-w-0 text-center sm:text-left flex-1">
@@ -50,7 +52,7 @@ function ModalFrame({ title, subtitle, accent = 'border-purple-500/50', onClose,
           </button>
         </div>
       </form>
-    </div>
+    </ViewportModalPortal>
   );
 }
 

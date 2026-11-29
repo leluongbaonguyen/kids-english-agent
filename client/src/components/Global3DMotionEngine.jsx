@@ -71,17 +71,24 @@ export function Global3DMotionEngine({ enabled = true }) {
       }
 
       if (!card) return;
-      activeCard = card;
+
+      // Never tilt modals, dialogs, large section surfaces, or forms — keeps UI rock-steady & centered!
+      if (card.closest('[data-viewport-modal], [role="dialog"], .viewport-modal-backdrop')) {
+        return;
+      }
 
       const rect = card.getBoundingClientRect();
       if (rect.width < 40 || rect.height < 40) return;
+      if (rect.width > 440 || rect.height > 340) return;
+      if (card.querySelector('input, textarea, select')) return;
+
+      activeCard = card;
 
       const relX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       const relY = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
 
-      // Gentle tilt on big surfaces, slightly livelier on compact cards (always crisp & legible)
-      const isLarge = rect.width > 520 || rect.height > 420;
-      const maxDeg = isLarge ? 3.2 : 6.5;
+      // Subtle, steady tactile 3D tilt on compact cards only (zero wobble or layout drift)
+      const maxDeg = 2.6;
       const ry = (relX - 0.5) * 2 * maxDeg;
       const rx = (0.5 - relY) * 2 * maxDeg;
 

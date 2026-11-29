@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trophy, Star, Sparkles, CheckCircle2, RotateCw, ArrowRight, ShieldCheck, Flame } from 'lucide-react';
+import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 export default function SrsSessionSummary({
   completedCount = 5,
@@ -10,11 +11,16 @@ export default function SrsSessionSummary({
   onPracticeWeakWords
 }) {
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 animate-fadeIn font-sans">
-      <div className="w-full max-w-lg rounded-3xl border-2 border-purple-500/60 bg-gradient-to-br from-purple-950 via-slate-900 to-slate-950 p-6 md:p-8 space-y-6 shadow-[0_0_50px_rgba(168,85,247,0.4)] text-white text-center">
+    <ViewportModalPortal
+      onClose={onClose}
+      zIndexClass="z-[999925]"
+      backdropClassName="bg-slate-950/85 backdrop-blur-md"
+      className="font-sans"
+    >
+      <div className="viewport-modal-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-purple-500/60 bg-gradient-to-br from-purple-950 via-slate-900 to-slate-950 p-6 md:p-8 space-y-6 shadow-[0_0_50px_rgba(168,85,247,0.4)] text-white text-center">
         
         {/* Top Trophy Icon */}
-        <div className="relative inline-flex items-center justify-center h-20 w-20 rounded-3xl bg-gradient-to-tr from-amber-400 to-yellow-300 text-slate-950 shadow-2xl border-2 border-yellow-200 mx-auto animate-bounce">
+        <div className="relative inline-flex items-center justify-center h-20 w-20 rounded-3xl bg-gradient-to-tr from-amber-400 to-yellow-300 text-slate-950 shadow-2xl border-2 border-yellow-200 mx-auto">
           <Trophy className="h-10 w-10 fill-current text-slate-950" />
         </div>
 
@@ -91,6 +97,6 @@ export default function SrsSessionSummary({
         </div>
 
       </div>
-    </div>
+    </ViewportModalPortal>
   );
 }

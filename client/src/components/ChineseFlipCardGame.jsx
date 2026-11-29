@@ -46,6 +46,7 @@ import {
 } from '../constants/chineseDictionaryDatabase.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
+import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';
 import {
   speakChineseWord,
   speakChineseDetailed,
@@ -622,12 +623,13 @@ function WordDetailModal({
   const lvlMeta = HSK_META_BY_LEVEL[entry.hsk] || HSK_LEVELS[0];
 
   return (
-    <div
-      className="fixed inset-0 z-[9990] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
-      onClick={onClose}
+    <ViewportModalPortal
+      onClose={onClose}
+      zIndexClass="z-[999930]"
+      backdropClassName="bg-black/80 backdrop-blur-sm"
     >
       <div
-        className="max-w-xl w-full max-h-[90dvh] overflow-y-auto rounded-3xl bg-slate-900 border-2 border-cyan-400/50 p-4 sm:p-6 shadow-2xl space-y-4 text-left custom-scrollbar"
+        className="viewport-modal-panel max-w-xl w-full max-h-[90dvh] overflow-y-auto rounded-3xl bg-slate-900 border-2 border-cyan-400/50 p-4 sm:p-6 shadow-2xl space-y-4 text-left custom-scrollbar"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Identity Header with Calligraphy Mi-Grid Showcase */}
@@ -848,7 +850,7 @@ function WordDetailModal({
           </button>
         </div>
       </div>
-    </div>
+    </ViewportModalPortal>
   );
 }
 
@@ -900,9 +902,12 @@ function EndGameModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[9980] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="relative max-w-2xl w-full max-h-[92dvh] overflow-y-auto bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border-2 border-yellow-400/60 rounded-3xl shadow-2xl p-5 sm:p-6 flex flex-col items-center gap-4 text-center custom-scrollbar">
-        <div className="text-5xl animate-bounce">{heroEmoji}</div>
+    <ViewportModalPortal
+      zIndexClass="z-[999925]"
+      backdropClassName="bg-black/80 backdrop-blur-sm"
+    >
+      <div className="viewport-modal-panel relative max-w-2xl w-full max-h-[90dvh] overflow-y-auto bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border-2 border-yellow-400/60 rounded-3xl shadow-2xl p-5 sm:p-6 flex flex-col items-center gap-4 text-center custom-scrollbar">
+        <div className="text-5xl">{heroEmoji}</div>
         <div>
           <h2 className="fluid-heading-2 font-black text-yellow-300 uppercase tracking-wide">{title}</h2>
           {!isGameOver && starsAwarded > 0 && (
@@ -1044,7 +1049,7 @@ function EndGameModal({
           </button>
         </div>
       </div>
-    </div>
+    </ViewportModalPortal>
   );
 }
 
@@ -1856,8 +1861,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
 
   return (
     <div className="cq-container w-full max-w-7xl mx-auto pb-16 flex flex-col gap-4 animate-fadeIn">
-      {/* Victory Fireworks Overlay */}
-      <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-[9995] w-full h-full" />
+      {/* Victory Fireworks Overlay (Portaled directly to document.body) */}
+      <ViewportFixedPortal>
+        <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-[999935] w-full h-full" />
+      </ViewportFixedPortal>
 
       {/* ── HERO HEADER BAR ── */}
       <div className="glass-panel rounded-3xl p-3.5 sm:p-5 border border-rose-500/30 bg-gradient-to-r from-slate-950 via-rose-950/35 to-slate-950 shadow-xl">

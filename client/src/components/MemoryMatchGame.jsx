@@ -22,6 +22,7 @@ import {
 import FunnyExampleCard from './FunnyExampleCard.jsx';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
+import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';
 import {
   playCardFlip,
   playMatchSound,
@@ -1480,11 +1481,13 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
   return (
     <div className="cq-container w-full max-w-7xl mx-auto py-2 sm:py-3 select-none relative">
-      {/* Confetti Overlay */}
-      <canvas
-        ref={canvasRef}
-        className="fixed inset-0 pointer-events-none z-50 w-full h-full"
-      />
+      {/* Confetti Overlay (Portaled to document.body so it always covers the full viewport) */}
+      <ViewportFixedPortal>
+        <canvas
+          ref={canvasRef}
+          className="fixed inset-0 pointer-events-none z-[999935] w-full h-full"
+        />
+      </ViewportFixedPortal>
 
       {/* ========================================================================= */}
       {/* 1. HERO TITLE & CONTROL BANNER (AUTO-RESPONSIVE MOBILE FIRST)             */}
@@ -2505,17 +2508,21 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       </div>
 
       {/* ========================================================================= */}
-      {/* 5. VICTORY CELEBRATION MODAL (MOBILE RESPONSIVE DIALOG)                   */}
+      {/* 5. VICTORY CELEBRATION MODAL (VIEWPORT-CENTERED PORTAL DIALOG)            */}
       {/* ========================================================================= */}
       {isGameWon && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/85 backdrop-blur-md animate-fadeIn">
-          <div className="glass-panel w-full max-w-lg rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-950 via-slate-900 to-purple-950/90 p-4 sm:p-7 shadow-[0_0_50px_rgba(250,204,21,0.5)] text-center relative overflow-hidden">
+        <ViewportModalPortal
+          onClose={() => setIsGameWon(false)}
+          zIndexClass="z-[999925]"
+          backdropClassName="bg-black/85 backdrop-blur-md"
+        >
+          <div className="viewport-modal-panel glass-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-950 via-slate-900 to-purple-950/95 p-4 sm:p-6 shadow-[0_0_50px_rgba(250,204,21,0.5)] text-center relative">
             <div className="absolute top-0 inset-x-0 h-2 bg-gradient-to-r from-pink-500 via-amber-400 to-emerald-400" />
 
             {/* Trophy Icon */}
             <div className="relative inline-flex items-center justify-center h-16 w-16 sm:h-20 sm:w-20 rounded-3xl bg-gradient-to-tr from-amber-400 via-yellow-300 to-orange-500 text-slate-950 shadow-md text-4xl sm:text-5xl mb-2 sm:mb-3">
-              <span className="vocab-emoji icon-dance">🏆</span>
-              <Sparkles className="absolute -top-2 -right-2 h-6 w-6 text-white animate-spin" />
+              <span className="vocab-emoji">🏆</span>
+              <Sparkles className="absolute -top-2 -right-2 h-6 w-6 text-white" />
             </div>
 
             <h3 className="text-xl sm:text-3xl font-black text-white font-heading tracking-tight uppercase">
@@ -2534,7 +2541,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                     key={starIdx}
                     className={`h-7 w-7 sm:h-9 sm:w-9 transition-all duration-500 ${
                       earned
-                        ? 'text-yellow-400 fill-yellow-400 drop-shadow-[0_0_12px_#facc15] scale-110 animate-pulse'
+                        ? 'text-yellow-400 fill-yellow-400 drop-shadow-[0_0_12px_#facc15] scale-110'
                         : 'text-slate-700'
                     }`}
                   />
@@ -2544,7 +2551,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
             {/* Newly Unlocked Stage Banner */}
             {justUnlockedStage && (
-              <div className="my-2.5 p-3 rounded-2xl bg-gradient-to-r from-amber-500/25 via-pink-500/25 to-purple-500/25 border-2 border-yellow-400 text-xs text-amber-200 flex items-center justify-center gap-2 animate-pulse shadow-lg">
+              <div className="my-2.5 p-3 rounded-2xl bg-gradient-to-r from-amber-500/25 via-pink-500/25 to-purple-500/25 border-2 border-yellow-400 text-xs text-amber-200 flex items-center justify-center gap-2 shadow-lg">
                 <Sparkles className="h-5 w-5 text-yellow-300 shrink-0" />
                 <span className="font-heading">
                   🎉 <strong>MỞ KHÓA THÀNH CÔNG:</strong> Cấp {justUnlockedStage.stageNumber} • {justUnlockedStage.title} ({justUnlockedStage.vocabTier})!
@@ -2583,7 +2590,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                     setIsGameWon(false);
                     handleSelectCampaignStage(nextCampaignStage);
                   }}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition flex items-center justify-center gap-2 border border-yellow-200 cursor-pointer animate-bounce"
+                  className="btn-3d-kawaii w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 shadow-xl transition flex items-center justify-center gap-2 border border-yellow-200 cursor-pointer"
                 >
                   <span>Tiến Lên Cấp {nextCampaignStage.stageNumber}: {nextCampaignStage.title}</span>
                   <ArrowRight className="h-4 w-4 stroke-[3]" />
@@ -2597,7 +2604,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                     setIsGameWon(false);
                     handleSelectCampaignStage(getCampaignStageByNumber(1));
                   }}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-500 text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition flex items-center justify-center gap-2 border border-yellow-200 cursor-pointer"
+                  className="btn-3d-kawaii w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-500 text-slate-950 shadow-xl transition flex items-center justify-center gap-2 border border-yellow-200 cursor-pointer"
                 >
                   <span>👑 Phá Đảo 10 Cấp! Chơi Lại Cấp 1</span>
                   <ArrowRight className="h-4 w-4 stroke-[3]" />
@@ -2609,7 +2616,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   setIsGameWon(false);
                   startNewGame({ stage: campaignState.playStyle === 'campaign' ? activeCampaignStage : null });
                 }}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition flex items-center justify-center gap-2 border border-emerald-300 cursor-pointer"
+                className="btn-3d-kawaii w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xl transition flex items-center justify-center gap-2 border border-emerald-300 cursor-pointer"
               >
                 <RotateCw className="h-4 w-4" />
                 <span>{campaignState.playStyle === 'campaign' ? 'Chơi Lại Cấp Này' : 'Chơi Ván Mới'}</span>
@@ -2617,7 +2624,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
               <button
                 onClick={() => { setIsGameWon(false); setShowVocabDrawer(true); }}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-xl hover:scale-105 transition flex items-center justify-center gap-1.5 border border-pink-400 cursor-pointer"
+                className="btn-3d-kawaii w-full sm:w-auto px-4 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-xl transition flex items-center justify-center gap-1.5 border border-pink-400 cursor-pointer"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>Ôn Tập Sổ Từ ({currentMatchVocabs.length})</span>
@@ -2625,22 +2632,27 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
               <button
                 onClick={() => setIsGameWon(false)}
-                className="w-full sm:w-auto px-4 py-2 rounded-2xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2 rounded-2xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
               >
                 Đóng
               </button>
             </div>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* ========================================================================= */}
       {/* 5.1. TIME'S UP RESCUE MODAL (ĐẾM NGƯỢC HẾT GIỜ - CỨU NGUY & CHƠI LẠI NGAY) */}
       {/* ========================================================================= */}
       {isTimeUp && !isGameWon && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fadeIn select-none">
-          <div className="glass-panel w-full max-w-md rounded-3xl border-2 border-rose-500/70 bg-gradient-to-b from-slate-950 via-slate-900 to-rose-950/90 shadow-[0_0_50px_rgba(244,63,94,0.4)] p-5 sm:p-6 text-center space-y-4">
-            <div className="text-5xl sm:text-6xl animate-bounce">⏰ 🥺</div>
+        <ViewportModalPortal
+          onClose={() => setIsTimeUp(false)}
+          zIndexClass="z-[999925]"
+          backdropClassName="bg-black/80 backdrop-blur-md"
+          className="select-none"
+        >
+          <div className="viewport-modal-panel glass-panel w-full max-w-md max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-rose-500/70 bg-gradient-to-b from-slate-950 via-slate-900 to-rose-950/90 shadow-[0_0_50px_rgba(244,63,94,0.4)] p-5 sm:p-6 text-center space-y-4">
+            <div className="text-5xl sm:text-6xl">⏰ 🥺</div>
             <h3 className="text-xl sm:text-2xl font-black text-white font-heading tracking-tight uppercase">
               HẾT THỜI GIAN RỒI BÉ ƠI!
             </h3>
@@ -2654,7 +2666,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   setIsTimeUp(false);
                   startNewGame({ stage: campaignState.playStyle === 'campaign' ? activeCampaignStage : null });
                 }}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition flex items-center justify-center gap-2 border border-emerald-300 cursor-pointer"
+                className="btn-3d-kawaii w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xl transition flex items-center justify-center gap-2 border border-emerald-300 cursor-pointer"
               >
                 <RotateCw className="h-4 w-4" />
                 <span>Thử Lại Cấp Này</span>
@@ -2670,28 +2682,33 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   });
                   addToast?.('⏱️ Đã chuyển sang chế độ Thư Giãn (Zen) không giới hạn thời gian!', 'info');
                 }}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-2xl font-bold text-xs bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow hover:scale-105 transition flex items-center justify-center gap-1.5 cursor-pointer border border-cyan-400/40"
+                className="btn-3d-kawaii w-full sm:w-auto px-4 py-2.5 rounded-2xl font-bold text-xs bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow transition flex items-center justify-center gap-1.5 cursor-pointer border border-cyan-400/40"
               >
                 <span>Chơi Thư Giãn (Zen)</span>
               </button>
 
               <button
                 onClick={() => setIsTimeUp(false)}
-                className="w-full sm:w-auto px-4 py-2 rounded-2xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2 rounded-2xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
               >
                 Đóng
               </button>
             </div>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* ========================================================================= */}
       {/* 6. VOCABULARY REVIEW DRAWER / MODAL (SỔ TAY TỪ VỰNG CỦA VÁN CHƠI)        */}
       {/* ========================================================================= */}
       {showVocabDrawer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/80 backdrop-blur-md animate-fadeIn">
-          <div className="glass-panel w-full max-w-4xl max-h-[92vh] rounded-2xl sm:rounded-3xl border-2 border-cyan-400/60 bg-slate-950/95 shadow-2xl flex flex-col overflow-hidden">
+        <ViewportModalPortal
+          onClose={() => setShowVocabDrawer(false)}
+          zIndexClass="z-[999925]"
+          backdropClassName="bg-black/80 backdrop-blur-md"
+          paddingClassName="p-2.5 sm:p-5"
+        >
+          <div className="viewport-modal-panel glass-panel w-full max-w-4xl max-h-[90dvh] rounded-2xl sm:rounded-3xl border-2 border-cyan-400/60 bg-slate-950/95 shadow-2xl flex flex-col overflow-hidden">
             {/* Drawer Header */}
             <div className="flex items-center justify-between p-3.5 sm:p-5 border-b border-slate-800 bg-slate-900/90">
               <div className="flex items-center gap-2.5 sm:gap-3">
@@ -2815,15 +2832,19 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               </button>
             </div>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* ========================================================================= */}
       {/* 7. HIGH SCORES & LEADERBOARD DRAWER                                      */}
       {/* ========================================================================= */}
       {showLeaderboardDrawer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-          <div className="glass-panel w-full max-w-lg rounded-2xl sm:rounded-3xl border-2 border-amber-400/60 bg-slate-950/95 p-4 sm:p-6 shadow-2xl relative">
+        <ViewportModalPortal
+          onClose={() => setShowLeaderboardDrawer(false)}
+          zIndexClass="z-[999925]"
+          backdropClassName="bg-black/80 backdrop-blur-md"
+        >
+          <div className="viewport-modal-panel glass-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-2xl sm:rounded-3xl border-2 border-amber-400/60 bg-slate-950/95 p-4 sm:p-6 shadow-2xl relative">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-yellow-400" />
@@ -2882,7 +2903,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               Đóng Bảng Kỷ Lục
             </button>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* Global Native Voice Studio Modal */}

@@ -3,6 +3,7 @@ import {
   X, Copy, Check, Users, Wifi, Globe, Share2, Sparkles,
   ArrowRight, ShieldCheck, Play, RotateCw, AlertCircle
 } from 'lucide-react';
+import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 const AVATAR_OPTIONS = [
   { id: 'girl1', emoji: '👧', name: 'Bé Gái' },
@@ -81,8 +82,13 @@ export default function MemoryOnlineLobbyModal({
   const isConnecting = connectionState?.status === 'connecting';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
-      <div className="glass-panel w-full max-w-xl rounded-3xl border-2 border-indigo-400/60 bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950/90 shadow-2xl overflow-hidden relative flex flex-col max-h-[92vh]">
+    <ViewportModalPortal
+      onClose={onClose}
+      zIndexClass="z-[999925]"
+      backdropClassName="bg-black/85 backdrop-blur-md"
+      className="select-none"
+    >
+      <div className="viewport-modal-panel glass-panel w-full max-w-xl rounded-3xl border-2 border-indigo-400/60 bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950/90 shadow-2xl overflow-hidden relative flex flex-col max-h-[90dvh]">
         {/* Top Rainbow Stripe */}
         <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-pink-500 via-amber-400 to-cyan-400" />
 
@@ -341,6 +347,6 @@ export default function MemoryOnlineLobbyModal({
         </div>
 
       </div>
-    </div>
+    </ViewportModalPortal>
   );
 }

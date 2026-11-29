@@ -1280,12 +1280,13 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
       {selectedEntry &&
         createPortal(
           <div
+            data-viewport-modal="true"
             onClick={() => setSelectedEntry(null)}
-            className="fixed inset-0 z-[100] bg-slate-950/85 flex items-center justify-center p-2 sm:p-4"
+            className="viewport-modal-backdrop fixed inset-0 z-[999925] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)]"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-3xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-rose-950/40 text-white shadow-2xl overflow-hidden"
+              className="viewport-modal-panel relative w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-3xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-rose-950/40 text-white shadow-2xl overflow-hidden"
             >
               {/* Modal Top Bar */}
               <div className="shrink-0 px-4 sm:px-6 py-3 bg-slate-950/95 border-b border-white/10 flex items-center justify-between gap-2">

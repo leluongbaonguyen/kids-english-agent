@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trophy, Crown, Sparkles, RotateCw, BookOpen, X, Award, Flame, Star } from 'lucide-react';
+import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 export default function MemoryPvpPodiumModal({
   isOpen,
@@ -24,8 +25,13 @@ export default function MemoryPvpPodiumModal({
   const p2IsWinner = winner === 'p2';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
-      <div className="glass-panel w-full max-w-xl rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950/95 shadow-[0_0_60px_rgba(250,204,21,0.4)] overflow-hidden relative flex flex-col max-h-[94vh]">
+    <ViewportModalPortal
+      onClose={onClose}
+      zIndexClass="z-[999925]"
+      backdropClassName="bg-black/85 backdrop-blur-md"
+      className="select-none"
+    >
+      <div className="viewport-modal-panel glass-panel w-full max-w-xl rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950/95 shadow-[0_0_60px_rgba(250,204,21,0.4)] overflow-hidden relative flex flex-col max-h-[90dvh]">
         {/* Top Rainbow Stripe */}
         <div className="absolute top-0 inset-x-0 h-2 bg-gradient-to-r from-pink-500 via-amber-400 to-cyan-400" />
 
@@ -215,6 +221,6 @@ export default function MemoryPvpPodiumModal({
 
         </div>
       </div>
-    </div>
+    </ViewportModalPortal>
   );
 }

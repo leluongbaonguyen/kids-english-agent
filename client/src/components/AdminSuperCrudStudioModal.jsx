@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { X, Sliders, Database, Users, ShieldCheck, CheckCircle2, RefreshCw, Sparkles, Radio } from 'lucide-react';
 import { adminApi } from '../services/adminApi.js';
 import { refreshLiveSystemSnapshot } from '../services/liveSystemConfig.js';
+import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 export default function AdminSuperCrudStudioModal({ isOpen, onClose, addToast }) {
   const [activeSubTab, setActiveSubTab] = useState('modules');
@@ -40,12 +41,13 @@ export default function AdminSuperCrudStudioModal({ isOpen, onClose, addToast })
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[999999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn"
-      onClick={onClose}
+    <ViewportModalPortal
+      onClose={onClose}
+      zIndexClass="z-[999945]"
+      backdropClassName="bg-slate-950/80 backdrop-blur-md"
     >
       <div
-        className="relative w-full max-w-4xl max-h-[88dvh] rounded-3xl bg-slate-900 border-2 border-purple-500/45 overflow-hidden flex flex-col text-white shadow-2xl"
+        className="viewport-modal-panel relative w-full max-w-4xl max-h-[88dvh] rounded-3xl bg-slate-900 border-2 border-purple-500/45 overflow-hidden flex flex-col text-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/10 bg-slate-950/75 shrink-0">
@@ -167,6 +169,6 @@ export default function AdminSuperCrudStudioModal({ isOpen, onClose, addToast })
           </button>
         </div>
       </div>
-    </div>
+    </ViewportModalPortal>
   );
 }

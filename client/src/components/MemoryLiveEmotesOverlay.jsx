@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MessageCircle, Smile, X, Send } from 'lucide-react';
 import { playEmotePopSound } from '../utils/gameAudio.js';
+import { ViewportFixedPortal } from './ViewportModalPortal.jsx';
 
 const QUICK_EMOJIS = ['🎉', '🤩', '👏', '😜', '😱', '🔥', '🏆', '❤️'];
 
@@ -35,9 +36,10 @@ export default function MemoryLiveEmotesOverlay({
   };
 
   return (
-    <>
+    <ViewportFixedPortal>
+      <>
       {/* 1. FLOATING REACTION BUBBLES IN-FLIGHT */}
-      <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden">
+      <div className="fixed inset-0 pointer-events-none z-[999910] overflow-hidden">
         {activeFloatingItems.map(item => {
           const isLeft = item.senderRole === 'p1' || item.senderRole === 'host';
           return (
@@ -154,6 +156,7 @@ export default function MemoryLiveEmotesOverlay({
           </div>
         )}
       </div>
-    </>
+      </>
+    </ViewportFixedPortal>
   );
 }

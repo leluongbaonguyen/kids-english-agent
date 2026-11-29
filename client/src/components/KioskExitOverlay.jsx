@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldAlert, Maximize2, Lock, Unlock, Sparkles, CheckCircle } from 'lucide-react';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
+import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 /**
  * KioskExitOverlay
@@ -42,10 +43,12 @@ export default function KioskExitOverlay() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[99999990] flex items-center justify-center p-4 bg-slate-950/95 backdrop-blur-2xl text-white select-none animate-fadeIn cursor-pointer"
-      onClick={handleReturnToFullscreen}
-      title="Chạm bất cứ đâu để vào lại Toàn Màn Hình"
+    <ViewportModalPortal
+      onClose={handleReturnToFullscreen}
+      closeOnEsc={false}
+      zIndexClass="z-[99999990]"
+      backdropClassName="bg-slate-950/95 backdrop-blur-2xl"
+      className="text-white select-none cursor-pointer"
     >
       {/* Background Animated Ambience */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-40">
@@ -54,12 +57,12 @@ export default function KioskExitOverlay() {
       </div>
 
       <div
-        className="relative w-full max-w-lg p-6 sm:p-8 rounded-3xl border-2 border-amber-400 bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950 shadow-[0_0_80px_rgba(245,158,11,0.5)] text-center space-y-5 animate-scaleIn cursor-default"
+        className="viewport-modal-panel relative w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar p-6 sm:p-8 rounded-3xl border-2 border-amber-400 bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950 shadow-[0_0_80px_rgba(245,158,11,0.5)] text-center space-y-5 cursor-default"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Shield Icon Badge */}
         <div className="inline-flex items-center justify-center p-4 rounded-3xl bg-amber-500/20 border-2 border-amber-400/80 text-amber-300 shadow-[0_0_30px_rgba(245,158,11,0.4)]">
-          <ShieldAlert className="h-12 w-12 sm:h-14 sm:w-14 text-amber-400 animate-bounce" />
+          <ShieldAlert className="h-12 w-12 sm:h-14 sm:w-14 text-amber-400" />
         </div>
 
         {/* Title */}
@@ -124,6 +127,6 @@ export default function KioskExitOverlay() {
           💡 Bạn có thể bấm vào bất kỳ vị trí nào trên màn hình để ngay lập tức trở lại toàn màn hình.
         </div>
       </div>
-    </div>
+    </ViewportModalPortal>
   );
 }

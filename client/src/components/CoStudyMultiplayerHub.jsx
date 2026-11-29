@@ -19,6 +19,7 @@ import {
   playComboSound
 } from '../utils/gameAudio.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
+import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';
 
 const AVATAR_CHOICES = ['👧', '👦', '🦄', '🐼', '🦊', '🦁', '🐰', '🚀'];
 
@@ -593,20 +594,25 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
 
   return (
     <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 space-y-4 sm:space-y-5 relative">
-      {/* Floating Emote Reaction */}
+      {/* Floating Emote Reaction (Portaled cleanly below Header) */}
       {floatingEmote && (
-        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[999] pointer-events-none animate-bounce">
-          <div className="px-5 py-2.5 rounded-full bg-slate-900/95 border-2 border-pink-400 shadow-[0_0_30px_rgba(244,114,182,0.5)] flex items-center gap-2">
-            <span className="text-3xl">{floatingEmote.emoji}</span>
-            <span className="text-xs font-black text-pink-200">{floatingEmote.senderName}</span>
+        <ViewportFixedPortal>
+          <div className="fixed top-[calc(env(safe-area-inset-top,0px)+82px)] md:top-[122px] left-1/2 -translate-x-1/2 z-[999935] pointer-events-none animate-toast-in">
+            <div className="px-5 py-2.5 rounded-full bg-slate-900/95 border-2 border-pink-400 shadow-[0_0_30px_rgba(244,114,182,0.5)] flex items-center gap-2">
+              <span className="text-3xl">{floatingEmote.emoji}</span>
+              <span className="text-xs font-black text-pink-200">{floatingEmote.senderName}</span>
+            </div>
           </div>
-        </div>
+        </ViewportFixedPortal>
       )}
 
-      {/* Pop-Quiz Modal sent from Partner */}
+      {/* Pop-Quiz Modal sent from Partner (Viewport-centered Portal) */}
       {popQuiz && (
-        <div className="fixed inset-0 z-[990] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
-          <div className="w-full max-w-md rounded-3xl bg-slate-900 border-2 border-cyan-400/70 p-6 shadow-2xl space-y-4 text-center">
+        <ViewportModalPortal
+          zIndexClass="z-[999925]"
+          backdropClassName="bg-slate-950/85 backdrop-blur-md"
+        >
+          <div className="viewport-modal-panel w-full max-w-md max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl bg-slate-900 border-2 border-cyan-400/70 p-6 shadow-2xl space-y-4 text-center">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-black">
               <Zap className="w-3.5 h-3.5" />
               <span>{popQuiz.fromName} đố nhanh bạn (+5⭐)!</span>
@@ -635,7 +641,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
               })}
             </div>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* Hero Header Banner */}

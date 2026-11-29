@@ -20,6 +20,7 @@ import FunnyExampleCard from './FunnyExampleCard.jsx';
 import PaginationControl from './PaginationControl.jsx';
 import { DashboardTabSkeleton } from './LoadingSkeleton.jsx';
 import { PageLocationBar } from './PageLocationBar.jsx';
+import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';
 import { speakWord } from '../services/nativeSpeechEngine.js';
 import {
   awardLearningStars,
@@ -230,7 +231,8 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
 
   const modalElement = (
     <div
-      className="fixed inset-0 z-[999999999] flex items-center justify-center p-2 sm:p-4 md:p-6"
+      data-viewport-modal="true"
+      className="viewport-modal-backdrop fixed inset-0 z-[999999999] flex items-center justify-center p-2 sm:p-4 md:p-6 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)]"
       style={{ background: 'rgba(0,0,0,0.88)', backdropFilter: 'blur(14px)', isolation: 'isolate' }}
       onClick={onClose}
     >
@@ -2731,31 +2733,16 @@ export function KidsEnglishDashboard({
   return (
     <div className="w-full space-y-4 sm:space-y-5 animate-fadeIn font-sans relative">
 
-      {/* Full-Screen Fireworks Overlay */}
+      {/* Full-Screen Fireworks Overlay (Viewport-Centered Portal) */}
       {showFireworksOverlay && (
-        <div
-          onClick={() => setShowFireworksOverlay(false)}
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-slate-950/90 backdrop-blur-md p-6 animate-fadeIn cursor-pointer"
+        <ViewportModalPortal
+          onClose={() => setShowFireworksOverlay(false)}
+          zIndexClass="z-[999935]"
+          backdropClassName="bg-slate-950/90 backdrop-blur-md"
+          className="cursor-pointer"
         >
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            {['🎆', '🎉', '✨', '⭐', '🏆', '🦄', '💖', '🎈', '🌟', '👑', '🎆', '🎉'].map((emoji, idx) => (
-              <div
-                key={idx}
-                className="absolute text-5xl md:text-7xl animate-bounce"
-                style={{
-                  top: `${(idx * 17) % 85}%`,
-                  left: `${(idx * 23) % 90}%`,
-                  animationDuration: `${1 + (idx % 3) * 0.5}s`,
-                  animationDelay: `${(idx % 4) * 0.2}s`,
-                }}
-              >
-                {emoji}
-              </div>
-            ))}
-          </div>
-
-          <div className="relative z-10 max-w-xl text-center space-y-6 bg-gradient-to-br from-pink-900/90 via-purple-900/90 to-slate-950 p-8 rounded-3xl border-4 border-yellow-400 shadow-[0_0_80px_rgba(250,204,21,0.5)]">
-            <div className="text-7xl md:text-8xl animate-pulse">🎆 🏆 🦄</div>
+          <div className="viewport-modal-panel relative z-10 max-w-xl w-full max-h-[90dvh] overflow-y-auto custom-scrollbar text-center space-y-5 bg-gradient-to-br from-pink-900/95 via-purple-900/95 to-slate-950 p-6 sm:p-8 rounded-3xl border-4 border-yellow-400 shadow-[0_0_80px_rgba(250,204,21,0.5)] cursor-default" onClick={(e) => e.stopPropagation()}>
+            <div className="text-6xl md:text-7xl">🎆 🏆 🦄</div>
             <h2 className="text-2xl md:text-4xl font-black font-heading text-yellow-300 drop-shadow-lg leading-tight">
               {celebrationMessage || 'TRÀNG PHÁO HOA CHÚC MỪNG BÉ MINH ANH! 🎉'}
             </h2>
@@ -2764,38 +2751,24 @@ export function KidsEnglishDashboard({
             </p>
             <button
               onClick={() => setShowFireworksOverlay(false)}
-              className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-black text-sm shadow-2xl hover:scale-105 active:scale-95 transition cursor-pointer"
+              className="btn-3d-kawaii px-8 py-3.5 rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-black text-sm shadow-2xl transition cursor-pointer"
             >
               🌟 TIẾP TỤC HỌC CÙNG BÉ BẮP 🚀
             </button>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
-      {/* Full-Screen Sad Face Overlay */}
+      {/* Full-Screen Sad Face Overlay (Viewport-Centered Portal) */}
       {showSadOverlay && (
-        <div
-          onClick={() => setShowSadOverlay(false)}
-          className="fixed inset-0 z-[9998] flex flex-col items-center justify-center bg-slate-950/85 backdrop-blur-sm p-6 animate-fadeIn cursor-pointer"
+        <ViewportModalPortal
+          onClose={() => setShowSadOverlay(false)}
+          zIndexClass="z-[999930]"
+          backdropClassName="bg-slate-950/85 backdrop-blur-sm"
+          className="cursor-pointer"
         >
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            {['😢', '💔', '🌧️', '🥺', '😿', '🌧️', '😢', '💔'].map((emoji, idx) => (
-              <div
-                key={idx}
-                className="absolute text-5xl md:text-6xl animate-pulse"
-                style={{
-                  top: `${(idx * 19) % 80}%`,
-                  left: `${(idx * 29) % 85}%`,
-                  animationDuration: `${1.5 + (idx % 2)}s`,
-                }}
-              >
-                {emoji}
-              </div>
-            ))}
-          </div>
-
-          <div className="relative z-10 max-w-md text-center space-y-4 bg-slate-900/95 border-2 border-rose-500/80 p-6 rounded-3xl shadow-2xl">
-            <div className="text-6xl animate-bounce">🥺 🌧️</div>
+          <div className="viewport-modal-panel relative z-10 max-w-md w-full max-h-[90dvh] overflow-y-auto custom-scrollbar text-center space-y-4 bg-slate-900/95 border-2 border-rose-500/80 p-6 rounded-3xl shadow-2xl cursor-default" onClick={(e) => e.stopPropagation()}>
+            <div className="text-6xl">🥺 🌧️</div>
             <h3 className="text-xl md:text-2xl font-black text-rose-300">
               Tiếc quá! Minh Anh thử lại câu này nhé! 💔
             </h3>
@@ -2804,24 +2777,26 @@ export function KidsEnglishDashboard({
             </p>
             <button
               onClick={() => setShowSadOverlay(false)}
-              className="px-6 py-2.5 rounded-xl bg-rose-600 text-white font-black text-xs hover:bg-rose-500 transition cursor-pointer"
+              className="btn-3d-kawaii px-6 py-2.5 rounded-xl bg-rose-600 text-white font-black text-xs hover:bg-rose-500 transition cursor-pointer"
             >
               💪 THỬ LẠI NGAY
             </button>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* Parent reminder banner removed */}
 
       {/* Admin reminder box removed */}
 
-      {/* GLOBAL SYSTEM TAB LOADING OVERLAY BANNER */}
+      {/* GLOBAL SYSTEM TAB LOADING OVERLAY BANNER (Portaled cleanly below Header) */}
       {isTabLoading && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[999999] px-5 py-2 rounded-full bg-slate-950/95 border border-cyan-400/50 text-cyan-200 font-bold text-xs shadow-2xl flex items-center gap-2.5 pointer-events-none">
-          <RotateCw className="h-3.5 w-3.5 animate-spin text-cyan-400" />
-          <span>Đang đồng bộ dữ liệu học tập...</span>
-        </div>
+        <ViewportFixedPortal>
+          <div className="fixed top-[calc(env(safe-area-inset-top,0px)+82px)] md:top-[122px] left-1/2 -translate-x-1/2 z-[999985] px-5 py-2 rounded-full bg-slate-950/95 border border-cyan-400/50 text-cyan-200 font-bold text-xs shadow-2xl flex items-center gap-2.5 pointer-events-none">
+            <RotateCw className="h-3.5 w-3.5 animate-spin text-cyan-400" />
+            <span>Đang đồng bộ dữ liệu học tập...</span>
+          </div>
+        </ViewportFixedPortal>
       )}
 
       {/* Clean Contextual Location Breadcrumb & Quick Actions (Hidden in Child Lock Focus Mode) */}
@@ -4177,8 +4152,13 @@ export function KidsEnglishDashboard({
       {/* ADMIN EDIT / CREATE VOCABULARY MODAL */}
       {/* ========================================================================= */}
       {showVocabModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-md animate-fadeIn font-sans cursor-pointer" onClick={() => setShowVocabModal(false)}>
-          <div className="w-full max-w-2xl rounded-3xl border border-emerald-500/50 bg-slate-900 p-6 md:p-8 shadow-2xl space-y-6 relative overflow-hidden cursor-default" onClick={(e) => e.stopPropagation()}>
+        <ViewportModalPortal
+          onClose={() => setShowVocabModal(false)}
+          zIndexClass="z-[999925]"
+          backdropClassName="bg-slate-950/90 backdrop-blur-md"
+          className="font-sans cursor-pointer"
+        >
+          <div className="viewport-modal-panel w-full max-w-2xl max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border border-emerald-500/50 bg-slate-900 p-5 sm:p-7 shadow-2xl space-y-6 relative cursor-default" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
@@ -4319,14 +4299,19 @@ export function KidsEnglishDashboard({
               </div>
             </form>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
 
 
       {showVoiceModal && voiceTargetWord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-xl animate-fadeIn font-sans cursor-pointer" onClick={() => setShowVoiceModal(false)}>
-          <div className="w-full max-w-lg rounded-3xl border-2 border-cyan-400 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-6 md:p-8 shadow-2xl space-y-6 text-center relative overflow-hidden cursor-default" onClick={(e) => e.stopPropagation()}>
+        <ViewportModalPortal
+          onClose={() => setShowVoiceModal(false)}
+          zIndexClass="z-[999925]"
+          backdropClassName="bg-slate-950/90 backdrop-blur-xl"
+          className="font-sans cursor-pointer"
+        >
+          <div className="viewport-modal-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-cyan-400 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-5 sm:p-7 shadow-2xl space-y-6 text-center relative cursor-default" onClick={(e) => e.stopPropagation()}>
             {/* Ambient Animated Glows */}
             <div className="absolute top-0 right-0 -mt-10 -mr-10 h-48 w-48 rounded-full bg-cyan-500/20 blur-3xl pointer-events-none"></div>
             <div className="absolute bottom-0 left-0 -mb-10 -ml-10 h-48 w-48 rounded-full bg-pink-500/20 blur-3xl pointer-events-none"></div>
@@ -4495,7 +4480,7 @@ export function KidsEnglishDashboard({
               </button>
             </div>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
 
@@ -5602,8 +5587,13 @@ export function KidsEnglishDashboard({
       {/* MODAL 1: AI POSTER IMAGE SCANNER & LIVE CRUD EDITOR SUITE */}
       {/* ========================================================================= */}
       {showScanModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-xl p-4 overflow-y-auto font-sans animate-fadeIn cursor-pointer" onClick={() => setShowScanModal(false)}>
-          <div className="relative w-full max-w-4xl rounded-3xl border-2 border-cyan-400 bg-slate-900/95 p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto cursor-default" onClick={(e) => e.stopPropagation()}>
+        <ViewportModalPortal
+          onClose={() => setShowScanModal(false)}
+          zIndexClass="z-[999925]"
+          backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+          className="font-sans cursor-pointer"
+        >
+          <div className="viewport-modal-panel relative w-full max-w-4xl rounded-3xl border-2 border-cyan-400 bg-slate-900/95 p-5 sm:p-6 shadow-2xl space-y-6 max-h-[90dvh] overflow-y-auto custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-cyan-500/30 pb-4">
               <div className="flex items-center gap-3">
@@ -5803,15 +5793,20 @@ export function KidsEnglishDashboard({
               </div>
             )}
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* ========================================================================= */}
       {/* MODAL 2: EDIT SUPER DETAILED VOCABULARY CARD MODAL */}
       {/* ========================================================================= */}
       {editingSuperDetailCard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-xl p-4 overflow-y-auto font-sans animate-fadeIn">
-          <div className="relative w-full max-w-2xl rounded-3xl border-2 border-amber-400 bg-slate-900 p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+        <ViewportModalPortal
+          onClose={() => setEditingSuperDetailCard(null)}
+          zIndexClass="z-[999930]"
+          backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+          className="font-sans"
+        >
+          <div className="viewport-modal-panel relative w-full max-w-2xl rounded-3xl border-2 border-amber-400 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90dvh] overflow-y-auto custom-scrollbar" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-amber-500/30 pb-3">
               <div className="flex items-center gap-2">
                 <Edit className="h-5 w-5 text-amber-400" />
@@ -5940,15 +5935,20 @@ export function KidsEnglishDashboard({
               </button>
             </div>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* ========================================================================= */}
       {/* MODAL 3: ADD NEW SUPER DETAILED VOCABULARY CARD MODAL */}
       {/* ========================================================================= */}
       {addingSuperDetailCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-xl p-4 overflow-y-auto font-sans animate-fadeIn">
-          <div className="relative w-full max-w-2xl rounded-3xl border-2 border-emerald-400 bg-slate-900 p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+        <ViewportModalPortal
+          onClose={() => setAddingSuperDetailCategory(null)}
+          zIndexClass="z-[999930]"
+          backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+          className="font-sans"
+        >
+          <div className="viewport-modal-panel relative w-full max-w-2xl rounded-3xl border-2 border-emerald-400 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90dvh] overflow-y-auto custom-scrollbar" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-emerald-500/30 pb-3">
               <div className="flex items-center gap-2">
                 <Plus className="h-5 w-5 text-emerald-400" />
@@ -6063,15 +6063,20 @@ export function KidsEnglishDashboard({
               </button>
             </div>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* ========================================================================= */}
       {/* ADMIN AUTHENTICATION SECURITY LOCK MODAL */}
       {/* ========================================================================= */}
       {showAdminAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-fadeIn cursor-pointer" onClick={() => setShowAdminAuthModal(false)}>
-          <div className="relative w-full max-w-md rounded-3xl border-2 border-purple-500/60 bg-gradient-to-b from-slate-900 via-slate-950 to-purple-950 p-6 md:p-8 shadow-2xl space-y-6 cursor-default" onClick={(e) => e.stopPropagation()}>
+        <ViewportModalPortal
+          onClose={() => setShowAdminAuthModal(false)}
+          zIndexClass="z-[999935]"
+          backdropClassName="bg-slate-950/85 backdrop-blur-md"
+          className="cursor-pointer"
+        >
+          <div className="viewport-modal-panel relative w-full max-w-md max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-purple-500/60 bg-gradient-to-b from-slate-900 via-slate-950 to-purple-950 p-5 sm:p-7 shadow-2xl space-y-6 cursor-default" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-purple-500/30 pb-4">
               <div className="flex items-center gap-3">
@@ -6168,14 +6173,18 @@ export function KidsEnglishDashboard({
               </div>
             </form>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
       {/* ========================================================================= */}
       {/* STRICT LEVEL LOCK GUIDANCE MODAL FOR MINH ANH */}
       {/* ========================================================================= */}
       {showLevelLockModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-          <div className="relative w-full max-w-lg rounded-3xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-6 md:p-8 shadow-2xl space-y-5 animate-scaleIn border-glow">
+        <ViewportModalPortal
+          onClose={() => setShowLevelLockModal({ isOpen: false, targetLevel: null, requiredPrevLevel: null, currentPrevPct: 0 })}
+          zIndexClass="z-[999930]"
+          backdropClassName="bg-slate-950/80 backdrop-blur-md"
+        >
+          <div className="viewport-modal-panel relative w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-5 sm:p-7 shadow-2xl space-y-5 border-glow" onClick={(e) => e.stopPropagation()}>
             {/* Top Close Button */}
             <button
               onClick={() => setShowLevelLockModal({ isOpen: false, targetLevel: null, requiredPrevLevel: null, currentPrevPct: 0 })}
@@ -6273,7 +6282,7 @@ export function KidsEnglishDashboard({
               </div>
             </div>
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
 
       {/* ============================================================ */}
@@ -6346,8 +6355,13 @@ export function KidsEnglishDashboard({
       {/* BÀI TEST ĐÁNH GIÁ TRÌNH ĐỘ LÊN LEVEL MODAL (LEVEL UP TEST ENGINE) */}
       {/* ========================================================================= */}
       {showLevelUpTestModal && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-xl animate-fadeIn overflow-y-auto w-screen h-screen top-0 left-0 m-0 cursor-pointer" onClick={() => setShowLevelUpTestModal(false)}>
-          <div className="relative m-auto w-full max-w-2xl rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-900 via-purple-950 to-slate-950 p-6 md:p-8 shadow-[0_0_50px_rgba(234,179,8,0.3)] space-y-6 max-h-[90vh] overflow-y-auto cursor-default" onClick={(e) => e.stopPropagation()}>
+        <ViewportModalPortal
+          onClose={() => setShowLevelUpTestModal(false)}
+          zIndexClass="z-[999930]"
+          backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+          className="cursor-pointer"
+        >
+          <div className="viewport-modal-panel relative w-full max-w-2xl rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-900 via-purple-950 to-slate-950 p-5 sm:p-7 shadow-[0_0_50px_rgba(234,179,8,0.3)] space-y-6 max-h-[90dvh] overflow-y-auto custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
             
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-yellow-500/30 pb-4">
@@ -6532,14 +6546,19 @@ export function KidsEnglishDashboard({
               </div>
             )}
           </div>
-        </div>
+        </ViewportModalPortal>
       )}
       {/* 📖 LONGMAN SUPER-DETAILED DICTIONARY MODAL */}
       {showLongmanModal && (() => {
         const detail = LongmanEngine.lookupSuperDetailed(longmanSearchTerm);
         return (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-xl animate-fadeIn overflow-y-auto w-screen h-screen top-0 left-0 m-0 cursor-pointer" onClick={() => setShowLongmanModal(false)}>
-            <div className="relative m-auto w-full max-w-2xl bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border-2 border-cyan-500/50 rounded-3xl p-4 sm:p-6 md:p-8 shadow-[0_0_50px_rgba(6,182,212,0.3)] space-y-5 max-h-[90vh] overflow-y-auto cursor-default" onClick={(e) => e.stopPropagation()}>
+          <ViewportModalPortal
+            onClose={() => setShowLongmanModal(false)}
+            zIndexClass="z-[999930]"
+            backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+            className="cursor-pointer"
+          >
+            <div className="viewport-modal-panel relative w-full max-w-2xl bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border-2 border-cyan-500/50 rounded-3xl p-4 sm:p-6 md:p-7 shadow-[0_0_50px_rgba(6,182,212,0.3)] space-y-5 max-h-[90dvh] overflow-y-auto custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
               
               {/* Header Badge & Close Button */}
               <div className="flex items-center justify-between border-b border-slate-800 pb-4">
@@ -6708,7 +6727,7 @@ export function KidsEnglishDashboard({
               </div>
 
             </div>
-          </div>
+          </ViewportModalPortal>
         );
       })()}
 
