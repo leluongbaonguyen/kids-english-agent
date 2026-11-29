@@ -195,7 +195,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       }}
     >
       <div
-        className="relative w-full max-w-2xl max-h-[84vh] min-h-0 m-auto flex flex-col rounded-3xl bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 border-2 border-indigo-400/50 shadow-[0_0_60px_rgba(99,102,241,0.45)] overflow-hidden"
+        className="relative w-full max-w-2xl max-h-[90dvh] min-h-0 m-auto flex flex-col rounded-3xl bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 border-2 border-indigo-400/50 shadow-[0_0_60px_rgba(99,102,241,0.45)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         
@@ -518,7 +518,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                     }}
                     className={`p-2 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between ${
                       isSelected
-                        ? 'bg-gradient-to-b from-pink-500/25 to-purple-600/30 border-pink-400 shadow-[0_0_15px_rgba(236,72,153,0.35)] scale-102'
+                        ? 'bg-gradient-to-b from-pink-500/25 to-purple-600/30 border-pink-400 shadow-[0_0_15px_rgba(236,72,153,0.35)] scale-[1.02]'
                         : 'bg-slate-900/80 hover:bg-slate-800/80 border-white/10 text-slate-300'
                     }`}
                   >
@@ -644,8 +644,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                     }}
                     className={`p-2.5 sm:p-3 rounded-2xl border text-left transition-all ${
                       isSelected
-                        ? 'bg-gradient-to-br from-cyan-950/80 via-slate-900 to-indigo-950 border-cyan-400 shadow-[0_0_18px_rgba(6,182,212,0.35)] scale-102'
-                        : 'bg-slate-900/70 hover:bg-slate-850 border-white/10 text-slate-300'
+                        ? 'bg-gradient-to-br from-cyan-950/80 via-slate-900 to-indigo-950 border-cyan-400 shadow-[0_0_18px_rgba(6,182,212,0.35)] scale-[1.02]'
+                        : 'bg-slate-900/70 hover:bg-slate-800/90 border-white/10 text-slate-300'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -692,8 +692,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                     }}
                     className={`p-2.5 sm:p-3 rounded-2xl border text-left transition-all ${
                       isSelected
-                        ? 'bg-gradient-to-br from-amber-950/80 via-slate-900 to-indigo-950 border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.35)] scale-102'
-                        : 'bg-slate-900/70 hover:bg-slate-850 border-white/10 text-slate-300'
+                        ? 'bg-gradient-to-br from-amber-950/80 via-slate-900 to-indigo-950 border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.35)] scale-[1.02]'
+                        : 'bg-slate-900/70 hover:bg-slate-800/90 border-white/10 text-slate-300'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -896,32 +896,33 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
         </div>
 
         {/* ================= MODAL FOOTER ================= */}
-        <div className="flex items-center justify-between p-3.5 sm:p-5 border-t border-white/10 bg-slate-900/95 shrink-0 sticky bottom-0 z-20">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-5 border-t border-white/10 bg-slate-900/95 shrink-0 sticky bottom-0 z-20">
           <button
             type="button"
             onClick={handleResetDefaults}
-            className="px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5"
+            className="px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 cursor-pointer"
             title="Khôi phục mặc định"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Mặc Định (0.9x US)</span>
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+            <span>Mặc Định</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-auto">
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 transition"
+              className="px-3 py-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="button"
               onClick={handleSaveAndApply}
-              className="px-4 sm:px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_20px_rgba(16,185,129,0.4)] transition flex items-center gap-1.5 active:scale-95"
+              className="px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_20px_rgba(16,185,129,0.4)] transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
             >
-              <BookmarkCheck className="h-4 w-4" />
-              <span>Lưu & Áp Dụng Toàn Hệ Thống</span>
+              <BookmarkCheck className="h-4 w-4 shrink-0" />
+              <span className="sm:hidden">Lưu &amp; Áp Dụng</span>
+              <span className="hidden sm:inline">Lưu &amp; Áp Dụng Toàn Hệ Thống</span>
             </button>
           </div>
         </div>

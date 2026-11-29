@@ -857,13 +857,13 @@ export default function ChineseWritingStudio({
               <button
                 type="button"
                 onClick={() => setStrokeFilter('all')}
-                className={`col-span-2 sm:col-span-2 md:col-span-1 w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
+                className={`col-span-3 sm:col-span-1 w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
                   strokeFilter === 'all'
                     ? 'bg-amber-500 text-slate-950 border-amber-300'
                     : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'
                 }`}
               >
-                Mọi số nét
+                Mọi số nét (214)
               </button>
               {KANGXI_STROKE_GROUPS.map((st) => (
                 <button

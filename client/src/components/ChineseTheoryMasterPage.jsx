@@ -645,7 +645,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             <button
               type="button"
               onClick={() => setRadStrokeFilter('all')}
-              className={`col-span-2 sm:col-span-2 md:col-span-1 w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
+              className={`col-span-3 sm:col-span-1 w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center ${
                 radStrokeFilter === 'all'
                   ? 'bg-amber-500 text-slate-950 border-amber-300'
                   : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'

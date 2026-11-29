@@ -577,8 +577,8 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     <>
       <audio ref={audioElemRef} loop />
 
-      {/* Floating BGM Music Player Widget (Mobile Optimized - Compact Pill) */}
-      <div className="no-print fixed bottom-[72px] left-2.5 sm:bottom-20 sm:left-3 md:bottom-4 md:left-4 z-40 select-none font-sans touch-manipulation">
+      {/* Floating BGM Music Player Widget (Safe-Area Aware Above Mobile Dock) */}
+      <div className="no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+76px)] left-2.5 md:bottom-4 md:left-4 z-[46] select-none font-sans touch-manipulation">
         {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
         {showWidget && showPlaylist && (
           <div className="mb-2 w-[310px] sm:w-[350px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/60 bg-slate-950/95 backdrop-blur-xl shadow-2xl p-3 space-y-2.5 animate-fadeIn">
@@ -656,7 +656,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         )}
 
         {showWidget ? (
-          <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-full md:rounded-3xl border-2 border-pink-400/80 bg-slate-950/90 shadow-[0_10px_30px_rgba(236,72,153,0.4)] backdrop-blur-xl animate-fadeIn max-w-[calc(100vw-168px)] sm:max-w-[calc(100vw-24px)] overflow-hidden">
+          <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-full md:rounded-3xl border-2 border-pink-400/80 bg-slate-950/95 shadow-[0_10px_30px_rgba(236,72,153,0.4)] backdrop-blur-xl animate-fadeIn max-w-[calc(100vw-134px)] sm:max-w-[calc(100vw-24px)] overflow-hidden">
             <button
               onClick={() => {
                 setShowWidget(false);
@@ -757,10 +757,11 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         ) : (
           <button
             onClick={() => setShowWidget(true)}
-            className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-full border border-pink-400/70 bg-slate-950/90 text-pink-200 font-black text-xs shadow-xl backdrop-blur-md hover:scale-105 active:scale-95 transition cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-2 sm:px-3 sm:py-2 rounded-full border border-pink-400/75 bg-slate-950/95 text-pink-200 font-black text-[11px] sm:text-xs shadow-xl backdrop-blur-md hover:scale-105 active:scale-95 transition cursor-pointer"
             title="Mở nhạc nền"
           >
-            <Music className={`h-4 w-4 sm:h-3.5 sm:w-3.5 text-pink-400 ${isPlaying ? 'animate-pulse' : ''}`} />
+            <Music className={`h-3.5 w-3.5 text-pink-400 shrink-0 ${isPlaying ? 'animate-pulse' : ''}`} />
+            <span className="sm:hidden">Nhạc</span>
             <span className="hidden sm:inline">🎵 Nhạc Nền</span>
           </button>
         )}

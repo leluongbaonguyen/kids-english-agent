@@ -46,10 +46,10 @@ const ITEMS_PER_PAGE = 30;
 
 const SEARCH_SCOPES = [
   { id: 'all', label: '🌐 Tất Cả Trường' },
-  { id: 'hanzi_radical', label: '🀄 Chữ Hán & Bộ Thủ' },
-  { id: 'pinyin', label: '🔤 Pinyin & Thanh Số' },
+  { id: 'hanzi_radical', label: '🀄 Chữ Hán & Bộ' },
+  { id: 'pinyin', label: '🔤 Pinyin & Thanh' },
   { id: 'meaning_hanviet', label: '🇻🇳 Hán–Việt & Nghĩa' },
-  { id: 'example', label: '💬 Trong Câu Ví Dụ' }
+  { id: 'example', label: '💬 Câu Ví Dụ' }
 ];
 
 const QUICK_PINYIN_TONES = ['ā', 'á', 'ǎ', 'à', 'ō', 'ó', 'ǒ', 'ò', 'ē', 'é', 'ě', 'è', 'ī', 'í', 'ǐ', 'ì', 'ū', 'ú', 'ǔ', 'ù', 'ǖ', 'ǘ', 'ǚ', 'ǜ'];
@@ -524,7 +524,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
       {/* TOP MODE SWITCHER: EVENLY DIVIDED 2x3 / 3x2 / 6x1 CENTERED GRID */}
       <div
         className={`grid grid-cols-2 sm:grid-cols-3 ${
-          onNavigateTab ? 'lg:grid-cols-6' : 'lg:grid-cols-5'
+          onNavigateTab ? 'xl:grid-cols-6' : 'xl:grid-cols-5'
         } gap-2 w-full p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg`}
       >
         <button
@@ -915,14 +915,14 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
               <option value="len_asc">📏 Độ dài: Từ đơn 1 chữ → Ghép</option>
             </select>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 w-full">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-1.5 w-full">
             {SEARCH_SCOPES.map((sc, idx) => (
               <button
                 key={sc.id}
                 type="button"
                 onClick={() => setSearchScope(sc.id)}
                 className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer text-center truncate ${
-                  idx === 0 ? 'col-span-2 sm:col-span-1' : ''
+                  idx === 0 ? 'col-span-2 md:col-span-1' : ''
                 } ${
                   searchScope === sc.id
                     ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60'
@@ -960,13 +960,13 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           {recentSearches.length > 0 && (
             <div className="space-y-1.5">
               <span className="text-[10px] font-black uppercase text-slate-400 block">Gần đây:</span>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 w-full">
+              <div className="flex flex-wrap gap-1.5 w-full">
                 {recentSearches.map((rq) => (
                   <button
                     key={rq}
                     type="button"
                     onClick={() => setSearchQuery(rq)}
-                    className="w-full px-2 py-1 rounded-xl bg-cyan-950/50 border border-cyan-500/30 text-cyan-200 hover:bg-cyan-500/25 cursor-pointer text-center truncate"
+                    className="px-2.5 py-1 rounded-xl bg-cyan-950/50 border border-cyan-500/30 text-cyan-200 hover:bg-cyan-500/25 cursor-pointer text-center"
                     title={rq}
                   >
                     🕒 {rq}
@@ -1271,17 +1271,17 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
               className="relative w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-3xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-rose-950/40 text-white shadow-2xl overflow-hidden"
             >
               {/* Modal Top Bar */}
-              <div className="px-4 sm:px-6 py-3.5 bg-slate-950/90 border-b border-white/10 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className={`px-2.5 py-1 rounded-xl text-xs font-black border ${(HSK_META_BY_LEVEL[selectedEntry.hsk] || HSK_LEVELS[0]).badgeClass}`}>
+              <div className="shrink-0 px-4 sm:px-6 py-3 bg-slate-950/95 border-b border-white/10 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`px-2.5 py-1 rounded-xl text-xs font-black border shrink-0 ${(HSK_META_BY_LEVEL[selectedEntry.hsk] || HSK_LEVELS[0]).badgeClass}`}>
                     {(HSK_META_BY_LEVEL[selectedEntry.hsk] || HSK_LEVELS[0]).badge}
                   </span>
-                  <span className="text-xs font-bold text-slate-300">
+                  <span className="text-xs font-bold text-slate-300 truncate">
                     {selectedEntry.topic}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => handleStepModal(-1)}
@@ -1301,10 +1301,11 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                   <button
                     type="button"
                     onClick={() => setSelectedEntry(null)}
-                    className="p-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                     title="Đóng"
                   >
-                    <X className="h-4 w-4" />
+                    <span>Đóng</span>
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>

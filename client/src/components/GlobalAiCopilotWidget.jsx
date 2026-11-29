@@ -47,11 +47,12 @@ export default function GlobalAiCopilotWidget({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="no-print fixed bottom-[74px] right-2.5 sm:bottom-20 sm:right-4 md:bottom-4 md:right-4 z-40 group flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-full bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 text-white font-black text-xs sm:text-sm shadow-[0_8px_28px_rgba(168,85,247,0.45)] border border-white/30 hover:scale-105 active:scale-95 transition cursor-pointer"
+          className="no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+76px)] right-2.5 md:bottom-4 md:right-4 z-[46] group flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-full bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 text-white font-black text-[11px] sm:text-sm shadow-[0_8px_28px_rgba(168,85,247,0.45)] border border-white/30 hover:scale-105 active:scale-95 transition cursor-pointer"
           title="Mở Siêu Gia Sư AI Song Ngữ (Đang ngủ tiết kiệm RAM — Bấm để đánh thức)"
         >
           <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-200 shrink-0" />
-          <span>Siêu Gia Sư AI</span>
+          <span className="sm:hidden">Gia Sư AI</span>
+          <span className="hidden sm:inline">Siêu Gia Sư AI</span>
           <span className="hidden sm:inline px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-black">
             V8.0
           </span>

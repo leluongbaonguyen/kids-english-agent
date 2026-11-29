@@ -162,18 +162,20 @@ export default function ReviewCyclesPage({
             <div className="text-[10px] font-black uppercase tracking-wider text-purple-300 text-center xl:text-left">
               Độ Tuổi &amp; Định Mức Từ Mỗi Ngày:
             </div>
-            <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-purple-500/30">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-purple-500/30">
               {[
                 { key: '3-4', label: '👶 3–4T (3 từ)' },
                 { key: '4-6', label: '👶 4–6T (5 từ)' },
                 { key: '7-10', label: '👦 7–10T (8 từ)' },
-                { key: '11-14', label: '🧑 11–14T (12)' },
+                { key: '11-14', label: '🧑 11–14T (12 từ)' },
                 { key: '15+', label: '🎓 15+T (20 từ)' }
-              ].map((grp) => (
+              ].map((grp, idx) => (
                 <button
                   key={grp.key}
                   onClick={() => setAgeGroup(grp.key)}
-                  className={`w-full px-2.5 py-1.5 rounded-xl text-[11px] font-black transition whitespace-nowrap text-center touch-anchor-btn cursor-pointer ${
+                  className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-black transition whitespace-nowrap text-center touch-anchor-btn cursor-pointer ${
+                    idx === 4 ? 'col-span-2 sm:col-span-1' : ''
+                  } ${
                     ageGroup === grp.key
                       ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md'
                       : 'text-slate-400 hover:text-white bg-slate-950/60'

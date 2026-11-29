@@ -251,49 +251,49 @@ export default function HskStudyAbroadPrepSuite({
         </div>
 
         {/* Sub-Mode Switcher + Quick Cross-Links */}
-        <div className="mt-5 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-5 pt-4 border-t border-white/[0.08] space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
             <button
               type="button"
               onClick={() => setSubTab('roadmap')}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+              className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center ${
                 subTab === 'roadmap'
                   ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 shadow'
                   : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-cyan-400/50'
               }`}
             >
-              <Target className="h-4 w-4" />
-              <span>📊 Chuẩn Đề Cương HSK 3.0 &amp; Chống Sai Chữ</span>
+              <Target className="h-4 w-4 shrink-0" />
+              <span>📊 Chuẩn HSK 3.0 &amp; Chống Sai</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSubTab('skills_5')}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+              className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center ${
                 subTab === 'skills_5'
                   ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow'
                   : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-amber-400/50'
               }`}
             >
-              <Sparkles className="h-4 w-4" />
-              <span>⚡ Thực Chiến 5 Kỹ Năng + Nói HSKK ({HSK30_PRACTICE_CHALLENGES.length} Bài)</span>
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span>⚡ Thực Chiến 5 Kỹ Năng ({HSK30_PRACTICE_CHALLENGES.length})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSubTab('survival_csc')}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+              className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center ${
                 subTab === 'survival_csc'
                   ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow'
                   : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-pink-400/50'
               }`}
             >
-              <Plane className="h-4 w-4" />
-              <span>✈️ Cẩm Nang Du Học CSC &amp; Sinh Tồn 24/7</span>
+              <Plane className="h-4 w-4 shrink-0" />
+              <span>✈️ Cẩm Nang Du Học CSC</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center justify-center sm:justify-end gap-2 flex-wrap">
             {onJumpToStudyAbroadVocab && (
               <button
                 type="button"

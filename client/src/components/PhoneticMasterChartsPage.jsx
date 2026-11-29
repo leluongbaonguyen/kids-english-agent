@@ -512,14 +512,14 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                 <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto">
                   {[
                     { id: 'all', label: 'Tất Cả (24)' },
-                    { id: 'unvoiced', label: '🌬️ Vô Thanh (9)' },
-                    { id: 'voiced', label: '🔊 Hữu Thanh (15)' }
+                    { id: 'unvoiced', label: '🌬️ Vô Thanh' },
+                    { id: 'voiced', label: '🔊 Hữu Thanh' }
                   ].map((v) => (
                     <button
                       key={v.id}
                       type="button"
                       onClick={() => setEnVoicing(v.id)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition whitespace-nowrap ${
+                      className={`px-2 sm:px-3 py-1.5 rounded-xl text-[10.5px] sm:text-[11px] font-black border cursor-pointer transition text-center truncate ${
                         enVoicing === v.id
                           ? 'bg-amber-500 text-slate-950 border-amber-300'
                           : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
@@ -658,7 +658,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           {/* Grid 1: Monophthongs (12 -> 2x6 / 3x4 / 4x3 / 6x2) */}
           {monophthongsVisible.length > 0 && (
             <section className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
                 <h3 className="text-sm font-black text-cyan-300 uppercase tracking-wider">
                   1. 12 Nguyên Âm Đơn (Monophthongs — Âm Ngắn &amp; Âm Dài)
                 </h3>
@@ -702,7 +702,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           {/* Grid 2: Diphthongs (8 -> 2x4 / 4x2 / 8x1) */}
           {diphthongsVisible.length > 0 && (
             <section className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
                 <h3 className="text-sm font-black text-pink-300 uppercase tracking-wider">
                   2. 8 Nguyên Âm Đôi (Diphthongs — Trượt 2 Âm Mượt Mà)
                 </h3>

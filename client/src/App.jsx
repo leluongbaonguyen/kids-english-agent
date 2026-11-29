@@ -536,7 +536,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   // 3. ADMIN SYSTEM WORKSPACE (When Child Lock activates, force pure student study focus only)
   if (isAdmin && !studentPreviewMode && !isChildLocked) {
     return (
-      <div className="relative w-full min-h-screen bg-[#070a12] text-slate-100 font-sans overflow-x-hidden">
+      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a12] text-slate-100 font-sans overflow-x-clip">
         {renderSessionGuardModal()}
         <Dynamic3DBackground activeTab="admin" customBgConfig={bgConfig} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -557,10 +557,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   return (
     <div
-      className={`min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-hidden flex flex-col items-center justify-start ${
+      className={`min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-clip flex flex-col items-center justify-start ${
         isChildLocked
-          ? 'pt-[calc(env(safe-area-inset-top,0px)+64px)] sm:pt-16 pb-10'
-          : 'pb-32 sm:pb-28 md:pb-10'
+          ? 'pt-[calc(env(safe-area-inset-top,0px)+68px)] sm:pt-[calc(env(safe-area-inset-top,0px)+72px)] pb-[calc(env(safe-area-inset-bottom,0px)+28px)]'
+          : 'pb-[calc(env(safe-area-inset-bottom,0px)+136px)] md:pb-16'
       }`}
     >
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
@@ -571,13 +571,13 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
       {/* Admin Student Preview Mode Alert Banner (Hidden in Child Lock Focus Mode) */}
       {!isChildLocked && isAdmin && studentPreviewMode && (
-        <div className="sticky top-0 z-[99999] w-full bg-amber-500 text-slate-950 text-xs font-black py-1.5 px-4 flex items-center justify-between shadow-lg">
-          <span>👁️ Đang ở Chế Độ Xem Trước Giao Diện Học Sinh (Admin Student Preview Mode)</span>
+        <div className="sticky top-0 z-[99999] w-full bg-amber-500 text-slate-950 text-xs font-black pt-[max(env(safe-area-inset-top,0px),6px)] pb-1.5 px-3 sm:px-4 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+          <span>👁️ Đang ở Chế Độ Xem Trước Giao Diện Học Sinh</span>
           <button
             onClick={() => setStudentPreviewMode(false)}
-            className="px-3 py-1 rounded-lg bg-slate-950 text-amber-300 font-bold hover:bg-slate-900 cursor-pointer"
+            className="px-3 py-1 rounded-lg bg-slate-950 text-amber-300 font-bold hover:bg-slate-900 cursor-pointer shrink-0"
           >
-            ⬅️ Quay Lại Trang Quản Trị Admin
+            ⬅️ Quay Lại Admin
           </button>
         </div>
       )}

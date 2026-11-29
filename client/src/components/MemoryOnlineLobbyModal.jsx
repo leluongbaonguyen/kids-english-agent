@@ -144,7 +144,7 @@ export default function MemoryOnlineLobbyModal({
             </div>
 
             {/* Quick Avatar Pickers */}
-            <div className="flex items-center gap-1.5 overflow-x-auto py-1 no-scrollbar">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 py-1">
               {AVATAR_OPTIONS.map(av => (
                 <button
                   key={av.id}

@@ -126,7 +126,7 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenLongman}
-                className="inline-flex px-2.5 py-1.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-pink-300/15 text-cyan-300 hover:text-white hover:border-cyan-400/50 transition items-center gap-1 cursor-pointer shrink-0"
+                className="inline-flex px-2 sm:px-2.5 py-1.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-pink-300/15 text-cyan-300 hover:text-white hover:border-cyan-400/50 transition items-center gap-1 cursor-pointer shrink-0"
                 title="Tra nhanh Từ điển Anh–Anh–Việt Longman"
               >
                 <Search className="h-3.5 w-3.5" />
@@ -139,7 +139,7 @@ export function Header({
               <button
                 type="button"
                 onClick={() => setIsQuickAudioOpen((prev) => !prev)}
-                className={`px-2.5 py-1.5 rounded-2xl text-[11px] font-bold border transition flex items-center gap-1 cursor-pointer shrink-0 ${
+                className={`px-2 sm:px-2.5 py-1.5 rounded-2xl text-[11px] font-bold border transition flex items-center gap-1 cursor-pointer shrink-0 ${
                   isQuickAudioOpen
                     ? 'bg-indigo-600/35 border-indigo-400 text-white'
                     : 'bg-slate-900/90 border-indigo-400/35 text-indigo-200 hover:text-white hover:border-indigo-400'
@@ -165,7 +165,7 @@ export function Header({
                     className="fixed inset-0 z-40"
                     onClick={() => setIsQuickAudioOpen(false)}
                   />
-                  <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-16 sm:top-full sm:mt-2 sm:w-96 max-w-[94vw] mx-auto z-50 rounded-3xl bg-slate-950/98 border border-indigo-400/50 shadow-2xl p-3.5 space-y-2.5 animate-fadeIn">
+                  <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+64px)] sm:top-full sm:mt-2 sm:w-96 max-w-[94vw] mx-auto z-50 rounded-3xl bg-slate-950/98 border border-indigo-400/50 shadow-2xl p-3.5 space-y-2.5 animate-fadeIn">
                     <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
                       <span className="text-xs font-black text-white">
                         🎛️ Tốc Độ &amp; Âm Lượng Toàn Hệ Thống
@@ -195,7 +195,7 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenUserProfile}
-                className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 rounded-2xl bg-slate-900/90 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-2xl bg-slate-900/90 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black whitespace-nowrap shrink-0"
                 title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
               >
                 <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
@@ -219,7 +219,7 @@ export function Header({
                   activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
                 }
               }}
-              className={`px-2.5 py-1.5 rounded-2xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
+              className={`px-2 sm:px-2.5 py-1.5 rounded-2xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
                 isChildLocked
                   ? 'bg-amber-400 text-slate-950 border-amber-200'
                   : 'bg-slate-900/90 border-pink-300/15 text-amber-300 hover:text-white hover:border-amber-400/40'
@@ -252,23 +252,23 @@ export function Header({
               </button>
             )}
 
-            {/* All-in-One App Launcher Button (Replaces 10+ cluttered header buttons) */}
+            {/* All-in-One App Launcher Button */}
             <button
               type="button"
               onClick={() => setIsLauncherOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border border-pink-300/45 text-white text-[11px] font-black shadow-md hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-2xl bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border border-pink-300/45 text-white text-[10.5px] sm:text-[11px] font-black shadow-md hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0"
               title="Mở Menu Tất Cả Chức Năng & Cài Đặt"
             >
               <LayoutGrid className="h-3.5 w-3.5 text-pink-300 shrink-0" />
-              <span className="hidden xs:inline">Menu</span>
+              <span>Menu</span>
             </button>
           </div>
         </div>
 
-        {/* Tier 2: Evenly Divided, Centered 10-Tab Navigation Bar (5x2 Tablet, 10x1 Laptop/Desktop) */}
+        {/* Tier 2: Evenly Divided, Centered 10-Tab Navigation Bar (5x2 Tablet/Laptop, 10x1 Wide Desktop) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:grid grid-cols-5 lg:grid-cols-10 gap-1.5 mt-2 pt-2 border-t border-white/[0.06] w-full"
+          className="hidden md:grid grid-cols-5 xl:grid-cols-10 gap-1.5 mt-2 pt-2 border-t border-white/[0.06] w-full"
         >
           {PRIMARY_NAV_ITEMS.map((item) => {
             const isActive =
@@ -279,7 +279,7 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => navigateSafe(item.id)}
-                className={`w-full px-2 py-1.5 rounded-2xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer truncate touch-anchor-btn ${
+                className={`w-full px-1.5 xl:px-2 py-1.5 rounded-2xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap touch-anchor-btn ${
                   isActive
                     ? 'bg-gradient-to-r from-pink-500/30 via-purple-500/25 to-cyan-500/30 text-white border border-pink-300/60 shadow-[0_4px_14px_rgba(244,114,182,0.28)]'
                     : 'bg-slate-900/65 text-pink-100/80 hover:text-white hover:bg-purple-950/60 border border-pink-300/10'
@@ -287,7 +287,7 @@ export function Header({
                 title={item.label}
               >
                 <span className="text-xs shrink-0">{item.icon}</span>
-                <span className="truncate">{item.label}</span>
+                <span>{item.label}</span>
               </button>
             );
           })}
@@ -343,7 +343,7 @@ export function Header({
       {countdown.remainingMs > 0 &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed bottom-[132px] md:bottom-20 right-3 sm:right-4 z-[99990] max-w-[calc(100vw-24px)] w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
+          <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+128px)] md:bottom-20 right-3 sm:right-4 z-[99990] max-w-[calc(100vw-24px)] w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Timer className="h-4 w-4 text-amber-300 shrink-0" />

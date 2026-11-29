@@ -1477,13 +1477,13 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
 
           {/* Quick Emotes & Stickers */}
           <div className="pt-2 border-t border-white/10 space-y-2">
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1">
+            <div className="grid grid-cols-6 gap-1">
               {['❤️', '🔥', '👏', '😂', '🎉', '🌟'].map((em) => (
                 <button
                   key={em}
                   type="button"
                   onClick={() => sendEmote(em)}
-                  className="px-2.5 py-1 rounded-xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-sm cursor-pointer shrink-0 transition active:scale-90"
+                  className="px-2 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-sm cursor-pointer transition active:scale-90 text-center"
                   title="Thả cảm xúc bay"
                 >
                   {em}
@@ -1491,13 +1491,13 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
               ))}
             </div>
 
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1">
+            <div className="flex flex-wrap items-center gap-1">
               {QUICK_STICKERS.map((st, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => sendQuickChat(st)}
-                  className="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-[10px] font-bold text-slate-200 whitespace-nowrap cursor-pointer shrink-0"
+                  className="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-[10px] font-bold text-slate-200 whitespace-nowrap cursor-pointer"
                 >
                   {st.emoji} {st.text}
                 </button>

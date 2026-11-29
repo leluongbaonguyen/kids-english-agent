@@ -392,8 +392,8 @@ export default function AdminDashboardView({
   return (
     <div className="w-full min-h-screen bg-transparent text-slate-100 font-sans flex flex-col relative z-10">
       
-      {/* HEADER (ULTRA-TRANSLUCENT & WRAP-SAFE) */}
-      <header className="sticky top-0 z-50 bg-slate-950/92 backdrop-blur-md border-b border-purple-500/20 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      {/* HEADER (ULTRA-TRANSLUCENT, SAFE-AREA & WRAP-SAFE) */}
+      <header className="sticky top-0 z-50 bg-slate-950/92 backdrop-blur-md border-b border-purple-500/20 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),12px)] pb-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 via-purple-600 to-indigo-600 text-white font-black text-2xl shadow-lg border border-amber-300">
             ⚡
@@ -442,7 +442,7 @@ export default function AdminDashboardView({
       </header>
 
       {/* METRICS COUNTERS STRIP */}
-      <div className="bg-slate-950/80 border-b border-purple-500/20 px-6 py-2.5 grid grid-cols-2 sm:grid-cols-6 gap-2">
+      <div className="bg-slate-950/80 border-b border-purple-500/20 px-3 sm:px-6 py-2.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         <div className="p-2 rounded-xl bg-slate-900/80 border border-purple-500/40 text-center shadow">
           <span className="text-[9px] font-black text-purple-300 uppercase block">📚Từ Vựng</span>
           <span className="text-base font-black font-mono-code text-white">{vocabList.length}</span>
@@ -469,25 +469,26 @@ export default function AdminDashboardView({
         </div>
       </div>
 
-      {/* MAIN CONTAINER */}
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+      {/* SIDEBAR TABS (Compact Multi-Col Grid on Mobile, Sidebar on Desktop) */}
+      <div className="flex-1 flex flex-col md:flex-row">
         
         {/* SIDEBAR TABS */}
-        <aside className="w-full md:w-64 bg-slate-950/90 border-r border-purple-500/20 p-3 space-y-1 shrink-0 overflow-y-auto custom-scrollbar flex flex-col justify-between">
-          <div className="space-y-1">
-            <div className="text-[10px] font-black text-purple-400 uppercase tracking-wider px-2 mb-1">
-              DANH MỤC QUẢN TRỊ ADMIN V7.0
+        <aside className="w-full md:w-64 bg-slate-950/90 border-b md:border-b-0 md:border-r border-purple-500/20 p-3 space-y-2 shrink-0 flex flex-col justify-between">
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-black text-purple-400 uppercase tracking-wider px-1 md:px-2 mb-1">
+              DANH MỤC QUẢN TRỊ ADMIN V8.0
             </div>
 
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-1 gap-1.5 md:gap-1">
             {[
               { key: 'overview', label: '📊 Tổng Quan System', icon: Activity, count: 'Live' },
-              { key: 'level_controls', label: '🛡️ Quản Lý Khóa Cấp Độ', icon: ShieldCheck, count: '6 Levels' },
-              { key: 'vocabulary', label: '📚 Quản Lý Từ Vựng', icon: Database, count: vocabList.length },
-              { key: 'users', label: '👥 Học Viên & Phụ Huynh', icon: Users, count: usersList.length },
-              { key: 'lessons', label: '🗺️ Giáo Trình & Bài Học', icon: Map, count: lessonsList.length },
-              { key: 'homework', label: '📝 Chấm Bài Tập Về Nhà', icon: FileText, count: homeworkList.length },
-              { key: 'srs', label: '🧠 Cấu Hình Ôn Tập SRS', icon: Brain, count: srsList.length },
-              { key: 'age_engine', label: '🎯 Phân Loại Độ Tuổi', icon: Award, count: ageGroupEngine.length },
+              { key: 'level_controls', label: '🛡️ Khóa Cấp Độ', icon: ShieldCheck, count: '6 Lvl' },
+              { key: 'vocabulary', label: '📚 Từ Vựng', icon: Database, count: vocabList.length },
+              { key: 'users', label: '👥 Học Viên', icon: Users, count: usersList.length },
+              { key: 'lessons', label: '🗺️ Giáo Trình', icon: Map, count: lessonsList.length },
+              { key: 'homework', label: '📝 Chấm Bài', icon: FileText, count: homeworkList.length },
+              { key: 'srs', label: '🧠 Ôn Tập SRS', icon: Brain, count: srsList.length },
+              { key: 'age_engine', label: '🎯 Độ Tuổi', icon: Award, count: ageGroupEngine.length },
               ...(showDevTools ? [
                 { key: 'errors', label: '🚨 Smart Error Center', icon: AlertTriangle, count: errorGroups.length },
                 { key: 'code', label: '💻 Live Code Studio', icon: Code, count: codeFiles.length },
@@ -503,17 +504,17 @@ export default function AdminDashboardView({
                 <button
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
-                  className={`w-full p-2.5 rounded-xl text-xs font-black transition flex items-center justify-between cursor-pointer ${
+                  className={`w-full p-2 md:p-2.5 rounded-xl text-[11px] md:text-xs font-black transition flex items-center justify-between gap-1.5 cursor-pointer ${
                     isActive
                       ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg border border-purple-400'
                       : 'bg-slate-950/60 text-slate-400 border border-slate-800/80 hover:text-white hover:bg-slate-800'
                   }`}
                 >
-                  <div className="flex items-center gap-2">
-                    <IconComponent className={`h-4 w-4 ${isActive ? 'text-white' : 'text-purple-400'}`} />
-                    <span>{tab.label}</span>
+                  <div className="flex items-center gap-1.5 md:gap-2 min-w-0">
+                    <IconComponent className={`h-3.5 w-3.5 md:h-4 md:w-4 shrink-0 ${isActive ? 'text-white' : 'text-purple-400'}`} />
+                    <span className="truncate">{tab.label}</span>
                   </div>
-                  <span className={`px-2 py-0.5 rounded-full font-mono-code text-[9px] ${
+                  <span className={`px-1.5 md:px-2 py-0.5 rounded-full font-mono-code text-[9px] shrink-0 ${
                     isActive ? 'bg-purple-950 text-yellow-300 border border-purple-400' : 'bg-slate-800 text-slate-400'
                   }`}>
                     {tab.count}
@@ -521,9 +522,10 @@ export default function AdminDashboardView({
                 </button>
               );
             })}
+            </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-800">
+          <div className="pt-2 border-t border-slate-800">
             <button
               onClick={() => setShowDevTools(!showDevTools)}
               className="w-full py-1.5 px-2 rounded-xl bg-slate-950 text-slate-400 hover:text-slate-200 text-[10px] font-bold border border-slate-800 transition flex items-center justify-center gap-1 cursor-pointer"
@@ -535,7 +537,7 @@ export default function AdminDashboardView({
         </aside>
 
         {/* WORKSPACE AREA */}
-        <main className="flex-1 p-5 overflow-y-auto custom-scrollbar space-y-4">
+        <main className="flex-1 p-3.5 sm:p-5 space-y-4 min-w-0">
           
           {/* OVERVIEW */}
           {activeTab === 'overview' && (
@@ -665,7 +667,7 @@ export default function AdminDashboardView({
               </div>
 
               {/* OVERRIDE AUTO-PROGRESSION TOGGLE BAR */}
-              <div className="p-3.5 rounded-2xl bg-slate-950 border border-purple-500/30 flex items-center justify-between text-xs">
+              <div className="p-3.5 rounded-2xl bg-slate-950 border border-purple-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4 text-amber-400 animate-bounce" />
                   <div>

@@ -365,44 +365,45 @@ export default function UserProfileAuthModal({
 
   return createPortal(
     <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-fadeIn cursor-pointer" onClick={onClose}>
-      <div className="relative w-full max-w-4xl max-h-[88vh] overflow-y-auto my-auto rounded-3xl border-2 border-pink-500/50 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-3 sm:p-5 md:p-6 space-y-3.5 text-white shadow-2xl custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
+      <div className="relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto my-auto rounded-3xl border-2 border-pink-500/50 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-3 sm:p-5 md:p-6 space-y-3.5 text-white shadow-2xl custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
 
-        {/* HEADER BAR */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-600 border border-pink-400 text-white text-xl shadow-lg">
+        {/* PINNED HEADER BAR */}
+        <div className="sticky top-0 z-30 -mx-3 sm:-mx-5 md:-mx-6 -mt-3 sm:-mt-5 md:-mt-6 px-3.5 sm:px-6 py-3 bg-slate-950/95 backdrop-blur-xl flex items-center justify-between gap-2 border-b border-slate-800">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-600 border border-pink-400 text-white text-lg sm:text-xl shadow-lg shrink-0">
               {profileData.avatarIcon || '🦄'}
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-pink-500/20 border border-pink-400 px-2 py-0.5 text-[10px] font-black text-pink-300">
-                  Hồ Sơ Cá Nhân & Quản Lý Tài Khoản
+                <span className="rounded-full bg-pink-500/20 border border-pink-400 px-2 py-0.5 text-[10px] font-black text-pink-300 truncate">
+                  Hồ Sơ Cá Nhân &amp; Tài Khoản
                 </span>
               </div>
-              <h2 className="text-lg md:text-xl font-black font-heading text-white">
-                {viewState === 'profile' && `TRANG CÁ NHÂN: ${profileData.fullName.toUpperCase()}`}
-                {viewState === 'login' && 'ĐĂNG NHẬP HỆ THỐNG KIDS ENGLISH'}
-                {viewState === 'register' && 'ĐĂNG KÝ TÀI KHOẢN HỌC VIÊN MỚI'}
-                {viewState === 'forgot_password' && 'KHÔI PHỤC MẬT KHẨU TÀI KHOẢN'}
+              <h2 className="text-sm sm:text-lg md:text-xl font-black font-heading text-white truncate">
+                {viewState === 'profile' && `${profileData.fullName.toUpperCase()}`}
+                {viewState === 'login' && 'ĐĂNG NHẬP HỆ THỐNG'}
+                {viewState === 'register' && 'ĐĂNG KÝ HỌC VIÊN MỚI'}
+                {viewState === 'forgot_password' && 'KHÔI PHỤC MẬT KHẨU'}
               </h2>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {viewState !== 'profile' && (
               <button
                 onClick={() => setViewState('profile')}
-                className="px-3.5 py-2 rounded-2xl bg-slate-800 text-slate-300 font-bold text-xs hover:bg-slate-700 transition"
+                className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl bg-slate-800 text-slate-300 font-bold text-xs hover:bg-slate-700 transition cursor-pointer"
               >
-                ◀ Về Hồ Sơ
+                ◀ Hồ Sơ
               </button>
             )}
 
             <button
               onClick={onClose}
-              className="p-2 rounded-2xl bg-rose-950 border border-rose-500/40 text-rose-300 hover:bg-rose-900 transition cursor-pointer"
+              className="px-2.5 py-1.5 rounded-2xl bg-rose-950 border border-rose-500/40 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-bold flex items-center gap-1 transition cursor-pointer"
             >
-              <X className="h-5 w-5" />
+              <span>Đóng</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -505,22 +506,24 @@ export default function UserProfileAuthModal({
               </div>
             </div>
 
-            {/* TAB NAVIGATION BUTTONS */}
-            <div className="flex rounded-2xl border border-slate-800 bg-slate-950 p-1.5 overflow-x-auto custom-scrollbar">
+            {/* TAB NAVIGATION BUTTONS (Even Non-Overflowing Grid) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 rounded-2xl border border-slate-800 bg-slate-950 p-1.5">
               {[
-                { id: 'info', label: '👤 Thông Tin & Thuộc Tính Tùy Chỉnh' },
-                { id: 'family', label: '👨‍👩‍👧‍👦 Quản Lý Hồ Sơ Gia Đình (' + familyMembers.length + ')' },
-                { id: 'badges', label: '🏆 Bộ Bảng Thành Tích & Huy Hiệu' },
-                { id: 'logs', label: '📜 Nhật Ký Hoạt Động' },
-                { id: 'security', label: '🔑 Bảo Mật & Đổi Mật Khẩu' }
-              ].map((t) => (
+                { id: 'info', label: '👤 Thông Tin Cá Nhân' },
+                { id: 'family', label: '👨‍👩‍👧‍👦 Gia Đình (' + familyMembers.length + ')' },
+                { id: 'badges', label: '🏆 Thành Tích' },
+                { id: 'logs', label: '📜 Nhật Ký' },
+                { id: 'security', label: '🔑 Bảo Mật' }
+              ].map((t, idx) => (
                 <button
                   key={t.id}
                   onClick={() => setActiveProfileTab(t.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-black shrink-0 transition cursor-pointer ${
+                  className={`px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-black transition cursor-pointer truncate text-center ${
+                    idx === 4 ? 'col-span-2 sm:col-span-1' : ''
+                  } ${
                     activeProfileTab === t.id
                       ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-lg'
-                      : 'text-slate-400 hover:text-white'
+                      : 'text-slate-400 hover:text-white bg-slate-900/60'
                   }`}
                 >
                   {t.label}

@@ -183,7 +183,7 @@ export default function GlobalAiCopilotDrawer({
   };
 
   const drawerUi = (
-    <div className="no-print fixed inset-0 sm:inset-auto sm:bottom-4 sm:right-4 z-[99995] w-full sm:w-[460px] md:w-[510px] h-[100dvh] sm:h-[640px] sm:max-h-[88vh] flex flex-col sm:rounded-3xl border border-fuchsia-400/40 bg-[#070b16]/98 backdrop-blur-xl shadow-[0_20px_70px_rgba(0,0,0,0.85)] overflow-hidden animate-fadeIn">
+    <div className="no-print fixed inset-0 sm:inset-auto sm:bottom-4 sm:right-4 z-[99995] w-full sm:w-[460px] md:w-[510px] h-[100dvh] sm:h-[640px] sm:max-h-[88dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] sm:pt-0 sm:pb-0 flex flex-col sm:rounded-3xl border border-fuchsia-400/40 bg-[#070b16]/98 backdrop-blur-xl shadow-[0_20px_70px_rgba(0,0,0,0.85)] overflow-hidden animate-fadeIn">
       <div className="px-4 py-3 bg-gradient-to-r from-fuchsia-950/90 via-indigo-950/90 to-slate-900 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-fuchsia-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shrink-0">
@@ -259,13 +259,13 @@ export default function GlobalAiCopilotDrawer({
         </div>
       )}
 
-      <div className="px-3 py-2 bg-slate-950/90 border-b border-white/[0.07] flex items-center gap-1.5 overflow-x-auto shrink-0">
+      <div className="px-3 py-2 bg-slate-950/90 border-b border-white/[0.07] grid grid-cols-2 sm:grid-cols-4 gap-1.5 shrink-0">
         {AI_MODES.map((m) => (
           <button
             key={m.id}
             type="button"
             onClick={() => setMode(m.id)}
-            className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer whitespace-nowrap shrink-0 transition ${
+            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer truncate text-center transition ${
               mode === m.id
                 ? 'bg-gradient-to-r from-fuchsia-500/30 to-cyan-500/30 border-cyan-400 text-white'
                 : 'bg-slate-900 border-white/10 text-slate-400 hover:text-white'
@@ -371,13 +371,13 @@ export default function GlobalAiCopilotDrawer({
         <div ref={scrollEndRef} />
       </div>
 
-      <div className="px-3 py-2 border-t border-white/[0.06] bg-slate-950/80 flex items-center gap-1.5 overflow-x-auto shrink-0">
+      <div className="px-3 py-2 border-t border-white/[0.06] bg-slate-950/80 flex flex-wrap items-center gap-1.5 max-h-24 overflow-y-auto custom-scrollbar shrink-0">
         {presetPrompts.map((p, idx) => (
           <button
             key={idx}
             type="button"
             onClick={() => handleSend(p)}
-            className="px-2.5 py-1 rounded-full bg-slate-900 hover:bg-indigo-500/25 border border-white/10 hover:border-indigo-400/50 text-[11px] text-slate-300 hover:text-white cursor-pointer whitespace-nowrap shrink-0 transition"
+            className="px-2.5 py-1 rounded-full bg-slate-900 hover:bg-indigo-500/25 border border-white/10 hover:border-indigo-400/50 text-[10.5px] sm:text-[11px] text-slate-300 hover:text-white cursor-pointer transition text-left"
           >
             ✨ {p}
           </button>

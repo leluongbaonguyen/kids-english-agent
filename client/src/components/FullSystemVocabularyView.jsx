@@ -996,7 +996,7 @@ export default function FullSystemVocabularyView({
                   : `✕ Bỏ lọc • Tất cả (${vocabList?.length || VOCABULARY_DATABASE.length})`}
               </button>
             </div>
-            <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 sm:gap-2 pb-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-1.5 sm:gap-2 pb-1">
               {LOGICAL_VOCAB_TOPICS.map((topic) => {
                 const isActive = selectedLogicalTopic === topic.id;
                 const count = topicWordCounts[topic.id] || 0;
@@ -1005,14 +1005,14 @@ export default function FullSystemVocabularyView({
                     key={topic.id}
                     type="button"
                     onClick={() => setSelectedLogicalTopic(isActive ? 'all' : topic.id)}
-                    className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-bold transition cursor-pointer border flex items-center justify-between gap-1.5 touch-anchor-btn ${
+                    className={`w-full px-2 sm:px-2.5 py-2 rounded-xl text-[11px] font-bold transition cursor-pointer border flex items-center justify-between gap-1 touch-anchor-btn ${
                       isActive
                         ? `bg-gradient-to-r ${topic.color} text-white border-white/50 shadow-md`
                         : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800 hover:border-slate-700'
                     }`}
                     title={topic.description}
                   >
-                    <span className="flex items-center gap-1.5 min-w-0 truncate">
+                    <span className="flex items-center gap-1 min-w-0 truncate">
                       <span className="shrink-0">{topic.icon}</span>
                       <span className="truncate">{topic.shortName}</span>
                     </span>

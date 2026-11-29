@@ -132,12 +132,12 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
   };
 
   return (
-    <div className="fixed inset-0 z-[9999999] flex items-center justify-center bg-slate-950 p-4 overflow-y-auto animate-fadeIn select-none">
+    <div className="fixed inset-0 z-[9999999] flex items-center justify-center bg-slate-950 p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] overflow-y-auto animate-fadeIn select-none">
       
       {/* Dynamic Background Glow */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(236,72,153,0.15),transparent_70%)] pointer-events-none"></div>
 
-      <div className="relative w-full max-w-lg my-auto rounded-3xl border border-indigo-400/35 bg-slate-900/95 p-6 sm:p-8 text-white shadow-2xl space-y-6">
+      <div className="relative w-full max-w-lg my-auto rounded-3xl border border-indigo-400/35 bg-slate-900/95 p-5 sm:p-8 text-white shadow-2xl space-y-5 sm:space-y-6">
         
         {/* LOGO & TITLE */}
         <div className="text-center space-y-2">

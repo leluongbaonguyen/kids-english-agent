@@ -5,7 +5,7 @@ export default function SmartErrorAlertBanner({ activeError, onClose, onSelfDiag
   if (!activeError) return null;
 
   return (
-    <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[999999] w-full max-w-xl p-3 bg-rose-950/95 border-2 border-rose-500/80 rounded-2xl shadow-[0_0_30px_rgba(244,63,94,0.4)] text-white backdrop-blur-xl animate-bounceIn flex items-center justify-between gap-3">
+    <div className="fixed top-[max(env(safe-area-inset-top,0px),8px)] left-1/2 -translate-x-1/2 z-[999999] w-[calc(100vw-16px)] max-w-xl p-2.5 sm:p-3 bg-rose-950/95 border-2 border-rose-500/80 rounded-2xl shadow-[0_0_30px_rgba(244,63,94,0.4)] text-white backdrop-blur-xl animate-bounceIn flex items-center justify-between gap-2.5">
       <div className="flex items-center gap-3 overflow-hidden">
         <div className="p-2 rounded-xl bg-rose-600 text-white shrink-0 shadow animate-pulse">
           <AlertTriangle className="h-5 w-5" />

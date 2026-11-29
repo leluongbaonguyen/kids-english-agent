@@ -135,6 +135,10 @@ export default function HomeHubPage({
         ? 'Ba Bảo Nguyên'
         : 'Bé Nguyễn Ngọc Minh Anh';
 
+  const nameTokens = actorDisplayName.trim().split(/\s+/);
+  const lastActorWord = nameTokens.pop() || actorDisplayName;
+  const leadingActorWords = nameTokens.join(' ');
+
   const masteredEnCount = useMemo(() => {
     if (masteredCards instanceof Set && masteredCards.size > 0) return masteredCards.size;
     if (Array.isArray(masteredCards) && masteredCards.length > 0) return masteredCards.length;
@@ -251,26 +255,58 @@ export default function HomeHubPage({
       title: 'Tập Viết Chữ Hán & 214 Bộ Thủ',
       subtitle: 'Mô phỏng nét viết từng nét & chấm bút thuận',
       accent: 'text-emerald-300 border-emerald-500/25 hover:border-emerald-400/60 bg-emerald-950/15'
+    },
+    {
+      id: 'video_academy',
+      icon: '🎬',
+      title: 'Học Viện Video Anh – Trung HD',
+      subtitle: '16+ bài giảng chi tiết & luyện phát âm',
+      accent: 'text-fuchsia-300 border-fuchsia-500/25 hover:border-fuchsia-400/60 bg-fuchsia-950/15'
+    },
+    {
+      id: 'zh_flip_game',
+      icon: '🎴',
+      title: 'Game Lật Thẻ Tiếng Trung HSK',
+      subtitle: '6 chế độ ghép thẻ, AI Panda & màu thanh',
+      accent: 'text-rose-300 border-rose-500/25 hover:border-rose-400/60 bg-rose-950/15'
+    },
+    {
+      id: 'co_study',
+      icon: '👥',
+      title: 'Phòng Học & Chơi 2 Máy (P2P)',
+      subtitle: 'Kết nối bạn học cùng thi đấu Real-Time',
+      accent: 'text-cyan-300 border-cyan-500/25 hover:border-cyan-400/60 bg-cyan-950/15'
     }
   ];
 
   return (
     <div className="cq-container w-full max-w-7xl mx-auto py-2 space-y-6 animate-fadeIn font-sans">
       {/* 1. PERSONAL COMMAND HERO BENTO */}
-      <section className="studio-surface rounded-3xl p-4 sm:p-6 md:p-7 relative overflow-hidden">
+      <section className="studio-surface rounded-3xl p-3.5 sm:p-6 md:p-7 relative overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-400 opacity-85" />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
           {/* Welcome & Primary CTA */}
-          <div className="lg:col-span-7 space-y-4 text-center lg:text-left">
+          <div className="lg:col-span-7 space-y-3.5 sm:space-y-4 text-center lg:text-left min-w-0">
             <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-pink-300/25 text-[11px] sm:text-xs font-bold text-slate-200 mx-auto lg:mx-0 whitespace-nowrap">
               <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
               <span>Học Viện Song Ngữ V8.0 • 3D Studio</span>
             </div>
 
             <div className="space-y-1.5">
-              <h2 className="text-xl sm:text-3xl font-black font-heading tracking-tight text-white leading-tight">
-                Xin chào, <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-200">{actorDisplayName}</span> 👋
+              <h2 className="text-[19px] sm:text-3xl font-black font-heading tracking-tight text-white leading-tight">
+                Xin chào,{' '}
+                {leadingActorWords && (
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-200">
+                    {leadingActorWords}{' '}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-300 to-amber-200">
+                    {lastActorWord}
+                  </span>
+                  <span>👋</span>
+                </span>
               </h2>
               <p className="text-[11px] sm:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto lg:mx-0">
                 Không gian học tập tích hợp <strong className="text-cyan-300">{totalEn.toLocaleString('en-US')} từ Tiếng Anh 3D</strong>,{' '}
@@ -279,67 +315,68 @@ export default function HomeHubPage({
               </p>
             </div>
 
-            <div className={`grid grid-cols-2 lg:grid-cols-3 ${onOpenUserProfile ? 'xl:grid-cols-5' : 'xl:grid-cols-4'} gap-2 pt-1`}>
+            <div className="grid grid-cols-2 gap-2 pt-1 w-full">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
-                className="w-full px-3 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 touch-anchor-btn"
+                className="w-full px-2.5 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 touch-anchor-btn"
               >
                 <BookOpen className="h-4 w-4 shrink-0" />
-                <span className="truncate">Tiếng Anh 3D</span>
+                <span>Anh Ngữ 3D</span>
+                <ArrowRight className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('chinese_dict')}
-                className="w-full px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 touch-anchor-btn"
+                className="w-full px-2.5 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 touch-anchor-btn"
               >
                 <span className="shrink-0">🀄</span>
-                <span className="truncate">Từ Điển &amp; HSK</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                <span>Từ Điển HSK</span>
+                <ArrowRight className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('zh_flip_game')}
-                className="w-full px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 border border-purple-400/30 touch-anchor-btn"
+                className="w-full px-2.5 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 border border-purple-400/30 touch-anchor-btn"
               >
                 <span className="shrink-0">🎴</span>
-                <span className="truncate">Lật Thẻ Trung</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                <span>Lật Thẻ Trung</span>
+                <ArrowRight className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('co_study')}
-                className="w-full px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 border border-emerald-300/30 touch-anchor-btn"
+                className="w-full px-2.5 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 border border-emerald-300/30 touch-anchor-btn"
               >
                 <span className="shrink-0">👥</span>
-                <span className="truncate">Học &amp; Chơi 2 Máy</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                <span>Học 2 Máy P2P</span>
+                <ArrowRight className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
               </button>
 
               {onOpenUserProfile && (
                 <button
                   type="button"
                   onClick={onOpenUserProfile}
-                  className="col-span-2 lg:col-span-1 w-full px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-pink-300/20 text-slate-200 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 cursor-pointer touch-anchor-btn"
+                  className="col-span-2 w-full px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-pink-300/20 text-slate-200 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 cursor-pointer touch-anchor-btn"
                 >
                   <Award className="h-4 w-4 text-amber-300 shrink-0" />
-                  <span className="truncate">Hồ Sơ Thành Tích</span>
+                  <span>Hồ Sơ Thành Tích &amp; Huy Hiệu</span>
                 </button>
               )}
             </div>
           </div>
 
           {/* Live Mastery Metrics Grid */}
-          <div className="lg:col-span-5 grid grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-cyan-500/25 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-cyan-300">
-                <span>🇬🇧 Anh Ngữ 3D</span>
-                <span className="font-mono-code">{enPct}%</span>
+          <div className="lg:col-span-5 grid grid-cols-2 gap-2.5 sm:gap-3 min-w-0">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-cyan-500/25 space-y-2 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[10.5px] sm:text-[11px] font-bold text-cyan-300">
+                <span className="truncate">🇬🇧 Anh Ngữ 3D</span>
+                <span className="font-mono-code shrink-0">{enPct}%</span>
               </div>
-              <div className="text-xl font-black text-white font-mono-code">
+              <div className="text-lg sm:text-xl font-black text-white font-mono-code">
                 {masteredEnCount} <span className="text-xs text-slate-400 font-normal">/ {totalEn.toLocaleString('en-US')}</span>
               </div>
               <div className="h-1.5 rounded-full bg-slate-950 overflow-hidden">
@@ -347,12 +384,12 @@ export default function HomeHubPage({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-rose-500/25 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-rose-300">
-                <span>🇨🇳 Tiếng Trung HSK</span>
-                <span className="font-mono-code">{zhPct}%</span>
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-rose-500/25 space-y-2 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[10.5px] sm:text-[11px] font-bold text-rose-300">
+                <span className="truncate">🇨🇳 Trung HSK</span>
+                <span className="font-mono-code shrink-0">{zhPct}%</span>
               </div>
-              <div className="text-xl font-black text-white font-mono-code">
+              <div className="text-lg sm:text-xl font-black text-white font-mono-code">
                 {masteredZhCount} <span className="text-xs text-slate-400 font-normal">/ {totalZh.toLocaleString('en-US')}</span>
               </div>
               <div className="h-1.5 rounded-full bg-slate-950 overflow-hidden">
@@ -360,29 +397,29 @@ export default function HomeHubPage({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-amber-500/25 flex items-center justify-between">
-              <div>
-                <div className="text-[11px] font-bold text-amber-300">Sao Thưởng</div>
-                <div className="text-xl font-black text-white font-mono-code">{effectiveStars.toLocaleString('en-US')}</div>
-                <div className="text-[10px] text-slate-400 font-semibold">
-                  {liveSnap.hskLessonsDone}/100 bài 3.0 • {liveSnap.hskExamsPassed} đề • {liveSnap.phoneticsQuizCount || 0} quiz âm
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-amber-500/25 flex items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-bold text-amber-300">Sao Thưởng</div>
+                <div className="text-lg sm:text-xl font-black text-white font-mono-code">{effectiveStars.toLocaleString('en-US')}</div>
+                <div className="text-[10px] text-slate-400 font-semibold leading-snug">
+                  {liveSnap.hskLessonsDone}/100 bài • {liveSnap.hskExamsPassed} đề
                 </div>
               </div>
-              <div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
-                <Star className="h-5 w-5 text-amber-300 fill-amber-300" />
+              <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center shrink-0">
+                <Star className="h-4 w-4 sm:h-5 sm:w-5 text-amber-300 fill-amber-300" />
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-emerald-500/25 flex items-center justify-between">
-              <div>
-                <div className="text-[11px] font-bold text-emerald-300">Chuỗi Ngày Học</div>
-                <div className="text-xl font-black text-white font-mono-code">{effectiveStreak}🔥</div>
-                <div className="text-[10px] text-slate-400 font-semibold">
-                  Game: {liveSnap.zhFlipGamesPlayed} ván TQ • {liveSnap.memoryStars}⭐ 3D • {liveSnap.zhFlipHardWordsCount || 0} thẻ khó
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-emerald-500/25 flex items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-bold text-emerald-300">Chuỗi Ngày</div>
+                <div className="text-lg sm:text-xl font-black text-white font-mono-code">{effectiveStreak}🔥</div>
+                <div className="text-[10px] text-slate-400 font-semibold leading-snug">
+                  {liveSnap.zhFlipGamesPlayed} ván TQ • {liveSnap.memoryStars}⭐ 3D
                 </div>
               </div>
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center">
-                <Flame className="h-5 w-5 text-emerald-300" />
+              <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-300" />
               </div>
             </div>
           </div>
@@ -502,7 +539,7 @@ export default function HomeHubPage({
                 </p>
               </div>
             </div>
-            <span className="px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-black shrink-0 flex items-center gap-1 group-hover:bg-cyan-500 group-hover:text-slate-950 transition">
+            <span className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-black shrink-0 flex items-center justify-center gap-1 group-hover:bg-cyan-500 group-hover:text-slate-950 transition">
               <span>Mở Kho</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
@@ -513,14 +550,14 @@ export default function HomeHubPage({
             onClick={() => onNavigateTab?.('chinese_dict')}
             className="studio-card rounded-3xl p-5 border-rose-500/30 hover:border-rose-400/70 cursor-pointer flex flex-col sm:flex-row lg:flex-row items-start sm:items-center justify-between gap-4 group"
           >
-            <div className="flex items-start gap-3.5">
+            <div className="flex items-start gap-3.5 min-w-0">
               <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-2xl shadow-lg shrink-0">
                 🀄
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base sm:text-lg font-black text-white font-heading group-hover:text-rose-300 transition">
-                    2. Từ Điển Tiếng Trung & Giáo Trình HSK 3.0 ({totalZh.toLocaleString('en-US')} Từ)
+                    2. Từ Điển Tiếng Trung &amp; Giáo Trình HSK 3.0 ({totalZh.toLocaleString('en-US')} Từ)
                   </h3>
                   <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/35 text-[10px] font-black">
                     100 Bài 3.0 (Bậc 1–9)
@@ -532,7 +569,7 @@ export default function HomeHubPage({
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {totalZh.toLocaleString('en-US')} từ HSK 1–6 &amp; Du học TQ, Tra cứu siêu chi tiết Bộ thủ/Thanh số/Tách câu, Studio Giọng Trung đa vùng, 100 bài Giáo Trình 3.0 &amp; Ôn thi 5 Kỹ Năng CSC.
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full pt-1">
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 w-full pt-1">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -545,10 +582,10 @@ export default function HomeHubPage({
                       } catch {}
                       onNavigateTab?.('chinese_dict');
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600/85 to-cyan-600/85 hover:from-emerald-500 hover:to-cyan-500 border border-emerald-400/40 text-white text-[11px] font-black transition cursor-pointer text-center flex items-center justify-center gap-1 truncate touch-anchor-btn"
+                    className="w-full px-2 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600/85 to-cyan-600/85 hover:from-emerald-500 hover:to-cyan-500 border border-emerald-400/40 text-white text-[11px] font-black transition cursor-pointer text-center flex items-center justify-center gap-1 touch-anchor-btn"
                   >
                     <span className="shrink-0">✈️</span>
-                    <span className="truncate">Ôn Thi 3.0 &amp; CSC</span>
+                    <span>Ôn 3.0 &amp; CSC</span>
                   </button>
                   <button
                     type="button"
@@ -562,10 +599,10 @@ export default function HomeHubPage({
                       } catch {}
                       onNavigateTab?.('chinese_dict');
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600/80 to-rose-600/80 hover:from-indigo-500 hover:to-rose-500 border border-indigo-400/40 text-white text-[11px] font-black transition cursor-pointer text-center flex items-center justify-center gap-1 truncate touch-anchor-btn"
+                    className="w-full px-2 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600/80 to-rose-600/80 hover:from-indigo-500 hover:to-rose-500 border border-indigo-400/40 text-white text-[11px] font-black transition cursor-pointer text-center flex items-center justify-center gap-1 touch-anchor-btn"
                   >
                     <span className="shrink-0">🎓</span>
-                    <span className="truncate">100 Bài 3.0</span>
+                    <span>100 Bài 3.0</span>
                   </button>
                   <button
                     type="button"
@@ -579,10 +616,10 @@ export default function HomeHubPage({
                       } catch {}
                       onNavigateTab?.('chinese_dict');
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[11px] font-black transition cursor-pointer text-center flex items-center justify-center gap-1 truncate touch-anchor-btn"
+                    className="w-full px-2 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[11px] font-black transition cursor-pointer text-center flex items-center justify-center gap-1 touch-anchor-btn"
                   >
                     <span className="shrink-0">📝</span>
-                    <span className="truncate">100 Đề Thi</span>
+                    <span>100 Đề Thi</span>
                   </button>
                   <button
                     type="button"
@@ -590,15 +627,15 @@ export default function HomeHubPage({
                       e.stopPropagation();
                       onNavigateTab?.('zh_flip_game');
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 text-[11px] font-black transition cursor-pointer text-center flex items-center justify-center gap-1 truncate touch-anchor-btn"
+                    className="w-full px-2 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 text-[11px] font-black transition cursor-pointer text-center flex items-center justify-center gap-1 touch-anchor-btn"
                   >
                     <span className="shrink-0">🎴</span>
-                    <span className="truncate">Lật Thẻ TQ</span>
+                    <span>Lật Thẻ TQ</span>
                   </button>
                 </div>
               </div>
             </div>
-            <span className="px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs font-black shrink-0 flex items-center gap-1 group-hover:bg-rose-500 group-hover:text-white transition">
+            <span className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs font-black shrink-0 flex items-center justify-center gap-1 group-hover:bg-rose-500 group-hover:text-white transition">
               <span>Vào Học</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
@@ -616,18 +653,18 @@ export default function HomeHubPage({
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base sm:text-lg font-black text-white font-heading group-hover:text-emerald-300 transition">
-                    3. Đấu Trường Trí Nhớ & Ôn Tập SRS
+                    3. Đấu Trường Trí Nhớ &amp; Ôn Tập SRS
                   </h3>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 text-[10px] font-black">
                     SM-2 + PvP
                   </span>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Vượt 10 cấp độ Game Lật Thẻ 3D, thử thách 100 câu đố phản xạ 15 giây & ôn tập theo chu kỳ khoa học D1–D30.
+                  Vượt 10 cấp độ Game Lật Thẻ 3D, thử thách 100 câu đố phản xạ 15 giây &amp; ôn tập theo chu kỳ khoa học D1–D30.
                 </p>
               </div>
             </div>
-            <span className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-black shrink-0 flex items-center gap-1 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
+            <span className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-black shrink-0 flex items-center justify-center gap-1 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
               <span>Vào Đấu</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
@@ -635,11 +672,11 @@ export default function HomeHubPage({
         </div>
       </section>
 
-      {/* 3. QUICK TOOLS STRIP */}
+      {/* 3. QUICK TOOLS STRIP (12 Evenly Balanced Tiles) */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <h3 className="text-sm font-black uppercase tracking-wider text-slate-300 flex items-center gap-2">
-            <Layers className="h-4 w-4 text-cyan-400" />
+            <Layers className="h-4 w-4 text-cyan-400 shrink-0" />
             <span>Điều Hướng Học Tập Nhanh</span>
           </h3>
           <button
@@ -657,14 +694,14 @@ export default function HomeHubPage({
               key={tool.id}
               type="button"
               onClick={() => (tool.action ? tool.action() : onNavigateTab?.(tool.id))}
-              className={`p-4 rounded-2xl border text-left transition flex items-center gap-3.5 cursor-pointer group ${tool.accent}`}
+              className={`p-3.5 sm:p-4 rounded-2xl border text-left transition flex items-center gap-3.5 cursor-pointer group ${tool.accent}`}
             >
               <span className="text-2xl p-2 rounded-xl bg-slate-950/80 border border-white/10 shrink-0 group-hover:scale-105 transition-transform">
                 {tool.icon}
               </span>
               <div className="min-w-0">
-                <div className="text-sm font-black text-white truncate">{tool.title}</div>
-                <div className="text-[11px] text-slate-400 truncate">{tool.subtitle}</div>
+                <div className="text-sm font-black text-white leading-snug">{tool.title}</div>
+                <div className="text-[11px] text-slate-400 leading-snug mt-0.5">{tool.subtitle}</div>
               </div>
             </button>
           ))}

@@ -3,9 +3,9 @@ import { Home, Search } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
 
 export const ROUTE_MAP = {
-  'intro': { slug: 'gioi-thieu', title: 'Giới Thiệu Hệ Thống Song Ngữ V7.0', icon: '✨', path: 'Giới thiệu', badge: '3,736+ Từ' },
+  'intro': { slug: 'gioi-thieu', title: 'Giới Thiệu Hệ Thống Song Ngữ V8.0', icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ' },
   'auth': { slug: 'dang-nhap', title: 'Đăng Nhập Hệ Thống', icon: '🔐', path: 'Đăng nhập', badge: 'Bảo Mật' },
-  'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ', icon: '🏠', path: 'Trung tâm', badge: 'V7.0 Hub' },
+  'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ', icon: '🏠', path: 'Trung tâm', badge: 'V8.0 Hub' },
   'flashcards': { slug: 'tu-vung-toan-he-thong', title: 'Kho Từ Vựng Tiếng Anh 3D', icon: '🌟', path: 'Tiếng Anh 3D', badge: '1,500 Từ' },
   'chinese_dict': { slug: 'tu-dien-tieng-trung', title: 'Từ Điển Tiếng Trung • HSK 3.0 & Du Học TQ', icon: '🀄', path: 'Tiếng Trung', badge: '2,310 Từ • 3.0' },
   'detailed_path': { slug: 'lo-trinh-6-cap-do', title: 'Lộ Trình 4 Giai Đoạn • 10 Khóa Học', icon: '🗺️', path: 'Lộ trình', badge: '140 Units' },
@@ -30,23 +30,23 @@ export const ROUTE_MAP = {
 
 export const PRIMARY_NAV_ITEMS = [
   { id: 'home', label: 'Trung Tâm', icon: '🏠' },
-  { id: 'flashcards', label: 'Anh Ngữ 3D', icon: '📚' },
+  { id: 'flashcards', label: 'Anh 3D', icon: '📚' },
   { id: 'chinese_dict', label: 'Tiếng Trung', icon: '🀄' },
+  { id: 'video_academy', label: 'Video HD', icon: '🎬' },
   { id: 'detailed_path', label: 'Lộ Trình', icon: '🗺️' },
-  { id: 'poster', label: '18 Poster', icon: '🎨' },
-  { id: 'review_cycles', label: 'Ôn Tập SRS', icon: '🔁' },
-  { id: 'memory_game', label: 'Game 3D', icon: '🃏' },
-  { id: 'zh_flip_game', label: 'Lật Thẻ TQ', icon: '🀄' },
+  { id: 'review_cycles', label: 'Ôn SRS', icon: '🔁' },
+  { id: 'memory_game', label: 'Lật Thẻ 3D', icon: '🃏' },
+  { id: 'zh_flip_game', label: 'Lật Thẻ TQ', icon: '🎴' },
   { id: 'phonetics', label: 'Phiên Âm', icon: '🗣️' },
-  { id: 'english_theory', label: 'Lý Thuyết A0–C2', icon: '📖' },
+  { id: 'english_theory', label: 'Ngữ Pháp', icon: '📖' },
 ];
 
 export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
 
   return (
-    <div className="w-full max-w-7xl mx-auto rounded-2xl px-3.5 sm:px-4 py-2 border border-pink-300/20 bg-gradient-to-r from-[#140f29]/90 via-[#121631]/90 to-[#140f29]/90 shadow-[0_6px_18px_rgba(236,72,153,0.12)] mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div className="flex items-center gap-2 text-slate-300 font-semibold min-w-0 flex-1">
+    <div className="w-full max-w-7xl mx-auto rounded-2xl px-3 sm:px-4 py-2 border border-pink-300/20 bg-gradient-to-r from-[#140f29]/90 via-[#121631]/90 to-[#140f29]/90 shadow-[0_6px_18px_rgba(236,72,153,0.12)] mb-3 flex items-center justify-between gap-2 text-xs">
+      <div className="flex items-center gap-1.5 sm:gap-2 text-slate-300 font-semibold min-w-0 flex-1">
         {activeTab !== 'home' && setActiveTab && (
           <button
             type="button"
@@ -54,7 +54,7 @@ export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
               setActiveTab('home');
               scrollToTop(true);
             }}
-            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition whitespace-nowrap"
+            className="px-2 sm:px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition whitespace-nowrap"
             title="Quay về Trung Tâm Học Tập"
           >
             <Home className="h-3 w-3 text-cyan-300 shrink-0" />
@@ -68,7 +68,7 @@ export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
         </span>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="hidden sm:flex items-center gap-2 shrink-0">
         {onOpenLongman && (
           <button
             type="button"
@@ -77,7 +77,7 @@ export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
             title="Mở nhanh từ điển Anh–Anh–Việt Longman"
           >
             <Search className="h-3 w-3 shrink-0" />
-            <span className="hidden sm:inline">Tra Nhanh Longman</span>
+            <span>Tra Nhanh Longman</span>
           </button>
         )}
         <span className="hidden md:inline-flex font-mono-code text-[11px] text-slate-400 bg-slate-900/90 px-2.5 py-0.5 rounded-lg border border-white/[0.06] whitespace-nowrap">

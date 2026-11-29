@@ -5,7 +5,7 @@ export function ToastContainer({ toasts, onDismiss }) {
   if (!toasts || toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-16 right-3 sm:top-20 sm:right-5 z-[9999] flex flex-col gap-1.5 max-w-[290px] sm:max-w-sm w-auto pointer-events-none font-sans select-none">
+    <div className="fixed top-[calc(env(safe-area-inset-top,0px)+66px)] right-2.5 sm:top-20 sm:right-5 z-[9999] flex flex-col gap-1.5 max-w-[calc(100vw-20px)] sm:max-w-sm w-auto pointer-events-none font-sans select-none">
       {toasts.map((toast) => {
         const isSuccess = toast.type === 'success';
         const isError = toast.type === 'error';

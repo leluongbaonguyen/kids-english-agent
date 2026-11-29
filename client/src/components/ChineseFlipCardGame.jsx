@@ -1940,11 +1940,13 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
               <span>🎨 Mẹo Thị Giác: Màu trên Chữ Hán &amp; Pinyin tương ứng từng Thanh Điệu:</span>
               <span className="text-slate-400 text-[10px]">Giấy luyện thư pháp 米字格 giúp định vị bố cục chữ</span>
             </div>
-            <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-1.5">
-              {TONE_LEGEND.map((item) => (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+              {TONE_LEGEND.map((item, idx) => (
                 <div
                   key={item.tone}
-                  className={`px-2.5 py-1.5 rounded-xl border text-center text-xs font-black ${item.cls}`}
+                  className={`px-2.5 py-1.5 rounded-xl border text-center text-xs font-black ${
+                    idx === TONE_LEGEND.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                  } ${item.cls}`}
                 >
                   {item.label}
                 </div>
@@ -2001,19 +2003,19 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
             </div>
           </div>
 
-          {/* 2. HSK 1-6 & CSC Filter (8 Options -> 2x4 / 4x2 / 8x1) */}
+          {/* 2. HSK 1-6 & CSC Filter (8 Options -> 2x4 Mobile, 4x2 Tablet/Laptop, 8x1 Wide Desktop) */}
           <div className="space-y-2.5">
             <div className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
               <BookOpen size={13} className="text-cyan-400" />
               <span>2. Nguồn Từ Vựng HSK 1–6 &amp; Chủ Đề</span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-1.5">
               {HSK_FILTER_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setHskFilter(opt.id)}
-                  className={`px-2.5 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${
+                  className={`px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${
                     String(hskFilter) === String(opt.id)
                       ? `bg-gradient-to-r ${opt.color} text-white border-white/40 shadow`
                       : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
@@ -2062,14 +2064,14 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
             </div>
           </div>
 
-          {/* 3. Play Rule (5 rules) & Grid Size (6 sizes) */}
+          {/* 3. Play Rule (6 rules -> 2x3 / 3x2 / 6x1) & Grid Size (6 sizes) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="space-y-2">
               <div className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
                 <Bot size={13} className="text-amber-400" />
-                <span>3. Luật Chơi &amp; Đấu Trường</span>
+                <span>3. Luật Chơi &amp; Đấu Trường (6 Chế Độ)</span>
               </div>
-              <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {PLAY_RULES.map((r) => (
                   <button
                     key={r.id}
@@ -2207,13 +2209,13 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
           </div>
 
           {/* 8 HSK Filter Pills -> 2x4 / 4x2 / 8x1 */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5 w-full max-w-5xl">
+          <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-1.5 w-full max-w-5xl">
             {HSK_FILTER_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => setHskFilter(opt.id)}
-                className={`px-2.5 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${
+                className={`px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${
                   String(hskFilter) === String(opt.id)
                     ? `bg-gradient-to-r ${opt.color} text-white border-white/40 shadow`
                     : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
@@ -2224,8 +2226,8 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
             ))}
           </div>
 
-          {/* Quick Play Rule Selector */}
-          <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-2 w-full max-w-3xl">
+          {/* Quick Play Rule Selector (6 items -> 2x3 / 3x2 / 6x1 symmetrical grid) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 w-full max-w-4xl">
             {PLAY_RULES.map((r) => (
               <button
                 key={r.id}
@@ -2314,7 +2316,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       {hasStarted && (
         <>
           {/* 6-Card Even HUD Strip (2x3 Mobile, 3x2 Tablet, 6x1 Desktop) */}
-          <div className="grid grid-cols-2 xs:grid-cols-3 lg:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             {[
               {
                 icon: <Clock size={13} />,
@@ -2385,7 +2387,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
           </div>
 
           {/* Action Toolbar (Centered Balanced Controls) */}
-          <div className="grid grid-cols-2 xs:grid-cols-3 lg:grid-cols-6 gap-2 items-center">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 items-center">
             <button
               type="button"
               onClick={handleHint}
