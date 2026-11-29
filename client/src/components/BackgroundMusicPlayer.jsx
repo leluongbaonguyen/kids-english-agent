@@ -656,13 +656,13 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         )}
 
         {showWidget ? (
-          <div className="flex items-center gap-2 p-2 sm:p-2.5 rounded-full md:rounded-3xl border-2 border-pink-400/80 bg-slate-950/90 shadow-[0_10px_30px_rgba(236,72,153,0.4)] backdrop-blur-xl animate-fadeIn max-w-[calc(100vw-24px)] overflow-hidden">
+          <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-full md:rounded-3xl border-2 border-pink-400/80 bg-slate-950/90 shadow-[0_10px_30px_rgba(236,72,153,0.4)] backdrop-blur-xl animate-fadeIn max-w-[calc(100vw-168px)] sm:max-w-[calc(100vw-24px)] overflow-hidden">
             <button
               onClick={() => {
                 setShowWidget(false);
                 setShowPlaylist(false);
               }}
-              className="relative flex h-9 w-9 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-full md:rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white font-black text-lg md:text-xl shadow-lg border border-pink-300 hover:scale-105 active:scale-95 transition cursor-pointer"
+              className="relative flex h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-full md:rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white font-black text-base sm:text-lg md:text-xl shadow-lg border border-pink-300 hover:scale-105 active:scale-95 transition cursor-pointer"
               title="Click để thu nhỏ trình phát nhạc"
             >
               <span className={isPlaying ? 'animate-pulse' : ''}>🎵</span>
@@ -674,7 +674,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
               )}
             </button>
 
-            <div className="space-y-0.5 pr-1 max-w-[130px] sm:max-w-[180px] md:max-w-[220px]">
+            <div className="space-y-0.5 pr-1 max-w-[92px] sm:max-w-[180px] md:max-w-[220px]">
               <div className="flex items-center justify-between text-[10px] md:text-[11px] font-black text-pink-200 truncate">
                 <span className="truncate flex items-center gap-1">
                   <Sparkles className="h-3 w-3 text-yellow-300 shrink-0" />

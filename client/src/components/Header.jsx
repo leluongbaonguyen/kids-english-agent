@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { LogOut, Sparkles, UserCheck, Volume2, VolumeX, Lock, ShieldCheck, Search, Award, Timer, Zap, X, Star, Flame, Users, Database, Moon } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, LayoutGrid, Timer, Zap, X } from 'lucide-react';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
+import { AppLauncherDrawer } from './AppLauncherDrawer.jsx';
 import {
   getVoiceSettings,
   subscribeVoiceSettings,
@@ -39,6 +40,7 @@ export function Header({
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
   const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState(false);
   const [isQuickAudioOpen, setIsQuickAudioOpen] = useState(false);
+  const [isLauncherOpen, setIsLauncherOpen] = useState(false);
   const [voiceSettings, setVoiceSettings] = useState(getVoiceSettings);
   const [countdown, setCountdown] = useState(getCountdownState);
   const [progressSnap, setProgressSnap] = useState(getUnifiedProgressSnapshot);
@@ -62,11 +64,14 @@ export function Header({
     const unsubCd = subscribeSpeechCountdown(setCountdown);
     const unsubProg = subscribeLearningProgress(setProgressSnap);
     const unsubEco = subscribeLifecycle(setEcoSnap);
+    const openLauncher = () => setIsLauncherOpen(true);
+    window.addEventListener('kids-open-app-launcher', openLauncher);
     return () => {
       unsub();
       unsubCd();
       unsubProg();
       unsubEco();
+      window.removeEventListener('kids-open-app-launcher', openLauncher);
     };
   }, []);
 
@@ -113,112 +118,14 @@ export function Header({
             </div>
           </button>
 
-          {/* Right: Evenly Spaced, Wrap-Safe Utility Strip */}
-          <div className="flex items-center justify-end gap-1 sm:gap-1.5 flex-wrap min-w-0">
-            {/* 2-Player Co-Study & Multiplayer Room Button */}
-            <button
-              type="button"
-              onClick={() => navigateSafe('co_study', 'Bé muốn mở Phòng Học & Chơi 2 Người Khác Máy')}
-              className={`inline-flex px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-black border transition items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                isCoStudyConnected
-                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
-                  : activeTab === 'co_study'
-                  ? 'bg-cyan-500/25 border-cyan-400 text-white'
-                  : 'bg-slate-900 border-cyan-500/35 text-cyan-200 hover:text-white hover:border-cyan-400'
-              }`}
-              title="Học cùng & Chơi game 2 người khác máy (P2P Real-Time)"
-            >
-              {isCoStudyConnected ? (
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              ) : (
-                <Users className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
-              )}
-              <span className="hidden xs:inline">
-                {isCoStudyConnected ? coStudyRoom.roomState.roomCode : '2 Máy'}
-              </span>
-            </button>
-
-            {/* Quick Chinese Theory Link */}
-            <button
-              type="button"
-              onClick={() => navigateSafe('chinese_theory', 'Bé muốn mở Kho Lý Thuyết Tiếng Trung HSK 1–9')}
-              className={`inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'chinese_theory'
-                  ? 'bg-rose-500/25 border-rose-400 text-white'
-                  : 'bg-slate-900 border-rose-500/30 text-rose-200 hover:text-white hover:border-rose-400'
-              }`}
-              title="Mở Kho Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → 9)"
-            >
-              <span>🏮</span>
-              <span className="hidden xl:inline">Lý Thuyết TQ</span>
-            </button>
-
-            {/* Quick 214 Radicals & Hanzi Writing Studio Link */}
-            <button
-              type="button"
-              onClick={() => navigateSafe('chinese_writing', 'Bé muốn mở Studio Luyện Viết Chữ Hán & 214 Bộ Thủ')}
-              className={`inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'chinese_writing'
-                  ? 'bg-amber-500/25 border-amber-400 text-white'
-                  : 'bg-slate-900 border-amber-500/30 text-amber-200 hover:text-white hover:border-amber-400'
-              }`}
-              title="Luyện Viết Chữ Hán Từng Nét & Đủ 214 Bộ Thủ Khang Hy"
-            >
-              <span>✍️</span>
-              <span className="hidden xl:inline">Viết Hán 214</span>
-            </button>
-
-            {/* Quick Bilingual Video Academy Link */}
-            <button
-              type="button"
-              onClick={() => navigateSafe('video_academy', 'Bé muốn mở Học Viện Video Anh – Trung')}
-              className={`inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'video_academy'
-                  ? 'bg-cyan-500/25 border-cyan-400 text-white'
-                  : 'bg-slate-900 border-cyan-500/30 text-cyan-200 hover:text-white hover:border-cyan-400'
-              }`}
-              title="Học Viện Video Giảng Dạy Tiếng Anh & Tiếng Trung Siêu Chi Tiết"
-            >
-              <span>🎬</span>
-              <span className="hidden xl:inline">Video Anh–Trung</span>
-            </button>
-
-            {/* Quick Mobile Theory Entry (md:hidden since desktop uses 10-tab rail) */}
-            <button
-              type="button"
-              onClick={() => navigateSafe('english_theory', 'Bé muốn mở Kho Lý Thuyết Tiếng Anh A0–C2')}
-              className={`md:hidden inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'english_theory'
-                  ? 'bg-amber-500/25 border-amber-400 text-white'
-                  : 'bg-slate-900 border-amber-500/30 text-amber-200 hover:text-white'
-              }`}
-              title="Mở Kho Lý Thuyết Tiếng Anh Toàn Tập (A0 → C2)"
-            >
-              <span>📖</span>
-              <span className="hidden xs:inline">Lý Thuyết</span>
-            </button>
-
-            {/* Quick Mobile Phonetics Entry (md:hidden since desktop uses 10-tab rail) */}
-            <button
-              type="button"
-              onClick={() => navigateSafe('phonetics', 'Bé muốn mở 2 Bảng Phiên Âm Anh – Trung')}
-              className={`md:hidden inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'phonetics'
-                  ? 'bg-cyan-500/25 border-cyan-400 text-white'
-                  : 'bg-slate-900 border-cyan-500/30 text-cyan-200 hover:text-white'
-              }`}
-              title="Mở 2 Bảng Phiên Âm Anh (44 IPA) & Trung (Pinyin)"
-            >
-              <span>🗣️</span>
-              <span className="hidden xs:inline">Phiên Âm</span>
-            </button>
-
+          {/* Right: Clean Single-Row Utility Strip (Zero Clutter) */}
+          <div className="flex items-center justify-end gap-1.5 min-w-0">
             {/* Quick Longman Lookup */}
             {onOpenLongman && (
               <button
                 type="button"
                 onClick={onOpenLongman}
-                className="inline-flex px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-cyan-300 hover:text-white hover:border-cyan-400/40 transition items-center gap-1 cursor-pointer"
+                className="inline-flex px-2.5 py-1.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-pink-300/15 text-cyan-300 hover:text-white hover:border-cyan-400/50 transition items-center gap-1 cursor-pointer shrink-0"
                 title="Tra nhanh Từ điển Anh–Anh–Việt Longman"
               >
                 <Search className="h-3.5 w-3.5" />
@@ -231,10 +138,10 @@ export function Header({
               <button
                 type="button"
                 onClick={() => setIsQuickAudioOpen((prev) => !prev)}
-                className={`px-2 py-1.5 rounded-xl text-[11px] font-bold border transition flex items-center gap-1 cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-2xl text-[11px] font-bold border transition flex items-center gap-1 cursor-pointer shrink-0 ${
                   isQuickAudioOpen
                     ? 'bg-indigo-600/35 border-indigo-400 text-white'
-                    : 'bg-slate-900 border-indigo-400/35 text-indigo-200 hover:text-white hover:border-indigo-400'
+                    : 'bg-slate-900/90 border-indigo-400/35 text-indigo-200 hover:text-white hover:border-indigo-400'
                 }`}
                 title="Mở nhanh thanh trượt Tốc Độ & Âm Lượng toàn hệ thống"
               >
@@ -244,7 +151,7 @@ export function Header({
                   <Volume2 className="h-3.5 w-3.5 text-cyan-300" />
                 )}
                 <span className="hidden sm:inline font-mono-code">
-                  {activeRateDisplay.toFixed(2)}x • {activeVolDisplay}% • {activeDelaySec}s
+                  {activeRateDisplay.toFixed(2)}x • {activeVolDisplay}%
                 </span>
                 <span className="sm:hidden font-mono-code text-[10px]">
                   {activeRateDisplay.toFixed(1)}x
@@ -287,13 +194,13 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenUserProfile}
-                className="inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-xl bg-slate-900 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 rounded-2xl bg-slate-900/90 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black whitespace-nowrap shrink-0"
                 title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
               >
                 <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
                 <span className="font-mono-code">{progressSnap.stars}</span>
                 {progressSnap.streakDays > 0 && (
-                  <span className="hidden xs:inline-flex items-center gap-0.5 pl-1 border-l border-white/10 text-emerald-300">
+                  <span className="hidden sm:inline-flex items-center gap-0.5 pl-1 border-l border-white/10 text-emerald-300">
                     <Flame className="h-3 w-3 shrink-0" />
                     {progressSnap.streakDays}d
                   </span>
@@ -311,10 +218,10 @@ export function Header({
                   activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
                 }
               }}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1.5 rounded-2xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
                 isChildLocked
                   ? 'bg-amber-400 text-slate-950 border-amber-200'
-                  : 'bg-slate-900 border-white/10 text-amber-300 hover:text-white hover:border-amber-400/40'
+                  : 'bg-slate-900/90 border-pink-300/15 text-amber-300 hover:text-white hover:border-amber-400/40'
               }`}
               title={isChildLocked ? 'Đang bật Khóa Trẻ Em' : 'Bật Khóa Trẻ Em an toàn'}
             >
@@ -322,50 +229,17 @@ export function Header({
               <span className="hidden lg:inline">{isChildLocked ? 'Đã Khóa' : 'Khóa Bé'}</span>
             </button>
 
-            {/* Showcase Intro Link */}
-            <button
-              type="button"
-              onClick={() => navigateSafe('intro', 'Bé muốn xem trang Giới Thiệu')}
-              className={`hidden sm:inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold border transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'intro'
-                  ? 'bg-pink-500/20 text-pink-200 border-pink-400/40'
-                  : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white hover:border-pink-400/40'
-              }`}
-              title="Trang Giới Thiệu Hệ Thống"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-pink-300 shrink-0" />
-              <span className="hidden lg:inline">Giới Thiệu</span>
-            </button>
-
-            {!isMinhAnh && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (isChildLocked) {
-                    requestUnlock(() => onSwitchActor?.('minh_anh'), 'Xác thực để đổi chế độ');
-                    return;
-                  }
-                  onSwitchActor?.('minh_anh');
-                }}
-                className="hidden sm:inline-flex px-2 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-purple-500/40 text-purple-300 hover:text-white transition items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                title="Chế độ Học sinh"
-              >
-                <UserCheck className="h-3.5 w-3.5 text-pink-400 shrink-0" />
-                <span className="hidden lg:inline">Học Sinh</span>
-              </button>
-            )}
-
-            {/* Eco Auto-Sleep & RAM Optimizer Control */}
+            {/* Eco Auto-Sleep Status Pill (Desktop) */}
             {onOpenEcoSleep && (
               <button
                 type="button"
                 onClick={onOpenEcoSleep}
-                className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
+                className={`hidden md:inline-flex px-2.5 py-1.5 rounded-2xl text-[11px] font-bold transition items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
                   ecoSnap.ecoMode === 'eco'
                     ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
-                    : 'bg-slate-900 border-cyan-500/35 text-cyan-200 hover:text-white hover:border-cyan-400'
+                    : 'bg-slate-900/90 border-cyan-500/30 text-cyan-200 hover:text-white hover:border-cyan-400'
                 }`}
-                title={`Chế độ tiết kiệm tài nguyên: ${ecoSnap.ecoModeMeta?.label || 'Tự động'} (${ecoSnap.sleepingCount} đang ngủ)`}
+                title={`Tiết kiệm tài nguyên: ${ecoSnap.ecoModeMeta?.label || 'Tự động'} (${ecoSnap.sleepingCount} đang ngủ)`}
               >
                 <Moon className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
                 <span className="hidden xl:inline">{ecoSnap.ecoModeMeta?.shortLabel || 'Eco'}</span>
@@ -377,51 +251,15 @@ export function Header({
               </button>
             )}
 
-            {/* Zero-Loss IndexedDB Vault Status & Recovery Drawer */}
-            {onOpenVault && (
-              <button
-                type="button"
-                onClick={onOpenVault}
-                className="px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border bg-slate-900 border-emerald-500/35 text-emerald-300 hover:text-white hover:border-emerald-400 whitespace-nowrap shrink-0"
-                title="Kho Lưu Trữ Thao Tác Vĩnh Viễn IndexedDB Vault (Chống mất dữ liệu khi thoát/reload)"
-              >
-                <Database className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden xl:inline">Vault</span>
-              </button>
-            )}
-
-            {/* Session Anti-Logout Guard */}
-            {onOpenSessionGuard && (
-              <button
-                type="button"
-                onClick={onOpenSessionGuard}
-                className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
-                  sessionLockEnabled
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/30'
-                    : 'bg-slate-900 border-white/10 text-slate-400 hover:text-white'
-                }`}
-                title={sessionLockEnabled ? 'Chống đăng xuất & chống văng ra Trang Giới Thiệu đang BẬT' : 'Mở cài đặt Giữ Phiên Học'}
-              >
-                <ShieldCheck className={`h-3.5 w-3.5 shrink-0 ${sessionLockEnabled ? 'text-emerald-300' : 'text-slate-400'}`} />
-                <span className="hidden xl:inline">{sessionLockEnabled ? 'Giữ Phiên' : 'Mở Phiên'}</span>
-              </button>
-            )}
-
-            {/* Logout (Protected by 2-Step Anti-Logout Modal) */}
+            {/* All-in-One App Launcher Button (Replaces 10+ cluttered header buttons) */}
             <button
               type="button"
-              onClick={() => {
-                if (isChildLocked) {
-                  requestUnlock(onLogout, 'Xác thực phụ huynh để đăng xuất');
-                  return;
-                }
-                onLogout();
-              }}
-              className="p-1.5 sm:px-2 sm:py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 border border-white/10 text-slate-400 hover:text-rose-300 transition cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
-              title="Đăng xuất (Có bảo vệ chống bấm nhầm)"
+              onClick={() => setIsLauncherOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border border-pink-300/45 text-white text-[11px] font-black shadow-md hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0"
+              title="Mở Menu Tất Cả Chức Năng & Cài Đặt"
             >
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden lg:inline">Thoát</span>
+              <LayoutGrid className="h-3.5 w-3.5 text-pink-300 shrink-0" />
+              <span className="hidden xs:inline">Menu</span>
             </button>
           </div>
         </div>
@@ -460,6 +298,44 @@ export function Header({
         onClose={() => setIsVoiceStudioOpen(false)}
         addToast={addToast}
         initialLangTab={isZhRoute ? 'zh' : 'en'}
+      />
+
+      <AppLauncherDrawer
+        isOpen={isLauncherOpen}
+        onClose={() => setIsLauncherOpen(false)}
+        activeTab={activeTab}
+        onSelectTab={navigateSafe}
+        isChildLocked={isChildLocked}
+        onToggleChildLock={() => {
+          if (isChildLocked) {
+            requestUnlock(null, 'Phụ huynh bấm mở khóa trong Menu');
+          } else {
+            activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
+          }
+        }}
+        onOpenLongman={onOpenLongman}
+        onOpenEcoSleep={onOpenEcoSleep}
+        onOpenVault={onOpenVault}
+        onOpenSessionGuard={onOpenSessionGuard}
+        sessionLockEnabled={sessionLockEnabled}
+        ecoSnap={ecoSnap}
+        isMinhAnh={isMinhAnh}
+        onSwitchActor={(actor) => {
+          if (isChildLocked) {
+            requestUnlock(() => onSwitchActor?.(actor), 'Xác thực để đổi chế độ');
+            return;
+          }
+          onSwitchActor?.(actor);
+        }}
+        onLogout={() => {
+          if (isChildLocked) {
+            requestUnlock(onLogout, 'Xác thực phụ huynh để đăng xuất');
+            return;
+          }
+          onLogout?.();
+        }}
+        isCoStudyConnected={isCoStudyConnected}
+        coStudyRoomCode={coStudyRoom?.roomState?.roomCode}
       />
 
       {/* GLOBAL FLOATING 2-SECOND PRE-SPEECH COUNTDOWN INDICATOR */}
