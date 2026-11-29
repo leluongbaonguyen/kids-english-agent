@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { generateVapidKeys, sendWebPushNotification } from './webPushEngine.js';
 
 const DEFAULT_SYSTEM_CONFIG = {
   appName: 'KIDS ACADEMY PRO',
@@ -392,9 +393,25 @@ export class SystemAdminDO extends DurableObject {
         endpoint TEXT NOT NULL,
         keys_json TEXT DEFAULT '{}',
         device_label TEXT DEFAULT 'iPhone / Web PWA',
+        tz_offset_min INTEGER DEFAULT -420,
         created_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS push_sent_log (
+        sent_key TEXT PRIMARY KEY,
+        sent_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS delayed_push_queue (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL DEFAULT 'global',
+        fire_at_ms INTEGER NOT NULL,
+        payload_json TEXT NOT NULL
+      );
     `);
+    try {
+      this.ctx.storage.sql.exec('ALTER TABLE push_subscriptions ADD COLUMN tz_offset_min INTEGER DEFAULT -420');
+    } catch {}
   }
 
   async _seedDefaultsIfEmpty() {
@@ -1898,30 +1915,271 @@ export class SystemAdminDO extends DurableObject {
     return { ok: true, deletedId: itemId };
   }
 
-  savePushSubscription(ownerId = 'global', sub = {}) {
+  async getOrCreateVapidKeys() {
+    const sql = this.ctx.storage.sql;
+    const rows = sql.exec("SELECT value_json FROM system_config WHERE key = '_vapid_keys'").toArray();
+    if (rows.length > 0) {
+      try {
+        const parsed = JSON.parse(rows[0].value_json);
+        if (parsed?.publicKey && parsed?.privateJwk) return parsed;
+      } catch {}
+    }
+    const keys = await generateVapidKeys();
+    sql.exec(
+      'INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES (?, ?, ?, ?)',
+      '_vapid_keys',
+      JSON.stringify(keys),
+      new Date().toISOString(),
+      'system'
+    );
+    return keys;
+  }
+
+  async _ensurePushAlarmScheduled(earliestMs = null) {
+    const sql = this.ctx.storage.sql;
+    const realCount = sql.exec("SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE endpoint LIKE 'https://%'").one().cnt;
+    const delayedRow = sql.exec('SELECT MIN(fire_at_ms) AS next_ms FROM delayed_push_queue').toArray()[0];
+    const nextDelayed = delayedRow?.next_ms ? Number(delayedRow.next_ms) : null;
+
+    if (realCount === 0 && !nextDelayed) return;
+
+    const now = Date.now();
+    const nextMinuteBoundary = Math.floor(now / 60000) * 60000 + 60000;
+    let targetMs = realCount > 0 ? nextMinuteBoundary : nextDelayed;
+    if (nextDelayed && nextDelayed < targetMs) targetMs = Math.max(now + 1000, nextDelayed);
+    if (earliestMs && earliestMs < targetMs) targetMs = Math.max(now + 1000, earliestMs);
+
+    const existingAlarm = await this.ctx.storage.getAlarm();
+    if (!existingAlarm || targetMs < existingAlarm || existingAlarm < now) {
+      await this.ctx.storage.setAlarm(targetMs);
+    }
+  }
+
+  async savePushSubscription(ownerId = 'global', sub = {}) {
     const sql = this.ctx.storage.sql;
     const endpoint = String(sub?.endpoint || '').trim();
     if (!endpoint) return { ok: false, error: 'Missing push endpoint' };
     const id = `push_${endpoint.slice(-24).replace(/[^a-zA-Z0-9]/g, '')}_${Date.now()}`;
     const existing = sql.exec('SELECT id FROM push_subscriptions WHERE endpoint = ?', endpoint).toArray()[0];
     const now = new Date().toISOString();
+    const tzOffsetMin = Number.isFinite(Number(sub?.tzOffsetMin)) ? Number(sub.tzOffsetMin) : -420;
     sql.exec(
-      `INSERT OR REPLACE INTO push_subscriptions (id, owner_id, endpoint, keys_json, device_label, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO push_subscriptions (id, owner_id, endpoint, keys_json, device_label, tz_offset_min, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       existing?.id || id,
       String(ownerId || 'global'),
       endpoint,
       JSON.stringify(sub?.keys || {}),
       String(sub?.deviceLabel || 'iPhone / Web PWA').slice(0, 80),
+      tzOffsetMin,
       now
     );
     const total = sql.exec('SELECT COUNT(*) AS cnt FROM push_subscriptions').one().cnt;
-    return { ok: true, subscriptionsCount: total };
+    const realCount = sql.exec("SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE endpoint LIKE 'https://%'").one().cnt;
+    if (realCount > 0) {
+      await this._ensurePushAlarmScheduled();
+    }
+    return {
+      ok: true,
+      isRealWebPush: endpoint.startsWith('https://') && Boolean(sub?.keys?.p256dh && sub?.keys?.auth),
+      subscriptionsCount: total,
+      realWebPushCount: realCount
+    };
   }
 
   getPushSubscriptionsCount() {
     const sql = this.ctx.storage.sql;
     return sql.exec('SELECT COUNT(*) AS cnt FROM push_subscriptions').one().cnt;
+  }
+
+  getRealWebPushCount() {
+    const sql = this.ctx.storage.sql;
+    return sql.exec("SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE endpoint LIKE 'https://%'").one().cnt;
+  }
+
+  async _sendToOwnerRealSubscriptions(ownerId, payloadObj) {
+    const sql = this.ctx.storage.sql;
+    const vapidKeys = await this.getOrCreateVapidKeys();
+    let rows = sql
+      .exec("SELECT * FROM push_subscriptions WHERE endpoint LIKE 'https://%' AND owner_id = ?", String(ownerId || 'global'))
+      .toArray();
+    if (rows.length === 0) {
+      rows = sql.exec("SELECT * FROM push_subscriptions WHERE endpoint LIKE 'https://%'").toArray();
+    }
+    const results = [];
+    for (const row of rows) {
+      let keys = {};
+      try {
+        keys = JSON.parse(row.keys_json || '{}');
+      } catch {}
+      const res = await sendWebPushNotification({ endpoint: row.endpoint, keys }, payloadObj, vapidKeys);
+      if (res.expired) {
+        sql.exec('DELETE FROM push_subscriptions WHERE id = ?', row.id);
+      }
+      results.push({ id: row.id, device: row.device_label, ...res });
+    }
+    return results;
+  }
+
+  async scheduleTestBackgroundPush(ownerId = 'global', delaySec = 0) {
+    const sql = this.ctx.storage.sql;
+    const realCount = this.getRealWebPushCount();
+    if (realCount === 0) {
+      return {
+        ok: false,
+        realWebPushCount: 0,
+        error: 'Chưa có thiết bị iPhone/Web nào đăng ký Push thật. Hãy bấm "Bật Thông Báo Chuẩn App" trước!'
+      };
+    }
+
+    const payload = {
+      title: '🔔 Chuông Nhắc Chạy Ngầm iPhone Hoạt Động 100%!',
+      body: 'Ngay cả khi bạn đã vuốt tắt app Kids Academy, Cloudflare Edge vẫn tự động gửi thông báo việc làm, học tập & ăn uống đúng từng phút ✨',
+      url: '/#/ke-hoach-ngay',
+      tag: `kids-test-push-${Date.now()}`
+    };
+
+    const sec = Math.max(0, Math.min(60, Number(delaySec) || 0));
+    if (sec === 0) {
+      const results = await this._sendToOwnerRealSubscriptions(ownerId, payload);
+      const sentOk = results.filter((r) => r.ok).length;
+      return { ok: sentOk > 0, sentOk, totalDevices: results.length, results };
+    }
+
+    const fireAtMs = Date.now() + sec * 1000;
+    sql.exec(
+      'INSERT INTO delayed_push_queue (id, owner_id, fire_at_ms, payload_json) VALUES (?, ?, ?, ?)',
+      `delay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      String(ownerId || 'global'),
+      fireAtMs,
+      JSON.stringify(payload)
+    );
+    await this._ensurePushAlarmScheduled(fireAtMs);
+    return {
+      ok: true,
+      scheduledInSec: sec,
+      realWebPushCount: realCount
+    };
+  }
+
+  /**
+   * Cloudflare Durable Object 24/7 Background Alarm!
+   * Wakes up automatically every minute on the Edge to push real iPhone APNs / FCM notifications
+   * even when the user has completely force-closed the mobile app!
+   */
+  async alarm() {
+    const sql = this.ctx.storage.sql;
+    const nowMs = Date.now();
+
+    // 1. Fire any due delayed test pushes first
+    const dueDelayed = sql.exec('SELECT * FROM delayed_push_queue WHERE fire_at_ms <= ?', nowMs + 1500).toArray();
+    for (const d of dueDelayed) {
+      sql.exec('DELETE FROM delayed_push_queue WHERE id = ?', d.id);
+      try {
+        const payload = JSON.parse(d.payload_json || '{}');
+        await this._sendToOwnerRealSubscriptions(d.owner_id, payload);
+      } catch {}
+    }
+
+    // 2. Check all real HTTPS push subscriptions against their Daily Planner schedules
+    const subs = sql.exec("SELECT * FROM push_subscriptions WHERE endpoint LIKE 'https://%'").toArray();
+    if (subs.length > 0) {
+      const vapidKeys = await this.getOrCreateVapidKeys();
+      const dayCodes = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const catEmoji = { work: '💼', study: '📚', meal: '🍱', health: '💪', personal: '🌸' };
+
+      for (const sub of subs) {
+        const tzOffsetMin = Number.isFinite(Number(sub.tz_offset_min)) ? Number(sub.tz_offset_min) : -420;
+        const localDate = new Date(nowMs - tzOffsetMin * 60000);
+        const yyyy = localDate.getUTCFullYear();
+        const mm = String(localDate.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(localDate.getUTCDate()).padStart(2, '0');
+        const localDateStr = `${yyyy}-${mm}-${dd}`;
+        const localDayCode = dayCodes[localDate.getUTCDay()];
+        const localMin = localDate.getUTCHours() * 60 + localDate.getUTCMinutes();
+
+        let planRows = sql
+          .exec('SELECT * FROM daily_planner_items WHERE owner_id = ? AND enabled = 1', sub.owner_id)
+          .toArray();
+        if (planRows.length === 0 && sub.owner_id !== 'global') {
+          planRows = sql
+            .exec("SELECT * FROM daily_planner_items WHERE owner_id = 'global' AND enabled = 1")
+            .toArray();
+        }
+
+        let keys = {};
+        try {
+          keys = JSON.parse(sub.keys_json || '{}');
+        } catch {}
+
+        for (const row of planRows) {
+          const item = this._formatPlannerRow(row);
+          if (item.completedDates.includes(localDateStr)) continue;
+          if (!item.days.includes('daily') && !item.days.includes(localDayCode)) continue;
+
+          const [sh, sm] = String(item.startTime || '').split(':').map((n) => parseInt(n, 10));
+          if (Number.isNaN(sh) || Number.isNaN(sm)) continue;
+          const targetMin = sh * 60 + sm;
+
+          let triggerKind = null;
+          let advanceMin = 0;
+          if (localMin === targetMin) {
+            triggerKind = 'exact';
+          } else if (item.remindBefore > 0 && localMin === targetMin - item.remindBefore) {
+            triggerKind = `pre${item.remindBefore}`;
+            advanceMin = item.remindBefore;
+          }
+          if (!triggerKind) continue;
+
+          const sentKey = `${sub.id}:${localDateStr}:${item.id}:${triggerKind}`;
+          const already = sql.exec('SELECT sent_key FROM push_sent_log WHERE sent_key = ?', sentKey).toArray();
+          if (already.length > 0) continue;
+
+          sql.exec(
+            'INSERT OR IGNORE INTO push_sent_log (sent_key, sent_at) VALUES (?, ?)',
+            sentKey,
+            new Date(nowMs).toISOString()
+          );
+
+          const emoji = catEmoji[item.category] || '🔔';
+          const title =
+            advanceMin > 0
+              ? `⏰ Còn ${advanceMin}p nữa: ${emoji} ${item.title}`
+              : `🔔 ĐẾN GIỜ (${item.startTime}): ${emoji} ${item.title}`;
+
+          const bodyParts = [];
+          if (item.detail) bodyParts.push(item.detail);
+          const meta = [];
+          if (item.calories > 0) meta.push(`🔥 ${item.calories} kcal`);
+          if (item.waterMl > 0) meta.push(`💧 ${item.waterMl}ml nước`);
+          if (meta.length) bodyParts.push(meta.join(' • '));
+
+          const res = await sendWebPushNotification(
+            { endpoint: sub.endpoint, keys },
+            {
+              title,
+              body: bodyParts.join('\n') || 'Mở Kids Academy để xem chi tiết & đánh dấu hoàn thành (+10 ⭐)!',
+              itemId: item.id,
+              url: '/#/ke-hoach-ngay',
+              tag: `planner-${item.id}-${triggerKind}`
+            },
+            vapidKeys
+          );
+
+          if (res.expired) {
+            sql.exec('DELETE FROM push_subscriptions WHERE id = ?', sub.id);
+            break;
+          }
+        }
+      }
+    }
+
+    // 3. Prune old sent logs (> 48h) so SQLite stays tiny
+    const cutoffIso = new Date(nowMs - 48 * 3600 * 1000).toISOString();
+    sql.exec('DELETE FROM push_sent_log WHERE sent_at < ?', cutoffIso);
+
+    // 4. Schedule next alarm tick cleanly
+    await this._ensurePushAlarmScheduled();
   }
 
   runOmniHealthAutofix(actor = 'Omni-AI') {

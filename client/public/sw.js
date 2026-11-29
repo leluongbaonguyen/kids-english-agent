@@ -35,7 +35,7 @@ function buildRichNotificationOptions(data = {}) {
   };
 }
 
-// 1. Background Web Push Handler (works on iPhone PWA Standalone & Desktop even when app is closed)
+// 1. Background Web Push Handler (works on iPhone PWA Standalone & Desktop even when app is force-closed!)
 self.addEventListener('push', (event) => {
   let data = {
     title: '🔔 Chuông Nhắc Hằng Ngày • Kids Academy',
@@ -49,7 +49,10 @@ self.addEventListener('push', (event) => {
     }
   }
   event.waitUntil(
-    self.registration.showNotification(data.title, buildRichNotificationOptions(data))
+    Promise.all([
+      self.registration.showNotification(data.title, buildRichNotificationOptions(data)),
+      self.navigator?.setAppBadge ? self.navigator.setAppBadge(1).catch(() => {}) : Promise.resolve()
+    ])
   );
 });
 

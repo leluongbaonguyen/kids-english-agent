@@ -41,7 +41,8 @@ import {
   toggleDailyPlanItemDone,
   deleteDailyPlanItem,
   detectDeviceNotificationEnv,
-  requestIphoneRichNotifications
+  requestIphoneRichNotifications,
+  triggerServerBackgroundPushTest
 } from '../services/dailyPlannerService.js';
 import {
   parsePlannerExcelFile,
@@ -296,6 +297,19 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
       addToast?.(res.message, 'success');
     } else {
       addToast?.(res.message, 'warning');
+    }
+  };
+
+  const handleTestBackgroundPushAfterClose = async () => {
+    const res = await triggerServerBackgroundPushTest(10);
+    if (res?.ok) {
+      playCuteBellTone('fairy_sparkle', settings.bellVolume, 1);
+      addToast?.(
+        '🚀 Đã hẹn Cloudflare Edge bắn Push thật sau 10 giây! Bạn hãy VUỐT TẮT HẲN APP ngay bây giờ để kiểm tra iPhone tự báo trên màn hình khóa nhé!',
+        'success'
+      );
+    } else {
+      addToast?.(res?.error || 'Hãy bấm "Bật Thông Báo Chạy Ngầm iPhone" trước khi test!', 'warning');
     }
   };
 
@@ -1238,14 +1252,22 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                   onClick={handleEnableIphoneNotif}
                   className="btn-3d-kawaii flex-1 min-w-[180px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-xs cursor-pointer"
                 >
-                  🔔 Bật Thông Báo Chuẩn App Ngay
+                  🔔 Bật Thông Báo Chạy Ngầm iPhone (APNs 24/7)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTestBackgroundPushAfterClose}
+                  className="py-2.5 px-3.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-100 font-black text-xs cursor-pointer"
+                  title="Hẹn server bắn Push thật sau 10 giây — vuốt tắt hẳn app để kiểm chứng!"
+                >
+                  🚀 Test Tắt App (10s)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleTestCuteBell(settings.defaultBellTone)}
-                  className="py-2.5 px-4 rounded-xl bg-pink-500/25 hover:bg-pink-500/35 border border-pink-400/50 text-pink-100 font-black text-xs cursor-pointer"
+                  className="py-2.5 px-3.5 rounded-xl bg-pink-500/25 hover:bg-pink-500/35 border border-pink-400/50 text-pink-100 font-black text-xs cursor-pointer"
                 >
-                  ✨ Reng Chuông Thử Ngay
+                  ✨ Reng Thử
                 </button>
               </div>
             </div>

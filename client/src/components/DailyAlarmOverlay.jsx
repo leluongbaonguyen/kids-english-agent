@@ -11,7 +11,8 @@ import {
   isItemActiveOnDay,
   toggleDailyPlanItemDone,
   dispatchRichPlannerNotification,
-  syncDailyPlanFromCloud
+  syncDailyPlanFromCloud,
+  ensureBackgroundWebPushSynced
 } from '../services/dailyPlannerService.js';
 import { CUTE_BELL_TONES, unlockCuteBellAudio, playCuteBellTone } from '../utils/cuteBellAudio.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
@@ -32,7 +33,10 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
     unlockCuteBellAudio();
     syncDailyPlanFromCloud().catch(() => {});
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then(() => ensureBackgroundWebPushSynced())
+        .catch(() => {});
     }
 
     // Listen to manual test-ring or Omni-AI bell trigger

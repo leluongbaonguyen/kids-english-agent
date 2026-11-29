@@ -284,6 +284,29 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/v1/push/vapid-public-key' && method === 'GET') {
+      try {
+        const keys = await getAdminStub().getOrCreateVapidKeys();
+        return jsonResponse({ ok: true, publicKey: keys.publicKey });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: err?.message || 'VAPID key error' }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/v1/push/test' && method === 'POST') {
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        const ownerId = user?.id || 'global';
+        const body = await safeReadBody(request);
+        const res = await adminStub.scheduleTestBackgroundPush(ownerId, body?.delaySec ?? 0);
+        return jsonResponse(res, res.ok ? 200 : 400);
+      } catch (err) {
+        return jsonResponse({ ok: false, error: err?.message || 'Push test error' }, 500);
+      }
+    }
+
     if (url.pathname === '/api/v1/push/subscriptions') {
       try {
         const adminStub = getAdminStub();
@@ -296,8 +319,11 @@ export default {
           return jsonResponse(res, 201);
         }
         if (method === 'GET') {
-          const cnt = await adminStub.getPushSubscriptionsCount();
-          return jsonResponse({ ok: true, subscriptionsCount: cnt });
+          const [cnt, realCnt] = await Promise.all([
+            adminStub.getPushSubscriptionsCount(),
+            adminStub.getRealWebPushCount()
+          ]);
+          return jsonResponse({ ok: true, subscriptionsCount: cnt, realWebPushCount: realCnt });
         }
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.message || 'Push subscription error' }, 500);

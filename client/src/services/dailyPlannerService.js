@@ -504,6 +504,94 @@ export function detectDeviceNotificationEnv() {
   return { isIOS, isStandalone, hasNotificationApi, permission };
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const clean = String(base64String || '').replace(/-/g, '+').replace(/_/g, '/');
+  const padding = '='.repeat((4 - (clean.length % 4)) % 4);
+  const raw = atob(clean + padding);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+async function subscribeRealWebPush(reg, env) {
+  if (!reg?.pushManager) return { isRealWebPush: false, reason: 'no_push_manager' };
+
+  const keyRes = await fetch('/api/v1/push/vapid-public-key', { cache: 'no-store' });
+  if (!keyRes.ok) return { isRealWebPush: false, reason: 'vapid_unavailable' };
+  const keyData = await keyRes.json();
+  if (!keyData?.ok || !keyData?.publicKey) return { isRealWebPush: false, reason: 'vapid_empty' };
+
+  const appServerKey = urlBase64ToUint8Array(keyData.publicKey);
+  let sub = await reg.pushManager.getSubscription();
+  if (sub) {
+    // Check if existing subscription belongs to the same VAPID public key
+    const existingKey = sub.options?.applicationServerKey
+      ? new Uint8Array(sub.options.applicationServerKey)
+      : null;
+    const mismatch =
+      !existingKey ||
+      existingKey.length !== appServerKey.length ||
+      existingKey.some((b, i) => b !== appServerKey[i]);
+    if (mismatch) {
+      await sub.unsubscribe().catch(() => {});
+      sub = null;
+    }
+  }
+
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: appServerKey
+    });
+  }
+
+  const subJson = sub.toJSON();
+  const saveRes = await fetch('/api/v1/push/subscriptions', {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({
+      endpoint: subJson.endpoint,
+      keys: subJson.keys,
+      tzOffsetMin: new Date().getTimezoneOffset(),
+      deviceLabel: env.isIOS ? 'iPhone PWA (APNs Chạy Ngầm)' : 'Desktop / Android Web Push'
+    })
+  });
+  const saveData = saveRes.ok ? await saveRes.json() : {};
+  return {
+    isRealWebPush: Boolean(saveData?.isRealWebPush),
+    realWebPushCount: saveData?.realWebPushCount || 0,
+    endpoint: subJson.endpoint
+  };
+}
+
+export async function ensureBackgroundWebPushSynced() {
+  if (typeof window === 'undefined') return null;
+  try {
+    if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(() => {});
+  } catch {}
+  const env = detectDeviceNotificationEnv();
+  if (env.permission !== 'granted' || !('serviceWorker' in navigator)) return null;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    return await subscribeRealWebPush(reg, env);
+  } catch {
+    return null;
+  }
+}
+
+export async function triggerServerBackgroundPushTest(delaySec = 10) {
+  try {
+    const res = await fetch('/api/v1/push/test', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ delaySec })
+    });
+    return await res.json();
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Không thể kết nối máy chủ Push' };
+  }
+}
+
 export async function requestIphoneRichNotifications() {
   const env = detectDeviceNotificationEnv();
   if (env.isIOS && !env.isStandalone) {
@@ -511,7 +599,7 @@ export async function requestIphoneRichNotifications() {
       ok: false,
       needsHomeScreenInstall: true,
       message:
-        'Trên iPhone, Apple yêu cầu bấm Chia sẻ (⬆️) → "Thêm vào MH chính" rồi mở App từ Màn Hình Chính để bật thông báo không bị chặn!'
+        'Trên iPhone, Apple yêu cầu bấm Chia sẻ (⬆️) → "Thêm vào MH chính" rồi mở App từ Màn Hình Chính để bật thông báo chạy ngầm!'
     };
   }
   if (!env.hasNotificationApi) {
@@ -529,26 +617,25 @@ export async function requestIphoneRichNotifications() {
     };
   }
 
-  // Register Service Worker & store device Push record in Cloudflare SQLite
+  let realPushOk = false;
   try {
     if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      await navigator.serviceWorker.ready;
-      const endpointId = `pwa://${env.isIOS ? 'iphone' : 'desktop'}/${navigator.platform || 'web'}/${Date.now()}`;
-      fetch('/api/v1/push/subscriptions', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          endpoint: endpointId,
-          keys: { standalone: env.isStandalone, isIOS: env.isIOS },
-          deviceLabel: env.isIOS ? 'iPhone PWA Native' : 'Desktop / Android Web'
-        })
-      }).catch(() => {});
+      await navigator.serviceWorker.register('/sw.js');
+      const reg = await navigator.serviceWorker.ready;
+      const pushRes = await subscribeRealWebPush(reg, env);
+      realPushOk = Boolean(pushRes?.isRealWebPush);
+
+      // Ensure today's daily plan is synced to Cloudflare SQLite so 24/7 Edge Alarm has the exact schedule
+      syncDailyPlanFromCloud().catch(() => {});
 
       reg.active?.postMessage({
         type: 'SHOW_PLANNER_NOTIFICATION',
-        title: '🔔 Chuông Thông Báo Siêu Cute Đã Sẵn Sàng!',
-        body: 'Kids Academy sẽ nhắc nhở chi tiết từng việc làm, giờ học & bữa ăn mỗi ngày cho bạn ✨',
+        title: realPushOk
+          ? '🔔 Đã Bật Thông Báo Chạy Ngầm iPhone (APNs 24/7)!'
+          : '🔔 Chuông Thông Báo Siêu Cute Đã Sẵn Sàng!',
+        body: realPushOk
+          ? 'Kể cả khi bạn vuốt tắt hoàn toàn app Kids Academy, Cloudflare Edge vẫn tự động gửi thông báo đúng từng phút ✨'
+          : 'Kids Academy sẽ nhắc nhở chi tiết từng việc làm, giờ học & bữa ăn mỗi ngày cho bạn ✨',
         url: '/#/ke-hoach-ngay'
       });
     } else {
@@ -557,10 +644,18 @@ export async function requestIphoneRichNotifications() {
         icon: '/icons/icon-192.png'
       });
     }
-  } catch {}
+  } catch (err) {
+    console.warn('Web Push subscribe error:', err);
+  }
 
   savePlannerSettings({ osNotificationsEnabled: true, alarmEnabled: true });
-  return { ok: true, message: '🎉 Đã bật Thông Báo Chuẩn App trên thiết bị thành công!' };
+  return {
+    ok: true,
+    isRealWebPush: realPushOk,
+    message: realPushOk
+      ? '🎉 Đã kích hoạt Thông Báo Chạy Ngầm Apple Push (APNs) 24/7! Kể cả khi tắt hẳn app, iPhone vẫn tự động báo đúng giờ!'
+      : '✅ Đã bật Thông Báo App! Để chắc chắn không bao giờ bị tắt khi đóng app, hãy bấm thêm nút Đồng Bộ Lịch Gốc iPhone (.ics).'
+  };
 }
 
 export async function dispatchRichPlannerNotification(item, { advanceMinutes = 0, playSound = true } = {}) {
