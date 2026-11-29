@@ -25,6 +25,7 @@ import KioskExitOverlay from './components/KioskExitOverlay.jsx';
 import SessionGuardModal from './components/SessionGuardModal.jsx';
 import GlobalAiCopilotWidget from './components/GlobalAiCopilotWidget.jsx';
 import { DailyAlarmOverlay } from './components/DailyAlarmOverlay.jsx';
+import { SystemStatusErrorScreen } from './components/SystemStatusErrorScreen.jsx';
 import { AppShellSkeleton } from './components/LoadingSkeleton.jsx';
 import {
   hydrateVaultOnBoot,
@@ -103,6 +104,7 @@ const getTabFromHash = () => {
     for (const [tabKey, info] of Object.entries(ROUTE_MAP)) {
       if (info.slug === hash || tabKey === hash) return tabKey;
     }
+    if (hash) return 'not_found';
     if (authed && guardOn) return localStorage.getItem(STORAGE_KEY_LAST_TAB) || 'home';
   } catch (e) {}
   return 'intro';
@@ -110,6 +112,27 @@ const getTabFromHash = () => {
 
 function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, setActiveSystemError }) {
   const { isChildLocked, requestUnlock, lockedTarget } = useChildLock();
+
+  const [isOffline, setIsOffline] = useState(() => (typeof navigator !== 'undefined' ? !navigator.onLine : false));
+  const [offlineScreenOpen, setOfflineScreenOpen] = useState(false);
+
+  useEffect(() => {
+    const onOffline = () => {
+      setIsOffline(true);
+      setOfflineScreenOpen(true);
+    };
+    const onOnline = () => {
+      setIsOffline(false);
+      setOfflineScreenOpen(false);
+      addToast?.('🟢 Đã kết nối lại Internet thành công!', 'success');
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [addToast]);
 
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     try {
@@ -762,9 +785,39 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </div>
           )}
 
+        {/* Live Offline Status Pill when Internet Drops */}
+        {isOffline && !offlineScreenOpen && (
+          <div className="w-full max-w-7xl mx-auto mt-2 px-4 py-2 rounded-2xl border border-amber-400/50 bg-amber-500/20 text-amber-100 text-xs font-black flex items-center justify-center gap-3 shadow-lg">
+            <span>📡 Đang Mất Mạng (Chế Độ Học Offline)</span>
+            <button
+              type="button"
+              onClick={() => setOfflineScreenOpen(true)}
+              className="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer"
+            >
+              Thử Kết Nối Lại
+            </button>
+          </div>
+        )}
+
         {/* Main Learning Dashboard Workspace */}
         <main className="w-full max-w-7xl mx-auto flex flex-col items-center pt-2 sm:pt-4 pb-8">
-          {!isCurrentModuleEnabled && !isAdmin ? (
+          {offlineScreenOpen ? (
+            <SystemStatusErrorScreen
+              mode="offline"
+              onContinueOffline={() => setOfflineScreenOpen(false)}
+              onRetrySuccess={() => {
+                setIsOffline(false);
+                setOfflineScreenOpen(false);
+              }}
+            />
+          ) : effectiveActiveTab === 'not_found' ? (
+            <SystemStatusErrorScreen
+              mode="404"
+              attemptedPath={typeof window !== 'undefined' ? window.location.hash || window.location.pathname : ''}
+              onGoHome={() => handleSafeSetActiveTab('home')}
+              onOpenPlanner={() => handleSafeSetActiveTab('daily_planner')}
+            />
+          ) : !isCurrentModuleEnabled && !isAdmin ? (
             <div className="my-8 w-full max-w-lg rounded-3xl border border-rose-400/35 bg-slate-900/95 p-6 sm:p-8 text-center space-y-4 shadow-2xl flex flex-col items-center">
               <div className="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-3xl">
                 🔒

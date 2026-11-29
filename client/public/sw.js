@@ -4,13 +4,30 @@
  */
 
 const CACHE_NAME = 'kids-academy-v12-pwa';
+const OFFLINE_URL = '/offline.html';
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll([OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-96.png']).catch(() => {}))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
+});
+
+// Serve ultra-cute /offline.html whenever navigation fails due to no internet on iPhone/Desktop
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode !== 'navigate') return;
+  event.respondWith(
+    fetch(event.request).catch(async () => {
+      const cached = await caches.match(OFFLINE_URL);
+      return cached || new Response('Offline — Không có kết nối Internet', { status: 503 });
+    })
+  );
 });
 
 function buildRichNotificationOptions(data = {}) {
