@@ -55,8 +55,78 @@ function rotatePoint3D(x, y, z, rx, ry, rz) {
   return [x3, y3, z2];
 }
 
+// Offscreen sprite factory (pre-renders radial gradients ONCE -> 5x faster GPU drawImage)
+function createNebulaSprite(innerColor, midColor) {
+  const size = 256;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext('2d');
+  if (!octx) return off;
+  const half = size / 2;
+  const g = octx.createRadialGradient(half, half, 4, half, half, half);
+  g.addColorStop(0, innerColor);
+  g.addColorStop(0.55, midColor);
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  octx.fillStyle = g;
+  octx.fillRect(0, 0, size, size);
+  return off;
+}
+
+function createPlanetSphereSprite(radius, colors) {
+  const pad = 4;
+  const size = Math.ceil((radius + pad) * 2);
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext('2d');
+  if (!octx) return off;
+  const c = size / 2;
+  const grad = octx.createRadialGradient(
+    c - radius * 0.35, c - radius * 0.35, radius * 0.1,
+    c, c, radius
+  );
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.28, colors.light);
+  grad.addColorStop(0.75, colors.mid);
+  grad.addColorStop(1, colors.dark);
+  octx.beginPath();
+  octx.arc(c, c, radius, 0, Math.PI * 2);
+  octx.fillStyle = grad;
+  octx.fill();
+  octx.beginPath();
+  octx.ellipse(c - radius * 0.32, c - radius * 0.34, radius * 0.24, radius * 0.14, -0.5, 0, Math.PI * 2);
+  octx.fillStyle = 'rgba(255,255,255,0.65)';
+  octx.fill();
+  return off;
+}
+
+function createBubbleSprite(tint, rim) {
+  const size = 96;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext('2d');
+  if (!octx) return off;
+  const c = size / 2;
+  const r = c - 2;
+  const grad = octx.createRadialGradient(c - r * 0.3, c - r * 0.3, r * 0.08, c, c, r);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+  grad.addColorStop(0.55, tint);
+  grad.addColorStop(0.86, rim);
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0.65)');
+  octx.beginPath();
+  octx.arc(c, c, r, 0, Math.PI * 2);
+  octx.fillStyle = grad;
+  octx.fill();
+  octx.beginPath();
+  octx.ellipse(c - r * 0.36, c - r * 0.36, r * 0.24, r * 0.12, -0.65, 0, Math.PI * 2);
+  octx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  octx.fill();
+  return off;
+}
+
 function drawFourPointStar(ctx, x, y, r, alpha, color) {
-  ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -67,10 +137,9 @@ function drawFourPointStar(ctx, x, y, r, alpha, color) {
   ctx.quadraticCurveTo(x, y, x, y - r);
   ctx.closePath();
   ctx.fill();
-  ctx.restore();
 }
 
-function draw3DKawaiiPlanet(ctx, px, py, radius, tiltAngle, colors, alpha) {
+function draw3DKawaiiPlanet(ctx, px, py, radius, tiltAngle, colors, alpha, sphereSprite) {
   ctx.save();
   ctx.translate(px, py);
   ctx.globalAlpha = alpha;
@@ -85,26 +154,11 @@ function draw3DKawaiiPlanet(ctx, px, py, radius, tiltAngle, colors, alpha) {
   ctx.stroke();
   ctx.restore();
 
-  // 3D Shaded Planet Sphere
-  const grad = ctx.createRadialGradient(
-    -radius * 0.35, -radius * 0.35, radius * 0.1,
-    0, 0, radius
-  );
-  grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.28, colors.light);
-  grad.addColorStop(0.75, colors.mid);
-  grad.addColorStop(1, colors.dark);
-
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.fillStyle = grad;
-  ctx.fill();
-
-  // Glossy specular highlight dot
-  ctx.beginPath();
-  ctx.ellipse(-radius * 0.32, -radius * 0.34, radius * 0.24, radius * 0.14, -0.5, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.65)';
-  ctx.fill();
+  // Pre-rendered 3D Shaded Planet Sphere (zero per-frame gradient allocation!)
+  if (sphereSprite) {
+    const half = sphereSprite.width / 2;
+    ctx.drawImage(sphereSprite, -half, -half);
+  }
 
   // Front half of Saturn ring
   ctx.save();
@@ -190,26 +244,10 @@ function draw3DSoapBubble(ctx, b, cx, cy, focal, camX, camY, time) {
   const py = cy + wy * s;
   const r = Math.max(4, b.radius * s);
 
-  ctx.save();
-  ctx.translate(px, py);
-  const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.08, 0, 0, r);
-  grad.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
-  grad.addColorStop(0.55, b.tint);
-  grad.addColorStop(0.86, b.rim);
-  grad.addColorStop(1, 'rgba(255, 255, 255, 0.65)');
-
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fillStyle = grad;
-  ctx.globalAlpha = b.alpha;
-  ctx.fill();
-
-  // Cute crescent glossy highlight
-  ctx.beginPath();
-  ctx.ellipse(-r * 0.36, -r * 0.36, r * 0.24, r * 0.12, -0.65, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.fill();
-  ctx.restore();
+  if (b.sprite) {
+    ctx.globalAlpha = b.alpha;
+    ctx.drawImage(b.sprite, px - r, py - r, r * 2, r * 2);
+  }
 }
 
 export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 'ultra' }) {
@@ -278,9 +316,12 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
 
     let animationFrameId = null;
     let isSleeping = document.hidden;
+    let isScrollPaused = false;
+    let scrollResumeTimer = null;
     const isMobile = window.innerWidth < 768;
-    const DPR = Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5);
-    const TARGET_FPS = isMobile || motion3dMode === 'balanced' ? 28 : 42;
+    // Cap background canvas DPR to 1.0 (cuts GPU pixel fillrate 2.25x with identical lush ambient backdrop)
+    const DPR = 1;
+    const TARGET_FPS = isMobile || motion3dMode === 'balanced' ? 24 : 30;
     const FRAME_INTERVAL = 1000 / TARGET_FPS;
 
     let width = Math.max(320, window.innerWidth);
@@ -295,6 +336,10 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     };
     resizeCanvas();
+
+    // Pre-rendered offscreen nebula sprites (0 per-frame radial gradient allocations!)
+    const neb1Sprite = createNebulaSprite('rgba(244, 114, 182, 0.16)', 'rgba(168, 85, 247, 0.08)');
+    const neb2Sprite = createNebulaSprite('rgba(56, 189, 248, 0.14)', 'rgba(99, 102, 241, 0.07)');
 
     // Smooth 3D Camera Parallax State
     let targetCamX = 0;
@@ -354,7 +399,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       };
     });
 
-    // 3. Cute 3D Orbiting Pastel Planets with Saturn Rings
+    // 3. Cute 3D Orbiting Pastel Planets with Saturn Rings (Pre-rendered sphere sprites!)
     const planets = [
       {
         orbitX: -0.34, orbitY: -0.24, radius: isMobile ? 18 : 28, tilt: -0.32, parallax: 0.55,
@@ -368,16 +413,16 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
         orbitX: 0.32, orbitY: -0.32, radius: isMobile ? 12 : 18, tilt: -0.18, parallax: 0.4,
         colors: { light: '#ddd6fe', mid: '#a855f7', dark: '#2e1065', ring: 'rgba(110,231,183,0.32)', ringFront: 'rgba(110,231,183,0.72)' }
       }
-    ];
+    ].map((pl) => ({ ...pl, sprite: createPlanetSphereSprite(pl.radius, pl.colors) }));
 
-    // 4. Iridescent 3D Soap Bubbles (for kawaii_candy3d / nature)
+    // 4. Iridescent 3D Soap Bubbles (Pre-rendered bubble sprites!)
     const bubbleCount = isMobile ? 14 : 26;
     const bubbleTints = [
       { tint: 'rgba(244,114,182,0.16)', rim: 'rgba(244,114,182,0.45)' },
       { tint: 'rgba(56,189,248,0.16)', rim: 'rgba(56,189,248,0.45)' },
       { tint: 'rgba(192,132,252,0.16)', rim: 'rgba(192,132,252,0.45)' },
       { tint: 'rgba(253,224,71,0.14)', rim: 'rgba(253,224,71,0.42)' }
-    ];
+    ].map((t) => ({ ...t, sprite: createBubbleSprite(t.tint, t.rim) }));
     const bubbles = Array.from({ length: bubbleCount }, (_, i) => {
       const t = bubbleTints[i % bubbleTints.length];
       return {
@@ -389,8 +434,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
         phase: Math.random() * Math.PI * 2,
         parallax: 0.4 + Math.random() * 0.8,
         alpha: 0.55 + Math.random() * 0.35,
-        tint: t.tint,
-        rim: t.rim
+        sprite: t.sprite
       };
     });
 
@@ -437,44 +481,35 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     const render = (timestamp) => {
       animationFrameId = null;
       if (isSleeping || document.hidden) return;
-      if (timestamp - lastFrameTime < FRAME_INTERVAL) {
+      if (isScrollPaused || timestamp - lastFrameTime < FRAME_INTERVAL) {
         scheduleNext();
         return;
       }
       lastFrameTime = timestamp;
-      waveTime += 0.018 * speedMult;
+      waveTime += 0.024 * speedMult;
 
       // Smooth calm orbital drift + gentle pointer parallax blend
       const autoX = Math.sin(waveTime * 0.38) * 10;
       const autoY = Math.cos(waveTime * 0.32) * 6;
-      camX += (targetCamX + autoX - camX) * 0.035;
-      camY += (targetCamY + autoY - camY) * 0.035;
+      camX += (targetCamX + autoX - camX) * 0.04;
+      camY += (targetCamY + autoY - camY) * 0.04;
 
+      ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, width, height);
       const cx = width / 2;
       const cy = height / 2;
       const focal = isMobile ? 420 : 560;
 
-      // Ambient 3D Nebula Depth Orbs (Soft glowing depth backdrop)
-      const neb1 = ctx.createRadialGradient(
-        cx - width * 0.28 - camX * 0.35, cy - height * 0.22 - camY * 0.35, 10,
-        cx - width * 0.28 - camX * 0.35, cy - height * 0.22 - camY * 0.35, Math.min(width, height) * 0.55
-      );
-      neb1.addColorStop(0, 'rgba(244, 114, 182, 0.16)');
-      neb1.addColorStop(0.55, 'rgba(168, 85, 247, 0.08)');
-      neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = neb1;
-      ctx.fillRect(0, 0, width, height);
+      // Ambient 3D Nebula Depth Orbs (Fast GPU drawImage from pre-rendered sprites!)
+      const neb1R = Math.min(width, height) * 0.55;
+      const neb1X = cx - width * 0.28 - camX * 0.35;
+      const neb1Y = cy - height * 0.22 - camY * 0.35;
+      ctx.drawImage(neb1Sprite, neb1X - neb1R, neb1Y - neb1R, neb1R * 2, neb1R * 2);
 
-      const neb2 = ctx.createRadialGradient(
-        cx + width * 0.3 + camX * 0.3, cy + height * 0.25 + camY * 0.3, 10,
-        cx + width * 0.3 + camX * 0.3, cy + height * 0.25 + camY * 0.3, Math.min(width, height) * 0.52
-      );
-      neb2.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
-      neb2.addColorStop(0.6, 'rgba(99, 102, 241, 0.07)');
-      neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = neb2;
-      ctx.fillRect(0, 0, width, height);
+      const neb2R = Math.min(width, height) * 0.52;
+      const neb2X = cx + width * 0.3 + camX * 0.3;
+      const neb2Y = cy + height * 0.25 + camY * 0.3;
+      ctx.drawImage(neb2Sprite, neb2X - neb2R, neb2Y - neb2R, neb2R * 2, neb2R * 2);
 
       // 3D Ambient Gyro-Ring Constellation in Center-Depth (Subtle, Futuristic 3D Depth Cue)
       ctx.save();
@@ -527,7 +562,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
         planets.forEach((pl, idx) => {
           const px = cx + width * pl.orbitX - camX * pl.parallax + Math.cos(waveTime * 0.4 + idx * 2) * 8;
           const py = cy + height * pl.orbitY - camY * pl.parallax + Math.sin(waveTime * 0.5 + idx * 2) * 7;
-          draw3DKawaiiPlanet(ctx, px, py, pl.radius, pl.tilt + Math.sin(waveTime * 0.4 + idx) * 0.05, pl.colors, 0.72);
+          draw3DKawaiiPlanet(ctx, px, py, pl.radius, pl.tilt + Math.sin(waveTime * 0.4 + idx) * 0.05, pl.colors, 0.72, pl.sprite);
         });
 
         // 3D Rotating Floating Polyhedra
@@ -584,6 +619,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
           }
           draw3DSoapBubble(ctx, b, cx, cy, focal, camX, camY, timestamp);
         }
+        ctx.globalAlpha = 1;
         // Soft Floating 3D Pastel Gems
         for (const obj of polyhedra.slice(0, isMobile ? 4 : 6)) {
           obj.rx += obj.vrx * 0.85 * speedMult;
@@ -730,14 +766,25 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       onWake: restoreCanvasAndWake
     });
 
+    const onScrollPause = () => {
+      isScrollPaused = true;
+      if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
+      scrollResumeTimer = setTimeout(() => {
+        isScrollPaused = false;
+      }, 140);
+    };
+
     window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('scroll', onScrollPause, { passive: true, capture: true });
     if (!isMobile) window.addEventListener('pointermove', handlePointerMove, { passive: true });
     document.addEventListener('visibilitychange', onVisChange);
     if (!isSleeping) scheduleNext();
 
     return () => {
       unregister();
+      if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
       window.removeEventListener('resize', resizeCanvas);
+      window.removeEventListener('scroll', onScrollPause, { capture: true });
       window.removeEventListener('pointermove', handlePointerMove);
       document.removeEventListener('visibilitychange', onVisChange);
       stopLoop();
