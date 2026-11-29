@@ -95,8 +95,8 @@ export function AppLauncherDrawer({
             <div className="min-w-0">
               <h2 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5 truncate">
                 <span>Menu Chức Năng</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-300/40 text-[9px]">
-                  V8.0
+                <span className="px-1.5 py-0.5 rounded-full bg-pink-500/25 text-pink-100 border border-pink-300/50 text-[9px]">
+                  ✨ V10 3D
                 </span>
               </h2>
             </div>

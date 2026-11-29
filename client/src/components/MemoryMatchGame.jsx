@@ -1509,7 +1509,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   SIÊU TRÒ CHƠI LẬT THẺ TRÍ NHỚ
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-pink-500 to-amber-500 text-slate-950 border border-yellow-300 shadow-sm shrink-0 whitespace-nowrap">
-                  V6.1 Master
+                  ✨ V10 3D Master
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs md:text-sm text-slate-300 font-medium line-clamp-2 sm:line-clamp-none mt-0.5">

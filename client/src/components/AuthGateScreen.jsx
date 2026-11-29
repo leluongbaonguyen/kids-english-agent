@@ -141,19 +141,19 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
   };
 
   return (
-    <div className="fixed inset-0 z-[9999999] flex items-center justify-center bg-slate-950 p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] overflow-y-auto animate-fadeIn select-none">
-      
-      {/* Dynamic Background Glow */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(236,72,153,0.15),transparent_70%)] pointer-events-none"></div>
-
-      <div className="studio-surface relative w-full max-w-lg my-auto rounded-3xl p-5 sm:p-8 text-white shadow-2xl space-y-5 sm:space-y-6">
+    <div
+      data-viewport-modal="true"
+      className="viewport-modal-backdrop fixed inset-0 z-[999920] flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] animate-fadeIn select-none"
+    >
+      <div className="viewport-modal-panel studio-surface relative w-full max-w-lg max-h-[92dvh] overflow-y-auto custom-scrollbar rounded-3xl p-5 sm:p-7 text-white shadow-2xl space-y-5 border-2 border-pink-300/45">
         
         {/* LOGO & TITLE — 3D FLOATING KAWAII MASCOT STAGE */}
         <div className="text-center space-y-2.5 flex flex-col items-center">
-          <div className="relative flex items-center justify-center w-20 h-20">
-            <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-cyan-300/55 shadow-[0_0_22px_rgba(56,189,248,0.4)]" />
-            <div className="icon-3d-float inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-pink-500 text-white shadow-xl text-4xl border-2 border-white/50">
-              🦄
+          <div className="relative flex items-center justify-center w-22 h-22">
+            <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/65 shadow-[0_0_22px_rgba(244,114,182,0.5)]" />
+            <div className="holo-3d-ring-alt absolute inset-1 rounded-full border-2 border-cyan-300/55 shadow-[0_0_20px_rgba(56,189,248,0.4)]" />
+            <div className="icon-3d-float relative w-16 h-16 rounded-2xl overflow-hidden shadow-xl border-2 border-white/80">
+              <img src="/icons/icon-192.png" alt="Kids Academy 3D" className="w-full h-full object-cover" />
             </div>
           </div>
           <div className="flex items-center justify-center gap-2">
@@ -165,8 +165,8 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
           <h1 className="text-2xl sm:text-3xl font-black font-heading text-white tracking-wide">
             KIDS ACADEMY PRO
           </h1>
-          <p className="text-xs text-slate-400 font-medium">
-            Học Viện Song Ngữ 3D (1,500 Từ Anh • 2,236 Từ Trung HSK • 100 Đề Thi)
+          <p className="text-xs text-slate-300 font-medium">
+            Học Viện Song Ngữ 3D (1,500 Từ Anh • 2,310 Từ Trung HSK 3.0 • 100 Đề Thi)
           </p>
         </div>
 

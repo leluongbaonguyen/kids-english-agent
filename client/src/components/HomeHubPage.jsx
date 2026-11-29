@@ -338,10 +338,11 @@ export default function HomeHubPage({
               </div>
             </div>
 
-            {/* 3D Floating Kawaii Mascot Orb + Holographic Orbit Ring */}
-            <div className="relative flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 my-0.5">
-              <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/50 shadow-[0_0_24px_rgba(244,114,182,0.4)]" />
-              <div className={`icon-3d-float w-14 h-14 sm:w-16 sm:h-16 rounded-3xl bg-gradient-to-br ${rankInfo.gradient} border-2 border-white/60 flex items-center justify-center text-3xl sm:text-4xl shadow-xl`}>
+            {/* 3D Floating Kawaii Mascot Orb + Dual-Axis Holographic Orbit Rings */}
+            <div className="relative flex items-center justify-center w-18 h-18 sm:w-22 sm:h-22 my-0.5">
+              <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/55 shadow-[0_0_24px_rgba(244,114,182,0.45)]" />
+              <div className="holo-3d-ring-alt absolute inset-1 rounded-full border-2 border-cyan-300/45 shadow-[0_0_20px_rgba(56,189,248,0.4)]" />
+              <div className={`icon-3d-float w-14 h-14 sm:w-16 sm:h-16 rounded-3xl bg-gradient-to-br ${rankInfo.gradient} border-2 border-white/70 flex items-center justify-center text-3xl sm:text-4xl shadow-xl`}>
                 {rankInfo.icon}
               </div>
             </div>

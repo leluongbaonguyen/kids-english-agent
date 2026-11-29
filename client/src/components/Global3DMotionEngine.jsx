@@ -79,7 +79,7 @@ export function Global3DMotionEngine({ enabled = true }) {
 
       const rect = card.getBoundingClientRect();
       if (rect.width < 40 || rect.height < 40) return;
-      if (rect.width > 440 || rect.height > 340) return;
+      if (rect.width > 560 || rect.height > 460) return;
       if (card.querySelector('input, textarea, select')) return;
 
       activeCard = card;
@@ -87,8 +87,9 @@ export function Global3DMotionEngine({ enabled = true }) {
       const relX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       const relY = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
 
-      // Subtle, steady tactile 3D tilt on compact cards only (zero wobble or layout drift)
-      const maxDeg = 2.6;
+      // Silky tactile 3D tilt + rainbow glare on eligible cards (zero wobble or modal drift)
+      const isMedium = rect.width > 380 || rect.height > 320;
+      const maxDeg = isMedium ? 2.6 : 4.2;
       const ry = (relX - 0.5) * 2 * maxDeg;
       const rx = (0.5 - relY) * 2 * maxDeg;
 

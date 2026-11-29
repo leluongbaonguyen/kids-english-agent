@@ -1,10 +1,295 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Sparkles, ArrowRight, BookOpen, Award, Zap, Volume2, ShieldCheck,
-  CheckCircle2, Layers, ExternalLink, FileSpreadsheet, FileText,
-  Gamepad2, Star, Heart, Palette, Hash, Leaf, ChevronRight,
-  Play, Flame, Trophy, Download, Compass, HelpCircle, Check
+  Sparkles, ArrowRight, BookOpen, Zap, Volume2, ShieldCheck,
+  CheckCircle2, ExternalLink, FileSpreadsheet, FileText,
+  Star, Heart, Palette, ChevronRight, Play, Trophy, Download,
+  Check, RotateCw, Shuffle, Users, Cpu, Layers, GraduationCap, Crown
 } from 'lucide-react';
+import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
+import VocabSmartIcon from './VocabSmartIcon.jsx';
+import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import {
+  getUnifiedProgressSnapshot,
+  subscribeLearningProgress
+} from '../services/learningProgressHub.js';
+import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
+
+const HERO_3D_SHOWCASE_WORDS = [
+  {
+    enKey: 'lion',
+    fallbackEmoji: '🦁',
+    fallbackIpa: '/ˈlaɪən/',
+    fallbackVi: 'con sư tử',
+    fallbackEx: 'The brave lion roars across the golden savanna!',
+    fallbackExVi: 'Chú sư tử dũng cảm gầm vang khắp thảo nguyên vàng!',
+    zh: '狮子',
+    zhTrad: '獅子',
+    pinyin: 'shīzi',
+    hanViet: 'SƯ TỬ',
+    viPhonetic: 'sư chư',
+    hsk: 3,
+    zhEx: '狮子是草原之王。',
+    zhExVi: 'Sư tử là chúa tể thảo nguyên.'
+  },
+  {
+    enKey: 'rocket',
+    fallbackEmoji: '🚀',
+    fallbackIpa: '/ˈrɒkɪt/',
+    fallbackVi: 'tên lửa vũ trụ',
+    fallbackEx: 'The bright rocket flies up into the starry galaxy!',
+    fallbackExVi: 'Chiếc tên lửa rực rỡ bay vút vào dải ngân hà đầy sao!',
+    zh: '火箭',
+    zhTrad: '火箭',
+    pinyin: 'huǒjiàn',
+    hanViet: 'HỎA TIỄN',
+    viPhonetic: 'huổ chen',
+    hsk: 4,
+    zhEx: '火箭飞向美丽的太空！',
+    zhExVi: 'Tên lửa bay hướng tới vũ trụ tuyệt đẹp!'
+  },
+  {
+    enKey: 'rainbow',
+    fallbackEmoji: '🌈',
+    fallbackIpa: '/ˈreɪnbəʊ/',
+    fallbackVi: 'cầu vồng rực rỡ',
+    fallbackEx: 'Seven glowing colors dance in the rainbow after rain.',
+    fallbackExVi: 'Bảy sắc màu lung linh nhảy múa trên cầu vồng sau mưa.',
+    zh: '彩虹',
+    zhTrad: '彩虹',
+    pinyin: 'cǎihóng',
+    hanViet: 'THẢI HỒNG',
+    viPhonetic: 'xải húng',
+    hsk: 4,
+    zhEx: '雨后天空中出现了美丽的彩虹。',
+    zhExVi: 'Sau cơn mưa trên bầu trời xuất hiện cầu vồng tuyệt đẹp.'
+  },
+  {
+    enKey: 'apple',
+    fallbackEmoji: '🍎',
+    fallbackIpa: '/ˈæpl/',
+    fallbackVi: 'quả táo đỏ',
+    fallbackEx: 'I eat a sweet crunchy red apple every morning!',
+    fallbackExVi: 'Mỗi sáng bé ăn một quả táo đỏ giòn ngọt!',
+    zh: '苹果',
+    zhTrad: '蘋果',
+    pinyin: 'píngguǒ',
+    hanViet: 'BÌNH QUẢ',
+    viPhonetic: 'pính guổ',
+    hsk: 1,
+    zhEx: '我每天吃一个红苹果。',
+    zhExVi: 'Mỗi ngày bé ăn một quả táo đỏ.'
+  },
+  {
+    enKey: 'butterfly',
+    fallbackEmoji: '🦋',
+    fallbackIpa: '/ˈbʌtəflaɪ/',
+    fallbackVi: 'chú bướm xinh',
+    fallbackEx: 'A pastel butterfly flutters gently above the flower garden.',
+    fallbackExVi: 'Chú bướm pastel bay nhẹ nhàng trên vườn hoa rực rỡ.',
+    zh: '蝴蝶',
+    zhTrad: '蝴蝶',
+    pinyin: 'húdié',
+    hanViet: 'HỒ ĐIỆP',
+    viPhonetic: 'hú tiể',
+    hsk: 5,
+    zhEx: '花丛中飞着一只漂亮的蝴蝶。',
+    zhExVi: 'Giữa khóm hoa có chú bướm xinh đẹp đang bay.'
+  },
+  {
+    enKey: 'piano',
+    fallbackEmoji: '🎹',
+    fallbackIpa: '/piˈænəʊ/',
+    fallbackVi: 'đàn dương cầm',
+    fallbackEx: 'She plays a joyful melody on her crystal piano.',
+    fallbackExVi: 'Bé đánh một giai điệu vui tươi trên cây đàn dương cầm.',
+    zh: '钢琴',
+    zhTrad: '鋼琴',
+    pinyin: 'gāngqín',
+    hanViet: 'CƯƠNG CẦM',
+    viPhonetic: 'cang chín',
+    hsk: 4,
+    zhEx: '妹妹正在开心练习弹钢琴。',
+    zhExVi: 'Em gái đang vui vẻ luyện tập chơi đàn dương cầm.'
+  }
+];
+
+const THEME_3D_PRESETS = [
+  { id: 'galaxy3d', label: 'Galaxy 3D', icon: '🌌', accent: 'from-pink-500 to-indigo-500' },
+  { id: 'kawaii_candy3d', label: 'Kawaii Candy', icon: '🍬', accent: 'from-fuchsia-400 to-rose-400' },
+  { id: 'crystals3d', label: 'Crystals 3D', icon: '💎', accent: 'from-cyan-400 to-purple-500' },
+  { id: 'aurora3d', label: 'Aurora 3D', icon: '🌈', accent: 'from-emerald-400 to-cyan-500' },
+  { id: 'cybergrid', label: 'CyberGrid', icon: '⚡', accent: 'from-amber-400 to-pink-500' }
+];
+
+const ENGLISH_LEVEL_CARDS = [
+  {
+    id: 'L1',
+    title: 'Level 1 • Khởi Động',
+    subtitle: 'Starter Foundation (4–5 tuổi)',
+    count: '143 Từ 3D',
+    units: '15 Units',
+    border: 'border-amber-400/45',
+    badge: 'bg-amber-500/20 text-amber-200 border border-amber-400/35',
+    icon: '🌱',
+    desc: 'Bảng chữ cái, gia đình, thú cưng dễ thương, sắc màu nền tảng và đồ chơi thân thuộc.'
+  },
+  {
+    id: 'L2',
+    title: 'Level 2 • Cơ Bản',
+    subtitle: 'Elementary (5–7 tuổi)',
+    count: '142 Từ 3D',
+    units: '15 Units',
+    border: 'border-sky-400/45',
+    badge: 'bg-sky-500/20 text-sky-200 border border-sky-400/35',
+    icon: '🏫',
+    desc: 'Trường lớp, dụng cụ học tập, hoạt động hàng ngày, cảm xúc biểu cảm và đồ uống.'
+  },
+  {
+    id: 'L3',
+    title: 'Level 3 • Mở Rộng',
+    subtitle: 'Expanding World (7–9 tuổi)',
+    count: '137 Từ 3D',
+    units: '15 Units',
+    border: 'border-emerald-400/45',
+    badge: 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35',
+    icon: '🌿',
+    desc: 'Thiên nhiên 4 mùa, thời tiết, phương tiện giao thông, nội thất gia đình và ẩm thực.'
+  },
+  {
+    id: 'L4',
+    title: 'Level 4 • Nâng Cao',
+    subtitle: 'Advanced Horizons (8–10 tuổi)',
+    count: '147 Từ 3D',
+    units: '15 Units',
+    border: 'border-purple-400/45',
+    badge: 'bg-purple-500/20 text-purple-200 border border-purple-400/35',
+    icon: '🚀',
+    desc: 'Nghề nghiệp ước mơ, đô thị hiện đại, danh thắng thế giới, thể thao và nghệ thuật.'
+  },
+  {
+    id: 'L5',
+    title: 'Level 5 • Tiên Phong',
+    subtitle: 'Pioneer Science (10–12 tuổi)',
+    count: '131 Từ 3D',
+    units: '15 Units',
+    border: 'border-rose-400/45',
+    badge: 'bg-rose-500/20 text-rose-200 border border-rose-400/35',
+    icon: '🔬',
+    desc: 'Khoa học tự nhiên, hệ mặt trời vũ trụ, đại dương sâu thẳm, sinh học và phát minh.'
+  },
+  {
+    id: 'L6',
+    title: 'Level 6 • Quốc Tế',
+    subtitle: 'Cambridge Mastery (12+ tuổi)',
+    count: '125 Từ 3D',
+    units: '15 Units',
+    border: 'border-cyan-400/45',
+    badge: 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/35',
+    icon: '🌍',
+    desc: 'Hội nhập toàn cầu, văn hóa đa quốc gia, kỹ năng thế kỷ 21, chuẩn Cambridge.'
+  },
+  {
+    id: 'BIO',
+    title: 'Bách Khoa Sinh Vật',
+    subtitle: 'Flora & Fauna World',
+    count: '114 Loài',
+    units: '10 Units',
+    border: 'border-green-400/45',
+    badge: 'bg-green-500/20 text-green-200 border border-green-400/35',
+    icon: '🦁',
+    desc: 'Thú ăn thịt, chim di cư, côn trùng thụ phấn, hoa quý & nấm dược liệu kèm 58 SVG.'
+  },
+  {
+    id: 'COLOR',
+    title: 'Sắc Màu Toàn Cầu',
+    subtitle: 'Colors Encyclopedia',
+    count: '115 Sắc Thái',
+    units: '10 Units',
+    border: 'border-fuchsia-400/45',
+    badge: 'bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/35',
+    icon: '🎨',
+    desc: '115 màu hội họa & quang học (Ruby, Sapphire, Pastel, Neon) kèm mã HEX chuẩn.'
+  },
+  {
+    id: 'NUM',
+    title: 'Số Đếm & Thứ Tự',
+    subtitle: 'Numbers & Ordinals',
+    count: '118 Khái Niệm',
+    units: '10 Units',
+    border: 'border-yellow-400/45',
+    badge: 'bg-yellow-500/20 text-yellow-200 border border-yellow-400/35',
+    icon: '🔢',
+    desc: 'Số đếm, số lớn (Million, Infinity), số thứ tự 1st–100th, phân số và La Mã I–M.'
+  },
+  {
+    id: 'ENC',
+    title: 'Thế Giới Kỳ Thú',
+    subtitle: 'World Encyclopedia',
+    count: '230 Từ 3D',
+    units: '20 Units',
+    border: 'border-indigo-400/45',
+    badge: 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/35',
+    icon: '🪐',
+    desc: 'Khủng long tiền sử, vũ trụ thiên hà, nhạc cụ, siêu xe, kỳ quan và phẩm chất đẹp.'
+  }
+];
+
+const CHINESE_ECOSYSTEM_CARDS = [
+  {
+    id: 'hsk_dict',
+    tab: 'chinese_dict',
+    icon: '🀄',
+    title: 'Từ Điển HSK 1–6 & 3.0',
+    badge: '2,310 Từ Chuẩn',
+    border: 'border-rose-400/50',
+    desc: 'Đủ Giản thể / Phồn thể, Pinyin tô màu 4 thanh điệu, âm Hán-Việt, giải phẫu từng chữ và họ từ.'
+  },
+  {
+    id: 'hsk30_curr',
+    tab: 'chinese_dict',
+    icon: '📚',
+    title: '100 Bài Giáo Trình HSK 3.0',
+    badge: '500 Bài Tập Thực Hành',
+    border: 'border-amber-400/50',
+    desc: 'Giáo trình chuẩn HSK 3.0 mới nhất (Bậc 1–9), hội thoại thực tế, audio bản ngữ và bài tập chấm điểm.'
+  },
+  {
+    id: 'hsk_exam',
+    tab: 'chinese_dict',
+    icon: '📝',
+    title: '100 Đề Thi Thử & Du Học CSC',
+    badge: '5 Kỹ Năng + Cẩm Nang',
+    border: 'border-cyan-400/50',
+    desc: 'Phòng thi thử mô phỏng đồng hồ thật (Nghe – Đọc – Viết – Dịch – Nói) kèm cẩm nang săn học bổng TQ.'
+  },
+  {
+    id: 'zh_writing',
+    tab: 'chinese_writing',
+    icon: '✍️',
+    title: 'Tập Viết Từng Nét & 214 Bộ Thủ',
+    badge: 'Lưới Mễ Tự Cách 米',
+    border: 'border-emerald-400/50',
+    desc: 'Hướng dẫn thứ tự nét bút thư pháp trực quan trên ô Mễ Tự Cách cùng trọn bộ 214 Bộ Thủ Khang Hy.'
+  },
+  {
+    id: 'zh_theory',
+    tab: 'chinese_theory',
+    icon: '🏮',
+    title: 'Bách Khoa Lý Thuyết Trung',
+    badge: 'Sách Lật 3D HSK 1–9',
+    border: 'border-purple-400/50',
+    desc: 'Hệ thống ngữ pháp, lượng từ, bổ ngữ, câu chữ 把/被 và bí kíp giao tiếp trình bày dạng Flip-Book 3D.'
+  },
+  {
+    id: 'zh_game',
+    tab: 'zh_flip_game',
+    icon: '🎴',
+    title: 'Đấu Trường Lật Thẻ Tiếng Trung',
+    badge: '6 Chế Độ + AI Panda 🐼',
+    border: 'border-pink-400/50',
+    desc: 'Ghép Hán Tự ↔ Pinyin ↔ Nghĩa Việt ↔ Audio, đấu trí cùng AI Gấu Trúc Sư Phụ và bảng pháo hoa 3D.'
+  }
+];
 
 export default function LandingIntroHero({
   onEnterApp,
@@ -12,12 +297,44 @@ export default function LandingIntroHero({
   onOpenAuth,
   onQuickLogin,
   isAuthenticated,
-  currentActor
+  currentActor,
+  liveConfig,
+  bgConfig,
+  onBgConfigChange,
+  addToast
 }) {
-  const [activeTabPreview, setActiveTabPreview] = useState('all');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showcaseIdx, setShowcaseIdx] = useState(0);
+  const [isCardFlipped, setIsCardFlipped] = useState(false);
+  const [curriculumTab, setCurriculumTab] = useState('english'); // 'english' | 'chinese'
+  const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
 
-  const handleNav = (tabKey = 'flashcards') => {
+  useEffect(() => {
+    return subscribeLearningProgress(setProgressSnap);
+  }, []);
+
+  const currentShowcase = HERO_3D_SHOWCASE_WORDS[showcaseIdx % HERO_3D_SHOWCASE_WORDS.length];
+
+  const matchedEnglishVocab = useMemo(() => {
+    const found = VOCABULARY_DATABASE.find(
+      (v) => v?.word?.toLowerCase() === currentShowcase.enKey.toLowerCase()
+    );
+    if (found) return found;
+    return {
+      word: currentShowcase.enKey,
+      image: currentShowcase.fallbackEmoji,
+      ipa: currentShowcase.fallbackIpa,
+      meaning: currentShowcase.fallbackVi,
+      example: currentShowcase.fallbackEx,
+      exampleVi: currentShowcase.fallbackExVi,
+      level: 'L1'
+    };
+  }, [currentShowcase]);
+
+  const liveSys = liveConfig?.systemConfig || {};
+  const activeBgTheme = bgConfig?.theme || 'galaxy3d';
+
+  const handleNav = (tabKey = 'home') => {
     if (onNavigateTab) {
       onNavigateTab(tabKey);
     } else if (onEnterApp) {
@@ -29,200 +346,90 @@ export default function LandingIntroHero({
     if (navigator.clipboard) {
       navigator.clipboard.writeText(window.location.origin);
       setCopiedLink(true);
+      addToast?.('🔗 Đã sao chép đường dẫn Học Viện Song Ngữ 3D V10.0!', 'success');
       setTimeout(() => setCopiedLink(false), 2500);
     }
   };
 
-  const levelCards = [
-    {
-      id: 'L1',
-      title: 'Level 1 • Khởi Động',
-      subtitle: 'Starter Foundation (4–5 tuổi)',
-      count: '143 Từ Độc Bản',
-      units: '15 Units',
-      color: 'from-amber-500 to-orange-600',
-      border: 'border-amber-400/50',
-      badge: 'bg-amber-500/20 text-amber-300',
-      icon: '🌱',
-      desc: 'Bảng chữ cái, đồ vật thân thuộc, gia đình, động vật cưng, các màu sắc cơ bản và đồ chơi yêu thích.'
-    },
-    {
-      id: 'L2',
-      title: 'Level 2 • Cơ Bản',
-      subtitle: 'Elementary Communication (5–7 tuổi)',
-      count: '142 Từ Độc Bản',
-      units: '15 Units',
-      color: 'from-blue-500 to-cyan-600',
-      border: 'border-blue-400/50',
-      badge: 'bg-blue-500/20 text-blue-300',
-      icon: '🏫',
-      desc: 'Trường lớp, dụng cụ học tập, phòng học, hành động hàng ngày, cảm xúc biểu cảm và thức uống.'
-    },
-    {
-      id: 'L3',
-      title: 'Level 3 • Mở Rộng',
-      subtitle: 'Expanding World (7–9 tuổi)',
-      count: '137 Từ Độc Bản',
-      units: '15 Units',
-      color: 'from-teal-500 to-emerald-600',
-      border: 'border-teal-400/50',
-      badge: 'bg-teal-500/20 text-teal-300',
-      icon: '🌿',
-      desc: 'Thiên nhiên bốn mùa, thời tiết, giao thông công cộng, trang thiết bị gia đình và món ăn bổ dưỡng.'
-    },
-    {
-      id: 'L4',
-      title: 'Level 4 • Nâng Cao',
-      subtitle: 'Advanced Horizons (8–10 tuổi)',
-      count: '147 Từ Độc Bản',
-      units: '15 Units',
-      color: 'from-purple-500 to-indigo-600',
-      border: 'border-purple-400/50',
-      badge: 'bg-purple-500/20 text-purple-300',
-      icon: '🚀',
-      desc: 'Nghề nghiệp ước mơ, thành phố hiện đại, danh lam thắng cảnh, thể thao sôi động và nghệ thuật sáng tạo.'
-    },
-    {
-      id: 'L5',
-      title: 'Level 5 • Tiên Phong',
-      subtitle: 'Pioneer Science (10–12 tuổi)',
-      count: '131 Từ Độc Bản',
-      units: '15 Units',
-      color: 'from-rose-500 to-red-600',
-      border: 'border-rose-400/50',
-      badge: 'bg-rose-500/20 text-rose-300',
-      icon: '🔬',
-      desc: 'Khoa học tự nhiên, hệ mặt trời vũ trụ, đại dương sâu thẳm, đa dạng sinh học và phát minh công nghệ.'
-    },
-    {
-      id: 'L6',
-      title: 'Level 6 • Quốc Tế',
-      subtitle: 'Global Cambridge Mastery (12+ tuổi)',
-      count: '125 Từ Độc Bản',
-      units: '15 Units',
-      color: 'from-cyan-500 to-blue-700',
-      border: 'border-cyan-400/50',
-      badge: 'bg-cyan-500/20 text-cyan-300',
-      icon: '🌍',
-      desc: 'Hội nhập thế giới, văn hóa đa quốc gia, kỹ năng thế kỷ 21, chuẩn đầu ra Cambridge Starters / Movers.'
-    },
-    {
-      id: 'BIO',
-      title: 'Chuyên Đề • Bách Khoa Sinh Vật',
-      subtitle: 'Flora & Fauna of the World',
-      count: '114 Từ Độc Bản',
-      units: '10 Units',
-      color: 'from-emerald-500 to-green-700',
-      border: 'border-emerald-400/50',
-      badge: 'bg-emerald-500/20 text-emerald-300',
-      icon: '🦁',
-      desc: 'Phân loại động thực vật toàn cầu: thú ăn thịt, chim di cư, côn trùng thụ phấn, hoa quý & nấm dược liệu kèm 58 Vector SVGs.'
-    },
-    {
-      id: 'COLOR',
-      title: 'Chuyên Đề • Sắc Màu Toàn Cầu',
-      subtitle: 'Colors of the World Encyclopedia',
-      count: '115 Từ Độc Bản',
-      units: '10 Units',
-      color: 'from-fuchsia-500 to-rose-600',
-      border: 'border-fuchsia-400/50',
-      badge: 'bg-fuchsia-500/20 text-fuchsia-300',
-      icon: '🎨',
-      desc: '115 sắc thái màu thế giới: ruby, sapphire, emerald, pastel, neon quang học kèm mã HEX chuẩn và 115 Vector SVGs.'
-    },
-    {
-      id: 'NUM',
-      title: 'Chuyên Đề • Số Đếm & Thứ Tự',
-      subtitle: 'Numbers & Ordinals Encyclopedia',
-      count: '118 Khái Niệm',
-      units: '10 Units',
-      color: 'from-amber-400 via-yellow-500 to-amber-600',
-      border: 'border-amber-400/60',
-      badge: 'bg-amber-500/20 text-amber-300',
-      icon: '🔢',
-      desc: 'Số đếm 0–11, teens, tens, đại số lớn (million, billion, infinity), số thứ tự 1st–100th, phân số, bội số, chữ số La Mã I–M.'
-    },
-    {
-      id: 'ENC',
-      title: 'Bách Khoa • Thế Giới Kỳ Thú',
-      subtitle: 'World Encyclopedia',
-      count: '230 Từ Độc Bản',
-      units: '20 Units',
-      color: 'from-sky-500 via-indigo-500 to-purple-600',
-      border: 'border-sky-400/50',
-      badge: 'bg-sky-500/20 text-sky-300',
-      icon: '🪐',
-      desc: '20 chuyên đề bách khoa: Khủng long tiền sử, vũ trụ thiên hà, ẩm thực, nhạc cụ, siêu xe, kỳ quan nhân loại & phẩm chất tâm hồn.'
-    }
-  ];
+  const handleCycleWord = (e) => {
+    e?.stopPropagation();
+    if (e?.clientX) trigger3DSparkleBurst(e.clientX, e.clientY, 10);
+    setIsCardFlipped(false);
+    setShowcaseIdx((prev) => (prev + 1) % HERO_3D_SHOWCASE_WORDS.length);
+  };
+
+  const handleFlipCard = (e) => {
+    if (e?.clientX) trigger3DSparkleBurst(e.clientX, e.clientY, 8);
+    setIsCardFlipped((prev) => !prev);
+  };
+
+  const handleSwitch3DTheme = (themeId, e) => {
+    if (e?.clientX) trigger3DSparkleBurst(e.clientX, e.clientY, 10);
+    onBgConfigChange?.({
+      ...(bgConfig || { opacity: 0.88, blur: 0, speed: 1.0, customUrl: '', customType: 'image' }),
+      theme: themeId
+    });
+    const found = THEME_3D_PRESETS.find((t) => t.id === themeId);
+    if (found) addToast?.(`✨ Đã chuyển không gian 3D sang ${found.icon} ${found.label}!`, 'info');
+  };
 
   return (
-    <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] text-white font-sans overflow-x-clip selection:bg-pink-500 selection:text-white">
-      
-      {/* LIGHTWEIGHT AMBIENT GRADIENT BACKGROUND (NO HEAVY GPU BLUR LAYERS) */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-85"
-          style={{
-            backgroundImage:
-              'radial-gradient(at 15% 10%, rgba(6, 182, 212, 0.16) 0px, transparent 52%), radial-gradient(at 85% 20%, rgba(236, 72, 153, 0.15) 0px, transparent 48%), radial-gradient(at 50% 90%, rgba(99, 102, 241, 0.14) 0px, transparent 55%)'
-          }}
-        />
-      </div>
-
-      {/* TOP NAVIGATION BAR: 2-TIER ADAPTIVE ANCHOR (ZERO FIXED-HEIGHT CLIPPING) */}
-      <header className="sticky top-0 z-50 w-full bg-[#060913]/95 backdrop-blur-md border-b border-white/[0.08] shadow-xl pt-[env(safe-area-inset-top,0px)]">
+    <div className="relative z-10 w-full min-h-screen min-h-[100dvh] bg-transparent text-white font-sans overflow-x-clip selection:bg-pink-500 selection:text-white pb-24 sm:pb-16">
+      {/* ===================================================================== */}
+      {/* 1. STICKY V10.0 3D KAWAII GLASS NAVIGATION HEADER                     */}
+      {/* ===================================================================== */}
+      <header className="sticky top-0 z-40 w-full bg-[#090717]/88 backdrop-blur-xl border-b border-pink-300/20 shadow-[0_10px_36px_rgba(236,72,153,0.16)] pt-[env(safe-area-inset-top,0px)]">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-col gap-2">
-          {/* Tier 1: Brand Left · Non-wrapping Action Buttons Right */}
+          {/* Tier 1: 3D Kawaii App Icon Brand Left · Action Buttons Right */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Brand Logo */}
             <button
               type="button"
               onClick={() => handleNav('home')}
-              className="flex items-center gap-2.5 cursor-pointer select-none group min-w-0 text-left"
+              className="flex items-center gap-2.5 sm:gap-3 cursor-pointer select-none group min-w-0 text-left"
             >
-              <div className="relative flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-pink-500 text-lg sm:text-2xl shadow-lg border border-white/30 group-hover:scale-105 transition duration-200">
-                <span>🦄</span>
+              <div className="relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl overflow-hidden border-2 border-pink-200/80 shadow-[0_0_24px_rgba(244,114,182,0.55)] group-hover:scale-105 transition-transform">
+                <img
+                  src="/icons/icon-192.png"
+                  alt="Kids Academy Pro 3D"
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm sm:text-lg lg:text-xl font-black tracking-tight text-white font-heading bg-gradient-to-r from-white via-cyan-100 to-pink-200 bg-clip-text text-transparent whitespace-nowrap">
-                    KIDS ACADEMY PRO
+                  <span className="text-sm sm:text-lg lg:text-xl font-black tracking-tight font-heading bg-gradient-to-r from-white via-pink-200 to-cyan-200 bg-clip-text text-transparent whitespace-nowrap">
+                    {liveSys.appName || 'KIDS ACADEMY PRO'}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0">
-                    V7.0 Song Ngữ
+                  <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-pink-500/30 via-purple-500/30 to-cyan-500/30 border border-pink-300/60 text-pink-100 text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 shadow">
+                    ✨ V10.0 3D Studio
                   </span>
                 </div>
                 <p className="text-[10px] sm:text-xs text-slate-300 font-semibold hidden md:block truncate max-w-md">
-                  Học Viện Song Ngữ Anh 3D &amp; Tiếng Trung HSK 1–6 Toàn Diện
+                  Học Viện Song Ngữ 3D Toàn Diện • 1,500 Từ Anh 3D • 2,310 Từ Trung HSK 3.0
                 </p>
               </div>
             </button>
 
-            {/* Action Header Buttons (wrap-safe, whitespace-nowrap on every button) */}
             <div className="flex items-center justify-end gap-2 shrink-0 flex-wrap">
               {!isAuthenticated ? (
                 <button
                   type="button"
-                  onClick={() => onOpenAuth ? onOpenAuth() : handleNav('auth')}
-                  className="px-3.5 py-2 rounded-xl text-xs font-black bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-500/35 hover:border-cyan-400 transition cursor-pointer flex items-center gap-1.5 shadow-md whitespace-nowrap shrink-0 touch-anchor-btn"
-                  title="Đăng nhập tài khoản"
+                  onClick={() => (onOpenAuth ? onOpenAuth() : handleNav('auth'))}
+                  className="px-3.5 py-2 rounded-xl text-xs font-black bg-slate-900/90 hover:bg-slate-800 text-cyan-200 border border-cyan-400/40 transition cursor-pointer flex items-center gap-1.5 shadow-md whitespace-nowrap shrink-0 touch-anchor-btn"
                 >
                   <span>🔑</span>
                   <span>Đăng Nhập</span>
                 </button>
               ) : (
-                <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold whitespace-nowrap shrink-0">
-                  <span>👧</span>
-                  <span>Bé Minh Anh</span>
+                <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-pink-500/15 border border-pink-300/40 text-pink-100 text-xs font-black whitespace-nowrap shrink-0">
+                  <span>{currentActor === 'bao_nguyen' ? '👨‍💼 Admin' : '👧 Bé Minh Anh'}</span>
+                  <span className="text-amber-300">⭐ {progressSnap.stars}</span>
                 </div>
               )}
 
               <button
                 type="button"
                 onClick={handleCopyShare}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn"
-                title="Chia sẻ đường dẫn"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-white/15 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn"
               >
                 {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <ExternalLink className="w-3.5 h-3.5 shrink-0" />}
                 <span>{copiedLink ? 'Đã sao chép!' : 'Chia Sẻ'}</span>
@@ -230,7 +437,8 @@ export default function LandingIntroHero({
 
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  trigger3DSparkleBurst(e.clientX, e.clientY, 12);
                   if (!isAuthenticated && onQuickLogin) {
                     onQuickLogin('minh_anh');
                   } else if (onEnterApp) {
@@ -239,31 +447,31 @@ export default function LandingIntroHero({
                     handleNav('home');
                   }
                 }}
-                className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 hover:scale-105 active:scale-95 transition-all shadow-lg border border-white/50 cursor-pointer flex items-center gap-1.5 group whitespace-nowrap shrink-0 touch-anchor-btn"
+                className="btn-3d-kawaii px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 border border-white/75 cursor-pointer flex items-center gap-1.5 group whitespace-nowrap shrink-0 touch-anchor-btn"
               >
-                <span>{isAuthenticated ? 'Quay Lại Trung Tâm 🚀' : 'Vào Trung Tâm 🚀'}</span>
+                <span>{isAuthenticated ? 'Vào Trung Tâm 3D' : 'Vào Học Ngay 3D'}</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
               </button>
             </div>
           </div>
 
-          {/* Tier 2: Evenly Divided 5-Column Section Anchor Rail (Desktop & Tablet) */}
+          {/* Tier 2: Evenly Divided 5-Column Anchor Bar */}
           <nav
             aria-label="Mục giới thiệu"
-            className="hidden md:grid grid-cols-5 gap-2 pt-2 border-t border-white/[0.06] w-full text-xs font-bold text-slate-300"
+            className="hidden md:grid grid-cols-5 gap-2 pt-2 border-t border-white/[0.08] w-full text-xs font-bold text-slate-200"
           >
             {[
-              { id: 'stats', label: 'Quy Mô 3,736+ Từ' },
-              { id: 'curriculum', label: '10 Cấp Độ Anh Ngữ' },
-              { id: 'galleries', label: '3 Triển Lãm SVG' },
-              { id: 'features', label: 'Công Nghệ AI & HSK' },
-              { id: 'exports', label: 'Xuất Tài Liệu' }
+              { id: 'hero-3d', label: '✨ Sân Khấu 3D Tương Tác' },
+              { id: 'stats', label: '🏆 Quy Mô 3,810+ Từ' },
+              { id: 'curriculum', label: '📚 Lộ Trình Anh & HSK 3.0' },
+              { id: 'features', label: '⚡ Công Nghệ 3D & AI' },
+              { id: 'exports', label: '📥 Triển Lãm & Tài Liệu' }
             ].map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' })}
-                className="w-full py-1.5 px-2 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-white/[0.05] hover:border-cyan-400/40 text-center hover:text-cyan-300 transition cursor-pointer whitespace-nowrap truncate"
+                className="w-full py-1.5 px-2 rounded-xl bg-white/[0.04] hover:bg-pink-500/20 border border-white/[0.08] hover:border-pink-300/45 text-center hover:text-pink-100 transition cursor-pointer whitespace-nowrap truncate"
               >
                 {item.label}
               </button>
@@ -272,430 +480,706 @@ export default function LandingIntroHero({
         </div>
       </header>
 
-      {/* HERO SECTION */}
-      <section className="relative z-10 pt-10 sm:pt-14 pb-14 sm:pb-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto flex flex-col items-center text-center">
-        
-        {/* Child Dedicated VIP Badge */}
-        <div className="inline-flex items-center gap-2.5 px-4 sm:px-5 py-2 rounded-full bg-white/[0.06] border border-cyan-400/35 text-cyan-200 text-xs sm:text-sm font-black mb-6 shadow-lg">
-          <Heart className="w-4 h-4 text-pink-400 fill-pink-400" />
-          <span>Dành Riêng Cho Bé Nguyễn Ngọc Minh Anh & Học Viên Song Ngữ</span>
-          <Sparkles className="w-4 h-4 text-amber-300" />
+      {/* Live Announcement Banner from Admin Cloudflare SQLite */}
+      {liveSys.announcementEnabled && String(liveSys.announcementText || '').trim() && (
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 mt-3">
+          <div className="px-4 py-2 rounded-2xl bg-gradient-to-r from-pink-500/20 via-purple-500/25 to-cyan-500/20 border border-pink-300/45 text-center text-xs font-bold text-pink-100 shadow-lg backdrop-blur-md">
+            📢 {liveSys.announcementText}
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 2. V10.0 3D ULTRA STUDIO HERO STAGE (INTERACTIVE 3D DIORAMA + CARDS)  */}
+      {/* ===================================================================== */}
+      <section
+        id="hero-3d"
+        className="relative pt-6 sm:pt-10 pb-12 sm:pb-16 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto"
+      >
+        {/* Interactive Live 3D Background Theme Switcher Pill */}
+        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-6 sm:mb-8">
+          <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-pink-200/90 px-2">
+            🎨 Không gian 3D trực tiếp:
+          </span>
+          {THEME_3D_PRESETS.map((theme) => {
+            const active = activeBgTheme === theme.id;
+            return (
+              <button
+                key={theme.id}
+                type="button"
+                onClick={(e) => handleSwitch3DTheme(theme.id, e)}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-black transition cursor-pointer flex items-center gap-1.5 border ${
+                  active
+                    ? `bg-gradient-to-r ${theme.accent} text-slate-950 border-white shadow-[0_0_20px_rgba(244,114,182,0.5)]`
+                    : 'bg-slate-900/75 hover:bg-slate-800/90 text-slate-200 border-white/15'
+                }`}
+              >
+                <span>{theme.icon}</span>
+                <span>{theme.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Main Title */}
-        <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight leading-[1.14] text-white font-heading max-w-5xl">
-          HỌC VIỆN SONG NGỮ 3D
-          <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-200">
-            ANH NGỮ & TIẾNG TRUNG V7.0
-          </span>
-        </h1>
+        {/* Main 2-Column Balanced 3D Hero Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
+          {/* LEFT COLUMN (7 cols): Kawaii 3D Mascot Pedestal + Headline + Role Launchers */}
+          <div className="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left space-y-5">
+            {/* VIP Child Dedication + Live Edge Sync Status */}
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
+              <div className="clay-3d-pill inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-pink-100 text-xs font-black">
+                <Heart className="w-3.5 h-3.5 text-pink-400 fill-pink-400 shrink-0" />
+                <span>Dành Riêng Cho Bé Nguyễn Ngọc Minh Anh &amp; Học Viên Song Ngữ</span>
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              </div>
+              {liveConfig?.revision && (
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 text-[10px] font-mono-code font-black">
+                  ● Live SQLite Rev #{liveConfig.revision}
+                </span>
+              )}
+            </div>
 
-        {/* Subtitle */}
-        <p className="max-w-3xl mt-5 sm:mt-6 text-sm sm:text-base md:text-lg text-slate-300 leading-relaxed font-medium">
-          Tích hợp <span className="text-cyan-300 font-black">1,500 từ Tiếng Anh 3D</span>, <span className="text-rose-300 font-black">2,310 từ Tiếng Trung HSK 3.0 &amp; Du học TQ</span>, <span className="text-indigo-300 font-black">100 bài Giáo Trình 3.0 (500 bài tập)</span>, <span className="text-emerald-300 font-black">Ôn thi 5 Kỹ Năng &amp; Cẩm nang CSC</span> &amp; Giọng Đọc Bản Ngữ Neural! 🌟
-        </p>
+            {/* Brand Hero Title with 3D Mascot Emblem */}
+            <div className="flex flex-col sm:flex-row items-center lg:items-center gap-4">
+              {/* 3D Floating Kawaii Mascot Pedestal with Dual-Axis Holo Rings */}
+              <div className="relative flex items-center justify-center w-24 h-24 sm:w-28 sm:h-28 shrink-0">
+                <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/65 shadow-[0_0_24px_rgba(244,114,182,0.5)]" />
+                <div className="holo-3d-ring-alt absolute inset-1 rounded-full border-2 border-cyan-300/55 shadow-[0_0_22px_rgba(56,189,248,0.45)]" />
+                <div className="icon-3d-float relative w-20 h-20 sm:w-22 sm:h-22 rounded-3xl overflow-hidden border-2 border-white/80 shadow-[0_14px_34px_rgba(236,72,153,0.6)]">
+                  <img
+                    src="/icons/icon-192.png"
+                    alt="Kids Academy 3D Mascot"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </div>
 
-        {/* Hero CTA Action Group: Focal Primary CTA + Symmetric 2x2 / 4x1 Module Grid */}
-        <div className="w-full max-w-4xl mx-auto mt-8 sm:mt-9 space-y-4">
-          <div className="flex justify-center">
+              <div className="space-y-1.5">
+                <h1 className="text-3xl sm:text-5xl xl:text-[54px] font-black tracking-tight leading-[1.1] text-white font-heading">
+                  HỌC VIỆN SONG NGỮ 3D
+                  <span className="block mt-1.5 shimmer-text-rainbow">
+                    ANH NGỮ &amp; TIẾNG TRUNG V10.0
+                  </span>
+                </h1>
+              </div>
+            </div>
+
+            <p className="max-w-2xl text-sm sm:text-base text-slate-200 leading-relaxed font-medium">
+              Không gian học tập 3D chuẩn Studio tích hợp{' '}
+              <strong className="text-cyan-300">1,500 từ Tiếng Anh 3D Pixar</strong>,{' '}
+              <strong className="text-rose-300">2,310 từ Tiếng Trung HSK 1–6 &amp; 3.0</strong>,{' '}
+              <strong className="text-amber-300">100 bài Giáo Trình 3.0 &amp; 100 đề thi Du học CSC</strong>,{' '}
+              <strong className="text-pink-300">Game Lật Thẻ 3D + Học Đôi 2 Máy WebRTC</strong> và{' '}
+              <strong className="text-emerald-300">Trợ lý AI + Quản trị Cloudflare SQLite thật</strong>!
+            </p>
+
+            {/* Returning Learner Live Progress Pill (if stars > 0) */}
+            {progressSnap && (progressSnap.stars > 0 || progressSnap.streakDays > 0) && (
+              <div className="w-full max-w-xl p-3 rounded-2xl glass-panel border border-pink-300/35 flex flex-wrap items-center justify-center lg:justify-between gap-2.5 text-xs">
+                <div className="flex items-center gap-2 font-black text-white">
+                  <span className="text-lg">{progressSnap.rankInfo?.icon || '🌟'}</span>
+                  <span>
+                    Hạng hiện tại:{' '}
+                    <span className="text-pink-300">{progressSnap.rankInfo?.title || 'Tân Binh Tập Sự'}</span>
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 font-mono-code font-black">
+                  <span className="text-amber-300">⭐ {progressSnap.stars} Sao</span>
+                  <span className="text-orange-300">🔥 {progressSnap.streakDays} ngày</span>
+                  <span className="text-cyan-300">
+                    📚 {(progressSnap.enMasteredCount || 0) + (progressSnap.zhMasteredCount || 0)} từ
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Primary 3D CTA + 3-Role Instant Launchers */}
+            <div className="w-full max-w-2xl space-y-3 pt-1">
+              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    trigger3DSparkleBurst(e.clientX, e.clientY, 14);
+                    if (!isAuthenticated && onQuickLogin) {
+                      onQuickLogin('minh_anh');
+                    } else {
+                      handleNav('home');
+                    }
+                  }}
+                  className="btn-3d-kawaii w-full sm:w-auto px-7 sm:px-9 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-base font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 border-2 border-white/85 flex items-center justify-center gap-2.5 cursor-pointer group touch-anchor-btn"
+                >
+                  <Play className="w-5 h-5 fill-slate-950 text-slate-950 shrink-0" />
+                  <span>MỞ TRUNG TÂM HỌC TẬP V10.0 3D</span>
+                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    trigger3DSparkleBurst(e.clientX, e.clientY, 10);
+                    handleNav('memory_game');
+                  }}
+                  className="btn-3d-kawaii w-full sm:w-auto px-5 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 border border-pink-200/60 flex items-center justify-center gap-2 cursor-pointer touch-anchor-btn"
+                >
+                  <span>🃏</span>
+                  <span>Chơi Lật Thẻ 3D</span>
+                </button>
+              </div>
+
+              {/* 3-Role Quick Access Bar */}
+              <div className="grid grid-cols-3 gap-2 w-full">
+                {[
+                  { id: 'minh_anh', icon: '👧', label: 'Bé Minh Anh', sub: 'Học 1-chạm', border: 'border-pink-400/45 hover:border-pink-300' },
+                  { id: 'parent_user', icon: '👨‍👩‍👧', label: 'Phụ Huynh', sub: 'Báo cáo & Khóa', border: 'border-cyan-400/45 hover:border-cyan-300' },
+                  { id: 'bao_nguyen', icon: '👨‍💼', label: 'Quản Trị Live', sub: 'SQLite Studio', border: 'border-amber-400/45 hover:border-amber-300' }
+                ].map((roleBtn) => (
+                  <button
+                    key={roleBtn.id}
+                    type="button"
+                    onClick={(e) => {
+                      trigger3DSparkleBurst(e.clientX, e.clientY, 10);
+                      if (onQuickLogin) onQuickLogin(roleBtn.id);
+                      else if (onOpenAuth) onOpenAuth();
+                    }}
+                    className={`studio-card p-2.5 sm:p-3 rounded-2xl border ${roleBtn.border} text-center cursor-pointer flex flex-col items-center justify-center gap-0.5`}
+                  >
+                    <span className="text-xl sm:text-2xl">{roleBtn.icon}</span>
+                    <span className="text-[11px] sm:text-xs font-black text-white leading-tight">{roleBtn.label}</span>
+                    <span className="text-[9px] sm:text-[10px] font-bold text-slate-300">{roleBtn.sub}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN (5 cols): TRUE 3D INTERACTIVE BILINGUAL FLIP-CARD DIORAMA + 6-FACE 3D CUBE */}
+          <div className="lg:col-span-5 flex flex-col items-center justify-center relative">
+            {/* Floating 6-Face True 3D Kawaii Glass Cube + Depth Badges */}
+            <div className="w-full max-w-md flex items-center justify-between gap-2 mb-3 px-1">
+              <div className="flex items-center gap-2.5">
+                <div className="cube-3d-wrap shrink-0 scale-75 sm:scale-90">
+                  <div className="cube-3d">
+                    <div className="cube-3d-face cube-3d-front text-white text-xl">A</div>
+                    <div className="cube-3d-face cube-3d-back text-white text-xl">中</div>
+                    <div className="cube-3d-face cube-3d-right text-slate-950 text-base">3D</div>
+                    <div className="cube-3d-face cube-3d-left text-slate-950 text-xl">★</div>
+                    <div className="cube-3d-face cube-3d-top text-white text-base">AI</div>
+                    <div className="cube-3d-face cube-3d-bottom text-white text-xl">♥</div>
+                  </div>
+                </div>
+                <div className="text-left">
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-pink-500/20 border border-pink-300/45 text-pink-200 text-[10px] font-black uppercase">
+                    ✨ Trải Nghiệm Thẻ 3D Thật
+                  </span>
+                  <div className="text-xs font-bold text-slate-200 mt-0.5">
+                    Chạm thẻ để lật 3D Anh ↔ Trung!
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCycleWord}
+                className="btn-3d-kawaii px-3 py-2 rounded-xl bg-slate-900/90 border border-cyan-300/45 text-cyan-200 text-[11px] font-black flex items-center gap-1.5 cursor-pointer shrink-0"
+                title="Đổi từ 3D khác"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                <span>Đổi Từ</span>
+              </button>
+            </div>
+
+            {/* Interactive 3D Perspective Flipping Bilingual Card */}
+            <div className="scene-3d-stage w-full max-w-md">
+              <div
+                onClick={handleFlipCard}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleFlipCard(e);
+                  }
+                }}
+                className="flip-3d-card w-full h-[350px] sm:h-[370px] cursor-pointer select-none"
+              >
+                <div className={`flip-3d-inner ${isCardFlipped ? 'is-flipped' : ''}`}>
+                  {/* FRONT FACE: ENGLISH 3D PIXAR FLASHCARD */}
+                  <div className="flip-3d-face flip-3d-front studio-surface rounded-3xl p-5 sm:p-6 border-2 border-pink-300/55 flex flex-col items-center justify-between text-center shadow-[0_24px_60px_rgba(236,72,153,0.34)]">
+                    <div className="w-full flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-300/45 text-cyan-200 text-[10px] font-black">
+                        🇬🇧 MẶT TRƯỚC • ANH 3D
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full bg-pink-500/20 border border-pink-300/45 text-pink-200 text-[10px] font-black flex items-center gap-1">
+                        <RotateCw className="w-3 h-3" />
+                        <span>Lật sang Trung 🇨🇳</span>
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col items-center gap-2 my-1">
+                      <div className="relative flex items-center justify-center w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-gradient-to-br from-pink-500/20 via-purple-500/20 to-cyan-500/20 border border-white/25 shadow-inner">
+                        <VocabSmartIcon
+                          item={matchedEnglishVocab}
+                          word={matchedEnglishVocab.word}
+                          image={matchedEnglishVocab.image}
+                          className="w-20 h-20 sm:w-24 sm:h-24 text-6xl"
+                        />
+                      </div>
+                      <h3 className="text-2xl sm:text-3xl font-black text-white capitalize font-heading tracking-tight">
+                        {matchedEnglishVocab.word}
+                      </h3>
+                      <div className="flex items-center justify-center gap-2 text-xs font-mono-code">
+                        <span className="text-cyan-300 font-bold">{matchedEnglishVocab.ipa || currentShowcase.fallbackIpa}</span>
+                        <span className="text-amber-300 font-sans font-black">• {matchedEnglishVocab.meaning || currentShowcase.fallbackVi}</span>
+                      </div>
+                      <p className="text-[11px] sm:text-xs text-slate-300 italic line-clamp-2 max-w-xs">
+                        "{matchedEnglishVocab.example || currentShowcase.fallbackEx}"
+                      </p>
+                    </div>
+
+                    <div className="w-full flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          trigger3DSparkleBurst(e.clientX, e.clientY, 8);
+                          speakWord(matchedEnglishVocab.word);
+                        }}
+                        className="btn-3d-kawaii flex-1 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4 shrink-0" />
+                        <span>Nghe Giọng Anh 🔊</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleFlipCard(e);
+                        }}
+                        className="btn-3d-kawaii py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-pink-500 to-purple-600 text-white font-black text-xs flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <RotateCw className="w-3.5 h-3.5 shrink-0" />
+                        <span>Lật 3D</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* BACK FACE: CHINESE HSK 3.0 & TONE PINYIN FLASHCARD */}
+                  <div className="flip-3d-face flip-3d-back studio-surface rounded-3xl p-5 sm:p-6 border-2 border-amber-300/65 bg-gradient-to-b from-[#2b1033]/96 via-[#1a1030]/96 to-[#0e1430]/98 flex flex-col items-center justify-between text-center shadow-[0_24px_60px_rgba(251,191,36,0.3)]">
+                    <div className="w-full flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-1 rounded-full bg-rose-500/25 border border-rose-300/50 text-rose-200 text-[10px] font-black">
+                        🇨🇳 MẶT SAU • HSK {currentShowcase.hsk}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-300/45 text-amber-200 text-[10px] font-black">
+                        Hán-Việt: {currentShowcase.hanViet}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col items-center gap-2 my-1">
+                      <div className="text-5xl sm:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 tracking-wider leading-none py-1">
+                        {currentShowcase.zh}
+                      </div>
+                      <div className="flex items-center justify-center gap-2 flex-wrap">
+                        <span className="text-lg font-mono-code font-black text-cyan-300">
+                          {currentShowcase.pinyin}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-lg bg-pink-500/20 border border-pink-400/35 text-pink-200 text-[11px] font-bold">
+                          Đọc Việt: "{currentShowcase.viPhonetic}"
+                        </span>
+                      </div>
+                      {currentShowcase.zhTrad !== currentShowcase.zh && (
+                        <div className="text-[11px] text-purple-200 font-bold">
+                          Phồn thể: <span className="text-white text-sm">{currentShowcase.zhTrad}</span>
+                        </div>
+                      )}
+                      <div className="p-2.5 rounded-2xl bg-slate-950/65 border border-white/10 w-full max-w-xs space-y-0.5">
+                        <div className="text-xs sm:text-sm font-bold text-amber-200">{currentShowcase.zhEx}</div>
+                        <div className="text-[11px] text-slate-300">{currentShowcase.zhExVi}</div>
+                      </div>
+                    </div>
+
+                    <div className="w-full flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          trigger3DSparkleBurst(e.clientX, e.clientY, 8);
+                          speakChineseWord(currentShowcase.zh);
+                        }}
+                        className="btn-3d-kawaii flex-1 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4 shrink-0" />
+                        <span>Nghe Giọng Trung 🔊</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleFlipCard(e);
+                        }}
+                        className="btn-3d-kawaii py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-xs flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <RotateCw className="w-3.5 h-3.5 shrink-0" />
+                        <span>Lật Lại</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Interactive Dots Indicator */}
+            <div className="flex items-center justify-center gap-2 mt-3.5">
+              {HERO_3D_SHOWCASE_WORDS.map((item, idx) => (
+                <button
+                  key={item.enKey}
+                  type="button"
+                  onClick={() => {
+                    setIsCardFlipped(false);
+                    setShowcaseIdx(idx);
+                  }}
+                  className={`h-2.5 rounded-full transition-all cursor-pointer ${
+                    idx === showcaseIdx
+                      ? 'w-7 bg-gradient-to-r from-pink-400 via-purple-400 to-cyan-400 shadow-[0_0_12px_rgba(244,114,182,0.75)]'
+                      : 'w-2.5 bg-white/25 hover:bg-white/50'
+                  }`}
+                  title={item.enKey}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Symmetric 4-Module Quick Launch Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full mt-9 sm:mt-11">
+          {[
+            { tab: 'flashcards', icon: '📚', title: '1,500 Từ Anh 3D', sub: 'Pixar 3D & IPA chuẩn', border: 'border-cyan-400/45', accent: 'text-cyan-300' },
+            { tab: 'chinese_dict', icon: '🀄', title: '2,310 Từ Trung HSK', sub: '100 bài 3.0 & 100 đề', border: 'border-rose-400/45', accent: 'text-rose-300' },
+            { tab: 'co_study', icon: '👥', title: 'Học & Chơi 2 Máy', sub: 'WebRTC P2P Real-Time', border: 'border-emerald-400/45', accent: 'text-emerald-300' },
+            { tab: 'zh_flip_game', icon: '🎴', title: 'Lật Thẻ Song Ngữ 3D', sub: '10 cấp + AI Panda 🐼', border: 'border-pink-400/45', accent: 'text-pink-300' }
+          ].map((m) => (
             <button
-              onClick={() => {
-                if (!isAuthenticated && onQuickLogin) {
-                  onQuickLogin('minh_anh');
-                } else {
-                  handleNav('home');
-                }
+              key={m.tab}
+              type="button"
+              onClick={(e) => {
+                trigger3DSparkleBurst(e.clientX, e.clientY, 8);
+                handleNav(m.tab);
               }}
-              className="px-7 sm:px-10 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-base font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 shadow-xl border border-white hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2.5 cursor-pointer group touch-anchor-btn"
+              className={`studio-card p-3.5 sm:p-4 rounded-2xl border ${m.border} text-center cursor-pointer flex flex-col items-center justify-center gap-1`}
             >
-              <Play className="w-5 h-5 fill-slate-950 text-slate-950 shrink-0" />
-              <span>MỞ TRUNG TÂM HỌC TẬP V7.0</span>
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
+              <span className="text-2xl sm:text-3xl">{m.icon}</span>
+              <span className="text-xs sm:text-sm font-black text-white">{m.title}</span>
+              <span className={`text-[10px] sm:text-[11px] font-bold ${m.accent}`}>{m.sub}</span>
             </button>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 w-full">
-            <button
-              onClick={() => handleNav('flashcards')}
-              className="w-full px-2.5 sm:px-4 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/40 shadow-lg transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer touch-anchor-btn"
-            >
-              <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />
-              <span>1,500 Từ Anh 3D</span>
-            </button>
-
-            <button
-              onClick={() => handleNav('chinese_dict')}
-              className="w-full px-2.5 sm:px-4 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-rose-900/90 to-amber-950/90 hover:from-rose-800 hover:to-amber-800 border border-amber-400/50 shadow-lg transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer touch-anchor-btn"
-            >
-              <span className="text-base shrink-0">🀄</span>
-              <span>2,310 Từ Trung</span>
-            </button>
-
-            <button
-              onClick={() => handleNav('memory_game')}
-              className="w-full px-2.5 sm:px-4 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-black text-white bg-slate-900/90 hover:bg-slate-800 border border-pink-400/50 shadow-lg transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer touch-anchor-btn"
-            >
-              <span className="text-base shrink-0">🃏</span>
-              <span>Lật Thẻ Anh 3D</span>
-            </button>
-
-            <button
-              onClick={() => handleNav('zh_flip_game')}
-              className="w-full px-2.5 sm:px-4 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-indigo-900/90 to-rose-900/90 hover:from-indigo-800 hover:to-rose-800 border border-rose-400/50 shadow-lg transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer touch-anchor-btn"
-            >
-              <span className="text-base shrink-0">🎴</span>
-              <span>Lật Thẻ Trung</span>
-            </button>
-          </div>
+          ))}
         </div>
-
-        {/* Feature Highlights Pills (Symmetric 1 / 2x2 / 4x1 Grid) */}
-        <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-2.5 w-full max-w-5xl mx-auto mt-9 text-xs font-bold text-slate-300">
-          <span className="px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center gap-1.5 text-center">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="truncate">3,736+ Từ Song Ngữ</span>
-          </span>
-          <span className="px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center gap-1.5 text-center">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="truncate">532 Icon 3D Pixar</span>
-          </span>
-          <span className="px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center gap-1.5 text-center">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="truncate">100 Bài 3.0 &amp; 100 Đề</span>
-          </span>
-          <span className="px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center gap-1.5 text-center">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="truncate">SRS SuperMemo SM-2</span>
-          </span>
-        </div>
-
       </section>
 
-      {/* STATS SECTION */}
-      <section id="stats" className="relative z-10 py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-800/80">
-        <div className="text-center space-y-2 mb-10">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-400/40 text-amber-300 text-xs font-black uppercase">
-            <Trophy className="w-3.5 h-3.5" />
-            <span>QUY MÔ HỆ THỐNG SONG NGỮ V7.0</span>
+      {/* ===================================================================== */}
+      {/* 3. REAL-TIME SYSTEM METRICS 3D RIBBON                                 */}
+      {/* ===================================================================== */}
+      <section id="stats" className="py-10 sm:py-14 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+        <div className="text-center space-y-2 mb-8">
+          <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-amber-200 text-xs font-black uppercase">
+            <Trophy className="w-3.5 h-3.5 text-amber-300" />
+            <span>QUY MÔ HỆ THỐNG SONG NGỮ V10.0 3D</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black text-white">
-            Các Con Số Thực Tế Toàn Hệ Thống
+          <h2 className="text-2xl sm:text-4xl font-black text-white font-heading">
+            Hệ Sinh Thái Tri Thức Song Ngữ Thực Chiến
           </h2>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-          
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-cyan-500/50 transition text-center space-y-1">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">
-              1,500
+          {[
+            { num: '1,500', title: 'Từ Vựng Anh 3D', sub: 'L1–L6 & 4 Bách Khoa', grad: 'from-cyan-300 to-blue-400' },
+            { num: '2,310', title: 'Từ Trung HSK 3.0', sub: 'Bậc 1–9 & Du học CSC', grad: 'from-rose-300 to-amber-300' },
+            { num: '100 Bài', title: 'Giáo Trình 3.0', sub: '500 bài tập & 100 đề', grad: 'from-amber-300 to-yellow-300' },
+            { num: '532+', title: 'Icon 3D Pixar', sub: 'Minh họa Anh & Trung', grad: 'from-emerald-300 to-teal-300' },
+            { num: '18 Trang', title: 'Poster & 3D Book', sub: 'Lý thuyết A0–C2 / HSK', grad: 'from-purple-300 to-indigo-300' },
+            { num: 'Live DB', title: 'SQLite & SRS AI', sub: 'Cloudflare Edge Real', grad: 'from-pink-300 to-rose-300' }
+          ].map((st) => (
+            <div
+              key={st.title}
+              className="studio-card p-4 sm:p-5 rounded-3xl text-center flex flex-col items-center justify-center space-y-1"
+            >
+              <div className={`text-2xl sm:text-3xl font-black font-heading text-transparent bg-clip-text bg-gradient-to-r ${st.grad}`}>
+                {st.num}
+              </div>
+              <div className="text-xs font-black text-white">{st.title}</div>
+              <div className="text-[11px] text-slate-300 font-medium">{st.sub}</div>
             </div>
-            <div className="text-xs font-bold text-white">Từ Vựng Tiếng Anh</div>
-            <div className="text-[11px] text-slate-400 font-medium">L1–L6 & 4 Bách Khoa</div>
-          </div>
-
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-rose-500/50 transition text-center space-y-1">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-amber-400">
-              2,310
-            </div>
-            <div className="text-xs font-bold text-white">Từ Trung HSK 3.0</div>
-            <div className="text-[11px] text-slate-400 font-medium">Bậc 1–9 &amp; Du học CSC</div>
-          </div>
-
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 transition text-center space-y-1">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-400">
-              100 Bài
-            </div>
-            <div className="text-xs font-bold text-white">Giáo Trình HSK 3.0</div>
-            <div className="text-[11px] text-slate-400 font-medium">500 bài tập &amp; 100 đề thi</div>
-          </div>
-
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/50 transition text-center space-y-1">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">
-              532
-            </div>
-            <div className="text-xs font-bold text-white">Icon 3D Pixar</div>
-            <div className="text-[11px] text-slate-400 font-medium">Phủ cả Anh & Trung</div>
-          </div>
-
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-purple-500/50 transition text-center space-y-1">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-indigo-400">
-              140+
-            </div>
-            <div className="text-xs font-bold text-white">Bài Học & 18 Poster</div>
-            <div className="text-[11px] text-slate-400 font-medium">Sách giáo khoa trực quan</div>
-          </div>
-
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-pink-500/50 transition text-center space-y-1">
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-rose-400">
-              SM-2
-            </div>
-            <div className="text-xs font-bold text-white">Trí Nhớ SRS & AI</div>
-            <div className="text-[11px] text-slate-400 font-medium">Chấm phát âm bản ngữ</div>
-          </div>
-
+          ))}
         </div>
       </section>
 
-      {/* CURRICULUM SECTION */}
-      <section id="curriculum" className="relative z-10 py-12 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-800/80">
-        <div className="text-center space-y-2 mb-12">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-400/40 text-purple-300 text-xs font-black uppercase">
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>LỘ TRÌNH 10 CẤP ĐỘ BÀI BẢN</span>
+      {/* ===================================================================== */}
+      {/* 4. DUAL-ECOSYSTEM INTERACTIVE 3D CURRICULUM EXPLORER                  */}
+      {/* ===================================================================== */}
+      <section id="curriculum" className="py-10 sm:py-16 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+        <div className="text-center space-y-3 mb-8 sm:mb-10">
+          <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-purple-200 text-xs font-black uppercase">
+            <GraduationCap className="w-4 h-4 text-pink-300" />
+            <span>CHƯƠNG TRÌNH ĐÀO TẠO SONG NGỮ QUỐC TẾ</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black text-white">
-            Cấu Trúc Khóa Học Chuẩn Quốc Tế
+          <h2 className="text-2xl sm:text-4xl font-black text-white font-heading">
+            Khám Phá Trọn Bộ Lộ Trình Anh Ngữ 3D &amp; Tiếng Trung HSK 3.0
           </h2>
-          <p className="max-w-2xl mx-auto text-xs sm:text-sm text-slate-300">
-            Khám phá 6 Cấp độ học đường nền tảng (L1 đến L6) kết hợp 3 Đại Chuyên Đề Bách Khoa (BIO, COLOR, NUM) và Đại Bách Khoa Toàn Thư Thế Giới (ENC).
-          </p>
+
+          {/* Interactive 3D Track Switcher */}
+          <div className="inline-flex items-center justify-center p-1.5 rounded-2xl bg-slate-900/90 border border-pink-300/30 gap-1.5 shadow-xl mt-2">
+            <button
+              type="button"
+              onClick={() => setCurriculumTab('english')}
+              className={`px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${
+                curriculumTab === 'english'
+                  ? 'bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 text-slate-950 shadow-lg'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              🇬🇧 10 Cấp Độ Anh Ngữ (1,500 Từ)
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurriculumTab('chinese')}
+              className={`px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${
+                curriculumTab === 'chinese'
+                  ? 'bg-gradient-to-r from-rose-400 via-pink-500 to-amber-400 text-slate-950 shadow-lg'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              🇨🇳 Hệ Sinh Thái HSK 3.0 (2,310 Từ)
+            </button>
+          </div>
         </div>
 
-        {[levelCards.slice(0, 6), levelCards.slice(6)].map((group, groupIdx) => (
-          <div
-            key={groupIdx}
-            className={`grid grid-cols-1 sm:grid-cols-2 ${
-              group.length === 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
-            } gap-5 sm:gap-6 ${groupIdx > 0 ? 'mt-6' : ''}`}
-          >
-            {group.map((lvl) => (
+        {curriculumTab === 'english' ? (
+          <div className="space-y-5">
+            {[ENGLISH_LEVEL_CARDS.slice(0, 6), ENGLISH_LEVEL_CARDS.slice(6)].map((group, gIdx) => (
               <div
-                key={lvl.id}
-                onClick={() => handleNav('flashcards')}
-                className={`p-6 rounded-3xl bg-slate-900/80 border ${lvl.border} hover:scale-[1.02] transition-all duration-300 shadow-xl flex flex-col justify-between cursor-pointer group hover:bg-slate-900`}
+                key={gIdx}
+                className={`grid grid-cols-1 sm:grid-cols-2 ${
+                  group.length === 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+                } gap-4 sm:gap-5`}
               >
-                <div>
-                  {/* Card Top */}
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <span className="text-3xl p-2 rounded-2xl bg-slate-950/80 border border-slate-800 shadow-md vocab-emoji">
-                      {lvl.icon}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase whitespace-nowrap ${lvl.badge}`}>
-                        {lvl.units}
-                      </span>
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-slate-800 text-slate-200 whitespace-nowrap">
-                        {lvl.count}
-                      </span>
+                {group.map((lvl) => (
+                  <div
+                    key={lvl.id}
+                    onClick={() => handleNav('flashcards')}
+                    className={`studio-card p-5 sm:p-6 rounded-3xl border ${lvl.border} flex flex-col justify-between cursor-pointer group text-center sm:text-left`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3.5">
+                        <span className="text-3xl p-2 rounded-2xl bg-slate-950/85 border border-white/15 shadow-inner vocab-emoji">
+                          {lvl.icon}
+                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${lvl.badge}`}>
+                            {lvl.units}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-slate-950/85 border border-white/15 text-white">
+                            {lvl.count}
+                          </span>
+                        </div>
+                      </div>
+                      <h3 className="text-base sm:text-lg font-black text-white font-heading group-hover:text-pink-200 transition">
+                        {lvl.title}
+                      </h3>
+                      <div className="text-xs font-semibold text-cyan-200/80 mt-0.5">{lvl.subtitle}</div>
+                      <p className="text-xs text-slate-300 leading-relaxed mt-2.5">{lvl.desc}</p>
+                    </div>
+                    <div className="pt-3.5 mt-4 border-t border-white/10 flex items-center justify-between text-xs font-black text-pink-300 group-hover:text-pink-200">
+                      <span>Mở Kho Thẻ 3D</span>
+                      <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </div>
                   </div>
-
-                  {/* Title */}
-                  <h3 className="text-lg sm:text-xl font-black text-white group-hover:text-pink-300 transition">
-                    {lvl.title}
-                  </h3>
-                  <div className="text-xs font-semibold text-slate-400 mt-0.5">
-                    {lvl.subtitle}
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {CHINESE_ECOSYSTEM_CARDS.map((card) => (
+              <div
+                key={card.id}
+                onClick={() => handleNav(card.tab)}
+                className={`studio-card p-5 sm:p-6 rounded-3xl border ${card.border} flex flex-col justify-between cursor-pointer group text-center sm:text-left`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3.5">
+                    <span className="text-3xl p-2.5 rounded-2xl bg-slate-950/85 border border-white/15 shadow-inner">
+                      {card.icon}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/20 border border-amber-300/45 text-amber-200">
+                      {card.badge}
+                    </span>
                   </div>
-
-                  {/* Description */}
-                  <p className="text-xs sm:text-[13px] text-slate-300/90 leading-relaxed mt-3 font-normal">
-                    {lvl.desc}
-                  </p>
+                  <h3 className="text-base sm:text-lg font-black text-white font-heading group-hover:text-amber-200 transition">
+                    {card.title}
+                  </h3>
+                  <p className="text-xs text-slate-300 leading-relaxed mt-2.5">{card.desc}</p>
                 </div>
-
-                {/* Card Bottom CTA */}
-                <div className="pt-4 mt-4 border-t border-slate-800 flex items-center justify-between text-xs font-black text-pink-300 group-hover:text-pink-200">
-                  <span>Vào Khám Phá Thẻ Học</span>
+                <div className="pt-3.5 mt-4 border-t border-white/10 flex items-center justify-between text-xs font-black text-amber-300 group-hover:text-amber-200">
+                  <span>Vào Học Ngay</span>
                   <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
               </div>
             ))}
           </div>
-        ))}
+        )}
       </section>
 
-      {/* INTERACTIVE GALLERIES SECTION */}
-      <section id="galleries" className="relative z-10 py-12 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-800/80">
-        <div className="text-center space-y-2 mb-12">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 text-xs font-black uppercase">
-            <Palette className="w-3.5 h-3.5" />
-            <span>KHÔNG GIAN TRẢI NGHIỆM ĐỘC QUYỀN</span>
+      {/* ===================================================================== */}
+      {/* 5. V10.0 CORE 3D & AI ARCHITECTURE BENTO GRID                         */}
+      {/* ===================================================================== */}
+      <section id="features" className="py-10 sm:py-16 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+        <div className="text-center space-y-2 mb-10">
+          <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-pink-200 text-xs font-black uppercase">
+            <Cpu className="w-3.5 h-3.5 text-cyan-300" />
+            <span>KIẾN TRÚC CÔNG NGHỆ 3D &amp; SƯ PHẠM ĐỈNH CAO</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black text-white">
-            Bộ 3 Phòng Triển Lãm Vector Tương Tác
-          </h2>
-          <p className="max-w-2xl mx-auto text-xs sm:text-sm text-slate-300">
-            Ba trang web triển lãm trực quan chuyên sâu với âm thanh giọng đọc bản ngữ, tra cứu thời gian thực và toàn bộ Vector SVG minh họa sắc nét.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* Gallery 1: Flora Fauna */}
-          <div className="relative rounded-3xl p-6 bg-gradient-to-b from-emerald-950/40 to-slate-900 border border-emerald-500/40 shadow-2xl flex flex-col justify-between group hover:border-emerald-400 transition-all">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-4xl">🦁</span>
-                <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  120 Loài Sinh Vật
-                </span>
-              </div>
-              <h3 className="text-xl font-black text-white group-hover:text-emerald-300 transition">
-                Phòng Triển Lãm Động Thực Vật Toàn Cầu
-              </h3>
-              <p className="text-xs text-slate-300 leading-relaxed mt-2.5">
-                Bách khoa sinh thái học với 58 vector SVG minh họa các loài thú, chim muông, côn trùng, nấm, thảo mộc quý hiếm trên khắp địa cầu.
-              </p>
-            </div>
-            <a
-              href="/flora_fauna_gallery.html"
-              target="_blank"
-              rel="noreferrer"
-              className="mt-6 w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer shadow-lg"
-            >
-              <span>Mở Triển Lãm Sinh Vật</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-
-          {/* Gallery 2: Colors */}
-          <div className="relative rounded-3xl p-6 bg-gradient-to-b from-fuchsia-950/40 to-slate-900 border border-fuchsia-500/40 shadow-2xl flex flex-col justify-between group hover:border-fuchsia-400 transition-all">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-4xl">🎨</span>
-                <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/30">
-                  120 Sắc Thái HEX
-                </span>
-              </div>
-              <h3 className="text-xl font-black text-white group-hover:text-fuchsia-300 transition">
-                Phòng Triển Lãm Sắc Màu Thế Giới
-              </h3>
-              <p className="text-xs text-slate-300 leading-relaxed mt-2.5">
-                Khám phá 120 màu sắc hội họa & quang học: ruby, sapphire, ngọc bích, neon, ánh kim, pastel kèm mã màu HEX và vector minh họa.
-              </p>
-            </div>
-            <a
-              href="/colors_gallery.html"
-              target="_blank"
-              rel="noreferrer"
-              className="mt-6 w-full py-3 rounded-2xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer shadow-lg"
-            >
-              <span>Mở Triển Lãm Sắc Màu</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-
-          {/* Gallery 3: Numbers */}
-          <div className="relative rounded-3xl p-6 bg-gradient-to-b from-amber-950/40 to-slate-900 border border-amber-500/40 shadow-2xl flex flex-col justify-between group hover:border-amber-400 transition-all">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-4xl">🔢</span>
-                <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                  120 Khái Niệm Số Học
-                </span>
-              </div>
-              <h3 className="text-xl font-black text-white group-hover:text-amber-300 transition">
-                Phòng Triển Lãm Số Đếm & Số Thứ Tự
-              </h3>
-              <p className="text-xs text-slate-300 leading-relaxed mt-2.5">
-                Toàn cảnh số đếm 0–11, tròn chục, triệu, tỷ, vô cực, số thứ tự 1st–100th, phân số, bội số, tá, thế kỷ và chữ số La Mã I–M.
-              </p>
-            </div>
-            <a
-              href="/numbers_gallery.html"
-              target="_blank"
-              rel="noreferrer"
-              className="mt-6 w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer shadow-lg"
-            >
-              <span>Mở Triển Lãm Số Học</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-
-        </div>
-      </section>
-
-      {/* CORE FEATURES SECTION */}
-      <section id="features" className="relative z-10 py-12 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-800/80">
-        <div className="text-center space-y-2 mb-12">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/10 border border-pink-400/40 text-pink-300 text-xs font-black uppercase">
-            <Zap className="w-3.5 h-3.5" />
-            <span>CÔNG NGHỆ & SƯ PHẠM VƯỢT TRỘI</span>
-          </div>
-          <h2 className="text-2xl sm:text-4xl font-black text-white">
-            Học Tiếng Anh Thật Vui & Hiệu Quả Gấp 5 Lần
+          <h2 className="text-2xl sm:text-4xl font-black text-white font-heading">
+            6 Trụ Cột Đột Phá Của Kids Academy Pro V10.0
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-pink-500/50 transition space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-pink-500/20 border border-pink-400/40 flex items-center justify-center text-pink-300 text-2xl">
-              🎤
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[
+            {
+              icon: '🎤',
+              title: 'AI Chấm Phát Âm & Gia Sư Song Ngữ',
+              border: 'border-pink-400/40',
+              desc: 'Lắng nghe giọng bé qua micro, phân tích âm vị IPA/Pinyin và trả lời tức thì với Gia Sư AI song ngữ Anh – Trung thông minh.'
+            },
+            {
+              icon: '🧠',
+              title: 'Trí Nhớ Dài Hạn SRS SuperMemo SM-2',
+              border: 'border-purple-400/40',
+              desc: 'Tự động tính thời điểm vàng ôn lại trước khi quên, kết hợp 10 Danh Hiệu Song Ngữ và 4 Nhiệm Vụ Ngày tạo thói quen học tự giác.'
+            },
+            {
+              icon: '🌐',
+              title: 'Học Đôi & Đấu Trường 2 Máy WebRTC',
+              border: 'border-cyan-400/40',
+              desc: 'Kết nối 2 thiết bị thật thời gian thực bằng mã phòng: cùng lật thẻ 3D, đố nhanh Pop-Quiz và thả cảm xúc sống động.'
+            },
+            {
+              icon: '🛡️',
+              title: 'Khóa Trẻ Em Kiosk & Zero-Loss Vault',
+              border: 'border-emerald-400/40',
+              desc: 'Khóa tập trung 1 bài học với nút mở khóa riêng cho phụ huynh trên iPhone/Web; tự sao lưu IndexedDB + Cloud chống mất dữ liệu.'
+            },
+            {
+              icon: '🎬',
+              title: 'Học Viện Video HD & Sách Lật 3D',
+              border: 'border-amber-400/40',
+              desc: '16+ video bài giảng song ngữ chọn lọc, 18 Poster khổ lớn và bộ Sách Lật 3D Lý Thuyết A0–C2 / HSK 1–9 siêu trực quan.'
+            },
+            {
+              icon: '⚙️',
+              title: 'Quản Trị Hệ Thống Live Cloudflare SQLite',
+              border: 'border-indigo-400/40',
+              desc: 'Admin bật/tắt phân hệ, phát thông báo toàn cầu, chỉnh sửa từ vựng thật và quản lý học viên trực tiếp trên Edge SQLite Durable Object.'
+            }
+          ].map((feat) => (
+            <div
+              key={feat.title}
+              className={`studio-card p-6 rounded-3xl border ${feat.border} text-center sm:text-left flex flex-col items-center sm:items-start space-y-3`}
+            >
+              <div className="w-13 h-13 p-2.5 rounded-2xl bg-slate-950/85 border border-white/15 flex items-center justify-center text-3xl shadow-inner">
+                {feat.icon}
+              </div>
+              <h3 className="text-base sm:text-lg font-black text-white font-heading">{feat.title}</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">{feat.desc}</p>
             </div>
-            <h3 className="text-lg font-black text-white">Trợ Lý AI Chấm Phát Âm 1-Kèm-1</h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Trí tuệ nhân tạo lắng nghe giọng nói của bé qua micro, phân tích độ chính xác theo từng âm vị (Phoneme Analysis) và phản hồi tức thì với điểm sao động viên.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-purple-500/50 transition space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-purple-300 text-2xl">
-              🧠
-            </div>
-            <h3 className="text-lg font-black text-white">Trí Nhớ Dài Hạn SRS SuperMemo SM-2</h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Thuật toán lặp lại ngắt quãng (Spaced Repetition) tự động tính toán thời điểm vàng bé sắp quên từ vựng để nhắc ôn tập lại, giúp khắc sâu vào trí nhớ dài hạn.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-cyan-500/50 transition space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300 text-2xl">
-              🎮
-            </div>
-            <h3 className="text-lg font-black text-white">Trung Tâm Bài Tập & Mini-Games</h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Kho trò chơi tương tác phong phú: Ghép từ với tranh, Nghe âm thanh đoán nghĩa, Thử thách phản xạ tốc độ và Đố vui trắc nghiệm củng cố kiến thức sinh động.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 transition space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 text-2xl">
-              🎨
-            </div>
-            <h3 className="text-lg font-black text-white">18 Poster Sách Giáo Khoa Khổ Lớn</h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Toàn bộ kho từ vựng cốt lõi L1–L6 được thiết kế thành các trang poster tuyệt đẹp như sách giáo khoa quốc tế, mỗi trang tập trung từ vựng trực quan với hình ảnh sinh động.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/50 transition space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 text-2xl">
-              📊
-            </div>
-            <h3 className="text-lg font-black text-white">Bảng Theo Dõi Tiến Độ Phụ Huynh</h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Báo cáo minh bạch số từ bé đã làm chủ, chuỗi ngày học liên tục (Streak), tỷ lệ phát âm chuẩn và các từ vựng cần ôn tập thêm để ba mẹ đồng hành cùng con.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-rose-500/50 transition space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300 text-2xl">
-              💎
-            </div>
-            <h3 className="text-lg font-black text-white">100% Vector SVG Bespoke Chuẩn Mực</h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Từng biểu tượng và minh họa từ vựng đều được vẽ riêng theo tỉ lệ chuẩn học đường, không sử dụng icon cẩu thả hay sai loài sinh vật/màu sắc.
-            </p>
-          </div>
-
+          ))}
         </div>
       </section>
 
-      {/* EXPORTS & DOWNLOADS SECTION */}
-      <section id="exports" className="relative z-10 py-12 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-800/80">
-        <div className="rounded-3xl p-8 sm:p-12 bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border border-white/15 shadow-2xl flex flex-col lg:flex-row items-center justify-between gap-8">
-          <div className="space-y-4 max-w-2xl text-center lg:text-left">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-black uppercase">
+      {/* ===================================================================== */}
+      {/* 6. 3 INTERACTIVE VECTOR GALLERIES + PRINT & EXCEL STUDIO              */}
+      {/* ===================================================================== */}
+      <section id="exports" className="py-10 sm:py-16 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10 space-y-10">
+        <div className="text-center space-y-2">
+          <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-cyan-200 text-xs font-black uppercase">
+            <Palette className="w-3.5 h-3.5 text-cyan-300" />
+            <span>3 PHÒNG TRIỂN LÃM VECTOR SVG &amp; XUẤT TÀI LIỆU IN ẤN</span>
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-black text-white font-heading">
+            Trải Nghiệm Trực Quan &amp; Học Tại Bàn Chuẩn Sách Quốc Tế
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {[
+            {
+              icon: '🦁',
+              badge: '120 Loài Sinh Vật',
+              title: 'Triển Lãm Động Thực Vật',
+              desc: '58 Vector SVG vẽ riêng từng loài thú, chim, côn trùng, hoa quý & nấm dược liệu có phát âm bản ngữ.',
+              href: '/flora_fauna_gallery.html',
+              btnLabel: 'Mở Triển Lãm Sinh Vật',
+              border: 'border-emerald-400/45',
+              btnCls: 'from-emerald-400 to-teal-400 text-slate-950'
+            },
+            {
+              icon: '🎨',
+              badge: '120 Sắc Thái HEX',
+              title: 'Triển Lãm Sắc Màu Thế Giới',
+              desc: 'Ruby, Sapphire, Ngọc Bích, Pastel, Neon kèm mã màu HEX chuẩn hội họa và âm thanh đọc chuẩn.',
+              href: '/colors_gallery.html',
+              btnLabel: 'Mở Triển Lãm Sắc Màu',
+              border: 'border-fuchsia-400/45',
+              btnCls: 'from-fuchsia-500 to-pink-500 text-white'
+            },
+            {
+              icon: '🔢',
+              badge: '120 Khái Niệm Số Học',
+              title: 'Triển Lãm Số Đếm & La Mã',
+              desc: 'Số đếm 0–100, triệu, tỷ, vô cực, số thứ tự 1st–100th, phân số và chữ số La Mã I–M siêu dễ hiểu.',
+              href: '/numbers_gallery.html',
+              btnLabel: 'Mở Triển Lãm Số Học',
+              border: 'border-amber-400/45',
+              btnCls: 'from-amber-400 to-orange-400 text-slate-950'
+            }
+          ].map((gal) => (
+            <div
+              key={gal.href}
+              className={`studio-card rounded-3xl p-6 border ${gal.border} flex flex-col justify-between text-center sm:text-left`}
+            >
+              <div>
+                <div className="flex items-center justify-between mb-3.5">
+                  <span className="text-4xl">{gal.icon}</span>
+                  <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase bg-white/10 text-white border border-white/20">
+                    {gal.badge}
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-white font-heading">{gal.title}</h3>
+                <p className="text-xs text-slate-300 leading-relaxed mt-2">{gal.desc}</p>
+              </div>
+              <a
+                href={gal.href}
+                target="_blank"
+                rel="noreferrer"
+                className={`btn-3d-kawaii mt-5 w-full py-3 rounded-2xl bg-gradient-to-r ${gal.btnCls} font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer`}
+              >
+                <span>{gal.btnLabel}</span>
+                <ExternalLink className="w-4 h-4 shrink-0" />
+              </a>
+            </div>
+          ))}
+        </div>
+
+        {/* Downloads Glass Panel */}
+        <div className="studio-surface rounded-3xl p-6 sm:p-10 flex flex-col lg:flex-row items-center justify-between gap-6 text-center lg:text-left">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-black uppercase">
               <Download className="w-3.5 h-3.5" />
-              <span>HỆ THỐNG XUẤT BẢN TÀI LIỆU CHUẨN</span>
+              <span>XUẤT BẢN TÀI LIỆU HỌC TẠI BÀN</span>
             </div>
-            <h2 className="text-2xl sm:text-4xl font-black text-white">
-              Tải Toàn Bộ Cơ Sở Dữ Liệu & Sách Bài Tập In Ấn
-            </h2>
+            <h3 className="text-xl sm:text-3xl font-black text-white font-heading">
+              Tải Toàn Bộ CSDL Excel 14 Sheets &amp; Sách Bài Tập Word In Màu
+            </h3>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Hệ thống tự động biên soạn và đồng bộ hóa toàn bộ 1,500 từ vựng ra hai định dạng chuẩn mực cao cấp: file Excel 14 sheets phân loại chi tiết và file Word bài tập A4 in màu cho bé học tại bàn!
+              Đồng bộ chuẩn 1,500 từ vựng Tiếng Anh 3D kèm IPA, nghĩa tiếng Việt và bài tập A4 sẵn sàng in cho bé luyện viết hàng ngày.
             </p>
           </div>
 
@@ -703,16 +1187,15 @@ export default function LandingIntroHero({
             <a
               href="/Kids_English_Vocabulary_Full_Database.xlsx"
               download
-              className="w-full px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 transition shadow-lg cursor-pointer whitespace-nowrap touch-anchor-btn"
+              className="btn-3d-kawaii w-full px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap touch-anchor-btn"
             >
               <FileSpreadsheet className="w-4 h-4 shrink-0" />
-              <span>Tải File Excel (.xlsx)</span>
+              <span>Tải Excel (.xlsx)</span>
             </a>
-
             <a
               href="/Kids_English_V6_Full_Vocab_Exercises.docx"
               download
-              className="w-full px-6 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 transition shadow-lg cursor-pointer whitespace-nowrap touch-anchor-btn"
+              className="btn-3d-kawaii w-full px-6 py-3.5 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap touch-anchor-btn"
             >
               <FileText className="w-4 h-4 shrink-0" />
               <span>Tải Sách Word (.docx)</span>
@@ -721,51 +1204,48 @@ export default function LandingIntroHero({
         </div>
       </section>
 
-      {/* FINAL CALL TO ACTION */}
-      <section className="relative z-10 py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center space-y-6">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-pink-500/20 border border-pink-400/50 text-pink-200 text-xs font-black">
-          <span>✨</span>
-          <span>Bắt Đầu Ngay Hôm Nay Để Chắp Cánh Tương Lai Cho Con</span>
-          <span>✨</span>
-        </div>
+      {/* ===================================================================== */}
+      {/* 7. GRAND V10.0 3D FINAL CTA & FOOTER                                  */}
+      {/* ===================================================================== */}
+      <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center">
+        <div className="studio-surface rounded-3xl p-7 sm:p-12 space-y-5 flex flex-col items-center">
+          <div className="relative flex items-center justify-center w-20 h-20">
+            <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/60" />
+            <div className="icon-3d-float w-16 h-16 rounded-2xl overflow-hidden border-2 border-white/80 shadow-xl">
+              <img src="/icons/icon-192.png" alt="Kids Academy" className="w-full h-full object-cover" />
+            </div>
+          </div>
 
-        <h2 className="text-3xl sm:text-5xl font-black text-white font-heading">
-          Sẵn Sàng Cho Hành Trình Chinh Phục Song Ngữ?
-        </h2>
+          <h2 className="text-2xl sm:text-4xl font-black text-white font-heading">
+            Sẵn Sàng Bước Vào Vũ Trụ Học Tập Song Ngữ 3D?
+          </h2>
 
-        <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto font-medium">
-          Chỉ 15 phút mỗi ngày cùng Kids Academy Pro giúp bé tự tin phát âm Tiếng Anh 3D & thông thạo Tiếng Trung HSK 1–6 một cách tự nhiên!
-        </p>
+          <p className="text-xs sm:text-base text-slate-200 max-w-2xl font-medium">
+            Chỉ 15 phút mỗi ngày cùng <strong className="text-pink-300">Kids Academy Pro V10.0 3D Studio</strong> giúp bé tự tin phát âm Tiếng Anh 3D &amp; chinh phục Tiếng Trung HSK 1–6 thật nhẹ nhàng và vui nhộn!
+          </p>
 
-        <div className="pt-4">
           <button
-            onClick={() => {
+            type="button"
+            onClick={(e) => {
+              trigger3DSparkleBurst(e.clientX, e.clientY, 16);
               if (!isAuthenticated && onQuickLogin) {
                 onQuickLogin('minh_anh');
               } else {
                 handleNav('home');
               }
             }}
-            className="px-10 sm:px-14 py-4 sm:py-5 rounded-full text-base sm:text-xl font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 hover:scale-105 active:scale-95 transition-all shadow-2xl border-2 border-white cursor-pointer inline-flex items-center gap-3 group"
+            className="btn-3d-kawaii px-8 sm:px-12 py-4 rounded-full text-sm sm:text-lg font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 border-2 border-white flex items-center justify-center gap-2.5 cursor-pointer"
           >
-            <span>BẮT ĐẦU VÀO TRUNG TÂM HỌC TẬP 🚀</span>
-            <ArrowRight className="w-6 h-6 group-hover:translate-x-2 transition-transform" />
+            <Crown className="w-5 h-5 shrink-0" />
+            <span>BẮT ĐẦU HÀNH TRÌNH SONG NGỮ 3D NGAY 🚀</span>
           </button>
+
+          <div className="pt-4 border-t border-white/10 w-full flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400 font-semibold">
+            <span>✨ Kids Academy Pro V10.0 • 3D Ultra Bilingual Studio</span>
+            <span>☁️ Powered by Cloudflare Workers + SQLite Durable Objects</span>
+          </div>
         </div>
       </section>
-
-      {/* FOOTER */}
-      <footer className="relative z-10 py-8 px-4 sm:px-6 lg:px-8 border-t border-slate-800 text-center text-xs text-slate-400 space-y-2">
-        <div className="flex items-center justify-center gap-2 text-slate-300 font-bold">
-          <span>🦄 Kids Academy Pro V7.0 Bilingual Studio</span>
-          <span>•</span>
-          <span>Designed &amp; Architected with Love for Minh Anh</span>
-        </div>
-        <p className="text-slate-500">
-          Công nghệ: React 18, Vite, TailwindCSS, Web Speech API, SuperMemo SM-2 SRS, 532 Pixar 3D Icons &amp; 100 Đề HSK.
-        </p>
-      </footer>
-
     </div>
   );
 }

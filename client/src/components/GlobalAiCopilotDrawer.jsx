@@ -68,7 +68,7 @@ export default function GlobalAiCopilotDrawer({
   const [engineStatus, setEngineStatus] = useState({
     workersAiReady: false,
     hasGeminiKey: false,
-    activeLabel: '⚡ AI Song Ngữ V8.0'
+    activeLabel: '⚡ AI Song Ngữ V10 3D'
   });
 
   const [messages, setMessages] = useState(() => {
@@ -78,7 +78,7 @@ export default function GlobalAiCopilotDrawer({
       {
         id: 'welcome_ai_v8',
         role: 'assistant',
-        providerLabel: '⚡ Siêu Gia Sư Song Ngữ V8.0',
+        providerLabel: '⚡ Siêu Gia Sư Song Ngữ V10 3D',
         content:
           'Xin chào! Mình là **Siêu Gia Sư AI Song Ngữ Anh – Trung** (tải theo yêu cầu để tiết kiệm 100% RAM khi chưa mở).\n\nBạn có thể hỏi ngữ pháp A0–C2 / HSK 1–9, gửi câu nhờ sửa band IELTS/HSK, hoặc bấm **"Chiết tự chữ Hán"** để tập viết từng nét!',
         ts: Date.now()

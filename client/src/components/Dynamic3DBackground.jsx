@@ -476,6 +476,22 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       ctx.fillStyle = neb2;
       ctx.fillRect(0, 0, width, height);
 
+      // 3D Ambient Gyro-Ring Constellation in Center-Depth (Subtle, Futuristic 3D Depth Cue)
+      ctx.save();
+      ctx.translate(cx - camX * 0.25, cy - camY * 0.25);
+      const ringR = Math.min(width, height) * (isMobile ? 0.36 : 0.42);
+      ctx.strokeStyle = 'rgba(244, 114, 182, 0.12)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, ringR, ringR * 0.34, Math.sin(waveTime * 0.25) * 0.16 - 0.22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, ringR * 0.82, ringR * 0.28, Math.cos(waveTime * 0.22) * 0.18 + 0.32, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
       if (effectiveTheme === 'galaxy3d' || effectiveTheme === 'nature') {
         // 3D Starfield + Twinkling 4-point Kawaii Stars (Calm, Steady Depth)
         for (const st of stars) {

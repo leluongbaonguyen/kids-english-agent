@@ -477,8 +477,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   // 1. FIRST RENDER: LANDING INTRO HERO PAGE (never trap locked children on Marketing Intro)
   if (activeTab === 'intro' && (!isChildLocked || !isAuthenticated)) {
+    const introMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
-      <div className="relative w-full min-h-screen bg-[#070a12]">
+      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
+        <Dynamic3DBackground activeTab="intro" customBgConfig={bgConfig} motion3dMode={introMotionMode} />
+        <Global3DMotionEngine enabled={introMotionMode !== 'eco'} />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <ParentalUnlockModal />
@@ -539,6 +542,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           }}
           isAuthenticated={isAuthenticated}
           currentActor={currentActor}
+          liveConfig={liveConfig}
+          bgConfig={bgConfig}
+          onBgConfigChange={(nextBg) => {
+            setBgConfig(nextBg);
+            try {
+              localStorage.setItem('system_bg_config_v1', JSON.stringify(nextBg));
+            } catch {}
+          }}
+          addToast={addToast}
         />
         {!isChildLocked && (
           <BackgroundMusicPlayer
@@ -552,10 +564,13 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     );
   }
 
-  // 2. MANDATORY AUTHENTICATION GATE
+  // 2. MANDATORY AUTHENTICATION GATE (Now Powered by Full 3D Ultra Studio Background & Motion Engine)
   if (!isAuthenticated || activeTab === 'auth') {
+    const authMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
-      <div className="relative w-full min-h-screen bg-[#070a12]">
+      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
+        <Dynamic3DBackground activeTab="auth" customBgConfig={bgConfig} motion3dMode={authMotionMode} />
+        <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <ParentalUnlockModal />
         <ChildLockFloatingBadge />
