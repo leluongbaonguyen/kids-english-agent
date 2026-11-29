@@ -3,6 +3,7 @@ import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from './util
 import { Header } from './components/Header.jsx';
 import { BackgroundMusicPlayer } from './components/BackgroundMusicPlayer.jsx';
 import { Dynamic3DBackground } from './components/Dynamic3DBackground.jsx';
+import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
 import { MobileBottomBar } from './components/MobileBottomBar.jsx';
 import { PageLocationBar, ROUTE_MAP } from './components/PageLocationBar.jsx';
@@ -622,7 +623,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return (
       <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a12] text-slate-100 font-sans overflow-x-clip">
         {renderSessionGuardModal()}
-        <Dynamic3DBackground activeTab="admin" customBgConfig={bgConfig} />
+        <Dynamic3DBackground activeTab="admin" customBgConfig={bgConfig} motion3dMode={liveSysCfg.motion3dMode || 'ultra'} />
+        <Global3DMotionEngine enabled={liveSysCfg.motion3dMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <ParentalUnlockModal />
         <ChildLockFloatingBadge />
@@ -670,8 +672,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         </div>
       )}
 
-      {/* 3D Canvas Background */}
-      <Dynamic3DBackground activeTab={effectiveActiveTab} customBgConfig={bgConfig} />
+      {/* 3D Canvas Background + Global Interactive 3D Tilt/Sparkle Engine */}
+      <Dynamic3DBackground activeTab={effectiveActiveTab} customBgConfig={bgConfig} motion3dMode={liveSysCfg.motion3dMode || 'ultra'} />
+      <Global3DMotionEngine enabled={!isChildLocked && liveSysCfg.motion3dMode !== 'eco'} />
 
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -764,18 +767,20 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               </button>
             </div>
           ) : (
-            <KidsEnglishDashboard
-              plan={null}
-              addToast={addToast}
-              activeTab={effectiveActiveTab}
-              setActiveTab={handleSafeSetActiveTab}
-              longmanTrigger={longmanTrigger}
-              userProfileTrigger={userProfileTrigger}
-              cmsTrigger={cmsTrigger}
-              homeworkTrigger={homeworkTrigger}
-              currentActorProps={currentActor}
-              onSwitchActorProps={handleSafeSwitchActor}
-            />
+            <div key={effectiveActiveTab} className="w-full route-3d-enter">
+              <KidsEnglishDashboard
+                plan={null}
+                addToast={addToast}
+                activeTab={effectiveActiveTab}
+                setActiveTab={handleSafeSetActiveTab}
+                longmanTrigger={longmanTrigger}
+                userProfileTrigger={userProfileTrigger}
+                cmsTrigger={cmsTrigger}
+                homeworkTrigger={homeworkTrigger}
+                currentActorProps={currentActor}
+                onSwitchActorProps={handleSafeSwitchActor}
+              />
+            </div>
           )}
         </main>
       </div>

@@ -2848,6 +2848,7 @@ export function KidsEnglishDashboard({
             onNavigateTab={(tab) => setActiveTab(tab)}
             onOpenLongman={isChildLocked ? undefined : () => handleOpenLongmanModal('apple')}
             onOpenUserProfile={isChildLocked ? undefined : () => setIsUserProfileOpen(true)}
+            addToast={addToast}
           />
         </Suspense>
       )}

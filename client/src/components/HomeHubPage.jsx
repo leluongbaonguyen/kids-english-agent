@@ -8,9 +8,12 @@ import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
 import {
   getUnifiedProgressSnapshot,
-  subscribeLearningProgress
+  subscribeLearningProgress,
+  claimDailyQuestReward,
+  getSmartStudyRecommendation
 } from '../services/learningProgressHub.js';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
+import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 
 const BILINGUAL_SPOTLIGHT_PAIRS = [
   {
@@ -119,7 +122,8 @@ export default function HomeHubPage({
   currentActor = 'minh_anh',
   onNavigateTab,
   onOpenLongman,
-  onOpenUserProfile
+  onOpenUserProfile,
+  addToast
 }) {
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [liveSnap, setLiveSnap] = useState(getUnifiedProgressSnapshot);
@@ -183,6 +187,33 @@ export default function HomeHubPage({
   const handleNextSpotlight = useCallback(() => {
     setSpotlightIndex((prev) => (prev + 1) % BILINGUAL_SPOTLIGHT_PAIRS.length);
   }, []);
+
+  const rankInfo = liveSnap.rankInfo || {
+    rank: 1,
+    icon: '🐣',
+    title: 'Tân Binh Tập Sự',
+    gradient: 'from-pink-400 to-rose-500',
+    badgeCls: 'text-pink-200 border-pink-400/45 bg-pink-500/20',
+    xp: 0,
+    progressPct: 12,
+    xpToNext: 400
+  };
+  const dailyQuests = Array.isArray(liveSnap.dailyQuests) ? liveSnap.dailyQuests : [];
+  const smartTip = useMemo(() => getSmartStudyRecommendation(liveSnap), [liveSnap]);
+
+  const handleClaimQuest = useCallback(
+    (questId, ev) => {
+      const res = claimDailyQuestReward(questId);
+      if (res?.ok) {
+        if (ev?.clientX && ev?.clientY) {
+          trigger3DSparkleBurst(ev.clientX, ev.clientY, 14);
+        }
+        setLiveSnap(getUnifiedProgressSnapshot());
+        addToast?.(`🎁 Tuyệt vời! Nhận thưởng +${res.rewardStars} ⭐ từ nhiệm vụ "${res.title}"!`, 'success');
+      }
+    },
+    [addToast]
+  );
 
   const quickTools = [
     {
@@ -293,11 +324,26 @@ export default function HomeHubPage({
         <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-400 opacity-85" />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-center">
-          {/* Welcome & Primary CTA — Symmetrically Centered on ALL Screens */}
+          {/* Welcome & Primary CTA — Symmetrically Centered 3D Stage on ALL Screens */}
           <div className="lg:col-span-7 space-y-4 text-center flex flex-col items-center min-w-0">
-            <div className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-white/[0.06] border border-pink-300/25 text-[11px] sm:text-xs font-bold text-slate-200 whitespace-nowrap">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-              <span>{sysSnap?.systemConfig?.heroBadge || 'Học Viện Song Ngữ V9.0 • 3D Studio'}</span>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-white/[0.07] border border-pink-300/30 text-[11px] sm:text-xs font-bold text-slate-200 whitespace-nowrap shadow">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                <span>{sysSnap?.systemConfig?.heroBadge || 'Học Viện Song Ngữ V10.0 • 3D Ultra Studio'}</span>
+              </div>
+              <div className={`inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-black whitespace-nowrap shadow ${rankInfo.badgeCls}`}>
+                <span>{rankInfo.icon}</span>
+                <span>Hạng {rankInfo.rank}: {rankInfo.title}</span>
+                <span className="font-mono-code opacity-85">({rankInfo.xp.toLocaleString('en-US')} XP)</span>
+              </div>
+            </div>
+
+            {/* 3D Floating Kawaii Mascot Orb + Holographic Orbit Ring */}
+            <div className="relative flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 my-0.5">
+              <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/50 shadow-[0_0_24px_rgba(244,114,182,0.4)]" />
+              <div className={`icon-3d-float w-14 h-14 sm:w-16 sm:h-16 rounded-3xl bg-gradient-to-br ${rankInfo.gradient} border-2 border-white/60 flex items-center justify-center text-3xl sm:text-4xl shadow-xl`}>
+                {rankInfo.icon}
+              </div>
             </div>
 
             <div className="space-y-2 max-w-2xl mx-auto">
@@ -320,13 +366,29 @@ export default function HomeHubPage({
                 <strong className="text-rose-300">{totalZh.toLocaleString('en-US')} từ Tiếng Trung HSK 1–6</strong>,{' '}
                 <strong className="text-amber-300">100 đề thi HSK</strong> và <strong className="text-emerald-300">SRS SM-2</strong>.
               </p>
+
+              {/* Rank XP Progress Pill */}
+              {rankInfo.nextRank && (
+                <div className="max-w-sm mx-auto pt-1 space-y-1">
+                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-300 px-1">
+                    <span>{rankInfo.icon} {rankInfo.title}</span>
+                    <span className="font-mono-code text-amber-300">Còn {rankInfo.xpToNext} XP → {rankInfo.nextRank.icon} {rankInfo.nextRank.title}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-950/90 border border-white/10 overflow-hidden p-0.5">
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
+                      style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 pt-1 w-full max-w-xl mx-auto">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
-                className="w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 touch-anchor-btn"
+                className="btn-3d-kawaii w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer touch-anchor-btn"
               >
                 <BookOpen className="h-4 w-4 shrink-0" />
                 <span>Anh Ngữ 3D</span>
@@ -336,7 +398,7 @@ export default function HomeHubPage({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('chinese_dict')}
-                className="w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 touch-anchor-btn"
+                className="btn-3d-kawaii w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer touch-anchor-btn"
               >
                 <span className="shrink-0">🀄</span>
                 <span>Từ Điển HSK</span>
@@ -346,7 +408,7 @@ export default function HomeHubPage({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('zh_flip_game')}
-                className="w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 border border-purple-400/30 touch-anchor-btn"
+                className="btn-3d-kawaii w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer border border-purple-300/35 touch-anchor-btn"
               >
                 <span className="shrink-0">🎴</span>
                 <span>Lật Thẻ Trung</span>
@@ -356,7 +418,7 @@ export default function HomeHubPage({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('co_study')}
-                className="w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 border border-emerald-300/30 touch-anchor-btn"
+                className="btn-3d-kawaii w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer border border-emerald-300/35 touch-anchor-btn"
               >
                 <span className="shrink-0">👥</span>
                 <span>Học 2 Máy P2P</span>
@@ -367,7 +429,7 @@ export default function HomeHubPage({
                 <button
                   type="button"
                   onClick={onOpenUserProfile}
-                  className="col-span-2 w-full px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-pink-300/20 text-slate-200 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 cursor-pointer touch-anchor-btn"
+                  className="btn-3d-kawaii col-span-2 w-full px-4 py-2.5 rounded-2xl bg-slate-900/95 hover:bg-slate-800 border border-pink-300/30 text-slate-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer touch-anchor-btn"
                 >
                   <Award className="h-4 w-4 text-amber-300 shrink-0" />
                   <span>Hồ Sơ Thành Tích &amp; Huy Hiệu</span>
@@ -376,9 +438,9 @@ export default function HomeHubPage({
             </div>
           </div>
 
-          {/* Live Mastery Metrics Grid — 4 Identical Symmetrical Centered Cards */}
+          {/* Live Mastery Metrics Grid — 4 Identical Symmetrical 3D Tilt Cards */}
           <div className="lg:col-span-5 grid grid-cols-2 gap-3 items-stretch min-w-0 w-full">
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-cyan-500/30 flex flex-col items-center justify-between text-center gap-2 min-w-0 h-full">
+            <div className="card-3d-tilt p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-cyan-500/30 flex flex-col items-center justify-between text-center gap-2 min-w-0 h-full">
               <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-cyan-300">
                 <span>🇬🇧 Anh Ngữ 3D</span>
                 <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/15 font-mono-code text-[10px]">{enPct}%</span>
@@ -391,7 +453,7 @@ export default function HomeHubPage({
               </div>
             </div>
 
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-rose-500/30 flex flex-col items-center justify-between text-center gap-2 min-w-0 h-full">
+            <div className="card-3d-tilt p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-rose-500/30 flex flex-col items-center justify-between text-center gap-2 min-w-0 h-full">
               <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-rose-300">
                 <span>🇨🇳 Trung HSK</span>
                 <span className="px-1.5 py-0.5 rounded-md bg-rose-500/15 font-mono-code text-[10px]">{zhPct}%</span>
@@ -404,7 +466,7 @@ export default function HomeHubPage({
               </div>
             </div>
 
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-amber-500/30 flex flex-col items-center justify-between text-center gap-1.5 min-w-0 h-full">
+            <div className="card-3d-tilt p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-amber-500/30 flex flex-col items-center justify-between text-center gap-1.5 min-w-0 h-full">
               <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-amber-300">
                 <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
                 <span>Sao Thưởng</span>
@@ -417,7 +479,7 @@ export default function HomeHubPage({
               </div>
             </div>
 
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-emerald-500/30 flex flex-col items-center justify-between text-center gap-1.5 min-w-0 h-full">
+            <div className="card-3d-tilt p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-emerald-500/30 flex flex-col items-center justify-between text-center gap-1.5 min-w-0 h-full">
               <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-emerald-300">
                 <Flame className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
                 <span>Chuỗi Ngày</span>
@@ -429,6 +491,86 @@ export default function HomeHubPage({
                 {liveSnap.zhFlipGamesPlayed} ván TQ • {liveSnap.memoryStars}⭐ 3D
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 1.5 SMART AI STUDY COACH & 4 DAILY QUESTS BENTO (3D KAWAII REWARD ENGINE) */}
+      <section className="studio-surface rounded-3xl p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col items-center text-center gap-2 border-b border-white/[0.08] pb-4">
+          <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[10.5px] font-black uppercase tracking-wider">
+            <span>{smartTip.icon}</span>
+            <span>{smartTip.badge}</span>
+          </span>
+          <h3 className="text-base sm:text-xl font-black text-white font-heading text-balance">
+            {smartTip.title}
+          </h3>
+          <p className="text-xs text-slate-300 max-w-2xl text-pretty">{smartTip.desc}</p>
+          <button
+            type="button"
+            onClick={() => onNavigateTab?.(smartTip.targetTab)}
+            className="btn-3d-kawaii mt-1 px-5 py-2 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <span>{smartTip.cta}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="space-y-2.5">
+          <div className="text-center text-xs font-black uppercase tracking-wider text-pink-200">
+            🎯 4 Nhiệm Vụ Học Tập Hôm Nay (Nhận Thưởng +60 ⭐ Mỗi Ngày)
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
+            {dailyQuests.map((q) => {
+              const pct = Math.min(100, Math.round((q.current / Math.max(1, q.target)) * 100));
+              return (
+                <div
+                  key={q.id}
+                  className={`card-3d-tilt h-full p-4 rounded-2xl border flex flex-col items-center justify-between text-center gap-2.5 ${q.accent}`}
+                >
+                  <div className="space-y-1 flex flex-col items-center">
+                    <span className="text-2xl">{q.icon}</span>
+                    <div className="text-xs sm:text-sm font-black text-white">{q.title}</div>
+                    <div className="text-[11px] text-slate-300">{q.subtitle}</div>
+                  </div>
+
+                  <div className="w-full space-y-1">
+                    <div className="flex items-center justify-between text-[10px] font-mono-code font-bold text-slate-300">
+                      <span>{q.current}/{q.target}</span>
+                      <span className="text-amber-300">+{q.rewardStars} ⭐</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-slate-950/90 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-400 transition-all duration-500"
+                        style={{ width: `${Math.max(6, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {q.claimed ? (
+                    <span className="w-full py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-black">
+                      ✅ Đã Nhận +{q.rewardStars} ⭐
+                    </span>
+                  ) : q.completed ? (
+                    <button
+                      type="button"
+                      onClick={(ev) => handleClaimQuest(q.id, ev)}
+                      className="btn-3d-kawaii w-full py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[11px] font-black cursor-pointer"
+                    >
+                      🎁 Nhận Thưởng +{q.rewardStars} ⭐
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab?.(q.targetTab)}
+                      className="w-full py-1.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-slate-200 text-[11px] font-bold cursor-pointer transition"
+                    >
+                      Thực Hiện Ngay →
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -458,8 +600,11 @@ export default function HomeHubPage({
           </div>
 
           <div className="flex flex-col items-center gap-3.5 my-auto w-full">
-            <div className="w-24 h-24 rounded-3xl bg-slate-950/90 border border-white/10 flex items-center justify-center shrink-0 p-2 shadow-inner">
-              <VocabSmartIcon item={matchedEnItem} className="w-20 h-20 text-6xl" />
+            <div className="relative flex items-center justify-center w-28 h-28">
+              <div className="holo-3d-ring absolute inset-0 rounded-full border border-cyan-300/45 shadow-[0_0_24px_rgba(56,189,248,0.28)]" />
+              <div className="icon-3d-float w-24 h-24 rounded-3xl bg-slate-950/90 border border-pink-300/25 flex items-center justify-center shrink-0 p-2 shadow-2xl">
+                <VocabSmartIcon item={matchedEnItem} className="w-20 h-20 text-6xl" />
+              </div>
             </div>
 
             <div className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-xs font-black uppercase tracking-wider text-emerald-300">
@@ -675,7 +820,7 @@ export default function HomeHubPage({
               key={tool.id}
               type="button"
               onClick={() => (tool.action ? tool.action() : onNavigateTab?.(tool.id))}
-              className={`h-full p-4 rounded-2xl border text-center transition flex flex-col items-center justify-center gap-2 cursor-pointer group ${tool.accent}`}
+              className={`card-3d-tilt h-full p-4 rounded-2xl border text-center transition flex flex-col items-center justify-center gap-2 cursor-pointer group ${tool.accent}`}
             >
               <span className="text-2xl w-11 h-11 rounded-2xl bg-slate-950/85 border border-white/10 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 {tool.icon}

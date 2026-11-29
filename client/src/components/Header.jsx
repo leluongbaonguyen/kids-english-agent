@@ -109,8 +109,8 @@ export function Header({
                   <span className="sm:hidden">KIDS</span>
                   <span className="hidden sm:inline">KIDS ACADEMY</span>
                 </span>
-                <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-300/40 text-[9px] font-black uppercase">
-                  ✨ V8.0
+                <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-gradient-to-r from-pink-500/25 to-cyan-500/25 text-pink-100 border border-pink-300/50 text-[9px] font-black uppercase shadow">
+                  ✨ V10 3D
                 </span>
               </div>
               <div className="hidden text-[10px] text-slate-400 font-semibold truncate">
@@ -279,10 +279,10 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => navigateSafe(item.id)}
-                className={`w-full px-1.5 xl:px-2 py-1.5 rounded-2xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap touch-anchor-btn ${
+                className={`w-full px-1.5 xl:px-2 py-1.5 rounded-2xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap touch-anchor-btn ${
                   isActive
-                    ? 'bg-gradient-to-r from-pink-500/30 via-purple-500/25 to-cyan-500/30 text-white border border-pink-300/60 shadow-[0_4px_14px_rgba(244,114,182,0.28)]'
-                    : 'bg-slate-900/65 text-pink-100/80 hover:text-white hover:bg-purple-950/60 border border-pink-300/10'
+                    ? 'btn-3d-kawaii bg-gradient-to-r from-pink-500/40 via-purple-500/35 to-cyan-500/40 text-white border border-pink-300/75'
+                    : 'bg-slate-900/65 text-pink-100/80 hover:text-white hover:bg-purple-950/60 border border-pink-300/10 hover:-translate-y-0.5'
                 }`}
                 title={item.label}
               >

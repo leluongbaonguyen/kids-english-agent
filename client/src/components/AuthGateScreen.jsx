@@ -146,17 +146,20 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
       {/* Dynamic Background Glow */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(236,72,153,0.15),transparent_70%)] pointer-events-none"></div>
 
-      <div className="relative w-full max-w-lg my-auto rounded-3xl border border-indigo-400/35 bg-slate-900/95 p-5 sm:p-8 text-white shadow-2xl space-y-5 sm:space-y-6">
+      <div className="studio-surface relative w-full max-w-lg my-auto rounded-3xl p-5 sm:p-8 text-white shadow-2xl space-y-5 sm:space-y-6">
         
-        {/* LOGO & TITLE */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex p-3 rounded-3xl bg-gradient-to-br from-cyan-500 via-indigo-600 to-pink-500 text-white shadow-lg text-4xl">
-            🦄
+        {/* LOGO & TITLE — 3D FLOATING KAWAII MASCOT STAGE */}
+        <div className="text-center space-y-2.5 flex flex-col items-center">
+          <div className="relative flex items-center justify-center w-20 h-20">
+            <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-cyan-300/55 shadow-[0_0_22px_rgba(56,189,248,0.4)]" />
+            <div className="icon-3d-float inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-pink-500 text-white shadow-xl text-4xl border-2 border-white/50">
+              🦄
+            </div>
           </div>
           <div className="flex items-center justify-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-emerald-400" />
+            <ShieldCheck className="h-4 w-4 text-emerald-400" />
             <span className="px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-black tracking-wide">
-              XÁC THỰC BẢO MẬT V7.0
+              XÁC THỰC PRODUCTION V10.0 • 3D STUDIO
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black font-heading text-white tracking-wide">
@@ -198,7 +201,7 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
         <button
           type="button"
           onClick={() => performLoginCall('minhanh@kidsenglish.edu.vn', 'minhanh123', 'student')}
-          className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-400 to-purple-400 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_25px_rgba(244,114,182,0.6)] hover:scale-[1.02] active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer border border-white"
+          className="btn-3d-kawaii w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-400 to-purple-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer border border-white/80"
         >
           <Sparkles className="h-4 w-4 text-slate-950" />
           <span>⚡ VÀO HỌC NGAY 1-CHẠM (BÉ MINH ANH)</span>
@@ -260,7 +263,7 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
 
           <button
             type="submit"
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 text-white font-black text-sm shadow-[0_0_25px_rgba(236,72,153,0.4)] hover:scale-105 transition flex items-center justify-center gap-2 cursor-pointer border border-white/20"
+            className="btn-3d-kawaii w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center gap-2 cursor-pointer border border-white/30"
           >
             <Shield className="h-4 w-4" />
             <span>XÁC THỰC & ĐĂNG NHẬP NGAY</span>

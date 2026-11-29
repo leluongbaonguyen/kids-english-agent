@@ -950,19 +950,23 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                     <Sparkles className="h-4 w-4 text-purple-400" /> Chọn Mẫu Chủ Đề Background 3D Chuyển Động
                   </h4>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {[
-                      { id: 'auto', title: '✨ Tự Động Theo Chức Năng', desc: 'Đổi theme 3D thông minh cho từng Tab' },
-                      { id: 'galaxy3d', title: '🌌 Dải Ngân Hà Galaxy 3D', desc: 'Sao 3D bay rực rỡ pastel' },
-                      { id: 'neonwaves', title: '⚡ Sóng Neon Waves 3D', desc: 'Lưới sóng Neon chuyển động' },
-                      { id: 'crystals3d', title: '💎 Pha Lê Crystals 3D', desc: 'Tinh thể pha lê nổi 3D' },
-                      { id: 'aurora3d', title: '🌈 Cực Quang Aurora 3D', desc: 'Dải cực quang mơ màng' },
-                      { id: 'cybergrid', title: '🌐 Ma Trận Cyber Grid 3D', desc: 'Lưới ma trận công nghệ 3D' },
+                      { id: 'galaxy3d', title: '🌌 Ngân Hà 3D Ultra', desc: 'Hành tinh, đa diện & sao băng' },
+                      { id: 'kawaii_candy3d', title: '🫧 Kawaii Bong Bóng 3D', desc: 'Bong bóng cầu vồng & pha lê kẹo' },
+                      { id: 'crystals3d', title: '💎 Pha Lê Crystals 3D', desc: 'Tinh thể 3D xoay chiếu sáng thực' },
+                      { id: 'neonwaves', title: '🌊 Sóng Lưới Neon 3D', desc: 'Mặt lưới 3D không gian uốn lượn' },
+                      { id: 'aurora3d', title: '🌈 Cực Quang Aurora 3D', desc: 'Dải cực quang pastel bay bổng' },
+                      { id: 'cybergrid', title: '⚡ Ma Trận Cyber 3D', desc: 'Đường chân trời & khối lập phương' },
+                      { id: 'auto', title: '✨ Tự Động Đổi 3D Theo Từng Trang Học Tập', desc: 'Tự động chọn thế giới 3D phù hợp nhất khi chuyển mục', spanFull: true },
                     ].map((themeItem) => (
                       <button
                         key={themeItem.id}
+                        type="button"
                         onClick={() => updateBgSetting('theme', themeItem.id)}
-                        className={`p-3 rounded-2xl border text-left transition relative overflow-hidden ${
+                        className={`card-3d-tilt p-3 rounded-2xl border text-center transition relative overflow-hidden cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                          themeItem.spanFull ? 'col-span-2 sm:col-span-3' : ''
+                        } ${
                           bgConfig.theme === themeItem.id
                             ? 'border-pink-400 bg-purple-900/90 shadow-xl ring-2 ring-pink-400/50'
                             : 'border-slate-800 bg-slate-900/80 hover:border-slate-700'

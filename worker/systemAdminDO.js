@@ -10,7 +10,8 @@ const DEFAULT_SYSTEM_CONFIG = {
   maintenanceMode: false,
   maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
   theme3D: 'galaxy3d',
-  bgOpacity: 0.85,
+  motion3dMode: 'ultra', // 'ultra' | 'balanced' | 'eco'
+  bgOpacity: 0.88,
   musicVolume: 0.45,
   soundEffectsEnabled: true,
   autoSpeakOnCard: true,

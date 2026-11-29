@@ -5,7 +5,214 @@ import {
   subscribeLifecycle
 } from '../services/resourceLifecycleManager.js';
 
-export function Dynamic3DBackground({ activeTab, customBgConfig }) {
+// 3D Geometry Primitives (Unit Vertices + Faces + Edges)
+const OCTAHEDRON_VERTS = [
+  [0, 1.35, 0],
+  [1, 0, 0],
+  [0, 0, 1],
+  [-1, 0, 0],
+  [0, 0, -1],
+  [0, -1.35, 0]
+];
+const OCTAHEDRON_FACES = [
+  [0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1],
+  [5, 2, 1], [5, 3, 2], [5, 4, 3], [5, 1, 4]
+];
+
+const CUBE_VERTS = [
+  [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+  [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]
+];
+const CUBE_EDGES = [
+  [0, 1], [1, 2], [2, 3], [3, 0],
+  [4, 5], [5, 6], [6, 7], [7, 4],
+  [0, 4], [1, 5], [2, 6], [3, 7]
+];
+const CUBE_FACES = [
+  [0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4],
+  [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]
+];
+
+function rotatePoint3D(x, y, z, rx, ry, rz) {
+  // Rotate X
+  const cosX = Math.cos(rx);
+  const sinX = Math.sin(rx);
+  const y1 = y * cosX - z * sinX;
+  const z1 = y * sinX + z * cosX;
+
+  // Rotate Y
+  const cosY = Math.cos(ry);
+  const sinY = Math.sin(ry);
+  const x2 = x * cosY + z1 * sinY;
+  const z2 = -x * sinY + z1 * cosY;
+
+  // Rotate Z
+  const cosZ = Math.cos(rz);
+  const sinZ = Math.sin(rz);
+  const x3 = x2 * cosZ - y1 * sinZ;
+  const y3 = x2 * sinZ + y1 * cosZ;
+
+  return [x3, y3, z2];
+}
+
+function drawFourPointStar(ctx, x, y, r, alpha, color) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function draw3DKawaiiPlanet(ctx, px, py, radius, tiltAngle, colors, alpha) {
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.globalAlpha = alpha;
+
+  // Back half of Saturn ring
+  ctx.save();
+  ctx.rotate(tiltAngle);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * 1.95, radius * 0.48, 0, Math.PI, Math.PI * 2);
+  ctx.strokeStyle = colors.ring;
+  ctx.lineWidth = Math.max(1.5, radius * 0.16);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3D Shaded Planet Sphere
+  const grad = ctx.createRadialGradient(
+    -radius * 0.35, -radius * 0.35, radius * 0.1,
+    0, 0, radius
+  );
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.28, colors.light);
+  grad.addColorStop(0.75, colors.mid);
+  grad.addColorStop(1, colors.dark);
+
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Glossy specular highlight dot
+  ctx.beginPath();
+  ctx.ellipse(-radius * 0.32, -radius * 0.34, radius * 0.24, radius * 0.14, -0.5, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.fill();
+
+  // Front half of Saturn ring
+  ctx.save();
+  ctx.rotate(tiltAngle);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * 1.95, radius * 0.48, 0, 0, Math.PI);
+  ctx.strokeStyle = colors.ringFront;
+  ctx.lineWidth = Math.max(1.8, radius * 0.18);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY) {
+  const verts = obj.shape === 'cube' ? CUBE_VERTS : OCTAHEDRON_VERTS;
+  const faces = obj.shape === 'cube' ? CUBE_FACES : OCTAHEDRON_FACES;
+  const transformed = verts.map(([vx, vy, vz]) => {
+    const [rx, ry, rz] = rotatePoint3D(
+      vx * obj.size,
+      vy * obj.size,
+      vz * obj.size,
+      obj.rx,
+      obj.ry,
+      obj.rz
+    );
+    const wx = rx + obj.x - camX * obj.parallax;
+    const wy = ry + obj.y - camY * obj.parallax;
+    const wz = rz + obj.z;
+    const s = focal / Math.max(80, focal + wz);
+    return { wx, wy, wz, sx: cx + wx * s, sy: cy + wy * s, s };
+  });
+
+  // Painter's algorithm: sort faces back-to-front by average Z
+  const sortedFaces = faces
+    .map((f) => {
+      const avgZ = f.reduce((acc, idx) => acc + transformed[idx].wz, 0) / f.length;
+      const p0 = transformed[f[0]];
+      const p1 = transformed[f[1]];
+      const p2 = transformed[f[2]];
+      // Face normal for real 3D directional specular lighting
+      const ux = p1.wx - p0.wx;
+      const uy = p1.wy - p0.wy;
+      const uz = p1.wz - p0.wz;
+      const vx = p2.wx - p0.wx;
+      const vy = p2.wy - p0.wy;
+      const vz = p2.wz - p0.wz;
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      const nLen = Math.hypot(nx, ny, nz) || 1;
+      const lightDot = Math.abs((nx * -0.4 + ny * -0.6 + nz * -0.7) / nLen);
+      return { f, avgZ, lightDot };
+    })
+    .sort((a, b) => b.avgZ - a.avgZ);
+
+  ctx.save();
+  for (const { f, lightDot } of sortedFaces) {
+    ctx.beginPath();
+    f.forEach((vIdx, i) => {
+      const pt = transformed[vIdx];
+      if (i === 0) ctx.moveTo(pt.sx, pt.sy);
+      else ctx.lineTo(pt.sx, pt.sy);
+    });
+    ctx.closePath();
+
+    const fillAlpha = Math.min(0.42, (0.08 + lightDot * 0.28) * obj.alpha);
+    ctx.fillStyle = obj.fillRgb.replace('ALPHA', fillAlpha.toFixed(3));
+    ctx.fill();
+
+    ctx.strokeStyle = obj.strokeRgb.replace('ALPHA', (0.28 + lightDot * 0.45).toFixed(3));
+    ctx.lineWidth = 1.15;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function draw3DSoapBubble(ctx, b, cx, cy, focal, camX, camY, time) {
+  const wx = b.x + Math.sin(time * 0.0012 + b.phase) * 28 - camX * b.parallax;
+  const wy = b.y - camY * b.parallax;
+  const s = focal / Math.max(90, focal + b.z);
+  const px = cx + wx * s;
+  const py = cy + wy * s;
+  const r = Math.max(4, b.radius * s);
+
+  ctx.save();
+  ctx.translate(px, py);
+  const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.08, 0, 0, r);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+  grad.addColorStop(0.55, b.tint);
+  grad.addColorStop(0.86, b.rim);
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0.65)');
+
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.globalAlpha = b.alpha;
+  ctx.fill();
+
+  // Cute crescent glossy highlight
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.36, -r * 0.36, r * 0.24, r * 0.12, -0.65, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.fill();
+  ctx.restore();
+}
+
+export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 'ultra' }) {
   const canvasRef = useRef(null);
   const [ecoMode, setEcoMode] = useState(() => getEcoMode());
 
@@ -16,24 +223,36 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
   }, []);
 
   const config = customBgConfig || {
-    theme: 'auto',
+    theme: 'galaxy3d',
     customUrl: '',
     customType: 'image',
     opacity: 0.85,
     blur: 0,
-    speed: 1.0,
+    speed: 1.0
   };
 
-  const effectiveTheme = config.theme === 'auto' ? (
-    activeTab === 'dashboard' ? 'neonwaves' :
-    activeTab === 'schedule' ? 'crystals3d' :
-    activeTab === 'goals' ? 'aurora3d' :
-    activeTab === 'summary' || activeTab === 'docs' ? 'cybergrid' : 'galaxy3d'
-  ) : config.theme;
+  const effectiveTheme =
+    config.theme === 'auto'
+      ? activeTab === 'chinese_dict' || activeTab === 'chinese_theory'
+        ? 'aurora3d'
+        : activeTab === 'memory_game' || activeTab === 'zh_flip_game'
+          ? 'crystals3d'
+          : activeTab === 'home'
+            ? 'kawaii_candy3d'
+            : activeTab === 'admin'
+              ? 'cybergrid'
+              : 'galaxy3d'
+      : config.theme || 'galaxy3d';
+
+  const isEcoReduced =
+    ecoMode === 'eco' ||
+    motion3dMode === 'eco' ||
+    (typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   useEffect(() => {
-    // True Zero-Resource Sleep in Eco Mode or Custom Static Image
-    if (ecoMode === 'eco') {
+    if (isEcoReduced) {
       const canvas = canvasRef.current;
       if (canvas) {
         canvas.width = 0;
@@ -41,9 +260,9 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
       }
       const unsubEco = registerSubsystem({
         id: 'bg_canvas_3d',
-        name: 'Đồ Họa Nền 3D Ambient Canvas',
+        name: 'Đồ Họa Nền 3D Ultra Studio Canvas',
         category: 'render',
-        estMemoryMB: 14.0,
+        estMemoryMB: 12.0,
         canHibernate: true,
         initialState: 'sleeping'
       });
@@ -54,38 +273,136 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
 
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return undefined;
 
     let animationFrameId = null;
     let isSleeping = document.hidden;
-    let isScrolling = false;
-    let scrollTimeout = null;
-    const SCALE = 0.5;
-
-    let width = Math.max(320, Math.floor(window.innerWidth * SCALE));
-    let height = Math.max(240, Math.floor(window.innerHeight * SCALE));
-    canvas.width = width;
-    canvas.height = height;
-
-    const particles = [];
-    const particleCount = 12;
-    for (let i = 0; i < particleCount; i++) {
-      particles.push({
-        x: Math.random() * width - width / 2,
-        y: Math.random() * height - height / 2,
-        z: Math.random() * 1000 + 1,
-        radius: Math.random() * 1.4 + 0.6,
-        color: ['#f472b6', '#c084fc', '#818cf8', '#38bdf8', '#fef08a'][i % 5],
-        speedZ: (Math.random() * 1.4 + 0.4) * config.speed,
-        angle: Math.random() * Math.PI * 2,
-      });
-    }
-
-    let waveAngle = 0;
-    let lastFrameTime = 0;
-    const TARGET_FPS = 15;
+    const isMobile = window.innerWidth < 768;
+    const DPR = Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5);
+    const TARGET_FPS = isMobile || motion3dMode === 'balanced' ? 28 : 42;
     const FRAME_INTERVAL = 1000 / TARGET_FPS;
+
+    let width = Math.max(320, window.innerWidth);
+    let height = Math.max(240, window.innerHeight);
+
+    const resizeCanvas = () => {
+      if (!canvas || isSleeping) return;
+      width = Math.max(320, window.innerWidth);
+      height = Math.max(240, window.innerHeight);
+      canvas.width = Math.floor(width * DPR);
+      canvas.height = Math.floor(height * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    };
+    resizeCanvas();
+
+    // Smooth 3D Camera Parallax State
+    let targetCamX = 0;
+    let targetCamY = 0;
+    let camX = 0;
+    let camY = 0;
+
+    const handlePointerMove = (e) => {
+      const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+      targetCamX = nx * 70;
+      targetCamY = ny * 48;
+    };
+
+    // 1. 3D Starfield + Kawaii Twinkle Stars
+    const starCount = isMobile ? 48 : 88;
+    const starPalette = ['#f9a8d4', '#c4b5fd', '#7dd3fc', '#fde047', '#ffffff', '#6ee7b7'];
+    const stars = Array.from({ length: starCount }, (_, i) => ({
+      x: (Math.random() - 0.5) * 1800,
+      y: (Math.random() - 0.5) * 1200,
+      z: Math.random() * 1100 + 80,
+      r: Math.random() * 1.9 + 0.8,
+      color: starPalette[i % starPalette.length],
+      twinkle: Math.random() * Math.PI * 2,
+      sparkle: i % 5 === 0
+    }));
+
+    // 2. True 3D Rotating Polyhedra (Crystals & Cubes)
+    const polyPalette = [
+      { fill: 'rgba(244, 114, 182, ALPHA)', stroke: 'rgba(251, 207, 232, ALPHA)' },
+      { fill: 'rgba(56, 189, 248, ALPHA)', stroke: 'rgba(186, 230, 253, ALPHA)' },
+      { fill: 'rgba(168, 85, 247, ALPHA)', stroke: 'rgba(233, 213, 255, ALPHA)' },
+      { fill: 'rgba(251, 191, 36, ALPHA)', stroke: 'rgba(254, 240, 138, ALPHA)' },
+      { fill: 'rgba(52, 211, 153, ALPHA)', stroke: 'rgba(167, 243, 208, ALPHA)' }
+    ];
+    const polyCount = isMobile ? 5 : 9;
+    const polyhedra = Array.from({ length: polyCount }, (_, i) => {
+      const side = i % 2 === 0 ? -1 : 1;
+      const pal = polyPalette[i % polyPalette.length];
+      return {
+        shape: i % 3 === 0 ? 'cube' : 'octahedron',
+        x: side * (220 + Math.random() * (width * 0.42)),
+        y: (Math.random() - 0.5) * height * 0.9,
+        z: 160 + Math.random() * 480,
+        size: (isMobile ? 22 : 30) + Math.random() * 24,
+        rx: Math.random() * Math.PI,
+        ry: Math.random() * Math.PI,
+        rz: Math.random() * Math.PI,
+        vrx: (Math.random() * 0.008 + 0.003) * (i % 2 ? 1 : -1),
+        vry: (Math.random() * 0.011 + 0.004) * (i % 2 ? -1 : 1),
+        vrz: (Math.random() * 0.006 + 0.002),
+        bobPhase: Math.random() * Math.PI * 2,
+        parallax: 0.45 + Math.random() * 0.65,
+        alpha: 0.85,
+        fillRgb: pal.fill,
+        strokeRgb: pal.stroke
+      };
+    });
+
+    // 3. Cute 3D Orbiting Pastel Planets with Saturn Rings
+    const planets = [
+      {
+        orbitX: -0.34, orbitY: -0.24, radius: isMobile ? 18 : 28, tilt: -0.32, parallax: 0.55,
+        colors: { light: '#fbcfe8', mid: '#ec4899', dark: '#500724', ring: 'rgba(253,224,71,0.35)', ringFront: 'rgba(253,224,71,0.78)' }
+      },
+      {
+        orbitX: 0.36, orbitY: 0.22, radius: isMobile ? 16 : 24, tilt: 0.28, parallax: 0.72,
+        colors: { light: '#bae6fd', mid: '#38bdf8', dark: '#082f49', ring: 'rgba(244,114,182,0.35)', ringFront: 'rgba(244,114,182,0.75)' }
+      },
+      {
+        orbitX: 0.32, orbitY: -0.32, radius: isMobile ? 12 : 18, tilt: -0.18, parallax: 0.4,
+        colors: { light: '#ddd6fe', mid: '#a855f7', dark: '#2e1065', ring: 'rgba(110,231,183,0.32)', ringFront: 'rgba(110,231,183,0.72)' }
+      }
+    ];
+
+    // 4. Iridescent 3D Soap Bubbles (for kawaii_candy3d / nature)
+    const bubbleCount = isMobile ? 14 : 26;
+    const bubbleTints = [
+      { tint: 'rgba(244,114,182,0.16)', rim: 'rgba(244,114,182,0.45)' },
+      { tint: 'rgba(56,189,248,0.16)', rim: 'rgba(56,189,248,0.45)' },
+      { tint: 'rgba(192,132,252,0.16)', rim: 'rgba(192,132,252,0.45)' },
+      { tint: 'rgba(253,224,71,0.14)', rim: 'rgba(253,224,71,0.42)' }
+    ];
+    const bubbles = Array.from({ length: bubbleCount }, (_, i) => {
+      const t = bubbleTints[i % bubbleTints.length];
+      return {
+        x: (Math.random() - 0.5) * width * 1.15,
+        y: (Math.random() - 0.5) * height * 1.2,
+        z: 80 + Math.random() * 520,
+        radius: (isMobile ? 16 : 22) + Math.random() * 28,
+        vy: 0.35 + Math.random() * 0.65,
+        phase: Math.random() * Math.PI * 2,
+        parallax: 0.4 + Math.random() * 0.8,
+        alpha: 0.55 + Math.random() * 0.35,
+        tint: t.tint,
+        rim: t.rim
+      };
+    });
+
+    // 5. Shooting Comets
+    const comets = [
+      { x: -200, y: 120, vx: 6.5, vy: 2.8, life: 0, cooldown: 90 },
+      { x: width + 180, y: 80, vx: -5.5, vy: 2.4, life: 0, cooldown: 210 }
+    ];
+
+    let waveTime = 0;
+    let lastFrameTime = 0;
+    const speedMult = Number(config.speed) || 1.0;
 
     const stopLoop = () => {
       if (animationFrameId !== null) {
@@ -95,7 +412,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
     };
 
     const scheduleNext = () => {
-      if (!isSleeping && !isScrolling && !document.hidden && animationFrameId === null) {
+      if (!isSleeping && !document.hidden && animationFrameId === null) {
         animationFrameId = requestAnimationFrame(render);
       }
     };
@@ -103,7 +420,6 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
     const releaseCanvasMemory = () => {
       isSleeping = true;
       stopLoop();
-      // Release backing GPU/RAM pixel buffer cleanly while sleeping
       if (canvas) {
         canvas.width = 0;
         canvas.height = 0;
@@ -113,135 +429,281 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
     const restoreCanvasAndWake = () => {
       if (!canvas || document.hidden) return;
       isSleeping = false;
-      width = canvas.width = Math.max(320, Math.floor(window.innerWidth * SCALE));
-      height = canvas.height = Math.max(240, Math.floor(window.innerHeight * SCALE));
+      resizeCanvas();
       lastFrameTime = 0;
       scheduleNext();
     };
 
     const render = (timestamp) => {
       animationFrameId = null;
-      if (isSleeping || isScrolling || document.hidden) return;
-
+      if (isSleeping || document.hidden) return;
       if (timestamp - lastFrameTime < FRAME_INTERVAL) {
         scheduleNext();
         return;
       }
       lastFrameTime = timestamp;
-      ctx.clearRect(0, 0, width, height);
+      waveTime += 0.018 * speedMult;
 
-      if (effectiveTheme === 'galaxy3d') {
-        const cx = width / 2;
-        const cy = height / 2;
-        particles.forEach((p) => {
-          p.z -= p.speedZ * 1.5;
-          if (p.z <= 0) {
-            p.z = 1000;
-            p.x = Math.random() * width - width / 2;
-            p.y = Math.random() * height - height / 2;
+      // Smooth autonomous orbital drift + pointer parallax blend
+      const autoX = Math.sin(waveTime * 0.55) * 24;
+      const autoY = Math.cos(waveTime * 0.42) * 16;
+      camX += (targetCamX + autoX - camX) * 0.05;
+      camY += (targetCamY + autoY - camY) * 0.05;
+
+      ctx.clearRect(0, 0, width, height);
+      const cx = width / 2;
+      const cy = height / 2;
+      const focal = isMobile ? 420 : 560;
+
+      // Ambient 3D Nebula Depth Orbs (Soft glowing depth backdrop)
+      const neb1 = ctx.createRadialGradient(
+        cx - width * 0.28 - camX * 0.35, cy - height * 0.22 - camY * 0.35, 10,
+        cx - width * 0.28 - camX * 0.35, cy - height * 0.22 - camY * 0.35, Math.min(width, height) * 0.55
+      );
+      neb1.addColorStop(0, 'rgba(244, 114, 182, 0.16)');
+      neb1.addColorStop(0.55, 'rgba(168, 85, 247, 0.08)');
+      neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = neb1;
+      ctx.fillRect(0, 0, width, height);
+
+      const neb2 = ctx.createRadialGradient(
+        cx + width * 0.3 + camX * 0.3, cy + height * 0.25 + camY * 0.3, 10,
+        cx + width * 0.3 + camX * 0.3, cy + height * 0.25 + camY * 0.3, Math.min(width, height) * 0.52
+      );
+      neb2.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
+      neb2.addColorStop(0.6, 'rgba(99, 102, 241, 0.07)');
+      neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = neb2;
+      ctx.fillRect(0, 0, width, height);
+
+      if (effectiveTheme === 'galaxy3d' || effectiveTheme === 'nature') {
+        // 3D Warping Starfield + Twinkling 4-point Kawaii Stars
+        for (const st of stars) {
+          st.z -= 1.65 * speedMult;
+          if (st.z <= 40) {
+            st.z = 1150;
+            st.x = (Math.random() - 0.5) * 1800;
+            st.y = (Math.random() - 0.5) * 1200;
           }
-          const k = 400 / p.z;
-          const px = p.x * k + cx;
-          const py = p.y * k + cy;
-          if (px >= 0 && px <= width && py >= 0 && py <= height) {
-            const size = Math.max(0.5, (1 - p.z / 1000) * p.radius * 2.5);
-            const alpha = Math.min(1, (1 - p.z / 1000) * 0.9);
+          const k = focal / st.z;
+          const sx = cx + (st.x - camX * 2.2) * k;
+          const sy = cy + (st.y - camY * 2.2) * k;
+          if (sx < -20 || sx > width + 20 || sy < -20 || sy > height + 20) continue;
+
+          const depthNorm = Math.max(0, Math.min(1, 1 - st.z / 1150));
+          const tw = 0.55 + 0.45 * Math.sin(waveTime * 2.8 + st.twinkle);
+          const alpha = depthNorm * tw * 0.92;
+          const sz = Math.max(0.7, depthNorm * st.r * 2.4);
+
+          if (st.sparkle && depthNorm > 0.35) {
+            drawFourPointStar(ctx, sx, sy, sz * 2.6, alpha, st.color);
+          } else {
             ctx.beginPath();
-            ctx.arc(px, py, size, 0, Math.PI * 2);
-            ctx.fillStyle = p.color;
+            ctx.arc(sx, sy, sz, 0, Math.PI * 2);
+            ctx.fillStyle = st.color;
             ctx.globalAlpha = alpha;
             ctx.fill();
           }
+        }
+        ctx.globalAlpha = 1;
+
+        // 3D Orbiting Pastel Planets with Rings
+        planets.forEach((pl, idx) => {
+          const px = cx + width * pl.orbitX - camX * pl.parallax + Math.cos(waveTime * 0.6 + idx * 2) * 16;
+          const py = cy + height * pl.orbitY - camY * pl.parallax + Math.sin(waveTime * 0.8 + idx * 2) * 14;
+          draw3DKawaiiPlanet(ctx, px, py, pl.radius, pl.tilt + Math.sin(waveTime * 0.5 + idx) * 0.08, pl.colors, 0.72);
         });
-      } else if (effectiveTheme === 'neonwaves') {
-        ctx.globalAlpha = 0.35;
-        ctx.strokeStyle = '#c084fc';
-        ctx.lineWidth = 1.5;
-        waveAngle += 0.02 * config.speed;
-        const gridStep = 90;
-        for (let x = 0; x < width; x += gridStep) {
+
+        // 3D Rotating Floating Polyhedra
+        for (const obj of polyhedra) {
+          obj.rx += obj.vrx * speedMult;
+          obj.ry += obj.vry * speedMult;
+          obj.rz += obj.vrz * speedMult;
+          const bobbed = { ...obj, y: obj.y + Math.sin(waveTime * 1.1 + obj.bobPhase) * 18 };
+          draw3DPolyhedron(ctx, bobbed, cx, cy, focal, camX, camY);
+        }
+
+        // Shooting Kawaii Pastel Comets
+        for (const c of comets) {
+          if (c.cooldown > 0) {
+            c.cooldown -= 1;
+            continue;
+          }
+          if (c.life <= 0) {
+            c.x = c.vx > 0 ? -40 : width + 40;
+            c.y = Math.random() * height * 0.45 + 20;
+            c.life = 75;
+          }
+          c.x += c.vx * speedMult;
+          c.y += c.vy * speedMult;
+          c.life -= 1;
+          const tailGrad = ctx.createLinearGradient(c.x, c.y, c.x - c.vx * 14, c.y - c.vy * 14);
+          tailGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+          tailGrad.addColorStop(0.35, 'rgba(244, 114, 182, 0.55)');
+          tailGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
           ctx.beginPath();
-          for (let y = 0; y < height; y += 45) {
-            const z = Math.sin(x * 0.005 + waveAngle) * Math.cos(y * 0.005 + waveAngle) * 35;
-            const drawX = x + z * 0.3;
-            const drawY = y + z * 0.5;
-            if (y === 0) ctx.moveTo(drawX, drawY);
-            else ctx.lineTo(drawX, drawY);
+          ctx.moveTo(c.x, c.y);
+          ctx.lineTo(c.x - c.vx * 14, c.y - c.vy * 14);
+          ctx.strokeStyle = tailGrad;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          drawFourPointStar(ctx, c.x, c.y, 5.5, 0.95, '#fef08a');
+          if (c.life <= 0) c.cooldown = 160 + Math.floor(Math.random() * 180);
+        }
+      } else if (effectiveTheme === 'kawaii_candy3d') {
+        // Twinkling pastel starlight
+        for (const st of stars.slice(0, isMobile ? 30 : 54)) {
+          const k = focal / st.z;
+          const sx = cx + (st.x - camX * 1.5) * k;
+          const sy = cy + (st.y - camY * 1.5) * k;
+          const tw = 0.45 + 0.55 * Math.sin(waveTime * 3 + st.twinkle);
+          drawFourPointStar(ctx, sx, sy, 3.2 + st.r * 1.5, tw * 0.72, st.color);
+        }
+        // Floating 3D Iridescent Soap Bubbles
+        for (const b of bubbles) {
+          b.y -= b.vy * speedMult;
+          if (b.y < -height * 0.65) {
+            b.y = height * 0.65;
+            b.x = (Math.random() - 0.5) * width * 1.15;
+          }
+          draw3DSoapBubble(ctx, b, cx, cy, focal, camX, camY, timestamp);
+        }
+        // Soft Floating 3D Pastel Gems
+        for (const obj of polyhedra.slice(0, isMobile ? 4 : 6)) {
+          obj.rx += obj.vrx * 0.85 * speedMult;
+          obj.ry += obj.vry * 0.85 * speedMult;
+          const bobbed = { ...obj, y: obj.y + Math.sin(waveTime + obj.bobPhase) * 22 };
+          draw3DPolyhedron(ctx, bobbed, cx, cy, focal, camX, camY);
+        }
+      } else if (effectiveTheme === 'crystals3d') {
+        for (const obj of polyhedra) {
+          obj.rx += obj.vrx * 1.25 * speedMult;
+          obj.ry += obj.vry * 1.25 * speedMult;
+          obj.rz += obj.vrz * 1.25 * speedMult;
+          obj.y -= 0.45 * speedMult;
+          if (obj.y < -height * 0.65) obj.y = height * 0.65;
+          draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY);
+        }
+        for (const st of stars.slice(0, 42)) {
+          const k = focal / st.z;
+          const sx = cx + (st.x - camX * 1.4) * k;
+          const sy = cy + (st.y - camY * 1.4) * k;
+          drawFourPointStar(ctx, sx, sy, 4, 0.55, st.color);
+        }
+      } else if (effectiveTheme === 'neonwaves') {
+        // True 3D Perspective Undulating Hologram Mesh
+        const cols = isMobile ? 12 : 20;
+        const rows = isMobile ? 10 : 14;
+        const spacingX = 115;
+        const spacingZ = 85;
+        ctx.lineWidth = 1.1;
+
+        for (let r = 0; r < rows; r++) {
+          ctx.beginPath();
+          const z = 180 + r * spacingZ;
+          const depthAlpha = Math.max(0.06, (1 - r / rows) * 0.42);
+          ctx.strokeStyle = r % 2 === 0 ? `rgba(244,114,182,${depthAlpha})` : `rgba(56,189,248,${depthAlpha})`;
+
+          for (let c = 0; c <= cols; c++) {
+            const wx = (c - cols / 2) * spacingX - camX * 1.6;
+            const waveH =
+              Math.sin(c * 0.55 + waveTime * 1.8) * 32 +
+              Math.cos(r * 0.6 + waveTime * 1.3) * 26;
+            const wy = 190 + waveH - camY * 0.8;
+            const s = focal / (focal + z);
+            const sx = cx + wx * s;
+            const sy = cy + wy * s;
+            if (c === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
           }
           ctx.stroke();
         }
+        for (const obj of polyhedra.slice(0, 4)) {
+          obj.rx += obj.vrx * speedMult;
+          obj.ry += obj.vry * speedMult;
+          draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY);
+        }
       } else if (effectiveTheme === 'aurora3d') {
-        waveAngle += 0.01 * config.speed;
-        const grad = ctx.createLinearGradient(0, 0, width, height);
-        grad.addColorStop(0, `hsla(${(waveAngle * 20) % 360}, 80%, 20%, 0.4)`);
-        grad.addColorStop(0.5, `hsla(${(waveAngle * 20 + 90) % 360}, 80%, 15%, 0.3)`);
-        grad.addColorStop(1, `hsla(${(waveAngle * 20 + 180) % 360}, 80%, 10%, 0.4)`);
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, width, height);
-      } else if (effectiveTheme === 'crystals3d') {
-        waveAngle += 0.015 * config.speed;
-        particles.forEach((p, idx) => {
-          p.y -= 0.8 * config.speed;
-          if (p.y < -height / 2) p.y = height / 2;
-          const px = p.x + width / 2 + Math.sin(waveAngle + idx) * 20;
-          const py = p.y + height / 2;
-          ctx.save();
-          ctx.translate(px, py);
-          ctx.rotate(waveAngle + idx);
-          ctx.fillStyle = p.color;
-          ctx.globalAlpha = 0.4;
+        // Flowing 3D Pastel Aurora Ribbons
+        const ribbonColors = [
+          'rgba(244, 114, 182, 0.16)',
+          'rgba(168, 85, 247, 0.14)',
+          'rgba(56, 189, 248, 0.15)',
+          'rgba(251, 191, 36, 0.11)'
+        ];
+        ribbonColors.forEach((col, rIdx) => {
           ctx.beginPath();
-          ctx.moveTo(0, -p.radius * 5);
-          ctx.lineTo(p.radius * 4, 0);
-          ctx.lineTo(0, p.radius * 5);
-          ctx.lineTo(-p.radius * 4, 0);
+          const baseY = height * (0.24 + rIdx * 0.15) - camY * 0.35;
+          ctx.moveTo(0, height);
+          for (let x = 0; x <= width + 40; x += 48) {
+            const y =
+              baseY +
+              Math.sin(x * 0.0045 + waveTime * (0.9 + rIdx * 0.2) + rIdx) * 52 +
+              Math.cos(x * 0.009 - waveTime * 0.7) * 24;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(width, height);
           ctx.closePath();
+          ctx.fillStyle = col;
           ctx.fill();
-          ctx.restore();
         });
-      } else if (effectiveTheme === 'cybergrid') {
-        ctx.globalAlpha = 0.25;
-        ctx.strokeStyle = '#38bdf8';
+        for (const st of stars.slice(0, 45)) {
+          const k = focal / st.z;
+          const sx = cx + (st.x - camX * 1.2) * k;
+          const sy = cy + (st.y - camY * 1.2) * k;
+          drawFourPointStar(ctx, sx, sy, 3.6, 0.65, st.color);
+        }
+      } else {
+        // cybergrid / cyberpunk: True 3D Infinite Perspective Floor + Floating Cubes
+        const horizonY = cy + height * 0.06 - camY * 0.45;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.24)';
         ctx.lineWidth = 1;
-        waveAngle += 0.03 * config.speed;
-        for (let i = 0; i < width; i += 60) {
+        // Converging longitudinal rays
+        for (let i = -10; i <= 10; i++) {
           ctx.beginPath();
-          ctx.moveTo(i, 0);
-          ctx.lineTo(i, height);
+          ctx.moveTo(cx + i * 28 - camX * 0.3, horizonY);
+          ctx.lineTo(cx + i * 260 - camX * 1.8, height + 60);
           ctx.stroke();
         }
-        for (let j = (waveAngle * 30) % 60; j < height; j += 60) {
+        // Advancing horizontal depth slices
+        const scrollOffset = (waveTime * 48) % 60;
+        for (let d = 0; d < 12; d++) {
+          const t = (d * 60 + scrollOffset) / 720;
+          const y = horizonY + Math.pow(t, 2.2) * (height - horizonY + 80);
+          ctx.strokeStyle = `rgba(244, 114, 182, ${(0.08 + t * 0.28).toFixed(3)})`;
           ctx.beginPath();
-          ctx.moveTo(0, j);
-          ctx.lineTo(width, j);
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
           ctx.stroke();
+        }
+        ctx.restore();
+
+        for (const obj of polyhedra.slice(0, 6)) {
+          obj.shape = 'cube';
+          obj.rx += obj.vrx * speedMult;
+          obj.ry += obj.vry * speedMult;
+          draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY);
         }
       }
 
       scheduleNext();
     };
 
-    const handleResize = () => {
-      if (!canvas || isSleeping) return;
-      width = canvas.width = Math.max(320, Math.floor(window.innerWidth * SCALE));
-      height = canvas.height = Math.max(240, Math.floor(window.innerHeight * SCALE));
-    };
-
-    const handleScroll = () => {
-      isScrolling = true;
-      stopLoop(); // Completely freeze RAF during scroll instead of rescheduling 60fps
-      if (scrollTimeout) clearTimeout(scrollTimeout);
-      scrollTimeout = setTimeout(() => {
-        isScrolling = false;
-        scheduleNext();
-      }, 240);
+    const onVisChange = () => {
+      if (document.hidden) {
+        isSleeping = true;
+        stopLoop();
+      } else {
+        restoreCanvasAndWake();
+      }
     };
 
     const unregister = registerSubsystem({
       id: 'bg_canvas_3d',
-      name: 'Đồ Họa Nền 3D Ambient Canvas',
+      name: 'Đồ Họa Nền 3D Ultra Studio Canvas',
       category: 'render',
-      estMemoryMB: 14.0,
+      estMemoryMB: 12.0,
       canHibernate: true,
       initialState: isSleeping ? 'sleeping' : 'active',
       onIdle: () => {
@@ -252,23 +714,24 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
       onWake: restoreCanvasAndWake
     });
 
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', resizeCanvas);
+    if (!isMobile) window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    document.addEventListener('visibilitychange', onVisChange);
     if (!isSleeping) scheduleNext();
 
     return () => {
       unregister();
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('scroll', handleScroll);
-      if (scrollTimeout) clearTimeout(scrollTimeout);
+      window.removeEventListener('resize', resizeCanvas);
+      window.removeEventListener('pointermove', handlePointerMove);
+      document.removeEventListener('visibilitychange', onVisChange);
       stopLoop();
     };
-  }, [effectiveTheme, config.speed, config.theme, config.customUrl, ecoMode]);
+  }, [effectiveTheme, config.speed, config.theme, config.customUrl, isEcoReduced, motion3dMode]);
 
-  if (ecoMode === 'eco') {
+  if (isEcoReduced) {
     return (
       <div
-        className="no-print pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#070b16] via-[#090e1c] to-[#070a12]"
+        className="no-print pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#0b081b] via-[#10102a] to-[#070a16]"
         aria-hidden="true"
       />
     );
@@ -278,9 +741,10 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
     <div
       className="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       style={{
-        opacity: config.opacity !== undefined ? config.opacity : 0.85,
-        filter: config.blur ? `blur(${config.blur}px)` : 'none',
+        opacity: config.opacity !== undefined ? config.opacity : 0.88,
+        filter: config.blur ? `blur(${config.blur}px)` : 'none'
       }}
+      aria-hidden="true"
     >
       {config.theme === 'custom_image' && config.customUrl ? (
         config.customType === 'video' ? (
@@ -299,7 +763,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig }) {
               style={{
                 backgroundImage: `url("${config.customUrl}")`,
                 backgroundRepeat: 'repeat-x',
-                backgroundSize: 'contain',
+                backgroundSize: 'contain'
               }}
             />
           </div>

@@ -108,7 +108,8 @@ export default function AdminDashboardView({
     maintenanceMode: false,
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
     theme3D: 'galaxy3d',
-    bgOpacity: 0.85,
+    motion3dMode: 'ultra',
+    bgOpacity: 0.88,
     musicVolume: 0.45,
     soundEffectsEnabled: true,
     autoSpeakOnCard: true,
@@ -546,7 +547,7 @@ export default function AdminDashboardView({
           ].map((kpi, idx) => (
             <div
               key={idx}
-              className={`p-3 rounded-2xl bg-slate-900/90 border ${kpi.border} flex flex-col items-center justify-center text-center shadow`}
+              className={`card-3d-tilt p-3 rounded-2xl bg-slate-900/90 border ${kpi.border} flex flex-col items-center justify-center text-center shadow`}
             >
               <span className="text-[10px] font-black uppercase tracking-wide">{kpi.label}</span>
               <span className="text-lg sm:text-xl font-black font-mono-code text-white mt-0.5">{kpi.value}</span>
@@ -2030,16 +2031,32 @@ export default function AdminDashboardView({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div>
-                        <label className="block font-bold text-slate-300 mb-1">Chủ Đề Nền 3D</label>
+                        <label className="block font-bold text-slate-300 mb-1">Thế Giới Nền 3D Toàn Hệ Thống</label>
                         <select value={sysConfig.theme3D} onChange={(e) => setSysConfig((p) => ({ ...p, theme3D: e.target.value }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold">
-                          <option value="galaxy3d">🌌 Galaxy Starfield 3D</option>
-                          <option value="cyberpunk">⚡ Cyberpunk Neon</option>
-                          <option value="nature">🌿 Nature Magic</option>
+                          <option value="galaxy3d">🌌 Galaxy 3D (Hành Tinh &amp; Đa Diện)</option>
+                          <option value="kawaii_candy3d">🫧 Kawaii Candy 3D (Bong Bóng &amp; Sao)</option>
+                          <option value="crystals3d">💎 Crystals 3D (Pha Lê Chiếu Sáng)</option>
+                          <option value="neonwaves">🌊 Neon Waves 3D (Sóng Lưới Không Gian)</option>
+                          <option value="aurora3d">✨ Aurora 3D (Cực Quang Pastel)</option>
+                          <option value="cybergrid">⚡ Cybergrid 3D (Lưới 3D &amp; Khối Lập Phương)</option>
+                          <option value="auto">🤖 Tự Động Đổi 3D Theo Từng Trang</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Cường Độ Chuyển Động 3D</label>
+                        <select value={sysConfig.motion3dMode || 'ultra'} onChange={(e) => setSysConfig((p) => ({ ...p, motion3dMode: e.target.value }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-pink-200 font-bold">
+                          <option value="ultra">✨ Ultra 3D (Nghiêng 3D + Pháo Sao + 42fps)</option>
+                          <option value="balanced">⚡ Balanced 3D (Nhẹ Nhàng 28fps)</option>
+                          <option value="eco">🌿 Eco Tiết Kiệm Pin (Tắt 3D Động)</option>
                         </select>
                       </div>
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Độ Sáng Nền 3D ({sysConfig.bgOpacity})</label>
                         <input type="range" min="0.2" max="1" step="0.05" value={sysConfig.bgOpacity} onChange={(e) => setSysConfig((p) => ({ ...p, bgOpacity: parseFloat(e.target.value) }))} className="w-full mt-2 cursor-pointer" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Mục Tiêu Từ/Ngày</label>
+                        <input type="number" min="1" max="100" value={sysConfig.maxDailyWords} onChange={(e) => setSysConfig((p) => ({ ...p, maxDailyWords: Number(e.target.value) }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-mono-code font-bold" />
                       </div>
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Tốc Độ Đọc Anh ({sysConfig.speechRateEn}x)</label>
@@ -2049,11 +2066,7 @@ export default function AdminDashboardView({
                         <label className="block font-bold text-slate-300 mb-1">Tốc Độ Đọc Trung ({sysConfig.speechRateZh}x)</label>
                         <input type="number" step="0.05" min="0.6" max="1.3" value={sysConfig.speechRateZh} onChange={(e) => setSysConfig((p) => ({ ...p, speechRateZh: parseFloat(e.target.value) }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-rose-300 font-mono-code font-bold" />
                       </div>
-                      <div>
-                        <label className="block font-bold text-slate-300 mb-1">Mục Tiêu Từ/Ngày</label>
-                        <input type="number" min="1" max="100" value={sysConfig.maxDailyWords} onChange={(e) => setSysConfig((p) => ({ ...p, maxDailyWords: Number(e.target.value) }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-mono-code font-bold" />
-                      </div>
-                      <div>
+                      <div className="sm:col-span-2">
                         <label className="block font-bold text-slate-300 mb-1">Mã PIN Khóa Trẻ Em Mặc Định</label>
                         <input type="text" value={sysConfig.defaultChildLockPin} onChange={(e) => setSysConfig((p) => ({ ...p, defaultChildLockPin: e.target.value }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-rose-300 font-mono-code font-bold" />
                       </div>
@@ -2066,18 +2079,19 @@ export default function AdminDashboardView({
                         runLiveMutation(
                           () => adminApi.updateConfig({
                             theme3D: sysConfig.theme3D,
+                            motion3dMode: sysConfig.motion3dMode || 'ultra',
                             bgOpacity: sysConfig.bgOpacity,
                             speechRateEn: sysConfig.speechRateEn,
                             speechRateZh: sysConfig.speechRateZh,
                             maxDailyWords: sysConfig.maxDailyWords,
                             defaultChildLockPin: sysConfig.defaultChildLockPin
                           }),
-                          '⚙️ Đã lưu toàn bộ cấu hình hệ thống lên Production!'
+                          '⚙️ Đã lưu cấu hình 3D & hệ thống lên Production!'
                         )
                       }
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white font-black text-xs shadow cursor-pointer"
+                      className="btn-3d-kawaii w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white font-black text-xs shadow cursor-pointer"
                     >
-                      💾 Lưu Cấu Hình Hệ Thống Live
+                      💾 Lưu Cấu Hình 3D &amp; Hệ Thống Live
                     </button>
                   </div>
                 </div>
