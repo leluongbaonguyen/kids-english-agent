@@ -578,8 +578,8 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     <>
       <audio ref={audioElemRef} loop />
 
-      {/* Floating BGM Music Player Widget (Safe-Area Aware Above Mobile Dock) */}
-      <div className="no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+76px)] left-2.5 md:bottom-4 md:left-4 z-[46] select-none font-sans touch-manipulation">
+      {/* Floating BGM Music Player Widget (Safe-Area Aware Above Mobile Dock, Zero Collision With Right AI Bubble) */}
+      <div className="no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+78px)] left-3 md:bottom-6 md:left-6 z-[46] select-none font-sans touch-manipulation">
         {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
         {showWidget && showPlaylist && (
           <div className="mb-2 w-[310px] sm:w-[350px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/60 bg-slate-950/95 backdrop-blur-xl shadow-2xl p-3 space-y-2.5 animate-fadeIn">
@@ -657,14 +657,14 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         )}
 
         {showWidget ? (
-          <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-full md:rounded-3xl border-2 border-pink-400/80 bg-slate-950/95 shadow-[0_10px_30px_rgba(236,72,153,0.4)] backdrop-blur-xl animate-fadeIn max-w-[calc(100vw-134px)] sm:max-w-[calc(100vw-24px)] overflow-hidden">
+          <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-full md:rounded-3xl border-2 border-pink-400/80 bg-slate-950/95 shadow-[0_10px_30px_rgba(236,72,153,0.4)] backdrop-blur-xl animate-fadeIn w-fit max-w-[calc(100vw-88px)] sm:max-w-[340px] md:max-w-[380px] overflow-hidden">
             <button
               onClick={() => {
                 setShowWidget(false);
                 setShowPlaylist(false);
               }}
               className="relative flex h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-full md:rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white font-black text-base sm:text-lg md:text-xl shadow-lg border border-pink-300 hover:scale-105 active:scale-95 transition cursor-pointer"
-              title="Click để thu nhỏ trình phát nhạc"
+              title="Click để thu nhỏ thành đĩa nhạc 3D"
             >
               <span className={isPlaying ? 'animate-pulse' : ''}>🎵</span>
               {isPlaying && (
@@ -675,7 +675,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
               )}
             </button>
 
-            <div className="space-y-0.5 pr-1 max-w-[92px] sm:max-w-[180px] md:max-w-[220px]">
+            <div className="space-y-0.5 pr-1 max-w-[76px] sm:max-w-[150px] md:max-w-[190px]">
               <div className="flex items-center justify-between text-[10px] md:text-[11px] font-black text-pink-200 truncate">
                 <span className="truncate flex items-center gap-1">
                   <Sparkles className="h-3 w-3 text-yellow-300 shrink-0" />
@@ -683,7 +683,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 sm:gap-1.5">
                 <button
                   onClick={handleTogglePlay}
                   className={`p-1 md:p-1.5 rounded-xl font-bold text-xs transition flex items-center justify-center ${
@@ -758,12 +758,29 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         ) : (
           <button
             onClick={() => setShowWidget(true)}
-            className="flex items-center gap-1.5 px-2.5 py-2 sm:px-3 sm:py-2 rounded-full border border-pink-400/75 bg-slate-950/95 text-pink-200 font-black text-[11px] sm:text-xs shadow-xl backdrop-blur-md hover:scale-105 active:scale-95 transition cursor-pointer"
-            title="Mở nhạc nền"
+            className="btn-3d-kawaii group relative flex items-center justify-center w-12 h-12 sm:w-13 sm:h-13 rounded-full border-2 border-pink-400/90 shadow-[0_10px_28px_rgba(236,72,153,0.5),inset_0_2px_4px_rgba(255,255,255,0.6)] cursor-pointer hover:scale-108 active:scale-95 transition-all duration-200"
+            style={{
+              background: 'radial-gradient(circle at 35% 35%, #1e112a 0%, #090514 70%, #000000 100%)'
+            }}
+            title="Đĩa Nhạc Chill 3D (Bấm để mở bảng điều khiển bài hát)"
+            aria-label="Mở trình phát nhạc chill"
           >
-            <Music className={`h-3.5 w-3.5 text-pink-400 shrink-0 ${isPlaying ? 'animate-pulse' : ''}`} />
-            <span className="sm:hidden">Nhạc</span>
-            <span className="hidden sm:inline">🎵 Nhạc Nền</span>
+            {/* Spinning Vinyl Grooves Indicator */}
+            <div
+              className={`relative flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-tr from-pink-500 via-rose-500 to-amber-400 text-white shadow-inner border border-white/40 ${
+                isPlaying ? 'animate-spin-slow' : ''
+              }`}
+            >
+              <Music className="h-4 w-4 text-white drop-shadow" />
+            </div>
+
+            {/* Live Playing Beacon Pulsing Dot */}
+            {isPlaying && (
+              <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-gradient-to-r from-pink-500 to-rose-400 border border-white"></span>
+              </span>
+            )}
           </button>
         )}
       </div>

@@ -183,8 +183,26 @@ export default function GlobalAiCopilotDrawer({
   };
 
   const drawerUi = (
-    <div className="no-print fixed inset-0 sm:inset-auto sm:bottom-4 sm:right-4 z-[99995] w-full sm:w-[460px] md:w-[510px] h-[100dvh] sm:h-[640px] sm:max-h-[88dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] sm:pt-0 sm:pb-0 flex flex-col sm:rounded-3xl border border-fuchsia-400/40 bg-[#070b16]/98 backdrop-blur-xl shadow-[0_20px_70px_rgba(0,0,0,0.85)] overflow-hidden animate-fadeIn">
-      <div className="px-4 py-3 bg-gradient-to-r from-fuchsia-950/90 via-indigo-950/90 to-slate-900 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+    <>
+      {/* Mobile Dim Backdrop with fast close on tap outside */}
+      <div
+        className="no-print fixed inset-0 z-[99994] bg-slate-950/75 backdrop-blur-sm sm:hidden animate-fadeIn"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      <div className="no-print fixed inset-x-0 bottom-0 top-[env(safe-area-inset-top,0px)] sm:top-auto sm:inset-auto sm:bottom-6 sm:right-6 z-[99995] w-full sm:w-[480px] md:w-[510px] h-[calc(100dvh-env(safe-area-inset-top,0px))] sm:h-[660px] sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl border-t-2 sm:border-2 border-fuchsia-400/50 bg-[#070b16]/98 backdrop-blur-2xl shadow-[0_20px_80px_rgba(0,0,0,0.9)] overflow-hidden animate-fadeIn pb-[env(safe-area-inset-bottom,0px)] sm:pb-0">
+        
+        {/* Mobile Pull Handle Indicator */}
+        <div
+          className="w-full flex justify-center py-1 sm:hidden cursor-pointer bg-slate-950/60"
+          onClick={onClose}
+          title="Vuốt hoặc bấm để đóng"
+        >
+          <div className="w-12 h-1 rounded-full bg-white/30" />
+        </div>
+
+        <div className="px-4 py-3 bg-gradient-to-r from-fuchsia-950/90 via-indigo-950/90 to-slate-900 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-fuchsia-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shrink-0">
             <Bot className="w-5 h-5" />
@@ -389,7 +407,7 @@ export default function GlobalAiCopilotDrawer({
           e.preventDefault();
           handleSend();
         }}
-        className="p-3 bg-slate-950 border-t border-white/10 flex items-center gap-2 shrink-0"
+        className="p-3 bg-slate-950 border-t border-white/10 flex items-center gap-2 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
       >
         <input
           type="text"
@@ -407,6 +425,7 @@ export default function GlobalAiCopilotDrawer({
         </button>
       </form>
     </div>
+  </>
   );
 
   if (typeof document !== 'undefined' && document.body) {
