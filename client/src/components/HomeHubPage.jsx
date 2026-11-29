@@ -263,31 +263,30 @@ export default function HomeHubPage({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-center">
           {/* Welcome & Primary CTA */}
           <div className="lg:col-span-7 space-y-4 text-center lg:text-left">
-            <div className="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.12] text-xs font-bold text-slate-200 mx-auto lg:mx-0">
+            <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-pink-300/25 text-[11px] sm:text-xs font-bold text-slate-200 mx-auto lg:mx-0 whitespace-nowrap">
               <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-              <span>Học Viện Song Ngữ Anh – Trung V7.0 • 3D Studio</span>
+              <span>Học Viện Song Ngữ V8.0 • 3D Studio</span>
             </div>
 
-            <div className="space-y-2">
-              <h2 className="fluid-heading-1 font-black font-heading tracking-tight text-white leading-tight">
+            <div className="space-y-1.5">
+              <h2 className="text-xl sm:text-3xl font-black font-heading tracking-tight text-white leading-tight">
                 Xin chào, <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-200">{actorDisplayName}</span> 👋
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto lg:mx-0">
-                Chào mừng đến không gian học tập tích hợp <strong className="text-cyan-300">{totalEn.toLocaleString('en-US')} từ Tiếng Anh 3D</strong>,{' '}
+              <p className="text-[11px] sm:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto lg:mx-0">
+                Không gian học tập tích hợp <strong className="text-cyan-300">{totalEn.toLocaleString('en-US')} từ Tiếng Anh 3D</strong>,{' '}
                 <strong className="text-rose-300">{totalZh.toLocaleString('en-US')} từ Tiếng Trung HSK 1–6</strong>,{' '}
-                <strong className="text-amber-300">100 đề thi thử HSK 2–3</strong> và <strong className="text-emerald-300">SRS SuperMemo SM-2</strong>.
+                <strong className="text-amber-300">100 đề thi HSK</strong> và <strong className="text-emerald-300">SRS SM-2</strong>.
               </p>
             </div>
 
-            <div className={`grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 ${onOpenUserProfile ? 'xl:grid-cols-5' : 'xl:grid-cols-4'} gap-2.5 pt-1`}>
+            <div className={`grid grid-cols-2 lg:grid-cols-3 ${onOpenUserProfile ? 'xl:grid-cols-5' : 'xl:grid-cols-4'} gap-2 pt-1`}>
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
-                className="w-full px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 touch-anchor-btn"
+                className="w-full px-3 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 touch-anchor-btn"
               >
                 <BookOpen className="h-4 w-4 shrink-0" />
-                <span className="truncate">Học Tiếng Anh 3D</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Tiếng Anh 3D</span>
               </button>
 
               <button
@@ -324,7 +323,7 @@ export default function HomeHubPage({
                 <button
                   type="button"
                   onClick={onOpenUserProfile}
-                  className="w-full px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-200 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 cursor-pointer touch-anchor-btn"
+                  className="col-span-2 lg:col-span-1 w-full px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-pink-300/20 text-slate-200 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 cursor-pointer touch-anchor-btn"
                 >
                   <Award className="h-4 w-4 text-amber-300 shrink-0" />
                   <span className="truncate">Hồ Sơ Thành Tích</span>

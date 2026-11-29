@@ -26,7 +26,7 @@ export default function ChildLockFloatingBadge() {
   return (
     <aside 
       aria-label="Khóa Trẻ Em Đang Hoạt Động"
-      className="fixed top-2 left-1/2 -translate-x-1/2 z-[99999998] flex items-center justify-between gap-2 px-3 py-1.5 sm:py-2 rounded-2xl bg-slate-950/95 backdrop-blur-xl border-2 border-amber-400/85 text-white shadow-[0_6px_24px_rgba(245,158,11,0.45)] select-none animate-fadeIn w-[calc(100vw-16px)] sm:w-auto sm:min-w-[360px] max-w-xl touch-manipulation"
+      className="fixed top-[max(env(safe-area-inset-top,0px),8px)] left-1/2 -translate-x-1/2 z-[99999998] flex items-center justify-between gap-2 px-3 py-1.5 sm:py-2 rounded-2xl bg-slate-950/95 backdrop-blur-xl border-2 border-amber-400/85 text-white shadow-[0_6px_24px_rgba(245,158,11,0.45)] select-none animate-fadeIn w-[calc(100vw-16px)] sm:w-auto sm:min-w-[360px] max-w-xl touch-manipulation"
     >
       {/* Left: Blinking Status Light + Info Details */}
       <div className="flex items-center gap-2 min-w-0">

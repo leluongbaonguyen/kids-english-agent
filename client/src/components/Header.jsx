@@ -89,37 +89,38 @@ export function Header({
 
   return (
     <>
-      <header className="w-full max-w-7xl mx-auto rounded-3xl px-3 sm:px-4 py-2.5 border border-pink-300/25 bg-gradient-to-r from-[#16102b]/95 via-[#1a1335]/95 to-[#121836]/95 shadow-[0_10px_30px_rgba(236,72,153,0.18)] backdrop-blur-xl mb-2 select-none">
-        {/* Tier 1: Balanced Top Bar (Logo Left · Controls Right) */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <header className="w-full max-w-7xl mx-auto rounded-2xl sm:rounded-3xl px-2.5 sm:px-4 py-2 border border-pink-300/25 bg-gradient-to-r from-[#16102b]/95 via-[#1a1335]/95 to-[#121836]/95 shadow-[0_10px_30px_rgba(236,72,153,0.18)] backdrop-blur-xl mb-1.5 select-none">
+        {/* Tier 1: Balanced Single-Row Top Bar (Logo Left · Controls Right) */}
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 flex-nowrap">
           {/* Left: Clean Brand Emblem -> navigates to Learning Hub ('home') */}
           <button
             type="button"
             onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
-            className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group min-w-0 text-left shrink-0"
+            className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer group min-w-0 text-left shrink-0"
             title="Về Trung Tâm Học Tập V8.0"
           >
-            <div className="relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-400 via-purple-500 to-cyan-400 text-lg sm:text-xl border-2 border-pink-200/70 group-hover:scale-110 transition-transform shadow-[0_4px_16px_rgba(244,114,182,0.45)]">
+            <div className="relative flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-tr from-pink-400 via-purple-500 to-cyan-400 text-base sm:text-xl border-2 border-pink-200/70 group-hover:scale-105 transition-transform shadow-[0_4px_16px_rgba(244,114,182,0.45)]">
               <span className="vocab-emoji animate-wiggle">🦄</span>
             </div>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs sm:text-sm font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap">
-                  KIDS ACADEMY
+              <div className="flex items-center gap-1">
+                <span className="text-[11px] sm:text-sm font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap">
+                  <span className="sm:hidden">KIDS</span>
+                  <span className="hidden sm:inline">KIDS ACADEMY</span>
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-300/40 text-[9px] font-black uppercase">
+                <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-300/40 text-[9px] font-black uppercase">
                   ✨ V8.0
                 </span>
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold truncate max-w-[140px] sm:max-w-[220px] md:hidden">
+              <div className="hidden text-[10px] text-slate-400 font-semibold truncate">
                 {currentRoute.icon} {currentRoute.path}
               </div>
             </div>
           </button>
 
-          {/* Right: Clean Single-Row Utility Strip (Zero Clutter) */}
-          <div className="flex items-center justify-end gap-1.5 min-w-0">
+          {/* Right: Clean Single-Row Utility Strip (Zero Wrap, Zero Clutter) */}
+          <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0 shrink-0">
             {/* Quick Longman Lookup */}
             {onOpenLongman && (
               <button

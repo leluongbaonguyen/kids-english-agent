@@ -558,7 +558,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   return (
     <div
       className={`min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-hidden flex flex-col items-center justify-start ${
-        isChildLocked ? 'pt-14 sm:pt-12 pb-8' : 'pb-36 sm:pb-28 xl:pb-8'
+        isChildLocked
+          ? 'pt-[calc(env(safe-area-inset-top,0px)+64px)] sm:pt-16 pb-10'
+          : 'pb-32 sm:pb-28 md:pb-10'
       }`}
     >
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
@@ -603,7 +605,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 md:px-6 flex flex-col items-center">
         {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
         {!isChildLocked && (
-          <div className="sticky top-0 z-30 w-full pt-2 pb-1 bg-[#060913]/95 backdrop-blur-md border-b border-white/[0.06] shadow-md flex justify-center">
+          <div className="sticky top-0 z-30 w-full pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 bg-[#060913]/95 backdrop-blur-md border-b border-pink-300/15 shadow-md flex justify-center">
             <Header
               currentActor={currentActor}
               onSwitchActor={handleSafeSwitchActor}
