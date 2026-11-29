@@ -99,8 +99,8 @@ export function Header({
             className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer group min-w-0 text-left shrink-0"
             title="Về Trung Tâm Học Tập V8.0"
           >
-            <div className="relative flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-tr from-pink-400 via-purple-500 to-cyan-400 text-base sm:text-xl border-2 border-pink-200/70 group-hover:scale-105 transition-transform shadow-[0_4px_16px_rgba(244,114,182,0.45)]">
-              <span className="vocab-emoji animate-wiggle">🦄</span>
+            <div className="relative flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl overflow-hidden border-2 border-pink-200/75 group-hover:scale-105 transition-transform shadow-[0_4px_16px_rgba(244,114,182,0.45)]">
+              <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
             </div>
 
             <div className="min-w-0">
