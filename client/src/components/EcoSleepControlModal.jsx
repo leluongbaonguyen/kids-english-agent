@@ -40,30 +40,34 @@ export default function EcoSleepControlModal({ isOpen, onClose, addToast }) {
   };
 
   const modalBody = (
-    <div className="fixed inset-0 z-[100000] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-cyan-400/35 bg-gradient-to-br from-slate-900 via-slate-950 to-emerald-950/45 p-4 sm:p-6 shadow-2xl space-y-4">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/10">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black">
-              <Moon className="w-3.5 h-3.5" />
-              SMART HIBERNATE • ON-DEMAND MEMORY GOVERNANCE
+    <div className="fixed inset-0 z-[100000] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 animate-fadeIn" onClick={onClose}>
+      <div className="w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-3xl border border-cyan-400/35 bg-gradient-to-br from-slate-900 via-slate-950 to-emerald-950/45 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        {/* Pinned Header with Always-Visible Close Button */}
+        <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 bg-slate-950/75">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[10px] font-black">
+              <Moon className="w-3 h-3" />
+              SMART HIBERNATE • ECO RAM
             </div>
-            <h2 className="text-lg sm:text-xl font-black text-white">
-              🌿 Cơ Chế Ngủ Đông Tự Động &amp; Giải Phóng Bộ Nhớ
+            <h2 className="text-sm sm:text-lg font-black text-white truncate">
+              🌿 Cơ Chế Ngủ Đông &amp; Giải Phóng Bộ Nhớ
             </h2>
-            <p className="text-xs text-slate-300">
-              Hệ thống chỉ tải và đánh thức dữ liệu/đồ họa khi bạn thực sự bấm dùng. Khi rảnh hoặc chuyển tab khác, Canvas 3D, WebAudio, HanziWriter SVG và Cache AI tự động giải phóng về 0% CPU.
-            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl bg-slate-900 border border-white/10 text-slate-300 hover:text-white cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-slate-200 hover:bg-rose-600 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4" />
+            <span>Đóng</span>
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {/* Scrollable Inner Body */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4">
+          <p className="text-xs text-slate-300">
+            Hệ thống chỉ tải và đánh thức dữ liệu/đồ họa khi bạn thực sự bấm dùng. Khi rảnh hoặc chuyển tab khác, Canvas 3D, WebAudio, HanziWriter SVG và Cache AI tự động giải phóng về 0% CPU.
+          </p>
 
         {/* Performance / Eco Mode Picker */}
         <div className="space-y-2">
@@ -193,6 +197,7 @@ export default function EcoSleepControlModal({ isOpen, onClose, addToast }) {
               })
             )}
           </div>
+        </div>
         </div>
       </div>
     </div>

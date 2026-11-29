@@ -220,35 +220,39 @@ exit
     >
       <div
         key={shakeKey}
-        className={`relative w-full max-w-sm sm:max-w-md max-h-[92vh] max-h-[92dvh] overflow-y-auto rounded-3xl border-2 ${
+        className={`relative w-full max-w-sm sm:max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-3xl border-2 ${
           errorMessage || mathError || changePinError ? 'border-rose-500 shadow-[0_0_40px_rgba(244,63,94,0.6)] animate-shake' : 'border-amber-400/80 shadow-[0_0_50px_rgba(245,158,11,0.45)]'
-        } bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950 text-white p-4 sm:p-6 animate-scaleIn custom-scrollbar`}
+        } bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950 text-white animate-scaleIn`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Header Close */}
-        <button
-          onClick={closeUnlockModal}
-          className="absolute top-4 right-4 p-2 rounded-full bg-slate-800/80 hover:bg-rose-950 hover:text-rose-300 text-slate-400 transition cursor-pointer"
-          title="Đóng (Hủy)"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        {/* Modal Header */}
-        <div className="text-center space-y-1.5 pb-2">
-          <div className="inline-flex p-3 rounded-2xl bg-amber-500/20 border border-amber-400/50 text-amber-300 mb-1 shadow-inner">
-            <Lock className="h-7 w-7 text-amber-300 animate-pulse" />
+        {/* Pinned Top Header with Always-Visible Close Button */}
+        <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 border-b border-white/10 bg-slate-950/70">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="p-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 shrink-0">
+              <Lock className="h-4 w-4 text-amber-300" />
+            </span>
+            <h3 className="text-sm sm:text-base font-black font-heading tracking-tight text-white uppercase truncate">
+              Xác Thực Phụ Huynh
+            </h3>
           </div>
-          <h3 className="text-lg sm:text-xl font-black font-heading tracking-tight text-white uppercase">
-            Xác Thực Phụ Huynh
-          </h3>
-          <p className="text-xs text-slate-300 font-medium leading-relaxed px-4">
-            {unlockPromptReason || 'Nhập mã PIN 4 số của Ba/Mẹ để mở khóa hoặc điều hướng.'}
-          </p>
+          <button
+            onClick={closeUnlockModal}
+            className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0"
+            title="Đóng (Hủy)"
+          >
+            <span>Đóng</span>
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
 
+        {/* Compact Scroll-Safe Body (Fits Entirely on Screen Immediately) */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 space-y-2.5">
+          <p className="text-[11px] sm:text-xs text-slate-300 font-medium text-center leading-snug">
+            {unlockPromptReason || 'Nhập mã PIN 4 số của Ba/Mẹ để mở khóa hoặc điều hướng.'}
+          </p>
+
         {/* Navigation Tabs between PIN, Math, Change PIN & Kiosk Guide */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 pb-3">
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
           <button
             onClick={() => setActiveTab('pin')}
             className={`px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
@@ -296,22 +300,22 @@ exit
         {/* TAB 1: 4-DIGIT PIN ENTRY PAD                                              */}
         {/* ========================================================================= */}
         {activeTab === 'pin' && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {/* 4 Slots Indicator */}
-            <div className="flex items-center justify-center gap-3 py-2">
+            <div className="flex items-center justify-center gap-2.5 py-1">
               {[0, 1, 2, 3].map((slotIdx) => {
                 const isFilled = slotIdx < enteredDigits.length;
                 return (
                   <div
                     key={slotIdx}
-                    className={`h-11 w-11 rounded-2xl flex items-center justify-center transition-all duration-200 border-2 ${
+                    className={`h-9 w-9 sm:h-10 sm:w-10 rounded-xl flex items-center justify-center transition-all duration-200 border-2 ${
                       isFilled
                         ? 'border-amber-400 bg-amber-400 text-slate-950 scale-105 shadow-[0_0_15px_rgba(245,158,11,0.7)]'
                         : 'border-slate-700 bg-slate-900/80 text-transparent'
                     }`}
                   >
                     {isFilled ? (
-                      <span className="text-xl font-black font-mono">●</span>
+                      <span className="text-lg font-black font-mono">●</span>
                     ) : (
                       <span className="text-xs text-slate-600 font-mono">_</span>
                     )}
@@ -322,19 +326,19 @@ exit
 
             {/* Error Message */}
             {errorMessage && (
-              <div className="text-xs text-rose-300 font-bold text-center bg-rose-950/70 border border-rose-500/40 p-2 rounded-xl animate-fadeIn">
+              <div className="text-xs text-rose-300 font-bold text-center bg-rose-950/70 border border-rose-500/40 p-1.5 rounded-xl animate-fadeIn">
                 ⚠️ {errorMessage}
               </div>
             )}
 
-            {/* Touch Keypad */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-2.5 max-w-[280px] mx-auto pt-1">
+            {/* Compact Touch Keypad (Fits 100% on mobile screen without scrolling) */}
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 max-w-[260px] mx-auto">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((num) => (
                 <button
                   key={num}
                   type="button"
                   onClick={() => handlePressDigit(num)}
-                  className="h-12 sm:h-13 rounded-2xl bg-slate-800/90 hover:bg-amber-500 hover:text-slate-950 text-white font-mono text-xl sm:text-2xl font-black border border-slate-700 hover:border-amber-400 transition-all active:scale-95 shadow-md flex items-center justify-center cursor-pointer"
+                  className="h-10 sm:h-11 rounded-xl bg-slate-800/90 hover:bg-amber-500 hover:text-slate-950 text-white font-mono text-lg sm:text-xl font-black border border-slate-700 hover:border-amber-400 transition-all active:scale-95 shadow flex items-center justify-center cursor-pointer"
                 >
                   {num}
                 </button>
@@ -344,17 +348,17 @@ exit
               <button
                 type="button"
                 onClick={handleClear}
-                className="h-12 sm:h-13 rounded-2xl bg-slate-900/90 hover:bg-rose-900 text-slate-300 hover:text-rose-200 font-bold text-xs uppercase tracking-wider border border-slate-700 transition-all active:scale-95 flex items-center justify-center cursor-pointer"
+                className="h-10 sm:h-11 rounded-xl bg-slate-900/90 hover:bg-rose-900 text-slate-300 hover:text-rose-200 font-bold text-[11px] uppercase tracking-wider border border-slate-700 transition-all active:scale-95 flex items-center justify-center cursor-pointer"
                 title="Xóa toàn bộ"
               >
-                Xóa Hết
+                Xóa
               </button>
 
               {/* 0 */}
               <button
                 type="button"
                 onClick={() => handlePressDigit('0')}
-                className="h-12 sm:h-13 rounded-2xl bg-slate-800/90 hover:bg-amber-500 hover:text-slate-950 text-white font-mono text-xl sm:text-2xl font-black border border-slate-700 hover:border-amber-400 transition-all active:scale-95 shadow-md flex items-center justify-center cursor-pointer"
+                className="h-10 sm:h-11 rounded-xl bg-slate-800/90 hover:bg-amber-500 hover:text-slate-950 text-white font-mono text-lg sm:text-xl font-black border border-slate-700 hover:border-amber-400 transition-all active:scale-95 shadow flex items-center justify-center cursor-pointer"
               >
                 0
               </button>
@@ -363,17 +367,17 @@ exit
               <button
                 type="button"
                 onClick={handleBackspace}
-                className="h-12 sm:h-13 rounded-2xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-amber-300 font-bold border border-slate-700 transition-all active:scale-95 flex items-center justify-center cursor-pointer"
+                className="h-10 sm:h-11 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-amber-300 font-bold border border-slate-700 transition-all active:scale-95 flex items-center justify-center cursor-pointer"
                 title="Xóa số trước"
               >
-                <Delete className="h-5 w-5" />
+                <Delete className="h-4 w-4" />
               </button>
             </div>
 
             {/* Default PIN Hint */}
-            <div className="text-center pt-2">
+            <div className="text-center pt-1">
               <span className="text-[11px] text-slate-400">
-                💡 Mã PIN mặc định ban đầu là: <span className="text-amber-300 font-mono font-bold bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-500/30">8888</span>
+                💡 PIN mặc định: <span className="text-amber-300 font-mono font-bold bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-500/30">8888</span>
               </span>
             </div>
           </div>
@@ -593,6 +597,7 @@ exit
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>,
     document.body

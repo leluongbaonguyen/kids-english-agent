@@ -75,48 +75,48 @@ export function AppLauncherDrawer({
 
   const content = (
     <div
-      className="fixed inset-0 z-[99990] flex items-end sm:items-center justify-center bg-slate-950/80 backdrop-blur-md p-0 sm:p-4 animate-fadeIn font-sans"
+      className="fixed inset-0 z-[99990] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-2 sm:p-4 animate-fadeIn font-sans"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-3xl max-h-[88dvh] overflow-y-auto custom-scrollbar rounded-t-3xl sm:rounded-3xl border-2 border-pink-300/35 bg-gradient-to-br from-[#17102c] via-[#121633] to-[#0f1328] p-4 sm:p-6 shadow-[0_20px_60px_rgba(236,72,153,0.35)] space-y-5"
+        className="w-full sm:max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden rounded-3xl border-2 border-pink-300/35 bg-gradient-to-br from-[#17102c] via-[#121633] to-[#0f1328] shadow-[0_20px_60px_rgba(236,72,153,0.35)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Drawer Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-pink-300/15 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-400 via-purple-500 to-cyan-400 text-xl shadow-lg border border-white/30">
+        {/* Pinned Top Header — Always visible without scrolling */}
+        <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-pink-300/15 bg-slate-950/75">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-pink-400 via-purple-500 to-cyan-400 text-base shadow border border-white/30 shrink-0">
               🦄
             </span>
-            <div>
-              <h2 className="text-sm sm:text-base font-black text-white flex items-center gap-1.5">
-                Tất Cả Chức Năng Kids Academy
-                <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-300/40 text-[10px]">
+            <div className="min-w-0">
+              <h2 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5 truncate">
+                <span>Menu Chức Năng</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-300/40 text-[9px]">
                   V8.0
                 </span>
               </h2>
-              <p className="text-[11px] text-pink-200/75">
-                Chọn nhanh phân hệ học tập, video bài giảng, trò chơi &amp; tiện ích hệ thống
-              </p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-2xl bg-slate-900/90 border border-pink-300/20 text-slate-300 hover:text-white cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-pink-300/30 text-slate-200 hover:bg-rose-600 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
             title="Đóng menu"
           >
-            <X className="h-4 w-4" />
+            <span>Đóng</span>
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
+        {/* Compact Fit-Screen Body */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 space-y-2.5">
         {/* Categorized Learning Modules */}
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           {FEATURE_GROUPS.map((group) => (
-            <div key={group.id} className={`rounded-2xl border p-3.5 space-y-2.5 ${group.accent}`}>
-              <h3 className="text-xs font-black text-white tracking-wide">{group.title}</h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div key={group.id} className={`rounded-2xl border p-2.5 space-y-1.5 ${group.accent}`}>
+              <h3 className="text-[11px] font-black text-white tracking-wide px-0.5">{group.title}</h3>
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                 {group.items.map((item) => {
                   const isActive = activeTab === item.id;
                   return (
@@ -127,24 +127,21 @@ export function AppLauncherDrawer({
                         onSelectTab(item.id, `Bé muốn mở ${item.label}`);
                         onClose();
                       }}
-                      className={`text-left p-2.5 rounded-2xl border transition flex items-start gap-2.5 cursor-pointer ${
+                      className={`text-center p-2 rounded-xl border transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
                         isActive
-                          ? 'bg-gradient-to-r from-pink-500/30 to-cyan-500/25 border-pink-300/70 text-white shadow-md'
+                          ? 'bg-gradient-to-r from-pink-500/35 to-cyan-500/30 border-pink-300/80 text-white shadow-md'
                           : 'bg-slate-950/65 border-white/10 text-slate-200 hover:border-pink-300/45 hover:bg-slate-900/90'
                       }`}
                     >
-                      <span className="text-lg shrink-0 leading-none mt-0.5">{item.icon}</span>
-                      <div className="min-w-0">
-                        <div className="text-xs font-black truncate flex items-center gap-1">
-                          <span>{item.label}</span>
-                          {item.id === 'co_study' && isCoStudyConnected && (
-                            <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/25 text-emerald-300 text-[9px]">
-                              {coStudyRoomCode}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10px] text-slate-400 truncate">{item.desc}</div>
+                      <span className="text-lg leading-none">{item.icon}</span>
+                      <div className="text-[10px] sm:text-[11px] font-black leading-tight line-clamp-2">
+                        {item.label}
                       </div>
+                      {item.id === 'co_study' && isCoStudyConnected && (
+                        <span className="px-1 rounded-full bg-emerald-500/25 text-emerald-300 text-[8px]">
+                          {coStudyRoomCode}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -154,11 +151,11 @@ export function AppLauncherDrawer({
         </div>
 
         {/* System Controls & Utilities */}
-        <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-3.5 space-y-2.5">
-          <h3 className="text-xs font-black text-purple-200 tracking-wide">
+        <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-2.5 space-y-1.5">
+          <h3 className="text-[11px] font-black text-purple-200 tracking-wide px-0.5">
             ⚙️ Tiện Ích &amp; Cài Đặt Hệ Thống
           </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {onOpenLongman && (
               <button
                 type="button"
@@ -166,10 +163,10 @@ export function AppLauncherDrawer({
                   onClose();
                   onOpenLongman();
                 }}
-                className="p-2.5 rounded-xl bg-slate-900 border border-cyan-400/30 text-cyan-200 hover:text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                className="p-2 rounded-xl bg-slate-900 border border-cyan-400/30 text-cyan-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Search className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Tra Từ Longman</span>
+                <span className="truncate">Tra Từ Anh</span>
               </button>
             )}
 
@@ -179,14 +176,14 @@ export function AppLauncherDrawer({
                 onClose();
                 onToggleChildLock?.();
               }}
-              className={`p-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 cursor-pointer ${
+              className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                 isChildLocked
                   ? 'bg-amber-400 text-slate-950 border-amber-200'
                   : 'bg-slate-900 border-amber-400/30 text-amber-200 hover:text-white'
               }`}
             >
               <Lock className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{isChildLocked ? 'Mở Khóa Bé' : 'Bật Khóa Bé'}</span>
+              <span className="truncate">{isChildLocked ? 'Mở Khóa Bé' : 'Khóa Trẻ Em'}</span>
             </button>
 
             {onOpenEcoSleep && (
@@ -196,12 +193,10 @@ export function AppLauncherDrawer({
                   onClose();
                   onOpenEcoSleep();
                 }}
-                className="p-2.5 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-200 hover:text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Moon className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">
-                  Eco ({ecoSnap?.sleepingCount || 0}💤)
-                </span>
+                <span className="truncate">Eco ({ecoSnap?.sleepingCount || 0}💤)</span>
               </button>
             )}
 
@@ -212,10 +207,10 @@ export function AppLauncherDrawer({
                   onClose();
                   onOpenVault();
                 }}
-                className="p-2.5 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-300 hover:text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-300 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Database className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Kho Lưu Vault</span>
+                <span className="truncate">Kho Vault</span>
               </button>
             )}
 
@@ -226,10 +221,10 @@ export function AppLauncherDrawer({
                   onClose();
                   onOpenSessionGuard();
                 }}
-                className="p-2.5 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-200 hover:text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{sessionLockEnabled ? 'Đang Giữ Phiên' : 'Mở Giữ Phiên'}</span>
+                <span className="truncate">{sessionLockEnabled ? 'Giữ Phiên' : 'Mở Phiên'}</span>
               </button>
             )}
 
@@ -239,10 +234,10 @@ export function AppLauncherDrawer({
                 onClose();
                 onSelectTab('intro', 'Bé muốn xem trang Giới Thiệu');
               }}
-              className="p-2.5 rounded-xl bg-slate-900 border border-pink-400/30 text-pink-200 hover:text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+              className="p-2 rounded-xl bg-slate-900 border border-pink-400/30 text-pink-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Trang Giới Thiệu</span>
+              <span className="truncate">Giới Thiệu</span>
             </button>
 
             {!isMinhAnh && (
@@ -252,10 +247,10 @@ export function AppLauncherDrawer({
                   onClose();
                   onSwitchActor?.('minh_anh');
                 }}
-                className="p-2.5 rounded-xl bg-slate-900 border border-purple-400/30 text-purple-200 hover:text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                className="p-2 rounded-xl bg-slate-900 border border-purple-400/30 text-purple-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <UserCheck className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Chế độ Học Sinh</span>
+                <span className="truncate">Học Sinh</span>
               </button>
             )}
 
@@ -265,12 +260,13 @@ export function AppLauncherDrawer({
                 onClose();
                 onLogout?.();
               }}
-              className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-400/30 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+              className="p-2 rounded-xl bg-rose-950/60 border border-rose-400/30 text-rose-200 hover:bg-rose-600 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">Đăng Xuất</span>
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>
