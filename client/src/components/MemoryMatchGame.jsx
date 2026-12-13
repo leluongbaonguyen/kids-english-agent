@@ -61,6 +61,7 @@ import MemoryPvpArenaBar from './MemoryPvpArenaBar.jsx';
 import MemoryOnlineLobbyModal from './MemoryOnlineLobbyModal.jsx';
 import MemoryLiveEmotesOverlay from './MemoryLiveEmotesOverlay.jsx';
 import MemoryPvpPodiumModal from './MemoryPvpPodiumModal.jsx';
+import OnlineSettingsConsentModal from './OnlineSettingsConsentModal.jsx';
 
 // 4-Tier Match Modes for Kids
 const PVP_MODES = [
@@ -357,10 +358,31 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   const aiMemory = useRef(new Map()); // cardIndex -> pairId
   const turnTimerIntervalRef = useRef(null);
 
-  // 4. Online Real-time State (PeerJS WebRTC + BroadcastChannel)
+  // 4. Online Real-time State (PeerJS WebRTC + Cloudflare Edge WS + BroadcastChannel)
   const [showOnlineLobby, setShowOnlineLobby] = useState(false);
   const [onlineRoomCode, setOnlineRoomCode] = useState(() => realtimeGameService.getState().roomCode);
   const [connectionState, setConnectionState] = useState(() => realtimeGameService.getState());
+
+  // 4.5. V15.0 Bidirectional Online Settings Change Consensus State (Host <-> Guest)
+  const [incomingProposal, setIncomingProposal] = useState(null);
+  const [outgoingProposal, setOutgoingProposal] = useState(null);
+  const [decisionBanner, setDecisionBanner] = useState(null);
+  const decisionBannerTimerRef = useRef(null);
+  const outgoingProposalRef = useRef(null);
+  useEffect(() => {
+    outgoingProposalRef.current = outgoingProposal;
+  }, [outgoingProposal]);
+
+  const showInstantDecisionBanner = useCallback((bannerObj) => {
+    if (decisionBannerTimerRef.current) clearTimeout(decisionBannerTimerRef.current);
+    setDecisionBanner({
+      id: `dec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ...bannerObj
+    });
+    decisionBannerTimerRef.current = setTimeout(() => {
+      setDecisionBanner(null);
+    }, 7000);
+  }, []);
 
   // 5. Live Emotes & Quick Chat Reactions
   const [activeFloatingItems, setActiveFloatingItems] = useState([]);
@@ -574,7 +596,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     setTimerSeconds(targetTimerMode === 'countdown' ? diffConfig.timeLimit : 0);
     setIsGameActive(true);
 
-    // State synchronization
+    // State synchronization (supports atomic multi-field config updates)
     if (stage) {
       updateCampaignState(prev => ({
         ...prev,
@@ -585,11 +607,15 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       setSelectedCategory('all');
       setSearchQuery('');
       setDifficultyKey(stage.defaultDifficulty);
-    } else if (options.difficulty) {
-      setDifficultyKey(options.difficulty);
-    } else if (options.level !== undefined) {
-      setSelectedLevel(options.level);
+    } else {
+      if (options.playStyle) {
+        updateCampaignState(prev => ({ ...prev, playStyle: options.playStyle }));
+      }
+      if (options.difficulty) setDifficultyKey(options.difficulty);
+      if (options.level !== undefined) setSelectedLevel(options.level);
       if (options.category !== undefined) setSelectedCategory(options.category);
+      if (options.gameMode) setGameMode(options.gameMode);
+      if (options.timerMode) setTimerMode(options.timerMode);
     }
 
     // Reset PvP states
@@ -611,7 +637,15 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
     if (pvpMode === 'online_pvp' && connectionState.role === 'host') {
       initialDeckSyncedRef.current = true;
-      realtimeGameService.sendGameDeck(finalDeck, { difficultyKey: targetDiffKey, gameMode: targetGameMode });
+      realtimeGameService.sendGameDeck(finalDeck, {
+        difficultyKey: targetDiffKey,
+        gameMode: targetGameMode,
+        level: targetLevel,
+        category: cat,
+        timerMode: targetTimerMode,
+        playStyle: targetPlayStyle,
+        stageNumber: targetStageNumber
+      });
     }
 
     const stageNote = targetPlayStyle === 'campaign' && stageObj
@@ -634,7 +668,140 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     addToast
   ]);
 
-  // Handle stage selection directly with atomic board generation
+  // V15.0 Helper: Format human-readable labels for English Memory settings
+  const getCategoryDisplayName = useCallback((catId) => {
+    if (!catId || catId === 'all') return '🌈 Tất cả chủ đề';
+    const found = VOCAB_CATEGORIES.find((c) => c.id === catId);
+    return found ? `${found.icon || '📚'} ${found.name}` : catId;
+  }, []);
+
+  const getLevelDisplayName = useCallback((lvlId) => {
+    if (!lvlId || lvlId === 'all') return '🌈 Toàn Bộ 1,500 Từ';
+    const found = COURSE_LEVELS.find((l) => l.id === lvlId);
+    return found ? `${found.icon || '📘'} ${found.id}` : lvlId;
+  }, []);
+
+  const getGameModeDisplayName = useCallback((mId) => {
+    const found = GAME_MODES.find((m) => m.id === mId);
+    return found ? found.name : mId;
+  }, []);
+
+  const applyApprovedEnConfig = useCallback((cfg = {}) => {
+    if (!cfg || typeof cfg !== 'object') return;
+    if (cfg.stageNumber && cfg.playStyle === 'campaign') {
+      const stageObj = getCampaignStageByNumber(cfg.stageNumber);
+      startNewGame({ stage: stageObj, playStyle: 'campaign' });
+      return;
+    }
+    startNewGame(cfg);
+  }, [startNewGame]);
+
+  // V15.0 Bidirectional Consensus Interceptor for ALL Difficulty / Topic / Level / Mode Changes
+  const requestOnlineSettingChange = useCallback((nextConfig, summaryLabel, detailRows = []) => {
+    const isOnlineLive = pvpMode === 'online_pvp' && connectionState.status === 'connected';
+    if (!isOnlineLive) {
+      applyApprovedEnConfig(nextConfig);
+      return;
+    }
+
+    if (outgoingProposalRef.current) {
+      realtimeGameService.sendSettingsChangeCancel({
+        proposalId: outgoingProposalRef.current.id,
+        gameType: 'en_memory',
+        reason: 'replaced'
+      });
+    }
+
+    const sent = realtimeGameService.sendSettingsChangeProposal({
+      gameType: 'en_memory',
+      summaryLabel,
+      detailRows,
+      nextConfig,
+      proposerName: connectionState.myInfo?.name || player1.name,
+      proposerAvatar: connectionState.myInfo?.avatar || player1.avatar,
+      proposerRole: connectionState.role || 'guest',
+      expiresInSec: 20
+    });
+    setOutgoingProposal(sent);
+    setDecisionBanner(null);
+    addToast?.(
+      `📨 Đã gửi yêu cầu đổi "${summaryLabel}" tới ${connectionState.opponentInfo?.name || 'Đối thủ'} — đang chờ đồng ý!`,
+      'info'
+    );
+  }, [pvpMode, connectionState, player1.name, player1.avatar, applyApprovedEnConfig, addToast]);
+
+  const handleAcceptIncomingProposal = useCallback((proposal) => {
+    if (!proposal) return;
+    setIncomingProposal(null);
+    const resp = realtimeGameService.sendSettingsChangeResponse({
+      proposalId: proposal.id,
+      gameType: 'en_memory',
+      accepted: true,
+      nextConfig: proposal.nextConfig,
+      detailRows: proposal.detailRows,
+      summaryLabel: proposal.summaryLabel,
+      proposedAt: proposal.proposedAt
+    });
+
+    showInstantDecisionBanner({
+      status: 'accepted',
+      elapsedMs: resp.elapsedMs,
+      title: `✅ Bạn ĐÃ ĐỒNG Ý đổi ${proposal.summaryLabel} cùng ${proposal.proposerName}!`,
+      subtitle: connectionState.role === 'host'
+        ? 'Bạn là Chủ phòng — đang tạo và đồng bộ ngay bàn mới cho cả 2 máy!'
+        : 'Đang nhận bộ thẻ mới đồng bộ ngay lập tức từ Chủ phòng...',
+      detailRows: proposal.detailRows
+    });
+
+    if (connectionState.role === 'host') {
+      applyApprovedEnConfig(proposal.nextConfig);
+    }
+  }, [connectionState.role, applyApprovedEnConfig, showInstantDecisionBanner]);
+
+  const handleDeclineIncomingProposal = useCallback((proposal, reason = 'Giữ nguyên cài đặt hiện tại') => {
+    if (!proposal) return;
+    setIncomingProposal(null);
+    const resp = realtimeGameService.sendSettingsChangeResponse({
+      proposalId: proposal.id,
+      gameType: 'en_memory',
+      accepted: false,
+      reason,
+      nextConfig: proposal.nextConfig,
+      detailRows: proposal.detailRows,
+      summaryLabel: proposal.summaryLabel,
+      proposedAt: proposal.proposedAt
+    });
+
+    showInstantDecisionBanner({
+      status: 'declined',
+      elapsedMs: resp.elapsedMs,
+      title: `❌ Bạn đã KHÔNG ĐỒNG Ý đề xuất của ${proposal.proposerName}`,
+      subtitle: `Lý do gửi ngay tới đối thủ: "${reason}" • Ván đấu hiện tại tiếp tục bình thường.`,
+      detailRows: proposal.detailRows
+    });
+  }, [showInstantDecisionBanner]);
+
+  const handleCancelOutgoingProposal = useCallback((reason = 'cancelled') => {
+    const active = outgoingProposalRef.current;
+    if (!active) return;
+    setOutgoingProposal(null);
+    realtimeGameService.sendSettingsChangeCancel({
+      proposalId: active.id,
+      gameType: 'en_memory',
+      reason
+    });
+    showInstantDecisionBanner({
+      status: 'cancelled',
+      elapsedMs: Date.now() - (active.proposedAt || Date.now()),
+      title: reason === 'timeout'
+        ? `⏰ Hết 20 giây chờ ${connectionState.opponentInfo?.name || 'Đối thủ'} phản hồi`
+        : '🚫 Đã hủy đề xuất thay đổi cài đặt',
+      subtitle: 'Cài đặt ván đấu hiện tại vẫn được giữ nguyên.',
+      detailRows: active.detailRows
+    });
+  }, [connectionState.opponentInfo?.name, showInstantDecisionBanner]);
+
+  // Handle stage selection directly with atomic board generation (or Online Consensus Proposal)
   const handleSelectCampaignStage = useCallback((stage) => {
     const canPlay =
       stage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll;
@@ -649,8 +816,34 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     setJustUnlockedStage(null);
     setIsGameWon(false);
     setIsTimeUp(false);
-    startNewGame({ stage });
-  }, [campaignState.unlockedStage, campaignState.unlockAll, startNewGame, addToast]);
+
+    const nextDiffMeta = DIFFICULTY_CONFIG[stage.defaultDifficulty] || DIFFICULTY_CONFIG.medium;
+    const prevStage = getCampaignStageByNumber(campaignState.currentStage);
+    requestOnlineSettingChange(
+      {
+        playStyle: 'campaign',
+        stageNumber: stage.stageNumber,
+        level: stage.levelId,
+        category: 'all',
+        difficulty: stage.defaultDifficulty
+      },
+      `Cấp ${stage.stageNumber}: ${stage.title}`,
+      [
+        {
+          icon: '🏆',
+          fieldLabel: 'Cấp Vượt Cấp',
+          fromValue: prevStage ? `Cấp ${prevStage.stageNumber}: ${prevStage.title}` : 'Tự do',
+          toValue: `Cấp ${stage.stageNumber}: ${stage.title}`
+        },
+        {
+          icon: '🎯',
+          fieldLabel: 'Độ khó mặc định',
+          fromValue: `${currentDiff.name} (${currentDiff.cardsCount} thẻ)`,
+          toValue: `${nextDiffMeta.name} (${nextDiffMeta.cardsCount} thẻ)`
+        }
+      ]
+    );
+  }, [campaignState.unlockedStage, campaignState.unlockAll, campaignState.currentStage, currentDiff, requestOnlineSettingChange, addToast]);
 
   const handleSwitchPlayStyle = useCallback((nextStyle) => {
     playClickSound();
@@ -659,12 +852,20 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     setIsTimeUp(false);
     if (nextStyle === 'campaign') {
       const stage = getCampaignStageByNumber(campaignState.currentStage);
-      startNewGame({ stage, playStyle: 'campaign' });
+      requestOnlineSettingChange(
+        { playStyle: 'campaign', stageNumber: stage.stageNumber, level: stage.levelId, category: 'all', difficulty: stage.defaultDifficulty },
+        'Chế độ Vượt Cấp',
+        [{ icon: '🏆', fieldLabel: 'Kiểu chơi', fromValue: '🎲 Tự Do', toValue: `🏆 Vượt Cấp (Cấp ${stage.stageNumber})` }]
+      );
     } else {
       setShowFilters(true);
-      startNewGame({ playStyle: 'free' });
+      requestOnlineSettingChange(
+        { playStyle: 'free' },
+        'Chế độ Tự Do',
+        [{ icon: '🎲', fieldLabel: 'Kiểu chơi', fromValue: '🏆 Vượt Cấp', toValue: '🎲 Tự Do Chọn Chủ Đề' }]
+      );
     }
-  }, [campaignState.currentStage, startNewGame]);
+  }, [campaignState.currentStage, requestOnlineSettingChange]);
 
   // Initial Game Mount
   useEffect(() => {
@@ -788,6 +989,20 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       case 'SYNC_GAME_DECK':
         if (msg.cards && msg.cards.length > 0) {
           setPvpMode('online_pvp');
+          if (msg.config && typeof msg.config === 'object') {
+            if (msg.config.difficultyKey) setDifficultyKey(msg.config.difficultyKey);
+            if (msg.config.gameMode) setGameMode(msg.config.gameMode);
+            if (msg.config.level !== undefined) setSelectedLevel(msg.config.level);
+            if (msg.config.category !== undefined) setSelectedCategory(msg.config.category);
+            if (msg.config.timerMode) setTimerMode(msg.config.timerMode);
+            if (msg.config.playStyle) {
+              updateCampaignState(prev => ({
+                ...prev,
+                playStyle: msg.config.playStyle,
+                currentStage: msg.config.stageNumber || prev.currentStage
+              }));
+            }
+          }
           setCards(msg.cards);
           setFlippedIndices([]);
           setMatchedPairIds(new Set());
@@ -803,6 +1018,68 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
           setIsGameActive(true);
           setShowOnlineLobby(false);
           addToast?.('🎮 Bàn thi đấu Online đã đồng bộ từ Chủ Phòng!', 'success');
+        }
+        break;
+
+      case 'SETTINGS_CHANGE_PROPOSAL':
+        if (msg.proposal && msg.proposal.gameType === 'en_memory') {
+          setIncomingProposal({ ...msg.proposal, receivedAt: Date.now() });
+          addToast?.(
+            `🔔 ${msg.proposal.proposerName || 'Đối thủ'} đề xuất đổi ${msg.proposal.summaryLabel || 'cài đặt'}! Chọn Đồng Ý hoặc Không Đồng Ý ngay.`,
+            'info'
+          );
+        }
+        break;
+
+      case 'SETTINGS_CHANGE_RESPONSE':
+        if (msg.response && msg.response.gameType === 'en_memory') {
+          const resp = msg.response;
+          if (!outgoingProposalRef.current || outgoingProposalRef.current.id === resp.proposalId) {
+            setOutgoingProposal(null);
+          }
+          if (resp.accepted) {
+            showInstantDecisionBanner({
+              status: 'accepted',
+              elapsedMs: resp.elapsedMs,
+              title: `✅ ${resp.responderName || 'Đối thủ'} ĐÃ ĐỒNG Ý đổi ${resp.summaryLabel || 'cài đặt'}!`,
+              subtitle: connectionState.role === 'host'
+                ? 'Đang tạo và đồng bộ ngay bàn thẻ mới giống hệt nhau cho cả 2 máy!'
+                : 'Chủ phòng đã đồng ý — bàn thẻ mới đang được đồng bộ ngay lập tức!',
+              detailRows: resp.detailRows || []
+            });
+            addToast?.(`✅ ${resp.responderName || 'Đối thủ'} ĐÃ ĐỒNG Ý! Đang mở bàn mới...`, 'success');
+            if (connectionState.role === 'host' && resp.nextConfig) {
+              applyApprovedEnConfig(resp.nextConfig);
+            }
+          } else {
+            showInstantDecisionBanner({
+              status: 'declined',
+              elapsedMs: resp.elapsedMs,
+              title: `❌ ${resp.responderName || 'Đối thủ'} KHÔNG ĐỒNG Ý đổi ${resp.summaryLabel || 'cài đặt'}!`,
+              subtitle: `Lý do: "${resp.reason || 'Giữ nguyên cài đặt hiện tại'}" • Ván đấu hiện tại vẫn tiếp tục.`,
+              detailRows: resp.detailRows || []
+            });
+            addToast?.(
+              `❌ ${resp.responderName || 'Đối thủ'} không đồng ý: "${resp.reason || 'Giữ nguyên cài đặt hiện tại'}"`,
+              'warning'
+            );
+          }
+        }
+        break;
+
+      case 'SETTINGS_CHANGE_CANCEL':
+        if (msg.gameType === 'en_memory') {
+          setIncomingProposal((prev) => (prev && prev.id === msg.proposalId ? null : prev));
+          if (msg.reason !== 'replaced') {
+            showInstantDecisionBanner({
+              status: 'cancelled',
+              elapsedMs: 0,
+              title: msg.reason === 'timeout'
+                ? `⏰ Đề xuất của ${msg.senderName || 'Đối thủ'} đã hết hạn`
+                : `🚫 ${msg.senderName || 'Đối thủ'} đã hủy đề xuất thay đổi`,
+              subtitle: 'Cài đặt ván đấu hiện tại vẫn được giữ nguyên.'
+            });
+          }
         }
         break;
 
@@ -890,7 +1167,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       default:
         break;
     }
-  }, [cards, connectionState.role, startNewGame, addToast]);
+  }, [cards, connectionState.role, startNewGame, updateCampaignState, applyApprovedEnConfig, showInstantDecisionBanner, addToast]);
 
   useEffect(() => {
     networkMsgHandlerRef.current = handleIncomingNetworkMessage;
@@ -1897,6 +2174,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   Phòng: {onlineRoomCode}
                 </span>
               )}
+              {connectionState.status === 'connected' && (
+                <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 text-[10px] font-bold">
+                  🤝 Đổi độ khó / chủ đề cần cả 2 đồng ý
+                </span>
+              )}
             </div>
 
             <button
@@ -1921,8 +2203,19 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 <button
                   key={diff.id}
                   onClick={() => {
-                    setDifficultyKey(diff.id);
-                    startNewGame({ difficulty: diff.id });
+                    if (diff.id === difficultyKey) return;
+                    requestOnlineSettingChange(
+                      { difficulty: diff.id },
+                      `Độ khó: ${diff.name}`,
+                      [
+                        {
+                          icon: '🎯',
+                          fieldLabel: 'Độ khó bàn thẻ',
+                          fromValue: `${currentDiff.name} (${currentDiff.cardsCount} thẻ)`,
+                          toValue: `${diff.name} (${diff.cardsCount} thẻ)`
+                        }
+                      ]
+                    );
                   }}
                   className={`px-2 sm:px-3 py-1.5 rounded-xl text-[10.5px] sm:text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 border touch-anchor-btn ${
                     isActive
@@ -1984,9 +2277,19 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 w-full">
                 <button
                   onClick={() => {
-                    setSelectedLevel('all');
-                    setSelectedCategory('all');
-                    startNewGame({ level: 'all', category: 'all' });
+                    if (selectedLevel === 'all' && selectedCategory === 'all') return;
+                    requestOnlineSettingChange(
+                      { level: 'all', category: 'all' },
+                      'Cấp độ: Toàn Bộ 1,500 Từ',
+                      [
+                        {
+                          icon: '📚',
+                          fieldLabel: 'Cấp độ từ vựng',
+                          fromValue: getLevelDisplayName(selectedLevel),
+                          toValue: '🌈 Toàn Bộ 1,500 Từ'
+                        }
+                      ]
+                    );
                   }}
                   className={`col-span-2 w-full px-2.5 py-1.5 rounded-xl text-xs font-black transition cursor-pointer text-center touch-anchor-btn ${
                     selectedLevel === 'all'
@@ -2001,9 +2304,19 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   <button
                     key={lvl.id}
                     onClick={() => {
-                      setSelectedLevel(lvl.id);
-                      setSelectedCategory('all');
-                      startNewGame({ level: lvl.id, category: 'all' });
+                      if (selectedLevel === lvl.id && selectedCategory === 'all') return;
+                      requestOnlineSettingChange(
+                        { level: lvl.id, category: 'all' },
+                        `Cấp độ: ${lvl.icon} ${lvl.id}`,
+                        [
+                          {
+                            icon: '📚',
+                            fieldLabel: 'Cấp độ từ vựng',
+                            fromValue: getLevelDisplayName(selectedLevel),
+                            toValue: `${lvl.icon} ${lvl.id}`
+                          }
+                        ]
+                      );
                     }}
                     className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 touch-anchor-btn ${
                       selectedLevel === lvl.id
@@ -2029,8 +2342,19 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   value={selectedCategory}
                   onChange={(e) => {
                     const cat = e.target.value;
-                    setSelectedCategory(cat);
-                    startNewGame({ category: cat });
+                    if (cat === selectedCategory) return;
+                    requestOnlineSettingChange(
+                      { category: cat },
+                      `Chủ đề: ${getCategoryDisplayName(cat)}`,
+                      [
+                        {
+                          icon: '🗂️',
+                          fieldLabel: 'Chủ đề từ vựng',
+                          fromValue: getCategoryDisplayName(selectedCategory),
+                          toValue: getCategoryDisplayName(cat)
+                        }
+                      ]
+                    );
                   }}
                   className="w-full rounded-xl bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-pink-500 font-medium"
                 >
@@ -2077,8 +2401,19 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   value={gameMode}
                   onChange={(e) => {
                     const m = e.target.value;
-                    setGameMode(m);
-                    startNewGame({ gameMode: m });
+                    if (m === gameMode) return;
+                    requestOnlineSettingChange(
+                      { gameMode: m },
+                      `Chế độ ghép: ${getGameModeDisplayName(m)}`,
+                      [
+                        {
+                          icon: '🃏',
+                          fieldLabel: 'Chế độ ghép thẻ',
+                          fromValue: getGameModeDisplayName(gameMode),
+                          toValue: getGameModeDisplayName(m)
+                        }
+                      ]
+                    );
                   }}
                   className="w-full rounded-xl bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500 font-bold"
                 >
@@ -2099,8 +2434,18 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   <button
                     onClick={() => {
                       const next = timerMode === 'zen' ? 'countdown' : 'zen';
-                      setTimerMode(next);
-                      startNewGame({ timerMode: next });
+                      requestOnlineSettingChange(
+                        { timerMode: next },
+                        next === 'countdown' ? 'Thời gian: ⚡ Đếm Ngược' : 'Thời gian: ⏱️ Thư Giãn',
+                        [
+                          {
+                            icon: '⏱️',
+                            fieldLabel: 'Chế độ thời gian',
+                            fromValue: timerMode === 'countdown' ? '⚡ Đếm Ngược' : '⏱️ Thư Giãn (Zen)',
+                            toValue: next === 'countdown' ? '⚡ Đếm Ngược' : '⏱️ Thư Giãn (Zen)'
+                          }
+                        ]
+                      );
                     }}
                     className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition cursor-pointer border flex items-center justify-center gap-1 ${
                       timerMode === 'countdown'
@@ -2119,6 +2464,18 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
           </div>
         )}
       </div>
+
+      {/* V15.0 Online Bidirectional Settings Consent Modal, Waiting Bar & Instant Result Banner */}
+      <OnlineSettingsConsentModal
+        incomingProposal={incomingProposal}
+        outgoingProposal={outgoingProposal}
+        decisionBanner={decisionBanner}
+        opponentName={connectionState.opponentInfo?.name || 'Đối thủ'}
+        onAcceptProposal={handleAcceptIncomingProposal}
+        onDeclineProposal={handleDeclineIncomingProposal}
+        onCancelOutgoing={handleCancelOutgoingProposal}
+        onDismissBanner={() => setDecisionBanner(null)}
+      />
 
       {/* ========================================================================= */}
       {/* 3. IN-GAME STATS HUD: SOLO STATS OR ESPORTS 2-PLAYER BATTLE ARENA BAR      */}

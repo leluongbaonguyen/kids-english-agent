@@ -558,6 +558,68 @@ class RealtimeGameEngine {
     });
   }
 
+  // ── Online Settings Change Consensus Voting (Bidirectional Host <-> Guest) ──
+  sendSettingsChangeProposal(proposal) {
+    const payload = {
+      id: proposal.id || `prop_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      proposedAt: proposal.proposedAt || Date.now(),
+      expiresInSec: proposal.expiresInSec || 20,
+      proposerName: proposal.proposerName || this.myInfo.name || 'Người chơi',
+      proposerAvatar: proposal.proposerAvatar || this.myInfo.avatar || '👧',
+      proposerRole: proposal.proposerRole || this.role || 'guest',
+      ...proposal
+    };
+    this.send({
+      type: 'SETTINGS_CHANGE_PROPOSAL',
+      proposal: payload
+    });
+    return payload;
+  }
+
+  sendSettingsChangeResponse({
+    proposalId,
+    gameType,
+    accepted,
+    reason = '',
+    nextConfig = null,
+    detailRows = [],
+    summaryLabel = '',
+    proposedAt = null
+  }) {
+    const respondedAt = Date.now();
+    const responsePayload = {
+      proposalId,
+      gameType,
+      accepted: Boolean(accepted),
+      reason: String(reason || ''),
+      nextConfig,
+      detailRows,
+      summaryLabel,
+      proposedAt: proposedAt || respondedAt,
+      respondedAt,
+      elapsedMs: proposedAt ? Math.max(50, respondedAt - proposedAt) : 0,
+      responderName: this.myInfo.name || 'Đối thủ',
+      responderAvatar: this.myInfo.avatar || '👦',
+      responderRole: this.role || 'guest'
+    };
+    this.send({
+      type: 'SETTINGS_CHANGE_RESPONSE',
+      response: responsePayload
+    });
+    return responsePayload;
+  }
+
+  sendSettingsChangeCancel({ proposalId, gameType, reason = 'cancelled' }) {
+    this.send({
+      type: 'SETTINGS_CHANGE_CANCEL',
+      proposalId,
+      gameType,
+      reason,
+      senderName: this.myInfo.name || 'Người chơi',
+      senderRole: this.role || 'guest'
+    });
+  }
+
   // ── Co-Study & Cross-Device Collaboration Helpers ──
   sendTextChat(text) {
     this.send({

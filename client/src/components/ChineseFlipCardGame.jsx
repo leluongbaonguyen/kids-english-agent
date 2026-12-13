@@ -92,6 +92,7 @@ import {
   playTickSound
 } from '../utils/gameAudio.js';
 import { realtimeGameService } from '../services/realtimeGameService.js';
+import OnlineSettingsConsentModal from './OnlineSettingsConsentModal.jsx';
 
 // ─── CONSTANTS & CONFIGURATION ───────────────────────────────────────────────
 
@@ -1102,6 +1103,26 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   );
   const [onlineConnState, setOnlineConnState] = useState(() => realtimeGameService.getState());
   const [onlineJoinInput, setOnlineJoinInput] = useState('');
+  // V15.0 Bidirectional Online Settings Consent Voting (Host <-> Guest)
+  const [incomingProposal, setIncomingProposal] = useState(null);
+  const [outgoingProposal, setOutgoingProposal] = useState(null);
+  const [decisionBanner, setDecisionBanner] = useState(null);
+  const decisionBannerTimerRef = useRef(null);
+  const outgoingProposalRef = useRef(null);
+  useEffect(() => {
+    outgoingProposalRef.current = outgoingProposal;
+  }, [outgoingProposal]);
+
+  const showInstantDecisionBanner = useCallback((bannerObj) => {
+    if (decisionBannerTimerRef.current) clearTimeout(decisionBannerTimerRef.current);
+    setDecisionBanner({
+      id: `zh_dec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ...bannerObj
+    });
+    decisionBannerTimerRef.current = setTimeout(() => {
+      setDecisionBanner(null);
+    }, 7000);
+  }, []);
   const [showSettings, setShowSettings] = useState(false);
   const [showAudioControls, setShowAudioControls] = useState(false);
   const [showToneLegend, setShowToneLegend] = useState(false);
@@ -1266,9 +1287,11 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   }, [hskFilter, topicFilter, onlyUnmastered, onlyHardWords, masteredIds, hardWordIds, mode.id]);
 
   // ── Zero-Ambiguity Card Deck Builder ──
-  const buildDeck = useCallback((modeOverride = null, pairsOverride = null, explicitEntries = null, ruleOverride = null) => {
+  const buildDeck = useCallback((modeOverride = null, pairsOverride = null, explicitEntries = null, ruleOverride = null, filterOverrides = null) => {
     const activeMode = modeOverride || mode;
     const activeRule = ruleOverride || playRule;
+    const activeHsk = filterOverrides?.hskFilter !== undefined ? filterOverrides.hskFilter : hskFilter;
+    const activeTopic = filterOverrides?.topicFilter !== undefined ? filterOverrides.topicFilter : topicFilter;
     const targetPairs = activeRule.id === 'daily' ? 8 : (pairsOverride || gridSize.pairs);
 
     const sourcePool = Array.isArray(explicitEntries) && explicitEntries.length > 0
@@ -1276,12 +1299,12 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       : activeRule.id === 'daily'
         ? CHINESE_DICTIONARY_DATABASE.filter((e) => e.hanzi && e.pinyin && e.meaning)
         : CHINESE_DICTIONARY_DATABASE.filter((e) => {
-            if (hskFilter === 'study_abroad') {
+            if (activeHsk === 'study_abroad') {
               if (!e.studyAbroadTag) return false;
-            } else if (hskFilter !== 'all' && Number(e.hsk) !== Number(hskFilter)) {
+            } else if (activeHsk !== 'all' && Number(e.hsk) !== Number(activeHsk)) {
               return false;
             }
-            if (topicFilter !== 'all' && e.topic !== topicFilter) return false;
+            if (activeTopic !== 'all' && e.topic !== activeTopic) return false;
             if (onlyUnmastered && masteredIds.has(e.id)) return false;
             if (onlyHardWords && !hardWordIds.has(e.id)) return false;
             if (!e.hanzi || !e.pinyin || !e.meaning) return false;
@@ -1353,7 +1376,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   }, [mode, playRule, gridSize.pairs, hskFilter, topicFilter, onlyUnmastered, onlyHardWords, masteredIds, hardWordIds, addToast]);
 
   // ── Start / Restart Game ──
-  const startGame = useCallback((customMode = null, customPairs = null, customEntries = null, customRule = null) => {
+  const startGame = useCallback((customMode = null, customPairs = null, customEntries = null, customRule = null, filterOverrides = null) => {
     stopSpeaking();
     clearInterval(timerRef.current);
     clearTimeout(mismatchTimerRef.current);
@@ -1363,16 +1386,23 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
 
     const activeMode = customMode || mode;
     const activeRule = customRule || playRule;
-    const { deck, entries, pairsCount } = buildDeck(activeMode, customPairs, customEntries, activeRule);
+    const activeHsk = filterOverrides?.hskFilter !== undefined ? filterOverrides.hskFilter : hskFilter;
+    const activeTopic = filterOverrides?.topicFilter !== undefined ? filterOverrides.topicFilter : topicFilter;
+    const { deck, entries, pairsCount } = buildDeck(activeMode, customPairs, customEntries, activeRule, filterOverrides);
     if (!deck.length) return;
 
     playShuffleSound();
     if (customMode) setMode(customMode);
     if (customRule) setPlayRule(customRule);
+    if (filterOverrides?.hskFilter !== undefined) setHskFilter(filterOverrides.hskFilter);
+    if (filterOverrides?.topicFilter !== undefined) setTopicFilter(filterOverrides.topicFilter);
 
     if (customEntries && pairsCount > 0) {
       const nearestGrid = GRID_SIZES.find((g) => g.pairs >= pairsCount) || GRID_SIZES[0];
       setGridSize({ ...nearestGrid, pairs: pairsCount });
+    } else if (customPairs) {
+      const matchedGrid = GRID_SIZES.find((g) => g.pairs === customPairs) || gridSize;
+      setGridSize(matchedGrid);
     } else if (activeRule.id === 'daily') {
       setGridSize(GRID_SIZES[1]); // 8 pairs for daily
     }
@@ -1411,7 +1441,9 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         deck,
         entries,
         modeId: activeMode.id,
-        pairsCount
+        pairsCount,
+        hskFilter: activeHsk,
+        topicFilter: activeTopic
       });
     }
 
@@ -1438,7 +1470,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       setPeekRemainingMs(0);
       setIsRunning(true);
     }
-  }, [mode, playRule, gridSize, buildDeck, peekOnStart]);
+  }, [mode, playRule, gridSize, hskFilter, topicFilter, buildDeck, peekOnStart]);
 
   const hasStarted = cards.length > 0;
   const activePairsTarget = roundEntries.length || gridSize.pairs;
@@ -1740,6 +1772,142 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
     speakCardChinese, resolveFlippedPair, addToast
   ]);
 
+  // ── V15.0 Chinese Online Bidirectional Consensus Helpers ──
+  const getZhHskLabel = useCallback((val) => {
+    const found = HSK_FILTER_OPTIONS.find((o) => String(o.id) === String(val));
+    return found ? found.label : String(val);
+  }, []);
+
+  const getZhTopicLabel = useCallback((val) => {
+    if (!val || val === 'all') return '🌐 Tất Cả Chủ Đề';
+    return val;
+  }, []);
+
+  const getZhModeLabel = useCallback((modeId) => {
+    const found = GAME_MODES.find((m) => m.id === modeId);
+    return found ? found.label : modeId;
+  }, []);
+
+  const getZhGridLabel = useCallback((pairs) => {
+    const found = GRID_SIZES.find((g) => g.pairs === Number(pairs));
+    return found ? `${found.label} (${found.tier})` : `${pairs} cặp`;
+  }, []);
+
+  const applyApprovedZhConfig = useCallback((cfg = {}) => {
+    if (!cfg || typeof cfg !== 'object') return;
+    const nextMode = cfg.modeId ? (GAME_MODES.find((m) => m.id === cfg.modeId) || mode) : mode;
+    const nextPairs = cfg.pairs || gridSize.pairs;
+    const nextHsk = cfg.hskFilter !== undefined ? cfg.hskFilter : hskFilter;
+    const nextTopic = cfg.topicFilter !== undefined ? cfg.topicFilter : topicFilter;
+    setShowSettings(false);
+    startGame(nextMode, nextPairs, null, playRule, { hskFilter: nextHsk, topicFilter: nextTopic });
+  }, [mode, gridSize.pairs, hskFilter, topicFilter, playRule, startGame]);
+
+  const requestZhOnlineSettingChange = useCallback((nextConfig, summaryLabel, detailRows = [], localFallbackFn = null) => {
+    const isOnlineLive = playRule.id === 'online_pvp' && onlineConnState.status === 'connected';
+    if (!isOnlineLive) {
+      if (localFallbackFn) localFallbackFn();
+      else applyApprovedZhConfig(nextConfig);
+      return;
+    }
+
+    if (outgoingProposalRef.current) {
+      realtimeGameService.sendSettingsChangeCancel({
+        proposalId: outgoingProposalRef.current.id,
+        gameType: 'zh_flip',
+        reason: 'replaced'
+      });
+    }
+
+    const sent = realtimeGameService.sendSettingsChangeProposal({
+      gameType: 'zh_flip',
+      summaryLabel,
+      detailRows,
+      nextConfig,
+      proposerName: onlineConnState.myInfo?.name || 'Người chơi',
+      proposerAvatar: onlineConnState.myInfo?.avatar || '🐼',
+      proposerRole: onlineConnState.role || 'guest',
+      expiresInSec: 20
+    });
+    setOutgoingProposal(sent);
+    setDecisionBanner(null);
+    addToast?.(
+      `📨 Đã gửi đề xuất "${summaryLabel}" tới ${onlineConnState.opponentInfo?.name || 'Đối thủ'} — đang chờ đồng ý!`,
+      'info'
+    );
+  }, [playRule.id, onlineConnState, applyApprovedZhConfig, addToast]);
+
+  const handleAcceptZhProposal = useCallback((proposal) => {
+    if (!proposal) return;
+    setIncomingProposal(null);
+    const resp = realtimeGameService.sendSettingsChangeResponse({
+      proposalId: proposal.id,
+      gameType: 'zh_flip',
+      accepted: true,
+      nextConfig: proposal.nextConfig,
+      detailRows: proposal.detailRows,
+      summaryLabel: proposal.summaryLabel,
+      proposedAt: proposal.proposedAt
+    });
+
+    showInstantDecisionBanner({
+      status: 'accepted',
+      elapsedMs: resp.elapsedMs,
+      title: `✅ Bạn ĐÃ ĐỒNG Ý đổi ${proposal.summaryLabel} cùng ${proposal.proposerName}!`,
+      subtitle: onlineConnState.role === 'host'
+        ? 'Bạn là Chủ phòng — đang tạo và đồng bộ ngay bộ thẻ Tiếng Trung mới cho cả 2 máy!'
+        : 'Đang nhận bộ thẻ Tiếng Trung mới đồng bộ ngay lập tức từ Chủ phòng...',
+      detailRows: proposal.detailRows
+    });
+
+    if (onlineConnState.role === 'host') {
+      applyApprovedZhConfig(proposal.nextConfig);
+    }
+  }, [onlineConnState.role, applyApprovedZhConfig, showInstantDecisionBanner]);
+
+  const handleDeclineZhProposal = useCallback((proposal, reason = 'Giữ nguyên cài đặt hiện tại') => {
+    if (!proposal) return;
+    setIncomingProposal(null);
+    const resp = realtimeGameService.sendSettingsChangeResponse({
+      proposalId: proposal.id,
+      gameType: 'zh_flip',
+      accepted: false,
+      reason,
+      nextConfig: proposal.nextConfig,
+      detailRows: proposal.detailRows,
+      summaryLabel: proposal.summaryLabel,
+      proposedAt: proposal.proposedAt
+    });
+
+    showInstantDecisionBanner({
+      status: 'declined',
+      elapsedMs: resp.elapsedMs,
+      title: `❌ Bạn đã KHÔNG ĐỒNG Ý đề xuất của ${proposal.proposerName}`,
+      subtitle: `Lý do gửi ngay tới đối thủ: "${reason}" • Ván đấu hiện tại tiếp tục bình thường.`,
+      detailRows: proposal.detailRows
+    });
+  }, [showInstantDecisionBanner]);
+
+  const handleCancelZhOutgoing = useCallback((reason = 'cancelled') => {
+    const active = outgoingProposalRef.current;
+    if (!active) return;
+    setOutgoingProposal(null);
+    realtimeGameService.sendSettingsChangeCancel({
+      proposalId: active.id,
+      gameType: 'zh_flip',
+      reason
+    });
+    showInstantDecisionBanner({
+      status: 'cancelled',
+      elapsedMs: Date.now() - (active.proposedAt || Date.now()),
+      title: reason === 'timeout'
+        ? `⏰ Hết 20 giây chờ ${onlineConnState.opponentInfo?.name || 'Đối thủ'} phản hồi`
+        : '🚫 Đã hủy đề xuất thay đổi cài đặt',
+      subtitle: 'Cài đặt ván đấu hiện tại vẫn được giữ nguyên.',
+      detailRows: active.detailRows
+    });
+  }, [onlineConnState.opponentInfo?.name, showInstantDecisionBanner]);
+
   // ── Online PvP Status & Message Listeners (Chinese Flip Card 2 Players) ──
   const zhInitialSyncedRef = useRef(false);
   useEffect(() => {
@@ -1752,7 +1920,9 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
           deck: cards,
           entries: roundEntries,
           modeId: mode.id,
-          pairsCount: cards.length / 2
+          pairsCount: cards.length / 2,
+          hskFilter,
+          topicFilter
         });
       }
     });
@@ -1765,6 +1935,12 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         if (msg.modeId) {
           const foundMode = GAME_MODES.find((m) => m.id === msg.modeId);
           if (foundMode) setMode(foundMode);
+        }
+        if (msg.hskFilter !== undefined) setHskFilter(msg.hskFilter);
+        if (msg.topicFilter !== undefined) setTopicFilter(msg.topicFilter);
+        if (msg.pairsCount) {
+          const matchedGrid = GRID_SIZES.find((g) => g.pairs === Number(msg.pairsCount));
+          if (matchedGrid) setGridSize(matchedGrid);
         }
         setCards(msg.deck);
         if (Array.isArray(msg.entries)) setRoundEntries(msg.entries);
@@ -1780,11 +1956,61 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         setCurrentTurn('player');
         setIsWon(false);
         setIsGameOver(false);
-        setHasStarted(true);
+        setShowSettings(false);
         lockRef.current = false;
         addToast?.('🀄 Bàn Lật Thẻ Tiếng Trung 2 Máy đã đồng bộ!', 'success');
       } else if (msg.type === 'ZH_CARD_FLIP' && msg.cardId) {
         handleCardClick(msg.cardId, true);
+      } else if (msg.type === 'SETTINGS_CHANGE_PROPOSAL' && msg.proposal?.gameType === 'zh_flip') {
+        setIncomingProposal({ ...msg.proposal, receivedAt: Date.now() });
+        addToast?.(
+          `🔔 ${msg.proposal.proposerName || 'Đối thủ'} đề xuất đổi ${msg.proposal.summaryLabel || 'cài đặt'}! Chọn Đồng Ý hoặc Không Đồng Ý ngay.`,
+          'info'
+        );
+      } else if (msg.type === 'SETTINGS_CHANGE_RESPONSE' && msg.response?.gameType === 'zh_flip') {
+        const resp = msg.response;
+        if (!outgoingProposalRef.current || outgoingProposalRef.current.id === resp.proposalId) {
+          setOutgoingProposal(null);
+        }
+        if (resp.accepted) {
+          showInstantDecisionBanner({
+            status: 'accepted',
+            elapsedMs: resp.elapsedMs,
+            title: `✅ ${resp.responderName || 'Đối thủ'} ĐÃ ĐỒNG Ý đổi ${resp.summaryLabel || 'cài đặt'}!`,
+            subtitle: onlineConnState.role === 'host'
+              ? 'Đang tạo và đồng bộ ngay bàn thẻ Tiếng Trung mới cho cả 2 máy!'
+              : 'Chủ phòng đã đồng ý — bàn thẻ mới đang được đồng bộ ngay lập tức!',
+            detailRows: resp.detailRows || []
+          });
+          addToast?.(`✅ ${resp.responderName || 'Đối thủ'} ĐÃ ĐỒNG Ý! Đang mở bàn mới...`, 'success');
+          if (onlineConnState.role === 'host' && resp.nextConfig) {
+            applyApprovedZhConfig(resp.nextConfig);
+          }
+        } else {
+          showInstantDecisionBanner({
+            status: 'declined',
+            elapsedMs: resp.elapsedMs,
+            title: `❌ ${resp.responderName || 'Đối thủ'} KHÔNG ĐỒNG Ý đổi ${resp.summaryLabel || 'cài đặt'}!`,
+            subtitle: `Lý do: "${resp.reason || 'Giữ nguyên cài đặt hiện tại'}" • Ván đấu hiện tại vẫn tiếp tục.`,
+            detailRows: resp.detailRows || []
+          });
+          addToast?.(
+            `❌ ${resp.responderName || 'Đối thủ'} không đồng ý: "${resp.reason || 'Giữ nguyên cài đặt hiện tại'}"`,
+            'warning'
+          );
+        }
+      } else if (msg.type === 'SETTINGS_CHANGE_CANCEL' && msg.gameType === 'zh_flip') {
+        setIncomingProposal((prev) => (prev && prev.id === msg.proposalId ? null : prev));
+        if (msg.reason !== 'replaced') {
+          showInstantDecisionBanner({
+            status: 'cancelled',
+            elapsedMs: 0,
+            title: msg.reason === 'timeout'
+              ? `⏰ Đề xuất của ${msg.senderName || 'Đối thủ'} đã hết hạn`
+              : `🚫 ${msg.senderName || 'Đối thủ'} đã hủy đề xuất thay đổi`,
+            subtitle: 'Cài đặt ván đấu hiện tại vẫn được giữ nguyên.'
+          });
+        }
       }
     });
 
@@ -1792,7 +2018,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       unsubStatus();
       unsubMsg();
     };
-  }, [playRule.id, cards, roundEntries, mode.id, handleCardClick, addToast]);
+  }, [playRule.id, onlineConnState.role, cards, roundEntries, mode.id, hskFilter, topicFilter, handleCardClick, applyApprovedZhConfig, showInstantDecisionBanner, addToast]);
 
   // ── Hint ──
   const handleHint = useCallback(() => {
@@ -2003,6 +2229,18 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         </div>
       )}
 
+      {/* ── V15.0 ONLINE BIDIRECTIONAL SETTINGS CONSENT MODAL & INSTANT RESULT BANNER ── */}
+      <OnlineSettingsConsentModal
+        incomingProposal={incomingProposal}
+        outgoingProposal={outgoingProposal}
+        decisionBanner={decisionBanner}
+        opponentName={onlineConnState.opponentInfo?.name || 'Đối thủ'}
+        onAcceptProposal={handleAcceptZhProposal}
+        onDeclineProposal={handleDeclineZhProposal}
+        onCancelOutgoing={handleCancelZhOutgoing}
+        onDismissBanner={() => setDecisionBanner(null)}
+      />
+
       {/* ── SETTINGS STUDIO PANEL ── */}
       {showSettings && (
         <div className="bg-slate-900/95 border border-slate-700/80 rounded-3xl p-4 sm:p-5 flex flex-col gap-5 shadow-2xl animate-fadeIn">
@@ -2017,7 +2255,15 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setMode(m)}
+                  onClick={() => {
+                    if (m.id === mode.id) return;
+                    requestZhOnlineSettingChange(
+                      { modeId: m.id },
+                      `Chế độ ghép: ${m.label}`,
+                      [{ icon: '🀄', fieldLabel: 'Chế độ ghép thẻ', fromValue: getZhModeLabel(mode.id), toValue: m.label }],
+                      () => setMode(m)
+                    );
+                  }}
                   className={`py-2.5 px-3 rounded-2xl text-xs font-bold border transition cursor-pointer text-left touch-anchor-btn ${
                     mode.id === m.id
                       ? `bg-gradient-to-r ${m.color} text-white border-white/40 shadow-lg`
@@ -2042,7 +2288,15 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setHskFilter(opt.id)}
+                  onClick={() => {
+                    if (String(opt.id) === String(hskFilter)) return;
+                    requestZhOnlineSettingChange(
+                      { hskFilter: opt.id },
+                      `Nguồn từ: ${opt.label}`,
+                      [{ icon: '🏮', fieldLabel: 'Cấp độ HSK', fromValue: getZhHskLabel(hskFilter), toValue: opt.label }],
+                      () => setHskFilter(opt.id)
+                    );
+                  }}
                   className={`px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${
                     String(hskFilter) === String(opt.id)
                       ? `bg-gradient-to-r ${opt.color} text-white border-white/40 shadow`
@@ -2058,7 +2312,16 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
               <div className="md:col-span-6">
                 <select
                   value={topicFilter}
-                  onChange={(e) => setTopicFilter(e.target.value)}
+                  onChange={(e) => {
+                    const nextTopic = e.target.value;
+                    if (nextTopic === topicFilter) return;
+                    requestZhOnlineSettingChange(
+                      { topicFilter: nextTopic },
+                      `Chủ đề: ${getZhTopicLabel(nextTopic)}`,
+                      [{ icon: '🗂️', fieldLabel: 'Chủ đề Tiếng Trung', fromValue: getZhTopicLabel(topicFilter), toValue: getZhTopicLabel(nextTopic) }],
+                      () => setTopicFilter(nextTopic)
+                    );
+                  }}
                   className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white outline-none focus:border-cyan-400"
                 >
                   <option value="all">🌐 Tất Cả Chủ Đề ({CHINESE_TOPICS.length} chủ đề)</option>
@@ -2133,7 +2396,15 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                     key={gs.pairs}
                     type="button"
                     disabled={playRule.id === 'daily' && gs.pairs !== 8}
-                    onClick={() => setGridSize(gs)}
+                    onClick={() => {
+                      if (gs.pairs === gridSize.pairs) return;
+                      requestZhOnlineSettingChange(
+                        { pairs: gs.pairs },
+                        `Độ khó: ${gs.label} (${gs.tier})`,
+                        [{ icon: '🎯', fieldLabel: 'Độ khó / Số cặp thẻ', fromValue: getZhGridLabel(gridSize.pairs), toValue: `${gs.label} (${gs.tier})` }],
+                        () => setGridSize(gs)
+                      );
+                    }}
                     className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border transition cursor-pointer text-center touch-anchor-btn ${
                       (playRule.id === 'daily' ? gs.pairs === 8 : gridSize.pairs === gs.pairs)
                         ? 'bg-gradient-to-r from-violet-600 to-purple-700 text-white border-violet-400/50 shadow'
@@ -2242,7 +2513,15 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setHskFilter(opt.id)}
+                onClick={() => {
+                  if (String(opt.id) === String(hskFilter)) return;
+                  requestZhOnlineSettingChange(
+                    { hskFilter: opt.id },
+                    `Nguồn từ: ${opt.label}`,
+                    [{ icon: '🏮', fieldLabel: 'Cấp độ HSK', fromValue: getZhHskLabel(hskFilter), toValue: opt.label }],
+                    () => setHskFilter(opt.id)
+                  );
+                }}
                 className={`px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${
                   String(hskFilter) === String(opt.id)
                     ? `bg-gradient-to-r ${opt.color} text-white border-white/40 shadow`
@@ -2284,7 +2563,18 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
               <button
                 key={m.id}
                 type="button"
-                onClick={() => startGame(m)}
+                onClick={() => {
+                  if (playRule.id === 'online_pvp' && onlineConnState.status === 'connected' && m.id !== mode.id) {
+                    requestZhOnlineSettingChange(
+                      { modeId: m.id },
+                      `Chế độ ghép: ${m.label}`,
+                      [{ icon: '🀄', fieldLabel: 'Chế độ ghép thẻ', fromValue: getZhModeLabel(mode.id), toValue: m.label }],
+                      () => startGame(m)
+                    );
+                    return;
+                  }
+                  startGame(m);
+                }}
                 className={`p-4 rounded-2xl bg-gradient-to-br ${m.color} text-white text-left border border-white/25 shadow-xl hover:scale-[1.02] active:scale-95 transition cursor-pointer flex flex-col justify-between gap-2`}
               >
                 <div className="flex items-center justify-between gap-2">
