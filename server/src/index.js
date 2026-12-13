@@ -115,7 +115,10 @@ const PUBLIC_PATHS = [
 
 function authenticateToken(req, res, next) {
   const reqPath = req.path || '';
-  if (PUBLIC_PATHS.some(p => reqPath === p || reqPath.startsWith('/api/v1/auth/'))) {
+  if (
+    PUBLIC_PATHS.some(p => reqPath === p || reqPath.startsWith('/api/v1/auth/')) ||
+    reqPath.startsWith('/api/v1/hanzi-data/')
+  ) {
     return next();
   }
 
@@ -1274,6 +1277,58 @@ app.put('/api/v1/admin/feature-flags/:key', async (req, res) => {
     return sendV1Success(res, { flag });
   } catch (error) {
     return sendV1Error(res, 'SERVER_ERROR', error.message, 500);
+  }
+});
+
+// Same-Origin Multi-Mirror Hanzi Stroke Data Proxy (with In-Memory Cache for Local Dev)
+const HANZI_STROKE_CACHE = new Map();
+app.get('/api/v1/hanzi-data/:char', async (req, res) => {
+  try {
+    const rawChar = decodeURIComponent(String(req.params.char || '')).trim();
+    const ch = Array.from(rawChar)[0] || '';
+    if (!ch || !/[\u4e00-\u9fff\u3400-\u4dbf\u2f00-\u2fdf]/.test(ch)) {
+      return res.status(400).json({ ok: false, error: 'Invalid Hanzi character' });
+    }
+    if (HANZI_STROKE_CACHE.has(ch)) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=2592000');
+      return res.status(200).send(HANZI_STROKE_CACHE.get(ch));
+    }
+
+    const enc = encodeURIComponent(ch);
+    const mirrors = [
+      `https://fastly.jsdelivr.net/npm/hanzi-writer-data@2.0/${enc}.json`,
+      `https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${enc}.json`,
+      `https://unpkg.com/hanzi-writer-data@2.0.1/${enc}.json`,
+      `https://raw.githubusercontent.com/chanind/hanzi-writer-data/master/data/${enc}.json`
+    ];
+
+    for (const upstream of mirrors) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const upRes = await fetch(upstream, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' }
+        });
+        clearTimeout(timer);
+        if (!upRes.ok) continue;
+        const text = await upRes.text();
+        if (!text || !text.includes('"strokes"')) continue;
+        if (HANZI_STROKE_CACHE.size > 500) {
+          const oldest = HANZI_STROKE_CACHE.keys().next().value;
+          if (oldest) HANZI_STROKE_CACHE.delete(oldest);
+        }
+        HANZI_STROKE_CACHE.set(ch, text);
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=2592000');
+        return res.status(200).send(text);
+      } catch {}
+    }
+
+    return res.status(404).json({ ok: false, error: 'Stroke data unavailable for this character' });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
   }
 });
 

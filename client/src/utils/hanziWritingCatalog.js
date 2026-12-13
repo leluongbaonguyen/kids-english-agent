@@ -34,6 +34,9 @@ function normalizeSearchStr(str) {
     .trim();
 }
 
+// In-memory mirror guarantees zero loss even during React Suspense / StrictMode double mounts!
+let inMemoryPendingWrite = null;
+
 /**
  * Jump directly from ANY page (Dictionary, HSK 3.0 Curriculum, Flip Card Game, AI Copilot)
  * into ChineseWritingStudio pre-loaded with the requested word/phrase & character!
@@ -59,6 +62,11 @@ export function openInChineseWritingStudio(text = '', preferredChar = null) {
         openOnly: true,
         ts: Date.now()
       };
+
+  if (hasExplicitTarget) {
+    inMemoryPendingWrite = payload;
+  }
+
   if (typeof window !== 'undefined') {
     if (hasExplicitTarget) {
       try {
@@ -72,16 +80,36 @@ export function openInChineseWritingStudio(text = '', preferredChar = null) {
   return payload;
 }
 
-export function consumePendingHanziWrite() {
+export function peekPendingHanziWrite() {
+  const MAX_AGE_MS = 10 * 60 * 1000;
+  if (inMemoryPendingWrite && Date.now() - (inMemoryPendingWrite.ts || 0) <= MAX_AGE_MS) {
+    return inMemoryPendingWrite;
+  }
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.sessionStorage.getItem(PENDING_HANZI_WRITE_KEY);
     if (!raw) return null;
-    window.sessionStorage.removeItem(PENDING_HANZI_WRITE_KEY);
     const parsed = JSON.parse(raw);
-    if (parsed && parsed.char) return parsed;
+    if (!parsed || !parsed.char || Date.now() - (parsed.ts || 0) > MAX_AGE_MS) return null;
+    inMemoryPendingWrite = parsed;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingHanziWrite() {
+  inMemoryPendingWrite = null;
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(PENDING_HANZI_WRITE_KEY);
   } catch {}
-  return null;
+}
+
+export function consumePendingHanziWrite() {
+  const found = peekPendingHanziWrite();
+  clearPendingHanziWrite();
+  return found;
 }
 
 let cachedCatalog = null;

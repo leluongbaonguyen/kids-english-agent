@@ -100,7 +100,7 @@ export class CoStudyRoomDO extends DurableObject {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
 
@@ -156,6 +156,60 @@ export default {
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.message || 'Bootstrap failed' }, 500);
       }
+    }
+
+    // 2.5 Same-Origin Multi-Mirror Hanzi Stroke Data Proxy (Edge Cached 30 Days — Never Fails on Blocked CDNs!)
+    if (url.pathname.startsWith('/api/v1/hanzi-data/') && method === 'GET') {
+      const rawChar = decodeURIComponent(url.pathname.slice('/api/v1/hanzi-data/'.length)).trim();
+      const ch = Array.from(rawChar)[0] || '';
+      if (!ch || !/[\u4e00-\u9fff\u3400-\u4dbf\u2f00-\u2fdf]/.test(ch)) {
+        return jsonResponse({ ok: false, error: 'Invalid Hanzi character' }, 400);
+      }
+
+      const cache = caches.default;
+      const cacheKey = new Request(url.toString(), { method: 'GET' });
+      try {
+        const cached = await cache.match(cacheKey);
+        if (cached) return cached;
+      } catch {}
+
+      const enc = encodeURIComponent(ch);
+      const mirrors = [
+        `https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${enc}.json`,
+        `https://fastly.jsdelivr.net/npm/hanzi-writer-data@2.0/${enc}.json`,
+        `https://unpkg.com/hanzi-writer-data@2.0.1/${enc}.json`,
+        `https://raw.githubusercontent.com/chanind/hanzi-writer-data/master/data/${enc}.json`
+      ];
+
+      for (const upstream of mirrors) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 4000);
+          const upRes = await fetch(upstream, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' }
+          });
+          clearTimeout(timer);
+          if (!upRes.ok) continue;
+          const text = await upRes.text();
+          if (!text || !text.includes('"strokes"')) continue;
+
+          const edgeResp = new Response(text, {
+            status: 200,
+            headers: {
+              ...CORS_HEADERS,
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'public, max-age=2592000, immutable'
+            }
+          });
+          try {
+            ctx?.waitUntil?.(cache.put(cacheKey, edgeResp.clone()));
+          } catch {}
+          return edgeResp;
+        } catch {}
+      }
+
+      return jsonResponse({ ok: false, error: 'Stroke data unavailable for this character' }, 404);
     }
 
     // 3. Real Production Authentication Endpoints

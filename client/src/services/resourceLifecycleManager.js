@@ -232,6 +232,9 @@ export function notifyActiveRouteChange(nextTab) {
           clearTimeout(existingTimer);
           routeCleanupTimers.delete(entry.id);
         }
+        if (entry.state !== 'active') {
+          wakeSubsystem(entry.id);
+        }
       }
     });
   }

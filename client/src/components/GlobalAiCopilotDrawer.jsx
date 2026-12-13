@@ -31,6 +31,7 @@ import {
   saveUserGeminiKey
 } from '../services/globalAiEngine.js';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import {
   VAULT_AI_HISTORY_KEY,
   safeLocalGet,
@@ -567,6 +568,7 @@ export default function GlobalAiCopilotDrawer({
                       <button
                         type="button"
                         onClick={() => {
+                          openInChineseWritingStudio(msg.hanziChars.join(''));
                           onNavigateTab?.('chinese_writing');
                           onClose?.();
                         }}

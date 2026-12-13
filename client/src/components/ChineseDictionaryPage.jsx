@@ -63,6 +63,7 @@ import {
 const HskExamSuite = lazyWithRetry(() => import('./HskExamSuite.jsx'));
 const Hsk30CurriculumSuite = lazyWithRetry(() => import('./Hsk30CurriculumSuite.jsx'));
 const HskStudyAbroadPrepSuite = lazyWithRetry(() => import('./HskStudyAbroadPrepSuite.jsx'));
+const InlineHanziPracticePanel = lazyWithRetry(() => import('./InlineHanziPracticePanel.jsx'));
 
 const STORAGE_MASTERED_KEY = 'kids_zh_dict_mastered_v1';
 const STORAGE_RECENT_SEARCH_KEY = 'kids_zh_recent_searches_v1';
@@ -1791,6 +1792,24 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     </div>
                   </div>
                 )}
+
+                {/* Inline Interactive Hanzi Stroke-Order & Writing Practice inside Super-Detailed Modal */}
+                <React.Suspense
+                  fallback={
+                    <div className="p-4 rounded-2xl bg-slate-900/90 border border-emerald-500/30 text-center text-xs font-bold text-emerald-300">
+                      ✍️ Đang nạp bảng tập viết từng nét Hán tự...
+                    </div>
+                  }
+                >
+                  <InlineHanziPracticePanel
+                    hanziText={String(selectedEntry.hanzi || '').split('/')[0].trim()}
+                    addToast={addToast}
+                    onOpenFullStudio={(text, ch) => {
+                      setSelectedEntry(null);
+                      openInChineseWritingStudio(text, ch);
+                    }}
+                  />
+                </React.Suspense>
 
                 {/* 4 Detailed Linguistic Analysis Panels */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">

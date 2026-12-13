@@ -54,8 +54,11 @@ import {
   Calendar,
   Keyboard,
   Headphones,
-  AlertTriangle
+  AlertTriangle,
+  PenTool
 } from 'lucide-react';
+import { lazyWithRetry } from '../utils/lazyWithRetry.js';
+import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import {
   CHINESE_DICTIONARY_DATABASE,
   CHINESE_TOPICS,
@@ -93,6 +96,8 @@ import {
 } from '../utils/gameAudio.js';
 import { realtimeGameService } from '../services/realtimeGameService.js';
 import OnlineSettingsConsentModal from './OnlineSettingsConsentModal.jsx';
+
+const InlineHanziPracticePanel = lazyWithRetry(() => import('./InlineHanziPracticePanel.jsx'));
 
 // ─── CONSTANTS & CONFIGURATION ───────────────────────────────────────────────
 
@@ -762,6 +767,23 @@ function WordDetailModal({
           </div>
         )}
 
+        {/* Inline Interactive Hanzi Stroke Writing Practice */}
+        <React.Suspense
+          fallback={
+            <div className="p-3 rounded-2xl bg-slate-950/90 border border-emerald-500/30 text-center text-xs font-bold text-emerald-300">
+              ✍️ Đang nạp bảng tập viết Hán tự...
+            </div>
+          }
+        >
+          <InlineHanziPracticePanel
+            hanziText={activeHanzi}
+            onOpenFullStudio={(text, ch) => {
+              onClose?.();
+              openInChineseWritingStudio(text, ch);
+            }}
+          />
+        </React.Suspense>
+
         {/* Contextual Example */}
         {entry.exampleZh && (
           <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-white/10 space-y-1 text-xs">
@@ -858,7 +880,18 @@ function WordDetailModal({
           </button>
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onClose?.();
+              openInChineseWritingStudio(activeHanzi);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 text-[11px] font-black flex items-center gap-1.5 cursor-pointer transition"
+          >
+            <PenTool size={13} />
+            <span>Tập Viết Từng Nét "{activeHanzi}"</span>
+          </button>
           <button
             type="button"
             onClick={() => onToggleHard(entry.id)}

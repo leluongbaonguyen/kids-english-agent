@@ -3,7 +3,7 @@ import HanziWriter from 'hanzi-writer';
 import {
   Play, RotateCcw, PenTool, Eraser, CheckCircle2, Sparkles,
   Volume2, Search, Eye, EyeOff, Grid, HelpCircle, Award, Compass, BookOpen,
-  ChevronLeft, ChevronRight, Layers
+  ChevronLeft, ChevronRight, Layers, Download, Undo2, Repeat, Lightbulb
 } from 'lucide-react';
 import { ALL_214_KANGXI_RADICALS, KANGXI_STROKE_GROUPS } from '../data/kangxi214Radicals.js';
 import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
@@ -12,9 +12,15 @@ import {
   getAllVocabHanziCatalog,
   getHanziCharDetail,
   getVocabHanziStats,
-  consumePendingHanziWrite,
+  peekPendingHanziWrite,
+  clearPendingHanziWrite,
   OPEN_HANZI_WRITING_EVENT
 } from '../utils/hanziWritingCatalog.js';
+import {
+  loadHanziStrokeData,
+  buildStrokeBreakdownList,
+  ensureResponsiveHanziSvg
+} from '../utils/hanziStrokeLoader.js';
 import { speakChineseWord } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import {
@@ -25,7 +31,11 @@ import {
   recordUserAction
 } from '../services/userStateVault.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
-import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
+import {
+  registerSubsystem,
+  markSubsystemActive,
+  wakeSubsystem
+} from '../services/resourceLifecycleManager.js';
 
 const STROKE_ORDER_RULES = [
   { id: 1, zh: '先横后竖', pinyin: 'Xiān héng hòu shù', vi: 'Ngang trước, Sổ sau', ex: '十, 干, 王', tip: 'Viết nét ngang trước rồi kéo nét sổ thẳng cắt qua.' },
@@ -68,37 +78,71 @@ function extractChineseChars(str) {
   return Array.from(str).filter((ch) => /[\u4e00-\u9fff\u2f00-\u2fdf]/.test(ch));
 }
 
+const BOARD_SIZE = 280;
+const BOARD_PADDING = 18;
+const CALLIGRAPHY_INKS = [
+  { id: 'gold', color: '#fbbf24', label: 'Vàng Kim' },
+  { id: 'white', color: '#f8fafc', label: 'Mực Sáng' },
+  { id: 'emerald', color: '#34d399', label: 'Ngọc Bích' },
+  { id: 'crimson', color: '#fb7185', label: 'Chu Sa Đỏ' }
+];
+
 export default function ChineseWritingStudio({
   addToast,
-  initialChar = '好',
+  initialChar = '',
   onAskAiForChar,
   compact = false
 }) {
   const initialSaved = useMemo(() => loadUiSlice('zh_writing_studio', {}), []);
-  const pendingJumpOnBoot = useMemo(() => consumePendingHanziWrite(), []);
+  const pendingJumpOnBoot = useMemo(() => peekPendingHanziWrite(), []);
 
   const [phraseInput, setPhraseInput] = useState(
-    () => pendingJumpOnBoot?.text || initialSaved.phraseInput || initialChar || '你好中国'
+    () =>
+      pendingJumpOnBoot?.text ||
+      (initialChar && extractChineseChars(initialChar).length > 0 ? initialChar : '') ||
+      initialSaved.phraseInput ||
+      '你好中国'
   );
   const [activeChar, setActiveChar] = useState(
-    () => pendingJumpOnBoot?.char || initialSaved.activeChar || extractChineseChars(initialChar)[0] || '好'
+    () =>
+      pendingJumpOnBoot?.char ||
+      extractChineseChars(initialChar)[0] ||
+      initialSaved.activeChar ||
+      '好'
   );
-  const [practiceMode, setPracticeMode] = useState(
-    () => initialSaved.practiceMode || 'quiz' // 'quiz' | 'animate' | 'free'
-  );
+  const hasPendingTargetOnBoot = Boolean(pendingJumpOnBoot && !pendingJumpOnBoot.openOnly && (pendingJumpOnBoot.text || pendingJumpOnBoot.char));
+  // 5 Ultra-Detailed Modes: 'quiz' | 'guided' | 'animate' | 'blind' | 'free'
+  const [practiceMode, setPracticeMode] = useState(() => {
+    const savedMode = initialSaved.practiceMode || 'guided';
+    if (hasPendingTargetOnBoot && (savedMode === 'blind' || savedMode === 'free')) {
+      return 'guided';
+    }
+    return savedMode;
+  });
   const [gridType, setGridType] = useState(() => initialSaved.gridType || 'mi'); // 'mi' | 'tian' | 'none'
-  const [showOutline, setShowOutline] = useState(() => initialSaved.showOutline ?? true);
+  const [showOutline, setShowOutline] = useState(() =>
+    hasPendingTargetOnBoot ? true : (initialSaved.showOutline ?? true)
+  );
   const [speed, setSpeed] = useState(() => initialSaved.speed || 1);
+  const [loopAnimate, setLoopAnimate] = useState(false);
   const [autoAdvance, setAutoAdvance] = useState(() => initialSaved.autoAdvance ?? true);
   const [showRulesPanel, setShowRulesPanel] = useState(() => initialSaved.showRulesPanel ?? false);
 
-  // Writer & feedback telemetry
+  // Writer, Stroke Data & Calligraphy State
+  const [loadedCharEntry, setLoadedCharEntry] = useState(null);
+  const [isLoadingCharData, setIsLoadingCharData] = useState(false);
+  const [retryLoadTick, setRetryLoadTick] = useState(0);
+  const [replayTick, setReplayTick] = useState(0);
   const [charStrokeCount, setCharStrokeCount] = useState(0);
   const [quizMistakes, setQuizMistakes] = useState(0);
   const [quizProgress, setQuizProgress] = useState(0);
   const [quizCompleted, setQuizCompleted] = useState(false);
+  const [focusedStrokeIdx, setFocusedStrokeIdx] = useState(-1);
   const [writerLoadError, setWriterLoadError] = useState(false);
   const [masteryMap, setMasteryMap] = useState(() => getWritingMasteryMap());
+  const [brushColor, setBrushColor] = useState('#fbbf24');
+  const [brushSize, setBrushSize] = useState(11);
+  const [freeStrokeHistory, setFreeStrokeHistory] = useState([]);
 
   // V16.0 Universal All-Hanzi & Full Vocabulary Browser Tabs
   const [libraryTab, setLibraryTab] = useState(() => initialSaved.libraryTab || 'all_hanzi'); // 'all_hanzi' | 'vocab_words' | 'radicals'
@@ -124,29 +168,56 @@ export default function ChineseWritingStudio({
   const hanziStats = useMemo(() => getVocabHanziStats(), []);
   const vocabMasterDir = useMemo(() => getChineseVocabMasterDirectory(), []);
 
-  // Listen to live cross-app "✍️ Tập Viết Hán Tự" requests from Dictionary, HSK 3.0 Curriculum & Games
+  // Consume pending jump safely AFTER mount (immune to Suspense / StrictMode double render!)
+  // AND listen to live cross-app "✍️ Tập Viết Hán Tự" requests from Dictionary, HSK 3.0 & Games
   useEffect(() => {
-    const onOpenWrite = (e) => {
-      const text = e?.detail?.text;
-      const ch = e?.detail?.char;
-      if (!text && !ch) return;
+    const applyIncomingJump = (payload, shouldScroll = false) => {
+      if (!payload || payload.openOnly) return false;
+      const text = payload.text;
+      const ch = payload.char;
+      if (!text && !ch) return false;
       const chars = extractChineseChars(text || ch);
       const nextChar = ch || chars[0];
+      if (!text && !nextChar) return false;
+
+      wakeSubsystem('hanzi_writing_studio');
+      setStudioSleeping(false);
+      setShowOutline(true);
+      setPracticeMode((prev) => (prev === 'blind' || prev === 'free' ? 'guided' : prev));
+      setWriterLoadError(false);
       if (text) setPhraseInput(text);
-      if (nextChar) {
-        setWriterLoadError(false);
-        setActiveChar(nextChar);
+      if (nextChar) setActiveChar(nextChar);
+      clearPendingHanziWrite();
+
+      if (shouldScroll) {
+        requestAnimationFrame(() => {
+          boardStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
       }
-      window.scrollTo({ top: 80, behavior: 'smooth' });
+      return true;
+    };
+
+    applyIncomingJump(peekPendingHanziWrite(), false);
+
+    const onOpenWrite = (e) => {
+      applyIncomingJump(e?.detail || {}, true);
     };
     window.addEventListener(OPEN_HANZI_WRITING_EVENT, onOpenWrite);
     return () => window.removeEventListener(OPEN_HANZI_WRITING_EVENT, onOpenWrite);
   }, []);
 
+  const boardStageRef = useRef(null);
   const writerHostRef = useRef(null);
   const writerInstanceRef = useRef(null);
   const freeCanvasRef = useRef(null);
   const drawingRef = useRef(false);
+  const activeStrokePtsRef = useRef([]);
+  const lastDrawPtRef = useRef(null);
+  const selectableCharsRef = useRef([]);
+  const practiceModeRef = useRef(practiceMode);
+  practiceModeRef.current = practiceMode;
+  const addToastRef = useRef(addToast);
+  addToastRef.current = addToast;
 
   // Register Studio & 214 Radicals DOM with Smart Auto-Sleep Engine
   useEffect(() => {
@@ -173,12 +244,16 @@ export default function ChineseWritingStudio({
     return () => unregister();
   }, []);
 
-  // Respond when parent injects a new initialChar (e.g., from Dictionary or AI Copilot)
+  // Respond ONLY when parent explicitly injects a non-empty initialChar
+  const prevInitialCharRef = useRef(initialChar);
   useEffect(() => {
+    if (!initialChar || initialChar === prevInitialCharRef.current) return;
+    prevInitialCharRef.current = initialChar;
     const chars = extractChineseChars(initialChar);
-    if (chars.length > 0 && initialChar !== phraseInput) {
+    if (chars.length > 0) {
       setPhraseInput(initialChar);
       setActiveChar(chars[0]);
+      setWriterLoadError(false);
     }
   }, [initialChar]);
 
@@ -215,7 +290,9 @@ export default function ChineseWritingStudio({
 
   const selectableChars = useMemo(() => {
     const chars = extractChineseChars(phraseInput);
-    return chars.length > 0 ? chars : [activeChar || '好'];
+    const resolved = chars.length > 0 ? chars : [activeChar || '好'];
+    selectableCharsRef.current = resolved;
+    return resolved;
   }, [phraseInput, activeChar]);
 
   const activeCharIndex = useMemo(() => {
@@ -316,60 +393,175 @@ export default function ChineseWritingStudio({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setFreeStrokeHistory([]);
   }, []);
 
-  // Initialize HanziWriter on character / mode / outline / speed change (pauses when sleeping)
+  const redrawFreeStrokes = useCallback((strokesList) => {
+    const canvas = freeCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const stroke of strokesList) {
+      if (!stroke.pts || stroke.pts.length < 2) continue;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = stroke.color;
+      for (let i = 1; i < stroke.pts.length; i++) {
+        const p0 = stroke.pts[i - 1];
+        const p1 = stroke.pts[i];
+        ctx.lineWidth = p1.w || stroke.size || 10;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+    }
+  }, []);
+
+  const handleUndoFreeStroke = useCallback(() => {
+    setFreeStrokeHistory((prev) => {
+      const next = prev.slice(0, -1);
+      redrawFreeStrokes(next);
+      return next;
+    });
+  }, [redrawFreeStrokes]);
+
+  const handleExportCalligraphyPng = useCallback(() => {
+    const srcCanvas = freeCanvasRef.current;
+    if (!srcCanvas) return;
+    const out = document.createElement('canvas');
+    out.width = BOARD_SIZE * 2;
+    out.height = BOARD_SIZE * 2;
+    const ctx = out.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#0b1120';
+    ctx.fillRect(0, 0, BOARD_SIZE, BOARD_SIZE);
+    // Draw subtle Mi-Grid
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(2, 2, BOARD_SIZE - 4, BOARD_SIZE - 4);
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(BOARD_SIZE / 2, 0);
+    ctx.lineTo(BOARD_SIZE / 2, BOARD_SIZE);
+    ctx.moveTo(0, BOARD_SIZE / 2);
+    ctx.lineTo(BOARD_SIZE, BOARD_SIZE / 2);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(BOARD_SIZE, BOARD_SIZE);
+    ctx.moveTo(BOARD_SIZE, 0);
+    ctx.lineTo(0, BOARD_SIZE);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.drawImage(srcCanvas, 0, 0, BOARD_SIZE, BOARD_SIZE);
+    const link = document.createElement('a');
+    link.download = `hanzi_${activeChar}_calligraphy.png`;
+    link.href = out.toDataURL('image/png');
+    link.click();
+    addToast?.(`💾 Đã lưu ảnh luyện viết chữ "${activeChar}" về máy!`, 'success');
+  }, [activeChar, addToast]);
+
+  // Pre-load reliable stroke data for step-by-step diagrams, Vietnamese stroke classification & guided start dots!
+  useEffect(() => {
+    if (!activeChar) return undefined;
+    let cancelled = false;
+    setIsLoadingCharData(true);
+    setWriterLoadError(false);
+    setFocusedStrokeIdx(-1);
+    loadHanziStrokeData(activeChar)
+      .then((data) => {
+        if (cancelled) return;
+        setLoadedCharEntry({ char: activeChar, data });
+        setCharStrokeCount(data?.strokes?.length || 0);
+        setWriterLoadError(false);
+        setIsLoadingCharData(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadedCharEntry(null);
+        setWriterLoadError(true);
+        setIsLoadingCharData(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeChar, retryLoadTick]);
+
+  const activeCharData =
+    loadedCharEntry && loadedCharEntry.char === activeChar ? loadedCharEntry.data : null;
+
+  // Pre-compute Vietnamese stroke analysis & SVG start-points for EVERY stroke of activeChar
+  const strokeBreakdownList = useMemo(
+    () => buildStrokeBreakdownList(activeCharData, BOARD_SIZE, BOARD_PADDING),
+    [activeCharData]
+  );
+
+  const isInteractiveQuizMode =
+    practiceMode === 'quiz' || practiceMode === 'guided' || practiceMode === 'blind';
+
+  // Mount HanziWriter synchronously once activeCharData is ready (eliminates StrictMode/async race!)
   useEffect(() => {
     if (typeof window === 'undefined' || !writerHostRef.current) return undefined;
+    const target = writerHostRef.current;
+
     if (studioSleeping || practiceMode === 'free' || writerLoadError) {
-      writerHostRef.current.innerHTML = '';
+      target.innerHTML = '';
       writerInstanceRef.current = null;
       return undefined;
     }
-    markSubsystemActive('hanzi_writing_studio', 4.5);
 
-    const target = writerHostRef.current;
+    if (!activeCharData) {
+      target.innerHTML = '';
+      writerInstanceRef.current = null;
+      return undefined;
+    }
+
+    markSubsystemActive('hanzi_writing_studio', 4.5);
     target.innerHTML = '';
     setQuizMistakes(0);
     setQuizProgress(0);
     setQuizCompleted(false);
 
     let cancelled = false;
+    let autoAdvanceTimer = null;
     let mistakesLocal = 0;
 
     try {
+      const effectiveOutline = practiceMode === 'blind' ? false : showOutline;
+      const strokeTotal = activeCharData.strokes?.length || 0;
       const writer = HanziWriter.create(target, activeChar, {
-        width: 260,
-        height: 260,
-        padding: 16,
-        showOutline,
+        width: BOARD_SIZE,
+        height: BOARD_SIZE,
+        padding: BOARD_PADDING,
+        renderer: 'svg',
+        charDataLoader: (_ch, onComplete) => onComplete(activeCharData),
+        showOutline: effectiveOutline,
         showCharacter: practiceMode === 'animate',
         strokeAnimationSpeed: speed,
-        delayBetweenStrokes: Math.round(280 / speed),
+        delayBetweenStrokes: Math.round(300 / speed),
+        delayBetweenLoops: 1200,
         strokeColor: '#38bdf8',
         radicalColor: '#f43f5e',
-        outlineColor: 'rgba(148, 163, 184, 0.28)',
+        outlineColor: practiceMode === 'guided' ? 'rgba(251, 191, 36, 0.34)' : 'rgba(148, 163, 184, 0.28)',
         drawingColor: '#fbbf24',
-        drawingWidth: 10,
+        drawingWidth: 12,
         highlightColor: '#34d399',
-        showHintAfterMisses: 2,
+        showHintAfterMisses: practiceMode === 'guided' ? 1 : 2,
         highlightOnComplete: true,
-        onLoadCharDataSuccess: (charData) => {
-          if (cancelled) return;
-          setWriterLoadError(false);
-          setCharStrokeCount(charData?.strokes?.length || 0);
-        },
         onLoadCharDataError: () => {
           if (cancelled) return;
           setWriterLoadError(true);
         }
       });
 
+      ensureResponsiveHanziSvg(target, BOARD_SIZE);
       writerInstanceRef.current = writer;
 
       if (practiceMode === 'animate') {
-        writer.animateCharacter();
-      } else if (practiceMode === 'quiz') {
+        if (loopAnimate) writer.loopCharacterAnimation();
+        else writer.animateCharacter();
+      } else if (isInteractiveQuizMode) {
         writer.quiz({
           onMistake: () => {
             if (cancelled) return;
@@ -389,22 +581,22 @@ export default function ChineseWritingStudio({
             const totalMistakes = summaryData?.totalMistakes ?? mistakesLocal;
             setQuizCompleted(true);
             playMatchSound();
-            const updatedMap = recordWritingMastery(activeChar, charStrokeCount || quizProgress + 1, totalMistakes, 'quiz');
+            const updatedMap = recordWritingMastery(activeChar, strokeTotal || quizProgress + 1, totalMistakes, practiceMode);
             setMasteryMap(updatedMap);
-            const bonus = totalMistakes === 0 ? 4 : 2;
+            const bonus = practiceMode === 'blind' ? 5 : totalMistakes === 0 ? 4 : 2;
             awardLearningStars(bonus, 'chinese_writing', `Viết đúng thứ tự nét chữ "${activeChar}"`);
-            addToast?.(
+            addToastRef.current?.(
               totalMistakes === 0
-                ? `🌟 Hoàn hảo tuyệt đối chữ "${activeChar}"! +4 ⭐`
-                : `✍️ Hoàn thành viết chữ "${activeChar}" (${totalMistakes} lần chỉnh nét)! +2 ⭐`,
+                ? `🌟 Hoàn hảo tuyệt đối chữ "${activeChar}"! +${bonus} ⭐`
+                : `✍️ Hoàn thành viết chữ "${activeChar}" (${totalMistakes} lần chỉnh nét)! +${bonus} ⭐`,
               'success'
             );
-            // Auto-advance to the next character in multi-character words if enabled!
-            if (autoAdvance && selectableChars.length > 1) {
-              const curIdx = selectableChars.indexOf(activeChar);
-              if (curIdx >= 0 && curIdx < selectableChars.length - 1) {
-                const nextCh = selectableChars[curIdx + 1];
-                setTimeout(() => {
+            const currentChars = selectableCharsRef.current;
+            if (autoAdvance && currentChars.length > 1) {
+              const curIdx = currentChars.indexOf(activeChar);
+              if (curIdx >= 0 && curIdx < currentChars.length - 1) {
+                const nextCh = currentChars[curIdx + 1];
+                autoAdvanceTimer = setTimeout(() => {
                   if (!cancelled) {
                     setWriterLoadError(false);
                     setActiveChar(nextCh);
@@ -422,15 +614,33 @@ export default function ChineseWritingStudio({
 
     return () => {
       cancelled = true;
+      if (autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
       try {
         writerInstanceRef.current?.cancelQuiz?.();
       } catch {}
+      writerInstanceRef.current = null;
+      target.innerHTML = '';
     };
-  }, [activeChar, practiceMode, showOutline, speed, writerLoadError, studioSleeping, autoAdvance, selectableChars]);
+  }, [
+    activeChar,
+    activeCharData,
+    practiceMode,
+    isInteractiveQuizMode,
+    showOutline,
+    speed,
+    loopAnimate,
+    writerLoadError,
+    studioSleeping,
+    autoAdvance,
+    replayTick
+  ]);
 
   const handleSelectCharacter = useCallback((char, fullWord = null) => {
     playClickSound();
+    wakeSubsystem('hanzi_writing_studio');
+    setStudioSleeping(false);
     setWriterLoadError(false);
+    if (practiceModeRef.current !== 'blind') setShowOutline(true);
     setActiveChar(char);
     if (fullWord) setPhraseInput(fullWord);
     clearFreeCanvas();
@@ -438,72 +648,118 @@ export default function ChineseWritingStudio({
     recordUserAction('select_hanzi', `Chọn luyện viết chữ "${char}"`, { char });
   }, [clearFreeCanvas]);
 
+  const handleHintNextStroke = () => {
+    if (!writerInstanceRef.current || writerLoadError) return;
+    playClickSound();
+    const targetIdx = Math.min(Math.max(0, quizProgress), Math.max(0, charStrokeCount - 1));
+    setFocusedStrokeIdx(targetIdx);
+    try {
+      writerInstanceRef.current.highlightStroke?.(targetIdx);
+    } catch {}
+  };
+
+  const handleAnimateSingleStroke = (idx) => {
+    setFocusedStrokeIdx(idx);
+    playClickSound();
+    if (!writerInstanceRef.current || writerLoadError || practiceMode === 'free') return;
+    try {
+      if (practiceMode === 'animate') {
+        writerInstanceRef.current.animateStroke?.(idx);
+      } else {
+        writerInstanceRef.current.highlightStroke?.(idx);
+      }
+    } catch {}
+  };
+
   const handleReplay = () => {
-    setWriterLoadError(false);
+    setFocusedStrokeIdx(-1);
     clearFreeCanvas();
     if (practiceMode === 'free') {
+      setWriterLoadError(false);
       setPracticeMode('animate');
       return;
     }
-    if (writerInstanceRef.current) {
-      if (practiceMode === 'animate') {
-        writerInstanceRef.current.animateCharacter();
-      } else {
-        setQuizMistakes(0);
-        setQuizProgress(0);
-        setQuizCompleted(false);
-        writerInstanceRef.current.quiz({
-          onMistake: () => setQuizMistakes((m) => m + 1),
-          onCorrectStroke: (d) => setQuizProgress(d.strokeNum + 1),
-          onComplete: (s) => {
-            setQuizCompleted(true);
-            playMatchSound();
-            setMasteryMap(recordWritingMastery(activeChar, charStrokeCount, s?.totalMistakes || 0, 'quiz'));
-            awardLearningStars(3, 'chinese_writing', `Luyện viết chữ "${activeChar}"`);
-          }
-        });
-      }
+    if (writerLoadError || !activeCharData) {
+      setWriterLoadError(false);
+      setRetryLoadTick((n) => n + 1);
+      return;
     }
+    setReplayTick((n) => n + 1);
   };
 
-  // Freehand Calligraphy Canvas Handlers (Mouse + Touch)
+  // Velocity-Sensitive Calligraphy Brush Canvas Handlers (Mouse + Touch + Undo History)
   const getCanvasPos = (e) => {
     const canvas = freeCanvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
+    if (!canvas) return { x: 0, y: 0, t: Date.now() };
     const rect = canvas.getBoundingClientRect();
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     return {
       x: ((clientX - rect.left) / rect.width) * canvas.width,
-      y: ((clientY - rect.top) / rect.height) * canvas.height
+      y: ((clientY - rect.top) / rect.height) * canvas.height,
+      t: Date.now()
     };
   };
 
   const handleDrawStart = (e) => {
     const canvas = freeCanvasRef.current;
     if (!canvas) return;
+    if (e.cancelable) e.preventDefault();
     drawingRef.current = true;
+    const pos = getCanvasPos(e);
+    const firstPt = { x: pos.x, y: pos.y, w: brushSize, t: pos.t };
+    lastDrawPtRef.current = firstPt;
+    activeStrokePtsRef.current = [firstPt];
     const ctx = canvas.getContext('2d');
-    const { x, y } = getCanvasPos(e);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.moveTo(x, y);
+    if (ctx) {
+      ctx.fillStyle = brushColor;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, brushSize / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   };
 
   const handleDrawMove = (e) => {
     if (!drawingRef.current || !freeCanvasRef.current) return;
     if (e.cancelable) e.preventDefault();
     const ctx = freeCanvasRef.current.getContext('2d');
-    const { x, y } = getCanvasPos(e);
-    ctx.lineTo(x, y);
+    const pos = getCanvasPos(e);
+    const prev = lastDrawPtRef.current;
+    if (!ctx || !prev) return;
+    const dist = Math.hypot(pos.x - prev.x, pos.y - prev.y);
+    const dt = Math.max(1, pos.t - prev.t);
+    const velocity = dist / dt;
+    // Calligraphy effect: slower press = thicker ink, rapid flick = elegant tapered stroke!
+    const targetW = Math.max(brushSize * 0.42, Math.min(brushSize * 1.28, brushSize * (1.15 - velocity * 0.42)));
+    const smoothW = prev.w * 0.65 + targetW * 0.35;
+    const nextPt = { x: pos.x, y: pos.y, w: smoothW, t: pos.t };
+
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = brushColor;
+    ctx.lineWidth = smoothW;
+    ctx.beginPath();
+    ctx.moveTo(prev.x, prev.y);
+    ctx.lineTo(pos.x, pos.y);
     ctx.stroke();
+
+    lastDrawPtRef.current = nextPt;
+    activeStrokePtsRef.current.push(nextPt);
   };
 
   const handleDrawEnd = () => {
+    if (!drawingRef.current) return;
     drawingRef.current = false;
+    if (activeStrokePtsRef.current.length > 0) {
+      const committed = {
+        color: brushColor,
+        size: brushSize,
+        pts: [...activeStrokePtsRef.current]
+      };
+      setFreeStrokeHistory((prev) => [...prev.slice(-40), committed]);
+    }
+    activeStrokePtsRef.current = [];
+    lastDrawPtRef.current = null;
   };
 
   const practicedRadicalsCount = useMemo(() => {
@@ -706,25 +962,28 @@ export default function ChineseWritingStudio({
               )}
             </div>
 
-            {/* Mode Switcher */}
-            <div className="grid grid-cols-3 gap-1.5 w-full">
+            {/* 5 Ultra-Detailed Writing Modes Switcher */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 w-full">
               {[
-                { id: 'quiz', label: '✍️ Kiểm Tra Nét' },
-                { id: 'animate', label: '🎬 Xem Viết Mẫu' },
-                { id: 'free', label: '🖌️ Tô Tự Do' }
+                { id: 'guided', label: '🧭 Dẫn Nét', title: 'Hiện số thứ tự điểm đặt bút & chấm điểm từng nét' },
+                { id: 'quiz', label: '✍️ Kiểm Tra', title: 'Chấm điểm chuẩn bút thuận từng nét' },
+                { id: 'animate', label: '🎬 Viết Mẫu', title: 'Xem hoạt họa từng nét chuẩn mực' },
+                { id: 'blind', label: '🧠 Tự Nhớ', title: 'Ẩn chữ mẫu để kiểm tra trí nhớ thật' },
+                { id: 'free', label: '🖌️ Bút Lông', title: 'Tự viết thư pháp nét thanh nét đậm & lưu ảnh' }
               ].map((m) => (
                 <button
                   key={m.id}
                   type="button"
+                  title={m.title}
                   onClick={() => {
                     playClickSound();
                     setWriterLoadError(false);
                     setPracticeMode(m.id);
                     clearFreeCanvas();
                   }}
-                  className={`px-2 py-2 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                  className={`px-1.5 py-2 rounded-xl text-[10.5px] font-black border cursor-pointer transition text-center ${
                     practiceMode === m.id
-                      ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow'
+                      ? 'bg-gradient-to-r from-amber-500/30 to-rose-500/25 border-amber-400 text-amber-200 shadow'
                       : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
                   }`}
                 >
@@ -733,41 +992,46 @@ export default function ChineseWritingStudio({
               ))}
             </div>
 
-            {/* Square 260x260 Calligraphy Grid Stage */}
-            <div className="relative w-[260px] h-[260px] rounded-2xl bg-[#0b1120] border-2 border-amber-400/50 shadow-[0_0_30px_rgba(245,158,11,0.18)] overflow-hidden select-none touch-none">
+            {/* Square 280x280 High-Precision Calligraphy Grid Stage */}
+            <div
+              ref={boardStageRef}
+              className="relative w-full max-w-[280px] aspect-square rounded-2xl bg-[#0b1120] border-2 border-amber-400/55 shadow-[0_0_32px_rgba(245,158,11,0.2)] overflow-hidden select-none touch-none"
+            >
               {/* Mi-Grid / Tian-Grid SVG */}
               {gridType !== 'none' && (
                 <svg
-                  viewBox="0 0 260 260"
+                  viewBox={`0 0 ${BOARD_SIZE} ${BOARD_SIZE}`}
                   className="absolute inset-0 w-full h-full pointer-events-none"
                   aria-hidden="true"
                 >
-                  <rect x="2" y="2" width="256" height="256" fill="none" stroke="rgba(248,113,113,0.35)" strokeWidth="1.5" />
-                  <line x1="130" y1="0" x2="130" y2="260" stroke="rgba(248,113,113,0.3)" strokeDasharray="5 5" strokeWidth="1" />
-                  <line x1="0" y1="130" x2="260" y2="130" stroke="rgba(248,113,113,0.3)" strokeDasharray="5 5" strokeWidth="1" />
+                  <rect x="2" y="2" width={BOARD_SIZE - 4} height={BOARD_SIZE - 4} fill="none" stroke="rgba(248,113,113,0.38)" strokeWidth="1.5" />
+                  <line x1={BOARD_SIZE / 2} y1="0" x2={BOARD_SIZE / 2} y2={BOARD_SIZE} stroke="rgba(248,113,113,0.32)" strokeDasharray="5 5" strokeWidth="1" />
+                  <line x1="0" y1={BOARD_SIZE / 2} x2={BOARD_SIZE} y2={BOARD_SIZE / 2} stroke="rgba(248,113,113,0.32)" strokeDasharray="5 5" strokeWidth="1" />
                   {gridType === 'mi' && (
                     <>
-                      <line x1="0" y1="0" x2="260" y2="260" stroke="rgba(248,113,113,0.22)" strokeDasharray="4 4" strokeWidth="1" />
-                      <line x1="260" y1="0" x2="0" y2="260" stroke="rgba(248,113,113,0.22)" strokeDasharray="4 4" strokeWidth="1" />
+                      <line x1="0" y1="0" x2={BOARD_SIZE} y2={BOARD_SIZE} stroke="rgba(248,113,113,0.22)" strokeDasharray="4 4" strokeWidth="1" />
+                      <line x1={BOARD_SIZE} y1="0" x2="0" y2={BOARD_SIZE} stroke="rgba(248,113,113,0.22)" strokeDasharray="4 4" strokeWidth="1" />
                     </>
                   )}
                 </svg>
               )}
 
-              {/* Watermark glyph in free-draw mode or offline fallback */}
+              {/* Watermark glyph in free-draw calligraphy mode or offline fallback */}
               {(practiceMode === 'free' || writerLoadError) && (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <span
-                    className={`text-[185px] leading-none font-serif transition-opacity ${
-                      showOutline ? 'text-slate-300/20' : 'text-transparent'
-                    }`}
+                    className="text-[190px] sm:text-[200px] leading-none transition-opacity"
+                    style={{
+                      color: showOutline ? 'rgba(226, 232, 240, 0.28)' : 'transparent',
+                      fontFamily: "'KaiTi', 'STKaiti', 'Noto Serif SC', 'PingFang SC', 'Microsoft YaHei', serif"
+                    }}
                   >
                     {activeChar}
                   </span>
                 </div>
               )}
 
-              {/* HanziWriter Target Div */}
+              {/* HanziWriter Interactive SVG Target Div */}
               <div
                 ref={writerHostRef}
                 className={`relative z-10 w-full h-full ${
@@ -775,12 +1039,66 @@ export default function ChineseWritingStudio({
                 }`}
               />
 
-              {/* Freehand Canvas Overlay */}
+              {/* Guided Trace Mode Overlay: Exact Start-Point Number Badges & Next-Stroke Direction Arrow! */}
+              {practiceMode === 'guided' && !writerLoadError && strokeBreakdownList.length > 0 && !quizCompleted && (
+                <svg
+                  viewBox={`0 0 ${BOARD_SIZE} ${BOARD_SIZE}`}
+                  className="absolute inset-0 z-20 w-full h-full pointer-events-none"
+                  aria-hidden="true"
+                >
+                  {(() => {
+                    const activeStep = strokeBreakdownList[Math.min(quizProgress, strokeBreakdownList.length - 1)];
+                    if (!activeStep || !activeStep.startBoard) return null;
+                    return (
+                      <>
+                        {activeStep.endBoard && (
+                          <line
+                            x1={activeStep.startBoard.x}
+                            y1={activeStep.startBoard.y}
+                            x2={activeStep.endBoard.x}
+                            y2={activeStep.endBoard.y}
+                            stroke="rgba(52, 211, 153, 0.72)"
+                            strokeWidth="2.5"
+                            strokeDasharray="5 4"
+                            strokeLinecap="round"
+                          />
+                        )}
+                        <circle
+                          cx={activeStep.startBoard.x}
+                          cy={activeStep.startBoard.y}
+                          r="13"
+                          fill="rgba(16, 185, 129, 0.25)"
+                          stroke="#34d399"
+                          strokeWidth="2"
+                        />
+                        <circle
+                          cx={activeStep.startBoard.x}
+                          cy={activeStep.startBoard.y}
+                          r="9"
+                          fill="#10b981"
+                        />
+                        <text
+                          x={activeStep.startBoard.x}
+                          y={activeStep.startBoard.y + 3.5}
+                          textAnchor="middle"
+                          fontSize="10"
+                          fontWeight="900"
+                          fill="#020617"
+                        >
+                          {activeStep.num}
+                        </text>
+                      </>
+                    );
+                  })()}
+                </svg>
+              )}
+
+              {/* Freehand Calligraphy Brush Canvas Overlay */}
               {(practiceMode === 'free' || writerLoadError) && (
                 <canvas
                   ref={freeCanvasRef}
-                  width={260}
-                  height={260}
+                  width={BOARD_SIZE}
+                  height={BOARD_SIZE}
                   onMouseDown={handleDrawStart}
                   onMouseMove={handleDrawMove}
                   onMouseUp={handleDrawEnd}
@@ -792,43 +1110,206 @@ export default function ChineseWritingStudio({
                 />
               )}
 
+              {/* Loading Stroke Data Indicator */}
+              {isLoadingCharData && practiceMode !== 'free' && (
+                <div className="absolute inset-0 z-30 bg-slate-950/75 flex flex-col items-center justify-center gap-2 text-center p-4">
+                  <div className="text-4xl font-black text-amber-300 animate-pulse">{activeChar}</div>
+                  <div className="text-xs font-black text-cyan-200">⏳ Đang tải nét bút thuận chuẩn...</div>
+                </div>
+              )}
+
+              {/* Hidden Outline / Blind Mode Indicator Badge (prevents canvas looking accidentally blank) */}
+              {(practiceMode === 'blind' || !showOutline) &&
+                practiceMode !== 'free' &&
+                !writerLoadError &&
+                !isLoadingCharData &&
+                !quizCompleted &&
+                quizProgress === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClickSound();
+                      if (practiceMode === 'blind') setPracticeMode('guided');
+                      setShowOutline(true);
+                    }}
+                    className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-[11px] font-black text-amber-200 whitespace-nowrap transition-all shadow-md"
+                  >
+                    {practiceMode === 'blind'
+                      ? `🧠 Đang ẩn nét ("${activeChar}") • Bấm để hiện nét mẫu`
+                      : `👁️ Đang tắt nét mờ ("${activeChar}") • Bấm để bật lại`}
+                  </button>
+                )}
+
               {/* Completed Stamp */}
-              {quizCompleted && practiceMode === 'quiz' && (
+              {quizCompleted && isInteractiveQuizMode && (
                 <div className="absolute top-2 right-2 z-30 px-2.5 py-1 rounded-full bg-emerald-500 text-slate-950 font-black text-[11px] flex items-center gap-1 shadow-lg animate-bounce">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Chuẩn Bút Thuận!
                 </div>
               )}
             </div>
 
+            {/* Real-Time Stroke Coach Banner (Shows EXACT next stroke name & pen direction in Vietnamese!) */}
+            {!writerLoadError && strokeBreakdownList.length > 0 && practiceMode !== 'free' && (
+              <div className="w-full rounded-2xl bg-gradient-to-r from-emerald-950/50 via-slate-900 to-cyan-950/45 border border-emerald-400/35 px-3 py-2.5 text-xs space-y-1">
+                {(() => {
+                  const targetIdx =
+                    focusedStrokeIdx >= 0 && focusedStrokeIdx < strokeBreakdownList.length
+                      ? focusedStrokeIdx
+                      : Math.min(quizProgress, strokeBreakdownList.length - 1);
+                  const st = strokeBreakdownList[targetIdx];
+                  if (!st) return null;
+                  const accuracy =
+                    quizProgress + quizMistakes > 0
+                      ? Math.round((quizProgress / (quizProgress + quizMistakes)) * 100)
+                      : 100;
+                  return (
+                    <>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-black text-emerald-300">
+                          {quizCompleted
+                            ? `🎉 Hoàn hảo đủ ${strokeBreakdownList.length} nét chữ "${activeChar}"!`
+                            : `👉 Nét ${st.num}/${strokeBreakdownList.length}: ${st.meta.symbol} ${st.meta.nameVi} (${st.meta.pinyin})`}
+                        </span>
+                        {isInteractiveQuizMode && (
+                          <span className="px-2 py-0.5 rounded-lg bg-slate-950 border border-emerald-400/35 text-[10px] font-mono-code font-black text-amber-300">
+                            🎯 {accuracy}% • Sai: {quizMistakes}
+                          </span>
+                        )}
+                      </div>
+                      {!quizCompleted && (
+                        <div className="text-[11px] text-slate-200 leading-snug">
+                          🧭 <strong>Hướng bút:</strong> {st.meta.direction}
+                          {st.isRadicalStroke ? ' • 🌸 Thuộc Bộ Thủ chính' : ''}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* Offline / Error Recovery Strip (Allows instant retry while still letting you trace!) */}
+            {writerLoadError && practiceMode !== 'free' && (
+              <div className="w-full rounded-2xl bg-amber-950/45 border border-amber-400/45 p-2.5 flex items-center justify-between gap-2 text-[11px] text-amber-100">
+                <span>⚠️ Chữ "{activeChar}" đang ở chế độ tô nét trực tiếp (có thể thử nạp lại bút thuận chuẩn):</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWriterLoadError(false);
+                    setRetryLoadTick((n) => n + 1);
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black cursor-pointer shrink-0"
+                >
+                  🔄 Thử Lại
+                </button>
+              </div>
+            )}
+
+            {/* Calligraphy Brush Settings Strip (in Freehand Brush Mode) */}
+            {(practiceMode === 'free' || writerLoadError) && (
+              <div className="w-full rounded-2xl bg-slate-900/95 border border-white/10 p-2.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {CALLIGRAPHY_INKS.map((ink) => (
+                      <button
+                        key={ink.id}
+                        type="button"
+                        onClick={() => setBrushColor(ink.color)}
+                        className={`w-6 h-6 rounded-full border-2 cursor-pointer transition ${
+                          brushColor === ink.color ? 'border-white scale-110 shadow' : 'border-slate-700 opacity-75'
+                        }`}
+                        style={{ backgroundColor: ink.color }}
+                        title={ink.label}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-300">
+                    <span>Cỡ bút:</span>
+                    <input
+                      type="range"
+                      min="5"
+                      max="22"
+                      value={brushSize}
+                      onChange={(e) => setBrushSize(Number(e.target.value))}
+                      className="w-20 accent-amber-400 cursor-pointer"
+                    />
+                    <span className="font-mono-code font-bold text-amber-300">{brushSize}px</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={freeStrokeHistory.length === 0}
+                    onClick={handleUndoFreeStroke}
+                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-black flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Undo2 className="w-3.5 h-3.5" /> Hoàn Tác
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearFreeCanvas}
+                    className="px-2.5 py-1 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                  >
+                    <Eraser className="w-3.5 h-3.5" /> Xóa Bảng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportCalligraphyPng}
+                    className="px-2.5 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Lưu Ảnh PNG
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Canvas Bottom Toolbar */}
-            <div className="flex flex-wrap items-center justify-center gap-2 w-full">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 w-full">
               <button
                 type="button"
                 onClick={handleReplay}
                 className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-black cursor-pointer flex items-center gap-1.5 shadow"
               >
                 {practiceMode === 'animate' ? <Play className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                {practiceMode === 'animate' ? 'Chạy Lại Mẫu' : 'Viết Lại Chữ Này'}
+                {practiceMode === 'animate' ? 'Chạy Lại' : 'Viết Lại'}
               </button>
 
-              {practiceMode === 'free' || writerLoadError ? (
+              {isInteractiveQuizMode && !writerLoadError && (
                 <button
                   type="button"
-                  onClick={clearFreeCanvas}
-                  className="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-black cursor-pointer flex items-center gap-1"
+                  onClick={handleHintNextStroke}
+                  className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-black cursor-pointer flex items-center gap-1"
+                  title="Nhấp nháy nét tiếp theo cần viết"
                 >
-                  <Eraser className="w-3.5 h-3.5" /> Xóa Bảng
+                  <Lightbulb className="w-3.5 h-3.5" /> Gợi Ý Nét
                 </button>
-              ) : null}
+              )}
 
-              <button
-                type="button"
-                onClick={() => setShowOutline((v) => !v)}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-slate-200 text-xs font-bold cursor-pointer flex items-center gap-1"
-              >
-                {showOutline ? <Eye className="w-3.5 h-3.5 text-emerald-300" /> : <EyeOff className="w-3.5 h-3.5 text-slate-400" />}
-                {showOutline ? 'Hiện Nét Mờ' : 'Tự Nhớ Chữ'}
-              </button>
+              {practiceMode === 'animate' && !writerLoadError && (
+                <button
+                  type="button"
+                  onClick={() => setLoopAnimate((v) => !v)}
+                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-black cursor-pointer flex items-center gap-1 ${
+                    loopAnimate
+                      ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                      : 'bg-slate-900 border-white/15 text-slate-300'
+                  }`}
+                  title="Tự động lặp lại hoạt họa viết mẫu"
+                >
+                  <Repeat className="w-3.5 h-3.5" /> {loopAnimate ? 'Đang Lặp' : 'Lặp Mẫu'}
+                </button>
+              )}
+
+              {practiceMode !== 'blind' && (
+                <button
+                  type="button"
+                  onClick={() => setShowOutline((v) => !v)}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-slate-200 text-xs font-bold cursor-pointer flex items-center gap-1"
+                >
+                  {showOutline ? <Eye className="w-3.5 h-3.5 text-emerald-300" /> : <EyeOff className="w-3.5 h-3.5 text-slate-400" />}
+                  {showOutline ? 'Nét Mờ' : 'Ẩn Mờ'}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -841,21 +1322,21 @@ export default function ChineseWritingStudio({
 
               <button
                 type="button"
-                onClick={() => setSpeed((s) => (s === 0.6 ? 1 : s === 1 ? 1.8 : 0.6))}
+                onClick={() => setSpeed((s) => (s === 0.5 ? 1 : s === 1 ? 1.6 : 0.5))}
                 className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-amber-200 text-xs font-black cursor-pointer"
               >
-                ⚡ {speed === 0.6 ? 'Chậm 0.6x' : speed === 1 ? 'Chuẩn 1x' : 'Nhanh 1.8x'}
+                ⚡ {speed === 0.5 ? 'Chậm 0.5x' : speed === 1 ? 'Chuẩn 1x' : 'Nhanh 1.6x'}
               </button>
             </div>
 
             {/* Live Progress Status */}
             <div className="w-full rounded-xl bg-slate-900/90 border border-white/10 px-3 py-2 flex items-center justify-between text-[11px]">
               <span className="text-slate-300 font-semibold">
-                {practiceMode === 'quiz' && !writerLoadError
-                  ? `Tiến độ nét: ${quizProgress}/${charStrokeCount || '?'} • Sai: ${quizMistakes}`
+                {isInteractiveQuizMode && !writerLoadError
+                  ? `Tiến độ: ${quizProgress}/${charStrokeCount || '?'} nét • Sai: ${quizMistakes}`
                   : practiceMode === 'animate' && !writerLoadError
-                  ? `Đang trình diễn thứ tự ${charStrokeCount || '?'} nét chuẩn`
-                  : 'Chế độ tự viết tự do trên giấy ô mễ'}
+                  ? `Trình diễn chuẩn ${charStrokeCount || '?'} nét bút thuận`
+                  : `Bút lông thư pháp tự do (${freeStrokeHistory.length} nét)`}
               </span>
               {masteryMap[activeChar] && (
                 <span className="text-emerald-300 font-black">
@@ -914,16 +1395,79 @@ export default function ChineseWritingStudio({
                   </div>
                 </div>
 
-                {practiceMode === 'quiz' && writerInstanceRef.current && !writerLoadError && (
+                {isInteractiveQuizMode && writerInstanceRef.current && !writerLoadError && (
                   <button
                     type="button"
                     onClick={() => writerInstanceRef.current?.animateCharacter?.()}
                     className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer flex items-center gap-1"
                   >
-                    <HelpCircle className="w-3.5 h-3.5" /> Xem Gợi Ý Mẫu
+                    <HelpCircle className="w-3.5 h-3.5" /> Xem Viết Mẫu
                   </button>
                 )}
               </div>
+
+              {/* V18.0 ULTRA-DETAILED STEP-BY-STEP STROKE ORDER DIAGRAM STRIP (NÉT 1 -> NÉT N) */}
+              {strokeBreakdownList.length > 0 && (
+                <div className="rounded-2xl bg-slate-900/90 border border-amber-400/30 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[11px] font-black text-amber-300 uppercase tracking-wider">
+                      📐 Bảng Tách Từng Nét Chuẩn Bút Thuận ({strokeBreakdownList.length} Nét — Bấm từng nét để xem chạy mẫu):
+                    </div>
+                    <span className="text-[10px] text-slate-400">
+                      🟢 Điểm đặt bút • 🌸 Nét Bộ Thủ
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 xs:grid-cols-5 sm:grid-cols-6 md:grid-cols-7 gap-2">
+                    {strokeBreakdownList.map((st) => {
+                      const isCurrentTarget =
+                        focusedStrokeIdx === st.index ||
+                        (focusedStrokeIdx < 0 && isInteractiveQuizMode && quizProgress === st.index && !quizCompleted);
+                      const isWrittenAlready = isInteractiveQuizMode && st.index < quizProgress;
+                      return (
+                        <button
+                          key={st.num}
+                          type="button"
+                          onClick={() => handleAnimateSingleStroke(st.index)}
+                          title={`Nét ${st.num}: ${st.meta.nameVi} (${st.meta.pinyin}) — ${st.meta.direction}`}
+                          className={`p-1.5 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition ${
+                            isCurrentTarget
+                              ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400/60 scale-[1.03]'
+                              : isWrittenAlready
+                                ? 'bg-emerald-950/35 border-emerald-400/40'
+                                : 'bg-slate-950/90 border-white/10 hover:border-cyan-400/55'
+                          }`}
+                        >
+                          <div className="w-full flex items-center justify-between text-[9px] font-black px-0.5">
+                            <span className={isCurrentTarget ? 'text-amber-300' : isWrittenAlready ? 'text-emerald-300' : 'text-slate-400'}>
+                              #{st.num}
+                            </span>
+                            <span className="text-[9px]">{st.isRadicalStroke ? '🌸' : st.meta.symbol}</span>
+                          </div>
+                          <svg viewBox="0 0 64 64" className="w-12 h-12 rounded-lg bg-[#090e1c] border border-white/10">
+                            <line x1="32" y1="0" x2="32" y2="64" stroke="rgba(248,113,113,0.18)" strokeDasharray="2 2" strokeWidth="0.8" />
+                            <line x1="0" y1="32" x2="64" y2="32" stroke="rgba(248,113,113,0.18)" strokeDasharray="2 2" strokeWidth="0.8" />
+                            <g transform={st.miniTransform}>
+                              {strokeBreakdownList.slice(0, st.index).map((prev) => (
+                                <path key={prev.num} d={prev.pathD} fill="rgba(148,163,184,0.45)" />
+                              ))}
+                              <path
+                                d={st.pathD}
+                                fill={st.isRadicalStroke ? '#fb7185' : isCurrentTarget ? '#fbbf24' : '#38bdf8'}
+                              />
+                            </g>
+                            {st.startMini && (
+                              <circle cx={st.startMini.x} cy={st.startMini.y} r="3.2" fill="#34d399" stroke="#020617" strokeWidth="1" />
+                            )}
+                          </svg>
+                          <div className="text-[9px] font-bold text-slate-200 truncate w-full text-center leading-tight">
+                            {st.meta.nameVi}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {matchingRadical && (
                 <div className="rounded-2xl bg-slate-900/90 border border-white/10 p-3.5 space-y-2 text-xs">
@@ -1173,7 +1717,7 @@ export default function ChineseWritingStudio({
                       onClick={() => {
                         const firstWord = item.words[0]?.hanzi || item.char;
                         handleSelectCharacter(item.char, firstWord);
-                        window.scrollTo({ top: 90, behavior: 'smooth' });
+                        boardStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                       }}
                       title={`${item.char} (${item.pinyin}) [${item.hanViet}] — ${item.meaning}`}
                       className={`p-2 rounded-2xl border text-center cursor-pointer transition flex flex-col items-center justify-between gap-0.5 relative ${
@@ -1296,7 +1840,7 @@ export default function ChineseWritingStudio({
                       onClick={() => {
                         handleSelectCharacter(chars[0] || '好', entry.hanzi);
                         speakChineseWord(entry.hanzi, entry.meaning, { slow: false, bilingual: false });
-                        window.scrollTo({ top: 90, behavior: 'smooth' });
+                        boardStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                       }}
                       className={`p-3 rounded-2xl border text-left cursor-pointer transition flex flex-col justify-between gap-1.5 ${
                         phraseInput === entry.hanzi
@@ -1429,7 +1973,7 @@ export default function ChineseWritingStudio({
                   key={r.id}
                   onClick={() => {
                     handleSelectCharacter(r.rad, r.rad);
-                    window.scrollTo({ top: 120, behavior: 'smooth' });
+                    boardStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                   }}
                   className={`rounded-2xl p-3.5 border cursor-pointer transition space-y-2 ${
                     isSelected
