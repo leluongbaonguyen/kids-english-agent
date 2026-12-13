@@ -26,6 +26,13 @@ import {
   getUnifiedProgressSnapshot,
   subscribeLearningProgress
 } from '../services/learningProgressHub.js';
+import {
+  getCurrentAccountInfo,
+  getAccountAttendanceSummary,
+  ATTENDANCE_UPDATED_EVENT,
+  ACCOUNT_SWITCHED_EVENT
+} from '../services/accountSessionEngine.js';
+import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 
 const HERO_3D_SHOWCASE_WORDS = [
@@ -306,6 +313,8 @@ const CHINESE_ECOSYSTEM_CARDS = [
 ];
 
 export default function LandingIntroHero({
+  returnIntroNotice = null,
+  onDismissReturnNotice,
   onEnterApp,
   onNavigateTab,
   onOpenAuth,
@@ -322,10 +331,25 @@ export default function LandingIntroHero({
   const [isCardFlipped, setIsCardFlipped] = useState(false);
   const [curriculumTab, setCurriculumTab] = useState('english'); // 'english' | 'chinese'
   const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
+  const [accountInfo, setAccountInfo] = useState(() => getCurrentAccountInfo());
+  const [attendanceInfo, setAttendanceInfo] = useState(() => getAccountAttendanceSummary());
 
   useEffect(() => {
-    return subscribeLearningProgress(setProgressSnap);
-  }, []);
+    const unsubProg = subscribeLearningProgress(setProgressSnap);
+    const refreshAcct = () => {
+      const info = getCurrentAccountInfo();
+      setAccountInfo(info);
+      setAttendanceInfo(getAccountAttendanceSummary(info.accountId));
+    };
+    refreshAcct();
+    window.addEventListener(ATTENDANCE_UPDATED_EVENT, refreshAcct);
+    window.addEventListener(ACCOUNT_SWITCHED_EVENT, refreshAcct);
+    return () => {
+      unsubProg();
+      window.removeEventListener(ATTENDANCE_UPDATED_EVENT, refreshAcct);
+      window.removeEventListener(ACCOUNT_SWITCHED_EVENT, refreshAcct);
+    };
+  }, [isAuthenticated, currentActor]);
 
   const currentShowcase = HERO_3D_SHOWCASE_WORDS[showcaseIdx % HERO_3D_SHOWCASE_WORDS.length];
 
@@ -435,8 +459,9 @@ export default function LandingIntroHero({
                 </button>
               ) : (
                 <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-pink-500/15 border border-pink-300/40 text-pink-100 text-xs font-black whitespace-nowrap shrink-0">
-                  <span>{currentActor === 'bao_nguyen' ? '👨‍💼 Admin' : '👧 Bé Minh Anh'}</span>
+                  <span>{accountInfo.avatar} {accountInfo.displayName}</span>
                   <span className="text-amber-300">⭐ {progressSnap.stars}</span>
+                  <span className="text-emerald-300">🔥 {attendanceInfo.streakDays}d</span>
                 </div>
               )}
 
@@ -499,6 +524,91 @@ export default function LandingIntroHero({
         <div className="max-w-5xl mx-auto px-3 sm:px-6 mt-3">
           <div className="px-4 py-2 rounded-2xl bg-gradient-to-r from-pink-500/20 via-purple-500/25 to-cyan-500/20 border border-pink-300/45 text-center text-xs font-bold text-pink-100 shadow-lg backdrop-blur-md">
             📢 {liveSys.announcementText}
+          </div>
+        </div>
+      )}
+
+      {/* V14.0 AUTO-RETURN-TO-INTRO & PER-ACCOUNT SAVED VAULT BANNER */}
+      {(returnIntroNotice || isAuthenticated) && (
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 mt-3.5 animate-fadeIn">
+          <div className="studio-surface rounded-3xl border border-emerald-400/45 bg-gradient-to-r from-[#111936]/95 via-[#181338]/95 to-[#0f1d32]/95 p-3.5 sm:p-4 shadow-[0_12px_36px_rgba(16,185,129,0.2)]">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-400/25 via-cyan-400/25 to-pink-400/25 border border-emerald-300/50 flex items-center justify-center text-2xl shrink-0">
+                  {returnIntroNotice?.accountAvatar || accountInfo.avatar}
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-[10px] font-black uppercase tracking-wide">
+                      {returnIntroNotice?.code === 'background_killed'
+                        ? '📱 Vừa mở lại sau khi tắt chạy nền'
+                        : returnIntroNotice?.code === 'away_timeout_3m'
+                          ? `⏱️ Tự về Giới thiệu sau ${returnIntroNotice.awayLabel} rời hệ thống`
+                          : '🛡️ Phiên Học Đang Được Bảo Toàn Riêng'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[10px] font-black">
+                      {attendanceInfo.todayCheckedIn
+                        ? `✅ Đã điểm danh hôm nay • Chuỗi ${attendanceInfo.streakDays} ngày 🔥`
+                        : `📅 Chuỗi điểm danh: ${attendanceInfo.streakDays} ngày`}
+                    </span>
+                  </div>
+                  <div className="text-xs sm:text-sm font-black text-white leading-snug">
+                    Tài khoản: <span className="text-cyan-200">{returnIntroNotice?.accountName || accountInfo.displayName}</span>
+                    {' '}• Đã lưu an toàn <span className="text-pink-200">{returnIntroNotice?.savedActionsCount ?? accountInfo.actionsCount ?? 0} thao tác quan trọng</span>
+                  </div>
+                  <div className="text-[11px] text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                    <span>
+                      📍 Vị trí đang học:{' '}
+                      <strong className="text-amber-200">
+                        {(ROUTE_MAP[returnIntroNotice?.savedTab || accountInfo.lastTab || 'home'] || ROUTE_MAP.home).icon}{' '}
+                        {(ROUTE_MAP[returnIntroNotice?.savedTab || accountInfo.lastTab || 'home'] || ROUTE_MAP.home).title}
+                      </strong>
+                    </span>
+                    <span>⭐ {progressSnap.stars} sao</span>
+                    {attendanceInfo.todayFirstCheckInAt && (
+                      <span>
+                        🕒 Điểm danh lúc{' '}
+                        {new Date(attendanceInfo.todayFirstCheckInAt).toLocaleTimeString('vi-VN', {
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    trigger3DSparkleBurst(e.clientX, e.clientY, 12);
+                    onEnterApp?.();
+                  }}
+                  className="btn-3d-kawaii px-4 py-2 rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-300 to-sky-400 text-slate-950 text-xs font-black border border-white/80 cursor-pointer flex items-center gap-1.5"
+                >
+                  <span>🚀 Tiếp Tục Học Đúng Vị Trí</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth?.()}
+                  className="px-3 py-2 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-pink-300/40 text-pink-200 text-xs font-black cursor-pointer"
+                >
+                  🔄 Đổi Tài Khoản
+                </button>
+                {returnIntroNotice && onDismissReturnNotice && (
+                  <button
+                    type="button"
+                    onClick={onDismissReturnNotice}
+                    className="px-2.5 py-2 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-white/10 text-slate-400 hover:text-white text-[11px] font-bold cursor-pointer"
+                    title="Ẩn thông báo"
+                  >
+                    Ẩn
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

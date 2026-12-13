@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { ShieldCheck, Lock, LogOut, Sparkles, Home, X, AlertTriangle } from 'lucide-react';
+import { ShieldCheck, Lock, LogOut, Sparkles, Home, X, AlertTriangle, Clock, Smartphone } from 'lucide-react';
+import { getCurrentAccountInfo, getAccountAttendanceSummary } from '../services/accountSessionEngine.js';
 
 export default function SessionGuardModal({
   isOpen,
@@ -9,6 +10,7 @@ export default function SessionGuardModal({
   onToggleSessionLock,
   onStayInApp,
   onConfirmViewIntro,
+  onSimulateReturnIntro,
   onConfirmLogout,
   addToast
 }) {
@@ -23,6 +25,9 @@ export default function SessionGuardModal({
   }, [isOpen, mode]);
 
   if (!isOpen) return null;
+
+  const accountInfo = getCurrentAccountInfo();
+  const attendanceInfo = getAccountAttendanceSummary(accountInfo.accountId);
 
   const expectedPin = (() => {
     try {
@@ -42,8 +47,8 @@ export default function SessionGuardModal({
   };
 
   const modalContent = (
-    <div className="fixed inset-0 z-[99995] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
-      <div className="w-full max-w-md rounded-3xl bg-slate-900 border-2 border-emerald-400/50 shadow-[0_0_50px_rgba(16,185,129,0.25)] p-5 sm:p-6 space-y-4 text-slate-100">
+    <div className="fixed inset-0 z-[99995] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
+      <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto custom-scrollbar rounded-3xl bg-slate-900 border-2 border-emerald-400/50 shadow-[0_0_50px_rgba(16,185,129,0.25)] p-5 sm:p-6 space-y-4 text-slate-100">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -56,10 +61,10 @@ export default function SessionGuardModal({
                   ? 'Bảo Vệ Chống Đăng Xuất'
                   : mode === 'intro'
                   ? 'Chặn Ra Trang Giới Thiệu'
-                  : 'Cài Đặt Giữ Phiên Học'}
+                  : 'Quản Lý Phiên & Tự Về Intro'}
               </h3>
               <p className="text-[11px] font-bold text-emerald-300">
-                {sessionLockEnabled ? '🟢 Đang BẬT Chống Văng & Giữ Phiên' : '🟡 Đang TẮT Bảo Vệ Nâng Cao'}
+                {accountInfo.avatar} {accountInfo.displayName} • Chuỗi {attendanceInfo.streakDays} ngày 🔥
               </p>
             </div>
           </div>
@@ -73,12 +78,51 @@ export default function SessionGuardModal({
           </button>
         </div>
 
-        {/* Protection Rules Checklist */}
+        {/* V14.0 Auto-Return-to-Intro & Per-Account Protection Rules */}
+        <div className="rounded-2xl bg-slate-950/90 border border-cyan-400/30 p-3.5 space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+            <span className="font-black text-cyan-200 flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+              Cơ Chế Tự Về Giới Thiệu &amp; Lưu Riêng Tài Khoản
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black shrink-0">
+              V14 LIVE
+            </span>
+          </div>
+          <ul className="space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
+            <li>⏱️ <strong>Thoát khỏi hệ thống ≥ 3 phút</strong> (chuyển app / khóa máy / rời tab): tự động lưu toàn bộ thao tác &amp; trở về <strong>Màn hình Giới thiệu</strong>.</li>
+            <li>📱 <strong>Tắt chạy nền / đóng app mở lại</strong>: tự động nhận diện phiên mới, bảo toàn 100% dữ liệu &amp; mở <strong>Màn hình Giới thiệu</strong>.</li>
+            <li>👤 <strong>Lưu riêng từng tài khoản</strong>: điểm danh hằng ngày, sao thưởng, bài đang học &amp; nhật ký thao tác tách biệt hoàn toàn.</li>
+            <li>⚡ <strong>Tải lại nhanh (F5) hoặc quay lại &lt; 3 phút</strong>: vẫn giữ nguyên đúng bài học đang mở.</li>
+          </ul>
+          {onSimulateReturnIntro && (
+            <div className="grid grid-cols-2 gap-2 pt-1.5">
+              <button
+                type="button"
+                onClick={() => onSimulateReturnIntro('away_timeout_3m')}
+                className="px-2.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1"
+              >
+                <Clock className="h-3 w-3 shrink-0" />
+                <span>Test Rời 3 Phút</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSimulateReturnIntro('background_killed')}
+                className="px-2.5 py-2 rounded-xl bg-pink-500/15 hover:bg-pink-500/30 border border-pink-400/40 text-pink-200 text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1"
+              >
+                <Smartphone className="h-3 w-3 shrink-0" />
+                <span>Test Tắt Chạy Nền</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Session Guard Toggle */}
         <div className="rounded-2xl bg-slate-950/90 border border-white/10 p-3.5 space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
             <span className="font-bold text-slate-200 flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-cyan-300" />
-              Chế Độ Chống Đăng Xuất &amp; Văng Intro
+              <Lock className="h-3.5 w-3.5 text-amber-300" />
+              Chống Đăng Xuất Nhầm Khi Đang Học
             </span>
             <button
               type="button"
@@ -86,7 +130,7 @@ export default function SessionGuardModal({
                 onToggleSessionLock?.(!sessionLockEnabled);
                 addToast?.(
                   !sessionLockEnabled
-                    ? '🛡️ Đã BẬT cơ chế chống đăng xuất & chống văng ra Trang Giới Thiệu!'
+                    ? '🛡️ Đã BẬT cơ chế chống đăng xuất nhầm!'
                     : '🔓 Đã tạm tắt khóa chống đăng xuất.',
                   'info'
                 );
@@ -101,9 +145,8 @@ export default function SessionGuardModal({
             </button>
           </div>
           <ul className="space-y-1 text-[11px] text-slate-300">
-            <li>✅ Tự động giữ phiên &amp; mở lại đúng bài học khi tải lại trang (F5)</li>
-            <li>✅ Chặn nút Quay Lại trình duyệt / link gốc văng ra Giới Thiệu</li>
-            <li>✅ Chặn bấm nhầm nút Thoát làm mất phiên học hoặc phòng 2 máy</li>
+            <li>✅ Chặn nút Quay Lại trình duyệt làm văng bất ngờ khi đang học</li>
+            <li>✅ Yêu cầu mã PIN phụ huynh trước khi đăng xuất thật sự</li>
           </ul>
         </div>
 

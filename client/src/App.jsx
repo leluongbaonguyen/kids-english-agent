@@ -45,6 +45,16 @@ import {
   refreshLiveSystemSnapshot,
   isModuleEnabled
 } from './services/liveSystemConfig.js';
+import {
+  evaluateBootLifecycle,
+  installAutoReturnIntroLifecycle,
+  ensureCurrentAccountInitialized,
+  activateAccountPartition,
+  saveCurrentAccountPartition,
+  checkInAccountAttendance,
+  clearLastReturnReason,
+  triggerManualReturnToIntroPreview
+} from './services/accountSessionEngine.js';
 
 const UserVaultStatusModal = lazyWithRetry(() => import('./components/UserVaultStatusModal.jsx'));
 const EcoSleepControlModal = lazyWithRetry(() => import('./components/EcoSleepControlModal.jsx'));
@@ -60,10 +70,13 @@ const DailyPlannerPage = lazyWithRetry(() => import('./components/DailyPlannerPa
 const STORAGE_KEY_SESSION_GUARD = 'kids_session_lock_guard';
 const STORAGE_KEY_LAST_TAB = 'kids_last_active_tab';
 
+// V14.0 Evaluate Cold Start ("tắt chạy nền") & 3-Minute Away Return-to-Intro BEFORE first paint
+const INITIAL_BOOT_LIFECYCLE = evaluateBootLifecycle();
+
 const isSessionGuardActive = () => {
   try {
     const val = localStorage.getItem(STORAGE_KEY_SESSION_GUARD);
-    return val === null ? true : val === 'true'; // Enabled by default to prevent accidental logout/intro bounce
+    return val === null ? true : val === 'true'; // Enabled by default to prevent accidental logout/intro bounce during active session
   } catch {
     return true;
   }
@@ -77,16 +90,19 @@ const isLocalAuthActive = () => {
   }
 };
 
-const getTabFromHash = () => {
+const getTabFromHash = (respectBootIntroReturn = false) => {
   try {
+    if (respectBootIntroReturn && INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
+      return 'intro';
+    }
     const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
     const hash = rawHash.split('?')[0].trim();
     const authed = isLocalAuthActive();
     const guardOn = isSessionGuardActive();
 
     if (!hash || hash === 'intro' || hash === 'gioi-thieu') {
-      // If already logged in & session guard active, restore last learning tab instead of kicking out to Intro
-      if (authed && guardOn) {
+      // During an active live tab reload (F5 < 3 min), restore last learning tab if Session Guard is ON
+      if (authed && guardOn && !INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
         const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
         if (lastTab && lastTab !== 'intro' && lastTab !== 'auth') return lastTab;
         return 'home';
@@ -94,7 +110,7 @@ const getTabFromHash = () => {
       return 'intro';
     }
     if (hash === 'auth' || hash === 'dang-nhap') {
-      if (authed && guardOn) {
+      if (authed && guardOn && !INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
         const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
         if (lastTab && lastTab !== 'intro' && lastTab !== 'auth') return lastTab;
         return 'home';
@@ -159,9 +175,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     }
   });
 
-  const [activeTab, setActiveTab] = useState(() => getTabFromHash());
+  const [currentAccountId, setCurrentAccountId] = useState(() =>
+    ensureCurrentAccountInitialized(currentActor, currentUser)
+  );
+  const [returnIntroNotice, setReturnIntroNotice] = useState(() =>
+    INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro ? INITIAL_BOOT_LIFECYCLE.reason : null
+  );
+  const [activeTab, setActiveTab] = useState(() => getTabFromHash(true));
   const [pendingTargetTab, setPendingTargetTab] = useState(() => {
-    const initial = getTabFromHash();
+    const initial = getTabFromHash(true);
     return initial && initial !== 'intro' && initial !== 'auth' ? initial : null;
   });
   const [longmanTrigger, setLongmanTrigger] = useState(0);
@@ -177,8 +199,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [ecoModalOpen, setEcoModalOpen] = useState(false);
   const [liveConfig, setLiveConfig] = useState(() => getLiveSystemSnapshot());
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState('');
-  const allowIntroPeekRef = useRef(false);
+  const allowIntroPeekRef = useRef(Boolean(INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro));
   const activeTabRef = useRef(activeTab);
+  const isAuthenticatedRef = useRef(isAuthenticated);
   const didBootScrollRestoreRef = useRef(false);
 
   useEffect(() => {
@@ -186,11 +209,63 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     notifyActiveRouteChange(activeTab);
   }, [activeTab]);
 
+  useEffect(() => {
+    isAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
+
   // Boot Zero-Loss Vault + Smart Resource Auto-Sleep Manager + Live Cloudflare Admin Sync
+  // + V14.0 Auto-Return-to-Intro (3-min away & background kill) + Per-Account Daily Attendance
   useEffect(() => {
     let cleanup = () => {};
     const cleanupEco = installResourceLifecycleHooks();
     const cleanupLive = installLiveSystemSync();
+    const cleanupAutoReturn = installAutoReturnIntroLifecycle({
+      getActiveTab: () => activeTabRef.current,
+      isAuthenticatedFn: () => isAuthenticatedRef.current,
+      onAutoReturnToIntro: (reason) => {
+        recordUserAction(
+          'auto_return_intro',
+          `Tự động trở về Trang Giới Thiệu (rời hệ thống ${reason.awayLabel}) — đã bảo toàn dữ liệu tài khoản ${reason.accountName}`,
+          { important: true, tab: reason.savedTab, awaySeconds: reason.awaySeconds, code: reason.code }
+        );
+        saveCurrentAccountPartition(reason.accountId);
+        allowIntroPeekRef.current = true;
+        setReturnIntroNotice(reason);
+        setActiveTab('intro');
+        try {
+          window.history.replaceState(null, '', '#/gioi-thieu');
+        } catch {}
+        scrollToTop(true);
+        addToast(
+          `⏱️ Đã tự về Màn hình Giới thiệu sau ${reason.awayLabel} rời hệ thống. Đã lưu an toàn toàn bộ thao tác & điểm danh của ${reason.accountName}!`,
+          'info'
+        );
+      }
+    });
+
+    if (INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro && INITIAL_BOOT_LIFECYCLE.reason) {
+      const r = INITIAL_BOOT_LIFECYCLE.reason;
+      const reasonText =
+        r.code === 'background_killed'
+          ? 'vừa mở lại sau khi tắt chạy nền'
+          : `rời hệ thống ${r.awayLabel}`;
+      recordUserAction(
+        'boot_return_intro',
+        `Tự động mở Màn hình Giới thiệu (${reasonText}) — giữ nguyên dữ liệu & điểm danh của ${r.accountName}`,
+        { important: true, tab: r.savedTab, code: r.code }
+      );
+      saveCurrentAccountPartition(r.accountId);
+      addToast(
+        `🛡️ Đã trở về Màn hình Giới thiệu (${reasonText}). Toàn bộ dữ liệu & điểm danh của ${r.accountName} đã được lưu nguyên vẹn!`,
+        'info'
+      );
+    } else if (isAuthenticatedRef.current) {
+      // Auto daily attendance check-in for the active account
+      const acctId = ensureCurrentAccountInitialized(currentActor, currentUser);
+      setCurrentAccountId(acctId);
+      checkInAccountAttendance(acctId, { source: 'session_active_boot', tab: activeTabRef.current });
+    }
+
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       setLiveConfig(snap);
       if (snap?.systemConfig?.theme3D) {
@@ -204,15 +279,19 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     hydrateVaultOnBoot().then(({ restoredCount }) => {
       if (restoredCount > 0) {
         addToast(`🛡️ Đã khôi phục ${restoredCount} mục trạng thái học tập từ IndexedDB Vault!`, 'success');
-        if (isLocalAuthActive() && !isAuthenticated) {
+        if (isLocalAuthActive() && !isAuthenticatedRef.current) {
           setIsAuthenticated(true);
           try {
             const actor = localStorage.getItem('kids_active_actor') || 'minh_anh';
             setCurrentActor(actor);
             const u = localStorage.getItem('v5_user_info');
-            if (u) setCurrentUser(JSON.parse(u));
-            const last = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-            if (last && last !== 'intro' && last !== 'auth') setActiveTab(last);
+            const parsedUser = u ? JSON.parse(u) : null;
+            if (parsedUser) setCurrentUser(parsedUser);
+            setCurrentAccountId(ensureCurrentAccountInitialized(actor, parsedUser));
+            if (!INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
+              const last = localStorage.getItem(STORAGE_KEY_LAST_TAB);
+              if (last && last !== 'intro' && last !== 'auth') setActiveTab(last);
+            }
           } catch {}
         }
       }
@@ -222,6 +301,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       cleanup();
       cleanupEco();
       cleanupLive();
+      cleanupAutoReturn();
       unsubLive();
     };
   }, []);
@@ -296,9 +376,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }, []);
 
   const handleLoginSuccess = (actorId, userObj) => {
+    // V14.0 Per-Account Isolated Partition Hot-Swap + Separate Daily Attendance Check-In
+    const swapped = activateAccountPartition(actorId, userObj);
+    setCurrentAccountId(swapped.accountId);
     setIsAuthenticated(true);
     setCurrentActor(actorId);
     setCurrentUser(userObj || null);
+    setReturnIntroNotice(null);
+    clearLastReturnReason();
+
     try {
       localStorage.setItem('kids_authenticated', 'true');
       localStorage.setItem('kids_active_actor', actorId);
@@ -309,11 +395,26 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     } catch (e) {}
 
     recordDailyActivity('login');
+    recordUserAction(
+      'account_login',
+      `Đăng nhập & điểm danh tài khoản: ${swapped.meta?.displayName || actorId} (Chuỗi ${swapped.checkIn?.streakDays || 1} ngày)`,
+      { important: true, accountId: swapped.accountId, tab: swapped.lastTab }
+    );
+    saveCurrentAccountPartition(swapped.accountId);
+
+    if (swapped.checkIn?.isFirstCheckInToday) {
+      addToast(
+        `📅 Đã điểm danh tự động hôm nay cho ${swapped.meta?.displayName}! Chuỗi liên tiếp: ${swapped.checkIn.streakDays} ngày 🔥`,
+        'success'
+      );
+    }
 
     const destTab =
       pendingTargetTab && pendingTargetTab !== 'intro' && pendingTargetTab !== 'auth'
         ? pendingTargetTab
-        : (activeTab !== 'intro' && activeTab !== 'auth' ? activeTab : 'home');
+        : (swapped.lastTab && swapped.lastTab !== 'intro' && swapped.lastTab !== 'auth'
+            ? swapped.lastTab
+            : (activeTab !== 'intro' && activeTab !== 'auth' ? activeTab : 'home'));
     setPendingTargetTab(null);
     setActiveTab(destTab);
     try {
@@ -323,17 +424,25 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   };
 
   const handleLogout = (targetAfterLogout = 'auth') => {
+    // Flush & preserve 100% of this account's partition & attendance BEFORE clearing auth tokens!
+    recordUserAction('account_logout', 'Đăng xuất an toàn (toàn bộ dữ liệu & điểm danh được lưu riêng trong Vault)', {
+      important: true,
+      accountId: currentAccountId
+    });
+    saveCurrentAccountPartition(currentAccountId);
+    snapshotAllLocalStorageToVault();
+
     try {
       localStorage.removeItem('kids_authenticated');
       localStorage.removeItem('v5_auth_token');
       localStorage.removeItem('v5_user_info');
-      localStorage.removeItem(STORAGE_KEY_LAST_TAB);
     } catch (e) {}
     setIsAuthenticated(false);
     setCurrentUser(null);
+    setReturnIntroNotice(null);
     setGuardModal({ isOpen: false, mode: 'logout' });
     setActiveTab(targetAfterLogout);
-    addToast('🔒 Đã đăng xuất an toàn khỏi hệ thống!', 'info');
+    addToast('🔒 Đã đăng xuất an toàn! Toàn bộ dữ liệu & điểm danh của tài khoản vẫn được lưu riêng biệt.', 'info');
   };
 
   const handleSafeLogout = () => {
@@ -344,11 +453,25 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     setGuardModal({ isOpen: true, mode: 'logout' });
   };
 
-  const handleSwitchActor = (actorId) => {
+  const handleSwitchActor = (actorId, userObj = null) => {
+    const swapped = activateAccountPartition(actorId, userObj);
     setCurrentActor(actorId);
+    setCurrentAccountId(swapped.accountId);
+    if (userObj) setCurrentUser(userObj);
     try {
       localStorage.setItem('kids_active_actor', actorId);
+      if (userObj) localStorage.setItem('v5_user_info', JSON.stringify(userObj));
     } catch (e) {}
+    recordUserAction(
+      'account_switch',
+      `Chuyển sang tài khoản: ${swapped.meta?.displayName || actorId} (Điểm danh chuỗi ${swapped.checkIn?.streakDays || 1} ngày)`,
+      { important: true, accountId: swapped.accountId }
+    );
+    saveCurrentAccountPartition(swapped.accountId);
+    addToast(
+      `👤 Đã chuyển sang dữ liệu & điểm danh riêng của ${swapped.meta?.displayName || actorId}!`,
+      'success'
+    );
   };
 
   const handleSafeSwitchActor = (actorId) => {
@@ -490,18 +613,37 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       onToggleSessionLock={handleToggleSessionLock}
       onStayInApp={() => setGuardModal({ isOpen: false, mode: 'logout' })}
       onConfirmViewIntro={() => {
+        saveCurrentAccountPartition(currentAccountId);
+        snapshotAllLocalStorageToVault();
         setGuardModal({ isOpen: false, mode: 'logout' });
         allowIntroPeekRef.current = true;
         setActiveTab('intro');
         scrollToTop(true);
+      }}
+      onSimulateReturnIntro={(code = 'away_timeout_3m') => {
+        const reason = triggerManualReturnToIntroPreview(code, code === 'background_killed' ? 0 : 180);
+        setGuardModal({ isOpen: false, mode: 'logout' });
+        allowIntroPeekRef.current = true;
+        setReturnIntroNotice(reason);
+        setActiveTab('intro');
+        try {
+          window.history.replaceState(null, '', '#/gioi-thieu');
+        } catch {}
+        scrollToTop(true);
+        addToast(
+          code === 'background_killed'
+            ? '📱 Đã mô phỏng tắt chạy nền & trở về Màn hình Giới thiệu (giữ nguyên dữ liệu tài khoản)!'
+            : '⏱️ Đã mô phỏng rời hệ thống 3 phút & trở về Màn hình Giới thiệu (giữ nguyên dữ liệu tài khoản)!',
+          'info'
+        );
       }}
       onConfirmLogout={() => handleLogout('auth')}
       addToast={addToast}
     />
   );
 
-  // 1. FIRST RENDER: LANDING INTRO HERO PAGE (never trap locked children on Marketing Intro)
-  if (activeTab === 'intro' && (!isChildLocked || !isAuthenticated)) {
+  // 1. FIRST RENDER: LANDING INTRO HERO PAGE (always shown on cold start / background kill / 3-min away return)
+  if (activeTab === 'intro' && (!isChildLocked || !isAuthenticated || Boolean(returnIntroNotice))) {
     const introMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
@@ -513,8 +655,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <ChildLockFloatingBadge />
         <KioskExitOverlay />
         <LandingIntroHero
+          returnIntroNotice={returnIntroNotice}
+          onDismissReturnNotice={() => {
+            setReturnIntroNotice(null);
+            clearLastReturnReason();
+          }}
           onEnterApp={() => {
+            setReturnIntroNotice(null);
+            clearLastReturnReason();
             if (isAuthenticated) {
+              checkInAccountAttendance(currentAccountId, { source: 'resume_from_intro' });
               const backTab = (() => {
                 try {
                   const last = localStorage.getItem(STORAGE_KEY_LAST_TAB);
@@ -525,18 +675,26 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               })();
               handleSafeSetActiveTab(backTab);
             } else {
-              handleSafeSetActiveTab('auth');
+              allowIntroPeekRef.current = true;
+              setActiveTab('auth');
             }
           }}
           onNavigateTab={(tab) => {
+            setReturnIntroNotice(null);
+            clearLastReturnReason();
             if (!isAuthenticated && tab !== 'intro') {
               if (tab !== 'auth') setPendingTargetTab(tab);
-              handleSafeSetActiveTab('auth');
+              allowIntroPeekRef.current = true;
+              setActiveTab('auth');
             } else {
               handleSafeSetActiveTab(tab);
             }
           }}
-          onOpenAuth={() => handleSafeSetActiveTab('auth')}
+          onOpenAuth={() => {
+            allowIntroPeekRef.current = true;
+            setActiveTab('auth');
+            scrollToTop(true);
+          }}
           onQuickLogin={async (roleId = 'minh_anh') => {
             const credsByRole = {
               minh_anh: { email: 'minhanh@kidsenglish.edu.vn', password: 'minhanh123', role: 'student', name: 'Bé Nguyễn Ngọc Minh Anh' },
@@ -602,7 +760,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <KioskExitOverlay />
         <AuthGateScreen
           onLoginSuccess={handleLoginSuccess}
-          onGoToIntro={() => handleSafeSetActiveTab('intro')}
+          onGoToIntro={() => {
+            allowIntroPeekRef.current = true;
+            setActiveTab('intro');
+            scrollToTop(true);
+          }}
           addToast={addToast}
         />
       </div>
@@ -837,17 +999,19 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               </button>
             </div>
           ) : effectiveActiveTab === 'daily_planner' ? (
-            <div key="daily_planner" className="w-full route-3d-enter">
+            <div key={`daily_planner_${currentAccountId}`} className="w-full route-3d-enter">
               <Suspense fallback={<AppShellSkeleton />}>
                 <DailyPlannerPage
+                  key={currentAccountId}
                   addToast={addToast}
                   onNavigateTab={handleSafeSetActiveTab}
                 />
               </Suspense>
             </div>
           ) : (
-            <div key={effectiveActiveTab} className="w-full route-3d-enter">
+            <div key={`${effectiveActiveTab}_${currentAccountId}`} className="w-full route-3d-enter">
               <KidsEnglishDashboard
+                key={currentAccountId}
                 plan={null}
                 addToast={addToast}
                 activeTab={effectiveActiveTab}

@@ -175,13 +175,24 @@ export function recordDailyActivity(source = 'activity') {
     activeDates.push(today);
   }
 
+  let accountId = 'minh_anh';
+  try {
+    accountId = localStorage.getItem('kids_current_account_id_v14') || localStorage.getItem('kids_active_actor') || 'minh_anh';
+  } catch {}
+
   const nextState = {
+    accountId,
     count: nextCount,
     lastDate: today,
     activeDates,
     lastSource: source
   };
   safeWriteJson(PROGRESS_KEYS.STREAK, nextState);
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('kids-daily-activity-ping', { detail: { accountId, source, date: today } }));
+    } catch {}
+  }
   return { ...nextState, activeToday: true };
 }
 

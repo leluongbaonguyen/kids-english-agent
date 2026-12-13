@@ -182,20 +182,26 @@ export function getSavedScrollPosition(tabId) {
 
 export function recordUserAction(type, label, meta = {}) {
   if (!hasWindow()) return null;
+  let accountId = 'minh_anh';
+  try {
+    accountId = window.localStorage.getItem('kids_current_account_id_v14') || window.localStorage.getItem('kids_active_actor') || 'minh_anh';
+  } catch {}
   const entry = {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     timestamp: new Date().toISOString(),
     ts: Date.now(),
+    accountId,
     type: String(type || 'interaction'),
     label: String(label || 'Thao tác học tập'),
     tab: meta.tab || safeLocalGet('kids_last_active_tab', 'home'),
+    important: Boolean(meta.important ?? (type !== 'navigate')),
     meta
   };
 
   try {
     const existing = safeLocalGet(VAULT_ACTIONS_KEY, []);
     const list = Array.isArray(existing) ? existing : [];
-    const updated = [entry, ...list].slice(0, 120);
+    const updated = [entry, ...list].slice(0, 160);
     window.localStorage.setItem(VAULT_ACTIONS_KEY, JSON.stringify(updated));
     idbPut(STORE_KV, {
       key: VAULT_ACTIONS_KEY,
@@ -205,7 +211,8 @@ export function recordUserAction(type, label, meta = {}) {
     idbPut(STORE_ACTIONS, entry);
   } catch {}
 
-  emitVaultEvent('kids-vault-updated', { kind: 'action', entry });
+  emitVaultEvent('kids-vault-updated', { kind: 'action', entry, accountId });
+  emitVaultEvent('kids-important-action-recorded', { entry, accountId });
   return entry;
 }
 

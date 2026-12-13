@@ -68,12 +68,27 @@ export function authenticateLocalUser(emailOrUsername, password, role) {
 
   if (matched) return matched;
 
-  // Fallback default role presets if user matches standard emails
+  // Fallback default role presets if user matches standard demo emails or left empty
   const defaultProfiles = {
     student: { id: 'minh_anh', name: 'Bé Minh Anh', role: 'student', email: 'minhanh@kidsenglish.edu.vn', level: 'L1', stars: 120 },
     parent: { id: 'parent_user', name: 'Phụ Huynh Bé Minh Anh', role: 'parent', email: 'parent@kidsenglish.edu.vn', level: 'L1', stars: 120 },
     admin: { id: 'bao_nguyen', name: 'Bảo Nguyễn', role: 'admin', email: 'baonguyen@kidsenglish.edu.vn', level: 'L6', stars: 999 }
   };
+
+  if (
+    lowerInput &&
+    lowerInput !== 'minhanh@kidsenglish.edu.vn' &&
+    lowerInput !== 'parent@kidsenglish.edu.vn' &&
+    lowerInput !== 'baonguyen@kidsenglish.edu.vn'
+  ) {
+    return registerUserAccount({
+      name: emailOrUsername.includes('@') ? emailOrUsername.split('@')[0] : emailOrUsername.trim(),
+      email: emailOrUsername.includes('@') ? lowerInput : `${lowerInput}@kidsenglish.edu.vn`,
+      password: password || '123456',
+      role: role || 'student',
+      stars: 50
+    });
+  }
 
   return defaultProfiles[role] || defaultProfiles.student;
 }

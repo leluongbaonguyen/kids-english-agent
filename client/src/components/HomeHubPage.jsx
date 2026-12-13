@@ -16,8 +16,18 @@ import {
   getUnifiedProgressSnapshot,
   subscribeLearningProgress,
   claimDailyQuestReward,
+  awardLearningStars,
   getSmartStudyRecommendation
 } from '../services/learningProgressHub.js';
+import {
+  getCurrentAccountInfo,
+  getAccountAttendanceSummary,
+  checkInAccountAttendance,
+  saveCurrentAccountPartition,
+  ATTENDANCE_UPDATED_EVENT,
+  ACCOUNT_SWITCHED_EVENT
+} from '../services/accountSessionEngine.js';
+import { recordUserAction } from '../services/userStateVault.js';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 
@@ -134,23 +144,74 @@ export default function HomeHubPage({
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [liveSnap, setLiveSnap] = useState(getUnifiedProgressSnapshot);
   const [sysSnap, setSysSnap] = useState(getLiveSystemSnapshot);
+  const [accountInfo, setAccountInfo] = useState(() => getCurrentAccountInfo());
+  const [attendanceInfo, setAttendanceInfo] = useState(() => getAccountAttendanceSummary());
 
   useEffect(() => {
     setLiveSnap(getUnifiedProgressSnapshot());
+    const refreshAcct = () => {
+      const info = getCurrentAccountInfo();
+      setAccountInfo(info);
+      setAttendanceInfo(getAccountAttendanceSummary(info.accountId));
+    };
+    refreshAcct();
     const unsubProg = subscribeLearningProgress(setLiveSnap);
     const unsubSys = subscribeLiveSystemConfig(setSysSnap);
+    window.addEventListener(ATTENDANCE_UPDATED_EVENT, refreshAcct);
+    window.addEventListener(ACCOUNT_SWITCHED_EVENT, refreshAcct);
     return () => {
       unsubProg();
       unsubSys();
+      window.removeEventListener(ATTENDANCE_UPDATED_EVENT, refreshAcct);
+      window.removeEventListener(ACCOUNT_SWITCHED_EVENT, refreshAcct);
     };
-  }, []);
+  }, [currentActor]);
+
+  const handleDailyCheckIn = useCallback(
+    (ev) => {
+      const res = checkInAccountAttendance(accountInfo.accountId, {
+        source: 'manual_checkin',
+        displayName: accountInfo.displayName,
+        tab: 'home',
+        claimBonus: true
+      });
+      if (res?.bonusAwarded > 0) {
+        if (ev?.clientX && ev?.clientY) trigger3DSparkleBurst(ev.clientX, ev.clientY, 14);
+        awardLearningStars(res.bonusAwarded, 'daily_attendance_bonus', `Điểm danh riêng: ${accountInfo.displayName}`);
+        recordUserAction(
+          'attendance',
+          `Điểm danh ngày ${res.todayDate} cho ${accountInfo.displayName} (+${res.bonusAwarded}⭐ • Chuỗi ${res.streakDays} ngày)`,
+          { important: true, tab: 'home' }
+        );
+        saveCurrentAccountPartition(accountInfo.accountId);
+        setLiveSnap(getUnifiedProgressSnapshot());
+        setAttendanceInfo(getAccountAttendanceSummary(accountInfo.accountId));
+        addToast?.(
+          `🎉 Điểm danh thành công cho ${accountInfo.displayName}! Thưởng +${res.bonusAwarded}⭐ (Chuỗi ${res.streakDays} ngày 🔥)`,
+          'success'
+        );
+      } else {
+        setAttendanceInfo(getAccountAttendanceSummary(accountInfo.accountId));
+        addToast?.(
+          `✅ Tài khoản ${accountInfo.displayName} đã điểm danh hôm nay lúc ${
+            res?.todayFirstCheckInAt
+              ? new Date(res.todayFirstCheckInAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+              : 'hôm nay'
+          }!`,
+          'info'
+        );
+      }
+    },
+    [accountInfo, addToast]
+  );
 
   const actorDisplayName =
-    currentActor === 'parent_user'
+    accountInfo?.displayName ||
+    (currentActor === 'parent_user'
       ? 'Phụ Huynh Bé Minh Anh'
       : currentActor === 'bao_nguyen'
         ? 'Ba Bảo Nguyên'
-        : 'Bé Nguyễn Ngọc Minh Anh';
+        : 'Bé Nguyễn Ngọc Minh Anh');
 
   const nameTokens = actorDisplayName.trim().split(/\s+/);
   const lastActorWord = nameTokens.pop() || actorDisplayName;
@@ -505,6 +566,80 @@ export default function HomeHubPage({
                 {liveSnap.zhFlipGamesPlayed} ván TQ • {liveSnap.memoryStars}⭐ 3D
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 1.25 PER-ACCOUNT ISOLATED DAILY ATTENDANCE & AUTO-SAVE STATUS STRIP (V14.0) */}
+      <section className="studio-surface rounded-3xl p-4 sm:p-5 border border-emerald-400/35">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-emerald-500/25 via-cyan-500/20 to-pink-500/25 border border-emerald-300/50 flex items-center justify-center text-2xl shrink-0 shadow">
+              {accountInfo.avatar}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black uppercase">
+                  📅 Điểm Danh Riêng Từng Tài Khoản
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-bold">
+                  ⏱️ Tự về Intro sau 3p rời hệ thống / tắt chạy nền
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-black text-white truncate">
+                {accountInfo.displayName} • Chuỗi{' '}
+                <span className="text-amber-300">{attendanceInfo.streakDays} ngày 🔥</span>{' '}
+                <span className="text-xs font-bold text-slate-300">
+                  (Kỷ lục {attendanceInfo.longestStreak} • Tổng {attendanceInfo.totalDaysCheckedIn} ngày)
+                </span>
+              </h3>
+              <p className="text-[11px] text-slate-300">
+                {attendanceInfo.todayCheckedIn
+                  ? `✅ Đã điểm danh hôm nay lúc ${
+                      attendanceInfo.todayFirstCheckInAt
+                        ? new Date(attendanceInfo.todayFirstCheckInAt).toLocaleTimeString('vi-VN', {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })
+                        : 'vừa xong'
+                    } • Mọi thao tác quan trọng của tài khoản này tự động lưu vào Vault.`
+                  : '⏳ Bấm Điểm Danh Hôm Nay để ghi nhận sổ riêng cho tài khoản này & nhận +15⭐!'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            {/* Compact 7-day attendance strip */}
+            <div className="grid grid-cols-7 gap-1">
+              {(attendanceInfo.days14 || []).slice(-7).map((d) => (
+                <div
+                  key={d.date}
+                  title={`${d.date}${d.checkedIn ? ' • Đã điểm danh' : ' • Chưa điểm danh'}`}
+                  className={`w-9 py-1 rounded-xl text-center border text-[10px] ${
+                    d.isToday
+                      ? 'bg-pink-500/25 border-pink-300/80 text-white font-black'
+                      : d.checkedIn
+                        ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100 font-bold'
+                        : 'bg-slate-950/60 border-white/10 text-slate-500'
+                  }`}
+                >
+                  <div className="text-[8.5px] opacity-80">{d.weekday}</div>
+                  <div className="text-[10.5px] leading-tight">{d.checkedIn ? '✅' : d.dayNum}</div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleDailyCheckIn}
+              className={`btn-3d-kawaii px-4 py-2.5 rounded-2xl text-xs font-black cursor-pointer border whitespace-nowrap shrink-0 ${
+                attendanceInfo.todayBonusClaimed
+                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                  : 'bg-gradient-to-r from-amber-400 via-pink-400 to-fuchsia-400 text-slate-950 border-white/80 shadow-lg'
+              }`}
+            >
+              {attendanceInfo.todayBonusClaimed ? '✅ Đã Điểm Danh (+15⭐)' : '✨ Điểm Danh +15⭐'}
+            </button>
           </div>
         </div>
       </section>
