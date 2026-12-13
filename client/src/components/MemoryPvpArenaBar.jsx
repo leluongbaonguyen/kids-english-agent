@@ -14,6 +14,7 @@ export default function MemoryPvpArenaBar({
   totalPairs = 6,
   connectionStatus = 'connected',
   latency = 0,
+  myRole = 'host', // 'host' | 'guest' in online_pvp
   isMyTurn = true // for online pvp: is it local device's turn
 }) {
   // Calculate advantage percentage (50% is tied)
@@ -81,8 +82,12 @@ export default function MemoryPvpArenaBar({
                 {player1.name || 'Người Chơi 1'}
               </span>
               {pvpMode === 'online_pvp' && (
-                <span className="text-[8px] px-1 py-0.2 rounded bg-pink-500/20 text-pink-300 border border-pink-400/30 shrink-0">
-                  Bạn
+                <span className={`text-[8px] px-1.5 py-0.2 rounded border shrink-0 font-black ${
+                  myRole === 'host'
+                    ? 'bg-pink-500/30 text-pink-100 border-pink-300/60'
+                    : 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                }`}>
+                  {myRole === 'host' ? '👑 Bạn (Chủ)' : '👑 Chủ Phòng'}
                 </span>
               )}
             </div>
@@ -160,13 +165,24 @@ export default function MemoryPvpArenaBar({
             </div>
           </div>
 
-          {/* Online P2P Network Badge */}
+          {/* Online P2P Clear Turn Indicator & Network Badge */}
           {pvpMode === 'online_pvp' && (
-            <div className="hidden sm:flex items-center gap-1 text-[8.5px] font-mono-code text-slate-400 mt-1">
-              <span className={`h-1.5 w-1.5 rounded-full ${
-                connectionStatus === 'connected' ? 'bg-emerald-400 animate-ping' : 'bg-amber-400'
-              }`} />
-              <span>{latency > 0 ? `${latency}ms` : 'P2P Real-time'}</span>
+            <div className="flex flex-col items-center gap-0.5 mt-1">
+              <span
+                className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black border whitespace-nowrap ${
+                  isMyTurn
+                    ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.45)] animate-pulse'
+                    : 'bg-slate-900/90 border-slate-700 text-slate-300'
+                }`}
+              >
+                {isMyTurn ? '🎯 LƯỢT CỦA BẠN!' : '⏳ Lượt đối thủ'}
+              </span>
+              <div className="hidden sm:flex items-center gap-1 text-[8.5px] font-mono-code text-slate-400">
+                <span className={`h-1.5 w-1.5 rounded-full ${
+                  connectionStatus === 'connected' ? 'bg-emerald-400 animate-ping' : 'bg-amber-400'
+                }`} />
+                <span>{latency > 0 ? `${latency}ms` : 'P2P Real-time'}</span>
+              </div>
             </div>
           )}
 
@@ -214,6 +230,15 @@ export default function MemoryPvpArenaBar({
               {pvpMode === 'vs_ai' && (
                 <span className="text-[8px] px-1 py-0.2 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 shrink-0">
                   AI
+                </span>
+              )}
+              {pvpMode === 'online_pvp' && (
+                <span className={`text-[8px] px-1.5 py-0.2 rounded border shrink-0 font-black ${
+                  myRole === 'guest'
+                    ? 'bg-cyan-500/30 text-cyan-100 border-cyan-300/60'
+                    : 'bg-slate-800 text-slate-300 border-slate-600'
+                }`}>
+                  {myRole === 'guest' ? '🤝 Bạn (Khách)' : '🤝 Khách'}
                 </span>
               )}
               <span className="text-[11px] sm:text-sm font-black text-white font-heading truncate">

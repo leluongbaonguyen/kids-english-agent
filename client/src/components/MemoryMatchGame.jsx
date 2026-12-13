@@ -425,6 +425,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   const canvasRef = useRef(null);
   const timerIntervalRef = useRef(null);
   const checkingSafetyTimerRef = useRef(null);
+  const mismatchTimerRef = useRef(null);
+  const handleCardClickRef = useRef(null);
+  const activeTurnRef = useRef(activeTurn);
+  activeTurnRef.current = activeTurn;
   const hasMountedRef = useRef(false);
   const currentDiff = DIFFICULTY_CONFIG[difficultyKey] || DIFFICULTY_CONFIG.medium;
 
@@ -497,6 +501,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     if (turnTimerIntervalRef.current) clearInterval(turnTimerIntervalRef.current);
     if (checkingSafetyTimerRef.current) clearTimeout(checkingSafetyTimerRef.current);
+    if (mismatchTimerRef.current) clearTimeout(mismatchTimerRef.current);
 
     const stage = options.stage || null;
     const targetStageNumber = stage ? stage.stageNumber : campaignState.currentStage;
@@ -941,7 +946,38 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     const unsubStatus = realtimeGameService.onStatusChange((state) => {
       setConnectionState(state);
       if (state.roomCode) setOnlineRoomCode(state.roomCode);
-      if (state.opponentInfo) {
+      // Authoritative Slot Mapping: p1 = ALWAYS Host (Left), p2 = ALWAYS Guest (Right)
+      if (state.role === 'host') {
+        if (state.myInfo) {
+          setPlayer1(prev => ({
+            ...prev,
+            name: state.myInfo.name || prev.name,
+            avatar: state.myInfo.avatar || prev.avatar
+          }));
+        }
+        if (state.opponentInfo) {
+          setPlayer2(prev => ({
+            ...prev,
+            name: state.opponentInfo.name || 'Người chơi cùng',
+            avatar: state.opponentInfo.avatar || '👦'
+          }));
+        }
+      } else if (state.role === 'guest') {
+        if (state.opponentInfo) {
+          setPlayer1(prev => ({
+            ...prev,
+            name: state.opponentInfo.name || 'Chủ phòng',
+            avatar: state.opponentInfo.avatar || '👑'
+          }));
+        }
+        if (state.myInfo) {
+          setPlayer2(prev => ({
+            ...prev,
+            name: state.myInfo.name || prev.name,
+            avatar: state.myInfo.avatar || prev.avatar
+          }));
+        }
+      } else if (state.opponentInfo) {
         setPlayer2(prev => ({
           ...prev,
           name: state.opponentInfo.name || 'Đối thủ',
@@ -1085,20 +1121,54 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
       case 'CARD_FLIP':
         if (typeof msg.cardIndex === 'number') {
-          handleCardClick(msg.cardIndex, true);
+          // Always call the latest handleCardClick via ref (eliminates stale flippedIndices closure!)
+          handleCardClickRef.current?.(msg.cardIndex, true);
+        }
+        break;
+
+      case 'MATCH_RESULT':
+        if (msg.isMatch && Array.isArray(msg.matchedPairIds)) {
+          clearTimeout(checkingSafetyTimerRef.current);
+          clearTimeout(mismatchTimerRef.current);
+          setMatchedPairIds(prev => {
+            const next = new Set(prev);
+            msg.matchedPairIds.forEach(pid => next.add(pid));
+            return next;
+          });
+          setFlippedIndices([]);
+          setMismatchedIndices([]);
+          setIsChecking(false);
+          if (msg.nextTurn) setActiveTurn(msg.nextTurn);
+          setTurnTimer(15);
+          setIsBonusTurn(true);
         }
         break;
 
       case 'TURN_CHANGE':
         if (msg.nextTurn) {
+          // If mismatch already synced cleanly via CARD_FLIP & we're already on msg.nextTurn, don't wipe player's new flip!
+          if (msg.reason === 'mismatch' && activeTurnRef.current === msg.nextTurn) {
+            break;
+          }
+          clearTimeout(checkingSafetyTimerRef.current);
+          clearTimeout(mismatchTimerRef.current);
+          setFlippedIndices([]);
+          setMismatchedIndices([]);
+          setIsChecking(false);
           setActiveTurn(msg.nextTurn);
           setTurnTimer(15);
           setIsBonusTurn(false);
-          const isMyTurn = (connectionState.role === 'host' && msg.nextTurn === 'p1') ||
-                           (connectionState.role === 'guest' && msg.nextTurn === 'p2');
+          const liveRole = realtimeGameService.getState().role || connectionState.role;
+          const isMyTurn = (liveRole === 'host' && msg.nextTurn === 'p1') ||
+                           (liveRole === 'guest' && msg.nextTurn === 'p2');
           playTurnChangeSound(isMyTurn);
           if (msg.reason === 'timeout') {
-            addToast?.('⏰ Hết giờ lượt đi! Đã chuyển lượt.', 'info');
+            addToast?.(
+              isMyTurn ? '⏰ Đối thủ hết giờ — ĐẾN LƯỢT BẠN LẬT THẺ!' : '⏰ Hết giờ lượt đi! Đã chuyển lượt.',
+              isMyTurn ? 'success' : 'info'
+            );
+          } else if (isMyTurn) {
+            addToast?.('🎯 Đến lượt bạn lật thẻ!', 'success');
           }
         }
         break;
@@ -1341,13 +1411,14 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     ) return;
 
     // Check Turn for PvP / Online
+    const liveRole = realtimeGameService.getState().role || connectionState.role;
     if (!isFromNetwork) {
       if (pvpMode === 'vs_ai' && activeTurn === 'p2') {
         return;
       }
       if (pvpMode === 'online_pvp') {
-        const isMyTurn = (connectionState.role === 'host' && activeTurn === 'p1') ||
-                         (connectionState.role === 'guest' && activeTurn === 'p2');
+        const isMyTurn = (liveRole === 'host' && activeTurn === 'p1') ||
+                         (liveRole === 'guest' && activeTurn === 'p2');
         if (!isMyTurn) {
           addToast?.('⏳ Chưa đến lượt của bạn! Đang là lượt của đối thủ.', 'info');
           return;
@@ -1457,6 +1528,19 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               const next = new Set(prev);
               next.add(firstCard.pairId);
 
+              if (pvpMode === 'online_pvp' && !isFromNetwork) {
+                realtimeGameService.sendMatchResult({
+                  firstIndex,
+                  secondIndex: cardIndex,
+                  isMatch: true,
+                  pairId: firstCard.pairId,
+                  points: matchPoints,
+                  combo: newStreak,
+                  nextTurn: activeTurn,
+                  matchedPairIds: next
+                });
+              }
+
               const totalPairsOnBoard = new Set(cards.map(c => c.pairId)).size;
               if (totalPairsOnBoard > 0 && next.size >= totalPairsOnBoard) {
                 handleGameVictory(newStreak);
@@ -1471,6 +1555,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         } else {
           setIsChecking(true);
           clearTimeout(checkingSafetyTimerRef.current);
+          clearTimeout(mismatchTimerRef.current);
           checkingSafetyTimerRef.current = setTimeout(() => {
             setIsChecking(false);
             setFlippedIndices([]);
@@ -1493,19 +1578,22 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             playMismatchSound();
           }, 300);
 
-          setTimeout(() => {
+          mismatchTimerRef.current = setTimeout(() => {
             clearTimeout(checkingSafetyTimerRef.current);
             setFlippedIndices([]);
             setMismatchedIndices([]);
             setIsChecking(false);
 
-            // Pass Turn in PvP
+            // Pass Turn in PvP + broadcast authoritative TURN_CHANGE so peers NEVER desync!
             if (pvpMode !== 'solo') {
               const nextTurn = activeTurn === 'p1' ? 'p2' : 'p1';
               setActiveTurn(nextTurn);
               setTurnTimer(15);
+              if (pvpMode === 'online_pvp' && !isFromNetwork) {
+                realtimeGameService.sendTurnChange(nextTurn, 'mismatch');
+              }
               const isMyTurnNow = (pvpMode === 'online_pvp')
-                ? ((connectionState.role === 'host' && nextTurn === 'p1') || (connectionState.role === 'guest' && nextTurn === 'p2'))
+                ? ((liveRole === 'host' && nextTurn === 'p1') || (liveRole === 'guest' && nextTurn === 'p2'))
                 : true;
               playTurnChangeSound(isMyTurnNow);
             }
@@ -1519,6 +1607,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       setMismatchedIndices([]);
     }
   };
+  handleCardClickRef.current = handleCardClick;
 
   // Game Victory Handling
   const handleGameVictory = (finalStreak) => {
@@ -1617,7 +1706,8 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   const handleJoinOnlineRoom = (code, profile) => {
     initialDeckSyncedRef.current = false;
     setPvpMode('online_pvp');
-    setPlayer1(prev => ({ ...prev, name: profile.name, avatar: profile.avatar }));
+    // Guest always occupies p2 (Right slot), Host occupies p1 (Left slot)
+    setPlayer2(prev => ({ ...prev, name: profile.name, avatar: profile.avatar }));
     realtimeGameService.joinRoom(code, profile);
     setOnlineRoomCode(code);
   };
@@ -2569,9 +2659,11 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
           totalPairs={currentDiff.pairs}
           connectionStatus={connectionState.status}
           latency={connectionState.latency}
+          myRole={realtimeGameService.getState().role || connectionState.role}
           isMyTurn={
             pvpMode === 'online_pvp'
-              ? ((connectionState.role === 'host' && activeTurn === 'p1') || (connectionState.role === 'guest' && activeTurn === 'p2'))
+              ? (((realtimeGameService.getState().role || connectionState.role) === 'host' && activeTurn === 'p1') ||
+                 ((realtimeGameService.getState().role || connectionState.role) === 'guest' && activeTurn === 'p2'))
               : true
           }
         />

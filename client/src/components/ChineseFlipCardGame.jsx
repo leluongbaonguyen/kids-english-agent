@@ -1658,7 +1658,15 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         if (playRule.id === 'vs_bot') {
           setCurrentTurn(actor === 'player' ? 'bot' : 'player');
         } else if (playRule.id === 'online_pvp') {
-          setCurrentTurn(actor === 'player' ? 'peer' : 'player');
+          const nextTurn = actor === 'player' ? 'peer' : 'player';
+          setCurrentTurn(nextTurn);
+          const liveRole = realtimeGameService.getState().role || onlineConnState.role;
+          const isLocalActor =
+            (liveRole === 'host' && actor === 'player') ||
+            (liveRole === 'guest' && actor === 'peer');
+          if (isLocalActor && realtimeGameService.getState().status === 'connected') {
+            realtimeGameService.send({ type: 'ZH_TURN_SYNC', nextTurn });
+          }
         }
       }, 880);
     }
@@ -1724,14 +1732,16 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   const handleCardClick = useCallback((cardId, isRemoteFlip = false) => {
     if (lockRef.current || isWon || isGameOver) return;
     if (playRule.id === 'vs_bot' && currentTurn === 'bot') return;
+    const liveRole = realtimeGameService.getState().role || onlineConnState.role;
+    const liveStatus = realtimeGameService.getState().status || onlineConnState.status;
     if (playRule.id === 'online_pvp' && !isRemoteFlip) {
-      if (onlineConnState.status !== 'connected') {
+      if (liveStatus !== 'connected') {
         addToast?.('⚠️ Hãy kết nối phòng 2 máy trước khi lật thẻ!', 'warning');
         return;
       }
       const isMyTurn =
-        (onlineConnState.role === 'host' && currentTurn === 'player') ||
-        (onlineConnState.role === 'guest' && currentTurn === 'peer');
+        (liveRole === 'host' && currentTurn === 'player') ||
+        (liveRole === 'guest' && currentTurn === 'peer');
       if (!isMyTurn) {
         addToast?.('⏳ Đợi bạn ở máy kia lật xong lượt này nhé!', 'info');
         return;
@@ -1762,8 +1772,8 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
     if (newFlipped.length === 2) {
       lockRef.current = true;
       const actor = isRemoteFlip
-        ? (onlineConnState.role === 'host' ? 'peer' : 'player')
-        : (onlineConnState.role === 'guest' && playRule.id === 'online_pvp' ? 'peer' : 'player');
+        ? (liveRole === 'host' ? 'peer' : 'player')
+        : (liveRole === 'guest' && playRule.id === 'online_pvp' ? 'peer' : 'player');
       resolveFlippedPair(newFlipped[0], newFlipped[1], actor);
     }
   }, [
@@ -1771,6 +1781,13 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
     matchedIds, flippedIds, isRunning, cards, mode.frontKey, mode.backKey,
     speakCardChinese, resolveFlippedPair, addToast
   ]);
+
+  const zhHandleCardClickRef = useRef(handleCardClick);
+  const currentTurnRef = useRef(currentTurn);
+  currentTurnRef.current = currentTurn;
+  useEffect(() => {
+    zhHandleCardClickRef.current = handleCardClick;
+  }, [handleCardClick]);
 
   // ── V15.0 Chinese Online Bidirectional Consensus Helpers ──
   const getZhHskLabel = useCallback((val) => {
@@ -1960,7 +1977,14 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         lockRef.current = false;
         addToast?.('🀄 Bàn Lật Thẻ Tiếng Trung 2 Máy đã đồng bộ!', 'success');
       } else if (msg.type === 'ZH_CARD_FLIP' && msg.cardId) {
-        handleCardClick(msg.cardId, true);
+        zhHandleCardClickRef.current?.(msg.cardId, true);
+      } else if (msg.type === 'ZH_TURN_SYNC' && msg.nextTurn) {
+        if (currentTurnRef.current === msg.nextTurn) return;
+        clearTimeout(mismatchTimerRef.current);
+        setFlippedIds([]);
+        setMismatchIds(new Set());
+        lockRef.current = false;
+        setCurrentTurn(msg.nextTurn);
       } else if (msg.type === 'SETTINGS_CHANGE_PROPOSAL' && msg.proposal?.gameType === 'zh_flip') {
         setIncomingProposal({ ...msg.proposal, receivedAt: Date.now() });
         addToast?.(
@@ -2018,7 +2042,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       unsubStatus();
       unsubMsg();
     };
-  }, [playRule.id, onlineConnState.role, cards, roundEntries, mode.id, hskFilter, topicFilter, handleCardClick, applyApprovedZhConfig, showInstantDecisionBanner, addToast]);
+  }, [playRule.id, onlineConnState.role, cards, roundEntries, mode.id, hskFilter, topicFilter, applyApprovedZhConfig, showInstantDecisionBanner, addToast]);
 
   // ── Hint ──
   const handleHint = useCallback(() => {
