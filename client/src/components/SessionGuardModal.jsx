@@ -90,28 +90,19 @@ export default function SessionGuardModal({
             </span>
           </div>
           <ul className="space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
-            <li>⏱️ <strong>Thoát khỏi hệ thống ≥ 3 phút</strong> (chuyển app / khóa máy / rời tab): tự động lưu toàn bộ thao tác &amp; trở về <strong>Màn hình Giới thiệu</strong>.</li>
-            <li>📱 <strong>Tắt chạy nền / đóng app mở lại</strong>: tự động nhận diện phiên mới, bảo toàn 100% dữ liệu &amp; mở <strong>Màn hình Giới thiệu</strong>.</li>
+            <li>📱 <strong>Tắt chạy nền / đóng ứng dụng mở lại</strong>: tự động nhận diện phiên mới, bảo toàn 100% dữ liệu &amp; mở <strong>Màn hình Giới thiệu</strong>.</li>
+            <li>✅ <strong>Giữ nguyên khi đang mở ứng dụng</strong>: chuyển app, khóa màn hình hoặc tải lại (F5) vẫn giữ nguyên đúng bài học đang mở — không tự văng theo thời gian.</li>
             <li>👤 <strong>Lưu riêng từng tài khoản</strong>: điểm danh hằng ngày, sao thưởng, bài đang học &amp; nhật ký thao tác tách biệt hoàn toàn.</li>
-            <li>⚡ <strong>Tải lại nhanh (F5) hoặc quay lại &lt; 3 phút</strong>: vẫn giữ nguyên đúng bài học đang mở.</li>
           </ul>
           {onSimulateReturnIntro && (
-            <div className="grid grid-cols-2 gap-2 pt-1.5">
-              <button
-                type="button"
-                onClick={() => onSimulateReturnIntro('away_timeout_3m')}
-                className="px-2.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1"
-              >
-                <Clock className="h-3 w-3 shrink-0" />
-                <span>Test Rời 3 Phút</span>
-              </button>
+            <div className="pt-1.5">
               <button
                 type="button"
                 onClick={() => onSimulateReturnIntro('background_killed')}
-                className="px-2.5 py-2 rounded-xl bg-pink-500/15 hover:bg-pink-500/30 border border-pink-400/40 text-pink-200 text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1"
+                className="w-full px-3 py-2 rounded-xl bg-pink-500/15 hover:bg-pink-500/30 border border-pink-400/40 text-pink-200 text-[11px] font-black cursor-pointer flex items-center justify-center gap-1.5"
               >
-                <Smartphone className="h-3 w-3 shrink-0" />
-                <span>Test Tắt Chạy Nền</span>
+                <Smartphone className="h-3.5 w-3.5 shrink-0" />
+                <span>Test Quay Về Giới Thiệu (Khi Tắt Chạy Nền / Đóng Ứng Dụng)</span>
               </button>
             </div>
           )}

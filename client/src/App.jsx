@@ -224,34 +224,12 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const cleanupLive = installLiveSystemSync();
     const cleanupAutoReturn = installAutoReturnIntroLifecycle({
       getActiveTab: () => activeTabRef.current,
-      isAuthenticatedFn: () => isAuthenticatedRef.current,
-      onAutoReturnToIntro: (reason) => {
-        recordUserAction(
-          'auto_return_intro',
-          `Tự động trở về Trang Giới Thiệu (rời hệ thống ${reason.awayLabel}) — đã bảo toàn dữ liệu tài khoản ${reason.accountName}`,
-          { important: true, tab: reason.savedTab, awaySeconds: reason.awaySeconds, code: reason.code }
-        );
-        saveCurrentAccountPartition(reason.accountId);
-        allowIntroPeekRef.current = true;
-        setReturnIntroNotice(reason);
-        setActiveTab('intro');
-        try {
-          window.history.replaceState(null, '', '#/gioi-thieu');
-        } catch {}
-        scrollToTop(true);
-        addToast(
-          `⏱️ Đã tự về Màn hình Giới thiệu sau ${reason.awayLabel} rời hệ thống. Đã lưu an toàn toàn bộ thao tác & điểm danh của ${reason.accountName}!`,
-          'info'
-        );
-      }
+      isAuthenticatedFn: () => isAuthenticatedRef.current
     });
 
     if (INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro && INITIAL_BOOT_LIFECYCLE.reason) {
       const r = INITIAL_BOOT_LIFECYCLE.reason;
-      const reasonText =
-        r.code === 'background_killed'
-          ? 'vừa mở lại sau khi tắt chạy nền'
-          : `rời hệ thống ${r.awayLabel}`;
+      const reasonText = 'vừa mở lại sau khi tắt chạy nền / đóng ứng dụng';
       recordUserAction(
         'boot_return_intro',
         `Tự động mở Màn hình Giới thiệu (${reasonText}) — giữ nguyên dữ liệu & điểm danh của ${r.accountName}`,
@@ -645,8 +623,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         setActiveTab('intro');
         scrollToTop(true);
       }}
-      onSimulateReturnIntro={(code = 'away_timeout_3m') => {
-        const reason = triggerManualReturnToIntroPreview(code, code === 'background_killed' ? 0 : 180);
+      onSimulateReturnIntro={(code = 'background_killed') => {
+        const reason = triggerManualReturnToIntroPreview(code, 0);
         setGuardModal({ isOpen: false, mode: 'logout' });
         allowIntroPeekRef.current = true;
         setReturnIntroNotice(reason);

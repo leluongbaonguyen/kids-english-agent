@@ -541,10 +541,8 @@ export default function LandingIntroHero({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-[10px] font-black uppercase tracking-wide">
                       {returnIntroNotice?.code === 'background_killed'
-                        ? '📱 Vừa mở lại sau khi tắt chạy nền'
-                        : returnIntroNotice?.code === 'away_timeout_3m'
-                          ? `⏱️ Tự về Giới thiệu sau ${returnIntroNotice.awayLabel} rời hệ thống`
-                          : '🛡️ Phiên Học Đang Được Bảo Toàn Riêng'}
+                        ? '📱 Vừa mở lại sau khi tắt chạy nền / đóng ứng dụng'
+                        : '🛡️ Phiên Học Đang Được Bảo Toàn Riêng'}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[10px] font-black">
                       {attendanceInfo.todayCheckedIn

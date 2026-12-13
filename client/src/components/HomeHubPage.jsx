@@ -583,7 +583,7 @@ export default function HomeHubPage({
                   📅 Điểm Danh Riêng Từng Tài Khoản
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-bold">
-                  ⏱️ Tự về Intro sau 3p rời hệ thống / tắt chạy nền
+                  📱 Chỉ về Intro khi tắt chạy nền / đóng ứng dụng
                 </span>
               </div>
               <h3 className="text-sm sm:text-base font-black text-white truncate">

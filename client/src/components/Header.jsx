@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, LayoutGrid, Timer, Zap, X } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, LayoutGrid } from 'lucide-react';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
@@ -9,11 +8,7 @@ import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 import { AppLauncherDrawer } from './AppLauncherDrawer.jsx';
 import {
   getVoiceSettings,
-  subscribeVoiceSettings,
-  subscribeSpeechCountdown,
-  getCountdownState,
-  skipPreSpeechDelay,
-  stopSpeaking
+  subscribeVoiceSettings
 } from '../services/nativeSpeechEngine.js';
 import {
   getUnifiedProgressSnapshot,
@@ -42,14 +37,12 @@ export function Header({
   const [isQuickAudioOpen, setIsQuickAudioOpen] = useState(false);
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
   const [voiceSettings, setVoiceSettings] = useState(getVoiceSettings);
-  const [countdown, setCountdown] = useState(getCountdownState);
   const [progressSnap, setProgressSnap] = useState(getUnifiedProgressSnapshot);
   const [ecoSnap, setEcoSnap] = useState(getLifecycleSnapshot);
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
   const coStudyRoom = useCoStudyRoom();
   const isCoStudyConnected = coStudyRoom?.isConnected;
   const isZhRoute = activeTab === 'chinese_dict' || activeTab === 'zh_flip_game';
-  const activeDelaySec = ((voiceSettings.startDelayMs ?? 2000) / 1000).toFixed(1);
   const activeRateDisplay = isZhRoute && voiceSettings.syncGlobalSpeech === false
     ? (voiceSettings.zhRate ?? 0.9)
     : (voiceSettings.rate ?? 0.92);
@@ -61,14 +54,12 @@ export function Header({
 
   useEffect(() => {
     const unsub = subscribeVoiceSettings(setVoiceSettings);
-    const unsubCd = subscribeSpeechCountdown(setCountdown);
     const unsubProg = subscribeLearningProgress(setProgressSnap);
     const unsubEco = subscribeLifecycle(setEcoSnap);
     const openLauncher = () => setIsLauncherOpen(true);
     window.addEventListener('kids-open-app-launcher', openLauncher);
     return () => {
       unsub();
-      unsubCd();
       unsubProg();
       unsubEco();
       window.removeEventListener('kids-open-app-launcher', openLauncher);
@@ -343,58 +334,6 @@ export function Header({
         isCoStudyConnected={isCoStudyConnected}
         coStudyRoomCode={coStudyRoom?.roomState?.roomCode}
       />
-
-      {/* GLOBAL FLOATING 2-SECOND PRE-SPEECH COUNTDOWN INDICATOR */}
-      {countdown.remainingMs > 0 &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+128px)] md:bottom-20 right-3 sm:right-4 z-[99990] max-w-[calc(100vw-24px)] w-full sm:w-80 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 shadow-2xl p-3 space-y-2 animate-fadeIn">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Timer className="h-4 w-4 text-amber-300 shrink-0" />
-                <span className="text-xs font-black text-white truncate">
-                  Chuẩn bị đọc: <span className="text-amber-300">"{countdown.word}"</span>
-                </span>
-              </div>
-              <span className="px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-mono-code text-xs font-black shrink-0">
-                {(countdown.remainingMs / 1000).toFixed(1)}s
-              </span>
-            </div>
-
-            <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-amber-400 to-cyan-400 transition-[width] duration-75"
-                style={{
-                  width: `${
-                    countdown.totalMs > 0
-                      ? Math.max(0, Math.min(100, (countdown.remainingMs / countdown.totalMs) * 100))
-                      : 0
-                  }%`
-                }}
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={skipPreSpeechDelay}
-                className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 text-[11px] font-black cursor-pointer flex items-center gap-1"
-              >
-                <Zap className="h-3 w-3" />
-                <span>Đọc Ngay</span>
-              </button>
-              <button
-                type="button"
-                onClick={stopSpeaking}
-                className="px-2.5 py-1 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-400/40 text-[11px] font-black cursor-pointer flex items-center gap-1"
-              >
-                <X className="h-3 w-3" />
-                <span>Hủy</span>
-              </button>
-            </div>
-          </div>,
-          document.body
-        )}
     </>
   );
 }

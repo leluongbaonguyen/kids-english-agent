@@ -34,7 +34,6 @@ import {
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
-import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 import FunnyExampleCard from './FunnyExampleCard.jsx';
 import { VocabGridSkeleton } from './LoadingSkeleton.jsx';
 import { speakWord, speakBilingualWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
@@ -893,11 +892,6 @@ export default function FullSystemVocabularyView({
           })}
         </div>
       </div>
-
-      {/* ========================================================================= */}
-      {/* GLOBAL SPEED & VOLUME SLIDERS FOR ALL ENGLISH VOCABULARY                  */}
-      {/* ========================================================================= */}
-      <GlobalSpeechControlBar langMode="en" />
 
       {/* ========================================================================= */}
       {/* 2. SMART CONTROLS & FILTER BAR                                            */}

@@ -36,7 +36,6 @@ import {
   stopSpeaking
 } from '../services/nativeSpeechEngine.js';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
-import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 import {
   getZhMasteredIds,
   toggleZhMasteredId,
@@ -734,12 +733,6 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           <span className="truncate">Studio Giọng</span>
         </button>
       </div>
-
-      {/* GLOBAL SPEED & VOLUME SLIDERS (SYNCED FOR DICTIONARY, HSK 3.0 & STUDY-ABROAD) */}
-      <GlobalSpeechControlBar
-        langMode="zh"
-        onOpenStudio={() => setShowZhVoiceStudio(true)}
-      />
 
       {activeSection === 'study_abroad_prep' ? (
         <React.Suspense

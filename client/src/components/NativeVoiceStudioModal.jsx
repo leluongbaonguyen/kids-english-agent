@@ -25,7 +25,6 @@ import {
   getAvailableChineseVoices,
   SPEED_PRESETS,
   VOLUME_PRESETS,
-  DELAY_PRESETS,
   ACCENT_PROFILES,
   VOICE_PERSONAS,
   SAMPLE_TEST_WORDS,
@@ -166,7 +165,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       expressive: true,
       repeatCount: 1,
       repeatDelayMs: 500,
-      startDelayMs: 2000,
+      startDelayMs: 0,
       autoPlayOnCardFlip: true,
       syncGlobalSpeech: true,
       zhRegion: 'zh-CN',
@@ -795,35 +794,6 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                     </div>
                   </button>
                 ))}
-              </div>
-
-              <div className="pt-2 border-t border-white/10 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-black text-cyan-300">
-                  <span>⏱️ Chờ Trước Khi Đọc:</span>
-                  <span className="font-mono-code text-white">
-                    {((settings.startDelayMs ?? 2000) / 1000).toFixed(1)}s
-                  </span>
-                </div>
-                <div className="grid grid-cols-5 gap-1">
-                  {DELAY_PRESETS.map((dp) => {
-                    const active = Math.abs((settings.startDelayMs ?? 2000) - dp.value) <= 200;
-                    return (
-                      <button
-                        key={dp.value}
-                        type="button"
-                        onClick={() => updateSetting('startDelayMs', dp.value)}
-                        className={`py-1 rounded-lg border text-[10px] font-black cursor-pointer transition ${
-                          active
-                            ? 'bg-amber-400 text-slate-950 border-amber-200'
-                            : 'bg-slate-800/50 border-white/5 text-slate-300 hover:text-white'
-                        }`}
-                        title={dp.title}
-                      >
-                        {dp.icon} {dp.label}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
             </div>
           </div>

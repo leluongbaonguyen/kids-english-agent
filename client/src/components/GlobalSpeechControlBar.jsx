@@ -11,24 +11,17 @@ import {
   ChevronDown,
   ChevronUp,
   Minus,
-  Plus,
-  Timer,
-  Zap
+  Plus
 } from 'lucide-react';
 import {
   getVoiceSettings,
   saveVoiceSettings,
   subscribeVoiceSettings,
-  subscribeSpeechCountdown,
-  getCountdownState,
-  skipPreSpeechDelay,
-  stopSpeaking,
   updateMasterAudioControls,
   speakWord,
   speakChineseWord,
   SPEED_PRESETS,
-  VOLUME_PRESETS,
-  DELAY_PRESETS
+  VOLUME_PRESETS
 } from '../services/nativeSpeechEngine.js';
 
 function getSpeedLabel(rate) {
@@ -56,16 +49,13 @@ export default function GlobalSpeechControlBar({
   className = ''
 }) {
   const [settings, setSettings] = useState(getVoiceSettings);
-  const [countdown, setCountdown] = useState(getCountdownState);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const lastNonZeroVolRef = useRef(0.9);
 
   useEffect(() => {
     const unsubSettings = subscribeVoiceSettings((next) => setSettings(next));
-    const unsubCd = subscribeSpeechCountdown((cd) => setCountdown(cd));
     return () => {
       unsubSettings();
-      unsubCd();
     };
   }, []);
 
@@ -73,7 +63,6 @@ export default function GlobalSpeechControlBar({
   const syncBoth = settings.syncGlobalSpeech !== false;
   const activeRate = Number(isZh && !syncBoth ? (settings.zhRate ?? settings.rate ?? 0.9) : (settings.rate ?? 0.92));
   const activeVol = Number(isZh && !syncBoth ? (settings.zhVolume ?? settings.volume ?? 1.0) : (settings.volume ?? 1.0));
-  const activeDelayMs = Number(settings.startDelayMs ?? 2000);
   const volPercent = Math.round(activeVol * 100);
 
   if (activeVol > 0.05) {
@@ -86,10 +75,6 @@ export default function GlobalSpeechControlBar({
 
   const handleVolumeChange = (newVol) => {
     updateMasterAudioControls({ volume: newVol, lang: langMode, syncBoth });
-  };
-
-  const handleDelayChange = (newDelayMs) => {
-    updateMasterAudioControls({ delayMs: newDelayMs });
   };
 
   const handleToggleMute = () => {
@@ -198,39 +183,6 @@ export default function GlobalSpeechControlBar({
             </button>
           </div>
         </div>
-
-        {/* Compact Pre-Speech Delay Slider */}
-        <div className="space-y-1.5 pt-1 border-t border-white/[0.06]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-black text-amber-300 flex items-center gap-1.5">
-              <Timer className="h-3.5 w-3.5" />
-              <span>Chờ Trước Khi Đọc:</span>
-            </span>
-            <span className="font-mono-code font-black text-white bg-amber-500/20 px-2 py-0.5 rounded-lg border border-amber-400/35">
-              {(activeDelayMs / 1000).toFixed(1)}s
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {DELAY_PRESETS.map((dp) => {
-              const active = Math.abs(activeDelayMs - dp.value) <= 200;
-              return (
-                <button
-                  key={dp.value}
-                  type="button"
-                  onClick={() => handleDelayChange(dp.value)}
-                  className={`flex-1 py-1 rounded-lg text-[10px] font-black border cursor-pointer transition ${
-                    active
-                      ? 'bg-amber-400 text-slate-950 border-amber-300'
-                      : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-amber-400/50'
-                  }`}
-                  title={dp.title}
-                >
-                  {dp.icon} {dp.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
     );
   }
@@ -250,9 +202,6 @@ export default function GlobalSpeechControlBar({
           </span>
           <span className="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono-code font-black text-emerald-300">
             {volPercent === 0 ? '🔇 0%' : `🔊 ${volPercent}%`}
-          </span>
-          <span className="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono-code font-black text-amber-300">
-            ⏳ {(activeDelayMs / 1000).toFixed(1)}s
           </span>
         </div>
 
@@ -454,82 +403,6 @@ export default function GlobalSpeechControlBar({
               })}
             </div>
           </div>
-
-          {/* 3. PRE-SPEECH DELAY SLIDER & COUNTDOWN (SPAN FULL 2 COLS ON DESKTOP) */}
-          <div className="lg:col-span-2 p-3 rounded-2xl bg-slate-950/90 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 shrink-0">
-              <Timer className="h-4 w-4 text-amber-400" />
-              <div className="text-xs font-black text-white">
-                3. Cơ Chế Chờ Trước Khi Đọc:{' '}
-                <span className="text-amber-300 font-mono-code">{(activeDelayMs / 1000).toFixed(1)} giây</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-1 max-w-md">
-              <span className="text-[10px] font-mono-code text-slate-400">0s</span>
-              <input
-                type="range"
-                min="0"
-                max="5000"
-                step="500"
-                value={activeDelayMs}
-                onChange={(e) => handleDelayChange(parseInt(e.target.value, 10))}
-                className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
-                aria-label="Thanh trượt thời gian chờ trước khi đọc"
-              />
-              <span className="text-[10px] font-mono-code text-slate-400">5s</span>
-            </div>
-
-            <div className="flex items-center gap-1 flex-wrap shrink-0">
-              {DELAY_PRESETS.map((dp) => {
-                const active = Math.abs(activeDelayMs - dp.value) <= 200;
-                return (
-                  <button
-                    key={dp.value}
-                    type="button"
-                    onClick={() => handleDelayChange(dp.value)}
-                    className={`px-2 py-1 rounded-xl text-[10px] font-black border cursor-pointer transition ${
-                      active
-                        ? 'bg-amber-400 text-slate-950 border-amber-200 shadow'
-                        : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-amber-400/50'
-                    }`}
-                    title={dp.title}
-                  >
-                    {dp.icon} {dp.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {countdown.remainingMs > 0 && (
-            <div className="lg:col-span-2 p-2.5 rounded-2xl bg-amber-950/50 border border-amber-400/50 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-black text-amber-200">
-                ⏳ Chuẩn bị đọc "{countdown.word}" sau{' '}
-                <strong className="font-mono-code text-white">
-                  {(countdown.remainingMs / 1000).toFixed(1)}s
-                </strong>
-                ...
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={skipPreSpeechDelay}
-                  className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-black cursor-pointer flex items-center gap-1"
-                >
-                  <Zap className="h-3 w-3" />
-                  <span>Đọc Ngay</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={stopSpeaking}
-                  className="px-2.5 py-1 rounded-xl bg-rose-500/25 border border-rose-400/50 text-rose-200 text-[11px] font-black cursor-pointer"
-                >
-                  Hủy
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

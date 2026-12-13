@@ -1,15 +1,14 @@
 /**
- * accountSessionEngine.js — V14.0 Per-Account Isolated Vault, Attendance Ledger
- * & Auto-Return-to-Intro Lifecycle Engine (3-Minute Away Timeout + Background Kill)
+ * accountSessionEngine.js — Per-Account Isolated Vault, Attendance Ledger
+ * & Background-Kill / App-Close Return-to-Intro Lifecycle Engine
  *
  * Guarantees:
  * 1. Every account (Admin, Parent, Minh Anh, or any newly registered student) has
  *    100% isolated persistent storage for important actions, progress, scroll position,
  *    Daily Planner items, writing mastery, AI chat, and Daily Attendance check-ins.
- * 2. Automatic return to Intro Screen (#/gioi-thieu) whenever:
- *    - The user leaves/exits the system for >= 3 minutes (180,000 ms), OR
- *    - The app/tab is killed from background ("tắt chạy nền") / closed and reopened.
- * 3. Normal in-tab reload (F5) or quick app switch (< 3 min) stays seamlessly in place.
+ * 2. Automatic return to Intro Screen (#/gioi-thieu) ONLY when:
+ *    - The app/tab is killed from background ("tắt chạy nền") or closed and freshly reopened.
+ * 3. Leaving the tab open, switching apps, or F5 reload NEVER kicks you out — stays right in place!
  * 4. Every important action & attendance record is flushed to localStorage + IndexedDB
  *    BEFORE returning to Intro or switching accounts — zero data loss ever.
  */
@@ -28,7 +27,7 @@ import {
   emitProgressUpdated
 } from './learningProgressHub.js';
 
-export const AWAY_RETURN_TIMEOUT_MS = 3 * 60 * 1000; // 3 phút (180.000 ms)
+export const AWAY_RETURN_TIMEOUT_MS = 0; // Disabled: ONLY return to Intro on app close / background kill!
 export const ACCOUNT_SWITCHED_EVENT = 'kids-account-switched';
 export const ATTENDANCE_UPDATED_EVENT = 'kids-attendance-updated';
 export const LIFECYCLE_RETURN_EVENT = 'kids-auto-return-intro';
@@ -908,18 +907,7 @@ export function evaluateBootLifecycle() {
     return { shouldReturnToIntro: true, reason };
   }
 
-  // Case 2: Same tab/WebView survived in memory, but elapsed time away >= 3 minutes (180,000 ms)!
-  if (awayMs >= AWAY_RETURN_TIMEOUT_MS) {
-    const reason = buildReturnReasonPayload('away_timeout_3m', awayMs);
-    saveLifecycleState({
-      lastVisiblePingAt: now,
-      lastHiddenAt: null,
-      lastReturnReason: reason
-    });
-    return { shouldReturnToIntro: true, reason };
-  }
-
-  // Case 3: Normal F5 refresh or < 3 min return -> stay cleanly on exact saved tab!
+  // Case 2: Tab/App is still alive (F5 reload or returning after switching apps) -> stay right where user was!
   saveLifecycleState({
     lastVisiblePingAt: now,
     lastHiddenAt: null
@@ -930,24 +918,20 @@ export function evaluateBootLifecycle() {
 let lifecycleHooksCleanup = null;
 
 /**
- * Install continuous background/away/sleep/pagehide monitoring for the active app session.
- * Automatically flushes all important actions + per-account partition when leaving,
- * and triggers `onAutoReturnToIntro(reason)` immediately when returning after >= 3 minutes away.
+ * Install continuous background flush & per-account persistence hooks.
+ * Never kicks user back to Intro while the app/tab remains open (no 3-minute timeout);
+ * strictly flushes all important actions + per-account partition when leaving/closing so
+ * reopening after background-kill or app-close lands cleanly on Intro with 100% data preserved.
  */
 export function installAutoReturnIntroLifecycle({
   getActiveTab,
-  isAuthenticatedFn,
-  onAutoReturnToIntro
+  isAuthenticatedFn
 }) {
   if (!hasWindow()) return () => {};
   if (lifecycleHooksCleanup) {
     lifecycleHooksCleanup();
     lifecycleHooksCleanup = null;
   }
-
-  let hiddenAtMs = null;
-  let lastTickMs = Date.now();
-  let awayCheckTimer = null;
 
   const flushAccountSnapshot = (triggerName) => {
     const tab = typeof getActiveTab === 'function' ? getActiveTab() : 'home';
@@ -963,65 +947,28 @@ export function installAutoReturnIntroLifecycle({
     }
     saveLifecycleState({
       lastAccountId: getCurrentAccountId(),
-      lastTabBeforeExit: tab && tab !== 'intro' && tab !== 'auth' ? tab : (window.localStorage.getItem('kids_last_active_tab') || 'home'),
+      lastTabBeforeExit:
+        tab && tab !== 'intro' && tab !== 'auth'
+          ? tab
+          : window.localStorage.getItem('kids_last_active_tab') || 'home',
       lastFlushTrigger: triggerName
     });
-  };
-
-  const triggerAutoReturnIfNeeded = (code, awayMs) => {
-    const authed = typeof isAuthenticatedFn === 'function' ? isAuthenticatedFn() : false;
-    const currentTab = typeof getActiveTab === 'function' ? getActiveTab() : 'home';
-    if (!authed || currentTab === 'intro') return false;
-
-    const reason = buildReturnReasonPayload(code, awayMs);
-    saveLifecycleState({
-      lastVisiblePingAt: Date.now(),
-      lastHiddenAt: null,
-      lastReturnReason: reason
-    });
-
-    try {
-      window.dispatchEvent(new CustomEvent(LIFECYCLE_RETURN_EVENT, { detail: reason }));
-    } catch {}
-
-    onAutoReturnToIntro?.(reason);
-    return true;
-  };
-
-  const checkElapsedAwayNow = () => {
-    const now = Date.now();
-    const state = getLifecycleState();
-    const effectiveHiddenAt = hiddenAtMs || state.lastHiddenAt || state.lastPageHideAt;
-
-    if (effectiveHiddenAt) {
-      const awayMs = Math.max(0, now - effectiveHiddenAt);
-      hiddenAtMs = null;
-      saveLifecycleState({ lastHiddenAt: null, lastVisiblePingAt: now });
-      if (awayMs >= AWAY_RETURN_TIMEOUT_MS) {
-        triggerAutoReturnIfNeeded('away_timeout_3m', awayMs);
-        return true;
-      }
-    }
-    return false;
   };
 
   const handleVisibilityChange = () => {
     const now = Date.now();
     if (document.visibilityState === 'hidden') {
-      hiddenAtMs = now;
       saveLifecycleState({ lastHiddenAt: now, lastVisiblePingAt: now });
       flushAccountSnapshot('visibility_hidden');
     } else if (document.visibilityState === 'visible') {
-      lastTickMs = now;
-      checkElapsedAwayNow();
+      saveLifecycleState({ lastHiddenAt: null, lastVisiblePingAt: now });
     }
   };
 
   const handlePageHide = (event) => {
     const now = Date.now();
-    hiddenAtMs = hiddenAtMs || now;
     saveLifecycleState({
-      lastHiddenAt: hiddenAtMs,
+      lastHiddenAt: now,
       lastPageHideAt: now,
       lastPageHidePersisted: Boolean(event?.persisted),
       lastVisiblePingAt: now
@@ -1029,66 +976,21 @@ export function installAutoReturnIntroLifecycle({
     flushAccountSnapshot(event?.persisted ? 'pagehide_bfcache' : 'pagehide_terminated');
   };
 
-  const handlePageShow = (event) => {
-    const now = Date.now();
-    lastTickMs = now;
-    if (event?.persisted) {
-      checkElapsedAwayNow();
-    }
-  };
-
   const handleFreeze = () => {
     const now = Date.now();
-    hiddenAtMs = hiddenAtMs || now;
-    saveLifecycleState({ lastHiddenAt: hiddenAtMs, lastPageHideAt: now });
+    saveLifecycleState({ lastHiddenAt: now, lastPageHideAt: now });
     flushAccountSnapshot('page_freeze');
-  };
-
-  const handleResume = () => {
-    lastTickMs = Date.now();
-    checkElapsedAwayNow();
-  };
-
-  const handleFocus = () => {
-    if (document.visibilityState === 'visible') {
-      lastTickMs = Date.now();
-      checkElapsedAwayNow();
-    }
   };
 
   const handleBeforeUnload = () => {
     const now = Date.now();
     saveLifecycleState({
-      lastHiddenAt: hiddenAtMs || now,
+      lastHiddenAt: now,
       lastPageHideAt: now,
       lastUnloadAt: now
     });
     flushAccountSnapshot('beforeunload');
   };
-
-  // Heartbeat & Device-Sleep Clock-Jump Detector (runs every 5s)
-  awayCheckTimer = window.setInterval(() => {
-    const now = Date.now();
-    const tickGapMs = now - lastTickMs;
-    lastTickMs = now;
-
-    // Detect OS sleep / screen lock / suspended WebView clock jump >= 3 minutes
-    if (tickGapMs >= AWAY_RETURN_TIMEOUT_MS) {
-      triggerAutoReturnIfNeeded('away_timeout_3m', tickGapMs);
-      return;
-    }
-
-    if (document.visibilityState === 'hidden') {
-      const ref = hiddenAtMs || getLifecycleState().lastHiddenAt;
-      if (ref && now - ref >= AWAY_RETURN_TIMEOUT_MS) {
-        triggerAutoReturnIfNeeded('away_timeout_3m', now - ref);
-      }
-      return;
-    }
-
-    // Active visible heartbeat
-    saveLifecycleState({ lastVisiblePingAt: now });
-  }, 5000);
 
   let partitionSyncDebounce = null;
   const scheduleAccountPartitionSync = () => {
@@ -1120,10 +1022,7 @@ export function installAutoReturnIntroLifecycle({
 
   document.addEventListener('visibilitychange', handleVisibilityChange);
   document.addEventListener('freeze', handleFreeze);
-  document.addEventListener('resume', handleResume);
   window.addEventListener('pagehide', handlePageHide);
-  window.addEventListener('pageshow', handlePageShow);
-  window.addEventListener('focus', handleFocus);
   window.addEventListener('beforeunload', handleBeforeUnload);
   window.addEventListener('kids-important-action-recorded', handleImportantActionRecorded);
   window.addEventListener('kids-daily-activity-ping', handleDailyActivityPing);
@@ -1131,14 +1030,10 @@ export function installAutoReturnIntroLifecycle({
   window.addEventListener(PROGRESS_UPDATED_EVENT, scheduleAccountPartitionSync);
 
   lifecycleHooksCleanup = () => {
-    if (awayCheckTimer) clearInterval(awayCheckTimer);
     if (partitionSyncDebounce) clearTimeout(partitionSyncDebounce);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     document.removeEventListener('freeze', handleFreeze);
-    document.removeEventListener('resume', handleResume);
     window.removeEventListener('pagehide', handlePageHide);
-    window.removeEventListener('pageshow', handlePageShow);
-    window.removeEventListener('focus', handleFocus);
     window.removeEventListener('beforeunload', handleBeforeUnload);
     window.removeEventListener('kids-important-action-recorded', handleImportantActionRecorded);
     window.removeEventListener('kids-daily-activity-ping', handleDailyActivityPing);
@@ -1152,7 +1047,7 @@ export function installAutoReturnIntroLifecycle({
 /**
  * Trigger a manual test/immediate return to Intro while preserving 100% of current account's data.
  */
-export function triggerManualReturnToIntroPreview(code = 'away_timeout_3m', simulatedSeconds = 180) {
+export function triggerManualReturnToIntroPreview(code = 'background_killed', simulatedSeconds = 0) {
   const reason = buildReturnReasonPayload(code, simulatedSeconds * 1000);
   saveLifecycleState({ lastReturnReason: reason, lastHiddenAt: null });
   return reason;

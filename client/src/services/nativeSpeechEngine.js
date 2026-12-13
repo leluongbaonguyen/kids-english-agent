@@ -238,7 +238,7 @@ export const DEFAULT_VOICE_SETTINGS = {
   expressive: true,
   repeatCount: 1, // 1 | 2 | 3
   repeatDelayMs: 500,
-  startDelayMs: 2000, // 2-second preparation countdown before speaking
+  startDelayMs: 0, // Immediate playback (no pre-speech wait timer)
   autoPlayOnCardFlip: true,
   syncGlobalSpeech: true,
   // Super-detailed Mandarin Chinese Studio settings
@@ -386,40 +386,8 @@ export function skipPreSpeechDelay() {
  * Configurable pre-speech countdown timer (default 2000ms = 2 seconds before speaking).
  * Broadcasts live remaining time every 100ms and cancels cleanly if a new word or stopSpeaking() arrives.
  */
-export async function waitPreSpeechDelay(myToken, labelText = '', options = {}) {
-  const settings = getVoiceSettings();
-  const isZhTarget =
-    options.isChinese ??
-    (String(options.lang || '').toLowerCase().startsWith('zh') ||
-      /[\u4E00-\u9FFF]/.test(String(labelText || '')));
-  const targetVol = options.volume ?? (isZhTarget ? (settings.zhVolume ?? settings.volume ?? 1.0) : (settings.volume ?? 1.0));
-  if (Number(targetVol) <= 0.005) {
-    emitCountdownState(0, 0, null);
-    return true;
-  }
-
-  const rawDelay = options.delayMs !== undefined
-    ? Number(options.delayMs)
-    : Number(settings.startDelayMs ?? 2000);
-  const delayMs = Math.max(0, Math.min(5000, Number.isFinite(rawDelay) ? rawDelay : 2000));
-
-  if (delayMs <= 0 || myToken !== playbackToken) {
-    emitCountdownState(0, 0, null);
-    return myToken === playbackToken;
-  }
-
-  skipDelayFlag = false;
-  const startAt = Date.now();
-  const tickMs = 80;
-
-  while (myToken === playbackToken && !skipDelayFlag) {
-    const elapsed = Date.now() - startAt;
-    const remaining = delayMs - elapsed;
-    if (remaining <= 0) break;
-    emitCountdownState(remaining, delayMs, labelText);
-    await new Promise((r) => setTimeout(r, Math.min(tickMs, remaining)));
-  }
-
+export async function waitPreSpeechDelay(myToken) {
+  // Pre-speech wait timer removed per user preference: speak immediately!
   emitCountdownState(0, 0, null);
   skipDelayFlag = false;
   return myToken === playbackToken;

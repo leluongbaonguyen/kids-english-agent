@@ -168,7 +168,7 @@ export default function UserVaultStatusModal({
           <div className="rounded-2xl bg-cyan-950/40 border border-cyan-400/35 p-3 text-[11.5px] text-cyan-100 flex items-start gap-2.5">
             <Clock className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
             <div>
-              <strong>Bảo toàn 100% theo từng tài khoản:</strong> Khi bạn thoát hệ thống quá <strong>3 phút</strong> hoặc <strong>tắt chạy nền</strong>, hệ thống tự động lưu toàn bộ thao tác quan trọng + điểm danh của <strong>{accountInfo.displayName}</strong> rồi đưa về <strong>Màn hình Giới thiệu</strong> sạch sẽ.
+              <strong>Bảo toàn 100% theo từng tài khoản:</strong> Toàn bộ thao tác quan trọng + điểm danh của <strong>{accountInfo.displayName}</strong> luôn được lưu riêng tự động. Hệ thống chỉ đưa về <strong>Màn hình Giới thiệu</strong> khi bạn <strong>tắt chạy nền hoặc đóng ứng dụng</strong> mở lại.
             </div>
           </div>
 
