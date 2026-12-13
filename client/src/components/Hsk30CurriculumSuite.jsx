@@ -13,13 +13,28 @@ import {
   Sparkles,
   Volume2,
   XCircle,
-  Repeat
+  Repeat,
+  PenTool
 } from 'lucide-react';
 import {
   HSK30_STAGES,
   HSK30_LESSONS_DATABASE,
   HSK30_STATS
 } from '../constants/hsk30LessonsDatabase.js';
+import {
+  HSK30_STANDARD_OVERVIEW,
+  HSK30_NINE_LEVELS_MATRIX,
+  HSK30_EXAM_BLUEPRINTS,
+  HSK30_OFFICIAL_TOPICS_SYLLABUS,
+  HSK30_GRAMMAR_SYSTEM_572,
+  HSK30_HANDWRITING_CORE_TIERS,
+  HSK30_OFFICIAL_TEXTBOOKS_CHINA,
+  HSK30_VS_HSK20_COMPARISON
+} from '../constants/hsk30OfficialMasterData.js';
+import {
+  openInChineseWritingStudio,
+  getVocabHanziStats
+} from '../utils/hanziWritingCatalog.js';
 import {
   speakChineseWord,
   speakChineseDetailed,
@@ -100,6 +115,14 @@ const LessonCard = memo(function LessonCard({ lesson, progress, onOpenLesson }) 
 });
 
 export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
+  const [suiteView, setSuiteView] = useState('encyclopedia'); // 'encyclopedia' | 'lessons'
+  const [encycTab, setEncycTab] = useState('matrix'); // 'matrix' | 'exams' | 'topics' | 'grammar' | 'handwriting'
+  const [matrixRefMode, setMatrixRefMode] = useState('both'); // 'both' | 'cti' | 'gf2021'
+  const [topicStageFilter, setTopicStageFilter] = useState('all'); // 'all' | 'S1' | 'S2' | 'S3'
+  const [grammarStageFilter, setGrammarStageFilter] = useState('all'); // 'all' | 'S1' | 'S2' | 'S3'
+  const [grammarSearch, setGrammarSearch] = useState('');
+  const hanziStats = useMemo(() => getVocabHanziStats(), []);
+
   const [stageFilter, setStageFilter] = useState('all'); // 'all' | 'S1' | 'S2' | 'S3'
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'todo' | 'done'
@@ -355,21 +378,23 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
               💡 <strong>Mẹo nhớ nhanh:</strong> {activeLesson.keyTakeaway}
             </div>
 
-            {/* Focus Word Pills with Super-Detailed Syllable Voice */}
+            {/* Focus Word Pills with Super-Detailed Syllable Voice + 1-Click Stroke Writing */}
             <div className="space-y-1.5 pt-1">
               <div className="text-[11px] font-black text-slate-400 uppercase">
-                Từ &amp; Cụm Trọng Tâm (Bấm để nghe bóc tách từng chữ):
+                Từ &amp; Cụm Trọng Tâm (Nghe bóc tách từng chữ hoặc Tập Viết từng nét):
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {(activeLesson.focusWords || []).map((fw, idx) => (
-                  <button
+                  <div
                     key={idx}
-                    type="button"
-                    onClick={() => speakChineseDetailed(fw.zh, fw.meaning, { includeMeaning: false })}
-                    className="p-2.5 rounded-2xl bg-slate-950/85 hover:bg-slate-900 border border-white/10 hover:border-rose-400/60 text-left transition cursor-pointer group flex items-center justify-between gap-2"
-                    title="Bấm để nghe phát âm chi tiết từng chữ Hán"
+                    className="p-2.5 rounded-2xl bg-slate-950/85 hover:bg-slate-900 border border-white/10 hover:border-rose-400/60 transition flex items-center justify-between gap-2"
                   >
-                    <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => speakChineseDetailed(fw.zh, fw.meaning, { includeMeaning: false })}
+                      className="min-w-0 flex-1 text-left cursor-pointer group"
+                      title="Bấm để nghe phát âm chi tiết từng chữ Hán"
+                    >
                       <div className="flex items-baseline gap-1.5 flex-wrap">
                         <span className="text-base font-black text-white group-hover:text-amber-300">
                           {fw.zh}
@@ -384,9 +409,27 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
                           🗣️ Đọc: {fw.viReading}
                         </div>
                       )}
+                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => speakChineseDetailed(fw.zh, fw.meaning, { includeMeaning: false })}
+                        className="p-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white cursor-pointer transition"
+                        title="Nghe bóc tách từng chữ"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openInChineseWritingStudio(fw.zh)}
+                        className="px-2 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-400/35 text-[10px] font-black flex items-center gap-1 cursor-pointer transition"
+                        title={`Tập viết từng nét Hán tự "${fw.zh}"`}
+                      >
+                        <PenTool className="h-3 w-3" />
+                        <span>Viết</span>
+                      </button>
                     </div>
-                    <Volume2 className="h-4 w-4 text-rose-400 shrink-0" />
-                  </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -800,8 +843,29 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
   }
 
   // ─────────────────────────────────────────────────────────────
-  // CATALOG VIEW: 100 HSK 3.0 CURRICULUM LESSONS
+  // CATALOG VIEW: OFFICIAL CHINA HSK 3.0 ENCYCLOPEDIA + 100 LESSONS
   // ─────────────────────────────────────────────────────────────
+  const filteredOfficialTopics = HSK30_OFFICIAL_TOPICS_SYLLABUS.filter(
+    (t) => topicStageFilter === 'all' || t.stage === topicStageFilter
+  );
+
+  const filteredGrammarGroups = HSK30_GRAMMAR_SYSTEM_572.filter(
+    (g) => grammarStageFilter === 'all' || g.stageId === grammarStageFilter
+  )
+    .map((g) => {
+      const q = grammarSearch.trim().toLowerCase();
+      if (!q) return g;
+      return {
+        ...g,
+        items: g.items.filter((it) =>
+          `${it.band} ${it.code} ${it.title} ${it.formula} ${it.exampleZh} ${it.examplePy} ${it.exampleVi} ${it.trap}`
+            .toLowerCase()
+            .includes(q)
+        )
+      };
+    })
+    .filter((g) => g.items.length > 0);
+
   return (
     <div className="space-y-5 animate-fadeIn">
       {/* Hero Banner */}
@@ -810,36 +874,577 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
           <div className="space-y-2 max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-[11px] font-black uppercase tracking-wider">
               <GraduationCap className="h-3.5 w-3.5" />
-              <span>Chuẩn Giáo Trình Mới Quốc Tế HSK 3.0 (三等九级 • Bậc 1 → Bậc 9)</span>
+              <span>Chuẩn Quốc Gia TQ {HSK30_STANDARD_OVERVIEW.nationalCode} &amp; Đề Cương CTI 汉考国际 2025–2026</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-white font-heading leading-tight">
-              BỘ 100 BÀI TẬP GIÁO TRÌNH HSK 3.0 SIÊU CHI TIẾT
+              TOÀN TẬP GIÁO TRÌNH &amp; BÁCH KHOA HSK 3.0 (三等九级)
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Thiết kế bám sát hệ thống 9 Bậc mới nhất: <strong className="text-cyan-300">40 bài Sơ cấp (Bậc 1–3)</strong>,{' '}
-              <strong className="text-amber-300">35 bài Trung cấp (Bậc 4–6)</strong> và <strong className="text-rose-300">25 bài Cao cấp (Bậc 7–9)</strong>. Mỗi bài gồm Lý thuyết công thức + Từ bóc tách từng chữ + Hội thoại Nam/Nữ + 5 bài tập đa dạng kèm ghép thẻ từ.
+              Tổng hợp trọn vẹn chuẩn <strong className="text-cyan-300">3 Đẳng 9 Bậc (Bậc 1 → Bậc 9)</strong> chính thống Trung Quốc: Bảng định lượng 4 trụ cột (Âm tiết · Chữ Hán · Từ vựng · 572/585 Ngữ pháp), Cấu trúc đề 5 kỹ năng (có Khẩu ngữ từ HSK 3 &amp; Dịch thuật ở HSK 7–9), 16 chủ đề giao tiếp, Bảng chữ viết tay <strong className="text-emerald-300">认写分离</strong> và <strong className="text-amber-300">100 bài giáo trình + 500 bài tập thực chiến</strong>.
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 shrink-0">
-            <div className="p-3 rounded-2xl bg-slate-900/95 border border-cyan-500/30 text-center">
-              <div className="text-xl font-black text-cyan-300 font-mono-code">{HSK30_STATS.totalLessons}</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Bài Học 3.0</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2 shrink-0">
+            <div className="p-2.5 rounded-2xl bg-slate-900/95 border border-cyan-500/30 text-center">
+              <div className="text-lg font-black text-cyan-300 font-mono-code">9 Bậc</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">3 Đẳng HSK 3.0</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900/95 border border-amber-500/30 text-center">
-              <div className="text-xl font-black text-amber-300 font-mono-code">{HSK30_STATS.totalExercises}</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Bài Tập Chi Tiết</div>
+            <div className="p-2.5 rounded-2xl bg-slate-900/95 border border-amber-500/30 text-center">
+              <div className="text-lg font-black text-amber-300 font-mono-code">11,092</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">Từ Chuẩn 3.0</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900/95 border border-emerald-500/30 text-center">
-              <div className="text-xl font-black text-emerald-300 font-mono-code">{completedCount}/100</div>
+            <div className="p-2.5 rounded-2xl bg-slate-900/95 border border-rose-500/30 text-center">
+              <div className="text-lg font-black text-rose-300 font-mono-code">{HSK30_STATS.totalLessons}/{HSK30_STATS.totalExercises}</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">Bài / Bài Tập</div>
+            </div>
+            <div className="p-2.5 rounded-2xl bg-slate-900/95 border border-emerald-500/30 text-center">
+              <div className="text-lg font-black text-emerald-300 font-mono-code">{completedCount}/100</div>
               <div className="text-[10px] text-slate-400 font-bold uppercase">Đã Hoàn Thành</div>
             </div>
           </div>
         </div>
+
+        {/* Master Mode Switcher: Encyclopedia vs 100 Lessons vs Universal Writing Studio */}
+        <div className="mt-4 pt-4 border-t border-white/[0.08] grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setSuiteView('encyclopedia')}
+            className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-black border transition cursor-pointer flex items-center justify-center gap-2 ${
+              suiteView === 'encyclopedia'
+                ? 'bg-gradient-to-r from-rose-500 via-amber-500 to-orange-500 text-slate-950 border-amber-200 shadow-lg'
+                : 'bg-slate-900/90 text-amber-200 border-amber-500/35 hover:border-amber-400'
+            }`}
+          >
+            <span>🏛️</span>
+            <span>Bách Khoa HSK 3.0 Chuẩn TQ (Toàn Tập 1–9)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSuiteView('lessons')}
+            className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-black border transition cursor-pointer flex items-center justify-center gap-2 ${
+              suiteView === 'lessons'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-cyan-300 shadow-lg'
+                : 'bg-slate-900/90 text-cyan-200 border-cyan-500/35 hover:border-cyan-400'
+            }`}
+          >
+            <span>📚</span>
+            <span>100 Bài Giáo Trình &amp; 500 Bài Tập ({completedCount}/100)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openInChineseWritingStudio('')}
+            className="px-4 py-3 rounded-2xl text-xs sm:text-sm font-black border border-emerald-400/50 bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500 hover:to-teal-500 text-emerald-200 hover:text-slate-950 transition cursor-pointer flex items-center justify-center gap-2 shadow"
+          >
+            <PenTool className="h-4 w-4 shrink-0" />
+            <span>Tập Viết Toàn Bộ {hanziStats.totalUniqueChars.toLocaleString()} Hán Tự</span>
+          </button>
+        </div>
       </div>
 
-      {/* Filter & Stage Bar */}
-      <div className="studio-surface rounded-3xl p-4 space-y-3">
+      {/* ================================================================= */}
+      {/* VIEW A: COMPLETE OFFICIAL CHINA HSK 3.0 MASTER ENCYCLOPEDIA       */}
+      {/* ================================================================= */}
+      {suiteView === 'encyclopedia' ? (
+        <div className="space-y-5">
+          {/* 5 Sub-Tabs of the Official China HSK 3.0 Encyclopedia */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08]">
+            {[
+              { id: 'matrix', label: '📊 Bảng 9 Bậc & So Sánh 2.0/3.0' },
+              { id: 'exams', label: '📝 Đề Thi 5 Kỹ Năng (1–9)' },
+              { id: 'topics', label: '🧭 16 Chủ Đề & Giáo Trình TQ' },
+              { id: 'grammar', label: '📐 Hệ Thống 572 Ngữ Pháp' },
+              { id: 'handwriting', label: '✍️ Bảng Chữ Viết Tay (认写分离)' }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setEncycTab(tab.id)}
+                className={`px-3 py-2.5 rounded-2xl text-xs font-black border transition cursor-pointer text-center ${
+                  encycTab === tab.id
+                    ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white border-cyan-300 shadow-lg'
+                    : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-cyan-400/50 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* SUB-TAB 1: 9-LEVEL MATRIX & HSK 2.0 VS 3.0 */}
+          {encycTab === 'matrix' && (
+            <div className="space-y-5">
+              {/* Official Architecture Highlights */}
+              <div className="studio-surface rounded-3xl p-4 sm:p-5 space-y-4 border-amber-500/25">
+                <div className="space-y-1">
+                  <div className="text-xs font-black text-amber-300 uppercase tracking-wider">
+                    《{HSK30_STANDARD_OVERVIEW.chineseTitle}》 • {HSK30_STANDARD_OVERVIEW.nationalCode}
+                  </div>
+                  <div className="text-xs sm:text-sm text-slate-200 font-bold">
+                    🏛️ Ban hành bởi: {HSK30_STANDARD_OVERVIEW.issuer}
+                  </div>
+                  <div className="text-xs text-cyan-300 font-mono-code">
+                    {HSK30_STANDARD_OVERVIEW.architecture}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {HSK30_STANDARD_OVERVIEW.highlights.map((h) => (
+                    <div
+                      key={h.id}
+                      className="p-3.5 rounded-2xl bg-slate-950/85 border border-white/[0.08] space-y-1.5"
+                    >
+                      <div className="text-sm font-black text-white flex items-center gap-2">
+                        <span className="text-lg">{h.icon}</span>
+                        <span>{h.title}</span>
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">{h.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Dual Reference Toggle + 9-Level Matrix */}
+              <div className="studio-surface rounded-3xl p-4 sm:p-5 space-y-4 border-cyan-500/30">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-black text-white">
+                      📊 Bảng Định Lượng Chi Tiết 3 Đẳng 9 Bậc (HSK 1 → HSK 7–9)
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Đối chiếu đầy đủ cả 2 hệ quy chiếu chính thống: Chuẩn Quốc gia TQ 2021 (GF0025-2021) &amp; Đề cương thi thực tế CTI 汉考国际 2025–2026.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800">
+                    {[
+                      { id: 'both', label: 'Song song cả 2 chuẩn' },
+                      { id: 'cti', label: 'Đề cương thi CTI 2025–26' },
+                      { id: 'gf2021', label: 'Chuẩn gốc GF0025-2021' }
+                    ].map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMatrixRefMode(m.id)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black cursor-pointer transition ${
+                          matrixRefMode === m.id
+                            ? 'bg-cyan-500 text-slate-950'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {HSK30_NINE_LEVELS_MATRIX.map((row) => (
+                    <div
+                      key={row.code}
+                      className="p-4 rounded-2xl bg-slate-950/90 border border-white/[0.08] hover:border-cyan-400/40 transition space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`px-3 py-1 rounded-xl text-xs font-black border ${row.badgeCls}`}>
+                            {row.code}
+                          </span>
+                          <span className="text-xs font-black text-white">{row.stage}</span>
+                          <span className="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono-code text-cyan-300">
+                            CEFR {row.cefr}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-bold text-amber-300">
+                          ⏱️ Lộ trình: {row.studyHours}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                        {(matrixRefMode === 'both' || matrixRefMode === 'cti') && (
+                          <div className="p-3 rounded-xl bg-cyan-950/25 border border-cyan-500/30 space-y-1">
+                            <div className="text-[10px] font-black uppercase text-cyan-300">
+                              🎯 Đề Cương Thi CTI 汉考国际 (2025–2026)
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-slate-200">
+                              <span>📖 Từ vựng: <strong className="text-white">{row.ctiExam.words}</strong></span>
+                              <span>🀄 Chữ đọc: <strong className="text-white">{row.ctiExam.readChars}</strong></span>
+                              <span>✍️ Chữ viết tay: <strong className="text-emerald-300">{row.ctiExam.writeChars}</strong></span>
+                              <span>📐 Ngữ pháp: <strong className="text-amber-300">{row.ctiExam.grammar}</strong></span>
+                            </div>
+                          </div>
+                        )}
+
+                        {(matrixRefMode === 'both' || matrixRefMode === 'gf2021') && (
+                          <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-500/25 space-y-1">
+                            <div className="text-[10px] font-black uppercase text-amber-300">
+                              🏛️ Chuẩn Quốc Gia TQ GF0025-2021 (Tích lũy)
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-slate-200">
+                              <span>📖 Từ vựng: <strong className="text-white">{row.gf2021.words}</strong></span>
+                              <span>🀄 Chữ đọc: <strong className="text-white">{row.gf2021.readChars}</strong></span>
+                              <span>✍️ Chữ viết tay: <strong className="text-emerald-300">{row.gf2021.writeChars}</strong></span>
+                              <span>🔊 Âm tiết / NP: <strong className="text-cyan-300">{row.gf2021.syllables} / {row.gf2021.grammar}</strong></span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="text-xs text-slate-300 leading-relaxed">
+                        <strong className="text-white">Năng lực đầu ra:</strong> {row.ability}
+                      </div>
+                      <div className="text-[11px] font-bold text-pink-200 bg-pink-950/30 border border-pink-500/25 px-3 py-1.5 rounded-xl">
+                        📝 Hình thức thi: {row.examSummary}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* HSK 2.0 vs HSK 3.0 Comparison Table */}
+              <div className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3 border-rose-500/30">
+                <h3 className="text-base sm:text-lg font-black text-white">
+                  ⚖️ So Sánh Toàn Diện: HSK 2.0 (Cũ) vs HSK 3.0 (Mới)
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-slate-400 uppercase text-[10px]">
+                        <th className="py-2.5 px-3">Tiêu Chí</th>
+                        <th className="py-2.5 px-3">HSK 2.0 (Cũ 2009)</th>
+                        <th className="py-2.5 px-3 text-emerald-300">HSK 3.0 (Mới Chuẩn TQ)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06]">
+                      {HSK30_VS_HSK20_COMPARISON.map((item, idx) => (
+                        <tr key={idx} className="hover:bg-white/[0.02]">
+                          <td className="py-2.5 px-3 font-black text-white">{item.metric}</td>
+                          <td className="py-2.5 px-3 text-slate-400">{item.hsk20}</td>
+                          <td className="py-2.5 px-3 font-bold text-emerald-200">{item.hsk30}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SUB-TAB 2: 5-SKILL EXAM BLUEPRINTS */}
+          {encycTab === 'exams' && (
+            <div className="space-y-4">
+              {HSK30_EXAM_BLUEPRINTS.map((bp) => (
+                <div
+                  key={bp.id}
+                  className={`rounded-3xl p-4 sm:p-5 border space-y-3 ${bp.color}`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-base sm:text-lg font-black text-white">{bp.title}</h3>
+                    <span className="px-3 py-1 rounded-xl bg-slate-950/90 border border-white/15 text-[11px] font-black text-amber-300">
+                      {bp.badge}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {bp.skills.map((sk, i) => (
+                      <div
+                        key={i}
+                        className="p-3.5 rounded-2xl bg-slate-950/85 border border-white/[0.08] space-y-1"
+                      >
+                        <div className="text-xs sm:text-sm font-black text-cyan-200">{sk.name}</div>
+                        <p className="text-xs text-slate-300 leading-relaxed">{sk.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* SUB-TAB 3: 16 OFFICIAL TOPICS SYLLABUS & CHINA TEXTBOOKS */}
+          {encycTab === 'topics' && (
+            <div className="space-y-5">
+              <div className="studio-surface rounded-3xl p-4 sm:p-5 space-y-4 border-cyan-500/30">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-black text-white">
+                      🧭 16 Chủ Đề Giao Tiếp Chính Thống (话题大纲) &amp; Nhiệm Vụ Thực Chiến
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Bấm từ mẫu để nghe phát âm Bắc Kinh chuẩn hoặc bấm ✍️ để tập viết từng nét ngay!
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      { id: 'all', label: 'Tất cả (16)' },
+                      { id: 'S1', label: 'Sơ Đẳng 1–3' },
+                      { id: 'S2', label: 'Trung Đẳng 4–6' },
+                      { id: 'S3', label: 'Cao Đẳng 7–9' }
+                    ].map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setTopicStageFilter(st.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer transition ${
+                          topicStageFilter === st.id
+                            ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                            : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {filteredOfficialTopics.map((topic) => {
+                    const words = String(topic.sampleWords || '')
+                      .split(',')
+                      .map((w) => w.trim())
+                      .filter(Boolean);
+                    const stageBadge =
+                      topic.stage === 'S3'
+                        ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+                        : topic.stage === 'S2'
+                          ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                          : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40';
+                    return (
+                      <div
+                        key={topic.id}
+                        className="p-4 rounded-2xl bg-slate-950/90 border border-white/[0.08] space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-2xl">{topic.icon}</span>
+                            <div>
+                              <div className="text-sm font-black text-white">{topic.zh}</div>
+                              <div className="text-xs font-bold text-cyan-300">{topic.vi}</div>
+                            </div>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border shrink-0 ${stageBadge}`}>
+                            {topic.stage === 'S1' ? 'Sơ Đẳng 1–3' : topic.stage === 'S2' ? 'Trung Đẳng 4–6' : 'Cao Đẳng 7–9'}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-slate-300 leading-relaxed">
+                          🎯 <strong className="text-slate-100">Nhiệm vụ:</strong> {topic.tasks}
+                        </p>
+
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {words.map((w) => (
+                            <div
+                              key={w}
+                              className="inline-flex items-center rounded-xl bg-slate-900 border border-slate-700 overflow-hidden"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => speakChineseWord(w, '', { zhMode: 'natural' })}
+                                className="px-2 py-1 text-xs font-black text-white hover:bg-rose-600/40 cursor-pointer flex items-center gap-1"
+                                title={`Nghe phát âm "${w}"`}
+                              >
+                                <span>{w}</span>
+                                <Volume2 className="h-3 w-3 text-rose-300" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openInChineseWritingStudio(w)}
+                                className="px-1.5 py-1 bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border-l border-slate-700 cursor-pointer transition"
+                                title={`Tập viết từng nét "${w}"`}
+                              >
+                                <PenTool className="h-3 w-3" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Official Chinese Textbooks */}
+              <div className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3 border-amber-500/30">
+                <h3 className="text-base sm:text-lg font-black text-white">
+                  📚 Bộ Giáo Trình &amp; Văn Bản Chính Thống Tại Trung Quốc
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {HSK30_OFFICIAL_TEXTBOOKS_CHINA.map((tb, idx) => (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-2xl bg-slate-950/90 border border-amber-500/25 space-y-1.5"
+                    >
+                      <div className="text-sm font-black text-amber-200">{tb.title}</div>
+                      <div className="text-[11px] font-bold text-cyan-300">
+                        🏛️ {tb.publisher} • {tb.scope}
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">{tb.note}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SUB-TAB 4: 572/585 GRAMMAR SYSTEM */}
+          {encycTab === 'grammar' && (
+            <div className="space-y-4">
+              <div className="studio-surface rounded-3xl p-4 flex flex-col md:flex-row items-stretch md:items-center gap-3">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={grammarSearch}
+                    onChange={(e) => setGrammarSearch(e.target.value)}
+                    placeholder="Tìm ngữ pháp HSK 3.0 (VD: 把, 被, 的地得, 了着过, 语病, 为…所…, 翻译, Thành ngữ)..."
+                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-900 border border-slate-700 focus:border-cyan-400 focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    { id: 'all', label: 'Tất cả Bậc 1–9' },
+                    { id: 'S1', label: 'Sơ Đẳng (1–3)' },
+                    { id: 'S2', label: 'Trung Đẳng (4–6)' },
+                    { id: 'S3', label: 'Cao Đẳng (7–9)' }
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setGrammarStageFilter(st.id)}
+                      className={`px-3 py-2 rounded-xl text-xs font-black border cursor-pointer transition ${
+                        grammarStageFilter === st.id
+                          ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredGrammarGroups.map((grp) => (
+                <div
+                  key={grp.group}
+                  className={`rounded-3xl p-4 sm:p-5 border space-y-3 ${grp.accent}`}
+                >
+                  <h3 className="text-base sm:text-lg font-black text-white">{grp.group}</h3>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    {grp.items.map((item) => (
+                      <div
+                        key={item.code}
+                        className="p-4 rounded-2xl bg-slate-950/90 border border-white/[0.08] space-y-2.5 flex flex-col justify-between"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-400/35 text-[10px] font-black font-mono-code">
+                              {item.code} • {item.band}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => speakChineseWord(item.exampleZh, '', { zhMode: 'natural' })}
+                                className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white text-[10px] font-black flex items-center gap-1 cursor-pointer transition"
+                                title="Nghe phát âm câu mẫu"
+                              >
+                                <Volume2 className="h-3 w-3" />
+                                <span>Đọc</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openInChineseWritingStudio(item.exampleZh)}
+                                className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 text-[10px] font-black flex items-center gap-1 cursor-pointer transition"
+                                title="Tập viết các Hán tự trong câu mẫu này"
+                              >
+                                <PenTool className="h-3 w-3" />
+                                <span>Viết</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <h4 className="text-sm font-black text-white leading-snug">{item.title}</h4>
+                          <div className="p-2.5 rounded-xl bg-slate-900 border border-cyan-500/25 font-mono-code text-[11px] font-bold text-cyan-200 leading-relaxed">
+                            📐 {item.formula}
+                          </div>
+
+                          <div className="p-2.5 rounded-xl bg-slate-900/70 border border-white/[0.06] space-y-1">
+                            <div className="text-sm font-black text-white leading-relaxed">{item.exampleZh}</div>
+                            <div className="text-[11px] font-mono-code text-cyan-300">{item.examplePy}</div>
+                            <div className="text-xs text-amber-200 italic">👉 {item.exampleVi}</div>
+                          </div>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-rose-950/35 border border-rose-500/30 text-[11px] text-rose-200 leading-relaxed">
+                          ⚠️ <strong>Bẫy thi HSK:</strong> {item.trap}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* SUB-TAB 5: OFFICIAL CORE HANDWRITING CHARACTER TABLE (认写分离) */}
+          {encycTab === 'handwriting' && (
+            <div className="space-y-4">
+              <div className="studio-surface rounded-3xl p-4 sm:p-5 border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <h3 className="text-base sm:text-lg font-black text-white">
+                    ✍️ Bảng Hán Tự Viết Tay Cốt Lõi HSK 3.0 (认写分离 · 手写汉字表)
+                  </h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Bấm vào <strong className="text-emerald-300">BẤT KỲ CHỮ HÁN NÀO</strong> bên dưới để nhảy ngay sang Studio Tập Viết Từng Nét (có hoạt họa bút thuận, ô chữ Mễ/Điền, kiểm tra lỗi sai tự động). Ngoài bảng cốt lõi này, Studio hỗ trợ tập viết trọn bộ <strong className="text-amber-300">{hanziStats.totalUniqueChars.toLocaleString()} chữ Hán độc nhất</strong> từ toàn bộ {hanziStats.totalVocabWords.toLocaleString()} từ vựng!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openInChineseWritingStudio('')}
+                  className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-lg shrink-0"
+                >
+                  <PenTool className="h-4 w-4" />
+                  <span>Mở Kho {hanziStats.totalUniqueChars.toLocaleString()} Chữ Hán</span>
+                </button>
+              </div>
+
+              {HSK30_HANDWRITING_CORE_TIERS.map((tier) => {
+                const uniqueChars = Array.from(new Set(Array.from(tier.chars)));
+                return (
+                  <div
+                    key={tier.id}
+                    className={`rounded-3xl p-4 sm:p-5 border space-y-3 ${tier.color}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-base font-black text-white">{tier.stage}</h4>
+                        <p className="text-xs text-slate-300">{tier.desc}</p>
+                      </div>
+                      <span className="px-3 py-1 rounded-xl bg-slate-950/90 border border-white/15 text-[11px] font-black text-emerald-300">
+                        {tier.badge} • {uniqueChars.length} chữ tiêu biểu
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-6 sm:grid-cols-10 md:grid-cols-12 xl:grid-cols-[repeat(16,minmax(0,1fr))] gap-1.5">
+                      {uniqueChars.map((ch) => (
+                        <button
+                          key={ch}
+                          type="button"
+                          onClick={() => openInChineseWritingStudio(ch, ch)}
+                          className="h-11 rounded-xl bg-slate-950/90 hover:bg-emerald-500 border border-white/10 hover:border-emerald-300 text-white hover:text-slate-950 text-xl font-black flex items-center justify-center cursor-pointer transition-transform hover:scale-105 shadow-sm"
+                          title={`Bấm để tập viết từng nét chữ "${ch}"`}
+                        >
+                          {ch}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Filter & Stage Bar */}
+          <div className="studio-surface rounded-3xl p-4 space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -955,6 +1560,8 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
+      )}
+        </>
       )}
     </div>
   );

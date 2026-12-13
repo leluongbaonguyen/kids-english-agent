@@ -11,6 +11,7 @@ import AuthGateScreen from './components/AuthGateScreen.jsx';
 import { errorReporter } from './services/errorReporter.js';
 import SmartErrorAlertBanner from './components/SmartErrorAlertBanner.jsx';
 import { scrollToTop } from './utils/scrollHelper.js';
+import { OPEN_HANZI_WRITING_EVENT } from './utils/hanziWritingCatalog.js';
 import {
   shouldProbeBackendApi,
   markBackendApiUnavailable,
@@ -557,6 +558,27 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     window.addEventListener('kids-costudy-navigate', handler);
     return () => window.removeEventListener('kids-costudy-navigate', handler);
   }, []);
+
+  // V16.0 Listen for universal "✍️ Tập Viết Hán Tự" jump from Dictionary, HSK 3.0 Curriculum & Encyclopedia
+  useEffect(() => {
+    const onOpenHanziWrite = (e) => {
+      const detail = e?.detail || {};
+      const jump = () => {
+        setActiveTab('chinese_writing');
+        scrollToTop(true);
+        if (detail.text && !detail.openOnly) {
+          addToast(`✍️ Mở Studio Tập Viết từng nét cho "${detail.text}"!`, 'success');
+        }
+      };
+      if (isChildLocked && activeTabRef.current !== 'chinese_writing') {
+        requestUnlock(jump, 'Bé mở Studio Tập Viết Chữ Hán');
+        return;
+      }
+      jump();
+    };
+    window.addEventListener(OPEN_HANZI_WRITING_EVENT, onOpenHanziWrite);
+    return () => window.removeEventListener(OPEN_HANZI_WRITING_EVENT, onOpenHanziWrite);
+  }, [isChildLocked, requestUnlock, addToast]);
 
   // Restore exact scroll offset on page reload, scroll top on subsequent navigation
   useEffect(() => {

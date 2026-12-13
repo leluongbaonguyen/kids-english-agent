@@ -2,9 +2,21 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import HanziWriter from 'hanzi-writer';
 import {
   Play, RotateCcw, PenTool, Eraser, CheckCircle2, Sparkles,
-  Volume2, Search, Eye, EyeOff, Grid, HelpCircle, Award, Compass, BookOpen
+  Volume2, Search, Eye, EyeOff, Grid, HelpCircle, Award, Compass, BookOpen,
+  ChevronLeft, ChevronRight, Layers
 } from 'lucide-react';
 import { ALL_214_KANGXI_RADICALS, KANGXI_STROKE_GROUPS } from '../data/kangxi214Radicals.js';
+import {
+  CHINESE_DICTIONARY_DATABASE,
+  CHINESE_TOPICS
+} from '../constants/chineseDictionaryDatabase.js';
+import {
+  getAllVocabHanziCatalog,
+  getHanziCharDetail,
+  getVocabHanziStats,
+  consumePendingHanziWrite,
+  OPEN_HANZI_WRITING_EVENT
+} from '../utils/hanziWritingCatalog.js';
 import { speakChineseWord } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import {
@@ -65,12 +77,13 @@ export default function ChineseWritingStudio({
   compact = false
 }) {
   const initialSaved = useMemo(() => loadUiSlice('zh_writing_studio', {}), []);
+  const pendingJumpOnBoot = useMemo(() => consumePendingHanziWrite(), []);
 
   const [phraseInput, setPhraseInput] = useState(
-    () => initialSaved.phraseInput || initialChar || '你好中国'
+    () => pendingJumpOnBoot?.text || initialSaved.phraseInput || initialChar || '你好中国'
   );
   const [activeChar, setActiveChar] = useState(
-    () => initialSaved.activeChar || extractChineseChars(initialChar)[0] || '好'
+    () => pendingJumpOnBoot?.char || initialSaved.activeChar || extractChineseChars(initialChar)[0] || '好'
   );
   const [practiceMode, setPracticeMode] = useState(
     () => initialSaved.practiceMode || 'quiz' // 'quiz' | 'animate' | 'free'
@@ -78,6 +91,7 @@ export default function ChineseWritingStudio({
   const [gridType, setGridType] = useState(() => initialSaved.gridType || 'mi'); // 'mi' | 'tian' | 'none'
   const [showOutline, setShowOutline] = useState(() => initialSaved.showOutline ?? true);
   const [speed, setSpeed] = useState(() => initialSaved.speed || 1);
+  const [autoAdvance, setAutoAdvance] = useState(() => initialSaved.autoAdvance ?? true);
   const [showRulesPanel, setShowRulesPanel] = useState(() => initialSaved.showRulesPanel ?? false);
 
   // Writer & feedback telemetry
@@ -88,12 +102,47 @@ export default function ChineseWritingStudio({
   const [writerLoadError, setWriterLoadError] = useState(false);
   const [masteryMap, setMasteryMap] = useState(() => getWritingMasteryMap());
 
+  // V16.0 Universal All-Hanzi & Full Vocabulary Browser Tabs
+  const [libraryTab, setLibraryTab] = useState(() => initialSaved.libraryTab || 'all_hanzi'); // 'all_hanzi' | 'vocab_words' | 'radicals'
+  const [hanziSearch, setHanziSearch] = useState('');
+  const [hanziBandFilter, setHanziBandFilter] = useState('all'); // 'all' | '1'..'7'
+  const [hanziWriteOnly, setHanziWriteOnly] = useState(false);
+  const [hanziMasteredFilter, setHanziMasteredFilter] = useState('all'); // 'all' | 'practiced' | 'unpracticed'
+  const [hanziVisibleLimit, setHanziVisibleLimit] = useState(60);
+
+  const [vocabSearch, setVocabSearch] = useState('');
+  const [vocabHskFilter, setVocabHskFilter] = useState('all');
+  const [vocabTopicFilter, setVocabTopicFilter] = useState('all');
+  const [vocabVisibleLimit, setVocabVisibleLimit] = useState(40);
+
   // 214 Radicals Catalog filters + Progressive DOM Windowing
   const [radSearch, setRadSearch] = useState(() => initialSaved.radSearch || '');
   const [strokeFilter, setStrokeFilter] = useState(() => initialSaved.strokeFilter || 'all');
   const [masteredFilter, setMasteredFilter] = useState(() => initialSaved.masteredFilter || 'all');
   const [radVisibleLimit, setRadVisibleLimit] = useState(36);
   const [studioSleeping, setStudioSleeping] = useState(false);
+
+  const allVocabHanzi = useMemo(() => getAllVocabHanziCatalog(), []);
+  const hanziStats = useMemo(() => getVocabHanziStats(), []);
+
+  // Listen to live cross-app "✍️ Tập Viết Hán Tự" requests from Dictionary, HSK 3.0 Curriculum & Games
+  useEffect(() => {
+    const onOpenWrite = (e) => {
+      const text = e?.detail?.text;
+      const ch = e?.detail?.char;
+      if (!text && !ch) return;
+      const chars = extractChineseChars(text || ch);
+      const nextChar = ch || chars[0];
+      if (text) setPhraseInput(text);
+      if (nextChar) {
+        setWriterLoadError(false);
+        setActiveChar(nextChar);
+      }
+      window.scrollTo({ top: 80, behavior: 'smooth' });
+    };
+    window.addEventListener(OPEN_HANZI_WRITING_EVENT, onOpenWrite);
+    return () => window.removeEventListener(OPEN_HANZI_WRITING_EVENT, onOpenWrite);
+  }, []);
 
   const writerHostRef = useRef(null);
   const writerInstanceRef = useRef(null);
@@ -143,6 +192,8 @@ export default function ChineseWritingStudio({
       gridType,
       showOutline,
       speed,
+      autoAdvance,
+      libraryTab,
       showRulesPanel,
       radSearch,
       strokeFilter,
@@ -155,6 +206,8 @@ export default function ChineseWritingStudio({
     gridType,
     showOutline,
     speed,
+    autoAdvance,
+    libraryTab,
     showRulesPanel,
     radSearch,
     strokeFilter,
@@ -165,6 +218,64 @@ export default function ChineseWritingStudio({
     const chars = extractChineseChars(phraseInput);
     return chars.length > 0 ? chars : [activeChar || '好'];
   }, [phraseInput, activeChar]);
+
+  const activeCharIndex = useMemo(() => {
+    const idx = selectableChars.indexOf(activeChar);
+    return idx >= 0 ? idx : 0;
+  }, [selectableChars, activeChar]);
+
+  const activeCharDetail = useMemo(() => getHanziCharDetail(activeChar), [activeChar]);
+
+  const filteredVocabHanzi = useMemo(() => {
+    const q = hanziSearch
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd');
+    return allVocabHanzi.filter((item) => {
+      if (hanziBandFilter !== 'all') {
+        const targetBand = Number(hanziBandFilter);
+        if (targetBand === 7) {
+          if (item.hsk30Band < 7) return false;
+        } else if (item.hsk30Band !== targetBand) {
+          return false;
+        }
+      }
+      if (hanziWriteOnly && !item.isHandwriteRequired) return false;
+      const isPracticed = Boolean(masteryMap[item.char]);
+      if (hanziMasteredFilter === 'practiced' && !isPracticed) return false;
+      if (hanziMasteredFilter === 'unpracticed' && isPracticed) return false;
+      if (!q) return true;
+      return item.char.includes(hanziSearch.trim()) || item.searchHaystack.includes(q);
+    });
+  }, [allVocabHanzi, hanziSearch, hanziBandFilter, hanziWriteOnly, hanziMasteredFilter, masteryMap]);
+
+  const filteredVocabWords = useMemo(() => {
+    const q = vocabSearch.trim().toLowerCase();
+    return CHINESE_DICTIONARY_DATABASE.filter((entry) => {
+      if (vocabHskFilter !== 'all') {
+        if (vocabHskFilter === '7') {
+          if ((entry.hsk30Band || entry.hsk) < 7) return false;
+        } else if (Number(entry.hsk) !== Number(vocabHskFilter)) {
+          return false;
+        }
+      }
+      if (vocabTopicFilter !== 'all' && entry.topic !== vocabTopicFilter) return false;
+      if (!q) return true;
+      return (
+        String(entry.hanzi || '').includes(vocabSearch.trim()) ||
+        String(entry.pinyinNorm || entry.pinyin || '').toLowerCase().includes(q) ||
+        String(entry.hanVietNorm || entry.hanViet || '').toLowerCase().includes(q) ||
+        String(entry.meaningNorm || entry.meaning || '').toLowerCase().includes(q) ||
+        String(entry.enWord || '').toLowerCase().includes(q)
+      );
+    });
+  }, [vocabSearch, vocabHskFilter, vocabTopicFilter]);
+
+  const practicedVocabHanziCount = useMemo(() => {
+    return allVocabHanzi.filter((item) => Boolean(masteryMap[item.char])).length;
+  }, [allVocabHanzi, masteryMap]);
 
   const matchingRadical = useMemo(() => {
     const exact = ALL_214_KANGXI_RADICALS.find(
@@ -282,6 +393,20 @@ export default function ChineseWritingStudio({
                 : `✍️ Hoàn thành viết chữ "${activeChar}" (${totalMistakes} lần chỉnh nét)! +2 ⭐`,
               'success'
             );
+            // Auto-advance to the next character in multi-character words if enabled!
+            if (autoAdvance && selectableChars.length > 1) {
+              const curIdx = selectableChars.indexOf(activeChar);
+              if (curIdx >= 0 && curIdx < selectableChars.length - 1) {
+                const nextCh = selectableChars[curIdx + 1];
+                setTimeout(() => {
+                  if (!cancelled) {
+                    setWriterLoadError(false);
+                    setActiveChar(nextCh);
+                    speakChineseWord(nextCh, '', { slow: true, zhMode: 'natural', delayMs: 0 });
+                  }
+                }, 900);
+              }
+            }
           }
         });
       }
@@ -295,7 +420,7 @@ export default function ChineseWritingStudio({
         writerInstanceRef.current?.cancelQuiz?.();
       } catch {}
     };
-  }, [activeChar, practiceMode, showOutline, speed, writerLoadError, studioSleeping]);
+  }, [activeChar, practiceMode, showOutline, speed, writerLoadError, studioSleeping, autoAdvance, selectableChars]);
 
   const handleSelectCharacter = useCallback((char, fullWord = null) => {
     playClickSound();
@@ -387,13 +512,13 @@ export default function ChineseWritingStudio({
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-black uppercase tracking-wider">
               <PenTool className="w-3.5 h-3.5" />
-              <span>Phòng Luyện Viết Thư Pháp &amp; Đủ 214 Bộ Thủ Khang Hy</span>
+              <span>Studio Tập Viết Toàn Bộ {hanziStats.totalUniqueChars.toLocaleString('en-US')} Hán Tự HSK 3.0 &amp; 214 Bộ Thủ</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-white font-heading">
-              ✍️ Hướng Dẫn Viết Từng Nét Chữ Hán (Bút Thuận Chuẩn) &amp; Toàn Bộ 214 Bộ Thủ
+              ✍️ Tập Viết Bất Kỳ Hán Tự Nào Trong Kho {hanziStats.totalVocabWords.toLocaleString('en-US')}+ Từ Vựng HSK 1–9
             </h2>
             <p className="text-xs sm:text-sm text-slate-300">
-              Mô phỏng viết từng nét tương tác • Tự động chấm điểm đúng thứ tự nét • Chiết tự cấu tạo chữ • Đã tập {Object.keys(masteryMap).length} chữ ({practicedRadicalsCount}/214 bộ thủ).
+              Mô phỏng từng nét chuẩn bút thuận • Tự động chấm điểm &amp; chuyển chữ nối tiếp • Tích hợp trọn bộ <strong className="text-amber-300">{hanziStats.totalUniqueChars.toLocaleString('en-US')} Hán tự độc nhất</strong> ({hanziStats.handwriteCount} chữ chuẩn viết tay 认写分离) • Đã tập {Object.keys(masteryMap).length} chữ ({practicedVocabHanziCount}/{hanziStats.totalUniqueChars}).
             </p>
           </div>
 
@@ -517,23 +642,62 @@ export default function ChineseWritingStudio({
                 </button>
               </div>
 
-              {/* Selectable Characters Pills */}
+              {/* Selectable Characters Pills + Multi-Character Stepper */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {selectableChars.map((ch, idx) => (
                   <button
                     key={`${ch}_${idx}`}
                     type="button"
                     onClick={() => handleSelectCharacter(ch)}
-                    className={`w-10 h-10 rounded-xl text-xl font-black border cursor-pointer transition ${
+                    className={`w-10 h-10 rounded-xl text-xl font-black border cursor-pointer transition relative ${
                       activeChar === ch
                         ? 'bg-gradient-to-br from-amber-500 to-rose-500 text-white border-amber-200 shadow-lg scale-105'
-                        : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
+                        : masteryMap[ch]
+                          ? 'bg-emerald-950/60 border-emerald-400/45 text-emerald-200 hover:text-white'
+                          : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
                     }`}
                   >
                     {ch}
+                    {masteryMap[ch] && (
+                      <span className="absolute -top-1 -right-1 text-[9px] leading-none">✅</span>
+                    )}
                   </button>
                 ))}
               </div>
+              {selectableChars.length > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={activeCharIndex <= 0}
+                      onClick={() => handleSelectCharacter(selectableChars[activeCharIndex - 1])}
+                      className="px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-slate-200 hover:text-white disabled:opacity-35 cursor-pointer flex items-center gap-0.5 font-bold"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" /> Trước
+                    </button>
+                    <span className="font-mono-code text-amber-300 font-black">
+                      Chữ {activeCharIndex + 1}/{selectableChars.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={activeCharIndex >= selectableChars.length - 1}
+                      onClick={() => handleSelectCharacter(selectableChars[activeCharIndex + 1])}
+                      className="px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-slate-200 hover:text-white disabled:opacity-35 cursor-pointer flex items-center gap-0.5 font-bold"
+                    >
+                      Sau <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <label className="flex items-center gap-1.5 text-emerald-300 font-bold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoAdvance}
+                      onChange={(e) => setAutoAdvance(e.target.checked)}
+                      className="accent-emerald-400"
+                    />
+                    <span>Tự sang chữ tiếp</span>
+                  </label>
+                </div>
+              )}
             </div>
 
             {/* Mode Switcher */}
@@ -705,23 +869,40 @@ export default function ChineseWritingStudio({
                     {activeChar}
                   </div>
                   <div>
-                    <div className="text-lg font-black text-white flex items-center gap-2">
+                    <div className="text-lg font-black text-white flex items-center gap-2 flex-wrap">
                       <span>Chữ đang luyện: {activeChar}</span>
                       {charStrokeCount > 0 && (
                         <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/35 text-cyan-200 text-[11px] font-black">
                           {charStrokeCount} nét
                         </span>
                       )}
+                      {activeCharDetail && (
+                        <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10.5px] font-black">
+                          HSK 3.0 • {activeCharDetail.hsk30Band >= 7 ? 'Bậc 7–9' : `Bậc ${activeCharDetail.hsk30Band}`}
+                        </span>
+                      )}
+                      {activeCharDetail?.isHandwriteRequired && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10.5px] font-black">
+                          ✍️ Chuẩn Viết Tay (手写字)
+                        </span>
+                      )}
                     </div>
+                    {activeCharDetail && (activeCharDetail.pinyin || activeCharDetail.hanViet || activeCharDetail.meaning) && (
+                      <div className="text-xs sm:text-sm font-bold text-cyan-200 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        {activeCharDetail.pinyin && <span className="font-mono-code text-cyan-300">{activeCharDetail.pinyin}</span>}
+                        {activeCharDetail.hanViet && <span className="text-amber-300">• [{activeCharDetail.hanViet}]</span>}
+                        {activeCharDetail.meaning && <span className="text-slate-200">• {activeCharDetail.meaning}</span>}
+                      </div>
+                    )}
                     {matchingRadical ? (
-                      <div className="text-xs text-amber-300 font-bold">
+                      <div className="text-xs text-amber-300 font-bold mt-0.5">
                         Bộ thủ #{matchingRadical.id}: {matchingRadical.rad}{' '}
                         {matchingRadical.variants ? `(${matchingRadical.variants}) ` : ''}
                         • {matchingRadical.hv} [{matchingRadical.pinyin}]
                       </div>
                     ) : (
-                      <div className="text-xs text-slate-400">
-                        Chữ Hán mở rộng — Kéo chuột/ngón tay để tập viết theo thứ tự nét!
+                      <div className="text-xs text-slate-400 mt-0.5">
+                        Kéo chuột hoặc ngón tay trực tiếp trên ô Mễ để tập viết từng nét chuẩn bút thuận!
                       </div>
                     )}
                   </div>
@@ -753,6 +934,34 @@ export default function ChineseWritingStudio({
                         className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-500/25 border border-white/15 hover:border-amber-400/45 text-white font-black cursor-pointer transition"
                       >
                         {exChar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activeCharDetail?.words && activeCharDetail.words.length > 0 && (
+                <div className="rounded-2xl bg-slate-900/85 border border-cyan-500/25 p-3.5 space-y-2">
+                  <div className="text-[11px] font-black text-cyan-300 uppercase tracking-wider">
+                    🔗 Từ ghép HSK 3.0 chứa chữ "{activeChar}" (Bấm để nạp cả từ ghép vào bảng tập viết):
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeCharDetail.words.map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => {
+                          const chars = extractChineseChars(w.hanzi);
+                          handleSelectCharacter(chars[0] || activeChar, w.hanzi);
+                          speakChineseWord(w.hanzi, w.meaning, { slow: false, bilingual: false });
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-cyan-950/60 border border-white/10 hover:border-cyan-400/50 text-left cursor-pointer transition"
+                      >
+                        <div className="text-xs font-black text-white flex items-center gap-1.5">
+                          <span>{w.hanzi}</span>
+                          <span className="text-[10px] font-mono-code text-cyan-300">{w.pinyin}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-300 truncate max-w-[165px]">{w.meaning}</div>
                       </button>
                     ))}
                   </div>
@@ -804,9 +1013,327 @@ export default function ChineseWritingStudio({
         </div>
       </section>
 
-      {/* 3. ALL 214 KANGXI RADICALS ENCYCLOPEDIA */}
+      {/* 3. V16.0 UNIVERSAL ALL-HANZI, FULL 2,310+ VOCABULARY & 214 KANGXI RADICALS LIBRARY */}
       {!compact && (
-        <section className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
+        <section className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-5">
+          {/* 3-Tab Library Switcher */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {[
+              {
+                id: 'all_hanzi',
+                icon: '✍️',
+                label: `Toàn Bộ Hán Tự (${hanziStats.totalUniqueChars.toLocaleString('en-US')} Chữ)`,
+                sub: `${hanziStats.handwriteCount} chữ chuẩn viết tay HSK 3.0`
+              },
+              {
+                id: 'vocab_words',
+                icon: '📚',
+                label: `Theo Bộ Từ Vựng (${hanziStats.totalVocabWords.toLocaleString('en-US')}+ Từ)`,
+                sub: 'Bấm bất kỳ từ ghép nào để viết từng chữ'
+              },
+              {
+                id: 'radicals',
+                icon: '🈷️',
+                label: 'Đủ 214 Bộ Thủ Khang Hy',
+                sub: `${practicedRadicalsCount}/214 bộ đã luyện`
+              }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setLibraryTab(tab.id)}
+                className={`p-3 rounded-2xl border text-left cursor-pointer transition flex items-center gap-2.5 ${
+                  libraryTab === tab.id
+                    ? 'bg-gradient-to-r from-amber-500/25 via-rose-500/20 to-cyan-500/20 border-amber-400/75 text-white shadow-lg'
+                    : 'bg-slate-950/80 border-white/10 text-slate-300 hover:border-white/25 hover:text-white'
+                }`}
+              >
+                <span className="text-2xl leading-none shrink-0">{tab.icon}</span>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-black truncate">{tab.label}</div>
+                  <div className="text-[10.5px] text-slate-300/85 truncate">{tab.sub}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* TAB A: UNIVERSAL ALL-HANZI CHARACTERS EXTRACTED FROM ENTIRE VOCABULARY */}
+          {libraryTab === 'all_hanzi' && (
+            <div className="space-y-4">
+              <div className="flex flex-col items-center text-center gap-2">
+                <h3 className="text-lg sm:text-xl font-black text-white inline-flex items-center justify-center gap-2">
+                  <Layers className="w-5 h-5 text-cyan-300 shrink-0" />
+                  <span>Kho Tập Viết Toàn Bộ {hanziStats.totalUniqueChars.toLocaleString('en-US')} Hán Tự Trong Hệ Thống (HSK 3.0 Bậc 1 → 9)</span>
+                </h3>
+                <p className="text-xs text-slate-300 max-w-3xl">
+                  Đang hiển thị <strong className="text-amber-300">{filteredVocabHanzi.length.toLocaleString('en-US')}</strong> Hán tự. Bấm vào <strong>bất kỳ chữ Hán nào</strong> để lập tức mô phỏng từng nét, chấm điểm bút thuận, nghe đọc bản ngữ và xem toàn bộ từ ghép chứa chữ đó!
+                </p>
+              </div>
+
+              {/* Search + HSK 3.0 Band Filter + Handwrite Toggle */}
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
+                  <div className="md:col-span-6 relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={hanziSearch}
+                      onChange={(e) => {
+                        setHanziSearch(e.target.value);
+                        setHanziVisibleLimit(60);
+                      }}
+                      placeholder="Tìm mọi chữ Hán theo mặt chữ (爱, 学), Pinyin (ai, xue), Hán-Việt, nghĩa Việt hoặc Tiếng Anh..."
+                      className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
+                    />
+                  </div>
+                  <div className="md:col-span-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHanziWriteOnly((v) => !v);
+                        setHanziVisibleLimit(60);
+                      }}
+                      className={`w-full h-full px-3 py-2.5 rounded-2xl border text-xs font-black cursor-pointer transition ${
+                        hanziWriteOnly
+                          ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow'
+                          : 'bg-slate-950 border-white/15 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {hanziWriteOnly ? `✅ Chỉ Chữ Viết Tay (${hanziStats.handwriteCount})` : '✍️ Lọc Chữ Viết Tay HSK 3.0'}
+                    </button>
+                  </div>
+                  <div className="md:col-span-3 grid grid-cols-3 gap-1">
+                    {[
+                      { id: 'all', label: 'Tất cả' },
+                      { id: 'practiced', label: 'Đã tập' },
+                      { id: 'unpracticed', label: 'Chưa tập' }
+                    ].map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setHanziMasteredFilter(st.id)}
+                        className={`px-2 py-2 rounded-xl border text-[10.5px] font-black cursor-pointer ${
+                          hanziMasteredFilter === st.id
+                            ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                            : 'bg-slate-950 border-white/10 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* HSK 3.0 Band 1..9 Filter Pills */}
+                <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                  {[
+                    { id: 'all', label: `Tất cả (${hanziStats.totalUniqueChars})` },
+                    { id: '1', label: `Bậc 1 (${hanziStats.byBand[1]})` },
+                    { id: '2', label: `Bậc 2 (${hanziStats.byBand[2]})` },
+                    { id: '3', label: `Bậc 3 (${hanziStats.byBand[3]})` },
+                    { id: '4', label: `Bậc 4 (${hanziStats.byBand[4]})` },
+                    { id: '5', label: `Bậc 5 (${hanziStats.byBand[5]})` },
+                    { id: '6', label: `Bậc 6 (${hanziStats.byBand[6]})` },
+                    { id: '7', label: `Bậc 7–9 (${hanziStats.byBand[7]})` }
+                  ].map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setHanziBandFilter(b.id);
+                        setHanziVisibleLimit(60);
+                      }}
+                      className={`px-2 py-1.5 rounded-xl text-[10.5px] font-black border cursor-pointer truncate ${
+                        hanziBandFilter === b.id
+                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-cyan-300 shadow'
+                          : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* High-Density All-Hanzi Cards Grid */}
+              <div className="grid grid-cols-3 xs:grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
+                {filteredVocabHanzi.slice(0, hanziVisibleLimit).map((item) => {
+                  const isSelected = activeChar === item.char;
+                  const isDone = Boolean(masteryMap[item.char]);
+                  return (
+                    <button
+                      key={item.char}
+                      type="button"
+                      onClick={() => {
+                        const firstWord = item.words[0]?.hanzi || item.char;
+                        handleSelectCharacter(item.char, firstWord);
+                        window.scrollTo({ top: 90, behavior: 'smooth' });
+                      }}
+                      title={`${item.char} (${item.pinyin}) [${item.hanViet}] — ${item.meaning}`}
+                      className={`p-2 rounded-2xl border text-center cursor-pointer transition flex flex-col items-center justify-between gap-0.5 relative ${
+                        isSelected
+                          ? 'bg-gradient-to-b from-amber-500/30 to-rose-500/25 border-amber-300 shadow-lg scale-[1.03]'
+                          : isDone
+                            ? 'bg-emerald-950/30 border-emerald-400/45 hover:border-emerald-300'
+                            : 'bg-slate-950/90 border-white/10 hover:border-cyan-400/60 hover:bg-slate-900'
+                      }`}
+                    >
+                      <div className="w-full flex items-center justify-between text-[8.5px] font-black">
+                        <span className="text-cyan-300">B{item.hsk30Band >= 7 ? '7+' : item.hsk30Band}</span>
+                        <span>{isDone ? '✅' : item.isHandwriteRequired ? '✍️' : ''}</span>
+                      </div>
+                      <div className="text-2xl sm:text-3xl font-black text-white leading-tight">{item.char}</div>
+                      <div className="text-[10px] font-mono-code text-cyan-200 truncate w-full">{item.pinyin || '—'}</div>
+                      <div className="text-[9px] text-amber-300/90 font-bold truncate w-full">{item.hanViet || item.meaning || ''}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {filteredVocabHanzi.length > hanziVisibleLimit && (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setHanziVisibleLimit((n) => n + 80)}
+                    className="px-4 py-2 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-cyan-400/45 text-cyan-200 text-xs font-black cursor-pointer"
+                  >
+                    👁️ Nạp Thêm (+80 / Còn {filteredVocabHanzi.length - hanziVisibleLimit} chữ)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHanziVisibleLimit(filteredVocabHanzi.length)}
+                    className="px-4 py-2 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-white/15 text-slate-300 text-xs font-bold cursor-pointer"
+                  >
+                    Hiển Thị Toàn Bộ ({filteredVocabHanzi.length})
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB B: PRACTICE BY FULL 2,310+ VOCABULARY WORDS */}
+          {libraryTab === 'vocab_words' && (
+            <div className="space-y-4">
+              <div className="flex flex-col items-center text-center gap-1.5">
+                <h3 className="text-lg sm:text-xl font-black text-white">
+                  📚 Tập Viết Theo Bộ Từ Vựng HSK Đầy Đủ ({filteredVocabWords.length.toLocaleString('en-US')} Từ)
+                </h3>
+                <p className="text-xs text-slate-300">
+                  Bấm vào bất kỳ từ vựng nào để nạp trọn vẹn mọi Hán tự trong từ đó lên bảng ô Mễ &amp; tự động chuyển từng chữ nối tiếp!
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
+                <div className="md:col-span-6 relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={vocabSearch}
+                    onChange={(e) => {
+                      setVocabSearch(e.target.value);
+                      setVocabVisibleLimit(40);
+                    }}
+                    placeholder="Tìm từ ghép theo Hán tự, Pinyin, Hán-Việt, nghĩa Việt hoặc Tiếng Anh..."
+                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <select
+                    value={vocabHskFilter}
+                    onChange={(e) => {
+                      setVocabHskFilter(e.target.value);
+                      setVocabVisibleLimit(40);
+                    }}
+                    className="w-full px-3 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs font-bold text-white"
+                  >
+                    <option value="all">🌐 Mọi cấp HSK (1–9)</option>
+                    <option value="1">🌱 HSK 1</option>
+                    <option value="2">🐣 HSK 2</option>
+                    <option value="3">🚀 HSK 3</option>
+                    <option value="4">🔭 HSK 4</option>
+                    <option value="5">🦖 HSK 5</option>
+                    <option value="6">👑 HSK 6</option>
+                    <option value="7">🏆 HSK 3.0 Bậc 7–9</option>
+                  </select>
+                </div>
+                <div className="md:col-span-3">
+                  <select
+                    value={vocabTopicFilter}
+                    onChange={(e) => {
+                      setVocabTopicFilter(e.target.value);
+                      setVocabVisibleLimit(40);
+                    }}
+                    className="w-full px-3 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs font-bold text-white"
+                  >
+                    <option value="all">🗂️ Mọi Chủ Đề ({CHINESE_TOPICS.length})</option>
+                    {CHINESE_TOPICS.map((t) => (
+                      <option key={t.topic} value={t.topic}>
+                        {t.topic} ({t.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {filteredVocabWords.slice(0, vocabVisibleLimit).map((entry) => {
+                  const chars = extractChineseChars(entry.hanzi);
+                  const allCharsDone = chars.length > 0 && chars.every((c) => Boolean(masteryMap[c]));
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => {
+                        handleSelectCharacter(chars[0] || '好', entry.hanzi);
+                        speakChineseWord(entry.hanzi, entry.meaning, { slow: false, bilingual: false });
+                        window.scrollTo({ top: 90, behavior: 'smooth' });
+                      }}
+                      className={`p-3 rounded-2xl border text-left cursor-pointer transition flex flex-col justify-between gap-1.5 ${
+                        phraseInput === entry.hanzi
+                          ? 'bg-gradient-to-br from-amber-500/25 to-rose-500/20 border-amber-400 shadow-lg'
+                          : allCharsDone
+                            ? 'bg-emerald-950/25 border-emerald-400/40 hover:border-emerald-300'
+                            : 'bg-slate-950/90 border-white/10 hover:border-amber-400/50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-lg font-black text-white">{entry.hanzi}</div>
+                          <div className="text-[11px] font-mono-code text-cyan-300">{entry.pinyin}</div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-lg bg-slate-900 border border-white/10 text-[10px] font-black text-amber-300 shrink-0">
+                          HSK {entry.hsk}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-200 font-semibold line-clamp-1">{entry.meaning}</div>
+                      <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-white/[0.06]">
+                        <span className="truncate">{entry.hanViet || entry.topic}</span>
+                        <span className="text-amber-300 font-black shrink-0">
+                          {allCharsDone ? '✅ Đã tập' : `Viết ${chars.length} chữ ✍️`}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {filteredVocabWords.length > vocabVisibleLimit && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVocabVisibleLimit((n) => n + 60)}
+                    className="px-4 py-2 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-amber-400/45 text-amber-200 text-xs font-black cursor-pointer"
+                  >
+                    👁️ Nạp Thêm (+60 / Còn {filteredVocabWords.length - vocabVisibleLimit} từ)
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB C: ALL 214 KANGXI RADICALS ENCYCLOPEDIA */}
+          {libraryTab === 'radicals' && (
+          <div className="space-y-4">
           <div className="flex flex-col items-center text-center gap-3">
             <div className="space-y-1 max-w-3xl">
               <h3 className="text-lg sm:text-xl font-black text-white inline-flex items-center justify-center gap-2">
@@ -957,6 +1484,8 @@ export default function ChineseWritingStudio({
                 Hiển Thị Toàn Bộ ({filteredRadicals.length})
               </button>
             </div>
+          )}
+          </div>
           )}
         </section>
       )}

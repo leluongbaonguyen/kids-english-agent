@@ -9,7 +9,8 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
-  Filter
+  Filter,
+  PenTool
 } from 'lucide-react';
 import {
   HSK_LEVELS,
@@ -40,6 +41,7 @@ import {
   subscribeLearningProgress
 } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
+import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import {
   getLiveSystemSnapshot,
@@ -269,6 +271,20 @@ const ChineseDictCard = memo(function ChineseDictCard({
             title="Nghe chậm luyện thanh điệu (0.65x)"
           >
             🐢
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              const cleanHanzi = String(entry.hanzi || '').split('/')[0].trim();
+              openInChineseWritingStudio(cleanHanzi);
+            }}
+            className="px-2 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-500/40 text-[10px] font-black flex items-center gap-0.5 transition cursor-pointer"
+            title={`Tập viết từng nét Hán tự "${entry.hanzi}"`}
+          >
+            <PenTool className="h-3 w-3" />
+            <span>Viết</span>
           </button>
 
           <button
@@ -544,10 +560,10 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
   return (
     <div className="cq-container w-full max-w-7xl mx-auto py-2 space-y-5 animate-fadeIn">
-      {/* TOP MODE SWITCHER: EVENLY DIVIDED 2x3 / 3x2 / 6x1 CENTERED GRID */}
+      {/* TOP MODE SWITCHER: EVENLY DIVIDED CENTERED GRID */}
       <div
-        className={`grid grid-cols-2 sm:grid-cols-3 ${
-          onNavigateTab ? 'xl:grid-cols-6' : 'xl:grid-cols-5'
+        className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 ${
+          onNavigateTab ? 'xl:grid-cols-7' : 'xl:grid-cols-6'
         } gap-2 w-full p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg`}
       >
         <button
@@ -586,7 +602,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           }`}
         >
           <span className="shrink-0">🎓</span>
-          <span className="truncate">100 Bài Giáo Trình</span>
+          <span className="truncate">Giáo Trình HSK 3.0</span>
         </button>
 
         <button
@@ -621,6 +637,16 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             <span className="truncate">Lật Thẻ TQ</span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={() => openInChineseWritingStudio('')}
+          className="w-full px-3 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500 hover:to-teal-500 border border-emerald-400/50 text-emerald-200 hover:text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 text-center cursor-pointer transition touch-anchor-btn"
+          title="Mở Studio Tập Viết Từng Nét cho Toàn Bộ Hán Tự trong Từ Điển & HSK 3.0"
+        >
+          <PenTool className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Tập Viết Toàn Bộ</span>
+        </button>
 
         <button
           type="button"
@@ -1433,31 +1459,48 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     <div className="flex flex-wrap gap-2">
                       {selectedEntry.wordBreakdown.map((b, i) => {
                         const isGlowing = highlightedCharIdx === i;
+                        const cleanWord = String(selectedEntry.hanzi || '').split('/')[0].trim();
                         return (
-                          <button
+                          <div
                             key={i}
-                            type="button"
-                            onClick={() => speakWord(b.char, { lang: 'zh-CN', slow: true })}
-                            className={`px-3 py-2 rounded-2xl border flex flex-col items-center min-w-[70px] cursor-pointer transition shadow group ${
+                            className={`rounded-2xl border flex flex-col items-center min-w-[78px] overflow-hidden transition shadow ${
                               isGlowing
                                 ? 'bg-amber-500/25 border-amber-400 scale-105 ring-2 ring-amber-400/60'
-                                : 'bg-slate-950 border-slate-800 hover:border-pink-400 hover:scale-105'
+                                : 'bg-slate-950 border-slate-800 hover:border-pink-400'
                             }`}
-                            title={`Bấm để nghe phát âm chữ "${b.char}"`}
                           >
-                            <span className={`text-2xl font-black transition-colors ${isGlowing ? 'text-amber-300' : 'text-white group-hover:text-amber-300'}`}>
-                              {b.char}
-                            </span>
-                            <span className="text-xs font-mono-code font-black text-cyan-300">
-                              {b.pinyin}
-                            </span>
-                            <span className="text-[11px] font-black text-pink-300 bg-pink-950/60 px-2 py-0.5 rounded-lg border border-pink-500/30 mt-1">
-                              🗣️ {b.vi}
-                            </span>
-                            <span className="text-[9px] text-amber-300/90 font-medium mt-0.5">
-                              {b.toneLabel}
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => speakWord(b.char, { lang: 'zh-CN', slow: true })}
+                              className="w-full px-3 pt-2 pb-1.5 flex flex-col items-center cursor-pointer group"
+                              title={`Bấm để nghe phát âm chữ "${b.char}"`}
+                            >
+                              <span className={`text-2xl font-black transition-colors ${isGlowing ? 'text-amber-300' : 'text-white group-hover:text-amber-300'}`}>
+                                {b.char}
+                              </span>
+                              <span className="text-xs font-mono-code font-black text-cyan-300">
+                                {b.pinyin}
+                              </span>
+                              <span className="text-[11px] font-black text-pink-300 bg-pink-950/60 px-2 py-0.5 rounded-lg border border-pink-500/30 mt-1">
+                                🗣️ {b.vi}
+                              </span>
+                              <span className="text-[9px] text-amber-300/90 font-medium mt-0.5">
+                                {b.toneLabel}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedEntry(null);
+                                openInChineseWritingStudio(cleanWord, b.char);
+                              }}
+                              className="w-full py-1 px-2 bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border-t border-slate-800 text-[10px] font-black flex items-center justify-center gap-1 cursor-pointer transition"
+                              title={`Tập viết từng nét chữ "${b.char}"`}
+                            >
+                              <PenTool className="h-2.5 w-2.5" />
+                              <span>Viết {b.char}</span>
+                            </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -1531,8 +1574,8 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                 )}
 
                 {/* HSK 3.0 Grading Standard + Study-in-China Metadata */}
-                <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="space-y-0.5">
+                <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="space-y-0.5 min-w-0 flex-1">
                     <div className="font-black text-emerald-300">
                       🎓 Quy chuẩn Tân HSK 3.0: {selectedEntry.hsk30Band === 7 ? 'Bậc 7–9 (Cao Đẳng)' : `Bậc ${selectedEntry.hsk30Band}`}
                       {selectedEntry.studyAbroadTag ? ` • ✈️ ${selectedEntry.studyAbroadTag}` : ''}
@@ -1541,6 +1584,18 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                       Nguyên tắc 认写分流: {selectedEntry.hsk30Write ? 'Ưu tiên nhận diện & luyện viết tay chuẩn nét' : 'Ưu tiên nhận diện nhanh ngữ cảnh & gõ Pinyin'} • Pinyin số: <code className="text-cyan-300">{selectedEntry.pinyinTones}</code>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleanWord = String(selectedEntry.hanzi || '').split('/')[0].trim();
+                      setSelectedEntry(null);
+                      openInChineseWritingStudio(cleanWord);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-lg shrink-0"
+                  >
+                    <PenTool className="h-3.5 w-3.5" />
+                    <span>Tập Viết Từng Nét "{String(selectedEntry.hanzi || '').split('/')[0].trim()}"</span>
+                  </button>
                 </div>
 
                 {/* Hanzi Word Family Panel (Instant Cross-Lookup) */}
@@ -1573,19 +1628,34 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
               </div>
 
               {/* Modal Bottom Action */}
-              <div className="px-4 sm:px-6 py-3 bg-slate-950/90 border-t border-white/10 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => handleToggleMastered(selectedEntry.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition ${
-                    masteredIds.has(selectedEntry.id)
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'bg-slate-800 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40'
-                  }`}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>{masteredIds.has(selectedEntry.id) ? 'Đã Thuộc Từ Này' : 'Đánh Dấu Đã Thuộc'}</span>
-                </button>
+              <div className="px-4 sm:px-6 py-3 bg-slate-950/90 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMastered(selectedEntry.id)}
+                    className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition ${
+                      masteredIds.has(selectedEntry.id)
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'bg-slate-800 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>{masteredIds.has(selectedEntry.id) ? 'Đã Thuộc Từ Này' : 'Đánh Dấu Đã Thuộc'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleanWord = String(selectedEntry.hanzi || '').split('/')[0].trim();
+                      setSelectedEntry(null);
+                      openInChineseWritingStudio(cleanWord);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/50 text-xs font-black flex items-center gap-1.5 cursor-pointer transition"
+                  >
+                    <PenTool className="h-3.5 w-3.5" />
+                    <span>Tập Viết Từ Này</span>
+                  </button>
+                </div>
 
                 <button
                   type="button"
