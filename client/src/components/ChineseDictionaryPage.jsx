@@ -10,7 +10,9 @@ import {
   ChevronRight,
   CheckCircle2,
   Filter,
-  PenTool
+  PenTool,
+  Bell,
+  ListOrdered
 } from 'lucide-react';
 import {
   HSK_LEVELS,
@@ -42,6 +44,16 @@ import {
 } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
+import {
+  getChineseVocabMasterDirectory,
+  HSK30_DIFFICULTY_TIERS
+} from '../utils/hsk30MasterTaxonomy.js';
+import {
+  loadHskDailyReviewState,
+  buildTodayHsk30ReviewPlan,
+  recordHskWordReviewed,
+  HSK30_DAILY_REVIEW_EVENT
+} from '../services/hsk30DailyReviewService.js';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import {
   getLiveSystemSnapshot,
@@ -329,6 +341,11 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   const [searchScope, setSearchScope] = useState('all'); // 'all' | 'hanzi_radical' | 'pinyin' | 'meaning_hanviet' | 'example'
   const [selectedHsk, setSelectedHsk] = useState('all');
   const [selectedHsk30, setSelectedHsk30] = useState('all'); // 'all' | '1'..'6' | '7'
+  const [selectedDifficultyTier, setSelectedDifficultyTier] = useState('all'); // 'all' | 'basic' | 'intermediate' | 'advanced'
+  const [selectedMasterTheme, setSelectedMasterTheme] = useState('all'); // 'all' | one of 18 I.1..III.6 themes
+  const [showVocabToc, setShowVocabToc] = useState(true);
+  const [curriculumInitialView, setCurriculumInitialView] = useState('toc');
+  const [dailyReviewState, setDailyReviewState] = useState(() => loadHskDailyReviewState());
   const [selectedTopic, setSelectedTopic] = useState('all');
   const [selectedPos, setSelectedPos] = useState('all');
   const [selectedRadical, setSelectedRadical] = useState('all');
@@ -404,15 +421,28 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
       setMasteredIds(new Set(snap.zhMasteredIds || []));
     });
     const unsubLive = subscribeLiveSystemConfig(setLiveConfigSnap);
+    const onDailyReviewChange = () => setDailyReviewState(loadHskDailyReviewState());
+    window.addEventListener(HSK30_DAILY_REVIEW_EVENT, onDailyReviewChange);
     return () => {
       unsubProg();
       unsubLive();
+      window.removeEventListener(HSK30_DAILY_REVIEW_EVENT, onDailyReviewChange);
     };
   }, []);
 
   const mergedChineseDb = useMemo(
     () => applyChineseOverrides(CHINESE_DICTIONARY_DATABASE, liveConfigSnap),
     [liveConfigSnap]
+  );
+
+  const vocabMasterDir = useMemo(
+    () => getChineseVocabMasterDirectory(mergedChineseDb),
+    [mergedChineseDb]
+  );
+
+  const dailyPlanSummary = useMemo(
+    () => buildTodayHsk30ReviewPlan({ state: dailyReviewState, masteredIds }),
+    [dailyReviewState, masteredIds]
   );
 
   const handleToggleMastered = useCallback((id) => {
@@ -441,6 +471,15 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   const facetFiltered = useMemo(() => {
     const radGroup = RADICAL_FILTER_MAP[selectedRadical];
     return mergedChineseDb.filter((entry) => {
+      if (selectedMasterTheme !== 'all') {
+        const assignedTheme = vocabMasterDir.entryToThemeMap.get(entry.id);
+        if (assignedTheme !== selectedMasterTheme) return false;
+      }
+      if (selectedDifficultyTier !== 'all') {
+        const assignedThemeId = vocabMasterDir.entryToThemeMap.get(entry.id);
+        const themeObj = vocabMasterDir.themesById.get(assignedThemeId);
+        if (!themeObj || themeObj.tier !== selectedDifficultyTier) return false;
+      }
       if (selectedHsk !== 'all' && entry.hsk !== Number(selectedHsk)) return false;
       if (selectedHsk30 !== 'all' && Number(entry.hsk30Band) !== Number(selectedHsk30)) return false;
       if (studyAbroadOnly && !entry.studyAbroadTag) return false;
@@ -467,6 +506,9 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
     });
   }, [
     mergedChineseDb,
+    vocabMasterDir,
+    selectedMasterTheme,
+    selectedDifficultyTier,
     selectedHsk,
     selectedHsk30,
     studyAbroadOnly,
@@ -480,13 +522,27 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
   const rankedResults = useMemo(() => {
     const results = searchChineseEntries(facetFiltered, deferredQuery, searchScope);
-    if (sortBy === 'relevance') return results;
+    const effectiveSort =
+      sortBy === 'relevance' && !deferredQuery.trim() ? 'hsk_asc' : sortBy;
+    if (effectiveSort === 'relevance') return results;
     const copy = [...results];
-    if (sortBy === 'hsk_asc') copy.sort((a, b) => a.entry.hsk - b.entry.hsk || b.score - a.score);
-    else if (sortBy === 'hsk_desc') copy.sort((a, b) => b.entry.hsk - a.entry.hsk || b.score - a.score);
-    else if (sortBy === 'strokes_asc') copy.sort((a, b) => a.entry.strokes - b.entry.strokes);
-    else if (sortBy === 'strokes_desc') copy.sort((a, b) => b.entry.strokes - a.entry.strokes);
-    else if (sortBy === 'len_asc') copy.sort((a, b) => a.entry.charCount - b.entry.charCount);
+    if (effectiveSort === 'hsk_asc') {
+      copy.sort(
+        (a, b) =>
+          (Number(a.entry.hsk30Band) || a.entry.hsk) - (Number(b.entry.hsk30Band) || b.entry.hsk) ||
+          a.entry.hsk - b.entry.hsk ||
+          b.score - a.score
+      );
+    } else if (effectiveSort === 'hsk_desc') {
+      copy.sort(
+        (a, b) =>
+          (Number(b.entry.hsk30Band) || b.entry.hsk) - (Number(a.entry.hsk30Band) || a.entry.hsk) ||
+          b.entry.hsk - a.entry.hsk ||
+          b.score - a.score
+      );
+    } else if (effectiveSort === 'strokes_asc') copy.sort((a, b) => a.entry.strokes - b.entry.strokes);
+    else if (effectiveSort === 'strokes_desc') copy.sort((a, b) => b.entry.strokes - a.entry.strokes);
+    else if (effectiveSort === 'len_asc') copy.sort((a, b) => a.entry.charCount - b.entry.charCount);
     return copy;
   }, [facetFiltered, deferredQuery, searchScope, sortBy]);
 
@@ -503,6 +559,8 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   }, [
     deferredQuery,
     searchScope,
+    selectedDifficultyTier,
+    selectedMasterTheme,
     selectedHsk,
     selectedHsk30,
     studyAbroadOnly,
@@ -523,6 +581,8 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   const resetAllFilters = useCallback(() => {
     setSearchQuery('');
     setSearchScope('all');
+    setSelectedDifficultyTier('all');
+    setSelectedMasterTheme('all');
     setSelectedHsk('all');
     setSelectedHsk30('all');
     setStudyAbroadOnly(false);
@@ -560,12 +620,8 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
   return (
     <div className="cq-container w-full max-w-7xl mx-auto py-2 space-y-5 animate-fadeIn">
-      {/* TOP MODE SWITCHER: EVENLY DIVIDED CENTERED GRID */}
-      <div
-        className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 ${
-          onNavigateTab ? 'xl:grid-cols-7' : 'xl:grid-cols-6'
-        } gap-2 w-full p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg`}
-      >
+      {/* TOP MODE SWITCHER: SYMMETRIC 2x4 / 4x2 CENTERED GRID */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg">
         <button
           type="button"
           onClick={() => setActiveSection('dictionary')}
@@ -581,6 +637,49 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
         <button
           type="button"
+          onClick={() => {
+            setCurriculumInitialView('toc');
+            setActiveSection('curriculum_30');
+          }}
+          className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
+            activeSection === 'curriculum_30' && curriculumInitialView !== 'daily_review'
+              ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg'
+              : 'bg-slate-900 text-cyan-200 border border-cyan-500/35 hover:border-cyan-400'
+          }`}
+        >
+          <span className="shrink-0">🎓</span>
+          <span className="truncate">Mục Lục HSK 3.0</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setCurriculumInitialView('daily_review');
+            setActiveSection('curriculum_30');
+          }}
+          className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
+            activeSection === 'curriculum_30' && curriculumInitialView === 'daily_review'
+              ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 shadow-lg'
+              : 'bg-slate-900 text-amber-200 border border-amber-500/45 hover:border-amber-400'
+          }`}
+          title="Mở Lịch Nhắc Nhở Ôn Tập HSK 3.0 Mỗi Ngày (4 Ca · Chuông Cute · iPhone APNs · SRS)"
+        >
+          <Bell className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Ôn Tập Mỗi Ngày</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openInChineseWritingStudio('')}
+          className="w-full px-3 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500 hover:to-teal-500 border border-emerald-400/50 text-emerald-200 hover:text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 text-center cursor-pointer transition touch-anchor-btn"
+          title="Mở Studio Tập Viết Từng Nét cho Toàn Bộ Hán Tự trong Từ Điển & HSK 3.0"
+        >
+          <PenTool className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Tập Viết Toàn Bộ</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveSection('study_abroad_prep')}
           className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
             activeSection === 'study_abroad_prep'
@@ -590,19 +689,6 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         >
           <span className="shrink-0">✈️</span>
           <span className="truncate">Ôn 3.0 &amp; CSC</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveSection('curriculum_30')}
-          className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
-            activeSection === 'curriculum_30'
-              ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg'
-              : 'bg-slate-900 text-cyan-200 border border-cyan-500/35 hover:border-cyan-400'
-          }`}
-        >
-          <span className="shrink-0">🎓</span>
-          <span className="truncate">Giáo Trình HSK 3.0</span>
         </button>
 
         <button
@@ -637,16 +723,6 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             <span className="truncate">Lật Thẻ TQ</span>
           </button>
         )}
-
-        <button
-          type="button"
-          onClick={() => openInChineseWritingStudio('')}
-          className="w-full px-3 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500 hover:to-teal-500 border border-emerald-400/50 text-emerald-200 hover:text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 text-center cursor-pointer transition touch-anchor-btn"
-          title="Mở Studio Tập Viết Từng Nét cho Toàn Bộ Hán Tự trong Từ Điển & HSK 3.0"
-        >
-          <PenTool className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">Tập Viết Toàn Bộ</span>
-        </button>
 
         <button
           type="button"
@@ -699,7 +775,21 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             </div>
           }
         >
-          <Hsk30CurriculumSuite onOpenChineseVoiceStudio={() => setShowZhVoiceStudio(true)} />
+          <Hsk30CurriculumSuite
+            onOpenChineseVoiceStudio={() => setShowZhVoiceStudio(true)}
+            initialView={curriculumInitialView}
+            addToast={addToast}
+            onJumpToVocabTheme={(themeId) => {
+              resetAllFilters();
+              if (themeId && themeId !== 'all') {
+                setSelectedMasterTheme(themeId);
+                const th = vocabMasterDir.themesById.get(themeId);
+                if (th) setSelectedDifficultyTier(th.tier);
+              }
+              setActiveSection('dictionary');
+              scrollToTop(true);
+            }}
+          />
         </React.Suspense>
       ) : activeSection === 'exams' ? (
         <React.Suspense
@@ -871,6 +961,208 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                 ))}
               </div>
             )}
+          </div>
+        )}
+      </div>
+
+      {/* 1.5 DAILY HSK 3.0 REVIEW REMINDER BAR */}
+      <div className="rounded-3xl border border-amber-400/40 bg-gradient-to-r from-amber-950/40 via-slate-950/95 to-rose-950/35 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center text-amber-300 shrink-0">
+            <Bell className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs sm:text-sm font-black text-white flex items-center gap-2 flex-wrap">
+              <span>🔔 Nhắc Nhở Ôn Tập Hôm Nay:</span>
+              <span className="text-orange-300">🔥 Chuỗi {dailyPlanSummary.streakDays} ngày</span>
+              <span className="text-emerald-300">
+                ✅ {dailyPlanSummary.todayCompletedSlots.length}/{dailyPlanSummary.enabledSlotCount} ca
+              </span>
+              <span className="text-rose-300">🔁 {dailyPlanSummary.dueSrsWords.length} từ SRS đến hạn</span>
+            </div>
+            {dailyPlanSummary.nextUpcomingSlot && (
+              <div className="text-[11px] text-slate-300 truncate">
+                ⏰ Ca nhắc kế tiếp: <strong className="text-amber-300">{dailyPlanSummary.nextUpcomingSlot.time}</strong> —{' '}
+                {dailyPlanSummary.nextUpcomingSlot.icon} {dailyPlanSummary.nextUpcomingSlot.title}
+              </div>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setCurriculumInitialView('daily_review');
+            setActiveSection('curriculum_30');
+            scrollToTop(true);
+          }}
+          className="px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow shrink-0"
+        >
+          <Bell className="h-3.5 w-3.5" />
+          <span>Mở Lịch Ôn &amp; Chuông iPhone →</span>
+        </button>
+      </div>
+
+      {/* 1.8 MASTER VOCABULARY TABLE OF CONTENTS (BASIC -> INTERMEDIATE -> ADVANCED · 18 THEMES) */}
+      <div className="rounded-3xl border border-cyan-500/35 bg-slate-950/95 p-3.5 sm:p-5 space-y-3.5 shadow-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+              <ListOrdered className="h-4 w-4 text-cyan-300 shrink-0" />
+              <span>📑 MỤC LỤC TỪ VỰNG THEO CHỦ ĐỀ (CƠ BẢN → TRUNG CẤP → NÂNG CAO)</span>
+            </h3>
+            <p className="text-[11px] text-slate-400">
+              Gom trọn {vocabMasterDir.totalWords.toLocaleString()} từ vựng vào 3 Cấp Độ &amp; 18 Chủ Đề chuẩn hóa (I.1 → III.6), mặc định sắp xếp từ dễ đến khó (HSK 1 → Bậc 9).
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {(selectedMasterTheme !== 'all' || selectedDifficultyTier !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedMasterTheme('all');
+                  setSelectedDifficultyTier('all');
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/40 text-[11px] font-black cursor-pointer"
+              >
+                ↺ Xem Tất Cả 18 Chủ Đề
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowVocabToc((v) => !v)}
+              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black text-cyan-300 cursor-pointer"
+            >
+              {showVocabToc ? 'Thu gọn Mục lục ▲' : 'Mở Mục lục 18 Chủ đề ▼'}
+            </button>
+          </div>
+        </div>
+
+        {/* 3 Difficulty Tier Pills */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedDifficultyTier('all');
+              setSelectedMasterTheme('all');
+            }}
+            className={`px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition text-center ${
+              selectedDifficultyTier === 'all' && selectedMasterTheme === 'all'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-cyan-300 shadow'
+                : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+            }`}
+          >
+            🌈 Tất Cả 3 Cấp ({vocabMasterDir.totalWords.toLocaleString()} Từ)
+          </button>
+          {HSK30_DIFFICULTY_TIERS.map((tier) => {
+            const tierData = vocabMasterDir.tiers.find((t) => t.id === tier.id);
+            const isActive = selectedDifficultyTier === tier.id && selectedMasterTheme === 'all';
+            return (
+              <button
+                key={tier.id}
+                type="button"
+                onClick={() => {
+                  setSelectedDifficultyTier(tier.id);
+                  setSelectedMasterTheme('all');
+                }}
+                className={`px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition text-center ${
+                  isActive
+                    ? tier.pillActive + ' shadow'
+                    : 'bg-slate-900 text-slate-200 border-slate-800 hover:border-slate-600'
+                }`}
+              >
+                {tier.icon} {tier.roman}: {tier.shortLabel} ({tierData?.totalWords || 0})
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Expandable 18-Theme Directory Grouped by Basic -> Intermediate -> Advanced */}
+        {showVocabToc && (
+          <div className="space-y-3.5 pt-1">
+            {vocabMasterDir.tiers
+              .filter((t) => selectedDifficultyTier === 'all' || t.id === selectedDifficultyTier)
+              .map((tier) => (
+                <div
+                  key={tier.id}
+                  className={`p-3 rounded-2xl border space-y-2.5 ${tier.accentBorder} ${tier.accentBg}`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-black text-white">
+                      {tier.icon} {tier.title}
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${tier.badgeClass}`}>
+                      {tier.themes.length} Chủ đề • {tier.totalWords} từ
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {tier.themes.map((th) => {
+                      const isPicked = selectedMasterTheme === th.id;
+                      const masteredInTheme = th.entries.reduce(
+                        (cnt, e) => cnt + (masteredIds.has(e.id) ? 1 : 0),
+                        0
+                      );
+                      return (
+                        <button
+                          key={th.id}
+                          type="button"
+                          onClick={() => {
+                            if (isPicked) {
+                              setSelectedMasterTheme('all');
+                            } else {
+                              setSelectedDifficultyTier(tier.id);
+                              setSelectedMasterTheme(th.id);
+                              setSelectedTopic('all');
+                            }
+                          }}
+                          className={`p-2.5 rounded-2xl border text-left transition cursor-pointer flex items-start justify-between gap-2 ${
+                            isPicked
+                              ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400/60 shadow-lg'
+                              : 'bg-slate-950/90 border-white/[0.08] hover:border-cyan-400/50 hover:bg-slate-900'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-[10px] font-black font-mono-code">
+                                {th.code}
+                              </span>
+                              <span className="text-xs font-black text-white truncate">
+                                {th.icon} {th.title}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">{th.zhTitle}</div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-[11px] font-black text-cyan-300 font-mono-code">
+                              {th.count} từ
+                            </div>
+                            <div className="text-[9px] font-bold text-emerald-300">
+                              ✓ {masteredInTheme}/{th.count}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+
+        {selectedMasterTheme !== 'all' && vocabMasterDir.themesById.get(selectedMasterTheme) && (
+          <div className="p-2.5 rounded-2xl bg-amber-500/15 border border-amber-400/45 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-black text-amber-200">
+              📌 Đang lọc theo Chủ đề {vocabMasterDir.themesById.get(selectedMasterTheme).code}:{' '}
+              {vocabMasterDir.themesById.get(selectedMasterTheme).icon}{' '}
+              {vocabMasterDir.themesById.get(selectedMasterTheme).title} (đã sắp xếp Cơ Bản → Nâng Cao)
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedMasterTheme('all')}
+              className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black cursor-pointer"
+            >
+              ✕ Bỏ lọc chủ đề
+            </button>
           </div>
         )}
       </div>
@@ -1641,6 +1933,23 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>{masteredIds.has(selectedEntry.id) ? 'Đã Thuộc Từ Này' : 'Đánh Dấu Đã Thuộc'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = recordHskWordReviewed(selectedEntry.id, true);
+                      setDailyReviewState(res.state);
+                      addToast?.(
+                        `🔔 Đã đưa "${selectedEntry.hanzi}" vào lịch nhắc ôn SRS (${res.stageMeta.code} • hẹn ôn ${res.nextReviewDate})!`,
+                        'success'
+                      );
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-400/50 text-xs font-black flex items-center gap-1.5 cursor-pointer transition"
+                    title="Ghi nhận đã ôn hôm nay & tự động nhắc ôn lại theo chu kỳ D1–D3–D7–D14–D30"
+                  >
+                    <Bell className="h-3.5 w-3.5" />
+                    <span>Nhắc Ôn SRS</span>
                   </button>
 
                   <button

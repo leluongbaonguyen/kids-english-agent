@@ -6,10 +6,8 @@ import {
   ChevronLeft, ChevronRight, Layers
 } from 'lucide-react';
 import { ALL_214_KANGXI_RADICALS, KANGXI_STROKE_GROUPS } from '../data/kangxi214Radicals.js';
-import {
-  CHINESE_DICTIONARY_DATABASE,
-  CHINESE_TOPICS
-} from '../constants/chineseDictionaryDatabase.js';
+import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
+import { getChineseVocabMasterDirectory } from '../utils/hsk30MasterTaxonomy.js';
 import {
   getAllVocabHanziCatalog,
   getHanziCharDetail,
@@ -124,6 +122,7 @@ export default function ChineseWritingStudio({
 
   const allVocabHanzi = useMemo(() => getAllVocabHanziCatalog(), []);
   const hanziStats = useMemo(() => getVocabHanziStats(), []);
+  const vocabMasterDir = useMemo(() => getChineseVocabMasterDirectory(), []);
 
   // Listen to live cross-app "✍️ Tập Viết Hán Tự" requests from Dictionary, HSK 3.0 Curriculum & Games
   useEffect(() => {
@@ -261,7 +260,10 @@ export default function ChineseWritingStudio({
           return false;
         }
       }
-      if (vocabTopicFilter !== 'all' && entry.topic !== vocabTopicFilter) return false;
+      if (vocabTopicFilter !== 'all') {
+        const assignedTheme = vocabMasterDir.entryToThemeMap.get(entry.id);
+        if (assignedTheme !== vocabTopicFilter) return false;
+      }
       if (!q) return true;
       return (
         String(entry.hanzi || '').includes(vocabSearch.trim()) ||
@@ -270,8 +272,12 @@ export default function ChineseWritingStudio({
         String(entry.meaningNorm || entry.meaning || '').toLowerCase().includes(q) ||
         String(entry.enWord || '').toLowerCase().includes(q)
       );
-    });
-  }, [vocabSearch, vocabHskFilter, vocabTopicFilter]);
+    }).sort(
+      (a, b) =>
+        (Number(a.hsk30Band) || a.hsk) - (Number(b.hsk30Band) || b.hsk) ||
+        a.hsk - b.hsk
+    );
+  }, [vocabSearch, vocabHskFilter, vocabTopicFilter, vocabMasterDir]);
 
   const practicedVocabHanziCount = useMemo(() => {
     return allVocabHanzi.filter((item) => Boolean(masteryMap[item.char])).length;
@@ -1265,11 +1271,15 @@ export default function ChineseWritingStudio({
                     }}
                     className="w-full px-3 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs font-bold text-white"
                   >
-                    <option value="all">🗂️ Mọi Chủ Đề ({CHINESE_TOPICS.length})</option>
-                    {CHINESE_TOPICS.map((t) => (
-                      <option key={t.topic} value={t.topic}>
-                        {t.topic} ({t.count})
-                      </option>
+                    <option value="all">🗂️ Mọi Chủ Đề (18 Chủ Đề Cơ Bản → Nâng Cao)</option>
+                    {vocabMasterDir.tiers.map((tier) => (
+                      <optgroup key={tier.id} label={`${tier.icon} ${tier.roman} — ${tier.shortLabel}`}>
+                        {tier.themes.map((th) => (
+                          <option key={th.id} value={th.id}>
+                            {th.code}. {th.title} ({th.count} từ)
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </div>

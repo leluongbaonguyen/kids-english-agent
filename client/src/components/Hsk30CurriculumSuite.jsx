@@ -14,7 +14,9 @@ import {
   Volume2,
   XCircle,
   Repeat,
-  PenTool
+  PenTool,
+  Bell,
+  ListOrdered
 } from 'lucide-react';
 import {
   HSK30_STAGES,
@@ -35,6 +37,11 @@ import {
   openInChineseWritingStudio,
   getVocabHanziStats
 } from '../utils/hanziWritingCatalog.js';
+import {
+  getChineseVocabMasterDirectory,
+  getHsk30LessonChapterDirectory
+} from '../utils/hsk30MasterTaxonomy.js';
+import Hsk30DailyReviewPanel from './Hsk30DailyReviewPanel.jsx';
 import {
   speakChineseWord,
   speakChineseDetailed,
@@ -114,14 +121,27 @@ const LessonCard = memo(function LessonCard({ lesson, progress, onOpenLesson }) 
   );
 });
 
-export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
-  const [suiteView, setSuiteView] = useState('encyclopedia'); // 'encyclopedia' | 'lessons'
+export default function Hsk30CurriculumSuite({
+  onOpenChineseVoiceStudio,
+  initialView = 'toc',
+  onJumpToVocabTheme,
+  addToast
+}) {
+  const [suiteView, setSuiteView] = useState(initialView || 'toc'); // 'toc' | 'daily_review' | 'lessons' | 'encyclopedia'
+  const [lessonsDisplayMode, setLessonsDisplayMode] = useState('chapters'); // 'chapters' | 'grid'
+  const [selectedChapterId, setSelectedChapterId] = useState('all');
   const [encycTab, setEncycTab] = useState('matrix'); // 'matrix' | 'exams' | 'topics' | 'grammar' | 'handwriting'
   const [matrixRefMode, setMatrixRefMode] = useState('both'); // 'both' | 'cti' | 'gf2021'
   const [topicStageFilter, setTopicStageFilter] = useState('all'); // 'all' | 'S1' | 'S2' | 'S3'
   const [grammarStageFilter, setGrammarStageFilter] = useState('all'); // 'all' | 'S1' | 'S2' | 'S3'
   const [grammarSearch, setGrammarSearch] = useState('');
   const hanziStats = useMemo(() => getVocabHanziStats(), []);
+  const vocabDir = useMemo(() => getChineseVocabMasterDirectory(), []);
+  const lessonDir = useMemo(() => getHsk30LessonChapterDirectory(), []);
+
+  useEffect(() => {
+    if (initialView) setSuiteView(initialView);
+  }, [initialView]);
 
   const [stageFilter, setStageFilter] = useState('all'); // 'all' | 'S1' | 'S2' | 'S3'
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -904,49 +924,289 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
           </div>
         </div>
 
-        {/* Master Mode Switcher: Encyclopedia vs 100 Lessons vs Universal Writing Studio */}
-        <div className="mt-4 pt-4 border-t border-white/[0.08] grid grid-cols-1 md:grid-cols-3 gap-2.5">
-          <button
-            type="button"
-            onClick={() => setSuiteView('encyclopedia')}
-            className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-black border transition cursor-pointer flex items-center justify-center gap-2 ${
-              suiteView === 'encyclopedia'
-                ? 'bg-gradient-to-r from-rose-500 via-amber-500 to-orange-500 text-slate-950 border-amber-200 shadow-lg'
-                : 'bg-slate-900/90 text-amber-200 border-amber-500/35 hover:border-amber-400'
-            }`}
-          >
-            <span>🏛️</span>
-            <span>Bách Khoa HSK 3.0 Chuẩn TQ (Toàn Tập 1–9)</span>
-          </button>
+        {/* 4 CLEARLY NUMBERED HẠNG MỤC (TABLE OF CONTENTS SWITCHER) */}
+        <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-2.5">
+          <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center justify-between gap-2 flex-wrap">
+            <span>📑 CHỌN HẠNG MỤC HỌC TẬP HSK 3.0 (PHÂN CHIA RÕ RÀNG TỪ CƠ BẢN → NÂNG CAO):</span>
+            <button
+              type="button"
+              onClick={() => openInChineseWritingStudio('')}
+              className="px-3 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 text-[11px] font-black flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <PenTool className="h-3.5 w-3.5 shrink-0" />
+              <span>✍️ Tập Viết Toàn Bộ {hanziStats.totalUniqueChars.toLocaleString()} Hán Tự</span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setSuiteView('lessons')}
-            className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-black border transition cursor-pointer flex items-center justify-center gap-2 ${
-              suiteView === 'lessons'
-                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-cyan-300 shadow-lg'
-                : 'bg-slate-900/90 text-cyan-200 border-cyan-500/35 hover:border-cyan-400'
-            }`}
-          >
-            <span>📚</span>
-            <span>100 Bài Giáo Trình &amp; 500 Bài Tập ({completedCount}/100)</span>
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+            <button
+              type="button"
+              onClick={() => setSuiteView('toc')}
+              className={`px-3.5 py-3 rounded-2xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-2 text-center ${
+                suiteView === 'toc'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 border-emerald-200 shadow-lg'
+                  : 'bg-slate-900/90 text-emerald-200 border-emerald-500/35 hover:border-emerald-400'
+              }`}
+            >
+              <ListOrdered className="h-4 w-4 shrink-0" />
+              <span>1. Mục Lục Tổng Thể (Cơ Bản → Nâng Cao)</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => openInChineseWritingStudio('')}
-            className="px-4 py-3 rounded-2xl text-xs sm:text-sm font-black border border-emerald-400/50 bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500 hover:to-teal-500 text-emerald-200 hover:text-slate-950 transition cursor-pointer flex items-center justify-center gap-2 shadow"
-          >
-            <PenTool className="h-4 w-4 shrink-0" />
-            <span>Tập Viết Toàn Bộ {hanziStats.totalUniqueChars.toLocaleString()} Hán Tự</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setSuiteView('daily_review')}
+              className={`px-3.5 py-3 rounded-2xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-2 text-center ${
+                suiteView === 'daily_review'
+                  ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 border-amber-200 shadow-lg'
+                  : 'bg-slate-900/90 text-amber-200 border-amber-500/40 hover:border-amber-400'
+              }`}
+            >
+              <Bell className="h-4 w-4 shrink-0" />
+              <span>2. Nhắc Nhở Ôn Tập Mỗi Ngày (4 Ca · SRS)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSuiteView('lessons')}
+              className={`px-3.5 py-3 rounded-2xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-2 text-center ${
+                suiteView === 'lessons'
+                  ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-cyan-300 shadow-lg'
+                  : 'bg-slate-900/90 text-cyan-200 border-cyan-500/35 hover:border-cyan-400'
+              }`}
+            >
+              <span>📚</span>
+              <span>3. 100 Bài Giáo Trình (9 Chương · {completedCount}/100)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSuiteView('encyclopedia')}
+              className={`px-3.5 py-3 rounded-2xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-2 text-center ${
+                suiteView === 'encyclopedia'
+                  ? 'bg-gradient-to-r from-purple-500 to-pink-600 text-white border-pink-300 shadow-lg'
+                  : 'bg-slate-900/90 text-pink-200 border-pink-500/35 hover:border-pink-400'
+              }`}
+            >
+              <span>🏛️</span>
+              <span>4. Bách Khoa HSK 3.0 TQ (Bậc 1–9)</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* ================================================================= */}
-      {/* VIEW A: COMPLETE OFFICIAL CHINA HSK 3.0 MASTER ENCYCLOPEDIA       */}
+      {/* VIEW 1: MASTER TABLE OF CONTENTS (BASIC -> INTERMEDIATE -> ADV)   */}
       {/* ================================================================= */}
-      {suiteView === 'encyclopedia' ? (
+      {suiteView === 'toc' ? (
+        <div className="space-y-5">
+          {/* Quick Index Legend */}
+          <div className="studio-surface rounded-3xl p-4 sm:p-5 border-emerald-500/30 space-y-2">
+            <h3 className="text-base sm:text-lg font-black text-white">
+              🗺️ MỤC LỤC TỔNG THỂ HSK 3.0 — CHIA RÕ 3 CẤP ĐỘ TỪ CƠ BẢN ĐẾN NÂNG CAO
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Toàn bộ <strong className="text-cyan-300">100 Bài Giáo Trình (9 Chương)</strong>,{' '}
+              <strong className="text-amber-300">2,310 Từ Vựng (18 Chủ Đề chuẩn hóa)</strong> và{' '}
+              <strong className="text-emerald-300">{hanziStats.totalUniqueChars.toLocaleString()} Chữ Hán Tập Viết</strong> đều được đánh số thứ tự rõ ràng theo 3 phần từ dễ đến khó. Bấm vào bất kỳ Chương học hay Chủ đề từ vựng nào để vào học ngay!
+            </p>
+          </div>
+
+          {/* 3-Tier Structured Table of Contents */}
+          {lessonDir.tiers.map((tier, tierIdx) => {
+            const vocabTier = vocabDir.tiers.find((vt) => vt.id === tier.id);
+            const hwTier = HSK30_HANDWRITING_CORE_TIERS[tierIdx];
+            const tierDoneLessons = tier.chapters.reduce(
+              (sum, ch) => sum + ch.lessons.filter((l) => Boolean(progressMap[l.id]?.completed)).length,
+              0
+            );
+            return (
+              <div
+                key={tier.id}
+                className={`rounded-3xl p-4 sm:p-6 border space-y-5 ${tier.accentBorder} ${tier.accentBg}`}
+              >
+                {/* Tier Heading */}
+                <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/10">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`px-3 py-1 rounded-xl text-xs font-black border ${tier.badgeClass}`}>
+                        {tier.icon} {tier.roman}
+                      </span>
+                      <h3 className="text-base sm:text-xl font-black text-white">{tier.title}</h3>
+                    </div>
+                    <p className="text-xs text-slate-300 max-w-3xl">{tier.subtitle}</p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    <span className="px-2.5 py-1 rounded-xl bg-slate-950/90 border border-white/10 text-[11px] font-black text-cyan-300">
+                      📚 {tierDoneLessons}/{tier.totalLessons} Bài Học
+                    </span>
+                    <span className="px-2.5 py-1 rounded-xl bg-slate-950/90 border border-white/10 text-[11px] font-black text-amber-300">
+                      🀄 {vocabTier?.totalWords || 0} Từ Vựng
+                    </span>
+                  </div>
+                </div>
+
+                {/* Part A: Lesson Chapters in this Tier */}
+                <div className="space-y-2.5">
+                  <div className="text-xs font-black uppercase tracking-wider text-cyan-300">
+                    A. Mục Lục Giáo Trình &amp; Ngữ Pháp ({tier.chapters.length} Chương · {tier.totalLessons} Bài):
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {tier.chapters.map((ch) => {
+                      const chDone = ch.lessons.filter((l) => Boolean(progressMap[l.id]?.completed)).length;
+                      const firstNum = ch.lessons[0]?.lessonNumber || 1;
+                      const lastNum = ch.lessons[ch.lessons.length - 1]?.lessonNumber || firstNum;
+                      return (
+                        <div
+                          key={ch.id}
+                          className="p-3.5 rounded-2xl bg-slate-950/90 border border-white/[0.08] hover:border-cyan-400/50 transition flex flex-col justify-between gap-2.5"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-400/35 text-[10px] font-black">
+                                {ch.icon} {ch.code}
+                              </span>
+                              <span className="text-[10px] font-mono-code font-bold text-emerald-300">
+                                {chDone}/{ch.lessons.length} bài
+                              </span>
+                            </div>
+                            <div className="text-xs sm:text-sm font-black text-white leading-snug">
+                              {ch.title}
+                            </div>
+                            <p className="text-[11px] text-slate-400 leading-relaxed">{ch.desc}</p>
+                            <div className="text-[10px] font-bold text-amber-300/90">
+                              📌 {ch.bandLabel} • Bài #{String(firstNum).padStart(2, '0')}–#{String(lastNum).padStart(2, '0')}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedChapterId(ch.id);
+                                setLessonsDisplayMode('chapters');
+                                setSuiteView('lessons');
+                                scrollToTop(true);
+                              }}
+                              className="flex-1 py-1.5 px-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 border border-cyan-400/40 text-[11px] font-black cursor-pointer transition"
+                            >
+                              Mở {ch.lessons.length} Bài →
+                            </button>
+                            {ch.lessons[0] && (
+                              <button
+                                type="button"
+                                onClick={() => openLesson(ch.lessons.find((l) => !progressMap[l.id]?.completed) || ch.lessons[0])}
+                                className="py-1.5 px-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 text-[11px] font-black cursor-pointer transition"
+                                title="Học ngay bài tiếp theo trong chương này"
+                              >
+                                ▶ Học
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Part B: Vocabulary Themes in this Tier */}
+                {vocabTier && (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-black uppercase tracking-wider text-amber-300">
+                      B. Mục Lục Chủ Đề Từ Vựng ({vocabTier.themes.length} Chủ Đề · {vocabTier.totalWords} Từ):
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {vocabTier.themes.map((th) => (
+                        <div
+                          key={th.id}
+                          className="p-3 rounded-2xl bg-slate-950/90 border border-white/[0.08] hover:border-amber-400/50 transition flex flex-col justify-between gap-2"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-200 border border-amber-400/35 text-[10px] font-black">
+                                {th.icon} Chủ đề {th.code}
+                              </span>
+                              <span className="text-[10px] font-mono-code font-black text-cyan-300">
+                                {th.count} từ • {th.hskRange}
+                              </span>
+                            </div>
+                            <div className="text-xs sm:text-sm font-black text-white leading-snug">
+                              {th.title}
+                            </div>
+                            <div className="text-[10px] font-bold text-slate-400">{th.zhTitle}</div>
+                            <div className="flex flex-wrap gap-1 pt-1">
+                              {th.sampleChars.slice(0, 5).map((chStr) => (
+                                <span
+                                  key={chStr}
+                                  className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-bold text-slate-200"
+                                >
+                                  {chStr}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 pt-1.5 border-t border-white/[0.06]">
+                            {onJumpToVocabTheme && (
+                              <button
+                                type="button"
+                                onClick={() => onJumpToVocabTheme(th.id)}
+                                className="flex-1 py-1.5 px-2 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-400/40 text-[10.5px] font-black cursor-pointer transition"
+                              >
+                                📖 Mở {th.count} Từ Vựng →
+                              </button>
+                            )}
+                            {th.sampleChars[0] && (
+                              <button
+                                type="button"
+                                onClick={() => openInChineseWritingStudio(th.sampleChars.slice(0, 4).join(''))}
+                                className="py-1.5 px-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 text-[10.5px] font-black flex items-center gap-1 cursor-pointer transition"
+                                title={`Tập viết Hán tự tiêu biểu của chủ đề ${th.title}`}
+                              >
+                                <PenTool className="h-3 w-3" />
+                                <span>Viết</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Part C: Quick Writing Strip for this Tier */}
+                {hwTier && (
+                  <div className="p-3 rounded-2xl bg-slate-950/85 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-black text-emerald-300">✍️ C. Bảng Chữ Viết Tay {hwTier.stage}:</span>{' '}
+                      <span className="text-slate-300">{hwTier.badge}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEncycTab('handwriting');
+                        setSuiteView('encyclopedia');
+                        scrollToTop(true);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 text-[11px] font-black cursor-pointer transition shrink-0"
+                    >
+                      Xem Đầy Đủ Bảng Chữ Viết Tay →
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : suiteView === 'daily_review' ? (
+        /* ================================================================= */
+        /* VIEW 2: ULTRA-DETAILED DAILY REVIEW & ALARM REMINDER CENTER       */
+        /* ================================================================= */
+        <Hsk30DailyReviewPanel
+          onOpenLesson={openLesson}
+          onJumpToVocabWord={() => onJumpToVocabTheme?.('all')}
+          addToast={addToast}
+        />
+      ) : suiteView === 'encyclopedia' ? (
         <div className="space-y-5">
           {/* 5 Sub-Tabs of the Official China HSK 3.0 Encyclopedia */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08]">
@@ -1443,8 +1703,74 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
         </div>
       ) : (
         <>
-          {/* Filter & Stage Bar */}
+          {/* Lesson Display Switcher: 9 Structured Chapters (Basic -> Advanced) vs Quick Grid Filter */}
           <div className="studio-surface rounded-3xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setLessonsDisplayMode('chapters')}
+                  className={`px-3.5 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
+                    lessonsDisplayMode === 'chapters'
+                      ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 border-emerald-200 shadow'
+                      : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+                  }`}
+                >
+                  📑 Chia Theo 9 Chương (Cơ Bản → Nâng Cao)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLessonsDisplayMode('grid')}
+                  className={`px-3.5 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
+                    lessonsDisplayMode === 'grid'
+                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-cyan-300 shadow'
+                      : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+                  }`}
+                >
+                  🔍 Lưới Tìm Kiếm &amp; Lọc Nhanh
+                </button>
+              </div>
+              {lessonsDisplayMode === 'chapters' && selectedChapterId !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedChapterId('all')}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/40 text-xs font-black cursor-pointer"
+                >
+                  ↺ Hiện Đủ Cả 9 Chương (100 Bài)
+                </button>
+              )}
+            </div>
+
+            {lessonsDisplayMode === 'chapters' ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setSelectedChapterId('all')}
+                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                    selectedChapterId === 'all'
+                      ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                      : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+                  }`}
+                >
+                  🌈 Tất Cả 9 Chương
+                </button>
+                {lessonDir.chapters.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => setSelectedChapterId(ch.id)}
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                      selectedChapterId === ch.id
+                        ? 'bg-amber-500 text-slate-950 border-amber-300'
+                        : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {ch.icon} {ch.code} ({ch.lessons.length})
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <>
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -1515,51 +1841,114 @@ export default function Hsk30CurriculumSuite({ onOpenChineseVoiceStudio }) {
           Hiển thị <strong className="text-cyan-300">{filteredLessons.length}</strong> bài học • Trang{' '}
           <strong className="text-white">{safePage}/{totalPages}</strong>
         </div>
+              </>
+            )}
       </div>
 
-      {/* Lessons Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {visibleLessons.map((lesson) => (
-          <LessonCard
-            key={lesson.id}
-            lesson={lesson}
-            progress={progressMap[lesson.id]}
-            onOpenLesson={openLesson}
-          />
-        ))}
-      </div>
+      {lessonsDisplayMode === 'chapters' ? (
+        <div className="space-y-6">
+          {lessonDir.tiers.map((tier) => {
+            const visibleChapters = tier.chapters.filter(
+              (ch) => selectedChapterId === 'all' || ch.id === selectedChapterId
+            );
+            if (visibleChapters.length === 0) return null;
+            return (
+              <div key={tier.id} className="space-y-4">
+                <div className={`p-4 rounded-3xl border ${tier.accentBorder} ${tier.accentBg}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-base sm:text-lg font-black text-white">
+                      {tier.icon} {tier.roman} — {tier.title}
+                    </h3>
+                    <span className={`px-2.5 py-1 rounded-xl text-[11px] font-black border ${tier.badgeClass}`}>
+                      {tier.totalLessons} Bài Học
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 mt-1">{tier.subtitle}</p>
+                </div>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-2 pb-6">
-          <button
-            type="button"
-            disabled={safePage <= 1}
-            onClick={() => {
-              setCurrentPage((p) => Math.max(1, p - 1));
-              scrollToTop(true);
-            }}
-            className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            <span>Trang Trước</span>
-          </button>
-          <span className="px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-black text-cyan-300 font-mono-code">
-            Trang {safePage} / {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={safePage >= totalPages}
-            onClick={() => {
-              setCurrentPage((p) => Math.min(totalPages, p + 1));
-              scrollToTop(true);
-            }}
-            className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
-          >
-            <span>Trang Sau</span>
-            <ChevronRight className="h-4 w-4" />
-          </button>
+                {visibleChapters.map((ch) => {
+                  const chDone = ch.lessons.filter((l) => Boolean(progressMap[l.id]?.completed)).length;
+                  return (
+                    <div
+                      key={ch.id}
+                      className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3 border-white/[0.08]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                        <div>
+                          <div className="text-sm sm:text-base font-black text-white">
+                            {ch.icon} {ch.code}: {ch.title}
+                          </div>
+                          <div className="text-xs text-slate-400">{ch.desc}</div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-black font-mono-code shrink-0">
+                          {chDone}/{ch.lessons.length} Hoàn thành
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                        {ch.lessons.map((lesson) => (
+                          <LessonCard
+                            key={lesson.id}
+                            lesson={lesson}
+                            progress={progressMap[lesson.id]}
+                            onOpenLesson={openLesson}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
+      ) : (
+        <>
+          {/* Lessons Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {visibleLessons.map((lesson) => (
+              <LessonCard
+                key={lesson.id}
+                lesson={lesson}
+                progress={progressMap[lesson.id]}
+                onOpenLesson={openLesson}
+              />
+            ))}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2 pb-6">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => {
+                  setCurrentPage((p) => Math.max(1, p - 1));
+                  scrollToTop(true);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span>Trang Trước</span>
+              </button>
+              <span className="px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-black text-cyan-300 font-mono-code">
+                Trang {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => {
+                  setCurrentPage((p) => Math.min(totalPages, p + 1));
+                  scrollToTop(true);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
+              >
+                <span>Trang Sau</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </>
       )}
         </>
       )}
