@@ -8,7 +8,6 @@
  */
 
 import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
-import { HSK30_LESSONS_DATABASE } from '../constants/hsk30LessonsDatabase.js';
 
 export const HSK30_DIFFICULTY_TIERS = [
   {
@@ -460,15 +459,17 @@ export const HSK30_LESSON_CHAPTERS = [
   }
 ];
 
+let cachedLessonSource = null;
 let cachedLessonDirectory = null;
 
-export function getHsk30LessonChapterDirectory(lessons = HSK30_LESSONS_DATABASE) {
-  const isDefault = lessons === HSK30_LESSONS_DATABASE;
-  if (isDefault && cachedLessonDirectory) return cachedLessonDirectory;
+export function getHsk30LessonChapterDirectory(lessons = []) {
+  if (lessons && lessons.length > 0 && lessons === cachedLessonSource && cachedLessonDirectory) {
+    return cachedLessonDirectory;
+  }
 
   const assigned = new Set();
   const chapters = HSK30_LESSON_CHAPTERS.map((ch) => {
-    const matched = lessons.filter((l) => !assigned.has(l.id) && ch.match(l));
+    const matched = (lessons || []).filter((l) => !assigned.has(l.id) && ch.match(l));
     matched.forEach((l) => assigned.add(l.id));
     return {
       ...ch,
@@ -487,10 +488,13 @@ export function getHsk30LessonChapterDirectory(lessons = HSK30_LESSONS_DATABASE)
   });
 
   const result = {
-    totalLessons: lessons.length,
+    totalLessons: (lessons || []).length,
     chapters,
     tiers
   };
-  if (isDefault) cachedLessonDirectory = result;
+  if (lessons && lessons.length > 0) {
+    cachedLessonSource = lessons;
+    cachedLessonDirectory = result;
+  }
   return result;
 }

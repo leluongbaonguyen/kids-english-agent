@@ -12,7 +12,6 @@
  */
 
 import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
-import { HSK30_LESSONS_DATABASE } from '../constants/hsk30LessonsDatabase.js';
 import { HSK30_HANDWRITING_CORE_TIERS } from '../constants/hsk30OfficialMasterData.js';
 import { extractAllCjkChars } from '../utils/hanziWritingCatalog.js';
 import {
@@ -260,7 +259,8 @@ function matchesLevelTrack(band, track) {
 export function buildTodayHsk30ReviewPlan({
   state = loadHskDailyReviewState(),
   masteredIds = new Set(),
-  lessonProgressMap = {}
+  lessonProgressMap = {},
+  lessons = []
 } = {}) {
   const today = getTodayDateStr();
   const track = state.levelTrack || 'basic';
@@ -318,14 +318,16 @@ export function buildTodayHsk30ReviewPlan({
   }
   const todayWriteChars = Array.from(charSet).slice(0, writeGoal);
 
-  // 4. Today's Next Uncompleted HSK 3.0 Lesson
-  const trackLessons = HSK30_LESSONS_DATABASE.filter((l) => matchesLevelTrack(l.band, track)).sort(
-    (a, b) => a.lessonNumber - b.lessonNumber
-  );
+  // 4. Today's Next Uncompleted HSK 3.0 Lesson (zero eager 550KB DB pull when called from Dictionary!)
+  const lessonList = Array.isArray(lessons) ? lessons : [];
+  const trackLessons = lessonList
+    .filter((l) => matchesLevelTrack(l.band, track))
+    .sort((a, b) => a.lessonNumber - b.lessonNumber);
   const nextLesson =
     trackLessons.find((l) => !lessonProgressMap?.[l.id]?.completed) ||
     trackLessons[0] ||
-    HSK30_LESSONS_DATABASE[0];
+    lessonList[0] ||
+    null;
 
   // 5. Next Upcoming Reminder Countdown
   const now = new Date();

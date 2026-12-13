@@ -4,6 +4,10 @@ import {
   getEcoMode,
   subscribeLifecycle
 } from '../services/resourceLifecycleManager.js';
+import {
+  getDevicePerfSnapshot,
+  subscribeDevicePerf
+} from '../services/devicePerformanceEngine.js';
 
 // 3D Geometry Primitives (Unit Vertices + Faces + Edges)
 const OCTAHEDRON_VERTS = [
@@ -253,11 +257,19 @@ function draw3DSoapBubble(ctx, b, cx, cy, focal, camX, camY, time) {
 export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 'ultra' }) {
   const canvasRef = useRef(null);
   const [ecoMode, setEcoMode] = useState(() => getEcoMode());
+  const [perfSnap, setPerfSnap] = useState(() => getDevicePerfSnapshot());
 
   useEffect(() => {
-    return subscribeLifecycle((snap) => {
+    const unsubEco = subscribeLifecycle((snap) => {
       setEcoMode(snap.ecoMode);
     });
+    const unsubPerf = subscribeDevicePerf((pSnap) => {
+      setPerfSnap(pSnap);
+    });
+    return () => {
+      unsubEco();
+      unsubPerf();
+    };
   }, []);
 
   const config = customBgConfig || {
@@ -285,6 +297,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
   const isEcoReduced =
     ecoMode === 'eco' ||
     motion3dMode === 'eco' ||
+    perfSnap.disableCanvasBackdrop ||
     (typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -318,10 +331,17 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     let isSleeping = document.hidden;
     let isScrollPaused = false;
     let scrollResumeTimer = null;
+    let resizeDebounceTimer = null;
     const isMobile = window.innerWidth < 768;
-    // Cap background canvas DPR to 1.0 (cuts GPU pixel fillrate 2.25x with identical lush ambient backdrop)
-    const DPR = 1;
-    const TARGET_FPS = isMobile || motion3dMode === 'balanced' ? 24 : 30;
+    const isLiteTier = perfSnap.effectiveTier === 'lite';
+    const isBalancedTier = perfSnap.effectiveTier === 'balanced';
+    // Adaptive canvas scale & FPS: ultra-smooth on weak phones, lush on desktops
+    const DPR = perfSnap.canvasScale || (isLiteTier ? 0.65 : isBalancedTier ? 0.85 : 1);
+    const TARGET_FPS = isLiteTier
+      ? 15
+      : isMobile || motion3dMode === 'balanced' || isBalancedTier
+        ? 24
+        : 32;
     const FRAME_INTERVAL = 1000 / TARGET_FPS;
 
     let width = Math.max(320, window.innerWidth);
@@ -334,6 +354,10 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       canvas.width = Math.floor(width * DPR);
       canvas.height = Math.floor(height * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    };
+    const handleDebouncedResize = () => {
+      if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
+      resizeDebounceTimer = setTimeout(resizeCanvas, 150);
     };
     resizeCanvas();
 
@@ -354,8 +378,8 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       targetCamY = ny * 16;
     };
 
-    // 1. 3D Starfield + Kawaii Twinkle Stars
-    const starCount = isMobile ? 48 : 88;
+    // 1. 3D Starfield + Kawaii Twinkle Stars (Adaptive density by hardware tier)
+    const starCount = isLiteTier ? 24 : isMobile ? 42 : isBalancedTier ? 64 : 88;
     const starPalette = ['#f9a8d4', '#c4b5fd', '#7dd3fc', '#fde047', '#ffffff', '#6ee7b7'];
     const stars = Array.from({ length: starCount }, (_, i) => ({
       x: (Math.random() - 0.5) * 1800,
@@ -375,7 +399,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       { fill: 'rgba(251, 191, 36, ALPHA)', stroke: 'rgba(254, 240, 138, ALPHA)' },
       { fill: 'rgba(52, 211, 153, ALPHA)', stroke: 'rgba(167, 243, 208, ALPHA)' }
     ];
-    const polyCount = isMobile ? 5 : 9;
+    const polyCount = isLiteTier ? 3 : isMobile ? 5 : isBalancedTier ? 7 : 9;
     const polyhedra = Array.from({ length: polyCount }, (_, i) => {
       const side = i % 2 === 0 ? -1 : 1;
       const pal = polyPalette[i % polyPalette.length];
@@ -416,7 +440,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     ].map((pl) => ({ ...pl, sprite: createPlanetSphereSprite(pl.radius, pl.colors) }));
 
     // 4. Iridescent 3D Soap Bubbles (Pre-rendered bubble sprites!)
-    const bubbleCount = isMobile ? 14 : 26;
+    const bubbleCount = isLiteTier ? 7 : isMobile ? 12 : isBalancedTier ? 18 : 26;
     const bubbleTints = [
       { tint: 'rgba(244,114,182,0.16)', rim: 'rgba(244,114,182,0.45)' },
       { tint: 'rgba(56,189,248,0.16)', rim: 'rgba(56,189,248,0.45)' },
@@ -774,22 +798,23 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       }, 140);
     };
 
-    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('resize', handleDebouncedResize, { passive: true });
     window.addEventListener('scroll', onScrollPause, { passive: true, capture: true });
-    if (!isMobile) window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    if (!isMobile && !isLiteTier) window.addEventListener('pointermove', handlePointerMove, { passive: true });
     document.addEventListener('visibilitychange', onVisChange);
     if (!isSleeping) scheduleNext();
 
     return () => {
       unregister();
       if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
-      window.removeEventListener('resize', resizeCanvas);
+      if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
+      window.removeEventListener('resize', handleDebouncedResize);
       window.removeEventListener('scroll', onScrollPause, { capture: true });
       window.removeEventListener('pointermove', handlePointerMove);
       document.removeEventListener('visibilitychange', onVisChange);
       stopLoop();
     };
-  }, [effectiveTheme, config.speed, config.theme, config.customUrl, isEcoReduced, motion3dMode]);
+  }, [effectiveTheme, config.speed, config.theme, config.customUrl, isEcoReduced, motion3dMode, perfSnap.effectiveTier]);
 
   if (isEcoReduced) {
     return (

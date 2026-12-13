@@ -39,6 +39,7 @@ import {
   installResourceLifecycleHooks,
   notifyActiveRouteChange
 } from './services/resourceLifecycleManager.js';
+import { installDevicePerformanceEngine } from './services/devicePerformanceEngine.js';
 import {
   getLiveSystemSnapshot,
   installLiveSystemSync,
@@ -218,6 +219,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   // + V14.0 Auto-Return-to-Intro (3-min away & background kill) + Per-Account Daily Attendance
   useEffect(() => {
     let cleanup = () => {};
+    const cleanupPerf = installDevicePerformanceEngine();
     const cleanupEco = installResourceLifecycleHooks();
     const cleanupLive = installLiveSystemSync();
     const cleanupAutoReturn = installAutoReturnIntroLifecycle({
@@ -300,6 +302,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     });
     return () => {
       cleanup();
+      cleanupPerf();
       cleanupEco();
       cleanupLive();
       cleanupAutoReturn();

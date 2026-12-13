@@ -137,7 +137,7 @@ export default function Hsk30CurriculumSuite({
   const [grammarSearch, setGrammarSearch] = useState('');
   const hanziStats = useMemo(() => getVocabHanziStats(), []);
   const vocabDir = useMemo(() => getChineseVocabMasterDirectory(), []);
-  const lessonDir = useMemo(() => getHsk30LessonChapterDirectory(), []);
+  const lessonDir = useMemo(() => getHsk30LessonChapterDirectory(HSK30_LESSONS_DATABASE), []);
 
   useEffect(() => {
     if (initialView) setSuiteView(initialView);
@@ -1202,6 +1202,7 @@ export default function Hsk30CurriculumSuite({
         /* VIEW 2: ULTRA-DETAILED DAILY REVIEW & ALARM REMINDER CENTER       */
         /* ================================================================= */
         <Hsk30DailyReviewPanel
+          lessons={HSK30_LESSONS_DATABASE}
           onOpenLesson={openLesson}
           onJumpToVocabWord={() => onJumpToVocabTheme?.('all')}
           addToast={addToast}

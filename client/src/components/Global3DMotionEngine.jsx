@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { getEcoMode } from '../services/resourceLifecycleManager.js';
+import { getEffectivePerfTier } from '../services/devicePerformanceEngine.js';
 
 const TILT_SELECTOR = '.studio-card, .glass-card, .card-3d-tilt, [data-3d-tilt]';
 const ICON_4D_SELECTOR = '[data-4d-icon="true"], .vocab-smart-icon, .icon-4d-nav';
@@ -7,17 +8,20 @@ const SPARKLE_COLORS = ['#f472b6', '#38bdf8', '#fde047', '#c084fc', '#34d399', '
 
 export function trigger3DSparkleBurst(x, y, count = 8) {
   if (typeof document === 'undefined' || getEcoMode() === 'eco') return;
+  const tier = getEffectivePerfTier();
+  if (tier === 'lite') return;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const safeCount = tier === 'balanced' ? Math.min(count, 5) : count;
 
   const container = document.createElement('div');
   container.className = 'sparkle-3d-burst';
   container.style.left = `${x}px`;
   container.style.top = `${y}px`;
 
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < safeCount; i++) {
     const p = document.createElement('span');
     p.className = 'sparkle-3d-dot';
-    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+    const angle = (Math.PI * 2 * i) / safeCount + (Math.random() - 0.5) * 0.45;
     const dist = 24 + Math.random() * 34;
     const tx = Math.cos(angle) * dist;
     const ty = Math.sin(angle) * dist - 8;
@@ -75,7 +79,15 @@ export function Global3DMotionEngine({ enabled = true }) {
 
     const applyTilt = () => {
       rafId = null;
-      if (!pendingEvent || isScrolling || getEcoMode() === 'eco' || prefersReduced) return;
+      if (
+        !pendingEvent ||
+        isScrolling ||
+        getEcoMode() === 'eco' ||
+        getEffectivePerfTier() === 'lite' ||
+        prefersReduced
+      ) {
+        return;
+      }
       const { target, clientX, clientY } = pendingEvent;
 
       // 1) V13.1 4D Hyper-Dimensional Icon Pointer Parallax (Zero layout thrash — cached rect!)
@@ -181,7 +193,7 @@ export function Global3DMotionEngine({ enabled = true }) {
     };
 
     const onClick = (e) => {
-      if (getEcoMode() === 'eco' || prefersReduced) return;
+      if (getEcoMode() === 'eco' || getEffectivePerfTier() === 'lite' || prefersReduced) return;
       const el = e.target instanceof Element
         ? e.target.closest('.btn-3d-kawaii, [data-sparkle-click], [data-4d-icon="true"]')
         : null;

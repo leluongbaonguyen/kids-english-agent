@@ -42,6 +42,7 @@ function formatCountdown(mins) {
 }
 
 export default function Hsk30DailyReviewPanel({
+  lessons = [],
   onOpenLesson,
   onJumpToVocabWord,
   addToast
@@ -77,9 +78,10 @@ export default function Hsk30DailyReviewPanel({
       buildTodayHsk30ReviewPlan({
         state: reviewState,
         masteredIds,
-        lessonProgressMap
+        lessonProgressMap,
+        lessons
       }),
-    [reviewState, masteredIds, lessonProgressMap]
+    [reviewState, masteredIds, lessonProgressMap, lessons]
   );
 
   const handleSyncAlarm = async () => {

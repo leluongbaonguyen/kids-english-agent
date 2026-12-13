@@ -81,7 +81,7 @@ export default defineConfig({
     drop: ['debugger'],
   },
   build: {
-    target: 'esnext',
+    target: ['es2020', 'safari14', 'chrome87', 'firefox78'],
     cssCodeSplit: true,
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
@@ -108,6 +108,12 @@ export default defineConfig({
             normId.includes('worldEncyclopediaDatabase')
           ) {
             return 'vocab-database';
+          }
+          if (normId.includes('hsk30LessonsDatabase')) {
+            return 'hsk30-lessons-db';
+          }
+          if (normId.includes('hskExamDatabase') || normId.includes('hskExams')) {
+            return 'hsk-exams-db';
           }
           if (normId.includes('chineseDict') || normId.includes('chineseDictionaryDatabase')) {
             return 'chinese-dictionary';

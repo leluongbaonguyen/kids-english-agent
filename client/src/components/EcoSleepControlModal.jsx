@@ -16,6 +16,12 @@ import {
   wakeSubsystem,
   hibernateNonEssentialNow
 } from '../services/resourceLifecycleManager.js';
+import {
+  PERF_TIER_OPTIONS,
+  getDevicePerfSnapshot,
+  setPerfTierOverride,
+  subscribeDevicePerf
+} from '../services/devicePerformanceEngine.js';
 
 const CATEGORY_LABELS = {
   render: '🎨 Đồ họa 3D / Canvas',
@@ -27,10 +33,16 @@ const CATEGORY_LABELS = {
 
 export default function EcoSleepControlModal({ isOpen, onClose, addToast }) {
   const [snap, setSnap] = useState(() => getLifecycleSnapshot());
+  const [perfSnap, setPerfSnap] = useState(() => getDevicePerfSnapshot());
 
   useEffect(() => {
     if (!isOpen) return undefined;
-    return subscribeLifecycle(setSnap);
+    const unsubLife = subscribeLifecycle(setSnap);
+    const unsubPerf = subscribeDevicePerf(setPerfSnap);
+    return () => {
+      unsubLife();
+      unsubPerf();
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -70,8 +82,60 @@ export default function EcoSleepControlModal({ isOpen, onClose, addToast }) {
         {/* Scrollable Inner Body */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4">
           <p className="text-xs text-slate-300">
-            Hệ thống chỉ tải và đánh thức dữ liệu/đồ họa khi bạn thực sự bấm dùng. Khi rảnh hoặc chuyển tab khác, Canvas 3D, WebAudio, HanziWriter SVG và Cache AI tự động giải phóng về 0% CPU.
+            Hệ thống tự động nhận diện phần cứng mọi thiết bị (máy yếu / iPhone / Android / Tablet / PC mạnh) và đo FPS thực tế để tối ưu độ mượt mà không mất tính năng.
           </p>
+
+          {/* V17.0 Live Adaptive Device & FPS Governor Card */}
+          <div className="rounded-2xl p-3.5 bg-slate-950/90 border border-cyan-400/35 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-black text-cyan-300 uppercase tracking-wider">
+                  📱 Hồ Sơ Thiết Bị &amp; Bộ Điều Tốc FPS Thực Tế (V17.0)
+                </div>
+                <div className="text-xs font-bold text-white">{perfSnap.deviceLabel}</div>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black font-mono-code border ${
+                    perfSnap.liveFps >= 50
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/45'
+                      : perfSnap.liveFps >= 35
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-400/45'
+                        : 'bg-rose-500/20 text-rose-300 border-rose-400/45'
+                  }`}
+                >
+                  ⚡ {perfSnap.liveFps} FPS
+                </span>
+                <span className="px-2.5 py-1 rounded-xl text-[11px] font-black bg-purple-500/20 text-purple-200 border border-purple-400/40 uppercase">
+                  Tier: {perfSnap.effectiveTier}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {PERF_TIER_OPTIONS.map((opt) => {
+                const active = perfSnap.override === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setPerfTierOverride(opt.id);
+                      addToast?.(`⚡ Chế độ tối ưu thiết bị: ${opt.label}`, 'success');
+                    }}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition space-y-0.5 ${
+                      active
+                        ? 'bg-gradient-to-br from-cyan-500/25 to-emerald-500/20 border-cyan-300 shadow'
+                        : 'bg-slate-900/90 border-white/10 hover:border-white/25'
+                    }`}
+                  >
+                    <div className="text-[11px] font-black text-white">{opt.shortLabel}</div>
+                    <div className="text-[10px] text-slate-300 leading-tight line-clamp-2">{opt.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
         {/* Performance / Eco Mode Picker */}
         <div className="space-y-2">
