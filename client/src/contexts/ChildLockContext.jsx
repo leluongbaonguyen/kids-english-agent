@@ -93,13 +93,16 @@ function playLockAudioFeedback(type) {
 }
 
 export function ChildLockProvider({ children, onToast }) {
-  const [isLocked, setIsLocked] = useState(() => {
+  // Child Lock must ONLY activate when manually triggered by the user in the active session
+  const [isLocked, setIsLocked] = useState(false);
+
+  useEffect(() => {
     try {
-      return localStorage.getItem(STORAGE_KEY_LOCKED) === 'true';
-    } catch {
-      return false;
-    }
-  });
+      localStorage.removeItem(STORAGE_KEY_LOCKED);
+      localStorage.removeItem(STORAGE_KEY_TARGET);
+      localStorage.removeItem(STORAGE_KEY_TIME);
+    } catch { }
+  }, []);
 
   const [pin, setPin] = useState(() => {
     try {
