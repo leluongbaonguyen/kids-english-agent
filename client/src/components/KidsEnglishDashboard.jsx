@@ -612,6 +612,9 @@ export function KidsEnglishDashboard({
     }
   });
 
+  // Declared before the debounced progress sync useEffect to avoid TDZ ReferenceError in minified builds
+  const [quizScore, setQuizScore] = useState(0);
+
   // Auto Database Synchronization Engine (PostgreSQL / Server DB <-> Local Storage + Unified Hub)
   useEffect(() => {
     DBSyncEngine.fetchProgress().then((remoteProgress) => {
@@ -2070,7 +2073,6 @@ export function KidsEnglishDashboard({
   const [isQuizStarted, setIsQuizStarted] = useState(false);
   const [isQuizPaused, setIsQuizPaused] = useState(false);
   const [quizIndex, setQuizIndex] = useState(0);
-  const [quizScore, setQuizScore] = useState(0);
   const [quizAnswered, setQuizAnswered] = useState(false);
   const [selectedQuizOption, setSelectedQuizOption] = useState(null);
   const [quizTimeLeft, setQuizTimeLeft] = useState(15);

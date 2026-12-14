@@ -70,4 +70,8 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
   const coStudySrc = await readFile(path.join(rootDir, 'client/src/components/CoStudyMultiplayerHub.jsx'), 'utf8');
   assert.ok(!coStudySrc.includes('size="lg"'), 'CoStudyMultiplayerHub must pass numeric size to VocabSmartIcon');
   assert.ok(coStudySrc.includes('v.hsk ??'), 'CoStudyMultiplayerHub must filter Chinese words by v.hsk');
+
+  const quizDeclIdx = dashSrc.indexOf('const [quizScore, setQuizScore] = useState(');
+  const quizSyncIdx = dashSrc.indexOf('[stars, masteredCards, adminLevelOverrides, quizScore]');
+  assert.ok(quizDeclIdx !== -1 && quizSyncIdx !== -1 && quizDeclIdx < quizSyncIdx, 'quizScore state must be initialized before sync useEffect dependency array (TDZ guard)');
 });
