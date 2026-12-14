@@ -40,26 +40,52 @@ const BILINGUAL_MASTERY_RANKS = [
 ];
 
 let cloudSyncTimer = null;
+const BACKEND_CIRCUIT_COOLDOWN_MS = 30000;
+let backendCircuitOpenUntil = 0;
+
+export function cancelPendingCloudProgressSync() {
+  if (cloudSyncTimer) {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+  }
+}
+
+export function resetBackendCircuitBreaker() {
+  backendCircuitOpenUntil = 0;
+}
 
 function scheduleCloudProgressSync(stars, streakDays) {
   if (typeof window === 'undefined' || !shouldProbeBackendApi()) return;
-  const token = localStorage.getItem('v5_auth_token');
-  if (!token || isLocalOnlyToken(token)) return;
+  const initialToken = localStorage.getItem('v5_auth_token');
+  if (!initialToken || isLocalOnlyToken(initialToken)) return;
   if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
     cloudSyncTimer = null;
+    // Re-read current token at execution time to prevent cross-account stale-token overwrite
+    let liveToken = '';
+    try {
+      liveToken = localStorage.getItem('v5_auth_token') || '';
+    } catch {}
+    if (!liveToken || liveToken !== initialToken || isLocalOnlyToken(liveToken)) return;
+
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), 8000);
     fetch('/api/v1/kids/progress', {
       method: 'POST',
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
+        Authorization: `Bearer ${liveToken}`
       },
       body: JSON.stringify({ stars, streak: streakDays })
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (!res.ok && res.status >= 500) markBackendApiUnavailable();
+      })
+      .catch(() => {})
+      .finally(() => clearTimeout(abortTimer));
   }, 1800);
 }
-
-let backendApiDisabledInSession = false;
 
 function getTodayDateStr(date = new Date()) {
   const y = date.getFullYear();
@@ -99,7 +125,8 @@ export function isLocalOnlyToken(token) {
 
 export function shouldProbeBackendApi() {
   if (typeof window === 'undefined') return false;
-  if (backendApiDisabledInSession) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  if (backendCircuitOpenUntil > Date.now()) return false;
   try {
     const token = localStorage.getItem('v5_auth_token');
     if (isLocalOnlyToken(token)) {
@@ -109,8 +136,8 @@ export function shouldProbeBackendApi() {
   return true;
 }
 
-export function markBackendApiUnavailable() {
-  backendApiDisabledInSession = true;
+export function markBackendApiUnavailable(cooldownMs = BACKEND_CIRCUIT_COOLDOWN_MS) {
+  backendCircuitOpenUntil = Date.now() + Math.max(5000, Number(cooldownMs) || BACKEND_CIRCUIT_COOLDOWN_MS);
 }
 
 export function emitProgressUpdated(source = 'system', meta = {}) {

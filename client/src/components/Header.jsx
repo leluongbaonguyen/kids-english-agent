@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, LayoutGrid } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid } from 'lucide-react';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
+import { APP_VERSION } from '../constants/appMeta.js';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
@@ -27,6 +28,9 @@ export function Header({
   onOpenSessionGuard,
   onOpenVault,
   onOpenEcoSleep,
+  onOpenCommandPalette,
+  uiTheme = 'cosmic',
+  onToggleTheme,
   onOpenLongman,
   onOpenUserProfile,
   addToast
@@ -57,12 +61,17 @@ export function Header({
     const unsubProg = subscribeLearningProgress(setProgressSnap);
     const unsubEco = subscribeLifecycle(setEcoSnap);
     const openLauncher = () => setIsLauncherOpen(true);
+    const onEsc = (e) => {
+      if (e.key === 'Escape') setIsQuickAudioOpen(false);
+    };
     window.addEventListener('kids-open-app-launcher', openLauncher);
+    window.addEventListener('keydown', onEsc);
     return () => {
       unsub();
       unsubProg();
       unsubEco();
       window.removeEventListener('kids-open-app-launcher', openLauncher);
+      window.removeEventListener('keydown', onEsc);
     };
   }, []);
 
@@ -101,27 +110,38 @@ export function Header({
                   <span className="hidden sm:inline">KIDS ACADEMY</span>
                 </span>
                 <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-gradient-to-r from-pink-500/25 to-cyan-500/25 text-pink-100 border border-pink-300/50 text-[9px] font-black uppercase shadow">
-                  ✨ V10 3D
+                  ✨ {APP_VERSION} 3D
                 </span>
-              </div>
-              <div className="hidden text-[10px] text-slate-400 font-semibold truncate">
-                {currentRoute.icon} {currentRoute.path}
               </div>
             </div>
           </button>
 
           {/* Right: Clean Single-Row Utility Strip (Zero Wrap, Zero Clutter) */}
           <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0 shrink-0">
-            {/* Quick Longman Lookup */}
-            {onOpenLongman && (
+            {/* Global Command Palette (Ctrl+K) */}
+            {onOpenCommandPalette && (
               <button
                 type="button"
-                onClick={onOpenLongman}
-                className="inline-flex px-2 sm:px-2.5 py-1.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-pink-300/15 text-cyan-300 hover:text-white hover:border-cyan-400/50 transition items-center gap-1 cursor-pointer shrink-0"
-                title="Tra nhanh Từ điển Anh–Anh–Việt Longman"
+                onClick={onOpenCommandPalette}
+                className="inline-flex px-2 sm:px-2.5 py-1.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-cyan-400/30 text-cyan-300 hover:text-white hover:border-cyan-400/70 transition items-center gap-1.5 cursor-pointer shrink-0"
+                title="Tìm kiếm nhanh phân hệ, từ vựng Anh–Trung & cài đặt (Ctrl+K)"
               >
                 <Search className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">Tra Anh</span>
+                <span className="hidden lg:inline">Tìm nhanh</span>
+                <kbd className="hidden xl:inline px-1.5 py-0.2 rounded bg-white/10 text-[9px] font-mono text-slate-300 border border-white/10">Ctrl+K</kbd>
+              </button>
+            )}
+
+            {/* Dual Theme Toggle (Cosmic 3D <-> Daylight Paper Pro) */}
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="inline-flex px-2 py-1.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-amber-300/30 text-amber-200 hover:text-white hover:border-amber-300/70 transition items-center gap-1 cursor-pointer shrink-0"
+                title={uiTheme === 'daylight' ? 'Chuyển sang giao diện Cosmic 3D (Tối)' : 'Chuyển sang giao diện Sáng Học Tập (Daylight)'}
+                aria-label="Đổi giao diện Sáng hoặc Tối"
+              >
+                {uiTheme === 'daylight' ? <Moon className="h-3.5 w-3.5 text-indigo-500" /> : <Sun className="h-3.5 w-3.5 text-amber-300" />}
               </button>
             )}
 
@@ -156,7 +176,7 @@ export function Header({
                     className="fixed inset-0 z-40"
                     onClick={() => setIsQuickAudioOpen(false)}
                   />
-                  <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+64px)] sm:top-full sm:mt-2 sm:w-96 max-w-[94vw] mx-auto z-50 rounded-3xl bg-slate-950/98 border border-indigo-400/50 shadow-2xl p-3.5 space-y-2.5 animate-fadeIn">
+                  <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+64px)] sm:top-full sm:mt-2 sm:w-96 max-w-[94vw] mx-auto z-[90] rounded-3xl bg-[#0a0f24]/95 border border-indigo-400/50 shadow-2xl backdrop-blur-xl p-3.5 space-y-2.5 animate-fadeIn">
                     <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
                       <span className="text-xs font-black text-white">
                         🎛️ Tốc Độ &amp; Âm Lượng Toàn Hệ Thống

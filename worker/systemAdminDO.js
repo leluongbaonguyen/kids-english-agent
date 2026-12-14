@@ -1,10 +1,18 @@
 import { DurableObject } from 'cloudflare:workers';
-import { generateVapidKeys, sendWebPushNotification } from './webPushEngine.js';
+import { generateVapidKeys, isAllowedPushEndpoint, sendWebPushNotification } from './webPushEngine.js';
+import {
+  bytesToBase64Url,
+  base64UrlToBytes,
+  hashPasswordPBKDF2,
+  verifyPasswordWithUpgrade,
+  evaluateReminderWindow,
+  sanitizeHttpsMediaUrl
+} from './securityHelpers.js';
 
 const DEFAULT_SYSTEM_CONFIG = {
   appName: 'KIDS ACADEMY PRO',
-  heroBadge: 'Học Viện Song Ngữ V9.0 • 3D Studio',
-  versionLabel: 'V9.0 LIVE',
+  heroBadge: 'Học Viện Song Ngữ V20.0 • 3D Studio',
+  versionLabel: 'V20.0 FLAGSHIP',
   announcementEnabled: false,
   announcementText: '',
   announcementType: 'info', // 'info' | 'success' | 'warning' | 'promo'
@@ -91,54 +99,6 @@ const DEFAULT_AI_AGENTS = [
   { id: 'agent_zh', name: 'Lão Sư Tiểu Miêu (HSK 3.0)', role: 'Chiết Tự 214 Bộ Thủ & Thanh Điệu Pinyin', gender: 'Female', speed: 0.85, pitch: 1.0, system_prompt: 'Phân tích chữ Hán theo bộ thủ Khang Hy, âm Hán-Việt, Pinyin 4 thanh và ví dụ thực tế.', status: 'active' },
   { id: 'agent_srs', name: 'Trợ Lý Trí Nhớ FSRS V9', role: 'Tối Ưu Chu Kỳ Ôn Tập Chống Quên', gender: 'Robot', speed: 1.0, pitch: 1.0, system_prompt: 'Đề xuất lịch ôn tập dựa trên điểm yếu và tiến độ học thật của học viên.', status: 'active' }
 ];
-
-function bytesToBase64Url(bytes) {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-}
-
-function base64UrlToBytes(str) {
-  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
-  const binary = atob(padded);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    out[i] = binary.charCodeAt(i);
-  }
-  return out;
-}
-
-function timingSafeEqualBytes(a, b) {
-  if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) return false;
-  if (typeof crypto?.subtle?.timingSafeEqual === 'function') {
-    try {
-      return crypto.subtle.timingSafeEqual(a, b);
-    } catch {}
-  }
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    diff |= a[i] ^ b[i];
-  }
-  return diff === 0;
-}
-
-async function hashPassword(password, salt) {
-  const data = new TextEncoder().encode(`kids-academy-v9::${salt}::${String(password || '')}`);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return `${salt}$${bytesToBase64Url(new Uint8Array(digest))}`;
-}
-
-async function verifyPassword(password, storedHash) {
-  if (!storedHash || !storedHash.includes('$')) return false;
-  const [salt] = storedHash.split('$');
-  const candidate = await hashPassword(password, salt);
-  return timingSafeEqualBytes(
-    new TextEncoder().encode(candidate),
-    new TextEncoder().encode(storedHash)
-  );
-}
 
 function randomId(prefix) {
   return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -408,9 +368,37 @@ export class SystemAdminDO extends DurableObject {
         fire_at_ms INTEGER NOT NULL,
         payload_json TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS srs_word_states (
+        owner_id TEXT NOT NULL,
+        vocab_id TEXT NOT NULL,
+        word TEXT DEFAULT '',
+        stage TEXT NOT NULL DEFAULT 'S0_NEW',
+        interval_days INTEGER NOT NULL DEFAULT 1,
+        ease_factor REAL NOT NULL DEFAULT 2.5,
+        repetitions INTEGER NOT NULL DEFAULT 0,
+        lapses INTEGER NOT NULL DEFAULT 0,
+        last_accuracy REAL NOT NULL DEFAULT 1.0,
+        next_review_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (owner_id, vocab_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS sync_idempotency (
+        event_key TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        scope TEXT DEFAULT 'sync',
+        created_at TEXT NOT NULL
+      );
     `);
     try {
       this.ctx.storage.sql.exec('ALTER TABLE push_subscriptions ADD COLUMN tz_offset_min INTEGER DEFAULT -420');
+    } catch {}
+    try {
+      this.ctx.storage.sql.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1');
+    } catch {}
+    try {
+      this.ctx.storage.sql.exec("ALTER TABLE users ADD COLUMN progress_json TEXT DEFAULT '{}'");
     } catch {}
   }
 
@@ -469,15 +457,16 @@ export class SystemAdminDO extends DurableObject {
     const userCount = sql.exec('SELECT COUNT(*) AS cnt FROM users').one().cnt;
     if (userCount === 0) {
       const allOpen = JSON.stringify({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
+      const adminSeedPass = String(this.env?.ADMIN_BOOTSTRAP_PASSWORD || 'admin123');
       const defaultUsers = [
         { id: 'usr_01', username: 'minh_anh', display_name: 'Bé Nguyễn Ngọc Minh Anh', email: 'minhanh@kidsenglish.edu.vn', pass: 'minhanh123', role: 'student', age: 6, age_group: '3-6', stars: 150, level: 'L1', streak: 12, parent_phone: '0901234567', pin_code: '1234' },
         { id: 'usr_02', username: 'parent_user', display_name: 'Phụ Huynh Bé Minh Anh', email: 'parent@kidsenglish.edu.vn', pass: 'parent123', role: 'parent', age: 34, age_group: '16+', stars: 0, level: 'L1', streak: 0, parent_phone: '0901234567', pin_code: '8888' },
-        { id: 'usr_03', username: 'bao_nguyen', display_name: 'Ba Bảo Nguyên (Super Admin)', email: 'baonguyen@kidsenglish.edu.vn', pass: 'admin123', role: 'admin', age: 29, age_group: '16+', stars: 9999, level: 'L6', streak: 100, parent_phone: '0988888888', pin_code: '9999' },
+        { id: 'usr_03', username: 'bao_nguyen', display_name: 'Ba Bảo Nguyên (Super Admin)', email: 'baonguyen@kidsenglish.edu.vn', pass: adminSeedPass, role: 'admin', age: 29, age_group: '16+', stars: 9999, level: 'L6', streak: 100, parent_phone: '0988888888', pin_code: '9999' },
         { id: 'usr_04', username: 'gia_bao', display_name: 'Bé Gia Bảo', email: 'giabao@kidsenglish.edu.vn', pass: 'giabao123', role: 'student', age: 9, age_group: '7-10', stars: 320, level: 'L3', streak: 24, parent_phone: '0912345678', pin_code: '4321' },
         { id: 'usr_05', username: 'teacher_ha', display_name: 'Cô Thu Hà (Giảng Viên)', email: 'thuha@kidsenglish.edu.vn', pass: 'teacher123', role: 'teacher', age: 29, age_group: '16+', stars: 500, level: 'L6', streak: 45, parent_phone: '0933333333', pin_code: '5555' }
       ];
       for (const u of defaultUsers) {
-        const hash = await hashPassword(u.pass, u.id);
+        const hash = await hashPasswordPBKDF2(u.pass);
         sql.exec(
           `INSERT INTO users (id, username, display_name, email, password_hash, role, age, age_group, stars, level, streak, parent_phone, pin_code, status, unlocked_levels_json, last_active_at, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
@@ -623,6 +612,9 @@ export class SystemAdminDO extends DurableObject {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
     try {
+      const header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[0])));
+      if (header?.alg !== 'HS256') return null;
+
       const secret = this._getHmacSecret();
       const signingInput = `${parts[0]}.${parts[1]}`;
       const key = await crypto.subtle.importKey(
@@ -635,20 +627,28 @@ export class SystemAdminDO extends DurableObject {
       const sigBytes = base64UrlToBytes(parts[2]);
       const valid = await crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(signingInput));
       if (!valid) return null;
-      const payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[1])));
-      if (payload.exp && Date.now() > payload.exp) return null;
 
-      // Ensure user still exists and is active
+      const payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[1])));
+      if (typeof payload.exp !== 'number') return null;
+      // Support both RFC 7519 seconds and legacy ms timestamps
+      const expMs = payload.exp > 1e12 ? payload.exp : payload.exp * 1000;
+      if (Date.now() > expMs) return null;
+
+      // Ensure user still exists, is active, and token version matches (revocation guard)
       const userRow = this.ctx.storage.sql.exec('SELECT * FROM users WHERE id = ?', payload.sub).toArray()[0];
       if (!userRow || userRow.status !== 'active') return null;
-      return this._formatUserPublic(userRow);
+      const currentTv = Number(userRow.token_version) || 1;
+      if (typeof payload.tv === 'number' && payload.tv !== currentTv) return null;
+
+      return this._formatUserPublic(userRow, false);
     } catch {
       return null;
     }
   }
 
-  _formatUserPublic(row) {
-    return {
+  _formatUserPublic(row, includeSensitive = false) {
+    const extraProgress = safeJsonParse(row.progress_json, {});
+    const base = {
       id: row.id,
       username: row.username,
       displayName: row.display_name,
@@ -660,14 +660,18 @@ export class SystemAdminDO extends DurableObject {
       stars: Number(row.stars) || 0,
       level: row.level || 'L1',
       streak: Number(row.streak) || 0,
-      parentPhone: row.parent_phone || '',
-      pinCode: row.pin_code || '1234',
       status: row.status || 'active',
       unlockedLevels: safeJsonParse(row.unlocked_levels_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }),
+      masteredWords: Array.isArray(extraProgress.masteredWords) ? extraProgress.masteredWords : [],
       lastActiveAt: row.last_active_at,
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
+    if (includeSensitive) {
+      base.parentPhone = row.parent_phone || '';
+      base.pinCode = row.pin_code || '1234';
+    }
+    return base;
   }
 
   getGlobalSettings() {
@@ -697,25 +701,82 @@ export class SystemAdminDO extends DurableObject {
       return { ok: false, status: 403, error: 'Tài khoản đã bị tạm khóa bởi Quản trị viên' };
     }
 
-    const validPass = await verifyPassword(password, userRow.password_hash);
-    if (!validPass) {
-      return { ok: false, status: 401, error: 'Mật khẩu không chính xác' };
+    const passCheck = await verifyPasswordWithUpgrade(password, userRow.password_hash);
+    if (!passCheck.valid) {
+      return { ok: false, status: 401, error: 'Tài khoản hoặc mật khẩu không chính xác' };
     }
 
     const now = new Date().toISOString();
-    this.ctx.storage.sql.exec('UPDATE users SET last_active_at = ? WHERE id = ?', now, userRow.id);
-    const user = this._formatUserPublic({ ...userRow, last_active_at: now });
+    if (passCheck.needsRehash) {
+      const upgradedHash = await hashPasswordPBKDF2(password);
+      this.ctx.storage.sql.exec('UPDATE users SET password_hash = ?, last_active_at = ?, updated_at = ? WHERE id = ?', upgradedHash, now, now, userRow.id);
+    } else {
+      this.ctx.storage.sql.exec('UPDATE users SET last_active_at = ? WHERE id = ?', now, userRow.id);
+    }
+    const user = this._formatUserPublic({ ...userRow, last_active_at: now }, false);
+    const nowSec = Math.floor(Date.now() / 1000);
 
     const token = await this._signToken({
       sub: user.id,
       username: user.username,
       role: user.role,
-      iat: Date.now(),
-      exp: Date.now() + 1000 * 60 * 60 * 24 * 30 // 30 days
+      tv: Number(userRow.token_version) || 1,
+      iat: nowSec,
+      exp: nowSec + 60 * 60 * 24 * 14 // 14 days (RFC 7519 seconds)
     });
 
     this._recordAudit('AUTH.LOGIN', 'USER', user.id, `${user.displayName} (${user.role}) đăng nhập vào hệ thống thật`, user.displayName);
 
+    return { ok: true, token, user };
+  }
+
+  async logoutUser(userId) {
+    if (!userId) return { ok: false };
+    this.ctx.storage.sql.exec(
+      'UPDATE users SET token_version = COALESCE(token_version, 1) + 1, updated_at = ? WHERE id = ?',
+      new Date().toISOString(),
+      userId
+    );
+    return { ok: true, loggedOut: true };
+  }
+
+  async changePassword(userId, { currentPassword, newPassword } = {}) {
+    if (!userId) return { ok: false, status: 401, error: 'Chưa xác thực người dùng' };
+    const cleanNew = String(newPassword || '');
+    if (cleanNew.length < 6) {
+      return { ok: false, status: 400, error: 'Mật khẩu mới phải có ít nhất 6 ký tự' };
+    }
+    const userRow = this.ctx.storage.sql.exec('SELECT * FROM users WHERE id = ?', userId).toArray()[0];
+    if (!userRow) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+
+    const check = await verifyPasswordWithUpgrade(currentPassword, userRow.password_hash);
+    if (!check.valid) {
+      return { ok: false, status: 401, error: 'Mật khẩu hiện tại không chính xác' };
+    }
+
+    const nextHash = await hashPasswordPBKDF2(cleanNew);
+    const nextTv = (Number(userRow.token_version) || 1) + 1;
+    const now = new Date().toISOString();
+    this.ctx.storage.sql.exec(
+      'UPDATE users SET password_hash = ?, token_version = ?, updated_at = ? WHERE id = ?',
+      nextHash,
+      nextTv,
+      now,
+      userId
+    );
+
+    const user = this._formatUserPublic(userRow, false);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const token = await this._signToken({
+      sub: user.id,
+      username: user.username,
+      role: user.role,
+      tv: nextTv,
+      iat: nowSec,
+      exp: nowSec + 60 * 60 * 24 * 14
+    });
+
+    this._recordAudit('AUTH.PASSWORD_CHANGE', 'USER', userId, `${user.displayName} đổi mật khẩu thành công`, user.displayName);
     return { ok: true, token, user };
   }
 
@@ -729,8 +790,8 @@ export class SystemAdminDO extends DurableObject {
     if (!cleanEmail && !cleanUsername) {
       return { ok: false, status: 400, error: 'Vui lòng nhập email hoặc tên đăng nhập' };
     }
-    if (!password || String(password).length < 4) {
-      return { ok: false, status: 400, error: 'Mật khẩu tối thiểu 4 ký tự' };
+    if (!password || String(password).length < 6) {
+      return { ok: false, status: 400, error: 'Mật khẩu tối thiểu 6 ký tự' };
     }
 
     // Never allow public self-registration as admin
@@ -747,7 +808,7 @@ export class SystemAdminDO extends DurableObject {
 
     const id = randomId('usr');
     const now = new Date().toISOString();
-    const hash = await hashPassword(password, id);
+    const hash = await hashPasswordPBKDF2(password);
     const defaultLocks = JSON.stringify({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
 
     this.ctx.storage.sql.exec(
@@ -755,7 +816,7 @@ export class SystemAdminDO extends DurableObject {
        VALUES (?, ?, ?, ?, ?, ?, 7, '7-10', 120, 'L1', 1, '', '1234', 'active', ?, ?, ?, ?)`,
       id,
       cleanUsername,
-      String(name || cleanUsername).trim(),
+      String(name || cleanUsername).trim().slice(0, 80),
       cleanEmail || `${cleanUsername}@kidsenglish.edu.vn`,
       hash,
       safeRole,
@@ -766,13 +827,15 @@ export class SystemAdminDO extends DurableObject {
     );
 
     const row = this.ctx.storage.sql.exec('SELECT * FROM users WHERE id = ?', id).one();
-    const user = this._formatUserPublic(row);
+    const user = this._formatUserPublic(row, false);
+    const nowSec = Math.floor(Date.now() / 1000);
     const token = await this._signToken({
       sub: user.id,
       username: user.username,
       role: user.role,
-      iat: Date.now(),
-      exp: Date.now() + 1000 * 60 * 60 * 24 * 30
+      tv: 1,
+      iat: nowSec,
+      exp: nowSec + 60 * 60 * 24 * 14
     });
 
     this._recordAudit('USER.REGISTER', 'USER', user.id, `Đăng ký tài khoản mới: ${user.displayName} (${user.role})`, user.displayName);
@@ -787,15 +850,200 @@ export class SystemAdminDO extends DurableObject {
     if (!existing) return { ok: false };
 
     const now = new Date().toISOString();
-    const stars = Number.isFinite(Number(payload.stars)) ? Math.max(0, Math.round(Number(payload.stars))) : existing.stars;
-    const streak = Number.isFinite(Number(payload.streak)) ? Math.max(0, Math.round(Number(payload.streak))) : existing.streak;
-    const level = typeof payload.level === 'string' && payload.level ? payload.level : existing.level;
+    const currentStars = Number(existing.stars) || 0;
+    const rawStars = Number(payload.stars);
+    // Prevent runaway/negative tampering while permitting legitimate multi-session offline progress
+    const stars = Number.isFinite(rawStars)
+      ? Math.max(0, Math.min(Math.max(currentStars + 5000, 100000), Math.round(rawStars)))
+      : currentStars;
+    const rawStreak = Number(payload.streak);
+    const streak = Number.isFinite(rawStreak) ? Math.max(0, Math.min(3650, Math.round(rawStreak))) : existing.streak;
+    const level = typeof payload.level === 'string' && /^(L[1-6]|BIO|COLOR|NUM)$/i.test(payload.level) ? payload.level.toUpperCase() : existing.level;
+
+    const existingExtra = safeJsonParse(existing.progress_json, {});
+    const mergedExtra = {
+      ...existingExtra,
+      masteredWords: Array.isArray(payload.masteredWords)
+        ? Array.from(new Set(payload.masteredWords.map((w) => String(w).slice(0, 80)))).slice(0, 5000)
+        : (existingExtra.masteredWords || []),
+      completedTopics: Array.isArray(payload.completedTopics)
+        ? Array.from(new Set(payload.completedTopics.map((t) => String(t).slice(0, 80)))).slice(0, 500)
+        : (existingExtra.completedTopics || [])
+    };
 
     this.ctx.storage.sql.exec(
-      'UPDATE users SET stars = ?, streak = ?, level = ?, last_active_at = ?, updated_at = ? WHERE id = ?',
-      stars, streak, level, now, now, userId
+      'UPDATE users SET stars = ?, streak = ?, level = ?, progress_json = ?, last_active_at = ?, updated_at = ? WHERE id = ?',
+      stars, streak, level, JSON.stringify(mergedExtra), now, now, userId
     );
-    return { ok: true, stars, streak, level };
+    return {
+      ok: true,
+      stars,
+      streak,
+      level,
+      masteredWords: mergedExtra.masteredWords,
+      completedTopics: mergedExtra.completedTopics,
+      unlockedLevels: safeJsonParse(existing.unlocked_levels_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }),
+      updatedAt: now
+    };
+  }
+
+  // =========================================================================
+  // REAL SQLITE SRS & IDEMPOTENT SYNC ENGINE (V20.0 PRODUCTION PARITY)
+  // =========================================================================
+  getSrsDue(ownerId, stage = null) {
+    const sql = this.ctx.storage.sql;
+    const nowIso = new Date().toISOString();
+    const rows = stage
+      ? sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? AND stage = ? AND next_review_at <= ? ORDER BY next_review_at ASC LIMIT 80', ownerId, String(stage), nowIso).toArray()
+      : sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? AND next_review_at <= ? ORDER BY next_review_at ASC LIMIT 80', ownerId, nowIso).toArray();
+
+    return {
+      ok: true,
+      success: true,
+      items: rows.map((r) => ({
+        vocabId: r.vocab_id,
+        word: r.word || r.vocab_id,
+        stage: r.stage,
+        intervalDays: r.interval_days,
+        easeFactor: r.ease_factor,
+        repetitions: r.repetitions,
+        lapses: r.lapses,
+        lastAccuracy: r.last_accuracy,
+        nextReviewAt: r.next_review_at
+      })),
+      totalDue: rows.length,
+      serverTime: nowIso
+    };
+  }
+
+  getSrsStats(ownerId) {
+    const sql = this.ctx.storage.sql;
+    const nowIso = new Date().toISOString();
+    const rows = sql.exec('SELECT stage, next_review_at, last_accuracy FROM srs_word_states WHERE owner_id = ?', ownerId).toArray();
+    const byStage = {};
+    let dueNow = 0;
+    let accSum = 0;
+    for (const r of rows) {
+      byStage[r.stage] = (byStage[r.stage] || 0) + 1;
+      if (r.next_review_at <= nowIso) dueNow += 1;
+      accSum += Number(r.last_accuracy) || 0;
+    }
+    return {
+      ok: true,
+      success: true,
+      totalTracked: rows.length,
+      dueNow,
+      masteredCount: (byStage.S4_MASTERED || 0) + (byStage.S5_LONGTERM || 0),
+      averageAccuracy: rows.length > 0 ? Number(((accSum / rows.length) * 100).toFixed(1)) : 100,
+      byStage,
+      serverTime: nowIso
+    };
+  }
+
+  recordSrsEvidence(ownerId, payload = {}) {
+    const sql = this.ctx.storage.sql;
+    const vocabId = String(payload.vocabId || payload.wordId || payload.word || '').trim().slice(0, 120);
+    if (!vocabId) return { ok: false, success: false, status: 400, error: 'Thiếu vocabId' };
+
+    const accuracy = Math.max(0, Math.min(1, Number(payload.accuracy ?? (payload.isCorrect === false ? 0.2 : 1.0))));
+    const existing = sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? AND vocab_id = ?', ownerId, vocabId).toArray()[0];
+
+    const stages = ['S0_NEW', 'S1_1D', 'S2_3D', 'S3_7D', 'S4_MASTERED', 'S5_LONGTERM'];
+    const intervals = [1, 1, 3, 7, 14, 30];
+
+    let reps = Number(existing?.repetitions) || 0;
+    let lapses = Number(existing?.lapses) || 0;
+    let ease = Number(existing?.ease_factor) || 2.5;
+    let stageIdx = Math.max(0, stages.indexOf(existing?.stage || 'S0_NEW'));
+
+    if (accuracy >= 0.75) {
+      reps += 1;
+      stageIdx = Math.min(stages.length - 1, stageIdx + 1);
+      ease = Math.min(3.0, Number((ease + 0.1).toFixed(2)));
+    } else {
+      lapses += 1;
+      reps = 0;
+      stageIdx = Math.max(1, stageIdx - 1);
+      ease = Math.max(1.3, Number((ease - 0.2).toFixed(2)));
+    }
+
+    const intervalDays = Math.max(1, Math.round(intervals[stageIdx] * (stageIdx >= 3 ? ease / 2.2 : 1)));
+    const nowIso = new Date().toISOString();
+    const nextReviewAt = new Date(Date.now() + intervalDays * 86400 * 1000).toISOString();
+
+    sql.exec(
+      `INSERT OR REPLACE INTO srs_word_states
+        (owner_id, vocab_id, word, stage, interval_days, ease_factor, repetitions, lapses, last_accuracy, next_review_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ownerId,
+      vocabId,
+      String(payload.word || vocabId).slice(0, 120),
+      stages[stageIdx],
+      intervalDays,
+      ease,
+      reps,
+      lapses,
+      accuracy,
+      nextReviewAt,
+      nowIso
+    );
+
+    return {
+      ok: true,
+      success: true,
+      data: {
+        vocabId,
+        stage: stages[stageIdx],
+        intervalDays,
+        easeFactor: ease,
+        repetitions: reps,
+        lapses,
+        nextReviewAt
+      }
+    };
+  }
+
+  processSyncBatch(ownerId, batchPayload = {}) {
+    const sql = this.ctx.storage.sql;
+    const items = Array.isArray(batchPayload)
+      ? batchPayload
+      : (Array.isArray(batchPayload?.events) ? batchPayload.events : [batchPayload]);
+    const nowIso = new Date().toISOString();
+    let applied = 0;
+    let deduplicated = 0;
+
+    for (const item of items.slice(0, 100)) {
+      if (!item || typeof item !== 'object') continue;
+      const eventKey = String(item.clientEventId || item.idempotencyKey || item.id || '').trim();
+      if (eventKey) {
+        const dup = sql.exec('SELECT event_key FROM sync_idempotency WHERE event_key = ?', eventKey).toArray();
+        if (dup.length > 0) {
+          deduplicated += 1;
+          continue;
+        }
+        sql.exec(
+          'INSERT OR IGNORE INTO sync_idempotency (event_key, owner_id, scope, created_at) VALUES (?, ?, ?, ?)',
+          eventKey,
+          ownerId,
+          String(item.type || 'batch').slice(0, 40),
+          nowIso
+        );
+      }
+
+      if (item.type === 'SRS_EVIDENCE' || item.vocabId) {
+        this.recordSrsEvidence(ownerId, item.payload || item);
+      } else if (item.type === 'PROGRESS_UPDATE' || item.stars !== undefined) {
+        const p = item.payload || item;
+        this.syncUserProgress(ownerId, p);
+      }
+      applied += 1;
+    }
+
+    // Prune old idempotency keys > 14 days
+    const cutoff = new Date(Date.now() - 14 * 86400 * 1000).toISOString();
+    sql.exec('DELETE FROM sync_idempotency WHERE created_at < ?', cutoff);
+
+    return { ok: true, success: true, applied, deduplicated, syncedAt: nowIso };
   }
 
   // =========================================================================
@@ -894,11 +1142,14 @@ export class SystemAdminDO extends DurableObject {
     const globalLockRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'global_level_locks'").toArray()[0];
     const levelOverrides = safeJsonParse(globalLockRow?.value_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
 
+    // Strip sensitive admin-only configuration keys before public bootstrap broadcast
+    const { defaultChildLockPin: _omitPin, aiCustomSystemPrompt: _omitPrompt, ...publicSystemConfig } = config;
+
     return {
       ok: true,
       revision,
       serverTime: new Date().toISOString(),
-      systemConfig: config,
+      systemConfig: publicSystemConfig,
       moduleControls,
       featureFlags,
       levelOverrides,
@@ -948,6 +1199,12 @@ export class SystemAdminDO extends DurableObject {
        VALUES (?, ?, ?, ?, ?, 1, 'open', ?, ?)`,
       id, code, severity, message, route, proposal, now
     );
+    // Keep telemetry table bounded to latest 500 entries
+    sql.exec(`
+      DELETE FROM telemetry_errors WHERE id NOT IN (
+        SELECT id FROM telemetry_errors ORDER BY last_seen_at DESC LIMIT 500
+      )
+    `);
     return { ok: true, id };
   }
 
@@ -960,7 +1217,7 @@ export class SystemAdminDO extends DurableObject {
     const revRow = sql.exec("SELECT value_json FROM system_config WHERE key = '_revision'").toArray()[0];
     const globalLockRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'global_level_locks'").toArray()[0];
 
-    const users = sql.exec('SELECT * FROM users ORDER BY created_at DESC').toArray().map((u) => this._formatUserPublic(u));
+    const users = sql.exec('SELECT * FROM users ORDER BY created_at DESC').toArray().map((u) => this._formatUserPublic(u, true));
     const modules = sql.exec('SELECT * FROM module_controls ORDER BY sort_order ASC').toArray().map((m) => ({
       moduleKey: m.module_key,
       label: m.label,
@@ -1199,40 +1456,62 @@ export class SystemAdminDO extends DurableObject {
 
     if (isEdit) {
       const existing = sql.exec('SELECT * FROM users WHERE id = ?', payload.id).one();
-      const newHash = payload.password && String(payload.password).trim().length >= 4
-        ? await hashPassword(payload.password.trim(), existing.id)
-        : existing.password_hash;
+      const nextRole = String(payload.role || existing.role);
+      const nextStatus = String(payload.status || existing.status || 'active');
 
-      sql.exec(
-        `UPDATE users SET
-           username = ?, display_name = ?, email = ?, password_hash = ?, role = ?,
-           age = ?, age_group = ?, stars = ?, level = ?, streak = ?,
-           parent_phone = ?, pin_code = ?, status = ?, updated_at = ?
-         WHERE id = ?`,
-        String(payload.username || existing.username).trim(),
-        String(payload.displayName || existing.display_name).trim(),
-        String(payload.email || existing.email).trim().toLowerCase(),
-        newHash,
-        String(payload.role || existing.role),
-        Number(payload.age ?? existing.age) || 6,
-        String(payload.ageGroup || existing.age_group || '3-6'),
-        Number(payload.stars ?? existing.stars) || 0,
-        String(payload.level || existing.level || 'L1'),
-        Number(payload.streak ?? existing.streak) || 0,
-        String(payload.parentPhone ?? existing.parent_phone ?? ''),
-        String(payload.pinCode || existing.pin_code || '1234'),
-        String(payload.status || existing.status || 'active'),
-        now,
-        existing.id
-      );
-      this._recordAudit('USER.UPDATE', 'USER', existing.id, `Cập nhật tài khoản @${payload.username || existing.username} (${payload.role || existing.role})`, actor);
+      // Prevent demoting or suspending the last active Super Admin
+      if (existing.role === 'admin' && existing.status === 'active' && (nextRole !== 'admin' || nextStatus !== 'active')) {
+        const activeAdmins = sql.exec("SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin' AND status = 'active'").one().cnt;
+        if (activeAdmins <= 1) {
+          return { ok: false, status: 400, error: 'Không thể hạ quyền hoặc khóa tài khoản Super Admin cuối cùng!' };
+        }
+      }
+
+      const passwordChanged = Boolean(payload.password && String(payload.password).trim().length >= 6);
+      const newHash = passwordChanged
+        ? await hashPasswordPBKDF2(String(payload.password).trim())
+        : existing.password_hash;
+      const nextTv = (passwordChanged || nextStatus !== existing.status || nextRole !== existing.role)
+        ? (Number(existing.token_version) || 1) + 1
+        : (Number(existing.token_version) || 1);
+
+      try {
+        sql.exec(
+          `UPDATE users SET
+             username = ?, display_name = ?, email = ?, password_hash = ?, role = ?,
+             age = ?, age_group = ?, stars = ?, level = ?, streak = ?,
+             parent_phone = ?, pin_code = ?, status = ?, token_version = ?, updated_at = ?
+           WHERE id = ?`,
+          String(payload.username || existing.username).trim().toLowerCase(),
+          String(payload.displayName || existing.display_name).trim(),
+          String(payload.email || existing.email).trim().toLowerCase(),
+          newHash,
+          nextRole,
+          Number(payload.age ?? existing.age) || 6,
+          String(payload.ageGroup || existing.age_group || '3-6'),
+          Number(payload.stars ?? existing.stars) || 0,
+          String(payload.level || existing.level || 'L1'),
+          Number(payload.streak ?? existing.streak) || 0,
+          String(payload.parentPhone ?? existing.parent_phone ?? ''),
+          String(payload.pinCode || existing.pin_code || '1234'),
+          nextStatus,
+          nextTv,
+          now,
+          existing.id
+        );
+      } catch {
+        return { ok: false, status: 409, error: 'Username đã tồn tại trên một tài khoản khác' };
+      }
+
+      this._recordAudit('USER.UPDATE', 'USER', existing.id, `Cập nhật tài khoản @${payload.username || existing.username} (${nextRole})`, actor);
       this._bumpRevision(actor);
-      return { ok: true, user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', existing.id).one()) };
+      return { ok: true, user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', existing.id).one(), true) };
     }
 
     const id = randomId('usr');
     const username = String(payload.username || `user_${Date.now()}`).trim().toLowerCase();
-    const hash = await hashPassword(payload.password || '123456', id);
+    const initialPass = String(payload.password || crypto.randomUUID().slice(0, 12));
+    const hash = await hashPasswordPBKDF2(initialPass);
     const defaultLocks = JSON.stringify({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
 
     try {
@@ -1264,7 +1543,7 @@ export class SystemAdminDO extends DurableObject {
 
     this._recordAudit('USER.CREATE', 'USER', id, `Tạo mới tài khoản @${username} (${payload.role || 'student'})`, actor);
     this._bumpRevision(actor);
-    return { ok: true, user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', id).one()) };
+    return { ok: true, user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', id).one(), true) };
   }
 
   updateLearnerLevels(learnerId, { unlockedLevels, overrideAutoProgression }, actor = 'Admin') {
@@ -1447,7 +1726,7 @@ export class SystemAdminDO extends DurableObject {
       String(payload.studentName || 'Học viên'),
       String(payload.level || 'L1'),
       String(payload.assignment || ''),
-      String(payload.audioUrl || ''),
+      sanitizeHttpsMediaUrl(payload.audioUrl || ''),
       Number(payload.score) || 0,
       String(payload.feedback || ''),
       status,
@@ -1506,19 +1785,21 @@ export class SystemAdminDO extends DurableObject {
     const sql = this.ctx.storage.sql;
     const now = new Date().toISOString();
     const id = String(payload.id || randomId('ff'));
-    const flagKey = String(payload.key || `FLAG_${Date.now()}`).trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    const existing = payload.id ? sql.exec('SELECT * FROM feature_flags WHERE id = ?', id).toArray()[0] : null;
+    const rawKey = payload.key || existing?.flag_key || `FLAG_${Date.now()}`;
+    const flagKey = String(rawKey).trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
     sql.exec(
       'INSERT OR REPLACE INTO feature_flags (id, flag_key, name, description, rollout, enabled, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       id,
       flagKey,
-      String(payload.name || flagKey),
-      String(payload.description || ''),
-      Math.min(100, Math.max(0, Number(payload.rollout ?? 100))),
-      payload.enabled === false ? 0 : 1,
+      String(payload.name ?? existing?.name ?? flagKey),
+      String(payload.description ?? existing?.description ?? ''),
+      Math.min(100, Math.max(0, Number(payload.rollout ?? existing?.rollout ?? 100))),
+      payload.enabled === undefined ? (existing ? existing.enabled : 1) : (payload.enabled === false ? 0 : 1),
       now
     );
     const rev = this._bumpRevision(actor);
-    this._recordAudit('FLAG.SAVE', 'FEATURE_FLAG', flagKey, `Cập nhật Feature Flag ${flagKey} (${payload.enabled === false ? 'OFF' : 'ON'} • ${payload.rollout ?? 100}%)`, actor);
+    this._recordAudit('FLAG.SAVE', 'FEATURE_FLAG', flagKey, `Cập nhật Feature Flag ${flagKey} (${payload.enabled === false ? 'OFF' : 'ON'} • ${payload.rollout ?? existing?.rollout ?? 100}%)`, actor);
     return { ok: true, id, revision: rev };
   }
 
@@ -1667,6 +1948,13 @@ export class SystemAdminDO extends DurableObject {
     const row = safeJsonParse(item.payload_json, null);
     if (!table || !row || typeof row !== 'object') {
       return { ok: false, status: 400, error: 'Dữ liệu khôi phục bị hỏng' };
+    }
+
+    if (item.entity_type === 'USER' && row.username) {
+      const conflict = sql.exec('SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?', String(row.username), String(row.id || '')).toArray();
+      if (conflict.length > 0) {
+        return { ok: false, status: 409, error: `Không thể khôi phục tài khoản @${row.username} vì username này đang được tài khoản khác sử dụng.` };
+      }
     }
 
     const cols = Object.keys(row).filter((c) => /^[a-z0-9_]+$/i.test(c));
@@ -1838,8 +2126,11 @@ export class SystemAdminDO extends DurableObject {
     const waterMl = Math.max(0, Number(item.waterMl ?? item.water_ml) || 0);
     const enabled = item.enabled === false ? 0 : 1;
 
-    // Preserve completedDates if updating existing item
-    const existing = sql.exec('SELECT completed_dates_json FROM daily_planner_items WHERE id = ?', id).toArray()[0];
+    // Ownership guard: prevent cross-user IDOR overwrite of an existing planner item
+    const existing = sql.exec('SELECT owner_id, completed_dates_json FROM daily_planner_items WHERE id = ?', id).toArray()[0];
+    if (existing && existing.owner_id !== key) {
+      return { ok: false, status: 403, error: 'Không có quyền sửa mục kế hoạch của tài khoản khác' };
+    }
     const completedDatesJson = Array.isArray(item.completedDates)
       ? JSON.stringify(item.completedDates.slice(-60))
       : existing?.completed_dates_json || '[]';
@@ -1851,7 +2142,7 @@ export class SystemAdminDO extends DurableObject {
       id, key, startTime, endTime, category, title, detail, priority, daysJson, bellTone, remindBefore, calories, waterMl, enabled, completedDatesJson, now
     );
 
-    const saved = sql.exec('SELECT * FROM daily_planner_items WHERE id = ?', id).one();
+    const saved = sql.exec('SELECT * FROM daily_planner_items WHERE id = ? AND owner_id = ?', id, key).one();
     return { ok: true, item: this._formatPlannerRow(saved) };
   }
 
@@ -1937,7 +2228,7 @@ export class SystemAdminDO extends DurableObject {
 
   async _ensurePushAlarmScheduled(earliestMs = null) {
     const sql = this.ctx.storage.sql;
-    const realCount = sql.exec("SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE endpoint LIKE 'https://%'").one().cnt;
+    const realCount = this.getRealWebPushCount();
     const delayedRow = sql.exec('SELECT MIN(fire_at_ms) AS next_ms FROM delayed_push_queue').toArray()[0];
     const nextDelayed = delayedRow?.next_ms ? Number(delayedRow.next_ms) : null;
 
@@ -1958,30 +2249,37 @@ export class SystemAdminDO extends DurableObject {
   async savePushSubscription(ownerId = 'global', sub = {}) {
     const sql = this.ctx.storage.sql;
     const endpoint = String(sub?.endpoint || '').trim();
-    if (!endpoint) return { ok: false, error: 'Missing push endpoint' };
+    if (!endpoint) return { ok: false, status: 400, error: 'Missing push endpoint' };
+
+    const isHttps = endpoint.startsWith('https://');
+    if (isHttps && !isAllowedPushEndpoint(endpoint)) {
+      return { ok: false, status: 400, error: 'Push endpoint không thuộc nhà cung cấp Web Push được phép (APNs/FCM/Mozilla/WNS).' };
+    }
+
+    const hasRealKeys = Boolean(sub?.keys?.p256dh && sub?.keys?.auth);
     const id = `push_${endpoint.slice(-24).replace(/[^a-zA-Z0-9]/g, '')}_${Date.now()}`;
-    const existing = sql.exec('SELECT id FROM push_subscriptions WHERE endpoint = ?', endpoint).toArray()[0];
+    const existing = sql.exec('SELECT id, owner_id FROM push_subscriptions WHERE endpoint = ?', endpoint).toArray()[0];
     const now = new Date().toISOString();
-    const tzOffsetMin = Number.isFinite(Number(sub?.tzOffsetMin)) ? Number(sub.tzOffsetMin) : -420;
+    const tzOffsetMin = Number.isFinite(Number(sub?.tzOffsetMin)) ? Math.max(-840, Math.min(840, Number(sub.tzOffsetMin))) : -420;
     sql.exec(
       `INSERT OR REPLACE INTO push_subscriptions (id, owner_id, endpoint, keys_json, device_label, tz_offset_min, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       existing?.id || id,
       String(ownerId || 'global'),
       endpoint,
-      JSON.stringify(sub?.keys || {}),
+      JSON.stringify(hasRealKeys ? { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) } : {}),
       String(sub?.deviceLabel || 'iPhone / Web PWA').slice(0, 80),
       tzOffsetMin,
       now
     );
     const total = sql.exec('SELECT COUNT(*) AS cnt FROM push_subscriptions').one().cnt;
-    const realCount = sql.exec("SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE endpoint LIKE 'https://%'").one().cnt;
+    const realCount = this.getRealWebPushCount();
     if (realCount > 0) {
       await this._ensurePushAlarmScheduled();
     }
     return {
       ok: true,
-      isRealWebPush: endpoint.startsWith('https://') && Boolean(sub?.keys?.p256dh && sub?.keys?.auth),
+      isRealWebPush: isHttps && hasRealKeys,
       subscriptionsCount: total,
       realWebPushCount: realCount
     };
@@ -1992,43 +2290,60 @@ export class SystemAdminDO extends DurableObject {
     return sql.exec('SELECT COUNT(*) AS cnt FROM push_subscriptions').one().cnt;
   }
 
-  getRealWebPushCount() {
+  getRealWebPushCount(ownerId = null) {
     const sql = this.ctx.storage.sql;
-    return sql.exec("SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE endpoint LIKE 'https://%'").one().cnt;
+    if (ownerId) {
+      return sql.exec(
+        "SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE owner_id = ? AND endpoint LIKE 'https://%' AND keys_json LIKE '%\"p256dh\"%' AND keys_json LIKE '%\"auth\"%'",
+        String(ownerId)
+      ).one().cnt;
+    }
+    return sql.exec(
+      "SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE endpoint LIKE 'https://%' AND keys_json LIKE '%\"p256dh\"%' AND keys_json LIKE '%\"auth\"%'"
+    ).one().cnt;
   }
 
   async _sendToOwnerRealSubscriptions(ownerId, payloadObj) {
     const sql = this.ctx.storage.sql;
     const vapidKeys = await this.getOrCreateVapidKeys();
-    let rows = sql
-      .exec("SELECT * FROM push_subscriptions WHERE endpoint LIKE 'https://%' AND owner_id = ?", String(ownerId || 'global'))
+    // Strictly isolate delivery to ownerId — NEVER broadcast to other users
+    const rows = sql
+      .exec(
+        "SELECT * FROM push_subscriptions WHERE owner_id = ? AND endpoint LIKE 'https://%' AND keys_json LIKE '%\"p256dh\"%' AND keys_json LIKE '%\"auth\"%'",
+        String(ownerId)
+      )
       .toArray();
-    if (rows.length === 0) {
-      rows = sql.exec("SELECT * FROM push_subscriptions WHERE endpoint LIKE 'https://%'").toArray();
-    }
     const results = [];
     for (const row of rows) {
       let keys = {};
       try {
         keys = JSON.parse(row.keys_json || '{}');
       } catch {}
-      const res = await sendWebPushNotification({ endpoint: row.endpoint, keys }, payloadObj, vapidKeys);
-      if (res.expired) {
-        sql.exec('DELETE FROM push_subscriptions WHERE id = ?', row.id);
+      try {
+        const res = await sendWebPushNotification({ endpoint: row.endpoint, keys }, payloadObj, vapidKeys);
+        if (res.expired) {
+          sql.exec('DELETE FROM push_subscriptions WHERE id = ?', row.id);
+        }
+        results.push({ id: row.id, device: row.device_label, ...res });
+      } catch (err) {
+        results.push({ id: row.id, device: row.device_label, ok: false, error: err?.message || 'Push send error' });
       }
-      results.push({ id: row.id, device: row.device_label, ...res });
     }
     return results;
   }
 
-  async scheduleTestBackgroundPush(ownerId = 'global', delaySec = 0) {
+  async scheduleTestBackgroundPush(ownerId, delaySec = 0) {
     const sql = this.ctx.storage.sql;
-    const realCount = this.getRealWebPushCount();
+    const ownerKey = String(ownerId || '');
+    if (!ownerKey) {
+      return { ok: false, status: 401, error: 'Yêu cầu đăng nhập để thử gửi Push Notification' };
+    }
+    const realCount = this.getRealWebPushCount(ownerKey);
     if (realCount === 0) {
       return {
         ok: false,
         realWebPushCount: 0,
-        error: 'Chưa có thiết bị iPhone/Web nào đăng ký Push thật. Hãy bấm "Bật Thông Báo Chuẩn App" trước!'
+        error: 'Tài khoản này chưa có thiết bị iPhone/Web nào đăng ký Push thật. Hãy bấm "Bật Thông Báo Chuẩn App" trước!'
       };
     }
 
@@ -2041,7 +2356,7 @@ export class SystemAdminDO extends DurableObject {
 
     const sec = Math.max(0, Math.min(60, Number(delaySec) || 0));
     if (sec === 0) {
-      const results = await this._sendToOwnerRealSubscriptions(ownerId, payload);
+      const results = await this._sendToOwnerRealSubscriptions(ownerKey, payload);
       const sentOk = results.filter((r) => r.ok).length;
       return { ok: sentOk > 0, sentOk, totalDevices: results.length, results };
     }
@@ -2050,7 +2365,7 @@ export class SystemAdminDO extends DurableObject {
     sql.exec(
       'INSERT INTO delayed_push_queue (id, owner_id, fire_at_ms, payload_json) VALUES (?, ?, ?, ?)',
       `delay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      String(ownerId || 'global'),
+      ownerKey,
       fireAtMs,
       JSON.stringify(payload)
     );
@@ -2063,123 +2378,120 @@ export class SystemAdminDO extends DurableObject {
   }
 
   /**
-   * Cloudflare Durable Object 24/7 Background Alarm!
-   * Wakes up automatically every minute on the Edge to push real iPhone APNs / FCM notifications
-   * even when the user has completely force-closed the mobile app!
+   * Cloudflare Durable Object 24/7 Background Alarm (V20.0 Resilient)!
+   * Fault-isolated per subscription, midnight wrap-safe, and guaranteed to reschedule in finally.
    */
   async alarm() {
     const sql = this.ctx.storage.sql;
     const nowMs = Date.now();
 
-    // 1. Fire any due delayed test pushes first
-    const dueDelayed = sql.exec('SELECT * FROM delayed_push_queue WHERE fire_at_ms <= ?', nowMs + 1500).toArray();
-    for (const d of dueDelayed) {
-      sql.exec('DELETE FROM delayed_push_queue WHERE id = ?', d.id);
-      try {
-        const payload = JSON.parse(d.payload_json || '{}');
-        await this._sendToOwnerRealSubscriptions(d.owner_id, payload);
-      } catch {}
-    }
-
-    // 2. Check all real HTTPS push subscriptions against their Daily Planner schedules
-    const subs = sql.exec("SELECT * FROM push_subscriptions WHERE endpoint LIKE 'https://%'").toArray();
-    if (subs.length > 0) {
-      const vapidKeys = await this.getOrCreateVapidKeys();
-      const dayCodes = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      const catEmoji = { work: '💼', study: '📚', meal: '🍱', health: '💪', personal: '🌸' };
-
-      for (const sub of subs) {
-        const tzOffsetMin = Number.isFinite(Number(sub.tz_offset_min)) ? Number(sub.tz_offset_min) : -420;
-        const localDate = new Date(nowMs - tzOffsetMin * 60000);
-        const yyyy = localDate.getUTCFullYear();
-        const mm = String(localDate.getUTCMonth() + 1).padStart(2, '0');
-        const dd = String(localDate.getUTCDate()).padStart(2, '0');
-        const localDateStr = `${yyyy}-${mm}-${dd}`;
-        const localDayCode = dayCodes[localDate.getUTCDay()];
-        const localMin = localDate.getUTCHours() * 60 + localDate.getUTCMinutes();
-
-        let planRows = sql
-          .exec('SELECT * FROM daily_planner_items WHERE owner_id = ? AND enabled = 1', sub.owner_id)
-          .toArray();
-        if (planRows.length === 0 && sub.owner_id !== 'global') {
-          planRows = sql
-            .exec("SELECT * FROM daily_planner_items WHERE owner_id = 'global' AND enabled = 1")
-            .toArray();
-        }
-
-        let keys = {};
+    try {
+      // 1. Fire any due delayed test pushes first
+      const dueDelayed = sql.exec('SELECT * FROM delayed_push_queue WHERE fire_at_ms <= ?', nowMs + 1500).toArray();
+      for (const d of dueDelayed) {
+        sql.exec('DELETE FROM delayed_push_queue WHERE id = ?', d.id);
         try {
-          keys = JSON.parse(sub.keys_json || '{}');
+          const payload = JSON.parse(d.payload_json || '{}');
+          await this._sendToOwnerRealSubscriptions(d.owner_id, payload);
         } catch {}
+      }
 
-        for (const row of planRows) {
-          const item = this._formatPlannerRow(row);
-          if (item.completedDates.includes(localDateStr)) continue;
-          if (!item.days.includes('daily') && !item.days.includes(localDayCode)) continue;
+      // 2. Check all valid HTTPS push subscriptions (with real p256dh + auth keys) against their Daily Planner schedules
+      const subs = sql
+        .exec("SELECT * FROM push_subscriptions WHERE endpoint LIKE 'https://%' AND keys_json LIKE '%\"p256dh\"%' AND keys_json LIKE '%\"auth\"%'")
+        .toArray();
 
-          const [sh, sm] = String(item.startTime || '').split(':').map((n) => parseInt(n, 10));
-          if (Number.isNaN(sh) || Number.isNaN(sm)) continue;
-          const targetMin = sh * 60 + sm;
+      if (subs.length > 0) {
+        const vapidKeys = await this.getOrCreateVapidKeys();
+        const dayCodes = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const catEmoji = { work: '💼', study: '📚', meal: '🍱', health: '💪', personal: '🌸' };
 
-          let triggerKind = null;
-          let advanceMin = 0;
-          if (localMin === targetMin) {
-            triggerKind = 'exact';
-          } else if (item.remindBefore > 0 && localMin === targetMin - item.remindBefore) {
-            triggerKind = `pre${item.remindBefore}`;
-            advanceMin = item.remindBefore;
-          }
-          if (!triggerKind) continue;
+        for (const sub of subs) {
+          try {
+            const tzOffsetMin = Number.isFinite(Number(sub.tz_offset_min)) ? Number(sub.tz_offset_min) : -420;
+            const localDate = new Date(nowMs - tzOffsetMin * 60000);
+            const yyyy = localDate.getUTCFullYear();
+            const mm = String(localDate.getUTCMonth() + 1).padStart(2, '0');
+            const dd = String(localDate.getUTCDate()).padStart(2, '0');
+            const localDateStr = `${yyyy}-${mm}-${dd}`;
+            const localDayCode = dayCodes[localDate.getUTCDay()];
+            const localMin = localDate.getUTCHours() * 60 + localDate.getUTCMinutes();
 
-          const sentKey = `${sub.id}:${localDateStr}:${item.id}:${triggerKind}`;
-          const already = sql.exec('SELECT sent_key FROM push_sent_log WHERE sent_key = ?', sentKey).toArray();
-          if (already.length > 0) continue;
+            const planRows = sql
+              .exec('SELECT * FROM daily_planner_items WHERE owner_id = ? AND enabled = 1', sub.owner_id)
+              .toArray();
 
-          sql.exec(
-            'INSERT OR IGNORE INTO push_sent_log (sent_key, sent_at) VALUES (?, ?)',
-            sentKey,
-            new Date(nowMs).toISOString()
-          );
+            let keys = {};
+            try {
+              keys = JSON.parse(sub.keys_json || '{}');
+            } catch {}
 
-          const emoji = catEmoji[item.category] || '🔔';
-          const title =
-            advanceMin > 0
-              ? `⏰ Còn ${advanceMin}p nữa: ${emoji} ${item.title}`
-              : `🔔 ĐẾN GIỜ (${item.startTime}): ${emoji} ${item.title}`;
+            for (const row of planRows) {
+              const item = this._formatPlannerRow(row);
+              if (item.completedDates.includes(localDateStr)) continue;
+              if (!item.days.includes('daily') && !item.days.includes(localDayCode)) continue;
 
-          const bodyParts = [];
-          if (item.detail) bodyParts.push(item.detail);
-          const meta = [];
-          if (item.calories > 0) meta.push(`🔥 ${item.calories} kcal`);
-          if (item.waterMl > 0) meta.push(`💧 ${item.waterMl}ml nước`);
-          if (meta.length) bodyParts.push(meta.join(' • '));
+              const [sh, sm] = String(item.startTime || '').split(':').map((n) => parseInt(n, 10));
+              if (Number.isNaN(sh) || Number.isNaN(sm)) continue;
+              const targetMin = sh * 60 + sm;
 
-          const res = await sendWebPushNotification(
-            { endpoint: sub.endpoint, keys },
-            {
-              title,
-              body: bodyParts.join('\n') || 'Mở Kids Academy để xem chi tiết & đánh dấu hoàn thành (+10 ⭐)!',
-              itemId: item.id,
-              url: '/#/ke-hoach-ngay',
-              tag: `planner-${item.id}-${triggerKind}`
-            },
-            vapidKeys
-          );
+              const matched = evaluateReminderWindow(localMin, targetMin, item.remindBefore);
+              if (!matched) continue;
 
-          if (res.expired) {
-            sql.exec('DELETE FROM push_subscriptions WHERE id = ?', sub.id);
-            break;
+              const { triggerKind, advanceMin } = matched;
+              const sentKey = `${sub.id}:${localDateStr}:${item.id}:${triggerKind}`;
+              const already = sql.exec('SELECT sent_key FROM push_sent_log WHERE sent_key = ?', sentKey).toArray();
+              if (already.length > 0) continue;
+
+              sql.exec(
+                'INSERT OR IGNORE INTO push_sent_log (sent_key, sent_at) VALUES (?, ?)',
+                sentKey,
+                new Date(nowMs).toISOString()
+              );
+
+              const emoji = catEmoji[item.category] || '🔔';
+              const title =
+                advanceMin > 0
+                  ? `⏰ Còn ${advanceMin}p nữa: ${emoji} ${item.title}`
+                  : `🔔 ĐẾN GIỜ (${item.startTime}): ${emoji} ${item.title}`;
+
+              const bodyParts = [];
+              if (item.detail) bodyParts.push(item.detail);
+              const meta = [];
+              if (item.calories > 0) meta.push(`🔥 ${item.calories} kcal`);
+              if (item.waterMl > 0) meta.push(`💧 ${item.waterMl}ml nước`);
+              if (meta.length) bodyParts.push(meta.join(' • '));
+
+              const res = await sendWebPushNotification(
+                { endpoint: sub.endpoint, keys },
+                {
+                  title,
+                  body: bodyParts.join('\n') || 'Mở Kids Academy để xem chi tiết & đánh dấu hoàn thành (+10 ⭐)!',
+                  itemId: item.id,
+                  url: '/#/ke-hoach-ngay',
+                  tag: `planner-${item.id}-${triggerKind}`
+                },
+                vapidKeys
+              );
+
+              if (res.expired) {
+                sql.exec('DELETE FROM push_subscriptions WHERE id = ?', sub.id);
+                break;
+              }
+            }
+          } catch (subErr) {
+            console.warn('Isolated push subscription alarm error:', sub?.id, subErr?.message);
           }
         }
       }
+
+      // 3. Prune old sent logs (> 48h) so SQLite stays tiny
+      const cutoffIso = new Date(nowMs - 48 * 3600 * 1000).toISOString();
+      sql.exec('DELETE FROM push_sent_log WHERE sent_at < ?', cutoffIso);
+    } finally {
+      // 4. ALWAYS reschedule next alarm tick cleanly even if an unexpected error occurs
+      await this._ensurePushAlarmScheduled();
     }
-
-    // 3. Prune old sent logs (> 48h) so SQLite stays tiny
-    const cutoffIso = new Date(nowMs - 48 * 3600 * 1000).toISOString();
-    sql.exec('DELETE FROM push_sent_log WHERE sent_at < ?', cutoffIso);
-
-    // 4. Schedule next alarm tick cleanly
-    await this._ensurePushAlarmScheduled();
   }
 
   runOmniHealthAutofix(actor = 'Omni-AI') {

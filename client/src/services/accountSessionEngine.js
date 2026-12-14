@@ -24,7 +24,8 @@ import {
 import {
   PROGRESS_KEYS,
   PROGRESS_UPDATED_EVENT,
-  emitProgressUpdated
+  emitProgressUpdated,
+  cancelPendingCloudProgressSync
 } from './learningProgressHub.js';
 
 export const AWAY_RETURN_TIMEOUT_MS = 0; // Disabled: ONLY return to Intro on app close / background kill!
@@ -46,6 +47,7 @@ const ATTENDANCE_PREFIX = 'kids_acct_attendance_v14::';
  */
 export const ACCOUNT_SCOPED_KEYS = [
   PROGRESS_KEYS.STARS,
+  'kids_earned_stars_2000',
   PROGRESS_KEYS.EN_MASTERED,
   PROGRESS_KEYS.ZH_MASTERED,
   PROGRESS_KEYS.STREAK,
@@ -69,7 +71,12 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_daily_planner_items_v12',
   'kids_daily_planner_settings_v12',
   'kids_daily_planner_water_v12',
-  'kids_srs_state_v1'
+  'kids_hsk30_daily_review_v16',
+  'srs_offline_queue_v1',
+  'kids_progress_cached_v5',
+  'kids_claimed_rewards',
+  'kids_watched_videos_v1',
+  'kids_mastered_topics_v1'
 ];
 
 const hasWindow = () => typeof window !== 'undefined';
@@ -387,6 +394,9 @@ export function activateAccountPartition(nextActorId, userObj = null) {
   const prevAccountId = window.localStorage.getItem(CURRENT_ACCOUNT_KEY);
   const nextAccountId = resolveAccountId(nextActorId, userObj);
   const meta = getDefaultAccountMeta(nextAccountId, userObj);
+
+  // 0. Cancel any pending debounced cloud sync timer from outgoing account
+  cancelPendingCloudProgressSync();
 
   // 1. Flush outgoing account's working set cleanly before switching
   if (prevAccountId && prevAccountId !== nextAccountId) {

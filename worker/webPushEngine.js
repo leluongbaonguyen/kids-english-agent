@@ -1,15 +1,44 @@
 /**
- * webPushEngine.js — Zero-Dependency Pure WebCrypto Web Push Sender for Cloudflare Workers
+ * webPushEngine.js — Zero-Dependency Pure WebCrypto Web Push Sender for Cloudflare Workers (V20.0 Hardened)
  *
  * Implements:
  * - RFC 8292 (VAPID ES256 JWT Authentication for Apple Push web.push.apple.com & Google FCM)
  * - RFC 8291 + RFC 8188 (ECDH P-256 + HKDF-SHA256 + AES-128-GCM `aes128gcm` payload encryption)
- *
- * Allows iPhone PWA (iOS 16.4+) & Android/Desktop browsers to receive native Lock Screen
- * & Dynamic Island notifications even when the app is completely force-closed!
+ * - Strict SSRF host allowlist, payload byte-size bounds, and bounded fetch timeouts
  */
 
 const TEXT_ENCODER = new TextEncoder();
+const MAX_AES128GCM_PLAINTEXT_BYTES = 3990; // Safely fits within single 4096-byte RFC 8188 record
+const PUSH_FETCH_TIMEOUT_MS = 8000;
+
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'web.push.apple.com',
+  '.push.apple.com',
+  'updates.push.services.mozilla.com',
+  '.push.services.mozilla.com',
+  '.notify.windows.com',
+  '.wns.windows.com',
+  '.push.samsungosp.com'
+];
+
+export function isAllowedPushEndpoint(endpoint) {
+  try {
+    const parsed = new URL(String(endpoint || '').trim());
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (!host || host === 'localhost' || host.endsWith('.local') || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) {
+      return false;
+    }
+    return ALLOWED_PUSH_HOST_SUFFIXES.some((suffix) =>
+      suffix.startsWith('.') ? host.endsWith(suffix) : host === suffix
+    );
+  } catch {
+    return false;
+  }
+}
 
 export function bytesToBase64Url(bytes) {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -42,9 +71,6 @@ function concatBytes(...arrays) {
   return out;
 }
 
-/**
- * Generate a persistent VAPID P-256 keypair (stored once in SystemAdminDO SQLite).
- */
 export async function generateVapidKeys() {
   const keyPair = await crypto.subtle.generateKey(
     { name: 'ECDSA', namedCurve: 'P-256' },
@@ -59,9 +85,6 @@ export async function generateVapidKeys() {
   };
 }
 
-/**
- * Create RFC 8292 VAPID Authorization header (`vapid t=<jwt>, k=<pubKey>`).
- */
 async function buildVapidAuthHeader(endpoint, vapidKeys, subject = 'mailto:admin@kidsacademy.edu.vn') {
   const origin = new URL(endpoint).origin;
   const headerB64 = bytesToBase64Url(TEXT_ENCODER.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
@@ -84,7 +107,6 @@ async function buildVapidAuthHeader(endpoint, vapidKeys, subject = 'mailto:admin
     ['sign']
   );
 
-  // WebCrypto ECDSA P-256 returns 64-byte IEEE P1363 (r || s), exact format required by JWS ES256
   const sigBuf = await crypto.subtle.sign(
     { name: 'ECDSA', hash: 'SHA-256' },
     signingKey,
@@ -95,9 +117,22 @@ async function buildVapidAuthHeader(endpoint, vapidKeys, subject = 'mailto:admin
   return `vapid t=${jwt}, k=${vapidKeys.publicKey}`;
 }
 
-/**
- * Encrypt JSON payload per RFC 8291 (`aes128gcm`) using subscriber's p256dh & auth keys.
- */
+function encodeBoundedPayload(payloadObj) {
+  const rawStr = typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj || {});
+  let encoded = TEXT_ENCODER.encode(rawStr);
+  if (encoded.length <= MAX_AES128GCM_PLAINTEXT_BYTES) return encoded;
+
+  if (payloadObj && typeof payloadObj === 'object') {
+    const trimmed = {
+      ...payloadObj,
+      title: String(payloadObj.title || '').slice(0, 120),
+      body: String(payloadObj.body || '').slice(0, 320)
+    };
+    encoded = TEXT_ENCODER.encode(JSON.stringify(trimmed));
+  }
+  return encoded.slice(0, MAX_AES128GCM_PLAINTEXT_BYTES);
+}
+
 export async function encryptWebPushPayload(payloadObj, p256dhB64, authB64) {
   const uaPublicBytes = base64UrlToBytes(p256dhB64);
   const authSecretBytes = base64UrlToBytes(authB64);
@@ -108,7 +143,6 @@ export async function encryptWebPushPayload(payloadObj, p256dhB64, authB64) {
     throw new Error(`Invalid auth secret length: ${authSecretBytes.length}`);
   }
 
-  // 1. Ephemeral sender ECDH keypair
   const asKeyPair = await crypto.subtle.generateKey(
     { name: 'ECDH', namedCurve: 'P-256' },
     true,
@@ -116,7 +150,6 @@ export async function encryptWebPushPayload(payloadObj, p256dhB64, authB64) {
   );
   const asPublicBytes = new Uint8Array(await crypto.subtle.exportKey('raw', asKeyPair.publicKey));
 
-  // 2. Import subscriber public key & derive shared ECDH secret (32 bytes)
   const uaPublicKey = await crypto.subtle.importKey(
     'raw',
     uaPublicBytes,
@@ -128,7 +161,6 @@ export async function encryptWebPushPayload(payloadObj, p256dhB64, authB64) {
     await crypto.subtle.deriveBits({ name: 'ECDH', public: uaPublicKey }, asKeyPair.privateKey, 256)
   );
 
-  // 3. RFC 8291 Section 3.3: IKM = HKDF(salt=auth_secret, ikm=ecdh_secret, info="WebPush: info\0" || ua_pub || as_pub, L=32)
   const ecdhHkdfKey = await crypto.subtle.importKey('raw', ecdhSecret, 'HKDF', false, ['deriveBits']);
   const keyInfo = concatBytes(TEXT_ENCODER.encode('WebPush: info\0'), uaPublicBytes, asPublicBytes);
   const ikm = new Uint8Array(
@@ -139,7 +171,6 @@ export async function encryptWebPushPayload(payloadObj, p256dhB64, authB64) {
     )
   );
 
-  // 4. RFC 8188: Derive CEK (16 bytes) & NONCE (12 bytes) with random 16-byte salt
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const ikmHkdfKey = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
 
@@ -169,8 +200,7 @@ export async function encryptWebPushPayload(payloadObj, p256dhB64, authB64) {
     )
   );
 
-  // 5. Encrypt plaintext + 0x02 final-record delimiter using AES-128-GCM
-  const plaintext = TEXT_ENCODER.encode(typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj));
+  const plaintext = encodeBoundedPayload(payloadObj);
   const record = concatBytes(plaintext, new Uint8Array([0x02]));
 
   const aesKey = await crypto.subtle.importKey('raw', cekBytes, { name: 'AES-GCM' }, false, ['encrypt']);
@@ -178,7 +208,6 @@ export async function encryptWebPushPayload(payloadObj, p256dhB64, authB64) {
     await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonceBytes }, aesKey, record)
   );
 
-  // 6. RFC 8188 Header: salt (16) || rs (4 BE uint32 = 4096) || idlen (1 = 65) || asPublic (65)
   const header = new Uint8Array(16 + 4 + 1 + 65);
   header.set(salt, 0);
   new DataView(header.buffer).setUint32(16, 4096, false);
@@ -190,42 +219,61 @@ export async function encryptWebPushPayload(payloadObj, p256dhB64, authB64) {
 
 /**
  * Send an encrypted Web Push notification to Apple APNs / FCM / Mozilla Push.
+ * Never throws uncaught exceptions — always returns a structured delivery result.
  */
 export async function sendWebPushNotification(subscription, payloadObj, vapidKeys) {
   const endpoint = String(subscription?.endpoint || '').trim();
   const p256dh = subscription?.keys?.p256dh;
   const auth = subscription?.keys?.auth;
 
-  if (!endpoint.startsWith('https://') || !p256dh || !auth) {
-    return { ok: false, status: 0, expired: false, error: 'Subscription thiếu endpoint HTTPS hoặc khóa mã hóa p256dh/auth' };
+  if (!isAllowedPushEndpoint(endpoint)) {
+    return { ok: false, status: 0, expired: false, error: 'Push endpoint không thuộc danh sách nhà cung cấp Web Push hợp lệ (APNs/FCM/Mozilla/WNS).' };
+  }
+  if (!p256dh || !auth) {
+    return { ok: false, status: 0, expired: false, error: 'Subscription thiếu khóa mã hóa p256dh/auth' };
   }
 
-  const [authHeader, encryptedBody] = await Promise.all([
-    buildVapidAuthHeader(endpoint, vapidKeys),
-    encryptWebPushPayload(payloadObj, p256dh, auth)
-  ]);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), PUSH_FETCH_TIMEOUT_MS);
+  try {
+    const [authHeader, encryptedBody] = await Promise.all([
+      buildVapidAuthHeader(endpoint, vapidKeys),
+      encryptWebPushPayload(payloadObj, p256dh, auth)
+    ]);
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: authHeader,
-      'Content-Encoding': 'aes128gcm',
-      'Content-Type': 'application/octet-stream',
-      TTL: '86400',
-      Urgency: 'high'
-    },
-    body: encryptedBody
-  });
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: authHeader,
+        'Content-Encoding': 'aes128gcm',
+        'Content-Type': 'application/octet-stream',
+        TTL: '86400',
+        Urgency: 'high'
+      },
+      body: encryptedBody
+    });
 
-  if (res.ok || res.status === 201 || res.status === 202) {
-    return { ok: true, status: res.status, expired: false };
+    if (res.ok || res.status === 201 || res.status === 202) {
+      return { ok: true, status: res.status, expired: false };
+    }
+
+    const errText = await res.text().catch(() => '');
+    return {
+      ok: false,
+      status: res.status,
+      expired: res.status === 404 || res.status === 410,
+      error: `Push endpoint HTTP ${res.status}: ${errText.slice(0, 180)}`
+    };
+  } catch (err) {
+    const isAbort = err?.name === 'AbortError';
+    return {
+      ok: false,
+      status: 0,
+      expired: false,
+      error: isAbort ? 'Push endpoint timeout (>8s)' : String(err?.message || 'Push delivery error')
+    };
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  const errText = await res.text().catch(() => '');
-  return {
-    ok: false,
-    status: res.status,
-    expired: res.status === 404 || res.status === 410,
-    error: `Push endpoint HTTP ${res.status}: ${errText.slice(0, 180)}`
-  };
 }

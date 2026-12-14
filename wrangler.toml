@@ -6,6 +6,10 @@ compatibility_date = "2026-08-14"
 directory = "./client/dist"
 binding = "ASSETS"
 
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 [[durable_objects.bindings]]
 name = "CO_STUDY_ROOM"
 class_name = "CoStudyRoomDO"

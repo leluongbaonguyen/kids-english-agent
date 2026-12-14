@@ -1,10 +1,12 @@
 import { shouldProbeBackendApi, markBackendApiUnavailable } from './learningProgressHub.js';
+import { fetchWithTimeout } from './apiClient.js';
 
-// Real-time Telemetry & Global Error Reporter for V7.0 Smart Error Center
+// Real-time Telemetry & Global Error Reporter (V20.0 Deduplicated + Non-Destructive Listeners)
 class ErrorReporter {
   constructor() {
     this.initialized = false;
     this.listeners = [];
+    this.recentFingerprints = new Map();
   }
 
   subscribe(callback) {
@@ -12,12 +14,12 @@ class ErrorReporter {
       this.listeners.push(callback);
     }
     return () => {
-      this.listeners = this.listeners.filter(cb => cb !== callback);
+      this.listeners = this.listeners.filter((cb) => cb !== callback);
     };
   }
 
   notifyListeners(errorData) {
-    this.listeners.forEach(cb => {
+    this.listeners.forEach((cb) => {
       try {
         cb(errorData);
       } catch (e) {
@@ -26,67 +28,79 @@ class ErrorReporter {
     });
   }
 
+  _isThrottled(fingerprint) {
+    const now = Date.now();
+    const last = this.recentFingerprints.get(fingerprint);
+    if (last && now - last < 15000) return true;
+    if (this.recentFingerprints.size > 100) {
+      const oldest = this.recentFingerprints.keys().next().value;
+      if (oldest) this.recentFingerprints.delete(oldest);
+    }
+    this.recentFingerprints.set(fingerprint, now);
+    return false;
+  }
+
   init() {
     if (this.initialized || typeof window === 'undefined') return;
     this.initialized = true;
 
-    // Global Window Error Handler
-    window.onerror = (message, source, lineno, colno, error) => {
-      const msgStr = String(message || '');
-      // Ignore benign ResizeObserver or aborted media warnings
-      if (/ResizeObserver loop|AbortError/i.test(msgStr)) return;
+    window.addEventListener('error', (event) => {
+      const msgStr = String(event?.message || event?.error?.message || '');
+      if (!msgStr || /ResizeObserver loop|AbortError|Script error\.?$/i.test(msgStr)) return;
       const payload = {
         code: 'CLIENT_RUNTIME_ERROR',
-        message: msgStr,
+        message: msgStr.slice(0, 400),
         source: 'frontend',
-        file: source || 'window.onerror',
-        line: lineno || 1,
+        file: event?.filename || 'window.error',
+        line: event?.lineno || 1,
         severity: 'P1_CRITICAL',
-        stack: error?.stack || '',
+        stack: String(event?.error?.stack || '').slice(0, 1200),
         timestamp: new Date().toLocaleTimeString()
       };
+      const fp = `${payload.code}:${payload.message}:${payload.line}`;
+      if (this._isThrottled(fp)) return;
       this.notifyListeners(payload);
       this.reportError(payload);
-    };
+    });
 
-    // Global Unhandled Promise Rejection Handler
-    window.onunhandledrejection = (event) => {
-      const reasonMsg = String(event.reason?.message || event.reason || 'Unhandled Promise Rejection');
+    window.addEventListener('unhandledrejection', (event) => {
+      const reasonMsg = String(event?.reason?.message || event?.reason || 'Unhandled Promise Rejection');
       if (/AbortError|NotAllowedError|play\(\) request was interrupted/i.test(reasonMsg)) return;
       const payload = {
         code: 'UNHANDLED_PROMISE_REJECTION',
-        message: reasonMsg,
+        message: reasonMsg.slice(0, 400),
         source: 'frontend',
         file: 'async/promise',
         line: 1,
         severity: 'P2_HIGH',
-        stack: event.reason?.stack || '',
+        stack: String(event?.reason?.stack || '').slice(0, 1200),
         timestamp: new Date().toLocaleTimeString()
       };
+      const fp = `${payload.code}:${payload.message}`;
+      if (this._isThrottled(fp)) return;
       this.notifyListeners(payload);
       this.reportError(payload);
-    };
+    });
   }
 
   async reportError(errorPayload) {
     if (!shouldProbeBackendApi()) return;
     try {
-      const res = await fetch('/api/v1/telemetry/errors', {
+      const res = await fetchWithTimeout('/api/v1/telemetry/errors', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(errorPayload)
-      });
-      if (!res.ok) markBackendApiUnavailable();
+      }, 6000);
+      if (!res.ok && res.status >= 500) markBackendApiUnavailable();
     } catch {
-      markBackendApiUnavailable();
+      // Never lock out the whole API just because telemetry failed
     }
   }
 
-  // Manual Trigger for UI Errors
   triggerAlert(message, code = 'SYSTEM_ALERT', severity = 'P1_CRITICAL') {
     const payload = {
       code,
-      message,
+      message: String(message || '').slice(0, 400),
       source: 'system',
       file: 'UI Runtime',
       line: 1,

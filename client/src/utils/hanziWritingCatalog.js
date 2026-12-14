@@ -14,8 +14,8 @@ import { HSK30_HANDWRITING_CORE_TIERS } from '../constants/hsk30OfficialMasterDa
 import { ALL_214_KANGXI_RADICALS } from '../data/kangxi214Radicals.js';
 import { splitPinyinWordToSyllables } from './pinyinToVi.js';
 
-export const OPEN_HANZI_WRITING_EVENT = 'kids-open-hanzi-writing';
-export const PENDING_HANZI_WRITE_KEY = 'kids_pending_hanzi_write_v16';
+import { OPEN_HANZI_WRITING_EVENT, PENDING_HANZI_WRITE_KEY } from './hanziEvents.js';
+export { OPEN_HANZI_WRITING_EVENT, PENDING_HANZI_WRITE_KEY };
 
 const CJK_CHAR_RE = /[\u4e00-\u9fff\u3400-\u4dbf\u2f00-\u2fdf]/;
 
@@ -51,17 +51,17 @@ export function openInChineseWritingStudio(text = '', preferredChar = null) {
     preferredChar && CJK_CHAR_RE.test(preferredChar) ? preferredChar : (chars[0] || '');
   const payload = hasExplicitTarget
     ? {
-        text: cleanText || targetChar,
-        char: targetChar,
-        openOnly: false,
-        ts: Date.now()
-      }
+      text: cleanText || targetChar,
+      char: targetChar,
+      openOnly: false,
+      ts: Date.now()
+    }
     : {
-        text: '',
-        char: '',
-        openOnly: true,
-        ts: Date.now()
-      };
+      text: '',
+      char: '',
+      openOnly: true,
+      ts: Date.now()
+    };
 
   if (hasExplicitTarget) {
     inMemoryPendingWrite = payload;
@@ -71,11 +71,11 @@ export function openInChineseWritingStudio(text = '', preferredChar = null) {
     if (hasExplicitTarget) {
       try {
         window.sessionStorage.setItem(PENDING_HANZI_WRITE_KEY, JSON.stringify(payload));
-      } catch {}
+      } catch { }
     }
     try {
       window.dispatchEvent(new CustomEvent(OPEN_HANZI_WRITING_EVENT, { detail: payload }));
-    } catch {}
+    } catch { }
   }
   return payload;
 }
@@ -103,7 +103,7 @@ export function clearPendingHanziWrite() {
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.removeItem(PENDING_HANZI_WRITE_KEY);
-  } catch {}
+  } catch { }
 }
 
 export function consumePendingHanziWrite() {

@@ -313,32 +313,11 @@ export default function HomeHubPage({
       action: onOpenLongman
     },
     {
-      id: 'phonetics_en',
-      icon: '🇬🇧',
-      title: 'Bảng 44 Âm IPA Anh',
-      subtitle: 'Nguyên âm, phụ âm & khẩu hình',
-      accent: 'text-sky-300 border-sky-500/25 hover:border-sky-400/60 bg-sky-950/15',
-      action: () => {
-        try {
-          sessionStorage.setItem('kids_phonetics_target_tab', 'en');
-          window.dispatchEvent(new CustomEvent('kids-open-phonetics-tab', { detail: { tab: 'en' } }));
-        } catch {}
-        onNavigateTab?.('phonetics');
-      }
-    },
-    {
-      id: 'phonetics_zh',
-      icon: '🇨🇳',
-      title: 'Bảng Pinyin Trung 21×36',
-      subtitle: 'Thanh mẫu, vận mẫu & biến điệu',
-      accent: 'text-rose-300 border-rose-500/25 hover:border-rose-400/60 bg-rose-950/15',
-      action: () => {
-        try {
-          sessionStorage.setItem('kids_phonetics_target_tab', 'zh');
-          window.dispatchEvent(new CustomEvent('kids-open-phonetics-tab', { detail: { tab: 'zh' } }));
-        } catch {}
-        onNavigateTab?.('phonetics');
-      }
+      id: 'phonetics',
+      icon: '🗣️',
+      title: 'Bảng 44 IPA Anh & Pinyin Trung',
+      subtitle: 'Khẩu hình chuẩn bản ngữ & 4 thanh điệu',
+      accent: 'text-sky-300 border-sky-500/25 hover:border-sky-400/60 bg-sky-950/15'
     },
     {
       id: 'english_theory',
@@ -403,7 +382,7 @@ export default function HomeHubPage({
             <div className="flex flex-wrap items-center justify-center gap-2">
               <div className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-white/[0.07] border border-pink-300/30 text-[11px] sm:text-xs font-bold text-slate-200 whitespace-nowrap shadow">
                 <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                <span>{sysSnap?.systemConfig?.heroBadge || 'Học Viện Song Ngữ V10.0 • 3D Ultra Studio'}</span>
+                <span>{sysSnap?.systemConfig?.heroBadge || 'Học Viện Song Ngữ V20.0 • 3D Flagship Studio'}</span>
               </div>
               <div className={`inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-black whitespace-nowrap shadow ${rankInfo.badgeCls}`}>
                 <span>{rankInfo.icon}</span>
@@ -580,10 +559,10 @@ export default function HomeHubPage({
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black uppercase">
-                  📅 Điểm Danh Riêng Từng Tài Khoản
+                  📅 Điểm Danh Hằng Ngày
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-bold">
-                  📱 Chỉ về Intro khi tắt chạy nền / đóng ứng dụng
+                  ✨ Tự động bảo lưu tiến độ học tập
                 </span>
               </div>
               <h3 className="text-sm sm:text-base font-black text-white truncate">
@@ -602,8 +581,8 @@ export default function HomeHubPage({
                             minute: '2-digit'
                           })
                         : 'vừa xong'
-                    } • Mọi thao tác quan trọng của tài khoản này tự động lưu vào Vault.`
-                  : '⏳ Bấm Điểm Danh Hôm Nay để ghi nhận sổ riêng cho tài khoản này & nhận +15⭐!'}
+                    } • Mọi thành tích & ngôi sao đều được lưu an toàn tự động.`
+                  : '⏳ Bấm Điểm Danh Hôm Nay để duy trì chuỗi học & nhận ngay +15⭐!'}
               </p>
             </div>
           </div>

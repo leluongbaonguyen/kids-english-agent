@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from './utils/lazyWithRetry.js';
 import { Header } from './components/Header.jsx';
 import { BackgroundMusicPlayer } from './components/BackgroundMusicPlayer.jsx';
@@ -11,12 +11,17 @@ import AuthGateScreen from './components/AuthGateScreen.jsx';
 import { errorReporter } from './services/errorReporter.js';
 import SmartErrorAlertBanner from './components/SmartErrorAlertBanner.jsx';
 import { scrollToTop } from './utils/scrollHelper.js';
-import { OPEN_HANZI_WRITING_EVENT } from './utils/hanziWritingCatalog.js';
+import { OPEN_HANZI_WRITING_EVENT } from './utils/hanziEvents.js';
 import {
   shouldProbeBackendApi,
   markBackendApiUnavailable,
+  resetBackendCircuitBreaker,
+  cancelPendingCloudProgressSync,
   recordDailyActivity
 } from './services/learningProgressHub.js';
+import { DBSyncEngine } from './services/dbSyncEngine.js';
+import { flushOfflineSrsQueue } from './services/srsService.js';
+import { getSavedUiTheme, toggleUiTheme, subscribeUiTheme } from './services/themeEngine.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
@@ -27,13 +32,15 @@ import SessionGuardModal from './components/SessionGuardModal.jsx';
 import GlobalAiCopilotWidget from './components/GlobalAiCopilotWidget.jsx';
 import { DailyAlarmOverlay } from './components/DailyAlarmOverlay.jsx';
 import { SystemStatusErrorScreen } from './components/SystemStatusErrorScreen.jsx';
-import { AppShellSkeleton } from './components/LoadingSkeleton.jsx';
+import { AppShellSkeleton, DashboardTabSkeleton } from './components/LoadingSkeleton.jsx';
+import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
 import {
   hydrateVaultOnBoot,
   installVaultLifecycleHooks,
   getSavedScrollPosition,
   recordUserAction,
-  snapshotAllLocalStorageToVault
+  snapshotAllLocalStorageToVault,
+  purgeAuthKeysFromVault
 } from './services/userStateVault.js';
 import {
   installResourceLifecycleHooks,
@@ -60,6 +67,7 @@ import {
 
 const UserVaultStatusModal = lazyWithRetry(() => import('./components/UserVaultStatusModal.jsx'));
 const EcoSleepControlModal = lazyWithRetry(() => import('./components/EcoSleepControlModal.jsx'));
+const GlobalCommandPalette = lazyWithRetry(() => import('./components/GlobalCommandPalette.jsx'));
 
 const KidsEnglishDashboard = lazyWithRetry(() =>
   import('./components/KidsEnglishDashboard.jsx').then((m) => ({ default: m.KidsEnglishDashboard }))
@@ -142,7 +150,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const onOnline = () => {
       setIsOffline(false);
       setOfflineScreenOpen(false);
-      addToast?.('🟢 Đã kết nối lại Internet thành công!', 'success');
+      resetBackendCircuitBreaker();
+      DBSyncEngine.flushOfflineQueue().catch(() => {});
+      flushOfflineSrsQueue().catch(() => {});
+      addToast?.('🟢 Đã kết nối lại Internet thành công & tự động đồng bộ tiến độ!', 'success');
     };
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
@@ -185,9 +196,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   );
   const [activeTab, setActiveTab] = useState(() => getTabFromHash(true));
   const [pendingTargetTab, setPendingTargetTab] = useState(() => {
-    const initial = getTabFromHash(true);
-    return initial && initial !== 'intro' && initial !== 'auth' ? initial : null;
+    // Preserve deep-linked URL hashes / PWA shortcuts even across cold-start Intro screen
+    const rawTarget = getTabFromHash(false);
+    return rawTarget && rawTarget !== 'intro' && rawTarget !== 'auth' && rawTarget !== 'not_found'
+      ? rawTarget
+      : null;
   });
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [uiTheme, setUiTheme] = useState(() => getSavedUiTheme());
   const [longmanTrigger, setLongmanTrigger] = useState(0);
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
   const [cmsTrigger, setCmsTrigger] = useState(0);
@@ -206,6 +222,34 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const isAuthenticatedRef = useRef(isAuthenticated);
   const didBootScrollRestoreRef = useRef(false);
 
+  // Subscribe to global theme changes + Global Ctrl+K / Cmd+K Command Palette hotkey
+  useEffect(() => {
+    const unsub = subscribeUiTheme((next) => setUiTheme(next));
+    const onGlobalKey = (e) => {
+      if (isChildLocked) return;
+      if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => {
+      unsub();
+      window.removeEventListener('keydown', onGlobalKey);
+    };
+  }, [isChildLocked]);
+
+  const handleToggleTheme = useCallback(() => {
+    const next = toggleUiTheme();
+    setUiTheme(next);
+    addToast?.(
+      next === 'daylight'
+        ? '☀️ Đã chuyển sang Giao Diện Sáng Học Tập (Daylight Paper Pro)!'
+        : '🌌 Đã chuyển sang Giao Diện Cosmic 3D (Đêm Vũ Trụ)!',
+      'info'
+    );
+  }, [addToast]);
+
   useEffect(() => {
     activeTabRef.current = activeTab;
     notifyActiveRouteChange(activeTab);
@@ -218,6 +262,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   // Boot Zero-Loss Vault + Smart Resource Auto-Sleep Manager + Live Cloudflare Admin Sync
   // + V14.0 Auto-Return-to-Intro (3-min away & background kill) + Per-Account Daily Attendance
   useEffect(() => {
+    let isUnmounted = false;
     let cleanup = () => {};
     const cleanupPerf = installDevicePerformanceEngine();
     const cleanupEco = installResourceLifecycleHooks();
@@ -241,7 +286,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         'info'
       );
     } else if (isAuthenticatedRef.current) {
-      // Auto daily attendance check-in for the active account
       const acctId = ensureCurrentAccountInitialized(currentActor, currentUser);
       setCurrentAccountId(acctId);
       checkInAccountAttendance(acctId, { source: 'session_active_boot', tab: activeTabRef.current });
@@ -249,36 +293,36 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       setLiveConfig(snap);
+      // Respect user's explicit local 3D background customization; only apply server default if user has none saved
       if (snap?.systemConfig?.theme3D) {
-        setBgConfig((prev) => ({
-          ...prev,
-          theme: snap.systemConfig.theme3D || prev.theme,
-          opacity: typeof snap.systemConfig.bgOpacity === 'number' ? snap.systemConfig.bgOpacity : prev.opacity
-        }));
+        let hasLocalBg = false;
+        try { hasLocalBg = Boolean(localStorage.getItem('system_bg_config_v1')); } catch {}
+        if (!hasLocalBg) {
+          setBgConfig((prev) => ({
+            ...prev,
+            theme: snap.systemConfig.theme3D || prev.theme,
+            opacity: typeof snap.systemConfig.bgOpacity === 'number' ? snap.systemConfig.bgOpacity : prev.opacity
+          }));
+        }
       }
     });
+
     hydrateVaultOnBoot().then(({ restoredCount }) => {
+      if (isUnmounted) return;
       if (restoredCount > 0) {
         addToast(`🛡️ Đã khôi phục ${restoredCount} mục trạng thái học tập từ IndexedDB Vault!`, 'success');
-        if (isLocalAuthActive() && !isAuthenticatedRef.current) {
-          setIsAuthenticated(true);
-          try {
-            const actor = localStorage.getItem('kids_active_actor') || 'minh_anh';
-            setCurrentActor(actor);
-            const u = localStorage.getItem('v5_user_info');
-            const parsedUser = u ? JSON.parse(u) : null;
-            if (parsedUser) setCurrentUser(parsedUser);
-            setCurrentAccountId(ensureCurrentAccountInitialized(actor, parsedUser));
-            if (!INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
-              const last = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-              if (last && last !== 'intro' && last !== 'auth') setActiveTab(last);
-            }
-          } catch {}
-        }
       }
       cleanup = installVaultLifecycleHooks(() => activeTabRef.current);
     });
+
+    // Flush any queued offline mutations cleanly on boot when online
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      DBSyncEngine.flushOfflineQueue().catch(() => {});
+      flushOfflineSrsQueue().catch(() => {});
+    }
+
     return () => {
+      isUnmounted = true;
       cleanup();
       cleanupPerf();
       cleanupEco();
@@ -405,8 +449,21 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     } catch (e) {}
   };
 
-  const handleLogout = (targetAfterLogout = 'auth') => {
-    // Flush & preserve 100% of this account's partition & attendance BEFORE clearing auth tokens!
+  const handleLogout = useCallback((targetAfterLogout = 'auth') => {
+    cancelPendingCloudProgressSync();
+    const existingToken = (() => {
+      try { return localStorage.getItem('v5_auth_token') || ''; } catch { return ''; }
+    })();
+
+    // Best-effort server token revocation (non-blocking)
+    if (existingToken && !existingToken.startsWith('token_v6_')) {
+      fetch('/api/v1/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${existingToken}` }
+      }).catch(() => {});
+    }
+
+    // Flush & preserve 100% of this account's partition & attendance BEFORE purging auth keys!
     recordUserAction('account_logout', 'Đăng xuất an toàn (toàn bộ dữ liệu & điểm danh được lưu riêng trong Vault)', {
       important: true,
       accountId: currentAccountId
@@ -414,18 +471,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     saveCurrentAccountPartition(currentAccountId);
     snapshotAllLocalStorageToVault();
 
-    try {
-      localStorage.removeItem('kids_authenticated');
-      localStorage.removeItem('v5_auth_token');
-      localStorage.removeItem('v5_user_info');
-    } catch (e) {}
+    // Purge auth keys from BOTH localStorage and IndexedDB Vault (eliminates Zombie Login bug)
+    purgeAuthKeysFromVault().catch(() => {});
+
     setIsAuthenticated(false);
     setCurrentUser(null);
     setReturnIntroNotice(null);
     setGuardModal({ isOpen: false, mode: 'logout' });
     setActiveTab(targetAfterLogout);
-    addToast('🔒 Đã đăng xuất an toàn! Toàn bộ dữ liệu & điểm danh của tài khoản vẫn được lưu riêng biệt.', 'info');
-  };
+    addToast('🔒 Đã đăng xuất an toàn! Phiên đăng nhập đã được thu hồi và dữ liệu học tập vẫn lưu riêng biệt.', 'info');
+  }, [currentAccountId, addToast]);
 
   const handleSafeLogout = () => {
     if (isChildLocked) {
@@ -464,9 +519,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     handleSwitchActor(actorId);
   };
 
-  const handleSafeSetActiveTab = (newTab) => {
-    if (newTab === activeTab) return;
-    if (isAuthenticated && sessionLockEnabled && (newTab === 'intro' || newTab === 'auth') && !allowIntroPeekRef.current) {
+  const handleSafeSetActiveTab = useCallback((newTab) => {
+    if (newTab === activeTabRef.current) return;
+    if (isAuthenticatedRef.current && sessionLockEnabled && (newTab === 'intro' || newTab === 'auth') && !allowIntroPeekRef.current) {
       setGuardModal({ isOpen: true, mode: 'intro' });
       return;
     }
@@ -480,7 +535,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     }
     setActiveTab(newTab);
     scrollToTop(true);
-  };
+  }, [sessionLockEnabled, isChildLocked, requestUnlock]);
 
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -527,18 +582,17 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     }
   }, [activeTab, isAuthenticated]);
 
-  // Listen for CoStudyRoom cross-tab navigation sync
+  // Listen for CoStudyRoom cross-tab navigation sync (guarded by Child Lock & Session Guard)
   useEffect(() => {
     const handler = (e) => {
       const targetTab = e?.detail?.tabId;
       if (targetTab) {
-        setActiveTab(targetTab);
-        scrollToTop(true);
+        handleSafeSetActiveTab(targetTab);
       }
     };
     window.addEventListener('kids-costudy-navigate', handler);
     return () => window.removeEventListener('kids-costudy-navigate', handler);
-  }, []);
+  }, [handleSafeSetActiveTab]);
 
   // V16.0 Listen for universal "✍️ Tập Viết Hán Tự" jump from Dictionary, HSK 3.0 Curriculum & Encyclopedia
   useEffect(() => {
@@ -699,32 +753,21 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             scrollToTop(true);
           }}
           onQuickLogin={async (roleId = 'minh_anh') => {
-            const credsByRole = {
-              minh_anh: { email: 'minhanh@kidsenglish.edu.vn', password: 'minhanh123', role: 'student', name: 'Bé Nguyễn Ngọc Minh Anh' },
-              parent_user: { email: 'parent@kidsenglish.edu.vn', password: 'parent123', role: 'parent', name: 'Phụ Huynh Bé Minh Anh' },
-              bao_nguyen: { email: 'baonguyen@kidsenglish.edu.vn', password: 'admin123', role: 'admin', name: 'Ba Bảo Nguyên' }
+            // Security V20.0: Never auto-login into Production Super Admin without real password verification!
+            if (roleId === 'bao_nguyen') {
+              allowIntroPeekRef.current = true;
+              setActiveTab('auth');
+              scrollToTop(true);
+              addToast('🔐 Vui lòng xác thực tài khoản Quản Trị Viên tại cổng đăng nhập an toàn.', 'info');
+              return;
+            }
+            const demoProfiles = {
+              minh_anh: { id: 'minh_anh', name: 'Bé Nguyễn Ngọc Minh Anh', role: 'student', email: 'minhanh@kidsenglish.edu.vn' },
+              parent_user: { id: 'parent_user', name: 'Phụ Huynh Bé Minh Anh', role: 'parent', email: 'parent@kidsenglish.edu.vn' }
             };
-            const picked = credsByRole[roleId] || credsByRole.minh_anh;
-            try {
-              const res = await fetch('/api/v1/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: picked.email, password: picked.password, role: picked.role })
-              });
-              const ct = (res.headers.get('content-type') || '').toLowerCase();
-              if (res.ok && ct.includes('application/json')) {
-                const json = await res.json();
-                if (json?.success && json?.data?.token) {
-                  localStorage.setItem('v5_auth_token', json.data.token);
-                  handleLoginSuccess(roleId, json.data.user);
-                  addToast(`🎉 Đăng nhập máy chủ thật thành công! Chào mừng ${json.data.user?.displayName || picked.name}!`, 'success');
-                  return;
-                }
-              }
-            } catch {}
-            const fallbackUser = { id: roleId, name: picked.name, role: picked.role, email: picked.email };
-            handleLoginSuccess(roleId, fallbackUser);
-            addToast(`🎉 Đăng nhập nhanh thành công! Chào mừng ${picked.name}!`, 'success');
+            const picked = demoProfiles[roleId] || demoProfiles.minh_anh;
+            handleLoginSuccess(roleId, picked);
+            addToast(`🎉 Vào học ngay thành công! Chào mừng ${picked.name}!`, 'success');
           }}
           isAuthenticated={isAuthenticated}
           currentActor={currentActor}
@@ -834,18 +877,20 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <ParentalUnlockModal />
         <ChildLockFloatingBadge />
         <KioskExitOverlay />
-        <AdminDashboardView
-          currentActor={currentActor}
-          currentUser={currentUser}
-          onSwitchActor={handleSafeSwitchActor}
-          onLogout={handleSafeLogout}
-          addToast={addToast}
-          onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
-          onOpenStudentPreview={() => {
-            refreshLiveSystemSnapshot(true);
-            setStudentPreviewMode(true);
-          }}
-        />
+        <SectionErrorBoundary sectionName="AdminDashboard">
+          <AdminDashboardView
+            currentActor={currentActor}
+            currentUser={currentUser}
+            onSwitchActor={handleSafeSwitchActor}
+            onLogout={handleSafeLogout}
+            addToast={addToast}
+            onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
+            onOpenStudentPreview={() => {
+              refreshLiveSystemSnapshot(true);
+              setStudentPreviewMode(true);
+            }}
+          />
+        </SectionErrorBoundary>
       </div>
     );
   }
@@ -901,7 +946,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 md:px-6 flex flex-col items-center">
         {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
         {!isChildLocked && (
-          <div className="sticky top-0 z-30 w-full pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 bg-[#060913]/95 backdrop-blur-md border-b border-pink-300/15 shadow-md flex justify-center">
+          <div className="app-shell-header sticky top-0 z-30 w-full pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 bg-[#060913]/95 backdrop-blur-md border-b border-pink-300/15 shadow-md flex justify-center">
             <Header
               currentActor={currentActor}
               onSwitchActor={handleSafeSwitchActor}
@@ -910,6 +955,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
               onOpenVault={() => setVaultModalOpen(true)}
               onOpenEcoSleep={() => setEcoModalOpen(true)}
+              onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+              uiTheme={uiTheme}
+              onToggleTheme={handleToggleTheme}
               isFullscreen={isFullscreen}
               onToggleFullscreen={handleToggleFullscreen}
               activeTab={effectiveActiveTab}
@@ -1003,29 +1051,33 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </div>
           ) : effectiveActiveTab === 'daily_planner' ? (
             <div key={`daily_planner_${currentAccountId}`} className="w-full route-3d-enter">
-              <Suspense fallback={<AppShellSkeleton />}>
-                <DailyPlannerPage
-                  key={currentAccountId}
-                  addToast={addToast}
-                  onNavigateTab={handleSafeSetActiveTab}
-                />
-              </Suspense>
+              <SectionErrorBoundary sectionName="DailyPlanner" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
+                <Suspense fallback={<DashboardTabSkeleton variant="planner" />}>
+                  <DailyPlannerPage
+                    key={currentAccountId}
+                    addToast={addToast}
+                    onNavigateTab={handleSafeSetActiveTab}
+                  />
+                </Suspense>
+              </SectionErrorBoundary>
             </div>
           ) : (
-            <div key={`${effectiveActiveTab}_${currentAccountId}`} className="w-full route-3d-enter">
-              <KidsEnglishDashboard
-                key={currentAccountId}
-                plan={null}
-                addToast={addToast}
-                activeTab={effectiveActiveTab}
-                setActiveTab={handleSafeSetActiveTab}
-                longmanTrigger={longmanTrigger}
-                userProfileTrigger={userProfileTrigger}
-                cmsTrigger={cmsTrigger}
-                homeworkTrigger={homeworkTrigger}
-                currentActorProps={currentActor}
-                onSwitchActorProps={handleSafeSwitchActor}
-              />
+            <div key={`dashboard_${currentAccountId}`} className="w-full">
+              <SectionErrorBoundary sectionName="LearningWorkspace" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
+                <KidsEnglishDashboard
+                  key={currentAccountId}
+                  plan={null}
+                  addToast={addToast}
+                  activeTab={effectiveActiveTab}
+                  setActiveTab={handleSafeSetActiveTab}
+                  longmanTrigger={longmanTrigger}
+                  userProfileTrigger={userProfileTrigger}
+                  cmsTrigger={cmsTrigger}
+                  homeworkTrigger={homeworkTrigger}
+                  currentActorProps={currentActor}
+                  onSwitchActorProps={handleSafeSwitchActor}
+                />
+              </SectionErrorBoundary>
             </div>
           )}
         </main>
@@ -1039,20 +1091,36 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             setActiveTab={handleSafeSetActiveTab}
           />
 
-          <BackgroundMusicPlayer
-            currentActor={currentActor}
-            addToast={addToast}
-            onBgConfigChange={setBgConfig}
-            currentBgConfig={bgConfig}
-          />
-
-          <AdminSuperCrudStudioModal
-            isOpen={adminCrudOpen}
-            onClose={() => setAdminCrudOpen(false)}
-            addToast={addToast}
-          />
+          <SectionErrorBoundary sectionName="BackgroundMusic" silentFallback>
+            <BackgroundMusicPlayer
+              currentActor={currentActor}
+              addToast={addToast}
+              onBgConfigChange={setBgConfig}
+              currentBgConfig={bgConfig}
+            />
+          </SectionErrorBoundary>
 
           <Suspense fallback={null}>
+            {isAdmin && adminCrudOpen && (
+              <AdminSuperCrudStudioModal
+                isOpen={adminCrudOpen}
+                onClose={() => setAdminCrudOpen(false)}
+                addToast={addToast}
+              />
+            )}
+            {commandPaletteOpen && (
+              <GlobalCommandPalette
+                isOpen={commandPaletteOpen}
+                onClose={() => setCommandPaletteOpen(false)}
+                onNavigateTab={handleSafeSetActiveTab}
+                onOpenLongman={() => setLongmanTrigger((prev) => prev + 1)}
+                onOpenUserProfile={() => setUserProfileTrigger((prev) => prev + 1)}
+                onOpenVault={() => setVaultModalOpen(true)}
+                onOpenEcoSleep={() => setEcoModalOpen(true)}
+                uiTheme={uiTheme}
+                onToggleTheme={handleToggleTheme}
+              />
+            )}
             {vaultModalOpen && (
               <UserVaultStatusModal
                 isOpen={vaultModalOpen}
@@ -1071,18 +1139,22 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           </Suspense>
 
           {isAiCopilotAllowed && (
-            <GlobalAiCopilotWidget
-              activeTab={effectiveActiveTab}
-              currentUser={currentUser}
+            <SectionErrorBoundary sectionName="AiCopilot" silentFallback>
+              <GlobalAiCopilotWidget
+                activeTab={effectiveActiveTab}
+                currentUser={currentUser}
+                onNavigateTab={handleSafeSetActiveTab}
+                addToast={addToast}
+              />
+            </SectionErrorBoundary>
+          )}
+
+          <SectionErrorBoundary sectionName="DailyAlarm" silentFallback>
+            <DailyAlarmOverlay
               onNavigateTab={handleSafeSetActiveTab}
               addToast={addToast}
             />
-          )}
-
-          <DailyAlarmOverlay
-            onNavigateTab={handleSafeSetActiveTab}
-            addToast={addToast}
-          />
+          </SectionErrorBoundary>
         </>
       )}
     </div>
@@ -1101,6 +1173,15 @@ class GlobalRenderBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     console.error('[GlobalRenderBoundary]', error, info);
+    errorReporter.reportError({
+      code: 'REACT_GLOBAL_BOUNDARY',
+      message: error?.message || String(error),
+      source: 'frontend',
+      file: 'GlobalRenderBoundary',
+      line: 1,
+      severity: 'P0_FATAL',
+      stack: String(info?.componentStack || error?.stack || '').slice(0, 1400)
+    });
     if (isChunkLoadError(error)) {
       safeReloadForNewVersion('GlobalRenderBoundary');
     }
@@ -1139,30 +1220,46 @@ class GlobalRenderBoundary extends React.Component {
 export default function App() {
   const [activeSystemError, setActiveSystemError] = useState(null);
   const [toasts, setToasts] = useState([]);
+  const toastTimersRef = useRef(new Map());
 
-  const addToast = (message, type = 'info') => {
+  const dismissToast = useCallback((id) => {
+    const t = toastTimersRef.current.get(id);
+    if (t) {
+      clearTimeout(t);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const addToast = useCallback((message, type = 'info', durationMs = 4200) => {
     if (!message) return;
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const safeDuration = Math.max(2500, Math.min(8000, Number(durationMs) || 4200));
     setToasts((prev) => {
-      // Prevent identical message spam stacking over the game board
       if (prev.some((t) => t.message === message)) return prev;
-      return [...prev.slice(-1), { id, message, type }];
+      return [...prev.slice(-2), { id, message, type, durationMs: safeDuration, createdAt: Date.now() }];
     });
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(id);
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3000);
-  };
+    }, safeDuration);
+    toastTimersRef.current.set(id, timer);
+  }, []);
 
-  const dismissToast = (id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  const handleCoStudyNavigate = useCallback((tabId) => {
+    window.dispatchEvent(new CustomEvent('kids-costudy-navigate', { detail: { tabId } }));
+  }, []);
 
   useEffect(() => {
     errorReporter.init();
     const unsubscribe = errorReporter.subscribe((errorData) => {
       setActiveSystemError(errorData);
     });
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      for (const t of toastTimersRef.current.values()) clearTimeout(t);
+      toastTimersRef.current.clear();
+    };
   }, []);
 
   return (
@@ -1170,9 +1267,7 @@ export default function App() {
       <ChildLockProvider onToast={addToast}>
         <CoStudyRoomProvider
           addToast={addToast}
-          onNavigateTab={(tabId) => {
-            window.dispatchEvent(new CustomEvent('kids-costudy-navigate', { detail: { tabId } }));
-          }}
+          onNavigateTab={handleCoStudyNavigate}
         >
           <Suspense fallback={<AppShellSkeleton />}>
             <MainAppContent

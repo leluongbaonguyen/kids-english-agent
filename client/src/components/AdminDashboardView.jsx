@@ -34,6 +34,8 @@ import {
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
 import { FsrsMemoryEngine } from '../services/oop/FsrsMemoryEngine.js';
+import { ConfirmActionModal } from './ConfirmActionModal.jsx';
+import { APP_VERSION } from '../constants/appMeta.js';
 import { adminApi } from '../services/adminApi.js';
 import {
   applyVocabOverrides,
@@ -112,8 +114,10 @@ export default function AdminDashboardView({
   const [isSaving, setIsSaving] = useState(false);
   const [needsReAuth, setNeedsReAuth] = useState(false);
   const [reAuthEmail, setReAuthEmail] = useState('baonguyen@kidsenglish.edu.vn');
-  const [reAuthPassword, setReAuthPassword] = useState('admin123');
+  const [reAuthPassword, setReAuthPassword] = useState('');
   const [reAuthError, setReAuthError] = useState('');
+  const [revealedPinIds, setRevealedPinIds] = useState({});
+  const [confirmState, setConfirmState] = useState({ isOpen: false, title: '', description: '', tone: 'danger', onConfirm: null });
   const [liveMeta, setLiveMeta] = useState({
     revision: 0,
     edgeLatencyMs: 0,
@@ -125,8 +129,8 @@ export default function AdminDashboardView({
   // Authoritative Server Tables
   const [sysConfig, setSysConfig] = useState({
     appName: 'KIDS ACADEMY PRO',
-    heroBadge: 'Học Viện Song Ngữ V9.0 • 3D Studio',
-    versionLabel: 'V9.0 LIVE',
+    heroBadge: `Học Viện Song Ngữ ${APP_VERSION} • 3D Flagship Studio`,
+    versionLabel: `${APP_VERSION} LIVE`,
     announcementEnabled: false,
     announcementText: '',
     announcementType: 'info',
@@ -572,7 +576,7 @@ export default function AdminDashboardView({
           ].map((kpi, idx) => (
             <div
               key={idx}
-              className={`card-3d-tilt p-3 rounded-2xl bg-slate-900/90 border ${kpi.border} flex flex-col items-center justify-center text-center shadow`}
+              className={`p-3 rounded-2xl bg-slate-900/90 border ${kpi.border} flex flex-col items-start justify-center text-left shadow`}
             >
               <span className="text-[10px] font-black uppercase tracking-wide">{kpi.label}</span>
               <span className="text-lg sm:text-xl font-black font-mono-code text-white mt-0.5">{kpi.value}</span>
@@ -639,8 +643,32 @@ export default function AdminDashboardView({
       {/* ═══════════ MAIN WORKSPACE (SIDEBAR + CONTENT) ═══════════ */}
       {!needsReAuth && (
         <div className="flex-1 max-w-[1440px] w-full mx-auto flex flex-col lg:flex-row">
-          {/* CATEGORIZED SIDEBAR (Grid on Mobile, Structured Rail on Desktop) */}
-          <aside className="w-full lg:w-72 bg-slate-950/85 border-b lg:border-b-0 lg:border-r border-purple-500/20 p-3.5 space-y-4 shrink-0">
+          {/* COMPACT HORIZONTAL SCROLL NAV ON MOBILE/TABLET + STRUCTURED RAIL ON DESKTOP */}
+          <div className="lg:hidden sticky top-0 z-20 bg-slate-950/95 backdrop-blur-md border-b border-purple-500/20 px-3 py-2 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1.5 min-w-max">
+              {NAV_GROUPS.flatMap((g) => g.items).map((item) => {
+                const IconComp = item.icon;
+                const active = activeTab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setActiveTab(item.key)}
+                    className={`px-3 py-2 rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer border whitespace-nowrap ${
+                      active
+                        ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-300/60 shadow-md'
+                        : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <IconComp className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-amber-200' : 'text-purple-400'}`} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <aside className="hidden lg:block w-72 bg-slate-950/85 border-r border-purple-500/20 p-3.5 space-y-4 shrink-0">
             {NAV_GROUPS.map((grp) => (
               <div key={grp.groupTitle} className="space-y-1.5">
                 <div className="text-[10px] font-black text-purple-300/90 uppercase tracking-widest text-center lg:text-left px-1">
@@ -903,15 +931,26 @@ export default function AdminDashboardView({
                         type="button"
                         disabled={isSaving}
                         onClick={() =>
-                          runLiveMutation(
-                            () => adminApi.updateConfig({
-                              maintenanceMode: sysConfig.maintenanceMode,
-                              maintenanceMessage: sysConfig.maintenanceMessage
-                            }),
-                            sysConfig.maintenanceMode
-                              ? '🚨 Đã kích hoạt Chế Độ Bảo Trì trên Production!'
-                              : '✅ Đã tắt Chế Độ Bảo Trì — mở lại hệ thống!'
-                          )
+                          setConfirmState({
+                            isOpen: true,
+                            title: sysConfig.maintenanceMode ? 'Kích Hoạt Bảo Trì Production?' : 'Tắt Bảo Trì & Mở Lại Hệ Thống?',
+                            description: sysConfig.maintenanceMode
+                              ? 'Tất cả học viên và phụ huynh sẽ tạm thời nhìn thấy màn hình bảo trì cho đến khi bạn tắt lại chế độ này.'
+                              : 'Hệ thống sẽ mở lại truy cập bình thường cho toàn bộ học viên và phụ huynh ngay lập tức.',
+                            tone: sysConfig.maintenanceMode ? 'danger' : 'info',
+                            onConfirm: () => {
+                              setConfirmState((s) => ({ ...s, isOpen: false }));
+                              runLiveMutation(
+                                () => adminApi.updateConfig({
+                                  maintenanceMode: sysConfig.maintenanceMode,
+                                  maintenanceMessage: sysConfig.maintenanceMessage
+                                }),
+                                sysConfig.maintenanceMode
+                                  ? '🚨 Đã kích hoạt Chế Độ Bảo Trì trên Production!'
+                                  : '✅ Đã tắt Chế Độ Bảo Trì — mở lại hệ thống!'
+                              );
+                            }
+                          })
                         }
                         className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black shadow cursor-pointer"
                       >
@@ -1134,7 +1173,14 @@ export default function AdminDashboardView({
                         </div>
                         <div>
                           <div className="text-slate-400 text-[9px] uppercase">PIN</div>
-                          <div className="font-black text-rose-300">{usr.pinCode}</div>
+                          <button
+                            type="button"
+                            onClick={() => setRevealedPinIds((p) => ({ ...p, [usr.id]: !p[usr.id] }))}
+                            className="font-black text-rose-300 hover:text-rose-200 cursor-pointer"
+                            title="Bấm để hiện/ẩn mã PIN"
+                          >
+                            {revealedPinIds[usr.id] ? (usr.pinCode || '1234') : '••••'}
+                          </button>
                         </div>
                       </div>
 
@@ -1423,15 +1469,15 @@ export default function AdminDashboardView({
                 </div>
 
                 <div className="overflow-x-auto rounded-3xl border border-cyan-500/25 bg-slate-950">
-                  <table className="w-full text-center text-xs text-slate-200">
+                  <table className="w-full text-left text-xs text-slate-200">
                     <thead className="bg-slate-900 text-cyan-300 uppercase text-[10px] font-black border-b border-cyan-500/25">
                       <tr>
-                        <th className="p-3">Icon</th>
+                        <th className="p-3 text-center">Icon</th>
                         <th className="p-3">Từ Tiếng Anh</th>
                         <th className="p-3">IPA / Việt Bồi</th>
                         <th className="p-3">Nghĩa Tiếng Việt</th>
                         <th className="p-3">Level • Nguồn</th>
-                        <th className="p-3">Thao Tác Live</th>
+                        <th className="p-3 text-center">Thao Tác Live</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/80">
@@ -2461,9 +2507,18 @@ export default function AdminDashboardView({
         }}
       />
 
+      <ConfirmActionModal
+        isOpen={confirmState.isOpen}
+        title={confirmState.title}
+        description={confirmState.description}
+        tone={confirmState.tone}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState((s) => ({ ...s, isOpen: false }))}
+      />
+
       {/* CENTERED FOOTER */}
       <footer className="bg-slate-950/90 border-t border-white/10 px-4 py-2.5 text-center text-[10px] font-mono-code text-slate-400">
-        KIDS ACADEMY PRODUCTION ADMIN V9.0 • CLOUDFLARE SQLITE DURABLE OBJECT • REVISION #{liveMeta.revision}
+        KIDS ACADEMY PRODUCTION ADMIN {APP_VERSION} • CLOUDFLARE SQLITE DURABLE OBJECT • REVISION #{liveMeta.revision}
       </footer>
     </div>
   );

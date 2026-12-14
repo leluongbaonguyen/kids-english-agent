@@ -3,8 +3,11 @@ import { Home, BookOpen, Calendar, Languages, LayoutGrid, Lock } from 'lucide-re
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
+const PINNED_IDS = new Set(['home', 'flashcards', 'chinese_dict', 'daily_planner']);
+
 export function MobileBottomBar({ activeTab, setActiveTab }) {
   const { isChildLocked, requestUnlock } = useChildLock();
+  const isSecondaryRouteActive = Boolean(activeTab && !PINNED_IDS.has(activeTab));
 
   const tabs = [
     {
@@ -45,17 +48,21 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
   ];
 
   return (
-    <div className="no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] rounded-t-3xl bg-gradient-to-r from-[#140d28]/95 via-[#181032]/95 to-[#101632]/95 backdrop-blur-xl border-t-2 border-pink-300/25 px-2 py-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] shadow-[0_-8px_28px_rgba(236,72,153,0.22)] select-none">
+    <nav
+      aria-label="Điều hướng di động"
+      className="no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] rounded-t-3xl bg-gradient-to-r from-[#140d28]/95 via-[#181032]/95 to-[#101632]/95 backdrop-blur-xl border-t-2 border-pink-300/25 px-2 py-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] shadow-[0_-8px_28px_rgba(236,72,153,0.22)] select-none"
+    >
       <div className="grid grid-cols-5 w-full max-w-lg mx-auto gap-1 items-center">
         {tabs.map((tab) => {
           const MainIcon = tab.mainIcon;
           const isLauncher = tab.id === '__launcher__';
-          const isActive = !isLauncher && activeTab === tab.id;
+          const isActive = isLauncher ? isSecondaryRouteActive : activeTab === tab.id;
 
           return (
             <button
               key={tab.id}
               type="button"
+              aria-current={isActive && !isLauncher ? 'page' : undefined}
               onClick={() => {
                 if (isLauncher) {
                   window.dispatchEvent(new CustomEvent('kids-open-app-launcher'));
@@ -107,6 +114,6 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 }

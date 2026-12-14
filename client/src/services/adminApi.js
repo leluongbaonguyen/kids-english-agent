@@ -5,43 +5,16 @@
  * Every write request is cryptographically authorized via Bearer HMAC token and recorded in Audit Trail.
  */
 
-function getAuthToken() {
-  try {
-    return localStorage.getItem('v5_auth_token') || '';
-  } catch {
-    return '';
-  }
-}
+import { apiRequest, extractApiErrorMessage, fetchWithTimeout } from './apiClient.js';
 
 async function adminRequest(path, options = {}) {
-  const token = getAuthToken();
-  const headers = {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-    ...(options.headers || {})
-  };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`/api/v1/admin${path}`, {
-    ...options,
+  const { data } = await apiRequest(`/api/v1/admin${path}`, {
     cache: 'no-store',
-    headers
+    timeoutMs: options.timeoutMs || 12000,
+    retries: (options.method || 'GET').toUpperCase() === 'GET' ? 1 : 0,
+    ...options
   });
-
-  const ct = (res.headers.get('content-type') || '').toLowerCase();
-  if (!ct.includes('application/json')) {
-    throw new Error('Máy chủ Admin API chưa phản hồi JSON (kiểm tra môi trường deploy Cloudflare Workers).');
-  }
-
-  const data = await res.json();
-  if (!res.ok || data?.ok === false) {
-    const err = new Error(data?.error || `Lỗi máy chủ Admin (HTTP ${res.status})`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
+  return data?.data && !data?.users && !data?.systemConfig ? { ok: true, ...data.data } : data;
 }
 
 export const adminApi = {
@@ -155,18 +128,18 @@ export const adminApi = {
 
   // Re-authenticate as Admin directly inside the dashboard if session token is legacy local-only
   async loginAdmin(email, password) {
-    const res = await fetch('/api/v1/auth/login', {
+    const res = await fetchWithTimeout('/api/v1/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password, role: 'admin' })
-    });
+    }, 8000);
     const ct = (res.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) {
       throw new Error('Không thể kết nối máy chủ xác thực.');
     }
     const json = await res.json();
     if (!res.ok || !json?.success || !json?.data?.token) {
-      throw new Error(json?.error || 'Sai email hoặc mật khẩu Quản trị viên');
+      throw new Error(extractApiErrorMessage(json, 'Sai email hoặc mật khẩu Quản trị viên'));
     }
     localStorage.setItem('v5_auth_token', json.data.token);
     localStorage.setItem('v5_user_info', JSON.stringify(json.data.user));

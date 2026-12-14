@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 
 const ChildLockContext = createContext(null);
 
@@ -8,14 +8,28 @@ const STORAGE_KEY_TARGET = 'kids_child_lock_target';
 const STORAGE_KEY_TIME = 'kids_child_lock_time';
 const DEFAULT_PIN = '8888';
 
+// Singleton AudioContext reused across PIN/lock sound effects (prevents browser AudioContext pool exhaustion)
+let sharedLockAudioCtx = null;
+function getLockAudioCtx() {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedLockAudioCtx || sharedLockAudioCtx.state === 'closed') {
+    sharedLockAudioCtx = new AudioCtx();
+  }
+  if (sharedLockAudioCtx.state === 'suspended') {
+    sharedLockAudioCtx.resume().catch(() => {});
+  }
+  return sharedLockAudioCtx;
+}
+
 /**
  * Play high-fidelity synthesized Web Audio sound effects for lock interactions
  */
 function playLockAudioFeedback(type) {
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getLockAudioCtx();
+    if (!ctx) return;
 
     if (type === 'lock') {
       // Crisp ascending chime: C5 (523Hz) -> G5 (784Hz)
@@ -340,13 +354,12 @@ export function ChildLockProvider({ children, onToast }) {
 
     // 1. Comprehensive Keyboard Shortcuts Guard
     const handleKeyDown = (e) => {
-      // ESC: intercept and open PIN modal
+      // ESC: allow ParentalUnlockModal to close itself if open; otherwise open PIN modal
       if (e.key === 'Escape') {
+        if (isUnlockModalOpen) return;
         e.preventDefault();
         e.stopPropagation();
-        if (!isUnlockModalOpen) {
-          requestUnlock(null, 'Bé vừa bấm phím thoát (ESC) - Nhập mật khẩu phụ huynh để mở');
-        }
+        requestUnlock(null, 'Bé vừa bấm phím thoát (ESC) - Nhập mật khẩu phụ huynh để mở');
         return;
       }
 
@@ -417,8 +430,8 @@ export function ChildLockProvider({ children, onToast }) {
         return;
       }
 
-      // Backspace outside form inputs
-      if (e.key === 'Backspace' && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) {
+      // Backspace outside form inputs (allow when ParentalUnlockModal is open for PIN editing)
+      if (e.key === 'Backspace' && !isUnlockModalOpen && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) {
         e.preventDefault();
         e.stopPropagation();
         return;
@@ -475,7 +488,9 @@ export function ChildLockProvider({ children, onToast }) {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [isLocked, requestUnlock]);
 
-  const value = {
+  const playKeyClick = useCallback(() => playLockAudioFeedback('click'), []);
+
+  const value = useMemo(() => ({
     isChildLocked: isLocked,
     pin,
     lockedTarget,
@@ -492,8 +507,26 @@ export function ChildLockProvider({ children, onToast }) {
     emergencyUnlock,
     changePin,
     closeUnlockModal,
-    playKeyClick: () => playLockAudioFeedback('click')
-  };
+    playKeyClick
+  }), [
+    isLocked,
+    pin,
+    lockedTarget,
+    lockedTime,
+    sessionMinutes,
+    isUnlockModalOpen,
+    unlockPromptReason,
+    isFullscreen,
+    enterFullscreen,
+    exitFullscreen,
+    activateLock,
+    requestUnlock,
+    unlockWithPin,
+    emergencyUnlock,
+    changePin,
+    closeUnlockModal,
+    playKeyClick
+  ]);
 
   return (
     <ChildLockContext.Provider value={value}>

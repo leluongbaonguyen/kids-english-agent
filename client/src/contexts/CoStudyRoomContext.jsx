@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { realtimeGameService } from '../services/realtimeGameService.js';
 
 const CoStudyRoomContext = createContext(null);
@@ -21,11 +21,18 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
   const [pendingInviteRoom, setPendingInviteRoom] = useState(() => extractRoomCodeFromUrl());
   const onNavigateRef = useRef(onNavigateTab);
   const addToastRef = useRef(addToast);
+  const emoteTimerRef = useRef(null);
 
   useEffect(() => {
     onNavigateRef.current = onNavigateTab;
     addToastRef.current = addToast;
   }, [onNavigateTab, addToast]);
+
+  useEffect(() => {
+    return () => {
+      if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+    };
+  }, []);
 
   const appendChat = useCallback((entry) => {
     setChatMessages((prev) => [
@@ -72,7 +79,8 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
           emoji: msg.emoji,
           senderName: msg.senderName || 'Bạn học'
         });
-        setTimeout(() => {
+        if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+        emoteTimerRef.current = setTimeout(() => {
           setFloatingEmote((curr) => (curr && Date.now() - curr.id >= 2400 ? null : curr));
         }, 2600);
       } else if (msg.type === 'ACTIVITY_NAVIGATE' && msg.tabId) {
@@ -153,7 +161,8 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
       emoji,
       senderName: 'Bạn'
     });
-    setTimeout(() => {
+    if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+    emoteTimerRef.current = setTimeout(() => {
       setFloatingEmote((curr) => (curr && Date.now() - curr.id >= 2400 ? null : curr));
     }, 2600);
   }, []);
@@ -167,7 +176,10 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     }
   }, [roomState.status]);
 
-  const value = {
+  const clearPendingInvite = useCallback(() => setPendingInviteRoom(null), []);
+  const setPlayerInfo = useCallback((info) => realtimeGameService.setPlayerInfo(info), []);
+
+  const value = useMemo(() => ({
     roomState,
     isConnected: roomState.status === 'connected',
     isWaiting: roomState.status === 'waiting',
@@ -175,7 +187,7 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     chatMessages,
     floatingEmote,
     pendingInviteRoom,
-    clearPendingInvite: () => setPendingInviteRoom(null),
+    clearPendingInvite,
     createRoom,
     joinRoom,
     leaveRoom,
@@ -183,8 +195,22 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     sendQuickChat,
     sendEmote,
     navigateTogether,
-    setPlayerInfo: (info) => realtimeGameService.setPlayerInfo(info)
-  };
+    setPlayerInfo
+  }), [
+    roomState,
+    chatMessages,
+    floatingEmote,
+    pendingInviteRoom,
+    clearPendingInvite,
+    createRoom,
+    joinRoom,
+    leaveRoom,
+    sendTextChat,
+    sendQuickChat,
+    sendEmote,
+    navigateTogether,
+    setPlayerInfo
+  ]);
 
   return (
     <CoStudyRoomContext.Provider value={value}>

@@ -228,8 +228,7 @@ export default function GlobalAiCopilotDrawer({
           }
           break;
         default:
-          await adminApi.updateConfig(action.payload || {});
-          break;
+          throw new Error(`Hành động AI "${action.type || 'UNKNOWN'}" không được hỗ trợ hoặc không nằm trong danh sách cho phép.`);
       }
 
       setExecutedActions((prev) => ({ ...prev, [msgId]: true }));

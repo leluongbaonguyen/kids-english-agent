@@ -236,17 +236,8 @@ if (typeof document !== 'undefined' && !document.getElementById('zoom-modal-styl
 }
 
 function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMastered, onVoiceRecord, superDetail, getPhonetic, onNextWord, onPrevWord, hasNext, hasPrev, addToast }) {
-  if (!card) return null;
-  const lvl = LEVEL_COLOR_MAP[card.level] || LEVEL_COLOR_MAP.L1;
-  const example = card.example || card.sentence || '';
-  const exampleVi = card.exampleVi || card.sentenceVi || '';
-  const hint = superDetail?.memoryTip || card.hint || '';
-  const funFact = superDetail?.funFact || '';
-  const phonetic = superDetail?.vietnamesePhoneticDisplay || card.vietnamesePhonetic || getPhonetic?.(card.word) || '';
-  const syllable = superDetail?.syllableBreakdown || card.ipa || '';
-
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (!card || typeof document === 'undefined') return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const handleKeyDown = (e) => {
@@ -259,7 +250,16 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose, onNextWord, onPrevWord, hasNext, hasPrev]);
+  }, [card, onClose, onNextWord, onPrevWord, hasNext, hasPrev]);
+
+  if (!card) return null;
+  const lvl = LEVEL_COLOR_MAP[card.level] || LEVEL_COLOR_MAP.L1;
+  const example = card.example || card.sentence || '';
+  const exampleVi = card.exampleVi || card.sentenceVi || '';
+  const hint = superDetail?.memoryTip || card.hint || '';
+  const funFact = superDetail?.funFact || '';
+  const phonetic = superDetail?.vietnamesePhoneticDisplay || card.vietnamesePhonetic || getPhonetic?.(card.word) || '';
+  const syllable = superDetail?.syllableBreakdown || card.ipa || '';
 
   const modalElement = (
     <div
@@ -1019,7 +1019,7 @@ export function KidsEnglishDashboard({
     }
   }, [longmanTrigger]);
 
-  // Global Escape Key Listener for Modals
+  // Global Escape Key Listener for Modals (Fixed V20.0 — uses real state setters without ReferenceError)
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -1030,13 +1030,12 @@ export function KidsEnglishDashboard({
         setShowLevelUpTestModal(false);
         setShowLongmanModal(false);
         setZoomCard(null);
-        if (setIsParentModalOpen) setIsParentModalOpen(false);
-        if (setIsAvatarModalOpen) setIsAvatarModalOpen(false);
-        if (setIsVocabBookOpen) setIsVocabBookOpen(false);
-        if (setIsUserProfileOpen) setIsUserProfileOpen(false);
-        if (setIsCmsOpen) setIsCmsOpen(false);
-        if (setIsImportWizardOpen) setIsImportWizardOpen(false);
-        if (setIsLessonRunnerOpen) setIsLessonRunnerOpen(false);
+        setIsParentDashboardOpen(false);
+        setIsAvatarPetOpen(false);
+        setIsVocabBookOpen(false);
+        setIsUserProfileOpen(false);
+        setIsCMSOpen(false);
+        setIsLessonRunnerOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -2132,37 +2131,17 @@ export function KidsEnglishDashboard({
 
   // Reward modal removed as requested
 
-  // Sync Kids Learning Progress with Backend Server API (/api/kids/progress)
-  useEffect(() => {
-    fetch('/api/kids/progress')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.ok && data.progress) {
-          if (typeof data.progress.stars === 'number' && data.progress.stars > 0) {
-            setStars(data.progress.stars);
-          }
-          if (Array.isArray(data.progress.masteredCards) && data.progress.masteredCards.length > 0) {
-            setMasteredCards(data.progress.masteredCards);
-          }
-        }
-      })
-      .catch(() => {});
-  }, []);
-
+  // Persist stars & mastered words locally and sync through authenticated DBSyncEngine
   useEffect(() => {
     try {
+      localStorage.setItem('kids_stars_2000', stars.toString());
       localStorage.setItem('kids_earned_stars_2000', stars.toString());
       localStorage.setItem('kids_mastered_words_2000', JSON.stringify(masteredCards));
-    } catch (e) {}
+    } catch {}
 
     const timer = setTimeout(() => {
-      // Auto Sync with server backend (debounced)
-      fetch('/api/kids/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stars, masteredCards, quizScore }),
-      }).catch(() => {});
-    }, 600);
+      DBSyncEngine.syncProgress({ stars, masteredWords: masteredCards, quizScore }).catch(() => {});
+    }, 1200);
     return () => clearTimeout(timer);
   }, [stars, masteredCards, quizScore]);
 

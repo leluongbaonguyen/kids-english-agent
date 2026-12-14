@@ -5,6 +5,7 @@ import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
 export default function ParentalUnlockModal() {
   const {
+    pin,
     isUnlockModalOpen,
     unlockPromptReason,
     closeUnlockModal,
@@ -13,6 +14,7 @@ export default function ParentalUnlockModal() {
     changePin,
     playKeyClick
   } = useChildLock();
+  const targetPinLength = Math.max(4, Math.min(8, String(pin || '8888').length));
 
   const [enteredDigits, setEnteredDigits] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -59,16 +61,15 @@ export default function ParentalUnlockModal() {
     }
   }, [isUnlockModalOpen]);
 
-  // Handle digit press
+  // Handle digit press (dynamically adapts to 4–8 digit configured PIN)
   const handlePressDigit = (digit) => {
     playKeyClick?.();
     setErrorMessage('');
-    if (enteredDigits.length < 4) {
+    if (enteredDigits.length < targetPinLength) {
       const nextDigits = enteredDigits + digit;
       setEnteredDigits(nextDigits);
 
-      // Auto-validate on 4th digit
-      if (nextDigits.length === 4) {
+      if (nextDigits.length === targetPinLength) {
         setTimeout(() => {
           const res = unlockWithPin(nextDigits);
           if (!res.success) {

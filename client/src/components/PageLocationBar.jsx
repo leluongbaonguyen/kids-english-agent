@@ -1,12 +1,13 @@
 import React from 'react';
-import { Home, Search } from 'lucide-react';
+import { Home, ChevronRight } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
+import { APP_VERSION } from '../constants/appMeta.js';
 
 export const ROUTE_MAP = {
-  'intro': { slug: 'gioi-thieu', title: 'Giới Thiệu Hệ Thống Song Ngữ V10.0 3D', icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ' },
+  'intro': { slug: 'gioi-thieu', title: `Giới Thiệu Hệ Thống Song Ngữ ${APP_VERSION} 3D`, icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ' },
   'auth': { slug: 'dang-nhap', title: 'Đăng Nhập Hệ Thống', icon: '🔐', path: 'Đăng nhập', badge: 'Bảo Mật' },
-  'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: 'V12.0 3D' },
-  'daily_planner': { slug: 'ke-hoach-ngay', title: 'Kế Hoạch Hằng Ngày • Việc Làm • Học Tập • Ăn Uống', icon: '📅', path: 'Kế Hoạch Ngày', badge: 'iPhone Bell' },
+  'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: `${APP_VERSION} 3D` },
+  'daily_planner': { slug: 'ke-hoach-ngay', title: 'Kế Hoạch Hằng Ngày • Việc Làm • Học Tập • Ăn Uống', icon: '📅', path: 'Kế Hoạch Ngày', badge: 'Smart Bell' },
   'flashcards': { slug: 'tu-vung-toan-he-thong', title: 'Kho Từ Vựng Tiếng Anh 3D', icon: '🌟', path: 'Tiếng Anh 3D', badge: '1,500 Từ' },
   'chinese_dict': { slug: 'tu-dien-tieng-trung', title: 'Từ Điển Tiếng Trung • HSK 3.0 & Du Học TQ', icon: '🀄', path: 'Tiếng Trung', badge: '2,310 Từ • 3.0' },
   'detailed_path': { slug: 'lo-trinh-6-cap-do', title: 'Lộ Trình 4 Giai Đoạn • 10 Khóa Học', icon: '🗺️', path: 'Lộ trình', badge: '140 Units' },
@@ -29,80 +30,54 @@ export const ROUTE_MAP = {
   'qa_checklist': { slug: 'kiem-thu-qa', title: 'Checklist Kiểm Thử QA', icon: '✅', path: 'QA Checklist', badge: 'Admin' },
 };
 
+// Exact 10 symmetric primary slots -> balanced 5×2 on tablet/laptop and 10×1 on wide desktop (zero orphan row!)
 export const PRIMARY_NAV_ITEMS = [
   { id: 'home', label: 'Trung Tâm', icon: '🏠' },
   { id: 'daily_planner', label: 'Kế Hoạch', icon: '📅' },
   { id: 'flashcards', label: 'Anh 3D', icon: '📚' },
   { id: 'chinese_dict', label: 'Tiếng Trung', icon: '🀄' },
-  { id: 'video_academy', label: 'Video HD', icon: '🎬' },
   { id: 'detailed_path', label: 'Lộ Trình', icon: '🗺️' },
   { id: 'review_cycles', label: 'Ôn SRS', icon: '🔁' },
   { id: 'memory_game', label: 'Lật Thẻ 3D', icon: '🃏' },
   { id: 'zh_flip_game', label: 'Lật Thẻ TQ', icon: '🎴' },
+  { id: 'video_academy', label: 'Video HD', icon: '🎬' },
   { id: 'phonetics', label: 'Phiên Âm', icon: '🗣️' },
-  { id: 'english_theory', label: 'Ngữ Pháp', icon: '📖' },
 ];
 
-export function PageLocationBar({ activeTab, setActiveTab, onOpenLongman }) {
+export function PageLocationBar({ activeTab, setActiveTab }) {
+  // Hide redundant breadcrumb strip on Home hub to reclaim vertical viewport space
+  if (!activeTab || activeTab === 'home') return null;
+
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
 
   return (
-    <div className="w-full max-w-7xl mx-auto rounded-2xl px-3 sm:px-4 py-2 border border-pink-300/20 bg-gradient-to-r from-[#140f29]/90 via-[#121631]/90 to-[#140f29]/90 shadow-[0_6px_18px_rgba(236,72,153,0.12)] mb-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
-      <div className="hidden sm:flex items-center justify-start gap-2 min-w-0">
-        {activeTab !== 'home' && setActiveTab ? (
+    <nav
+      aria-label="Đường dẫn trang hiện tại"
+      className="w-full max-w-7xl mx-auto rounded-2xl px-3 sm:px-4 py-1.5 border border-pink-300/20 bg-gradient-to-r from-[#140f29]/90 via-[#121631]/90 to-[#140f29]/90 shadow-sm mb-2.5 flex items-center justify-between gap-2 text-xs"
+    >
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        {setActiveTab && (
           <button
             type="button"
             onClick={() => {
               setActiveTab('home');
               scrollToTop(true);
             }}
-            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 text-[11px] font-bold flex items-center justify-center gap-1 shrink-0 cursor-pointer transition whitespace-nowrap"
+            className="px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition whitespace-nowrap"
             title="Quay về Trung Tâm Học Tập"
           >
-            <Home className="h-3 w-3 text-cyan-300 shrink-0" />
-            <span>Trung Tâm</span>
-          </button>
-        ) : (
-          <span className="font-mono-code text-[11px] text-slate-400 bg-slate-900/90 px-2.5 py-0.5 rounded-lg border border-white/[0.06] whitespace-nowrap">
-            #/{currentRoute.slug}
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center justify-center gap-1.5 sm:gap-2 text-slate-200 font-semibold min-w-0 text-center">
-        {activeTab !== 'home' && setActiveTab && (
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('home');
-              scrollToTop(true);
-            }}
-            className="sm:hidden p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-cyan-300 shrink-0 cursor-pointer"
-            title="Quay về Trung Tâm Học Tập"
-          >
-            <Home className="h-3.5 w-3.5" />
+            <Home className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+            <span className="hidden xs:inline">Trung Tâm</span>
           </button>
         )}
+        <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
         <span className="text-sm shrink-0">{currentRoute.icon}</span>
         <span className="font-black text-white truncate">{currentRoute.title}</span>
-        <span className="hidden xs:inline-flex px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[10px] font-black shrink-0 whitespace-nowrap">
-          {currentRoute.badge}
-        </span>
       </div>
 
-      <div className="hidden sm:flex items-center justify-end gap-2 shrink-0">
-        {onOpenLongman && (
-          <button
-            type="button"
-            onClick={onOpenLongman}
-            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyan-600/20 border border-white/10 hover:border-cyan-400/40 text-cyan-300 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
-            title="Mở nhanh từ điển Anh–Anh–Việt Longman"
-          >
-            <Search className="h-3 w-3 shrink-0" />
-            <span>Tra Longman</span>
-          </button>
-        )}
-      </div>
-    </div>
+      <span className="hidden xs:inline-flex px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[10px] font-black shrink-0 whitespace-nowrap">
+        {currentRoute.badge}
+      </span>
+    </nav>
   );
 }

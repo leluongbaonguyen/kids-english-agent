@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   X,
   User,
@@ -17,23 +16,26 @@ import {
   UserCheck,
   Crown
 } from 'lucide-react';
+import { ViewportModalPortal } from './ViewportModalPortal.jsx';
+import { ConfirmActionModal } from './ConfirmActionModal.jsx';
+import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
 
 export default function UserProfileAuthModal({
   isOpen,
   onClose,
   currentActor = 'minh_anh',
   onSwitchActor,
+  onLogout,
   stars = 36,
   masteredCount = 35,
   totalXP = 420,
   selectedLevel = 'L1',
   addToast
 }) {
-  if (!isOpen) return null;
-
   // View state: 'profile' | 'login' | 'register' | 'forgot_password'
   const [viewState, setViewState] = useState('profile');
   const [activeProfileTab, setActiveProfileTab] = useState('info'); // info, family, badges, logs, security
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   // =========================================================================
   // AUTHENTICATION STATES (LOGIN & REGISTER & FORGOT PASSWORD)
@@ -226,51 +228,44 @@ export default function UserProfileAuthModal({
     addToast?.(`🔄 Đã chuyển sang hồ sơ "${mem.name}"!`, 'success');
   };
 
-  // Authentication Handlers (V5.0 Security Authorization)
+  // Authentication Handlers (V20.0 Real Server Verification + Zero Hardcoded Backdoors)
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     if (!loginEmail.trim()) {
       addToast?.('⚠️ Vui lòng nhập email hoặc tên đăng nhập!', 'warning');
       return;
     }
-    
+    if (!loginPassword.trim()) {
+      addToast?.('⚠️ Vui lòng nhập mật khẩu!', 'warning');
+      return;
+    }
+
     try {
-      const res = await fetch('/api/v1/auth/login', {
+      const res = await fetchWithTimeout('/api/v1/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: loginEmail,
+          email: loginEmail.trim(),
           password: loginPassword,
           role: loginRole
         })
-      });
+      }, 7000);
       const result = await res.json();
-      if (result.success && result.data?.token) {
+      if (res.ok && (result.success || result.ok) && result.data?.token) {
         localStorage.setItem('v5_auth_token', result.data.token);
-        const userRole = result.data.user?.role;
-        if (userRole === 'admin' || loginRole === 'admin') {
-          onSwitchActor?.('bao_nguyen');
-        } else {
-          onSwitchActor?.('minh_anh');
+        if (result.data.user) {
+          localStorage.setItem('v5_user_info', JSON.stringify(result.data.user));
         }
+        const userRole = result.data.user?.role;
+        const nextActor = userRole === 'admin' ? 'bao_nguyen' : (userRole === 'parent' ? 'parent_user' : 'minh_anh');
+        onSwitchActor?.(nextActor, result.data.user);
         setViewState('profile');
-        addToast?.(`🎉 Đăng nhập hệ thống thành công! Chào mừng ${result.data.user?.name || 'bạn'}!`, 'success');
+        addToast?.(`🎉 Đăng nhập hệ thống thành công! Chào mừng ${result.data.user?.displayName || result.data.user?.name || 'bạn'}!`, 'success');
       } else {
-        addToast?.(`❌ ${result.error?.message || result.error || 'Đăng nhập không thành công!'}`, 'error');
+        addToast?.(`❌ ${extractApiErrorMessage(result, 'Đăng nhập không thành công!')}`, 'error');
       }
-    } catch (err) {
-      // Offline fallback
-      if (loginRole === 'admin' && loginPassword === 'admin123') {
-        onSwitchActor?.('bao_nguyen');
-        setViewState('profile');
-        addToast?.('🎉 Đăng nhập Admin thành công (Offline Mode)!', 'success');
-      } else if (loginRole === 'admin') {
-        addToast?.('❌ Mật khẩu Admin không chính xác!', 'error');
-      } else {
-        onSwitchActor?.('minh_anh');
-        setViewState('profile');
-        addToast?.('🎉 Đăng nhập Học Viên thành công!', 'success');
-      }
+    } catch {
+      addToast?.('❌ Không thể kết nối máy chủ xác thực. Vui lòng kiểm tra kết nối mạng!', 'error');
     }
   };
 
@@ -280,104 +275,165 @@ export default function UserProfileAuthModal({
       addToast?.('⚠️ Vui lòng điền đầy đủ các thông tin đăng ký!', 'warning');
       return;
     }
+    if (regPassword.length < 6) {
+      addToast?.('⚠️ Mật khẩu cần có tối thiểu 6 ký tự!', 'warning');
+      return;
+    }
     if (regPassword !== regConfirmPassword) {
       addToast?.('❌ Mật khẩu xác nhận không trùng khớp!', 'error');
       return;
     }
 
     try {
-      const res = await fetch('/api/v1/auth/login', {
+      const res = await fetchWithTimeout('/api/v1/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: regEmail,
+          name: regFullName.trim(),
+          email: regEmail.trim(),
           password: regPassword,
-          role: 'student'
+          role: 'student',
+          level: regLevel
         })
-      });
-      const result = await res.json();
-      if (result.success && result.data?.token) {
+      }, 7000);
+      const result = await res.json().catch(() => null);
+      if (res.ok && result && (result.success || result.ok) && result.data?.token) {
         localStorage.setItem('v5_auth_token', result.data.token);
+        if (result.data.user) {
+          localStorage.setItem('v5_user_info', JSON.stringify(result.data.user));
+        }
+      } else if (result && !res.ok) {
+        addToast?.(`❌ ${extractApiErrorMessage(result, 'Không thể đăng ký tài khoản!')}`, 'error');
+        return;
       }
-    } catch (e) {}
+    } catch {}
 
-    // Set profile data
     const newProfile = {
       ...profileData,
-      fullName: regFullName,
-      nickname: regFullName.split(' ')[0],
-      email: regEmail,
+      fullName: regFullName.trim(),
+      nickname: regFullName.trim().split(' ')[0],
+      email: regEmail.trim(),
       avatarIcon: regAvatar
     };
     setProfileData(newProfile);
     try {
       localStorage.setItem('kids_user_profile_data', JSON.stringify(newProfile));
-    } catch (e) {}
+    } catch {}
 
     setViewState('profile');
     addToast?.('🎉 Đăng ký tài khoản mới thành công! Chào mừng bé!', 'success');
   };
 
-  const handleChangePasswordSubmit = (e) => {
+  const handleChangePasswordSubmit = async (e) => {
     e.preventDefault();
-    if (!newPass || newPass !== confirmNewPass) {
-      addToast?.('❌ Mật khẩu mới không khớp!', 'error');
+    if (!currPass) {
+      addToast?.('⚠️ Vui lòng nhập mật khẩu hiện tại!', 'warning');
       return;
     }
-    setCurrPass('');
-    setNewPass('');
-    setConfirmNewPass('');
-    addToast?.('🔑 Đổi mật khẩu thành công! Hãy ghi nhớ mật khẩu mới nhé!', 'success');
-  };
+    if (!newPass || newPass.length < 6) {
+      addToast?.('⚠️ Mật khẩu mới phải có tối thiểu 6 ký tự!', 'warning');
+      return;
+    }
+    if (newPass !== confirmNewPass) {
+      addToast?.('❌ Mật khẩu mới xác nhận không khớp!', 'error');
+      return;
+    }
 
-  // Fresh state reset for new user
-  const handleResetFreshUserData = () => {
-    if (window.confirm('✨ Bạn có chắc chắn muốn làm mới dữ liệu cho Học Viên Mới? (Toàn bộ tiến trình sẽ được đưa về 0 để bắt đầu từ đầu)')) {
-      const freshProfile = {
-        fullName: 'Học Viên Nhí Mới',
-        nickname: 'Bé Mới Học',
-        email: 'hocvien_moi@kidsenglish.edu.vn',
-        phone: '0900 000 000',
-        birthday: new Date().toISOString().split('T')[0],
-        gender: 'Nữ',
-        motto: 'Khởi đầu hành trình Tiếng Anh siêu vui mỗi ngày! 🌟',
-        coverTheme: 'gradient-purple',
-        avatarIcon: '🐣'
-      };
-      const freshProgress = {
-        stars: 0,
-        masteredWords: [],
-        unlockedLevels: { L1: true },
-        totalXP: 0,
-        updatedAt: new Date().toISOString()
-      };
-      try {
-        localStorage.setItem('kids_user_profile_data', JSON.stringify(freshProfile));
-        localStorage.setItem('kids_progress_cache', JSON.stringify(freshProgress));
-        localStorage.setItem('kids_active_actor', 'minh_anh');
-      } catch (e) {}
-      setProfileData(freshProfile);
-      onSwitchActor?.('minh_anh');
-      setViewState('profile');
-      addToast?.('✨ Đã khởi tạo dữ liệu làm mới cho Học Viên Mới thành công!', 'success');
+    const token = (() => { try { return localStorage.getItem('v5_auth_token') || ''; } catch { return ''; } })();
+    if (!token || token.startsWith('token_v6_')) {
+      addToast?.('🔒 Phiên hiện tại ở chế độ Offline. Hãy đăng nhập kết nối máy chủ để đổi mật khẩu bảo mật.', 'warning');
+      return;
+    }
+
+    try {
+      const res = await fetchWithTimeout('/api/v1/auth/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ currentPassword: currPass, newPassword: newPass })
+      }, 7000);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || (!data?.success && !data?.ok)) {
+        addToast?.(`❌ ${extractApiErrorMessage(data, 'Mật khẩu hiện tại không chính xác!')}`, 'error');
+        return;
+      }
+      if (data?.data?.token) {
+        localStorage.setItem('v5_auth_token', data.data.token);
+      }
+      setCurrPass('');
+      setNewPass('');
+      setConfirmNewPass('');
+      addToast?.('🔑 Đổi mật khẩu thành công trên máy chủ & đã làm mới khóa phiên bảo mật!', 'success');
+    } catch {
+      addToast?.('❌ Không thể kết nối máy chủ để đổi mật khẩu lúc này.', 'error');
     }
   };
 
-  // Quick preset login handler
-  const handleQuickPresetLogin = (role, email, pass, actorId, name) => {
+  // Fresh state reset for new user (uses branded ConfirmActionModal instead of window.confirm)
+  const executeResetFreshUserData = () => {
+    const freshProfile = {
+      fullName: 'Học Viên Nhí Mới',
+      nickname: 'Bé Mới Học',
+      email: 'hocvien_moi@kidsenglish.edu.vn',
+      phone: '0900 000 000',
+      birthday: new Date().toISOString().split('T')[0],
+      gender: 'Nữ',
+      motto: 'Khởi đầu hành trình Tiếng Anh siêu vui mỗi ngày! 🌟',
+      coverTheme: 'gradient-purple',
+      avatarIcon: '🐣'
+    };
+    const freshProgress = {
+      stars: 0,
+      masteredWords: [],
+      unlockedLevels: { L1: true },
+      totalXP: 0,
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      localStorage.setItem('kids_user_profile_data', JSON.stringify(freshProfile));
+      localStorage.setItem('kids_progress_cache', JSON.stringify(freshProgress));
+      localStorage.setItem('kids_active_actor', 'minh_anh');
+    } catch {}
+    setProfileData(freshProfile);
+    setConfirmResetOpen(false);
+    onSwitchActor?.('minh_anh');
+    setViewState('profile');
+    addToast?.('✨ Đã khởi tạo dữ liệu làm mới cho Học Viên Mới thành công!', 'success');
+  };
+
+  const handleResetFreshUserData = () => {
+    setConfirmResetOpen(true);
+  };
+
+  // Quick preset switch (only pre-fills email for Admin, never bypasses password!)
+  const handleQuickPresetLogin = (role, email, _pass, actorId, name) => {
     setLoginRole(role);
     setLoginEmail(email);
-    setLoginPassword(pass);
+    setLoginPassword('');
+    if (role === 'admin') {
+      addToast?.('🔐 Nhập mật khẩu Quản Trị Viên để xác thực máy chủ.', 'info');
+      return;
+    }
     onSwitchActor?.(actorId);
     setViewState('profile');
-    addToast?.(`🎉 Đã đăng nhập nhanh tác nhân: ${name}!`, 'success');
+    addToast?.(`🎉 Đã chuyển nhanh sang hồ sơ: ${name}!`, 'success');
   };
 
   const avatarPresets = ['🦄', '👧', '👨‍💼', '🦁', '🚀', '👑', '🌟', '🐣', '🐱', '🐶', '🍎', '⭐'];
 
-  return createPortal(
-    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-fadeIn cursor-pointer" onClick={onClose}>
-      <div className="relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto my-auto rounded-3xl border-2 border-pink-500/50 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-3 sm:p-5 md:p-6 space-y-3.5 text-white shadow-2xl custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
+  if (!isOpen) return null;
+
+  return (
+    <ViewportModalPortal
+      onClose={onClose}
+      zIndexClass="z-[999950]"
+      ariaLabel="Hồ sơ cá nhân và tài khoản"
+      backdropClassName="bg-slate-950/90 backdrop-blur-md"
+      paddingClassName="p-2 sm:p-4"
+    >
+      <div className="relative w-full max-w-4xl max-h-[90dvh] overflow-y-auto rounded-3xl border-2 border-pink-500/50 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-3 sm:p-5 md:p-6 space-y-3.5 text-white shadow-2xl custom-scrollbar">
 
         {/* PINNED HEADER BAR */}
         <div className="sticky top-0 z-30 -mx-3 sm:-mx-5 md:-mx-6 -mt-3 sm:-mt-5 md:-mt-6 px-3.5 sm:px-6 py-3 bg-slate-950/95 backdrop-blur-xl flex items-center justify-between gap-2 border-b border-slate-800">
@@ -484,8 +540,13 @@ export default function UserProfileAuthModal({
 
                   <button
                     onClick={() => {
-                      onSwitchActor?.('minh_anh');
-                      addToast?.('🚪 Đã đăng xuất khỏi tài khoản!', 'info');
+                      if (onLogout) {
+                        onClose?.();
+                        onLogout();
+                      } else {
+                        setViewState('login');
+                        addToast?.('🔐 Vui lòng chọn đăng xuất từ Menu chính hoặc đăng nhập tài khoản khác.', 'info');
+                      }
                     }}
                     className="px-3 py-1.5 rounded-2xl bg-rose-950 border border-rose-500/40 text-rose-300 font-black text-xs hover:bg-rose-900 transition flex items-center gap-1.5 cursor-pointer"
                   >
@@ -502,7 +563,7 @@ export default function UserProfileAuthModal({
                 </div>
 
                 <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-0.5">
-                  <div className="text-[10px] text-slate-400 font-bold">Ngôi Sao Thu Độc</div>
+                  <div className="text-[10px] text-slate-400 font-bold">Ngôi Sao Thu Được</div>
                   <div className="text-xl font-black text-yellow-300 font-mono-code">⭐ {stars} Sao</div>
                 </div>
 
@@ -977,7 +1038,7 @@ export default function UserProfileAuthModal({
 
                 <button
                   type="button"
-                  onClick={() => handleQuickPresetLogin('parent', 'parent@kidsenglish.edu.vn', 'parent123', 'minh_anh', 'Phụ Huynh Học Viên')}
+                  onClick={() => handleQuickPresetLogin('parent', 'parent@kidsenglish.edu.vn', '', 'parent_user', 'Phụ Huynh Học Viên')}
                   className="p-2.5 rounded-2xl bg-indigo-950/80 border border-indigo-500/40 hover:bg-indigo-900 text-left transition space-y-0.5 cursor-pointer"
                 >
                   <div className="text-xs font-black text-indigo-300 flex items-center gap-1">
@@ -1156,6 +1217,72 @@ export default function UserProfileAuthModal({
           </div>
         )}
 
+        {/* ========================================================================= */}
+        {/* VIEW 4: KHÔI PHỤC MẬT KHẨU (FORGOT PASSWORD VIEW — FIXED DEAD-END) */}
+        {/* ========================================================================= */}
+        {viewState === 'forgot_password' && (
+          <div className="max-w-lg mx-auto space-y-5 animate-fadeIn p-4 text-left">
+            <div className="text-center space-y-1.5">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl">
+                🔐
+              </div>
+              <h3 className="text-xl font-black font-heading text-white">KHÔI PHỤC MẬT KHẨU AN TOÀN</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Để bảo vệ tài khoản học viên nhí, yêu cầu đặt lại mật khẩu được xác nhận trực tiếp bởi Phụ Huynh hoặc Quản Trị Viên hệ thống.
+              </p>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!forgotEmail.trim()) {
+                  addToast?.('⚠️ Vui lòng nhập email hoặc tên đăng nhập cần khôi phục!', 'warning');
+                  return;
+                }
+                setOtpSent(true);
+                addToast?.('📩 Đã ghi nhận yêu cầu hỗ trợ khôi phục mật khẩu! Liên hệ Phụ huynh/Admin để cấp mật khẩu mới.', 'info');
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="text-slate-300 font-bold block mb-1">Email / Tên Tài Khoản Cần Khôi Phục:</label>
+                <input
+                  type="text"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="VD: minhanh@kidsenglish.edu.vn"
+                  className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-950 text-white font-bold"
+                />
+              </div>
+
+              {otpSent && (
+                <div className="p-3 rounded-2xl bg-emerald-950/60 border border-emerald-400/40 text-emerald-200 leading-relaxed">
+                  ✅ Đã tạo yêu cầu khôi phục cho <strong>{forgotEmail}</strong>. Phụ huynh hoặc Quản trị viên có thể vào mục <strong>Quản Trị Tài Khoản → Sửa mật khẩu</strong> để cấp lại mật khẩu mới tức thì.
+                </div>
+              )}
+
+              <div className="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpSent(false);
+                    setViewState('login');
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer"
+                >
+                  ← Quay lại Đăng Nhập
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black shadow-lg cursor-pointer"
+                >
+                  📩 Gửi Yêu Cầu Khôi Phục
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
         {/* MODAL THÊM TRƯỜNG TÙY CHỈNH (ADD CUSTOM FIELD MODAL) */}
         {showAddFieldModal && (
           <div className="fixed inset-0 z-[1000000] flex items-center justify-center bg-slate-950/80 p-2 sm:p-4 overflow-y-auto">
@@ -1253,8 +1380,16 @@ export default function UserProfileAuthModal({
           </div>
         )}
 
+        <ConfirmActionModal
+          isOpen={confirmResetOpen}
+          title="Làm Mới Dữ Liệu Học Viên?"
+          description="Toàn bộ thông tin hồ sơ hiển thị và tiến trình hiện tại của tài khoản học viên demo sẽ được khởi tạo lại từ đầu để bắt đầu hành trình mới."
+          confirmLabel="✨ Xác Nhận Làm Mới"
+          tone="warning"
+          onConfirm={executeResetFreshUserData}
+          onCancel={() => setConfirmResetOpen(false)}
+        />
       </div>
-    </div>,
-    document.body
+    </ViewportModalPortal>
   );
 }

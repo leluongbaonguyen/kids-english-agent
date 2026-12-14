@@ -9,6 +9,7 @@
  */
 
 import { shouldProbeBackendApi, markBackendApiUnavailable } from './learningProgressHub.js';
+import { fetchWithTimeout } from './apiClient.js';
 
 const API_V1_BASE = '/api/v1';
 const API_LEGACY_BASE = '/api';
@@ -60,16 +61,15 @@ export class DBSyncEngine {
     }
 
     if (shouldProbeBackendApi()) {
-      fetch(`${API_LEGACY_BASE}/analytics/events`, {
+      fetchWithTimeout(`${API_LEGACY_BASE}/analytics/events`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify(eventRecord),
-      })
+      }, 6000)
         .then((res) => {
-          if (!res.ok) markBackendApiUnavailable();
+          if (!res.ok && res.status >= 500) markBackendApiUnavailable();
         })
         .catch(() => {
-          markBackendApiUnavailable();
           DBSyncEngine.enqueueOfflineAttempt('event_track', eventRecord);
         });
     }
@@ -109,13 +109,13 @@ export class DBSyncEngine {
     const remaining = [];
     for (const item of queue) {
       try {
-        const res = await fetch(`${API_V1_BASE}/sync/batch`, {
+        const res = await fetchWithTimeout(`${API_V1_BASE}/sync/batch`, {
           method: 'POST',
           headers: getAuthHeaders(),
           body: JSON.stringify(item),
-        });
+        }, 8000);
         if (!res.ok) remaining.push(item);
-      } catch (e) {
+      } catch {
         remaining.push(item);
       }
     }
@@ -128,15 +128,15 @@ export class DBSyncEngine {
   static async fetchProgress() {
     if (shouldProbeBackendApi()) {
       try {
-        const res = await fetch(`${API_V1_BASE}/kids/progress`, { headers: getAuthHeaders() });
+        const res = await fetchWithTimeout(`${API_V1_BASE}/kids/progress`, { headers: getAuthHeaders() }, 8000);
         const json = await safeJsonResponse(res);
-        if (json) {
-          const data = json.data || json.progress || json;
-          if (data) {
+        if (json && !json.localOnly) {
+          const data = json.data || json.progress;
+          if (data && typeof data === 'object') {
             localStorage.setItem('kids_progress_cached_v5', JSON.stringify(data));
             return data;
           }
-        } else if (!res.ok) {
+        } else if (!res.ok && res.status >= 500) {
           markBackendApiUnavailable();
         }
       } catch {
@@ -164,17 +164,17 @@ export class DBSyncEngine {
     }
 
     try {
-      const res = await fetch(`${API_V1_BASE}/kids/progress`, {
+      const res = await fetchWithTimeout(`${API_V1_BASE}/kids/progress`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify(progressData),
-      });
+      }, 8000);
       const json = await safeJsonResponse(res);
-      if (json) {
+      if (json && !json.localOnly) {
         const updated = json.data || json.progress || progressData;
         return { synced: true, progress: updated };
       }
-      markBackendApiUnavailable();
+      if (!res.ok && res.status >= 500) markBackendApiUnavailable();
     } catch {
       markBackendApiUnavailable();
       DBSyncEngine.enqueueOfflineAttempt('progress_sync', progressData);
@@ -189,11 +189,11 @@ export class DBSyncEngine {
   static async recordSrsReview(vocabId, accuracy, interactionType = 'flashcard') {
     if (shouldProbeBackendApi()) {
       try {
-        const res = await fetch(`${API_V1_BASE}/srs/evidence`, {
+        const res = await fetchWithTimeout(`${API_V1_BASE}/srs/evidence`, {
           method: 'POST',
           headers: getAuthHeaders(),
           body: JSON.stringify({ vocabId, accuracy, interactionType })
-        });
+        }, 8000);
         const json = await safeJsonResponse(res);
         if (json) return json.data || json;
       } catch {

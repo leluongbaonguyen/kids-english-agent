@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 function lockBodyScroll() {
@@ -20,9 +20,19 @@ function unlockBodyScroll() {
   }
 }
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'textarea:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])'
+].join(', ');
+
 /**
- * ViewportModalPortal — Locks ANY modal dead-center in the visible viewport (`document.body`),
- * immune to ancestor transforms, scroll offsets, Header overlap, or mobile safe-area clipping.
+ * ViewportModalPortal (V20.0 Accessible Edition)
+ * Locks ANY modal dead-center in `document.body` with full WAI-ARIA dialog semantics,
+ * Escape close, scroll lock, Tab/Shift+Tab keyboard focus trap, and focus restoration.
  */
 export function ViewportModalPortal({
   children,
@@ -30,13 +40,17 @@ export function ViewportModalPortal({
   closeOnBackdrop = true,
   closeOnEsc = true,
   lockScroll = true,
+  trapFocus = true,
   zIndexClass = 'z-[999920]',
   backdropClassName = 'bg-slate-950/85 backdrop-blur-md',
   paddingClassName = 'p-3 sm:p-5',
   className = '',
   role = 'dialog',
   ariaModal = true,
+  ariaLabel
 }) {
+  const containerRef = useRef(null);
+
   useEffect(() => {
     if (!lockScroll) return undefined;
     lockBodyScroll();
@@ -44,13 +58,59 @@ export function ViewportModalPortal({
   }, [lockScroll]);
 
   useEffect(() => {
-    if (!closeOnEsc || typeof onClose !== 'function') return undefined;
+    if (!trapFocus || typeof document === 'undefined') return undefined;
+    const prevActive = document.activeElement;
+    const container = containerRef.current;
+
+    const focusFirst = () => {
+      if (!container) return;
+      const focusables = container.querySelectorAll(FOCUSABLE_SELECTOR);
+      const firstTarget = container.querySelector('[data-autofocus="true"]') || focusables[0];
+      if (firstTarget && typeof firstTarget.focus === 'function') {
+        firstTarget.focus({ preventScroll: true });
+      }
+    };
+    const raf = requestAnimationFrame(focusFirst);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      if (prevActive && typeof prevActive.focus === 'function' && document.contains(prevActive)) {
+        try {
+          prevActive.focus({ preventScroll: true });
+        } catch {}
+      }
+    };
+  }, [trapFocus]);
+
+  useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && closeOnEsc && typeof onClose === 'function') {
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+
+      if (e.key === 'Tab' && trapFocus && containerRef.current) {
+        const focusables = Array.from(containerRef.current.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !containerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !containerRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeOnEsc, onClose]);
+  }, [closeOnEsc, onClose, trapFocus]);
 
   const handleBackdropClick = (e) => {
     if (closeOnBackdrop && typeof onClose === 'function' && e.target === e.currentTarget) {
@@ -60,8 +120,10 @@ export function ViewportModalPortal({
 
   const node = (
     <div
+      ref={containerRef}
       role={role}
       aria-modal={ariaModal ? 'true' : undefined}
+      aria-label={ariaLabel}
       data-viewport-modal="true"
       onClick={handleBackdropClick}
       className={`viewport-modal-backdrop fixed inset-0 w-screen h-[100dvh] flex items-center justify-center overflow-hidden pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] ${paddingClassName} ${zIndexClass} ${backdropClassName} animate-fadeIn ${className}`}
@@ -73,10 +135,6 @@ export function ViewportModalPortal({
   return typeof document !== 'undefined' ? createPortal(node, document.body) : node;
 }
 
-/**
- * ViewportFixedPortal — Mounts fixed overlays (confetti canvas, floating emotes, banners, toasts)
- * directly on `document.body` so they never get trapped or clipped by scrolling containers.
- */
 export function ViewportFixedPortal({ children }) {
   if (typeof document === 'undefined') return children;
   return createPortal(children, document.body);

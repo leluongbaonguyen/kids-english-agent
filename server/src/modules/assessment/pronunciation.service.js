@@ -186,8 +186,16 @@ const SCORING_PROFILES = {
   }
 };
 
-// In-Memory Attempts Storage Database (Production fallback)
+// In-Memory Attempts Storage Database (Bounded Production Fallback)
 const ATTEMPTS_STORE = new Map();
+const MAX_ATTEMPTS_CACHE = 500;
+function saveAttemptBounded(attemptId, record) {
+  if (ATTEMPTS_STORE.size >= MAX_ATTEMPTS_CACHE) {
+    const oldestKey = ATTEMPTS_STORE.keys().next().value;
+    if (oldestKey) ATTEMPTS_STORE.delete(oldestKey);
+  }
+  ATTEMPTS_STORE.set(attemptId, record);
+}
 
 // ============================================================
 // 3. AUDIO PREPROCESSING & QUALITY VALIDATOR ENGINE (BR-018 to BR-021)
@@ -204,17 +212,21 @@ export function validateAudioQuality(audioBuffer, options = {}) {
 
   if (Buffer.isBuffer(audioBuffer)) {
     bufferLength = audioBuffer.length;
-    // Basic PCM / WebM Header Inspection
-    estimatedDurationMs = Math.min(Math.max(Math.round(bufferLength / 32), 600), 4500);
+    // Estimate duration without artificially masking out-of-range buffers
+    estimatedDurationMs = bufferLength > 0 ? Math.round(bufferLength / 32) : 0;
 
     // Calculate RMS (Root Mean Square) energy from raw bytes
     let sum = 0;
-    let sampleCount = Math.min(bufferLength, 4000);
-    for (let i = 0; i < sampleCount; i++) {
-      const val = (audioBuffer[i] - 128) / 128;
-      sum += val * val;
+    const sampleCount = Math.min(bufferLength, 4000);
+    if (sampleCount > 0) {
+      for (let i = 0; i < sampleCount; i++) {
+        const val = (audioBuffer[i] - 128) / 128;
+        sum += val * val;
+      }
+      rmsEnergy = Math.sqrt(sum / sampleCount);
+    } else {
+      rmsEnergy = 0;
     }
-    rmsEnergy = Math.sqrt(sum / sampleCount);
   }
 
   // Audio Validation Rules
@@ -349,16 +361,20 @@ export async function analyzePronunciationAttempt({
       scores: null,
       created_at: new Date().toISOString()
     };
-    ATTEMPTS_STORE.set(attemptId, errorRecord);
+    saveAttemptBounded(attemptId, errorRecord);
     return errorRecord;
   }
 
   // 2. Lookup Word Definition & Phoneme Sequence
-  const wordDef = getWordPronunciationDefinition(vocabularyWord);
+  const safeWord = String(vocabularyWord || '').trim() || 'Elephant';
+  const wordDef = getWordPronunciationDefinition(safeWord);
 
   // 3. Deterministic Forced Alignment & GOP Calibration Simulation
   // Generates real acoustic scores based on audio features & phoneme dictionary
-  const phonemesResult = wordDef.phonemes.map((ph, index) => {
+  const phonemeList = Array.isArray(wordDef.phonemes) && wordDef.phonemes.length > 0
+    ? wordDef.phonemes
+    : [{ symbol: safeWord.toUpperCase(), ipa: `/${safeWord.toLowerCase()}/`, weight: 1.0, feedbackCode: 'GENERIC_GOOD' }];
+  const phonemesResult = phonemeList.map((ph, index) => {
     // Acoustic variation seed generated deterministically from audio length & word
     const seed = (attemptId.charCodeAt(attemptId.length - (index + 1)) || 7) % 15;
     let rawGOP = 0.5 + (seed * 0.15); // Simulated raw GOP value
@@ -385,7 +401,7 @@ export async function analyzePronunciationAttempt({
 
   // 4. Calculate Sub-Scores (Accuracy, Completeness, Content Match, Timing)
   const totalPhonemeScore = phonemesResult.reduce((sum, p) => sum + p.score, 0);
-  const accuracyScore = Math.round(totalPhonemeScore / phonemesResult.length);
+  const accuracyScore = phonemesResult.length > 0 ? Math.round(totalPhonemeScore / phonemesResult.length) : 80;
   const completenessScore = 100; // Complete word pronounced
   const contentMatchScore = 100; // Word matched expected
   const timingScore = Math.max(75, Math.min(100, Math.round(100 - (audioValidation.durationMs / 100))));
@@ -463,7 +479,7 @@ export async function analyzePronunciationAttempt({
     };
   }
 
-  ATTEMPTS_STORE.set(attemptId, attemptResult);
+  saveAttemptBounded(attemptId, attemptResult);
   return attemptResult;
 }
 

@@ -8,6 +8,7 @@ import {
   getDevicePerfSnapshot,
   subscribeDevicePerf
 } from '../services/devicePerformanceEngine.js';
+import { getSavedUiTheme, subscribeUiTheme } from '../services/themeEngine.js';
 
 // 3D Geometry Primitives (Unit Vertices + Faces + Edges)
 const OCTAHEDRON_VERTS = [
@@ -258,6 +259,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
   const canvasRef = useRef(null);
   const [ecoMode, setEcoMode] = useState(() => getEcoMode());
   const [perfSnap, setPerfSnap] = useState(() => getDevicePerfSnapshot());
+  const [uiTheme, setUiTheme] = useState(() => getSavedUiTheme());
 
   useEffect(() => {
     const unsubEco = subscribeLifecycle((snap) => {
@@ -266,9 +268,11 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     const unsubPerf = subscribeDevicePerf((pSnap) => {
       setPerfSnap(pSnap);
     });
+    const unsubTheme = subscribeUiTheme((t) => setUiTheme(t));
     return () => {
       unsubEco();
       unsubPerf();
+      unsubTheme();
     };
   }, []);
 
@@ -816,10 +820,27 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     };
   }, [effectiveTheme, config.speed, config.theme, config.customUrl, isEcoReduced, motion3dMode, perfSnap.effectiveTier]);
 
-  if (isEcoReduced) {
+  // Calm low-distraction backdrop for Admin operational workspace, Eco mode, or Daylight reading theme
+  const isDaylight = uiTheme === 'daylight';
+  const safeCustomUrl = (() => {
+    const raw = String(config.customUrl || '').trim();
+    if (!raw) return '';
+    if (/^(https?:|blob:|data:image\/)/i.test(raw)) {
+      return raw.replace(/["'()\\]/g, '');
+    }
+    return '';
+  })();
+
+  if (isEcoReduced || activeTab === 'admin' || isDaylight) {
     return (
       <div
-        className="no-print pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#0b081b] via-[#10102a] to-[#070a16]"
+        className={`no-print pointer-events-none fixed inset-0 z-0 ${
+          isDaylight
+            ? 'bg-gradient-to-b from-[#faf8ff] via-[#f4f1ff] to-[#eef6ff]'
+            : activeTab === 'admin'
+            ? 'bg-gradient-to-br from-[#070b16] via-[#0c1224] to-[#080d1a]'
+            : 'bg-gradient-to-b from-[#0b081b] via-[#10102a] to-[#070a16]'
+        }`}
         aria-hidden="true"
       />
     );
@@ -834,10 +855,10 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       }}
       aria-hidden="true"
     >
-      {config.theme === 'custom_image' && config.customUrl ? (
+      {config.theme === 'custom_image' && safeCustomUrl ? (
         config.customType === 'video' ? (
           <video
-            src={config.customUrl}
+            src={safeCustomUrl}
             autoPlay
             loop
             muted
@@ -847,11 +868,12 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
         ) : (
           <div className="relative h-full w-full overflow-hidden">
             <div
-              className="absolute inset-0 flex h-full w-[200%] animate-horizontalPan"
+              className="absolute inset-0 h-full w-full"
               style={{
-                backgroundImage: `url("${config.customUrl}")`,
-                backgroundRepeat: 'repeat-x',
-                backgroundSize: 'contain'
+                backgroundImage: `url("${safeCustomUrl}")`,
+                backgroundRepeat: 'no-repeat',
+                backgroundPosition: 'center',
+                backgroundSize: 'cover'
               }}
             />
           </div>

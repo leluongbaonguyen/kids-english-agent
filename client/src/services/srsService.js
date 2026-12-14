@@ -11,6 +11,7 @@ import {
   getUnifiedProgressSnapshot,
   awardLearningStars
 } from './learningProgressHub.js';
+import { fetchWithTimeout } from './apiClient.js';
 
 export const SRS_CONFIG = {
   stages: [
@@ -49,19 +50,20 @@ export async function fetchSrsDueItems(learnerId = 'minh_anh', ageGroup = '4-6',
       const token = localStorage.getItem('v5_auth_token');
       const url = `/api/v1/srs/due?studentId=${encodeURIComponent(learnerId)}&ageGroup=${encodeURIComponent(ageGroup)}${stage ? `&stage=${stage}` : ''}`;
 
-      const res = await fetch(url, {
+      const res = await fetchWithTimeout(url, {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         }
-      });
+      }, 7000);
 
       const ct = res.headers.get('content-type') || '';
       if (res.ok && ct.includes('application/json')) {
         const data = await res.json();
-        if (data.success && data.data) {
-          return normalizeDueItems(data.data);
+        const payload = data?.data || data;
+        if ((data?.success || data?.ok) && payload && Array.isArray(payload.items) && payload.items.length > 0) {
+          return normalizeDueItems(payload);
         }
-      } else {
+      } else if (res.status >= 500) {
         markBackendApiUnavailable();
       }
     } catch {
@@ -80,19 +82,19 @@ export async function fetchSrsStats(learnerId = 'minh_anh') {
   if (shouldProbeBackendApi()) {
     try {
       const token = localStorage.getItem('v5_auth_token');
-      const res = await fetch(`/api/v1/srs/stats?studentId=${encodeURIComponent(learnerId)}`, {
+      const res = await fetchWithTimeout(`/api/v1/srs/stats?studentId=${encodeURIComponent(learnerId)}`, {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         }
-      });
+      }, 7000);
 
       const ct = res.headers.get('content-type') || '';
       if (res.ok && ct.includes('application/json')) {
         const data = await res.json();
-        if (data.success && data.data) {
+        if ((data?.success || data?.ok) && data?.data) {
           return data.data;
         }
-      } else {
+      } else if (res.status >= 500) {
         markBackendApiUnavailable();
       }
     } catch {
@@ -158,23 +160,23 @@ export async function submitSrsEvidence(evidenceData) {
   if (shouldProbeBackendApi()) {
     try {
       const token = localStorage.getItem('v5_auth_token');
-      const res = await fetch('/api/v1/srs/evidence', {
+      const res = await fetchWithTimeout('/api/v1/srs/evidence', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
         body: JSON.stringify(payload)
-      });
+      }, 7000);
 
       const ct = res.headers.get('content-type') || '';
       if (res.ok && ct.includes('application/json')) {
         const data = await res.json();
-        if (data.success) {
+        if (data?.success || data?.ok) {
           awardLearningStars(rewardStars, 'srs_review', payload.vocabId);
-          return data.data;
+          return data.data || data;
         }
-      } else {
+      } else if (res.status >= 500) {
         markBackendApiUnavailable();
       }
     } catch {
@@ -294,8 +296,46 @@ function saveOfflineEvidence(payload) {
   try {
     const saved = JSON.parse(localStorage.getItem('srs_offline_queue_v1') || '[]');
     saved.push(payload);
-    localStorage.setItem('srs_offline_queue_v1', JSON.stringify(saved));
+    const bounded = saved.length > 300 ? saved.slice(-300) : saved;
+    localStorage.setItem('srs_offline_queue_v1', JSON.stringify(bounded));
   } catch (e) {
     console.warn('Offline queue storage error:', e);
   }
+}
+
+export async function flushOfflineSrsQueue() {
+  if (!shouldProbeBackendApi()) return { flushed: 0, remaining: 0 };
+  let queue = [];
+  try {
+    queue = JSON.parse(localStorage.getItem('srs_offline_queue_v1') || '[]');
+  } catch {
+    return { flushed: 0, remaining: 0 };
+  }
+  if (!Array.isArray(queue) || queue.length === 0) return { flushed: 0, remaining: 0 };
+
+  const token = localStorage.getItem('v5_auth_token');
+  const remaining = [];
+  let flushed = 0;
+
+  for (const item of queue) {
+    try {
+      const res = await fetchWithTimeout('/api/v1/srs/evidence', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(item)
+      }, 6000);
+      if (res.ok) flushed += 1;
+      else remaining.push(item);
+    } catch {
+      remaining.push(item);
+    }
+  }
+
+  try {
+    localStorage.setItem('srs_offline_queue_v1', JSON.stringify(remaining));
+  } catch {}
+  return { flushed, remaining: remaining.length };
 }

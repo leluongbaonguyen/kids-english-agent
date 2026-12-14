@@ -1,10 +1,18 @@
-import { readFile, writeFile, mkdir } from 'fs/promises';
+import { readFile, writeFile, rename, mkdir } from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import crypto from 'crypto';
 import pg from 'pg';
 
-import { authenticateUser, generateAuthToken, verifyAuthToken, SYSTEM_USERS } from './modules/identity/auth.service.js';
+import {
+  authenticateUser,
+  registerUser,
+  changeUserPassword,
+  revokeUserTokens,
+  generateAuthToken,
+  verifyAuthToken,
+  SYSTEM_USERS
+} from './modules/identity/auth.service.js';
 import { computeSrsUpdate } from './modules/srs/srs.service.js';
 import { recordQuizAttemptTx } from './modules/assessment/assessment.service.js';
 import { processSyncBatchItem } from './modules/sync/sync.service.js';
@@ -12,9 +20,29 @@ import { savePushSubscription, getLearnerPushSubscriptions } from './modules/not
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const dataDir = path.resolve(__dirname, '../data');
+const seedDataDir = path.resolve(__dirname, '../data');
+const dataDir = process.env.STORE_RUNTIME_DIR ? path.resolve(process.env.STORE_RUNTIME_DIR) : seedDataDir;
 const kidsProgressFile = path.join(dataDir, 'kids_progress.json');
 
+// Atomic per-file serialized write queue (prevents concurrent JSON corruption)
+const fileWriteQueues = new Map();
+async function atomicWriteJson(filePath, data) {
+  const prev = fileWriteQueues.get(filePath) || Promise.resolve();
+  const next = prev.catch(() => {}).then(async () => {
+    await ensureDataDir();
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    await writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+    await rename(tmpPath, filePath);
+  });
+  fileWriteQueues.set(filePath, next);
+  try {
+    await next;
+  } finally {
+    if (fileWriteQueues.get(filePath) === next) {
+      fileWriteQueues.delete(filePath);
+    }
+  }
+}
 
 const defaultProgress = {
   stars: 120,
@@ -23,24 +51,38 @@ const defaultProgress = {
   updatedAt: new Date().toISOString()
 };
 
-let pool = null;
+export let pool = null;
 
-if (process.env.DATABASE_URL) {
+export function initDbPool() {
+  if (pool || !process.env.DATABASE_URL) return pool;
   try {
     const { Pool } = pg;
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : false,
+      ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' } : false,
       max: 15,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
     });
-    console.log('🐘 PostgreSQL Enterprise Pool V5.0 initialized with 20 Core Canonical Tables.');
+    console.log('🐘 PostgreSQL Enterprise Pool V20.0 initialized.');
   } catch (err) {
-    console.warn('⚠️ Could not initialize PostgreSQL pool, falling back to local file storage:', err.message);
+    console.warn('⚠️ Could not initialize PostgreSQL pool, falling back to atomic JSON storage:', err.message);
     pool = null;
   }
+  return pool;
 }
+
+export async function closeDbPool() {
+  if (pool) {
+    const activePool = pool;
+    pool = null;
+    try {
+      await activePool.end();
+    } catch {}
+  }
+}
+
+initDbPool();
 
 async function ensureDataDir() {
   try {
@@ -50,7 +92,15 @@ async function ensureDataDir() {
   }
 }
 
-export { authenticateUser, generateAuthToken, verifyAuthToken, SYSTEM_USERS };
+export {
+  authenticateUser,
+  registerUser,
+  changeUserPassword,
+  revokeUserTokens,
+  generateAuthToken,
+  verifyAuthToken,
+  SYSTEM_USERS
+};
 
 // Initialize Canonical DB Tables if needed
 export async function ensureCanonicalTables() {
@@ -80,18 +130,20 @@ ensureCanonicalTables().catch(() => {});
 
 export async function checkDbHealth() {
   if (pool) {
+    let client = null;
     try {
-      const client = await pool.connect();
+      client = await pool.connect();
       const res = await client.query('SELECT NOW() as now, COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = $1', ['public']);
-      client.release();
-      return { 
-        type: 'postgresql', 
-        status: 'connected', 
+      return {
+        type: 'postgresql',
+        status: 'connected',
         time: res.rows[0].now,
         tablesInPublicSchema: parseInt(res.rows[0].table_count, 10)
       };
     } catch (err) {
       return { type: 'postgresql', status: 'disconnected', error: err.message };
+    } finally {
+      if (client) client.release();
     }
   }
   return { type: 'json_file', status: 'ready', path: kidsProgressFile };
@@ -123,7 +175,7 @@ export async function readKidsProgress() {
       const raw = await readFile(kidsProgressFile, 'utf8');
       return JSON.parse(raw);
     } catch {
-      await writeFile(kidsProgressFile, JSON.stringify(defaultProgress, null, 2), 'utf8');
+      await atomicWriteJson(kidsProgressFile, defaultProgress);
       return defaultProgress;
     }
   } catch (globalErr) {
@@ -161,8 +213,7 @@ export async function writeKidsProgress(data) {
     }
   }
 
-  await ensureDataDir();
-  await writeFile(kidsProgressFile, JSON.stringify(updated, null, 2), 'utf8');
+  await atomicWriteJson(kidsProgressFile, updated);
   return updated;
 }
 
@@ -195,15 +246,17 @@ export async function getLearnerProfile(code = 'LEARNER_DEFAULT') {
 }
 
 let memoryVocabCache = null;
+const memoryDeletedVocab = new Map();
 
 async function getMasterVocabList() {
   if (memoryVocabCache) return memoryVocabCache;
   try {
-    const raw = await readFile(path.join(dataDir, 'master_vocabulary_900.json'), 'utf8');
+    const raw = await readFile(path.join(seedDataDir, 'master_vocabulary_900.json'), 'utf8');
     memoryVocabCache = JSON.parse(raw);
     return memoryVocabCache;
   } catch {
-    return [];
+    memoryVocabCache = [];
+    return memoryVocabCache;
   }
 }
 
@@ -328,15 +381,15 @@ export async function getAuditLogs(limit = 100) {
 
 export async function createVocabularyItem(itemData) {
   const item = {
-    id: itemData.id || `vocab_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-    word: itemData.word,
-    meaning: itemData.meaning || itemData.meaning_vi,
-    ipa: itemData.ipa || '',
-    level: itemData.level || itemData.level_code || 'L1',
-    category: itemData.category || itemData.category_code || 'other',
-    image: itemData.image || itemData.image_value || '',
-    audio: itemData.audio || '',
-    example: itemData.example || '',
+    id: itemData.id || `vocab_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    word: String(itemData.word || '').trim(),
+    meaning: String(itemData.meaning || itemData.meaning_vi || '').trim(),
+    ipa: String(itemData.ipa || '').trim(),
+    level: String(itemData.level || itemData.level_code || 'L1').trim(),
+    category: String(itemData.category || itemData.category_code || 'other').trim(),
+    image: String(itemData.image || itemData.image_value || '').trim(),
+    audio: String(itemData.audio || '').trim(),
+    example: String(itemData.example || '').trim(),
     createdAt: new Date().toISOString()
   };
 
@@ -352,26 +405,49 @@ export async function createVocabularyItem(itemData) {
     }
   }
 
+  // Keep in-memory master cache consistent in JSON/fallback mode
+  const list = await getMasterVocabList();
+  list.unshift(item);
+
   // Audit Log
   await recordAuditLog('CREATE_VOCAB', 'vocabulary', item.id, item);
   return item;
 }
 
 export async function updateVocabularyItem(id, itemData) {
+  const patch = {};
+  const allowed = ['word', 'meaning', 'meaning_vi', 'ipa', 'level', 'level_code', 'category', 'category_code', 'image', 'image_value', 'audio', 'example'];
+  for (const key of allowed) {
+    if (itemData[key] !== undefined) patch[key] = itemData[key];
+  }
+  if (patch.meaning_vi && !patch.meaning) patch.meaning = patch.meaning_vi;
+  if (patch.level_code && !patch.level) patch.level = patch.level_code;
+  if (patch.category_code && !patch.category) patch.category = patch.category_code;
+  if (patch.image_value && !patch.image) patch.image = patch.image_value;
+
   if (pool) {
     try {
       await pool.query(
-        `UPDATE vocabulary 
-         SET word = $1, meaning_vi = $2, ipa = $3, level_code = $4, category_code = $5, image_value = $6, updated_at = NOW()
+        `UPDATE vocabulary
+         SET word = COALESCE($1, word), meaning_vi = COALESCE($2, meaning_vi), ipa = COALESCE($3, ipa),
+             level_code = COALESCE($4, level_code), category_code = COALESCE($5, category_code),
+             image_value = COALESCE($6, image_value), updated_at = NOW()
          WHERE id = $7`,
-        [itemData.word, itemData.meaning || itemData.meaning_vi, itemData.ipa, itemData.level, itemData.category, itemData.image, id]
+        [patch.word ?? null, patch.meaning ?? null, patch.ipa ?? null, patch.level ?? null, patch.category ?? null, patch.image ?? null, id]
       );
     } catch (err) {
       console.warn('Postgres vocabulary update error:', err.message);
     }
   }
-  await recordAuditLog('UPDATE_VOCAB', 'vocabulary', id, itemData);
-  return { id, ...itemData };
+
+  const list = await getMasterVocabList();
+  const idx = list.findIndex((v) => String(v.id) === String(id));
+  if (idx >= 0) {
+    list[idx] = { ...list[idx], ...patch, updatedAt: new Date().toISOString() };
+  }
+
+  await recordAuditLog('UPDATE_VOCAB', 'vocabulary', id, patch);
+  return idx >= 0 ? list[idx] : { id, ...patch };
 }
 
 export async function deleteVocabularyItem(id, reason = 'Xóa thủ công') {
@@ -385,6 +461,14 @@ export async function deleteVocabularyItem(id, reason = 'Xóa thủ công') {
       console.warn('Postgres vocabulary delete error:', err.message);
     }
   }
+
+  const list = await getMasterVocabList();
+  const idx = list.findIndex((v) => String(v.id) === String(id));
+  if (idx >= 0) {
+    const [removed] = list.splice(idx, 1);
+    memoryDeletedVocab.set(String(id), { ...removed, deleted_at: new Date().toISOString(), delete_reason: reason });
+  }
+
   await recordAuditLog('DELETE_VOCAB', 'vocabulary', id, { deleted_at: new Date().toISOString(), reason });
   return { id, deleted: true };
 }
@@ -398,7 +482,7 @@ export async function getTrashCanItems() {
       console.warn('Postgres trash fetch error:', err.message);
     }
   }
-  return [];
+  return Array.from(memoryDeletedVocab.values());
 }
 
 export async function recordAuditLog(action, entityType, entityId, afterData) {
@@ -422,17 +506,17 @@ export async function recordAuditLog(action, entityType, entityId, afterData) {
   }
 
   try {
-    await ensureDataDir();
     const auditFile = path.join(dataDir, 'audit_logs.json');
     let logs = [];
     try {
       const raw = await readFile(auditFile, 'utf8');
       logs = JSON.parse(raw);
+      if (!Array.isArray(logs)) logs = [];
     } catch {}
     logs.unshift(entry);
     if (logs.length > 500) logs = logs.slice(0, 500);
-    await writeFile(auditFile, JSON.stringify(logs, null, 2), 'utf8');
-  } catch (e) {}
+    await atomicWriteJson(auditFile, logs);
+  } catch {}
 }
 
 export async function getDatabaseStats() {
@@ -470,6 +554,13 @@ export async function restoreVocabularyItem(id) {
     } catch (err) {
       console.warn('Postgres vocabulary restore error:', err.message);
     }
+  }
+  const deletedItem = memoryDeletedVocab.get(String(id));
+  if (deletedItem) {
+    const { deleted_at, delete_reason, ...clean } = deletedItem;
+    const list = await getMasterVocabList();
+    list.unshift(clean);
+    memoryDeletedVocab.delete(String(id));
   }
   await recordAuditLog('RESTORE_VOCAB', 'vocabulary', id, { restored_at: new Date().toISOString() });
   return { id, restored: true };
@@ -523,6 +614,13 @@ export async function updateSystemUser(id, userData) {
 export async function deleteSystemUser(id) {
   const idx = memoryUserStore.findIndex(u => u.id === id || u.username === id);
   if (idx >= 0) {
+    const target = memoryUserStore[idx];
+    if (target.role === 'admin') {
+      const remainingAdmins = memoryUserStore.filter((u, i) => i !== idx && u.role === 'admin');
+      if (remainingAdmins.length === 0) {
+        throw new Error('Không thể xóa tài khoản Quản Trị Viên cuối cùng của hệ thống!');
+      }
+    }
     memoryUserStore.splice(idx, 1);
   }
   await recordAuditLog('DELETE_USER', 'users', id, { deletedAt: new Date().toISOString() });
@@ -636,6 +734,9 @@ const memoryNotifications = [
 let systemConfig = {
   theme3D: 'galaxy3d',
   bgOpacity: 0.85,
+  motionIntensity: 'balanced',
+  maintenanceMode: false,
+  announcementText: '',
   musicEnabled: true,
   musicVolume: 0.5,
   soundEffectsEnabled: true,
@@ -810,6 +911,7 @@ export async function ingestErrorTelemetry(eventData) {
       sla_target: 'Fix in next release'
     };
     memoryErrorGroups.unshift(group);
+    if (memoryErrorGroups.length > 500) memoryErrorGroups.length = 500;
   }
 
   memoryErrorEvents.unshift({ event_id, group_id: group.group_id, occurred_at, code: rawCode, message: sanitizedMsg, source, file });
@@ -874,12 +976,17 @@ export async function updateFeatureFlag(key, updates) {
 }
 
 export async function getDataQualityMetrics() {
-  const vocabCount = (await getAllVocabulary()).length;
+  const vocabList = await getMasterVocabList();
+  const vocabCount = vocabList.length;
   const usersCount = (await getAllUsers()).length;
+  const wordsLower = vocabList.map((v) => String(v.word || '').toLowerCase().trim()).filter(Boolean);
+  const duplicateWordsCount = Math.max(0, wordsLower.length - new Set(wordsLower).size);
+  const missingMeaning = vocabList.filter((v) => !v.meaning && !v.meaning_vi).length;
+  const completenessScore = vocabCount > 0 ? Number((((vocabCount - missingMeaning) / vocabCount) * 100).toFixed(1)) : 100;
   return {
-    completenessScore: 99.4,
+    completenessScore,
     orphanMediaCount: 0,
-    duplicateWordsCount: 0,
+    duplicateWordsCount,
     srsIntegrityScore: 100,
     totalVocabulary: vocabCount,
     totalUsers: usersCount,

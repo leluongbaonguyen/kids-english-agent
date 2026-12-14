@@ -97,28 +97,23 @@ export default function ReviewCyclesPage({
       setShowSummaryModal(true);
       if (addToast) addToast('🏆 Tuyệt vời! Bé đã hoàn thành phiên ôn tập SRS!', 'success');
 
-      // Auto-submit completed session as Homework for Admin grading
+      // Record completed SRS review session locally in progress archive
       try {
         const allCompleted = [...completedItems, item];
         const weakList = [...weakItems, ...(evidenceData.rating === 'AGAIN' || evidenceData.rating === 'HARD' ? [item] : [])];
         const totalStars = starsEarned + (evidenceData.rating === 'EASY' ? 3 : 2);
-
-        fetch('/api/admin/homework', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            studentId: learnerId,
-            studentName: 'Bé Minh Anh',
-            level: `Độ tuổi ${ageGroup}`,
-            assignment: `Bài Tập Ôn Tập Chu Kỳ SRS V6.2 (${allCompleted.length} từ)`,
-            score: Math.min(100, Math.round((totalStars / (allCompleted.length * 3)) * 100)) || 95,
-            feedback: `Tự động nộp từ SRS: Học thuộc ${allCompleted.length} từ vựng, tích lũy ${totalStars}⭐. Từ vựng yếu: ${weakList.map(w => w.word).join(', ') || 'Không có'}.`,
-            status: 'SUBMITTED'
-          })
-        }).then(() => {
-          if (addToast) addToast('📝 Đã tự động gửi bài tập ôn tập về cho Admin / Giáo viên chấm điểm chi tiết!', 'info');
-        }).catch(() => {});
-      } catch (e) {}
+        const savedReports = JSON.parse(localStorage.getItem('kids_srs_completed_reports_v20') || '[]');
+        savedReports.unshift({
+          id: `srs_rep_${Date.now()}`,
+          learnerId,
+          ageGroup,
+          completedCount: allCompleted.length,
+          score: Math.min(100, Math.round((totalStars / Math.max(1, allCompleted.length * 3)) * 100)) || 95,
+          weakWords: weakList.map((w) => w.word),
+          completedAt: new Date().toISOString()
+        });
+        localStorage.setItem('kids_srs_completed_reports_v20', JSON.stringify(savedReports.slice(0, 50)));
+      } catch {}
 
       loadData(); // Refresh counts from backend
     }

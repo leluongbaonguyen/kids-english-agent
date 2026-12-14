@@ -276,7 +276,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         releaseBgmHardware(true);
       }
     });
-    return () => cleanup();
+    return () => {
+      cleanup();
+      releaseBgmHardware(true);
+    };
   }, []);
 
   // Save tracks to localStorage

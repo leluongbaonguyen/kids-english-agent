@@ -1,5 +1,4 @@
-import React from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useMemo } from 'react';
 import {
   X,
   Sparkles,
@@ -11,6 +10,8 @@ import {
   Search,
   Lock
 } from 'lucide-react';
+import { ViewportModalPortal } from './ViewportModalPortal.jsx';
+import { APP_VERSION } from '../constants/appMeta.js';
 
 const FEATURE_GROUPS = [
   {
@@ -41,20 +42,28 @@ const FEATURE_GROUPS = [
   },
   {
     id: 'media_game',
-    title: '🎬 Video, Trung Tâm & Đấu Trường',
+    title: '🎬 Trung Tâm, Video & Đấu Trường',
     accent: 'border-pink-400/30 bg-pink-950/25',
     gridCls: 'grid-cols-2 sm:grid-cols-3',
     items: [
-      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: 'Tổng quan tiến độ V12.0' },
-      { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch Hằng Ngày', desc: 'Việc làm, học tập, ăn uống + Excel & Chuông iPhone' },
+      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: `Tổng quan tiến độ ${APP_VERSION}` },
+      { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch Hằng Ngày', desc: 'Lịch trình, dinh dưỡng & chuông nhắc' },
       { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '16+ khóa bài giảng chi tiết' },
-      { id: 'memory_game', icon: '🃏', label: 'Game Lật Thẻ 3D', desc: '10 cấp độ trí nhớ' },
-      { id: 'games', icon: '🎮', label: 'Đấu Trường Phản Xạ', desc: 'Quiz & Mini-Game' },
+      { id: 'memory_game', icon: '🃏', label: 'Game Lật Thẻ 3D', desc: '10 cấp độ trí nhớ & PvP' },
+      { id: 'games', icon: '🎮', label: 'Đấu Trường Phản Xạ', desc: 'Quiz & Mini-Game tốc độ' },
       { id: 'co_study', icon: '👥', label: 'Học 2 Máy (P2P)', desc: 'Học & thi đấu cùng bạn' },
-      { id: 'intro', icon: '✨', label: 'Giới Thiệu Hệ Thống', desc: 'Tổng quan tính năng' },
     ],
   },
 ];
+
+function normText(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
 
 export function AppLauncherDrawer({
   isOpen,
@@ -75,214 +84,244 @@ export function AppLauncherDrawer({
   isCoStudyConnected,
   coStudyRoomCode,
 }) {
+  const [filterText, setFilterText] = useState('');
+
+  const filteredGroups = useMemo(() => {
+    const q = normText(filterText);
+    if (!q) return FEATURE_GROUPS;
+    return FEATURE_GROUPS.map((g) => ({
+      ...g,
+      items: g.items.filter(
+        (item) => normText(item.label).includes(q) || normText(item.desc).includes(q)
+      )
+    })).filter((g) => g.items.length > 0);
+  }, [filterText]);
+
   if (!isOpen) return null;
 
-  const content = (
-    <div
-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-2 sm:p-4 animate-fadeIn font-sans"
-      onClick={onClose}
+  return (
+    <ViewportModalPortal
+      onClose={onClose}
+      zIndexClass="z-[999930]"
+      ariaLabel="Menu tất cả chức năng và cài đặt"
+      backdropClassName="bg-slate-950/80 backdrop-blur-md"
+      paddingClassName="p-2 sm:p-4"
     >
-      <div
-        className="w-full sm:max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden rounded-3xl border-2 border-pink-300/35 bg-gradient-to-br from-[#17102c] via-[#121633] to-[#0f1328] shadow-[0_20px_60px_rgba(236,72,153,0.35)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Pinned Top Header — Always visible without scrolling */}
-        <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-pink-300/15 bg-slate-950/75">
+      <div className="w-full sm:max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden rounded-3xl border-2 border-pink-300/35 bg-gradient-to-br from-[#17102c] via-[#121633] to-[#0f1328] shadow-[0_20px_60px_rgba(236,72,153,0.35)]">
+        {/* Pinned Top Header */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-pink-300/15 bg-slate-950/75">
           <div className="flex items-center gap-2 min-w-0">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl overflow-hidden shadow border border-pink-200/50 shrink-0">
               <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
             </span>
-            <div className="min-w-0">
-              <h2 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5 truncate">
-                <span>Menu Chức Năng</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-pink-500/25 text-pink-100 border border-pink-300/50 text-[9px]">
-                  ✨ V13 4D
-                </span>
-              </h2>
-            </div>
+            <h2 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5 truncate">
+              <span>Menu Chức Năng</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-pink-500/25 text-pink-100 border border-pink-300/50 text-[9px]">
+                ✨ {APP_VERSION}
+              </span>
+            </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-pink-300/30 text-slate-200 hover:bg-rose-600 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
-            title="Đóng menu"
-          >
-            <span>Đóng</span>
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* Compact Fit-Screen Body */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 space-y-2.5">
-        {/* Categorized Learning Modules */}
-        <div className="space-y-3">
-          {FEATURE_GROUPS.map((group) => (
-            <div key={group.id} className={`rounded-2xl border p-3 space-y-2 ${group.accent}`}>
-              <h3 className="text-[11px] font-black text-white tracking-wide text-center">{group.title}</h3>
-              <div className={`grid ${group.gridCls || 'grid-cols-2 sm:grid-cols-3'} gap-2`}>
-                {group.items.map((item) => {
-                  const isActive = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectTab(item.id, `Bé muốn mở ${item.label}`);
-                        onClose();
-                      }}
-                      className={`h-full text-center p-2.5 rounded-xl border transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                        isActive
-                          ? 'bg-gradient-to-r from-pink-500/35 to-cyan-500/30 border-pink-300/80 text-white shadow-md'
-                          : 'bg-slate-950/65 border-white/10 text-slate-200 hover:border-pink-300/45 hover:bg-slate-900/90'
-                      }`}
-                    >
-                      <span
-                        data-4d-icon="true"
-                        className={`icon-4d-nav text-xl leading-none ${isActive ? 'icon-4d-nav-active' : ''}`}
-                      >
-                        {item.icon}
-                      </span>
-                      <div className="text-[11px] font-black leading-tight text-center">
-                        {item.label}
-                      </div>
-                      {item.id === 'co_study' && isCoStudyConnected && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-[9px] font-mono-code">
-                          {coStudyRoomCode}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div className="relative flex-1 sm:w-52 max-w-[220px]">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                data-autofocus="true"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder="Lọc phân hệ..."
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-white/15 text-xs text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none"
+              />
             </div>
-          ))}
-        </div>
-
-        {/* System Controls & Utilities */}
-        <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-3 space-y-2">
-          <h3 className="text-[11px] font-black text-purple-200 tracking-wide text-center">
-            ⚙️ Tiện Ích &amp; Cài Đặt Hệ Thống
-          </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            {onOpenLongman && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenLongman();
-                }}
-                className="p-2 rounded-xl bg-slate-900 border border-cyan-400/30 text-cyan-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Search className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Tra Từ Anh</span>
-              </button>
-            )}
 
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                onToggleChildLock?.();
-              }}
-              className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                isChildLocked
-                  ? 'bg-amber-400 text-slate-950 border-amber-200'
-                  : 'bg-slate-900 border-amber-400/30 text-amber-200 hover:text-white'
-              }`}
+              onClick={onClose}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-pink-300/30 text-slate-200 hover:bg-rose-600 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+              title="Đóng menu (Esc)"
             >
-              <Lock className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{isChildLocked ? 'Mở Khóa Bé' : 'Khóa Trẻ Em'}</span>
-            </button>
-
-            {onOpenEcoSleep && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenEcoSleep();
-                }}
-                className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Moon className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Eco ({ecoSnap?.sleepingCount || 0}💤)</span>
-              </button>
-            )}
-
-            {onOpenVault && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenVault();
-                }}
-                className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-300 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Database className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Kho Vault</span>
-              </button>
-            )}
-
-            {onOpenSessionGuard && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenSessionGuard();
-                }}
-                className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{sessionLockEnabled ? 'Giữ Phiên' : 'Mở Phiên'}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSelectTab('intro', 'Bé muốn xem trang Giới Thiệu');
-              }}
-              className="p-2 rounded-xl bg-slate-900 border border-pink-400/30 text-pink-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Giới Thiệu</span>
-            </button>
-
-            {!isMinhAnh && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onSwitchActor?.('minh_anh');
-                }}
-                className="p-2 rounded-xl bg-slate-900 border border-purple-400/30 text-purple-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <UserCheck className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Học Sinh</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onLogout?.();
-              }}
-              className="p-2 rounded-xl bg-rose-950/60 border border-rose-400/30 text-rose-200 hover:bg-rose-600 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Đăng Xuất</span>
+              <span>Đóng</span>
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 space-y-3">
+          {filteredGroups.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              Không tìm thấy phân hệ nào khớp với "{filterText}".
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredGroups.map((group) => (
+                <div key={group.id} className={`rounded-2xl border p-3 space-y-2 ${group.accent}`}>
+                  <h3 className="text-[11px] font-black text-white tracking-wide text-left px-1">{group.title}</h3>
+                  <div className={`grid ${group.gridCls || 'grid-cols-2 sm:grid-cols-3'} gap-2`}>
+                    {group.items.map((item) => {
+                      const isActive = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectTab(item.id, `Bé muốn mở ${item.label}`);
+                            onClose();
+                          }}
+                          className={`h-full text-left p-2.5 rounded-xl border transition flex items-start gap-2.5 cursor-pointer ${
+                            isActive
+                              ? 'bg-gradient-to-r from-pink-500/35 to-cyan-500/30 border-pink-300/80 text-white shadow-md'
+                              : 'bg-slate-950/65 border-white/10 text-slate-200 hover:border-pink-300/45 hover:bg-slate-900/90'
+                          }`}
+                        >
+                          <span
+                            data-4d-icon="true"
+                            className={`icon-4d-nav text-xl leading-none shrink-0 mt-0.5 ${isActive ? 'icon-4d-nav-active' : ''}`}
+                          >
+                            {item.icon}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11.5px] font-black leading-tight text-white truncate">
+                              {item.label}
+                            </div>
+                            <div className="text-[10px] text-slate-300/85 leading-snug mt-0.5 line-clamp-2">
+                              {item.desc}
+                            </div>
+                            {item.id === 'co_study' && isCoStudyConnected && (
+                              <span className="inline-block mt-1 px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-[9px] font-mono">
+                                {coStudyRoomCode}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* System Controls & Utilities (Balanced 2x4 / 4x2 grid) */}
+          <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-3 space-y-2">
+            <h3 className="text-[11px] font-black text-purple-200 tracking-wide text-left px-1">
+              ⚙️ Tiện Ích &amp; Cài Đặt Hệ Thống
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {onOpenLongman && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenLongman();
+                  }}
+                  className="p-2 rounded-xl bg-slate-900 border border-cyan-400/30 text-cyan-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Tra Từ Anh</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onToggleChildLock?.();
+                }}
+                className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                  isChildLocked
+                    ? 'bg-amber-400 text-slate-950 border-amber-200'
+                    : 'bg-slate-900 border-amber-400/30 text-amber-200 hover:text-white'
+                }`}
+              >
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{isChildLocked ? 'Mở Khóa Bé' : 'Khóa Trẻ Em'}</span>
+              </button>
+
+              {onOpenEcoSleep && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenEcoSleep();
+                  }}
+                  className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Moon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Eco ({ecoSnap?.sleepingCount || 0}💤)</span>
+                </button>
+              )}
+
+              {onOpenVault && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenVault();
+                  }}
+                  className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-300 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Database className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Kho Vault</span>
+                </button>
+              )}
+
+              {onOpenSessionGuard && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenSessionGuard();
+                  }}
+                  className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{sessionLockEnabled ? 'Giữ Phiên' : 'Mở Phiên'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onSelectTab('intro', 'Bé muốn xem trang Giới Thiệu');
+                }}
+                className="p-2 rounded-xl bg-slate-900 border border-pink-400/30 text-pink-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Giới Thiệu</span>
+              </button>
+
+              {!isMinhAnh && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onSwitchActor?.('minh_anh');
+                  }}
+                  className="p-2 rounded-xl bg-slate-900 border border-purple-400/30 text-purple-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Học Sinh</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onLogout?.();
+                }}
+                className="p-2 rounded-xl bg-rose-950/60 border border-rose-400/30 text-rose-200 hover:bg-rose-600 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Đăng Xuất</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </ViewportModalPortal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(content, document.body);
-  }
-  return content;
 }

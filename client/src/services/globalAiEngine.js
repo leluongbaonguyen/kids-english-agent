@@ -301,28 +301,37 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor') {
   ) {
     try {
       const token = safeLocalGet('v5_auth_token', '');
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const endpoint = token ? '/api/v1/admin/sync/full' : '/api/v1/public/bootstrap';
-      const snapRes = await fetch(endpoint, { headers, cache: 'no-store' });
-      if (snapRes.ok) {
-        adminLiveStats = await snapRes.json();
+      const userInfo = safeLocalGet('v5_user_info', null);
+      const isRealAdminToken = Boolean(token) && !String(token).startsWith('token_v6_') && userInfo?.role === 'admin';
+      const headers = isRealAdminToken ? { Authorization: `Bearer ${token}` } : {};
+      const endpoint = isRealAdminToken ? '/api/v1/admin/sync/full' : '/api/v1/public/bootstrap';
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      try {
+        const snapRes = await fetch(endpoint, { headers, cache: 'no-store', signal: ctrl.signal });
+        if (snapRes.ok) {
+          adminLiveStats = await snapRes.json();
+        }
+      } finally {
+        clearTimeout(t);
       }
     } catch {}
   }
 
   if (adminLiveStats) {
-    const cfg = adminLiveStats.config || adminLiveStats.systemConfig || {};
-    const mods = adminLiveStats.modules || [];
+    const cfg = adminLiveStats.systemConfig || adminLiveStats.config || {};
+    const mods = adminLiveStats.modules || adminLiveStats.moduleControls || [];
     const enabledCnt = mods.filter((m) => m.enabled).length;
-    const errors = adminLiveStats.errorLogs || [];
+    const errors = adminLiveStats.errors || adminLiveStats.errorLogs || [];
     const unresolvedErrCnt = errors.filter((e) => e.status !== 'resolved').length;
     const users = adminLiveStats.users || [];
     const lessons = adminLiveStats.lessons || [];
     const trash = adminLiveStats.trash || [];
+    const revNum = adminLiveStats.revision || adminLiveStats.telemetry?.revision || 1;
 
     lines.unshift(
       'THÔNG TIN HỆ THỐNG THỜI GIAN THỰC (CLOUDFLARE SQLITE & EDGE TELEMETRY):\n' +
-        `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} (Version: ${cfg.versionLabel || 'V12.0'}, Revision: #${adminLiveStats.telemetry?.revision || 1})\n` +
+        `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} (Version: ${cfg.versionLabel || 'V20.0'}, Revision: #${revNum})\n` +
         `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'BẬT' : 'Tắt'} | Theme 3D: ${cfg.theme3D || 'galaxy3d'} | Chuyển động: ${cfg.motion3dMode || 'ultra'}\n` +
         `- Modules: ${enabledCnt}/${mods.length} modules đang bật\n` +
         `- Tài khoản người dùng: ${users.length} | Tổng bài học Units: ${lessons.length}\n` +
@@ -466,7 +475,7 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
   if (mode === 'study_plan' || query.toLowerCase().includes('lộ trình') || query.toLowerCase().includes('tiến độ')) {
     sections.push(`🎯 **Phân Tích Tiến Độ Thực Tế Của Bạn (Local AI Coach):**`);
     sections.push(
-      `• Sao tích lũy: **${prog.stars} ⭐** • Chuỗi học: **${prog.streakDays} ngày**\n• Từ Tiếng Anh đã thuộc: **${prog.masteredCount || 0} / 1,500 từ**\n• Từ Tiếng Trung HSK đã thuộc: **${prog.zhMasteredCount || 0} / 2,310 từ**\n• Chữ Hán & Bộ Thủ đã luyện viết nét: **${writingCount} chữ**`
+      `• Sao tích lũy: **${prog.stars} ⭐** • Chuỗi học: **${prog.streakDays} ngày**\n• Từ Tiếng Anh đã thuộc: **${prog.enMasteredCount ?? prog.masteredCount ?? 0} / 1,500 từ**\n• Từ Tiếng Trung HSK đã thuộc: **${prog.zhMasteredCount || 0} / 2,310 từ**\n• Chữ Hán & Bộ Thủ đã luyện viết nét: **${writingCount} chữ**`
     );
     sections.push(
       `📌 **Kế Hoạch Vàng 20 Phút Hôm Nay:**\n1. **5 phút Khởi động**: Vào *Ôn Tập SRS SM-2* trả thẻ đến hạn để khóa trí nhớ dài hạn.\n2. **8 phút Lý thuyết Lật Sách**: Đọc 2 trang tiếp theo trong *Lý Thuyết Anh A0–C2* hoặc *Lý Thuyết Trung HSK 1–9*.\n3. **7 phút Thực hành Viết & Phản xạ**: Chọn 3 bộ thủ mới ở *Studio Luyện Viết Chữ Hán*, tô đúng thứ tự nét để nhận thêm ⭐.`

@@ -147,8 +147,10 @@ class RealtimeGameEngine {
   // Setup Cloudflare Durable Object Edge WebSocket Relay (100% reliable across 4G/5G/NAT)
   setupEdgeWebSocketRelay(code) {
     if (typeof window === 'undefined' || typeof window.WebSocket === 'undefined') return;
-    // Skip Edge WS on Vite local dev port unless explicitly using wrangler dev
-    const isViteDev = window.location.hostname === 'localhost' && window.location.port === '5174';
+    // Skip Edge WS on local Vite dev port unless explicitly using wrangler dev
+    const isViteDev =
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+      window.location.port === '5174';
     if (isViteDev) return;
 
     try {
@@ -202,6 +204,16 @@ class RealtimeGameEngine {
       ws.onclose = () => {
         clearInterval(this.wsPingInterval);
         if (this.wsRelay === ws) this.wsRelay = null;
+        if (this.roomCode && this.role && (this._wsReconnectAttempts || 0) < 4) {
+          this._wsReconnectAttempts = (this._wsReconnectAttempts || 0) + 1;
+          const delay = 1200 * this._wsReconnectAttempts;
+          clearTimeout(this._wsReconnectTimer);
+          this._wsReconnectTimer = setTimeout(() => {
+            if (this.roomCode && !this.wsRelay) {
+              this.setupEdgeWebSocketRelay(this.roomCode);
+            }
+          }, delay);
+        }
       };
     } catch (e) {
       console.warn('Edge WebSocket Relay setup skipped:', e);
@@ -240,10 +252,12 @@ class RealtimeGameEngine {
 
       this.peer.on('error', (err) => {
         console.warn('Peer error (host):', err);
-        if (err.type === 'unavailable-id') {
+        if (err.type === 'unavailable-id' && (this._createRetries || 0) < 3) {
+          this._createRetries = (this._createRetries || 0) + 1;
           const fallbackCode = this.generateRoomCode();
           this.createRoom(fallbackCode, playerInfo);
         } else {
+          this._createRetries = 0;
           this.emitStatus('waiting', {
             message: 'Đang dùng kênh kết nối dự phòng / chờ bạn tham gia...',
             warning: err.message

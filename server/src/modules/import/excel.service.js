@@ -2,8 +2,16 @@ import XLSX from 'xlsx';
 import crypto from 'crypto';
 import { readKidsProgress, writeKidsProgress } from '../../store.js';
 
-// In-Memory Staging Job Store for ultra-fast response & offline fallback
+// In-Memory Staging Job Store (Bounded LRU) for ultra-fast response & offline fallback
 const importJobsStore = new Map();
+const MAX_IMPORT_JOBS = 50;
+function saveImportJobBounded(jobId, job) {
+  if (importJobsStore.size >= MAX_IMPORT_JOBS && !importJobsStore.has(jobId)) {
+    const oldestKey = importJobsStore.keys().next().value;
+    if (oldestKey) importJobsStore.delete(oldestKey);
+  }
+  importJobsStore.set(jobId, job);
+}
 
 /**
  * NORM-001 to NORM-010: Normalization Engine
@@ -128,7 +136,7 @@ export async function parseAndCreateImportJob(fileBuffer, originalName, user = {
     checkRevisions: []
   };
 
-  importJobsStore.set(jobId, job);
+  saveImportJobBounded(jobId, job);
   return job;
 }
 
@@ -149,24 +157,23 @@ export async function executeImportCheck(jobId) {
   const existingVocabMap = new Map();
   const existingExerciseMap = new Map();
 
-  // Populate existing DB records for matching
-  if (currentData.levels) {
-    for (const lvl of currentData.levels) {
-      existingLevelsMap.set(buildNormalizedKey(lvl.id || lvl.level_code), lvl);
-    }
+  // Populate existing DB records for matching (supports both canonical and custom committed arrays)
+  for (const lvl of [...(currentData.levels || []), ...(currentData.customLevels || [])]) {
+    existingLevelsMap.set(buildNormalizedKey(lvl.level_code || lvl.id), lvl);
   }
-  if (currentData.topics) {
-    for (const top of currentData.topics) {
-      existingTopicsMap.set(buildNormalizedKey(top.id || top.topic_code), top);
-    }
+  for (const top of [...(currentData.topics || []), ...(currentData.customTopics || [])]) {
+    existingTopicsMap.set(buildNormalizedKey(top.topic_code || top.id), top);
   }
-  if (currentData.vocabDatabase) {
-    for (const v of currentData.vocabDatabase) {
-      const primaryKey = buildNormalizedKey(v.id || v.vocab_code);
-      const fallbackKey = `${buildNormalizedKey(v.topic_code || v.category)}|${buildNormalizedKey(v.word || v.english)}`;
-      existingVocabMap.set(primaryKey, v);
-      existingVocabMap.set(fallbackKey, v);
-    }
+  for (const v of (currentData.vocabDatabase || [])) {
+    const canonical = v._rawPayload || v;
+    const primaryKey = buildNormalizedKey(canonical.vocab_code || v.id);
+    const fallbackKey = `${buildNormalizedKey(canonical.topic_code || v.category)}|${buildNormalizedKey(canonical.english || v.word)}`;
+    existingVocabMap.set(primaryKey, canonical);
+    if (fallbackKey && fallbackKey !== '|') existingVocabMap.set(fallbackKey, canonical);
+  }
+  for (const ex of (currentData.exercises || [])) {
+    const canonical = ex._rawPayload || ex;
+    existingExerciseMap.set(buildNormalizedKey(canonical.exercise_code || ex.id), canonical);
   }
 
   const rowResults = [];
@@ -180,17 +187,19 @@ export async function executeImportCheck(jobId) {
   let conflictReview = 0;
   let invalidRows = 0;
 
-  // Helper evaluator
+  // Helper evaluator (scoped per entityType to avoid cross-entity collisions)
   function processEntityRow(sheetName, excelRowIdx, entityType, sourceCode, payload, primaryKey, fallbackKey) {
     rowsTotal++;
     const rowId = `${entityType}_${excelRowIdx}`;
     const payloadHash = computePayloadHash(payload);
+    const scopedFileKey = `${entityType}:${primaryKey}`;
     let rowStatus = 'READY_INSERT';
     let action = 'INSERT';
     let errorCode = null;
     let message = 'Hợp lệ, sẵn sàng ghi mới vào CSDL.';
     let diffFields = [];
     let existingId = null;
+    let duplicateScope = 'NONE';
 
     // Validation checks
     if (!sourceCode) {
@@ -198,9 +207,9 @@ export async function executeImportCheck(jobId) {
       errorCode = 'E_REQUIRED';
       message = `Bắt buộc phải có mã ${entityType} (${entityType.toLowerCase()}_code)!`;
       invalidRows++;
-    } else if (inMemoryFileKeys.has(primaryKey)) {
-      // In-file duplicate check
-      const prevHash = inMemoryFileHashes.get(primaryKey);
+    } else if (inMemoryFileKeys.has(scopedFileKey)) {
+      duplicateScope = 'IN_FILE';
+      const prevHash = inMemoryFileHashes.get(scopedFileKey);
       if (prevHash === payloadHash) {
         rowStatus = 'DUPLICATE_EXACT_SKIP';
         action = 'SKIP';
@@ -214,13 +223,19 @@ export async function executeImportCheck(jobId) {
         conflictReview++;
       }
     } else {
-      inMemoryFileKeys.add(primaryKey);
-      inMemoryFileHashes.set(primaryKey, payloadHash);
+      inMemoryFileKeys.add(scopedFileKey);
+      inMemoryFileHashes.set(scopedFileKey, payloadHash);
 
-      // Database duplicate check
-      const dbMatch = existingVocabMap.get(primaryKey) || existingVocabMap.get(fallbackKey) || existingTopicsMap.get(primaryKey) || existingLevelsMap.get(primaryKey);
+      // Entity-scoped Database duplicate check
+      let dbMatch = null;
+      if (entityType === 'LEVEL') dbMatch = existingLevelsMap.get(primaryKey);
+      else if (entityType === 'TOPIC') dbMatch = existingTopicsMap.get(primaryKey);
+      else if (entityType === 'VOCABULARY') dbMatch = existingVocabMap.get(primaryKey) || (fallbackKey ? existingVocabMap.get(fallbackKey) : null);
+      else if (entityType === 'EXERCISE') dbMatch = existingExerciseMap.get(primaryKey);
+
       if (dbMatch) {
-        existingId = dbMatch.id || dbMatch.vocab_code || dbMatch.topic_code || dbMatch.level_code;
+        duplicateScope = 'DATABASE';
+        existingId = dbMatch.id || dbMatch.vocab_code || dbMatch.topic_code || dbMatch.level_code || dbMatch.exercise_code;
         const dbPayloadHash = computePayloadHash(dbMatch);
         if (dbPayloadHash === payloadHash) {
           rowStatus = 'DUPLICATE_EXACT_SKIP';
@@ -234,7 +249,6 @@ export async function executeImportCheck(jobId) {
           message = 'Xung đột CSDL: Cùng khóa bản ghi nhưng nội dung chi tiết khác với CSDL đang có!';
           conflictReview++;
 
-          // Highlight diff fields
           for (const [k, v] of Object.entries(payload)) {
             if (dbMatch[k] !== undefined && normalizeString(dbMatch[k]) !== normalizeString(v)) {
               diffFields.push(k);
@@ -255,7 +269,7 @@ export async function executeImportCheck(jobId) {
       normalized_key: primaryKey,
       payload_hash: payloadHash,
       row_status: rowStatus,
-      duplicate_scope: existingId ? 'DATABASE' : inMemoryFileKeys.has(primaryKey) ? 'IN_FILE' : 'NONE',
+      duplicate_scope: duplicateScope,
       existing_record_id: existingId,
       action,
       error_code: errorCode,
@@ -385,6 +399,7 @@ export async function commitImportJob(jobId, user = { id: 'admin' }) {
       partOfSpeech: v.part_of_speech,
       example: v.example_en,
       exampleVi: v.example_vi,
+      _rawPayload: v,
       import_job_id: jobId
     });
     r.row_status = 'IMPORTED';
@@ -400,6 +415,7 @@ export async function commitImportJob(jobId, user = { id: 'admin' }) {
       prompt: ex.prompt,
       answer: ex.correct_answer_text,
       options: [ex.option_a, ex.option_b, ex.option_c, ex.option_d, ex.option_e].filter(Boolean),
+      _rawPayload: ex,
       import_job_id: jobId
     });
     r.row_status = 'IMPORTED';

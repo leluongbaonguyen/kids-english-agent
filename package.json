@@ -14,7 +14,8 @@
     "deploy:auto": "node scripts/auto-deploy.js",
     "start": "npm run build && npm run start --workspace server",
     "export:excel": "node scripts/export_super_detailed_excel.mjs",
-    "check": "node --check server/src/index.js && node --check server/src/store.js"
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check server/src/index.js && node --check server/src/store.js && node --check server/src/modules/identity/auth.service.js && node --check worker/index.js && node --check worker/systemAdminDO.js && node --check worker/webPushEngine.js && node --check worker/securityHelpers.js"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

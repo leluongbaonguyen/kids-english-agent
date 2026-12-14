@@ -19,6 +19,19 @@ export const VAULT_META_KEY = 'kids_vault_meta_v1';
 
 const BACKUP_KEY_PREFIXES = ['kids_', 'v5_', 'zh_', 'system_'];
 
+// Auth & secret keys MUST NEVER be mirrored into IndexedDB backup or exported/imported in plaintext JSON
+const SENSITIVE_VAULT_EXCLUDED_KEYS = new Set([
+  'v5_auth_token',
+  'v5_user_info',
+  'kids_authenticated',
+  'kids_gemini_api_key_v1',
+  'kids_admin_password',
+  'kids_registered_users_v1',
+  'kids_child_lock_pin'
+]);
+
+const AUTH_SESSION_KEYS = ['kids_authenticated', 'v5_auth_token', 'v5_user_info'];
+
 let dbPromise = null;
 let flushTimer = null;
 let lifecycleInstalled = false;
@@ -103,8 +116,35 @@ async function idbClear(storeName) {
   });
 }
 
+async function idbDeleteKeys(storeName, keys = []) {
+  const db = await openVaultDb();
+  if (!db || !keys.length) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      for (const k of keys) store.delete(k);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
 function shouldBackupKey(key) {
-  return Boolean(key) && BACKUP_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+  if (!key || SENSITIVE_VAULT_EXCLUDED_KEYS.has(key)) return false;
+  return BACKUP_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+export async function purgeAuthKeysFromVault() {
+  if (!hasWindow()) return;
+  try {
+    for (const k of AUTH_SESSION_KEYS) {
+      window.localStorage.removeItem(k);
+    }
+  } catch {}
+  await idbDeleteKeys(STORE_KV, AUTH_SESSION_KEYS);
 }
 
 export function emitVaultEvent(name = 'kids-vault-updated', detail = {}) {
@@ -364,11 +404,15 @@ export function installVaultLifecycleHooks(getActiveTabFn) {
 
   return () => {
     lifecycleInstalled = false;
+    if (scrollDebounce) clearTimeout(scrollDebounce);
     window.removeEventListener('scroll', handleScroll);
     window.removeEventListener('pagehide', handleFlush);
     window.removeEventListener('beforeunload', handleFlush);
     document.removeEventListener('visibilitychange', handleVisibility);
-    if (flushTimer) clearInterval(flushTimer);
+    if (flushTimer) {
+      clearInterval(flushTimer);
+      flushTimer = null;
+    }
   };
 }
 
@@ -415,7 +459,7 @@ export function buildVaultExportPayload() {
     }
   }
   return {
-    version: 'V8.0-Vault',
+    version: 'V20.0-Vault-Safe',
     exportedAt: new Date().toISOString(),
     origin: window.location.origin,
     keysCount: Object.keys(data).length,

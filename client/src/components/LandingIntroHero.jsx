@@ -753,7 +753,7 @@ export default function LandingIntroHero({
                 {[
                   { id: 'minh_anh', icon: '👧', label: 'Bé Minh Anh', sub: 'Học 1-chạm', border: 'border-pink-400/45 hover:border-pink-300' },
                   { id: 'parent_user', icon: '👨‍👩‍👧', label: 'Phụ Huynh', sub: 'Báo cáo & Khóa', border: 'border-cyan-400/45 hover:border-cyan-300' },
-                  { id: 'bao_nguyen', icon: '👨‍💼', label: 'Quản Trị Live', sub: 'SQLite Studio', border: 'border-amber-400/45 hover:border-amber-300' }
+                  { id: 'bao_nguyen', icon: '👨‍💼', label: 'Quản Trị Viên', sub: 'Xác thực an toàn', border: 'border-amber-400/45 hover:border-amber-300' }
                 ].map((roleBtn) => (
                   <button
                     key={roleBtn.id}
@@ -1083,10 +1083,14 @@ export default function LandingIntroHero({
                 } gap-4 sm:gap-5`}
               >
                 {group.map((lvl) => (
-                  <div
+                  <button
+                    type="button"
                     key={lvl.id}
-                    onClick={() => handleNav('flashcards')}
-                    className={`studio-card p-5 sm:p-6 rounded-3xl border ${lvl.border} flex flex-col justify-between cursor-pointer group text-center sm:text-left`}
+                    onClick={() => {
+                      try { sessionStorage.setItem('kids_target_level', lvl.id); } catch {}
+                      handleNav('flashcards');
+                    }}
+                    className={`studio-card p-5 sm:p-6 rounded-3xl border ${lvl.border} flex flex-col justify-between cursor-pointer group text-left w-full`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-3.5">
@@ -1112,7 +1116,7 @@ export default function LandingIntroHero({
                       <span>Mở Kho Thẻ 3D</span>
                       <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             ))}

@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Lock, User, Eye, EyeOff, Sparkles, ArrowRight, Shield } from 'lucide-react';
 import { registerUserAccount, authenticateLocalUser } from '../services/localPersistentStore.js';
+import { extractApiErrorMessage } from '../services/apiClient.js';
 
 export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }) {
   const [role, setRole] = useState('student'); // 'student' | 'admin' | 'parent'
   const [username, setUsername] = useState('minhanh@kidsenglish.edu.vn');
-  const [password, setPassword] = useState('minhanh123');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isRegisterMode, setIsRegisterMode] = useState(false);
   const [registerName, setRegisterName] = useState('');
 
-  // Role Presets Configuration (with pre-filled demo passwords)
+  // Role Presets Configuration (Security V20.0: never pre-fill Admin credentials in client code)
   const rolePresets = [
     {
       id: 'student',
@@ -19,7 +20,7 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
       color: 'from-pink-500 to-purple-600',
       border: 'border-pink-500/40',
       defaultEmail: 'minhanh@kidsenglish.edu.vn',
-      defaultPassword: 'minhanh123'
+      defaultPassword: ''
     },
     {
       id: 'parent',
@@ -28,7 +29,7 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
       color: 'from-cyan-500 to-blue-600',
       border: 'border-cyan-500/40',
       defaultEmail: 'parent@kidsenglish.edu.vn',
-      defaultPassword: 'parent123'
+      defaultPassword: ''
     },
     {
       id: 'admin',
@@ -37,7 +38,7 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
       color: 'from-amber-500 to-orange-600',
       border: 'border-amber-500/40',
       defaultEmail: 'baonguyen@kidsenglish.edu.vn',
-      defaultPassword: 'admin123'
+      defaultPassword: ''
     }
   ];
 
@@ -71,16 +72,16 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
         if (ct.includes('application/json')) {
           serverResponded = true;
           result = await response.json();
-          if (!response.ok || !result?.success) {
-            addToast?.(`❌ ${result?.error || 'Sai thông tin đăng nhập hoặc tài khoản bị khóa'}`, 'error');
+          if (!response.ok || (!result?.success && !result?.ok)) {
+            addToast?.(`❌ ${extractApiErrorMessage(result, 'Sai thông tin đăng nhập hoặc tài khoản bị khóa')}`, 'error');
             return;
           }
         }
       } catch (e) {
-        console.warn('Server auth endpoint unavailable or timed out, using local persistent auth:', e);
+        console.warn('Server auth endpoint unavailable or timed out:', e);
       }
 
-      if (serverResponded && result && result.success && result.data?.token) {
+      if (serverResponded && result && (result.success || result.ok) && result.data?.token) {
         const user = result.data.user || {};
         localStorage.setItem('v5_auth_token', result.data.token);
         localStorage.setItem('kids_authenticated', 'true');
@@ -94,19 +95,26 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
         return;
       }
 
-      // Persistent Local Account Authentication
+      // Security V20.0: Production Admin role MUST be verified by backend server (no offline client-side admin bypass)
+      if (roleToUse === 'admin') {
+        addToast?.('🔒 Tài khoản Quản Trị Viên yêu cầu kết nối xác thực máy chủ. Vui lòng kiểm tra mạng và thử lại!', 'error');
+        return;
+      }
+
+      // Offline Local Account Authentication (Student / Parent learning mode only)
+      const safeOfflineRole = roleToUse === 'parent' ? 'parent' : 'student';
       let finalUser;
       if (isRegisterMode) {
         finalUser = registerUserAccount({
           name: registerName || emailToUse,
           email: emailToUse,
           password: passToUse,
-          role: roleToUse
+          role: safeOfflineRole
         });
-        addToast?.(`🎉 Đã tạo & lưu trữ thành công tài khoản mới: "${finalUser.name}"!`, 'success');
+        addToast?.(`🎉 Đã tạo & lưu trữ thành công tài khoản học tập: "${finalUser.name}"!`, 'success');
       } else {
-        finalUser = authenticateLocalUser(emailToUse, passToUse, roleToUse);
-        addToast?.(`🎉 Đăng nhập thành công! Chào mừng ${finalUser.name}!`, 'success');
+        finalUser = authenticateLocalUser(emailToUse, passToUse, safeOfflineRole);
+        addToast?.(`🎉 Đăng nhập chế độ học Offline thành công! Chào mừng ${finalUser.name}!`, 'success');
       }
 
       const fakeToken = `token_v6_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;

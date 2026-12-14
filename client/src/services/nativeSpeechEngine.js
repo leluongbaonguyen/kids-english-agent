@@ -1255,12 +1255,9 @@ export async function speakChineseDialogue(turns = [], options = {}) {
   }
 }
 
-// Preload voices on engine initialization
+// Preload voices cleanly without overwriting the primary onvoiceschanged cache handler
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   try {
     window.speechSynthesis.getVoices();
-    window.speechSynthesis.onvoiceschanged = () => {
-      window.speechSynthesis.getVoices();
-    };
-  } catch (e) {}
+  } catch {}
 }

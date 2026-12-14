@@ -16,8 +16,8 @@ const DEFAULT_SNAPSHOT = {
   connected: false,
   systemConfig: {
     appName: 'KIDS ACADEMY PRO',
-    heroBadge: 'Học Viện Song Ngữ V9.0 • 3D Studio',
-    versionLabel: 'V9.0 LIVE',
+    heroBadge: 'Học Viện Song Ngữ V20.0 • 3D Studio',
+    versionLabel: 'V20.0 FLAGSHIP',
     announcementEnabled: false,
     announcementText: '',
     announcementType: 'info',
@@ -72,6 +72,7 @@ function readCachedSnapshot() {
 
 let currentSnapshot = readCachedSnapshot();
 let inflightPromise = null;
+let inflightSeq = 0;
 let autoRefreshInstalled = false;
 
 function broadcastSnapshot() {
@@ -89,11 +90,16 @@ export async function refreshLiveSystemSnapshot(force = false) {
   if (typeof window === 'undefined') return currentSnapshot;
   if (inflightPromise && !force) return inflightPromise;
 
-  inflightPromise = (async () => {
+  const seq = ++inflightSeq;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 7000);
+
+  const reqPromise = (async () => {
     try {
       const res = await fetch('/api/v1/public/bootstrap', {
         method: 'GET',
         cache: 'no-store',
+        signal: controller.signal,
         headers: { Accept: 'application/json' }
       });
       const ct = (res.headers.get('content-type') || '').toLowerCase();
@@ -101,7 +107,7 @@ export async function refreshLiveSystemSnapshot(force = false) {
         return currentSnapshot;
       }
       const data = await res.json();
-      if (data && data.ok) {
+      if (seq === inflightSeq && data && (data.ok || data.success)) {
         currentSnapshot = {
           ...DEFAULT_SNAPSHOT,
           ...data,
@@ -120,14 +126,18 @@ export async function refreshLiveSystemSnapshot(force = false) {
         broadcastSnapshot();
       }
     } catch {
-      // Offline or Vite local dev without Worker: keep cached snapshot gracefully
+      // Offline or local dev without Worker: keep cached snapshot gracefully
     } finally {
-      inflightPromise = null;
+      clearTimeout(timeoutId);
+      if (inflightPromise === reqPromise) {
+        inflightPromise = null;
+      }
     }
     return currentSnapshot;
   })();
 
-  return inflightPromise;
+  inflightPromise = reqPromise;
+  return reqPromise;
 }
 
 export function installLiveSystemSync() {
@@ -135,19 +145,28 @@ export function installLiveSystemSync() {
   autoRefreshInstalled = true;
   refreshLiveSystemSnapshot(true);
 
+  let lastFocusFetchAt = 0;
   const onFocus = () => {
-    if (!document.hidden) refreshLiveSystemSnapshot(false);
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now - lastFocusFetchAt < 5000) return; // Dedupe simultaneous focus + visibilitychange events
+    lastFocusFetchAt = now;
+    refreshLiveSystemSnapshot(false);
   };
+  const onConfigUpdated = () => refreshLiveSystemSnapshot(true);
+
   window.addEventListener('focus', onFocus);
   document.addEventListener('visibilitychange', onFocus);
+  window.addEventListener('kids-system-config-updated', onConfigUpdated);
   const timer = setInterval(() => {
     if (!document.hidden) refreshLiveSystemSnapshot(false);
-  }, 35000);
+  }, 45000);
 
   return () => {
     autoRefreshInstalled = false;
     window.removeEventListener('focus', onFocus);
     document.removeEventListener('visibilitychange', onFocus);
+    window.removeEventListener('kids-system-config-updated', onConfigUpdated);
     clearInterval(timer);
   };
 }

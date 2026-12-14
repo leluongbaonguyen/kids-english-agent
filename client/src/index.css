@@ -24,11 +24,11 @@ body {
 
 @layer base {
   :root {
-    --font-display: 'Instrument Serif', serif;
-    --font-body: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-heading: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-    --font-mono: 'Fira Code', monospace;
+    --font-display: 'Outfit', 'Nunito', sans-serif;
+    --font-body: 'Plus Jakarta Sans', 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: 'Outfit', 'Nunito', 'Plus Jakarta Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
     --background: 248 45% 8%;
     --foreground: 0 0% 100%;
@@ -43,7 +43,7 @@ body {
   }
 
   body {
-    font-family: var(--font-body), var(--font-sans);
+    font-family: var(--font-body);
     background-color: hsl(var(--background));
     background-image:
       radial-gradient(at 0% 0%, rgba(244, 114, 182, 0.24) 0px, transparent 52%),
@@ -58,17 +58,24 @@ body {
     overflow-x: clip;
   }
 
+  /* Flagship Keyboard Focus Ring (WAI-ARIA Accessible) */
+  :focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+
   ::selection {
     background: rgba(244, 114, 182, 0.38);
     color: #fff;
   }
 
-  /* Cảm giác bấm nảy mềm mại kiểu Kawaii cho toàn bộ nút */
-  button:active:not(:disabled) {
-    transform: scale(0.96);
+  /* Scoped tactile press bounce — avoids overriding translate-y on absolutely positioned buttons */
+  .btn-3d-kawaii:active:not(:disabled),
+  .touch-anchor-btn:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
-  /* Cân bằng tự động độ dài dòng chữ cho mọi tiêu đề & đoạn mô tả trên toàn hệ thống */
   h1,
   h2,
   h3,
@@ -79,10 +86,6 @@ body {
 
   p {
     text-wrap: pretty;
-  }
-
-  button {
-    text-align: center;
   }
 }
 
@@ -943,24 +946,19 @@ body {
   }
 }
 
-/* 1. Universal 3D/4D Lucide Vector Icons across all buttons, navs & cards */
+/* 1. Scoped 3D/4D Lucide Vector Icons — active only on hero/nav interactive elements, keeping utility & admin controls crisp */
 svg.lucide,
 .lucide,
 [data-lucide] {
   display: inline-block;
   vertical-align: middle;
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-button:hover > svg.lucide:not(.animate-spin):not(.animate-bell-ring),
-a:hover > svg.lucide:not(.animate-spin):not(.animate-bell-ring),
-.group:hover svg.lucide:not(.animate-spin):not(.animate-bell-ring) {
-  transform: perspective(360px) translate3d(0, -1.5px, 0) rotateX(-10deg) rotateY(12deg) scale(1.14);
-  filter: drop-shadow(0 4px 8px rgba(244, 114, 182, 0.55));
-}
-
-button:active > svg.lucide:not(.animate-spin):not(.animate-bell-ring) {
-  transform: scale(0.92);
+.btn-3d-kawaii:hover > svg.lucide:not(.animate-spin):not(.animate-bell-ring),
+.icon-4d-nav:hover > svg.lucide:not(.animate-spin):not(.animate-bell-ring) {
+  transform: perspective(360px) translate3d(0, -1px, 0) scale(1.1);
+  filter: drop-shadow(0 3px 6px rgba(244, 114, 182, 0.45));
 }
 
 /* 2. Universal 3D/4D Emoji Engine */
@@ -2087,9 +2085,9 @@ button:hover .icon-4d-nav {
   -webkit-backdrop-filter: none !important;
 }
 
-/* CHILD LOCK FOCUS MODE: Pure Lesson Content Only — Hide All Menus & Non-Study Distractions */
+/* CHILD LOCK FOCUS MODE: Hide App Shell Header & Main Nav only (never hides semantic headers inside modals/lessons) */
 [data-child-locked="true"] .child-lock-hide,
-[data-child-locked="true"] header,
+[data-child-locked="true"] .app-shell-header,
 [data-child-locked="true"] nav[aria-label="Điều hướng chính"] {
   display: none !important;
 }
@@ -2144,8 +2142,10 @@ body {
   .btn-3d-kawaii:hover {
     transform: none !important;
   }
+}
 
-  input,
+@media (max-width: 640px) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select,
   textarea {
     font-size: max(16px, 0.875rem);
@@ -2230,4 +2230,126 @@ body {
 [data-perf-tier="lite"] .shadow-2xl,
 [data-perf-tier="lite"] .shadow-xl {
   box-shadow: 0 6px 16px rgba(2, 6, 23, 0.42) !important;
+}
+
+/* ========================================================================= */
+/* V20.0 REDUCED-MOTION COMPLETENESS + DAYLIGHT PAPER PRO THEME              */
+/* ========================================================================= */
+@media (prefers-reduced-motion: reduce) {
+  .cube-3d,
+  .holo-3d-ring,
+  .holo-3d-ring-alt,
+  .depth-bob-1,
+  .depth-bob-2,
+  .depth-bob-3,
+  .animate-float,
+  .animate-float-reverse,
+  .animate-bell-ring,
+  .shimmer-text-rainbow,
+  .animate-bounce,
+  .animate-pulse,
+  .animate-spin-slow,
+  .icon-4d-body,
+  .icon-4d-orbit,
+  .icon-4d-floor,
+  .icon-4d-glint::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes toastProgressShrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.animate-toast-progress {
+  transform-origin: left center;
+  animation: toastProgressShrink var(--toast-duration, 4200ms) linear forwards;
+}
+
+/* Flagship Daylight Paper Pro Theme — Warm Alabaster + Crisp Royal Indigo Ink */
+html[data-theme="daylight"] body {
+  background-color: #f6f4ff !important;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(244, 114, 182, 0.14) 0px, transparent 52%),
+    radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.13) 0px, transparent 52%),
+    radial-gradient(at 20% 95%, rgba(56, 189, 248, 0.12) 0px, transparent 50%),
+    radial-gradient(at 85% 90%, rgba(251, 191, 36, 0.10) 0px, transparent 48%) !important;
+  color: #17153b !important;
+}
+
+html[data-theme="daylight"] .bg-\[\#070a12\],
+html[data-theme="daylight"] .bg-\[\#070a14\],
+html[data-theme="daylight"] .bg-\[\#060913\]\/95 {
+  background-color: rgba(246, 244, 255, 0.94) !important;
+  color: #17153b !important;
+}
+
+html[data-theme="daylight"] .app-shell-header > header {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.96), rgba(248, 245, 255, 0.96), rgba(240, 249, 255, 0.96)) !important;
+  border-color: rgba(139, 92, 246, 0.22) !important;
+  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.12) !important;
+}
+
+html[data-theme="daylight"] .studio-surface,
+html[data-theme="daylight"] .glass-panel,
+html[data-theme="daylight"] .studio-card,
+html[data-theme="daylight"] .glass-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(248, 246, 255, 0.92)) !important;
+  border-color: rgba(139, 92, 246, 0.2) !important;
+  box-shadow: 0 10px 28px -8px rgba(79, 70, 229, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  color: #1e1b4b !important;
+}
+
+html[data-theme="daylight"] .bg-slate-900\/90,
+html[data-theme="daylight"] .bg-slate-900\/85,
+html[data-theme="daylight"] .bg-slate-900\/80,
+html[data-theme="daylight"] .bg-slate-900\/75,
+html[data-theme="daylight"] .bg-slate-900\/65,
+html[data-theme="daylight"] .bg-slate-950\/95,
+html[data-theme="daylight"] .bg-slate-950\/90,
+html[data-theme="daylight"] .bg-slate-950\/80,
+html[data-theme="daylight"] .bg-slate-950\/70,
+html[data-theme="daylight"] .bg-slate-950\/60 {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(139, 92, 246, 0.2) !important;
+}
+
+html[data-theme="daylight"] .text-white:not(.bg-gradient-to-r *):not([class*="bg-gradient-to-"]):not([class*="bg-cyan-500"]):not([class*="bg-indigo-600"]):not([class*="bg-pink-500"]):not([class*="bg-emerald-500"]):not([class*="bg-rose-600"]),
+html[data-theme="daylight"] .text-slate-100,
+html[data-theme="daylight"] .text-slate-200 {
+  color: #1e1b4b !important;
+}
+
+html[data-theme="daylight"] .text-slate-300,
+html[data-theme="daylight"] .text-slate-400,
+html[data-theme="daylight"] .text-pink-100\/80,
+html[data-theme="daylight"] .text-indigo-200 {
+  color: #475569 !important;
+}
+
+html[data-theme="daylight"] .text-cyan-300,
+html[data-theme="daylight"] .text-cyan-200 {
+  color: #0369a1 !important;
+}
+
+html[data-theme="daylight"] .text-amber-300,
+html[data-theme="daylight"] .text-amber-200 {
+  color: #b45309 !important;
+}
+
+html[data-theme="daylight"] .text-emerald-300,
+html[data-theme="daylight"] .text-emerald-200 {
+  color: #047857 !important;
+}
+
+html[data-theme="daylight"] .text-pink-200,
+html[data-theme="daylight"] .text-pink-300 {
+  color: #be185d !important;
+}
+
+html[data-theme="daylight"] nav[aria-label="Điều hướng di động"] {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.97), rgba(248, 245, 255, 0.97)) !important;
+  border-top-color: rgba(139, 92, 246, 0.25) !important;
 }

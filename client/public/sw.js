@@ -1,33 +1,100 @@
 /**
- * SERVICE WORKER FOR NATIVE iPHONE PWA & DAILY PLANNER RICH NOTIFICATIONS (V12.0)
- * Uses real PNG app icons (required by iOS Safari 16.4+ PWA) & deep-links directly to #/ke-hoach-ngay
+ * SERVICE WORKER FOR OFFLINE-FIRST PWA & NATIVE PUSH NOTIFICATIONS (V20.0)
+ * - Precaches app shell + icons + offline fallback & purges stale version caches on activate
+ * - Cache-first for immutable Vite hashed `/assets/*` bundles & icons
+ * - Network-first with cached SPA `index.html` fallback for navigation (true offline learning!)
+ * - Real iOS 16.4+ / Android / Desktop Web Push & deep-link click routing
  */
 
-const CACHE_NAME = 'kids-academy-v12-pwa';
+const CACHE_VERSION = 'v20';
+const STATIC_CACHE = `kids-academy-static-${CACHE_VERSION}`;
+const RUNTIME_CACHE = `kids-academy-runtime-${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline.html';
+
+const PRECACHE_URLS = [
+  '/',
+  '/index.html',
+  OFFLINE_URL,
+  '/manifest.json',
+  '/icons/icon-192.png',
+  '/icons/icon-96.png'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll([OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-96.png']).catch(() => {}))
+      .open(STATIC_CACHE)
+      .then((cache) => Promise.allSettled(PRECACHE_URLS.map((u) => cache.add(u))))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k !== STATIC_CACHE && k !== RUNTIME_CACHE)
+            .map((k) => caches.delete(k))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
 });
 
-// Serve ultra-cute /offline.html whenever navigation fails due to no internet on iPhone/Desktop
 self.addEventListener('fetch', (event) => {
-  if (event.request.mode !== 'navigate') return;
-  event.respondWith(
-    fetch(event.request).catch(async () => {
-      const cached = await caches.match(OFFLINE_URL);
-      return cached || new Response('Offline — Không có kết nối Internet', { status: 503 });
-    })
-  );
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/')) return;
+
+  // 1. Navigation requests: Network-first, fall back to cached SPA shell (/index.html), then /offline.html
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(STATIC_CACHE).then((c) => c.put('/index.html', clone)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cachedApp = await caches.match('/index.html') || await caches.match('/');
+          if (cachedApp) return cachedApp;
+          const cachedOffline = await caches.match(OFFLINE_URL);
+          return cachedOffline || new Response('Offline — Không có kết nối Internet', { status: 503 });
+        })
+    );
+    return;
+  }
+
+  // 2. Immutable hashed Vite bundles & static media/icons: Cache-first + background populate
+  if (
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/images/')
+  ) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.ok && res.status === 200) {
+            const ct = (res.headers.get('content-type') || '').toLowerCase();
+            if (!ct.includes('text/html')) {
+              const clone = res.clone();
+              caches.open(RUNTIME_CACHE).then((c) => c.put(req, clone)).catch(() => {});
+            }
+          }
+          return res;
+        });
+      })
+    );
+  }
 });
 
 function buildRichNotificationOptions(data = {}) {
@@ -52,7 +119,6 @@ function buildRichNotificationOptions(data = {}) {
   };
 }
 
-// 1. Background Web Push Handler (works on iPhone PWA Standalone & Desktop even when app is force-closed!)
 self.addEventListener('push', (event) => {
   let data = {
     title: '🔔 Chuông Nhắc Hằng Ngày • Kids Academy',
@@ -73,7 +139,6 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// 2. Foreground/Active Client Bridge (reliable native OS banner on iPhone PWA & Desktop)
 self.addEventListener('message', (event) => {
   const payload = event.data;
   if (!payload || payload.type !== 'SHOW_PLANNER_NOTIFICATION') return;
@@ -83,7 +148,6 @@ self.addEventListener('message', (event) => {
   );
 });
 
-// 3. Notification Tap Handler (focuses open PWA or launches straight to Daily Planner)
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const notifData = event.notification.data || {};

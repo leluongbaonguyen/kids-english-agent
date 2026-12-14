@@ -1,20 +1,28 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
-import { 
-  readKidsProgress, 
-  writeKidsProgress, 
+import path from 'path';
+import crypto from 'crypto';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import {
+  readKidsProgress,
+  writeKidsProgress,
   checkDbHealth,
-  getLearnerProfile,
   getCourseLevels,
   searchVocabulary,
   recordQuizAttempt,
   authenticateUser,
+  registerUser,
+  changeUserPassword,
+  revokeUserTokens,
   verifyAuthToken,
-  recordSrsEvidence,
   processSyncBatch,
   registerPushSubscription,
-  updateLearnerLevelLockStatus
+  updateLearnerLevelLockStatus,
+  getSystemConfig,
+  pool,
+  closeDbPool
 } from './store.js';
 
 import { generateV6ExcelTemplate } from './modules/import/excel.template.js';
@@ -33,13 +41,36 @@ import {
   getStudentWeakPhonemesSummary
 } from './modules/assessment/pronunciation.service.js';
 
-dotenv.config();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-const app = express();
+export const app = express();
 const PORT = process.env.PORT || 5001;
 const HOST = process.env.HOST || '0.0.0.0';
+const IS_PROD = process.env.NODE_ENV === 'production';
 
-// Configure dynamic CORS origins
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+// ----------------------------------------------------
+// V20.0 SECURITY HEADERS, CORRELATION ID & RATE LIMITING
+// ----------------------------------------------------
+app.use((req, res, next) => {
+  const reqId = req.headers['x-request-id'] || `req_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
+  req.requestId = String(reqId).slice(0, 64);
+  res.setHeader('X-Request-Id', req.requestId);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), payment=(), usb=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (IS_PROD) {
+    res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
+  }
+  next();
+});
+
+// Configure dynamic CORS origins (safe rejection without crashing into 500 HTML)
 const rawOrigins = process.env.CLIENT_ORIGIN || '';
 const allowedOrigins = rawOrigins
   .split(',')
@@ -56,80 +87,123 @@ const defaultOrigins = [
   'https://kids-english-agent.leluongbaonguyen.workers.dev'
 ];
 
-const finalOrigins = [...new Set([...allowedOrigins, ...defaultOrigins])];
+const finalOrigins = new Set([...allowedOrigins, ...defaultOrigins]);
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || finalOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
+    if (!origin || finalOrigins.has(origin) || !IS_PROD) {
       return callback(null, true);
     }
-    return callback(new Error(`CORS blocked for origin: ${origin}`));
+    return callback(null, false);
   },
-  credentials: true
+  credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Auth-Token', 'X-Request-Id']
 }));
 
 app.use(express.json({ limit: '10mb' }));
 
+// Sliding-window in-memory rate limiter (bounded Map, zero external deps)
+function createRateLimiter({ windowMs, maxRequests, keyPrefix }) {
+  const buckets = new Map();
+  return (req, res, next) => {
+    if (process.env.DISABLE_RATE_LIMIT === 'true') return next();
+    const now = Date.now();
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const key = `${keyPrefix}:${ip}`;
+    let entry = buckets.get(key);
+    if (!entry || now > entry.resetAt) {
+      if (buckets.size > 5000) {
+        const oldestKey = buckets.keys().next().value;
+        if (oldestKey) buckets.delete(oldestKey);
+      }
+      entry = { count: 0, resetAt: now + windowMs };
+      buckets.set(key, entry);
+    }
+    entry.count += 1;
+    res.setHeader('X-RateLimit-Limit', String(maxRequests));
+    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - entry.count)));
+    if (entry.count > maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return sendV1Error(res, 'RATE_LIMITED', 'Quá nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau!', 429, { retryAfterSec });
+    }
+    next();
+  };
+}
+
+const authRateLimiter = createRateLimiter({ windowMs: 5 * 60 * 1000, maxRequests: 25, keyPrefix: 'auth' });
+const telemetryRateLimiter = createRateLimiter({ windowMs: 60 * 1000, maxRequests: 60, keyPrefix: 'telemetry' });
+const generalRateLimiter = createRateLimiter({ windowMs: 60 * 1000, maxRequests: 300, keyPrefix: 'api' });
+
+app.use('/api', generalRateLimiter);
+
 // ----------------------------------------------------
-// V5.0 ENVELOPE & SECURITY MIDDLEWARES
+// V20.0 UNIFIED ENVELOPE & SECURITY MIDDLEWARES
 // ----------------------------------------------------
 function sendV1Success(res, data, meta = {}, statusCode = 200) {
   return res.status(statusCode).json({
+    ok: true,
     success: true,
     data,
     meta: {
-      requestId: `req_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+      requestId: res.getHeader('X-Request-Id') || `req_${Date.now()}`,
       serverTime: new Date().toISOString(),
-      apiVersion: '5.0.0',
+      apiVersion: '20.0.0',
       ...meta
     }
   });
 }
 
 function sendV1Error(res, code, message, statusCode = 400, details = null) {
+  const safeMessage = (statusCode >= 500 && IS_PROD)
+    ? 'Hệ thống gặp sự cố tạm thời. Vui lòng thử lại sau.'
+    : message;
   return res.status(statusCode).json({
+    ok: false,
     success: false,
     error: {
       code,
-      message,
-      details,
+      message: safeMessage,
+      details: IS_PROD && statusCode >= 500 ? null : details,
       retryable: statusCode >= 500
     },
     meta: {
-      requestId: `req_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+      requestId: res.getHeader('X-Request-Id') || `req_${Date.now()}`,
       serverTime: new Date().toISOString(),
-      apiVersion: '5.0.0'
+      apiVersion: '20.0.0'
     }
   });
 }
 
-const PUBLIC_PATHS = [
+const PUBLIC_PATHS = new Set([
   '/health',
   '/api/health',
+  '/api/v1/health/live',
+  '/api/v1/health/ready',
+  '/api/v1/public/bootstrap',
   '/api/v1/auth/login',
   '/api/v1/auth/register',
-  '/api/v1/auth/forgot-password',
   '/api/v1/admin/import-templates/kids-english',
-  '/api/v1/telemetry/errors'
-];
+  '/api/v1/telemetry/errors',
+  '/api/analytics/events'
+]);
 
 function authenticateToken(req, res, next) {
   const reqPath = req.path || '';
-  if (
-    PUBLIC_PATHS.some(p => reqPath === p || reqPath.startsWith('/api/v1/auth/')) ||
-    reqPath.startsWith('/api/v1/hanzi-data/')
-  ) {
+  if (PUBLIC_PATHS.has(reqPath) || reqPath.startsWith('/api/v1/hanzi-data/')) {
     return next();
   }
 
   const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : req.headers['x-auth-token'];
-  
+  const token = authHeader && authHeader.startsWith('Bearer ')
+    ? authHeader.slice(7).trim()
+    : req.headers['x-auth-token'];
+
   if (!token) {
     return sendV1Error(res, 'UNAUTHORIZED', 'Phiên làm việc không hợp lệ hoặc thiếu token xác thực!', 401);
   }
 
-  const payload = verifyAuthToken(token);
+  const payload = verifyAuthToken(String(token));
   if (!payload) {
     return sendV1Error(res, 'UNAUTHORIZED', 'Xác thực token thất bại hoặc token đã hết hạn!', 401);
   }
@@ -147,67 +221,43 @@ function requireRole(role) {
   };
 }
 
+function requireLearnerAccess(resolveTargetId) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return sendV1Error(res, 'UNAUTHORIZED', 'Chưa xác thực người dùng!', 401);
+    }
+    if (req.user.role === 'admin' || req.user.role === 'parent') {
+      return next();
+    }
+    const targetId = String(resolveTargetId(req) || '').trim();
+    if (!targetId || targetId === req.user.id || targetId === req.user.username) {
+      return next();
+    }
+    return sendV1Error(res, 'FORBIDDEN', 'Bạn không có quyền truy cập dữ liệu của học viên khác!', 403);
+  };
+}
+
 app.use(authenticateToken);
 
-// ----------------------------------------------------
-// V6.2 SERVER AUTHENTICATION ENDPOINTS (LOGIN / REGISTER)
-// ----------------------------------------------------
-app.post('/api/v1/auth/login', async (req, res) => {
-  try {
-    const { email, password, role } = req.body;
-    
-    if (!email && !role) {
-      return sendV1Error(res, 'INVALID_INPUT', 'Vui lòng nhập Email hoặc Tên tài khoản!', 400);
-    }
-
-    const userRole = role || (email?.includes('admin') || email?.includes('baonguyen') ? 'admin' : (email?.includes('parent') ? 'parent' : 'student'));
-    
-    const roleProfiles = {
-      student: { id: 'minh_anh', name: 'Bé Minh Anh', role: 'student', email: email || 'minhanh@kidsenglish.edu.vn', level: 'L1', stars: 120 },
-      parent: { id: 'parent_user', name: 'Phụ Huynh Bé Minh Anh', role: 'parent', email: email || 'parent@kidsenglish.edu.vn', level: 'L1', stars: 120 },
-      admin: { id: 'bao_nguyen', name: 'Bảo Nguyễn', role: 'admin', email: email || 'baonguyen@kidsenglish.edu.vn', level: 'L6', stars: 999 }
-    };
-
-    const user = roleProfiles[userRole] || roleProfiles.student;
-    const token = generateAuthToken({ id: user.id, username: user.name, role: user.role });
-
-    return sendV1Success(res, {
-      token,
-      user,
-      expiresIn: 86400 * 30
-    });
-  } catch (err) {
-    return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
-  }
+// Enforce Admin RBAC uniformly across all Admin & Database control plane routes
+app.use('/api/v1/admin', (req, res, next) => {
+  if (req.path === '/import-templates/kids-english' && req.method === 'GET') return next();
+  return requireRole('admin')(req, res, next);
 });
+app.use('/api/admin', requireRole('admin'));
+app.use('/api/db', requireRole('admin'));
 
-app.post('/api/v1/auth/register', async (req, res) => {
-  try {
-    const { name, email, password, role } = req.body;
-    const userRole = role || 'student';
-    const user = {
-      id: `user_${Date.now()}`,
-      name: name || 'Học Viên Mới',
-      email: email || 'newstudent@kidsenglish.edu.vn',
-      role: userRole,
-      level: 'L1',
-      stars: 100
-    };
-    const token = generateAuthToken({ id: user.id, username: user.name, role: user.role });
-    return sendV1Success(res, { token, user });
-  } catch (err) {
-    return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
-  }
-});
-
-// Health Check Endpoint (Both at root /health and /api/health)
+// ----------------------------------------------------
+// V20.0 HEALTH, READINESS & PUBLIC BOOTSTRAP ENDPOINTS
+// ----------------------------------------------------
 const handleHealthCheck = async (req, res) => {
   const dbHealth = await checkDbHealth();
   const memoryUsage = process.memoryUsage();
 
   res.status(200).json({
+    ok: true,
     status: 'ok',
-    service: 'Kids English Learning Agent API Server (Enterprise V5.0)',
+    service: 'Kids English Learning Agent API Server (V20.0 Enterprise)',
     uptime: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
@@ -223,41 +273,96 @@ const handleHealthCheck = async (req, res) => {
 
 app.get('/health', handleHealthCheck);
 app.get('/api/health', handleHealthCheck);
+app.get('/api/v1/health/live', (_req, res) => {
+  res.status(200).json({ ok: true, status: 'live', uptime: Math.floor(process.uptime()), timestamp: new Date().toISOString() });
+});
+app.get('/api/v1/health/ready', async (_req, res) => {
+  const dbHealth = await checkDbHealth();
+  const isReady = dbHealth.status === 'connected' || dbHealth.status === 'ready';
+  res.status(isReady ? 200 : 503).json({ ok: isReady, status: isReady ? 'ready' : 'degraded', database: dbHealth, timestamp: new Date().toISOString() });
+});
+
+app.get('/api/v1/public/bootstrap', async (_req, res) => {
+  try {
+    const cfg = await getSystemConfig();
+    const { getFeatureFlags } = await import('./store.js');
+    const flags = await getFeatureFlags();
+    return res.status(200).json({
+      ok: true,
+      success: true,
+      revision: 1,
+      serverTime: new Date().toISOString(),
+      systemConfig: {
+        theme3D: cfg.theme3D || 'galaxy3d',
+        bgOpacity: cfg.bgOpacity ?? 0.85,
+        motionIntensity: cfg.motionIntensity || 'balanced',
+        maintenanceMode: Boolean(cfg.maintenanceMode),
+        announcementText: cfg.announcementText || '',
+        musicEnabled: cfg.musicEnabled !== false,
+        maxDailyWords: cfg.maxDailyWords || 10
+      },
+      moduleControls: {},
+      featureFlags: flags
+    });
+  } catch (err) {
+    return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
+  }
+});
 
 // ----------------------------------------------------
-// V5.0 AUTHENTICATION ENDPOINTS
+// V20.0 AUTHENTICATION ENDPOINTS (HARDENED SCRYPT + JWT REVOCATION)
 // ----------------------------------------------------
-app.post('/api/v1/auth/login', (req, res) => {
-  const { email, username, password, role } = req.body;
+app.post('/api/v1/auth/login', authRateLimiter, (req, res) => {
+  const { email, username, password } = req.body || {};
   const identifier = email || username || '';
-  if (!identifier) {
-    return sendV1Error(res, 'INVALID_INPUT', 'Vui lòng nhập Email hoặc Tên đăng nhập!');
-  }
-  const result = authenticateUser(identifier, password, role || 'student');
+  const result = authenticateUser(identifier, password);
   if (!result.success) {
     return sendV1Error(res, 'AUTH_FAILED', result.error, 401);
   }
-  return sendV1Success(res, { token: result.token, user: result.user });
+  return sendV1Success(res, { token: result.token, user: result.user, expiresIn: 7 * 86400 });
+});
+
+app.post('/api/v1/auth/register', authRateLimiter, (req, res) => {
+  const result = registerUser(req.body || {});
+  if (!result.success) {
+    return sendV1Error(res, 'REGISTER_FAILED', result.error, 400);
+  }
+  return sendV1Success(res, { token: result.token, user: result.user, expiresIn: 7 * 86400 }, {}, 201);
+});
+
+app.post('/api/v1/auth/change-password', authRateLimiter, (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  const result = changeUserPassword(req.user.id, currentPassword, newPassword);
+  if (!result.success) {
+    return sendV1Error(res, 'PASSWORD_CHANGE_FAILED', result.error, 400);
+  }
+  return sendV1Success(res, { token: result.token, user: result.user, changed: true });
 });
 
 app.post('/api/v1/auth/logout', (req, res) => {
-  return sendV1Success(res, { loggedOut: true });
+  revokeUserTokens(req.user.id);
+  return sendV1Success(res, { loggedOut: true, revokedAt: new Date().toISOString() });
 });
 
 app.get('/api/v1/me', (req, res) => {
   return sendV1Success(res, { user: req.user });
 });
 
+// Lightweight analytics ingestion endpoint (parity with Worker)
+app.post('/api/analytics/events', telemetryRateLimiter, (req, res) => {
+  return sendV1Success(res, { accepted: true, receivedAt: new Date().toISOString() });
+});
+
 // ----------------------------------------------------
 // V5.0 LEARNER PLAN & PROGRESS ENDPOINTS
 // ----------------------------------------------------
-app.get('/api/v1/learners/:id/today-plan', async (req, res) => {
+app.get('/api/v1/learners/:id/today-plan', requireLearnerAccess((req) => req.params.id), async (req, res) => {
   try {
     const progress = await readKidsProgress();
     const plan = {
       learnerId: req.params.id,
       date: new Date().toISOString().split('T')[0],
-      streakDays: 7,
+      streakDays: Number(progress.streak || 7),
       dailyTargetMinutes: 15,
       completedMinutes: 10,
       srsReviewDueCount: 5,
@@ -273,13 +378,12 @@ app.get('/api/v1/learners/:id/today-plan', async (req, res) => {
 });
 
 // ----------------------------------------------------
-// V6.2 SERVER-AUTHORITATIVE SRS ENDPOINTS
+// V20.0 SERVER-AUTHORITATIVE SRS ENDPOINTS
 // ----------------------------------------------------
-app.get('/api/v1/srs/due', async (req, res) => {
+app.get('/api/v1/srs/due', requireLearnerAccess((req) => req.query.studentId || req.query.learnerId), async (req, res) => {
   try {
     const { getSrsDueItems } = await import('./modules/srs/srs.service.js');
-    const { pool } = await import('./store.js');
-    const learnerId = req.query.studentId || req.query.learnerId || 'minh_anh';
+    const learnerId = req.query.studentId || req.query.learnerId || req.user.id || 'minh_anh';
     const ageGroup = req.query.ageGroup || '4-6';
     const stage = req.query.stage || null;
 
@@ -290,11 +394,10 @@ app.get('/api/v1/srs/due', async (req, res) => {
   }
 });
 
-app.get('/api/v1/srs/stats', async (req, res) => {
+app.get('/api/v1/srs/stats', requireLearnerAccess((req) => req.query.studentId || req.query.learnerId), async (req, res) => {
   try {
     const { getSrsStats } = await import('./modules/srs/srs.service.js');
-    const { pool } = await import('./store.js');
-    const learnerId = req.query.studentId || req.query.learnerId || 'minh_anh';
+    const learnerId = req.query.studentId || req.query.learnerId || req.user.id || 'minh_anh';
 
     const stats = await getSrsStats(pool, learnerId);
     return sendV1Success(res, stats);
@@ -306,9 +409,17 @@ app.get('/api/v1/srs/stats', async (req, res) => {
 app.post('/api/v1/srs/evidence', async (req, res) => {
   try {
     const { recordSrsEvidence } = await import('./modules/srs/srs.service.js');
-    const { pool } = await import('./store.js');
+    const payload = {
+      ...(req.body || {}),
+      studentId: req.user.role === 'admin' || req.user.role === 'parent'
+        ? (req.body?.studentId || req.body?.learnerId || req.user.id)
+        : req.user.id
+    };
+    if (!payload.vocabId) {
+      return sendV1Error(res, 'INVALID_INPUT', 'Thiếu thông tin vocabId!', 400);
+    }
 
-    const result = await recordSrsEvidence(pool, req.body);
+    const result = await recordSrsEvidence(pool, payload);
     return sendV1Success(res, result);
   } catch (err) {
     return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
@@ -402,26 +513,18 @@ app.get('/api/vocabulary', async (req, res) => {
   }
 });
 
-// GET Full Vocabulary Excel File
+// GET Full Vocabulary Excel File (Resolved reliably from module __dirname)
 app.get(['/api/v1/vocabulary/excel', '/Kids_English_Vocabulary_Full_Database.xlsx'], (req, res) => {
-  const filePath = path.resolve('server/data/Kids_English_Vocabulary_Full_Database.xlsx');
-  res.download(filePath, 'Kids_English_Vocabulary_Full_Database.xlsx');
-});
-
-// ----------------------------------------------------
-// V5.0 SRS & QUIZ AUTHORITATIVE ENDPOINTS
-// ----------------------------------------------------
-app.post('/api/v1/srs/evidence', async (req, res) => {
-  try {
-    const { vocabId, accuracy, interactionType } = req.body;
-    if (!vocabId) return sendV1Error(res, 'INVALID_INPUT', 'Thiếu thông tin vocabId!');
-    const result = await recordSrsEvidence(req.user.id || 'minh_anh', vocabId, accuracy || 1.0, interactionType);
-    return sendV1Success(res, result);
-  } catch (err) {
-    return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
+  const filePath = path.resolve(__dirname, '../data/Kids_English_Vocabulary_Full_Database.xlsx');
+  if (!fs.existsSync(filePath)) {
+    return sendV1Error(res, 'NOT_FOUND', 'Tệp Excel cơ sở dữ liệu từ vựng không tồn tại trên máy chủ.', 404);
   }
+  return res.download(filePath, 'Kids_English_Vocabulary_Full_Database.xlsx');
 });
 
+// ----------------------------------------------------
+// V20.0 QUIZ AUTHORITATIVE ENDPOINTS
+// ----------------------------------------------------
 app.post('/api/v1/quiz-attempts/complete', async (req, res) => {
   try {
     const attemptData = { ...req.body, learnerId: req.user.id || 'minh_anh' };
@@ -464,7 +567,7 @@ app.post('/api/v1/pronunciation/analyze', async (req, res) => {
   }
 });
 
-app.get('/api/v1/pronunciation/students/:studentId/attempts', (req, res) => {
+app.get('/api/v1/pronunciation/students/:studentId/attempts', requireLearnerAccess((req) => req.params.studentId), (req, res) => {
   try {
     const { word } = req.query;
     const attempts = getStudentWordAttempts(req.params.studentId, word || '');
@@ -474,7 +577,7 @@ app.get('/api/v1/pronunciation/students/:studentId/attempts', (req, res) => {
   }
 });
 
-app.get('/api/v1/pronunciation/students/:studentId/weak-phonemes', (req, res) => {
+app.get('/api/v1/pronunciation/students/:studentId/weak-phonemes', requireLearnerAccess((req) => req.params.studentId), (req, res) => {
   try {
     const summary = getStudentWeakPhonemesSummary(req.params.studentId);
     return sendV1Success(res, { weakPhonemes: summary, total: summary.length });
@@ -603,17 +706,23 @@ app.post('/api/v1/push/subscriptions', async (req, res) => {
 // V6.0 LONGMAN & FREE DICTIONARY API PROXY ENDPOINTS
 // ----------------------------------------------------
 const dictionaryCache = new Map();
+const MAX_DICTIONARY_CACHE = 500;
 
 async function fetchFromDictionaryApi(word) {
-  const cleanWord = String(word || '').trim().toLowerCase();
-  if (!cleanWord) return null;
-  
+  const cleanWord = String(word || '').trim().toLowerCase().slice(0, 64);
+  if (!cleanWord || !/^[a-z0-9\s'-]+$/i.test(cleanWord)) return null;
+
   if (dictionaryCache.has(cleanWord)) {
     return dictionaryCache.get(cleanWord);
   }
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
   try {
-    const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord)}`);
+    const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord)}`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' }
+    });
     if (response.ok) {
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {
@@ -659,12 +768,18 @@ async function fetchFromDictionaryApi(word) {
           provenance: 'FREE_DICTIONARY_LONGMAN_API_V2'
         };
 
+        if (dictionaryCache.size >= MAX_DICTIONARY_CACHE) {
+          const oldestKey = dictionaryCache.keys().next().value;
+          if (oldestKey) dictionaryCache.delete(oldestKey);
+        }
         dictionaryCache.set(cleanWord, parsed);
         return parsed;
       }
     }
   } catch (err) {
     console.warn(`Dictionary API fetch error for "${cleanWord}":`, err.message);
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   // Fallback if offline or API unavailable
@@ -898,46 +1013,49 @@ app.get('/api/vocabulary/all', async (req, res) => {
 });
 
 // POST Create Vocabulary Item (Requires Admin Role)
-app.post('/api/vocabulary', async (req, res) => {
+app.post('/api/vocabulary', requireRole('admin'), async (req, res) => {
   try {
     const { createVocabularyItem } = await import('./store.js');
+    if (!req.body?.word) {
+      return sendV1Error(res, 'INVALID_INPUT', 'Thiếu từ vựng (word)!', 400);
+    }
     const item = await createVocabularyItem(req.body);
-    res.status(201).json({ success: true, item });
+    res.status(201).json({ ok: true, success: true, item });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ ok: false, success: false, error: error.message });
   }
 });
 
 // PUT Update Vocabulary Item (Requires Admin Role)
-app.put('/api/vocabulary/:id', async (req, res) => {
+app.put('/api/vocabulary/:id', requireRole('admin'), async (req, res) => {
   try {
     const { updateVocabularyItem } = await import('./store.js');
-    const item = await updateVocabularyItem(req.params.id, req.body);
-    res.json({ success: true, item });
+    const item = await updateVocabularyItem(req.params.id, req.body || {});
+    res.json({ ok: true, success: true, item });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ ok: false, success: false, error: error.message });
   }
 });
 
 // DELETE Vocabulary Item (Requires Admin Role)
-app.delete('/api/vocabulary/:id', async (req, res) => {
+app.delete('/api/vocabulary/:id', requireRole('admin'), async (req, res) => {
   try {
     const { deleteVocabularyItem } = await import('./store.js');
-    const result = await deleteVocabularyItem(req.params.id, req.body.reason || 'Xóa thủ công');
-    res.json({ success: true, result });
+    const result = await deleteVocabularyItem(req.params.id, req.body?.reason || 'Xóa thủ công');
+    res.json({ ok: true, success: true, result });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ ok: false, success: false, error: error.message });
   }
 });
 
-// POST Restore Vocabulary Item
-app.post('/api/vocabulary/restore/:id', async (req, res) => {
+// POST Restore Vocabulary Item (Requires Admin Role)
+app.post('/api/vocabulary/restore/:id', requireRole('admin'), async (req, res) => {
   try {
     const { restoreVocabularyItem } = await import('./store.js');
     const result = await restoreVocabularyItem(req.params.id);
-    res.json({ success: true, result });
+    res.json({ ok: true, success: true, result });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ ok: false, success: false, error: error.message });
   }
 });
 
@@ -1173,7 +1291,7 @@ app.put('/api/admin/config', async (req, res) => {
 // ----------------------------------------------------
 // V7.0 ADMIN INTELLIGENCE & OPERATIONS REST ENDPOINTS
 // ----------------------------------------------------
-app.post('/api/v1/telemetry/errors', async (req, res) => {
+app.post('/api/v1/telemetry/errors', telemetryRateLimiter, async (req, res) => {
   try {
     const { ingestErrorTelemetry } = await import('./store.js');
     const result = await ingestErrorTelemetry(req.body);
@@ -1284,7 +1402,12 @@ app.put('/api/v1/admin/feature-flags/:key', async (req, res) => {
 const HANZI_STROKE_CACHE = new Map();
 app.get('/api/v1/hanzi-data/:char', async (req, res) => {
   try {
-    const rawChar = decodeURIComponent(String(req.params.char || '')).trim();
+    let rawChar = '';
+    try {
+      rawChar = decodeURIComponent(String(req.params.char || '')).trim();
+    } catch {
+      return res.status(400).json({ ok: false, error: 'Malformed character encoding' });
+    }
     const ch = Array.from(rawChar)[0] || '';
     if (!ch || !/[\u4e00-\u9fff\u3400-\u4dbf\u2f00-\u2fdf]/.test(ch)) {
       return res.status(400).json({ ok: false, error: 'Invalid Hanzi character' });
@@ -1304,14 +1427,13 @@ app.get('/api/v1/hanzi-data/:char', async (req, res) => {
     ];
 
     for (const upstream of mirrors) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 3500);
         const upRes = await fetch(upstream, {
           signal: controller.signal,
           headers: { Accept: 'application/json' }
         });
-        clearTimeout(timer);
         if (!upRes.ok) continue;
         const text = await upRes.text();
         if (!text || !text.includes('"strokes"')) continue;
@@ -1323,12 +1445,14 @@ app.get('/api/v1/hanzi-data/:char', async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'public, max-age=2592000');
         return res.status(200).send(text);
-      } catch {}
+      } catch {} finally {
+        clearTimeout(timer);
+      }
     }
 
     return res.status(404).json({ ok: false, error: 'Stroke data unavailable for this character' });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
+    return res.status(500).json({ ok: false, error: IS_PROD ? 'Internal server error' : err.message });
   }
 });
 
@@ -1342,17 +1466,39 @@ app.get('/api/v1/admin/data-quality', async (req, res) => {
   }
 });
 
-function startServer(portToTry) {
+// Global JSON 404 & Error Handlers
+app.use((req, res) => {
+  return sendV1Error(res, 'NOT_FOUND', `Endpoint ${req.method} ${req.path} không tồn tại.`, 404);
+});
+
+app.use((err, req, res, _next) => {
+  console.error(JSON.stringify({
+    level: 'error',
+    requestId: req?.requestId,
+    method: req?.method,
+    path: req?.path,
+    message: err?.message || 'Unhandled Express error'
+  }));
+  if (err?.type === 'entity.parse.failed') {
+    return sendV1Error(res, 'INVALID_JSON', 'Dữ liệu JSON không hợp lệ.', 400);
+  }
+  return sendV1Error(res, 'INTERNAL_ERROR', err?.message || 'Internal Server Error', err?.status || 500);
+});
+
+let activeServer = null;
+
+export function startServer(portToTry = PORT) {
   const currentPort = Number(portToTry);
   const serverInstance = app.listen(currentPort, HOST, () => {
     console.log(`========================================================`);
-    console.log(`🚀 Kids English Agent Server V5.0 running on http://${HOST}:${currentPort}`);
+    console.log(`🚀 Kids English Agent Server V20.0 running on http://${HOST}:${currentPort}`);
     console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`========================================================`);
   });
+  activeServer = serverInstance;
 
   serverInstance.on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
+    if (err.code === 'EADDRINUSE' && !IS_PROD) {
       console.warn(`⚠️ Port ${currentPort} is currently in use. Trying alternative port ${currentPort + 1}...`);
       setTimeout(() => {
         startServer(currentPort + 1);
@@ -1365,30 +1511,33 @@ function startServer(portToTry) {
   return serverInstance;
 }
 
-const server = startServer(PORT);
-
 // Graceful Shutdown Handler for PM2 & system signals
-function shutdown(signal) {
+async function shutdown(signal) {
   console.log(`\n⚠️ Received ${signal}. Shutting down gracefully...`);
-  if (server && server.close) {
-    server.closeIdleConnections?.();
-    server.close(() => {
-      console.log('🛑 HTTP server closed.');
-      process.exit(0);
-    });
-    setTimeout(() => {
-      server.closeAllConnections?.();
-    }, 300).unref();
-  } else {
-    process.exit(0);
-  }
-  setTimeout(() => {
+  const forcedTimer = setTimeout(() => {
     console.error('❌ Forced shutdown after 3s timeout');
     process.exit(1);
-  }, 3000).unref();
+  }, 3000);
+  forcedTimer.unref();
+
+  try {
+    if (activeServer && activeServer.close) {
+      activeServer.closeIdleConnections?.();
+      await new Promise((resolve) => activeServer.close(resolve));
+      console.log('🛑 HTTP server closed.');
+    }
+    await closeDbPool();
+    process.exit(0);
+  } catch {
+    process.exit(1);
+  }
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+const isDirectEntry = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isDirectEntry) {
+  startServer(PORT);
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
 
 

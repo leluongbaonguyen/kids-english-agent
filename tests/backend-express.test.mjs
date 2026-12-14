@@ -1,0 +1,191 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+
+const tempRuntimeDir = mkdtempSync(path.join(os.tmpdir(), 'kids-english-test-'));
+process.env.STORE_RUNTIME_DIR = tempRuntimeDir;
+process.env.DISABLE_RATE_LIMIT = 'true';
+process.env.JWT_SECRET = 'test_super_secure_jwt_secret_2026_v20';
+
+const { app } = await import('../server/src/index.js');
+
+let server;
+let baseUrl;
+
+test.before(async () => {
+  await new Promise((resolve) => {
+    server = app.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  try {
+    rmSync(tempRuntimeDir, { recursive: true, force: true });
+  } catch {}
+});
+
+async function req(path, opts = {}) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    ...opts,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(opts.headers || {})
+    }
+  });
+  const ct = res.headers.get('content-type') || '';
+  const body = ct.includes('application/json') ? await res.json() : await res.text();
+  return { status: res.status, headers: res.headers, body };
+}
+
+test('Health, readiness, bootstrap & security headers', async () => {
+  const live = await req('/api/v1/health/live');
+  assert.equal(live.status, 200);
+  assert.equal(live.body.ok, true);
+  assert.equal(live.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(live.headers.get('x-frame-options'), 'DENY');
+  assert.equal(live.headers.get('x-powered-by'), null);
+  assert.ok(live.headers.get('x-request-id'));
+
+  const ready = await req('/api/v1/health/ready');
+  assert.equal(ready.status, 200);
+  assert.equal(ready.body.ok, true);
+
+  const boot = await req('/api/v1/public/bootstrap');
+  assert.equal(boot.status, 200);
+  assert.equal(boot.body.ok, true);
+  assert.ok(boot.body.systemConfig);
+});
+
+test('Auth security: rejects empty/bad password and blocks admin self-registration', async () => {
+  const emptyPass = await req('/api/v1/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'baonguyen@kidsenglish.edu.vn', password: '' })
+  });
+  assert.equal(emptyPass.status, 401);
+
+  const wrongPass = await req('/api/v1/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'baonguyen@kidsenglish.edu.vn', password: 'wrong_password' })
+  });
+  assert.equal(wrongPass.status, 401);
+  assert.ok(!JSON.stringify(wrongPass.body).includes('admin123'));
+
+  const adminReg = await req('/api/v1/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Hacker', email: 'hacker@test.com', password: 'password123', role: 'admin' })
+  });
+  assert.equal(adminReg.status, 400);
+});
+
+test('Student lifecycle: register -> /me -> RBAC 403 -> IDOR 403 -> change-password -> logout revocation', async () => {
+  const uniqueEmail = `kid_${Date.now()}@test.edu.vn`;
+  const reg = await req('/api/v1/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Bé Kiểm Thử', email: uniqueEmail, password: 'kidpass123', role: 'student' })
+  });
+  assert.equal(reg.status, 201);
+  assert.equal(reg.body.success, true);
+  const token1 = reg.body.data.token;
+  assert.ok(token1);
+
+  // /me works with valid token
+  const me = await req('/api/v1/me', { headers: { Authorization: `Bearer ${token1}` } });
+  assert.equal(me.status, 200);
+  assert.equal(me.body.data.user.role, 'student');
+
+  // RBAC: Student MUST be blocked (403) on Admin & DB endpoints and vocab writes
+  const adminSync = await req('/api/v1/admin/sync/full', { headers: { Authorization: `Bearer ${token1}` } });
+  assert.equal(adminSync.status, 403);
+
+  const adminUsers = await req('/api/admin/users', { headers: { Authorization: `Bearer ${token1}` } });
+  assert.equal(adminUsers.status, 403);
+
+  const createVocab = await req('/api/vocabulary', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token1}` },
+    body: JSON.stringify({ word: 'Forbidden', meaning: 'Bị chặn' })
+  });
+  assert.equal(createVocab.status, 403);
+
+  // IDOR: Student cannot read another learner's today-plan
+  const otherPlan = await req('/api/v1/learners/minh_anh/today-plan', {
+    headers: { Authorization: `Bearer ${token1}` }
+  });
+  assert.equal(otherPlan.status, 403);
+
+  // Change password revokes token1 and issues token2
+  const chg = await req('/api/v1/auth/change-password', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token1}` },
+    body: JSON.stringify({ currentPassword: 'kidpass123', newPassword: 'newkidpass456' })
+  });
+  assert.equal(chg.status, 200);
+  const token2 = chg.body.data.token;
+  assert.ok(token2 && token2 !== token1);
+
+  const meWithRevoked = await req('/api/v1/me', { headers: { Authorization: `Bearer ${token1}` } });
+  assert.equal(meWithRevoked.status, 401);
+
+  const meWithFresh = await req('/api/v1/me', { headers: { Authorization: `Bearer ${token2}` } });
+  assert.equal(meWithFresh.status, 200);
+
+  // Logout revokes token2 immediately
+  const out = await req('/api/v1/auth/logout', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token2}` }
+  });
+  assert.equal(out.status, 200);
+
+  const meAfterLogout = await req('/api/v1/me', { headers: { Authorization: `Bearer ${token2}` } });
+  assert.equal(meAfterLogout.status, 401);
+});
+
+test('Admin endpoints: login, data-quality (no ReferenceError), vocab CRUD & 404 JSON', async () => {
+  const login = await req('/api/v1/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'baonguyen@kidsenglish.edu.vn', password: process.env.ADMIN_BOOTSTRAP_PASSWORD || 'admin123' })
+  });
+  assert.equal(login.status, 200);
+  const adminToken = login.body.data.token;
+  const auth = { Authorization: `Bearer ${adminToken}` };
+
+  const dq = await req('/api/v1/admin/data-quality', { headers: auth });
+  assert.equal(dq.status, 200);
+  assert.equal(typeof dq.body.data.metrics.totalVocabulary, 'number');
+
+  // Vocab Create -> Update -> Delete -> Trash -> Restore
+  const created = await req('/api/vocabulary', {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ word: 'StarlightTest', meaning: 'Ánh sao thử nghiệm', level: 'L1' })
+  });
+  assert.equal(created.status, 201);
+  const id = created.body.item.id;
+
+  const del = await req(`/api/vocabulary/${encodeURIComponent(id)}`, { method: 'DELETE', headers: auth });
+  assert.equal(del.status, 200);
+
+  const trash = await req('/api/db/trash', { headers: auth });
+  assert.equal(trash.status, 200);
+  assert.ok(trash.body.items.some((i) => i.id === id));
+
+  const restored = await req(`/api/vocabulary/restore/${encodeURIComponent(id)}`, { method: 'POST', headers: auth });
+  assert.equal(restored.status, 200);
+
+  // Clean up test vocab item
+  await req(`/api/vocabulary/${encodeURIComponent(id)}`, { method: 'DELETE', headers: auth });
+
+  // Unknown route returns clean JSON 404
+  const notFound = await req('/api/v1/does-not-exist-xyz', { headers: auth });
+  assert.equal(notFound.status, 404);
+  assert.equal(notFound.body.ok, false);
+});
