@@ -25,13 +25,3 @@ export async function savePushSubscription(pool, learnerId, subscription) {
 
   return { registered: true, endpoint: subscription.endpoint };
 }
-
-export async function getLearnerPushSubscriptions(pool, learnerId) {
-  if (!pool) return [];
-  try {
-    const res = await pool.query('SELECT * FROM push_subscriptions WHERE learner_id = $1', [learnerId]);
-    return res.rows;
-  } catch (err) {
-    return [];
-  }
-}

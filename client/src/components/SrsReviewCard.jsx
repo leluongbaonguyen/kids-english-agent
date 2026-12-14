@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Mic, Sparkles } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';

@@ -210,50 +210,6 @@ export function Global3DMotionEngine({ enabled = true }) {
       trigger3DSparkleBurst(cx, cy, e?.detail?.count || 12);
     };
 
-    // 3) Off-screen 4D Icon Auto-Pause Observer (0% GPU offscreen, 100% full 4D on-screen!)
-    let io = null;
-    let mo = null;
-    let scanTimer = null;
-    const observedIcons = new WeakSet();
-
-    if (typeof IntersectionObserver !== 'undefined' && !prefersReduced) {
-      io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.removeAttribute('data-offscreen');
-            } else {
-              entry.target.setAttribute('data-offscreen', 'true');
-            }
-          }
-        },
-        { rootMargin: '120px 0px' }
-      );
-
-      const scanIcons = () => {
-        const nodes = document.querySelectorAll('.vocab-smart-icon');
-        for (const el of nodes) {
-          if (!observedIcons.has(el)) {
-            observedIcons.add(el);
-            io.observe(el);
-          }
-        }
-      };
-
-      scanIcons();
-
-      if (typeof MutationObserver !== 'undefined') {
-        mo = new MutationObserver(() => {
-          if (scanTimer) return;
-          scanTimer = setTimeout(() => {
-            scanTimer = null;
-            scanIcons();
-          }, 260);
-        });
-        mo.observe(document.body, { childList: true, subtree: true });
-      }
-    }
-
     document.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerout', onPointerOut, { passive: true });
     document.addEventListener('click', onClick, { passive: true });
@@ -264,9 +220,6 @@ export function Global3DMotionEngine({ enabled = true }) {
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
       if (scrollTimer) clearTimeout(scrollTimer);
-      if (scanTimer) clearTimeout(scanTimer);
-      if (io) io.disconnect();
-      if (mo) mo.disconnect();
       if (activeCard) resetCard(activeCard);
       if (activeIcon) resetIcon4D(activeIcon);
       document.removeEventListener('pointermove', onPointerMove);

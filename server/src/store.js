@@ -16,7 +16,7 @@ import {
 import { computeSrsUpdate } from './modules/srs/srs.service.js';
 import { recordQuizAttemptTx } from './modules/assessment/assessment.service.js';
 import { processSyncBatchItem } from './modules/sync/sync.service.js';
-import { savePushSubscription, getLearnerPushSubscriptions } from './modules/notification/push.service.js';
+import { savePushSubscription } from './modules/notification/push.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -258,17 +258,6 @@ export async function updateLearnerLevelLockStatus(learnerId, unlockedLevels, ov
 // Expanded Schema Helper APIs (Enterprise Extensions)
 // ----------------------------------------------------
 
-export async function getLearnerProfile(code = 'LEARNER_DEFAULT') {
-  if (!pool) return { code, display_name: 'Bé Minh Anh' };
-  try {
-    const res = await pool.query('SELECT * FROM learners WHERE code = $1 LIMIT 1', [code]);
-    return res.rows[0] || null;
-  } catch (err) {
-    console.error('Error fetching learner:', err);
-    return null;
-  }
-}
-
 let memoryVocabCache = null;
 const memoryDeletedVocab = new Map();
 
@@ -374,10 +363,6 @@ export async function processSyncBatch(actorId, batchItem) {
 // ----------------------------------------------------
 export async function registerPushSubscription(learnerId, subscription) {
   return savePushSubscription(pool, learnerId, subscription);
-}
-
-export async function fetchPushSubscriptions(learnerId) {
-  return getLearnerPushSubscriptions(pool, learnerId);
 }
 
 // ----------------------------------------------------
@@ -967,20 +952,6 @@ export async function createCodeWorkspace(data) {
 }
 
 export async function getReleases() { return memoryReleases; }
-export async function createRelease(version, changeSet) {
-  const rel = {
-    id: `rel_${Date.now()}`,
-    version,
-    change_set: changeSet,
-    status: 'DEPLOYED',
-    deployed_at: new Date().toISOString(),
-    approved_by: 'SUPER_ADMIN',
-    health_status: 'HEALTHY'
-  };
-  memoryReleases.unshift(rel);
-  await recordAuditLog('CREATE_RELEASE', 'releases', rel.id, rel);
-  return rel;
-}
 
 export async function rollbackRelease(releaseId) {
   const rel = memoryReleases.find(r => r.id === releaseId);

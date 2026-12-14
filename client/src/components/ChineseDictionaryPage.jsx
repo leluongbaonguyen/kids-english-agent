@@ -65,7 +65,6 @@ const Hsk30CurriculumSuite = lazyWithRetry(() => import('./Hsk30CurriculumSuite.
 const HskStudyAbroadPrepSuite = lazyWithRetry(() => import('./HskStudyAbroadPrepSuite.jsx'));
 const InlineHanziPracticePanel = lazyWithRetry(() => import('./InlineHanziPracticePanel.jsx'));
 
-const STORAGE_MASTERED_KEY = 'kids_zh_dict_mastered_v1';
 const STORAGE_RECENT_SEARCH_KEY = 'kids_zh_recent_searches_v1';
 const ITEMS_PER_PAGE = 30;
 

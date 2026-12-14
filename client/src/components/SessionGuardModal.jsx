@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ShieldCheck, Lock, LogOut, Sparkles, Home, X, AlertTriangle, Clock, Smartphone } from 'lucide-react';
 import { getCurrentAccountInfo, getAccountAttendanceSummary } from '../services/accountSessionEngine.js';

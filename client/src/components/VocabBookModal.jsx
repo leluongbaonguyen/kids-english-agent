@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Volume2, Download, Search } from 'lucide-react';
 import PaginationControl from './PaginationControl.jsx';

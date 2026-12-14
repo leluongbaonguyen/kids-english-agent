@@ -1,4 +1,3 @@
-import React from 'react';
 import { X, Save } from 'lucide-react';
 import { COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';

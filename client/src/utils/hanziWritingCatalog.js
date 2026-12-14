@@ -110,12 +110,6 @@ export function clearPendingHanziWrite() {
   } catch { }
 }
 
-export function consumePendingHanziWrite() {
-  const found = peekPendingHanziWrite();
-  clearPendingHanziWrite();
-  return found;
-}
-
 let cachedCatalog = null;
 let cachedCharMap = null;
 let cachedWordLookupMap = null;

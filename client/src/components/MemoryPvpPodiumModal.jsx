@@ -1,4 +1,3 @@
-import React from 'react';
 import { Trophy, RotateCw, BookOpen } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 

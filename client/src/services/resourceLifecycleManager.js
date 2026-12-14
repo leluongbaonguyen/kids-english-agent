@@ -98,10 +98,6 @@ export function setEcoMode(nextMode) {
   return valid;
 }
 
-export function getGlobalActivityState() {
-  return globalActivityState;
-}
-
 /**
  * Register a resource / module / UI loop so it participates in Auto-Sleep & Memory Reclamation.
  */

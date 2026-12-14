@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ShieldCheck, Lock, User, Eye, EyeOff, Sparkles, ArrowRight, Shield } from 'lucide-react';
 import { registerUserAccount, authenticateLocalUser } from '../services/localPersistentStore.js';
 import { extractApiErrorMessage } from '../services/apiClient.js';

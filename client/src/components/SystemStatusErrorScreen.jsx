@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { WifiOff, RefreshCw, Home, ArrowLeft, ShieldAlert, Compass, Sparkles, Calendar } from 'lucide-react';
 
 const MODE_CONFIG = {

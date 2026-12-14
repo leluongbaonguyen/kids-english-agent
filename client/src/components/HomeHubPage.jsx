@@ -1,8 +1,7 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   ArrowRight,
   BookOpen,
-  Sparkles,
   Volume2,
   Shuffle,
   Flame,
@@ -562,11 +561,10 @@ export default function HomeHubPage({
             <button
               type="button"
               onClick={handleDailyCheckIn}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer border whitespace-nowrap transition ${
-                attendanceInfo.todayBonusClaimed
-                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                  : 'bg-gradient-to-r from-amber-400 via-pink-400 to-fuchsia-400 text-slate-950 border-white/80 shadow'
-              }`}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer border whitespace-nowrap transition ${attendanceInfo.todayBonusClaimed
+                ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                : 'bg-gradient-to-r from-amber-400 via-pink-400 to-fuchsia-400 text-slate-950 border-white/80 shadow'
+                }`}
             >
               {attendanceInfo.todayBonusClaimed ? '✅ +15⭐' : '✨ Điểm Danh +15⭐'}
             </button>
@@ -793,7 +791,7 @@ export default function HomeHubPage({
                     try {
                       sessionStorage.setItem('kids_zh_target_section', 'study_abroad_prep');
                       window.dispatchEvent(new CustomEvent('kids-open-zh-section', { detail: { section: 'study_abroad_prep' } }));
-                    } catch {}
+                    } catch { }
                     onNavigateTab?.('chinese_dict');
                   }}
                   className="px-2 py-1.5 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/45 border border-emerald-400/35 text-emerald-100 text-[10.5px] font-black cursor-pointer truncate"
@@ -806,7 +804,7 @@ export default function HomeHubPage({
                     try {
                       sessionStorage.setItem('kids_zh_target_section', 'curriculum_30');
                       window.dispatchEvent(new CustomEvent('kids-open-zh-section', { detail: { section: 'curriculum_30' } }));
-                    } catch {}
+                    } catch { }
                     onNavigateTab?.('chinese_dict');
                   }}
                   className="px-2 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/45 border border-indigo-400/35 text-indigo-100 text-[10.5px] font-black cursor-pointer truncate"
@@ -819,7 +817,7 @@ export default function HomeHubPage({
                     try {
                       sessionStorage.setItem('kids_zh_target_section', 'exams');
                       window.dispatchEvent(new CustomEvent('kids-open-zh-section', { detail: { section: 'exams' } }));
-                    } catch {}
+                    } catch { }
                     onNavigateTab?.('chinese_dict');
                   }}
                   className="px-2 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/35 text-amber-200 text-[10.5px] font-black cursor-pointer truncate"

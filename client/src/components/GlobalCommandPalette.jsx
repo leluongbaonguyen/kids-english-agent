@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Search, ArrowRight, Sparkles, Volume2, Sun, Moon, Command, X, BookOpen, Languages, Shield, Zap } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { Search, ArrowRight, Volume2, X } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';

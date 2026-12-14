@@ -1,4 +1,3 @@
-import React from 'react';
 import { Trophy, Star, ArrowRight } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 

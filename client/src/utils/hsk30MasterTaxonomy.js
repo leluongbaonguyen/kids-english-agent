@@ -280,13 +280,6 @@ export function classifyVocabEntryThemeId(entry) {
   return 'a6_science_cosmos_optics';
 }
 
-export function getEntryDifficultyTier(entry) {
-  const band = Number(entry?.hsk30Band) || Number(entry?.hsk) || 1;
-  if (band <= 3) return 'basic';
-  if (band <= 6) return 'intermediate';
-  return 'advanced';
-}
-
 let cachedVocabDirectory = null;
 
 /**

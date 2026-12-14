@@ -234,15 +234,6 @@ export function getStarsCount() {
   }
 }
 
-export function setStarsCount(nextStars, source = 'sync', meta = {}) {
-  const safeVal = Math.max(0, Math.round(Number(nextStars) || 0));
-  try {
-    localStorage.setItem(PROGRESS_KEYS.STARS, String(safeVal));
-  } catch {}
-  emitProgressUpdated(source, { stars: safeVal, ...meta });
-  return safeVal;
-}
-
 export function awardLearningStars(amount, source = 'activity', details = '') {
   const delta = Math.round(Number(amount) || 0);
   const current = getStarsCount();

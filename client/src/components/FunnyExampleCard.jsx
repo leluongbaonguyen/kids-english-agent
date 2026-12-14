@@ -1,4 +1,3 @@
-import React from 'react';
 import { Volume2 } from 'lucide-react';
 import { speakFunnyExample } from '../services/nativeSpeechEngine.js';
 import CopyVocabButton from './CopyVocabButton.jsx';

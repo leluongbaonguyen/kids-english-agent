@@ -1,4 +1,3 @@
-import React from 'react';
 import { Home, BookOpen, Calendar, Languages, LayoutGrid, Lock } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';

@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * Pixel-matched Candy-Glass skeleton loaders (max-w-7xl) eliminating horizontal CLS

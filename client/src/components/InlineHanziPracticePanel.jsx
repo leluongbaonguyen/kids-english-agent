@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import HanziWriter from 'hanzi-writer';
 import {
-  Play,
   RotateCcw,
   PenTool,
   Lightbulb,
@@ -231,7 +230,7 @@ export default function InlineHanziPracticePanel({
       if (autoTimer) clearTimeout(autoTimer);
       try {
         writerRef.current?.cancelQuiz?.();
-      } catch {}
+      } catch { }
       writerRef.current = null;
       target.innerHTML = '';
     };
@@ -268,11 +267,10 @@ export default function InlineHanziPracticePanel({
             <button
               type="button"
               onClick={() => setUseTraditional((v) => !v)}
-              className={`px-2 py-0.5 rounded-lg border text-[10px] font-black cursor-pointer transition-colors ${
-                useTraditional
+              className={`px-2 py-0.5 rounded-lg border text-[10px] font-black cursor-pointer transition-colors ${useTraditional
                   ? 'bg-amber-500/25 border-amber-400 text-amber-200'
                   : 'bg-slate-800 border-white/15 text-slate-300 hover:text-white'
-              }`}
+                }`}
               title="Chuyển đổi qua lại Giản thể / Phồn thể để luyện viết cả 2 dạng"
             >
               {useTraditional ? 'Phồn Thể' : 'Giản Thể'} ⇄
@@ -308,13 +306,12 @@ export default function InlineHanziPracticePanel({
                   setLoadError(false);
                   setActiveChar(ch);
                 }}
-                className={`px-2 py-1 rounded-xl border cursor-pointer transition-colors flex items-center gap-1 relative ${
-                  activeChar === ch
+                className={`px-2 py-1 rounded-xl border cursor-pointer transition-colors flex items-center gap-1 relative ${activeChar === ch
                     ? 'bg-gradient-to-br from-amber-500 to-rose-500 text-white border-amber-200 shadow'
                     : isPracticed
                       ? 'bg-emerald-950/50 border-emerald-400/45 text-emerald-200 hover:text-white'
                       : 'bg-slate-950 border-white/15 text-slate-300 hover:text-white'
-                }`}
+                  }`}
               >
                 <span className="text-base font-black leading-none">{ch}</span>
                 {meta?.pinyin && (
@@ -345,11 +342,10 @@ export default function InlineHanziPracticePanel({
                   playClickSound();
                   setMode(m.id);
                 }}
-                className={`px-1.5 py-1 rounded-lg text-[10px] font-black border cursor-pointer transition-colors ${
-                  mode === m.id
+                className={`px-1.5 py-1 rounded-lg text-[10px] font-black border cursor-pointer transition-colors ${mode === m.id
                     ? 'bg-amber-500/25 border-amber-400 text-amber-200'
                     : 'bg-slate-950 border-white/10 text-slate-400 hover:text-white'
-                }`}
+                  }`}
               >
                 {m.label}
               </button>
@@ -482,7 +478,7 @@ export default function InlineHanziPracticePanel({
                   setFocusedStrokeIdx(idx);
                   try {
                     writerRef.current?.highlightStroke?.(idx);
-                  } catch {}
+                  } catch { }
                 }}
                 className="px-2 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
                 title="Gợi ý nét tiếp theo"
@@ -597,16 +593,15 @@ export default function InlineHanziPracticePanel({
                         try {
                           if (mode === 'animate') writerRef.current?.animateStroke?.(st.index);
                           else writerRef.current?.highlightStroke?.(st.index);
-                        } catch {}
+                        } catch { }
                       }}
                       title={`Nét ${st.num}: ${st.meta.nameVi} (${st.meta.pinyin}) — ${st.meta.penTipVi || st.meta.direction}`}
-                      className={`p-1 rounded-xl border flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${
-                        isTarget
+                      className={`p-1 rounded-xl border flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${isTarget
                           ? 'bg-amber-500/20 border-amber-400'
                           : isDone
                             ? 'bg-emerald-950/40 border-emerald-400/40'
                             : 'bg-slate-950/90 border-white/10 hover:border-cyan-400/50'
-                      }`}
+                        }`}
                     >
                       <span className={`text-[8.5px] font-black ${isTarget ? 'text-amber-300' : isDone ? 'text-emerald-300' : 'text-slate-400'}`}>
                         #{st.num}

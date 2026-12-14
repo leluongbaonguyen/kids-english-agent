@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   CheckCircle2, ChevronDown, ChevronUp, BookOpen,
   Layers, ArrowRight, Trophy, Clock, Target, GraduationCap, Compass, Volume2

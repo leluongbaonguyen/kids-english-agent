@@ -4,7 +4,6 @@
  * recording evidence, and maintaining offline IndexedDB queue synchronization.
  */
 
-import { VOCABULARY_DATABASE as vocabDatabase } from '../constants/kidsVocabularyDatabase.js';
 import {
   shouldProbeBackendApi,
   markBackendApiUnavailable,
@@ -12,6 +11,15 @@ import {
   awardLearningStars
 } from './learningProgressHub.js';
 import { fetchWithTimeout } from './apiClient.js';
+
+let cachedVocabDatabase = null;
+async function loadVocabDatabase() {
+  if (!cachedVocabDatabase) {
+    const mod = await import('../constants/kidsVocabularyDatabase.js');
+    cachedVocabDatabase = mod.VOCABULARY_DATABASE || [];
+  }
+  return cachedVocabDatabase;
+}
 
 export const SRS_CONFIG = {
   stages: [
@@ -61,7 +69,8 @@ export async function fetchSrsDueItems(learnerId = 'minh_anh', ageGroup = '4-6',
         const data = await res.json();
         const payload = data?.data || data;
         if ((data?.success || data?.ok) && payload && Array.isArray(payload.items) && payload.items.length > 0) {
-          return normalizeDueItems(payload);
+          const vocabDatabase = await loadVocabDatabase();
+          return normalizeDueItems(payload, vocabDatabase);
         }
       } else if (res.status >= 500) {
         markBackendApiUnavailable();
@@ -71,8 +80,9 @@ export async function fetchSrsDueItems(learnerId = 'minh_anh', ageGroup = '4-6',
     }
   }
 
-  // Local Fallback Queue using vocabDatabase
-  return getLocalSrsDueItems(learnerId, ageGroup, stage);
+  // Local Fallback Queue using lazily loaded vocabDatabase
+  const vocabDatabase = await loadVocabDatabase();
+  return getLocalSrsDueItems(learnerId, ageGroup, stage, vocabDatabase);
 }
 
 /**
@@ -127,10 +137,11 @@ export async function fetchSrsStats(learnerId = 'minh_anh') {
     ? `${Math.min(100, Math.round((strongCount / totalReviewed) * 100))}%`
     : '100%';
 
+  const totalVocab = cachedVocabDatabase?.length || 1500;
   return {
     learnerId,
-    totalVocab: vocabDatabase.length || 1500,
-    dueToday: Math.max(8, (vocabDatabase.length || 1500) - snap.enMasteredCount),
+    totalVocab,
+    dueToday: Math.max(8, totalVocab - snap.enMasteredCount),
     overdue: weakCount,
     weakWords: weakCount,
     mastered: snap.enMasteredCount,
@@ -199,7 +210,7 @@ export async function submitSrsEvidence(evidenceData) {
 }
 
 // Normalize items from server or DB into full rich objects with audio, ipa, example
-function normalizeDueItems(apiResult) {
+function normalizeDueItems(apiResult, vocabDatabase = []) {
   const rawItems = apiResult.items || [];
   const quota = apiResult.quota || { target: 8, hardCap: 12 };
 
@@ -230,7 +241,7 @@ function normalizeDueItems(apiResult) {
   };
 }
 
-function getLocalSrsDueItems(learnerId, ageGroup, stage) {
+function getLocalSrsDueItems(learnerId, ageGroup, stage, vocabDatabase = []) {
   const totalCount = vocabDatabase.length || 900;
   const stageSize = Math.floor(totalCount / 5); // 180 terms per stage
 

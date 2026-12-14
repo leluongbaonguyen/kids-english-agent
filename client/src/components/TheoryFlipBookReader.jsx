@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   BookOpen, ChevronLeft, ChevronRight, Bookmark, CheckCircle2,
-  Volume2, Sparkles, Search, List, ArrowRight, RotateCcw
+  Volume2, Sparkles, Search, List, RotateCcw
 } from 'lucide-react';
 import { playCardFlip, playClickSound } from '../utils/gameAudio.js';
 import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import HanziWriter from 'hanzi-writer';
 import {
   Play, RotateCcw, PenTool, Eraser, CheckCircle2, Sparkles,

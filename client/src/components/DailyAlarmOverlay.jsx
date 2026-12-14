@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Bell, CheckCircle2, Clock, Calendar, Volume2, X, Sparkles } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import {

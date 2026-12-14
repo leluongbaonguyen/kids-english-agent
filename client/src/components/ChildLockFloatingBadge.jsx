@@ -1,4 +1,3 @@
-import React from 'react';
 import { Lock, Unlock, Maximize } from 'lucide-react';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 

@@ -12,7 +12,6 @@ import {
   Trophy,
   Flame,
   Search,
-  Check,
   X,
   Clock,
   ShieldCheck,
@@ -28,7 +27,6 @@ import {
   FileCheck,
   Lock,
   UploadCloud,
-  Database,
   AlertTriangle,
   AlertCircle,
   Archive,
@@ -43,8 +41,13 @@ import {
 import { COURSE_LEVELS, VOCAB_CATEGORIES, VOCABULARY_DATABASE, ILLUSTRATED_POSTER_PAGES, getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.js';
 import LongmanEngine from '../services/longmanDictionary.js';
 import { DBSyncEngine } from '../services/dbSyncEngine.js';
-import { getCombinedVocabDatabase } from '../services/localPersistentStore.js';
-import { subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
+import { getCustomVocab } from '../services/localPersistentStore.js';
+import { applyVocabOverrides, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
+
+function getCombinedVocabDatabase() {
+  const customWords = getCustomVocab();
+  return applyVocabOverrides([...customWords, ...VOCABULARY_DATABASE]);
+}
 
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';

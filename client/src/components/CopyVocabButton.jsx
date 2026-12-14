@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { copyTextToClipboard, formatVocabText, formatVocabListText } from '../utils/clipboardHelper.js';
 

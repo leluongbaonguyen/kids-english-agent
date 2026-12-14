@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Lock, X, Delete, HelpCircle, RefreshCw, Check, Monitor, Download, Smartphone, Laptop, Shield } from 'lucide-react';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';

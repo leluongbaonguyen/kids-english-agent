@@ -1,9 +1,6 @@
 // client/src/services/localPersistentStore.js
 // Client-Side Persistent Storage Engine for Accounts, Custom Vocab & Course Units
 
-import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
-import { applyVocabOverrides } from './liveSystemConfig.js';
-
 const STORAGE_KEYS = {
   USERS: 'kids_registered_users_v1',
   CUSTOM_VOCAB: 'kids_custom_vocab_v1',
@@ -139,11 +136,6 @@ export function saveCustomVocabItem(wordObj) {
     console.error('Error saving custom vocab:', e);
     return getCustomVocab();
   }
-}
-
-export function getCombinedVocabDatabase() {
-  const customWords = getCustomVocab();
-  return applyVocabOverrides([...customWords, ...VOCABULARY_DATABASE]);
 }
 
 // -------------------------------------------------------------

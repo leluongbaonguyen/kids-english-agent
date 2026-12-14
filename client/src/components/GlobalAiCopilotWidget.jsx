@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, Loader2, X } from 'lucide-react';
 import { putSubsystemToSleep } from '../services/resourceLifecycleManager.js';

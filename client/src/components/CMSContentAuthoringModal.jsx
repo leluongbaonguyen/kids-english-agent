@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus, Unlock, Database, BookOpen, Sparkles, History, Save, Download, RefreshCw, Search, Wrench } from 'lucide-react';
 import { COURSE_LEVELS, VOCAB_CATEGORIES } from '../constants/kidsVocabularyDatabase';

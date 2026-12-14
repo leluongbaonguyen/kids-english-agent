@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, memo } from 'react';
+import { useMemo, useState, useEffect, memo } from 'react';
 import { getVocabIconUrl } from '../constants/vocabIcons.js';
 
 /**

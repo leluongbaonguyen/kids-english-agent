@@ -5,8 +5,14 @@
 // 3. Automated room matchmaking (STAR-782), latency ping/pong, message deduplication
 // 4. Unified events for Co-Study Flashcards, Live Whiteboard, Speed Quiz Battle, EN Memory & ZH Flip Card PvP
 
-import PeerPackage from 'peerjs';
-const Peer = PeerPackage?.Peer || PeerPackage;
+let cachedPeerClass = null;
+async function loadPeerClass() {
+  if (!cachedPeerClass) {
+    const mod = await import('peerjs');
+    cachedPeerClass = mod?.Peer || mod?.default?.Peer || mod?.default || mod;
+  }
+  return cachedPeerClass;
+}
 
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -232,50 +238,54 @@ class RealtimeGameEngine {
     this.setupEdgeWebSocketRelay(this.roomCode);
 
     const peerId = `kids-card-pvp-${this.roomCode}-host`;
+    const activeRoomCode = this.roomCode;
 
-    try {
-      this.peer = new Peer(peerId, {
-        debug: 1,
-        config: { iceServers: ICE_SERVERS }
-      });
+    loadPeerClass()
+      .then((Peer) => {
+        if (this.roomCode !== activeRoomCode || this.role !== 'host') return;
+        this.peer = new Peer(peerId, {
+          debug: 1,
+          config: { iceServers: ICE_SERVERS }
+        });
 
-      this.peer.on('open', (id) => {
+        this.peer.on('open', (id) => {
+          this.emitStatus('waiting', {
+            message: 'Phòng đã sẵn sàng! Gửi mã phòng hoặc link mời cho bạn ở máy khác...',
+            peerId: id
+          });
+        });
+
+        this.peer.on('connection', (conn) => {
+          this.setupConnection(conn);
+        });
+
+        this.peer.on('error', (err) => {
+          console.warn('Peer error (host):', err);
+          if (err.type === 'unavailable-id' && (this._createRetries || 0) < 3) {
+            this._createRetries = (this._createRetries || 0) + 1;
+            const fallbackCode = this.generateRoomCode();
+            this.createRoom(fallbackCode, playerInfo);
+          } else {
+            this._createRetries = 0;
+            this.emitStatus('waiting', {
+              message: 'Đang dùng kênh kết nối dự phòng / chờ bạn tham gia...',
+              warning: err.message
+            });
+          }
+        });
+
+        this.peer.on('disconnected', () => {
+          if (this.peer && !this.peer.destroyed) {
+            try { this.peer.reconnect(); } catch {}
+          }
+        });
+      })
+      .catch((e) => {
+        console.error('Failed to create host peer:', e);
         this.emitStatus('waiting', {
-          message: 'Phòng đã sẵn sàng! Gửi mã phòng hoặc link mời cho bạn ở máy khác...',
-          peerId: id
+          message: 'Đang kết nối qua kênh nội bộ BroadcastChannel...'
         });
       });
-
-      this.peer.on('connection', (conn) => {
-        this.setupConnection(conn);
-      });
-
-      this.peer.on('error', (err) => {
-        console.warn('Peer error (host):', err);
-        if (err.type === 'unavailable-id' && (this._createRetries || 0) < 3) {
-          this._createRetries = (this._createRetries || 0) + 1;
-          const fallbackCode = this.generateRoomCode();
-          this.createRoom(fallbackCode, playerInfo);
-        } else {
-          this._createRetries = 0;
-          this.emitStatus('waiting', {
-            message: 'Đang dùng kênh kết nối dự phòng / chờ bạn tham gia...',
-            warning: err.message
-          });
-        }
-      });
-
-      this.peer.on('disconnected', () => {
-        if (this.peer && !this.peer.destroyed) {
-          try { this.peer.reconnect(); } catch {}
-        }
-      });
-    } catch (e) {
-      console.error('Failed to create host peer:', e);
-      this.emitStatus('waiting', {
-        message: 'Đang kết nối qua kênh nội bộ BroadcastChannel...'
-      });
-    }
 
     return this.roomCode;
   }
@@ -309,34 +319,38 @@ class RealtimeGameEngine {
       });
     };
 
-    try {
-      this.peer = new Peer(guestPeerId, {
-        debug: 1,
-        config: { iceServers: ICE_SERVERS }
-      });
-
-      this.peer.on('open', () => {
-        attemptConnectToHost();
-      });
-
-      this.peer.on('error', (err) => {
-        console.warn('Peer error (guest):', err);
-        if (err.type === 'peer-unavailable' && this.guestRetryCount < 4) {
-          this.guestRetryCount += 1;
-          this.emitStatus('connecting', {
-            message: `Đang tìm phòng ${this.roomCode} (thử lại ${this.guestRetryCount}/4)...`
-          });
-          clearTimeout(this.guestRetryTimer);
-          this.guestRetryTimer = setTimeout(attemptConnectToHost, 1600);
-          return;
-        }
-        this.emitStatus('connecting', {
-          message: 'Đang thử kết nối trực tiếp / nội bộ...'
+    const activeRoomCode = this.roomCode;
+    loadPeerClass()
+      .then((Peer) => {
+        if (this.roomCode !== activeRoomCode || this.role !== 'guest') return;
+        this.peer = new Peer(guestPeerId, {
+          debug: 1,
+          config: { iceServers: ICE_SERVERS }
         });
+
+        this.peer.on('open', () => {
+          attemptConnectToHost();
+        });
+
+        this.peer.on('error', (err) => {
+          console.warn('Peer error (guest):', err);
+          if (err.type === 'peer-unavailable' && this.guestRetryCount < 4) {
+            this.guestRetryCount += 1;
+            this.emitStatus('connecting', {
+              message: `Đang tìm phòng ${this.roomCode} (thử lại ${this.guestRetryCount}/4)...`
+            });
+            clearTimeout(this.guestRetryTimer);
+            this.guestRetryTimer = setTimeout(attemptConnectToHost, 1600);
+            return;
+          }
+          this.emitStatus('connecting', {
+            message: 'Đang thử kết nối trực tiếp / nội bộ...'
+          });
+        });
+      })
+      .catch((e) => {
+        console.error('Failed to create guest peer:', e);
       });
-    } catch (e) {
-      console.error('Failed to create guest peer:', e);
-    }
 
     return this.roomCode;
   }

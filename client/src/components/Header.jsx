@@ -1,12 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid } from 'lucide-react';
+import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
-import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
-import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
-import { AppLauncherDrawer } from './AppLauncherDrawer.jsx';
 import {
   getVoiceSettings,
   subscribeVoiceSettings
@@ -17,6 +15,12 @@ import {
 } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
+
+const NativeVoiceStudioModal = lazyWithRetry(() => import('./NativeVoiceStudioModal.jsx'));
+const GlobalSpeechControlBar = lazyWithRetry(() => import('./GlobalSpeechControlBar.jsx'));
+const AppLauncherDrawer = lazyWithRetry(() =>
+  import('./AppLauncherDrawer.jsx').then((m) => ({ default: m.AppLauncherDrawer }))
+);
 
 export function Header({
   activeTab,
@@ -191,10 +195,12 @@ export function Header({
                         Studio Đầy Đủ →
                       </button>
                     </div>
-                    <GlobalSpeechControlBar
-                      langMode={isZhRoute ? 'zh' : 'en'}
-                      variant="compact"
-                    />
+                    <Suspense fallback={<div className="py-4 text-center text-xs text-slate-400">Đang tải điều khiển âm thanh...</div>}>
+                      <GlobalSpeechControlBar
+                        langMode={isZhRoute ? 'zh' : 'en'}
+                        variant="compact"
+                      />
+                    </Suspense>
                   </div>
                 </>
               )}
@@ -282,52 +288,58 @@ export function Header({
         </nav>
       </header>
 
-      <NativeVoiceStudioModal
-        isOpen={isVoiceStudioOpen}
-        onClose={() => setIsVoiceStudioOpen(false)}
-        addToast={addToast}
-        initialLangTab={isZhRoute ? 'zh' : 'en'}
-      />
+      <Suspense fallback={null}>
+        {isVoiceStudioOpen && (
+          <NativeVoiceStudioModal
+            isOpen={isVoiceStudioOpen}
+            onClose={() => setIsVoiceStudioOpen(false)}
+            addToast={addToast}
+            initialLangTab={isZhRoute ? 'zh' : 'en'}
+          />
+        )}
 
-      <AppLauncherDrawer
-        isOpen={isLauncherOpen}
-        onClose={() => setIsLauncherOpen(false)}
-        activeTab={activeTab}
-        onSelectTab={navigateSafe}
-        isChildLocked={isChildLocked}
-        onToggleChildLock={() => {
-          if (isChildLocked) {
-            requestUnlock(null, 'Phụ huynh bấm mở khóa trong Menu');
-          } else {
-            activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
-          }
-        }}
-        onOpenLongman={onOpenLongman}
-        onOpenEcoSleep={onOpenEcoSleep}
-        onOpenVault={onOpenVault}
-        onOpenSessionGuard={onOpenSessionGuard}
-        uiTheme={uiTheme}
-        onToggleTheme={onToggleTheme}
-        sessionLockEnabled={sessionLockEnabled}
-        ecoSnap={ecoSnap}
-        isMinhAnh={isMinhAnh}
-        onSwitchActor={(actor) => {
-          if (isChildLocked) {
-            requestUnlock(() => onSwitchActor?.(actor), 'Xác thực để đổi chế độ');
-            return;
-          }
-          onSwitchActor?.(actor);
-        }}
-        onLogout={() => {
-          if (isChildLocked) {
-            requestUnlock(onLogout, 'Xác thực phụ huynh để đăng xuất');
-            return;
-          }
-          onLogout?.();
-        }}
-        isCoStudyConnected={isCoStudyConnected}
-        coStudyRoomCode={coStudyRoom?.roomState?.roomCode}
-      />
+        {isLauncherOpen && (
+          <AppLauncherDrawer
+            isOpen={isLauncherOpen}
+            onClose={() => setIsLauncherOpen(false)}
+            activeTab={activeTab}
+            onSelectTab={navigateSafe}
+            isChildLocked={isChildLocked}
+            onToggleChildLock={() => {
+              if (isChildLocked) {
+                requestUnlock(null, 'Phụ huynh bấm mở khóa trong Menu');
+              } else {
+                activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
+              }
+            }}
+            onOpenLongman={onOpenLongman}
+            onOpenEcoSleep={onOpenEcoSleep}
+            onOpenVault={onOpenVault}
+            onOpenSessionGuard={onOpenSessionGuard}
+            uiTheme={uiTheme}
+            onToggleTheme={onToggleTheme}
+            sessionLockEnabled={sessionLockEnabled}
+            ecoSnap={ecoSnap}
+            isMinhAnh={isMinhAnh}
+            onSwitchActor={(actor) => {
+              if (isChildLocked) {
+                requestUnlock(() => onSwitchActor?.(actor), 'Xác thực để đổi chế độ');
+                return;
+              }
+              onSwitchActor?.(actor);
+            }}
+            onLogout={() => {
+              if (isChildLocked) {
+                requestUnlock(onLogout, 'Xác thực phụ huynh để đăng xuất');
+                return;
+              }
+              onLogout?.();
+            }}
+            isCoStudyConnected={isCoStudyConnected}
+            coStudyRoomCode={coStudyRoom?.roomState?.roomCode}
+          />
+        )}
+      </Suspense>
     </>
   );
 }

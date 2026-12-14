@@ -1,4 +1,3 @@
-import React from 'react';
 import { Home, ChevronRight } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { APP_VERSION } from '../constants/appMeta.js';

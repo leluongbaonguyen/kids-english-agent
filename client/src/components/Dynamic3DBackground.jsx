@@ -28,11 +28,6 @@ const CUBE_VERTS = [
   [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
   [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]
 ];
-const CUBE_EDGES = [
-  [0, 1], [1, 2], [2, 3], [3, 0],
-  [4, 5], [5, 6], [6, 7], [7, 4],
-  [0, 4], [1, 5], [2, 6], [3, 7]
-];
 const CUBE_FACES = [
   [0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4],
   [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]
@@ -178,9 +173,10 @@ function draw3DKawaiiPlanet(ctx, px, py, radius, tiltAngle, colors, alpha, spher
   ctx.restore();
 }
 
-function draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY) {
+function draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY, yOffset = 0) {
   const verts = obj.shape === 'cube' ? CUBE_VERTS : OCTAHEDRON_VERTS;
   const faces = obj.shape === 'cube' ? CUBE_FACES : OCTAHEDRON_FACES;
+  const baseY = obj.y + yOffset;
   const transformed = verts.map(([vx, vy, vz]) => {
     const [rx, ry, rz] = rotatePoint3D(
       vx * obj.size,
@@ -191,7 +187,7 @@ function draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY) {
       obj.rz
     );
     const wx = rx + obj.x - camX * obj.parallax;
-    const wy = ry + obj.y - camY * obj.parallax;
+    const wy = ry + baseY - camY * obj.parallax;
     const wz = rz + obj.z;
     const s = focal / Math.max(80, focal + wz);
     return { wx, wy, wz, sx: cx + wx * s, sy: cy + wy * s, s };
@@ -231,10 +227,10 @@ function draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY) {
     ctx.closePath();
 
     const fillAlpha = Math.min(0.42, (0.08 + lightDot * 0.28) * obj.alpha);
-    ctx.fillStyle = obj.fillRgb.replace('ALPHA', fillAlpha.toFixed(3));
+    ctx.fillStyle = `${obj.fillPrefix}${fillAlpha.toFixed(3)})`;
     ctx.fill();
 
-    ctx.strokeStyle = obj.strokeRgb.replace('ALPHA', (0.28 + lightDot * 0.45).toFixed(3));
+    ctx.strokeStyle = `${obj.strokePrefix}${(0.28 + lightDot * 0.45).toFixed(3)})`;
     ctx.lineWidth = 1.15;
     ctx.stroke();
   }
@@ -298,6 +294,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
               : 'galaxy3d'
       : config.theme || 'galaxy3d';
 
+  const isDaylight = uiTheme === 'daylight';
   const isEcoReduced =
     ecoMode === 'eco' ||
     motion3dMode === 'eco' ||
@@ -305,9 +302,10 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     (typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const isStaticBackdrop = isEcoReduced || activeTab === 'admin' || isDaylight;
 
   useEffect(() => {
-    if (isEcoReduced) {
+    if (isStaticBackdrop) {
       const canvas = canvasRef.current;
       if (canvas) {
         canvas.width = 0;
@@ -397,11 +395,11 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
 
     // 2. True 3D Rotating Polyhedra (Crystals & Cubes)
     const polyPalette = [
-      { fill: 'rgba(244, 114, 182, ALPHA)', stroke: 'rgba(251, 207, 232, ALPHA)' },
-      { fill: 'rgba(56, 189, 248, ALPHA)', stroke: 'rgba(186, 230, 253, ALPHA)' },
-      { fill: 'rgba(168, 85, 247, ALPHA)', stroke: 'rgba(233, 213, 255, ALPHA)' },
-      { fill: 'rgba(251, 191, 36, ALPHA)', stroke: 'rgba(254, 240, 138, ALPHA)' },
-      { fill: 'rgba(52, 211, 153, ALPHA)', stroke: 'rgba(167, 243, 208, ALPHA)' }
+      { fill: 'rgba(244, 114, 182, ', stroke: 'rgba(251, 207, 232, ' },
+      { fill: 'rgba(56, 189, 248, ', stroke: 'rgba(186, 230, 253, ' },
+      { fill: 'rgba(168, 85, 247, ', stroke: 'rgba(233, 213, 255, ' },
+      { fill: 'rgba(251, 191, 36, ', stroke: 'rgba(254, 240, 138, ' },
+      { fill: 'rgba(52, 211, 153, ', stroke: 'rgba(167, 243, 208, ' }
     ];
     const polyCount = isLiteTier ? 3 : isMobile ? 5 : isBalancedTier ? 7 : 9;
     const polyhedra = Array.from({ length: polyCount }, (_, i) => {
@@ -422,8 +420,8 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
         bobPhase: Math.random() * Math.PI * 2,
         parallax: 0.45 + Math.random() * 0.65,
         alpha: 0.85,
-        fillRgb: pal.fill,
-        strokeRgb: pal.stroke
+        fillPrefix: pal.fill,
+        strokePrefix: pal.stroke
       };
     });
 
@@ -598,8 +596,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
           obj.rx += obj.vrx * 0.65 * speedMult;
           obj.ry += obj.vry * 0.65 * speedMult;
           obj.rz += obj.vrz * 0.65 * speedMult;
-          const bobbed = { ...obj, y: obj.y + Math.sin(waveTime * 0.7 + obj.bobPhase) * 8 };
-          draw3DPolyhedron(ctx, bobbed, cx, cy, focal, camX, camY);
+          draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY, Math.sin(waveTime * 0.7 + obj.bobPhase) * 8);
         }
 
         // Shooting Kawaii Pastel Comets
@@ -652,8 +649,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
         for (const obj of polyhedra.slice(0, isMobile ? 4 : 6)) {
           obj.rx += obj.vrx * 0.85 * speedMult;
           obj.ry += obj.vry * 0.85 * speedMult;
-          const bobbed = { ...obj, y: obj.y + Math.sin(waveTime + obj.bobPhase) * 22 };
-          draw3DPolyhedron(ctx, bobbed, cx, cy, focal, camX, camY);
+          draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY, Math.sin(waveTime + obj.bobPhase) * 22);
         }
       } else if (effectiveTheme === 'crystals3d') {
         for (const obj of polyhedra) {
@@ -818,10 +814,9 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       document.removeEventListener('visibilitychange', onVisChange);
       stopLoop();
     };
-  }, [effectiveTheme, config.speed, config.theme, config.customUrl, isEcoReduced, motion3dMode, perfSnap.effectiveTier]);
+  }, [effectiveTheme, config.speed, config.theme, config.customUrl, isStaticBackdrop, motion3dMode, perfSnap.effectiveTier]);
 
   // Calm low-distraction backdrop for Admin operational workspace, Eco mode, or Daylight reading theme
-  const isDaylight = uiTheme === 'daylight';
   const safeCustomUrl = (() => {
     const raw = String(config.customUrl || '').trim();
     if (!raw) return '';
@@ -831,7 +826,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     return '';
   })();
 
-  if (isEcoReduced || activeTab === 'admin' || isDaylight) {
+  if (isStaticBackdrop) {
     return (
       <div
         className={`no-print pointer-events-none fixed inset-0 z-0 ${

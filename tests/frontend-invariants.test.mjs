@@ -88,4 +88,16 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
   const strokeDeclIdx = studioSrc.indexOf('const strokeBreakdownList = useMemo');
   const exportDepsIdx = studioSrc.indexOf('[activeChar, activeCharDetail, matchedWordEntry, phraseInput, strokeBreakdownList, addToast]');
   assert.ok(strokeDeclIdx !== -1 && exportDepsIdx !== -1 && strokeDeclIdx < exportDepsIdx, 'strokeBreakdownList must be initialized before handleExportWorksheetPng dependency array');
+
+  const localStoreSrc = await readFile(path.join(rootDir, 'client/src/services/localPersistentStore.js'), 'utf8');
+  assert.ok(!localStoreSrc.includes('kidsVocabularyDatabase.js'), 'localPersistentStore.js must NOT statically import kidsVocabularyDatabase.js (1.1 MB boot bloat guard)');
+
+  const srsSvcSrc = await readFile(path.join(rootDir, 'client/src/services/srsService.js'), 'utf8');
+  assert.ok(!/^import .*kidsVocabularyDatabase/m.test(srsSvcSrc), 'srsService.js must lazily import kidsVocabularyDatabase.js instead of static top-level import');
+
+  const motionSrc = await readFile(path.join(rootDir, 'client/src/components/Global3DMotionEngine.jsx'), 'utf8');
+  assert.ok(!motionSrc.includes('MutationObserver'), 'Global3DMotionEngine must NOT attach a document.body MutationObserver');
+
+  const bg3dSrc = await readFile(path.join(rootDir, 'client/src/components/Dynamic3DBackground.jsx'), 'utf8');
+  assert.ok(bg3dSrc.includes('isStaticBackdrop'), 'Dynamic3DBackground must halt RAF loop in daylight/admin/eco static backdrop modes');
 });

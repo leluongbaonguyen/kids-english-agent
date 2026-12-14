@@ -249,17 +249,6 @@ export function buildStrokeBreakdownList(charDataObj, boardSize, boardPadding, m
 }
 
 /**
- * Drop-in HanziWriter `charDataLoader` option.
- */
-export function hanziWriterCharDataLoader(char, onComplete, onError) {
-  loadHanziStrokeData(char)
-    .then((data) => onComplete(data))
-    .catch((err) => {
-      if (typeof onError === 'function') onError(err);
-    });
-}
-
-/**
  * Maps a raw HanziWriter median point [mx, my] (1024x1024, +Y up) into upright SVG coordinates.
  */
 export function mapMedianPointToSvg(pt, size, padding) {

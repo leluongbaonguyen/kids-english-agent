@@ -1,13 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from './utils/lazyWithRetry.js';
 import { Header } from './components/Header.jsx';
-import { BackgroundMusicPlayer } from './components/BackgroundMusicPlayer.jsx';
 import { Dynamic3DBackground } from './components/Dynamic3DBackground.jsx';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
 import { MobileBottomBar } from './components/MobileBottomBar.jsx';
 import { ROUTE_MAP } from './components/PageLocationBar.jsx';
-import AuthGateScreen from './components/AuthGateScreen.jsx';
 import { errorReporter } from './services/errorReporter.js';
 import SmartErrorAlertBanner from './components/SmartErrorAlertBanner.jsx';
 import { scrollToTop } from './utils/scrollHelper.js';
@@ -25,13 +23,7 @@ import { getSavedUiTheme, toggleUiTheme, subscribeUiTheme } from './services/the
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
-import ParentalUnlockModal from './components/ParentalUnlockModal.jsx';
 import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
-import KioskExitOverlay from './components/KioskExitOverlay.jsx';
-import SessionGuardModal from './components/SessionGuardModal.jsx';
-import GlobalAiCopilotWidget from './components/GlobalAiCopilotWidget.jsx';
-import { DailyAlarmOverlay } from './components/DailyAlarmOverlay.jsx';
-import { SystemStatusErrorScreen } from './components/SystemStatusErrorScreen.jsx';
 import { AppShellSkeleton, DashboardTabSkeleton } from './components/LoadingSkeleton.jsx';
 import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
 import {
@@ -68,6 +60,20 @@ import {
 const UserVaultStatusModal = lazyWithRetry(() => import('./components/UserVaultStatusModal.jsx'));
 const EcoSleepControlModal = lazyWithRetry(() => import('./components/EcoSleepControlModal.jsx'));
 const GlobalCommandPalette = lazyWithRetry(() => import('./components/GlobalCommandPalette.jsx'));
+const BackgroundMusicPlayer = lazyWithRetry(() =>
+  import('./components/BackgroundMusicPlayer.jsx').then((m) => ({ default: m.BackgroundMusicPlayer }))
+);
+const AuthGateScreen = lazyWithRetry(() => import('./components/AuthGateScreen.jsx'));
+const ParentalUnlockModal = lazyWithRetry(() => import('./components/ParentalUnlockModal.jsx'));
+const KioskExitOverlay = lazyWithRetry(() => import('./components/KioskExitOverlay.jsx'));
+const SessionGuardModal = lazyWithRetry(() => import('./components/SessionGuardModal.jsx'));
+const GlobalAiCopilotWidget = lazyWithRetry(() => import('./components/GlobalAiCopilotWidget.jsx'));
+const DailyAlarmOverlay = lazyWithRetry(() =>
+  import('./components/DailyAlarmOverlay.jsx').then((m) => ({ default: m.DailyAlarmOverlay }))
+);
+const SystemStatusErrorScreen = lazyWithRetry(() =>
+  import('./components/SystemStatusErrorScreen.jsx').then((m) => ({ default: m.SystemStatusErrorScreen }))
+);
 
 const KidsEnglishDashboard = lazyWithRetry(() =>
   import('./components/KidsEnglishDashboard.jsx').then((m) => ({ default: m.KidsEnglishDashboard }))
@@ -137,7 +143,7 @@ const getTabFromHash = (respectBootIntroReturn = false) => {
 };
 
 function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, setActiveSystemError }) {
-  const { isChildLocked, requestUnlock, lockedTarget } = useChildLock();
+  const { isChildLocked, isUnlockModalOpen, requestUnlock, lockedTarget } = useChildLock();
 
   const [isOffline, setIsOffline] = useState(() => (typeof navigator !== 'undefined' ? !navigator.onLine : false));
   const [offlineScreenOpen, setOfflineScreenOpen] = useState(false);
@@ -383,7 +389,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           try {
             localStorage.setItem('kids_active_actor', actor);
             localStorage.setItem('v5_user_info', JSON.stringify(user));
-          } catch {}
+          } catch { }
         } else if (payload.status === 401 || payload.status === 403) {
           // Never force-kick authenticated learners out to Intro if session lock is enabled
           if (!isSessionGuardActive()) {
@@ -683,41 +689,54 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, [activeTab, isChildLocked, requestUnlock, isAuthenticated, sessionLockEnabled]);
 
-  const renderSessionGuardModal = () => (
-    <SessionGuardModal
-      isOpen={guardModal.isOpen}
-      mode={guardModal.mode}
-      sessionLockEnabled={sessionLockEnabled}
-      onToggleSessionLock={handleToggleSessionLock}
-      onStayInApp={() => setGuardModal({ isOpen: false, mode: 'logout' })}
-      onConfirmViewIntro={() => {
-        saveCurrentAccountPartition(currentAccountId);
-        snapshotAllLocalStorageToVault();
-        setGuardModal({ isOpen: false, mode: 'logout' });
-        allowIntroPeekRef.current = true;
-        setActiveTab('intro');
-        scrollToTop(true);
-      }}
-      onSimulateReturnIntro={(code = 'background_killed') => {
-        const reason = triggerManualReturnToIntroPreview(code, 0);
-        setGuardModal({ isOpen: false, mode: 'logout' });
-        allowIntroPeekRef.current = true;
-        setReturnIntroNotice(reason);
-        setActiveTab('intro');
-        try {
-          window.history.replaceState(null, '', '#/gioi-thieu');
-        } catch { }
-        scrollToTop(true);
-        addToast(
-          code === 'background_killed'
-            ? '📱 Đã mô phỏng tắt chạy nền & trở về Màn hình Giới thiệu (giữ nguyên dữ liệu tài khoản)!'
-            : '⏱️ Đã mô phỏng rời hệ thống 3 phút & trở về Màn hình Giới thiệu (giữ nguyên dữ liệu tài khoản)!',
-          'info'
-        );
-      }}
-      onConfirmLogout={() => handleLogout('auth')}
-      addToast={addToast}
-    />
+  const renderSessionGuardModal = () =>
+    guardModal.isOpen ? (
+      <Suspense fallback={null}>
+        <SessionGuardModal
+          isOpen={guardModal.isOpen}
+          mode={guardModal.mode}
+          sessionLockEnabled={sessionLockEnabled}
+          onToggleSessionLock={handleToggleSessionLock}
+          onStayInApp={() => setGuardModal({ isOpen: false, mode: 'logout' })}
+          onConfirmViewIntro={() => {
+            saveCurrentAccountPartition(currentAccountId);
+            snapshotAllLocalStorageToVault();
+            setGuardModal({ isOpen: false, mode: 'logout' });
+            allowIntroPeekRef.current = true;
+            setActiveTab('intro');
+            scrollToTop(true);
+          }}
+          onSimulateReturnIntro={(code = 'background_killed') => {
+            const reason = triggerManualReturnToIntroPreview(code, 0);
+            setGuardModal({ isOpen: false, mode: 'logout' });
+            allowIntroPeekRef.current = true;
+            setReturnIntroNotice(reason);
+            setActiveTab('intro');
+            try {
+              window.history.replaceState(null, '', '#/gioi-thieu');
+            } catch { }
+            scrollToTop(true);
+            addToast(
+              code === 'background_killed'
+                ? '📱 Đã mô phỏng tắt chạy nền & trở về Màn hình Giới thiệu (giữ nguyên dữ liệu tài khoản)!'
+                : '⏱️ Đã mô phỏng rời hệ thống 3 phút & trở về Màn hình Giới thiệu (giữ nguyên dữ liệu tài khoản)!',
+              'info'
+            );
+          }}
+          onConfirmLogout={() => handleLogout('auth')}
+          addToast={addToast}
+        />
+      </Suspense>
+    ) : null;
+
+  const renderChildLockOverlays = () => (
+    <>
+      <ChildLockFloatingBadge />
+      <Suspense fallback={null}>
+        {isUnlockModalOpen && <ParentalUnlockModal />}
+        {isChildLocked && <KioskExitOverlay />}
+      </Suspense>
+    </>
   );
 
   // 1. FIRST RENDER: LANDING INTRO HERO PAGE (always shown on cold start / background kill / 3-min away return)
@@ -729,9 +748,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <Global3DMotionEngine enabled={introMotionMode !== 'eco'} />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-        <ParentalUnlockModal />
-        <ChildLockFloatingBadge />
-        <KioskExitOverlay />
+        {renderChildLockOverlays()}
         <LandingIntroHero
           returnIntroNotice={returnIntroNotice}
           onDismissReturnNotice={() => {
@@ -803,12 +820,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           addToast={addToast}
         />
         {!isChildLocked && (
-          <BackgroundMusicPlayer
-            currentActor={currentActor}
-            addToast={addToast}
-            onBgConfigChange={setBgConfig}
-            currentBgConfig={bgConfig}
-          />
+          <Suspense fallback={null}>
+            <BackgroundMusicPlayer
+              currentActor={currentActor}
+              addToast={addToast}
+              onBgConfigChange={setBgConfig}
+              currentBgConfig={bgConfig}
+            />
+          </Suspense>
         )}
       </div>
     );
@@ -822,9 +841,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <Dynamic3DBackground activeTab="auth" customBgConfig={bgConfig} motion3dMode={authMotionMode} />
         <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-        <ParentalUnlockModal />
-        <ChildLockFloatingBadge />
-        <KioskExitOverlay />
+        {renderChildLockOverlays()}
         <AuthGateScreen
           onLoginSuccess={handleLoginSuccess}
           onGoToIntro={() => {
@@ -896,9 +913,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <Dynamic3DBackground activeTab="admin" customBgConfig={bgConfig} motion3dMode={liveSysCfg.motion3dMode || 'ultra'} />
         <Global3DMotionEngine enabled={liveSysCfg.motion3dMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-        <ParentalUnlockModal />
-        <ChildLockFloatingBadge />
-        <KioskExitOverlay />
+        {renderChildLockOverlays()}
         <SectionErrorBoundary sectionName="AdminDashboard">
           <AdminDashboardView
             currentActor={currentActor}
@@ -926,9 +941,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     >
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
-      <ParentalUnlockModal />
-      <ChildLockFloatingBadge />
-      <KioskExitOverlay />
+      {renderChildLockOverlays()}
 
       {/* Admin Student Preview Mode Alert Banner (Hidden in Child Lock Focus Mode) */}
       {!isChildLocked && isAdmin && studentPreviewMode && (
@@ -1114,12 +1127,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           />
 
           <SectionErrorBoundary sectionName="BackgroundMusic" silentFallback>
-            <BackgroundMusicPlayer
-              currentActor={currentActor}
-              addToast={addToast}
-              onBgConfigChange={setBgConfig}
-              currentBgConfig={bgConfig}
-            />
+            <Suspense fallback={null}>
+              <BackgroundMusicPlayer
+                currentActor={currentActor}
+                addToast={addToast}
+                onBgConfigChange={setBgConfig}
+                currentBgConfig={bgConfig}
+              />
+            </Suspense>
           </SectionErrorBoundary>
 
           <Suspense fallback={null}>
@@ -1162,20 +1177,24 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
           {isAiCopilotAllowed && (
             <SectionErrorBoundary sectionName="AiCopilot" silentFallback>
-              <GlobalAiCopilotWidget
-                activeTab={effectiveActiveTab}
-                currentUser={currentUser}
-                onNavigateTab={handleSafeSetActiveTab}
-                addToast={addToast}
-              />
+              <Suspense fallback={null}>
+                <GlobalAiCopilotWidget
+                  activeTab={effectiveActiveTab}
+                  currentUser={currentUser}
+                  onNavigateTab={handleSafeSetActiveTab}
+                  addToast={addToast}
+                />
+              </Suspense>
             </SectionErrorBoundary>
           )}
 
           <SectionErrorBoundary sectionName="DailyAlarm" silentFallback>
-            <DailyAlarmOverlay
-              onNavigateTab={handleSafeSetActiveTab}
-              addToast={addToast}
-            />
+            <Suspense fallback={null}>
+              <DailyAlarmOverlay
+                onNavigateTab={handleSafeSetActiveTab}
+                addToast={addToast}
+              />
+            </Suspense>
           </SectionErrorBoundary>
         </>
       )}

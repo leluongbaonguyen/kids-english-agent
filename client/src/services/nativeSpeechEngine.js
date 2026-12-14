@@ -62,14 +62,6 @@ export const VOLUME_PRESETS = [
   { value: 1.0, label: '100%', title: 'Tối đa HD', icon: '🔥' }
 ];
 
-export const DELAY_PRESETS = [
-  { value: 0, label: '0s', title: 'Đọc ngay lập tức', icon: '⚡' },
-  { value: 1000, label: '1s', title: 'Chờ 1 giây', icon: '⏱️' },
-  { value: 2000, label: '2s', title: 'Chờ 2 giây (Chuẩn)', icon: '⏳' },
-  { value: 3000, label: '3s', title: 'Chờ 3 giây suy nghĩ', icon: '🧘' },
-  { value: 5000, label: '5s', title: 'Chờ 5 giây tự nhẩm', icon: '🐢' }
-];
-
 export const ACCENT_PROFILES = {
   US: {
     id: 'US',
@@ -258,15 +250,8 @@ let currentSpeakingState = {
   isSpeaking: false,
   word: null
 };
-let currentCountdownState = {
-  remainingMs: 0,
-  totalMs: 0,
-  word: null
-};
-let skipDelayFlag = false;
 
 const listeners = new Set();
-const countdownListeners = new Set();
 
 /**
  * Load Voice Settings from localStorage
@@ -352,44 +337,7 @@ export function updateMasterAudioControls({ rate, volume, delayMs, lang = 'both'
   return saveVoiceSettings(patch);
 }
 
-function emitCountdownState(remainingMs, totalMs, word) {
-  currentCountdownState = { remainingMs, totalMs, word };
-  countdownListeners.forEach((fn) => {
-    try {
-      fn(currentCountdownState);
-    } catch (e) {}
-  });
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('kids-speech-countdown', {
-      detail: currentCountdownState
-    }));
-  }
-}
-
-export function subscribeSpeechCountdown(callback) {
-  countdownListeners.add(callback);
-  return () => countdownListeners.delete(callback);
-}
-
-export function getCountdownState() {
-  return { ...currentCountdownState };
-}
-
-/**
- * Skip an active pre-speech countdown immediately so audio begins right away.
- */
-export function skipPreSpeechDelay() {
-  skipDelayFlag = true;
-}
-
-/**
- * Configurable pre-speech countdown timer (default 2000ms = 2 seconds before speaking).
- * Broadcasts live remaining time every 100ms and cancels cleanly if a new word or stopSpeaking() arrives.
- */
 export async function waitPreSpeechDelay(myToken) {
-  // Pre-speech wait timer removed per user preference: speak immediately!
-  emitCountdownState(0, 0, null);
-  skipDelayFlag = false;
   return myToken === playbackToken;
 }
 
@@ -398,8 +346,6 @@ export async function waitPreSpeechDelay(myToken) {
  */
 export function stopSpeaking() {
   playbackToken += 1;
-  skipDelayFlag = false;
-  emitCountdownState(0, 0, null);
 
   if (currentAudioElement) {
     try {

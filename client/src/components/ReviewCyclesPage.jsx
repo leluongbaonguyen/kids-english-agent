@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Sparkles, CheckCircle2, ShieldCheck, Play, Layers } from 'lucide-react';
 import { fetchSrsDueItems, fetchSrsStats, submitSrsEvidence, SRS_CONFIG } from '../services/srsService';
 import SrsReviewCard from './SrsReviewCard';

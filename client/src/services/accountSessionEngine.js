@@ -28,10 +28,8 @@ import {
   cancelPendingCloudProgressSync
 } from './learningProgressHub.js';
 
-export const AWAY_RETURN_TIMEOUT_MS = 0; // Disabled: ONLY return to Intro on app close / background kill!
 export const ACCOUNT_SWITCHED_EVENT = 'kids-account-switched';
 export const ATTENDANCE_UPDATED_EVENT = 'kids-attendance-updated';
-export const LIFECYCLE_RETURN_EVENT = 'kids-auto-return-intro';
 
 const TAB_SESSION_ALIVE_KEY = 'kids_live_tab_session_v14';
 const CURRENT_ACCOUNT_KEY = 'kids_current_account_id_v14';
@@ -830,10 +828,6 @@ function saveLifecycleState(patch = {}) {
 
 export function clearLastReturnReason() {
   saveLifecycleState({ lastReturnReason: null });
-}
-
-export function getLastReturnReason() {
-  return getLifecycleState().lastReturnReason || null;
 }
 
 export function formatAwayDurationVi(awaySeconds = 0) {

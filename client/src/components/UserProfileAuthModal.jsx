@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   X,
   User,
@@ -9,7 +9,6 @@ import {
   Plus,
   Trash2,
   Sparkles,
-  Star,
   Trophy,
   Eye,
   EyeOff,
