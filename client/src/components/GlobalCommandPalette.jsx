@@ -245,6 +245,7 @@ export default function GlobalCommandPalette({
       zIndexClass="z-[999960]"
       ariaLabel="Tìm kiếm nhanh toàn hệ thống"
       backdropClassName="bg-slate-950/80 backdrop-blur-md"
+      paddingClassName="pt-8 px-2.5 sm:p-5 items-start sm:items-center"
     >
       <div className="w-full max-w-2xl rounded-3xl border border-cyan-400/35 bg-[#0d1126]/95 shadow-[0_24px_80px_rgba(0,0,0,0.75)] overflow-hidden flex flex-col max-h-[82dvh] text-left">
         {/* Search Input Bar */}

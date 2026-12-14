@@ -13,43 +13,48 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
       id: 'home',
       label: 'Trung Tâm',
       mainIcon: Home,
-      gradient: 'from-pink-400 to-purple-500',
-      glowColor: 'text-pink-300',
+      indicator: 'from-pink-400 via-fuchsia-400 to-purple-400',
+      activeIcon: 'text-pink-300',
+      activeBg: 'bg-pink-500/18'
     },
     {
       id: 'flashcards',
       label: 'Anh Ngữ',
       mainIcon: BookOpen,
-      gradient: 'from-sky-400 to-indigo-500',
-      glowColor: 'text-sky-300',
+      indicator: 'from-cyan-400 to-blue-400',
+      activeIcon: 'text-cyan-300',
+      activeBg: 'bg-cyan-500/18'
     },
     {
       id: 'chinese_dict',
       label: 'Tiếng Trung',
       mainIcon: Languages,
-      gradient: 'from-rose-400 to-amber-500',
-      glowColor: 'text-rose-300',
+      indicator: 'from-rose-400 to-amber-400',
+      activeIcon: 'text-rose-300',
+      activeBg: 'bg-rose-500/18'
     },
     {
       id: 'daily_planner',
       label: 'Kế Hoạch',
       mainIcon: Calendar,
-      gradient: 'from-amber-400 to-pink-500',
-      glowColor: 'text-amber-300',
+      indicator: 'from-amber-400 to-pink-400',
+      activeIcon: 'text-amber-300',
+      activeBg: 'bg-amber-500/18'
     },
     {
       id: '__launcher__',
       label: 'Tất Cả',
       mainIcon: LayoutGrid,
-      gradient: 'from-fuchsia-400 to-pink-500',
-      glowColor: 'text-fuchsia-300',
-    },
+      indicator: 'from-violet-400 to-pink-400',
+      activeIcon: 'text-fuchsia-300',
+      activeBg: 'bg-fuchsia-500/18'
+    }
   ];
 
   return (
     <nav
       aria-label="Điều hướng di động"
-      className="no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] rounded-t-2xl bg-[#110c24]/95 backdrop-blur-xl border-t border-pink-300/20 px-1.5 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+5px)] shadow-[0_-6px_22px_rgba(15,23,42,0.55)] select-none"
+      className="mobile-bottom-bar no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] bg-[#0b081b]/92 backdrop-blur-xl border-t border-white/12 px-1.5 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+4px)] shadow-[0_-8px_28px_rgba(2,6,23,0.6)] select-none"
     >
       <div className="grid grid-cols-5 w-full max-w-lg mx-auto gap-0.5 items-center">
         {tabs.map((tab) => {
@@ -77,33 +82,45 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
                 setActiveTab?.(tab.id);
                 scrollToTop(true);
               }}
-              className={`relative flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all duration-150 cursor-pointer touch-manipulation active:scale-95 group min-w-0 ${
-                isActive ? 'opacity-100' : 'opacity-80 hover:opacity-100'
-              }`}
+              className="relative flex flex-col items-center justify-center min-h-[48px] py-1 px-0.5 rounded-2xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 min-w-0"
             >
+              {/* Native Top Active Pill Indicator */}
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2.5px] rounded-full bg-gradient-to-r ${tab.indicator}`}
+                />
+              )}
+
               <div
-                className={`relative flex items-center justify-center h-7 w-9 rounded-xl transition-all duration-200 ${
-                  isActive
-                    ? `bg-gradient-to-tr ${tab.gradient} border border-white/50 shadow-md`
-                    : isLauncher
-                    ? 'bg-pink-500/15 border border-pink-300/30'
-                    : 'bg-slate-900/75 border border-white/10 group-hover:border-pink-300/30'
+                className={`relative flex items-center justify-center h-7 w-11 rounded-full transition-colors duration-150 ${
+                  isActive ? tab.activeBg : 'bg-transparent'
                 }`}
               >
                 <MainIcon
-                  className={`h-4 w-4 ${
-                    isActive ? 'text-white' : tab.glowColor
+                  className={`h-[19px] w-[19px] transition-colors ${
+                    isActive ? tab.activeIcon : 'text-slate-400'
                   }`}
+                  strokeWidth={isActive ? 2.4 : 2}
                 />
+
+                {isLauncher && isSecondaryRouteActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0.5 right-2 h-1.5 w-1.5 rounded-full bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.9)]"
+                  />
+                )}
+
                 {isChildLocked && !isActive && !isLauncher && (
-                  <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 bg-amber-400 text-slate-950 rounded-full flex items-center justify-center shadow">
+                  <span className="absolute -bottom-0.5 right-1 h-3.5 w-3.5 bg-amber-400 text-slate-950 rounded-full flex items-center justify-center shadow">
                     <Lock className="h-2 w-2" />
                   </span>
                 )}
               </div>
+
               <span
-                className={`mt-0.5 text-[10px] font-bold truncate max-w-full ${
-                  isActive ? 'text-white' : 'text-slate-300'
+                className={`mt-0.5 text-[10px] leading-tight truncate max-w-full transition-colors ${
+                  isActive ? 'font-black text-white' : 'font-semibold text-slate-400'
                 }`}
               >
                 {tab.label}

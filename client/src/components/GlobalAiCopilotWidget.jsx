@@ -172,10 +172,10 @@ export default function GlobalAiCopilotWidget({
                 }
               : undefined
           }
-          className={`no-print select-none touch-none ${
+          className={`no-print select-none touch-none hidden md:block ${
             customPos
               ? ''
-              : 'fixed bottom-[calc(env(safe-area-inset-bottom,0px)+74px)] right-3 md:bottom-5 md:right-5 z-[47]'
+              : 'fixed md:bottom-5 md:right-5 z-[47]'
           }`}
         >
           {/* Adorable Floating Greeting Speech Bubble (Auto-fades or closeable) */}

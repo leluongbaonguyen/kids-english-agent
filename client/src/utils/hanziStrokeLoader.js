@@ -15,11 +15,41 @@
  */
 
 import HanziWriter from 'hanzi-writer';
+import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 
 const MEMORY_CACHE = new Map();
 const INFLIGHT_CACHE = new Map();
 const LS_CACHE_KEY = 'kids_hanzi_stroke_cache_v18';
 const MAX_LS_CACHED_CHARS = 240;
+let strokeLifecycleRegistered = false;
+
+function ensureStrokeCacheLifecycle() {
+  if (strokeLifecycleRegistered) return;
+  strokeLifecycleRegistered = true;
+  registerSubsystem({
+    id: 'hanzi_stroke_memory_cache',
+    name: 'Bộ Đệm SVG Nét Viết Chữ Hán (RAM)',
+    category: 'data',
+    routeScope: ['chinese_writing', 'chinese_dict', 'zh_flip_game'],
+    estMemoryMB: 4.0,
+    canHibernate: true,
+    initialState: 'active',
+    onSleep: () => {
+      MEMORY_CACHE.clear();
+      INFLIGHT_CACHE.clear();
+    }
+  });
+}
+
+function setMemoryStrokeBounded(ch, data) {
+  const maxMem = typeof window !== 'undefined' && window.innerWidth < 768 ? 60 : 180;
+  if (MEMORY_CACHE.has(ch)) MEMORY_CACHE.delete(ch);
+  MEMORY_CACHE.set(ch, data);
+  if (MEMORY_CACHE.size > maxMem) {
+    const oldestKey = MEMORY_CACHE.keys().next().value;
+    if (oldestKey !== undefined) MEMORY_CACHE.delete(oldestKey);
+  }
+}
 
 function readLocalStrokeCache() {
   if (typeof window === 'undefined') return {};
@@ -99,13 +129,16 @@ export async function loadHanziStrokeData(char) {
   const cleanChar = Array.from(String(char || '').trim())[0] || '';
   if (!cleanChar) throw new Error('Empty character');
 
+  ensureStrokeCacheLifecycle();
+  markSubsystemActive('hanzi_stroke_memory_cache');
+
   if (MEMORY_CACHE.has(cleanChar)) {
     return MEMORY_CACHE.get(cleanChar);
   }
 
   const localMap = readLocalStrokeCache();
   if (localMap[cleanChar] && Array.isArray(localMap[cleanChar].strokes)) {
-    MEMORY_CACHE.set(cleanChar, localMap[cleanChar]);
+    setMemoryStrokeBounded(cleanChar, localMap[cleanChar]);
     return localMap[cleanChar];
   }
 
@@ -123,7 +156,7 @@ export async function loadHanziStrokeData(char) {
         fetchJsonWithTimeout(`https://fastly.jsdelivr.net/npm/hanzi-writer-data@2.0/${enc}.json`, 2800),
         fetchJsonWithTimeout(`https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${enc}.json`, 2800)
       ]);
-      MEMORY_CACHE.set(cleanChar, data);
+      setMemoryStrokeBounded(cleanChar, data);
       writeLocalStrokeCache(cleanChar, data);
       return data;
     } catch {
@@ -132,7 +165,7 @@ export async function loadHanziStrokeData(char) {
         fetchJsonWithTimeout(`https://unpkg.com/hanzi-writer-data@2.0.1/${enc}.json`, 4000),
         fetchJsonWithTimeout(`https://raw.githubusercontent.com/chanind/hanzi-writer-data/master/data/${enc}.json`, 4500)
       ]);
-      MEMORY_CACHE.set(cleanChar, fallbackData);
+      setMemoryStrokeBounded(cleanChar, fallbackData);
       writeLocalStrokeCache(cleanChar, fallbackData);
       return fallbackData;
     }

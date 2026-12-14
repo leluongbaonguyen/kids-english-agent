@@ -936,7 +936,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     <div
       className={`min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-clip flex flex-col items-center justify-start ${isChildLocked
         ? 'pt-[calc(env(safe-area-inset-top,0px)+68px)] sm:pt-[calc(env(safe-area-inset-top,0px)+72px)] pb-[calc(env(safe-area-inset-bottom,0px)+28px)]'
-        : 'pb-[calc(env(safe-area-inset-bottom,0px)+136px)] md:pb-16'
+        : 'pb-0'
         }`}
     >
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
@@ -977,10 +977,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       )}
 
       {/* Auto-Responsive Main Application Container */}
-      <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 lg:px-6 flex flex-col items-center">
+      <div className="w-full max-w-[1440px] mx-auto px-0 sm:px-4 lg:px-6 flex flex-col items-center">
         {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
         {!isChildLocked && (
-          <div className="app-shell-header sticky top-0 z-30 w-full pt-[max(env(safe-area-inset-top,0px),6px)] pb-1 bg-[#060913]/92 backdrop-blur-md border-b border-pink-300/12 shadow-sm flex justify-center">
+          <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),6px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
             <Header
               currentActor={currentActor}
               onSwitchActor={handleSafeSwitchActor}
@@ -1046,7 +1046,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         )}
 
         {/* Main Learning Dashboard Workspace (Safe bottom clearance above MobileBottomBar & floating docks) */}
-        <main className="w-full max-w-7xl mx-auto flex flex-col items-center pt-2 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+124px)] md:pb-14">
+        <main className="w-full max-w-7xl mx-auto flex flex-col items-center px-2.5 sm:px-0 pt-2.5 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+82px)] md:pb-14">
           {offlineScreenOpen ? (
             <SystemStatusErrorScreen
               mode="offline"

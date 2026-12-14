@@ -277,7 +277,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         releaseBgmHardware(true);
       }
     });
+    const onToggleBgm = () => setShowWidget((prev) => !prev);
+    window.addEventListener('kids-toggle-bgm-player', onToggleBgm);
     return () => {
+      window.removeEventListener('kids-toggle-bgm-player', onToggleBgm);
       cleanup();
       releaseBgmHardware(true);
     };
@@ -597,8 +600,8 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     <>
       <audio ref={audioElemRef} loop />
 
-      {/* Floating BGM Music Player Widget (Symmetric Mirror of AI Bubble, Safe-Area Aware) */}
-      <div className="no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+74px)] left-3 md:bottom-5 md:left-5 z-[46] select-none font-sans touch-manipulation">
+      {/* Floating BGM Music Player Widget (On mobile, stays hidden until playing or opened from Menu so screen stays 100% uncluttered) */}
+      <div className={`no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+64px)] left-2.5 md:bottom-5 md:left-5 z-[46] select-none font-sans touch-manipulation ${!showWidget && !isPlaying ? 'hidden md:block' : 'block'}`}>
         {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
         {showWidget && showPlaylist && (
           <div className="mb-2 w-[310px] sm:w-[350px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/60 bg-slate-950/95 backdrop-blur-xl shadow-2xl p-3 space-y-2.5 animate-fadeIn">

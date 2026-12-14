@@ -8,6 +8,7 @@
  */
 
 import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
+import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 
 export const HSK30_DIFFICULTY_TIERS = [
   {
@@ -281,11 +282,33 @@ export function classifyVocabEntryThemeId(entry) {
 }
 
 let cachedVocabDirectory = null;
+let taxonomyLifecycleRegistered = false;
+
+function ensureTaxonomyLifecycle() {
+  if (taxonomyLifecycleRegistered) return;
+  taxonomyLifecycleRegistered = true;
+  registerSubsystem({
+    id: 'hsk30_taxonomy_cache',
+    name: 'Phân Loại 2,310 Từ & 100 Bài HSK 3.0',
+    category: 'data',
+    routeScope: ['chinese_dict'],
+    estMemoryMB: 5.5,
+    canHibernate: true,
+    initialState: 'active',
+    onSleep: () => {
+      cachedVocabDirectory = null;
+      cachedLessonSource = null;
+      cachedLessonDirectory = null;
+    }
+  });
+}
 
 /**
  * Builds the complete Basic -> Intermediate -> Advanced Vocabulary Directory (cached).
  */
 export function getChineseVocabMasterDirectory(entries = CHINESE_DICTIONARY_DATABASE) {
+  ensureTaxonomyLifecycle();
+  markSubsystemActive('hsk30_taxonomy_cache');
   const isDefault = entries === CHINESE_DICTIONARY_DATABASE;
   if (isDefault && cachedVocabDirectory) return cachedVocabDirectory;
 
@@ -456,6 +479,8 @@ let cachedLessonSource = null;
 let cachedLessonDirectory = null;
 
 export function getHsk30LessonChapterDirectory(lessons = []) {
+  ensureTaxonomyLifecycle();
+  markSubsystemActive('hsk30_taxonomy_cache');
   if (lessons && lessons.length > 0 && lessons === cachedLessonSource && cachedLessonDirectory) {
     return cachedLessonDirectory;
   }

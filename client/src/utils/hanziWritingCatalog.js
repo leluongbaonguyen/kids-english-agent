@@ -20,6 +20,7 @@ import {
 } from './pinyinToVi.js';
 
 import { OPEN_HANZI_WRITING_EVENT, PENDING_HANZI_WRITE_KEY } from './hanziEvents.js';
+import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 export { OPEN_HANZI_WRITING_EVENT, PENDING_HANZI_WRITE_KEY };
 
 const CJK_CHAR_RE = /[\u4e00-\u9fff\u3400-\u4dbf\u2f00-\u2fdf]/;
@@ -113,8 +114,30 @@ export function clearPendingHanziWrite() {
 let cachedCatalog = null;
 let cachedCharMap = null;
 let cachedWordLookupMap = null;
+let catalogLifecycleRegistered = false;
+
+function ensureCatalogLifecycle() {
+  if (catalogLifecycleRegistered) return;
+  catalogLifecycleRegistered = true;
+  registerSubsystem({
+    id: 'hanzi_writing_catalog',
+    name: 'Chỉ Mục 2,343 Chữ Hán & 214 Bộ Thủ',
+    category: 'data',
+    routeScope: ['chinese_writing', 'chinese_dict', 'zh_flip_game'],
+    estMemoryMB: 6.5,
+    canHibernate: true,
+    initialState: 'active',
+    onSleep: () => {
+      cachedCatalog = null;
+      cachedCharMap = null;
+      cachedWordLookupMap = null;
+    }
+  });
+}
 
 function buildCatalogOnce() {
+  ensureCatalogLifecycle();
+  markSubsystemActive('hanzi_writing_catalog');
   if (cachedCatalog && cachedCharMap) {
     return { list: cachedCatalog, map: cachedCharMap, wordMap: cachedWordLookupMap };
   }

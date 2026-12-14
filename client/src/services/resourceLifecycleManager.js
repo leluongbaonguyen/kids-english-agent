@@ -44,8 +44,13 @@ let globalActivityState = 'active'; // 'active' | 'idle' | 'sleeping'
 let lastInteractionAt = Date.now();
 let currentActiveRoute = 'home';
 let totalReclaimedCount = 0;
+let lastRouteTransition = null;
 let idleCheckTimer = null;
 let routeCleanupTimers = new Map();
+
+function isMobileViewport() {
+  return hasWindow() && (window.innerWidth < 768 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+}
 
 function hasWindow() {
   return typeof window !== 'undefined';
@@ -206,8 +211,15 @@ export function notifyActiveRouteChange(nextTab) {
   currentActiveRoute = nextTab || 'home';
 
   if (prevTab && prevTab !== currentActiveRoute) {
-    // Schedule memory reclamation for subsystems scoped ONLY to prevTab
-    const delayMs = currentMode === 'eco' ? 1500 : 12000;
+    // Device-aware route cache eviction: aggressive on mobile (3.5s) & Eco (1.2s) so RAM stays feather-light
+    const mobileDevice = isMobileViewport();
+    const delayMs = currentMode === 'eco' ? 1200 : mobileDevice ? 3500 : 10000;
+    lastRouteTransition = {
+      from: prevTab,
+      to: currentActiveRoute,
+      at: Date.now(),
+      evictDelayMs: delayMs
+    };
     subsystems.forEach((entry) => {
       if (!entry.routeScope || !entry.canHibernate) return;
       const stillVisible = entry.routeScope.includes(currentActiveRoute);
@@ -218,7 +230,7 @@ export function notifyActiveRouteChange(nextTab) {
           routeCleanupTimers.delete(entry.id);
           const fresh = subsystems.get(entry.id);
           if (fresh && fresh.routeScope && !fresh.routeScope.includes(currentActiveRoute)) {
-            putSubsystemToSleep(entry.id, `Rời trang ${prevTab}`);
+            putSubsystemToSleep(entry.id, `Xả RAM sau khi rời trang ${prevTab}`);
           }
         }, delayMs);
         routeCleanupTimers.set(entry.id, timer);
@@ -234,6 +246,24 @@ export function notifyActiveRouteChange(nextTab) {
       }
     });
   }
+}
+
+export function reclaimInactiveRouteCachesNow(activeTab = currentActiveRoute) {
+  let evicted = 0;
+  subsystems.forEach((entry) => {
+    if (!entry.routeScope || !entry.canHibernate) return;
+    if (!entry.routeScope.includes(activeTab) && entry.state !== 'sleeping') {
+      const existingTimer = routeCleanupTimers.get(entry.id);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        routeCleanupTimers.delete(entry.id);
+      }
+      if (putSubsystemToSleep(entry.id, `Xả bộ nhớ tức thì (ngoài trang ${activeTab})`)) {
+        evicted += 1;
+      }
+    }
+  });
+  return evicted;
 }
 
 export function wakeActivity(source = 'user') {
@@ -384,6 +414,7 @@ export function getLifecycleSnapshot() {
     heapUsedMB,
     heapLimitMB,
     totalReclaimedCount,
+    lastRouteTransition,
     subsystems: list
   };
 }

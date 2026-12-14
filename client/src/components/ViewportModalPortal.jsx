@@ -45,6 +45,7 @@ export function ViewportModalPortal({
   closeOnEsc = true,
   lockScroll = true,
   trapFocus = true,
+  mobileSheet = false,
   zIndexClass = 'z-[999920]',
   backdropClassName = 'bg-slate-950/85 backdrop-blur-md',
   paddingClassName = 'p-3 sm:p-5',
@@ -139,6 +140,10 @@ export function ViewportModalPortal({
     }
   };
 
+  const layoutCls = mobileSheet
+    ? 'items-end sm:items-center justify-center p-0 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] sm:pb-[max(env(safe-area-inset-bottom,0px),12px)]'
+    : `items-center justify-center pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] ${paddingClassName}`;
+
   const node = (
     <div
       ref={containerRef}
@@ -146,8 +151,9 @@ export function ViewportModalPortal({
       aria-modal={ariaModal ? 'true' : undefined}
       aria-label={ariaLabel}
       data-viewport-modal="true"
+      data-mobile-sheet={mobileSheet ? 'true' : undefined}
       onClick={handleBackdropClick}
-      className={`viewport-modal-backdrop fixed inset-0 w-screen h-[100dvh] flex items-center justify-center overflow-hidden pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] ${paddingClassName} ${zIndexClass} ${backdropClassName} animate-fadeIn ${className}`}
+      className={`viewport-modal-backdrop fixed inset-0 w-screen h-[100dvh] flex overflow-hidden ${layoutCls} ${zIndexClass} ${backdropClassName} animate-fadeIn ${className}`}
     >
       {children}
     </div>

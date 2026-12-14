@@ -11,9 +11,31 @@ import {
   awardLearningStars
 } from './learningProgressHub.js';
 import { fetchWithTimeout } from './apiClient.js';
+import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManager.js';
 
 let cachedVocabDatabase = null;
+let srsLifecycleRegistered = false;
+
+function ensureSrsVocabLifecycle() {
+  if (srsLifecycleRegistered) return;
+  srsLifecycleRegistered = true;
+  registerSubsystem({
+    id: 'srs_vocab_memory_cache',
+    name: 'Bộ Đệm Kho Từ Vựng Ôn Tập SRS',
+    category: 'data',
+    routeScope: ['review_cycles'],
+    estMemoryMB: 4.5,
+    canHibernate: true,
+    initialState: 'active',
+    onSleep: () => {
+      cachedVocabDatabase = null;
+    }
+  });
+}
+
 async function loadVocabDatabase() {
+  ensureSrsVocabLifecycle();
+  markSubsystemActive('srs_vocab_memory_cache');
   if (!cachedVocabDatabase) {
     const mod = await import('../constants/kidsVocabularyDatabase.js');
     cachedVocabDatabase = mod.VOCABULARY_DATABASE || [];

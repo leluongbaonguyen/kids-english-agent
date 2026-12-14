@@ -1,5 +1,5 @@
 import { useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid, Sparkles, ChevronLeft } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
@@ -91,27 +91,42 @@ export function Header({
     scrollToTop(true);
   };
 
+  const isOnHome = !activeTab || activeTab === 'home';
+
   return (
     <>
-      <header className="w-full max-w-7xl mx-auto rounded-2xl sm:rounded-3xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 border border-pink-300/20 bg-gradient-to-r from-[#16102b]/95 via-[#1a1335]/95 to-[#121836]/95 shadow-[0_8px_24px_rgba(236,72,153,0.14)] backdrop-blur-xl mb-1 select-none">
-        {/* Tier 1: Clean Single-Row Top Bar (Mobile: 4 spacious controls | Tablet/Desktop: balanced full strip) */}
+      <header className="mobile-top-header w-full max-w-7xl mx-auto rounded-none sm:rounded-3xl px-3 sm:px-3.5 py-2 border-b sm:border border-white/10 sm:border-pink-300/20 bg-[#0d0a1f]/92 sm:bg-gradient-to-r sm:from-[#16102b]/95 sm:via-[#1a1335]/95 sm:to-[#121836]/95 sm:shadow-[0_8px_24px_rgba(236,72,153,0.14)] backdrop-blur-xl sm:mb-1 select-none">
+        {/* Tier 1: Ultra-Clean Native Mobile Bar (< md) + Full Desktop Strip (md+) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
-          {/* Left: Clean Brand Emblem -> navigates to Learning Hub ('home') */}
+          {/* Left: Dynamic Back + Route Title on mobile sub-pages | Brand Emblem on Home & Desktop */}
           <button
             type="button"
             onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
-            className="flex items-center gap-2 cursor-pointer group min-w-0 text-left shrink-0"
+            className="flex items-center gap-2 cursor-pointer group min-w-0 text-left shrink"
             title={`Về Trung Tâm Học Tập ${APP_VERSION}`}
           >
-            <div className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl overflow-hidden border border-pink-200/70 group-hover:scale-105 transition-transform shadow-md">
+            {!isOnHome && (
+              <span className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.08] border border-white/12 text-slate-100 shrink-0 active:scale-95 transition">
+                <ChevronLeft className="h-4 w-4" />
+              </span>
+            )}
+
+            <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl overflow-hidden border border-pink-200/70 group-hover:scale-105 transition-transform shadow-md`}>
               <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
             </div>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs sm:text-sm font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap">
-                  <span className="sm:hidden">KIDS</span>
-                  <span className="hidden sm:inline">KIDS ACADEMY</span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                {!isOnHome && (
+                  <span className="md:hidden flex items-center gap-1.5 min-w-0">
+                    <span className="text-sm shrink-0 leading-none">{currentRoute.icon}</span>
+                    <span className="text-[13px] font-black text-white truncate font-heading">
+                      {currentRoute.path || currentRoute.title}
+                    </span>
+                  </span>
+                )}
+                <span className={`${!isOnHome ? 'hidden md:inline' : 'inline'} text-[13px] sm:text-sm font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
+                  KIDS ACADEMY
                 </span>
                 <span className="hidden lg:inline-flex px-1.5 py-0.5 rounded-full bg-pink-500/20 text-pink-100 border border-pink-300/40 text-[9px] font-black uppercase">
                   {APP_VERSION}
@@ -122,6 +137,18 @@ export function Header({
 
           {/* Right: Decluttered Single-Row Utility Strip */}
           <div className="flex items-center justify-end gap-1.5 min-w-0 shrink-0">
+            {/* Mobile-only 1-Tap AI Copilot Button (replaces obstructing floating AI bubble on phones) */}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { mode: 'tutor' } }))}
+              className="md:hidden inline-flex h-8 px-2.5 rounded-xl text-[11px] font-black bg-gradient-to-r from-violet-500/30 via-fuchsia-500/25 to-cyan-500/25 border border-fuchsia-300/45 text-white items-center justify-center gap-1 cursor-pointer active:scale-95 transition shrink-0"
+              title="Mở Gia Sư AI Song Ngữ"
+              aria-label="Mở Gia Sư AI"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+              <span>AI</span>
+            </button>
+
             {/* Global Command Palette (Ctrl+K) */}
             {onOpenCommandPalette && (
               <button
@@ -155,11 +182,10 @@ export function Header({
               <button
                 type="button"
                 onClick={() => setIsQuickAudioOpen((prev) => !prev)}
-                className={`h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl text-[11px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
-                  isQuickAudioOpen
-                    ? 'bg-indigo-600/35 border-indigo-400 text-white'
-                    : 'bg-slate-900/90 border-indigo-400/30 text-indigo-200 hover:text-white hover:border-indigo-400'
-                }`}
+                className={`h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl text-[11px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer shrink-0 ${isQuickAudioOpen
+                  ? 'bg-indigo-600/35 border-indigo-400 text-white'
+                  : 'bg-slate-900/90 border-indigo-400/30 text-indigo-200 hover:text-white hover:border-indigo-400'
+                  }`}
                 title="Chỉnh nhanh Tốc Độ & Âm Lượng đọc"
                 aria-label="Âm thanh và tốc độ đọc"
               >
@@ -235,22 +261,21 @@ export function Header({
                   activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
                 }
               }}
-              className={`hidden md:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-bold transition items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${
-                isChildLocked
-                  ? 'bg-amber-400 text-slate-950 border-amber-200'
-                  : 'bg-slate-900/90 border-pink-300/15 text-amber-300 hover:text-white hover:border-amber-400/40'
-              }`}
+              className={`hidden md:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-bold transition items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${isChildLocked
+                ? 'bg-amber-400 text-slate-950 border-amber-200'
+                : 'bg-slate-900/90 border-pink-300/15 text-amber-300 hover:text-white hover:border-amber-400/40'
+                }`}
               title={isChildLocked ? 'Đang bật Khóa Trẻ Em' : 'Bật Khóa Trẻ Em an toàn'}
             >
               {isChildLocked ? <Lock className="h-3.5 w-3.5 shrink-0" /> : <ShieldCheck className="h-3.5 w-3.5 shrink-0" />}
               <span className="hidden lg:inline">{isChildLocked ? 'Đã Khóa' : 'Khóa Bé'}</span>
             </button>
 
-            {/* All-in-One App Launcher Button */}
+            {/* All-in-One App Launcher Button (Desktop/Tablet; Mobile uses the bottom tab bar's 'Tất Cả' button) */}
             <button
               type="button"
               onClick={() => setIsLauncherOpen(true)}
-              className="inline-flex h-8 sm:h-9 items-center gap-1 px-2.5 sm:px-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border border-pink-300/45 text-white text-[11px] font-black shadow-sm hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden md:inline-flex h-9 items-center gap-1 px-3 rounded-2xl bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border border-pink-300/45 text-white text-[11px] font-black shadow-sm hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0"
               title="Mở Menu Tất Cả Chức Năng & Cài Đặt"
             >
               <LayoutGrid className="h-3.5 w-3.5 text-pink-300 shrink-0" />
@@ -273,11 +298,10 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => navigateSafe(item.id)}
-                className={`shrink-0 xl:w-full px-2.5 xl:px-1.5 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
-                  isActive
-                    ? 'bg-gradient-to-r from-pink-500/40 via-purple-500/35 to-cyan-500/40 text-white border border-pink-300/75 shadow-sm'
-                    : 'bg-slate-900/55 text-pink-100/80 hover:text-white hover:bg-purple-950/60 border border-transparent hover:border-pink-300/20'
-                }`}
+                className={`shrink-0 xl:w-full px-2.5 xl:px-1.5 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${isActive
+                  ? 'bg-gradient-to-r from-pink-500/40 via-purple-500/35 to-cyan-500/40 text-white border border-pink-300/75 shadow-sm'
+                  : 'bg-slate-900/55 text-pink-100/80 hover:text-white hover:bg-purple-950/60 border border-transparent hover:border-pink-300/20'
+                  }`}
                 title={item.label}
               >
                 <span className="text-xs shrink-0">{item.icon}</span>

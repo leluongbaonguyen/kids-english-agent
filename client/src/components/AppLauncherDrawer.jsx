@@ -9,10 +9,13 @@ import {
   LogOut,
   UserCheck,
   Search,
-  Lock
+  Lock,
+  Music,
+  Zap
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
+import { reclaimInactiveRouteCachesNow } from '../services/resourceLifecycleManager.js';
 
 const FEATURE_GROUPS = [
   {
@@ -88,31 +91,38 @@ export function AppLauncherDrawer({
   coStudyRoomCode,
 }) {
   const [filterText, setFilterText] = useState('');
+  const [activeGroup, setActiveGroup] = useState('all');
 
   const filteredGroups = useMemo(() => {
     const q = normText(filterText);
-    if (!q) return FEATURE_GROUPS;
-    return FEATURE_GROUPS.map((g) => ({
+    const base = activeGroup === 'all' ? FEATURE_GROUPS : FEATURE_GROUPS.filter((g) => g.id === activeGroup);
+    if (!q) return base;
+    return base.map((g) => ({
       ...g,
       items: g.items.filter(
         (item) => normText(item.label).includes(q) || normText(item.desc).includes(q)
       )
     })).filter((g) => g.items.length > 0);
-  }, [filterText]);
+  }, [filterText, activeGroup]);
 
   if (!isOpen) return null;
 
   return (
     <ViewportModalPortal
       onClose={onClose}
+      mobileSheet
       zIndexClass="z-[999930]"
       ariaLabel="Menu tất cả chức năng và cài đặt"
       backdropClassName="bg-slate-950/80 backdrop-blur-md"
-      paddingClassName="p-2 sm:p-4"
     >
-      <div className="w-full sm:max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden rounded-3xl border-2 border-pink-300/35 bg-gradient-to-br from-[#17102c] via-[#121633] to-[#0f1328] shadow-[0_20px_60px_rgba(236,72,153,0.35)]">
+      <div className="mobile-bottom-sheet animate-sheet-up w-full sm:max-w-3xl max-h-[88dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-3xl border-t-2 sm:border-2 border-pink-300/35 bg-gradient-to-br from-[#17102c] via-[#121633] to-[#0f1328] shadow-[0_-16px_50px_rgba(236,72,153,0.28)] sm:shadow-[0_20px_60px_rgba(236,72,153,0.35)] pb-[env(safe-area-inset-bottom,0px)]">
+        {/* Mobile Native Drag Handle Pill */}
+        <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-white/25" />
+        </div>
+
         {/* Pinned Top Header */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-pink-300/15 bg-slate-950/75">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 sm:px-5 sm:py-3 border-b border-pink-300/15 bg-slate-950/75">
           <div className="flex items-center gap-2 min-w-0">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl overflow-hidden shadow border border-pink-200/50 shrink-0">
               <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
@@ -130,7 +140,6 @@ export function AppLauncherDrawer({
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                data-autofocus="true"
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
                 placeholder="Lọc phân hệ..."
@@ -147,6 +156,29 @@ export function AppLauncherDrawer({
               <span>Đóng</span>
               <X className="h-3.5 w-3.5" />
             </button>
+          </div>
+
+          {/* Mobile/Quick Category Filter Pills */}
+          <div className="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+            {[
+              { id: 'all', label: '✨ Tất cả' },
+              { id: 'en', label: '🇬🇧 Tiếng Anh' },
+              { id: 'zh', label: '🇨🇳 Tiếng Trung' },
+              { id: 'media_game', label: '🎮 Game & Lịch' }
+            ].map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setActiveGroup(pill.id)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-black border whitespace-nowrap shrink-0 cursor-pointer transition ${
+                  activeGroup === pill.id
+                    ? 'bg-pink-500/30 border-pink-300/75 text-white'
+                    : 'bg-slate-900/80 border-white/10 text-slate-300 hover:text-white'
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -212,6 +244,42 @@ export function AppLauncherDrawer({
               ⚙️ Tiện Ích &amp; Cài Đặt Hệ Thống
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { mode: 'tutor' } }));
+                }}
+                className="p-2 rounded-xl bg-gradient-to-r from-violet-600/30 to-cyan-600/25 border border-fuchsia-400/40 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                <span className="truncate">Gia Sư AI</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  window.dispatchEvent(new CustomEvent('kids-toggle-bgm-player'));
+                }}
+                className="p-2 rounded-xl bg-slate-900 border border-pink-400/35 text-pink-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Music className="h-3.5 w-3.5 shrink-0 text-pink-300" />
+                <span className="truncate">Nhạc Chill</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  reclaimInactiveRouteCachesNow(activeTab);
+                }}
+                className="p-2 rounded-xl bg-slate-900 border border-emerald-400/35 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                title="Xả bộ nhớ tạm các trang không mở để máy nhẹ mượt tức thì"
+              >
+                <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                <span className="truncate">Xả RAM ({ecoSnap?.estSavedMB || 0}MB)</span>
+              </button>
+
               {onToggleTheme && (
                 <button
                   type="button"

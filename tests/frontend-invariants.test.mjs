@@ -100,4 +100,24 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
 
   const bg3dSrc = await readFile(path.join(rootDir, 'client/src/components/Dynamic3DBackground.jsx'), 'utf8');
   assert.ok(bg3dSrc.includes('isStaticBackdrop'), 'Dynamic3DBackground must halt RAF loop in daylight/admin/eco static backdrop modes');
+  const lifecycleSrc = await readFile(path.join(rootDir, 'client/src/services/resourceLifecycleManager.js'), 'utf8');
+  assert.ok(lifecycleSrc.includes('reclaimInactiveRouteCachesNow') && lifecycleSrc.includes('isMobileViewport'), 'Lifecycle manager must evict route-scoped caches with device-aware delay');
+
+  const strokeLoaderSrc = await readFile(path.join(rootDir, 'client/src/utils/hanziStrokeLoader.js'), 'utf8');
+  assert.ok(strokeLoaderSrc.includes('setMemoryStrokeBounded') && strokeLoaderSrc.includes("id: 'hanzi_stroke_memory_cache'"), 'Hanzi stroke RAM cache must be bounded & lifecycle-registered');
+
+  const mobileBarSrc = await readFile(path.join(rootDir, 'client/src/components/MobileBottomBar.jsx'), 'utf8');
+  assert.ok((mobileBarSrc.match(/^\s+id: '/gm) || []).length === 5, 'MobileBottomBar must keep exactly 5 balanced slots');
+
+  const launcherSrc = await readFile(path.join(rootDir, 'client/src/components/AppLauncherDrawer.jsx'), 'utf8');
+  assert.ok(launcherSrc.includes('mobileSheet') && launcherSrc.includes('reclaimInactiveRouteCachesNow'), 'AppLauncherDrawer must render as native bottom sheet on phones with RAM reclamation trigger');
+
+  for (const relPath of [
+    'client/src/utils/hanziWritingCatalog.js',
+    'client/src/utils/hsk30MasterTaxonomy.js',
+    'client/src/services/srsService.js'
+  ]) {
+    const src = await readFile(path.join(rootDir, relPath), 'utf8');
+    assert.ok(src.includes('registerSubsystem(') && src.includes('onSleep:'), `${relPath} must register route-scoped cache eviction via registerSubsystem + onSleep`);
+  }
 });
