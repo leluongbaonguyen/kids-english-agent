@@ -120,4 +120,9 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
     const src = await readFile(path.join(rootDir, relPath), 'utf8');
     assert.ok(src.includes('registerSubsystem(') && src.includes('onSleep:'), `${relPath} must register route-scoped cache eviction via registerSubsystem + onSleep`);
   }
+
+  const landingSrc = await readFile(path.join(rootDir, 'client/src/components/LandingIntroHero.jsx'), 'utf8');
+  const mojiPattern = /\u00C3[\u0080-\u00BF]|\u00C4[\u0080-\u00BF]|\u00E1\u00BB[\u0080-\u00BF]|\u00F0\u0178|\uFFFD/;
+  assert.ok(!mojiPattern.test(landingSrc), 'LandingIntroHero.jsx must remain clean UTF-8 without mojibake');
+  assert.ok(landingSrc.includes('HỌC VIỆN SONG NGỮ 3D') && landingSrc.includes('Vào Học Ngay 3D'));
 });
