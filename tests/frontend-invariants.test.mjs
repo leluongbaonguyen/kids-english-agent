@@ -126,3 +126,57 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
   assert.ok(!mojiPattern.test(landingSrc), 'LandingIntroHero.jsx must remain clean UTF-8 without mojibake');
   assert.ok(landingSrc.includes('HỌC VIỆN SONG NGỮ 3D') && landingSrc.includes('Vào Học Ngay 3D'));
 });
+
+test('Deep 20-examples & grammar structure engines cover 100% of EN (1500+) & ZH (2310+) vocab without errors or mojibake', async () => {
+  const [{ VOCABULARY_DATABASE }, { CHINESE_DICTIONARY_DATABASE }, { getEnglishDeepVocabBundle }, { getChineseDeepVocabBundle }] = await Promise.all([
+    import('../client/src/constants/kidsVocabularyDatabase.js'),
+    import('../client/src/constants/chineseDictionaryDatabase.js'),
+    import('../client/src/utils/englishDeepVocabEngine.js'),
+    import('../client/src/utils/chineseDeepVocabEngine.js')
+  ]);
+
+  const badPattern = /\uFFFD|\bundefined\b|\bNaN\b|\[object Object\]/;
+  const dupColorPattern = /màu màu /i;
+
+  assert.ok(VOCABULARY_DATABASE.length >= 1500, `Expected >= 1500 EN words, got ${VOCABULARY_DATABASE.length}`);
+  for (const item of VOCABULARY_DATABASE) {
+    const bundle = getEnglishDeepVocabBundle(item);
+    assert.ok(bundle, `Missing EN bundle for ${item.word}`);
+    assert.equal(bundle.examples20.length, 20, `EN word "${item.word}" must have 20 examples`);
+    assert.ok(bundle.structures.length >= 3, `EN word "${item.word}" must have >= 3 grammar structures`);
+    assert.ok(bundle.morphology.length >= 3 && bundle.collocations.length >= 3, `EN word "${item.word}" missing morphology/collocations`);
+    for (const ex of bundle.examples20) {
+      assert.ok(ex.en && ex.vi && !badPattern.test(ex.en) && !badPattern.test(ex.vi) && !dupColorPattern.test(ex.vi), `Bad EN example for "${item.word}" #${ex.num}: ${ex.en} / ${ex.vi}`);
+    }
+  }
+
+  assert.ok(CHINESE_DICTIONARY_DATABASE.length >= 2310, `Expected >= 2310 ZH words, got ${CHINESE_DICTIONARY_DATABASE.length}`);
+  for (const entry of CHINESE_DICTIONARY_DATABASE) {
+    const bundle = getChineseDeepVocabBundle(entry);
+    assert.ok(bundle, `Missing ZH bundle for ${entry.hanzi}`);
+    assert.equal(bundle.examples20.length, 20, `ZH word "${entry.hanzi}" must have 20 examples`);
+    assert.ok(bundle.structures.length >= 3, `ZH word "${entry.hanzi}" must have >= 3 grammar structures`);
+    assert.ok(bundle.morphology.length >= 3 && bundle.collocations.length >= 3, `ZH word "${entry.hanzi}" missing morphology/collocations`);
+    for (const ex of bundle.examples20) {
+      assert.ok(ex.zh && ex.pinyin && ex.vi && !badPattern.test(ex.zh) && !badPattern.test(ex.pinyin) && !badPattern.test(ex.vi) && !dupColorPattern.test(ex.vi), `Bad ZH example for "${entry.hanzi}" #${ex.num}`);
+    }
+  }
+
+  for (const rel of [
+    'client/src/components/FullSystemVocabularyView.jsx',
+    'client/src/components/KidsEnglishDashboard.jsx',
+    'client/src/components/ChineseDictionaryPage.jsx',
+    'client/src/components/ChineseFlipCardGame.jsx'
+  ]) {
+    const src = await readFile(path.join(rootDir, rel), 'utf8');
+    assert.ok(src.includes('VocabDeepExamplesPanel'), `${rel} must mount VocabDeepExamplesPanel`);
+  }
+
+  for (const rel of [
+    'client/src/utils/englishDeepVocabEngine.js',
+    'client/src/utils/chineseDeepVocabEngine.js'
+  ]) {
+    const src = await readFile(path.join(rootDir, rel), 'utf8');
+    assert.ok(src.includes('registerSubsystem(') && src.includes('onSleep:'), `${rel} must register bounded cache with lifecycle eviction`);
+  }
+});

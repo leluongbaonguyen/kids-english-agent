@@ -98,6 +98,7 @@ import { realtimeGameService } from '../services/realtimeGameService.js';
 import OnlineSettingsConsentModal from './OnlineSettingsConsentModal.jsx';
 
 const InlineHanziPracticePanel = lazyWithRetry(() => import('./InlineHanziPracticePanel.jsx'));
+const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
 // ─── CONSTANTS & CONFIGURATION ───────────────────────────────────────────────
 
@@ -631,7 +632,8 @@ function WordDetailModal({
   onToggleHard,
   onSelectEntry,
   onSpeak,
-  onClose
+  onClose,
+  addToast
 }) {
   const [inspectTrad, setInspectTrad] = useState(false);
 
@@ -807,6 +809,17 @@ function WordDetailModal({
             💡 {entry.usageNote}
           </div>
         )}
+
+        {/* 20 Graded Examples & Grammar Structures */}
+        <React.Suspense
+          fallback={
+            <div className="p-3 rounded-2xl bg-slate-950/90 border border-cyan-500/30 text-center text-xs font-bold text-cyan-300">
+              📚 Đang nạp 20 câu ví dụ &amp; cấu trúc Hán ngữ chi tiết...
+            </div>
+          }
+        >
+          <VocabDeepExamplesPanel lang="zh" item={entry} addToast={addToast} />
+        </React.Suspense>
 
         {/* Word Family Connections */}
         {wordFamily.length > 0 && (
@@ -3067,6 +3080,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         onSelectEntry={(rel) => setInspectEntry(rel)}
         onSpeak={(zh, slow) => speakChineseWord(zh, '', { slow, delayMs: 0 })}
         onClose={() => setInspectEntry(null)}
+        addToast={addToast}
       />
     </div>
   );

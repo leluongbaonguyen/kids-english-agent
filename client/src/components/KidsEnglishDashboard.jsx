@@ -90,6 +90,7 @@ const EnglishTheoryMasterPage = lazyWithRetry(() => import('./EnglishTheoryMaste
 const ChineseTheoryMasterPage = lazyWithRetry(() => import('./ChineseTheoryMasterPage.jsx'));
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
 const BilingualVideoAcademyPage = lazyWithRetry(() => import('./BilingualVideoAcademyPage.jsx'));
+const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
 
@@ -405,6 +406,17 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
 
           {/* Funny Witty Example */}
           <FunnyExampleCard item={card} info={superDetail} addToast={addToast} />
+
+          {/* 20 Graded Examples & Grammar Structures */}
+          <Suspense
+            fallback={
+              <div className="p-3 rounded-2xl bg-slate-900/80 border border-cyan-500/30 text-center text-xs font-bold text-cyan-300">
+                📚 Đang nạp 20 câu ví dụ &amp; cấu trúc chi tiết...
+              </div>
+            }
+          >
+            <VocabDeepExamplesPanel lang="en" item={card} addToast={addToast} />
+          </Suspense>
 
           {/* Memory Tip */}
           {hint && (

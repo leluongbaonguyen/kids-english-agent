@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Volume2,
@@ -39,6 +39,9 @@ import { VocabGridSkeleton } from './LoadingSkeleton.jsx';
 import { speakWord, speakBilingualWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
 import { scrollToVocabCards } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
+import { lazyWithRetry } from '../utils/lazyWithRetry.js';
+
+const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
 // Color themes for CEFR Levels L1 - L6
 const LEVEL_THEMES = {
@@ -1568,6 +1571,17 @@ export default function FullSystemVocabularyView({
 
                     {/* Funny Witty Example */}
                     <FunnyExampleCard item={activeSpotlight} info={detail} addToast={addToast} />
+
+                    {/* 20 Graded Examples & Grammar Structures */}
+                    <Suspense
+                      fallback={
+                        <div className="p-3 rounded-2xl bg-slate-900/80 border border-cyan-500/30 text-center text-xs font-bold text-cyan-300">
+                          📚 Đang nạp 20 câu ví dụ &amp; cấu trúc chi tiết...
+                        </div>
+                      }
+                    >
+                      <VocabDeepExamplesPanel lang="en" item={activeSpotlight} addToast={addToast} />
+                    </Suspense>
 
                     {/* Memory Tip Box */}
                     <div className="p-3 sm:p-3.5 rounded-2xl bg-purple-950/60 border border-purple-500/40 text-xs text-purple-200 leading-relaxed space-y-1">

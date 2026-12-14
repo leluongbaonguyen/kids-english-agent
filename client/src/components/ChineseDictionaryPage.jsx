@@ -64,6 +64,7 @@ const HskExamSuite = lazyWithRetry(() => import('./HskExamSuite.jsx'));
 const Hsk30CurriculumSuite = lazyWithRetry(() => import('./Hsk30CurriculumSuite.jsx'));
 const HskStudyAbroadPrepSuite = lazyWithRetry(() => import('./HskStudyAbroadPrepSuite.jsx'));
 const InlineHanziPracticePanel = lazyWithRetry(() => import('./InlineHanziPracticePanel.jsx'));
+const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
 const STORAGE_RECENT_SEARCH_KEY = 'kids_zh_recent_searches_v1';
 const ITEMS_PER_PAGE = 30;
@@ -1860,6 +1861,17 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     {selectedEntry.usageNote}
                   </div>
                 )}
+
+                {/* 20 Graded Examples & Grammar Structures */}
+                <React.Suspense
+                  fallback={
+                    <div className="p-3 rounded-2xl bg-slate-900/80 border border-cyan-500/30 text-center text-xs font-bold text-cyan-300">
+                      📚 Đang nạp 20 câu ví dụ &amp; cấu trúc Hán ngữ chi tiết...
+                    </div>
+                  }
+                >
+                  <VocabDeepExamplesPanel lang="zh" item={selectedEntry} addToast={addToast} />
+                </React.Suspense>
 
                 {/* HSK 3.0 Grading Standard + Study-in-China Metadata */}
                 <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-3 text-xs">
