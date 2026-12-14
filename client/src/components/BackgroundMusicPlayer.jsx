@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Music, Play, Pause, Volume2, VolumeX, SkipForward, ListMusic, Plus, Trash2, Settings, Sparkles, Upload, Image as ImageIcon, Shield, X } from 'lucide-react';
+import { Music, Play, Pause, Volume2, VolumeX, SkipBack, SkipForward, ListMusic, Plus, Trash2, Settings, Sparkles, Upload, Image as ImageIcon, Shield, X, ChevronDown } from 'lucide-react';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
@@ -482,6 +482,14 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     }
   };
 
+  const handlePrevTrack = () => {
+    const prevIdx = (currentTrackIndex - 1 + tracks.length) % tracks.length;
+    setCurrentTrackIndex(prevIdx);
+    if (addToast) {
+      addToast(`⏮️ Quay lại bản nhạc trước: "${tracks[prevIdx].title}"`, 'info');
+    }
+  };
+
   const handleNextTrack = () => {
     const nextIdx = (currentTrackIndex + 1) % tracks.length;
     setCurrentTrackIndex(nextIdx);
@@ -604,22 +612,23 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
       <div className={`no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+64px)] left-2.5 md:bottom-5 md:left-5 z-[46] select-none font-sans touch-manipulation ${!showWidget && !isPlaying ? 'hidden md:block' : 'block'}`}>
         {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
         {showWidget && showPlaylist && (
-          <div className="mb-2 w-[310px] sm:w-[350px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/60 bg-slate-950/95 backdrop-blur-xl shadow-2xl p-3 space-y-2.5 animate-fadeIn">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div className="music-player-popover mb-2.5 w-[308px] sm:w-[356px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/50 bg-slate-950/95 backdrop-blur-2xl shadow-[0_18px_45px_-10px_rgba(236,72,153,0.45)] p-3 space-y-2.5 animate-fadeIn">
+            <div className="flex items-center justify-between border-b border-slate-800/90 pb-2">
               <span className="text-xs font-black text-pink-200 flex items-center gap-1.5">
                 <ListMusic className="h-3.5 w-3.5 text-pink-400" />
                 Nhạc Chill Thư Giãn ({tracks.length} bài)
               </span>
               <button
+                type="button"
                 onClick={() => setShowPlaylist(false)}
-                className="p-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
+                className="h-7 w-7 shrink-0 flex items-center justify-center rounded-lg bg-slate-800/90 text-slate-300 hover:text-white cursor-pointer transition"
                 title="Đóng danh sách"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
               {[
                 { id: 'all', label: '✨ Tất cả' },
                 { id: 'en', label: '🇬🇧 Anh Chill' },
@@ -628,9 +637,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
               ].map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setPlaylistFilter(tab.id)}
                   className={`px-2.5 py-1 rounded-full text-[10px] font-black transition cursor-pointer ${playlistFilter === tab.id
-                    ? 'bg-pink-500 text-white shadow'
+                    ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow'
                     : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700'
                     }`}
                 >
@@ -639,7 +649,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
               ))}
             </div>
 
-            <div className="max-h-56 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+            <div className="max-h-56 overflow-y-auto custom-scrollbar space-y-1.5 pr-1">
               {tracks
                 .map((t, idx) => ({ t, idx }))
                 .filter(({ t }) => {
@@ -652,22 +662,23 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                   return (
                     <button
                       key={t.id || idx}
+                      type="button"
                       onClick={() => {
                         setCurrentTrackIndex(idx);
                         setIsPlaying(true);
                         if (addToast) addToast(`🎵 Đang phát: "${t.title}"`, 'info');
                       }}
-                      className={`w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center justify-between gap-2 cursor-pointer ${active
-                        ? 'border-pink-400 bg-pink-950/60 text-white'
-                        : 'border-slate-800/80 bg-slate-900/70 text-slate-300 hover:border-slate-600 hover:text-white'
+                      className={`w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center justify-between gap-2.5 cursor-pointer ${active
+                        ? 'border-pink-400/80 bg-pink-500/15 text-white shadow-sm'
+                        : 'border-slate-800/80 bg-slate-900/75 text-slate-300 hover:border-slate-600 hover:text-white'
                         }`}
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="text-[11px] font-bold truncate">{t.title}</div>
                         <div className="text-[9px] text-slate-400 truncate">{t.artist}</div>
                       </div>
-                      <span className="shrink-0 text-[10px] font-black text-pink-300">
-                        {active && isPlaying ? '🔊' : '▶️'}
+                      <span className={`shrink-0 h-6 w-6 rounded-lg flex items-center justify-center text-[10px] font-black ${active && isPlaying ? 'bg-pink-500 text-white' : 'bg-slate-800 text-pink-300'}`}>
+                        {active && isPlaying ? <Volume2 className="h-3 w-3" /> : <Play className="h-3 w-3 fill-current" />}
                       </span>
                     </button>
                   );
@@ -677,72 +688,137 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         )}
 
         {showWidget ? (
-          <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-full md:rounded-3xl border-2 border-pink-400/80 bg-slate-950/95 shadow-[0_10px_30px_rgba(236,72,153,0.4)] backdrop-blur-xl animate-fadeIn w-fit max-w-[calc(100vw-88px)] sm:max-w-[340px] md:max-w-[380px] overflow-hidden">
-            <button
-              onClick={() => {
-                setShowWidget(false);
-                setShowPlaylist(false);
-              }}
-              className="relative flex h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-full md:rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white font-black text-base sm:text-lg md:text-xl shadow-lg border border-pink-300 hover:scale-105 active:scale-95 transition cursor-pointer"
-              title="Click để thu nhỏ thành đĩa nhạc 3D"
-            >
-              <span className={isPlaying ? 'animate-pulse' : ''}>🎵</span>
-              {isPlaying && (
-                <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-pink-500"></span>
-                </span>
-              )}
-            </button>
+          <div className="music-player-dock w-[308px] sm:w-[356px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/55 bg-slate-950/95 shadow-[0_16px_42px_-10px_rgba(236,72,153,0.42),0_0_0_1px_rgba(255,255,255,0.06)] backdrop-blur-2xl p-2.5 sm:p-3 space-y-2.5 animate-fadeIn">
+            {/* Row 1: Artwork Disc + Readable Track Info + Quick Collapse/Admin */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowWidget(false);
+                  setShowPlaylist(false);
+                }}
+                className="relative h-10 w-10 shrink-0 rounded-xl bg-gradient-to-br from-pink-500 via-rose-500 to-fuchsia-600 text-white shadow-[0_6px_18px_rgba(236,72,153,0.45)] border border-white/30 flex items-center justify-center hover:scale-105 active:scale-95 transition cursor-pointer"
+                title="Bấm để thu gọn thành đĩa nhạc 3D"
+                aria-label="Thu gọn trình phát nhạc"
+              >
+                <div className={`flex items-center justify-center ${isPlaying ? 'animate-spin-slow' : ''}`}>
+                  <Music className="h-4 w-4 text-white drop-shadow" />
+                </div>
+                {isPlaying && (
+                  <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 border border-slate-950"></span>
+                  </span>
+                )}
+              </button>
 
-            <div className="space-y-0.5 pr-1 max-w-[76px] sm:max-w-[150px] md:max-w-[190px]">
-              <div className="flex items-center justify-between text-[10px] md:text-[11px] font-black text-pink-200 truncate">
-                <span className="truncate flex items-center gap-1">
-                  <Sparkles className="h-3 w-3 text-yellow-300 shrink-0" />
-                  {currentTrack.title}
-                </span>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-1 min-w-0" title={currentTrack.title}>
+                  <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
+                  <span className="text-xs font-extrabold text-white truncate">
+                    {currentTrack.title}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400 min-w-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-pink-500/15 border border-pink-400/30 text-pink-200 font-bold shrink-0 text-[9px] leading-none">
+                    {currentTrack.lang === 'zh' ? '🇨🇳 Trung' : currentTrack.lang === 'en' ? '🇬🇧 Anh' : '🌙 Chill'}
+                  </span>
+                  <span className="truncate">
+                    {isPlaying ? '● Đang phát' : 'Tạm dừng'} · {currentTrack.artist}
+                  </span>
+                </div>
               </div>
 
-              <div className="flex items-center gap-1 sm:gap-1.5">
+              <div className="flex items-center gap-1 shrink-0">
+                {currentActor === 'bao_nguyen' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminModal(true)}
+                    className="h-7 w-7 shrink-0 flex items-center justify-center rounded-lg bg-purple-500/20 border border-purple-400/40 text-purple-200 hover:bg-purple-500/35 transition cursor-pointer"
+                    title="👨‍💼 Admin Quản lý Nhạc"
+                    aria-label="Cài đặt nhạc nền"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 <button
+                  type="button"
+                  onClick={() => {
+                    setShowWidget(false);
+                    setShowPlaylist(false);
+                  }}
+                  className="music-ctrl-btn h-7 w-7 shrink-0 flex items-center justify-center rounded-lg bg-slate-800/90 border border-slate-700/80 text-slate-300 hover:text-white hover:bg-slate-700 transition cursor-pointer"
+                  title="Thu gọn thành đĩa nhạc"
+                  aria-label="Thu gọn trình phát nhạc"
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: Precision Square Controls + Balanced Volume Slider */}
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handlePrevTrack}
+                  className="music-ctrl-btn h-8 w-8 shrink-0 flex items-center justify-center rounded-xl bg-slate-800/90 border border-slate-700/80 text-pink-200 hover:bg-slate-700 hover:text-white active:scale-95 transition cursor-pointer"
+                  title="Bài nhạc trước"
+                  aria-label="Bài nhạc trước"
+                >
+                  <SkipBack className="h-3.5 w-3.5" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleTogglePlay}
-                  className={`p-1 md:p-1.5 rounded-xl font-bold text-xs transition flex items-center justify-center ${isPlaying
-                    ? 'bg-pink-500 text-white shadow-md'
-                    : 'bg-slate-800 text-pink-300 hover:bg-slate-700'
+                  className={`h-8 w-8 shrink-0 flex items-center justify-center rounded-xl font-bold transition active:scale-95 cursor-pointer ${isPlaying
+                    ? 'bg-gradient-to-tr from-pink-500 to-rose-500 text-white shadow-[0_4px_14px_rgba(236,72,153,0.5)] border border-pink-300/60'
+                    : 'bg-gradient-to-tr from-pink-500/90 to-rose-500/90 text-white hover:brightness-110 shadow-md border border-pink-300/40'
                     }`}
                   title={isPlaying ? 'Tạm dừng nhạc' : 'Phát nhạc nền'}
+                  aria-label={isPlaying ? 'Tạm dừng nhạc' : 'Phát nhạc nền'}
                 >
-                  {isPlaying ? <Pause className="h-3 w-3 md:h-3.5 md:w-3.5" /> : <Play className="h-3 w-3 md:h-3.5 md:w-3.5 fill-current" />}
+                  {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current ml-0.5" />}
                 </button>
 
                 <button
+                  type="button"
                   onClick={handleNextTrack}
-                  className="p-1 md:p-1.5 rounded-xl bg-slate-800 text-pink-300 hover:bg-slate-700 transition"
+                  className="music-ctrl-btn h-8 w-8 shrink-0 flex items-center justify-center rounded-xl bg-slate-800/90 border border-slate-700/80 text-pink-200 hover:bg-slate-700 hover:text-white active:scale-95 transition cursor-pointer"
                   title="Bài nhạc tiếp theo"
+                  aria-label="Bài nhạc tiếp theo"
                 >
-                  <SkipForward className="h-3 w-3 md:h-3.5 md:w-3.5" />
+                  <SkipForward className="h-3.5 w-3.5" />
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setShowPlaylist((prev) => !prev)}
-                  className={`p-1 md:p-1.5 rounded-xl transition cursor-pointer ${showPlaylist
-                    ? 'bg-pink-500 text-white shadow'
-                    : 'bg-slate-800 text-pink-300 hover:bg-slate-700'
+                  className={`h-8 w-8 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition cursor-pointer ${showPlaylist
+                    ? 'bg-pink-500 text-white border-pink-300 shadow-[0_4px_12px_rgba(236,72,153,0.4)]'
+                    : 'music-ctrl-btn bg-slate-800/90 border-slate-700/80 text-pink-200 hover:bg-slate-700 hover:text-white'
                     }`}
                   title="Chọn bài nhạc Chill Anh / Trung"
+                  aria-label="Mở danh sách nhạc"
                 >
-                  <ListMusic className="h-3 w-3 md:h-3.5 md:w-3.5" />
+                  <ListMusic className="h-3.5 w-3.5" />
                 </button>
+              </div>
 
+              {/* Integrated Volume Bar */}
+              <div className="music-vol-well flex-1 min-w-0 h-8 px-2 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
                 <button
+                  type="button"
                   onClick={() => setIsMuted(!isMuted)}
-                  className="p-1 md:p-1.5 rounded-xl bg-slate-800 text-pink-300 hover:bg-slate-700 transition"
+                  className="h-6 w-6 shrink-0 flex items-center justify-center rounded-lg text-pink-300 hover:text-white transition cursor-pointer"
                   title={isMuted ? 'Mở âm thanh' : 'Tắt âm thanh'}
+                  aria-label={isMuted ? 'Mở âm thanh' : 'Tắt âm thanh'}
                 >
                   {isMuted || volume === 0 ? (
-                    <VolumeX className="h-3 w-3 md:h-3.5 md:w-3.5 text-rose-400" />
+                    <VolumeX className="h-3.5 w-3.5 text-rose-400" />
                   ) : (
-                    <Volume2 className="h-3 w-3 md:h-3.5 md:w-3.5" />
+                    <Volume2 className="h-3.5 w-3.5" />
                   )}
                 </button>
 
@@ -757,28 +833,27 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                     setVolume(val);
                     if (val > 0) setIsMuted(false);
                   }}
-                  className="w-10 sm:w-14 md:w-20 accent-pink-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer hidden sm:block"
-                  title="Âm lượng"
+                  style={{
+                    background: `linear-gradient(to right, #ec4899 0%, #f472b6 ${Math.round((isMuted ? 0 : volume) * 100)}%, rgba(148,163,184,0.28) ${Math.round((isMuted ? 0 : volume) * 100)}%, rgba(148,163,184,0.28) 100%)`
+                  }}
+                  className="music-volume-slider w-full min-w-0 cursor-pointer"
+                  title={`Âm lượng: ${Math.round((isMuted ? 0 : volume) * 100)}%`}
+                  aria-label="Thanh điều chỉnh âm lượng"
                 />
+
+                <span className="text-[10px] font-mono-code font-bold text-slate-300 w-7 text-right shrink-0 hidden sm:inline">
+                  {Math.round((isMuted ? 0 : volume) * 100)}%
+                </span>
               </div>
             </div>
-
-            {currentActor === 'bao_nguyen' && (
-              <button
-                onClick={() => setShowAdminModal(true)}
-                className="p-1.5 md:p-2 rounded-xl md:rounded-2xl bg-purple-900/60 border border-purple-500/40 text-purple-300 hover:bg-purple-800 transition cursor-pointer shrink-0"
-                title="👨‍💼 Admin Quản lý Nhạc"
-              >
-                <Settings className="h-3.5 w-3.5 md:h-4 md:w-4 text-purple-300" />
-              </button>
-            )}
           </div>
         ) : (
           <button
+            type="button"
             onClick={() => setShowWidget(true)}
-            className="group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border border-pink-400/80 shadow-[0_8px_22px_rgba(236,72,153,0.4)] cursor-pointer opacity-90 hover:opacity-100 hover:scale-105 active:scale-95 transition-all duration-200"
+            className="music-collapse-orb group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border border-pink-400/80 shadow-[0_8px_24px_rgba(236,72,153,0.42)] cursor-pointer opacity-95 hover:opacity-100 hover:scale-105 active:scale-95 transition-all duration-200"
             style={{
-              background: 'radial-gradient(circle at 35% 35%, #1e112a 0%, #090514 70%, #000000 100%)'
+              background: 'radial-gradient(circle at 35% 35%, #231434 0%, #0b0618 70%, #04020a 100%)'
             }}
             title="Nhạc nền thư giãn (Bấm để mở bảng điều khiển)"
             aria-label="Mở trình phát nhạc chill"
@@ -793,7 +868,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
 
             {isPlaying && (
               <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-gradient-to-r from-pink-500 to-rose-400 border border-white"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-400 border-2 border-slate-950"></span>
               </span>
             )}
           </button>

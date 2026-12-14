@@ -447,9 +447,17 @@ body {
 }
 
 @keyframes routeProgressBar {
-  0% { transform: translateX(-110%); }
-  60% { transform: translateX(120%); }
-  100% { transform: translateX(260%); }
+  0% {
+    transform: translateX(-110%);
+  }
+
+  60% {
+    transform: translateX(120%);
+  }
+
+  100% {
+    transform: translateX(260%);
+  }
 }
 
 .route-progress-bar {
@@ -462,6 +470,7 @@ body {
     opacity: 0;
     transform: translateY(28px);
   }
+
   to {
     opacity: 1;
     transform: none;
@@ -2317,119 +2326,190 @@ body {
   .animate-bounce,
   .animate-pulse,
   .animate-spin-slow,
-  .route-progress-bar,
-  .animate-sheet-up {
-    animation: none !important;
-    transition-duration: 0.01ms !important;
+  .icon-4d-body,
+  .icon-4d-orbit,
+  .icon-4d-floor,
+  .icon-4d-glint::after {
+
+    .route-progress-bar,
+    .animate-sheet-up {
+      animation: none !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  @keyframes toastProgressShrink {
+    from {
+      transform: scaleX(1);
+    }
+
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  .animate-toast-progress {
+    transform-origin: left center;
+    animation: toastProgressShrink var(--toast-duration, 4200ms) linear forwards;
+  }
+
+  /* Flagship Daylight Paper Pro Theme — Warm Alabaster + Crisp Royal Indigo Ink */
+  html[data-theme="daylight"] body {
+    background-color: #f6f4ff !important;
+    background-image:
+      radial-gradient(at 0% 0%, rgba(244, 114, 182, 0.14) 0px, transparent 52%),
+      radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.13) 0px, transparent 52%),
+      radial-gradient(at 20% 95%, rgba(56, 189, 248, 0.12) 0px, transparent 50%),
+      radial-gradient(at 85% 90%, rgba(251, 191, 36, 0.10) 0px, transparent 48%) !important;
+    color: #17153b !important;
+  }
+
+  html[data-theme="daylight"] .bg-\[\#070a12\],
+  html[data-theme="daylight"] .bg-\[\#070a14\],
+  html[data-theme="daylight"] .bg-\[\#060913\]\/95 {
+    background-color: rgba(246, 244, 255, 0.94) !important;
+    color: #17153b !important;
+  }
+
+  html[data-theme="daylight"] .app-shell-header>header {
+
+    html[data-theme="daylight"] .app-shell-header>header,
+    html[data-theme="daylight"] .mobile-top-header {
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.96), rgba(248, 245, 255, 0.96), rgba(240, 249, 255, 0.96)) !important;
+      border-color: rgba(139, 92, 246, 0.22) !important;
+      box-shadow: 0 10px 30px rgba(99, 102, 241, 0.12) !important;
+    }
+
+    html[data-theme="daylight"] .mobile-bottom-sheet {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 244, 255, 0.97)) !important;
+      border-color: rgba(139, 92, 246, 0.25) !important;
+      color: #1e1b4b !important;
+    }
+
+    html[data-theme="daylight"] .studio-surface,
+    html[data-theme="daylight"] .glass-panel,
+    html[data-theme="daylight"] .studio-card,
+    html[data-theme="daylight"] .glass-card {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(248, 246, 255, 0.92)) !important;
+      border-color: rgba(139, 92, 246, 0.2) !important;
+      box-shadow: 0 10px 28px -8px rgba(79, 70, 229, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+      color: #1e1b4b !important;
+    }
+
+    html[data-theme="daylight"] .bg-slate-900\/90,
+    html[data-theme="daylight"] .bg-slate-900\/85,
+    html[data-theme="daylight"] .bg-slate-900\/80,
+    html[data-theme="daylight"] .bg-slate-900\/75,
+    html[data-theme="daylight"] .bg-slate-900\/65,
+    html[data-theme="daylight"] .bg-slate-950\/95,
+    html[data-theme="daylight"] .bg-slate-950\/90,
+    html[data-theme="daylight"] .bg-slate-950\/80,
+    html[data-theme="daylight"] .bg-slate-950\/70,
+    html[data-theme="daylight"] .bg-slate-950\/60 {
+      background-color: rgba(255, 255, 255, 0.92) !important;
+      border-color: rgba(139, 92, 246, 0.2) !important;
+    }
+
+    html[data-theme="daylight"] .text-white:not(.bg-gradient-to-r *):not([class*="bg-gradient-to-"]):not([class*="bg-cyan-500"]):not([class*="bg-indigo-600"]):not([class*="bg-pink-500"]):not([class*="bg-emerald-500"]):not([class*="bg-rose-600"]),
+    html[data-theme="daylight"] .text-slate-100,
+    html[data-theme="daylight"] .text-slate-200 {
+      color: #1e1b4b !important;
+    }
+
+    html[data-theme="daylight"] .text-slate-300,
+    html[data-theme="daylight"] .text-slate-400,
+    html[data-theme="daylight"] .text-pink-100\/80,
+    html[data-theme="daylight"] .text-indigo-200 {
+      color: #475569 !important;
+    }
+
+    html[data-theme="daylight"] .text-cyan-300,
+    html[data-theme="daylight"] .text-cyan-200 {
+      color: #0369a1 !important;
+    }
+
+    html[data-theme="daylight"] .text-amber-300,
+    html[data-theme="daylight"] .text-amber-200 {
+      color: #b45309 !important;
+    }
+
+    html[data-theme="daylight"] .text-emerald-300,
+    html[data-theme="daylight"] .text-emerald-200 {
+      color: #047857 !important;
+    }
+
+    html[data-theme="daylight"] .text-pink-200,
+    html[data-theme="daylight"] .text-pink-300 {
+      color: #be185d !important;
+    }
+
+    html[data-theme="daylight"] nav[aria-label="Điều hướng di động"] {
+
+      html[data-theme="daylight"] nav[aria-label="Điều hướng di động"],
+      html[data-theme="daylight"] .mobile-bottom-bar {
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0.97), rgba(248, 245, 255, 0.97)) !important;
+        border-top-color: rgba(139, 92, 246, 0.25) !important;
+        box-shadow: 0 -6px 24px rgba(79, 70, 229, 0.1) !important;
+      }
+    }
   }
 }
 
-@keyframes toastProgressShrink {
-  from {
-    transform: scaleX(1);
-  }
-
-  to {
-    transform: scaleX(0);
-  }
+/* Studio Precision Range Slider for Floating Music Dock */
+.music-volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  outline: none;
 }
 
-.animate-toast-progress {
-  transform-origin: left center;
-  animation: toastProgressShrink var(--toast-duration, 4200ms) linear forwards;
+.music-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #f472b6, #ec4899);
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(236, 72, 153, 0.6);
+  cursor: pointer;
+  transition: transform 0.12s ease;
 }
 
-/* Flagship Daylight Paper Pro Theme — Warm Alabaster + Crisp Royal Indigo Ink */
-html[data-theme="daylight"] body {
-  background-color: #f6f4ff !important;
-  background-image:
-    radial-gradient(at 0% 0%, rgba(244, 114, 182, 0.14) 0px, transparent 52%),
-    radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.13) 0px, transparent 52%),
-    radial-gradient(at 20% 95%, rgba(56, 189, 248, 0.12) 0px, transparent 50%),
-    radial-gradient(at 85% 90%, rgba(251, 191, 36, 0.10) 0px, transparent 48%) !important;
-  color: #17153b !important;
+.music-volume-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
 }
 
-html[data-theme="daylight"] .bg-\[\#070a12\],
-html[data-theme="daylight"] .bg-\[\#070a14\],
-html[data-theme="daylight"] .bg-\[\#060913\]\/95 {
-  background-color: rgba(246, 244, 255, 0.94) !important;
-  color: #17153b !important;
+.music-volume-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #f472b6, #ec4899);
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(236, 72, 153, 0.6);
+  cursor: pointer;
 }
 
-html[data-theme="daylight"] .app-shell-header > header,
-html[data-theme="daylight"] .mobile-top-header {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.96), rgba(248, 245, 255, 0.96), rgba(240, 249, 255, 0.96)) !important;
-  border-color: rgba(139, 92, 246, 0.22) !important;
-  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.12) !important;
+/* Daylight Paper Pro Skin for Floating Music Player */
+html[data-theme="daylight"] .music-player-dock,
+html[data-theme="daylight"] .music-player-popover {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(253, 242, 248, 0.95)) !important;
+  border-color: rgba(236, 72, 153, 0.35) !important;
+  box-shadow: 0 16px 36px -10px rgba(236, 72, 153, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.9) !important;
 }
 
-html[data-theme="daylight"] .mobile-bottom-sheet {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 244, 255, 0.97)) !important;
-  border-color: rgba(139, 92, 246, 0.25) !important;
-  color: #1e1b4b !important;
-}
-
-html[data-theme="daylight"] .studio-surface,
-html[data-theme="daylight"] .glass-panel,
-html[data-theme="daylight"] .studio-card,
-html[data-theme="daylight"] .glass-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(248, 246, 255, 0.92)) !important;
-  border-color: rgba(139, 92, 246, 0.2) !important;
-  box-shadow: 0 10px 28px -8px rgba(79, 70, 229, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-  color: #1e1b4b !important;
-}
-
-html[data-theme="daylight"] .bg-slate-900\/90,
-html[data-theme="daylight"] .bg-slate-900\/85,
-html[data-theme="daylight"] .bg-slate-900\/80,
-html[data-theme="daylight"] .bg-slate-900\/75,
-html[data-theme="daylight"] .bg-slate-900\/65,
-html[data-theme="daylight"] .bg-slate-950\/95,
-html[data-theme="daylight"] .bg-slate-950\/90,
-html[data-theme="daylight"] .bg-slate-950\/80,
-html[data-theme="daylight"] .bg-slate-950\/70,
-html[data-theme="daylight"] .bg-slate-950\/60 {
-  background-color: rgba(255, 255, 255, 0.92) !important;
-  border-color: rgba(139, 92, 246, 0.2) !important;
-}
-
-html[data-theme="daylight"] .text-white:not(.bg-gradient-to-r *):not([class*="bg-gradient-to-"]):not([class*="bg-cyan-500"]):not([class*="bg-indigo-600"]):not([class*="bg-pink-500"]):not([class*="bg-emerald-500"]):not([class*="bg-rose-600"]),
-html[data-theme="daylight"] .text-slate-100,
-html[data-theme="daylight"] .text-slate-200 {
-  color: #1e1b4b !important;
-}
-
-html[data-theme="daylight"] .text-slate-300,
-html[data-theme="daylight"] .text-slate-400,
-html[data-theme="daylight"] .text-pink-100\/80,
-html[data-theme="daylight"] .text-indigo-200 {
-  color: #475569 !important;
-}
-
-html[data-theme="daylight"] .text-cyan-300,
-html[data-theme="daylight"] .text-cyan-200 {
-  color: #0369a1 !important;
-}
-
-html[data-theme="daylight"] .text-amber-300,
-html[data-theme="daylight"] .text-amber-200 {
-  color: #b45309 !important;
-}
-
-html[data-theme="daylight"] .text-emerald-300,
-html[data-theme="daylight"] .text-emerald-200 {
-  color: #047857 !important;
-}
-
-html[data-theme="daylight"] .text-pink-200,
-html[data-theme="daylight"] .text-pink-300 {
+html[data-theme="daylight"] .music-player-dock .music-ctrl-btn {
+  background-color: rgba(253, 242, 248, 0.95) !important;
+  border-color: rgba(244, 114, 182, 0.3) !important;
   color: #be185d !important;
 }
 
-html[data-theme="daylight"] nav[aria-label="Điều hướng di động"],
-html[data-theme="daylight"] .mobile-bottom-bar {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.97), rgba(248, 245, 255, 0.97)) !important;
-  border-top-color: rgba(139, 92, 246, 0.25) !important;
-  box-shadow: 0 -6px 24px rgba(79, 70, 229, 0.1) !important;
+html[data-theme="daylight"] .music-player-dock .music-ctrl-btn:hover {
+  background-color: rgba(252, 231, 243, 1) !important;
+}
+
+html[data-theme="daylight"] .music-player-dock .music-vol-well {
+  background-color: rgba(248, 250, 252, 0.95) !important;
+  border-color: rgba(226, 232, 240, 0.95) !important;
 }
