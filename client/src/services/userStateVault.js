@@ -513,3 +513,349 @@ export async function saveAiMessageToVault(messageObj) {
     });
   } catch {}
 }
+
+// ============================================================================
+// CLOUD CROSS-DEVICE VAULT SYNC (100% Real-Time Multi-Device Sync)
+// ============================================================================
+const CLOUD_SYNC_META_KEY = 'kids_vault_cloud_sync_meta_v1';
+const CLOUD_DIRTY_KEYS_KEY = 'kids_vault_dirty_keys_v1';
+const CLOUD_SYNC_EXCLUDED = new Set([
+  CLOUD_SYNC_META_KEY,
+  CLOUD_DIRTY_KEYS_KEY,
+  VAULT_META_KEY
+]);
+
+let cloudHooksInstalled = false;
+let isApplyingRemoteVault = false;
+let cloudPushTimer = null;
+let cloudPollTimer = null;
+let lastCloudPullAt = 0;
+let vaultWs = null;
+let vaultWsReconnectTimer = null;
+let vaultWsPingTimer = null;
+let vaultWsBackoffMs = 1000;
+const VAULT_CLIENT_ID = `vc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+function getAuthToken() {
+  try {
+    return window.localStorage.getItem('v5_auth_token') || '';
+  } catch {
+    return '';
+  }
+}
+
+function shouldCloudSyncKey(key) {
+  return shouldBackupKey(key) && !CLOUD_SYNC_EXCLUDED.has(key);
+}
+
+function readCloudMeta() {
+  try {
+    const raw = window.localStorage.getItem(CLOUD_SYNC_META_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      lastServerTime: Number(parsed.lastServerTime) || 0,
+      keyTimestamps: parsed.keyTimestamps && typeof parsed.keyTimestamps === 'object' ? parsed.keyTimestamps : {}
+    };
+  } catch {
+    return { lastServerTime: 0, keyTimestamps: {} };
+  }
+}
+
+function writeCloudMeta(meta) {
+  try {
+    isApplyingRemoteVault = true;
+    window.localStorage.setItem(CLOUD_SYNC_META_KEY, JSON.stringify(meta));
+  } catch {} finally {
+    isApplyingRemoteVault = false;
+  }
+}
+
+function readDirtyMap() {
+  try {
+    const raw = window.localStorage.getItem(CLOUD_DIRTY_KEYS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDirtyMap(map) {
+  try {
+    isApplyingRemoteVault = true;
+    window.localStorage.setItem(CLOUD_DIRTY_KEYS_KEY, JSON.stringify(map));
+  } catch {} finally {
+    isApplyingRemoteVault = false;
+  }
+}
+
+function markKeyDirty(key, deleted = false) {
+  if (!hasWindow() || isApplyingRemoteVault || !shouldCloudSyncKey(key)) return;
+  const now = Date.now();
+  const dirty = readDirtyMap();
+  dirty[key] = { updatedAt: now, deleted };
+  writeDirtyMap(dirty);
+
+  const meta = readCloudMeta();
+  meta.keyTimestamps[key] = now;
+  writeCloudMeta(meta);
+
+  if (cloudPushTimer) clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(() => {
+    pushCloudVaultChanges({ keepalive: false }).catch(() => {});
+  }, 150);
+}
+
+export async function pushCloudVaultChanges({ keepalive = false } = {}) {
+  if (!hasWindow()) return { pushed: 0 };
+  const token = getAuthToken();
+  if (!token) return { pushed: 0, skipped: 'no_auth' };
+
+  const dirty = readDirtyMap();
+  const keys = Object.keys(dirty);
+  if (keys.length === 0) return { pushed: 0 };
+
+  const changes = [];
+  for (const key of keys) {
+    const info = dirty[key];
+    const deleted = Boolean(info?.deleted);
+    const value = deleted ? null : window.localStorage.getItem(key);
+    changes.push({
+      key,
+      value,
+      deleted: deleted || value === null,
+      updatedAt: Number(info?.updatedAt) || Date.now()
+    });
+  }
+
+  try {
+    if (!keepalive && vaultWs && vaultWs.readyState === WebSocket.OPEN && changes.length <= 100) {
+      vaultWs.send(JSON.stringify({ type: 'vault_sync', changes }));
+      const currentDirty = readDirtyMap();
+      for (const c of changes) {
+        if (currentDirty[c.key] && currentDirty[c.key].updatedAt <= c.updatedAt) {
+          delete currentDirty[c.key];
+        }
+      }
+      writeDirtyMap(currentDirty);
+      return { pushed: changes.length, via: 'ws' };
+    }
+
+    const res = await fetch('/api/v1/user/vault/sync', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ changes, clientId: VAULT_CLIENT_ID }),
+      keepalive
+    });
+    if (!res.ok) return { pushed: 0, error: `HTTP ${res.status}` };
+    const json = await res.json();
+    const data = json?.data || {};
+
+    // Clear pushed keys from dirty map
+    const currentDirty = readDirtyMap();
+    for (const c of changes) {
+      if (currentDirty[c.key] && currentDirty[c.key].updatedAt <= c.updatedAt) {
+        delete currentDirty[c.key];
+      }
+    }
+    writeDirtyMap(currentDirty);
+
+    // Apply any server-newer conflicts locally
+    if (Array.isArray(data.conflicts) && data.conflicts.length > 0) {
+      applyRemoteVaultEntries(data.conflicts);
+    }
+    if (data.serverTime) {
+      const meta = readCloudMeta();
+      meta.lastServerTime = Math.max(meta.lastServerTime, Number(data.serverTime) || 0);
+      writeCloudMeta(meta);
+    }
+    return { pushed: data.applied ?? changes.length };
+  } catch {
+    return { pushed: 0, offline: true };
+  }
+}
+
+function applyRemoteVaultEntries(entries = []) {
+  if (!hasWindow() || !Array.isArray(entries) || entries.length === 0) return 0;
+  const meta = readCloudMeta();
+  let appliedCount = 0;
+
+  isApplyingRemoteVault = true;
+  try {
+    for (const entry of entries) {
+      if (!entry || !shouldCloudSyncKey(entry.key)) continue;
+      const localTs = Number(meta.keyTimestamps[entry.key]) || 0;
+      const remoteTs = Number(entry.updatedAt) || 0;
+      if (localTs > remoteTs) continue;
+
+      if (entry.deleted || entry.value === null || entry.value === undefined) {
+        if (window.localStorage.getItem(entry.key) !== null) {
+          window.localStorage.removeItem(entry.key);
+          appliedCount += 1;
+        }
+      } else if (window.localStorage.getItem(entry.key) !== entry.value) {
+        window.localStorage.setItem(entry.key, entry.value);
+        appliedCount += 1;
+      }
+      meta.keyTimestamps[entry.key] = remoteTs;
+    }
+    writeCloudMeta(meta);
+  } finally {
+    isApplyingRemoteVault = false;
+  }
+
+  if (appliedCount > 0) {
+    snapshotAllLocalStorageToVault().catch(() => {});
+    emitVaultEvent('kids-vault-updated', { kind: 'cloud_pull', count: appliedCount });
+  }
+  return appliedCount;
+}
+
+export async function pullCloudVault(forceFull = false) {
+  if (!hasWindow()) return { pulled: 0 };
+  const token = getAuthToken();
+  if (!token) return { pulled: 0, skipped: 'no_auth' };
+
+  const meta = readCloudMeta();
+  const since = forceFull ? 0 : meta.lastServerTime;
+  try {
+    const res = await fetch(`/api/v1/user/vault?since=${since}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!res.ok) return { pulled: 0, error: `HTTP ${res.status}` };
+    const json = await res.json();
+    const data = json?.data || {};
+    const entries = Array.isArray(data.entries) ? data.entries : [];
+    const applied = applyRemoteVaultEntries(entries);
+    if (data.serverTime) {
+      const updatedMeta = readCloudMeta();
+      updatedMeta.lastServerTime = Math.max(updatedMeta.lastServerTime, Number(data.serverTime) || 0);
+      writeCloudMeta(updatedMeta);
+    }
+    lastCloudPullAt = Date.now();
+    return { pulled: applied, totalEntries: entries.length };
+  } catch {
+    return { pulled: 0, offline: true };
+  }
+}
+
+export async function syncCloudVaultNow(forceFull = false) {
+  await pushCloudVaultChanges({ keepalive: false });
+  return pullCloudVault(forceFull);
+}
+
+export function installCloudVaultHooks() {
+  if (!hasWindow() || cloudHooksInstalled) return;
+  cloudHooksInstalled = true;
+
+  const origSetItem = window.Storage.prototype.setItem;
+  const origRemoveItem = window.Storage.prototype.removeItem;
+
+  window.Storage.prototype.setItem = function patchedSetItem(key, value) {
+    origSetItem.call(this, key, value);
+    if (this === window.localStorage) {
+      markKeyDirty(String(key), false);
+    }
+  };
+
+  window.Storage.prototype.removeItem = function patchedRemoveItem(key) {
+    origRemoveItem.call(this, key);
+    if (this === window.localStorage) {
+      markKeyDirty(String(key), true);
+    }
+  };
+
+  window.addEventListener('online', () => {
+    syncCloudVaultNow(false).catch(() => {});
+  });
+
+  window.addEventListener('pagehide', () => {
+    pushCloudVaultChanges({ keepalive: true }).catch(() => {});
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      pushCloudVaultChanges({ keepalive: true }).catch(() => {});
+    } else if (document.visibilityState === 'visible' && Date.now() - lastCloudPullAt > 15000) {
+      syncCloudVaultNow(false).catch(() => {});
+    }
+  });
+
+  if (cloudPollTimer) clearInterval(cloudPollTimer);
+  cloudPollTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && getAuthToken()) {
+      syncCloudVaultNow(false).catch(() => {});
+    }
+  }, 45000);
+
+  if (getAuthToken()) {
+    pullCloudVault(false).catch(() => {});
+    connectCloudVaultWebSocket();
+  }
+}
+
+function connectCloudVaultWebSocket() {
+  if (!hasWindow() || typeof WebSocket === 'undefined') return;
+  const token = getAuthToken();
+  if (!token) return;
+  if (vaultWs && (vaultWs.readyState === WebSocket.OPEN || vaultWs.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+
+  try {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/ws/vault?token=${encodeURIComponent(token)}&clientId=${encodeURIComponent(VAULT_CLIENT_ID)}`;
+    const ws = new WebSocket(wsUrl);
+    vaultWs = ws;
+
+    ws.onopen = () => {
+      vaultWsBackoffMs = 1000;
+      if (vaultWsPingTimer) clearInterval(vaultWsPingTimer);
+      vaultWsPingTimer = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          try { ws.send(JSON.stringify({ type: 'ping' })); } catch {}
+        }
+      }, 25000);
+      pushCloudVaultChanges({ keepalive: false }).catch(() => {});
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg?.type === 'vault_delta' && Array.isArray(msg.entries)) {
+          applyRemoteVaultEntries(msg.entries);
+          if (msg.serverTime) {
+            const meta = readCloudMeta();
+            meta.lastServerTime = Math.max(meta.lastServerTime, Number(msg.serverTime) || 0);
+            writeCloudMeta(meta);
+          }
+        } else if (msg?.type === 'vault_ack' && Array.isArray(msg.conflicts) && msg.conflicts.length > 0) {
+          applyRemoteVaultEntries(msg.conflicts);
+        }
+      } catch {}
+    };
+
+    ws.onclose = () => {
+      if (vaultWsPingTimer) clearInterval(vaultWsPingTimer);
+      vaultWs = null;
+      if (getAuthToken()) {
+        if (vaultWsReconnectTimer) clearTimeout(vaultWsReconnectTimer);
+        const delay = vaultWsBackoffMs;
+        vaultWsBackoffMs = Math.min(vaultWsBackoffMs * 2, 15000);
+        vaultWsReconnectTimer = setTimeout(connectCloudVaultWebSocket, delay);
+      }
+    };
+
+    ws.onerror = () => {
+      try { ws.close(); } catch {}
+    };
+  } catch {}
+}
+
+if (hasWindow()) {
+  installCloudVaultHooks();
+}

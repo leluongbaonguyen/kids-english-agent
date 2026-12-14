@@ -178,7 +178,6 @@ function sendV1Error(res, code, message, statusCode = 400, details = null) {
 const PUBLIC_PATHS = new Set([
   '/health',
   '/api/health',
-  '/api/ai/health',
   '/api/v1/health/live',
   '/api/v1/health/ready',
   '/api/v1/public/bootstrap',
@@ -274,15 +273,6 @@ const handleHealthCheck = async (req, res) => {
 
 app.get('/health', handleHealthCheck);
 app.get('/api/health', handleHealthCheck);
-app.get('/api/ai/health', (_req, res) => {
-  res.status(200).json({
-    ok: true,
-    aiEnabled: Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
-    workersAiConfigured: false,
-    mode: 'express-local',
-    timestamp: new Date().toISOString()
-  });
-});
 app.get('/api/v1/health/live', (_req, res) => {
   res.status(200).json({ ok: true, status: 'live', uptime: Math.floor(process.uptime()), timestamp: new Date().toISOString() });
 });
@@ -479,6 +469,66 @@ app.post('/api/v1/kids/progress', async (req, res) => {
     sendV1Error(res, 'SERVER_ERROR', error.message, 500);
   }
 });
+
+// Full-Account Cross-Device Vault Sync (V1)
+const userVaultMemoryStore = new Map();
+function resolveVaultUserId(req) {
+  const auth = req.headers.authorization || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token) return null;
+  try {
+    const verified = authService?.verifyToken ? authService.verifyToken(token) : null;
+    if (verified && verified.id) return String(verified.id);
+  } catch {}
+  return null;
+}
+
+app.get('/api/v1/user/vault', (req, res) => {
+  const userId = resolveVaultUserId(req);
+  if (!userId) return sendV1Error(res, 'UNAUTHORIZED', 'Unauthorized', 401);
+  const since = Number(req.query.since || 0);
+  const userMap = userVaultMemoryStore.get(userId) || new Map();
+  const entries = [];
+  for (const [key, entry] of userMap.entries()) {
+    if (since > 0 && entry.updatedAt <= since) continue;
+    entries.push({ key, ...entry });
+  }
+  entries.sort((a, b) => a.updatedAt - b.updatedAt);
+  sendV1Success(res, { entries, serverTime: Date.now() });
+});
+
+const handleExpressVaultSync = (req, res) => {
+  const userId = resolveVaultUserId(req);
+  if (!userId) return sendV1Error(res, 'UNAUTHORIZED', 'Unauthorized', 401);
+  const changes = Array.isArray(req.body?.changes) ? req.body.changes : [];
+  let userMap = userVaultMemoryStore.get(userId);
+  if (!userMap) {
+    userMap = new Map();
+    userVaultMemoryStore.set(userId, userMap);
+  }
+  const now = Date.now();
+  let applied = 0;
+  const conflicts = [];
+  for (const item of changes.slice(0, 500)) {
+    if (!item || typeof item.key !== 'string') continue;
+    const key = item.key.trim();
+    if (!key || key.length > 200) continue;
+    const clientUpdatedAt = Math.min(Number(item.updatedAt) || now, now + 60000);
+    const deleted = Boolean(item.deleted);
+    const value = deleted ? null : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value ?? null));
+    const existing = userMap.get(key);
+    if (existing && existing.updatedAt > clientUpdatedAt) {
+      conflicts.push({ key, ...existing });
+      continue;
+    }
+    userMap.set(key, { value, deleted, updatedAt: clientUpdatedAt });
+    applied += 1;
+  }
+  sendV1Success(res, { applied, conflicts, serverTime: Date.now() });
+};
+app.post('/api/v1/user/vault', handleExpressVaultSync);
+app.put('/api/v1/user/vault', handleExpressVaultSync);
+app.post('/api/v1/user/vault/sync', handleExpressVaultSync);
 app.post('/api/kids/progress', async (req, res) => {
   try {
     const result = await writeKidsProgress(req.body);
@@ -751,7 +801,7 @@ async function fetchFromDictionaryApi(word) {
         const entry = data[0];
         const phonetics = entry.phonetics || [];
         const phoneticText = entry.phonetic || phonetics.find(p => p.text)?.text || `/${cleanWord}/`;
-        
+
         let rawAudio = phonetics.find(p => p.audio && p.audio.length > 0)?.audio || '';
         if (rawAudio.startsWith('//')) {
           rawAudio = `https:${rawAudio}`;
@@ -906,7 +956,7 @@ app.post('/api/v1/admin/imports/:id/check', async (req, res) => {
 app.get('/api/v1/admin/imports/:id', (req, res) => {
   const job = getImportJob(req.params.id);
   if (!job) return sendV1Error(res, 'NOT_FOUND', `Import job "${req.params.id}" không tồn tại!`, 404);
-  
+
   const latestRev = job.checkRevisions[job.checkRevisions.length - 1] || null;
   return sendV1Success(res, {
     job_id: job.id,
@@ -929,7 +979,7 @@ app.get('/api/v1/admin/imports/:id/rows', (req, res) => {
   const statusFilter = req.query.status;
   const entityFilter = req.query.entity;
   const latestRev = job.checkRevisions[job.checkRevisions.length - 1];
-  
+
   if (!latestRev) return sendV1Success(res, { rows: [], total: 0 });
 
   let rows = latestRev.rowResults;
@@ -1467,7 +1517,7 @@ app.get('/api/v1/hanzi-data/:char', async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'public, max-age=2592000');
         return res.status(200).send(text);
-      } catch {} finally {
+      } catch { } finally {
         clearTimeout(timer);
       }
     }

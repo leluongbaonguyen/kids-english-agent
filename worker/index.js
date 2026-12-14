@@ -184,6 +184,11 @@ export default {
     // Helper: deterministic primary SystemAdminDO stub
     const getAdminStub = () => env.SYSTEM_ADMIN.getByName('primary-production-system');
 
+    // 1b. Real-time Cross-Device Vault WebSocket Relay: /ws/vault
+    if (url.pathname === '/ws/vault') {
+      return getAdminStub().fetch(request);
+    }
+
     // Global JSON error boundary for ALL /api/* routes (prevents Cloudflare Error 1101 HTML 500 without CORS)
     if (url.pathname.startsWith('/api/') || url.pathname === '/health') {
       try {
@@ -426,6 +431,26 @@ export default {
       const body = await safeReadBody(request, 262144);
       const synced = await getAdminStub().syncUserProgress(user.id, body);
       return jsonResponse({ ok: true, success: true, data: synced }, 200, reqHeaders);
+    }
+
+    // 4b. Full-Account Cross-Device Vault Sync (GET / POST / PUT /api/v1/user/vault)
+    if (url.pathname === '/api/v1/user/vault' || url.pathname === '/api/v1/user/vault/sync') {
+      if (method !== 'GET' && method !== 'POST' && method !== 'PUT') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const token = extractBearerToken(request);
+      const user = await getAdminStub().verifyToken(token);
+      if (!user) {
+        return jsonResponse({ ok: false, success: false, localOnly: true, error: 'Unauthorized' }, 401, reqHeaders);
+      }
+      if (method === 'GET') {
+        const since = Number(url.searchParams.get('since') || 0);
+        const vault = await getAdminStub().getUserVault(user.id, since);
+        return jsonResponse({ ok: true, success: true, data: vault }, 200, reqHeaders);
+      }
+      const body = await safeReadBody(request, 2097152);
+      const result = await getAdminStub().syncUserVault(user.id, body?.changes || [], body?.clientId || '');
+      return jsonResponse({ ok: true, success: true, data: result }, 200, reqHeaders);
     }
 
     // Real SQLite-backed SRS Endpoints (V20.0 Parity with Express)

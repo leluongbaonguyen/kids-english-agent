@@ -391,6 +391,15 @@ export class SystemAdminDO extends DurableObject {
         scope TEXT DEFAULT 'sync',
         created_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS user_vault_state (
+        owner_id TEXT NOT NULL,
+        vault_key TEXT NOT NULL,
+        vault_value TEXT,
+        deleted INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (owner_id, vault_key)
+      );
     `);
     try {
       this.ctx.storage.sql.exec('ALTER TABLE push_subscriptions ADD COLUMN tz_offset_min INTEGER DEFAULT -420');
@@ -937,6 +946,95 @@ export class SystemAdminDO extends DurableObject {
       unlockedLevels: safeJsonParse(existing.unlocked_levels_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }),
       updatedAt: now
     };
+  }
+
+  async getUserVault(ownerId, since = 0) {
+    const uid = String(ownerId || '').trim();
+    if (!uid) return { entries: [], serverTime: Date.now() };
+    const sinceMs = Number(since) || 0;
+    const rows = sinceMs > 0
+      ? this.ctx.storage.sql.exec(
+          'SELECT vault_key, vault_value, deleted, updated_at FROM user_vault_state WHERE owner_id = ? AND updated_at > ? ORDER BY updated_at ASC',
+          uid,
+          sinceMs
+        ).toArray()
+      : this.ctx.storage.sql.exec(
+          'SELECT vault_key, vault_value, deleted, updated_at FROM user_vault_state WHERE owner_id = ? ORDER BY updated_at ASC',
+          uid
+        ).toArray();
+
+    return {
+      entries: rows.map((r) => ({
+        key: r.vault_key,
+        value: r.deleted ? null : r.vault_value,
+        deleted: Boolean(r.deleted),
+        updatedAt: Number(r.updated_at) || 0
+      })),
+      serverTime: Date.now()
+    };
+  }
+
+  async syncUserVault(ownerId, changes = [], sourceClientId = '') {
+    const uid = String(ownerId || '').trim();
+    if (!uid) return { applied: 0, conflicts: [], serverTime: Date.now() };
+    const list = Array.isArray(changes) ? changes : [];
+    const sql = this.ctx.storage.sql;
+    const now = Date.now();
+    let applied = 0;
+    const conflicts = [];
+    const appliedEntries = [];
+
+    for (const item of list.slice(0, 500)) {
+      if (!item || typeof item.key !== 'string') continue;
+      const key = item.key.trim();
+      if (!key || key.length > 200) continue;
+      const clientUpdatedAt = Math.min(Number(item.updatedAt) || now, now + 60000);
+      const deleted = item.deleted ? 1 : 0;
+      const value = deleted ? null : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value ?? null));
+
+      const existing = sql.exec(
+        'SELECT vault_value, deleted, updated_at FROM user_vault_state WHERE owner_id = ? AND vault_key = ? LIMIT 1',
+        uid,
+        key
+      ).toArray();
+
+      if (existing.length > 0 && Number(existing[0].updated_at) > clientUpdatedAt) {
+        conflicts.push({
+          key,
+          value: existing[0].deleted ? null : existing[0].vault_value,
+          deleted: Boolean(existing[0].deleted),
+          updatedAt: Number(existing[0].updated_at)
+        });
+        continue;
+      }
+
+      sql.exec(
+        `INSERT INTO user_vault_state (owner_id, vault_key, vault_value, deleted, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(owner_id, vault_key) DO UPDATE SET
+           vault_value = excluded.vault_value,
+           deleted = excluded.deleted,
+           updated_at = excluded.updated_at`,
+        uid,
+        key,
+        value,
+        deleted,
+        clientUpdatedAt
+      );
+      applied += 1;
+      appliedEntries.push({
+        key,
+        value,
+        deleted: Boolean(deleted),
+        updatedAt: clientUpdatedAt
+      });
+    }
+
+    if (appliedEntries.length > 0) {
+      this._broadcastVaultDelta(uid, appliedEntries, sourceClientId);
+    }
+
+    return { applied, conflicts, serverTime: Date.now() };
   }
 
   // =========================================================================
@@ -2703,5 +2801,71 @@ export class SystemAdminDO extends DurableObject {
       pushCount,
       revision: rev
     };
+  }
+
+  _broadcastVaultDelta(ownerId, entries = [], sourceClientId = '') {
+    if (!ownerId || !Array.isArray(entries) || entries.length === 0) return;
+    const payload = JSON.stringify({
+      type: 'vault_delta',
+      entries,
+      serverTime: Date.now()
+    });
+    const uid = String(ownerId);
+    const src = String(sourceClientId || '');
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        const att = ws.deserializeAttachment();
+        if (!att || String(att.userId) !== uid) continue;
+        if (src && String(att.clientId) === src) continue;
+        ws.send(payload);
+      } catch {}
+    }
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname !== '/ws/vault') {
+      return new Response('Not Found', { status: 404 });
+    }
+    const upgradeHeader = request.headers.get('Upgrade');
+    if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
+      return new Response('Expected WebSocket upgrade', { status: 426 });
+    }
+    const token = url.searchParams.get('token') || '';
+    const clientId = (url.searchParams.get('clientId') || '').slice(0, 64);
+    const user = await this.verifyToken(token);
+    if (!user || !user.id) {
+      return new Response('Unauthorized', { status: 401 });
+    }
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ userId: String(user.id), clientId });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws, message) {
+    try {
+      const att = ws.deserializeAttachment();
+      if (!att || !att.userId) return;
+      const data = typeof message === 'string' ? JSON.parse(message) : null;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+        return;
+      }
+      if (data.type === 'vault_sync' && Array.isArray(data.changes)) {
+        const result = await this.syncUserVault(att.userId, data.changes, att.clientId || '');
+        ws.send(JSON.stringify({ type: 'vault_ack', ...result }));
+      }
+    } catch {}
+  }
+
+  async webSocketClose(ws) {
+    try { ws.close(1000, 'Closed'); } catch {}
+  }
+
+  async webSocketError(ws) {
+    try { ws.close(1011, 'WebSocket error'); } catch {}
   }
 }
