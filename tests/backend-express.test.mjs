@@ -59,6 +59,10 @@ test('Health, readiness, bootstrap & security headers', async () => {
   assert.equal(ready.status, 200);
   assert.equal(ready.body.ok, true);
 
+  const aiHealth = await req('/api/ai/health');
+  assert.equal(aiHealth.status, 200);
+  assert.equal(aiHealth.body.ok, true);
+
   const boot = await req('/api/v1/public/bootstrap');
   assert.equal(boot.status, 200);
   assert.equal(boot.body.ok, true);

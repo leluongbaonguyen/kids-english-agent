@@ -7,37 +7,65 @@ import {
   Lightbulb,
   Volume2,
   CheckCircle2,
-  Maximize2
+  Maximize2,
+  Grid
 } from 'lucide-react';
-import { extractAllCjkChars } from '../utils/hanziWritingCatalog.js';
+import {
+  extractAllCjkChars,
+  analyzeHanziPhraseBreakdown
+} from '../utils/hanziWritingCatalog.js';
 import {
   loadHanziStrokeData,
+  preloadHanziChars,
   buildStrokeBreakdownList,
   ensureResponsiveHanziSvg
 } from '../utils/hanziStrokeLoader.js';
 import { speakChineseWord } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
-import { recordWritingMastery } from '../services/userStateVault.js';
+import { recordWritingMastery, getWritingMasteryMap } from '../services/userStateVault.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 
-const INLINE_BOARD_SIZE = 216;
+const INLINE_BOARD_SIZE = 224;
 const INLINE_BOARD_PADDING = 14;
 
 /**
- * Compact interactive Hanzi stroke-order & guided tracing board embedded directly
- * inside super-detailed vocabulary modals (ChineseDictionaryPage & ChineseFlipCardGame).
+ * Interactive Hanzi stroke-order & guided tracing board embedded directly inside
+ * vocabulary detail modals (ChineseDictionaryPage, ChineseFlipCardGame).
+ * Supports Simplified/Traditional toggle, Mi/Tian/Nine-Palace grids, Guided/Animate/Memory modes,
+ * Nine-Palace stroke entry zones, directional arrowheads, and Vietnamese calligraphy tips.
  */
 export default function InlineHanziPracticePanel({
   hanziText = '',
+  traditionalText = '',
   preferredChar = null,
   onOpenFullStudio,
   addToast
 }) {
-  const chars = useMemo(() => extractAllCjkChars(hanziText), [hanziText]);
+  const [useTraditional, setUseTraditional] = useState(false);
+
+  const cleanTraditional = useMemo(
+    () => extractAllCjkChars(traditionalText).join(''),
+    [traditionalText]
+  );
+  const cleanSimplified = useMemo(
+    () => extractAllCjkChars(hanziText).join(''),
+    [hanziText]
+  );
+  const hasTraditionalOption = Boolean(cleanTraditional && cleanTraditional !== cleanSimplified);
+
+  const activeWordText = useTraditional && hasTraditionalOption ? cleanTraditional : hanziText;
+  const chars = useMemo(() => extractAllCjkChars(activeWordText), [activeWordText]);
+  const phraseBreakdown = useMemo(
+    () => analyzeHanziPhraseBreakdown(activeWordText),
+    [activeWordText]
+  );
+
   const [activeChar, setActiveChar] = useState(
     () => (preferredChar && chars.includes(preferredChar) ? preferredChar : chars[0] || '')
   );
-  const [mode, setMode] = useState('guided'); // 'guided' | 'animate'
+  const [mode, setMode] = useState('guided'); // 'guided' | 'animate' | 'blind'
+  const [gridType, setGridType] = useState('mi'); // 'mi' | 'nine' | 'tian'
+  const [speed, setSpeed] = useState(1); // 0.6 | 1 | 1.5
   const [loadedEntry, setLoadedEntry] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -47,6 +75,7 @@ export default function InlineHanziPracticePanel({
   const [quizMistakes, setQuizMistakes] = useState(0);
   const [quizCompleted, setQuizCompleted] = useState(false);
   const [focusedStrokeIdx, setFocusedStrokeIdx] = useState(-1);
+  const [masteryMap, setMasteryMap] = useState(() => getWritingMasteryMap());
 
   const hostRef = useRef(null);
   const writerRef = useRef(null);
@@ -55,7 +84,11 @@ export default function InlineHanziPracticePanel({
   const addToastRef = useRef(addToast);
   addToastRef.current = addToast;
 
-  // Sync activeChar whenever the modal switches to another vocabulary entry or preferredChar
+  useEffect(() => {
+    setUseTraditional(false);
+  }, [hanziText, traditionalText]);
+
+  // Sync activeChar & pre-warm all chars in multi-character words
   useEffect(() => {
     if (chars.length === 0) {
       setActiveChar('');
@@ -64,7 +97,8 @@ export default function InlineHanziPracticePanel({
     const next = preferredChar && chars.includes(preferredChar) ? preferredChar : chars[0];
     setActiveChar(next);
     setLoadError(false);
-  }, [hanziText, preferredChar, chars]);
+    if (chars.length > 1) preloadHanziChars(chars);
+  }, [activeWordText, preferredChar, chars]);
 
   // Load stroke data reliably (same-origin edge/express cache + multi-CDN race)
   useEffect(() => {
@@ -96,7 +130,7 @@ export default function InlineHanziPracticePanel({
   const activeData = loadedEntry && loadedEntry.char === activeChar ? loadedEntry.data : null;
 
   const strokeList = useMemo(
-    () => buildStrokeBreakdownList(activeData, INLINE_BOARD_SIZE, INLINE_BOARD_PADDING, 48, 4),
+    () => buildStrokeBreakdownList(activeData, INLINE_BOARD_SIZE, INLINE_BOARD_PADDING, 50, 5),
     [activeData]
   );
 
@@ -128,17 +162,17 @@ export default function InlineHanziPracticePanel({
         padding: INLINE_BOARD_PADDING,
         renderer: 'svg',
         charDataLoader: (_c, onComplete) => onComplete(activeData),
-        showOutline: true,
+        showOutline: mode !== 'blind',
         showCharacter: mode === 'animate',
-        strokeAnimationSpeed: 1,
-        delayBetweenStrokes: 280,
+        strokeAnimationSpeed: speed,
+        delayBetweenStrokes: Math.round(280 / speed),
         strokeColor: '#38bdf8',
         radicalColor: '#f43f5e',
-        outlineColor: 'rgba(251, 191, 36, 0.34)',
+        outlineColor: mode === 'guided' ? 'rgba(251, 191, 36, 0.36)' : 'rgba(148, 163, 184, 0.28)',
         drawingColor: '#fbbf24',
         drawingWidth: 11,
         highlightColor: '#34d399',
-        showHintAfterMisses: 1,
+        showHintAfterMisses: mode === 'guided' ? 1 : 2,
         highlightOnComplete: true,
         onLoadCharDataError: () => {
           if (!cancelled) setLoadError(true);
@@ -169,8 +203,9 @@ export default function InlineHanziPracticePanel({
             const totalErr = summary?.totalMistakes ?? localMistakes;
             setQuizCompleted(true);
             playMatchSound();
-            recordWritingMastery(activeChar, totalStrokes || quizProgress + 1, totalErr, 'guided');
-            const bonus = totalErr === 0 ? 3 : 2;
+            const updatedMap = recordWritingMastery(activeChar, totalStrokes || quizProgress + 1, totalErr, mode);
+            setMasteryMap(updatedMap);
+            const bonus = mode === 'blind' ? 4 : totalErr === 0 ? 3 : 2;
             awardLearningStars(bonus, 'chinese_writing', `Tập viết chữ "${activeChar}" trong Từ Điển`);
             addToastRef.current?.(`✍️ Hoàn thành nét chữ "${activeChar}"! +${bonus} ⭐`, 'success');
 
@@ -200,7 +235,7 @@ export default function InlineHanziPracticePanel({
       writerRef.current = null;
       target.innerHTML = '';
     };
-  }, [activeChar, activeData, mode, loadError, replayTick]);
+  }, [activeChar, activeData, mode, speed, loadError, replayTick]);
 
   if (chars.length === 0) return null;
 
@@ -209,10 +244,15 @@ export default function InlineHanziPracticePanel({
       ? focusedStrokeIdx
       : Math.min(quizProgress, Math.max(0, strokeList.length - 1));
   const activeStep = strokeList[targetStepIdx] || null;
+  const activeCharMeta = phraseBreakdown.find((b) => b.char === activeChar) || null;
+  const accuracyPct =
+    quizProgress + quizMistakes > 0
+      ? Math.round((quizProgress / (quizProgress + quizMistakes)) * 100)
+      : 100;
 
   return (
     <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/95 border border-emerald-500/35 space-y-3">
-      {/* Header + Character Switcher Pills */}
+      {/* Header + Simplified/Traditional Toggle + Open Studio */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[11px] font-black uppercase text-emerald-300 flex items-center gap-1.5">
@@ -224,13 +264,27 @@ export default function InlineHanziPracticePanel({
               {strokeList.length} nét
             </span>
           )}
+          {hasTraditionalOption && (
+            <button
+              type="button"
+              onClick={() => setUseTraditional((v) => !v)}
+              className={`px-2 py-0.5 rounded-lg border text-[10px] font-black cursor-pointer transition-colors ${
+                useTraditional
+                  ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                  : 'bg-slate-800 border-white/15 text-slate-300 hover:text-white'
+              }`}
+              title="Chuyển đổi qua lại Giản thể / Phồn thể để luyện viết cả 2 dạng"
+            >
+              {useTraditional ? 'Phồn Thể' : 'Giản Thể'} ⇄
+            </button>
+          )}
         </div>
 
         {onOpenFullStudio && (
           <button
             type="button"
-            onClick={() => onOpenFullStudio(hanziText, activeChar)}
-            className="px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 text-[10.5px] font-black flex items-center gap-1 cursor-pointer transition"
+            onClick={() => onOpenFullStudio(activeWordText, activeChar)}
+            className="px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 text-[10.5px] font-black flex items-center gap-1 cursor-pointer transition-colors"
           >
             <Maximize2 className="h-3 w-3" />
             <span>Mở Studio Đầy Đủ</span>
@@ -238,47 +292,97 @@ export default function InlineHanziPracticePanel({
         )}
       </div>
 
-      {/* Multi-character selector pills */}
+      {/* Multi-character selector pills with Pinyin + Practiced check */}
       {chars.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-bold text-slate-400 mr-1">Chọn chữ viết:</span>
-          {chars.map((ch, idx) => (
-            <button
-              key={`${ch}_${idx}`}
-              type="button"
-              onClick={() => {
-                playClickSound();
-                setLoadError(false);
-                setActiveChar(ch);
-              }}
-              className={`w-8 h-8 rounded-xl text-base font-black border cursor-pointer transition ${
-                activeChar === ch
-                  ? 'bg-gradient-to-br from-amber-500 to-rose-500 text-white border-amber-200 shadow scale-105'
-                  : 'bg-slate-950 border-white/15 text-slate-300 hover:text-white'
-              }`}
-            >
-              {ch}
-            </button>
-          ))}
+          <span className="text-[10px] font-bold text-slate-400 mr-0.5">Chọn chữ viết:</span>
+          {chars.map((ch, idx) => {
+            const meta = phraseBreakdown[idx];
+            const isPracticed = Boolean(masteryMap[ch]);
+            return (
+              <button
+                key={`${ch}_${idx}`}
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  setLoadError(false);
+                  setActiveChar(ch);
+                }}
+                className={`px-2 py-1 rounded-xl border cursor-pointer transition-colors flex items-center gap-1 relative ${
+                  activeChar === ch
+                    ? 'bg-gradient-to-br from-amber-500 to-rose-500 text-white border-amber-200 shadow'
+                    : isPracticed
+                      ? 'bg-emerald-950/50 border-emerald-400/45 text-emerald-200 hover:text-white'
+                      : 'bg-slate-950 border-white/15 text-slate-300 hover:text-white'
+                }`}
+              >
+                <span className="text-base font-black leading-none">{ch}</span>
+                {meta?.pinyin && (
+                  <span className="text-[9.5px] font-mono-code opacity-85">{meta.pinyin}</span>
+                )}
+                {isPracticed && <span className="text-[9px]">✅</span>}
+              </button>
+            );
+          })}
         </div>
       )}
 
       {/* Main Board + Controls */}
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
-        {/* Square Mi-Grid Canvas */}
+        {/* Square Calligraphy Grid Canvas */}
         <div className="shrink-0 flex flex-col items-center gap-2">
-          <div className="relative w-[200px] sm:w-[216px] aspect-square rounded-2xl bg-[#0b1120] border-2 border-amber-400/55 shadow-[0_0_24px_rgba(245,158,11,0.18)] overflow-hidden select-none touch-none">
-            {/* Mi-Grid SVG */}
+          {/* Mode Switcher */}
+          <div className="grid grid-cols-3 gap-1 w-full max-w-[224px]">
+            {[
+              { id: 'guided', label: '🧭 Dẫn Nét' },
+              { id: 'animate', label: '🎬 Mẫu' },
+              { id: 'blind', label: '🧠 Tự Nhớ' }
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  setMode(m.id);
+                }}
+                className={`px-1.5 py-1 rounded-lg text-[10px] font-black border cursor-pointer transition-colors ${
+                  mode === m.id
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                    : 'bg-slate-950 border-white/10 text-slate-400 hover:text-white'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-[206px] sm:w-[224px] aspect-square rounded-2xl bg-[#0b1120] border-2 border-amber-400/55 shadow-[0_0_24px_rgba(245,158,11,0.18)] overflow-hidden select-none touch-none">
+            {/* Calligraphy Grid SVG: Mi / Tian / Nine-Palace */}
             <svg
               viewBox={`0 0 ${INLINE_BOARD_SIZE} ${INLINE_BOARD_SIZE}`}
               className="absolute inset-0 w-full h-full pointer-events-none"
               aria-hidden="true"
             >
-              <rect x="2" y="2" width={INLINE_BOARD_SIZE - 4} height={INLINE_BOARD_SIZE - 4} fill="none" stroke="rgba(248,113,113,0.36)" strokeWidth="1.5" />
-              <line x1={INLINE_BOARD_SIZE / 2} y1="0" x2={INLINE_BOARD_SIZE / 2} y2={INLINE_BOARD_SIZE} stroke="rgba(248,113,113,0.3)" strokeDasharray="4 4" strokeWidth="1" />
-              <line x1="0" y1={INLINE_BOARD_SIZE / 2} x2={INLINE_BOARD_SIZE} y2={INLINE_BOARD_SIZE / 2} stroke="rgba(248,113,113,0.3)" strokeDasharray="4 4" strokeWidth="1" />
-              <line x1="0" y1="0" x2={INLINE_BOARD_SIZE} y2={INLINE_BOARD_SIZE} stroke="rgba(248,113,113,0.2)" strokeDasharray="4 4" strokeWidth="1" />
-              <line x1={INLINE_BOARD_SIZE} y1="0" x2="0" y2={INLINE_BOARD_SIZE} stroke="rgba(248,113,113,0.2)" strokeDasharray="4 4" strokeWidth="1" />
+              <rect x="2" y="2" width={INLINE_BOARD_SIZE - 4} height={INLINE_BOARD_SIZE - 4} fill="none" stroke="rgba(248,113,113,0.38)" strokeWidth="1.5" />
+              {gridType === 'nine' ? (
+                <>
+                  <line x1={INLINE_BOARD_SIZE / 3} y1="0" x2={INLINE_BOARD_SIZE / 3} y2={INLINE_BOARD_SIZE} stroke="rgba(248,113,113,0.3)" strokeDasharray="4 4" strokeWidth="1" />
+                  <line x1={(INLINE_BOARD_SIZE * 2) / 3} y1="0" x2={(INLINE_BOARD_SIZE * 2) / 3} y2={INLINE_BOARD_SIZE} stroke="rgba(248,113,113,0.3)" strokeDasharray="4 4" strokeWidth="1" />
+                  <line x1="0" y1={INLINE_BOARD_SIZE / 3} x2={INLINE_BOARD_SIZE} y2={INLINE_BOARD_SIZE / 3} stroke="rgba(248,113,113,0.3)" strokeDasharray="4 4" strokeWidth="1" />
+                  <line x1="0" y1={(INLINE_BOARD_SIZE * 2) / 3} x2={INLINE_BOARD_SIZE} y2={(INLINE_BOARD_SIZE * 2) / 3} stroke="rgba(248,113,113,0.3)" strokeDasharray="4 4" strokeWidth="1" />
+                </>
+              ) : (
+                <>
+                  <line x1={INLINE_BOARD_SIZE / 2} y1="0" x2={INLINE_BOARD_SIZE / 2} y2={INLINE_BOARD_SIZE} stroke="rgba(248,113,113,0.3)" strokeDasharray="4 4" strokeWidth="1" />
+                  <line x1="0" y1={INLINE_BOARD_SIZE / 2} x2={INLINE_BOARD_SIZE} y2={INLINE_BOARD_SIZE / 2} stroke="rgba(248,113,113,0.3)" strokeDasharray="4 4" strokeWidth="1" />
+                  {gridType === 'mi' && (
+                    <>
+                      <line x1="0" y1="0" x2={INLINE_BOARD_SIZE} y2={INLINE_BOARD_SIZE} stroke="rgba(248,113,113,0.2)" strokeDasharray="4 4" strokeWidth="1" />
+                      <line x1={INLINE_BOARD_SIZE} y1="0" x2="0" y2={INLINE_BOARD_SIZE} stroke="rgba(248,113,113,0.2)" strokeDasharray="4 4" strokeWidth="1" />
+                    </>
+                  )}
+                </>
+              )}
             </svg>
 
             {/* Fallback Watermark Glyph if offline/error */}
@@ -302,7 +406,7 @@ export default function InlineHanziPracticePanel({
               className={`relative z-10 w-full h-full ${loadError ? 'hidden' : 'block'}`}
             />
 
-            {/* Guided Next-Stroke Dot & Direction Vector */}
+            {/* Guided Next-Stroke Start Badge, Trajectory & Directional Arrowhead */}
             {mode === 'guided' && !loadError && activeStep?.startBoard && !quizCompleted && (
               <svg
                 viewBox={`0 0 ${INLINE_BOARD_SIZE} ${INLINE_BOARD_SIZE}`}
@@ -321,8 +425,11 @@ export default function InlineHanziPracticePanel({
                     strokeLinecap="round"
                   />
                 )}
-                <circle cx={activeStep.startBoard.x} cy={activeStep.startBoard.y} r="10" fill="rgba(16, 185, 129, 0.25)" stroke="#34d399" strokeWidth="1.5" />
-                <circle cx={activeStep.startBoard.x} cy={activeStep.startBoard.y} r="7" fill="#10b981" />
+                {activeStep.arrowPointsBoard && (
+                  <polygon points={activeStep.arrowPointsBoard} fill="#34d399" />
+                )}
+                <circle cx={activeStep.startBoard.x} cy={activeStep.startBoard.y} r="10.5" fill="rgba(16, 185, 129, 0.25)" stroke="#34d399" strokeWidth="1.5" />
+                <circle cx={activeStep.startBoard.x} cy={activeStep.startBoard.y} r="7.5" fill="#10b981" />
                 <text x={activeStep.startBoard.x} y={activeStep.startBoard.y + 3} textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#020617">
                   {activeStep.num}
                 </text>
@@ -332,13 +439,13 @@ export default function InlineHanziPracticePanel({
             {/* Loading Overlay */}
             {isLoading && (
               <div className="absolute inset-0 z-30 bg-slate-950/75 flex flex-col items-center justify-center gap-1.5 text-center p-3">
-                <div className="text-3xl font-black text-amber-300 animate-pulse">{activeChar}</div>
+                <div className="text-3xl font-black text-amber-300">{activeChar}</div>
                 <div className="text-[11px] font-black text-cyan-200">⏳ Đang tải nét viết...</div>
               </div>
             )}
 
             {/* Completed Stamp */}
-            {quizCompleted && mode === 'guided' && (
+            {quizCompleted && mode !== 'animate' && (
               <div className="absolute top-1.5 right-1.5 z-30 px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[10px] flex items-center gap-1 shadow">
                 <CheckCircle2 className="w-3 h-3" /> Chuẩn nét!
               </div>
@@ -346,23 +453,7 @@ export default function InlineHanziPracticePanel({
           </div>
 
           {/* Action Buttons Under Board */}
-          <div className="flex flex-wrap items-center justify-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                playClickSound();
-                setMode((m) => (m === 'animate' ? 'guided' : 'animate'));
-              }}
-              className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer flex items-center gap-1 transition ${
-                mode === 'animate'
-                  ? 'bg-cyan-500 text-slate-950 border-cyan-300'
-                  : 'bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 border-cyan-400/45'
-              }`}
-            >
-              <Play className="w-3 h-3" />
-              <span>{mode === 'animate' ? 'Tô Nét Ngay' : 'Xem Mẫu'}</span>
-            </button>
-
+          <div className="flex flex-wrap items-center justify-center gap-1">
             <button
               type="button"
               onClick={() => {
@@ -375,13 +466,14 @@ export default function InlineHanziPracticePanel({
                   setReplayTick((n) => n + 1);
                 }
               }}
-              className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+              className="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
+              title="Viết lại từ đầu"
             >
               <RotateCcw className="w-3 h-3" />
               <span>{loadError ? 'Thử Lại' : 'Viết Lại'}</span>
             </button>
 
-            {mode === 'guided' && !loadError && (
+            {mode !== 'animate' && !loadError && (
               <button
                 type="button"
                 onClick={() => {
@@ -392,7 +484,7 @@ export default function InlineHanziPracticePanel({
                     writerRef.current?.highlightStroke?.(idx);
                   } catch {}
                 }}
-                className="px-2 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                className="px-2 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
                 title="Gợi ý nét tiếp theo"
               >
                 <Lightbulb className="w-3 h-3" />
@@ -401,8 +493,27 @@ export default function InlineHanziPracticePanel({
 
             <button
               type="button"
+              onClick={() => setGridType((g) => (g === 'mi' ? 'nine' : g === 'nine' ? 'tian' : 'mi'))}
+              className="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-rose-200 text-[10px] font-black flex items-center gap-1 cursor-pointer"
+              title="Đổi khung lưới thư pháp (Ô Mễ / Cửu Cung / Ô Điền)"
+            >
+              <Grid className="w-3 h-3" />
+              <span>{gridType === 'mi' ? 'Mễ' : gridType === 'nine' ? '9 Cung' : 'Điền'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSpeed((s) => (s === 0.6 ? 1 : s === 1 ? 1.5 : 0.6))}
+              className="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-amber-200 text-[10px] font-black cursor-pointer"
+              title="Tốc độ nét mẫu"
+            >
+              {speed}x
+            </button>
+
+            <button
+              type="button"
               onClick={() => speakChineseWord(activeChar, '', { slow: true, zhMode: 'natural', delayMs: 0 })}
-              className="px-2 py-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/45 text-rose-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+              className="px-2 py-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/45 text-rose-200 text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
               title={`Nghe phát âm "${activeChar}"`}
             >
               <Volume2 className="w-3 h-3" />
@@ -410,8 +521,23 @@ export default function InlineHanziPracticePanel({
           </div>
         </div>
 
-        {/* Right Side: Live Stroke Coach + Step-by-Step Mini Diagrams */}
+        {/* Right Side: Active Char Card + Live Calligraphy Coach + Step-by-Step Mini Diagrams */}
         <div className="flex-1 min-w-0 w-full space-y-2.5">
+          {/* Active Character Linguistic Pill */}
+          {activeCharMeta && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] px-2.5 py-1.5 rounded-xl bg-slate-950/75 border border-white/10">
+              <span className="font-black text-white text-xs">{activeCharMeta.char}</span>
+              {activeCharMeta.pinyin && <span className="font-mono-code text-cyan-300 font-bold">{activeCharMeta.pinyin}</span>}
+              {activeCharMeta.vi && <span className="text-pink-300 font-bold">🗣️ {activeCharMeta.vi}</span>}
+              {activeCharMeta.hanViet && <span className="text-amber-300 font-bold">[{activeCharMeta.hanViet}]</span>}
+              {activeCharMeta.radical && (
+                <span className="text-slate-300">
+                  • Bộ <strong className="text-amber-200">{activeCharMeta.radical.rad}</strong> ({activeCharMeta.radical.hv})
+                </span>
+              )}
+            </div>
+          )}
+
           {activeStep && !loadError ? (
             <div className="rounded-xl bg-slate-950/90 border border-emerald-400/30 p-2.5 text-xs space-y-1">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -420,17 +546,29 @@ export default function InlineHanziPracticePanel({
                     ? `🎉 Hoàn hảo đủ ${strokeList.length} nét chữ "${activeChar}"!`
                     : `👉 Nét ${activeStep.num}/${strokeList.length}: ${activeStep.meta.symbol} ${activeStep.meta.nameVi} (${activeStep.meta.pinyin})`}
                 </span>
-                {mode === 'guided' && (
+                {mode !== 'animate' && (
                   <span className="text-[10px] font-mono-code font-black text-amber-300">
-                    Tiến độ: {quizProgress}/{strokeList.length} • Sai: {quizMistakes}
+                    🎯 {accuracyPct}% • {quizProgress}/{strokeList.length} • Sai: {quizMistakes}
                   </span>
                 )}
               </div>
               {!quizCompleted && (
-                <div className="text-[11px] text-slate-300 leading-snug">
-                  🧭 {activeStep.meta.direction}
-                  {activeStep.isRadicalStroke ? ' • 🌸 Bộ thủ chính' : ''}
-                </div>
+                <>
+                  <div className="text-[11px] text-slate-200 leading-snug">
+                    🧭 {activeStep.meta.direction}
+                    {activeStep.startZone && (
+                      <span className="text-cyan-300 font-semibold">
+                        {' '}• Ô {activeStep.startZone}{activeStep.endZone ? ` → ${activeStep.endZone}` : ''}
+                      </span>
+                    )}
+                    {activeStep.isRadicalStroke ? ' • 🌸 Bộ thủ chính' : ''}
+                  </div>
+                  {activeStep.meta.penTipVi && (
+                    <div className="text-[10.5px] text-amber-200/90 leading-snug">
+                      🖌️ <strong>Kỹ thuật:</strong> {activeStep.meta.penTipVi}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           ) : loadError ? (
@@ -448,7 +586,7 @@ export default function InlineHanziPracticePanel({
               <div className="grid grid-cols-5 xs:grid-cols-6 sm:grid-cols-5 md:grid-cols-6 gap-1.5 max-h-[168px] overflow-y-auto custom-scrollbar pr-0.5">
                 {strokeList.map((st) => {
                   const isTarget = targetStepIdx === st.index && !quizCompleted;
-                  const isDone = mode === 'guided' && st.index < quizProgress;
+                  const isDone = mode !== 'animate' && st.index < quizProgress;
                   return (
                     <button
                       key={st.num}
@@ -461,8 +599,8 @@ export default function InlineHanziPracticePanel({
                           else writerRef.current?.highlightStroke?.(st.index);
                         } catch {}
                       }}
-                      title={`Nét ${st.num}: ${st.meta.nameVi}`}
-                      className={`p-1 rounded-xl border flex flex-col items-center gap-0.5 cursor-pointer transition ${
+                      title={`Nét ${st.num}: ${st.meta.nameVi} (${st.meta.pinyin}) — ${st.meta.penTipVi || st.meta.direction}`}
+                      className={`p-1 rounded-xl border flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${
                         isTarget
                           ? 'bg-amber-500/20 border-amber-400'
                           : isDone
@@ -473,9 +611,9 @@ export default function InlineHanziPracticePanel({
                       <span className={`text-[8.5px] font-black ${isTarget ? 'text-amber-300' : isDone ? 'text-emerald-300' : 'text-slate-400'}`}>
                         #{st.num}
                       </span>
-                      <svg viewBox="0 0 48 48" className="w-9 h-9 rounded-md bg-[#090e1c] border border-white/10">
-                        <line x1="24" y1="0" x2="24" y2="48" stroke="rgba(248,113,113,0.18)" strokeDasharray="2 2" strokeWidth="0.7" />
-                        <line x1="0" y1="24" x2="48" y2="24" stroke="rgba(248,113,113,0.18)" strokeDasharray="2 2" strokeWidth="0.7" />
+                      <svg viewBox="0 0 50 50" className="w-9 h-9 rounded-md bg-[#090e1c] border border-white/10">
+                        <line x1="25" y1="0" x2="25" y2="50" stroke="rgba(248,113,113,0.18)" strokeDasharray="2 2" strokeWidth="0.7" />
+                        <line x1="0" y1="25" x2="50" y2="25" stroke="rgba(248,113,113,0.18)" strokeDasharray="2 2" strokeWidth="0.7" />
                         <g transform={st.miniTransform}>
                           {strokeList.slice(0, st.index).map((prev) => (
                             <path key={prev.num} d={prev.pathD} fill="rgba(148,163,184,0.42)" />

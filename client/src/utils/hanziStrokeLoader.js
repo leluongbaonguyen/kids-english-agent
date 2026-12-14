@@ -1,14 +1,17 @@
 /**
- * hanziStrokeLoader.js — Ultra-Reliable Multi-Source Hanzi Stroke Data Loader & Geometric Stroke Analyzer (V18.0)
+ * hanziStrokeLoader.js — Ultra-Reliable Multi-Source Hanzi Stroke Data Loader & Geometric Stroke Analyzer (V21.0)
  *
  * Guarantees Hanzi stroke order data loads reliably on EVERY device & network:
  * 1. Instant In-Memory LRU Cache (0ms)
- * 2. LocalStorage Persistent Cache (survives reloads & offline study!)
+ * 2. LocalStorage Persistent Cache (survives reloads & offline study, up to 240 chars)
  * 3. Same-Origin Cloudflare Edge Cache Proxy (/api/v1/hanzi-data/:char)
  * 4. Multi-CDN Direct Fallback (fastly.jsdelivr.net -> cdn.jsdelivr.net -> unpkg.com)
  *
- * Also computes exact Vietnamese stroke classifications (永字八法) & SVG sub-pixel guidance markers
- * directly from `charData.medians` using HanziWriter's native `getScalingTransform`.
+ * Also computes:
+ * - Authentic Vietnamese calligraphy stroke classifications (永字八法 + composite strokes)
+ * - 3x3 Nine-Palace (九宫格) start & end placement zones
+ * - Detailed pen-technique guidance (đặt bút – hành bút – thu bút)
+ * - Directional arrowhead polygon & sub-pixel SVG coordinates via HanziWriter.getScalingTransform
  */
 
 import HanziWriter from 'hanzi-writer';
@@ -16,7 +19,7 @@ import HanziWriter from 'hanzi-writer';
 const MEMORY_CACHE = new Map();
 const INFLIGHT_CACHE = new Map();
 const LS_CACHE_KEY = 'kids_hanzi_stroke_cache_v18';
-const MAX_LS_CACHED_CHARS = 90;
+const MAX_LS_CACHED_CHARS = 240;
 
 function readLocalStrokeCache() {
   if (typeof window === 'undefined') return {};
@@ -114,7 +117,7 @@ export async function loadHanziStrokeData(char) {
 
   const promise = (async () => {
     try {
-      // Tier 1: Race same-origin edge/express proxy with fast jsDelivr mirrors so local dev never stalls 5s
+      // Tier 1: Race same-origin edge/express proxy with fast jsDelivr mirrors
       const data = await raceFirstFulfilled([
         fetchJsonWithTimeout(`/api/v1/hanzi-data/${enc}`, 1600, true),
         fetchJsonWithTimeout(`https://fastly.jsdelivr.net/npm/hanzi-writer-data@2.0/${enc}.json`, 2800),
@@ -142,6 +145,19 @@ export async function loadHanziStrokeData(char) {
 }
 
 /**
+ * Background pre-warmer for multi-character words so switching between characters has 0ms latency.
+ */
+export function preloadHanziChars(chars = []) {
+  if (!Array.isArray(chars) || chars.length === 0) return;
+  const unique = Array.from(new Set(chars)).slice(0, 8);
+  unique.forEach((ch, idx) => {
+    setTimeout(() => {
+      loadHanziStrokeData(ch).catch(() => {});
+    }, idx * 80);
+  });
+}
+
+/**
  * Ensures the SVG mounted by HanziWriter scales cleanly via viewBox across all mobile & desktop viewports.
  */
 export function ensureResponsiveHanziSvg(hostEl, boardSize) {
@@ -159,7 +175,38 @@ export function ensureResponsiveHanziSvg(hostEl, boardSize) {
 }
 
 /**
- * Builds step-by-step Vietnamese stroke metadata and SVG coordinate markers for every stroke of a character.
+ * Maps SVG coordinates into the classical 3x3 Nine-Palace (九宫格) calligraphy zone label in Vietnamese.
+ */
+export function getNinePalaceZoneVi(x, y, boardSize) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !boardSize) return 'Trung tâm';
+  const col = x < boardSize * 0.36 ? 0 : x > boardSize * 0.64 ? 2 : 1;
+  const row = y < boardSize * 0.36 ? 0 : y > boardSize * 0.64 ? 2 : 1;
+  const ZONES = [
+    ['Trên-Trái', 'Trên-Giữa', 'Trên-Phải'],
+    ['Giữa-Trái', 'Tâm Giữa', 'Giữa-Phải'],
+    ['Dưới-Trái', 'Dưới-Giữa', 'Dưới-Phải']
+  ];
+  return ZONES[row][col];
+}
+
+function buildArrowHeadPoints(fromPt, toPt, size = 8) {
+  if (!fromPt || !toPt) return '';
+  const dx = toPt.x - fromPt.x;
+  const dy = toPt.y - fromPt.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 6) return '';
+  const ux = dx / len;
+  const uy = dy / len;
+  const backX = toPt.x - ux * size;
+  const backY = toPt.y - uy * size;
+  const perpX = -uy * (size * 0.48);
+  const perpY = ux * (size * 0.48);
+  return `${toPt.x.toFixed(1)},${toPt.y.toFixed(1)} ${(backX + perpX).toFixed(1)},${(backY + perpY).toFixed(1)} ${(backX - perpX).toFixed(1)},${(backY - perpY).toFixed(1)}`;
+}
+
+/**
+ * Builds step-by-step Vietnamese stroke metadata, Nine-Palace zones, directional arrows,
+ * and SVG coordinate markers for EVERY stroke of a character.
  */
 export function buildStrokeBreakdownList(charDataObj, boardSize, boardPadding, miniSize = 64, miniPadding = 6) {
   if (!charDataObj || !Array.isArray(charDataObj.strokes)) return [];
@@ -172,7 +219,13 @@ export function buildStrokeBreakdownList(charDataObj, boardSize, boardPadding, m
     const meta = classifyStrokeType(med);
     const startBoard = med.length > 0 ? mapMedianPointToSvg(med[0], boardSize, boardPadding) : null;
     const endBoard = med.length > 1 ? mapMedianPointToSvg(med[med.length - 1], boardSize, boardPadding) : null;
+    const nextBoard = med.length > 2 ? mapMedianPointToSvg(med[1], boardSize, boardPadding) : endBoard;
     const startMini = med.length > 0 ? mapMedianPointToSvg(med[0], miniSize, miniPadding) : null;
+    const endMini = med.length > 1 ? mapMedianPointToSvg(med[med.length - 1], miniSize, miniPadding) : null;
+    const startZone = startBoard ? getNinePalaceZoneVi(startBoard.x, startBoard.y, boardSize) : '';
+    const endZone = endBoard ? getNinePalaceZoneVi(endBoard.x, endBoard.y, boardSize) : '';
+    const arrowPointsBoard = buildArrowHeadPoints(startBoard, endBoard, 9);
+    const dirArrowStartBoard = buildArrowHeadPoints(startBoard, nextBoard, 7.5);
     return {
       index: idx,
       num: idx + 1,
@@ -180,9 +233,15 @@ export function buildStrokeBreakdownList(charDataObj, boardSize, boardPadding, m
       median: med,
       meta,
       isRadicalStroke: radIndices.includes(idx),
+      startZone,
+      endZone,
       startBoard,
       endBoard,
+      nextBoard,
       startMini,
+      endMini,
+      arrowPointsBoard,
+      dirArrowStartBoard,
       boardTransform: boardTransform.transform,
       miniTransform: miniTransform.transform
     };
@@ -212,7 +271,7 @@ export function mapMedianPointToSvg(pt, size, padding) {
 }
 
 /**
- * Geometrically classifies a Hanzi stroke from its median polyline into Vietnamese calligraphy nomenclature (永字八法).
+ * Geometrically classifies a Hanzi stroke from its median polyline into Vietnamese calligraphy nomenclature (永字八法 & composite strokes).
  */
 export function classifyStrokeType(median = []) {
   if (!Array.isArray(median) || median.length < 2) {
@@ -221,6 +280,7 @@ export function classifyStrokeType(median = []) {
       nameVi: 'Nét Chấm',
       pinyin: 'Diǎn (点)',
       direction: 'Chấm gọn dứt khoát',
+      penTipVi: 'Đặt nhẹ mũi bút, ấn xuống theo chiều nghiêng rồi nhấc gọn.',
       color: '#fbbf24'
     };
   }
@@ -232,10 +292,10 @@ export function classifyStrokeType(median = []) {
   const dyDown = start[1] - end[1]; // positive = moving DOWN on screen
   const dist = Math.hypot(dx, dyDown);
 
-  // Measure path length & detect major corner bends (turning points)
   let pathLen = 0;
   let sharpTurns = 0;
   let hasHookAtEnd = false;
+  let turnDirs = [];
 
   for (let i = 1; i < median.length; i++) {
     pathLen += Math.hypot(median[i][0] - median[i - 1][0], median[i][1] - median[i - 1][1]);
@@ -249,10 +309,11 @@ export function classifyStrokeType(median = []) {
       const v2y = median[i][1] - median[i + 1][1];
       const m1 = Math.hypot(v1x, v1y);
       const m2 = Math.hypot(v2x, v2y);
-      if (m1 > 35 && m2 > 35) {
+      if (m1 > 32 && m2 > 32) {
         const cosA = (v1x * v2x + v1y * v2y) / (m1 * m2);
-        if (cosA < 0.35) {
+        if (cosA < 0.38) {
           sharpTurns += 1;
+          turnDirs.push({ v1x, v1y, v2x, v2y, m1, m2 });
           if (i === median.length - 2 && m2 < m1 * 0.48) {
             hasHookAtEnd = true;
           }
@@ -261,101 +322,179 @@ export function classifyStrokeType(median = []) {
     }
   }
 
-  // Very short stroke -> Dot (Chấm)
-  if (pathLen < 175) {
+  // Short dot variants (Chấm 点)
+  if (pathLen < 180) {
+    if (dx < -15 && dyDown > 25) {
+      return {
+        symbol: '丶',
+        nameVi: 'Chấm Trái',
+        pinyin: 'Zuǒ-Diǎn (左点)',
+        direction: 'Ấn nhẹ từ trên phải chấm xuôi xuống trái',
+        penTipVi: 'Đặt mũi bút nhẹ rồi nhấn dần về góc dưới-trái, thu bút gọn.',
+        color: '#f472b6'
+      };
+    }
     return {
       symbol: '丶',
-      nameVi: 'Chấm',
-      pinyin: 'Diǎn (点)',
+      nameVi: pathLen > 125 ? 'Chấm Dài' : 'Chấm',
+      pinyin: pathLen > 125 ? 'Cháng-Diǎn (长点)' : 'Diǎn (点)',
       direction: dx >= 0 ? 'Nhấn nhẹ chéo xuống phải' : 'Nhấn nhẹ chéo xuống trái',
+      penTipVi: 'Từ nhẹ sang đậm dần, đến cuối nét dừng bút thu về tâm nét.',
       color: '#f472b6'
     };
   }
 
-  // Complex / Bent strokes (Gấp · Móc)
+  // Multi-turn composite strokes (3+ segments)
   if (sharpTurns >= 2) {
+    const firstDx = median[1][0] - median[0][0];
+    const firstDyDown = median[0][1] - median[1][1];
+    if (sharpTurns === 2 && hasHookAtEnd && firstDx > Math.abs(firstDyDown)) {
+      return {
+        symbol: '𠃌',
+        nameVi: 'Ngang Gấp Móc',
+        pinyin: 'Héng-Zhé-Gōu (横折钩)',
+        direction: 'Kéo ngang sang phải → gập xuống thẳng → bật móc lên trái',
+        penTipVi: 'Nhấn nhẹ ở góc gập trên-phải trước khi kéo thẳng xuống và hất móc nhọn.',
+        color: '#c084fc'
+      };
+    }
     return {
       symbol: '乙',
       nameVi: 'Gấp Móc Phức',
       pinyin: 'Zhé-Gōu (折钩)',
-      direction: 'Kéo liền mạch chuyển hướng nhiều góc rồi thu bút',
+      direction: 'Kéo liền mạch chuyển hướng nhiều góc rồi thu/bật móc',
+      penTipVi: 'Giữ nét liên tục không nhấc bút qua từng góc gập, giảm lực ở điểm móc cuối.',
       color: '#c084fc'
     };
   }
 
+  // Single-turn compound strokes
   if (sharpTurns === 1) {
     const firstDx = median[1][0] - median[0][0];
     const firstDyDown = median[0][1] - median[1][1];
+    const lastSeg = turnDirs[0] || { v2x: dx, v2y: dyDown };
     if (hasHookAtEnd && Math.abs(firstDyDown) > Math.abs(firstDx)) {
       return {
         symbol: '亅',
         nameVi: 'Sổ Móc',
         pinyin: 'Shù-Gōu (竖钩)',
-        direction: 'Kéo thẳng từ trên xuống rồi bật móc gọn ở chân',
+        direction: 'Kéo thẳng từ trên xuống rồi bật móc gọn lên trái ở chân',
+        penTipVi: 'Kéo sổ thật thẳng xuống đáy, khựng nhẹ 0.1 giây rồi bật móc dứt khoát 45°.',
         color: '#38bdf8'
       };
     }
     if (firstDx > Math.abs(firstDyDown)) {
+      if (lastSeg.v2x < -20 && lastSeg.v2y > 30) {
+        return {
+          symbol: '㇇',
+          nameVi: 'Ngang Phẩy',
+          pinyin: 'Héng-Piě (横撇)',
+          direction: 'Kéo ngang sang phải rồi gập vuốt cong xuống dưới trái',
+          penTipVi: 'Đi ngang nhẹ hơi chếch lên, nhấn ở đầu góc phải rồi vuốt phẩy thuôn nhọn.',
+          color: '#a78bfa'
+        };
+      }
+      if (hasHookAtEnd) {
+        return {
+          symbol: '乛',
+          nameVi: 'Ngang Móc',
+          pinyin: 'Héng-Gōu (横钩)',
+          direction: 'Kéo ngang sang phải rồi nhấn nhẹ bật móc chéo xuống trái',
+          penTipVi: 'Giữ nét ngang thăng bằng, đến cuối hơi nhấn xuống rồi hất móc gọn về dưới-trái.',
+          color: '#a78bfa'
+        };
+      }
       return {
         symbol: '乛',
         nameVi: 'Ngang Gấp',
         pinyin: 'Héng-Zhé (横折)',
-        direction: 'Kéo ngang trái → phải, nhấn góc rồi kéo xuống',
+        direction: 'Kéo ngang trái → phải, nhấn góc rồi kéo xuống dưới',
+        penTipVi: 'Hơi dừng nhẹ tại góc gập trên-phải để tạo vai chữ vuông vức trước khi kéo xuống.',
         color: '#a78bfa'
+      };
+    }
+    // Vertical/Slant start + turn right/up
+    if (firstDyDown > Math.abs(firstDx) && lastSeg.v2x > 30 && lastSeg.v2y < -20) {
+      return {
+        symbol: '㇙',
+        nameVi: 'Sổ Hất',
+        pinyin: 'Shù-Tí (竖提)',
+        direction: 'Kéo sổ từ trên xuống rồi hất xéo lên trên phải',
+        penTipVi: 'Giữ thân sổ thẳng đến điểm gập dưới, nhấn nhẹ rồi hất nhanh lên 45°.',
+        color: '#34d399'
+      };
+    }
+    if (hasHookAtEnd || (lastSeg.v2x > 60 && Math.abs(lastSeg.v2y) < 35)) {
+      return {
+        symbol: '乚',
+        nameVi: 'Sổ Cong Móc',
+        pinyin: 'Shù-Wān-Gōu (竖弯钩)',
+        direction: 'Kéo xuống rồi uốn cong tròn sang phải và móc thẳng lên',
+        penTipVi: 'Bo góc đáy thật mềm mại như chữ U lệch phải trước khi móc thẳng đứng lên trên.',
+        color: '#38bdf8'
       };
     }
     return {
       symbol: '∟',
-      nameVi: 'Sổ Gấp / Cong Móc',
+      nameVi: 'Sổ Gấp',
       pinyin: 'Shù-Zhé (竖折)',
-      direction: 'Kéo từ trên xuống rồi bẻ góc sang phải',
+      direction: 'Kéo từ trên xuống rồi bẻ góc vuông sang phải',
+      penTipVi: 'Kéo sổ thẳng đứng, dừng góc vuông rồi kéo ngang sang phải đều tay.',
       color: '#a78bfa'
     };
   }
 
   // Straight / Curved single-direction strokes
-  const angleDeg = (Math.atan2(dyDown, dx) * 180) / Math.PI; // 0 = right, 90 = down, 180 = left, -90 = up
+  const angleDeg = (Math.atan2(dyDown, dx) * 180) / Math.PI;
 
   // Up-right flick (Hất 提)
-  if (angleDeg <= -12 && angleDeg >= -75 && dx > 60) {
+  if (angleDeg <= -12 && angleDeg >= -75 && dx > 55) {
     return {
       symbol: '㇀',
       nameVi: 'Hất',
       pinyin: 'Tí (提)',
       direction: 'Từ dưới trái hất dứt khoát lên trên phải',
+      penTipVi: 'Ấn đậm ở điểm đầu bên trái, vút nhanh lên phải và nhấc bút nhọn đầu.',
       color: '#34d399'
     };
   }
 
   // Horizontal (Ngang 横)
   if (Math.abs(angleDeg) <= 22 && dx > 0) {
+    const isShort = pathLen < 360;
+    const isLong = pathLen >= 600;
     return {
       symbol: '一',
-      nameVi: 'Ngang',
-      pinyin: 'Héng (横)',
-      direction: 'Kéo từ trái sang phải, hơi chếch nhẹ lên',
+      nameVi: isLong ? 'Ngang Dài' : isShort ? 'Ngang Ngắn' : 'Ngang',
+      pinyin: isLong ? 'Cháng-Héng (长横)' : isShort ? 'Duǎn-Héng (短横)' : 'Héng (横)',
+      direction: 'Kéo từ trái sang phải, hơi chếch nhẹ lên 3–5°',
+      penTipVi: 'Đặt bút nhẹ, kéo đều tay hơi hướng lên 3–5° cho chữ thanh thoát, cuối nét nhấn giữ nhẹ.',
       color: '#38bdf8'
     };
   }
 
   // Vertical (Sổ 竖)
   if (angleDeg >= 68 && angleDeg <= 112 && dyDown > 0) {
+    const isLong = pathLen >= 520;
     return {
       symbol: '丨',
-      nameVi: 'Sổ',
-      pinyin: 'Shù (竖)',
+      nameVi: isLong ? 'Sổ Kim / Giọt Sương' : 'Sổ Thẳng',
+      pinyin: isLong ? 'Xuánzhēn-Shù (悬针竖)' : 'Shù (竖)',
       direction: 'Kéo thẳng đứng từ trên xuống dưới',
+      penTipVi: 'Giữ trục thẳng vuông góc mặt giấy từ đỉnh xuống đáy, không cong vẹo sang hai bên.',
       color: '#22d3ee'
     };
   }
 
   // Down-left sweep (Phẩy 撇)
   if (angleDeg > 112 && angleDeg <= 172) {
+    const isShort = pathLen < 340;
     return {
       symbol: '丿',
-      nameVi: 'Phẩy',
-      pinyin: 'Piě (撇)',
+      nameVi: isShort ? 'Phẩy Ngắn' : 'Phẩy Dài',
+      pinyin: isShort ? 'Duǎn-Piě (短撇)' : 'Piě (撇)',
       direction: 'Từ trên phải vuốt cong nhẹ xuống dưới trái',
+      penTipVi: 'Khởi bút vững ở phía trên, cong lượn tự nhiên sang trái rồi nhấc bút vuốt nhọn đuôi.',
       color: '#fbbf24'
     };
   }
@@ -364,9 +503,10 @@ export function classifyStrokeType(median = []) {
   if (angleDeg > 22 && angleDeg < 68 && dist >= 160) {
     return {
       symbol: '㇏',
-      nameVi: 'Mác',
-      pinyin: 'Nà (捺)',
-      direction: 'Từ trên trái kéo xuống phải, nhấn chân rồi nhấc bút',
+      nameVi: angleDeg < 34 ? 'Mác Nằm' : 'Mác',
+      pinyin: angleDeg < 34 ? 'Píng-Nà (平捺)' : 'Nà (捺)',
+      direction: 'Từ trên trái kéo xuống phải, nhấn chân rồi nhấc bút ngang',
+      penTipVi: 'Đi nhẹ từ trên trái, tăng dần lực khi đi xuống phải, dừng nhấn tam giác rồi kéo nhọn ra phải.',
       color: '#fb7185'
     };
   }
@@ -376,6 +516,7 @@ export function classifyStrokeType(median = []) {
     nameVi: 'Nét Cơ Bản',
     pinyin: 'Bǐhuà (笔画)',
     direction: 'Kéo đều tay theo mũi tên dẫn nét',
+    penTipVi: 'Đi theo điểm tròn xanh đặt bút và hướng mũi tên chỉ dẫn.',
     color: '#fbbf24'
   };
 }

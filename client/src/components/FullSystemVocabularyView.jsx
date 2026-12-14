@@ -384,7 +384,7 @@ const VocabCompactCard = React.memo(function VocabCompactCard({
         setActiveSpotlight(item);
         playAudio(item.word);
       }}
-      className={`p-3 rounded-2xl border bg-slate-900 shadow text-center space-y-1.5 cursor-pointer hover:scale-[1.03] transition-transform overflow-hidden min-w-0 vocab-card-perf ${isSpeaking ? 'border-yellow-400 ring-2 ring-yellow-400' : 'border-slate-800 hover:border-cyan-400'
+      className={`p-3 rounded-2xl border bg-slate-900 shadow text-center space-y-1.5 cursor-pointer transition-colors overflow-hidden min-w-0 vocab-card-perf ${isSpeaking ? 'border-yellow-400 ring-2 ring-yellow-400' : 'border-slate-800 hover:border-cyan-400'
         }`}
     >
       <div className="flex justify-center items-center py-0.5">
@@ -796,11 +796,10 @@ export default function FullSystemVocabularyView({
                   );
                 }
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-black text-[11px] transition cursor-pointer border whitespace-nowrap ${
-                isAutoPlay
-                  ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 border-yellow-200'
-                  : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white hover:border-pink-400'
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-black text-[11px] transition cursor-pointer border whitespace-nowrap ${isAutoPlay
+                ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 border-yellow-200'
+                : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white hover:border-pink-400'
+                }`}
             >
               {isAutoPlay ? (
                 <>
@@ -875,11 +874,10 @@ export default function FullSystemVocabularyView({
                   setSelectedLevel(isSelected ? 'all' : lvl.id);
                   setSelectedCategory('all');
                 }}
-                className={`shrink-0 flex items-center sm:flex-col justify-center gap-1.5 sm:gap-0.5 px-2.5 py-1.5 sm:p-2 rounded-xl border transition text-center cursor-pointer ${
-                  isSelected
-                    ? `bg-gradient-to-r ${theme.gradient} text-slate-950 font-black shadow-md border-white`
-                    : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:border-slate-600 hover:bg-slate-900'
-                }`}
+                className={`shrink-0 flex items-center sm:flex-col justify-center gap-1.5 sm:gap-0.5 px-2.5 py-1.5 sm:p-2 rounded-xl border transition text-center cursor-pointer ${isSelected
+                  ? `bg-gradient-to-r ${theme.gradient} text-slate-950 font-black shadow-md border-white`
+                  : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:border-slate-600 hover:bg-slate-900'
+                  }`}
               >
                 <span className="text-sm sm:text-base shrink-0">{lvl.icon}</span>
                 <div className="min-w-0 leading-tight">
@@ -970,7 +968,7 @@ export default function FullSystemVocabularyView({
                   }`}
                 title="Lật đồng loạt tất cả các thẻ: Mặt Trước (Từ Tiếng Anh) / Mặt Sau (Nghĩa Tiếng Việt & Chi Tiết)"
               >
-                <RotateCw className={`h-3.5 w-3.5 ${flipAllMode ? 'animate-spin-slow' : ''}`} />
+                <RotateCw className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{flipAllMode ? 'Hiện Từ Vựng' : 'Lật Thẻ 3D'}</span>
               </button>
             )}
@@ -1166,8 +1164,8 @@ export default function FullSystemVocabularyView({
                   });
                 }
               }}
-              className={`justify-self-center flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-black transition cursor-pointer shadow-md active:scale-95 ${isChildLocked
-                ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.6)] animate-pulse'
+              className={`justify-self-center flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-black transition-colors cursor-pointer shadow-md ${isChildLocked
+                ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.6)]'
                 : 'bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 border border-amber-500/40 text-amber-300 hover:text-white hover:border-amber-400'
                 }`}
               title={isChildLocked ? "Chủ đề đang bị khóa cho bé học - Bấm để Phụ huynh mở khóa" : "Khóa chủ đề này cho bé học - Bé chỉ học từ vựng trong này và không thể thoát ra"}
@@ -1438,7 +1436,7 @@ export default function FullSystemVocabularyView({
       {/* ========================================================================= */}
       {activeSpotlight && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[999999999] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-slate-950/85 backdrop-blur-xl animate-fadeIn cursor-pointer"
+          className="fixed inset-0 z-[999999999] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-slate-950/85 backdrop-blur-xl cursor-pointer"
           onClick={() => {
             if (isChildLocked) {
               requestUnlock(() => {
@@ -1453,14 +1451,14 @@ export default function FullSystemVocabularyView({
           style={{ isolation: 'isolate' }}
         >
           <div
-            className="relative w-full max-w-lg md:max-w-xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col rounded-3xl border-2 border-cyan-400 bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950 text-white shadow-[0_0_60px_rgba(34,211,238,0.45)] overflow-hidden cursor-default animate-scaleIn"
+            className="relative w-full max-w-lg md:max-w-xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col rounded-3xl border-2 border-cyan-400 bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950 text-white shadow-[0_0_60px_rgba(34,211,238,0.45)] overflow-hidden cursor-default"
             onClick={(e) => e.stopPropagation()}
           >
             {/* 1. MODAL TOP BAR (PINNED STICKY AT TOP - ALWAYS VISIBLE) */}
             <div className="shrink-0 flex items-center justify-between px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-800/90 bg-slate-900/95 backdrop-blur-md z-10 shadow-sm">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-black uppercase text-cyan-300 flex items-center gap-1 shrink-0">
-                  <Sparkles className="h-3.5 w-3.5 text-yellow-300 animate-spin" />
+                  <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
                   <span className="hidden xs:inline">CHI TIẾT TỪ VỰNG HOÀN CHỈNH</span>
                   <span className="xs:hidden">TỪ VỰNG CHI TIẾT</span>
                 </span>
@@ -1468,7 +1466,7 @@ export default function FullSystemVocabularyView({
                   {activeSpotlight.level} • {categoryMap[activeSpotlight.category]?.name || activeSpotlight.category}
                 </span>
                 {isChildLocked && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black uppercase flex items-center gap-0.5 animate-pulse">
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black uppercase flex items-center gap-0.5">
                     <Lock className="h-2.5 w-2.5" /> KHÓA
                   </span>
                 )}
@@ -1499,7 +1497,7 @@ export default function FullSystemVocabularyView({
               <div className="text-center space-y-2 py-1">
                 <div
                   onClick={() => playAudio(activeSpotlight.word)}
-                  className="cursor-pointer hover:scale-110 active:scale-95 transition-transform duration-300 select-none inline-flex items-center justify-center p-2"
+                  className="cursor-pointer select-none inline-flex items-center justify-center p-2"
                   title="Bấm vào icon để nghe đọc lại"
                 >
                   <VocabSmartIcon item={activeSpotlight} className="w-24 h-24 sm:w-28 sm:h-28 text-6xl sm:text-7xl md:text-8xl" />
@@ -1609,7 +1607,7 @@ export default function FullSystemVocabularyView({
                 onClick={() => toggleMastered?.(activeSpotlight.id, activeSpotlight.word)}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-black transition cursor-pointer ${masteredCards.includes(activeSpotlight.id) || masteredCards.includes(activeSpotlight.word)
                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                  : 'bg-gradient-to-r from-pink-600 to-purple-600 text-white hover:scale-105 shadow-md'
+                  : 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md'
                   }`}
               >
                 <Star className={`h-3.5 w-3.5 ${masteredCards.includes(activeSpotlight.id) || masteredCards.includes(activeSpotlight.word) ? 'fill-emerald-400 text-emerald-400' : ''}`} />

@@ -171,41 +171,41 @@ const GAME_MODES = [
 ];
 
 const GRID_SIZES = [
-  { pairs: 6,  label: '6 cặp (12 thẻ)',  tier: 'Dễ',         blitzSec: 75,  stars: 1 },
-  { pairs: 8,  label: '8 cặp (16 thẻ)',  tier: 'Trung Bình', blitzSec: 95,  stars: 2 },
-  { pairs: 10, label: '10 cặp (20 thẻ)', tier: 'Khó',        blitzSec: 120, stars: 3 },
-  { pairs: 12, label: '12 cặp (24 thẻ)', tier: 'Siêu Khó',   blitzSec: 150, stars: 4 },
+  { pairs: 6, label: '6 cặp (12 thẻ)', tier: 'Dễ', blitzSec: 75, stars: 1 },
+  { pairs: 8, label: '8 cặp (16 thẻ)', tier: 'Trung Bình', blitzSec: 95, stars: 2 },
+  { pairs: 10, label: '10 cặp (20 thẻ)', tier: 'Khó', blitzSec: 120, stars: 3 },
+  { pairs: 12, label: '12 cặp (24 thẻ)', tier: 'Siêu Khó', blitzSec: 150, stars: 4 },
   { pairs: 15, label: '15 cặp (30 thẻ)', tier: 'Chuyên Gia', blitzSec: 190, stars: 5 },
-  { pairs: 18, label: '18 cặp (36 thẻ)', tier: 'Huyền Thoại',blitzSec: 240, stars: 6 }
+  { pairs: 18, label: '18 cặp (36 thẻ)', tier: 'Huyền Thoại', blitzSec: 240, stars: 6 }
 ];
 
 const HSK_FILTER_OPTIONS = [
-  { id: 'all',          label: '🌐 Tất Cả HSK',   color: 'from-slate-600 to-slate-700' },
-  { id: 1,              label: '🌱 HSK 1',        color: 'from-emerald-500 to-teal-600' },
-  { id: 2,              label: '🐣 HSK 2',        color: 'from-cyan-500 to-blue-600' },
-  { id: 3,              label: '🚀 HSK 3',        color: 'from-amber-500 to-orange-600' },
-  { id: 4,              label: '🔭 HSK 4',        color: 'from-purple-500 to-pink-600' },
-  { id: 5,              label: '🦖 HSK 5',        color: 'from-rose-500 to-red-600' },
-  { id: 6,              label: '👑 HSK 6',        color: 'from-yellow-400 to-amber-600' },
-  { id: 'study_abroad', label: '✈️ Du Học CSC',   color: 'from-teal-500 to-cyan-600' }
+  { id: 'all', label: '🌐 Tất Cả HSK', color: 'from-slate-600 to-slate-700' },
+  { id: 1, label: '🌱 HSK 1', color: 'from-emerald-500 to-teal-600' },
+  { id: 2, label: '🐣 HSK 2', color: 'from-cyan-500 to-blue-600' },
+  { id: 3, label: '🚀 HSK 3', color: 'from-amber-500 to-orange-600' },
+  { id: 4, label: '🔭 HSK 4', color: 'from-purple-500 to-pink-600' },
+  { id: 5, label: '🦖 HSK 5', color: 'from-rose-500 to-red-600' },
+  { id: 6, label: '👑 HSK 6', color: 'from-yellow-400 to-amber-600' },
+  { id: 'study_abroad', label: '✈️ Du Học CSC', color: 'from-teal-500 to-cyan-600' }
 ];
 
 const CARD_BACKS = [
-  { id: 'dragon',  emoji: '🐉', label: 'Rồng Vàng',    accent: 'from-amber-950/60 via-slate-900 to-rose-950/60 border-amber-500/35' },
-  { id: 'panda',   emoji: '🐼', label: 'Gấu Trúc',     accent: 'from-emerald-950/50 via-slate-900 to-slate-950 border-emerald-500/35' },
-  { id: 'lantern', emoji: '🏮', label: 'Đèn Lồng',     accent: 'from-rose-950/65 via-slate-900 to-amber-950/50 border-rose-500/40' },
-  { id: 'flower',  emoji: '🌸', label: 'Hoa Mai',      accent: 'from-pink-950/55 via-slate-900 to-indigo-950/60 border-pink-400/35' },
-  { id: 'palace',  emoji: '🏯', label: 'Cố Cung',      accent: 'from-indigo-950/65 via-slate-900 to-purple-950/60 border-indigo-400/35' },
-  { id: 'jade',    emoji: '💠', label: 'Ngọc Bích',    accent: 'from-cyan-950/60 via-slate-900 to-teal-950/60 border-cyan-400/35' }
+  { id: 'dragon', emoji: '🐉', label: 'Rồng Vàng', accent: 'from-amber-950/60 via-slate-900 to-rose-950/60 border-amber-500/35' },
+  { id: 'panda', emoji: '🐼', label: 'Gấu Trúc', accent: 'from-emerald-950/50 via-slate-900 to-slate-950 border-emerald-500/35' },
+  { id: 'lantern', emoji: '🏮', label: 'Đèn Lồng', accent: 'from-rose-950/65 via-slate-900 to-amber-950/50 border-rose-500/40' },
+  { id: 'flower', emoji: '🌸', label: 'Hoa Mai', accent: 'from-pink-950/55 via-slate-900 to-indigo-950/60 border-pink-400/35' },
+  { id: 'palace', emoji: '🏯', label: 'Cố Cung', accent: 'from-indigo-950/65 via-slate-900 to-purple-950/60 border-indigo-400/35' },
+  { id: 'jade', emoji: '💠', label: 'Ngọc Bích', accent: 'from-cyan-950/60 via-slate-900 to-teal-950/60 border-cyan-400/35' }
 ];
 
 const PLAY_RULES = [
-  { id: 'relaxed',    label: '🧘 Thư Giãn',     desc: 'Không giới hạn mạng, đếm xuôi thời gian',               maxLives: null, mult: 1.0 },
-  { id: 'challenge',  label: '🔥 Thử Thách',    desc: '5 Tim • Đoán sai trừ tim, ×1.25 điểm',                  maxLives: 5,    mult: 1.25 },
-  { id: 'blitz',      label: '⚡ Siêu Tốc',     desc: 'Đếm ngược theo số cặp! Hoàn thành sớm ×1.5 điểm',       maxLives: null, mult: 1.5 },
-  { id: 'vs_bot',     label: '🤖 Đấu AI Panda', desc: 'Thi lật thẻ luân phiên với Gấu Trúc Sư Phụ thông minh',   maxLives: null, mult: 1.35 },
-  { id: 'online_pvp', label: '🌐 Đấu 2 Máy',    desc: 'Chơi đối kháng trực tiếp 2 người trên 2 máy khác nhau',   maxLives: null, mult: 1.5 },
-  { id: 'daily',      label: '📅 Đề Hàng Ngày', desc: 'Cùng 1 bộ 8 cặp mỗi ngày • Thưởng +15⭐ lần đầu!',       maxLives: 5,    mult: 1.4 }
+  { id: 'relaxed', label: '🧘 Thư Giãn', desc: 'Không giới hạn mạng, đếm xuôi thời gian', maxLives: null, mult: 1.0 },
+  { id: 'challenge', label: '🔥 Thử Thách', desc: '5 Tim • Đoán sai trừ tim, ×1.25 điểm', maxLives: 5, mult: 1.25 },
+  { id: 'blitz', label: '⚡ Siêu Tốc', desc: 'Đếm ngược theo số cặp! Hoàn thành sớm ×1.5 điểm', maxLives: null, mult: 1.5 },
+  { id: 'vs_bot', label: '🤖 Đấu AI Panda', desc: 'Thi lật thẻ luân phiên với Gấu Trúc Sư Phụ thông minh', maxLives: null, mult: 1.35 },
+  { id: 'online_pvp', label: '🌐 Đấu 2 Máy', desc: 'Chơi đối kháng trực tiếp 2 người trên 2 máy khác nhau', maxLives: null, mult: 1.5 },
+  { id: 'daily', label: '📅 Đề Hàng Ngày', desc: 'Cùng 1 bộ 8 cặp mỗi ngày • Thưởng +15⭐ lần đầu!', maxLives: 5, mult: 1.4 }
 ];
 
 const TONE_COLOR_CLASSES = {
@@ -221,7 +221,7 @@ const TONE_LEGEND = [
   { tone: 2, label: 'Thanh 2 (á)', cls: 'text-emerald-300 border-emerald-400/40 bg-emerald-500/10' },
   { tone: 3, label: 'Thanh 3 (ǎ)', cls: 'text-fuchsia-300 border-fuchsia-400/40 bg-fuchsia-500/10' },
   { tone: 4, label: 'Thanh 4 (à)', cls: 'text-amber-300 border-amber-400/40 bg-amber-500/10' },
-  { tone: 0, label: 'Nhẹ (a)',     cls: 'text-slate-300 border-slate-500/40 bg-slate-500/10' }
+  { tone: 0, label: 'Nhẹ (a)', cls: 'text-slate-300 border-slate-500/40 bg-slate-500/10' }
 ];
 
 const STORAGE_KEY = 'zh_flip_game_stats_v1';
@@ -331,10 +331,10 @@ function calcStarRating(pairs, moves, timeElapsed) {
 }
 
 function getGridColsClass(pairs) {
-  if (pairs <= 4)   return 'grid-cols-2 sm:grid-cols-4';
-  if (pairs === 5)  return 'grid-cols-2 sm:grid-cols-5';
-  if (pairs === 6)  return 'grid-cols-3 sm:grid-cols-4';
-  if (pairs === 9)  return 'grid-cols-3 sm:grid-cols-6';
+  if (pairs <= 4) return 'grid-cols-2 sm:grid-cols-4';
+  if (pairs === 5) return 'grid-cols-2 sm:grid-cols-5';
+  if (pairs === 6) return 'grid-cols-3 sm:grid-cols-4';
+  if (pairs === 9) return 'grid-cols-3 sm:grid-cols-6';
   if (pairs === 10) return 'grid-cols-4 sm:grid-cols-5';
   if (pairs === 15) return 'grid-cols-3 sm:grid-cols-5 md:grid-cols-6';
   return 'grid-cols-4 sm:grid-cols-6';
@@ -485,17 +485,16 @@ const FlipCard = memo(function FlipCard({
 
         {/* Face-up Content */}
         <div
-          className={`absolute inset-0 rounded-2xl flex flex-col items-center justify-center px-1.5 py-2 border-2 shadow-xl overflow-hidden transition-colors ${
-            isMatched
-              ? isBotMatched
-                ? 'bg-gradient-to-br from-purple-950/90 to-indigo-900/90 border-purple-400/75'
-                : 'bg-gradient-to-br from-emerald-950/95 to-teal-900/90 border-emerald-400/80'
-              : isMismatch
-                ? 'bg-gradient-to-br from-rose-950/95 to-red-900/90 border-rose-400'
-                : isFront
-                  ? 'bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950/95 border-indigo-400/75'
-                  : 'bg-gradient-to-br from-slate-800 via-slate-900 to-cyan-950/95 border-cyan-400/75'
-          }`}
+          className={`absolute inset-0 rounded-2xl flex flex-col items-center justify-center px-1.5 py-2 border-2 shadow-xl overflow-hidden transition-colors ${isMatched
+            ? isBotMatched
+              ? 'bg-gradient-to-br from-purple-950/90 to-indigo-900/90 border-purple-400/75'
+              : 'bg-gradient-to-br from-emerald-950/95 to-teal-900/90 border-emerald-400/80'
+            : isMismatch
+              ? 'bg-gradient-to-br from-rose-950/95 to-red-900/90 border-rose-400'
+              : isFront
+                ? 'bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950/95 border-indigo-400/75'
+                : 'bg-gradient-to-br from-slate-800 via-slate-900 to-cyan-950/95 border-cyan-400/75'
+            }`}
           style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
         >
           {/* Calligraphy Mi-Grid Background for Hanzi / Trad faces */}
@@ -552,13 +551,12 @@ const FlipCard = memo(function FlipCard({
           ) : isTradHvCard ? (
             <div className="relative z-10 text-center leading-tight px-1">
               <div
-                className={`font-black text-amber-100 tracking-wider leading-tight ${
-                  String(card.entry?.tradClean || card.value || '').length >= 4
-                    ? 'text-sm sm:text-base'
-                    : String(card.entry?.tradClean || card.value || '').length === 3
-                      ? 'text-base sm:text-lg'
-                      : 'text-xl sm:text-2xl'
-                }`}
+                className={`font-black text-amber-100 tracking-wider leading-tight ${String(card.entry?.tradClean || card.value || '').length >= 4
+                  ? 'text-sm sm:text-base'
+                  : String(card.entry?.tradClean || card.value || '').length === 3
+                    ? 'text-base sm:text-lg'
+                    : 'text-xl sm:text-2xl'
+                  }`}
               >
                 {card.entry?.tradClean || card.value}
               </div>
@@ -574,13 +572,12 @@ const FlipCard = memo(function FlipCard({
                 text={displayHanzi}
                 entry={card.entry}
                 showToneColors={showToneColors}
-                className={`font-black tracking-wider leading-tight block ${
-                  String(displayHanzi || '').length >= 4
-                    ? 'text-sm sm:text-base'
-                    : String(displayHanzi || '').length === 3
-                      ? 'text-base sm:text-lg'
-                      : 'text-xl sm:text-2xl'
-                }`}
+                className={`font-black tracking-wider leading-tight block ${String(displayHanzi || '').length >= 4
+                  ? 'text-sm sm:text-base'
+                  : String(displayHanzi || '').length === 3
+                    ? 'text-base sm:text-lg'
+                    : 'text-xl sm:text-2xl'
+                  }`}
               />
               {showPinyinAssist && (
                 <ToneColoredPinyin
@@ -613,9 +610,8 @@ const FlipCard = memo(function FlipCard({
 
           {/* Card Type Footer Pill */}
           <div
-            className={`relative z-10 mt-auto text-[8px] font-black tracking-widest uppercase opacity-70 ${
-              isMatched ? (isBotMatched ? 'text-purple-300' : 'text-emerald-300') : 'text-slate-400'
-            }`}
+            className={`relative z-10 mt-auto text-[8px] font-black tracking-widest uppercase opacity-70 ${isMatched ? (isBotMatched ? 'text-purple-300' : 'text-emerald-300') : 'text-slate-400'
+              }`}
           >
             {isFront ? mode.frontLabel : mode.backLabel}
           </div>
@@ -668,9 +664,8 @@ function WordDetailModal({
                 text={activeHanzi}
                 entry={entry}
                 showToneColors
-                className={`relative z-10 font-black tracking-wide ${
-                  Array.from(activeHanzi).length >= 3 ? 'text-xl sm:text-2xl' : 'text-3xl sm:text-4xl'
-                }`}
+                className={`relative z-10 font-black tracking-wide ${Array.from(activeHanzi).length >= 3 ? 'text-xl sm:text-2xl' : 'text-3xl sm:text-4xl'
+                  }`}
               />
             </div>
 
@@ -777,6 +772,7 @@ function WordDetailModal({
         >
           <InlineHanziPracticePanel
             hanziText={activeHanzi}
+            traditionalText={entry.traditional || ''}
             onOpenFullStudio={(text, ch) => {
               onClose?.();
               openInChineseWritingStudio(text, ch);
@@ -869,11 +865,10 @@ function WordDetailModal({
           <button
             type="button"
             onClick={() => onToggleMaster(entry.id)}
-            className={`py-2.5 px-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer border transition touch-anchor-btn ${
-              isMastered
-                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
-                : 'bg-slate-800 hover:bg-emerald-600 border-slate-600 text-slate-200 hover:text-white'
-            }`}
+            className={`py-2.5 px-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer border transition touch-anchor-btn ${isMastered
+              ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+              : 'bg-slate-800 hover:bg-emerald-600 border-slate-600 text-slate-200 hover:text-white'
+              }`}
           >
             <CheckCircle2 size={14} className="shrink-0" />
             <span>{isMastered ? 'Đã Thuộc ✓' : 'Thuộc Từ'}</span>
@@ -895,11 +890,10 @@ function WordDetailModal({
           <button
             type="button"
             onClick={() => onToggleHard(entry.id)}
-            className={`px-3 py-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
-              isHard
-                ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
-                : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-amber-200'
-            }`}
+            className={`px-3 py-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${isHard
+              ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+              : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-amber-200'
+              }`}
           >
             {isHard ? '📌 Đang nằm trong Sổ Từ Khó (Bấm để gỡ)' : '📌 Lưu vào Sổ Tay Từ Hay Nhầm'}
           </button>
@@ -994,12 +988,12 @@ function EndGameModal({
         {/* 6 Balanced KPI Metrics Grid */}
         <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-6 gap-2 w-full">
           {[
-            { label: '🏆 Điểm',     value: score.toLocaleString() },
-            { label: '🎯 Chuẩn',    value: `${accuracy}%` },
-            { label: '⚡ Nhịp',     value: `${secPerPair}s/cặp` },
-            { label: '🔥 Combo Max',value: `×${maxCombo}` },
-            { label: '⏱️ Thời Gian',value: formatTime(timeElapsed) },
-            { label: '💡 Gợi Ý',    value: `${hintsUsed}` }
+            { label: '🏆 Điểm', value: score.toLocaleString() },
+            { label: '🎯 Chuẩn', value: `${accuracy}%` },
+            { label: '⚡ Nhịp', value: `${secPerPair}s/cặp` },
+            { label: '🔥 Combo Max', value: `×${maxCombo}` },
+            { label: '⏱️ Thời Gian', value: formatTime(timeElapsed) },
+            { label: '💡 Gợi Ý', value: `${hintsUsed}` }
           ].map(({ label, value }) => (
             <div key={label} className="bg-slate-900/90 rounded-2xl p-2.5 border border-slate-700/80">
               <div className="text-[10px] text-slate-400 font-bold">{label}</div>
@@ -1045,11 +1039,10 @@ function EndGameModal({
                   <div
                     key={item.id}
                     onClick={() => onInspectWord(item)}
-                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs cursor-pointer transition hover:border-cyan-400/60 ${
-                      hadMistake
-                        ? 'bg-amber-950/30 border-amber-500/40'
-                        : 'bg-slate-900 border-white/[0.06]'
-                    }`}
+                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs cursor-pointer transition hover:border-cyan-400/60 ${hadMistake
+                      ? 'bg-amber-950/30 border-amber-500/40'
+                      : 'bg-slate-900 border-white/[0.06]'
+                      }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <ToneColoredHanzi
@@ -1121,7 +1114,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         const parsed = JSON.parse(preset);
         return parsed.hsk || 'all';
       }
-    } catch {}
+    } catch { }
     return 'all';
   });
   const [topicFilter, setTopicFilter] = useState('all');
@@ -1186,7 +1179,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
     setHardWordIds(nextSet);
     try {
       localStorage.setItem(HARD_WORDS_KEY, JSON.stringify([...nextSet]));
-    } catch {}
+    } catch { }
   }, []);
 
   // ── Game state ──
@@ -1253,7 +1246,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       setBestScore(saved.bestScore || 0);
       setBestComboAllTime(saved.bestCombo || 0);
       setDailyCompletedDate(saved.dailyCompletedDate || '');
-    } catch {}
+    } catch { }
     return () => {
       clearInterval(timerRef.current);
       clearTimeout(mismatchTimerRef.current);
@@ -1343,19 +1336,19 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       : activeRule.id === 'daily'
         ? CHINESE_DICTIONARY_DATABASE.filter((e) => e.hanzi && e.pinyin && e.meaning)
         : CHINESE_DICTIONARY_DATABASE.filter((e) => {
-            if (activeHsk === 'study_abroad') {
-              if (!e.studyAbroadTag) return false;
-            } else if (activeHsk !== 'all' && Number(e.hsk) !== Number(activeHsk)) {
-              return false;
-            }
-            if (activeTopic !== 'all' && e.topic !== activeTopic) return false;
-            if (onlyUnmastered && masteredIds.has(e.id)) return false;
-            if (onlyHardWords && !hardWordIds.has(e.id)) return false;
-            if (!e.hanzi || !e.pinyin || !e.meaning) return false;
-            if (activeMode.id === 'icon_hanzi' && !e.has3DIcon) return false;
-            if (activeMode.id === 'trad_simp' && (!e.tradClean || e.tradClean === e.hanziClean)) return false;
-            return true;
-          });
+          if (activeHsk === 'study_abroad') {
+            if (!e.studyAbroadTag) return false;
+          } else if (activeHsk !== 'all' && Number(e.hsk) !== Number(activeHsk)) {
+            return false;
+          }
+          if (activeTopic !== 'all' && e.topic !== activeTopic) return false;
+          if (onlyUnmastered && masteredIds.has(e.id)) return false;
+          if (onlyHardWords && !hardWordIds.has(e.id)) return false;
+          if (!e.hanzi || !e.pinyin || !e.meaning) return false;
+          if (activeMode.id === 'icon_hanzi' && !e.has3DIcon) return false;
+          if (activeMode.id === 'trad_simp' && (!e.tradClean || e.tradClean === e.hanziClean)) return false;
+          return true;
+        });
 
     const orderedPool = activeRule.id === 'daily'
       ? seededShuffle(sourcePool, `daily-${getTodayIso()}-${activeMode.id}`)
@@ -1409,7 +1402,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         entry
       };
       deck.push({ id: `${pairId}-front`, type: 'front', value: resolveDisplayVal(activeMode.frontKey), ...baseFields });
-      deck.push({ id: `${pairId}-back`,  type: 'back',  value: resolveDisplayVal(activeMode.backKey),  ...baseFields });
+      deck.push({ id: `${pairId}-back`, type: 'back', value: resolveDisplayVal(activeMode.backKey), ...baseFields });
     });
 
     const finalDeck = activeRule.id === 'daily'
@@ -1604,7 +1597,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
             dailyCompletedDate: isFirstDailyWin ? todayStr : (prevStats.dailyCompletedDate || '')
           })
         );
-      } catch {}
+      } catch { }
       return ng;
     });
   }, [activePairsTarget, playRule.mult, playRule.id, mode.label, bestScore, bestComboAllTime, dailyCompletedDate, triggerConfetti]);
@@ -2220,11 +2213,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
             <button
               type="button"
               onClick={() => setShowToneLegend((l) => !l)}
-              className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap touch-anchor-btn ${
-                showToneLegend
-                  ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200'
-                  : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-300'
-              }`}
+              className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap touch-anchor-btn ${showToneLegend
+                ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200'
+                : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-300'
+                }`}
               title="Xem bảng quy tắc màu 4 thanh điệu + thanh nhẹ"
             >
               <span>🎨</span>
@@ -2234,11 +2226,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
             <button
               type="button"
               onClick={() => setShowAudioControls((a) => !a)}
-              className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap touch-anchor-btn ${
-                showAudioControls
-                  ? 'bg-indigo-600/30 border-indigo-400 text-indigo-200'
-                  : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-300'
-              }`}
+              className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap touch-anchor-btn ${showAudioControls
+                ? 'bg-indigo-600/30 border-indigo-400 text-indigo-200'
+                : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-300'
+                }`}
             >
               <Sliders size={14} className="shrink-0" />
               <span>Âm Thanh</span>
@@ -2247,11 +2238,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
             <button
               type="button"
               onClick={() => setShowSettings((s) => !s)}
-              className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap touch-anchor-btn ${
-                showSettings
-                  ? 'bg-rose-600/30 border-rose-400 text-rose-200'
-                  : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-300'
-              }`}
+              className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap touch-anchor-btn ${showSettings
+                ? 'bg-rose-600/30 border-rose-400 text-rose-200'
+                : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-300'
+                }`}
             >
               <Settings size={14} className="shrink-0" />
               <span>Cài Đặt Ván</span>
@@ -2271,9 +2261,8 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
               {TONE_LEGEND.map((item, idx) => (
                 <div
                   key={item.tone}
-                  className={`px-2.5 py-1.5 rounded-xl border text-center text-xs font-black ${
-                    idx === TONE_LEGEND.length - 1 ? 'col-span-2 sm:col-span-1' : ''
-                  } ${item.cls}`}
+                  className={`px-2.5 py-1.5 rounded-xl border text-center text-xs font-black ${idx === TONE_LEGEND.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                    } ${item.cls}`}
                 >
                   {item.label}
                 </div>
@@ -2337,11 +2326,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                       () => setMode(m)
                     );
                   }}
-                  className={`py-2.5 px-3 rounded-2xl text-xs font-bold border transition cursor-pointer text-left touch-anchor-btn ${
-                    mode.id === m.id
-                      ? `bg-gradient-to-r ${m.color} text-white border-white/40 shadow-lg`
-                      : 'bg-slate-800/75 border-slate-700 text-slate-300 hover:text-white'
-                  }`}
+                  className={`py-2.5 px-3 rounded-2xl text-xs font-bold border transition cursor-pointer text-left touch-anchor-btn ${mode.id === m.id
+                    ? `bg-gradient-to-r ${m.color} text-white border-white/40 shadow-lg`
+                    : 'bg-slate-800/75 border-slate-700 text-slate-300 hover:text-white'
+                    }`}
                 >
                   <div className="font-black text-xs sm:text-sm">{m.label}</div>
                   <div className="text-[10.5px] opacity-85 mt-0.5">{m.desc}</div>
@@ -2370,11 +2358,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                       () => setHskFilter(opt.id)
                     );
                   }}
-                  className={`px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${
-                    String(hskFilter) === String(opt.id)
-                      ? `bg-gradient-to-r ${opt.color} text-white border-white/40 shadow`
-                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
-                  }`}
+                  className={`px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${String(hskFilter) === String(opt.id)
+                    ? `bg-gradient-to-r ${opt.color} text-white border-white/40 shadow`
+                    : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                    }`}
                 >
                   {opt.label}
                 </button>
@@ -2441,11 +2428,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                     key={r.id}
                     type="button"
                     onClick={() => setPlayRule(r)}
-                    className={`px-2 py-2 rounded-xl border text-[11px] font-black cursor-pointer transition text-center touch-anchor-btn ${
-                      playRule.id === r.id
-                        ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow'
-                        : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
-                    }`}
+                    className={`px-2 py-2 rounded-xl border text-[11px] font-black cursor-pointer transition text-center touch-anchor-btn ${playRule.id === r.id
+                      ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow'
+                      : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                      }`}
                     title={r.desc}
                   >
                     <div className="truncate">{r.label}</div>
@@ -2478,11 +2464,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                         () => setGridSize(gs)
                       );
                     }}
-                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border transition cursor-pointer text-center touch-anchor-btn ${
-                      (playRule.id === 'daily' ? gs.pairs === 8 : gridSize.pairs === gs.pairs)
-                        ? 'bg-gradient-to-r from-violet-600 to-purple-700 text-white border-violet-400/50 shadow'
-                        : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white disabled:opacity-35'
-                    }`}
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border transition cursor-pointer text-center touch-anchor-btn ${(playRule.id === 'daily' ? gs.pairs === 8 : gridSize.pairs === gs.pairs)
+                      ? 'bg-gradient-to-r from-violet-600 to-purple-700 text-white border-violet-400/50 shadow'
+                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white disabled:opacity-35'
+                      }`}
                   >
                     <div className="font-black truncate">{gs.label}</div>
                     <div className="text-[9.5px] opacity-80">{gs.tier}</div>
@@ -2502,11 +2487,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                     key={cb.id}
                     type="button"
                     onClick={() => setCardBack(cb)}
-                    className={`h-10 rounded-xl border text-lg flex items-center justify-center cursor-pointer transition ${
-                      cardBack.id === cb.id
-                        ? 'border-amber-400 bg-amber-500/20 scale-105 shadow'
-                        : 'border-slate-700 bg-slate-800 hover:border-slate-500'
-                    }`}
+                    className={`h-10 rounded-xl border text-lg flex items-center justify-center cursor-pointer transition ${cardBack.id === cb.id
+                      ? 'border-amber-400 bg-amber-500/20 scale-105 shadow'
+                      : 'border-slate-700 bg-slate-800 hover:border-slate-500'
+                      }`}
                     title={cb.label}
                   >
                     {cb.emoji}
@@ -2519,36 +2503,32 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
               <button
                 type="button"
                 onClick={() => setShowToneColors((c) => !c)}
-                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer text-center touch-anchor-btn ${
-                  showToneColors ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200' : 'bg-slate-800 border-slate-700 text-slate-400'
-                }`}
+                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer text-center touch-anchor-btn ${showToneColors ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200' : 'bg-slate-800 border-slate-700 text-slate-400'
+                  }`}
               >
                 🎨 Màu Thanh: {showToneColors ? 'Bật' : 'Tắt'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowPinyinAssist((p) => !p)}
-                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer text-center touch-anchor-btn ${
-                  showPinyinAssist ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200' : 'bg-slate-800 border-slate-700 text-slate-400'
-                }`}
+                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer text-center touch-anchor-btn ${showPinyinAssist ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200' : 'bg-slate-800 border-slate-700 text-slate-400'
+                  }`}
               >
                 🔤 Pinyin Nhỏ: {showPinyinAssist ? 'Bật' : 'Tắt'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowTraditional((t) => !t)}
-                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer text-center touch-anchor-btn ${
-                  showTraditional ? 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200' : 'bg-slate-800 border-slate-700 text-slate-400'
-                }`}
+                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer text-center touch-anchor-btn ${showTraditional ? 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200' : 'bg-slate-800 border-slate-700 text-slate-400'
+                  }`}
               >
                 {showTraditional ? '繁 Chữ Phồn Thể' : '简 Chữ Giản Thể'}
               </button>
               <button
                 type="button"
                 onClick={() => setPeekOnStart((p) => !p)}
-                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer text-center touch-anchor-btn ${
-                  peekOnStart ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-400'
-                }`}
+                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer text-center touch-anchor-btn ${peekOnStart ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-400'
+                  }`}
               >
                 👀 Xem Nhanh 2.5s: {peekOnStart ? 'Bật' : 'Tắt'}
               </button>
@@ -2595,11 +2575,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                     () => setHskFilter(opt.id)
                   );
                 }}
-                className={`px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${
-                  String(hskFilter) === String(opt.id)
-                    ? `bg-gradient-to-r ${opt.color} text-white border-white/40 shadow`
-                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
-                }`}
+                className={`px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap truncate touch-anchor-btn ${String(hskFilter) === String(opt.id)
+                  ? `bg-gradient-to-r ${opt.color} text-white border-white/40 shadow`
+                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                  }`}
               >
                 {opt.label}
               </button>
@@ -2613,11 +2592,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                 key={r.id}
                 type="button"
                 onClick={() => setPlayRule(r)}
-                className={`px-3 py-2 rounded-2xl border text-xs font-black transition cursor-pointer text-center touch-anchor-btn ${
-                  playRule.id === r.id
-                    ? 'bg-gradient-to-r from-amber-500/30 to-rose-500/30 border-amber-400 text-white shadow'
-                    : 'bg-slate-900/85 border-slate-800 text-slate-400 hover:text-white'
-                }`}
+                className={`px-3 py-2 rounded-2xl border text-xs font-black transition cursor-pointer text-center touch-anchor-btn ${playRule.id === r.id
+                  ? 'bg-gradient-to-r from-amber-500/30 to-rose-500/30 border-amber-400 text-white shadow'
+                  : 'bg-slate-900/85 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
                 title={r.desc}
               >
                 <div className="truncate">{r.label}</div>
@@ -2720,19 +2698,19 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
               { icon: <Star size={13} />, label: 'Điểm Tạm Tính', value: score.toLocaleString(), color: 'text-emerald-300' },
               playRule.id === 'vs_bot'
                 ? {
-                    icon: <Bot size={13} />,
-                    label: 'Tỷ Số Bé : Panda',
-                    value: `${playerPairsCount} : ${botPairsCount}`,
-                    color: currentTurn === 'bot' ? 'text-purple-300 animate-pulse' : 'text-emerald-300'
-                  }
+                  icon: <Bot size={13} />,
+                  label: 'Tỷ Số Bé : Panda',
+                  value: `${playerPairsCount} : ${botPairsCount}`,
+                  color: currentTurn === 'bot' ? 'text-purple-300 animate-pulse' : 'text-emerald-300'
+                }
                 : {
-                    icon: <Heart size={13} />,
-                    label: playRule.maxLives ? 'Mạng Còn Lại' : 'Chế Độ Chơi',
-                    value: playRule.maxLives
-                      ? '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, playRule.maxLives - lives))
-                      : playRule.label,
-                    color: playRule.maxLives && lives === 1 ? 'text-rose-400 animate-pulse' : 'text-rose-300'
-                  },
+                  icon: <Heart size={13} />,
+                  label: playRule.maxLives ? 'Mạng Còn Lại' : 'Chế Độ Chơi',
+                  value: playRule.maxLives
+                    ? '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, playRule.maxLives - lives))
+                    : playRule.label,
+                  color: playRule.maxLives && lives === 1 ? 'text-rose-400 animate-pulse' : 'text-rose-300'
+                },
               {
                 icon: <Layers size={13} />,
                 label: 'Tiến Độ Bàn',
@@ -2758,11 +2736,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
           )}
 
           {playRule.id === 'vs_bot' && !isWon && !isGameOver && peekRemainingMs === 0 && (
-            <div className={`rounded-2xl px-4 py-2 text-center text-xs font-black border transition ${
-              currentTurn === 'bot'
-                ? 'bg-purple-500/20 border-purple-400/60 text-purple-200 animate-pulse'
-                : 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
-            }`}>
+            <div className={`rounded-2xl px-4 py-2 text-center text-xs font-black border transition ${currentTurn === 'bot'
+              ? 'bg-purple-500/20 border-purple-400/60 text-purple-200 animate-pulse'
+              : 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
+              }`}>
               {currentTurn === 'bot'
                 ? '🐼 Đến lượt AI Gấu Trúc Sư Phụ đang suy nghĩ & lật thẻ...'
                 : '🎯 Đến lượt BÉ lật thẻ! Ghép đúng để tiếp tục giữ lượt!'}
@@ -2807,33 +2784,30 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
             <button
               type="button"
               onClick={() => setShowToneColors((c) => !c)}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer touch-anchor-btn ${
-                showToneColors
-                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
-                  : 'bg-slate-800 border-slate-700 text-slate-400'
-              }`}
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer touch-anchor-btn ${showToneColors
+                ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                : 'bg-slate-800 border-slate-700 text-slate-400'
+                }`}
             >
               <span>🎨 Màu Thanh</span>
             </button>
             <button
               type="button"
               onClick={() => setShowTraditional((t) => !t)}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer touch-anchor-btn ${
-                showTraditional
-                  ? 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200'
-                  : 'bg-slate-800 border-slate-700 text-slate-300'
-              }`}
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer touch-anchor-btn ${showTraditional
+                ? 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200'
+                : 'bg-slate-800 border-slate-700 text-slate-300'
+                }`}
             >
               <span>{showTraditional ? '繁 Phồn Thể' : '简 Giản Thể'}</span>
             </button>
             <button
               type="button"
               onClick={() => setSoundEnabled((s) => !s)}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer touch-anchor-btn ${
-                soundEnabled
-                  ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300'
-                  : 'bg-slate-800 border-slate-700 text-slate-400'
-              }`}
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer touch-anchor-btn ${soundEnabled
+                ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300'
+                : 'bg-slate-800 border-slate-700 text-slate-400'
+                }`}
             >
               {soundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
               <span>{soundEnabled ? 'Âm Đọc: Bật' : 'Âm Đọc: Tắt'}</span>
@@ -2923,12 +2897,11 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                     </span>
                   </div>
                   <div className="flex items-center gap-3 text-xs font-black">
-                    <span className={`px-3 py-1 rounded-full ${
-                      ((onlineConnState.role === 'host' && currentTurn === 'player') ||
-                       (onlineConnState.role === 'guest' && currentTurn === 'peer'))
-                        ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 animate-pulse'
-                        : 'bg-slate-800 text-slate-300 border border-white/10'
-                    }`}>
+                    <span className={`px-3 py-1 rounded-full ${((onlineConnState.role === 'host' && currentTurn === 'player') ||
+                      (onlineConnState.role === 'guest' && currentTurn === 'peer'))
+                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 animate-pulse'
+                      : 'bg-slate-800 text-slate-300 border border-white/10'
+                      }`}>
                       {((onlineConnState.role === 'host' && currentTurn === 'player') ||
                         (onlineConnState.role === 'guest' && currentTurn === 'peer'))
                         ? '🟢 LƯỢT CỦA BẠN!'
@@ -3032,7 +3005,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
                   onClick={() => {
                     try {
                       sessionStorage.setItem('kids_phonetics_target_tab', 'zh');
-                    } catch {}
+                    } catch { }
                     onNavigateTab('phonetics');
                   }}
                   className="text-xs text-amber-300 hover:text-amber-200 transition cursor-pointer flex items-center gap-1 font-black"

@@ -69,7 +69,7 @@ const LessonCard = memo(function LessonCard({ lesson, progress, onOpenLesson }) 
   return (
     <div
       onClick={() => onOpenLesson(lesson)}
-      className={`studio-card rounded-3xl p-4 flex flex-col justify-between gap-3 cursor-pointer transition hover:border-amber-400/60 ${
+      className={`studio-surface rounded-3xl p-4 flex flex-col justify-between gap-3 cursor-pointer transition-colors hover:border-amber-400/60 ${
         done ? 'border-emerald-500/45 bg-emerald-950/10' : 'border-white/[0.08]'
       }`}
     >
@@ -1692,7 +1692,7 @@ export default function Hsk30CurriculumSuite({
                           key={ch}
                           type="button"
                           onClick={() => openInChineseWritingStudio(ch, ch)}
-                          className="h-11 rounded-xl bg-slate-950/90 hover:bg-emerald-500 border border-white/10 hover:border-emerald-300 text-white hover:text-slate-950 text-xl font-black flex items-center justify-center cursor-pointer transition-transform hover:scale-105 shadow-sm"
+                          className="h-11 rounded-xl bg-slate-950/90 hover:bg-emerald-500 border border-white/10 hover:border-emerald-300 text-white hover:text-slate-950 text-xl font-black flex items-center justify-center cursor-pointer transition-colors shadow-sm"
                           title={`Bấm để tập viết từng nét chữ "${ch}"`}
                         >
                           {ch}

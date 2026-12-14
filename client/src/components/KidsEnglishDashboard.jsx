@@ -319,10 +319,10 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
           {/* Giant Emoji / 3D Artwork */}
           <div
             onClick={() => onPlayAudio?.(card.word, false)}
-            className="zoom-emoji-pop text-center text-6xl sm:text-7xl md:text-8xl drop-shadow-2xl leading-none mb-1 cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+            className="text-center text-6xl sm:text-7xl md:text-8xl drop-shadow-2xl leading-none mb-1 cursor-pointer"
             title="Bấm vào hình để nghe đọc"
           >
-            <VocabSmartIcon item={card} animate={false} className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 mx-auto text-6xl sm:text-7xl md:text-8xl" />
+            <VocabSmartIcon item={card} className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 mx-auto text-6xl sm:text-7xl md:text-8xl" />
           </div>
 
           {/* Word & IPA */}
@@ -2365,7 +2365,7 @@ export function KidsEnglishDashboard({
       const bonusStars = finalScore >= 85 ? 3 : finalScore >= 75 ? 2 : 1;
       setStars((prev) => {
         const next = prev + bonusStars;
-        localStorage.setItem('kids_earned_stars_2000', String(next));
+        try { localStorage.setItem('kids_earned_stars_2000', String(next)); } catch {}
         return next;
       });
       if (addToast) addToast(`🎯 Kết quả chấm âm từ '${target}': ${finalScore}/100 điểm! Thưởng +${bonusStars} Stars ⭐`, 'success');
@@ -2540,7 +2540,7 @@ export function KidsEnglishDashboard({
       setMasteredCards(next);
       const newStars = stars + 2;
       setStars(newStars);
-      localStorage.setItem('kids_earned_stars_2000', String(newStars));
+      try { localStorage.setItem('kids_earned_stars_2000', String(newStars)); } catch {}
       if (addToast) addToast(`🎉 Hoan hô Bé Bắp! Đã thuộc từ '${word}' (+2 Stars ⭐)`, 'success');
 
       // 🎆 Celebratory burst when mastering a multiple of 5 words!
@@ -2550,7 +2550,7 @@ export function KidsEnglishDashboard({
         playWordAudio(`Hoan hô Minh Anh! Bé đã học thuộc xuất sắc ${next.length} từ vựng Tiếng Anh!`);
       }
     }
-    localStorage.setItem('kids_mastered_words_2000', JSON.stringify(next));
+    try { localStorage.setItem('kids_mastered_words_2000', JSON.stringify(next)); } catch {}
   };
 
   // Random Shuffle Engine for 100 Quiz Exercises (Strictly within current section)
@@ -3259,17 +3259,17 @@ export function KidsEnglishDashboard({
                                     setShowSpotlightMeaning(false);
                                     playWordAudio(item.word, false);
                                   }}
-                                  className={`group relative rounded-2xl p-2.5 text-center transition-all duration-300 cursor-pointer flex flex-col justify-between ${isActiveCard
-                                    ? 'border-2 border-yellow-300 ring-4 ring-yellow-400/90 bg-gradient-to-b from-yellow-950/80 via-slate-900 to-amber-950/80 shadow-[0_0_30px_rgba(250,204,21,0.85)] scale-[1.08] z-20 animate-pulse'
+                                  className={`group relative rounded-2xl p-2.5 text-center transition-colors cursor-pointer flex flex-col justify-between ${isActiveCard
+                                    ? 'border-2 border-yellow-300 ring-2 ring-yellow-400/90 bg-gradient-to-b from-yellow-950/80 via-slate-900 to-amber-950/80 shadow-lg z-20'
                                     : isMastered
-                                      ? 'border border-emerald-500/50 bg-emerald-950/40 hover:border-cyan-400 hover:ring-2 hover:ring-cyan-400/60 hover:scale-[1.05] hover:shadow-[0_0_20px_rgba(34,211,238,0.6)] hover:z-10 shadow-md'
-                                      : 'border border-slate-800 bg-slate-950 hover:border-cyan-400 hover:ring-2 hover:ring-cyan-400/60 hover:scale-[1.05] hover:shadow-[0_0_20px_rgba(34,211,238,0.6)] hover:z-10 shadow-md'
+                                      ? 'border border-emerald-500/50 bg-emerald-950/40 hover:border-cyan-400 hover:ring-1 hover:ring-cyan-400/60 shadow-md'
+                                      : 'border border-slate-800 bg-slate-950 hover:border-cyan-400 hover:ring-1 hover:ring-cyan-400/60 shadow-md'
                                     }`}
                                 >
                                   {/* Top Speaking/Active Indicator Ribbon */}
                                   {isReadingCard && (
-                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-[9px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1 z-30 animate-bounce whitespace-nowrap">
-                                      <Volume2 className="h-2.5 w-2.5 text-slate-950 animate-pulse" />
+                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-[9px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1 z-30 whitespace-nowrap">
+                                      <Volume2 className="h-2.5 w-2.5 text-slate-950" />
                                       <span>ĐANG ĐỌC...</span>
                                     </div>
                                   )}
@@ -3281,7 +3281,7 @@ export function KidsEnglishDashboard({
                                   </div>
 
                                   {/* Card Emoji Icon */}
-                                  <div className={`text-3xl sm:text-4xl py-1 transition-transform duration-200 ${isActiveCard ? 'scale-125' : 'group-hover:scale-110'}`}>
+                                  <div className="text-3xl sm:text-4xl py-1">
                                     <VocabSmartIcon item={item} className="w-12 h-12 mx-auto text-3xl sm:text-4xl" />
                                   </div>
 

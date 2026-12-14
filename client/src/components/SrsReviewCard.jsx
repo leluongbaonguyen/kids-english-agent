@@ -193,9 +193,9 @@ export default function SrsReviewCard({
                 setStep(2);
                 speakBilingualWord(item);
               }}
-              className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-2xl bg-gradient-to-r from-purple-500 via-pink-500 to-indigo-600 text-white font-black text-xs sm:text-sm shadow-xl hover:scale-105 active:scale-95 transition cursor-pointer flex items-center gap-2 mx-auto"
+              className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-2xl bg-gradient-to-r from-purple-500 via-pink-500 to-indigo-600 text-white font-black text-xs sm:text-sm shadow-xl transition-colors cursor-pointer flex items-center gap-2 mx-auto"
             >
-              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-300 animate-spin" />
+              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-300" />
               <span>Con Nhớ Rồi! Lật Xem Đáp Án</span>
             </button>
           </div>
@@ -246,13 +246,13 @@ export default function SrsReviewCard({
             <button
               onClick={startVoiceRecording}
               disabled={isRecording}
-              className={`w-full py-3 rounded-2xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
+              className={`w-full py-3 rounded-2xl font-black text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                 isRecording
-                  ? 'bg-rose-600 text-white animate-pulse'
-                  : 'bg-gradient-to-r from-pink-600 to-purple-600 text-white hover:scale-102 shadow-lg'
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-lg'
               }`}
             >
-              <Mic className={`h-4 w-4 ${isRecording ? 'animate-bounce' : ''}`} />
+              <Mic className="h-4 w-4" />
               <span>{isRecording ? 'Đang Lắng Nghe Bé Đọc...' : 'Bấm Mic Để Đọc Từ Này'}</span>
             </button>
 
@@ -292,7 +292,7 @@ export default function SrsReviewCard({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <button
                 onClick={() => handleRatingSubmit('AGAIN')}
-                className="p-3 rounded-2xl bg-rose-950/80 border-2 border-rose-500/60 hover:bg-rose-900 text-rose-200 text-xs font-black transition flex flex-col items-center gap-1 shadow-md cursor-pointer hover:scale-105"
+                className="p-3 rounded-2xl bg-rose-950/80 border-2 border-rose-500/60 hover:bg-rose-900 text-rose-200 text-xs font-black transition-colors flex flex-col items-center gap-1 shadow-md cursor-pointer"
               >
                 <span className="text-2xl">😵</span>
                 <span>Quên Rồi</span>
@@ -301,7 +301,7 @@ export default function SrsReviewCard({
 
               <button
                 onClick={() => handleRatingSubmit('HARD')}
-                className="p-3 rounded-2xl bg-amber-950/80 border-2 border-amber-500/60 hover:bg-amber-900 text-amber-200 text-xs font-black transition flex flex-col items-center gap-1 shadow-md cursor-pointer hover:scale-105"
+                className="p-3 rounded-2xl bg-amber-950/80 border-2 border-amber-500/60 hover:bg-amber-900 text-amber-200 text-xs font-black transition-colors flex flex-col items-center gap-1 shadow-md cursor-pointer"
               >
                 <span className="text-2xl">😅</span>
                 <span>Hơi Khó</span>
@@ -310,7 +310,7 @@ export default function SrsReviewCard({
 
               <button
                 onClick={() => handleRatingSubmit('GOOD')}
-                className="p-3 rounded-2xl bg-emerald-950/80 border-2 border-emerald-500/60 hover:bg-emerald-900 text-emerald-200 text-xs font-black transition flex flex-col items-center gap-1 shadow-md cursor-pointer hover:scale-105"
+                className="p-3 rounded-2xl bg-emerald-950/80 border-2 border-emerald-500/60 hover:bg-emerald-900 text-emerald-200 text-xs font-black transition-colors flex flex-col items-center gap-1 shadow-md cursor-pointer"
               >
                 <span className="text-2xl">😊</span>
                 <span>Nhớ Rồi</span>
@@ -319,7 +319,7 @@ export default function SrsReviewCard({
 
               <button
                 onClick={() => handleRatingSubmit('EASY')}
-                className="p-3 rounded-2xl bg-cyan-950/80 border-2 border-cyan-500/60 hover:bg-cyan-900 text-cyan-200 text-xs font-black transition flex flex-col items-center gap-1 shadow-md cursor-pointer hover:scale-105"
+                className="p-3 rounded-2xl bg-cyan-950/80 border-2 border-cyan-500/60 hover:bg-cyan-900 text-cyan-200 text-xs font-black transition-colors flex flex-col items-center gap-1 shadow-md cursor-pointer"
               >
                 <span className="text-2xl">🤩</span>
                 <span>Rất Dễ</span>

@@ -124,7 +124,7 @@ const ChineseDictCard = memo(function ChineseDictCard({
   return (
     <div
       onClick={() => onOpenDetail(entry)}
-      className={`group rounded-3xl border bg-slate-900/95 p-4 flex flex-col justify-between gap-3 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 hover:border-amber-400/70 shadow-lg ${
+      className={`group rounded-3xl border bg-slate-900/95 p-4 flex flex-col justify-between gap-3 cursor-pointer transition-colors hover:border-amber-400/70 shadow-lg vocab-card-perf ${
         isMastered ? 'border-emerald-500/50 bg-emerald-950/15' : 'border-slate-800'
       }`}
     >
@@ -1733,9 +1733,9 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                         return (
                           <div
                             key={i}
-                            className={`rounded-2xl border flex flex-col items-center min-w-[78px] overflow-hidden transition shadow ${
+                            className={`rounded-2xl border flex flex-col items-center min-w-[78px] overflow-hidden transition-colors shadow ${
                               isGlowing
-                                ? 'bg-amber-500/25 border-amber-400 scale-105 ring-2 ring-amber-400/60'
+                                ? 'bg-amber-500/25 border-amber-400 ring-2 ring-amber-400/60'
                                 : 'bg-slate-950 border-slate-800 hover:border-pink-400'
                             }`}
                           >
@@ -1787,6 +1787,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                 >
                   <InlineHanziPracticePanel
                     hanziText={String(selectedEntry.hanzi || '').split('/')[0].trim()}
+                    traditionalText={selectedEntry.traditional || ''}
                     addToast={addToast}
                     onOpenFullStudio={(text, ch) => {
                       setSelectedEntry(null);

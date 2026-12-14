@@ -132,7 +132,7 @@ const getTabFromHash = (respectBootIntroReturn = false) => {
     }
     if (hash) return 'not_found';
     if (authed && guardOn) return localStorage.getItem(STORAGE_KEY_LAST_TAB) || 'home';
-  } catch (e) {}
+  } catch (e) { }
   return 'intro';
 };
 
@@ -151,8 +151,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       setIsOffline(false);
       setOfflineScreenOpen(false);
       resetBackendCircuitBreaker();
-      DBSyncEngine.flushOfflineQueue().catch(() => {});
-      flushOfflineSrsQueue().catch(() => {});
+      DBSyncEngine.flushOfflineQueue().catch(() => { });
+      flushOfflineSrsQueue().catch(() => { });
       addToast?.('🟢 Đã kết nối lại Internet thành công & tự động đồng bộ tiến độ!', 'success');
     };
     window.addEventListener('offline', onOffline);
@@ -264,7 +264,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   // + V14.0 Auto-Return-to-Intro (3-min away & background kill) + Per-Account Daily Attendance
   useEffect(() => {
     let isUnmounted = false;
-    let cleanup = () => {};
+    let cleanup = () => { };
     const cleanupPerf = installDevicePerformanceEngine();
     const cleanupEco = installResourceLifecycleHooks();
     const cleanupLive = installLiveSystemSync();
@@ -297,7 +297,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       // Respect user's explicit local 3D background customization; only apply server default if user has none saved
       if (snap?.systemConfig?.theme3D) {
         let hasLocalBg = false;
-        try { hasLocalBg = Boolean(localStorage.getItem('system_bg_config_v1')); } catch {}
+        try { hasLocalBg = Boolean(localStorage.getItem('system_bg_config_v1')); } catch { }
         if (!hasLocalBg) {
           setBgConfig((prev) => ({
             ...prev,
@@ -318,8 +318,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
     // Flush any queued offline mutations cleanly on boot when online
     if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-      DBSyncEngine.flushOfflineQueue().catch(() => {});
-      flushOfflineSrsQueue().catch(() => {});
+      DBSyncEngine.flushOfflineQueue().catch(() => { });
+      flushOfflineSrsQueue().catch(() => { });
     }
 
     return () => {
@@ -337,7 +337,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     setSessionLockEnabled(nextVal);
     try {
       localStorage.setItem(STORAGE_KEY_SESSION_GUARD, String(Boolean(nextVal)));
-    } catch {}
+    } catch { }
   };
 
   const [bgConfig, setBgConfig] = useState(() => {
@@ -380,8 +380,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           setIsAuthenticated(true);
           const actor = user.role === 'admin' ? 'bao_nguyen' : 'minh_anh';
           setCurrentActor(actor);
-          localStorage.setItem('kids_active_actor', actor);
-          localStorage.setItem('v5_user_info', JSON.stringify(user));
+          try {
+            localStorage.setItem('kids_active_actor', actor);
+            localStorage.setItem('v5_user_info', JSON.stringify(user));
+          } catch {}
         } else if (payload.status === 401 || payload.status === 403) {
           // Never force-kick authenticated learners out to Intro if session lock is enabled
           if (!isSessionGuardActive()) {
@@ -419,7 +421,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         localStorage.setItem('v5_auth_token', `token_v6_session_${Date.now()}`);
       }
       if (userObj) localStorage.setItem('v5_user_info', JSON.stringify(userObj));
-    } catch (e) {}
+    } catch (e) { }
 
     recordDailyActivity('login');
     recordUserAction(
@@ -440,14 +442,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       pendingTargetTab && pendingTargetTab !== 'intro' && pendingTargetTab !== 'auth'
         ? pendingTargetTab
         : (swapped.lastTab && swapped.lastTab !== 'intro' && swapped.lastTab !== 'auth'
-            ? swapped.lastTab
-            : (activeTab !== 'intro' && activeTab !== 'auth' ? activeTab : 'home'));
+          ? swapped.lastTab
+          : (activeTab !== 'intro' && activeTab !== 'auth' ? activeTab : 'home'));
     setPendingTargetTab(null);
     setActiveTab(destTab);
     try {
       const slug = ROUTE_MAP[destTab]?.slug || destTab;
       window.location.hash = `#/${slug}`;
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const handleLogout = useCallback((targetAfterLogout = 'auth') => {
@@ -461,7 +463,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       fetch('/api/v1/auth/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${existingToken}` }
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     // Flush & preserve 100% of this account's partition & attendance BEFORE purging auth keys!
@@ -473,7 +475,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     snapshotAllLocalStorageToVault();
 
     // Purge auth keys from BOTH localStorage and IndexedDB Vault (eliminates Zombie Login bug)
-    purgeAuthKeysFromVault().catch(() => {});
+    purgeAuthKeysFromVault().catch(() => { });
 
     setIsAuthenticated(false);
     setCurrentUser(null);
@@ -503,7 +505,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       localStorage.setItem('kids_active_actor', actorId);
       if (userObj) localStorage.setItem('v5_user_info', JSON.stringify(userObj));
       else localStorage.removeItem('v5_user_info');
-    } catch (e) {}
+    } catch (e) { }
     recordUserAction(
       'account_switch',
       `Chuyển sang tài khoản: ${swapped.meta?.displayName || actorId} (Điểm danh chuỗi ${swapped.checkIn?.streakDays || 1} ngày)`,
@@ -558,10 +560,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
+      document.documentElement.requestFullscreen().catch(() => { });
       setIsFullscreen(true);
     } else {
-      document.exitFullscreen().catch(() => {});
+      document.exitFullscreen().catch(() => { });
       setIsFullscreen(false);
     }
   };
@@ -586,7 +588,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     if (isAuthenticated && activeTab && activeTab !== 'intro' && activeTab !== 'auth') {
       try {
         localStorage.setItem(STORAGE_KEY_LAST_TAB, activeTab);
-      } catch {}
+      } catch { }
       const routeTitle = ROUTE_MAP[activeTab]?.title || activeTab;
       recordUserAction('navigate', `Mở trang: ${routeTitle}`, { tab: activeTab });
       snapshotAllLocalStorageToVault();
@@ -704,7 +706,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         setActiveTab('intro');
         try {
           window.history.replaceState(null, '', '#/gioi-thieu');
-        } catch {}
+        } catch { }
         scrollToTop(true);
         addToast(
           code === 'background_killed'
@@ -796,7 +798,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             setBgConfig(nextBg);
             try {
               localStorage.setItem('system_bg_config_v1', JSON.stringify(nextBg));
-            } catch {}
+            } catch { }
           }}
           addToast={addToast}
         />
@@ -917,11 +919,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   return (
     <div
-      className={`min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-clip flex flex-col items-center justify-start ${
-        isChildLocked
-          ? 'pt-[calc(env(safe-area-inset-top,0px)+68px)] sm:pt-[calc(env(safe-area-inset-top,0px)+72px)] pb-[calc(env(safe-area-inset-bottom,0px)+28px)]'
-          : 'pb-[calc(env(safe-area-inset-bottom,0px)+136px)] md:pb-16'
-      }`}
+      className={`min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-clip flex flex-col items-center justify-start ${isChildLocked
+        ? 'pt-[calc(env(safe-area-inset-top,0px)+68px)] sm:pt-[calc(env(safe-area-inset-top,0px)+72px)] pb-[calc(env(safe-area-inset-bottom,0px)+28px)]'
+        : 'pb-[calc(env(safe-area-inset-bottom,0px)+136px)] md:pb-16'
+        }`}
     >
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
@@ -997,15 +998,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           String(liveSysCfg.announcementText || '').trim() &&
           dismissedAnnouncement !== liveSysCfg.announcementText && (
             <div
-              className={`w-full max-w-7xl mx-auto mt-2 px-4 py-2.5 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2.5 text-xs font-bold shadow-lg ${
-                liveSysCfg.announcementType === 'warning'
-                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
-                  : liveSysCfg.announcementType === 'success'
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
-                    : liveSysCfg.announcementType === 'promo'
-                      ? 'bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border-pink-400/50 text-white'
-                      : 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
-              }`}
+              className={`w-full max-w-7xl mx-auto mt-2 px-4 py-2.5 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2.5 text-xs font-bold shadow-lg ${liveSysCfg.announcementType === 'warning'
+                ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
+                : liveSysCfg.announcementType === 'success'
+                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                  : liveSysCfg.announcementType === 'promo'
+                    ? 'bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border-pink-400/50 text-white'
+                    : 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
+                }`}
             >
               <span>📢 {liveSysCfg.announcementText}</span>
               <button

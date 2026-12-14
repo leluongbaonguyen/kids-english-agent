@@ -141,10 +141,12 @@ export const adminApi = {
     if (!res.ok || !json?.success || !json?.data?.token) {
       throw new Error(extractApiErrorMessage(json, 'Sai email hoặc mật khẩu Quản trị viên'));
     }
-    localStorage.setItem('v5_auth_token', json.data.token);
-    localStorage.setItem('v5_user_info', JSON.stringify(json.data.user));
-    localStorage.setItem('kids_authenticated', 'true');
-    localStorage.setItem('kids_active_actor', json.data.user.username || 'bao_nguyen');
+    try {
+      localStorage.setItem('v5_auth_token', json.data.token);
+      localStorage.setItem('v5_user_info', JSON.stringify(json.data.user));
+      localStorage.setItem('kids_authenticated', 'true');
+      localStorage.setItem('kids_active_actor', json.data.user.username || 'bao_nguyen');
+    } catch {}
     return json.data;
   }
 };

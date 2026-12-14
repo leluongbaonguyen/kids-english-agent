@@ -153,11 +153,11 @@ const DEFAULT_CUTE_TRACKS = [
   },
 ];
 
-// Hợp nhất danh sách nhạc mặc định mới vào danh sách đã lưu (thay thế các link Pixabay cũ bị 403)
+// Hợp nhất danh sách nhạc mặc định mới vào danh sách đã lưu (loại bỏ link Pixabay 403 & blob: chết sau reload)
 function mergeWithDefaultTracks(saved) {
   const defaultMap = new Map(DEFAULT_CUTE_TRACKS.map((t) => [t.id, t]));
   const cleanedSaved = saved
-    .filter((t) => t && !(typeof t.url === 'string' && t.url.includes('cdn.pixabay.com')))
+    .filter((t) => t && !(typeof t.url === 'string' && (t.url.includes('cdn.pixabay.com') || t.url.startsWith('blob:'))))
     .map((t) => (defaultMap.has(t.id) ? { ...defaultMap.get(t.id), ...t, url: defaultMap.get(t.id).url } : t));
   const existingIds = new Set(cleanedSaved.map((t) => t.id));
   const missingDefaults = DEFAULT_CUTE_TRACKS.filter((t) => !existingIds.has(t.id));
@@ -247,6 +247,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     }
     if (audioElemRef.current) {
       try {
+        audioElemRef.current.onerror = null;
         audioElemRef.current.pause();
       } catch { }
     }
@@ -282,11 +283,12 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     };
   }, []);
 
-  // Save tracks to localStorage
+  // Save tracks to localStorage (skip ephemeral blob: URLs which invalidate after page reload)
   const saveTracks = (newTracks) => {
     setTracks(newTracks);
     try {
-      localStorage.setItem('kids_bgm_tracks_v3', JSON.stringify(newTracks));
+      const persistable = newTracks.filter((t) => !(typeof t?.url === 'string' && t.url.startsWith('blob:')));
+      localStorage.setItem('kids_bgm_tracks_v3', JSON.stringify(persistable));
     } catch (e) {
       console.error('Error saving BGM tracks:', e);
     }
@@ -362,10 +364,14 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
 
     synthTimerRef.current = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      if (!audioCtxRef.current || isMuted || volume <= 0) return;
+      const liveVol = effectiveVolumeRef.current ?? 0;
+      if (!audioCtxRef.current || liveVol <= 0.001) return;
 
       try {
         const ctx = audioCtxRef.current;
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
         const osc = ctx.createOscillator();
         const gainNode = ctx.createGain();
 
@@ -377,7 +383,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
 
         osc.frequency.setValueAtTime(freq, ctx.currentTime);
 
-        const currentVol = (effectiveVolumeRef.current ?? (isMuted ? 0 : volume)) * (isPluckedZh ? 0.14 : 0.12);
+        const currentVol = Math.max(0.002, liveVol * (isPluckedZh ? 0.14 : 0.12));
         const attack = isPluckedZh ? 0.025 : 0.16;
         const release = isPluckedZh ? 1.25 : 1.05;
         gainNode.gain.setValueAtTime(0.001, ctx.currentTime);
@@ -523,14 +529,17 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     setBgConfig(newBgConfig);
     if (onBgConfigChange) onBgConfigChange(newBgConfig);
 
-    try {
-      localStorage.setItem('system_bg_config_v1', JSON.stringify(newBgConfig));
-    } catch (err) {
-      console.warn('Bg config save error:', err);
+    // Do not persist ephemeral blob: URLs to localStorage (they break on next reload)
+    if (!fileUrl.startsWith('blob:')) {
+      try {
+        localStorage.setItem('system_bg_config_v1', JSON.stringify(newBgConfig));
+      } catch (err) {
+        console.warn('Bg config save error:', err);
+      }
     }
 
     if (addToast) {
-      addToast(`🖼️ Đã tải ${isVideo ? 'Video' : 'Ảnh'} nền 3D từ máy lên thành công: "${file.name}"!`, 'success');
+      addToast(`🖼️ Đã áp dụng ${isVideo ? 'Video' : 'Ảnh'} nền 3D từ máy cho phiên học này: "${file.name}"!`, 'success');
     }
   };
 
@@ -538,12 +547,19 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     e.preventDefault();
     if (!trackForm.title.trim()) return;
 
+    const rawUrl = trackForm.url.trim();
+    const isSafeUrl = /^https?:\/\//i.test(rawUrl);
+    if (rawUrl && !isSafeUrl) {
+      if (addToast) addToast('⚠️ URL nhạc phải bắt đầu bằng https:// hoặc http://!', 'warning');
+      return;
+    }
+
     const newTrack = {
       id: `track_${Date.now()}`,
       title: trackForm.title.trim(),
-      url: trackForm.url.trim(),
+      url: isSafeUrl ? rawUrl : '',
       artist: trackForm.artist.trim() || 'Lê Lương Bảo Nguyên',
-      type: trackForm.url.trim() ? 'url' : 'synth',
+      type: isSafeUrl ? 'url' : 'synth',
       synthType: 'soothing_long',
     };
 

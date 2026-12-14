@@ -622,8 +622,21 @@ export class SystemAdminDO extends DurableObject {
   }
 
   _getHmacSecret() {
-    const row = this.ctx.storage.sql.exec("SELECT value_json FROM system_config WHERE key = '_internal_hmac_secret'").one();
-    return JSON.parse(row.value_json);
+    const sql = this.ctx.storage.sql;
+    const rows = sql.exec("SELECT value_json FROM system_config WHERE key = '_internal_hmac_secret'").toArray();
+    if (rows.length > 0 && rows[0]?.value_json) {
+      try {
+        const parsed = JSON.parse(rows[0].value_json);
+        if (typeof parsed === 'string' && parsed.length >= 16) return parsed;
+      } catch {}
+    }
+    const fresh = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+    sql.exec(
+      "INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES ('_internal_hmac_secret', ?, ?, 'System')",
+      JSON.stringify(fresh),
+      new Date().toISOString()
+    );
+    return fresh;
   }
 
   async _signToken(payload) {

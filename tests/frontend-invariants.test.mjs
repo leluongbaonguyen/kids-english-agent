@@ -74,4 +74,18 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
   const quizDeclIdx = dashSrc.indexOf('const [quizScore, setQuizScore] = useState(');
   const quizSyncIdx = dashSrc.indexOf('[stars, masteredCards, adminLevelOverrides, quizScore]');
   assert.ok(quizDeclIdx !== -1 && quizSyncIdx !== -1 && quizDeclIdx < quizSyncIdx, 'quizScore state must be initialized before sync useEffect dependency array (TDZ guard)');
+
+  const iconSrc = await readFile(path.join(rootDir, 'client/src/components/VocabSmartIcon.jsx'), 'utf8');
+  assert.ok(!iconSrc.includes('icon-4d-orbit') && !iconSrc.includes('icon-dance'), 'VocabSmartIcon must stay static without 4D orbit/dance animations');
+
+  const strokeSrc = await readFile(path.join(rootDir, 'client/src/utils/hanziStrokeLoader.js'), 'utf8');
+  assert.ok(strokeSrc.includes('getNinePalaceZoneVi') && strokeSrc.includes('preloadHanziChars'), 'hanziStrokeLoader must provide Nine-Palace zone classifier and preloader');
+
+  const catalogSrc = await readFile(path.join(rootDir, 'client/src/utils/hanziWritingCatalog.js'), 'utf8');
+  assert.ok(catalogSrc.includes('findVocabularyEntryByHanzi') && catalogSrc.includes('analyzeHanziPhraseBreakdown'), 'hanziWritingCatalog must provide word lookup and per-char breakdown');
+
+  const studioSrc = await readFile(path.join(rootDir, 'client/src/components/ChineseWritingStudio.jsx'), 'utf8');
+  const strokeDeclIdx = studioSrc.indexOf('const strokeBreakdownList = useMemo');
+  const exportDepsIdx = studioSrc.indexOf('[activeChar, activeCharDetail, matchedWordEntry, phraseInput, strokeBreakdownList, addToast]');
+  assert.ok(strokeDeclIdx !== -1 && exportDepsIdx !== -1 && strokeDeclIdx < exportDepsIdx, 'strokeBreakdownList must be initialized before handleExportWorksheetPng dependency array');
 });

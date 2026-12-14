@@ -119,7 +119,9 @@ export class DBSyncEngine {
         remaining.push(item);
       }
     }
-    localStorage.setItem('v5_offline_queue', JSON.stringify(remaining));
+    try {
+      localStorage.setItem('v5_offline_queue', JSON.stringify(remaining));
+    } catch {}
   }
 
   // -------------------------------------------------------------------------

@@ -178,6 +178,7 @@ function sendV1Error(res, code, message, statusCode = 400, details = null) {
 const PUBLIC_PATHS = new Set([
   '/health',
   '/api/health',
+  '/api/ai/health',
   '/api/v1/health/live',
   '/api/v1/health/ready',
   '/api/v1/public/bootstrap',
@@ -273,6 +274,15 @@ const handleHealthCheck = async (req, res) => {
 
 app.get('/health', handleHealthCheck);
 app.get('/api/health', handleHealthCheck);
+app.get('/api/ai/health', (_req, res) => {
+  res.status(200).json({
+    ok: true,
+    aiEnabled: Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
+    workersAiConfigured: false,
+    mode: 'express-local',
+    timestamp: new Date().toISOString()
+  });
+});
 app.get('/api/v1/health/live', (_req, res) => {
   res.status(200).json({ ok: true, status: 'live', uptime: Math.floor(process.uptime()), timestamp: new Date().toISOString() });
 });

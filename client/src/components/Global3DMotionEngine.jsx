@@ -3,7 +3,7 @@ import { getEcoMode } from '../services/resourceLifecycleManager.js';
 import { getEffectivePerfTier } from '../services/devicePerformanceEngine.js';
 
 const TILT_SELECTOR = '.studio-card, .glass-card, .card-3d-tilt, [data-3d-tilt]';
-const ICON_4D_SELECTOR = '[data-4d-icon="true"], .vocab-smart-icon, .icon-4d-nav';
+const ICON_4D_SELECTOR = '.icon-4d-nav';
 const SPARKLE_COLORS = ['#f472b6', '#38bdf8', '#fde047', '#c084fc', '#34d399', '#ffffff'];
 
 export function trigger3DSparkleBurst(x, y, count = 8) {
@@ -128,8 +128,9 @@ export function Global3DMotionEngine({ enabled = true }) {
       let eligible = cardEligibilityCache.get(card);
       if (eligible === undefined) {
         const blocked =
-          Boolean(card.closest('[data-viewport-modal], [role="dialog"], .viewport-modal-backdrop')) ||
-          Boolean(card.querySelector('input, textarea, select'));
+          card.matches('.vocab-card-perf, .card-flip-item, [data-no-motion="true"]') ||
+          Boolean(card.closest('[data-viewport-modal], [role="dialog"], .viewport-modal-backdrop, [data-no-motion="true"]')) ||
+          Boolean(card.querySelector('input, textarea, select, .vocab-smart-icon'));
         eligible = !blocked;
         cardEligibilityCache.set(card, eligible);
       }
@@ -194,11 +195,12 @@ export function Global3DMotionEngine({ enabled = true }) {
 
     const onClick = (e) => {
       if (getEcoMode() === 'eco' || getEffectivePerfTier() === 'lite' || prefersReduced) return;
+      if (e.target instanceof Element && e.target.closest('.vocab-smart-icon, .vocab-card-perf')) return;
       const el = e.target instanceof Element
-        ? e.target.closest('.btn-3d-kawaii, [data-sparkle-click], [data-4d-icon="true"]')
+        ? e.target.closest('.btn-3d-kawaii, [data-sparkle-click]')
         : null;
       if (el) {
-        trigger3DSparkleBurst(e.clientX, e.clientY, el.hasAttribute('data-4d-icon') ? 6 : 7);
+        trigger3DSparkleBurst(e.clientX, e.clientY, 7);
       }
     };
 
