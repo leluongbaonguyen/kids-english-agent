@@ -500,6 +500,9 @@ export default function ChineseWritingStudio({
   const isInteractiveQuizMode =
     practiceMode === 'quiz' || practiceMode === 'guided' || practiceMode === 'blind';
 
+  const autoAdvanceRef = useRef(autoAdvance);
+  autoAdvanceRef.current = autoAdvance;
+
   // Mount HanziWriter synchronously once activeCharData is ready (eliminates StrictMode/async race!)
   useEffect(() => {
     if (typeof window === 'undefined' || !writerHostRef.current) return undefined;
@@ -571,6 +574,7 @@ export default function ChineseWritingStudio({
           },
           onCorrectStroke: (strokeData) => {
             if (cancelled) return;
+            setFocusedStrokeIdx(-1);
             const total = strokeData.strokesRemaining + strokeData.strokeNum + 1;
             setCharStrokeCount(total);
             setQuizProgress(strokeData.strokeNum + 1);
@@ -592,7 +596,7 @@ export default function ChineseWritingStudio({
               'success'
             );
             const currentChars = selectableCharsRef.current;
-            if (autoAdvance && currentChars.length > 1) {
+            if (autoAdvanceRef.current && currentChars.length > 1) {
               const curIdx = currentChars.indexOf(activeChar);
               if (curIdx >= 0 && curIdx < currentChars.length - 1) {
                 const nextCh = currentChars[curIdx + 1];
@@ -631,7 +635,6 @@ export default function ChineseWritingStudio({
     loopAnimate,
     writerLoadError,
     studioSleeping,
-    autoAdvance,
     replayTick
   ]);
 
@@ -1395,10 +1398,16 @@ export default function ChineseWritingStudio({
                   </div>
                 </div>
 
-                {isInteractiveQuizMode && writerInstanceRef.current && !writerLoadError && (
+                {isInteractiveQuizMode && activeCharData && !writerLoadError && !studioSleeping && (
                   <button
                     type="button"
-                    onClick={() => writerInstanceRef.current?.animateCharacter?.()}
+                    onClick={() => {
+                      writerInstanceRef.current?.animateCharacter?.({
+                        onComplete: () => {
+                          setReplayTick((t) => t + 1);
+                        }
+                      });
+                    }}
                     className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer flex items-center gap-1"
                   >
                     <HelpCircle className="w-3.5 h-3.5" /> Xem Viết Mẫu

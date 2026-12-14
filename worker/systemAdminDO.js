@@ -329,7 +329,7 @@ export class SystemAdminDO extends DurableObject {
       );
 
       CREATE TABLE IF NOT EXISTS daily_planner_items (
-        id TEXT PRIMARY KEY,
+        id TEXT NOT NULL,
         owner_id TEXT NOT NULL DEFAULT 'global',
         start_time TEXT NOT NULL,
         end_time TEXT DEFAULT '',
@@ -344,7 +344,8 @@ export class SystemAdminDO extends DurableObject {
         water_ml INTEGER DEFAULT 0,
         enabled INTEGER DEFAULT 1,
         completed_dates_json TEXT DEFAULT '[]',
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (owner_id, id)
       );
 
       CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -373,7 +374,7 @@ export class SystemAdminDO extends DurableObject {
         owner_id TEXT NOT NULL,
         vocab_id TEXT NOT NULL,
         word TEXT DEFAULT '',
-        stage TEXT NOT NULL DEFAULT 'S0_NEW',
+        stage TEXT NOT NULL DEFAULT 'NEW',
         interval_days INTEGER NOT NULL DEFAULT 1,
         ease_factor REAL NOT NULL DEFAULT 2.5,
         repetitions INTEGER NOT NULL DEFAULT 0,
@@ -399,6 +400,40 @@ export class SystemAdminDO extends DurableObject {
     } catch {}
     try {
       this.ctx.storage.sql.exec("ALTER TABLE users ADD COLUMN progress_json TEXT DEFAULT '{}'");
+    } catch {}
+    // Migrate legacy single-column PK daily_planner_items(id) -> composite PRIMARY KEY (owner_id, id)
+    try {
+      const cols = this.ctx.storage.sql.exec('PRAGMA table_info(daily_planner_items)').toArray();
+      const pkCols = cols.filter((c) => Number(c.pk) > 0);
+      if (pkCols.length === 1 && pkCols[0].name === 'id') {
+        this.ctx.storage.sql.exec(`
+          CREATE TABLE daily_planner_items_v2 (
+            id TEXT NOT NULL,
+            owner_id TEXT NOT NULL DEFAULT 'global',
+            start_time TEXT NOT NULL,
+            end_time TEXT DEFAULT '',
+            category TEXT NOT NULL DEFAULT 'work',
+            title TEXT NOT NULL,
+            detail TEXT DEFAULT '',
+            priority TEXT DEFAULT 'medium',
+            days_json TEXT DEFAULT '["daily"]',
+            bell_tone TEXT DEFAULT 'music_box',
+            remind_before INTEGER DEFAULT 5,
+            calories INTEGER DEFAULT 0,
+            water_ml INTEGER DEFAULT 0,
+            enabled INTEGER DEFAULT 1,
+            completed_dates_json TEXT DEFAULT '[]',
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (owner_id, id)
+          );
+          INSERT OR IGNORE INTO daily_planner_items_v2
+            (id, owner_id, start_time, end_time, category, title, detail, priority, days_json, bell_tone, remind_before, calories, water_ml, enabled, completed_dates_json, updated_at)
+          SELECT id, owner_id, start_time, end_time, category, title, detail, priority, days_json, bell_tone, remind_before, calories, water_ml, enabled, completed_dates_json, updated_at
+          FROM daily_planner_items;
+          DROP TABLE daily_planner_items;
+          ALTER TABLE daily_planner_items_v2 RENAME TO daily_planner_items;
+        `);
+      }
     } catch {}
   }
 
@@ -634,11 +669,12 @@ export class SystemAdminDO extends DurableObject {
       const expMs = payload.exp > 1e12 ? payload.exp : payload.exp * 1000;
       if (Date.now() > expMs) return null;
 
-      // Ensure user still exists, is active, and token version matches (revocation guard)
+      // Ensure user still exists, is active, and token version matches (revocation guard, incl. legacy tokens without tv)
       const userRow = this.ctx.storage.sql.exec('SELECT * FROM users WHERE id = ?', payload.sub).toArray()[0];
       if (!userRow || userRow.status !== 'active') return null;
       const currentTv = Number(userRow.token_version) || 1;
-      if (typeof payload.tv === 'number' && payload.tv !== currentTv) return null;
+      const tokenTv = typeof payload.tv === 'number' ? payload.tv : 1;
+      if (tokenTv !== currentTv) return null;
 
       return this._formatUserPublic(userRow, false);
     } catch {
@@ -663,6 +699,7 @@ export class SystemAdminDO extends DurableObject {
       status: row.status || 'active',
       unlockedLevels: safeJsonParse(row.unlocked_levels_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }),
       masteredWords: Array.isArray(extraProgress.masteredWords) ? extraProgress.masteredWords : [],
+      completedTopics: Array.isArray(extraProgress.completedTopics) ? extraProgress.completedTopics : [],
       lastActiveAt: row.last_active_at,
       createdAt: row.created_at,
       updatedAt: row.updated_at
@@ -851,12 +888,14 @@ export class SystemAdminDO extends DurableObject {
 
     const now = new Date().toISOString();
     const currentStars = Number(existing.stars) || 0;
-    const rawStars = Number(payload.stars);
+    const hasStars = payload.stars !== null && payload.stars !== undefined && payload.stars !== '';
+    const rawStars = hasStars ? Number(payload.stars) : NaN;
     // Prevent runaway/negative tampering while permitting legitimate multi-session offline progress
     const stars = Number.isFinite(rawStars)
       ? Math.max(0, Math.min(Math.max(currentStars + 5000, 100000), Math.round(rawStars)))
       : currentStars;
-    const rawStreak = Number(payload.streak);
+    const hasStreak = payload.streak !== null && payload.streak !== undefined && payload.streak !== '';
+    const rawStreak = hasStreak ? Number(payload.streak) : NaN;
     const streak = Number.isFinite(rawStreak) ? Math.max(0, Math.min(3650, Math.round(rawStreak))) : existing.streak;
     const level = typeof payload.level === 'string' && /^(L[1-6]|BIO|COLOR|NUM)$/i.test(payload.level) ? payload.level.toUpperCase() : existing.level;
 
@@ -890,52 +929,103 @@ export class SystemAdminDO extends DurableObject {
   // =========================================================================
   // REAL SQLITE SRS & IDEMPOTENT SYNC ENGINE (V20.0 PRODUCTION PARITY)
   // =========================================================================
+  _normalizeSrsStage(stage) {
+    const legacyMap = {
+      S0_NEW: 'NEW',
+      S1_1D: 'D1',
+      S2_3D: 'D3',
+      S3_7D: 'D7',
+      S4_MASTERED: 'D14',
+      S5_LONGTERM: 'MASTERED'
+    };
+    const key = String(stage || 'NEW').toUpperCase();
+    return legacyMap[key] || (['NEW', 'D1', 'D3', 'D7', 'D14', 'D30', 'MASTERED'].includes(key) ? key : 'D1');
+  }
+
   getSrsDue(ownerId, stage = null) {
     const sql = this.ctx.storage.sql;
     const nowIso = new Date().toISOString();
-    const rows = stage
-      ? sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? AND stage = ? AND next_review_at <= ? ORDER BY next_review_at ASC LIMIT 80', ownerId, String(stage), nowIso).toArray()
-      : sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? AND next_review_at <= ? ORDER BY next_review_at ASC LIMIT 80', ownerId, nowIso).toArray();
+    const allRows = sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? ORDER BY next_review_at ASC', ownerId).toArray();
+    const normalizedFilter = stage ? this._normalizeSrsStage(stage) : null;
+    const counts = { NEW: 0, D1: 0, D3: 0, D7: 0, D14: 0, D30: 0, MASTERED: 0 };
+    const dueItems = [];
 
+    for (const r of allRows) {
+      const stageCode = this._normalizeSrsStage(r.stage);
+      counts[stageCode] = (counts[stageCode] || 0) + 1;
+      const isDue = r.next_review_at <= nowIso && stageCode !== 'MASTERED';
+      if (isDue && (!normalizedFilter || stageCode === normalizedFilter)) {
+        dueItems.push({
+          vocabId: r.vocab_id,
+          word: r.word || r.vocab_id,
+          stage: stageCode,
+          stageCode,
+          intervalDays: r.interval_days,
+          easeFactor: r.ease_factor,
+          repetitions: r.repetitions,
+          lapses: r.lapses,
+          lastAccuracy: r.last_accuracy,
+          masteryScore: Math.round((Number(r.last_accuracy) || 0) * 100),
+          nextReviewAt: r.next_review_at
+        });
+      }
+    }
+
+    const capped = dueItems.slice(0, 80);
     return {
       ok: true,
       success: true,
-      items: rows.map((r) => ({
-        vocabId: r.vocab_id,
-        word: r.word || r.vocab_id,
-        stage: r.stage,
-        intervalDays: r.interval_days,
-        easeFactor: r.ease_factor,
-        repetitions: r.repetitions,
-        lapses: r.lapses,
-        lastAccuracy: r.last_accuracy,
-        nextReviewAt: r.next_review_at
-      })),
-      totalDue: rows.length,
+      quota: { target: 8, hardCap: 12 },
+      counts,
+      items: capped,
+      dueCount: dueItems.length,
+      totalDue: dueItems.length,
       serverTime: nowIso
     };
   }
 
   getSrsStats(ownerId) {
     const sql = this.ctx.storage.sql;
-    const nowIso = new Date().toISOString();
-    const rows = sql.exec('SELECT stage, next_review_at, last_accuracy FROM srs_word_states WHERE owner_id = ?', ownerId).toArray();
-    const byStage = {};
-    let dueNow = 0;
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const overdueCutoffIso = new Date(nowMs - 24 * 3600 * 1000).toISOString();
+    const rows = sql.exec('SELECT stage, next_review_at, last_accuracy, lapses FROM srs_word_states WHERE owner_id = ?', ownerId).toArray();
+    const stageCounts = { NEW: 0, D1: 0, D3: 0, D7: 0, D14: 0, D30: 0, MASTERED: 0 };
+    let dueToday = 0;
+    let overdue = 0;
+    let weakWords = 0;
     let accSum = 0;
+
     for (const r of rows) {
-      byStage[r.stage] = (byStage[r.stage] || 0) + 1;
-      if (r.next_review_at <= nowIso) dueNow += 1;
-      accSum += Number(r.last_accuracy) || 0;
+      const stageCode = this._normalizeSrsStage(r.stage);
+      stageCounts[stageCode] = (stageCounts[stageCode] || 0) + 1;
+      const acc = Number(r.last_accuracy) || 0;
+      accSum += acc;
+      if (stageCode !== 'MASTERED' && r.next_review_at <= nowIso) {
+        dueToday += 1;
+        if (r.next_review_at <= overdueCutoffIso) overdue += 1;
+      }
+      if (acc < 0.7 || (Number(r.lapses) || 0) >= 2) {
+        weakWords += 1;
+      }
     }
+
+    const avgPct = rows.length > 0 ? Number(((accSum / rows.length) * 100).toFixed(1)) : 100;
+    const mastered = (stageCounts.MASTERED || 0) + (stageCounts.D30 || 0);
     return {
       ok: true,
       success: true,
       totalTracked: rows.length,
-      dueNow,
-      masteredCount: (byStage.S4_MASTERED || 0) + (byStage.S5_LONGTERM || 0),
-      averageAccuracy: rows.length > 0 ? Number(((accSum / rows.length) * 100).toFixed(1)) : 100,
-      byStage,
+      dueNow: dueToday,
+      dueToday,
+      overdue,
+      weakWords,
+      mastered,
+      masteredCount: mastered,
+      retentionRate: `${avgPct}%`,
+      averageAccuracy: avgPct,
+      stageCounts,
+      byStage: stageCounts,
       serverTime: nowIso
     };
   }
@@ -945,31 +1035,68 @@ export class SystemAdminDO extends DurableObject {
     const vocabId = String(payload.vocabId || payload.wordId || payload.word || '').trim().slice(0, 120);
     if (!vocabId) return { ok: false, success: false, status: 400, error: 'Thiếu vocabId' };
 
-    const accuracy = Math.max(0, Math.min(1, Number(payload.accuracy ?? (payload.isCorrect === false ? 0.2 : 1.0))));
-    const existing = sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? AND vocab_id = ?', ownerId, vocabId).toArray()[0];
+    const nowIso = new Date().toISOString();
+    const clientEventId = String(payload.clientEventId || '').trim().slice(0, 120);
+    if (clientEventId) {
+      const scopedKey = `${ownerId}:srs:${clientEventId}`;
+      const dup = sql.exec('SELECT event_key FROM sync_idempotency WHERE event_key = ?', scopedKey).toArray();
+      if (dup.length > 0) {
+        return {
+          ok: true,
+          success: true,
+          status: 'duplicate_ignored',
+          data: { status: 'duplicate_ignored', vocabId, reward: { stars: 0, xp: 0 } }
+        };
+      }
+      sql.exec(
+        'INSERT OR IGNORE INTO sync_idempotency (event_key, owner_id, scope, created_at) VALUES (?, ?, ?, ?)',
+        scopedKey,
+        ownerId,
+        'srs_evidence',
+        nowIso
+      );
+    }
 
-    const stages = ['S0_NEW', 'S1_1D', 'S2_3D', 'S3_7D', 'S4_MASTERED', 'S5_LONGTERM'];
-    const intervals = [1, 1, 3, 7, 14, 30];
+    const accuracy = Math.max(0, Math.min(1, Number(payload.accuracy ?? (payload.isCorrect === false ? 0.2 : 1.0))));
+    const rawRating = String(payload.rating || '').toUpperCase();
+    const rating = ['AGAIN', 'HARD', 'GOOD', 'EASY'].includes(rawRating)
+      ? rawRating
+      : (accuracy >= 0.9 ? 'EASY' : accuracy >= 0.7 ? 'GOOD' : accuracy >= 0.5 ? 'HARD' : 'AGAIN');
+
+    const existing = sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? AND vocab_id = ?', ownerId, vocabId).toArray()[0];
+    const stages = ['NEW', 'D1', 'D3', 'D7', 'D14', 'D30', 'MASTERED'];
+    const intervals = [0, 1, 3, 7, 14, 30, 90];
 
     let reps = Number(existing?.repetitions) || 0;
     let lapses = Number(existing?.lapses) || 0;
     let ease = Number(existing?.ease_factor) || 2.5;
-    let stageIdx = Math.max(0, stages.indexOf(existing?.stage || 'S0_NEW'));
+    const stageBefore = existing ? this._normalizeSrsStage(existing.stage) : 'NEW';
+    let stageIdx = Math.max(0, stages.indexOf(stageBefore));
 
-    if (accuracy >= 0.75) {
-      reps += 1;
-      stageIdx = Math.min(stages.length - 1, stageIdx + 1);
-      ease = Math.min(3.0, Number((ease + 0.1).toFixed(2)));
-    } else {
+    if (rating === 'AGAIN') {
       lapses += 1;
       reps = 0;
-      stageIdx = Math.max(1, stageIdx - 1);
+      stageIdx = 1; // Drop back to D1 review cycle
       ease = Math.max(1.3, Number((ease - 0.2).toFixed(2)));
+    } else if (rating === 'HARD') {
+      reps += 1;
+      stageIdx = Math.max(1, stageIdx); // Hold current stage (min D1)
+      ease = Math.max(1.3, Number((ease - 0.1).toFixed(2)));
+    } else if (rating === 'EASY') {
+      reps += 1;
+      stageIdx = Math.min(stages.length - 1, stageIdx + 2);
+      ease = Math.min(3.0, Number((ease + 0.15).toFixed(2)));
+    } else {
+      // GOOD
+      reps += 1;
+      stageIdx = Math.min(stages.length - 1, Math.max(1, stageIdx + 1));
+      ease = Math.min(3.0, Number((ease + 0.05).toFixed(2)));
     }
 
-    const intervalDays = Math.max(1, Math.round(intervals[stageIdx] * (stageIdx >= 3 ? ease / 2.2 : 1)));
-    const nowIso = new Date().toISOString();
+    const stageAfter = stages[stageIdx];
+    const intervalDays = Math.max(1, intervals[stageIdx] || 1);
     const nextReviewAt = new Date(Date.now() + intervalDays * 86400 * 1000).toISOString();
+    const starsEarned = rating === 'EASY' ? 3 : rating === 'GOOD' ? 2 : 1;
 
     sql.exec(
       `INSERT OR REPLACE INTO srs_word_states
@@ -977,8 +1104,8 @@ export class SystemAdminDO extends DurableObject {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ownerId,
       vocabId,
-      String(payload.word || vocabId).slice(0, 120),
-      stages[stageIdx],
+      String(payload.word || existing?.word || vocabId).slice(0, 120),
+      stageAfter,
       intervalDays,
       ease,
       reps,
@@ -988,22 +1115,29 @@ export class SystemAdminDO extends DurableObject {
       nowIso
     );
 
+    const recordData = {
+      vocabId,
+      stage: stageAfter,
+      stageCode: stageAfter,
+      stageBefore,
+      stageAfter,
+      intervalDays,
+      easeFactor: ease,
+      repetitions: reps,
+      lapses,
+      nextReviewAt,
+      reward: { stars: starsEarned, xp: starsEarned * 10 }
+    };
+
     return {
       ok: true,
       success: true,
-      data: {
-        vocabId,
-        stage: stages[stageIdx],
-        intervalDays,
-        easeFactor: ease,
-        repetitions: reps,
-        lapses,
-        nextReviewAt
-      }
+      ...recordData,
+      data: recordData
     };
   }
 
-  processSyncBatch(ownerId, batchPayload = {}) {
+  async processSyncBatch(ownerId, batchPayload = {}) {
     const sql = this.ctx.storage.sql;
     const items = Array.isArray(batchPayload)
       ? batchPayload
@@ -1014,29 +1148,33 @@ export class SystemAdminDO extends DurableObject {
 
     for (const item of items.slice(0, 100)) {
       if (!item || typeof item !== 'object') continue;
-      const eventKey = String(item.clientEventId || item.idempotencyKey || item.id || '').trim();
-      if (eventKey) {
-        const dup = sql.exec('SELECT event_key FROM sync_idempotency WHERE event_key = ?', eventKey).toArray();
+      const p = item.payload && typeof item.payload === 'object' ? item.payload : item;
+      const t = String(item.type || '').trim().toLowerCase();
+
+      const rawEventKey = String(item.clientEventId || item.idempotencyKey || p.clientEventId || item.id || '').trim();
+      if (rawEventKey) {
+        const scopedKey = `${ownerId}:${rawEventKey}`.slice(0, 180);
+        const dup = sql.exec('SELECT event_key FROM sync_idempotency WHERE event_key = ?', scopedKey).toArray();
         if (dup.length > 0) {
           deduplicated += 1;
           continue;
         }
         sql.exec(
           'INSERT OR IGNORE INTO sync_idempotency (event_key, owner_id, scope, created_at) VALUES (?, ?, ?, ?)',
-          eventKey,
+          scopedKey,
           ownerId,
-          String(item.type || 'batch').slice(0, 40),
+          (t || 'batch').slice(0, 40),
           nowIso
         );
       }
 
-      if (item.type === 'SRS_EVIDENCE' || item.vocabId) {
-        this.recordSrsEvidence(ownerId, item.payload || item);
-      } else if (item.type === 'PROGRESS_UPDATE' || item.stars !== undefined) {
-        const p = item.payload || item;
-        this.syncUserProgress(ownerId, p);
+      if (t === 'srs_evidence' || t === 'srs_review' || p.vocabId || p.wordId) {
+        this.recordSrsEvidence(ownerId, p);
+        applied += 1;
+      } else if (t === 'progress_sync' || t === 'progress_update' || p.stars !== undefined || p.masteredWords !== undefined || p.streak !== undefined) {
+        await this.syncUserProgress(ownerId, p);
+        applied += 1;
       }
-      applied += 1;
     }
 
     // Prune old idempotency keys > 14 days
@@ -1475,6 +1613,13 @@ export class SystemAdminDO extends DurableObject {
         ? (Number(existing.token_version) || 1) + 1
         : (Number(existing.token_version) || 1);
 
+      const nextUsername = String(payload.username || existing.username).trim().toLowerCase();
+      const nextEmail = String(payload.email || existing.email).trim().toLowerCase();
+      const emailConflict = sql.exec('SELECT id FROM users WHERE LOWER(email) = ? AND id != ?', nextEmail, existing.id).toArray();
+      if (emailConflict.length > 0) {
+        return { ok: false, status: 409, error: 'Email đã được sử dụng bởi một tài khoản khác' };
+      }
+
       try {
         sql.exec(
           `UPDATE users SET
@@ -1482,9 +1627,9 @@ export class SystemAdminDO extends DurableObject {
              age = ?, age_group = ?, stars = ?, level = ?, streak = ?,
              parent_phone = ?, pin_code = ?, status = ?, token_version = ?, updated_at = ?
            WHERE id = ?`,
-          String(payload.username || existing.username).trim().toLowerCase(),
+          nextUsername,
           String(payload.displayName || existing.display_name).trim(),
-          String(payload.email || existing.email).trim().toLowerCase(),
+          nextEmail,
           newHash,
           nextRole,
           Number(payload.age ?? existing.age) || 6,
@@ -1510,6 +1655,11 @@ export class SystemAdminDO extends DurableObject {
 
     const id = randomId('usr');
     const username = String(payload.username || `user_${Date.now()}`).trim().toLowerCase();
+    const email = String(payload.email || `${username}@kidsenglish.edu.vn`).trim().toLowerCase();
+    const emailConflict = sql.exec('SELECT id FROM users WHERE LOWER(email) = ?', email).toArray();
+    if (emailConflict.length > 0) {
+      return { ok: false, status: 409, error: 'Email đã tồn tại trong hệ thống' };
+    }
     const initialPass = String(payload.password || crypto.randomUUID().slice(0, 12));
     const hash = await hashPasswordPBKDF2(initialPass);
     const defaultLocks = JSON.stringify({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
@@ -1521,7 +1671,7 @@ export class SystemAdminDO extends DurableObject {
         id,
         username,
         String(payload.displayName || username).trim(),
-        String(payload.email || `${username}@kidsenglish.edu.vn`).trim().toLowerCase(),
+        email,
         hash,
         String(payload.role || 'student'),
         Number(payload.age) || 6,
@@ -1784,22 +1934,27 @@ export class SystemAdminDO extends DurableObject {
   saveFeatureFlag(payload = {}, actor = 'Admin') {
     const sql = this.ctx.storage.sql;
     const now = new Date().toISOString();
-    const id = String(payload.id || randomId('ff'));
-    const existing = payload.id ? sql.exec('SELECT * FROM feature_flags WHERE id = ?', id).toArray()[0] : null;
-    const rawKey = payload.key || existing?.flag_key || `FLAG_${Date.now()}`;
+    const candidateKey = payload.key ? String(payload.key).trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_') : null;
+    const existing = payload.id
+      ? sql.exec('SELECT * FROM feature_flags WHERE id = ?', String(payload.id)).toArray()[0]
+      : (candidateKey ? sql.exec('SELECT * FROM feature_flags WHERE flag_key = ?', candidateKey).toArray()[0] : null);
+    const id = String(existing?.id || payload.id || randomId('ff'));
+    const rawKey = candidateKey || existing?.flag_key || `FLAG_${Date.now()}`;
     const flagKey = String(rawKey).trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    const nextEnabled = payload.enabled === undefined ? (existing ? existing.enabled : 1) : (payload.enabled === false ? 0 : 1);
+    const nextRollout = Math.min(100, Math.max(0, Number(payload.rollout ?? existing?.rollout ?? 100)));
     sql.exec(
       'INSERT OR REPLACE INTO feature_flags (id, flag_key, name, description, rollout, enabled, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       id,
       flagKey,
       String(payload.name ?? existing?.name ?? flagKey),
       String(payload.description ?? existing?.description ?? ''),
-      Math.min(100, Math.max(0, Number(payload.rollout ?? existing?.rollout ?? 100))),
-      payload.enabled === undefined ? (existing ? existing.enabled : 1) : (payload.enabled === false ? 0 : 1),
+      nextRollout,
+      nextEnabled,
       now
     );
     const rev = this._bumpRevision(actor);
-    this._recordAudit('FLAG.SAVE', 'FEATURE_FLAG', flagKey, `Cập nhật Feature Flag ${flagKey} (${payload.enabled === false ? 'OFF' : 'ON'} • ${payload.rollout ?? existing?.rollout ?? 100}%)`, actor);
+    this._recordAudit('FLAG.SAVE', 'FEATURE_FLAG', flagKey, `Cập nhật Feature Flag ${flagKey} (${nextEnabled ? 'ON' : 'OFF'} • ${nextRollout}%)`, actor);
     return { ok: true, id, revision: rev };
   }
 
@@ -1832,7 +1987,8 @@ export class SystemAdminDO extends DurableObject {
     const modules = sql.exec('SELECT * FROM module_controls').toArray();
     const snapshot = JSON.stringify({ config, modules });
 
-    if (payload.status === 'ACTIVE') {
+    const nextStatus = String(payload.status || 'ACTIVE');
+    if (nextStatus === 'ACTIVE') {
       sql.exec("UPDATE releases SET status = 'ARCHIVED' WHERE status = 'ACTIVE'");
     }
 
@@ -1842,7 +1998,7 @@ export class SystemAdminDO extends DurableObject {
       String(payload.version || `V9.${Date.now().toString().slice(-3)}`),
       String(payload.change_set || 'Snapshot cấu hình production'),
       String(payload.approved_by || actor),
-      String(payload.status || 'ACTIVE'),
+      nextStatus,
       snapshot,
       now
     );
@@ -1905,8 +2061,8 @@ export class SystemAdminDO extends DurableObject {
     const row = sql.exec(`SELECT * FROM ${meta.table} WHERE id = ?`, entityId).toArray()[0];
     if (!row) return { ok: false, status: 404, error: 'Bản ghi không tồn tại' };
 
-    // Prevent deleting the last active admin
-    if (entityType === 'USER' && row.role === 'admin') {
+    // Prevent deleting the last active admin (allow deleting suspended admins)
+    if (entityType === 'USER' && row.role === 'admin' && row.status === 'active') {
       const adminCnt = sql.exec("SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin' AND status = 'active'").one().cnt;
       if (adminCnt <= 1) {
         return { ok: false, status: 400, error: 'Không thể xóa tài khoản Super Admin cuối cùng!' };
@@ -1950,10 +2106,18 @@ export class SystemAdminDO extends DurableObject {
       return { ok: false, status: 400, error: 'Dữ liệu khôi phục bị hỏng' };
     }
 
-    if (item.entity_type === 'USER' && row.username) {
-      const conflict = sql.exec('SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?', String(row.username), String(row.id || '')).toArray();
-      if (conflict.length > 0) {
-        return { ok: false, status: 409, error: `Không thể khôi phục tài khoản @${row.username} vì username này đang được tài khoản khác sử dụng.` };
+    if (item.entity_type === 'USER') {
+      if (row.username) {
+        const conflict = sql.exec('SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?', String(row.username), String(row.id || '')).toArray();
+        if (conflict.length > 0) {
+          return { ok: false, status: 409, error: `Không thể khôi phục tài khoản @${row.username} vì username này đang được tài khoản khác sử dụng.` };
+        }
+      }
+      if (row.email) {
+        const emailConflict = sql.exec('SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?', String(row.email), String(row.id || '')).toArray();
+        if (emailConflict.length > 0) {
+          return { ok: false, status: 409, error: `Không thể khôi phục tài khoản vì email ${row.email} đang được tài khoản khác sử dụng.` };
+        }
       }
     }
 
@@ -2126,11 +2290,8 @@ export class SystemAdminDO extends DurableObject {
     const waterMl = Math.max(0, Number(item.waterMl ?? item.water_ml) || 0);
     const enabled = item.enabled === false ? 0 : 1;
 
-    // Ownership guard: prevent cross-user IDOR overwrite of an existing planner item
-    const existing = sql.exec('SELECT owner_id, completed_dates_json FROM daily_planner_items WHERE id = ?', id).toArray()[0];
-    if (existing && existing.owner_id !== key) {
-      return { ok: false, status: 403, error: 'Không có quyền sửa mục kế hoạch của tài khoản khác' };
-    }
+    // Scoped lookup per (owner_id, id) — prevents multi-user default schedule ID collisions
+    const existing = sql.exec('SELECT owner_id, completed_dates_json FROM daily_planner_items WHERE id = ? AND owner_id = ?', id, key).toArray()[0];
     const completedDatesJson = Array.isArray(item.completedDates)
       ? JSON.stringify(item.completedDates.slice(-60))
       : existing?.completed_dates_json || '[]';
@@ -2190,12 +2351,13 @@ export class SystemAdminDO extends DurableObject {
     }
     const nextJson = JSON.stringify(Array.from(set).slice(-60));
     sql.exec(
-      'UPDATE daily_planner_items SET completed_dates_json = ?, updated_at = ? WHERE id = ?',
+      'UPDATE daily_planner_items SET completed_dates_json = ?, updated_at = ? WHERE id = ? AND owner_id = ?',
       nextJson,
       new Date().toISOString(),
-      row.id
+      row.id,
+      key
     );
-    const updated = sql.exec('SELECT * FROM daily_planner_items WHERE id = ?', row.id).one();
+    const updated = sql.exec('SELECT * FROM daily_planner_items WHERE id = ? AND owner_id = ?', row.id, key).one();
     return { ok: true, completed, item: this._formatPlannerRow(updated) };
   }
 
@@ -2272,16 +2434,17 @@ export class SystemAdminDO extends DurableObject {
       tzOffsetMin,
       now
     );
-    const total = sql.exec('SELECT COUNT(*) AS cnt FROM push_subscriptions').one().cnt;
-    const realCount = this.getRealWebPushCount();
-    if (realCount > 0) {
+    const ownerKey = String(ownerId || 'global');
+    const ownerTotal = sql.exec('SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE owner_id = ?', ownerKey).one().cnt;
+    const ownerRealCount = this.getRealWebPushCount(ownerKey);
+    if (this.getRealWebPushCount() > 0) {
       await this._ensurePushAlarmScheduled();
     }
     return {
       ok: true,
       isRealWebPush: isHttps && hasRealKeys,
-      subscriptionsCount: total,
-      realWebPushCount: realCount
+      subscriptionsCount: ownerTotal,
+      realWebPushCount: ownerRealCount
     };
   }
 
@@ -2428,9 +2591,6 @@ export class SystemAdminDO extends DurableObject {
 
             for (const row of planRows) {
               const item = this._formatPlannerRow(row);
-              if (item.completedDates.includes(localDateStr)) continue;
-              if (!item.days.includes('daily') && !item.days.includes(localDayCode)) continue;
-
               const [sh, sm] = String(item.startTime || '').split(':').map((n) => parseInt(n, 10));
               if (Number.isNaN(sh) || Number.isNaN(sm)) continue;
               const targetMin = sh * 60 + sm;
@@ -2439,7 +2599,20 @@ export class SystemAdminDO extends DurableObject {
               if (!matched) continue;
 
               const { triggerKind, advanceMin } = matched;
-              const sentKey = `${sub.id}:${localDateStr}:${item.id}:${triggerKind}`;
+              // Shift effective occurrence date/day when reminder wraps across midnight
+              let occurrenceDate = localDate;
+              if (advanceMin > 0 && targetMin < advanceMin && localMin > targetMin) {
+                occurrenceDate = new Date(localDate.getTime() + 86400000);
+              } else if (advanceMin === 0 && localMin < targetMin && (targetMin - localMin) > 720) {
+                occurrenceDate = new Date(localDate.getTime() - 86400000);
+              }
+              const occDateStr = `${occurrenceDate.getUTCFullYear()}-${String(occurrenceDate.getUTCMonth() + 1).padStart(2, '0')}-${String(occurrenceDate.getUTCDate()).padStart(2, '0')}`;
+              const occDayCode = dayCodes[occurrenceDate.getUTCDay()];
+
+              if (item.completedDates.includes(occDateStr)) continue;
+              if (!item.days.includes('daily') && !item.days.includes(occDayCode)) continue;
+
+              const sentKey = `${sub.id}:${occDateStr}:${item.id}:${triggerKind}`;
               const already = sql.exec('SELECT sent_key FROM push_sent_log WHERE sent_key = ?', sentKey).toArray();
               if (already.length > 0) continue;
 

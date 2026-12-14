@@ -149,11 +149,10 @@ const VocabFlashcardItem = React.memo(function VocabFlashcardItem({
         {/* ---------------- CARD FACE 1 (FRONT) ---------------- */}
         <div
           onClick={() => toggleCardFlip(item.id, item)}
-          className={`card-flip-face card-flip-back rounded-3xl border p-4 bg-slate-900 shadow-lg flex flex-col justify-between cursor-pointer overflow-hidden ${
-            isSpeaking
-              ? 'border-yellow-400 ring-2 ring-yellow-400/80'
-              : 'border-slate-800 hover:border-cyan-400/80'
-          }`}
+          className={`card-flip-face card-flip-back rounded-3xl border p-4 bg-slate-900 shadow-lg flex flex-col justify-between cursor-pointer overflow-hidden ${isSpeaking
+            ? 'border-yellow-400 ring-2 ring-yellow-400/80'
+            : 'border-slate-800 hover:border-cyan-400/80'
+            }`}
         >
           {isSpeaking && (
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow flex items-center gap-1 z-30">
@@ -178,11 +177,10 @@ const VocabFlashcardItem = React.memo(function VocabFlashcardItem({
                   e.stopPropagation();
                   toggleMastered?.(item.id, item.word);
                 }}
-                className={`p-1.5 rounded-xl transition ${
-                  isMastered
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-slate-800 text-slate-500 hover:text-yellow-300'
-                }`}
+                className={`p-1.5 rounded-xl transition ${isMastered
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  : 'bg-slate-800 text-slate-500 hover:text-yellow-300'
+                  }`}
                 title={isMastered ? 'Đã thuộc từ này' : 'Bấm để đánh dấu đã thuộc'}
               >
                 <Star className={`h-4 w-4 ${isMastered ? 'fill-emerald-400 text-emerald-400' : ''}`} />
@@ -386,9 +384,8 @@ const VocabCompactCard = React.memo(function VocabCompactCard({
         setActiveSpotlight(item);
         playAudio(item.word);
       }}
-      className={`p-3 rounded-2xl border bg-slate-900 shadow text-center space-y-1.5 cursor-pointer hover:scale-[1.03] transition-transform overflow-hidden min-w-0 vocab-card-perf ${
-        isSpeaking ? 'border-yellow-400 ring-2 ring-yellow-400' : 'border-slate-800 hover:border-cyan-400'
-      }`}
+      className={`p-3 rounded-2xl border bg-slate-900 shadow text-center space-y-1.5 cursor-pointer hover:scale-[1.03] transition-transform overflow-hidden min-w-0 vocab-card-perf ${isSpeaking ? 'border-yellow-400 ring-2 ring-yellow-400' : 'border-slate-800 hover:border-cyan-400'
+        }`}
     >
       <div className="flex justify-center items-center py-0.5">
         <VocabSmartIcon item={item} className="w-10 h-10 text-3xl" />
@@ -431,7 +428,7 @@ export default function FullSystemVocabularyView({
         sessionStorage.removeItem('kids_en_search_query');
         return q;
       }
-    } catch {}
+    } catch { }
     return '';
   });
 
@@ -441,7 +438,7 @@ export default function FullSystemVocabularyView({
       if (!q) return;
       try {
         sessionStorage.removeItem('kids_en_search_query');
-      } catch {}
+      } catch { }
       setSelectedLogicalTopic('all');
       setSelectedLevel('all');
       setSelectedCategory('all');
@@ -453,7 +450,7 @@ export default function FullSystemVocabularyView({
     return () => window.removeEventListener('kids-open-en-search', onSearchJump);
   }, []);
   const [viewMode, setViewMode] = useState('detailed_cards'); // 'detailed_cards' | 'data_table' | 'compact_grid'
-  
+
   // 3D Card Flip States for Ultra-Detailed Flashcards
   const [flippedCards, setFlippedCards] = useState({});
   const [flipAllMode, setFlipAllMode] = useState(false);
@@ -472,7 +469,7 @@ export default function FullSystemVocabularyView({
       });
     }
   }, [flipAllMode]);
-  
+
   // If locked to a specific level and category, keep it locked
   useEffect(() => {
     if (isChildLocked && lockedTarget?.category) {
@@ -484,7 +481,7 @@ export default function FullSystemVocabularyView({
       }
     }
   }, [isChildLocked, lockedTarget]);
-  
+
   // Pagination & Display limit
   const [pageSize, setPageSize] = useState(24); // 24 | 48 | 96 | 9999 (All)
   const [currentPage, setCurrentPage] = useState(1);
@@ -658,32 +655,37 @@ export default function FullSystemVocabularyView({
     return () => observer.disconnect();
   }, [hasMoreInChunk, isChunkLoading, paginatedList.length]);
 
-  // Autoplay Slideshow Effect
+  const activeSpotlightRef = useRef(activeSpotlight);
+  activeSpotlightRef.current = activeSpotlight;
+
+  // Autoplay Slideshow Effect (side effects outside setState updater — safe under StrictMode)
   useEffect(() => {
     let interval = null;
     if (isAutoPlay && filteredList.length > 0) {
+      let secs = autoPlaySeconds;
+      setAutoPlayTimer(secs);
       interval = setInterval(() => {
-        setAutoPlayTimer((prev) => {
-          if (prev <= 1) {
-            // Advance to next word
-            setActiveSpotlight((cur) => {
-              const curIdx = cur ? filteredList.findIndex((w) => w.id === cur.id) : -1;
-              const nextIdx = (curIdx + 1) % filteredList.length;
-              const nextWord = filteredList[nextIdx];
-              if (nextWord) {
-                playAudio(nextWord.word, false);
-              }
-              return nextWord;
-            });
-            return autoPlaySeconds;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        secs -= 1;
+        if (secs <= 0) {
+          secs = autoPlaySeconds;
+          const cur = activeSpotlightRef.current;
+          const curIdx = cur ? filteredList.findIndex((w) => w.id === cur.id) : -1;
+          const nextIdx = (curIdx + 1) % filteredList.length;
+          const nextWord = filteredList[nextIdx];
+          if (nextWord) {
+            setActiveSpotlight(nextWord);
+            playAudio(nextWord.word, false);
           }
-          return prev - 1;
-        });
+        }
+        setAutoPlayTimer(secs);
       }, 1000);
     } else {
       setAutoPlayTimer(autoPlaySeconds);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [isAutoPlay, autoPlaySeconds, filteredList, playAudio]);
 
   // Trigger Excel File Download
@@ -704,11 +706,19 @@ export default function FullSystemVocabularyView({
     }
   };
 
-  // Keyboard navigation for Spotlight Modal
+  // Keyboard navigation for Spotlight Modal (respects Child Lock & stops autoplay on close)
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (!activeSpotlight) return;
       if (e.key === 'Escape') {
+        if (isChildLocked) {
+          requestUnlock(() => {
+            setIsAutoPlay(false);
+            setActiveSpotlight(null);
+          }, 'Bé nhấn ESC để đóng chi tiết từ vựng');
+          return;
+        }
+        setIsAutoPlay(false);
         setActiveSpotlight(null);
       } else if (e.key === 'ArrowRight') {
         const curIdx = filteredList.findIndex((w) => w.id === activeSpotlight.id);
@@ -751,71 +761,25 @@ export default function FullSystemVocabularyView({
 
   return (
     <div className="cq-container w-full max-w-7xl mx-auto space-y-5 sm:space-y-6 animate-fadeIn pb-12 select-none">
-      {/* ========================================================================= */}
-      {/* 1. HERO HEADER: TỔNG QUAN KHO TỪ VỰNG SIÊU CHI TIẾT (SYMMETRICALLY CENTERED) */}
-      {/* ========================================================================= */}
-      <div className="relative rounded-2xl sm:rounded-3xl border-2 border-cyan-400/60 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-950 p-4 sm:p-6 md:p-8 shadow-xl overflow-hidden">
-        <div className="relative z-10 flex flex-col items-center text-center gap-4 sm:gap-5">
-          <div className="space-y-2 max-w-3xl mx-auto">
-            <div className="inline-flex items-center justify-center gap-1.5 px-3 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-[10px] sm:text-xs font-black uppercase tracking-wider shadow-sm">
-              <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-300 shrink-0" />
-              <span>KHO DỮ LIỆU TỪ VỰNG CHÍNH THỨC • 100% ĐẦY ĐỦ &amp; KHÔNG KHÓA</span>
+      {/* 1. COMPACT COMMAND HEADER & HORIZONTAL LEVEL RAIL (SEARCH & CARDS IMMEDIATELY ABOVE THE FOLD) */}
+      <div className="relative rounded-2xl sm:rounded-3xl border border-cyan-400/35 bg-gradient-to-r from-slate-950/95 via-indigo-950/90 to-slate-950/95 p-3.5 sm:p-5 shadow-lg overflow-hidden space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="min-w-0 text-center md:text-left">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+              <h1 className="text-lg sm:text-xl md:text-2xl font-black font-heading text-white tracking-tight">
+                Kho Từ Vựng Anh 3D ({(stats.total || vocabList.length).toLocaleString()})
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10.5px] font-black font-mono-code">
+                ⭐ {stats.mastered} thuộc ({stats.pct}%)
+              </span>
             </div>
-
-            <h1 className="fluid-heading-1 font-black font-heading text-white tracking-tight leading-tight text-balance">
-              TOÀN BỘ {(stats.total || vocabList.length).toLocaleString()} TỪ VỰNG HỆ THỐNG <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-300">SIÊU CHI TIẾT</span>
-            </h1>
-
-            <p className="text-[11px] sm:text-xs md:text-sm text-slate-300 leading-relaxed font-medium max-w-2xl mx-auto text-pretty">
-              Khám phá toàn bộ {(stats.total || vocabList.length).toLocaleString()} từ vựng cốt lõi chuẩn CEFR &amp; Cambridge qua 6 cấp độ (L1–L6) cùng các Chuyên đề Bách Khoa Động Thực Vật (BIO), Sắc Màu (COLOR), Số Đếm (NUM) và Bách Khoa Toàn Thư (ENC).
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 hidden sm:block">
+              Cấp độ L1–L6 &amp; Bách khoa BIO, COLOR, NUM, ENC • IPA, phát âm chuẩn &amp; chấm điểm AI.
             </p>
           </div>
 
-          {/* Quick Action Buttons (Symmetric 2x2 Mobile / 4x1 Desktop Grid) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-3xl">
-            {/* Download Excel Button (Hidden in Child Lock) */}
-            <button
-              onClick={handleDownloadExcel}
-              className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-emerald-400/50 whitespace-nowrap touch-anchor-btn"
-              title="Tải về file Excel chứa toàn bộ từ vựng"
-            >
-              <Download className="h-4 w-4 shrink-0" />
-              <span>XUẤT EXCEL</span>
-            </button>
-
-            {/* Quick Play Memory Game Button */}
-            {onNavigateTab && (
-              <button
-                type="button"
-                onClick={() => onNavigateTab('memory_game')}
-                className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-pink-400/50 whitespace-nowrap touch-anchor-btn"
-                title={`Mở Siêu Game Lật Thẻ Trí Nhớ với toàn bộ ${stats.total || vocabList.length} từ vựng`}
-              >
-                <span className="text-sm shrink-0">🃏</span>
-                <span>GAME LẬT THẺ</span>
-              </button>
-            )}
-
-            {/* Quick Open 44 IPA Chart */}
-            {onNavigateTab && (
-              <button
-                type="button"
-                onClick={() => {
-                  try {
-                    sessionStorage.setItem('kids_phonetics_target_tab', 'en');
-                    window.dispatchEvent(new CustomEvent('kids-open-phonetics-tab', { detail: { tab: 'en' } }));
-                  } catch {}
-                  onNavigateTab('phonetics');
-                }}
-                className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer border border-cyan-300/40 whitespace-nowrap touch-anchor-btn"
-                title="Mở Bảng 44 Âm Phiên Âm Quốc Tế Tiếng Anh IPA"
-              >
-                <span className="shrink-0">🗣️</span>
-                <span>BẢNG 44 ÂM IPA</span>
-              </button>
-            )}
-
-            {/* Autoplay Slideshow Button */}
+          {/* Compact Action Strip */}
+          <div className="flex items-center justify-center md:justify-end gap-1.5 flex-wrap shrink-0">
             <button
               onClick={() => {
                 const next = !isAutoPlay;
@@ -832,29 +796,66 @@ export default function FullSystemVocabularyView({
                   );
                 }
               }}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl sm:rounded-2xl font-black text-xs transition cursor-pointer shadow-lg active:scale-95 border whitespace-nowrap touch-anchor-btn ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-black text-[11px] transition cursor-pointer border whitespace-nowrap ${
                 isAutoPlay
-                  ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 text-slate-950 border-yellow-200 animate-pulse'
-                  : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white hover:border-pink-500'
+                  ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 border-yellow-200'
+                  : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white hover:border-pink-400'
               }`}
             >
               {isAutoPlay ? (
                 <>
-                  <Pause className="h-4 w-4 fill-slate-950 shrink-0" />
-                  <span>DỪNG ({autoPlayTimer}s)</span>
+                  <Pause className="h-3.5 w-3.5 fill-slate-950 shrink-0" />
+                  <span>Dừng ({autoPlayTimer}s)</span>
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4 fill-white shrink-0" />
-                  <span>TỰ ĐỘNG ĐỌC</span>
+                  <Play className="h-3.5 w-3.5 fill-white shrink-0" />
+                  <span>Tự đọc</span>
                 </>
               )}
+            </button>
+
+            {onNavigateTab && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('memory_game')}
+                className="child-lock-hide flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/45 border border-pink-400/35 text-pink-100 font-black text-[11px] transition cursor-pointer whitespace-nowrap"
+              >
+                <span>🃏</span>
+                <span>Lật Thẻ</span>
+              </button>
+            )}
+
+            {onNavigateTab && (
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    sessionStorage.setItem('kids_phonetics_target_tab', 'en');
+                    window.dispatchEvent(new CustomEvent('kids-open-phonetics-tab', { detail: { tab: 'en' } }));
+                  } catch { }
+                  onNavigateTab('phonetics');
+                }}
+                className="child-lock-hide flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-400/35 text-cyan-200 font-black text-[11px] transition cursor-pointer whitespace-nowrap"
+              >
+                <span>🗣️</span>
+                <span>44 IPA</span>
+              </button>
+            )}
+
+            <button
+              onClick={handleDownloadExcel}
+              className="child-lock-hide flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-400/35 text-emerald-200 font-black text-[11px] transition cursor-pointer whitespace-nowrap"
+              title="Tải file Excel toàn bộ từ vựng"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">Excel</span>
             </button>
           </div>
         </div>
 
-        {/* 10 Level Breakdown Pills Bar (5x2 Even Balanced Grid on Tablet/Desktop, 2x5 on Mobile) */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-4 sm:pt-6 border-t border-slate-800/80 mt-4 sm:mt-6">
+        {/* Sleek Single-Row Scrollable Level Pills on Mobile -> Clean 5x2 / 10x1 Grid on Tablet/Desktop */}
+        <div className="flex sm:grid sm:grid-cols-5 lg:grid-cols-10 gap-1.5 pt-2.5 border-t border-white/[0.08] overflow-x-auto no-scrollbar">
           {COURSE_LEVELS.map((lvl) => {
             const theme = LEVEL_THEMES[lvl.id] || LEVEL_THEMES.L1;
             const count = stats.levelCounts[lvl.id] || 150;
@@ -874,17 +875,17 @@ export default function FullSystemVocabularyView({
                   setSelectedLevel(isSelected ? 'all' : lvl.id);
                   setSelectedCategory('all');
                 }}
-                className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-2xl border transition text-center cursor-pointer ${
+                className={`shrink-0 flex items-center sm:flex-col justify-center gap-1.5 sm:gap-0.5 px-2.5 py-1.5 sm:p-2 rounded-xl border transition text-center cursor-pointer ${
                   isSelected
-                    ? `bg-gradient-to-r ${theme.gradient} text-slate-950 font-black shadow-lg shadow-cyan-500/20 scale-105 border-white`
-                    : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
+                    ? `bg-gradient-to-r ${theme.gradient} text-slate-950 font-black shadow-md border-white`
+                    : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:border-slate-600 hover:bg-slate-900'
                 }`}
               >
-                <span className="text-xl shrink-0 vocab-emoji">{lvl.icon}</span>
-                <div className="min-w-0">
-                  <div className="text-xs font-black truncate">{lvl.id} • {theme.name}</div>
-                  <div className={`text-[10px] font-bold ${isSelected ? 'text-slate-900' : 'text-slate-400'}`}>
-                    {count} Từ vựng
+                <span className="text-sm sm:text-base shrink-0">{lvl.icon}</span>
+                <div className="min-w-0 leading-tight">
+                  <div className="text-[11px] font-black whitespace-nowrap">{lvl.id}</div>
+                  <div className={`text-[9.5px] font-mono-code ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-400'}`}>
+                    {count}
                   </div>
                 </div>
               </button>
@@ -922,11 +923,10 @@ export default function FullSystemVocabularyView({
           <div className="flex flex-wrap items-center justify-center gap-1 bg-slate-900 p-1 rounded-2xl border border-slate-800 self-center shrink-0 max-w-full">
             <button
               onClick={() => setViewMode('detailed_cards')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                viewMode === 'detailed_cards'
-                  ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white'
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${viewMode === 'detailed_cards'
+                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
+                : 'text-slate-400 hover:text-white'
+                }`}
               title="Chế độ Thẻ Siêu Chi Tiết"
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -935,11 +935,10 @@ export default function FullSystemVocabularyView({
 
             <button
               onClick={() => setViewMode('data_table')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                viewMode === 'data_table'
-                  ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white'
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${viewMode === 'data_table'
+                ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md'
+                : 'text-slate-400 hover:text-white'
+                }`}
               title="Chế độ Bảng Toàn Bộ CSDL"
             >
               <Table className="h-3.5 w-3.5" />
@@ -948,11 +947,10 @@ export default function FullSystemVocabularyView({
 
             <button
               onClick={() => setViewMode('compact_grid')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                viewMode === 'compact_grid'
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white'
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${viewMode === 'compact_grid'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md'
+                : 'text-slate-400 hover:text-white'
+                }`}
               title="Chế độ Lưới Thu Gọn"
             >
               <Grid className="h-3.5 w-3.5" />
@@ -966,11 +964,10 @@ export default function FullSystemVocabularyView({
                   setFlipAllMode(prev => !prev);
                   setFlippedCards({});
                 }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer border ${
-                  flipAllMode
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.5)]'
-                    : 'bg-slate-800 border-slate-700 text-amber-300 hover:text-white hover:border-amber-400'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer border ${flipAllMode
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.5)]'
+                  : 'bg-slate-800 border-slate-700 text-amber-300 hover:text-white hover:border-amber-400'
+                  }`}
                 title="Lật đồng loạt tất cả các thẻ: Mặt Trước (Từ Tiếng Anh) / Mặt Sau (Nghĩa Tiếng Việt & Chi Tiết)"
               >
                 <RotateCw className={`h-3.5 w-3.5 ${flipAllMode ? 'animate-spin-slow' : ''}`} />
@@ -994,11 +991,10 @@ export default function FullSystemVocabularyView({
               <button
                 type="button"
                 onClick={() => setSelectedLogicalTopic('all')}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition shrink-0 cursor-pointer border touch-anchor-btn ${
-                  selectedLogicalTopic === 'all'
-                    ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-cyan-400 shadow'
-                    : 'bg-slate-900 text-pink-300 hover:text-white border-slate-700 hover:border-pink-400/50'
-                }`}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition shrink-0 cursor-pointer border touch-anchor-btn ${selectedLogicalTopic === 'all'
+                  ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-cyan-400 shadow'
+                  : 'bg-slate-900 text-pink-300 hover:text-white border-slate-700 hover:border-pink-400/50'
+                  }`}
               >
                 {selectedLogicalTopic === 'all'
                   ? `🌈 Đang xem tất cả (${vocabList?.length || VOCABULARY_DATABASE.length})`
@@ -1014,11 +1010,10 @@ export default function FullSystemVocabularyView({
                     key={topic.id}
                     type="button"
                     onClick={() => setSelectedLogicalTopic(isActive ? 'all' : topic.id)}
-                    className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-bold transition cursor-pointer border flex flex-col items-center justify-center gap-0.5 text-center touch-anchor-btn ${
-                      isActive
-                        ? `bg-gradient-to-r ${topic.color} text-white border-white/50 shadow-md`
-                        : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800 hover:border-slate-700'
-                    }`}
+                    className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-bold transition cursor-pointer border flex flex-col items-center justify-center gap-0.5 text-center touch-anchor-btn ${isActive
+                      ? `bg-gradient-to-r ${topic.color} text-white border-white/50 shadow-md`
+                      : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800 hover:border-slate-700'
+                      }`}
                     title={topic.description}
                   >
                     <span className="flex items-center gap-1 min-w-0 truncate">
@@ -1105,13 +1100,12 @@ export default function FullSystemVocabularyView({
               <select
                 value={masteryFilter}
                 onChange={(e) => setMasteryFilter(e.target.value)}
-                className={`w-full h-10 border rounded-xl sm:rounded-2xl px-2.5 sm:px-3 text-xs font-bold focus:outline-none transition shadow-inner truncate cursor-pointer ${
-                  masteryFilter === 'mastered'
-                    ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-300'
-                    : masteryFilter === 'unmastered'
+                className={`w-full h-10 border rounded-xl sm:rounded-2xl px-2.5 sm:px-3 text-xs font-bold focus:outline-none transition shadow-inner truncate cursor-pointer ${masteryFilter === 'mastered'
+                  ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-300'
+                  : masteryFilter === 'unmastered'
                     ? 'bg-amber-950/70 border-amber-500/60 text-amber-300'
                     : 'bg-slate-900/90 border-slate-700/80 text-white hover:border-cyan-400/60 focus:border-cyan-400'
-                }`}
+                  }`}
               >
                 <option value="all">⭐ Tất Cả Trạng Thái</option>
                 <option value="mastered">✅ Chỉ Từ Đã Thuộc ({masteredCards.length})</option>
@@ -1172,11 +1166,10 @@ export default function FullSystemVocabularyView({
                   });
                 }
               }}
-              className={`justify-self-center flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-black transition cursor-pointer shadow-md active:scale-95 ${
-                isChildLocked
-                  ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.6)] animate-pulse'
-                  : 'bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 border border-amber-500/40 text-amber-300 hover:text-white hover:border-amber-400'
-              }`}
+              className={`justify-self-center flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-black transition cursor-pointer shadow-md active:scale-95 ${isChildLocked
+                ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border border-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.6)] animate-pulse'
+                : 'bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 border border-amber-500/40 text-amber-300 hover:text-white hover:border-amber-400'
+                }`}
               title={isChildLocked ? "Chủ đề đang bị khóa cho bé học - Bấm để Phụ huynh mở khóa" : "Khóa chủ đề này cho bé học - Bé chỉ học từ vựng trong này và không thể thoát ra"}
             >
               {isChildLocked ? <Lock className="h-3.5 w-3.5 text-slate-950" /> : <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />}
@@ -1196,18 +1189,17 @@ export default function FullSystemVocabularyView({
                 className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-cyan-950/80 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 hover:text-white text-[11px] font-black transition shadow-sm active:scale-95 cursor-pointer"
               />
               <div className="flex flex-wrap items-center justify-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-[10.5px] sm:text-[11px] font-bold">
-              <span className="text-[10px] text-slate-500 uppercase tracking-wider px-1.5 hidden xl:inline">Xem:</span>
-              {[24, 48, 96, 9999].map((size) => (
-                <button
-                  key={size}
-                  onClick={() => setPageSize(size)}
-                  className={`px-2 py-1 rounded-lg transition whitespace-nowrap cursor-pointer ${
-                    pageSize === size ? 'bg-cyan-600 text-white font-black shadow-sm' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {size === 9999 ? 'Tất Cả' : `${size}/Trang`}
-                </button>
-              ))}
+                <span className="text-[10px] text-slate-500 uppercase tracking-wider px-1.5 hidden xl:inline">Xem:</span>
+                {[24, 48, 96, 9999].map((size) => (
+                  <button
+                    key={size}
+                    onClick={() => setPageSize(size)}
+                    className={`px-2 py-1 rounded-lg transition whitespace-nowrap cursor-pointer ${pageSize === size ? 'bg-cyan-600 text-white font-black shadow-sm' : 'text-slate-400 hover:text-white'
+                      }`}
+                  >
+                    {size === 9999 ? 'Tất Cả' : `${size}/Trang`}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -1223,174 +1215,172 @@ export default function FullSystemVocabularyView({
       {isChunkLoading ? (
         <VocabGridSkeleton count={viewMode === 'compact_grid' ? 12 : 8} compact={viewMode === 'compact_grid'} />
       ) : (
-      <>
-      {viewMode === 'detailed_cards' && (
-        <div className="grid-auto-cards card-flip-perspective safe-grid-container">
-          {visibleList.map((item, idx) => {
-            const cardKey = item.id || `card-${idx}`;
-            const theme = LEVEL_THEMES[item.level] || LEVEL_THEMES.L1;
-            const isMastered = masteredSet.has(item.id) || masteredSet.has(item.word);
-            const isSpeaking = speakingWord === item.word?.toLowerCase();
-            const catInfo = categoryMap[item.category] || {};
-            const isFlipped = flippedCards[cardKey] !== undefined ? flippedCards[cardKey] : flipAllMode;
+        <>
+          {viewMode === 'detailed_cards' && (
+            <div className="grid-auto-cards card-flip-perspective safe-grid-container">
+              {visibleList.map((item, idx) => {
+                const cardKey = item.id || `card-${idx}`;
+                const theme = LEVEL_THEMES[item.level] || LEVEL_THEMES.L1;
+                const isMastered = masteredSet.has(item.id) || masteredSet.has(item.word);
+                const isSpeaking = speakingWord === item.word?.toLowerCase();
+                const catInfo = categoryMap[item.category] || {};
+                const isFlipped = flippedCards[cardKey] !== undefined ? flippedCards[cardKey] : flipAllMode;
 
-            return (
-              <VocabFlashcardItem
-                key={cardKey}
-                item={item}
-                theme={theme}
-                catInfo={catInfo}
-                isMastered={isMastered}
-                isSpeaking={isSpeaking}
-                isFlipped={isFlipped}
-                toggleCardFlip={toggleCardFlip}
-                toggleMastered={toggleMastered}
-                playAudio={playAudio}
-                addToast={addToast}
-                setActiveSpotlight={setActiveSpotlight}
-              />
-            );
-          })}
-        </div>
-      )}
+                return (
+                  <VocabFlashcardItem
+                    key={cardKey}
+                    item={item}
+                    theme={theme}
+                    catInfo={catInfo}
+                    isMastered={isMastered}
+                    isSpeaking={isSpeaking}
+                    isFlipped={isFlipped}
+                    toggleCardFlip={toggleCardFlip}
+                    toggleMastered={toggleMastered}
+                    playAudio={playAudio}
+                    addToast={addToast}
+                    setActiveSpotlight={setActiveSpotlight}
+                  />
+                );
+              })}
+            </div>
+          )}
 
-      {/* ========================================================================= */}
-      {/* 4. VIEW MODE 2: MASTER SPREADSHEET / DATA TABLE                           */}
-      {/* ========================================================================= */}
-      {viewMode === 'data_table' && (
-        <div className="rounded-3xl border border-slate-800 bg-slate-950 overflow-hidden shadow-2xl">
-          <div className="overflow-x-auto custom-scrollbar">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-900/90 border-b border-slate-800 text-slate-300 font-black">
-                  <th className="py-3.5 px-3 text-center w-12">STT</th>
-                  <th className="py-3.5 px-3 text-center w-12">Icon</th>
-                  <th className="py-3.5 px-4 min-w-[130px]">Từ Vựng (English)</th>
-                  <th className="py-3.5 px-3 min-w-[100px]">Phiên Âm IPA</th>
-                  <th className="py-3.5 px-3 min-w-[110px]">Đọc Tiếng Việt</th>
-                  <th className="py-3.5 px-4 min-w-[140px]">Nghĩa Tiếng Việt</th>
-                  <th className="py-3.5 px-3 min-w-[90px]">Cấp Độ</th>
-                  <th className="py-3.5 px-4 min-w-[160px]">Chủ Đề (Unit)</th>
-                  <th className="py-3.5 px-3 min-w-[90px]">Loại Từ</th>
-                  <th className="py-3.5 px-4 min-w-[220px]">Ví Dụ & Dịch Nghĩa</th>
-                  <th className="py-3.5 px-3 text-center w-24">Phát Âm</th>
-                  <th className="py-3.5 px-3 text-center w-16">Thuộc</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80">
-                {visibleList.map((item, idx) => {
-                  const globalIndex = pageSize === 9999 ? idx + 1 : (currentPage - 1) * pageSize + idx + 1;
-                  const theme = LEVEL_THEMES[item.level] || LEVEL_THEMES.L1;
-                  const isMastered = masteredSet.has(item.id) || masteredSet.has(item.word);
-                  const isSpeaking = speakingWord === item.word?.toLowerCase();
-                  const catInfo = categoryMap[item.category] || {};
-
-                  return (
-                    <tr
-                      key={item.id || idx}
-                      onClick={() => setActiveSpotlight(item)}
-                      className={`hover:bg-slate-900/90 transition cursor-pointer ${
-                        isSpeaking ? 'bg-yellow-950/40' : idx % 2 === 0 ? 'bg-slate-950/40' : 'bg-slate-900/30'
-                      }`}
-                    >
-                      <td className="py-2.5 px-3 text-center text-slate-400 font-mono-code">{globalIndex}</td>
-                      <td className="py-2.5 px-3 text-center">
-                        <VocabSmartIcon item={item} className="w-8 h-8 text-xl mx-auto" />
-                      </td>
-                      <td className="py-2.5 px-4 font-black text-white text-sm">
-                        <div className="flex items-center gap-1.5">
-                          <span className="hover:text-cyan-300">{item.word}</span>
-                          <CopyVocabButton
-                            item={item}
-                            addToast={addToast}
-                            className="p-1 rounded-lg bg-slate-800/80 hover:bg-cyan-600/40 text-slate-400 hover:text-cyan-200 transition cursor-pointer"
-                            iconClassName="h-3 w-3"
-                          />
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono-code text-cyan-300 font-medium">{item.ipa}</td>
-                      <td className="py-2.5 px-3 text-pink-300 font-bold">{item.vietnamesePhonetic || '-'}</td>
-                      <td className="py-2.5 px-4 font-bold text-amber-300">{item.meaning}</td>
-                      <td className="py-2.5 px-3">
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${theme.bgBadge}`}>
-                          {item.level}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-slate-300 truncate max-w-[200px]" title={catInfo.name}>
-                        {catInfo.name || item.category}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-400">{item.type || 'Danh từ'}</td>
-                      <td className="py-2.5 px-4 text-slate-300 leading-snug">
-                        <div className="font-medium text-slate-200">"{item.example}"</div>
-                        <div className="text-[10px] text-slate-400 italic">({item.exampleVi})</div>
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              playAudio(item.word, false);
-                            }}
-                            className="p-1 px-1.5 rounded-full bg-blue-600/30 hover:bg-blue-600 text-cyan-200 hover:text-white border border-blue-500/40 transition flex items-center gap-1 shadow-sm active:scale-95 cursor-pointer"
-                            title="Nghe chuẩn"
-                          >
-                            <Volume2 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              playAudio(item.word, true);
-                            }}
-                            className="px-1.5 py-0.5 rounded-full bg-amber-600/30 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-500/40 text-[9px] font-black transition flex items-center gap-0.5 shadow-sm active:scale-95 cursor-pointer"
-                            title="Nghe chậm 0.75x"
-                          >
-                            <span className="text-[10px]">🐢</span>
-                            <span>0.75x</span>
-                          </button>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleMastered?.(item.id, item.word);
-                          }}
-                          className={`p-1.5 rounded-xl transition ${
-                            isMastered
-                              ? 'text-emerald-400'
-                              : 'text-slate-600 hover:text-yellow-300'
-                          }`}
-                        >
-                          <Star className={`h-4 w-4 ${isMastered ? 'fill-emerald-400' : ''}`} />
-                        </button>
-                      </td>
+          {/* ========================================================================= */}
+          {/* 4. VIEW MODE 2: MASTER SPREADSHEET / DATA TABLE                           */}
+          {/* ========================================================================= */}
+          {viewMode === 'data_table' && (
+            <div className="rounded-3xl border border-slate-800 bg-slate-950 overflow-hidden shadow-2xl">
+              <div className="overflow-x-auto custom-scrollbar">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-900/90 border-b border-slate-800 text-slate-300 font-black">
+                      <th className="py-3.5 px-3 text-center w-12">STT</th>
+                      <th className="py-3.5 px-3 text-center w-12">Icon</th>
+                      <th className="py-3.5 px-4 min-w-[130px]">Từ Vựng (English)</th>
+                      <th className="py-3.5 px-3 min-w-[100px]">Phiên Âm IPA</th>
+                      <th className="py-3.5 px-3 min-w-[110px]">Đọc Tiếng Việt</th>
+                      <th className="py-3.5 px-4 min-w-[140px]">Nghĩa Tiếng Việt</th>
+                      <th className="py-3.5 px-3 min-w-[90px]">Cấp Độ</th>
+                      <th className="py-3.5 px-4 min-w-[160px]">Chủ Đề (Unit)</th>
+                      <th className="py-3.5 px-3 min-w-[90px]">Loại Từ</th>
+                      <th className="py-3.5 px-4 min-w-[220px]">Ví Dụ & Dịch Nghĩa</th>
+                      <th className="py-3.5 px-3 text-center w-24">Phát Âm</th>
+                      <th className="py-3.5 px-3 text-center w-16">Thuộc</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80">
+                    {visibleList.map((item, idx) => {
+                      const globalIndex = pageSize === 9999 ? idx + 1 : (currentPage - 1) * pageSize + idx + 1;
+                      const theme = LEVEL_THEMES[item.level] || LEVEL_THEMES.L1;
+                      const isMastered = masteredSet.has(item.id) || masteredSet.has(item.word);
+                      const isSpeaking = speakingWord === item.word?.toLowerCase();
+                      const catInfo = categoryMap[item.category] || {};
 
-      {/* ========================================================================= */}
-      {/* 5. VIEW MODE 3: COMPACT GRID (LƯỚI TINH GỌN)                              */}
-      {/* ========================================================================= */}
-      {viewMode === 'compact_grid' && (
-        <div className="grid-auto-compact safe-grid-container">
-          {visibleList.map((item, idx) => (
-            <VocabCompactCard
-              key={item.id || idx}
-              item={item}
-              isSpeaking={speakingWord === item.word?.toLowerCase()}
-              addToast={addToast}
-              setActiveSpotlight={setActiveSpotlight}
-              playAudio={playAudio}
-            />
-          ))}
-        </div>
-      )}
-      </>
+                      return (
+                        <tr
+                          key={item.id || idx}
+                          onClick={() => setActiveSpotlight(item)}
+                          className={`hover:bg-slate-900/90 transition cursor-pointer ${isSpeaking ? 'bg-yellow-950/40' : idx % 2 === 0 ? 'bg-slate-950/40' : 'bg-slate-900/30'
+                            }`}
+                        >
+                          <td className="py-2.5 px-3 text-center text-slate-400 font-mono-code">{globalIndex}</td>
+                          <td className="py-2.5 px-3 text-center">
+                            <VocabSmartIcon item={item} className="w-8 h-8 text-xl mx-auto" />
+                          </td>
+                          <td className="py-2.5 px-4 font-black text-white text-sm">
+                            <div className="flex items-center gap-1.5">
+                              <span className="hover:text-cyan-300">{item.word}</span>
+                              <CopyVocabButton
+                                item={item}
+                                addToast={addToast}
+                                className="p-1 rounded-lg bg-slate-800/80 hover:bg-cyan-600/40 text-slate-400 hover:text-cyan-200 transition cursor-pointer"
+                                iconClassName="h-3 w-3"
+                              />
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono-code text-cyan-300 font-medium">{item.ipa}</td>
+                          <td className="py-2.5 px-3 text-pink-300 font-bold">{item.vietnamesePhonetic || '-'}</td>
+                          <td className="py-2.5 px-4 font-bold text-amber-300">{item.meaning}</td>
+                          <td className="py-2.5 px-3">
+                            <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${theme.bgBadge}`}>
+                              {item.level}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-300 truncate max-w-[200px]" title={catInfo.name}>
+                            {catInfo.name || item.category}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-400">{item.type || 'Danh từ'}</td>
+                          <td className="py-2.5 px-4 text-slate-300 leading-snug">
+                            <div className="font-medium text-slate-200">"{item.example}"</div>
+                            <div className="text-[10px] text-slate-400 italic">({item.exampleVi})</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  playAudio(item.word, false);
+                                }}
+                                className="p-1 px-1.5 rounded-full bg-blue-600/30 hover:bg-blue-600 text-cyan-200 hover:text-white border border-blue-500/40 transition flex items-center gap-1 shadow-sm active:scale-95 cursor-pointer"
+                                title="Nghe chuẩn"
+                              >
+                                <Volume2 className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  playAudio(item.word, true);
+                                }}
+                                className="px-1.5 py-0.5 rounded-full bg-amber-600/30 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-500/40 text-[9px] font-black transition flex items-center gap-0.5 shadow-sm active:scale-95 cursor-pointer"
+                                title="Nghe chậm 0.75x"
+                              >
+                                <span className="text-[10px]">🐢</span>
+                                <span>0.75x</span>
+                              </button>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleMastered?.(item.id, item.word);
+                              }}
+                              className={`p-1.5 rounded-xl transition ${isMastered
+                                ? 'text-emerald-400'
+                                : 'text-slate-600 hover:text-yellow-300'
+                                }`}
+                            >
+                              <Star className={`h-4 w-4 ${isMastered ? 'fill-emerald-400' : ''}`} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* 5. VIEW MODE 3: COMPACT GRID (LƯỚI TINH GỌN)                              */}
+          {/* ========================================================================= */}
+          {viewMode === 'compact_grid' && (
+            <div className="grid-auto-compact safe-grid-container">
+              {visibleList.map((item, idx) => (
+                <VocabCompactCard
+                  key={item.id || idx}
+                  item={item}
+                  isSpeaking={speakingWord === item.word?.toLowerCase()}
+                  addToast={addToast}
+                  setActiveSpotlight={setActiveSpotlight}
+                  playAudio={playAudio}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {/* Progressive Chunk Streaming Sentinel */}
@@ -1451,9 +1441,13 @@ export default function FullSystemVocabularyView({
           className="fixed inset-0 z-[999999999] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-slate-950/85 backdrop-blur-xl animate-fadeIn cursor-pointer"
           onClick={() => {
             if (isChildLocked) {
-              requestUnlock(() => setActiveSpotlight(null), 'Bé chạm ra ngoài để đóng chi tiết');
+              requestUnlock(() => {
+                setIsAutoPlay(false);
+                setActiveSpotlight(null);
+              }, 'Bé chạm ra ngoài để đóng chi tiết');
               return;
             }
+            setIsAutoPlay(false);
             setActiveSpotlight(null);
           }}
           style={{ isolation: 'isolate' }}
@@ -1483,9 +1477,13 @@ export default function FullSystemVocabularyView({
               <button
                 onClick={() => {
                   if (isChildLocked) {
-                    requestUnlock(() => setActiveSpotlight(null), 'Bé bấm nút đóng để thoát');
+                    requestUnlock(() => {
+                      setIsAutoPlay(false);
+                      setActiveSpotlight(null);
+                    }, 'Bé bấm nút đóng để thoát');
                     return;
                   }
+                  setIsAutoPlay(false);
                   setActiveSpotlight(null);
                 }}
                 className="shrink-0 p-1.5 rounded-xl bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-400 transition cursor-pointer"
@@ -1609,11 +1607,10 @@ export default function FullSystemVocabularyView({
 
               <button
                 onClick={() => toggleMastered?.(activeSpotlight.id, activeSpotlight.word)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-black transition cursor-pointer ${
-                  masteredCards.includes(activeSpotlight.id) || masteredCards.includes(activeSpotlight.word)
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-gradient-to-r from-pink-600 to-purple-600 text-white hover:scale-105 shadow-md'
-                }`}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-black transition cursor-pointer ${masteredCards.includes(activeSpotlight.id) || masteredCards.includes(activeSpotlight.word)
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  : 'bg-gradient-to-r from-pink-600 to-purple-600 text-white hover:scale-105 shadow-md'
+                  }`}
               >
                 <Star className={`h-3.5 w-3.5 ${masteredCards.includes(activeSpotlight.id) || masteredCards.includes(activeSpotlight.word) ? 'fill-emerald-400 text-emerald-400' : ''}`} />
                 <span className="hidden xs:inline">

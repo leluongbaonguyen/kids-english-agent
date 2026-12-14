@@ -3,6 +3,7 @@ import {
   X,
   Sparkles,
   Moon,
+  Sun,
   Database,
   ShieldCheck,
   LogOut,
@@ -76,6 +77,8 @@ export function AppLauncherDrawer({
   onOpenEcoSleep,
   onOpenVault,
   onOpenSessionGuard,
+  uiTheme = 'cosmic',
+  onToggleTheme,
   sessionLockEnabled,
   ecoSnap,
   isMinhAnh,
@@ -209,6 +212,19 @@ export function AppLauncherDrawer({
               ⚙️ Tiện Ích &amp; Cài Đặt Hệ Thống
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {onToggleTheme && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleTheme();
+                  }}
+                  className="p-2 rounded-xl bg-slate-900 border border-amber-400/30 text-amber-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {uiTheme === 'daylight' ? <Moon className="h-3.5 w-3.5 shrink-0 text-indigo-400" /> : <Sun className="h-3.5 w-3.5 shrink-0 text-amber-300" />}
+                  <span className="truncate">{uiTheme === 'daylight' ? 'Nền Tối 3D' : 'Nền Sáng'}</span>
+                </button>
+              )}
+
               {onOpenLongman && (
                 <button
                   type="button"

@@ -220,13 +220,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const allowIntroPeekRef = useRef(Boolean(INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro));
   const activeTabRef = useRef(activeTab);
   const isAuthenticatedRef = useRef(isAuthenticated);
+  const isAdminWorkspaceRef = useRef(false);
   const didBootScrollRestoreRef = useRef(false);
 
   // Subscribe to global theme changes + Global Ctrl+K / Cmd+K Command Palette hotkey
   useEffect(() => {
     const unsub = subscribeUiTheme((next) => setUiTheme(next));
     const onGlobalKey = (e) => {
-      if (isChildLocked) return;
+      if (isChildLocked || isAdminWorkspaceRef.current) return;
       if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
         e.preventDefault();
         setCommandPaletteOpen((prev) => !prev);
@@ -494,10 +495,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const swapped = activateAccountPartition(actorId, userObj);
     setCurrentActor(actorId);
     setCurrentAccountId(swapped.accountId);
-    if (userObj) setCurrentUser(userObj);
+    setCurrentUser(userObj || null);
+    if (!userObj && actorId !== 'bao_nguyen') {
+      setStudentPreviewMode(false);
+    }
     try {
       localStorage.setItem('kids_active_actor', actorId);
       if (userObj) localStorage.setItem('v5_user_info', JSON.stringify(userObj));
+      else localStorage.removeItem('v5_user_info');
     } catch (e) {}
     recordUserAction(
       'account_switch',
@@ -511,13 +516,27 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     );
   };
 
-  const handleSafeSwitchActor = (actorId) => {
+  const handleSafeSwitchActor = (actorId, userObj = null) => {
     if (isChildLocked) {
-      requestUnlock(() => handleSwitchActor(actorId), 'Xác thực phụ huynh để đổi tài khoản');
+      requestUnlock(() => handleSwitchActor(actorId, userObj), 'Xác thực phụ huynh để đổi tài khoản');
       return;
     }
-    handleSwitchActor(actorId);
+    handleSwitchActor(actorId, userObj);
   };
+
+  const triggerDashboardModal = useCallback((setter) => {
+    if (activeTabRef.current === 'daily_planner') {
+      setActiveTab('home');
+    }
+    setter((prev) => prev + 1);
+  }, []);
+
+  const clearDashboardModalTriggers = useCallback(() => {
+    setLongmanTrigger(0);
+    setUserProfileTrigger(0);
+    setCmsTrigger(0);
+    setHomeworkTrigger(0);
+  }, []);
 
   const handleSafeSetActiveTab = useCallback((newTab) => {
     if (newTab === activeTabRef.current) return;
@@ -818,6 +837,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }
 
   const isAdmin = currentActor === 'bao_nguyen' || (currentUser && currentUser.role === 'admin');
+  isAdminWorkspaceRef.current = Boolean(isAdmin && !studentPreviewMode && !isChildLocked);
   const effectiveActiveTab = isChildLocked && (activeTab === 'intro' || activeTab === 'auth')
     ? (lockedTarget?.tab && lockedTarget.tab !== 'intro' ? lockedTarget.tab : 'home')
     : activeTab;
@@ -943,10 +963,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       )}
 
       {/* Auto-Responsive Main Application Container */}
-      <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 md:px-6 flex flex-col items-center">
+      <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 lg:px-6 flex flex-col items-center">
         {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
         {!isChildLocked && (
-          <div className="app-shell-header sticky top-0 z-30 w-full pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 bg-[#060913]/95 backdrop-blur-md border-b border-pink-300/15 shadow-md flex justify-center">
+          <div className="app-shell-header sticky top-0 z-30 w-full pt-[max(env(safe-area-inset-top,0px),6px)] pb-1 bg-[#060913]/92 backdrop-blur-md border-b border-pink-300/12 shadow-sm flex justify-center">
             <Header
               currentActor={currentActor}
               onSwitchActor={handleSafeSwitchActor}
@@ -962,10 +982,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onToggleFullscreen={handleToggleFullscreen}
               activeTab={effectiveActiveTab}
               setActiveTab={handleSafeSetActiveTab}
-              onOpenLongman={() => setLongmanTrigger((prev) => prev + 1)}
-              onOpenUserProfile={() => setUserProfileTrigger((prev) => prev + 1)}
-              onOpenCMS={() => setCmsTrigger((prev) => prev + 1)}
-              onOpenHomework={() => setHomeworkTrigger((prev) => prev + 1)}
+              onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
+              onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
+              onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
+              onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
               addToast={addToast}
             />
           </div>
@@ -1012,8 +1032,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           </div>
         )}
 
-        {/* Main Learning Dashboard Workspace */}
-        <main className="w-full max-w-7xl mx-auto flex flex-col items-center pt-2 sm:pt-4 pb-8">
+        {/* Main Learning Dashboard Workspace (Safe bottom clearance above MobileBottomBar & floating docks) */}
+        <main className="w-full max-w-7xl mx-auto flex flex-col items-center pt-2 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+124px)] md:pb-14">
           {offlineScreenOpen ? (
             <SystemStatusErrorScreen
               mode="offline"
@@ -1074,8 +1094,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                   userProfileTrigger={userProfileTrigger}
                   cmsTrigger={cmsTrigger}
                   homeworkTrigger={homeworkTrigger}
+                  onClearModalTriggers={clearDashboardModalTriggers}
                   currentActorProps={currentActor}
                   onSwitchActorProps={handleSafeSwitchActor}
+                  onLogoutProps={handleSafeLogout}
                 />
               </SectionErrorBoundary>
             </div>
@@ -1113,8 +1135,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 isOpen={commandPaletteOpen}
                 onClose={() => setCommandPaletteOpen(false)}
                 onNavigateTab={handleSafeSetActiveTab}
-                onOpenLongman={() => setLongmanTrigger((prev) => prev + 1)}
-                onOpenUserProfile={() => setUserProfileTrigger((prev) => prev + 1)}
+                onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
+                onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
                 onOpenVault={() => setVaultModalOpen(true)}
                 onOpenEcoSleep={() => setEcoModalOpen(true)}
                 uiTheme={uiTheme}

@@ -311,9 +311,9 @@ export function isItemActiveOnDay(item, dayCode = getTodayDayCode()) {
 export function getLocalPlanItems() {
   try {
     const raw = localStorage.getItem(PLANNER_STORAGE_KEY);
-    if (raw) {
+    if (raw !== null) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch {}
   return DEFAULT_DAILY_PLAN;

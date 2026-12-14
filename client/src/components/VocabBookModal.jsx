@@ -17,16 +17,16 @@ export default function VocabBookModal({
   masteredCards = [],
   addToast
 }) {
-  if (!isOpen) return null;
-
   const [activeStateFilter, setActiveStateFilter] = useState('all'); // all, mastered, weak, review, new
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(18);
+  const [vocabSpeed, setVocabSpeed] = useState(1.0);
   const contentRef = useRef(null);
 
   useEffect(() => {
+    if (!isOpen) return undefined;
     setIsLoading(true);
     setCurrentPage(1);
     const timer = setTimeout(() => setIsLoading(false), 250);
@@ -44,7 +44,7 @@ export default function VocabBookModal({
     }
   }, [currentPage]);
 
-  const [vocabSpeed, setVocabSpeed] = useState(1.0);
+  if (!isOpen) return null;
 
   const playAudio = (text, slow = false, customRate = null) => {
     if (!text) return;

@@ -72,6 +72,15 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
     reader.readAsDataURL(selectedFile);
   };
 
+  const getAuthHeaders = (includeJson = true) => {
+    const headers = includeJson ? { 'Content-Type': 'application/json' } : {};
+    try {
+      const token = localStorage.getItem('v5_auth_token');
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch {}
+    return headers;
+  };
+
   // Step 2: Upload File & Create Import Job
   const handleUploadAndCreateJob = async () => {
     if (!file || !fileBase64) {
@@ -83,24 +92,25 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
     try {
       const res = await fetch('/api/v1/admin/imports/excel', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({
           fileBase64,
           fileName: file.name
         })
       });
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error?.message || 'Lỗi khi tải file Excel lên server!');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error?.message || data.error || `HTTP ${res.status}: Lỗi khi tải file Excel lên server!`);
       }
 
       setJob(data.data);
       setStep(3); // Move to Pre-check stage
       if (addToast) addToast('✅ Đã nạp file Excel & khởi tạo Staging Import Job!', 'success');
       
-      // Auto trigger Pre-check (Step 3)
-      runPreCheckDryRun(data.data.job_id);
+      // Await Pre-check (Step 3) before releasing processing state
+      await runPreCheckDryRun(data.data.job_id);
     } catch (err) {
+      setStep(1);
       if (addToast) addToast(`❌ ${err.message}`, 'error');
     } finally {
       setIsProcessing(false);
@@ -112,13 +122,13 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
     if (!targetJobId) return;
     setIsProcessing(true);
     try {
-      const res = await fetch(`/api/v1/admin/imports/${targetJobId}/check`, {
+      const res = await fetch(`/api/v1/admin/imports/${encodeURIComponent(targetJobId)}/check`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+        headers: getAuthHeaders(true)
       });
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error?.message || 'Lỗi khi chạy Pre-check Dry-Run!');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error?.message || data.error || `HTTP ${res.status}: Lỗi khi chạy Pre-check Dry-Run!`);
       }
 
       setCheckResult(data.data);
@@ -126,6 +136,7 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
       if (addToast) addToast(`✨ Hoàn tất Pre-check Dry-Run (Revision #${data.data.check_revision})!`, 'info');
     } catch (err) {
       if (addToast) addToast(`❌ ${err.message}`, 'error');
+      throw err;
     } finally {
       setIsProcessing(false);
     }
@@ -141,13 +152,13 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
 
     setIsProcessing(true);
     try {
-      const res = await fetch(`/api/v1/admin/imports/${job.job_id}/commit`, {
+      const res = await fetch(`/api/v1/admin/imports/${encodeURIComponent(job.job_id)}/commit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+        headers: getAuthHeaders(true)
       });
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error?.message || 'Lỗi khi Commit dữ liệu vào CSDL!');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error?.message || data.error || `HTTP ${res.status}: Lỗi khi Commit dữ liệu vào CSDL!`);
       }
 
       setStep(9); // Move to Post-check / Completion
@@ -165,14 +176,14 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
     if (!job?.job_id) return;
     setIsProcessing(true);
     try {
-      const res = await fetch(`/api/v1/admin/imports/${job.job_id}/rollback`, {
+      const res = await fetch(`/api/v1/admin/imports/${encodeURIComponent(job.job_id)}/rollback`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({ reason: rollbackReason || 'Admin Yêu Cầu Rollback' })
       });
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error?.message || 'Lỗi khi Rollback job!');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error?.message || data.error || `HTTP ${res.status}: Lỗi khi Rollback job!`);
       }
 
       setShowRollbackModal(false);
@@ -186,11 +197,30 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
     }
   };
 
-  // Download Annotated Report Excel
-  const handleDownloadReport = () => {
+  // Download Annotated Report Excel (Authenticated Blob download — works with Bearer JWT)
+  const handleDownloadReport = async () => {
     if (!job?.job_id) return;
-    window.open(`/api/v1/admin/imports/${job.job_id}/report.xlsx`, '_blank');
-    if (addToast) addToast('📊 Đã tải báo cáo đối soát 06_SYSTEM_RESULT thành công!', 'success');
+    try {
+      const res = await fetch(`/api/v1/admin/imports/${encodeURIComponent(job.job_id)}/report.xlsx`, {
+        method: 'GET',
+        headers: getAuthHeaders(false)
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: Không thể tải file báo cáo đối soát!`);
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `Kids_English_Import_Report_${job.job_id}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+      if (addToast) addToast('📊 Đã tải báo cáo đối soát 06_SYSTEM_RESULT thành công!', 'success');
+    } catch (err) {
+      if (addToast) addToast(`❌ ${err.message}`, 'error');
+    }
   };
 
   // Filtered rows for Step 5 Review Table
@@ -251,7 +281,9 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
             <div
               key={item.s}
               onClick={() => {
-                if (item.s <= step && checkResult) setStep(item.s);
+                if ([1, 4, 5, 7, 9].includes(item.s) && item.s <= step && (item.s === 1 || checkResult)) {
+                  setStep(item.s);
+                }
               }}
               className={`p-1.5 rounded-xl border transition cursor-pointer ${
                 step === item.s
@@ -318,6 +350,28 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
                 <span>Tải Lên & Chạy Validation Schema ➔</span>
               </button>
             </div>
+          </div>
+        )}
+
+        {/* STEP 3: PRE-CHECK DRY-RUN PROGRESS */}
+        {step === 3 && (
+          <div className="p-8 rounded-3xl border border-cyan-500/40 bg-slate-900/70 text-center space-y-4 animate-fadeIn">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center">
+              <RefreshCw className="h-6 w-6 text-cyan-300 animate-spin" />
+            </div>
+            <h4 className="text-base font-black text-white">Đang chạy Pre-Check Dry-Run & Kiểm tra Schema...</h4>
+            <p className="text-xs text-slate-300">
+              Hệ thống đang đối soát trùng lặp và xác thực dữ liệu cho Job <span className="font-mono-code text-cyan-300">{job?.job_id || '...'}</span>.
+            </p>
+            {!isProcessing && (
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 hover:bg-slate-700 transition"
+              >
+                ← Quay lại chọn tệp
+              </button>
+            )}
           </div>
         )}
 

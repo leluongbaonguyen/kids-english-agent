@@ -389,44 +389,40 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </span>
             </button>
 
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-pink-500/20 border border-pink-300/40 text-[11px] font-black text-pink-200">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                KẾ HOẠCH HẰNG NGÀY V12.0 • VIỆC LÀM • HỌC TẬP • ĂN UỐNG
-              </div>
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white font-heading">
-                Lịch Trình Thông Minh &amp; Chuông Báo iPhone
+            <div className="space-y-0.5 min-w-0">
+              <h1 className="text-lg sm:text-2xl font-black text-white font-heading leading-tight">
+                📅 Kế Hoạch Hằng Ngày &amp; Nhắc Lịch
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 capitalize">
-                {dateLabel} • Đồng bộ Realtime Cloudflare SQLite &amp; Nạp Excel 1-Chạm
+              <p className="text-xs text-slate-300 capitalize truncate">
+                {dateLabel} • Đồng bộ tự động &amp; Báo thức iPhone
               </p>
             </div>
           </div>
 
           {/* Live Digital Clock + Next Countdown */}
-          <div className="w-full lg:w-auto flex flex-col items-center lg:items-end gap-2">
-            <div className="px-5 py-2.5 rounded-2xl bg-slate-950/85 border border-cyan-400/40 shadow-inner flex items-center gap-3">
-              <Clock className="w-5 h-5 text-cyan-300 shrink-0" />
-              <span className="font-mono-code text-2xl sm:text-3xl font-black bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
+          <div className="w-full lg:w-auto flex flex-col sm:flex-row lg:flex-col items-center lg:items-end justify-between gap-2">
+            <div className="px-4 py-1.5 sm:py-2 rounded-2xl bg-slate-950/85 border border-cyan-400/35 shadow-inner flex items-center gap-2.5">
+              <Clock className="w-4 h-4 text-cyan-300 shrink-0" />
+              <span className="font-mono-code text-xl sm:text-2xl font-black bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
                 {clockStr}
               </span>
             </div>
 
             {nextUpcoming ? (
-              <div className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200 max-w-sm truncate">
+              <div className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200 max-w-full sm:max-w-xs truncate">
                 ⏰ Tiếp theo ({nextUpcoming.diffMin === 0 ? 'Ngay bây giờ!' : `sau ${nextUpcoming.diffMin}p`}):{' '}
                 <strong className="text-white">{nextUpcoming.item.startTime}</strong> {nextUpcoming.item.title}
               </div>
             ) : (
-              <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-200">
-                🌟 Tuyệt vời! Bạn đã hoàn thành hết các mốc hôm nay!
+              <div className="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-200">
+                🌟 Đã hoàn thành hết các mốc hôm nay!
               </div>
             )}
           </div>
         </div>
 
-        {/* 4 Balanced KPI Metrics */}
-        <div className="relative z-10 mt-5 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        {/* 4 Balanced Compact KPI Metrics */}
+        <div className="relative z-10 mt-3.5 grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
           {/* Progress */}
           <div className="rounded-2xl bg-slate-950/75 border border-white/10 p-3 space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">

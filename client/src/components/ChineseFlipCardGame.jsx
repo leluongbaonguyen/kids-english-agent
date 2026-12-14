@@ -1230,6 +1230,10 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   const peekTimerRef = useRef(null);
   const botTimerRef = useRef(null);
   const botFlipTimerRef = useRef(null);
+  const hintTimerRef = useRef(null);
+  const confettiRafRef = useRef(null);
+  const blitzRemainingRef = useRef(blitzRemaining);
+  blitzRemainingRef.current = blitzRemaining;
   const botMemoryRef = useRef(new Map()); // cardId -> pairId seen so far
   const lockRef = useRef(false);
   const timeRef = useRef(0);
@@ -1257,6 +1261,9 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
       clearInterval(peekTimerRef.current);
       clearTimeout(botTimerRef.current);
       clearTimeout(botFlipTimerRef.current);
+      clearTimeout(decisionBannerTimerRef.current);
+      clearTimeout(hintTimerRef.current);
+      if (confettiRafRef.current) cancelAnimationFrame(confettiRafRef.current);
       stopSpeaking();
     };
   }, []);
@@ -1295,10 +1302,14 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
         ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
         ctx.restore();
       });
-      if (frames < 190) requestAnimationFrame(render);
-      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (frames < 190) confettiRafRef.current = requestAnimationFrame(render);
+      else {
+        confettiRafRef.current = null;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
     };
-    requestAnimationFrame(render);
+    if (confettiRafRef.current) cancelAnimationFrame(confettiRafRef.current);
+    confettiRafRef.current = requestAnimationFrame(render);
   }, []);
 
   // ── Filtered Vocab Pool ──
@@ -1416,6 +1427,9 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
     clearTimeout(matchTimerRef.current);
     clearInterval(peekTimerRef.current);
     clearTimeout(botTimerRef.current);
+    clearTimeout(botFlipTimerRef.current);
+    clearTimeout(hintTimerRef.current);
+    if (confettiRafRef.current) cancelAnimationFrame(confettiRafRef.current);
 
     const activeMode = customMode || mode;
     const activeRule = customRule || playRule;
@@ -1508,27 +1522,25 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   const hasStarted = cards.length > 0;
   const activePairsTarget = roundEntries.length || gridSize.pairs;
 
-  // ── Game Clocks (Normal Elapsed + Blitz Countdown) ──
+  // ── Game Clocks (Normal Elapsed + Blitz Countdown — side effects outside setState updater) ──
   useEffect(() => {
     if (!isRunning || isWon || isGameOver) return undefined;
     timerRef.current = setInterval(() => {
       setTimeElapsed((t) => t + 1);
       if (playRule.id === 'blitz') {
-        setBlitzRemaining((rem) => {
-          const next = rem - 1;
-          if (next > 0 && next <= 10) {
-            playTickSound();
-          }
-          if (next <= 0) {
-            clearInterval(timerRef.current);
-            setIsRunning(false);
-            setIsGameOver(true);
-            setIsBlitzTimeout(true);
-            playMismatchSound();
-            return 0;
-          }
-          return next;
-        });
+        const next = blitzRemainingRef.current - 1;
+        blitzRemainingRef.current = Math.max(0, next);
+        setBlitzRemaining(Math.max(0, next));
+        if (next > 0 && next <= 10) {
+          playTickSound();
+        }
+        if (next <= 0) {
+          clearInterval(timerRef.current);
+          setIsRunning(false);
+          setIsGameOver(true);
+          setIsBlitzTimeout(true);
+          playMismatchSound();
+        }
       }
     }, 1000);
     return () => clearInterval(timerRef.current);
@@ -1627,7 +1639,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
           playComboSound(nextCombo);
         }
         setMatchedIds(newMatched);
-        if (actor === 'bot') {
+        if (actor === 'bot' || actor === 'peer') {
           setBotMatchedIds((prev) => {
             const n = new Set(prev);
             n.add(id1);
@@ -2089,7 +2101,11 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
     playHintSound();
     setHintIds(new Set([front.id, back.id]));
     setHintsUsed((h) => h + 1);
-    setTimeout(() => setHintIds(new Set()), 1700);
+    if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    hintTimerRef.current = setTimeout(() => {
+      hintTimerRef.current = null;
+      setHintIds(new Set());
+    }, 1700);
   }, [cards, matchedIds, flippedIds, hintIds.size, isWon, isGameOver]);
 
   // ── Keyboard Shortcuts (1-9 Flip, H Hint, R Restart, P Speak Last, Esc Close) ──

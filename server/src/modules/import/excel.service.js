@@ -313,7 +313,8 @@ export async function executeImportCheck(jobId) {
 
   // Package Mode Validation (FULL_COURSE strict check)
   const isFullCourse = job.config.package_mode === 'FULL_COURSE';
-  const countMismatch = isFullCourse && (levels.length !== 6 || topics.length !== 90 || vocab.length !== 900 || exercises.length !== 2250);
+  const strictCountCheck = String(job.config.strict_count_check || 'TRUE').toUpperCase() !== 'FALSE';
+  const countMismatch = isFullCourse && strictCountCheck && (levels.length !== 6 || topics.length !== 90 || vocab.length !== 900 || exercises.length !== 2250);
 
   const canCommit = invalidRows === 0 && conflictReview === 0 && !countMismatch;
 
@@ -357,6 +358,13 @@ export async function commitImportJob(jobId, user = { id: 'admin' }) {
     throw new Error('Job chưa đạt điều kiện Commit (Còn bản ghi bị xung đột CONFLICT_REVIEW hoặc lỗi INVALID)!');
   }
 
+  if (job.state === 'COMPLETED') {
+    throw new Error(`Job "${jobId}" đã được Commit trước đó!`);
+  }
+  if (job.state === 'COMMITTING') {
+    throw new Error(`Job "${jobId}" đang trong quá trình Commit, vui lòng đợi!`);
+  }
+
   job.state = 'COMMITTING';
   const readyRows = latestRev.rowResults.filter((r) => r.row_status === 'READY_INSERT');
 
@@ -376,13 +384,11 @@ export async function commitImportJob(jobId, user = { id: 'admin' }) {
 
   for (const r of readyLevels) {
     currentData.customLevels.push({ ...r.payload, import_job_id: jobId });
-    r.row_status = 'IMPORTED';
     insertedCount++;
   }
 
   for (const r of readyTopics) {
     currentData.customTopics.push({ ...r.payload, import_job_id: jobId });
-    r.row_status = 'IMPORTED';
     insertedCount++;
   }
 
@@ -402,7 +408,6 @@ export async function commitImportJob(jobId, user = { id: 'admin' }) {
       _rawPayload: v,
       import_job_id: jobId
     });
-    r.row_status = 'IMPORTED';
     insertedCount++;
   }
 
@@ -418,11 +423,20 @@ export async function commitImportJob(jobId, user = { id: 'admin' }) {
       _rawPayload: ex,
       import_job_id: jobId
     });
-    r.row_status = 'IMPORTED';
     insertedCount++;
   }
 
-  await writeKidsProgress(currentData);
+  try {
+    await writeKidsProgress(currentData, { replace: true });
+  } catch (err) {
+    job.state = 'AWAITING_REVIEW';
+    importJobsStore.set(jobId, job);
+    throw err;
+  }
+
+  for (const r of readyRows) {
+    r.row_status = 'IMPORTED';
+  }
 
   job.state = 'COMPLETED';
   job.committed_at = new Date().toISOString();

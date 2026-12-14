@@ -301,7 +301,7 @@ app.get('/api/v1/public/bootstrap', async (_req, res) => {
         musicEnabled: cfg.musicEnabled !== false,
         maxDailyWords: cfg.maxDailyWords || 10
       },
-      moduleControls: {},
+      moduleControls: [],
       featureFlags: flags
     });
   } catch (err) {
@@ -409,11 +409,14 @@ app.get('/api/v1/srs/stats', requireLearnerAccess((req) => req.query.studentId |
 app.post('/api/v1/srs/evidence', async (req, res) => {
   try {
     const { recordSrsEvidence } = await import('./modules/srs/srs.service.js');
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const authorizedLearnerId = req.user.role === 'admin' || req.user.role === 'parent'
+      ? (body.learnerId || body.studentId || req.user.id)
+      : req.user.id;
     const payload = {
-      ...(req.body || {}),
-      studentId: req.user.role === 'admin' || req.user.role === 'parent'
-        ? (req.body?.studentId || req.body?.learnerId || req.user.id)
-        : req.user.id
+      ...body,
+      learnerId: authorizedLearnerId,
+      studentId: authorizedLearnerId
     };
     if (!payload.vocabId) {
       return sendV1Error(res, 'INVALID_INPUT', 'Thiếu thông tin vocabId!', 400);
@@ -497,7 +500,8 @@ app.get('/api/levels', async (req, res) => {
 app.get('/api/v1/vocabulary', async (req, res) => {
   try {
     const { q, level, limit } = req.query;
-    const words = await searchVocabulary(q || '', level || null, limit ? parseInt(limit, 10) : 50);
+    const safeLimit = Math.max(1, Math.min(500, parseInt(limit, 10) || 50));
+    const words = await searchVocabulary(q || '', level || null, safeLimit);
     sendV1Success(res, words, { total: words.length });
   } catch (error) {
     sendV1Error(res, 'SERVER_ERROR', error.message, 500);
@@ -506,7 +510,8 @@ app.get('/api/v1/vocabulary', async (req, res) => {
 app.get('/api/vocabulary', async (req, res) => {
   try {
     const { q, level, limit } = req.query;
-    const words = await searchVocabulary(q || '', level || null, limit ? parseInt(limit, 10) : 50);
+    const safeLimit = Math.max(1, Math.min(500, parseInt(limit, 10) || 50));
+    const words = await searchVocabulary(q || '', level || null, safeLimit);
     res.json({ success: true, count: words.length, vocabulary: words });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
@@ -540,16 +545,23 @@ app.post('/api/v1/quiz-attempts/complete', async (req, res) => {
 // ----------------------------------------------------
 app.post('/api/v1/pronunciation/analyze', async (req, res) => {
   try {
-    const { studentId, vocabularyWord, profileCode, audioBase64, assignmentId, submissionId } = req.body;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const { studentId, vocabularyWord, profileCode, audioBase64, assignmentId, submissionId } = body;
+    const authorizedStudentId = req.user.role === 'admin' || req.user.role === 'parent'
+      ? (studentId || req.user.id || 'STU_000001')
+      : (req.user.id || 'STU_000001');
     let audioBuffer = null;
 
-    if (audioBase64) {
+    if (audioBase64 !== undefined && audioBase64 !== null) {
+      if (typeof audioBase64 !== 'string') {
+        return sendV1Error(res, 'INVALID_AUDIO', 'Dữ liệu âm thanh audioBase64 phải là chuỗi Base64 hợp lệ.', 400);
+      }
       const cleanBase64 = audioBase64.replace(/^data:.*?;base64,/, '');
       audioBuffer = Buffer.from(cleanBase64, 'base64');
     }
 
     const result = await analyzePronunciationAttempt({
-      studentId: studentId || 'STU_000001',
+      studentId: authorizedStudentId,
       vocabularyWord: vocabularyWord || 'Elephant',
       audioBuffer,
       profileCode: profileCode || 'KID_STANDARD',
@@ -1114,7 +1126,7 @@ app.get('/api/admin/srs', async (req, res) => {
 app.post('/api/admin/srs/override', async (req, res) => {
   try {
     const { overrideSrsRecord } = await import('./store.js');
-    const { studentId, vocabId, stageCode, nextDays } = req.body;
+    const { studentId, vocabId, stageCode, nextDays } = req.body || {};
     const result = await overrideSrsRecord(studentId, vocabId, stageCode, nextDays);
     res.json({ success: true, result });
   } catch (error) {
@@ -1177,7 +1189,7 @@ app.get('/api/admin/homework', async (req, res) => {
 app.post('/api/admin/homework/:id/grade', async (req, res) => {
   try {
     const { gradeHomework } = await import('./store.js');
-    const { score, feedback } = req.body;
+    const { score, feedback } = req.body || {};
     const result = await gradeHomework(req.params.id, score, feedback);
     res.json({ success: true, result });
   } catch (error) {
@@ -1294,7 +1306,7 @@ app.put('/api/admin/config', async (req, res) => {
 app.post('/api/v1/telemetry/errors', telemetryRateLimiter, async (req, res) => {
   try {
     const { ingestErrorTelemetry } = await import('./store.js');
-    const result = await ingestErrorTelemetry(req.body);
+    const result = await ingestErrorTelemetry(req.body || {});
     return sendV1Success(res, result);
   } catch (error) {
     return sendV1Error(res, 'SERVER_ERROR', error.message, 500);

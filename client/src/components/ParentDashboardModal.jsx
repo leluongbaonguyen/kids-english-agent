@@ -53,8 +53,6 @@ export default function ParentDashboardModal({
   selectedLevel = 'L1',
   addToast
 }) {
-  if (!isOpen) return null;
-
   const [activeTab, setActiveTab] = useState('certificate');
   const [pushStatus, setPushStatus] = useState('unknown');
 
@@ -203,6 +201,8 @@ export default function ParentDashboardModal({
     }
   });
 
+  if (!isOpen) return null;
+
   const handleSaveDailyGoal = (mins) => {
     setDailyGoalMinutes(mins);
     try {
@@ -253,14 +253,17 @@ export default function ParentDashboardModal({
         rows.push([log.eventName, JSON.stringify(log.payload || {}), log.timestamp]);
       });
 
-      const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + rows.map((e) => e.map(cell => `"${cell}"`).join(',')).join('\n');
-      const encodedUri = encodeURI(csvContent);
+      const escapeCsvCell = (cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`;
+      const csvBody = '\uFEFF' + rows.map((r) => r.map(escapeCsvCell).join(',')).join('\n');
+      const blob = new Blob([csvBody], { type: 'text/csv;charset=utf-8;' });
+      const blobUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.setAttribute('href', encodedUri);
+      link.setAttribute('href', blobUrl);
       link.setAttribute('download', `Bao_Cao_Hoc_Tap_${childName.replace(/\s+/g, '_')}_${Date.now()}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
 
       if (addToast) addToast('📊 Đã xuất báo cáo dữ liệu thực tế (File CSV Excel) thành công!', 'success');
     } catch (err) {

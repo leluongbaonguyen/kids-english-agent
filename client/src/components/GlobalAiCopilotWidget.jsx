@@ -18,7 +18,7 @@ export default function GlobalAiCopilotWidget({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [launchState, setLaunchState] = useState({ prompt: '', mode: 'tutor', token: 0 });
-  const [showGreeting, setShowGreeting] = useState(true);
+  const [showGreeting, setShowGreeting] = useState(false);
   const [isBlinking, setIsBlinking] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
@@ -175,7 +175,7 @@ export default function GlobalAiCopilotWidget({
           className={`no-print select-none touch-none ${
             customPos
               ? ''
-              : 'fixed bottom-[calc(env(safe-area-inset-bottom,0px)+78px)] right-3 md:bottom-6 md:right-6 z-[47]'
+              : 'fixed bottom-[calc(env(safe-area-inset-bottom,0px)+74px)] right-3 md:bottom-5 md:right-5 z-[47]'
           }`}
         >
           {/* Adorable Floating Greeting Speech Bubble (Auto-fades or closeable) */}
@@ -211,70 +211,55 @@ export default function GlobalAiCopilotWidget({
             </div>
           )}
 
-          {/* 3D Kawaii Floating Chat Bubble Mascot */}
+          {/* Compact Floating AI Copilot Trigger (Unobtrusive & Balanced Across All Screens) */}
           <button
             type="button"
             onClick={handleOpenClick}
-            className={`btn-3d-kawaii group relative flex items-center justify-center w-13 h-13 sm:w-15 sm:h-15 rounded-full p-0.5 border-2 border-white/60 shadow-[0_12px_36px_rgba(168,85,247,0.55),inset_0_2px_4px_rgba(255,255,255,0.7),inset_0_-3px_6px_rgba(0,0,0,0.35)] cursor-pointer transition-transform duration-200 ${
-              isDragging ? 'scale-105 cursor-grabbing' : 'hover:scale-108 active:scale-95'
+            className={`group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full p-0.5 border border-white/55 shadow-[0_8px_22px_rgba(168,85,247,0.4)] cursor-pointer opacity-90 hover:opacity-100 transition-all duration-200 ${
+              isDragging ? 'scale-105 cursor-grabbing opacity-100' : 'hover:scale-105 active:scale-95'
             }`}
             style={{
               background: 'linear-gradient(135deg, #a855f7 0%, #6366f1 45%, #06b6d4 100%)'
             }}
-            title="Bong bóng Chat Siêu Gia Sư AI V10 (Bấm để mở, kéo để di chuyển bất kỳ đâu)"
-            aria-label="Mở Siêu Gia Sư AI Song Ngữ"
+            title="Hỏi Gia Sư AI Song Ngữ (Bấm để mở, kéo để di chuyển)"
+            aria-label="Mở Gia Sư AI Song Ngữ"
           >
-            {/* Specular 3D Gloss Highlight Crescent on top-left */}
-            <div className="absolute top-1 left-2 w-5 h-3 rounded-full bg-gradient-to-b from-white/70 via-white/20 to-transparent rotate-[-25deg] pointer-events-none" />
-
-            {/* Glowing Online Ring / Ripple */}
-            <span className="absolute -inset-1 rounded-full bg-gradient-to-r from-fuchsia-500/30 to-cyan-400/30 blur-sm pointer-events-none animate-pulse-glow" />
-
             {/* Kawaii Mascot Face Screen */}
-            <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-950/85 border border-white/20 shadow-inner flex flex-col items-center justify-center overflow-hidden">
-              {/* Golden Head Antenna with pulsing light */}
-              <div className="absolute top-0.5 w-1 h-1.5 bg-amber-400/80 rounded-t-sm flex items-start justify-center">
-                <div className="w-1.5 h-1.5 -mt-1 rounded-full bg-amber-300 shadow-[0_0_8px_#f59e0b] animate-ping" />
-              </div>
-
+            <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-950/90 border border-white/20 shadow-inner flex flex-col items-center justify-center overflow-hidden">
               {/* Kawaii Expressive Eyes */}
-              <div className="flex items-center gap-2 mt-1 transition-all duration-150">
+              <div className="flex items-center gap-1.5 mt-0.5 transition-all duration-150">
                 {isHovered ? (
-                  // Happy Arc Eyes on hover ^ ‿ ^
                   <>
-                    <span className="text-[11px] font-black text-cyan-300 leading-none">^</span>
-                    <span className="text-[11px] font-black text-cyan-300 leading-none">^</span>
+                    <span className="text-[10px] font-black text-cyan-300 leading-none">^</span>
+                    <span className="text-[10px] font-black text-cyan-300 leading-none">^</span>
                   </>
                 ) : isBlinking ? (
-                  // Blinking slit eyes
                   <>
                     <div className="w-2 h-0.5 rounded-full bg-cyan-300" />
                     <div className="w-2 h-0.5 rounded-full bg-cyan-300" />
                   </>
                 ) : (
-                  // Cute round glowing eyes with sparkle pupils
                   <>
-                    <div className="relative w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee] flex items-center justify-center">
-                      <div className="w-1 h-1 rounded-full bg-white absolute top-0.5 left-0.5" />
+                    <div className="relative w-2 h-2 rounded-full bg-cyan-400 flex items-center justify-center">
+                      <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0.5 left-0.5" />
                     </div>
-                    <div className="relative w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee] flex items-center justify-center">
-                      <div className="w-1 h-1 rounded-full bg-white absolute top-0.5 left-0.5" />
+                    <div className="relative w-2 h-2 rounded-full bg-cyan-400 flex items-center justify-center">
+                      <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0.5 left-0.5" />
                     </div>
                   </>
                 )}
               </div>
 
-              {/* Rosy Kawaii Blushing Cheeks & Smile */}
-              <div className="flex items-center justify-between w-7 px-0.5 mt-0.5">
-                <div className="w-1.5 h-1 rounded-full bg-pink-400/80 blur-[0.3px]" />
-                <div className="w-2 h-1 border-b-2 border-white/80 rounded-full" />
-                <div className="w-1.5 h-1 rounded-full bg-pink-400/80 blur-[0.3px]" />
+              {/* Rosy Cheeks & Smile */}
+              <div className="flex items-center justify-between w-6 px-0.5 mt-0.5">
+                <div className="w-1 h-0.5 rounded-full bg-pink-400/80" />
+                <div className="w-2 h-1 border-b border-white/85 rounded-full" />
+                <div className="w-1 h-0.5 rounded-full bg-pink-400/80" />
               </div>
             </div>
 
-            {/* Top-Right Badge: AI V10 */}
-            <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-rose-400 text-slate-950 font-black text-[9px] shadow-md border border-white flex items-center gap-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
+            {/* Compact AI Tag */}
+            <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 font-black text-[8.5px] shadow border border-white">
               AI
             </span>
           </button>

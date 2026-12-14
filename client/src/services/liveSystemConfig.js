@@ -79,7 +79,7 @@ function broadcastSnapshot() {
   if (typeof window === 'undefined') return;
   try {
     window.dispatchEvent(new CustomEvent(LIVE_CONFIG_EVENT, { detail: currentSnapshot }));
-  } catch {}
+  } catch { }
 }
 
 export function getLiveSystemSnapshot() {
@@ -122,7 +122,7 @@ export async function refreshLiveSystemSnapshot(force = false) {
           if (currentSnapshot.levelOverrides) {
             localStorage.setItem('kids_admin_level_overrides', JSON.stringify(currentSnapshot.levelOverrides));
           }
-        } catch {}
+        } catch { }
         broadcastSnapshot();
       }
     } catch {
@@ -141,7 +141,7 @@ export async function refreshLiveSystemSnapshot(force = false) {
 }
 
 export function installLiveSystemSync() {
-  if (typeof window === 'undefined' || autoRefreshInstalled) return () => {};
+  if (typeof window === 'undefined' || autoRefreshInstalled) return () => { };
   autoRefreshInstalled = true;
   refreshLiveSystemSnapshot(true);
 
@@ -172,15 +172,24 @@ export function installLiveSystemSync() {
 }
 
 export function subscribeLiveSystemConfig(callback) {
-  if (typeof window === 'undefined' || typeof callback !== 'function') return () => {};
+  if (typeof window === 'undefined' || typeof callback !== 'function') return () => { };
   const handler = (ev) => callback(ev?.detail || currentSnapshot);
   window.addEventListener(LIVE_CONFIG_EVENT, handler);
   return () => window.removeEventListener(LIVE_CONFIG_EVENT, handler);
 }
 
+function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
+
 export function isModuleEnabled(moduleKey, snap = currentSnapshot) {
   if (!moduleKey || moduleKey === 'home') return true;
-  const list = snap?.moduleControls || [];
+  const list = Array.isArray(snap?.moduleControls) ? snap.moduleControls : [];
   if (list.length === 0) return true;
   const match = list.find((m) => m.moduleKey === moduleKey);
   return match ? Boolean(match.enabled) : true;
@@ -281,17 +290,39 @@ export function applyChineseOverrides(baseList = [], snap = currentSnapshot) {
     .filter((o) => o.action !== 'delete' && !matchedIds.has(o.id))
     .map((o) => {
       const hanziClean = String(o.hanzi || '').trim();
+      const traditional = String(o.traditional || hanziClean).trim();
+      const pinyin = String(o.pinyin || '').trim();
+      const hanViet = String(o.hanViet || '').trim();
+      const meaning = String(o.meaning || '').trim();
+      const radical = String(o.radical || '').trim();
       const exZh = o.example?.zh || o.exampleZh || hanziClean;
-      const exPy = o.example?.pinyin || o.examplePinyin || o.pinyin || '';
-      const exVi = o.example?.vi || o.exampleVi || o.meaning || '';
+      const exPy = o.example?.pinyin || o.examplePinyin || pinyin;
+      const exVi = o.example?.vi || o.exampleVi || meaning;
+      const pinyinNorm = normalizeSearchText(pinyin);
+      const pinyinNoSpace = pinyinNorm.replace(/[^a-z0-9]/g, '');
+      const pinyinInitials = pinyinNorm
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((s) => s[0])
+        .join('');
       return {
         id: o.id,
         hanzi: hanziClean,
         hanziClean,
-        traditional: o.traditional || hanziClean,
-        pinyin: o.pinyin || '',
-        hanViet: o.hanViet || '',
-        meaning: o.meaning || '',
+        traditional,
+        tradClean: traditional,
+        radical,
+        radicalNorm: normalizeSearchText(radical),
+        pinyin,
+        pinyinNorm,
+        pinyinNoSpace,
+        pinyinTones: pinyinNorm,
+        pinyinTonesNoSpace: pinyinNoSpace,
+        pinyinInitials,
+        hanViet,
+        hanVietNorm: normalizeSearchText(hanViet),
+        meaning,
+        meaningNorm: normalizeSearchText(meaning),
         hsk: Number(o.hsk) || 1,
         hsk30Band: Number(o.hsk) || 1,
         topic: o.category || 'HSK Live',
@@ -302,6 +333,7 @@ export function applyChineseOverrides(baseList = [], snap = currentSnapshot) {
         exampleZh: exZh,
         examplePinyin: exPy,
         exampleVi: exVi,
+        exampleNorm: normalizeSearchText(`${exZh} ${exPy} ${exVi}`),
         example: { zh: exZh, pinyin: exPy, vi: exVi },
         isCustom: true,
         isLiveAdded: true

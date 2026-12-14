@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, memo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react';
 import {
   Award,
   BookOpen,
@@ -156,31 +156,34 @@ export default function HskExamSuite() {
     return filteredExams.slice(start, start + EXAMS_PER_PAGE);
   }, [filteredExams, safePage]);
 
-  const saveExamResult = useCallback((exam, finalScore, correctCount) => {
-    setResultsMap((prev) => {
-      const oldBest = prev[exam.id]?.score ?? -1;
-      const wasPassed = oldBest >= exam.passScore;
-      const nowPassed = finalScore >= exam.passScore;
-      const next = {
-        ...prev,
-        [exam.id]: {
-          score: Math.max(oldBest, finalScore),
-          lastScore: finalScore,
-          correctCount,
-          updatedAt: Date.now()
-        }
-      };
-      try {
-        localStorage.setItem(STORAGE_RESULTS_KEY, JSON.stringify(next));
-      } catch {}
+  const resultsMapRef = useRef(resultsMap);
+  resultsMapRef.current = resultsMap;
 
-      if (oldBest < 0) {
-        awardLearningStars(nowPassed ? 10 : 3, 'hsk_mock_exam', `${exam.title} (${finalScore}/100)`);
-      } else if (!wasPassed && nowPassed) {
-        awardLearningStars(8, 'hsk_mock_exam_pass', `${exam.title} (${finalScore}/100)`);
+  const saveExamResult = useCallback((exam, finalScore, correctCount) => {
+    const prev = resultsMapRef.current;
+    const oldBest = prev[exam.id]?.score ?? -1;
+    const wasPassed = oldBest >= exam.passScore;
+    const nowPassed = finalScore >= exam.passScore;
+    const next = {
+      ...prev,
+      [exam.id]: {
+        score: Math.max(oldBest, finalScore),
+        lastScore: finalScore,
+        correctCount,
+        updatedAt: Date.now()
       }
-      return next;
-    });
+    };
+    resultsMapRef.current = next;
+    setResultsMap(next);
+    try {
+      localStorage.setItem(STORAGE_RESULTS_KEY, JSON.stringify(next));
+    } catch {}
+
+    if (oldBest < 0) {
+      awardLearningStars(nowPassed ? 10 : 3, 'hsk_mock_exam', `${exam.title} (${finalScore}/100)`);
+    } else if (!wasPassed && nowPassed) {
+      awardLearningStars(8, 'hsk_mock_exam_pass', `${exam.title} (${finalScore}/100)`);
+    }
   }, []);
 
   const handleStartExam = useCallback((exam, mode = 'practice') => {
@@ -208,18 +211,23 @@ export default function HskExamSuite() {
     scrollToTop(true);
   }, [activeExam, submitted, answers, saveExamResult]);
 
-  // Countdown timer for 'exam' mode
+  const handleSubmitExamRef = useRef(handleSubmitExam);
+  handleSubmitExamRef.current = handleSubmitExam;
+
+  // Countdown timer for 'exam' mode (stable interval — never resets on answer clicks)
   useEffect(() => {
-    if (!activeExam || submitted || examMode !== 'exam') return;
-    if (secondsLeft <= 0) {
-      handleSubmitExam();
-      return;
-    }
+    if (!activeExam || submitted || examMode !== 'exam') return undefined;
     const timer = setInterval(() => {
-      setSecondsLeft((s) => s - 1);
+      setSecondsLeft((s) => Math.max(0, s - 1));
     }, 1000);
     return () => clearInterval(timer);
-  }, [activeExam, submitted, examMode, secondsLeft, handleSubmitExam]);
+  }, [activeExam, submitted, examMode]);
+
+  useEffect(() => {
+    if (activeExam && !submitted && examMode === 'exam' && secondsLeft <= 0) {
+      handleSubmitExamRef.current?.();
+    }
+  }, [activeExam, submitted, examMode, secondsLeft]);
 
   useEffect(() => {
     return () => stopSpeaking();

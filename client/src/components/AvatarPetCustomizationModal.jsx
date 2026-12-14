@@ -8,12 +8,13 @@ export default function AvatarPetCustomizationModal({
   totalXP = 420,
   addToast
 }) {
-  if (!isOpen) return null;
-
   const [activeTab, setActiveTab] = useState('pet'); // pet, avatar
   const [selectedPetStage, setSelectedPetStage] = useState(1); // 1 = Baby Unicorn, 2 = Magic Unicorn, 3 = Super Rainbow Unicorn
   const [equippedHat, setEquippedHat] = useState('👑 Vương Miện');
   const [equippedShirt, setEquippedShirt] = useState('👕 Áo Siêu Nhân');
+  const [dialogueIdx, setDialogueIdx] = useState(0);
+
+  if (!isOpen) return null;
 
   const hats = [
     { name: '👑 Vương Miện', xpReq: 0, icon: '👑' },
@@ -28,8 +29,6 @@ export default function AvatarPetCustomizationModal({
     'Bé có biết "Cat" là con mèo không nè? 🐱',
     'Ôn tập chăm chỉ để rồng Lumi tiến hóa thành Kỳ Lân Cầu Vồng nhé! 🌈'
   ];
-
-  const [dialogueIdx, setDialogueIdx] = useState(0);
 
   return createPortal(
     <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-fadeIn cursor-pointer" onClick={onClose}>

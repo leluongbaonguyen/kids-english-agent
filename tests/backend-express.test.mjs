@@ -63,6 +63,7 @@ test('Health, readiness, bootstrap & security headers', async () => {
   assert.equal(boot.status, 200);
   assert.equal(boot.body.ok, true);
   assert.ok(boot.body.systemConfig);
+  assert.ok(Array.isArray(boot.body.moduleControls), 'moduleControls must be an Array (prevents list.find TypeError crash)');
 });
 
 test('Auth security: rejects empty/bad password and blocks admin self-registration', async () => {
@@ -188,4 +189,49 @@ test('Admin endpoints: login, data-quality (no ReferenceError), vocab CRUD & 404
   const notFound = await req('/api/v1/does-not-exist-xyz', { headers: auth });
   assert.equal(notFound.status, 404);
   assert.equal(notFound.body.ok, false);
+});
+
+test('Regression guards: progress merge preserves unlockedLevels, telemetry resists malformed payloads & SRS ignores forged learnerId', async () => {
+  const uniqueEmail = `reg_${Date.now()}@test.edu.vn`;
+  const reg = await req('/api/v1/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Bé Regression', email: uniqueEmail, password: 'kidpass123', role: 'student' })
+  });
+  assert.equal(reg.status, 201);
+  const auth = { Authorization: `Bearer ${reg.body.data.token}` };
+
+  // Partial progress update must NOT wipe unlockedLevels
+  const p1 = await req('/api/v1/kids/progress', {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ stars: 250 })
+  });
+  assert.equal(p1.status, 200);
+  assert.equal(p1.body.data.stars, 250);
+  assert.equal(p1.body.data.unlockedLevels?.L1, true);
+
+  // Telemetry handles non-string / oversized values safely without 500
+  const tel = await req('/api/v1/telemetry/errors', {
+    method: 'POST',
+    body: JSON.stringify({ code: 12345, message: { nested: 'obj' }, file: null, line: 'NaN' })
+  });
+  assert.equal(tel.status, 200);
+  assert.equal(tel.body.ok, true);
+
+  // SRS evidence accepts student's own token cleanly even if payload tries to forge learnerId
+  const srs = await req('/api/v1/srs/evidence', {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ learnerId: 'victim_other_student', vocabId: 'L1_apple', rating: 'GOOD', accuracy: 0.9 })
+  });
+  assert.equal(srs.status, 200);
+  assert.equal(srs.body.success, true);
+
+  // Pronunciation rejects non-string audioBase64 cleanly with 400
+  const badAudio = await req('/api/v1/pronunciation/analyze', {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ vocabularyWord: 'Apple', audioBase64: { bad: true } })
+  });
+  assert.equal(badAudio.status, 400);
 });

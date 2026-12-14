@@ -28,7 +28,7 @@ const kidsProgressFile = path.join(dataDir, 'kids_progress.json');
 const fileWriteQueues = new Map();
 async function atomicWriteJson(filePath, data) {
   const prev = fileWriteQueues.get(filePath) || Promise.resolve();
-  const next = prev.catch(() => {}).then(async () => {
+  const next = prev.catch(() => { }).then(async () => {
     await ensureDataDir();
     const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     await writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');
@@ -78,7 +78,7 @@ export async function closeDbPool() {
     pool = null;
     try {
       await activePool.end();
-    } catch {}
+    } catch { }
   }
 }
 
@@ -121,12 +121,22 @@ export async function ensureCanonicalTables() {
         auth TEXT,
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
+      CREATE TABLE IF NOT EXISTS word_mastery_srs (
+        student_id TEXT NOT NULL,
+        vocab_id TEXT NOT NULL,
+        stage_code TEXT NOT NULL DEFAULT 'D1',
+        interval_days INTEGER NOT NULL DEFAULT 1,
+        next_review_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        last_reviewed_at TIMESTAMPTZ DEFAULT NOW(),
+        mastery_score INTEGER DEFAULT 0,
+        PRIMARY KEY (student_id, vocab_id)
+      );
     `);
   } catch (e) {
     console.warn('Canonical table check warning:', e.message);
   }
 }
-ensureCanonicalTables().catch(() => {});
+ensureCanonicalTables().catch(() => { });
 
 export async function checkDbHealth() {
   if (pool) {
@@ -173,7 +183,15 @@ export async function readKidsProgress() {
     await ensureDataDir();
     try {
       const raw = await readFile(kidsProgressFile, 'utf8');
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultProgress,
+        ...(parsed && typeof parsed === 'object' ? parsed : {}),
+        unlockedLevels: {
+          ...defaultProgress.unlockedLevels,
+          ...(parsed?.unlockedLevels && typeof parsed.unlockedLevels === 'object' ? parsed.unlockedLevels : {})
+        }
+      };
     } catch {
       await atomicWriteJson(kidsProgressFile, defaultProgress);
       return defaultProgress;
@@ -184,9 +202,15 @@ export async function readKidsProgress() {
   }
 }
 
-export async function writeKidsProgress(data) {
+export async function writeKidsProgress(data, options = {}) {
+  const safePatch = data && typeof data === 'object' ? data : {};
+  const existing = options.replace ? {} : await readKidsProgress();
   const updated = {
-    ...data,
+    ...existing,
+    ...safePatch,
+    unlockedLevels: safePatch.unlockedLevels
+      ? { ...(existing.unlockedLevels || {}), ...safePatch.unlockedLevels }
+      : existing.unlockedLevels,
     updatedAt: new Date().toISOString()
   };
 
@@ -205,7 +229,7 @@ export async function writeKidsProgress(data) {
         `INSERT INTO audit_logs (action, entity_type, entity_id, after_data)
          VALUES ('UPDATE_PROGRESS', 'kids_progress', '1', $1)`,
         [JSON.stringify(updated)]
-      ).catch(() => {});
+      ).catch(() => { });
 
       return updated;
     } catch (err) {
@@ -290,7 +314,7 @@ export async function searchVocabulary(query = '', levelCode = null, limit = 50)
     }
     if (query) {
       const q = query.toLowerCase().trim();
-      filtered = filtered.filter(v => 
+      filtered = filtered.filter(v =>
         (v.word && v.word.toLowerCase().includes(q)) ||
         (v.meaning && v.meaning.toLowerCase().includes(q)) ||
         (v.ipa && v.ipa.toLowerCase().includes(q)) ||
@@ -381,7 +405,7 @@ export async function getAuditLogs(limit = 100) {
 
 export async function createVocabularyItem(itemData) {
   const item = {
-    id: itemData.id || `vocab_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    id: itemData.id || crypto.randomUUID(),
     word: String(itemData.word || '').trim(),
     meaning: String(itemData.meaning || itemData.meaning_vi || '').trim(),
     ipa: String(itemData.ipa || '').trim(),
@@ -502,7 +526,7 @@ export async function recordAuditLog(action, entityType, entityId, afterData) {
          VALUES ($1, $2, $3, $4)`,
         [action, entityType, entityId, JSON.stringify(afterData)]
       );
-    } catch (e) {}
+    } catch (e) { }
   }
 
   try {
@@ -512,11 +536,11 @@ export async function recordAuditLog(action, entityType, entityId, afterData) {
       const raw = await readFile(auditFile, 'utf8');
       logs = JSON.parse(raw);
       if (!Array.isArray(logs)) logs = [];
-    } catch {}
+    } catch { }
     logs.unshift(entry);
     if (logs.length > 500) logs = logs.slice(0, 500);
     await atomicWriteJson(auditFile, logs);
-  } catch {}
+  } catch { }
 }
 
 export async function getDatabaseStats() {
@@ -532,7 +556,7 @@ export async function getDatabaseStats() {
       totalVocab = parseInt(vocabRes.rows[0].count, 10);
       const auditRes = await pool.query('SELECT COUNT(*) FROM audit_logs');
       totalAuditLogs = parseInt(auditRes.rows[0].count, 10);
-    } catch (e) {}
+    } catch (e) { }
   }
 
   return {
@@ -581,7 +605,7 @@ export async function getAllUsers() {
     try {
       const res = await pool.query('SELECT * FROM users ORDER BY created_at DESC');
       if (res.rows.length > 0) return res.rows;
-    } catch (e) {}
+    } catch (e) { }
   }
   return memoryUserStore;
 }
@@ -640,7 +664,7 @@ export async function getAllSrsRecords() {
         ORDER BY s.next_review_at ASC
       `);
       if (res.rows.length > 0) return res.rows;
-    } catch (e) {}
+    } catch (e) { }
   }
   return [];
 }
@@ -656,7 +680,7 @@ export async function overrideSrsRecord(studentId, vocabId, stageCode, nextDays 
          DO UPDATE SET stage_code = EXCLUDED.stage_code, interval_days = EXCLUDED.interval_days, next_review_at = EXCLUDED.next_review_at`,
         [studentId, vocabId, stageCode, nextDays, nextReviewAt]
       );
-    } catch (e) {}
+    } catch (e) { }
   }
   await recordAuditLog('OVERRIDE_SRS', 'word_mastery_srs', `${studentId}_${vocabId}`, { stageCode, nextDays, nextReviewAt });
   return { studentId, vocabId, stageCode, nextReviewAt };
@@ -873,18 +897,21 @@ const memoryFeatureFlags = [
 ];
 
 export async function ingestErrorTelemetry(eventData) {
-  const event_id = `err_evt_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
+  const safeEvent = eventData && typeof eventData === 'object' ? eventData : {};
+  const event_id = `err_evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const occurred_at = new Date().toISOString();
-  const rawCode = eventData.code || 'UNKNOWN_ERROR';
-  const rawMsg = eventData.message || 'An unknown error occurred';
-  const source = eventData.source || 'client';
-  const file = eventData.file || 'client/src/App.jsx';
+  const rawCode = String(safeEvent.code || 'UNKNOWN_ERROR').slice(0, 80);
+  const rawMsg = String(safeEvent.message || 'An unknown error occurred').slice(0, 600);
+  const source = String(safeEvent.source || 'client').slice(0, 40);
+  const file = String(safeEvent.file || 'client/src/App.jsx').slice(0, 200);
+  const severity = String(safeEvent.severity || 'P2').slice(0, 16);
+  const lineNum = Number.isFinite(Number(safeEvent.line)) ? Math.max(0, Math.min(999999, Number(safeEvent.line))) : 1;
 
   // Redact PII
   const sanitizedMsg = rawMsg.replace(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9._-]+)/gi, '[EMAIL_REDACTED]');
 
   const fingerprint = `fp_${source}_${rawCode}_${file.replace(/[^a-zA-Z0-9]/g, '_')}`;
-  
+
   let group = memoryErrorGroups.find(g => g.fingerprint === fingerprint);
   if (group) {
     group.occurrence_count += 1;
@@ -895,17 +922,17 @@ export async function ingestErrorTelemetry(eventData) {
       fingerprint,
       error_code: rawCode,
       source,
-      severity: eventData.severity || 'P2',
+      severity,
       status: 'DETECTED',
       message: sanitizedMsg,
       occurred_at,
       occurrence_count: 1,
       impact: { users: 1, sessions: 1, failure_rate: 0.01 },
       file,
-      line: eventData.line || 1,
+      line: lineNum,
       facts: ['Real-time telemetry event captured from application runtime'],
       inferences: ['Review stack trace and inspect source code symbol'],
-      proposal: `Inspect ${file} around line ${eventData.line || 1} for syntax or logic mismatch`,
+      proposal: `Inspect ${file} around line ${lineNum} for syntax or logic mismatch`,
       confidence: 85,
       risk: 'R2 MEDIUM',
       sla_target: 'Fix in next release'

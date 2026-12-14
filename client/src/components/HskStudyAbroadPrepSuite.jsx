@@ -71,18 +71,20 @@ export default function HskStudyAbroadPrepSuite({
     }
   });
 
+  const checkedStepsRef = useRef(checkedSteps);
+  checkedStepsRef.current = checkedSteps;
+
   const toggleChecklistItem = useCallback((id) => {
-    setCheckedSteps((prev) => {
-      const next = new Set(prev);
-      const added = !next.has(id);
-      if (added) next.add(id);
-      else next.delete(id);
-      try {
-        localStorage.setItem(STORAGE_CHECKLIST_KEY, JSON.stringify([...next]));
-      } catch {}
-      if (added) awardLearningStars(2, 'china_study_checklist', id);
-      return next;
-    });
+    const next = new Set(checkedStepsRef.current);
+    const added = !next.has(id);
+    if (added) next.add(id);
+    else next.delete(id);
+    checkedStepsRef.current = next;
+    setCheckedSteps(next);
+    try {
+      localStorage.setItem(STORAGE_CHECKLIST_KEY, JSON.stringify([...next]));
+    } catch {}
+    if (added) awardLearningStars(2, 'china_study_checklist', id);
   }, []);
 
   // 5-Skill Practice Engine State
@@ -189,7 +191,19 @@ export default function HskStudyAbroadPrepSuite({
       };
 
       rec.onend = () => setRecordingId(null);
-      rec.start();
+      try {
+        rec.start();
+      } catch (err) {
+        setRecordingId(null);
+        setSpeechTranscripts((prev) => ({
+          ...prev,
+          [challenge.id]: {
+            text: '',
+            matchedKeywords: [],
+            error: 'Không thể khởi động micro ngay lúc này (có thể đang thu âm hoặc chưa cấp quyền).'
+          }
+        }));
+      }
     },
     [recordingId, markChallengeDone]
   );
@@ -694,8 +708,18 @@ export default function HskStudyAbroadPrepSuite({
                           type="button"
                           disabled={!textVal.trim()}
                           onClick={() => {
+                            const passed = Boolean(
+                              (ch.expectedAnswers &&
+                                ch.expectedAnswers.some(
+                                  (a) => textVal.replace(/\s+/g, '') === a.replace(/\s+/g, '')
+                                )) ||
+                                (ch.expectedKeywords &&
+                                  ch.expectedKeywords.every((kw) => textVal.includes(kw)))
+                            );
                             setTextChecked((p) => ({ ...p, [ch.id]: true }));
-                            markChallengeDone(ch.id, true);
+                            if (passed) {
+                              markChallengeDone(ch.id, true);
+                            }
                           }}
                           className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-xs font-black cursor-pointer disabled:opacity-40"
                         >

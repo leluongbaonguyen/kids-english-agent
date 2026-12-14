@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, memo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -184,6 +184,9 @@ export default function Hsk30CurriculumSuite({
     return Array.from(new Set(HSK30_LESSONS_DATABASE.map((l) => l.category)));
   }, []);
 
+  const progressMapRef = useRef(progressMap);
+  progressMapRef.current = progressMap;
+
   const completedCount = useMemo(() => {
     return Object.values(progressMap).filter((p) => p && p.completed).length;
   }, [progressMap]);
@@ -247,26 +250,26 @@ export default function Hsk30CurriculumSuite({
 
     if (answeredCount === exs.length) {
       const score = Math.round((correctCount / exs.length) * 100);
-      setProgressMap((prev) => {
-        const wasDone = Boolean(prev[lesson.id]?.completed);
-        const oldScore = prev[lesson.id]?.score ?? 0;
-        const next = {
-          ...prev,
-          [lesson.id]: {
-            completed: true,
-            score: Math.max(oldScore, score),
-            correctCount,
-            updatedAt: Date.now()
-          }
-        };
-        try {
-          localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(next));
-        } catch {}
-        if (!wasDone) {
-          awardLearningStars(8, 'hsk30_lesson_complete', `${lesson.title} (${score}%)`);
+      const prev = progressMapRef.current;
+      const wasDone = Boolean(prev[lesson.id]?.completed);
+      const oldScore = prev[lesson.id]?.score ?? 0;
+      const next = {
+        ...prev,
+        [lesson.id]: {
+          completed: true,
+          score: Math.max(oldScore, score),
+          correctCount,
+          updatedAt: Date.now()
         }
-        return next;
-      });
+      };
+      progressMapRef.current = next;
+      setProgressMap(next);
+      try {
+        localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(next));
+      } catch {}
+      if (!wasDone) {
+        awardLearningStars(8, 'hsk30_lesson_complete', `${lesson.title} (${score}%)`);
+      }
     }
   }, []);
 

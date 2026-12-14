@@ -297,31 +297,35 @@ export default function UserProfileAuthModal({
         })
       }, 7000);
       const result = await res.json().catch(() => null);
-      if (res.ok && result && (result.success || result.ok) && result.data?.token) {
-        localStorage.setItem('v5_auth_token', result.data.token);
-        if (result.data.user) {
-          localStorage.setItem('v5_user_info', JSON.stringify(result.data.user));
-        }
-      } else if (result && !res.ok) {
-        addToast?.(`❌ ${extractApiErrorMessage(result, 'Không thể đăng ký tài khoản!')}`, 'error');
+      if (!res.ok || !result || !(result.success || result.ok) || !result.data?.token) {
+        addToast?.(`❌ ${extractApiErrorMessage(result, 'Không thể đăng ký tài khoản trên máy chủ!')}`, 'error');
         return;
       }
-    } catch {}
 
-    const newProfile = {
-      ...profileData,
-      fullName: regFullName.trim(),
-      nickname: regFullName.trim().split(' ')[0],
-      email: regEmail.trim(),
-      avatarIcon: regAvatar
-    };
-    setProfileData(newProfile);
-    try {
-      localStorage.setItem('kids_user_profile_data', JSON.stringify(newProfile));
-    } catch {}
+      localStorage.setItem('v5_auth_token', result.data.token);
+      if (result.data.user) {
+        localStorage.setItem('v5_user_info', JSON.stringify(result.data.user));
+      }
 
-    setViewState('profile');
-    addToast?.('🎉 Đăng ký tài khoản mới thành công! Chào mừng bé!', 'success');
+      const newProfile = {
+        ...profileData,
+        fullName: regFullName.trim(),
+        nickname: regFullName.trim().split(' ')[0],
+        email: regEmail.trim(),
+        avatarIcon: regAvatar
+      };
+      setProfileData(newProfile);
+      setEditForm(newProfile);
+      try {
+        localStorage.setItem('kids_user_profile_data', JSON.stringify(newProfile));
+      } catch {}
+
+      onSwitchActor?.('minh_anh', result.data.user || null);
+      setViewState('profile');
+      addToast?.('🎉 Đăng ký tài khoản mới thành công! Chào mừng bé!', 'success');
+    } catch {
+      addToast?.('❌ Không thể kết nối máy chủ đăng ký. Vui lòng kiểm tra mạng và thử lại!', 'error');
+    }
   };
 
   const handleChangePasswordSubmit = async (e) => {
@@ -397,6 +401,7 @@ export default function UserProfileAuthModal({
       localStorage.setItem('kids_active_actor', 'minh_anh');
     } catch {}
     setProfileData(freshProfile);
+    setEditForm(freshProfile);
     setConfirmResetOpen(false);
     onSwitchActor?.('minh_anh');
     setViewState('profile');
@@ -518,7 +523,10 @@ export default function UserProfileAuthModal({
                 {/* Quick Action Controls */}
                 <div className="flex flex-col sm:flex-row items-center gap-2 flex-wrap">
                   <button
-                    onClick={() => setIsEditingProfile(true)}
+                    onClick={() => {
+                      setEditForm(profileData);
+                      setIsEditingProfile(true);
+                    }}
                     className="px-3 py-1.5 rounded-2xl bg-amber-500 text-slate-950 font-black text-xs shadow hover:scale-105 transition flex items-center gap-1.5 cursor-pointer"
                   >
                     <Edit className="h-4 w-4" /> Sửa Hồ Sơ
@@ -616,7 +624,10 @@ export default function UserProfileAuthModal({
                     </h3>
 
                     <button
-                      onClick={() => setIsEditingProfile(!isEditingProfile)}
+                      onClick={() => {
+                        if (!isEditingProfile) setEditForm(profileData);
+                        setIsEditingProfile(!isEditingProfile);
+                      }}
                       className="px-3 py-1.5 rounded-xl bg-pink-950 border border-pink-500/40 text-pink-300 text-xs font-black hover:bg-pink-900 transition flex items-center gap-1 cursor-pointer"
                     >
                       <Edit className="h-3.5 w-3.5" />

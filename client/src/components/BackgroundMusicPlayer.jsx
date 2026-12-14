@@ -248,17 +248,17 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     if (audioElemRef.current) {
       try {
         audioElemRef.current.pause();
-      } catch {}
+      } catch { }
     }
     if (audioCtxRef.current) {
       try {
         if (closeCtx && audioCtxRef.current.state !== 'closed') {
-          audioCtxRef.current.close().catch(() => {});
+          audioCtxRef.current.close().catch(() => { });
           audioCtxRef.current = null;
         } else if (audioCtxRef.current.state === 'running') {
-          audioCtxRef.current.suspend().catch(() => {});
+          audioCtxRef.current.suspend().catch(() => { });
         }
-      } catch {}
+      } catch { }
     }
   };
 
@@ -581,8 +581,8 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     <>
       <audio ref={audioElemRef} loop />
 
-      {/* Floating BGM Music Player Widget (Safe-Area Aware Above Mobile Dock, Zero Collision With Right AI Bubble) */}
-      <div className="no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+78px)] left-3 md:bottom-6 md:left-6 z-[46] select-none font-sans touch-manipulation">
+      {/* Floating BGM Music Player Widget (Symmetric Mirror of AI Bubble, Safe-Area Aware) */}
+      <div className="no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+74px)] left-3 md:bottom-5 md:left-5 z-[46] select-none font-sans touch-manipulation">
         {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
         {showWidget && showPlaylist && (
           <div className="mb-2 w-[310px] sm:w-[350px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/60 bg-slate-950/95 backdrop-blur-xl shadow-2xl p-3 space-y-2.5 animate-fadeIn">
@@ -610,11 +610,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                 <button
                   key={tab.id}
                   onClick={() => setPlaylistFilter(tab.id)}
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-black transition cursor-pointer ${
-                    playlistFilter === tab.id
-                      ? 'bg-pink-500 text-white shadow'
-                      : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700'
-                  }`}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-black transition cursor-pointer ${playlistFilter === tab.id
+                    ? 'bg-pink-500 text-white shadow'
+                    : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700'
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -639,11 +638,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                         setIsPlaying(true);
                         if (addToast) addToast(`🎵 Đang phát: "${t.title}"`, 'info');
                       }}
-                      className={`w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center justify-between gap-2 cursor-pointer ${
-                        active
-                          ? 'border-pink-400 bg-pink-950/60 text-white'
-                          : 'border-slate-800/80 bg-slate-900/70 text-slate-300 hover:border-slate-600 hover:text-white'
-                      }`}
+                      className={`w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center justify-between gap-2 cursor-pointer ${active
+                        ? 'border-pink-400 bg-pink-950/60 text-white'
+                        : 'border-slate-800/80 bg-slate-900/70 text-slate-300 hover:border-slate-600 hover:text-white'
+                        }`}
                     >
                       <div className="min-w-0">
                         <div className="text-[11px] font-bold truncate">{t.title}</div>
@@ -689,11 +687,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
               <div className="flex items-center gap-1 sm:gap-1.5">
                 <button
                   onClick={handleTogglePlay}
-                  className={`p-1 md:p-1.5 rounded-xl font-bold text-xs transition flex items-center justify-center ${
-                    isPlaying
-                      ? 'bg-pink-500 text-white shadow-md'
-                      : 'bg-slate-800 text-pink-300 hover:bg-slate-700'
-                  }`}
+                  className={`p-1 md:p-1.5 rounded-xl font-bold text-xs transition flex items-center justify-center ${isPlaying
+                    ? 'bg-pink-500 text-white shadow-md'
+                    : 'bg-slate-800 text-pink-300 hover:bg-slate-700'
+                    }`}
                   title={isPlaying ? 'Tạm dừng nhạc' : 'Phát nhạc nền'}
                 >
                   {isPlaying ? <Pause className="h-3 w-3 md:h-3.5 md:w-3.5" /> : <Play className="h-3 w-3 md:h-3.5 md:w-3.5 fill-current" />}
@@ -709,11 +706,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
 
                 <button
                   onClick={() => setShowPlaylist((prev) => !prev)}
-                  className={`p-1 md:p-1.5 rounded-xl transition cursor-pointer ${
-                    showPlaylist
-                      ? 'bg-pink-500 text-white shadow'
-                      : 'bg-slate-800 text-pink-300 hover:bg-slate-700'
-                  }`}
+                  className={`p-1 md:p-1.5 rounded-xl transition cursor-pointer ${showPlaylist
+                    ? 'bg-pink-500 text-white shadow'
+                    : 'bg-slate-800 text-pink-300 hover:bg-slate-700'
+                    }`}
                   title="Chọn bài nhạc Chill Anh / Trung"
                 >
                   <ListMusic className="h-3 w-3 md:h-3.5 md:w-3.5" />
@@ -761,27 +757,24 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
         ) : (
           <button
             onClick={() => setShowWidget(true)}
-            className="btn-3d-kawaii group relative flex items-center justify-center w-12 h-12 sm:w-13 sm:h-13 rounded-full border-2 border-pink-400/90 shadow-[0_10px_28px_rgba(236,72,153,0.5),inset_0_2px_4px_rgba(255,255,255,0.6)] cursor-pointer hover:scale-108 active:scale-95 transition-all duration-200"
+            className="group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border border-pink-400/80 shadow-[0_8px_22px_rgba(236,72,153,0.4)] cursor-pointer opacity-90 hover:opacity-100 hover:scale-105 active:scale-95 transition-all duration-200"
             style={{
               background: 'radial-gradient(circle at 35% 35%, #1e112a 0%, #090514 70%, #000000 100%)'
             }}
-            title="Đĩa Nhạc Chill 3D (Bấm để mở bảng điều khiển bài hát)"
+            title="Nhạc nền thư giãn (Bấm để mở bảng điều khiển)"
             aria-label="Mở trình phát nhạc chill"
           >
-            {/* Spinning Vinyl Grooves Indicator */}
             <div
-              className={`relative flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-tr from-pink-500 via-rose-500 to-amber-400 text-white shadow-inner border border-white/40 ${
+              className={`relative flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-pink-500 via-rose-500 to-amber-400 text-white shadow-inner border border-white/40 ${
                 isPlaying ? 'animate-spin-slow' : ''
               }`}
             >
-              <Music className="h-4 w-4 text-white drop-shadow" />
+              <Music className="h-3.5 w-3.5 text-white drop-shadow" />
             </div>
 
-            {/* Live Playing Beacon Pulsing Dot */}
             {isPlaying && (
-              <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-gradient-to-r from-pink-500 to-rose-400 border border-white"></span>
+              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-gradient-to-r from-pink-500 to-rose-400 border border-white"></span>
               </span>
             )}
           </button>
@@ -797,7 +790,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
           className="font-sans cursor-pointer"
         >
           <div className="viewport-modal-panel w-full max-w-3xl max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-purple-500/60 bg-gradient-to-br from-purple-950 via-slate-900 to-slate-950 p-5 sm:p-7 space-y-6 shadow-2xl cursor-default" onClick={(e) => e.stopPropagation()}>
-            
+
             {/* Header & Tabs */}
             <div className="flex items-center justify-between border-b border-purple-500/30 pb-4 flex-wrap gap-3">
               <div className="flex items-center gap-2">
@@ -824,11 +817,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
             <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
               <button
                 onClick={() => setActiveAdminTab('music')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-black transition ${
-                  activeAdminTab === 'music'
-                    ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
-                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                }`}
+                className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-black transition ${activeAdminTab === 'music'
+                  ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
+                  : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                  }`}
               >
                 <Music className="h-4 w-4" />
                 <span>🎶 Danh Sách Nhạc Du Dương ({tracks.length} bài)</span>
@@ -836,11 +828,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
 
               <button
                 onClick={() => setActiveAdminTab('background3d')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-black transition ${
-                  activeAdminTab === 'background3d'
-                    ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
-                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                }`}
+                className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-black transition ${activeAdminTab === 'background3d'
+                  ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
+                  : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                  }`}
               >
                 <ImageIcon className="h-4 w-4 text-pink-400" />
                 <span>🖼️ Tùy Chỉnh Background 3D Động Siêu Chi Tiết</span>
@@ -919,11 +910,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                       return (
                         <div
                           key={t.id || idx}
-                          className={`flex items-center justify-between p-3 rounded-2xl border transition ${
-                            isCurrent
-                              ? 'border-purple-400 bg-purple-950/80 shadow-md ring-1 ring-purple-400/50'
-                              : 'border-slate-800 bg-slate-900/80 hover:border-slate-700'
-                          }`}
+                          className={`flex items-center justify-between p-3 rounded-2xl border transition ${isCurrent
+                            ? 'border-purple-400 bg-purple-950/80 shadow-md ring-1 ring-purple-400/50'
+                            : 'border-slate-800 bg-slate-900/80 hover:border-slate-700'
+                            }`}
                         >
                           <div className="flex items-center gap-3">
                             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-800 text-xs font-mono-code font-bold text-purple-300">
@@ -990,13 +980,11 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                         key={themeItem.id}
                         type="button"
                         onClick={() => updateBgSetting('theme', themeItem.id)}
-                        className={`card-3d-tilt p-3 rounded-2xl border text-center transition relative overflow-hidden cursor-pointer flex flex-col items-center justify-center gap-1 ${
-                          themeItem.spanFull ? 'col-span-2 sm:col-span-3' : ''
-                        } ${
-                          bgConfig.theme === themeItem.id
+                        className={`card-3d-tilt p-3 rounded-2xl border text-center transition relative overflow-hidden cursor-pointer flex flex-col items-center justify-center gap-1 ${themeItem.spanFull ? 'col-span-2 sm:col-span-3' : ''
+                          } ${bgConfig.theme === themeItem.id
                             ? 'border-pink-400 bg-purple-900/90 shadow-xl ring-2 ring-pink-400/50'
                             : 'border-slate-800 bg-slate-900/80 hover:border-slate-700'
-                        }`}
+                          }`}
                       >
                         <div className="text-xs font-black text-white mb-1">{themeItem.title}</div>
                         <div className="text-[10px] text-slate-400 font-medium">{themeItem.desc}</div>

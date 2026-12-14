@@ -7,6 +7,41 @@ import FunnyExampleCard from './FunnyExampleCard.jsx';
 import { getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.js';
 import { speakWord, speakBilingualWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
 
+function calculatePhonemeIPAScore(targetWord, spokenTranscript) {
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+  const target = norm(targetWord);
+  const spoken = norm(spokenTranscript);
+  if (!target || !spoken) {
+    return { score: 0, accuracy: '0%', feedback: 'Chưa nghe rõ giọng đọc, bé thử đọc to và chậm hơn nhé!' };
+  }
+  const tokens = spoken.split(/\s+/).filter(Boolean);
+  const candidates = [spoken, ...tokens];
+  let bestDist = Infinity;
+  for (const cand of candidates) {
+    const m = cand.length;
+    const n = target.length;
+    const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for (let i = 0; i <= m; i++) dp[i][0] = i;
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        const cost = cand[i - 1] === target[j - 1] ? 0 : 1;
+        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      }
+    }
+    if (dp[m][n] < bestDist) bestDist = dp[m][n];
+  }
+  const maxLen = Math.max(target.length, 1);
+  const ratio = Math.max(0, 1 - bestDist / maxLen);
+  const score = Math.round(ratio * 100);
+  const feedback =
+    score >= 90 ? '🌟 Phát âm chuẩn xác như người bản xứ!'
+      : score >= 75 ? '👍 Rất tốt! Bé nhấn rõ âm cuối thêm chút nữa nhé.'
+      : score >= 55 ? '💪 Khá ổn rồi! Nghe lại loa và đọc chậm theo nhé.'
+      : '🎧 Gần đúng rồi, bé bấm loa nghe mẫu rồi đọc lại nhé!';
+  return { score, accuracy: `${score}%`, feedback };
+}
+
 export default function SrsReviewCard({
   item,
   onCompleteItem,

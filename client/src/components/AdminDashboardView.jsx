@@ -172,6 +172,7 @@ export default function AdminDashboardView({
   const [trashList, setTrashList] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [errorGroups, setErrorGroups] = useState([]);
+  const [showKpiOnSubtabs, setShowKpiOnSubtabs] = useState(false);
 
   // Lazy-loaded Chinese base DB (only loaded when visiting vocab_zh tab)
   const [zhBaseDb, setZhBaseDb] = useState([]);
@@ -498,55 +499,52 @@ export default function AdminDashboardView({
 
   return (
     <div className="w-full min-h-screen bg-transparent text-slate-100 font-sans flex flex-col relative z-10">
-      {/* ═══════════ TOP COMMAND HEADER (CENTERED & EVENLY BALANCED) ═══════════ */}
-      <header className="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-xl border-b border-purple-400/25 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),12px)] pb-3 shadow-2xl">
-        <div className="max-w-[1440px] mx-auto flex flex-col xl:flex-row items-center justify-between gap-3">
-          {/* Brand & Live Status Strip */}
-          <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
-            <div className="h-11 w-11 shrink-0 rounded-2xl bg-gradient-to-tr from-amber-500 via-pink-500 to-indigo-600 flex items-center justify-center text-2xl shadow-lg border border-amber-300/60">
+      {/* ═══════════ SLIM TOP COMMAND HEADER (CENTERED & BALANCED ACROSS ALL DEVICES) ═══════════ */}
+      <header className="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-xl border-b border-purple-400/20 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),10px)] pb-2.5 shadow-lg">
+        <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row items-center justify-between gap-2.5">
+          {/* Brand & Concise Status Strip */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-indigo-600 flex items-center justify-center text-lg sm:text-xl shadow border border-amber-300/60">
               ⚡
             </div>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/50 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                  <span className={`w-1.5 h-1.5 rounded-full ${needsReAuth ? 'bg-amber-400' : 'bg-emerald-400 animate-ping'}`} />
-                  {needsReAuth ? 'CẦN XÁC THỰC' : 'PRODUCTION LIVE'}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h1 className="text-xs sm:text-sm md:text-base font-black text-white font-heading truncate">
+                  {sysConfig.appName || 'KIDS ACADEMY PRO'} • Admin {APP_VERSION}
+                </h1>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/45 text-[9.5px] font-black uppercase flex items-center gap-1 shrink-0">
+                  <span className={`w-1.5 h-1.5 rounded-full ${needsReAuth ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                  {needsReAuth ? 'Xác thực' : 'Live'}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 text-[10px] font-mono-code font-bold">
-                  SQLITE REV #{liveMeta.revision}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/40 text-[10px] font-mono-code font-bold">
-                  {liveMeta.edgeLatencyMs || 0}ms • {liveMeta.lastSync || '—'}
+                <span className="hidden md:inline-flex px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-400/30 text-[9.5px] font-mono-code font-bold shrink-0">
+                  Rev #{liveMeta.revision} • {liveMeta.edgeLatencyMs || 0}ms
                 </span>
               </div>
-              <h1 className="text-sm sm:text-base font-black text-white font-heading tracking-wide">
-                {sysConfig.appName || 'KIDS ACADEMY PRO'} • TRUNG TÂM QUẢN TRỊ PRODUCTION V9.0
-              </h1>
             </div>
           </div>
 
-          {/* 4 Even Action Buttons */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full xl:w-auto">
+          {/* 4 Clean Action Buttons */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
             <button
               type="button"
               onClick={() => loadFullSync(false)}
-              className="px-3 py-2 rounded-xl bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/35 text-cyan-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
             >
               <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Đồng Bộ Live</span>
+              <span>Đồng Bộ</span>
             </button>
             <button
               type="button"
               onClick={onOpenStudentPreview}
-              className="px-3 py-2 rounded-xl bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-500/40 text-indigo-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-500/35 text-indigo-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
             >
               <Eye className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
-              <span>Xem Giao Diện Bé</span>
+              <span>Giao Diện Bé</span>
             </button>
             <button
               type="button"
               onClick={() => { setActiveTab('ops_backup'); setOpsSubTab('trash_backup'); }}
-              className="px-3 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/35 text-rose-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
             >
               <Trash className="h-3.5 w-3.5 text-rose-400 shrink-0" />
               <span>Thùng Rác ({trashList.length})</span>
@@ -554,7 +552,7 @@ export default function AdminDashboardView({
             <button
               type="button"
               onClick={onLogout}
-              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-rose-900/80 border border-slate-700 text-slate-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-900 hover:bg-rose-900/80 border border-slate-700 text-slate-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
             >
               <LogOut className="h-3.5 w-3.5 text-rose-400 shrink-0" />
               <span>Đăng Xuất</span>
@@ -563,28 +561,49 @@ export default function AdminDashboardView({
         </div>
       </header>
 
-      {/* ═══════════ 6 SYMMETRICAL LIVE KPI TILES ═══════════ */}
-      <div className="bg-slate-950/80 border-b border-purple-500/20 px-3 sm:px-6 py-3">
-        <div className="max-w-[1440px] mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {[
-            { label: '🇬🇧 Từ Vựng Anh', value: mergedEnVocab.length.toLocaleString('en-US'), sub: `${vocabOverrides.length} chỉnh sửa live`, border: 'border-cyan-500/35 text-cyan-300' },
-            { label: '🇨🇳 Từ Trung HSK', value: (zhBaseDb.length > 0 ? mergedZhVocab.length : 2310 + chineseOverrides.filter((c) => c.action !== 'delete').length).toLocaleString('en-US'), sub: `${chineseOverrides.length} chỉnh sửa live`, border: 'border-rose-500/35 text-rose-300' },
-            { label: '🎬 Video Bài Giảng', value: mergedVideos.length, sub: `${videoOverrides.length} video live`, border: 'border-fuchsia-500/35 text-fuchsia-300' },
-            { label: '👥 Tài Khoản SQLite', value: usersList.length, sub: `${usersList.filter((u) => u.status === 'active').length} đang hoạt động`, border: 'border-emerald-500/35 text-emerald-300' },
-            { label: '🎛️ Phân Hệ Đang Bật', value: `${activeModulesCount}/${modulesList.length || 15}`, sub: sysConfig.maintenanceMode ? '⛔ ĐANG BẢO TRÌ' : '✅ Mở bình thường', border: 'border-amber-500/35 text-amber-300' },
-            { label: '🚨 Lỗi Live Mở', value: openErrorsCount, sub: `${auditLogs.length} dòng audit`, border: 'border-purple-500/35 text-purple-300' }
-          ].map((kpi, idx) => (
-            <div
-              key={idx}
-              className={`p-3 rounded-2xl bg-slate-900/90 border ${kpi.border} flex flex-col items-start justify-center text-left shadow`}
-            >
-              <span className="text-[10px] font-black uppercase tracking-wide">{kpi.label}</span>
-              <span className="text-lg sm:text-xl font-black font-mono-code text-white mt-0.5">{kpi.value}</span>
-              <span className="text-[10px] text-slate-400 font-semibold">{kpi.sub}</span>
-            </div>
-          ))}
+      {/* ═══════════ 6 LIVE KPI TILES (AUTO-SHOWN ON OVERVIEW, COLLAPSIBLE ON EDITING TABS) ═══════════ */}
+      {!needsReAuth && (
+        <div className="bg-slate-950/80 border-b border-purple-500/15 px-3 sm:px-6 py-2">
+          <div className="max-w-[1440px] mx-auto">
+            {activeTab !== 'overview' && (
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-400 font-bold truncate">
+                  📊 Nhanh: <strong className="text-cyan-300">{mergedEnVocab.length} Anh</strong> • <strong className="text-rose-300">{zhBaseDb.length > 0 ? mergedZhVocab.length : 2310 + chineseOverrides.filter((c) => c.action !== 'delete').length} Trung</strong> • <strong className="text-emerald-300">{usersList.length} TK</strong> • <strong className="text-amber-300">{activeModulesCount}/{modulesList.length || 15} Module</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowKpiOnSubtabs((v) => !v)}
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-300 font-bold cursor-pointer shrink-0 transition"
+                >
+                  {showKpiOnSubtabs ? 'Thu gọn KPI ▲' : 'Mở rộng KPI ▼'}
+                </button>
+              </div>
+            )}
+
+            {(activeTab === 'overview' || showKpiOnSubtabs) && (
+              <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 ${activeTab !== 'overview' ? 'mt-2' : ''}`}>
+                {[
+                  { label: '🇬🇧 Từ Vựng Anh', value: mergedEnVocab.length.toLocaleString('en-US'), sub: `${vocabOverrides.length} chỉnh sửa live`, border: 'border-cyan-500/30 text-cyan-300' },
+                  { label: '🇨🇳 Từ Trung HSK', value: (zhBaseDb.length > 0 ? mergedZhVocab.length : 2310 + chineseOverrides.filter((c) => c.action !== 'delete').length).toLocaleString('en-US'), sub: `${chineseOverrides.length} chỉnh sửa live`, border: 'border-rose-500/30 text-rose-300' },
+                  { label: '🎬 Video', value: mergedVideos.length, sub: `${videoOverrides.length} video live`, border: 'border-fuchsia-500/30 text-fuchsia-300' },
+                  { label: '👥 Tài Khoản', value: usersList.length, sub: `${usersList.filter((u) => u.status === 'active').length} hoạt động`, border: 'border-emerald-500/30 text-emerald-300' },
+                  { label: '🎛️ Phân Hệ', value: `${activeModulesCount}/${modulesList.length || 15}`, sub: sysConfig.maintenanceMode ? '⛔ Bảo trì' : '✅ Bình thường', border: 'border-amber-500/30 text-amber-300' },
+                  { label: '🚨 Lỗi Mở', value: openErrorsCount, sub: `${auditLogs.length} audit`, border: 'border-purple-500/30 text-purple-300' }
+                ].map((kpi, idx) => (
+                  <div
+                    key={idx}
+                    className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/90 border ${kpi.border} flex flex-col items-start justify-center text-left`}
+                  >
+                    <span className="text-[10px] font-black uppercase tracking-wide truncate w-full">{kpi.label}</span>
+                    <span className="text-base sm:text-lg font-black font-mono-code text-white mt-0.5">{kpi.value}</span>
+                    <span className="text-[10px] text-slate-400 font-semibold truncate w-full">{kpi.sub}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ═══════════ INLINE PRODUCTION AUTH UNLOCK (IF TOKEN IS LEGACY LOCAL) ═══════════ */}
       {needsReAuth && (

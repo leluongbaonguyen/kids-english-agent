@@ -8,7 +8,10 @@ import {
   Flame,
   Star,
   Layers,
-  Award
+  Award,
+  ChevronDown,
+  ChevronUp,
+  Calendar
 } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
@@ -142,6 +145,9 @@ export default function HomeHubPage({
   addToast
 }) {
   const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const [showAttendanceDays, setShowAttendanceDays] = useState(false);
+  const [showQuestsPanel, setShowQuestsPanel] = useState(false);
+  const [showDiscoveryPanel, setShowDiscoveryPanel] = useState(false);
   const [liveSnap, setLiveSnap] = useState(getUnifiedProgressSnapshot);
   const [sysSnap, setSysSnap] = useState(getLiveSystemSnapshot);
   const [accountInfo, setAccountInfo] = useState(() => getCurrentAccountInfo());
@@ -193,10 +199,9 @@ export default function HomeHubPage({
       } else {
         setAttendanceInfo(getAccountAttendanceSummary(accountInfo.accountId));
         addToast?.(
-          `✅ Tài khoản ${accountInfo.displayName} đã điểm danh hôm nay lúc ${
-            res?.todayFirstCheckInAt
-              ? new Date(res.todayFirstCheckInAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-              : 'hôm nay'
+          `✅ Tài khoản ${accountInfo.displayName} đã điểm danh hôm nay lúc ${res?.todayFirstCheckInAt
+            ? new Date(res.todayFirstCheckInAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+            : 'hôm nay'
           }!`,
           'info'
         );
@@ -370,38 +375,38 @@ export default function HomeHubPage({
     }
   ];
 
-  return (
-    <div className="cq-container w-full max-w-7xl mx-auto py-2 space-y-6 animate-fadeIn font-sans">
-      {/* 1. PERSONAL COMMAND HERO BENTO (100% CENTERED & EVENLY DIVIDED) */}
-      <section className="studio-surface rounded-3xl p-4 sm:p-6 md:p-7 relative overflow-hidden">
-        <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-400 opacity-85" />
+  const completedQuestsCount = dailyQuests.filter((q) => q.completed || q.claimed).length;
+  const claimableQuestsCount = dailyQuests.filter((q) => q.completed && !q.claimed).length;
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-center">
-          {/* Welcome & Primary CTA — Symmetrically Centered 3D Stage on ALL Screens */}
-          <div className="lg:col-span-7 space-y-4 text-center flex flex-col items-center min-w-0">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <div className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-white/[0.07] border border-pink-300/30 text-[11px] sm:text-xs font-bold text-slate-200 whitespace-nowrap shadow">
-                <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                <span>{sysSnap?.systemConfig?.heroBadge || 'Học Viện Song Ngữ V20.0 • 3D Flagship Studio'}</span>
-              </div>
-              <div className={`inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-black whitespace-nowrap shadow ${rankInfo.badgeCls}`}>
+  return (
+    <div className="cq-container w-full max-w-7xl mx-auto py-1 sm:py-2 space-y-4 sm:space-y-5 animate-fadeIn font-sans">
+      {/* 1. CLEAN FOCUSED COMMAND HERO (BALANCED ACROSS PHONE, TABLET & DESKTOP) */}
+      <section className="studio-surface rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 relative overflow-hidden">
+        <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-400 opacity-80" />
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-center">
+          {/* Left: Concise Greeting + Rank + 3 Primary CTAs */}
+          <div className="lg:col-span-7 space-y-3.5 text-center lg:text-left flex flex-col items-center lg:items-start min-w-0">
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
+              <div className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10.5px] font-black whitespace-nowrap ${rankInfo.badgeCls}`}>
                 <span>{rankInfo.icon}</span>
                 <span>Hạng {rankInfo.rank}: {rankInfo.title}</span>
-                <span className="font-mono-code opacity-85">({rankInfo.xp.toLocaleString('en-US')} XP)</span>
+                <span className="font-mono-code opacity-85">• {rankInfo.xp.toLocaleString('en-US')} XP</span>
               </div>
+              {onOpenUserProfile && (
+                <button
+                  type="button"
+                  onClick={onOpenUserProfile}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[10.5px] font-bold text-slate-200 cursor-pointer transition"
+                >
+                  <Award className="h-3 w-3 text-amber-300 shrink-0" />
+                  <span>Hồ sơ &amp; Huy hiệu</span>
+                </button>
+              )}
             </div>
 
-            {/* 3D Floating Kawaii Mascot Orb + Dual-Axis Holographic Orbit Rings */}
-            <div className="relative flex items-center justify-center w-18 h-18 sm:w-22 sm:h-22 my-0.5">
-              <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/55 shadow-[0_0_24px_rgba(244,114,182,0.45)]" />
-              <div className="holo-3d-ring-alt absolute inset-1 rounded-full border-2 border-cyan-300/45 shadow-[0_0_20px_rgba(56,189,248,0.4)]" />
-              <div className={`icon-3d-float w-14 h-14 sm:w-16 sm:h-16 rounded-3xl bg-gradient-to-br ${rankInfo.gradient} border-2 border-white/70 flex items-center justify-center text-3xl sm:text-4xl shadow-xl`}>
-                {rankInfo.icon}
-              </div>
-            </div>
-
-            <div className="space-y-2 max-w-2xl mx-auto">
-              <h2 className="text-[20px] sm:text-3xl font-black font-heading tracking-tight text-white leading-tight text-balance">
+            <div className="space-y-1.5 w-full">
+              <h2 className="text-xl sm:text-2xl lg:text-3xl font-black font-heading tracking-tight text-white leading-tight text-balance">
                 Xin chào,{' '}
                 {leadingActorWords && (
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-200">
@@ -415,20 +420,19 @@ export default function HomeHubPage({
                   <span>👋</span>
                 </span>
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl mx-auto text-pretty">
-                Không gian học tập tích hợp <strong className="text-cyan-300">{totalEn.toLocaleString('en-US')} từ Tiếng Anh 3D</strong>,{' '}
-                <strong className="text-rose-300">{totalZh.toLocaleString('en-US')} từ Tiếng Trung HSK 1–6</strong>,{' '}
-                <strong className="text-amber-300">100 đề thi HSK</strong> và <strong className="text-emerald-300">SRS SM-2</strong>.
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl mx-auto lg:mx-0 text-pretty">
+                <strong className="text-cyan-300">{totalEn.toLocaleString('en-US')} từ Anh 3D</strong> •{' '}
+                <strong className="text-rose-300">{totalZh.toLocaleString('en-US')} từ HSK 3.0</strong> •{' '}
+                <strong className="text-emerald-300">SRS thông minh</strong>
               </p>
 
-              {/* Rank XP Progress Pill */}
               {rankInfo.nextRank && (
-                <div className="max-w-sm mx-auto pt-1 space-y-1">
-                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-300 px-1">
-                    <span>{rankInfo.icon} {rankInfo.title}</span>
-                    <span className="font-mono-code text-amber-300">Còn {rankInfo.xpToNext} XP → {rankInfo.nextRank.icon} {rankInfo.nextRank.title}</span>
+                <div className="max-w-sm mx-auto lg:mx-0 pt-1 space-y-1">
+                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-400">
+                    <span>Tiến độ thăng hạng</span>
+                    <span className="font-mono-code text-amber-300">Còn {rankInfo.xpToNext} XP → {rankInfo.nextRank.icon}</span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-950/90 border border-white/10 overflow-hidden p-0.5">
+                  <div className="h-1.5 rounded-full bg-slate-950/90 border border-white/10 overflow-hidden">
                     <div
                       className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
                       style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
@@ -438,529 +442,395 @@ export default function HomeHubPage({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 pt-1 w-full max-w-xl mx-auto">
+            {/* 3 Clear Primary Learning Actions */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full max-w-xl pt-0.5">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
-                className="btn-3d-kawaii w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer touch-anchor-btn"
+                className="px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md hover:brightness-110 active:scale-95 transition cursor-pointer"
               >
                 <BookOpen className="h-4 w-4 shrink-0" />
                 <span>Anh Ngữ 3D</span>
-                <ArrowRight className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('chinese_dict')}
-                className="btn-3d-kawaii w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer touch-anchor-btn"
+                className="px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md hover:brightness-110 active:scale-95 transition cursor-pointer"
               >
                 <span className="shrink-0">🀄</span>
-                <span>Từ Điển HSK</span>
-                <ArrowRight className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
+                <span>Tiếng Trung</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => onNavigateTab?.('zh_flip_game')}
-                className="btn-3d-kawaii w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer border border-purple-300/35 touch-anchor-btn"
+                onClick={() => onNavigateTab?.('daily_planner')}
+                className="col-span-2 sm:col-span-1 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-pink-400/35 text-pink-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
               >
-                <span className="shrink-0">🎴</span>
-                <span>Lật Thẻ Trung</span>
-                <ArrowRight className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
+                <Calendar className="h-4 w-4 text-pink-300 shrink-0" />
+                <span>Kế Hoạch Ngày</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigateTab?.('co_study')}
-                className="btn-3d-kawaii w-full px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer border border-emerald-300/35 touch-anchor-btn"
-              >
-                <span className="shrink-0">👥</span>
-                <span>Học 2 Máy P2P</span>
-                <ArrowRight className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
-              </button>
-
-              {onOpenUserProfile && (
-                <button
-                  type="button"
-                  onClick={onOpenUserProfile}
-                  className="btn-3d-kawaii col-span-2 w-full px-4 py-2.5 rounded-2xl bg-slate-900/95 hover:bg-slate-800 border border-pink-300/30 text-slate-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer touch-anchor-btn"
-                >
-                  <Award className="h-4 w-4 text-amber-300 shrink-0" />
-                  <span>Hồ Sơ Thành Tích &amp; Huy Hiệu</span>
-                </button>
-              )}
             </div>
           </div>
 
-          {/* Live Mastery Metrics Grid — 4 Identical Symmetrical 3D Tilt Cards */}
-          <div className="lg:col-span-5 grid grid-cols-2 gap-3 items-stretch min-w-0 w-full">
-            <div className="card-3d-tilt p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-cyan-500/30 flex flex-col items-center justify-between text-center gap-2 min-w-0 h-full">
-              <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-cyan-300">
-                <span>🇬🇧 Anh Ngữ 3D</span>
-                <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/15 font-mono-code text-[10px]">{enPct}%</span>
+          {/* Right: 4 Clean Symmetrical KPI Cards */}
+          <div className="lg:col-span-5 grid grid-cols-2 gap-2.5 items-stretch min-w-0 w-full">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-cyan-500/25 flex flex-col justify-between gap-1.5 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[10.5px] font-black text-cyan-300">
+                <span className="truncate">🇬🇧 Anh 3D</span>
+                <span className="font-mono-code text-[10px] opacity-90">{enPct}%</span>
               </div>
-              <div className="text-xl sm:text-2xl font-black text-white font-mono-code leading-none">
-                {masteredEnCount} <span className="text-xs text-slate-400 font-normal">/ {totalEn.toLocaleString('en-US')}</span>
+              <div className="text-lg sm:text-xl font-black text-white font-mono-code leading-none">
+                {masteredEnCount} <span className="text-[11px] text-slate-400 font-normal">/ {totalEn.toLocaleString('en-US')}</span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden">
                 <div className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full" style={{ width: `${Math.max(4, enPct)}%` }} />
               </div>
             </div>
 
-            <div className="card-3d-tilt p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-rose-500/30 flex flex-col items-center justify-between text-center gap-2 min-w-0 h-full">
-              <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-rose-300">
-                <span>🇨🇳 Trung HSK</span>
-                <span className="px-1.5 py-0.5 rounded-md bg-rose-500/15 font-mono-code text-[10px]">{zhPct}%</span>
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-rose-500/25 flex flex-col justify-between gap-1.5 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[10.5px] font-black text-rose-300">
+                <span className="truncate">🇨🇳 Trung HSK</span>
+                <span className="font-mono-code text-[10px] opacity-90">{zhPct}%</span>
               </div>
-              <div className="text-xl sm:text-2xl font-black text-white font-mono-code leading-none">
-                {masteredZhCount} <span className="text-xs text-slate-400 font-normal">/ {totalZh.toLocaleString('en-US')}</span>
+              <div className="text-lg sm:text-xl font-black text-white font-mono-code leading-none">
+                {masteredZhCount} <span className="text-[11px] text-slate-400 font-normal">/ {totalZh.toLocaleString('en-US')}</span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden">
                 <div className="h-full bg-gradient-to-r from-rose-400 to-amber-400 rounded-full" style={{ width: `${Math.max(4, zhPct)}%` }} />
               </div>
             </div>
 
-            <div className="card-3d-tilt p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-amber-500/30 flex flex-col items-center justify-between text-center gap-1.5 min-w-0 h-full">
-              <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-amber-300">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-amber-500/25 flex flex-col justify-between gap-1 min-w-0">
+              <div className="flex items-center gap-1 text-[10.5px] font-black text-amber-300">
                 <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
-                <span>Sao Thưởng</span>
+                <span className="truncate">Sao Thưởng</span>
               </div>
-              <div className="text-xl sm:text-2xl font-black text-white font-mono-code leading-none">
+              <div className="text-lg sm:text-xl font-black text-white font-mono-code leading-none">
                 {effectiveStars.toLocaleString('en-US')}
               </div>
-              <div className="text-[10.5px] text-slate-400 font-semibold leading-snug">
+              <div className="text-[10px] text-slate-400 font-semibold truncate">
                 {liveSnap.hskLessonsDone}/100 bài • {liveSnap.hskExamsPassed} đề
               </div>
             </div>
 
-            <div className="card-3d-tilt p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-emerald-500/30 flex flex-col items-center justify-between text-center gap-1.5 min-w-0 h-full">
-              <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-emerald-300">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-emerald-500/25 flex flex-col justify-between gap-1 min-w-0">
+              <div className="flex items-center gap-1 text-[10.5px] font-black text-emerald-300">
                 <Flame className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
-                <span>Chuỗi Ngày</span>
+                <span className="truncate">Chuỗi Ngày</span>
               </div>
-              <div className="text-xl sm:text-2xl font-black text-white font-mono-code leading-none">
+              <div className="text-lg sm:text-xl font-black text-white font-mono-code leading-none">
                 {effectiveStreak} 🔥
               </div>
-              <div className="text-[10.5px] text-slate-400 font-semibold leading-snug">
-                {liveSnap.zhFlipGamesPlayed} ván TQ • {liveSnap.memoryStars}⭐ 3D
+              <div className="text-[10px] text-slate-400 font-semibold truncate">
+                Kỷ lục {attendanceInfo.longestStreak} ngày
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 1.25 PER-ACCOUNT ISOLATED DAILY ATTENDANCE & AUTO-SAVE STATUS STRIP (V14.0) */}
-      <section className="studio-surface rounded-3xl p-4 sm:p-5 border border-emerald-400/35">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-emerald-500/25 via-cyan-500/20 to-pink-500/25 border border-emerald-300/50 flex items-center justify-center text-2xl shrink-0 shadow">
+      {/* 2. SLIM 1-ROW DAILY CHECK-IN & SMART COACH STRIP (COLLAPSIBLE 7-DAY CALENDAR) */}
+      <section className="studio-surface rounded-2xl p-3 sm:p-3.5 border border-emerald-400/25 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="h-9 w-9 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-lg shrink-0">
               {accountInfo.avatar}
             </div>
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black uppercase">
-                  📅 Điểm Danh Hằng Ngày
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-bold">
-                  ✨ Tự động bảo lưu tiến độ học tập
-                </span>
-              </div>
-              <h3 className="text-sm sm:text-base font-black text-white truncate">
-                {accountInfo.displayName} • Chuỗi{' '}
-                <span className="text-amber-300">{attendanceInfo.streakDays} ngày 🔥</span>{' '}
-                <span className="text-xs font-bold text-slate-300">
-                  (Kỷ lục {attendanceInfo.longestStreak} • Tổng {attendanceInfo.totalDaysCheckedIn} ngày)
-                </span>
-              </h3>
-              <p className="text-[11px] text-slate-300">
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-black text-white truncate">
                 {attendanceInfo.todayCheckedIn
-                  ? `✅ Đã điểm danh hôm nay lúc ${
-                      attendanceInfo.todayFirstCheckInAt
-                        ? new Date(attendanceInfo.todayFirstCheckInAt).toLocaleTimeString('vi-VN', {
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })
-                        : 'vừa xong'
-                    } • Mọi thành tích & ngôi sao đều được lưu an toàn tự động.`
-                  : '⏳ Bấm Điểm Danh Hôm Nay để duy trì chuỗi học & nhận ngay +15⭐!'}
-              </p>
+                  ? `✅ Đã điểm danh • Chuỗi ${attendanceInfo.streakDays} ngày 🔥`
+                  : `📅 Điểm danh hôm nay để nhận ngay +15⭐`}
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {smartTip.icon} Gợi ý: {smartTip.title}
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-            {/* Compact 7-day attendance strip */}
-            <div className="grid grid-cols-7 gap-1">
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.(smartTip.targetTab)}
+              className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/35 text-indigo-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+            >
+              <span>Học gợi ý</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDailyCheckIn}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer border whitespace-nowrap transition ${
+                attendanceInfo.todayBonusClaimed
+                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                  : 'bg-gradient-to-r from-amber-400 via-pink-400 to-fuchsia-400 text-slate-950 border-white/80 shadow'
+              }`}
+            >
+              {attendanceInfo.todayBonusClaimed ? '✅ +15⭐' : '✨ Điểm Danh +15⭐'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowAttendanceDays((v) => !v)}
+              className="px-2 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+              title="Xem lịch điểm danh 7 ngày gần nhất"
+            >
+              <span className="hidden sm:inline">7 ngày</span>
+              {showAttendanceDays ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        {showAttendanceDays && (
+          <div className="pt-2.5 border-t border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-2.5 animate-fadeIn">
+            <span className="text-[11px] text-slate-300">
+              Tổng {attendanceInfo.totalDaysCheckedIn} ngày đã học • Tiến độ lưu tự động theo tài khoản <strong>{accountInfo.displayName}</strong>.
+            </span>
+            <div className="grid grid-cols-7 gap-1.5 shrink-0">
               {(attendanceInfo.days14 || []).slice(-7).map((d) => (
                 <div
                   key={d.date}
                   title={`${d.date}${d.checkedIn ? ' • Đã điểm danh' : ' • Chưa điểm danh'}`}
-                  className={`w-9 py-1 rounded-xl text-center border text-[10px] ${
-                    d.isToday
-                      ? 'bg-pink-500/25 border-pink-300/80 text-white font-black'
-                      : d.checkedIn
-                        ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100 font-bold'
-                        : 'bg-slate-950/60 border-white/10 text-slate-500'
-                  }`}
+                  className={`w-9 py-1 rounded-xl text-center border text-[10px] ${d.isToday
+                    ? 'bg-pink-500/25 border-pink-300/80 text-white font-black'
+                    : d.checkedIn
+                      ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100 font-bold'
+                      : 'bg-slate-950/60 border-white/10 text-slate-500'
+                    }`}
                 >
                   <div className="text-[8.5px] opacity-80">{d.weekday}</div>
                   <div className="text-[10.5px] leading-tight">{d.checkedIn ? '✅' : d.dayNum}</div>
                 </div>
               ))}
             </div>
-
-            <button
-              type="button"
-              onClick={handleDailyCheckIn}
-              className={`btn-3d-kawaii px-4 py-2.5 rounded-2xl text-xs font-black cursor-pointer border whitespace-nowrap shrink-0 ${
-                attendanceInfo.todayBonusClaimed
-                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                  : 'bg-gradient-to-r from-amber-400 via-pink-400 to-fuchsia-400 text-slate-950 border-white/80 shadow-lg'
-              }`}
-            >
-              {attendanceInfo.todayBonusClaimed ? '✅ Đã Điểm Danh (+15⭐)' : '✨ Điểm Danh +15⭐'}
-            </button>
           </div>
-        </div>
+        )}
       </section>
 
-      {/* 1.5 SMART AI STUDY COACH & 4 DAILY QUESTS BENTO (3D KAWAII REWARD ENGINE) */}
-      <section className="studio-surface rounded-3xl p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col items-center text-center gap-2 border-b border-white/[0.08] pb-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[10.5px] font-black uppercase tracking-wider">
-            <span>{smartTip.icon}</span>
-            <span>{smartTip.badge}</span>
-          </span>
-          <h3 className="text-base sm:text-xl font-black text-white font-heading text-balance">
-            {smartTip.title}
-          </h3>
-          <p className="text-xs text-slate-300 max-w-2xl text-pretty">{smartTip.desc}</p>
-          <button
-            type="button"
-            onClick={() => onNavigateTab?.(smartTip.targetTab)}
-            className="btn-3d-kawaii mt-1 px-5 py-2 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <span>{smartTip.cta}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="space-y-2.5">
-          <div className="text-center text-xs font-black uppercase tracking-wider text-pink-200">
-            🎯 4 Nhiệm Vụ Học Tập Hôm Nay (Nhận Thưởng +60 ⭐ Mỗi Ngày)
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
-            {dailyQuests.map((q) => {
-              const pct = Math.min(100, Math.round((q.current / Math.max(1, q.target)) * 100));
-              return (
-                <div
-                  key={q.id}
-                  className={`card-3d-tilt h-full p-4 rounded-2xl border flex flex-col items-center justify-between text-center gap-2.5 ${q.accent}`}
-                >
-                  <div className="space-y-1 flex flex-col items-center">
-                    <span className="text-2xl">{q.icon}</span>
-                    <div className="text-xs sm:text-sm font-black text-white">{q.title}</div>
-                    <div className="text-[11px] text-slate-300">{q.subtitle}</div>
-                  </div>
-
-                  <div className="w-full space-y-1">
-                    <div className="flex items-center justify-between text-[10px] font-mono-code font-bold text-slate-300">
-                      <span>{q.current}/{q.target}</span>
-                      <span className="text-amber-300">+{q.rewardStars} ⭐</span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-slate-950/90 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-400 transition-all duration-500"
-                        style={{ width: `${Math.max(6, pct)}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {q.claimed ? (
-                    <span className="w-full py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-black">
-                      ✅ Đã Nhận +{q.rewardStars} ⭐
-                    </span>
-                  ) : q.completed ? (
-                    <button
-                      type="button"
-                      onClick={(ev) => handleClaimQuest(q.id, ev)}
-                      className="btn-3d-kawaii w-full py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[11px] font-black cursor-pointer"
-                    >
-                      🎁 Nhận Thưởng +{q.rewardStars} ⭐
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onNavigateTab?.(q.targetTab)}
-                      className="w-full py-1.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-slate-200 text-[11px] font-bold cursor-pointer transition"
-                    >
-                      Thực Hiện Ngay →
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 2. CREATIVE BILINGUAL DISCOVERY CARD + 3 SIGNATURE LEARNING WORLDS (CENTERED & SYMMETRICAL) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left 5 cols: Interactive Bilingual Spotlight */}
-        <div className="lg:col-span-5 studio-card rounded-3xl p-5 flex flex-col justify-between gap-4 border-indigo-400/25 text-center">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-[11px] font-black uppercase tracking-wider">
-                ✨ Thẻ Song Ngữ 3D
-              </span>
-              <span className="text-[11px] font-mono-code text-slate-400">
-                #{spotlightIndex + 1}/{BILINGUAL_SPOTLIGHT_PAIRS.length}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleNextSpotlight}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
-              title="Đổi cặp từ song ngữ Anh – Trung khác"
-            >
-              <Shuffle className="h-3.5 w-3.5" />
-              <span>Đổi Từ</span>
-            </button>
-          </div>
-
-          <div className="flex flex-col items-center gap-3.5 my-auto w-full">
-            <div className="relative flex items-center justify-center w-28 h-28">
-              <div className="holo-3d-ring absolute inset-0 rounded-full border border-cyan-300/45 shadow-[0_0_24px_rgba(56,189,248,0.28)]" />
-              <div className="icon-3d-float w-24 h-24 rounded-3xl bg-slate-950/90 border border-pink-300/25 flex items-center justify-center shrink-0 p-2 shadow-2xl">
-                <VocabSmartIcon item={matchedEnItem} className="w-20 h-20 text-6xl" />
-              </div>
-            </div>
-
-            <div className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-xs font-black uppercase tracking-wider text-emerald-300">
-              Nghĩa chung: {matchedEnItem.meaning}
-            </div>
-
-            <div className="w-full grid grid-cols-1 gap-2.5">
-              {/* English Row */}
-              <div className="p-3 rounded-2xl bg-slate-950/85 border border-cyan-500/25 flex items-center justify-between gap-2">
-                <div className="flex-1 min-w-0 text-center pl-8">
-                  <div className="flex items-center justify-center gap-1.5">
-                    <span className="text-[10px] font-black text-cyan-300">EN</span>
-                    <span className="text-base font-black text-white truncate">{matchedEnItem.word}</span>
-                  </div>
-                  <div className="text-[11px] font-mono-code text-slate-300 truncate">
-                    {matchedEnItem.ipa} • <span className="text-pink-300">"{matchedEnItem.vietnamesePhonetic}"</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speakWord(matchedEnItem.word, { lang: 'en-US' })}
-                  className="p-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 transition shrink-0 cursor-pointer"
-                  title="Nghe phát âm Tiếng Anh"
-                >
-                  <Volume2 className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Chinese Row */}
-              <div className="p-3 rounded-2xl bg-slate-950/85 border border-rose-500/25 flex items-center justify-between gap-2">
-                <div className="flex-1 min-w-0 text-center pl-8">
-                  <div className="flex items-center justify-center gap-1.5">
-                    <span className="text-[10px] font-black text-rose-300">ZH</span>
-                    <span className="text-lg font-black text-white">{currentPair.zh}</span>
-                    <span className="text-xs font-mono-code text-amber-300">{currentPair.pinyin}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-300 truncate">
-                    Hán-Việt: <strong className="text-amber-200">{currentPair.hanViet}</strong> •{' '}
-                    <span className="text-emerald-300">"{currentPair.viPhonetic}"</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speakChineseWord(currentPair.zh, matchedEnItem.meaning, { bilingual: false })}
-                  className="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white transition shrink-0 cursor-pointer"
-                  title="Nghe phát âm Tiếng Trung"
-                >
-                  <Volume2 className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-2xl bg-slate-950/70 border border-white/[0.06] text-[11px] space-y-1 text-center">
-            <div className="text-cyan-200 font-semibold">🇬🇧 "{matchedEnItem.example}"</div>
-            <div className="text-amber-200 font-semibold">🇨🇳 {currentPair.zhEx} <span className="text-slate-400 font-mono-code">({currentPair.zhExPy})</span></div>
-            <div className="text-slate-400 italic">🇻🇳 {currentPair.zhExVi}</div>
-          </div>
-        </div>
-
-        {/* Right 7 cols: 3 Core Pillars Symmetrically Centered Stack */}
-        <div className="lg:col-span-7 flex flex-col justify-between gap-4">
-          {/* Pillar 1 */}
-          <div
-            onClick={() => onNavigateTab?.('flashcards')}
-            className="studio-card rounded-3xl p-5 border-cyan-500/30 hover:border-cyan-400/70 cursor-pointer flex flex-col items-center text-center justify-between gap-3 group"
-          >
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xl shadow-lg shrink-0">
-                🌟
-              </div>
-              <h3 className="text-base sm:text-lg font-black text-white font-heading group-hover:text-cyan-300 transition">
-                1. Kho Từ Vựng Tiếng Anh 3D ({totalEn.toLocaleString('en-US')} Từ)
-              </h3>
-              <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[10px] font-black">
-                532 Icon 3D
-              </span>
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
-              Phân loại 12 chủ đề logic &amp; cấp độ L1–L6 + 4 bộ Bách khoa. Thẻ lật 3D song ngữ, IPA, phiên âm Việt &amp; chấm phát âm AI.
-            </p>
-            <span className="w-full sm:w-48 px-4 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-xs font-black flex items-center justify-center gap-1.5 group-hover:bg-cyan-500 group-hover:text-slate-950 transition">
-              <span>Mở Kho Anh Ngữ</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </span>
-          </div>
-
-          {/* Pillar 2 */}
-          <div
-            onClick={() => onNavigateTab?.('chinese_dict')}
-            className="studio-card rounded-3xl p-5 border-rose-500/30 hover:border-rose-400/70 cursor-pointer flex flex-col items-center text-center justify-between gap-3 group"
-          >
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-xl shadow-lg shrink-0">
-                🀄
-              </div>
-              <h3 className="text-base sm:text-lg font-black text-white font-heading group-hover:text-rose-300 transition">
-                2. Từ Điển Tiếng Trung &amp; Giáo Trình HSK 3.0 ({totalZh.toLocaleString('en-US')} Từ)
-              </h3>
-              <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/35 text-[10px] font-black">
-                100 Bài 3.0 • 100 Đề HSK
-              </span>
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
-              {totalZh.toLocaleString('en-US')} từ HSK 1–6 &amp; Du học TQ, tra cứu Bộ thủ/Thanh số/Tách câu, Studio Giọng Trung HD &amp; Ôn thi 5 Kỹ Năng CSC.
-            </p>
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 w-full pt-0.5">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  try {
-                    sessionStorage.setItem('kids_zh_target_section', 'study_abroad_prep');
-                    window.dispatchEvent(new CustomEvent('kids-open-zh-section', { detail: { section: 'study_abroad_prep' } }));
-                  } catch {}
-                  onNavigateTab?.('chinese_dict');
-                }}
-                className="w-full px-2 py-2 rounded-xl bg-gradient-to-r from-emerald-600/85 to-cyan-600/85 hover:from-emerald-500 hover:to-cyan-500 border border-emerald-400/40 text-white text-[11px] font-black transition cursor-pointer flex items-center justify-center gap-1 touch-anchor-btn"
-              >
-                <span className="shrink-0">✈️</span>
-                <span>Ôn 3.0 &amp; CSC</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  try {
-                    sessionStorage.setItem('kids_zh_target_section', 'curriculum_30');
-                    window.dispatchEvent(new CustomEvent('kids-open-zh-section', { detail: { section: 'curriculum_30' } }));
-                  } catch {}
-                  onNavigateTab?.('chinese_dict');
-                }}
-                className="w-full px-2 py-2 rounded-xl bg-gradient-to-r from-indigo-600/80 to-rose-600/80 hover:from-indigo-500 hover:to-rose-500 border border-indigo-400/40 text-white text-[11px] font-black transition cursor-pointer flex items-center justify-center gap-1 touch-anchor-btn"
-              >
-                <span className="shrink-0">🎓</span>
-                <span>100 Bài 3.0</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  try {
-                    sessionStorage.setItem('kids_zh_target_section', 'exams');
-                    window.dispatchEvent(new CustomEvent('kids-open-zh-section', { detail: { section: 'exams' } }));
-                  } catch {}
-                  onNavigateTab?.('chinese_dict');
-                }}
-                className="w-full px-2 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[11px] font-black transition cursor-pointer flex items-center justify-center gap-1 touch-anchor-btn"
-              >
-                <span className="shrink-0">📝</span>
-                <span>100 Đề Thi</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onNavigateTab?.('zh_flip_game');
-                }}
-                className="w-full px-2 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 text-[11px] font-black transition cursor-pointer flex items-center justify-center gap-1 touch-anchor-btn"
-              >
-                <span className="shrink-0">🎴</span>
-                <span>Lật Thẻ TQ</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Pillar 3 */}
-          <div
-            onClick={() => onNavigateTab?.('memory_game')}
-            className="studio-card rounded-3xl p-5 border-emerald-500/30 hover:border-emerald-400/70 cursor-pointer flex flex-col items-center text-center justify-between gap-3 group"
-          >
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-purple-600 flex items-center justify-center text-xl shadow-lg shrink-0">
-                🃏
-              </div>
-              <h3 className="text-base sm:text-lg font-black text-white font-heading group-hover:text-emerald-300 transition">
-                3. Đấu Trường Trí Nhớ &amp; Ôn Tập SRS
-              </h3>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 text-[10px] font-black">
-                SM-2 + PvP
-              </span>
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
-              Vượt 10 cấp độ Game Lật Thẻ 3D, thử thách 100 câu đố phản xạ 15 giây &amp; ôn tập theo chu kỳ khoa học D1–D30.
-            </p>
-            <span className="w-full sm:w-48 px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-xs font-black flex items-center justify-center gap-1.5 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
-              <span>Vào Đấu Trường</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. QUICK TOOLS STRIP (12 Evenly Balanced Centered Bento Cards: 2x6 / 3x4 / 4x3) */}
-      <section className="space-y-3.5">
-        <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-2 px-1 text-center">
-          <h3 className="text-sm font-black uppercase tracking-wider text-slate-200 flex items-center justify-center gap-2">
+      {/* 3. PRIMARY 12-CARD QUICK LEARNING HUB (UNIFORM & RESPONSIVE 2x6 / 3x4 / 4x3) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-200 flex items-center gap-2">
             <Layers className="h-4 w-4 text-cyan-400 shrink-0" />
-            <span>Điều Hướng Học Tập Nhanh</span>
+            <span>Tất Cả Phân Hệ Học Tập</span>
           </h3>
           <button
             type="button"
             onClick={() => onNavigateTab?.('intro')}
-            className="child-lock-hide text-xs font-bold text-pink-300 hover:text-pink-200 cursor-pointer"
+            className="child-lock-hide text-[11px] font-bold text-slate-400 hover:text-pink-300 cursor-pointer transition"
           >
-            Xem Trang Giới Thiệu Hệ Thống →
+            Giới thiệu →
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-stretch">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3 items-stretch">
           {quickTools.map((tool) => (
             <button
               key={tool.id}
               type="button"
               onClick={() => (tool.action ? tool.action() : onNavigateTab?.(tool.id))}
-              className={`card-3d-tilt h-full p-4 rounded-2xl border text-center transition flex flex-col items-center justify-center gap-2 cursor-pointer group ${tool.accent}`}
+              className={`h-full p-3 sm:p-3.5 rounded-2xl border text-left transition flex flex-col sm:flex-row items-center sm:items-center gap-2 sm:gap-3 cursor-pointer group hover:-translate-y-0.5 ${tool.accent}`}
             >
-              <span className="text-2xl w-11 h-11 rounded-2xl bg-slate-950/85 border border-white/10 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <span className="text-xl sm:text-2xl w-10 h-10 rounded-xl bg-slate-950/85 border border-white/10 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 {tool.icon}
               </span>
-              <div className="space-y-0.5 min-w-0">
-                <div className="text-xs sm:text-sm font-black text-white leading-snug">{tool.title}</div>
-                <div className="text-[10.5px] sm:text-[11px] text-slate-400 leading-snug">{tool.subtitle}</div>
+              <div className="space-y-0.5 min-w-0 text-center sm:text-left w-full">
+                <div className="text-xs sm:text-[13px] font-black text-white leading-snug line-clamp-1">{tool.title}</div>
+                <div className="text-[10.5px] text-slate-400 leading-snug line-clamp-1">{tool.subtitle}</div>
               </div>
             </button>
           ))}
         </div>
       </section>
+
+      {/* 4. COLLAPSIBLE SECONDARY PANELS (QUESTS & BILINGUAL SPOTLIGHT — ZERO CLUTTER BY DEFAULT) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {/* Panel A: Daily Quests (Collapsible) */}
+        <section className="studio-surface rounded-2xl border border-amber-400/25 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowQuestsPanel((v) => !v)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.03] transition"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-base shrink-0">🎯</span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-black text-white truncate flex items-center gap-2">
+                  <span>Nhiệm Vụ Hôm Nay ({completedQuestsCount}/{dailyQuests.length || 4})</span>
+                  {claimableQuestsCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
+                      +{claimableQuestsCount} thưởng
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-slate-400 truncate">Hoàn thành mục tiêu nhỏ để nhận tối đa +60⭐/ngày</div>
+              </div>
+            </div>
+            <span className="text-slate-300 shrink-0">
+              {showQuestsPanel ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </span>
+          </button>
+
+          {showQuestsPanel && (
+            <div className="px-3.5 pb-3.5 pt-1 border-t border-white/[0.07] grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-fadeIn">
+              {dailyQuests.map((q) => {
+                const pct = Math.min(100, Math.round((q.current / Math.max(1, q.target)) * 100));
+                return (
+                  <div
+                    key={q.id}
+                    className={`p-3 rounded-xl border flex flex-col justify-between gap-2 ${q.accent}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg shrink-0">{q.icon}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-black text-white truncate">{q.title}</div>
+                        <div className="text-[10px] text-slate-300 truncate">{q.current}/{q.target} • +{q.rewardStars}⭐</div>
+                      </div>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-slate-950/90 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-400"
+                        style={{ width: `${Math.max(6, pct)}%` }}
+                      />
+                    </div>
+                    {q.claimed ? (
+                      <span className="text-center py-1 rounded-lg bg-emerald-500/20 text-emerald-200 text-[10.5px] font-black">
+                        ✅ Đã nhận +{q.rewardStars}⭐
+                      </span>
+                    ) : q.completed ? (
+                      <button
+                        type="button"
+                        onClick={(ev) => handleClaimQuest(q.id, ev)}
+                        className="w-full py-1 rounded-lg bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[10.5px] font-black cursor-pointer"
+                      >
+                        🎁 Nhận +{q.rewardStars}⭐
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateTab?.(q.targetTab)}
+                        className="w-full py-1 rounded-lg bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-slate-200 text-[10.5px] font-bold cursor-pointer transition"
+                      >
+                        Thực hiện →
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Panel B: Bilingual Spotlight & HSK 3.0 Deep Shortcuts (Collapsible) */}
+        <section className="studio-surface rounded-2xl border border-indigo-400/25 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowDiscoveryPanel((v) => !v)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.03] transition"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-base shrink-0">✨</span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-black text-white truncate">
+                  Thẻ Song Ngữ 3D ({matchedEnItem.word} · {currentPair.zh}) &amp; Lối Tắt HSK
+                </div>
+                <div className="text-[11px] text-slate-400 truncate">Nghe nhanh Anh–Trung, 100 Bài 3.0 &amp; 100 Đề Thi HSK</div>
+              </div>
+            </div>
+            <span className="text-slate-300 shrink-0">
+              {showDiscoveryPanel ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </span>
+          </button>
+
+          {showDiscoveryPanel && (
+            <div className="px-3.5 pb-3.5 pt-2.5 border-t border-white/[0.07] space-y-3 animate-fadeIn">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-slate-950/90 border border-white/10 flex items-center justify-center shrink-0 p-1">
+                    <VocabSmartIcon item={matchedEnItem} className="w-9 h-9 text-2xl" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-emerald-300 truncate">{matchedEnItem.meaning}</div>
+                    <div className="text-[11px] text-slate-300 truncate">
+                      {matchedEnItem.word} ({matchedEnItem.ipa}) • {currentPair.zh} ({currentPair.pinyin})
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => speakWord(matchedEnItem.word, { lang: 'en-US' })}
+                    className="p-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 transition cursor-pointer"
+                    title="Nghe Tiếng Anh"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => speakChineseWord(currentPair.zh, matchedEnItem.meaning, { bilingual: false })}
+                    className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white transition cursor-pointer"
+                    title="Nghe Tiếng Trung"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextSpotlight}
+                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white transition cursor-pointer"
+                    title="Đổi từ khác"
+                  >
+                    <Shuffle className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('kids_zh_target_section', 'study_abroad_prep');
+                      window.dispatchEvent(new CustomEvent('kids-open-zh-section', { detail: { section: 'study_abroad_prep' } }));
+                    } catch {}
+                    onNavigateTab?.('chinese_dict');
+                  }}
+                  className="px-2 py-1.5 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/45 border border-emerald-400/35 text-emerald-100 text-[10.5px] font-black cursor-pointer truncate"
+                >
+                  ✈️ Ôn 3.0 &amp; CSC
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('kids_zh_target_section', 'curriculum_30');
+                      window.dispatchEvent(new CustomEvent('kids-open-zh-section', { detail: { section: 'curriculum_30' } }));
+                    } catch {}
+                    onNavigateTab?.('chinese_dict');
+                  }}
+                  className="px-2 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/45 border border-indigo-400/35 text-indigo-100 text-[10.5px] font-black cursor-pointer truncate"
+                >
+                  🎓 100 Bài 3.0
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('kids_zh_target_section', 'exams');
+                      window.dispatchEvent(new CustomEvent('kids-open-zh-section', { detail: { section: 'exams' } }));
+                    } catch {}
+                    onNavigateTab?.('chinese_dict');
+                  }}
+                  className="px-2 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/35 text-amber-200 text-[10.5px] font-black cursor-pointer truncate"
+                >
+                  📝 100 Đề Thi
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

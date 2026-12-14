@@ -797,54 +797,38 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         </React.Suspense>
       ) : (
         <>
-      {/* 1. CHINESE DICTIONARY HERO BANNER — SYMMETRICALLY CENTERED */}
-      <div className="rounded-3xl p-4 sm:p-6 border border-rose-500/40 bg-gradient-to-br from-slate-950 via-rose-950/35 to-amber-950/25 shadow-2xl relative overflow-hidden">
-        <div className="flex flex-col items-center text-center gap-4">
-          <div className="space-y-2 max-w-3xl mx-auto">
-            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-black uppercase tracking-wider">
-              <span>🀄</span>
-              <span>Bách Khoa Từ Điển Tiếng Trung Toàn Diện • HSK 1 → HSK 6</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white font-heading leading-tight text-balance">
-              TỪ ĐIỂN TIẾNG TRUNG SIÊU CHI TIẾT
-              <span className="block text-sm sm:text-base font-bold text-amber-300 mt-1">
-                Kết Nối Trực Tiếp Toàn Bộ {CHINESE_DICT_STATS.unique3dCovered}/{CHINESE_DICT_STATS.totalUnique3dInApp} Icon 3D &amp; Biểu Tượng Làm Ví Dụ Trực Quan
+      {/* 1. COMPACT CHINESE DICTIONARY COMMAND BAR */}
+      <div className="rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-rose-500/35 bg-gradient-to-r from-slate-950/95 via-rose-950/30 to-slate-950/95 shadow-lg relative overflow-hidden">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="min-w-0 text-center md:text-left">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+              <h2 className="text-lg sm:text-xl md:text-2xl font-black text-white font-heading leading-tight">
+                🀄 Từ Điển Tiếng Trung HSK 1–6
+              </h2>
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[10.5px] font-black font-mono-code">
+                {mergedChineseDb.length.toLocaleString('en-US')} từ
               </span>
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto text-pretty">
-              Trang bị đầy đủ <strong className="text-cyan-300">Giản Thể / Phồn Thể</strong>, <strong className="text-pink-300">Pinyin chuẩn 5 thanh điệu</strong>, <strong className="text-amber-300">Âm Hán–Việt</strong>, <strong className="text-emerald-300">Chiết tự Bộ Thủ</strong>, <strong className="text-white">Lượng từ</strong>, giọng đọc <strong className="text-rose-300">Phổ thông Bắc Kinh (zh-CN)</strong> và ví dụ tam ngữ Trung–Pinyin–Việt!
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10.5px] font-black font-mono-code">
+                ⭐ {masteredIds.size} thuộc
+              </span>
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 hidden sm:block">
+              Giản/Phồn thể • Pinyin 5 thanh điệu • Âm Hán–Việt • Chiết tự Bộ thủ &amp; giọng Bắc Kinh (zh-CN).
             </p>
           </div>
 
-          {/* Stat Grid (4 Equal Centered Cards) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full max-w-3xl">
-            <div className="p-3 rounded-2xl bg-slate-900/95 border border-rose-500/30 text-center">
-              <div className="text-xl font-black text-amber-300 font-mono-code">
-                {mergedChineseDb.length.toLocaleString('en-US')}
-              </div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Mục Từ HSK 1–6</div>
-            </div>
-            <div className="p-3 rounded-2xl bg-slate-900/95 border border-cyan-500/30 text-center">
-              <div className="text-xl font-black text-cyan-300 font-mono-code">
-                {CHINESE_DICT_STATS.unique3dCovered}/{CHINESE_DICT_STATS.totalUnique3dInApp}
-              </div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Icon 3D Độc Bản</div>
-            </div>
-            <div className="p-3 rounded-2xl bg-slate-900/95 border border-emerald-500/30 text-center">
-              <div className="text-xl font-black text-emerald-300 font-mono-code">
-                {masteredIds.size}
-              </div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Đã Thuộc</div>
-            </div>
+          <div className="flex items-center justify-center md:justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowToneGuide((prev) => !prev)}
-              className="p-3 rounded-2xl bg-gradient-to-br from-rose-600/30 to-amber-600/30 hover:from-rose-600/50 hover:to-amber-600/50 border border-amber-400/50 text-center cursor-pointer transition flex flex-col items-center justify-center"
+              className={`px-3 py-1.5 rounded-xl border text-xs font-black cursor-pointer transition flex items-center gap-1.5 ${
+                showToneGuide
+                  ? 'bg-amber-400 text-slate-950 border-amber-200'
+                  : 'bg-rose-500/15 hover:bg-rose-500/30 border-amber-400/40 text-amber-200'
+              }`}
             >
-              <div className="text-sm font-black text-white">🎵 5 Thanh Điệu</div>
-              <div className="text-[10px] text-amber-200 font-bold">
-                {showToneGuide ? 'Ẩn hướng dẫn ▲' : 'Mở bí kíp ▼'}
-              </div>
+              <span>🎵 5 Thanh Điệu &amp; Pinyin</span>
+              <span className="text-[10px]">{showToneGuide ? '▲' : '▼'}</span>
             </button>
           </div>
         </div>

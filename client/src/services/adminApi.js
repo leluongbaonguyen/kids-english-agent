@@ -14,7 +14,7 @@ async function adminRequest(path, options = {}) {
     retries: (options.method || 'GET').toUpperCase() === 'GET' ? 1 : 0,
     ...options
   });
-  return data?.data && !data?.users && !data?.systemConfig ? { ok: true, ...data.data } : data;
+  return data?.data && !data?.users && !data?.systemConfig && !data?.schemaVersion ? { ok: true, ...data.data } : data;
 }
 
 export const adminApi = {

@@ -243,53 +243,53 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor') {
   if (matchedRadicals.length > 0) {
     lines.push(
       'BỘ THỦ KHANG HY LIÊN QUAN:\n' +
-        matchedRadicals
-          .map((r) => `- Bộ #${r.id} ${r.rad}${r.variants ? ` (${r.variants})` : ''}: Hán-Việt "${r.hv}", Pinyin [${r.pinyin}], ${r.strokes} nét, nghĩa: ${r.meaning}. VD: ${r.ex}`)
-          .join('\n')
+      matchedRadicals
+        .map((r) => `- Bộ #${r.id} ${r.rad}${r.variants ? ` (${r.variants})` : ''}: Hán-Việt "${r.hv}", Pinyin [${r.pinyin}], ${r.strokes} nét, nghĩa: ${r.meaning}. VD: ${r.ex}`)
+        .join('\n')
     );
   }
   if (matchedZh.length > 0) {
     lines.push(
       'TỪ ĐIỂN TIẾNG TRUNG (HSK):\n' +
-        matchedZh
-          .map((z) => `- ${z.hanzi} [${z.pinyin}] (Hán-Việt: ${z.hanViet || '-'}, HSK ${z.hsk}): ${z.meaning}. Bộ: ${z.radical || '-'} (${z.strokes} nét). VD: ${z.exampleZh || ''} -> ${z.exampleVi || ''}`)
-          .join('\n')
+      matchedZh
+        .map((z) => `- ${z.hanzi} [${z.pinyin}] (Hán-Việt: ${z.hanViet || '-'}, HSK ${z.hsk}): ${z.meaning}. Bộ: ${z.radical || '-'} (${z.strokes} nét). VD: ${z.exampleZh || ''} -> ${z.exampleVi || ''}`)
+        .join('\n')
     );
   }
   if (matchedEn.length > 0) {
     lines.push(
       'TỪ ĐIỂN TIẾNG ANH 3D:\n' +
-        matchedEn
-          .map((e) => `- ${e.word} ${e.ipa || ''} (${e.type || ''}, ${e.level}): ${e.meaning}. VD: ${e.example || ''} -> ${e.exampleVi || ''}`)
-          .join('\n')
+      matchedEn
+        .map((e) => `- ${e.word} ${e.ipa || ''} (${e.type || ''}, ${e.level}): ${e.meaning}. VD: ${e.example || ''} -> ${e.exampleVi || ''}`)
+        .join('\n')
     );
   }
   if (matchedEnTopics.length > 0) {
     lines.push(
       'LÝ THUYẾT TIẾNG ANH TRONG KHO A0–C2:\n' +
-        matchedEnTopics
-          .map((t) => `- [${t.domainLevel}] ${t.topic.title}: Công thức: ${t.topic.formulas.join(' | ')}. Bẫy thi: ${t.topic.trap || 'N/A'}`)
-          .join('\n')
+      matchedEnTopics
+        .map((t) => `- [${t.domainLevel}] ${t.topic.title}: Công thức: ${t.topic.formulas.join(' | ')}. Bẫy thi: ${t.topic.trap || 'N/A'}`)
+        .join('\n')
     );
   }
   if (matchedZhTopics.length > 0) {
     lines.push(
       'LÝ THUYẾT TIẾNG TRUNG TRONG KHO HSK 1–9:\n' +
-        matchedZhTopics
-          .map((t) => `- [${t.domainLevel}] ${t.topic.title}: Công thức: ${t.topic.formulas.join(' | ')}. Bẫy thi: ${t.topic.trap || 'N/A'}`)
-          .join('\n')
+      matchedZhTopics
+        .map((t) => `- [${t.domainLevel}] ${t.topic.title}: Công thức: ${t.topic.formulas.join(' | ')}. Bẫy thi: ${t.topic.trap || 'N/A'}`)
+        .join('\n')
     );
   }
   if (matchedChengyu.length > 0) {
     lines.push(
       'THÀNH NGỮ (CHENGYU):\n' +
-        matchedChengyu.map((c) => `- ${c.zh} [${c.pinyin}] (${c.hv}): ${c.meaning}`).join('\n')
+      matchedChengyu.map((c) => `- ${c.zh} [${c.pinyin}] (${c.hv}): ${c.meaning}`).join('\n')
     );
   }
   if (matchedMw.length > 0) {
     lines.push(
       'LƯỢNG TỪ TIẾNG TRUNG:\n' +
-        matchedMw.map((m) => `- ${m.mw} [${m.pinyin}]: ${m.usage} (VD: ${m.ex})`).join('\n')
+      matchedMw.map((m) => `- ${m.mw} [${m.pinyin}]: ${m.usage} (VD: ${m.ex})`).join('\n')
     );
   }
 
@@ -315,29 +315,34 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor') {
       } finally {
         clearTimeout(t);
       }
-    } catch {}
+    } catch { }
   }
 
   if (adminLiveStats) {
-    const cfg = adminLiveStats.systemConfig || adminLiveStats.config || {};
-    const mods = adminLiveStats.modules || adminLiveStats.moduleControls || [];
+    const snap = adminLiveStats.data && typeof adminLiveStats.data === 'object' && !Array.isArray(adminLiveStats.data)
+      ? adminLiveStats.data
+      : adminLiveStats;
+    const cfg = snap.systemConfig || snap.config || {};
+    const rawMods = snap.modules || snap.moduleControls || [];
+    const mods = Array.isArray(rawMods) ? rawMods : [];
     const enabledCnt = mods.filter((m) => m.enabled).length;
-    const errors = adminLiveStats.errors || adminLiveStats.errorLogs || [];
+    const rawErrors = snap.errors || snap.errorLogs || [];
+    const errors = Array.isArray(rawErrors) ? rawErrors : [];
     const unresolvedErrCnt = errors.filter((e) => e.status !== 'resolved').length;
-    const users = adminLiveStats.users || [];
-    const lessons = adminLiveStats.lessons || [];
-    const trash = adminLiveStats.trash || [];
-    const revNum = adminLiveStats.revision || adminLiveStats.telemetry?.revision || 1;
+    const users = Array.isArray(snap.users) ? snap.users : [];
+    const lessons = Array.isArray(snap.lessons) ? snap.lessons : [];
+    const trash = Array.isArray(snap.trash) ? snap.trash : [];
+    const revNum = snap.revision || snap.telemetry?.revision || 1;
 
     lines.unshift(
       'THÔNG TIN HỆ THỐNG THỜI GIAN THỰC (CLOUDFLARE SQLITE & EDGE TELEMETRY):\n' +
-        `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} (Version: ${cfg.versionLabel || 'V20.0'}, Revision: #${revNum})\n` +
-        `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'BẬT' : 'Tắt'} | Theme 3D: ${cfg.theme3D || 'galaxy3d'} | Chuyển động: ${cfg.motion3dMode || 'ultra'}\n` +
-        `- Modules: ${enabledCnt}/${mods.length} modules đang bật\n` +
-        `- Tài khoản người dùng: ${users.length} | Tổng bài học Units: ${lessons.length}\n` +
-        `- Lỗi chưa xử lý: ${unresolvedErrCnt} lỗi | Mục trong Thùng Rác: ${trash.length}\n` +
-        `- Cơ sở dữ liệu: Cloudflare Durable Object SQLite (Live Edge Synchronization)\n` +
-        'GHI CHÚ QUẢN TRỊ: Khi đề xuất hoặc thực thi sửa đổi, hãy xuất kèm khối hành động chuẩn :::system_action { "type": "...", "label": "...", "summary": "...", "payload": { ... } }:::'
+      `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} (Version: ${cfg.versionLabel || 'V20.0'}, Revision: #${revNum})\n` +
+      `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'BẬT' : 'Tắt'} | Theme 3D: ${cfg.theme3D || 'galaxy3d'} | Chuyển động: ${cfg.motion3dMode || 'ultra'}\n` +
+      `- Modules: ${enabledCnt}/${mods.length} modules đang bật\n` +
+      `- Tài khoản người dùng: ${users.length} | Tổng bài học Units: ${lessons.length}\n` +
+      `- Lỗi chưa xử lý: ${unresolvedErrCnt} lỗi | Mục trong Thùng Rác: ${trash.length}\n` +
+      `- Cơ sở dữ liệu: Cloudflare Durable Object SQLite (Live Edge Synchronization)\n` +
+      'GHI CHÚ QUẢN TRỊ: Khi đề xuất hoặc thực thi sửa đổi, hãy xuất kèm khối hành động chuẩn :::system_action { "type": "...", "label": "...", "summary": "...", "payload": { ... } }:::'
     );
   }
 
@@ -533,9 +538,9 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
     const pvSample = ragCache?.enPhrasal?.[0];
     sections.push(
       `🧠 **Trợ Lý Song Ngữ (Local Knowledge Brain — On-Demand):**\nMình vừa tra cứu tri thức hệ thống cho: *"${query}"*. Hãy nhập trực tiếp **chữ Hán**, **từ Tiếng Anh**, **tên bộ thủ** hoặc **chủ điểm ngữ pháp** để nhận công thức chi tiết tức thì!` +
-        (irregularSample
-          ? `\n\n📌 *Mẫu gợi ý:* Động từ BQT \`${irregularSample.v1} - ${irregularSample.v2} - ${irregularSample.v3}\` | Phrasal \`${pvSample?.pv || 'look up'}\`.`
-          : '')
+      (irregularSample
+        ? `\n\n📌 *Mẫu gợi ý:* Động từ BQT \`${irregularSample.v1} - ${irregularSample.v2} - ${irregularSample.v3}\` | Phrasal \`${pvSample?.pv || 'look up'}\`.`
+        : '')
     );
   }
 
@@ -557,7 +562,7 @@ export async function probeAiEngineStatus() {
       workersAiReady = Boolean(data?.ok && data?.workersAiConfigured);
       if (data?.primaryModel) primaryModel = data.primaryModel;
     }
-  } catch {}
+  } catch { }
 
   return {
     workersAiReady,
@@ -566,8 +571,8 @@ export async function probeAiEngineStatus() {
     activeLabel: hasGeminiKey
       ? '✨ Gemini Flash + RAG Song Ngữ'
       : workersAiReady
-      ? '⚡ Cloudflare Workers AI Edge'
-      : '🧠 Local Knowledge Brain'
+        ? '⚡ Cloudflare Workers AI Edge'
+        : '🧠 Local Knowledge Brain'
   };
 }
 
@@ -636,7 +641,7 @@ export async function askGlobalAiTutor({
           rag
         };
       }
-    } catch {}
+    } catch { }
   }
 
   // Tier 1: Cloudflare Workers AI Edge with Admin Token
@@ -652,8 +657,9 @@ export async function askGlobalAiTutor({
       headers,
       signal: controller.signal,
       body: JSON.stringify({
+        mode: mode || 'tutor',
+        groundingContext: String(rag?.contextBlock || '').slice(0, 3200),
         messages: [
-          { role: 'system', content: systemPrompt },
           ...trimmedHistory,
           { role: 'user', content: query }
         ],
@@ -673,7 +679,7 @@ export async function askGlobalAiTutor({
         };
       }
     }
-  } catch {}
+  } catch { }
 
   // Tier 3: Instant Offline Local Synthesizer
   return {

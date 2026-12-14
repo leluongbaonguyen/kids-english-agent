@@ -307,7 +307,7 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
             className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 flex items-center justify-center text-white/90 hover:text-white transition active:scale-90 cursor-pointer shadow-md"
             title="Đóng (ESC)"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
           </button>
 
           {/* Level Badge */}
@@ -369,7 +369,7 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
               onClick={() => onPlayAudio?.(card.word, false)}
               className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-black text-xs shadow-lg active:scale-95 transition hover:from-cyan-500 hover:to-blue-500 cursor-pointer"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>
               <span>Phát Âm 🔊</span>
             </button>
 
@@ -425,7 +425,7 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
               onClick={() => onVoiceRecord(card)}
               className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 text-white font-black text-xs shadow-lg active:scale-95 transition hover:from-pink-500 hover:to-purple-500 cursor-pointer"
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></svg>
               <span>🎙️ AI Chấm Phát Âm Cho Bé</span>
             </button>
           )}
@@ -438,19 +438,18 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
             onClick={onPrevWord}
             className="flex items-center gap-1 py-2 px-2.5 sm:px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-extrabold text-xs shadow-md active:scale-95 transition hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
             <span className="hidden xs:inline">Từ Trước</span>
           </button>
 
           <button
             onClick={() => onToggleMastered?.(card.id, card.word)}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 sm:px-4 rounded-xl font-black text-xs transition active:scale-95 border cursor-pointer ${
-              isMastered
-                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300 hover:bg-emerald-500/30'
-                : 'bg-gradient-to-r from-yellow-500 to-pink-500 border-yellow-400 text-slate-900 hover:from-yellow-400 hover:to-pink-400 shadow-md'
-            }`}
+            className={`flex items-center justify-center gap-1.5 py-2 px-3 sm:px-4 rounded-xl font-black text-xs transition active:scale-95 border cursor-pointer ${isMastered
+              ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300 hover:bg-emerald-500/30'
+              : 'bg-gradient-to-r from-yellow-500 to-pink-500 border-yellow-400 text-slate-900 hover:from-yellow-400 hover:to-pink-400 shadow-md'
+              }`}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill={isMastered ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill={isMastered ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
             <span>{isMastered ? 'Đã Thuộc ⭐' : 'Đánh Dấu Thuộc ⭐'}</span>
           </button>
 
@@ -460,7 +459,7 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
             className="flex items-center gap-1 py-2 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white font-black text-xs shadow-md active:scale-95 transition hover:from-purple-500 hover:to-pink-500 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0"
           >
             <span className="hidden xs:inline">Từ Tiếp</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
           </button>
         </div>
       </div>
@@ -482,17 +481,19 @@ function ScrollBounceCard({ children, className = '', style = {}, ...props }) {
   );
 }
 
-export function KidsEnglishDashboard({ 
-  plan, 
-  addToast, 
-  activeTab: propActiveTab, 
+export function KidsEnglishDashboard({
+  plan,
+  addToast,
+  activeTab: propActiveTab,
   setActiveTab: propSetActiveTab,
   longmanTrigger,
   userProfileTrigger,
   cmsTrigger,
   homeworkTrigger,
+  onClearModalTriggers,
   currentActorProps,
-  onSwitchActorProps
+  onSwitchActorProps,
+  onLogoutProps
 }) {
   const [selectedLevel, setSelectedLevel] = useState('all'); // 'all' | 'L1' | 'L2' | 'L3' | 'L4'
   const { isChildLocked } = useChildLock();
@@ -537,7 +538,7 @@ export function KidsEnglishDashboard({
     return subscribeLiveSystemConfig(() => {
       try {
         setVocabDatabase(getCombinedVocabDatabase());
-      } catch {}
+      } catch { }
     });
   }, []);
 
@@ -630,18 +631,25 @@ export function KidsEnglishDashboard({
     return () => unsubHub();
   }, []);
 
-  // Sync to DB when stars or mastered cards update (debounced to keep rapid flips 60fps)
+  // Unified local persistence + authenticated DB sync (debounced, never drops unlockedLevels)
   useEffect(() => {
+    try {
+      localStorage.setItem('kids_stars_2000', stars.toString());
+      localStorage.setItem('kids_earned_stars_2000', stars.toString());
+      localStorage.setItem('kids_mastered_words_2000', JSON.stringify(masteredCards));
+    } catch {}
+
     const timer = setTimeout(() => {
       DBSyncEngine.syncProgress({
         stars,
         masteredWords: masteredCards,
         unlockedLevels: adminLevelOverrides,
+        quizScore,
         updatedAt: new Date().toISOString()
-      });
-    }, 500);
+      }).catch(() => {});
+    }, 600);
     return () => clearTimeout(timer);
-  }, [stars, masteredCards, adminLevelOverrides]);
+  }, [stars, masteredCards, adminLevelOverrides, quizScore]);
 
   // Configurable AI Voice Selection Engine (Male / Female Toggle with Clear EN & VI Speech Synthesis)
   const [voiceGender, setVoiceGender] = useState(() => {
@@ -666,7 +674,7 @@ export function KidsEnglishDashboard({
     setSpeechRate(rate);
     try {
       localStorage.setItem('kids_speech_rate', rate.toString());
-    } catch (e) {}
+    } catch (e) { }
     addToast?.(`⚡ Đã chỉnh tốc độ đọc thành ${rate}x!`, 'info');
   };
 
@@ -674,7 +682,7 @@ export function KidsEnglishDashboard({
     setVoiceGender(gender);
     try {
       localStorage.setItem('kids_voice_gender', gender);
-    } catch (e) {}
+    } catch (e) { }
     const sampleMsg = gender === 'female'
       ? 'Đã chọn Giọng Nữ thân thiện, phát âm trong trẻo!'
       : 'Đã chọn Giọng Nam trầm ấm, phát âm chuẩn mực!';
@@ -713,20 +721,10 @@ export function KidsEnglishDashboard({
     });
   }, []);
 
-  // Trigger User Profile Modal
-  useEffect(() => {
-    if (userProfileTrigger) {
-      setIsUserProfileOpen(true);
-    }
-  }, [userProfileTrigger]);
-
-  // Preload SpeechSynthesis Voices for AI Speech Engine
+  // Preload SpeechSynthesis Voices for AI Speech Engine (non-destructive)
   useEffect(() => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.getVoices();
-      window.speechSynthesis.onvoiceschanged = () => {
-        window.speechSynthesis.getVoices();
-      };
     }
   }, []);
 
@@ -748,7 +746,7 @@ export function KidsEnglishDashboard({
       }
       try {
         localStorage.setItem('kids_mastered_words_2000', JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       emitProgressUpdated('en_mastered', { count: updated.length });
       return updated;
     });
@@ -768,7 +766,8 @@ export function KidsEnglishDashboard({
     const safeMasteredSet = new Set(Array.isArray(masteredCards) ? masteredCards : []);
     const safeVocab = Array.isArray(vocabDatabase) ? vocabDatabase : [];
 
-    COURSE_LEVELS.forEach((lvl) => { const lvlId = lvl.id;
+    COURSE_LEVELS.forEach((lvl) => {
+      const lvlId = lvl.id;
       stats[lvlId] = { total: 0, mastered: 0, pct: 0 };
     });
 
@@ -799,7 +798,7 @@ export function KidsEnglishDashboard({
     setAdminLevelOverrides(updated);
     try {
       localStorage.setItem('kids_admin_level_overrides', JSON.stringify(updated));
-    } catch (e) {}
+    } catch (e) { }
     addToast?.(`👨‍💼 Ba Bảo Nguyên đã ${updated[lvlId] ? 'mở cưỡng chế' : 'bật khóa'} Cấp độ ${lvlId}`, 'info');
   };
 
@@ -807,12 +806,12 @@ export function KidsEnglishDashboard({
     const lvlWords = vocabDatabase.filter((w) => w.level === lvlId);
     const countToMaster = Math.ceil(lvlWords.length * 0.9);
     const wordsToMaster = lvlWords.slice(0, countToMaster).map((w) => w.id || w.word);
-    
+
     setMasteredCards((prev) => {
       const combined = Array.from(new Set([...prev, ...wordsToMaster]));
       try {
         localStorage.setItem('kids_mastered_words_2000', JSON.stringify(combined));
-      } catch (e) {}
+      } catch (e) { }
       return combined;
     });
 
@@ -823,12 +822,12 @@ export function KidsEnglishDashboard({
     if (window.confirm(`⚠️ XÁC NHẬN: Bạn có chắc chắn muốn reset toàn bộ tiến độ đã thuộc của Cấp độ ${lvlId}?`)) {
       const lvlWords = vocabDatabase.filter((w) => w.level === lvlId).map((w) => w.id || w.word);
       const lvlWordSet = new Set(lvlWords);
-      
+
       setMasteredCards((prev) => {
         const filtered = prev.filter((id) => !lvlWordSet.has(id));
         try {
           localStorage.setItem('kids_mastered_words_2000', JSON.stringify(filtered));
-        } catch (e) {}
+        } catch (e) { }
         return filtered;
       });
 
@@ -845,7 +844,7 @@ export function KidsEnglishDashboard({
         localStorage.removeItem('kids_mastered_words_2000');
         localStorage.removeItem('kids_stars_2000');
         localStorage.removeItem('kids_admin_level_overrides');
-      } catch (e) {}
+      } catch (e) { }
       addToast?.('⚠️ Đã reset toàn bộ hệ thống về trạng thái ban đầu!', 'warning');
     }
   };
@@ -874,7 +873,7 @@ export function KidsEnglishDashboard({
       const otherWords = vocabDatabase.filter((w) => w.word !== targetWord.word);
       const distractorShuffled = [...otherWords].sort(() => 0.5 - Math.random()).slice(0, 3);
       const allChoices = [targetWord, ...distractorShuffled].sort(() => 0.5 - Math.random());
-      
+
       const qTypes = ['meaning', 'image', 'word'];
       const qType = qTypes[qIdx % 3];
 
@@ -902,7 +901,7 @@ export function KidsEnglishDashboard({
   const handleSelectTestAnswer = (qIndex, choiceWord) => {
     setTestSelectedAnswers((prev) => {
       const updated = { ...prev, [qIndex]: choiceWord };
-      
+
       // Tự động chuyển câu hoặc nộp bài test sau 600ms
       setTimeout(() => {
         if (qIndex < testQuestions.length - 1) {
@@ -933,7 +932,7 @@ export function KidsEnglishDashboard({
                 const updatedOverrides = { ...prevOverrides, [nextLvlId]: true };
                 try {
                   localStorage.setItem('kids_admin_level_overrides', JSON.stringify(updatedOverrides));
-                } catch (e) {}
+                } catch (e) { }
                 return updatedOverrides;
               });
             }
@@ -982,7 +981,7 @@ export function KidsEnglishDashboard({
           const nextLvlId = lvlOrder[currentIdx + 1];
           setAdminLevelOverrides((prev) => {
             const updated = { ...prev, [nextLvlId]: true };
-            try { localStorage.setItem('kids_admin_level_overrides', JSON.stringify(updated)); } catch(e){}
+            try { localStorage.setItem('kids_admin_level_overrides', JSON.stringify(updated)); } catch (e) { }
             return updated;
           });
         }
@@ -1016,26 +1015,31 @@ export function KidsEnglishDashboard({
   useEffect(() => {
     if (longmanTrigger && longmanTrigger > 0) {
       handleOpenLongmanModal('apple');
+      onClearModalTriggers?.();
     }
-  }, [longmanTrigger]);
+  }, [longmanTrigger, onClearModalTriggers]);
 
-  // Global Escape Key Listener for Modals (Fixed V20.0 — uses real state setters without ReferenceError)
+  // Global Escape Key Listener for non-portal Dashboard Modals (defers to ViewportModalPortal stack when open)
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.querySelector('[data-viewport-modal="true"]')) {
+          return;
+        }
         setShowVocabModal(false);
         setShowVoiceModal(false);
         setShowScanModal(false);
         setShowAdminAuthModal(false);
         setShowLevelUpTestModal(false);
         setShowLongmanModal(false);
-        setZoomCard(null);
+        setZoomModalCard(null);
         setIsParentDashboardOpen(false);
         setIsAvatarPetOpen(false);
         setIsVocabBookOpen(false);
         setIsUserProfileOpen(false);
         setIsCMSOpen(false);
         setIsLessonRunnerOpen(false);
+        setIsHomeworkGradingOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -1045,20 +1049,23 @@ export function KidsEnglishDashboard({
   useEffect(() => {
     if (userProfileTrigger && userProfileTrigger > 0) {
       setIsUserProfileOpen(true);
+      onClearModalTriggers?.();
     }
-  }, [userProfileTrigger]);
+  }, [userProfileTrigger, onClearModalTriggers]);
 
   useEffect(() => {
     if (cmsTrigger && cmsTrigger > 0) {
       setIsCMSOpen(true);
+      onClearModalTriggers?.();
     }
-  }, [cmsTrigger]);
+  }, [cmsTrigger, onClearModalTriggers]);
 
   useEffect(() => {
     if (homeworkTrigger && homeworkTrigger > 0) {
       setIsHomeworkGradingOpen(true);
+      onClearModalTriggers?.();
     }
-  }, [homeworkTrigger]);
+  }, [homeworkTrigger, onClearModalTriggers]);
 
   // Data Table Pagination State (20 items/page by default)
   const [tablePage, setTablePage] = useState(1);
@@ -1400,22 +1407,21 @@ export function KidsEnglishDashboard({
 
     if (allPageWords.length === 0) return;
 
+    let localIdx = posterAutoplayWordIndex;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      setPosterAutoplayWordIndex((prev) => {
-        const nextIdx = (prev + 1) % allPageWords.length;
-        const currentW = allPageWords[nextIdx];
-        if (currentW) {
-          playWordAudio(currentW.word);
-        }
-        if (nextIdx === 0 && posterPages.length > 1) {
-          setActivePosterPage((prevPg) => {
-            const num = typeof prevPg === 'number' ? prevPg : 1;
-            return num >= posterPages.length ? 1 : num + 1;
-          });
-        }
-        return nextIdx;
-      });
+      localIdx = (localIdx + 1) % allPageWords.length;
+      setPosterAutoplayWordIndex(localIdx);
+      const currentW = allPageWords[localIdx];
+      if (currentW) {
+        playWordAudio(currentW.word);
+      }
+      if (localIdx === 0 && posterPages.length > 1) {
+        setActivePosterPage((prevPg) => {
+          const num = typeof prevPg === 'number' ? prevPg : 1;
+          return num >= posterPages.length ? 1 : num + 1;
+        });
+      }
     }, autoPlaySeconds * 1000);
 
     return () => clearInterval(timer);
@@ -1452,7 +1458,7 @@ export function KidsEnglishDashboard({
     setAuditLogs(newList);
     try {
       localStorage.setItem('kids_audit_logs_2000', JSON.stringify(newList));
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const logAuditEvent = (action, objectType, objectId, beforeData, afterData, reason) => {
@@ -1484,7 +1490,7 @@ export function KidsEnglishDashboard({
     setTrashCan(newList);
     try {
       localStorage.setItem('kids_trash_can_2000', JSON.stringify(newList));
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const handleSoftDeleteVocab = (vocabItem, promptReason = '') => {
@@ -1553,7 +1559,7 @@ export function KidsEnglishDashboard({
     setImportJobs(newList);
     try {
       localStorage.setItem('kids_import_jobs_2000', JSON.stringify(newList));
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const [importMode, setImportMode] = useState('UPSERT'); // UPSERT | CREATE_ONLY | UPDATE_ONLY | SKIP_DUPLICATE
@@ -1578,7 +1584,7 @@ export function KidsEnglishDashboard({
           const parts = line.split(',').map(p => p.trim());
           return {
             id: `imp_${Date.now()}_${idx}`,
-            word: parts[0] || `word_${idx+1}`,
+            word: parts[0] || `word_${idx + 1}`,
             meaning: parts[1] || 'nghĩa',
             ipa: parts[2] || '/.../',
             vietnamesePhonetic: parts[3] || parts[0],
@@ -1661,7 +1667,7 @@ export function KidsEnglishDashboard({
           skippedCount++;
         } else {
           const newItem = {
-            id: item.id || `imp_${Date.now()}_${Math.random().toString(36).substring(2,7)}`,
+            id: item.id || `imp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
             word: item.word,
             meaning: item.meaning,
             ipa: item.ipa || '/.../',
@@ -1873,7 +1879,7 @@ export function KidsEnglishDashboard({
       const exists = deduplicatedDb.some(item => item.word.toLowerCase() === cand.word.toLowerCase());
       if (!exists) {
         deduplicatedDb.unshift({
-          id: `cand_${Date.now()}_${Math.random().toString(36).substring(2,6)}`,
+          id: `cand_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
           ...cand
         });
         newlyImportedCount++;
@@ -2131,19 +2137,7 @@ export function KidsEnglishDashboard({
 
   // Reward modal removed as requested
 
-  // Persist stars & mastered words locally and sync through authenticated DBSyncEngine
-  useEffect(() => {
-    try {
-      localStorage.setItem('kids_stars_2000', stars.toString());
-      localStorage.setItem('kids_earned_stars_2000', stars.toString());
-      localStorage.setItem('kids_mastered_words_2000', JSON.stringify(masteredCards));
-    } catch {}
-
-    const timer = setTimeout(() => {
-      DBSyncEngine.syncProgress({ stars, masteredWords: masteredCards, quizScore }).catch(() => {});
-    }, 1200);
-    return () => clearTimeout(timer);
-  }, [stars, masteredCards, quizScore]);
+  // Progress local persistence + cloud sync is consolidated in the unified debounced effect above.
 
   // Admin Vocabulary CRUD Operations
   const handleOpenAddModal = () => {
@@ -2187,10 +2181,10 @@ export function KidsEnglishDashboard({
       const updatedList = vocabDatabase.map((item) =>
         item.id === editingWord.id
           ? {
-              ...item,
-              ...vocabForm,
-              hint: `${vocabForm.level} • ${vocabForm.meaning}`,
-            }
+            ...item,
+            ...vocabForm,
+            hint: `${vocabForm.level} • ${vocabForm.meaning}`,
+          }
           : item
       );
       saveVocabDatabase(updatedList);
@@ -2448,31 +2442,32 @@ export function KidsEnglishDashboard({
     spotlightCardRef.current = spotlightCard;
   }, [spotlightCard]);
 
-  // 100% Strictly Sequential Autoplay Engine (Exact +1 step per interval)
+  // 100% Strictly Sequential Autoplay Engine (side effects run outside setState updater)
   useEffect(() => {
     let interval = null;
     if (isAutoPlay && activeTab === 'flashcards' && filteredDatabase.length > 0) {
+      let countdown = autoPlaySeconds;
+      setAutoPlayTimer(countdown);
       interval = setInterval(() => {
         if (typeof document !== 'undefined' && document.hidden) return;
-        setAutoPlayTimer((prev) => {
-          if (prev <= 1) {
-            const currentCard = spotlightCardRef.current;
-            const currentIdx = currentCard ? filteredDatabase.findIndex((c) => c.id === currentCard.id) : -1;
-            const nextIndex = currentIdx >= 0 ? (currentIdx + 1) % filteredDatabase.length : 0;
-            const nextCard = filteredDatabase[nextIndex];
-            if (nextCard) {
-              setSpotlightCard(nextCard);
-              setCurrentPage(Math.floor(nextIndex / pageSize) + 1);
-              try {
-                playWordAudio(nextCard.word);
-              } catch (e) {
-                console.warn('Audio play error:', e);
-              }
+        countdown -= 1;
+        if (countdown <= 0) {
+          countdown = autoPlaySeconds;
+          const currentCard = spotlightCardRef.current;
+          const currentIdx = currentCard ? filteredDatabase.findIndex((c) => c.id === currentCard.id) : -1;
+          const nextIndex = currentIdx >= 0 ? (currentIdx + 1) % filteredDatabase.length : 0;
+          const nextCard = filteredDatabase[nextIndex];
+          if (nextCard) {
+            setSpotlightCard(nextCard);
+            setCurrentPage(Math.floor(nextIndex / pageSize) + 1);
+            try {
+              playWordAudio(nextCard.word);
+            } catch (e) {
+              console.warn('Audio play error:', e);
             }
-            return autoPlaySeconds;
           }
-          return prev - 1;
-        });
+        }
+        setAutoPlayTimer(countdown);
       }, 1000);
     } else {
       setAutoPlayTimer(autoPlaySeconds);
@@ -2823,339 +2818,639 @@ export function KidsEnglishDashboard({
       {/* VIEW 00: BILINGUAL STUDIO COMMAND CENTER HUB ('home') */}
       {/* ========================================================================= */}
       <TabErrorBoundary resetKey={activeTab} onResetHome={() => setActiveTab('home')}>
-      {activeTab === 'home' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <HomeHubPage
-            vocabDatabase={vocabDatabase}
-            masteredCards={masteredCards}
-            stars={stars}
-            streakCount={dailyStreakDays}
-            currentActor={currentActorProps}
-            onNavigateTab={(tab) => setActiveTab(tab)}
-            onOpenLongman={isChildLocked ? undefined : () => handleOpenLongmanModal('apple')}
-            onOpenUserProfile={isChildLocked ? undefined : () => setIsUserProfileOpen(true)}
-            addToast={addToast}
-          />
-        </Suspense>
-      )}
+        {activeTab === 'home' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <HomeHubPage
+              vocabDatabase={vocabDatabase}
+              masteredCards={masteredCards}
+              stars={stars}
+              streakCount={dailyStreakDays}
+              currentActor={currentActorProps}
+              onNavigateTab={(tab) => setActiveTab(tab)}
+              onOpenLongman={isChildLocked ? undefined : () => handleOpenLongmanModal('apple')}
+              onOpenUserProfile={isChildLocked ? undefined : () => setIsUserProfileOpen(true)}
+              addToast={addToast}
+            />
+          </Suspense>
+        )}
 
-      {/* ========================================================================= */}
-      {/* VIEW CHINESE DICTIONARY: HSK 1-6 ULTRA DETAILED WITH 3D VOCAB ICONS */}
-      {/* ========================================================================= */}
-      {activeTab === 'chinese_dict' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <ChineseDictionaryPage
-            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-            addToast={addToast}
-          />
-        </Suspense>
-      )}
+        {/* ========================================================================= */}
+        {/* VIEW CHINESE DICTIONARY: HSK 1-6 ULTRA DETAILED WITH 3D VOCAB ICONS */}
+        {/* ========================================================================= */}
+        {activeTab === 'chinese_dict' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <ChineseDictionaryPage
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+              addToast={addToast}
+            />
+          </Suspense>
+        )}
 
-      {/* ============================================================== */}
-      {/* VIEW: GAME LẬT THẺ TIẾNG TRUNG HSK 1-6                        */}
-      {/* ============================================================== */}
-      {activeTab === 'zh_flip_game' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <ChineseFlipCardGame
-            addToast={addToast}
-            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-          />
-        </Suspense>
-      )}
+        {/* ============================================================== */}
+        {/* VIEW: GAME LẬT THẺ TIẾNG TRUNG HSK 1-6                        */}
+        {/* ============================================================== */}
+        {activeTab === 'zh_flip_game' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <ChineseFlipCardGame
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+            />
+          </Suspense>
+        )}
 
-      {/* ============================================================== */}
-      {/* VIEW: BÁCH KHOA LÝ THUYẾT TIẾNG ANH TOÀN TẬP (A0 → C2)         */}
-      {/* ============================================================== */}
-      {activeTab === 'english_theory' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <EnglishTheoryMasterPage
-            addToast={addToast}
-            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-          />
-        </Suspense>
-      )}
+        {/* ============================================================== */}
+        {/* VIEW: BÁCH KHOA LÝ THUYẾT TIẾNG ANH TOÀN TẬP (A0 → C2)         */}
+        {/* ============================================================== */}
+        {activeTab === 'english_theory' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <EnglishTheoryMasterPage
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+            />
+          </Suspense>
+        )}
 
-      {/* ============================================================== */}
-      {/* VIEW: BÁCH KHOA LÝ THUYẾT TIẾNG TRUNG TOÀN TẬP (HSK 1 → 9)     */}
-      {/* ============================================================== */}
-      {activeTab === 'chinese_theory' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <ChineseTheoryMasterPage
-            addToast={addToast}
-            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-          />
-        </Suspense>
-      )}
+        {/* ============================================================== */}
+        {/* VIEW: BÁCH KHOA LÝ THUYẾT TIẾNG TRUNG TOÀN TẬP (HSK 1 → 9)     */}
+        {/* ============================================================== */}
+        {activeTab === 'chinese_theory' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <ChineseTheoryMasterPage
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+            />
+          </Suspense>
+        )}
 
-      {/* ============================================================== */}
-      {/* VIEW: STUDIO LUYỆN VIẾT CHỮ HÁN & ĐỦ 214 BỘ THỦ KHANG HY        */}
-      {/* ============================================================== */}
-      {activeTab === 'chinese_writing' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <ChineseWritingStudio addToast={addToast} />
-        </Suspense>
-      )}
+        {/* ============================================================== */}
+        {/* VIEW: STUDIO LUYỆN VIẾT CHỮ HÁN & ĐỦ 214 BỘ THỦ KHANG HY        */}
+        {/* ============================================================== */}
+        {activeTab === 'chinese_writing' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <ChineseWritingStudio addToast={addToast} />
+          </Suspense>
+        )}
 
-      {/* ============================================================== */}
-      {/* VIEW: HỌC VIỆN VIDEO GIẢNG DẠY ANH – TRUNG SIÊU CHI TIẾT       */}
-      {/* ============================================================== */}
-      {activeTab === 'video_academy' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <BilingualVideoAcademyPage
-            addToast={addToast}
-            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-          />
-        </Suspense>
-      )}
+        {/* ============================================================== */}
+        {/* VIEW: HỌC VIỆN VIDEO GIẢNG DẠY ANH – TRUNG SIÊU CHI TIẾT       */}
+        {/* ============================================================== */}
+        {activeTab === 'video_academy' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <BilingualVideoAcademyPage
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+            />
+          </Suspense>
+        )}
 
-      {/* ============================================================== */}
-      {/* VIEW: PHÒNG HỌC & CHƠI 2 NGƯỜI KHÁC MÁY (CO-STUDY & PVP HUB)   */}
-      {/* ============================================================== */}
-      {activeTab === 'co_study' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <CoStudyMultiplayerHub
-            addToast={addToast}
-            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-            currentActor={currentActorProps}
-          />
-        </Suspense>
-      )}
+        {/* ============================================================== */}
+        {/* VIEW: PHÒNG HỌC & CHƠI 2 NGƯỜI KHÁC MÁY (CO-STUDY & PVP HUB)   */}
+        {/* ============================================================== */}
+        {activeTab === 'co_study' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <CoStudyMultiplayerHub
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+              currentActor={currentActorProps}
+            />
+          </Suspense>
+        )}
 
-      {/* ============================================================== */}
-      {/* VIEW: 2 BẢNG PHIÊN ÂM ANH (44 IPA) & TRUNG (PINYIN 21×36)      */}
-      {/* ============================================================== */}
-      {activeTab === 'phonetics' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <PhoneticMasterChartsPage
-            addToast={addToast}
-            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-          />
-        </Suspense>
-      )}
+        {/* ============================================================== */}
+        {/* VIEW: 2 BẢNG PHIÊN ÂM ANH (44 IPA) & TRUNG (PINYIN 21×36)      */}
+        {/* ============================================================== */}
+        {activeTab === 'phonetics' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <PhoneticMasterChartsPage
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+            />
+          </Suspense>
+        )}
 
-      {/* ========================================================================= */}
-      {/* VIEW DETAILED PATH: 6 LEVEL PROGRESSION & 5 CORE GATEWAYS */}
-      {/* ========================================================================= */}
-      {activeTab === 'detailed_path' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <Detailed6LevelPathPage
-            onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-            addToast={addToast}
-            currentActor={currentActor}
-          />
-        </Suspense>
-      )}
-
-
+        {/* ========================================================================= */}
+        {/* VIEW DETAILED PATH: 6 LEVEL PROGRESSION & 5 CORE GATEWAYS */}
+        {/* ========================================================================= */}
+        {activeTab === 'detailed_path' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <Detailed6LevelPathPage
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+              addToast={addToast}
+              currentActor={currentActor}
+            />
+          </Suspense>
+        )}
 
 
 
-      {/* ========================================================================= */}
-      {/* VIEW 0: DYNAMIC ILLUSTRATED VOCABULARY POSTER PAGES (PAGES 1 -> N) */}
-      {/* ========================================================================= */}
-      {/* ========================================================================= */}
-      {activeTab === 'poster' && (
-        <div className="space-y-6 animate-fadeIn font-sans">
-          {/* Header Banner & Page Selector Bar */}
-          <div className="cq-container rounded-3xl border-2 border-pink-400/60 bg-gradient-to-r from-purple-950/95 via-slate-900 to-pink-950/95 p-3.5 sm:p-5 shadow-xl space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-center lg:text-left">
-              <div>
-                <h2 className="fluid-heading-2 font-black font-heading text-white flex items-center justify-center lg:justify-start gap-2">
-                  <Sparkles className="h-5 w-5 text-yellow-300 animate-spin-slow shrink-0" />
-                  <span>BẢNG TỪ VỰNG MINH HỌA TRỰC QUAN ({posterPages.length} TRANG CHO BÉ)</span>
-                </h2>
-                <p className="text-xs text-slate-300 mt-1">
-                  Mô phỏng chính xác {posterPages.length} trang tranh minh họa (Toàn bộ từ vựng V6.1 siêu chi tiết • 6 Cấp độ), tự động chuyển đổi ảnh tranh AI &amp; lưu trữ vào Database!
-                </p>
+
+
+        {/* ========================================================================= */}
+        {/* VIEW 0: DYNAMIC ILLUSTRATED VOCABULARY POSTER PAGES (PAGES 1 -> N) */}
+        {/* ========================================================================= */}
+        {/* ========================================================================= */}
+        {activeTab === 'poster' && (
+          <div className="space-y-6 animate-fadeIn font-sans">
+            {/* Header Banner & Page Selector Bar */}
+            <div className="cq-container rounded-3xl border-2 border-pink-400/60 bg-gradient-to-r from-purple-950/95 via-slate-900 to-pink-950/95 p-3.5 sm:p-5 shadow-xl space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-center lg:text-left">
+                <div>
+                  <h2 className="fluid-heading-2 font-black font-heading text-white flex items-center justify-center lg:justify-start gap-2">
+                    <Sparkles className="h-5 w-5 text-yellow-300 animate-spin-slow shrink-0" />
+                    <span>BẢNG TỪ VỰNG MINH HỌA TRỰC QUAN ({posterPages.length} TRANG CHO BÉ)</span>
+                  </h2>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Mô phỏng chính xác {posterPages.length} trang tranh minh họa (Toàn bộ từ vựng V6.1 siêu chi tiết • 6 Cấp độ), tự động chuyển đổi ảnh tranh AI &amp; lưu trữ vào Database!
+                  </p>
+                </div>
+
+                <div className={`grid grid-cols-1 xs:grid-cols-2 ${currentActor === 'bao_nguyen' && !isChildLocked ? 'sm:grid-cols-3' : isChildLocked ? 'sm:grid-cols-1' : 'sm:grid-cols-2'} gap-2 w-full lg:w-auto shrink-0`}>
+                  <button
+                    onClick={handleReloadMasterVocabDatabase}
+                    className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer border border-amber-300 active:scale-95 whitespace-nowrap touch-anchor-btn"
+                    title="Nạp lại chuẩn từ vựng hệ thống V6.1"
+                  >
+                    <RefreshCw className="h-4 w-4 text-slate-950 animate-spin-slow shrink-0" />
+                    <span>⚡ Nạp CSDL Chuẩn</span>
+                  </button>
+
+                  <button
+                    onClick={() => playWordAudio(`Chào mừng bé Minh Anh đến với Bảng Từ Vựng Minh Họa ${posterPages.length} Trang Siêu Rực Rỡ!`)}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer active:scale-95 whitespace-nowrap touch-anchor-btn"
+                  >
+                    <Volume2 className="h-4 w-4 shrink-0" />
+                    <span>Nghe Hướng Dẫn 🔊</span>
+                  </button>
+
+                  {currentActor === 'bao_nguyen' && (
+                    <button
+                      onClick={() => setShowScanModal(true)}
+                      className="child-lock-hide xs:col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 text-white text-xs font-black shadow-xl hover:scale-105 transition border border-cyan-300/40 active:scale-95 whitespace-nowrap touch-anchor-btn"
+                    >
+                      <Camera className="h-4 w-4 text-yellow-300 animate-pulse shrink-0" />
+                      <span>📷 AI Quét &amp; Chuyển Tranh ⚡</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className={`grid grid-cols-1 xs:grid-cols-2 ${currentActor === 'bao_nguyen' && !isChildLocked ? 'sm:grid-cols-3' : isChildLocked ? 'sm:grid-cols-1' : 'sm:grid-cols-2'} gap-2 w-full lg:w-auto shrink-0`}>
-                <button
-                  onClick={handleReloadMasterVocabDatabase}
-                  className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer border border-amber-300 active:scale-95 whitespace-nowrap touch-anchor-btn"
-                  title="Nạp lại chuẩn từ vựng hệ thống V6.1"
-                >
-                  <RefreshCw className="h-4 w-4 text-slate-950 animate-spin-slow shrink-0" />
-                  <span>⚡ Nạp CSDL Chuẩn</span>
-                </button>
+              {/* Sleek, Unified Responsive Poster Navigation & Autoplay Bar */}
+              <div className="pt-3 border-t border-pink-500/30">
+                <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+                  {/* Left Side: Page Navigator Bar */}
+                  <div className="flex items-center gap-1.5 w-full md:w-auto">
+                    {/* Previous Page Button */}
+                    <button
+                      disabled={typeof activePosterPage === 'number' && activePosterPage <= 1}
+                      onClick={() => {
+                        const currentPg = typeof activePosterPage === 'number' ? activePosterPage : 1;
+                        if (currentPg > 1) setActivePosterPage(currentPg - 1);
+                      }}
+                      className="h-10 w-9 sm:w-auto sm:px-3 rounded-xl text-xs font-black bg-slate-900 border border-slate-700 text-slate-300 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition flex items-center justify-center shrink-0 cursor-pointer shadow active:scale-95"
+                      title="Quay về trang trước"
+                    >
+                      <span>◀</span>
+                      <span className="hidden sm:inline ml-1">Trước</span>
+                    </button>
 
-                <button
-                  onClick={() => playWordAudio(`Chào mừng bé Minh Anh đến với Bảng Từ Vựng Minh Họa ${posterPages.length} Trang Siêu Rực Rỡ!`)}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer active:scale-95 whitespace-nowrap touch-anchor-btn"
-                >
-                  <Volume2 className="h-4 w-4 shrink-0" />
-                  <span>Nghe Hướng Dẫn 🔊</span>
-                </button>
+                    {/* Page Dropdown Selector */}
+                    <select
+                      value={activePosterPage}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setActivePosterPage(val === 'all' ? 'all' : Number(val));
+                      }}
+                      className="flex-1 min-w-0 md:w-64 h-10 rounded-xl border border-pink-500/50 bg-slate-900 px-2.5 text-xs font-bold text-pink-300 focus:border-pink-400 focus:outline-none cursor-pointer shadow-inner truncate"
+                    >
+                      {posterPages.map((pg) => (
+                        <option key={pg.pageNumber} value={pg.pageNumber}>
+                          📄 Trang {pg.pageNumber} / {posterPages.length} ({(pg.sections || []).length} Phân Vùng)
+                        </option>
+                      ))}
+                      <option value="all">🌈 Xem Tất Cả {posterPages.length} Trang</option>
+                    </select>
 
-                {currentActor === 'bao_nguyen' && (
-                  <button
-                    onClick={() => setShowScanModal(true)}
-                    className="child-lock-hide xs:col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 text-white text-xs font-black shadow-xl hover:scale-105 transition border border-cyan-300/40 active:scale-95 whitespace-nowrap touch-anchor-btn"
-                  >
-                    <Camera className="h-4 w-4 text-yellow-300 animate-pulse shrink-0" />
-                    <span>📷 AI Quét &amp; Chuyển Tranh ⚡</span>
-                  </button>
-                )}
-              </div>
-            </div>
+                    {/* Next Page Button */}
+                    <button
+                      disabled={typeof activePosterPage === 'number' && activePosterPage >= posterPages.length}
+                      onClick={() => {
+                        const currentPg = typeof activePosterPage === 'number' ? activePosterPage : 1;
+                        if (currentPg < posterPages.length) setActivePosterPage(currentPg + 1);
+                      }}
+                      className="h-10 w-9 sm:w-auto sm:px-3 rounded-xl text-xs font-black bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-500 hover:to-pink-500 border border-purple-300/40 transition flex items-center justify-center shrink-0 cursor-pointer shadow-md active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+                      title="Chuyển sang trang tiếp theo"
+                    >
+                      <span className="hidden sm:inline mr-1">Tiếp</span>
+                      <span>▶</span>
+                    </button>
 
-            {/* Sleek, Unified Responsive Poster Navigation & Autoplay Bar */}
-            <div className="pt-3 border-t border-pink-500/30">
-              <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
-                {/* Left Side: Page Navigator Bar */}
-                <div className="flex items-center gap-1.5 w-full md:w-auto">
-                  {/* Previous Page Button */}
-                  <button
-                    disabled={typeof activePosterPage === 'number' && activePosterPage <= 1}
-                    onClick={() => {
-                      const currentPg = typeof activePosterPage === 'number' ? activePosterPage : 1;
-                      if (currentPg > 1) setActivePosterPage(currentPg - 1);
-                    }}
-                    className="h-10 w-9 sm:w-auto sm:px-3 rounded-xl text-xs font-black bg-slate-900 border border-slate-700 text-slate-300 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition flex items-center justify-center shrink-0 cursor-pointer shadow active:scale-95"
-                    title="Quay về trang trước"
-                  >
-                    <span>◀</span>
-                    <span className="hidden sm:inline ml-1">Trước</span>
-                  </button>
-
-                  {/* Page Dropdown Selector */}
-                  <select
-                    value={activePosterPage}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setActivePosterPage(val === 'all' ? 'all' : Number(val));
-                    }}
-                    className="flex-1 min-w-0 md:w-64 h-10 rounded-xl border border-pink-500/50 bg-slate-900 px-2.5 text-xs font-bold text-pink-300 focus:border-pink-400 focus:outline-none cursor-pointer shadow-inner truncate"
-                  >
-                    {posterPages.map((pg) => (
-                      <option key={pg.pageNumber} value={pg.pageNumber}>
-                        📄 Trang {pg.pageNumber} / {posterPages.length} ({(pg.sections || []).length} Phân Vùng)
-                      </option>
-                    ))}
-                    <option value="all">🌈 Xem Tất Cả {posterPages.length} Trang</option>
-                  </select>
-
-                  {/* Next Page Button */}
-                  <button
-                    disabled={typeof activePosterPage === 'number' && activePosterPage >= posterPages.length}
-                    onClick={() => {
-                      const currentPg = typeof activePosterPage === 'number' ? activePosterPage : 1;
-                      if (currentPg < posterPages.length) setActivePosterPage(currentPg + 1);
-                    }}
-                    className="h-10 w-9 sm:w-auto sm:px-3 rounded-xl text-xs font-black bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-500 hover:to-pink-500 border border-purple-300/40 transition flex items-center justify-center shrink-0 cursor-pointer shadow-md active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
-                    title="Chuyển sang trang tiếp theo"
-                  >
-                    <span className="hidden sm:inline mr-1">Tiếp</span>
-                    <span>▶</span>
-                  </button>
-
-                  {/* Quick All Pages Button */}
-                  <button
-                    onClick={() => setActivePosterPage(prev => prev === 'all' ? 1 : 'all')}
-                    className={`h-10 w-9 sm:w-auto sm:px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1 shrink-0 shadow cursor-pointer active:scale-95 whitespace-nowrap ${
-                      activePosterPage === 'all'
+                    {/* Quick All Pages Button */}
+                    <button
+                      onClick={() => setActivePosterPage(prev => prev === 'all' ? 1 : 'all')}
+                      className={`h-10 w-9 sm:w-auto sm:px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1 shrink-0 shadow cursor-pointer active:scale-95 whitespace-nowrap ${activePosterPage === 'all'
                         ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 border border-amber-300 shadow-amber-500/30'
                         : 'bg-slate-900 border border-slate-700 text-amber-300 hover:text-white hover:border-amber-400'
-                    }`}
-                    title="Xem tất cả các trang tranh cùng lúc"
-                  >
-                    <span>🌈</span>
-                    <span className="hidden sm:inline">{activePosterPage === 'all' ? 'Từng Trang' : `Tất Cả ${posterPages.length}`}</span>
-                  </button>
-                </div>
+                        }`}
+                      title="Xem tất cả các trang tranh cùng lúc"
+                    >
+                      <span>🌈</span>
+                      <span className="hidden sm:inline">{activePosterPage === 'all' ? 'Từng Trang' : `Tất Cả ${posterPages.length}`}</span>
+                    </button>
+                  </div>
 
-                {/* Right Side: Autoplay Words Controller */}
-                <div className="flex items-center gap-2 bg-slate-900/90 p-1 rounded-xl border border-pink-500/40 shadow-inner w-full md:w-auto justify-between md:justify-start">
-                  <button
-                    onClick={() => {
-                      const nextState = !isPosterAutoplay;
-                      setIsPosterAutoplay(nextState);
-                      if (nextState && addToast) {
-                        addToast(`🔄 Đã bật chế độ TỰ ĐỘNG CHUYỂN TỪ VỰNG (${autoPlaySeconds}s / từ)`, 'info');
-                      } else if (addToast) {
-                        addToast('⏸️ Đã tạm dừng tự động chuyển từ vựng.', 'info');
-                      }
-                    }}
-                    className={`flex-1 md:flex-initial h-8 px-3 rounded-lg text-xs font-black transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap cursor-pointer active:scale-95 ${
-                      isPosterAutoplay
+                  {/* Right Side: Autoplay Words Controller */}
+                  <div className="flex items-center gap-2 bg-slate-900/90 p-1 rounded-xl border border-pink-500/40 shadow-inner w-full md:w-auto justify-between md:justify-start">
+                    <button
+                      onClick={() => {
+                        const nextState = !isPosterAutoplay;
+                        setIsPosterAutoplay(nextState);
+                        if (nextState && addToast) {
+                          addToast(`🔄 Đã bật chế độ TỰ ĐỘNG CHUYỂN TỪ VỰNG (${autoPlaySeconds}s / từ)`, 'info');
+                        } else if (addToast) {
+                          addToast('⏸️ Đã tạm dừng tự động chuyển từ vựng.', 'info');
+                        }
+                      }}
+                      className={`flex-1 md:flex-initial h-8 px-3 rounded-lg text-xs font-black transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap cursor-pointer active:scale-95 ${isPosterAutoplay
                         ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white animate-pulse border border-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.5)]'
                         : 'bg-slate-800 text-pink-300 hover:bg-slate-700 hover:text-white'
-                    }`}
-                  >
-                    <span>{isPosterAutoplay ? '⏸️ Tạm Dừng Autoplay' : '⏯️ Tự Động Chuyển Từ Vựng'}</span>
-                  </button>
+                        }`}
+                    >
+                      <span>{isPosterAutoplay ? '⏸️ Tạm Dừng Autoplay' : '⏯️ Tự Động Chuyển Từ Vựng'}</span>
+                    </button>
 
-                  {/* Autoplay Speed Selector */}
-                  <select
-                    value={autoPlaySeconds}
-                    onChange={(e) => setAutoPlaySeconds(Number(e.target.value))}
-                    className="h-8 rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs font-bold text-emerald-400 focus:outline-none cursor-pointer shrink-0"
-                    title="Chọn thời gian tự động đổi từ vựng (giây)"
-                  >
-                    <option value={5}>⚡ 5 giây</option>
-                    <option value={10}>⏱️ 10 giây</option>
-                    <option value={15}>⏱️ 15 giây</option>
-                    <option value={20}>⏱️ 20 giây</option>
-                    <option value={30}>🐢 30 giây</option>
-                  </select>
+                    {/* Autoplay Speed Selector */}
+                    <select
+                      value={autoPlaySeconds}
+                      onChange={(e) => setAutoPlaySeconds(Number(e.target.value))}
+                      className="h-8 rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs font-bold text-emerald-400 focus:outline-none cursor-pointer shrink-0"
+                      title="Chọn thời gian tự động đổi từ vựng (giây)"
+                    >
+                      <option value={5}>⚡ 5 giây</option>
+                      <option value={10}>⏱️ 10 giây</option>
+                      <option value={15}>⏱️ 15 giây</option>
+                      <option value={20}>⏱️ 20 giây</option>
+                      <option value={30}>🐢 30 giây</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Render Active Page (or All Pages) */}
-          {posterPages.filter(
-            (pg) => activePosterPage === 'all' || pg.pageNumber === activePosterPage
-          ).map((pageObj) => {
-            const lvlNum = Math.min(Math.ceil(pageObj.pageNumber / 3), 6);
-            const pageLvlId = `L${lvlNum}`;
-            const isUnlocked = isLevelUnlocked(pageLvlId);
-            const prevLvlId = getPrevLevel(pageLvlId);
-            const prevStats = levelStats[prevLvlId] || { pct: 0 };
-            
-            const pageFlatWords = [];
-            (pageObj.sections || []).forEach((sec) => {
-              (sec?.words || []).forEach((w) => {
-                if (!w) return;
-                const v = vocabMap.get(w.toLowerCase().trim());
-                if (v) pageFlatWords.push(v);
+            {/* Render Active Page (or All Pages) */}
+            {posterPages.filter(
+              (pg) => activePosterPage === 'all' || pg.pageNumber === activePosterPage
+            ).map((pageObj) => {
+              const lvlNum = Math.min(Math.ceil(pageObj.pageNumber / 3), 6);
+              const pageLvlId = `L${lvlNum}`;
+              const isUnlocked = isLevelUnlocked(pageLvlId);
+              const prevLvlId = getPrevLevel(pageLvlId);
+              const prevStats = levelStats[prevLvlId] || { pct: 0 };
+
+              const pageFlatWords = [];
+              (pageObj.sections || []).forEach((sec) => {
+                (sec?.words || []).forEach((w) => {
+                  if (!w) return;
+                  const v = vocabMap.get(w.toLowerCase().trim());
+                  if (v) pageFlatWords.push(v);
+                });
               });
-            });
 
-            const levelBadgeTitles = {
-              1: 'Level 1 • Khởi Động (50 Từ / Trang)',
-              2: 'Level 2 • Cơ Bản (50 Từ / Trang)',
-              3: 'Level 3 • Mở Rộng (50 Từ / Trang)',
-              4: 'Level 4 • Nâng Cao (50 Từ / Trang)',
-              5: 'Level 5 • Tiên Phong (50 Từ / Trang)',
-              6: 'Level 6 • Hội Nhập Quốc Tế (50 Từ / Trang)'
-            };
+              const levelBadgeTitles = {
+                1: 'Level 1 • Khởi Động (50 Từ / Trang)',
+                2: 'Level 2 • Cơ Bản (50 Từ / Trang)',
+                3: 'Level 3 • Mở Rộng (50 Từ / Trang)',
+                4: 'Level 4 • Nâng Cao (50 Từ / Trang)',
+                5: 'Level 5 • Tiên Phong (50 Từ / Trang)',
+                6: 'Level 6 • Hội Nhập Quốc Tế (50 Từ / Trang)'
+              };
 
-            return (
-              <div
-                key={pageObj.pageNumber}
-                className="relative rounded-3xl border-2 border-slate-800 bg-slate-950 p-5 md:p-6 space-y-6 shadow-xl overflow-hidden"
+              return (
+                <div
+                  key={pageObj.pageNumber}
+                  className="relative rounded-3xl border-2 border-slate-800 bg-slate-950 p-5 md:p-6 space-y-6 shadow-xl overflow-hidden"
+                >
+                  {!isUnlocked && (
+                    <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md text-center space-y-4 border-2 border-rose-500/50 rounded-3xl">
+                      <div className="text-6xl animate-bounce">🔒</div>
+                      <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight font-heading">
+                        CẤP ĐỘ {pageLvlId} DÀNH CHO MINH ANH ĐANG BỊ KHÓA!
+                      </h3>
+                      <p className="text-xs md:text-sm text-slate-300 max-w-md leading-relaxed">
+                        Con gái ơi! Cần hoàn thành <strong>100% tiến độ</strong> từ vựng của <strong>Cấp độ {prevLvlId}</strong> để mở khóa bài học này nhé!
+                      </p>
+
+                      {/* Live Progress Bar 0% - 100% */}
+                      <div className="w-full max-w-md bg-slate-900 border border-slate-700 p-4 rounded-2xl space-y-2 text-xs font-mono-code font-bold">
+                        <div className="flex justify-between text-pink-300">
+                          <span>Tiến độ Cấp độ {prevLvlId}:</span>
+                          <span className="text-yellow-300">{prevStats.pct}% / 100%</span>
+                        </div>
+                        <div className="h-4 w-full bg-slate-950 rounded-full border border-slate-800 overflow-hidden p-0.5 shadow-inner">
+                          <div
+                            className="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-500"
+                            style={{ width: `${prevStats.pct}%` }}
+                          ></div>
+                        </div>
+                        <div className="flex justify-between text-[10px] text-slate-400 pt-0.5">
+                          <span>0% (Khởi đầu)</span>
+                          <span className="text-emerald-400 font-extrabold">100% (Hoàn thành để mở khóa)</span>
+                        </div>
+                      </div>
+
+                      {/* Admin Force Unlock Override Button */}
+                      <button
+                        onClick={() => handleAdminToggleForceUnlock(pageLvlId)}
+                        className="px-4 py-2 rounded-2xl text-xs font-black bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-lg hover:scale-105 transition cursor-pointer"
+                      >
+                        🔓 Ba Bảo Nguyên Mở Cưỡng Chế Ngay Cấp Độ {pageLvlId}
+                      </button>
+                    </div>
+                  )}
+                  {/* Page Title & Subtitle */}
+                  <div className="flex flex-wrap items-center justify-between border-b border-slate-800 pb-3 gap-2">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-cyan-600 font-extrabold text-white text-sm shadow-lg shadow-cyan-600/30">
+                        {pageObj.pageNumber}
+                      </span>
+                      <div>
+                        <h3 className="text-lg font-black text-white tracking-tight">
+                          {pageObj.title}
+                        </h3>
+                        <p className="text-xs font-bold text-slate-400">
+                          {pageObj.subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="rounded-full bg-cyan-950/80 border border-cyan-500/30 px-3.5 py-1 text-xs font-extrabold text-cyan-300 shadow">
+                      {levelBadgeTitles[lvlNum] || `Level ${lvlNum}`}
+                    </span>
+                  </div>
+
+                  {/* 4 Thematic Color Grids Per Page */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {(pageObj.sections || []).map((section) => {
+                      const sectionVocab = (section?.words || [])
+                        .map((w) => w && vocabDatabase.find((item) => item && item.word && item.word.toLowerCase() === w.toLowerCase()))
+                        .filter(Boolean);
+
+                      return (
+                        <div
+                          key={section.id}
+                          className={`rounded-3xl border-2 ${section.borderColor} bg-slate-900/95 overflow-hidden shadow-xl space-y-3 flex flex-col justify-between`}
+                        >
+                          {/* Section Colorful Header Banner */}
+                          <div className={`${section.bgHeader} p-3.5 flex items-center justify-between shadow-md`}>
+                            <div className="flex items-center gap-2 font-black text-sm uppercase tracking-wider">
+                              <span className="text-xl">{section.icon}</span>
+                              <span>{section.title}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenSuperAdd(section.categoryId, section.id.startsWith('L1') ? 'L1' : section.id.startsWith('L2') ? 'L2' : section.id.startsWith('L3') ? 'L3' : 'L4');
+                                }}
+                                className="px-2.5 py-1 rounded-xl text-[10px] font-black bg-black/40 hover:bg-black/80 text-yellow-300 border border-yellow-400/40 flex items-center gap-1 transition shadow hover:scale-105 active:scale-95"
+                                title="Thêm từ vựng mới vào chủ đề này"
+                              >
+                                <Plus className="h-3 w-3 text-yellow-300" />
+                                <span>Thêm Từ</span>
+                              </button>
+
+                              <CopyVocabButton
+                                list={sectionVocab}
+                                label="Chép Bài"
+                                addToast={addToast}
+                                className="px-2.5 py-1 rounded-xl text-[10px] font-black bg-black/40 hover:bg-cyan-600/80 text-cyan-200 border border-cyan-400/40 flex items-center gap-1 transition shadow hover:scale-105 active:scale-95 cursor-pointer"
+                                iconClassName="h-3 w-3"
+                              />
+
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/30 text-white border border-white/20">
+                                {sectionVocab.length} Từ
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Section Cards Grid (10 Items) */}
+                          <div className="p-3.5 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                            {sectionVocab.map((item, idx) => {
+                              const detailedInfo = getSuperDetailedVocabInfo(item);
+                              const isMastered = masteredCards.includes(item.id);
+
+                              // Strict 1-card highlight evaluation:
+                              const isSpeaking = currentlySpeakingWord && currentlySpeakingWord === item.word.toLowerCase();
+                              const currentAutoplayItem = isPosterAutoplay ? pageFlatWords[posterAutoplayWordIndex] : null;
+                              const isAutoplayActive = isPosterAutoplay && currentAutoplayItem && currentAutoplayItem.id === item.id;
+
+                              const isReadingCard = currentlySpeakingWord ? isSpeaking : isPosterAutoplay ? isAutoplayActive : false;
+                              const isSpotlightCard = !currentlySpeakingWord && !isPosterAutoplay && spotlightCard?.id === item.id;
+                              const isActiveCard = isReadingCard || isSpotlightCard;
+
+                              return (
+                                <ScrollBounceCard
+                                  key={item.id}
+                                  delay={idx * 60}
+                                  onClick={() => {
+                                    setZoomModalCard(item);
+                                    setSpotlightCard(item);
+                                    setShowSpotlightMeaning(false);
+                                    playWordAudio(item.word, false);
+                                  }}
+                                  className={`group relative rounded-2xl p-2.5 text-center transition-all duration-300 cursor-pointer flex flex-col justify-between ${isActiveCard
+                                    ? 'border-2 border-yellow-300 ring-4 ring-yellow-400/90 bg-gradient-to-b from-yellow-950/80 via-slate-900 to-amber-950/80 shadow-[0_0_30px_rgba(250,204,21,0.85)] scale-[1.08] z-20 animate-pulse'
+                                    : isMastered
+                                      ? 'border border-emerald-500/50 bg-emerald-950/40 hover:border-cyan-400 hover:ring-2 hover:ring-cyan-400/60 hover:scale-[1.05] hover:shadow-[0_0_20px_rgba(34,211,238,0.6)] hover:z-10 shadow-md'
+                                      : 'border border-slate-800 bg-slate-950 hover:border-cyan-400 hover:ring-2 hover:ring-cyan-400/60 hover:scale-[1.05] hover:shadow-[0_0_20px_rgba(34,211,238,0.6)] hover:z-10 shadow-md'
+                                    }`}
+                                >
+                                  {/* Top Speaking/Active Indicator Ribbon */}
+                                  {isReadingCard && (
+                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-[9px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1 z-30 animate-bounce whitespace-nowrap">
+                                      <Volume2 className="h-2.5 w-2.5 text-slate-950 animate-pulse" />
+                                      <span>ĐANG ĐỌC...</span>
+                                    </div>
+                                  )}
+
+                                  {/* Top Index Badge & Mastered Icon */}
+                                  <div className="flex items-center justify-between text-[9px] font-mono-code text-slate-400 mb-1">
+                                    <span className={`font-bold ${isActiveCard ? 'text-yellow-300 font-black' : 'text-slate-300'}`}>#{idx + 1}</span>
+                                    {isMastered && <Star className="h-3 w-3 fill-emerald-400 text-emerald-400" />}
+                                  </div>
+
+                                  {/* Card Emoji Icon */}
+                                  <div className={`text-3xl sm:text-4xl py-1 transition-transform duration-200 ${isActiveCard ? 'scale-125' : 'group-hover:scale-110'}`}>
+                                    <VocabSmartIcon item={item} className="w-12 h-12 mx-auto text-3xl sm:text-4xl" />
+                                  </div>
+
+                                  {/* Card Text & Phonetics */}
+                                  <div className="space-y-0.5 my-1">
+                                    <div className={`font-black text-xs line-clamp-1 ${isActiveCard ? 'text-yellow-200 text-sm font-black' : 'text-white group-hover:text-cyan-300'}`}>
+                                      {item.word}
+                                    </div>
+                                    <div className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border line-clamp-1 ${isActiveCard ? 'bg-yellow-400/20 text-yellow-200 border-yellow-400/50' : 'text-pink-300 bg-pink-950/70 border-pink-500/30'}`}>
+                                      {detailedInfo?.vietnamesePhoneticDisplay || item.vietnamesePhonetic}
+                                    </div>
+                                    <div className={`text-[11px] font-bold line-clamp-1 ${isActiveCard ? 'text-amber-200 font-black' : 'text-yellow-300'}`}>
+                                      {item.meaning}
+                                    </div>
+                                  </div>
+
+                                  {/* Audio Speaker & Quick Edit / Delete Action Buttons */}
+                                  <div className="mt-1 flex items-center gap-1">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        playWordAudio(item.word, false);
+                                      }}
+                                      className={`flex-1 py-1 rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 ${isActiveCard
+                                        ? 'bg-yellow-400 text-slate-950 font-black shadow-md'
+                                        : 'bg-slate-900 border border-slate-700 text-cyan-300 hover:bg-cyan-600 hover:text-white'
+                                        }`}
+                                    >
+                                      <Volume2 className="h-3 w-3" />
+                                      <span>Phát Âm</span>
+                                    </button>
+
+                                    <CopyVocabButton
+                                      item={item}
+                                      addToast={addToast}
+                                      className="p-1 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition cursor-pointer"
+                                      iconClassName="h-3 w-3"
+                                    />
+
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenSuperEdit(item);
+                                      }}
+                                      className="p-1 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 hover:bg-amber-500 hover:text-slate-950 transition"
+                                      title="Sửa thông tin siêu chi tiết"
+                                    >
+                                      <Edit className="h-3 w-3" />
+                                    </button>
+
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteSuperCard(item.id, item.word);
+                                      }}
+                                      className="p-1 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 hover:bg-rose-500 hover:text-white transition"
+                                      title="Xóa từ vựng này"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                </ScrollBounceCard>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* VIEW 1: TOÀN BỘ 900 TỪ VỰNG HỆ THỐNG SIÊU CHI TIẾT (100% ĐẦY ĐỦ)          */}
+        {/* ========================================================================= */}
+        {activeTab === 'flashcards' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <FullSystemVocabularyView
+              vocabList={vocabDatabase}
+              masteredCards={masteredCards}
+              toggleMastered={toggleMastered}
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : setActiveTab}
+            />
+          </Suspense>
+        )}
+
+        {/* ========================================================================= */}
+        {/* VIEW 2: 2,000 EXERCISES & TIMED TEST ENGINE FOR MINH ANH */}
+        {/* ========================================================================= */}
+        {/* ========================================================================= */}
+        {/* VIEW: SIÊU TRÒ CHƠI LẬT THẺ TRÍ NHỚ (STANDALONE TAB)                     */}
+        {/* ========================================================================= */}
+        {activeTab === 'memory_game' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <MemoryMatchGame
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : setActiveTab}
+            />
+          </Suspense>
+        )}
+
+        {(activeTab === 'quiz' || activeTab === 'games') && (
+          <div className="w-full flex flex-col items-center">
+            {/* Game Center Sub-Navigation Tabs */}
+            <div className="child-lock-hide flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-4 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 max-w-2xl w-full mx-auto shadow-xl">
+              <button
+                onClick={() => setGameSubTab('memory')}
+                className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${gameSubTab === 'memory'
+                  ? 'bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-white shadow-lg scale-102 border border-yellow-300'
+                  : 'text-slate-400 hover:text-white'
+                  }`}
               >
-                {!isUnlocked && (
-                  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md text-center space-y-4 border-2 border-rose-500/50 rounded-3xl">
+                <span>🃏</span>
+                <span>Lật Thẻ Anh 3D</span>
+              </button>
+              <button
+                onClick={() => setGameSubTab('zh_flip')}
+                className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${gameSubTab === 'zh_flip'
+                  ? 'bg-gradient-to-r from-rose-600 via-amber-500 to-orange-500 text-white shadow-lg scale-102 border border-amber-300'
+                  : 'text-slate-400 hover:text-white'
+                  }`}
+              >
+                <span>🀄</span>
+                <span>Lật Thẻ Trung HSK</span>
+              </button>
+              <button
+                onClick={() => setGameSubTab('quiz')}
+                className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${gameSubTab === 'quiz'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg scale-102 border border-purple-300'
+                  : 'text-slate-400 hover:text-white'
+                  }`}
+              >
+                <span>🎮</span>
+                <span>100 Bài Trắc Nghiệm</span>
+              </button>
+            </div>
+
+            {gameSubTab === 'memory' ? (
+              <Suspense fallback={TabSuspenseFallback}>
+                <MemoryMatchGame addToast={addToast} onNavigateTab={setActiveTab} />
+              </Suspense>
+            ) : gameSubTab === 'zh_flip' ? (
+              <Suspense fallback={TabSuspenseFallback}>
+                <ChineseFlipCardGame addToast={addToast} onNavigateTab={setActiveTab} />
+              </Suspense>
+            ) : (
+              <div className="glass-panel max-w-3xl mx-auto rounded-3xl border-2 border-pink-400/50 bg-slate-900 p-4 sm:p-6 md:p-8 space-y-6 shadow-xl relative overflow-hidden mb-12 sm:mb-6">
+                {selectedLevel !== 'all' && !isLevelUnlocked(selectedLevel) ? (
+                  <div className="p-8 rounded-3xl border-2 border-rose-500/60 bg-gradient-to-r from-rose-950/90 via-slate-950 to-slate-900 shadow-2xl text-center space-y-4">
                     <div className="text-6xl animate-bounce">🔒</div>
-                    <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight font-heading">
-                      CẤP ĐỘ {pageLvlId} DÀNH CHO MINH ANH ĐANG BỊ KHÓA!
+                    <h3 className="text-xl md:text-2xl font-black text-white uppercase font-heading">
+                      BÀI TẬP CẤP ĐỘ {selectedLevel} ĐANG BỊ KHÓA HỌC TẬP!
                     </h3>
-                    <p className="text-xs md:text-sm text-slate-300 max-w-md leading-relaxed">
-                      Con gái ơi! Cần hoàn thành <strong>100% tiến độ</strong> từ vựng của <strong>Cấp độ {prevLvlId}</strong> để mở khóa bài học này nhé!
+                    <p className="text-xs md:text-sm text-slate-300 max-w-lg mx-auto leading-relaxed">
+                      Con gái Bé Minh Anh ơi! Cần hoàn thành <strong>100% tiến độ bài học</strong> của Cấp độ <strong>{getPrevLevel(selectedLevel)}</strong> để mở khóa bài tập & trò chơi của Cấp độ <strong>{selectedLevel}</strong> nhé!
                     </p>
 
                     {/* Live Progress Bar 0% - 100% */}
-                    <div className="w-full max-w-md bg-slate-900 border border-slate-700 p-4 rounded-2xl space-y-2 text-xs font-mono-code font-bold">
+                    <div className="max-w-md mx-auto space-y-2 p-4 rounded-2xl bg-slate-900 border border-slate-700 font-mono-code font-bold text-xs">
                       <div className="flex justify-between text-pink-300">
-                        <span>Tiến độ Cấp độ {prevLvlId}:</span>
-                        <span className="text-yellow-300">{prevStats.pct}% / 100%</span>
+                        <span>Tiến độ Cấp độ {getPrevLevel(selectedLevel)}:</span>
+                        <span className="text-yellow-300">{levelStats[getPrevLevel(selectedLevel)]?.pct || 0}% / 100%</span>
                       </div>
                       <div className="h-4 w-full bg-slate-950 rounded-full border border-slate-800 overflow-hidden p-0.5 shadow-inner">
                         <div
                           className="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-500"
-                          style={{ width: `${prevStats.pct}%` }}
+                          style={{ width: `${levelStats[getPrevLevel(selectedLevel)]?.pct || 0}%` }}
                         ></div>
                       </div>
                       <div className="flex justify-between text-[10px] text-slate-400 pt-0.5">
@@ -3164,2434 +3459,2118 @@ export function KidsEnglishDashboard({
                       </div>
                     </div>
 
-                    {/* Admin Force Unlock Override Button */}
                     <button
-                      onClick={() => handleAdminToggleForceUnlock(pageLvlId)}
-                      className="px-4 py-2 rounded-2xl text-xs font-black bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-lg hover:scale-105 transition cursor-pointer"
+                      onClick={() => handleAdminToggleForceUnlock(selectedLevel)}
+                      className="px-5 py-2.5 rounded-2xl text-xs font-black bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-xl hover:scale-105 transition cursor-pointer"
                     >
-                      🔓 Ba Bảo Nguyên Mở Cưỡng Chế Ngay Cấp Độ {pageLvlId}
+                      🔓 Ba Bảo Nguyên Mở Cưỡng Chế Ngay Cấp Độ {selectedLevel}
                     </button>
                   </div>
-                )}
-                {/* Page Title & Subtitle */}
-                <div className="flex flex-wrap items-center justify-between border-b border-slate-800 pb-3 gap-2">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-cyan-600 font-extrabold text-white text-sm shadow-lg shadow-cyan-600/30">
-                      {pageObj.pageNumber}
-                    </span>
-                    <div>
-                      <h3 className="text-lg font-black text-white tracking-tight">
-                        {pageObj.title}
-                      </h3>
-                      <p className="text-xs font-bold text-slate-400">
-                        {pageObj.subtitle}
-                      </p>
-                    </div>
-                  </div>
+                ) : (
+                  <>
+                    {/* Header Stats & Timed Test Controls */}
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="p-3 rounded-2xl bg-pink-600/20 border border-pink-500/40 text-pink-400 text-3xl animate-bounce">
+                          🎮
+                        </div>
+                        <div>
+                          <h3 className="text-xl font-black font-heading text-white">100 BÀI TẬP NGẪU NHIÊN CHO BÉ</h3>
+                          <p className="text-xs text-slate-300">Phản hồi tích cực, gợi ý âm thanh & sinh động theo 4 cấp độ!</p>
+                        </div>
+                      </div>
 
-                  <span className="rounded-full bg-cyan-950/80 border border-cyan-500/30 px-3.5 py-1 text-xs font-extrabold text-cyan-300 shadow">
-                    {levelBadgeTitles[lvlNum] || `Level ${lvlNum}`}
-                  </span>
-                </div>
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        {/* Add New Exercise Button (Admin Only) */}
+                        {currentActor === 'bao_nguyen' && (
+                          <button
+                            onClick={() => handleOpenSuperAdd('L1-U01', 'L1')}
+                            className="px-3.5 py-2 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xl hover:scale-105 active:scale-95 transition flex items-center gap-1.5 border border-emerald-400/80 cursor-pointer"
+                            title="Tạo thêm bài tập mới cho bé"
+                          >
+                            <Plus className="h-4 w-4 text-emerald-200" />
+                            <span>➕ Thêm Bài Tập Mới</span>
+                          </button>
+                        )}
 
-                {/* 4 Thematic Color Grids Per Page */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {(pageObj.sections || []).map((section) => {
-                    const sectionVocab = (section?.words || [])
-                      .map((w) => w && vocabDatabase.find((item) => item && item.word && item.word.toLowerCase() === w.toLowerCase()))
-                      .filter(Boolean);
-
-                    return (
-                      <div
-                        key={section.id}
-                        className={`rounded-3xl border-2 ${section.borderColor} bg-slate-900/95 overflow-hidden shadow-xl space-y-3 flex flex-col justify-between`}
-                      >
-                        {/* Section Colorful Header Banner */}
-                        <div className={`${section.bgHeader} p-3.5 flex items-center justify-between shadow-md`}>
-                          <div className="flex items-center gap-2 font-black text-sm uppercase tracking-wider">
-                            <span className="text-xl">{section.icon}</span>
-                            <span>{section.title}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
+                        {/* Start / Pause / Resume / Restart Button Controls */}
+                        {!isQuizStarted ? (
+                          <button
+                            onClick={handleStartQuizGame}
+                            className="px-4 py-2 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-xl hover:scale-105 active:scale-95 transition flex items-center gap-2 border border-emerald-300 ring-2 ring-emerald-400/40 cursor-pointer animate-pulse"
+                            title="Bắt đầu tính giờ 15 giây và trả lời câu hỏi"
+                          >
+                            <Play className="h-4 w-4 fill-white text-white" />
+                            <span>▶️ Bắt Đầu Chơi</span>
+                          </button>
+                        ) : (
+                          <>
                             <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenSuperAdd(section.categoryId, section.id.startsWith('L1') ? 'L1' : section.id.startsWith('L2') ? 'L2' : section.id.startsWith('L3') ? 'L3' : 'L4');
-                              }}
-                              className="px-2.5 py-1 rounded-xl text-[10px] font-black bg-black/40 hover:bg-black/80 text-yellow-300 border border-yellow-400/40 flex items-center gap-1 transition shadow hover:scale-105 active:scale-95"
-                              title="Thêm từ vựng mới vào chủ đề này"
+                              onClick={handlePauseResumeQuiz}
+                              className={`px-3 py-2 rounded-2xl font-black text-xs shadow-md hover:scale-105 active:scale-95 transition flex items-center gap-1.5 border cursor-pointer ${isQuizPaused
+                                ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 border-yellow-300 animate-pulse font-extrabold'
+                                : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white'
+                                }`}
+                              title={isQuizPaused ? 'Tiếp tục tính giờ' : 'Tạm dừng đồng hồ 15 giây'}
                             >
-                              <Plus className="h-3 w-3 text-yellow-300" />
-                              <span>Thêm Từ</span>
+                              {isQuizPaused ? <Play className="h-4 w-4 fill-current" /> : <Pause className="h-4 w-4" />}
+                              <span>{isQuizPaused ? '▶️ Tiếp Tục' : '⏸️ Tạm Dừng'}</span>
                             </button>
 
-                            <CopyVocabButton
-                              list={sectionVocab}
-                              label="Chép Bài"
-                              addToast={addToast}
-                              className="px-2.5 py-1 rounded-xl text-[10px] font-black bg-black/40 hover:bg-cyan-600/80 text-cyan-200 border border-cyan-400/40 flex items-center gap-1 transition shadow hover:scale-105 active:scale-95 cursor-pointer"
-                              iconClassName="h-3 w-3"
-                            />
+                            <button
+                              onClick={handleRestartQuizGame}
+                              className="px-3 py-2 rounded-2xl font-black text-xs bg-slate-900 hover:bg-slate-800 text-rose-300 hover:text-rose-200 border border-rose-500/30 hover:border-rose-400 shadow-md hover:scale-105 active:scale-95 transition flex items-center gap-1.5 cursor-pointer"
+                              title="Khởi động lại trò chơi từ đầu"
+                            >
+                              <RotateCcw className="h-4 w-4 text-rose-400" />
+                              <span>🔄 Chơi Lại</span>
+                            </button>
+                          </>
+                        )}
 
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/30 text-white border border-white/20">
-                              {sectionVocab.length} Từ
+                        {/* Random Shuffle Button */}
+                        <button
+                          onClick={handleShuffle100Quiz}
+                          className="px-3.5 py-2 rounded-2xl font-black text-xs bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white shadow-xl hover:scale-105 active:scale-95 transition flex items-center gap-2 border border-pink-400/80 cursor-pointer"
+                          title="Xáo trộn ngẫu nhiên bộ 100 bài tập mới"
+                        >
+                          <RotateCw className="h-4 w-4 text-yellow-300 animate-spin-slow" />
+                          <span>🎲 Trộn 100 Câu</span>
+                        </button>
+
+                        {/* Status Badge */}
+                        <div className={`px-2.5 py-1.5 rounded-xl text-[11px] font-mono-code font-bold border flex items-center gap-1.5 ${!isQuizStarted
+                          ? 'bg-slate-900 border-slate-700 text-slate-400'
+                          : isQuizPaused
+                            ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                            : 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 animate-pulse'
+                          }`}>
+                          <span className={`h-2 w-2 rounded-full ${!isQuizStarted
+                            ? 'bg-slate-500'
+                            : isQuizPaused
+                              ? 'bg-amber-400'
+                              : 'bg-emerald-400'
+                            }`} />
+                          <span>{!isQuizStarted ? 'CHƯA BẮT ĐẦU' : isQuizPaused ? 'TẠM DỪNG' : 'ĐANG CHƠI'}</span>
+                        </div>
+
+                        {/* Question Count Tracker */}
+                        <div className="rounded-2xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs font-mono-code font-bold text-cyan-300 shadow-inner">
+                          Bài tập #{(quizIndex % (quizPool.length > 100 ? 100 : (quizPool.length || 1))) + 1} / {quizPool.length > 100 ? 100 : (quizPool.length || 100)}
+                        </div>
+
+                        {/* Streak Combo Badge */}
+                        {streakCount > 0 && (
+                          <div className="flex items-center gap-1 rounded-2xl bg-amber-500/20 border border-amber-400 px-3 py-2 text-xs font-black text-amber-300 animate-pulse shadow-lg">
+                            <Flame className="h-4 w-4 text-amber-400 fill-amber-400" />
+                            <span>Streak x{streakCount} 🔥</span>
+                          </div>
+                        )}
+
+                        {/* Total Score */}
+                        <div className="flex items-center gap-1.5 rounded-2xl bg-pink-950 border border-pink-500/40 px-3.5 py-2 text-xs font-black text-pink-300 shadow-md">
+                          <Trophy className="h-4 w-4 text-yellow-400" />
+                          <span>Điểm: {quizScore}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quiz Mode Selector Bar */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-slate-950 border border-slate-800">
+                      <button
+                        onClick={() => { setQuizMode('image_to_word'); setQuizTimeLeft(15); setQuizAnswered(false); }}
+                        className={`py-2 text-xs font-bold rounded-xl transition ${quizMode === 'image_to_word' ? 'bg-pink-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
+                      >
+                        🖼️ Đoán Qua Icon
+                      </button>
+                      <button
+                        onClick={() => { setQuizMode('word_to_meaning'); setQuizTimeLeft(15); setQuizAnswered(false); }}
+                        className={`py-2 text-xs font-bold rounded-xl transition ${quizMode === 'word_to_meaning' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
+                      >
+                        💡 Đoán Nghĩa TV
+                      </button>
+                      <button
+                        onClick={() => {
+                          setQuizMode('audio_to_word');
+                          setQuizTimeLeft(15);
+                          setQuizAnswered(false);
+                          if (currentQuizCard) playWordAudio(currentQuizCard.word);
+                        }}
+                        className={`py-2 text-xs font-bold rounded-xl transition ${quizMode === 'audio_to_word' ? 'bg-amber-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
+                      >
+                        🔊 Nghe & Chọn Đúng
+                      </button>
+                      <button
+                        onClick={() => { setQuizMode('fill_sentence'); setQuizTimeLeft(15); setQuizAnswered(false); }}
+                        className={`py-2 text-xs font-bold rounded-xl transition ${quizMode === 'fill_sentence' ? 'bg-cyan-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
+                      >
+                        📝 Điền Từ Vào Câu
+                      </button>
+                    </div>
+
+                    {/* Main Quiz Area: Either Super Detailed Start Screen or Active Quiz */}
+                    {!isQuizStarted ? (
+                      <div className="rounded-3xl border-2 border-dashed border-pink-500/50 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 p-6 sm:p-8 text-center space-y-6 shadow-2xl relative overflow-hidden animate-fadeIn">
+
+                        {/* Mascot & Hero Header */}
+                        <div className="flex flex-col items-center justify-center space-y-2 relative z-10">
+                          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-pink-500/20 border border-pink-400/50 text-pink-300 text-xs font-black uppercase tracking-wider shadow-inner">
+                            <Sparkles className="h-3.5 w-3.5 text-yellow-300 animate-spin-slow" />
+                            <span>Sân Chơi Phản Xạ Tiếng Anh Siêu Cấp 100 Câu Đố</span>
+                            <Sparkles className="h-3.5 w-3.5 text-yellow-300 animate-spin-slow" />
+                          </div>
+
+                          <div className="text-7xl sm:text-8xl animate-bounce drop-shadow-[0_10px_20px_rgba(244,114,182,0.3)] select-none">
+                            {activePet === 'unicorn' ? '🦄' : activePet === 'dino' ? '🦕' : activePet === 'panda' ? '🐼' : '🐰'}
+                          </div>
+
+                          <h2 className="text-2xl sm:text-3xl md:text-4xl font-black font-heading text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-yellow-300 to-cyan-300 tracking-tight">
+                            SẴN SÀNG CHINH PHỤC 100 CÂU ĐỐ!
+                          </h2>
+                          <p className="max-w-xl mx-auto text-xs sm:text-sm text-slate-300 leading-relaxed">
+                            Thử thách phản xạ tiếng Anh 15 giây cho bé Minh Anh. Trả lời đúng để tích lũy điểm số, thăng hạng Sao Thưởng ⭐ và kích hoạt tràng pháo hoa rực rỡ!
+                          </p>
+                        </div>
+
+                        {/* 4 Super Detailed Feature & Rules Cards */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-left relative z-10">
+                          <div className="p-4 rounded-2xl bg-slate-900/90 border border-pink-500/30 hover:border-pink-500/60 transition shadow-lg">
+                            <div className="flex items-center gap-2.5 mb-2">
+                              <div className="p-2 rounded-xl bg-pink-500/20 text-pink-400 text-lg">⏱️</div>
+                              <div className="font-black text-sm text-pink-300 font-heading">15 Giây Mỗi Câu</div>
+                            </div>
+                            <p className="text-xs text-slate-400 leading-relaxed">
+                              Đồng hồ chỉ bắt đầu đếm khi bé bấm nút "Bắt Đầu". Trả lời trong 10 giây đầu nhận ngay điểm thưởng tối đa!
+                            </p>
+                          </div>
+
+                          <div className="p-4 rounded-2xl bg-slate-900/90 border border-purple-500/30 hover:border-purple-500/60 transition shadow-lg">
+                            <div className="flex items-center gap-2.5 mb-2">
+                              <div className="p-2 rounded-xl bg-purple-500/20 text-purple-400 text-lg">🎯</div>
+                              <div className="font-black text-sm text-purple-300 font-heading">4 Chế Độ Đa Dạng</div>
+                            </div>
+                            <p className="text-xs text-slate-400 leading-relaxed">
+                              Đoán qua Icon 🖼️, Đoán Nghĩa TV 💡, Nghe Âm Thanh 🔊 hoặc Điền Từ Vào Câu 📝 thỏa sức lựa chọn.
+                            </p>
+                          </div>
+
+                          <div className="p-4 rounded-2xl bg-slate-900/90 border border-amber-500/30 hover:border-amber-500/60 transition shadow-lg">
+                            <div className="flex items-center gap-2.5 mb-2">
+                              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 text-lg">🔥</div>
+                              <div className="font-black text-sm text-amber-300 font-heading">Combo & Pháo Hoa</div>
+                            </div>
+                            <p className="text-xs text-slate-400 leading-relaxed">
+                              Đúng liên tiếp nhận Combo Streak x3, x5. Mỗi mốc 5 câu đúng sẽ nổ tràng pháo hoa rực rỡ toàn màn hình 🎆!
+                            </p>
+                          </div>
+
+                          <div className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/30 hover:border-cyan-500/60 transition shadow-lg">
+                            <div className="flex items-center gap-2.5 mb-2">
+                              <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400 text-lg">🔊</div>
+                              <div className="font-black text-sm text-cyan-300 font-heading">Trợ Giúp Phát Âm</div>
+                            </div>
+                            <p className="text-xs text-slate-400 leading-relaxed">
+                              Bé có thể bấm nút nghe giọng đọc người bản xứ chuẩn quốc tế bất kỳ lúc nào để hỗ trợ chọn đáp án.
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Status Overview Strip */}
+                        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 py-3 px-4 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs font-mono-code relative z-10">
+                          <div className="flex items-center gap-2 text-cyan-300">
+                            <span className="text-slate-400 font-bold">📚 Kho dữ liệu:</span>
+                            <span className="font-black text-white bg-cyan-950/80 px-2.5 py-1 rounded-lg border border-cyan-500/40">
+                              {quizPool.length} Từ Vựng / 100 Câu Đố
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 text-pink-300">
+                            <span className="text-slate-400 font-bold">🎮 Chế độ:</span>
+                            <span className="font-black text-white bg-pink-950/80 px-2.5 py-1 rounded-lg border border-pink-500/40">
+                              {quizMode === 'image_to_word' ? '🖼️ Đoán Qua Icon' : quizMode === 'word_to_meaning' ? '💡 Đoán Nghĩa TV' : quizMode === 'audio_to_word' ? '🔊 Nghe & Chọn Đúng' : '📝 Điền Từ Vào Câu'}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 text-amber-300">
+                            <span className="text-slate-400 font-bold">⭐ Điểm thưởng:</span>
+                            <span className="font-black text-yellow-300 bg-amber-950/80 px-2.5 py-1 rounded-lg border border-amber-500/40">
+                              {stars} Stars
                             </span>
                           </div>
                         </div>
 
-                        {/* Section Cards Grid (10 Items) */}
-                        <div className="p-3.5 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                          {sectionVocab.map((item, idx) => {
-                            const detailedInfo = getSuperDetailedVocabInfo(item);
-                            const isMastered = masteredCards.includes(item.id);
+                        {/* GIANT START BUTTON (NÚT BẮT ĐẦU SIÊU CHI TIẾT) */}
+                        <div className="pt-2 relative z-10 flex flex-col items-center gap-3">
+                          <button
+                            onClick={handleStartQuizGame}
+                            className="w-full max-w-xl py-4 sm:py-5 px-6 sm:px-10 rounded-3xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:via-teal-400 hover:to-cyan-400 text-white font-heading font-black text-lg sm:text-2xl shadow-[0_0_40px_rgba(16,185,129,0.45)] hover:shadow-[0_0_65px_rgba(16,185,129,0.7)] hover:scale-[1.03] active:scale-95 transition-all duration-300 flex items-center justify-center gap-4 border-2 border-emerald-300 cursor-pointer group"
+                          >
+                            <div className="p-3 bg-white/20 rounded-2xl group-hover:scale-125 transition-transform duration-300 shadow-inner">
+                              <Play className="h-7 w-7 sm:h-8 sm:w-8 fill-white text-white" />
+                            </div>
+                            <div className="text-left">
+                              <div className="flex items-center gap-2 leading-tight">
+                                <span>▶️ BẮT ĐẦU CHƠI NGAY!</span>
+                                <Sparkles className="h-6 w-6 text-yellow-300 animate-spin-slow" />
+                              </div>
+                              <div className="text-[11px] sm:text-xs text-emerald-100 font-mono-code font-normal">
+                                Bấm vào đây để kích hoạt câu hỏi #1 & đồng hồ 15 giây 🚀
+                              </div>
+                            </div>
+                          </button>
 
-                            // Strict 1-card highlight evaluation:
-                            const isSpeaking = currentlySpeakingWord && currentlySpeakingWord === item.word.toLowerCase();
-                            const currentAutoplayItem = isPosterAutoplay ? pageFlatWords[posterAutoplayWordIndex] : null;
-                            const isAutoplayActive = isPosterAutoplay && currentAutoplayItem && currentAutoplayItem.id === item.id;
+                          {/* Sub-button to shuffle before starting */}
+                          <button
+                            onClick={handleShuffle100Quiz}
+                            className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-yellow-300 transition py-1 px-3 rounded-xl hover:bg-slate-800 cursor-pointer"
+                          >
+                            <RotateCw className="h-3.5 w-3.5 text-yellow-400 animate-spin-slow" />
+                            <span>Trộn ngẫu nhiên câu hỏi mới trước khi chơi</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        {/* In-Game Paused Notification Bar if paused */}
+                        {isQuizPaused && (
+                          <div className="p-4 rounded-2xl bg-amber-500/20 border-2 border-amber-400 text-center space-y-2 animate-pulse shadow-xl">
+                            <div className="text-base font-black text-amber-300 flex items-center justify-center gap-2 font-heading">
+                              <Pause className="h-5 w-5" /> TRÒ CHƠI ĐANG TẠM DỪNG!
+                            </div>
+                            <p className="text-xs text-amber-100">
+                              Đồng hồ 15 giây đã được đóng băng. Khi nào sẵn sàng, bé hãy bấm Tiếp tục nhé!
+                            </p>
+                            <button
+                              onClick={handlePauseResumeQuiz}
+                              className="px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Play className="h-4 w-4 fill-white" /> TIẾP TỤC CHƠI NGAY
+                            </button>
+                          </div>
+                        )}
 
-                            const isReadingCard = currentlySpeakingWord ? isSpeaking : isPosterAutoplay ? isAutoplayActive : false;
-                            const isSpotlightCard = !currentlySpeakingWord && !isPosterAutoplay && spotlightCard?.id === item.id;
-                            const isActiveCard = isReadingCard || isSpotlightCard;
+                        {/* 15-SECOND COUNTDOWN TIMER PROGRESS BAR */}
+                        <div className="space-y-1">
+                          <div className="flex justify-between items-center text-xs font-mono-code font-bold">
+                            <span className="text-slate-400 flex items-center gap-1">
+                              <Clock className="h-3.5 w-3.5 text-pink-400 animate-spin-slow" /> Thời Gian Trả Lời:
+                            </span>
+                            <span className={`text-sm ${quizTimeLeft <= 5 ? 'text-rose-400 font-black animate-ping' : 'text-amber-300'}`}>
+                              ⏱️ {quizTimeLeft} Giây {isQuizPaused ? '(Tạm Dừng)' : ''}
+                            </span>
+                          </div>
+
+                          <div className="h-2.5 w-full rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                            <div
+                              className={`h-full transition-all duration-1000 ${quizTimeLeft > 8 ? 'bg-emerald-500' : quizTimeLeft > 4 ? 'bg-amber-500' : 'bg-rose-500 animate-pulse'
+                                }`}
+                              style={{ width: `${(quizTimeLeft / 15) * 100}%` }}
+                            ></div>
+                          </div>
+                        </div>
+
+                        {/* Quiz Question Card */}
+                        {currentQuizCard ? (
+                          <div className="rounded-3xl border border-pink-500/40 bg-slate-950 p-6 text-center space-y-4 shadow-inner relative overflow-hidden">
+                            <div className="flex justify-center">
+                              <span className="rounded-full px-3 py-1 text-xs font-black bg-slate-900 border border-slate-700 text-cyan-300">
+                                {currentQuizCard.level} • {currentQuizCard.hint}
+                              </span>
+                            </div>
+
+                            {quizMode === 'image_to_word' && (
+                              <>
+                                <div className="flex justify-center">
+                                  <VocabSmartIcon item={currentQuizCard} className="w-28 h-28 md:w-36 md:h-36 text-8xl md:text-9xl drop-shadow-2xl" />
+                                </div>
+                                <div>
+                                  <div className="text-xs font-bold uppercase tracking-wider text-pink-300">Hình ảnh ngộ nghĩnh này có tên Tiếng Anh là gì?</div>
+                                  <div className="text-sm font-bold text-slate-400 mt-1 font-heading">Nghĩa tiếng Việt: "{currentQuizCard.meaning}"</div>
+                                </div>
+                              </>
+                            )}
+
+                            {quizMode === 'word_to_meaning' && (
+                              <>
+                                <div className="text-4xl md:text-5xl font-black font-heading text-cyan-300 tracking-tight">
+                                  {currentQuizCard.word}
+                                </div>
+                                <p className="text-sm font-mono-code text-cyan-400">{currentQuizCard.ipa}</p>
+                                <div className="text-xs font-bold uppercase tracking-wider text-pink-300 pt-2">
+                                  Từ Tiếng Anh trên có nghĩa tiếng Việt là gì?
+                                </div>
+                              </>
+                            )}
+
+                            {quizMode === 'audio_to_word' && (
+                              <>
+                                <button
+                                  onClick={() => playWordAudio(currentQuizCard.word)}
+                                  className="p-6 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-2xl hover:scale-110 active:scale-95 transition mx-auto flex items-center justify-center animate-pulse"
+                                >
+                                  <Volume2 className="h-12 w-12" />
+                                </button>
+                                <div>
+                                  <div className="text-xs font-bold uppercase tracking-wider text-amber-300">Hãy lắng nghe âm thanh và chọn từ Tiếng Anh tương ứng!</div>
+                                  <div className="text-xs text-slate-400 mt-1">Gợi ý nghĩa: "{currentQuizCard.meaning}"</div>
+                                </div>
+                              </>
+                            )}
+
+                            {quizMode === 'fill_sentence' && (
+                              <>
+                                <div className="text-lg md:text-xl font-black text-amber-300 font-heading bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
+                                  "{(currentQuizCard?.sentence || currentQuizCard?.example || `This is a ${currentQuizCard?.word || ''}`).replace(new RegExp(currentQuizCard?.word || 'word', 'gi'), '_____')}"
+                                </div>
+                                <p className="text-xs text-slate-400 italic">Dịch nghĩa câu: "{currentQuizCard?.sentenceVi || currentQuizCard?.meaningVi || currentQuizCard?.meaning || ''}"</p>
+                                <div className="text-xs font-bold uppercase tracking-wider text-pink-300">
+                                  Chọn từ Tiếng Anh chính xác để điền vào khoảng trống trên!
+                                </div>
+                              </>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-center gap-3">
+                              <button
+                                onClick={() => playWordAudio(currentQuizCard.word)}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-pink-600/30 border border-pink-500/40 px-3.5 py-1.5 text-xs font-bold text-pink-200 hover:bg-pink-600/50 transition active:scale-95 shadow-md cursor-pointer"
+                              >
+                                <Volume2 className="h-4 w-4 text-pink-400 animate-pulse" /> Nghe Gợi Ý Phát Âm 🔊
+                              </button>
+                              <button
+                                onClick={handlePauseResumeQuiz}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600/30 border border-amber-500/40 px-3.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-600/50 transition active:scale-95 shadow-md cursor-pointer"
+                              >
+                                {isQuizPaused ? <Play className="h-4 w-4 text-amber-300 fill-amber-300" /> : <Pause className="h-4 w-4 text-amber-300" />}
+                                <span>{isQuizPaused ? 'Tiếp Tục Chơi ▶️' : 'Tạm Dừng ⏸️'}</span>
+                              </button>
+                            </div>
+
+                            {/* Quick CRUD Action Controls for Parent / Admin on Current Exercise */}
+                            {currentActor === 'bao_nguyen' && (
+                              <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-slate-900/80">
+                                <button
+                                  onClick={() => handleOpenSuperAdd(currentQuizCard.category || 'L1-U01', currentQuizCard.level || 'L1')}
+                                  className="px-3 py-1.5 rounded-xl bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600 hover:text-white font-bold text-xs flex items-center gap-1.5 transition shadow-md active:scale-95 cursor-pointer"
+                                  title="Tạo thêm bài tập mới"
+                                >
+                                  <Plus className="h-3.5 w-3.5 text-emerald-400" /> Thêm Bài Tập Mới
+                                </button>
+                                <button
+                                  onClick={() => handleOpenSuperEdit(currentQuizCard)}
+                                  className="px-3 py-1.5 rounded-xl bg-amber-950/90 border border-amber-500/40 text-amber-300 hover:bg-amber-600 hover:text-slate-950 font-bold text-xs flex items-center gap-1.5 transition shadow-md active:scale-95 cursor-pointer"
+                                  title="Sửa nội dung bài tập hiện tại"
+                                >
+                                  <Edit className="h-3.5 w-3.5 text-amber-400" /> Sửa Bài Tập Này
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteSuperCard(currentQuizCard.id, currentQuizCard.word)}
+                                  className="px-3 py-1.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-300 hover:bg-rose-600 hover:text-white font-bold text-xs flex items-center gap-1.5 transition shadow-md active:scale-95 cursor-pointer"
+                                  title="Xóa bài tập này khỏi hệ thống"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 text-rose-400" /> Xóa Bài Tập Này
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-center p-8 rounded-3xl border border-slate-800 bg-slate-950 text-slate-400 space-y-2">
+                            <div className="text-4xl">📚</div>
+                            <div className="font-bold text-slate-200">Chưa có từ vựng nào trong kho dữ liệu</div>
+                            <p className="text-xs">Hiện tại danh sách từ vựng trống.</p>
+                          </div>
+                        )}
+
+                        {/* Answer Options Grid */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {quizOptions.map((opt, idx) => {
+                            const isSelected = selectedQuizOption === opt;
+                            const correctAnswer = quizMode === 'word_to_meaning' ? currentQuizCard?.meaning : currentQuizCard?.word;
+                            const isCorrect = currentQuizCard && opt === correctAnswer;
+
+                            let btnStyle = 'border-slate-800 bg-slate-950 text-slate-200 hover:bg-slate-800 hover:border-pink-500/40';
+                            if (quizAnswered) {
+                              if (isCorrect) {
+                                btnStyle = 'border-emerald-500 bg-emerald-950/90 text-emerald-200 ring-2 ring-emerald-500 shadow-emerald-500/20';
+                              } else if (isSelected && !isCorrect) {
+                                btnStyle = 'border-rose-500 bg-rose-950/90 text-rose-200';
+                              }
+                            }
 
                             return (
-                              <ScrollBounceCard
-                                key={item.id}
-                                delay={idx * 60}
-                                onClick={() => {
-                                  setZoomModalCard(item);
-                                  setSpotlightCard(item);
-                                  setShowSpotlightMeaning(false);
-                                  playWordAudio(item.word, false);
-                                }}
-                                className={`group relative rounded-2xl p-2.5 text-center transition-all duration-300 cursor-pointer flex flex-col justify-between ${
-                                  isActiveCard
-                                    ? 'border-2 border-yellow-300 ring-4 ring-yellow-400/90 bg-gradient-to-b from-yellow-950/80 via-slate-900 to-amber-950/80 shadow-[0_0_30px_rgba(250,204,21,0.85)] scale-[1.08] z-20 animate-pulse'
-                                    : isMastered
-                                    ? 'border border-emerald-500/50 bg-emerald-950/40 hover:border-cyan-400 hover:ring-2 hover:ring-cyan-400/60 hover:scale-[1.05] hover:shadow-[0_0_20px_rgba(34,211,238,0.6)] hover:z-10 shadow-md'
-                                    : 'border border-slate-800 bg-slate-950 hover:border-cyan-400 hover:ring-2 hover:ring-cyan-400/60 hover:scale-[1.05] hover:shadow-[0_0_20px_rgba(34,211,238,0.6)] hover:z-10 shadow-md'
-                                }`}
+                              <button
+                                key={idx}
+                                onClick={() => handleSelectQuizAnswer(opt)}
+                                disabled={quizAnswered || isQuizPaused}
+                                className={`rounded-2xl border p-4 text-left font-black text-base transition duration-200 flex items-center justify-between active:scale-95 ${btnStyle} ${isQuizPaused ? 'opacity-60 cursor-not-allowed' : ''}`}
                               >
-                                {/* Top Speaking/Active Indicator Ribbon */}
-                                {isReadingCard && (
-                                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-[9px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1 z-30 animate-bounce whitespace-nowrap">
-                                    <Volume2 className="h-2.5 w-2.5 text-slate-950 animate-pulse" />
-                                    <span>ĐANG ĐỌC...</span>
-                                  </div>
-                                )}
-
-                              {/* Top Index Badge & Mastered Icon */}
-                              <div className="flex items-center justify-between text-[9px] font-mono-code text-slate-400 mb-1">
-                                <span className={`font-bold ${isActiveCard ? 'text-yellow-300 font-black' : 'text-slate-300'}`}>#{idx + 1}</span>
-                                {isMastered && <Star className="h-3 w-3 fill-emerald-400 text-emerald-400" />}
-                              </div>
-
-                              {/* Card Emoji Icon */}
-                              <div className={`text-3xl sm:text-4xl py-1 transition-transform duration-200 ${isActiveCard ? 'scale-125' : 'group-hover:scale-110'}`}>
-                                <VocabSmartIcon item={item} className="w-12 h-12 mx-auto text-3xl sm:text-4xl" />
-                              </div>
-
-                              {/* Card Text & Phonetics */}
-                              <div className="space-y-0.5 my-1">
-                                <div className={`font-black text-xs line-clamp-1 ${isActiveCard ? 'text-yellow-200 text-sm font-black' : 'text-white group-hover:text-cyan-300'}`}>
-                                  {item.word}
+                                <div className="flex items-center gap-3">
+                                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-800 text-xs font-mono-code font-bold text-slate-300">
+                                    {String.fromCharCode(65 + idx)}
+                                  </span>
+                                  <span>{opt}</span>
                                 </div>
-                                <div className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border line-clamp-1 ${isActiveCard ? 'bg-yellow-400/20 text-yellow-200 border-yellow-400/50' : 'text-pink-300 bg-pink-950/70 border-pink-500/30'}`}>
-                                  {detailedInfo?.vietnamesePhoneticDisplay || item.vietnamesePhonetic}
-                                </div>
-                                <div className={`text-[11px] font-bold line-clamp-1 ${isActiveCard ? 'text-amber-200 font-black' : 'text-yellow-300'}`}>
-                                  {item.meaning}
-                                </div>
-                              </div>
 
-                              {/* Audio Speaker & Quick Edit / Delete Action Buttons */}
-                              <div className="mt-1 flex items-center gap-1">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    playWordAudio(item.word, false);
-                                  }}
-                                  className={`flex-1 py-1 rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 ${
-                                    isActiveCard
-                                      ? 'bg-yellow-400 text-slate-950 font-black shadow-md'
-                                      : 'bg-slate-900 border border-slate-700 text-cyan-300 hover:bg-cyan-600 hover:text-white'
-                                  }`}
-                                >
-                                  <Volume2 className="h-3 w-3" />
-                                  <span>Phát Âm</span>
-                                </button>
+                                {quizAnswered && isCorrect && <CheckCircle2 className="h-5 w-5 text-emerald-400" />}
+                              </button>
+                            );
+                          })}
+                        </div>
 
-                                <CopyVocabButton
-                                  item={item}
-                                  addToast={addToast}
-                                  className="p-1 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition cursor-pointer"
-                                  iconClassName="h-3 w-3"
-                                />
+                        {/* Next Question Button */}
+                        {quizAnswered && (
+                          <div className="pt-4 border-t border-slate-800 flex justify-between items-center animate-fadeIn">
+                            <div className="text-xs font-bold text-slate-300">
+                              {(() => {
+                                const correctAnswer = quizMode === 'word_to_meaning' ? currentQuizCard?.meaning : currentQuizCard?.word;
+                                return selectedQuizOption === correctAnswer ? (
+                                  <span className="text-emerald-400 font-bold flex items-center gap-1">
+                                    <CheckCircle2 className="h-4 w-4" /> Xuất sắc lắm bé ơi! 🎉 (+5 Stars ⭐)
+                                  </span>
+                                ) : (
+                                  <span className="text-amber-300 font-bold flex items-center gap-1">
+                                    <Sparkles className="h-4 w-4 text-amber-400" /> Bé hãy bấm nghe lại gợi ý nhé! Đáp án đúng là '{correctAnswer}' 💪
+                                  </span>
+                                );
+                              })()}
+                            </div>
 
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleOpenSuperEdit(item);
-                                  }}
-                                  className="p-1 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 hover:bg-amber-500 hover:text-slate-950 transition"
-                                  title="Sửa thông tin siêu chi tiết"
-                                >
-                                  <Edit className="h-3 w-3" />
-                                </button>
-
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteSuperCard(item.id, item.word);
-                                  }}
-                                  className="p-1 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 hover:bg-rose-500 hover:text-white transition"
-                                  title="Xóa từ vựng này"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                              </div>
-                            </ScrollBounceCard>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
+                            <button
+                              onClick={handleNextQuiz}
+                              className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 px-6 py-3 text-xs font-black text-white hover:from-pink-500 hover:to-purple-500 shadow-xl transition active:scale-95 cursor-pointer"
+                            >
+                              <span>Bài Tập Tiếp Theo (#{(quizIndex % 100) + 2})</span>
+                              <Sparkles className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
               </div>
-            </div>
-          );
-        })}
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* VIEW 1: TOÀN BỘ 900 TỪ VỰNG HỆ THỐNG SIÊU CHI TIẾT (100% ĐẦY ĐỦ)          */}
-      {/* ========================================================================= */}
-      {activeTab === 'flashcards' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <FullSystemVocabularyView
-            vocabList={vocabDatabase}
-            masteredCards={masteredCards}
-            toggleMastered={toggleMastered}
-            addToast={addToast}
-            onNavigateTab={isChildLocked ? undefined : setActiveTab}
-          />
-        </Suspense>
-      )}
-
-      {/* ========================================================================= */}
-      {/* VIEW 2: 2,000 EXERCISES & TIMED TEST ENGINE FOR MINH ANH */}
-      {/* ========================================================================= */}
-      {/* ========================================================================= */}
-      {/* VIEW: SIÊU TRÒ CHƠI LẬT THẺ TRÍ NHỚ (STANDALONE TAB)                     */}
-      {/* ========================================================================= */}
-      {activeTab === 'memory_game' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <MemoryMatchGame
-            addToast={addToast}
-            onNavigateTab={isChildLocked ? undefined : setActiveTab}
-          />
-        </Suspense>
-      )}
-
-      {(activeTab === 'quiz' || activeTab === 'games') && (
-        <div className="w-full flex flex-col items-center">
-          {/* Game Center Sub-Navigation Tabs */}
-          <div className="child-lock-hide flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-4 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 max-w-2xl w-full mx-auto shadow-xl">
-            <button
-              onClick={() => setGameSubTab('memory')}
-              className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                gameSubTab === 'memory'
-                  ? 'bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-white shadow-lg scale-102 border border-yellow-300'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <span>🃏</span>
-              <span>Lật Thẻ Anh 3D</span>
-            </button>
-            <button
-              onClick={() => setGameSubTab('zh_flip')}
-              className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                gameSubTab === 'zh_flip'
-                  ? 'bg-gradient-to-r from-rose-600 via-amber-500 to-orange-500 text-white shadow-lg scale-102 border border-amber-300'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <span>🀄</span>
-              <span>Lật Thẻ Trung HSK</span>
-            </button>
-            <button
-              onClick={() => setGameSubTab('quiz')}
-              className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                gameSubTab === 'quiz'
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg scale-102 border border-purple-300'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <span>🎮</span>
-              <span>100 Bài Trắc Nghiệm</span>
-            </button>
+            )}
           </div>
+        )}
 
-          {gameSubTab === 'memory' ? (
-            <Suspense fallback={TabSuspenseFallback}>
-              <MemoryMatchGame addToast={addToast} onNavigateTab={setActiveTab} />
-            </Suspense>
-          ) : gameSubTab === 'zh_flip' ? (
-            <Suspense fallback={TabSuspenseFallback}>
-              <ChineseFlipCardGame addToast={addToast} onNavigateTab={setActiveTab} />
-            </Suspense>
-          ) : (
-        <div className="glass-panel max-w-3xl mx-auto rounded-3xl border-2 border-pink-400/50 bg-slate-900 p-4 sm:p-6 md:p-8 space-y-6 shadow-xl relative overflow-hidden mb-12 sm:mb-6">
-          {selectedLevel !== 'all' && !isLevelUnlocked(selectedLevel) ? (
-            <div className="p-8 rounded-3xl border-2 border-rose-500/60 bg-gradient-to-r from-rose-950/90 via-slate-950 to-slate-900 shadow-2xl text-center space-y-4">
-              <div className="text-6xl animate-bounce">🔒</div>
-              <h3 className="text-xl md:text-2xl font-black text-white uppercase font-heading">
-                BÀI TẬP CẤP ĐỘ {selectedLevel} ĐANG BỊ KHÓA HỌC TẬP!
-              </h3>
-              <p className="text-xs md:text-sm text-slate-300 max-w-lg mx-auto leading-relaxed">
-                Con gái Bé Minh Anh ơi! Cần hoàn thành <strong>100% tiến độ bài học</strong> của Cấp độ <strong>{getPrevLevel(selectedLevel)}</strong> để mở khóa bài tập & trò chơi của Cấp độ <strong>{selectedLevel}</strong> nhé!
-              </p>
+        {/* ========================================================================= */}
+        {/* VIEW: SPACED REPETITION REVIEW CYCLES (5 STEPS & 1-30 DAYS) */}
+        {/* ========================================================================= */}
+        {activeTab === 'review_cycles' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <ReviewCyclesPage
+              learnerId="minh_anh"
+              currentActor={currentActorProps || 'student'}
+              addToast={addToast}
+            />
+          </Suspense>
+        )}
 
-              {/* Live Progress Bar 0% - 100% */}
-              <div className="max-w-md mx-auto space-y-2 p-4 rounded-2xl bg-slate-900 border border-slate-700 font-mono-code font-bold text-xs">
-                <div className="flex justify-between text-pink-300">
-                  <span>Tiến độ Cấp độ {getPrevLevel(selectedLevel)}:</span>
-                  <span className="text-yellow-300">{levelStats[getPrevLevel(selectedLevel)]?.pct || 0}% / 100%</span>
+        {/* ========================================================================= */}
+        {/* VIEW 3: ADMIN VOCABULARY DATABASE MANAGER (CRUD 600 WORDS) */}
+        {/* ========================================================================= */}
+        {activeTab === 'vocab_manager' && (
+          <div className="space-y-6 animate-fadeIn font-sans">
+            {/* Header Control Panel */}
+            <div className="glass-panel rounded-3xl border border-emerald-500/40 bg-gradient-to-r from-slate-950 via-teal-950/60 to-slate-950 p-6 md:p-8 shadow-2xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-3.5 py-1 text-xs font-black text-emerald-300">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>Master Admin CRUD Console</span>
+                  </div>
+                  <h2 className="text-2xl md:text-3xl font-black font-heading text-white">
+                    QUẢN LÝ KHO DỮ LIỆU <span className="gradient-text-emerald font-black">2,000 TỪ VỰNG TIẾNG ANH</span>
+                  </h2>
+                  <p className="text-xs text-slate-300">
+                    Thêm mới từ vựng, hiệu chỉnh phiên âm IPA, dịch nghĩa tiếng Việt, icon minh họa, và câu ví dụ. Tự động lưu ngầm vào hệ thống.
+                  </p>
                 </div>
-                <div className="h-4 w-full bg-slate-950 rounded-full border border-slate-800 overflow-hidden p-0.5 shadow-inner">
-                  <div
-                    className="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-500"
-                    style={{ width: `${levelStats[getPrevLevel(selectedLevel)]?.pct || 0}%` }}
-                  ></div>
-                </div>
-                <div className="flex justify-between text-[10px] text-slate-400 pt-0.5">
-                  <span>0% (Khởi đầu)</span>
-                  <span className="text-emerald-400 font-extrabold">100% (Hoàn thành để mở khóa)</span>
-                </div>
-              </div>
 
-              <button
-                onClick={() => handleAdminToggleForceUnlock(selectedLevel)}
-                className="px-5 py-2.5 rounded-2xl text-xs font-black bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-xl hover:scale-105 transition cursor-pointer"
-              >
-                🔓 Ba Bảo Nguyên Mở Cưỡng Chế Ngay Cấp Độ {selectedLevel}
-              </button>
-            </div>
-          ) : (
-            <>
-          {/* Header Stats & Timed Test Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-            <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-pink-600/20 border border-pink-500/40 text-pink-400 text-3xl animate-bounce">
-                🎮
-              </div>
-              <div>
-                <h3 className="text-xl font-black font-heading text-white">100 BÀI TẬP NGẪU NHIÊN CHO BÉ</h3>
-                <p className="text-xs text-slate-300">Phản hồi tích cực, gợi ý âm thanh & sinh động theo 4 cấp độ!</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 flex-wrap">
-              {/* Add New Exercise Button (Admin Only) */}
-              {currentActor === 'bao_nguyen' && (
-                <button
-                  onClick={() => handleOpenSuperAdd('L1-U01', 'L1')}
-                  className="px-3.5 py-2 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xl hover:scale-105 active:scale-95 transition flex items-center gap-1.5 border border-emerald-400/80 cursor-pointer"
-                  title="Tạo thêm bài tập mới cho bé"
-                >
-                  <Plus className="h-4 w-4 text-emerald-200" />
-                  <span>➕ Thêm Bài Tập Mới</span>
-                </button>
-              )}
-
-              {/* Start / Pause / Resume / Restart Button Controls */}
-              {!isQuizStarted ? (
-                <button
-                  onClick={handleStartQuizGame}
-                  className="px-4 py-2 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-xl hover:scale-105 active:scale-95 transition flex items-center gap-2 border border-emerald-300 ring-2 ring-emerald-400/40 cursor-pointer animate-pulse"
-                  title="Bắt đầu tính giờ 15 giây và trả lời câu hỏi"
-                >
-                  <Play className="h-4 w-4 fill-white text-white" />
-                  <span>▶️ Bắt Đầu Chơi</span>
-                </button>
-              ) : (
-                <>
+                {/* Action Buttons */}
+                <div className="flex flex-wrap items-center gap-2">
                   <button
-                    onClick={handlePauseResumeQuiz}
-                    className={`px-3 py-2 rounded-2xl font-black text-xs shadow-md hover:scale-105 active:scale-95 transition flex items-center gap-1.5 border cursor-pointer ${
-                      isQuizPaused
-                        ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 border-yellow-300 animate-pulse font-extrabold'
-                        : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white'
-                    }`}
-                    title={isQuizPaused ? 'Tiếp tục tính giờ' : 'Tạm dừng đồng hồ 15 giây'}
+                    onClick={handleOpenAddModal}
+                    className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 px-5 py-3 text-xs font-black text-white shadow-xl hover:scale-105 active:scale-95 transition"
                   >
-                    {isQuizPaused ? <Play className="h-4 w-4 fill-current" /> : <Pause className="h-4 w-4" />}
-                    <span>{isQuizPaused ? '▶️ Tiếp Tục' : '⏸️ Tạm Dừng'}</span>
+                    <Plus className="h-4 w-4" />
+                    <span>+ Thêm Từ Vựng Mới</span>
                   </button>
 
                   <button
-                    onClick={handleRestartQuizGame}
-                    className="px-3 py-2 rounded-2xl font-black text-xs bg-slate-900 hover:bg-slate-800 text-rose-300 hover:text-rose-200 border border-rose-500/30 hover:border-rose-400 shadow-md hover:scale-105 active:scale-95 transition flex items-center gap-1.5 cursor-pointer"
-                    title="Khởi động lại trò chơi từ đầu"
+                    onClick={handleExportVocabJson}
+                    className="flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-black text-slate-200 hover:bg-slate-800 transition active:scale-95"
                   >
-                    <RotateCcw className="h-4 w-4 text-rose-400" />
-                    <span>🔄 Chơi Lại</span>
+                    <Download className="h-4 w-4 text-cyan-400" />
+                    <span>Xuất JSON</span>
                   </button>
-                </>
-              )}
-
-              {/* Random Shuffle Button */}
-              <button
-                onClick={handleShuffle100Quiz}
-                className="px-3.5 py-2 rounded-2xl font-black text-xs bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white shadow-xl hover:scale-105 active:scale-95 transition flex items-center gap-2 border border-pink-400/80 cursor-pointer"
-                title="Xáo trộn ngẫu nhiên bộ 100 bài tập mới"
-              >
-                <RotateCw className="h-4 w-4 text-yellow-300 animate-spin-slow" />
-                <span>🎲 Trộn 100 Câu</span>
-              </button>
-
-              {/* Status Badge */}
-              <div className={`px-2.5 py-1.5 rounded-xl text-[11px] font-mono-code font-bold border flex items-center gap-1.5 ${
-                !isQuizStarted
-                  ? 'bg-slate-900 border-slate-700 text-slate-400'
-                  : isQuizPaused
-                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                    : 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 animate-pulse'
-              }`}>
-                <span className={`h-2 w-2 rounded-full ${
-                  !isQuizStarted
-                    ? 'bg-slate-500'
-                    : isQuizPaused
-                      ? 'bg-amber-400'
-                      : 'bg-emerald-400'
-                }`} />
-                <span>{!isQuizStarted ? 'CHƯA BẮT ĐẦU' : isQuizPaused ? 'TẠM DỪNG' : 'ĐANG CHƠI'}</span>
-              </div>
-
-              {/* Question Count Tracker */}
-              <div className="rounded-2xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs font-mono-code font-bold text-cyan-300 shadow-inner">
-                Bài tập #{(quizIndex % (quizPool.length > 100 ? 100 : (quizPool.length || 1))) + 1} / {quizPool.length > 100 ? 100 : (quizPool.length || 100)}
-              </div>
-
-              {/* Streak Combo Badge */}
-              {streakCount > 0 && (
-                <div className="flex items-center gap-1 rounded-2xl bg-amber-500/20 border border-amber-400 px-3 py-2 text-xs font-black text-amber-300 animate-pulse shadow-lg">
-                  <Flame className="h-4 w-4 text-amber-400 fill-amber-400" />
-                  <span>Streak x{streakCount} 🔥</span>
-                </div>
-              )}
-
-              {/* Total Score */}
-              <div className="flex items-center gap-1.5 rounded-2xl bg-pink-950 border border-pink-500/40 px-3.5 py-2 text-xs font-black text-pink-300 shadow-md">
-                <Trophy className="h-4 w-4 text-yellow-400" />
-                <span>Điểm: {quizScore}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Quiz Mode Selector Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-slate-950 border border-slate-800">
-            <button
-              onClick={() => { setQuizMode('image_to_word'); setQuizTimeLeft(15); setQuizAnswered(false); }}
-              className={`py-2 text-xs font-bold rounded-xl transition ${quizMode === 'image_to_word' ? 'bg-pink-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
-            >
-              🖼️ Đoán Qua Icon
-            </button>
-            <button
-              onClick={() => { setQuizMode('word_to_meaning'); setQuizTimeLeft(15); setQuizAnswered(false); }}
-              className={`py-2 text-xs font-bold rounded-xl transition ${quizMode === 'word_to_meaning' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
-            >
-              💡 Đoán Nghĩa TV
-            </button>
-            <button
-              onClick={() => {
-                setQuizMode('audio_to_word');
-                setQuizTimeLeft(15);
-                setQuizAnswered(false);
-                if (currentQuizCard) playWordAudio(currentQuizCard.word);
-              }}
-              className={`py-2 text-xs font-bold rounded-xl transition ${quizMode === 'audio_to_word' ? 'bg-amber-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
-            >
-              🔊 Nghe & Chọn Đúng
-            </button>
-            <button
-              onClick={() => { setQuizMode('fill_sentence'); setQuizTimeLeft(15); setQuizAnswered(false); }}
-              className={`py-2 text-xs font-bold rounded-xl transition ${quizMode === 'fill_sentence' ? 'bg-cyan-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
-            >
-              📝 Điền Từ Vào Câu
-            </button>
-          </div>
-
-          {/* Main Quiz Area: Either Super Detailed Start Screen or Active Quiz */}
-          {!isQuizStarted ? (
-            <div className="rounded-3xl border-2 border-dashed border-pink-500/50 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 p-6 sm:p-8 text-center space-y-6 shadow-2xl relative overflow-hidden animate-fadeIn">
-
-              {/* Mascot & Hero Header */}
-              <div className="flex flex-col items-center justify-center space-y-2 relative z-10">
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-pink-500/20 border border-pink-400/50 text-pink-300 text-xs font-black uppercase tracking-wider shadow-inner">
-                  <Sparkles className="h-3.5 w-3.5 text-yellow-300 animate-spin-slow" />
-                  <span>Sân Chơi Phản Xạ Tiếng Anh Siêu Cấp 100 Câu Đố</span>
-                  <Sparkles className="h-3.5 w-3.5 text-yellow-300 animate-spin-slow" />
-                </div>
-
-                <div className="text-7xl sm:text-8xl animate-bounce drop-shadow-[0_10px_20px_rgba(244,114,182,0.3)] select-none">
-                  {activePet === 'unicorn' ? '🦄' : activePet === 'dino' ? '🦕' : activePet === 'panda' ? '🐼' : '🐰'}
-                </div>
-
-                <h2 className="text-2xl sm:text-3xl md:text-4xl font-black font-heading text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-yellow-300 to-cyan-300 tracking-tight">
-                  SẴN SÀNG CHINH PHỤC 100 CÂU ĐỐ!
-                </h2>
-                <p className="max-w-xl mx-auto text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Thử thách phản xạ tiếng Anh 15 giây cho bé Minh Anh. Trả lời đúng để tích lũy điểm số, thăng hạng Sao Thưởng ⭐ và kích hoạt tràng pháo hoa rực rỡ!
-                </p>
-              </div>
-
-              {/* 4 Super Detailed Feature & Rules Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-left relative z-10">
-                <div className="p-4 rounded-2xl bg-slate-900/90 border border-pink-500/30 hover:border-pink-500/60 transition shadow-lg">
-                  <div className="flex items-center gap-2.5 mb-2">
-                    <div className="p-2 rounded-xl bg-pink-500/20 text-pink-400 text-lg">⏱️</div>
-                    <div className="font-black text-sm text-pink-300 font-heading">15 Giây Mỗi Câu</div>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Đồng hồ chỉ bắt đầu đếm khi bé bấm nút "Bắt Đầu". Trả lời trong 10 giây đầu nhận ngay điểm thưởng tối đa!
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-slate-900/90 border border-purple-500/30 hover:border-purple-500/60 transition shadow-lg">
-                  <div className="flex items-center gap-2.5 mb-2">
-                    <div className="p-2 rounded-xl bg-purple-500/20 text-purple-400 text-lg">🎯</div>
-                    <div className="font-black text-sm text-purple-300 font-heading">4 Chế Độ Đa Dạng</div>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Đoán qua Icon 🖼️, Đoán Nghĩa TV 💡, Nghe Âm Thanh 🔊 hoặc Điền Từ Vào Câu 📝 thỏa sức lựa chọn.
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-slate-900/90 border border-amber-500/30 hover:border-amber-500/60 transition shadow-lg">
-                  <div className="flex items-center gap-2.5 mb-2">
-                    <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 text-lg">🔥</div>
-                    <div className="font-black text-sm text-amber-300 font-heading">Combo & Pháo Hoa</div>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Đúng liên tiếp nhận Combo Streak x3, x5. Mỗi mốc 5 câu đúng sẽ nổ tràng pháo hoa rực rỡ toàn màn hình 🎆!
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/30 hover:border-cyan-500/60 transition shadow-lg">
-                  <div className="flex items-center gap-2.5 mb-2">
-                    <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400 text-lg">🔊</div>
-                    <div className="font-black text-sm text-cyan-300 font-heading">Trợ Giúp Phát Âm</div>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Bé có thể bấm nút nghe giọng đọc người bản xứ chuẩn quốc tế bất kỳ lúc nào để hỗ trợ chọn đáp án.
-                  </p>
-                </div>
-              </div>
-
-              {/* Status Overview Strip */}
-              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 py-3 px-4 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs font-mono-code relative z-10">
-                <div className="flex items-center gap-2 text-cyan-300">
-                  <span className="text-slate-400 font-bold">📚 Kho dữ liệu:</span>
-                  <span className="font-black text-white bg-cyan-950/80 px-2.5 py-1 rounded-lg border border-cyan-500/40">
-                    {quizPool.length} Từ Vựng / 100 Câu Đố
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 text-pink-300">
-                  <span className="text-slate-400 font-bold">🎮 Chế độ:</span>
-                  <span className="font-black text-white bg-pink-950/80 px-2.5 py-1 rounded-lg border border-pink-500/40">
-                    {quizMode === 'image_to_word' ? '🖼️ Đoán Qua Icon' : quizMode === 'word_to_meaning' ? '💡 Đoán Nghĩa TV' : quizMode === 'audio_to_word' ? '🔊 Nghe & Chọn Đúng' : '📝 Điền Từ Vào Câu'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 text-amber-300">
-                  <span className="text-slate-400 font-bold">⭐ Điểm thưởng:</span>
-                  <span className="font-black text-yellow-300 bg-amber-950/80 px-2.5 py-1 rounded-lg border border-amber-500/40">
-                    {stars} Stars
-                  </span>
-                </div>
-              </div>
-
-              {/* GIANT START BUTTON (NÚT BẮT ĐẦU SIÊU CHI TIẾT) */}
-              <div className="pt-2 relative z-10 flex flex-col items-center gap-3">
-                <button
-                  onClick={handleStartQuizGame}
-                  className="w-full max-w-xl py-4 sm:py-5 px-6 sm:px-10 rounded-3xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:via-teal-400 hover:to-cyan-400 text-white font-heading font-black text-lg sm:text-2xl shadow-[0_0_40px_rgba(16,185,129,0.45)] hover:shadow-[0_0_65px_rgba(16,185,129,0.7)] hover:scale-[1.03] active:scale-95 transition-all duration-300 flex items-center justify-center gap-4 border-2 border-emerald-300 cursor-pointer group"
-                >
-                  <div className="p-3 bg-white/20 rounded-2xl group-hover:scale-125 transition-transform duration-300 shadow-inner">
-                    <Play className="h-7 w-7 sm:h-8 sm:w-8 fill-white text-white" />
-                  </div>
-                  <div className="text-left">
-                    <div className="flex items-center gap-2 leading-tight">
-                      <span>▶️ BẮT ĐẦU CHƠI NGAY!</span>
-                      <Sparkles className="h-6 w-6 text-yellow-300 animate-spin-slow" />
-                    </div>
-                    <div className="text-[11px] sm:text-xs text-emerald-100 font-mono-code font-normal">
-                      Bấm vào đây để kích hoạt câu hỏi #1 & đồng hồ 15 giây 🚀
-                    </div>
-                  </div>
-                </button>
-
-                {/* Sub-button to shuffle before starting */}
-                <button
-                  onClick={handleShuffle100Quiz}
-                  className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-yellow-300 transition py-1 px-3 rounded-xl hover:bg-slate-800 cursor-pointer"
-                >
-                  <RotateCw className="h-3.5 w-3.5 text-yellow-400 animate-spin-slow" />
-                  <span>Trộn ngẫu nhiên câu hỏi mới trước khi chơi</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              {/* In-Game Paused Notification Bar if paused */}
-              {isQuizPaused && (
-                <div className="p-4 rounded-2xl bg-amber-500/20 border-2 border-amber-400 text-center space-y-2 animate-pulse shadow-xl">
-                  <div className="text-base font-black text-amber-300 flex items-center justify-center gap-2 font-heading">
-                    <Pause className="h-5 w-5" /> TRÒ CHƠI ĐANG TẠM DỪNG!
-                  </div>
-                  <p className="text-xs text-amber-100">
-                    Đồng hồ 15 giây đã được đóng băng. Khi nào sẵn sàng, bé hãy bấm Tiếp tục nhé!
-                  </p>
-                  <button
-                    onClick={handlePauseResumeQuiz}
-                    className="px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Play className="h-4 w-4 fill-white" /> TIẾP TỤC CHƠI NGAY
-                  </button>
-                </div>
-              )}
-
-              {/* 15-SECOND COUNTDOWN TIMER PROGRESS BAR */}
-              <div className="space-y-1">
-                <div className="flex justify-between items-center text-xs font-mono-code font-bold">
-                  <span className="text-slate-400 flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-pink-400 animate-spin-slow" /> Thời Gian Trả Lời:
-                  </span>
-                  <span className={`text-sm ${quizTimeLeft <= 5 ? 'text-rose-400 font-black animate-ping' : 'text-amber-300'}`}>
-                    ⏱️ {quizTimeLeft} Giây {isQuizPaused ? '(Tạm Dừng)' : ''}
-                  </span>
-                </div>
-
-                <div className="h-2.5 w-full rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-1000 ${
-                      quizTimeLeft > 8 ? 'bg-emerald-500' : quizTimeLeft > 4 ? 'bg-amber-500' : 'bg-rose-500 animate-pulse'
-                    }`}
-                    style={{ width: `${(quizTimeLeft / 15) * 100}%` }}
-                  ></div>
-                </div>
-              </div>
-
-              {/* Quiz Question Card */}
-              {currentQuizCard ? (
-                <div className="rounded-3xl border border-pink-500/40 bg-slate-950 p-6 text-center space-y-4 shadow-inner relative overflow-hidden">
-                  <div className="flex justify-center">
-                    <span className="rounded-full px-3 py-1 text-xs font-black bg-slate-900 border border-slate-700 text-cyan-300">
-                      {currentQuizCard.level} • {currentQuizCard.hint}
-                    </span>
-                  </div>
-
-                  {quizMode === 'image_to_word' && (
-                    <>
-                      <div className="flex justify-center">
-                        <VocabSmartIcon item={currentQuizCard} className="w-28 h-28 md:w-36 md:h-36 text-8xl md:text-9xl drop-shadow-2xl" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold uppercase tracking-wider text-pink-300">Hình ảnh ngộ nghĩnh này có tên Tiếng Anh là gì?</div>
-                        <div className="text-sm font-bold text-slate-400 mt-1 font-heading">Nghĩa tiếng Việt: "{currentQuizCard.meaning}"</div>
-                      </div>
-                    </>
-                  )}
-
-                  {quizMode === 'word_to_meaning' && (
-                    <>
-                      <div className="text-4xl md:text-5xl font-black font-heading text-cyan-300 tracking-tight">
-                        {currentQuizCard.word}
-                      </div>
-                      <p className="text-sm font-mono-code text-cyan-400">{currentQuizCard.ipa}</p>
-                      <div className="text-xs font-bold uppercase tracking-wider text-pink-300 pt-2">
-                        Từ Tiếng Anh trên có nghĩa tiếng Việt là gì?
-                      </div>
-                    </>
-                  )}
-
-                  {quizMode === 'audio_to_word' && (
-                    <>
-                      <button
-                        onClick={() => playWordAudio(currentQuizCard.word)}
-                        className="p-6 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-2xl hover:scale-110 active:scale-95 transition mx-auto flex items-center justify-center animate-pulse"
-                      >
-                        <Volume2 className="h-12 w-12" />
-                      </button>
-                      <div>
-                        <div className="text-xs font-bold uppercase tracking-wider text-amber-300">Hãy lắng nghe âm thanh và chọn từ Tiếng Anh tương ứng!</div>
-                        <div className="text-xs text-slate-400 mt-1">Gợi ý nghĩa: "{currentQuizCard.meaning}"</div>
-                      </div>
-                    </>
-                  )}
-
-                  {quizMode === 'fill_sentence' && (
-                    <>
-                      <div className="text-lg md:text-xl font-black text-amber-300 font-heading bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
-                        "{(currentQuizCard?.sentence || currentQuizCard?.example || `This is a ${currentQuizCard?.word || ''}`).replace(new RegExp(currentQuizCard?.word || 'word', 'gi'), '_____')}"
-                      </div>
-                      <p className="text-xs text-slate-400 italic">Dịch nghĩa câu: "{currentQuizCard?.sentenceVi || currentQuizCard?.meaningVi || currentQuizCard?.meaning || ''}"</p>
-                      <div className="text-xs font-bold uppercase tracking-wider text-pink-300">
-                        Chọn từ Tiếng Anh chính xác để điền vào khoảng trống trên!
-                      </div>
-                    </>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-center gap-3">
-                    <button
-                      onClick={() => playWordAudio(currentQuizCard.word)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-pink-600/30 border border-pink-500/40 px-3.5 py-1.5 text-xs font-bold text-pink-200 hover:bg-pink-600/50 transition active:scale-95 shadow-md cursor-pointer"
-                    >
-                      <Volume2 className="h-4 w-4 text-pink-400 animate-pulse" /> Nghe Gợi Ý Phát Âm 🔊
-                    </button>
-                    <button
-                      onClick={handlePauseResumeQuiz}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600/30 border border-amber-500/40 px-3.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-600/50 transition active:scale-95 shadow-md cursor-pointer"
-                    >
-                      {isQuizPaused ? <Play className="h-4 w-4 text-amber-300 fill-amber-300" /> : <Pause className="h-4 w-4 text-amber-300" />}
-                      <span>{isQuizPaused ? 'Tiếp Tục Chơi ▶️' : 'Tạm Dừng ⏸️'}</span>
-                    </button>
-                  </div>
-
-                  {/* Quick CRUD Action Controls for Parent / Admin on Current Exercise */}
-                  {currentActor === 'bao_nguyen' && (
-                    <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-slate-900/80">
-                      <button
-                        onClick={() => handleOpenSuperAdd(currentQuizCard.category || 'L1-U01', currentQuizCard.level || 'L1')}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600 hover:text-white font-bold text-xs flex items-center gap-1.5 transition shadow-md active:scale-95 cursor-pointer"
-                        title="Tạo thêm bài tập mới"
-                      >
-                        <Plus className="h-3.5 w-3.5 text-emerald-400" /> Thêm Bài Tập Mới
-                      </button>
-                      <button
-                        onClick={() => handleOpenSuperEdit(currentQuizCard)}
-                        className="px-3 py-1.5 rounded-xl bg-amber-950/90 border border-amber-500/40 text-amber-300 hover:bg-amber-600 hover:text-slate-950 font-bold text-xs flex items-center gap-1.5 transition shadow-md active:scale-95 cursor-pointer"
-                        title="Sửa nội dung bài tập hiện tại"
-                      >
-                        <Edit className="h-3.5 w-3.5 text-amber-400" /> Sửa Bài Tập Này
-                      </button>
-                      <button
-                        onClick={() => handleDeleteSuperCard(currentQuizCard.id, currentQuizCard.word)}
-                        className="px-3 py-1.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-300 hover:bg-rose-600 hover:text-white font-bold text-xs flex items-center gap-1.5 transition shadow-md active:scale-95 cursor-pointer"
-                        title="Xóa bài tập này khỏi hệ thống"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-400" /> Xóa Bài Tập Này
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="text-center p-8 rounded-3xl border border-slate-800 bg-slate-950 text-slate-400 space-y-2">
-                  <div className="text-4xl">📚</div>
-                  <div className="font-bold text-slate-200">Chưa có từ vựng nào trong kho dữ liệu</div>
-                  <p className="text-xs">Hiện tại danh sách từ vựng trống.</p>
-                </div>
-              )}
-
-              {/* Answer Options Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {quizOptions.map((opt, idx) => {
-                  const isSelected = selectedQuizOption === opt;
-                  const correctAnswer = quizMode === 'word_to_meaning' ? currentQuizCard?.meaning : currentQuizCard?.word;
-                  const isCorrect = currentQuizCard && opt === correctAnswer;
-
-                  let btnStyle = 'border-slate-800 bg-slate-950 text-slate-200 hover:bg-slate-800 hover:border-pink-500/40';
-                  if (quizAnswered) {
-                    if (isCorrect) {
-                      btnStyle = 'border-emerald-500 bg-emerald-950/90 text-emerald-200 ring-2 ring-emerald-500 shadow-emerald-500/20';
-                    } else if (isSelected && !isCorrect) {
-                      btnStyle = 'border-rose-500 bg-rose-950/90 text-rose-200';
-                    }
-                  }
-
-                  return (
-                    <button
-                      key={idx}
-                      onClick={() => handleSelectQuizAnswer(opt)}
-                      disabled={quizAnswered || isQuizPaused}
-                      className={`rounded-2xl border p-4 text-left font-black text-base transition duration-200 flex items-center justify-between active:scale-95 ${btnStyle} ${isQuizPaused ? 'opacity-60 cursor-not-allowed' : ''}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-800 text-xs font-mono-code font-bold text-slate-300">
-                          {String.fromCharCode(65 + idx)}
-                        </span>
-                        <span>{opt}</span>
-                      </div>
-
-                      {quizAnswered && isCorrect && <CheckCircle2 className="h-5 w-5 text-emerald-400" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Next Question Button */}
-              {quizAnswered && (
-                <div className="pt-4 border-t border-slate-800 flex justify-between items-center animate-fadeIn">
-                  <div className="text-xs font-bold text-slate-300">
-                    {(() => {
-                      const correctAnswer = quizMode === 'word_to_meaning' ? currentQuizCard?.meaning : currentQuizCard?.word;
-                      return selectedQuizOption === correctAnswer ? (
-                        <span className="text-emerald-400 font-bold flex items-center gap-1">
-                          <CheckCircle2 className="h-4 w-4" /> Xuất sắc lắm bé ơi! 🎉 (+5 Stars ⭐)
-                        </span>
-                      ) : (
-                        <span className="text-amber-300 font-bold flex items-center gap-1">
-                          <Sparkles className="h-4 w-4 text-amber-400" /> Bé hãy bấm nghe lại gợi ý nhé! Đáp án đúng là '{correctAnswer}' 💪
-                        </span>
-                      );
-                    })()}
-                  </div>
 
                   <button
-                    onClick={handleNextQuiz}
-                    className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 px-6 py-3 text-xs font-black text-white hover:from-pink-500 hover:to-purple-500 shadow-xl transition active:scale-95 cursor-pointer"
+                    onClick={handleResetVocabDatabase}
+                    className="flex items-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-950/40 px-4 py-3 text-xs font-black text-amber-300 hover:bg-amber-900/60 transition active:scale-95"
                   >
-                    <span>Bài Tập Tiếp Theo (#{(quizIndex % 100) + 2})</span>
-                    <Sparkles className="h-4 w-4" />
+                    <RefreshCw className="h-4 w-4 text-amber-400" />
+                    <span>Khôi Phục Mặc Định</span>
                   </button>
                 </div>
-              )}
-            </>
-          )}
-        </>
-      )}
-    </div>
-          )}
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* VIEW: SPACED REPETITION REVIEW CYCLES (5 STEPS & 1-30 DAYS) */}
-      {/* ========================================================================= */}
-      {activeTab === 'review_cycles' && (
-        <Suspense fallback={TabSuspenseFallback}>
-          <ReviewCyclesPage
-            learnerId="minh_anh"
-            currentActor={currentActorProps || 'student'}
-            addToast={addToast}
-          />
-        </Suspense>
-      )}
-
-      {/* ========================================================================= */}
-      {/* VIEW 3: ADMIN VOCABULARY DATABASE MANAGER (CRUD 600 WORDS) */}
-      {/* ========================================================================= */}
-      {activeTab === 'vocab_manager' && (
-        <div className="space-y-6 animate-fadeIn font-sans">
-          {/* Header Control Panel */}
-          <div className="glass-panel rounded-3xl border border-emerald-500/40 bg-gradient-to-r from-slate-950 via-teal-950/60 to-slate-950 p-6 md:p-8 shadow-2xl space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-3.5 py-1 text-xs font-black text-emerald-300">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>Master Admin CRUD Console</span>
-                </div>
-                <h2 className="text-2xl md:text-3xl font-black font-heading text-white">
-                  QUẢN LÝ KHO DỮ LIỆU <span className="gradient-text-emerald font-black">2,000 TỪ VỰNG TIẾNG ANH</span>
-                </h2>
-                <p className="text-xs text-slate-300">
-                  Thêm mới từ vựng, hiệu chỉnh phiên âm IPA, dịch nghĩa tiếng Việt, icon minh họa, và câu ví dụ. Tự động lưu ngầm vào hệ thống.
-                </p>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={handleOpenAddModal}
-                  className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 px-5 py-3 text-xs font-black text-white shadow-xl hover:scale-105 active:scale-95 transition"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>+ Thêm Từ Vựng Mới</span>
-                </button>
-
-                <button
-                  onClick={handleExportVocabJson}
-                  className="flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-black text-slate-200 hover:bg-slate-800 transition active:scale-95"
-                >
-                  <Download className="h-4 w-4 text-cyan-400" />
-                  <span>Xuất JSON</span>
-                </button>
-
-                <button
-                  onClick={handleResetVocabDatabase}
-                  className="flex items-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-950/40 px-4 py-3 text-xs font-black text-amber-300 hover:bg-amber-900/60 transition active:scale-95"
-                >
-                  <RefreshCw className="h-4 w-4 text-amber-400" />
-                  <span>Khôi Phục Mặc Định</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Filter & Search Toolbar */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-slate-800">
-              <div className="md:col-span-6 relative">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Tìm kiếm từ tiếng Anh, phiên âm IPA, nghĩa tiếng Việt..."
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="w-full rounded-2xl border border-slate-800 bg-slate-950 pl-10 pr-4 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="md:col-span-3">
-                <select
-                  value={selectedLevel}
-                  onChange={(e) => handleLevelChange(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs font-bold text-slate-200 focus:outline-none"
-                >
-                  <option value="all">🌈 Tất cả {COURSE_LEVELS.length} Cấp Độ (CEFR)</option>
-                  {COURSE_LEVELS.map((lvl) => (
-                    <option key={lvl.id} value={lvl.id}>{lvl.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="md:col-span-3">
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => handleCategoryChange(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs font-bold text-slate-200 focus:outline-none"
-                >
-                  <option value="all">📚 Tất cả {VOCAB_CATEGORIES.length - 1} Chủ Đề Units</option>
-                  {VOCAB_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Admin Vocabulary Data Table */}
-          <div id="admin-vocab-table" className="overflow-x-auto rounded-3xl border border-slate-800 bg-slate-950/90 shadow-2xl custom-scrollbar scroll-mt-24">
-            <table className="w-full text-left border-collapse min-w-[950px]">
-              <thead className="border-b border-slate-800 bg-slate-900/95 text-xs text-slate-300 font-bold uppercase tracking-wider">
-                <tr>
-                  <th className="p-4 w-16 text-center">Icon</th>
-                  <th className="p-4 w-44">Từ Vựng & IPA</th>
-                  <th className="p-4 w-44">Nghĩa Tiếng Việt</th>
-                  <th className="p-4 w-48">Cấp Độ & Chủ Đề</th>
-                  <th className="p-4">Câu Ví Dụ Minh Họa</th>
-                  <th className="p-4 w-28 text-center">Thao Tác Admin</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 text-xs">
-                {paginatedCards.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-900/50 transition">
-                    <td className="p-4 text-center"><VocabSmartIcon item={item} className="w-9 h-9 mx-auto text-3xl" /></td>
-                    <td className="p-4 space-y-1">
-                      <div className="flex items-center gap-2 font-black text-sm text-white font-heading">
-                        <span>{item.word}</span>
-                        <button
-                          onClick={() => playWordAudio(item.word)}
-                          className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
-                          title="Nghe phát âm chuẩn"
-                        >
-                          <Volume2 className="h-3.5 w-3.5 text-cyan-400" />
-                        </button>
-                        <CopyVocabButton item={item} addToast={addToast} iconClassName="h-3.5 w-3.5" />
-                      </div>
-                      <div className="font-mono-code text-[11px] text-cyan-300 font-bold">{item.ipa || '/.../'}</div>
-                    </td>
-                    <td className="p-4 font-bold text-slate-200">
-                      <div>{item.meaning}</div>
-                      <div className="text-[10px] text-slate-500 font-normal">{getVietnamesePhoneticGuide(item.word)}</div>
-                    </td>
-                    <td className="p-4 space-y-1">
-                      <span className="inline-block rounded-md bg-indigo-500/20 border border-indigo-500/30 px-2 py-0.5 text-[10px] font-black text-indigo-300">
-                        {item.level}
-                      </span>
-                      <div className="text-[11px] text-slate-400 font-medium">
-                        {VOCAB_CATEGORIES.find((c) => c.id === item.category)?.name || item.category}
-                      </div>
-                    </td>
-                    <td className="p-4 space-y-1">
-                      <div className="italic text-slate-300 font-medium">"{item.sentence}"</div>
-                      <div className="text-[11px] text-emerald-400 font-medium">{item.sentenceVi}</div>
-                    </td>
-                    <td className="p-4 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          onClick={() => handleOpenEditModal(item)}
-                          className="p-2 rounded-xl bg-indigo-950/80 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-900 transition"
-                          title="Sửa từ vựng này"
-                        >
-                          <Edit className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteVocabItem(item)}
-                          className="p-2 rounded-xl bg-red-950/80 border border-red-500/40 text-red-300 hover:bg-red-900 transition"
-                          title="Xóa từ vựng này"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination Controls */}
-          <PaginationControl
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={filteredDatabase.length}
-            pageSize={pageSize}
-            onPageChange={(pg) => setCurrentPage(pg)}
-            pageSizeOptions={[12, 24, 48, 96]}
-            itemLabel="từ vựng"
-            scrollTarget="admin-vocab-table"
-          />
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* ADMIN EDIT / CREATE VOCABULARY MODAL */}
-      {/* ========================================================================= */}
-      {showVocabModal && (
-        <ViewportModalPortal
-          onClose={() => setShowVocabModal(false)}
-          zIndexClass="z-[999925]"
-          backdropClassName="bg-slate-950/90 backdrop-blur-md"
-          className="font-sans cursor-pointer"
-        >
-          <div className="viewport-modal-panel w-full max-w-2xl max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border border-emerald-500/50 bg-slate-900 p-5 sm:p-7 shadow-2xl space-y-6 relative cursor-default" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
-                  <Edit className="h-5 w-5" />
-                </div>
-                <h3 className="text-lg md:text-xl font-black font-heading text-white">
-                  {editingWord ? `HIỆU CHỈNH TỪ VỰNG: ${editingWord.word}` : 'THÊM TỪ VỰNG MỚI VÀO KHO DỮ LIỆU'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowVocabModal(false)}
-                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveVocabItem} className="space-y-4 text-xs">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Word */}
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-300">Từ Tiếng Anh (*):</label>
+              {/* Filter & Search Toolbar */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-slate-800">
+                <div className="md:col-span-6 relative">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
                     type="text"
-                    required
-                    placeholder="VD: strawberry"
-                    value={vocabForm.word}
-                    onChange={(e) => setVocabForm({ ...vocabForm, word: e.target.value })}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-100 font-bold focus:border-emerald-500 focus:outline-none"
+                    placeholder="Tìm kiếm từ tiếng Anh, phiên âm IPA, nghĩa tiếng Việt..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="w-full rounded-2xl border border-slate-800 bg-slate-950 pl-10 pr-4 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
-                {/* IPA Phonetic */}
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-300">Phiên Âm IPA:</label>
-                  <input
-                    type="text"
-                    placeholder="VD: /ˈstrɔːbəri/"
-                    value={vocabForm.ipa}
-                    onChange={(e) => setVocabForm({ ...vocabForm, ipa: e.target.value })}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 font-mono-code text-cyan-300 focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-
-                {/* Meaning */}
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-300">Nghĩa Tiếng Việt (*):</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="VD: quả dâu tây"
-                    value={vocabForm.meaning}
-                    onChange={(e) => setVocabForm({ ...vocabForm, meaning: e.target.value })}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-100 font-bold focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-
-                {/* Icon Emoji */}
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-300">Biểu Tượng Icon Emoji:</label>
-                  <input
-                    type="text"
-                    placeholder="VD: 🍓"
-                    value={vocabForm.image}
-                    onChange={(e) => setVocabForm({ ...vocabForm, image: e.target.value })}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-xl text-center focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-
-                {/* Level */}
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-300">Cấp Độ (CEFR Level):</label>
+                <div className="md:col-span-3">
                   <select
-                    value={vocabForm.level}
-                    onChange={(e) => setVocabForm({ ...vocabForm, level: e.target.value })}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-200 font-bold focus:outline-none"
+                    value={selectedLevel}
+                    onChange={(e) => handleLevelChange(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs font-bold text-slate-200 focus:outline-none"
                   >
+                    <option value="all">🌈 Tất cả {COURSE_LEVELS.length} Cấp Độ (CEFR)</option>
                     {COURSE_LEVELS.map((lvl) => (
                       <option key={lvl.id} value={lvl.id}>{lvl.name}</option>
                     ))}
                   </select>
                 </div>
 
-                {/* Category */}
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-300">Chủ Đề (Unit Category):</label>
+                <div className="md:col-span-3">
                   <select
-                    value={vocabForm.category}
-                    onChange={(e) => setVocabForm({ ...vocabForm, category: e.target.value })}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-200 font-bold focus:outline-none"
+                    value={selectedCategory}
+                    onChange={(e) => handleCategoryChange(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs font-bold text-slate-200 focus:outline-none"
                   >
+                    <option value="all">📚 Tất cả {VOCAB_CATEGORIES.length - 1} Chủ Đề Units</option>
                     {VOCAB_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => (
                       <option key={cat.id} value={cat.id}>{cat.name}</option>
                     ))}
                   </select>
                 </div>
               </div>
-
-              {/* Sample Sentences */}
-              <div className="space-y-1 pt-2">
-                <label className="font-bold text-slate-300">Câu Ví Dụ Tiếng Anh:</label>
-                <input
-                  type="text"
-                  placeholder="VD: I love fresh strawberries."
-                  value={vocabForm.sentence}
-                  onChange={(e) => setVocabForm({ ...vocabForm, sentence: e.target.value })}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-200 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-bold text-slate-300">Dịch Nghĩa Câu Tiếng Việt:</label>
-                <input
-                  type="text"
-                  placeholder="VD: Bé rất thích những quả dâu tây tươi."
-                  value={vocabForm.sentenceVi}
-                  onChange={(e) => setVocabForm({ ...vocabForm, sentenceVi: e.target.value })}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-200 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              {/* Form Buttons */}
-              <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowVocabModal(false)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-700 bg-slate-950 font-bold text-slate-400 hover:text-white transition"
-                >
-                  Hủy Bỏ
-                </button>
-
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 font-black text-white shadow-xl hover:scale-105 transition"
-                >
-                  Lưu Từ Vựng
-                </button>
-              </div>
-            </form>
-          </div>
-        </ViewportModalPortal>
-      )}
-
-
-
-      {showVoiceModal && voiceTargetWord && (
-        <ViewportModalPortal
-          onClose={() => setShowVoiceModal(false)}
-          zIndexClass="z-[999925]"
-          backdropClassName="bg-slate-950/90 backdrop-blur-xl"
-          className="font-sans cursor-pointer"
-        >
-          <div className="viewport-modal-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-cyan-400 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-5 sm:p-7 shadow-2xl space-y-6 text-center relative cursor-default" onClick={(e) => e.stopPropagation()}>
-            {/* Ambient Animated Glows */}
-            <div className="absolute top-0 right-0 -mt-10 -mr-10 h-48 w-48 rounded-full bg-cyan-500/20 blur-3xl pointer-events-none"></div>
-            <div className="absolute bottom-0 left-0 -mb-10 -ml-10 h-48 w-48 rounded-full bg-pink-500/20 blur-3xl pointer-events-none"></div>
-
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
-                  <Mic className="h-5 w-5 animate-pulse" />
-                </div>
-                <div className="text-left">
-                  <h3 className="text-base md:text-lg font-black font-heading text-white">MÁY CHẤM PHÁT ÂM AI CHO BÉ MINH ANH</h3>
-                  <p className="text-[11px] text-cyan-300 font-bold">Phân tích âm tiết, phiên âm IPA & cấp điểm số thời gian thật</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowVoiceModal(false)}
-                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition"
-              >
-                <X className="h-5 w-5" />
-              </button>
             </div>
 
-            {/* Target Word Info */}
-            <div className="p-4 rounded-2xl border border-slate-800 bg-slate-950/90 space-y-2 relative">
-              <div className="flex justify-center">
-                <VocabSmartIcon item={voiceTargetWord} className="w-20 h-20 md:w-24 md:h-24 text-5xl md:text-6xl" />
-              </div>
-              <div className="text-3xl font-black font-heading text-white tracking-tight">{voiceTargetWord.word}</div>
-              <div className="font-mono-code text-sm text-cyan-300 font-bold">{voiceTargetWord.ipa}</div>
-              <div className="text-xs text-yellow-300 font-bold">"{voiceTargetWord.meaning}"</div>
-
-              <div className="pt-2 flex justify-center">
-                <button
-                  onClick={() => playWordAudio(voiceTargetWord.word)}
-                  className="flex items-center gap-1.5 rounded-full bg-slate-900 border border-slate-700 px-4 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800 transition active:scale-95"
-                >
-                  <Volume2 className="h-4 w-4 text-cyan-400" /> Nghe Âm Mẫu Chuẩn
-                </button>
-              </div>
-            </div>
-
-            {/* Mic Record Interactive Control */}
-            <div className="space-y-4">
-              <div className="relative flex justify-center py-2">
-                <button
-                  onClick={() => handleStartVoiceRecording(voiceTargetWord)}
-                  disabled={isListening}
-                  className={`relative z-10 h-24 w-24 rounded-full flex flex-col items-center justify-center transition-all duration-300 shadow-2xl ${
-                    isListening
-                      ? 'bg-rose-600 scale-110 ring-8 ring-rose-500/40 animate-pulse text-white'
-                      : 'bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 text-white hover:scale-105 active:scale-95'
-                  }`}
-                >
-                  <Mic className={`h-10 w-10 ${isListening ? 'animate-bounce' : ''}`} />
-                  <span className="text-[10px] font-black uppercase mt-1">
-                    {isListening ? 'Đang Nghe...' : 'Bấm Đọc'}
-                  </span>
-                </button>
-
-                {/* Pulsing Audio Waves Ring */}
-                {isListening && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="h-32 w-32 rounded-full border-4 border-rose-500/50 animate-ping"></div>
-                    <div className="h-40 w-40 rounded-full border-2 border-cyan-400/30 animate-pulse"></div>
-                  </div>
-                )}
-              </div>
-
-              <p className="text-xs text-slate-400 font-bold">
-                {isListening
-                  ? '🎙️ BÉ NÓI VÀO MICRO THIẾT BỊ ĐỂ MÁY GHI ÂM & CHẤM ĐIỂM THẬT...'
-                  : 'Bấm nút Micro màu xanh ở trên và đọc to từ vựng tiếng Anh nhé!'}
-              </p>
-
-              {/* MANUAL VERIFICATION & TESTING CONSOLE */}
-              <div className="pt-2 border-t border-slate-800 text-left space-y-1 text-xs">
-                <label className="text-[11px] font-bold text-slate-400">🎯 Hoặc gõ thử từ/câu bé vừa đọc để kiểm tra điểm thuật toán:</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder={`Gõ từ bé vừa đọc (VD: '${voiceTargetWord.word}')`}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && e.target.value) {
-                        setRecordedTranscript(e.target.value);
-                        evaluatePronunciation(e.target.value, voiceTargetWord.word);
-                      }
-                    }}
-                    className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none font-mono-code"
-                  />
-                  <button
-                    onClick={(e) => {
-                      const input = e.target.previousElementSibling;
-                      if (input && input.value) {
-                        setRecordedTranscript(input.value);
-                        evaluatePronunciation(input.value, voiceTargetWord.word);
-                      }
-                    }}
-                    className="rounded-xl bg-cyan-600 px-3 py-2 font-bold text-white text-xs hover:bg-cyan-500 transition"
-                  >
-                    Chấm Điểm
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Speech Transcript */}
-            {recordedTranscript && (
-              <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono-code">
-                <span className="text-slate-400">Giọng nói ghi nhận: </span>
-                <span className="text-white font-bold">"{recordedTranscript}"</span>
-              </div>
-            )}
-
-            {/* Detailed Pronunciation Score Report */}
-            {pronunciationResult && (
-              <div className="p-5 rounded-2xl border-2 bg-slate-950/90 space-y-4 text-left animate-scaleIn border-cyan-500/50">
-                {/* Main Score Header */}
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Độ Chuẩn Âm Thanh:</div>
-                    <div className="text-3xl font-black text-white font-heading">{pronunciationResult.score} / 100</div>
-                  </div>
-                  <div className={`px-3 py-1 rounded-xl text-xs font-black border ${pronunciationResult.badgeColor}`}>
-                    {pronunciationResult.feedbackLabel}
-                  </div>
-                </div>
-
-                {/* Score Breakdown Metrics */}
-                <div className="grid grid-cols-3 gap-2 text-[11px] font-mono-code">
-                  <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
-                    <div className="text-slate-400 text-[10px]">Chính Xác</div>
-                    <div className="text-cyan-400 font-bold">{pronunciationResult.wordMatch}%</div>
-                  </div>
-                  <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
-                    <div className="text-slate-400 text-[10px]">Trọng Âm</div>
-                    <div className="text-amber-400 font-bold">{pronunciationResult.intonation}%</div>
-                  </div>
-                  <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
-                    <div className="text-slate-400 text-[10px]">Trôi Chảy</div>
-                    <div className="text-emerald-400 font-bold">{pronunciationResult.fluency}%</div>
-                  </div>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="space-y-1">
-                  <div className="h-2.5 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
-                    <div
-                      className={`h-full transition-all duration-700 ${
-                        pronunciationResult.score >= 85 ? 'bg-emerald-400' : 'bg-amber-400'
-                      }`}
-                      style={{ width: `${pronunciationResult.score}%` }}
-                    ></div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Close Button */}
-            <div className="pt-2">
-              <button
-                onClick={() => setShowVoiceModal(false)}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 text-white font-black text-xs shadow-xl hover:scale-105 transition"
-              >
-                ĐÃ RÕ (ĐÓNG MÁY CHẤM PHÁT ÂM)
-              </button>
-            </div>
-          </div>
-        </ViewportModalPortal>
-      )}
-
-
-      {/* ========================================================================= */}
-      {/* VIEW 5: PERSISTENT DATABASE DATA TABLE VIEW (BẢNG CƠ SỞ DỮ LIỆU SỐ) */}
-      {/* ========================================================================= */}
-      {activeTab === 'db_table' && (
-        <div className="space-y-6 animate-fadeIn font-sans">
-          {/* Top Banner */}
-          <div className="rounded-3xl border-2 border-cyan-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 p-6 shadow-2xl space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
-                  <FileText className="h-6 w-6 text-cyan-400" />
-                  <span>BẢNG DỮ LIỆU CƠ SỞ DỮ LIỆU KHO TỪ VỰNG & TRANH ({vocabDatabase.length} TỪ)</span>
-                </h2>
-                <p className="text-xs text-slate-300 mt-1">
-                  Bảng tổng hợp lưu trữ siêu chi tiết (IPA, Phiên âm Tiếng Việt, Mẹo nhớ, Ví dụ song ngữ). Lưu trữ trực tiếp vào LocalStorage & CSDL hệ thống!
-                </p>
-              </div>
-
-              {/* Action Buttons: Export & Import & Add */}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => {
-                    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(vocabDatabase, null, 2));
-                    const downloadAnchor = document.createElement('a');
-                    downloadAnchor.setAttribute("href", dataStr);
-                    downloadAnchor.setAttribute("download", `kids_vocab_database_${new Date().toISOString().slice(0,10)}.json`);
-                    document.body.appendChild(downloadAnchor);
-                    downloadAnchor.click();
-                    downloadAnchor.remove();
-                    addToast?.("Đã xuất file JSON Database thành công!", "success");
-                  }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md hover:scale-105 transition flex items-center gap-1.5"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>Export JSON DB</span>
-                </button>
-
-                <label className="cursor-pointer px-3.5 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md hover:scale-105 transition flex items-center gap-1.5">
-                  <Upload className="h-4 w-4" />
-                  <span>Import JSON DB</span>
-                  <input
-                    type="file"
-                    accept=".json"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        const reader = new FileReader();
-                        reader.onload = (ev) => {
-                          try {
-                            const parsed = JSON.parse(ev.target.result);
-                            if (Array.isArray(parsed)) {
-                              saveVocabDatabase(parsed);
-                              addToast?.(`Đã nạp ${parsed.length} từ vựng từ JSON vào Database thành công!`, "success");
-                            }
-                          } catch (err) {
-                            addToast?.("Lỗi định dạng tệp JSON!", "error");
-                          }
-                        };
-                        reader.readAsText(file);
-                      }
-                    }}
-                  />
-                </label>
-
-                <button
-                  onClick={() => handleOpenSuperAdd('GENERAL', 'L1')}
-                  className="px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 to-pink-500 text-slate-950 shadow-md hover:scale-105 transition flex items-center gap-1.5"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Thêm Từ Mới Vào DB</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Filter Search Input */}
-            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-800">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Tìm kiếm từ tiếng Anh, phiên âm hoặc nghĩa..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-700 bg-slate-950 text-white text-xs font-bold focus:border-cyan-400 focus:outline-none"
-                />
-              </div>
-
-              <div className="text-xs text-cyan-300 font-bold bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
-                📊 Tìm thấy: <span className="text-yellow-300 font-black">{filteredDatabase.length}</span> / {vocabDatabase.length} từ vựng
-              </div>
-            </div>
-          </div>
-
-          {/* Interactive Responsive Data Table */}
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/90 shadow-2xl overflow-hidden">
-            {/* Top Pagination Control Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-950/90 border-b border-slate-800 text-xs font-bold text-slate-300">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-slate-400">Hiển thị:</span>
-                <select
-                  value={itemsPerPage}
-                  onChange={(e) => {
-                    setItemsPerPage(Number(e.target.value));
-                    setTablePage(1);
-                  }}
-                  className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-1 text-xs font-black text-cyan-300 focus:border-cyan-400 focus:outline-none shadow-inner"
-                >
-                  <option value={20}>20 từ / trang</option>
-                  <option value={50}>50 từ / trang</option>
-                  <option value={100}>100 từ / trang</option>
-                  <option value={filteredDatabase.length || 99999}>Tất cả ({filteredDatabase.length} từ)</option>
-                </select>
-                <span className="text-slate-400">
-                  | Đang xem từ <span className="text-yellow-300 font-black">{filteredDatabase.length > 0 ? tableStartIndex + 1 : 0}</span> đến <span className="text-yellow-300 font-black">{tableEndIndex}</span> (Tổng <span className="text-cyan-300 font-black">{filteredDatabase.length}</span> từ)
-                </span>
-              </div>
-
-              {/* Top Page Buttons */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  onClick={() => setTablePage(1)}
-                  disabled={safeTablePage === 1}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-black transition"
-                  title="Trang đầu"
-                >
-                  ««
-                </button>
-                <button
-                  onClick={() => setTablePage(prev => Math.max(1, prev - 1))}
-                  disabled={safeTablePage === 1}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-bold transition"
-                >
-                  ‹ Trước
-                </button>
-                <span className="px-3 py-1 rounded-lg bg-indigo-950 border border-indigo-500/40 text-indigo-300 font-black">
-                  Trang {safeTablePage} / {totalTablePages}
-                </span>
-                <button
-                  onClick={() => setTablePage(prev => Math.min(totalTablePages, prev + 1))}
-                  disabled={safeTablePage === totalTablePages}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-bold transition"
-                >
-                  Sau ›
-                </button>
-                <button
-                  onClick={() => setTablePage(totalTablePages)}
-                  disabled={safeTablePage === totalTablePages}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-black transition"
-                  title="Trang cuối"
-                >
-                  »»
-                </button>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-sans">
-                <thead className="bg-slate-950 text-cyan-300 font-black uppercase text-[11px] tracking-wider border-b border-slate-800">
+            {/* Admin Vocabulary Data Table */}
+            <div id="admin-vocab-table" className="overflow-x-auto rounded-3xl border border-slate-800 bg-slate-950/90 shadow-2xl custom-scrollbar scroll-mt-24">
+              <table className="w-full text-left border-collapse min-w-[950px]">
+                <thead className="border-b border-slate-800 bg-slate-900/95 text-xs text-slate-300 font-bold uppercase tracking-wider">
                   <tr>
-                    <th className="p-3 text-center">STT</th>
-                    <th className="p-3 text-center">Emoji</th>
-                    <th className="p-3">Từ Tiếng Anh</th>
-                    <th className="p-3">Phiên Âm (IPA & Việt)</th>
-                    <th className="p-3">Nghĩa Tiếng Việt</th>
-                    <th className="p-3 text-center">Loại Từ</th>
-                    <th className="p-3 text-center">Cấp Độ</th>
-                    <th className="p-3">Ví Dụ & Mẹo Ghi Nhớ</th>
-                    <th className="p-3 text-center">Thao Tác</th>
+                    <th className="p-4 w-16 text-center">Icon</th>
+                    <th className="p-4 w-44">Từ Vựng & IPA</th>
+                    <th className="p-4 w-44">Nghĩa Tiếng Việt</th>
+                    <th className="p-4 w-48">Cấp Độ & Chủ Đề</th>
+                    <th className="p-4">Câu Ví Dụ Minh Họa</th>
+                    <th className="p-4 w-28 text-center">Thao Tác Admin</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/80 text-slate-200">
-                  {paginatedTableDatabase.map((item, idx) => {
-                    const sInfo = getSuperDetailedVocabInfo(item);
-                    return (
-                      <tr key={item.id} className="hover:bg-slate-800/50 transition">
-                        <td className="p-3 text-center text-slate-400 font-mono-code font-bold">{tableStartIndex + idx + 1}</td>
-                        <td className="p-3 text-center"><VocabSmartIcon item={item} className="w-8 h-8 mx-auto text-2xl" /></td>
-                        <td className="p-3 font-black text-white text-sm">
-                          <div className="flex items-center gap-1.5">
-                            <span>{item.word}</span>
-                            <CopyVocabButton item={item} addToast={addToast} iconClassName="h-3 w-3" />
-                            {item.isLongmanVerified && (
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-500/40" title="Đã đối soát từ điển Longman">
-                                📖 Longman
-                              </span>
-                            )}
-                          </div>
+                <tbody className="divide-y divide-slate-800/60 text-xs">
+                  {paginatedCards.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-900/50 transition">
+                      <td className="p-4 text-center"><VocabSmartIcon item={item} className="w-9 h-9 mx-auto text-3xl" /></td>
+                      <td className="p-4 space-y-1">
+                        <div className="flex items-center gap-2 font-black text-sm text-white font-heading">
+                          <span>{item.word}</span>
                           <button
                             onClick={() => playWordAudio(item.word)}
-                            className="mt-1 text-cyan-400 hover:text-cyan-200 flex items-center gap-1 text-[11px] font-bold"
-                            title="Nghe phát âm"
+                            className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+                            title="Nghe phát âm chuẩn"
                           >
-                            <Volume2 className="h-3.5 w-3.5 inline" /> Phát âm
+                            <Volume2 className="h-3.5 w-3.5 text-cyan-400" />
                           </button>
-                        </td>
-                        <td className="p-3 space-y-0.5">
-                          <div className="font-mono-code text-cyan-300 font-bold">{item.ipa || sInfo?.ipa}</div>
-                          <div className="text-[10px] font-extrabold text-pink-300 bg-pink-950/80 px-1.5 py-0.5 rounded inline-block">
-                            {sInfo?.vietnamesePhoneticDisplay || item.vietnamesePhonetic}
-                          </div>
-                        </td>
-                        <td className="p-3 font-bold text-yellow-300">{item.meaning}</td>
-                        <td className="p-3 text-center font-bold text-slate-400">{item.type || 'Danh từ'}</td>
-                        <td className="p-3 text-center">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-800 text-cyan-300 border border-cyan-500/30">
-                            {item.level || 'L1'}
-                          </span>
-                        </td>
-                        <td className="p-3 max-w-xs space-y-1">
-                          {item.example && (
-                            <div className="text-slate-300 italic text-[11px] line-clamp-1">"{item.example}"</div>
-                          )}
-                          {(item.hint || sInfo?.mnemonicHint) && (
-                            <div className="text-purple-300 text-[10px] font-medium line-clamp-1">
-                              {item.hint || sInfo?.mnemonicHint}
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-3 text-center space-x-1 whitespace-nowrap">
+                          <CopyVocabButton item={item} addToast={addToast} iconClassName="h-3.5 w-3.5" />
+                        </div>
+                        <div className="font-mono-code text-[11px] text-cyan-300 font-bold">{item.ipa || '/.../'}</div>
+                      </td>
+                      <td className="p-4 font-bold text-slate-200">
+                        <div>{item.meaning}</div>
+                        <div className="text-[10px] text-slate-500 font-normal">{getVietnamesePhoneticGuide(item.word)}</div>
+                      </td>
+                      <td className="p-4 space-y-1">
+                        <span className="inline-block rounded-md bg-indigo-500/20 border border-indigo-500/30 px-2 py-0.5 text-[10px] font-black text-indigo-300">
+                          {item.level}
+                        </span>
+                        <div className="text-[11px] text-slate-400 font-medium">
+                          {VOCAB_CATEGORIES.find((c) => c.id === item.category)?.name || item.category}
+                        </div>
+                      </td>
+                      <td className="p-4 space-y-1">
+                        <div className="italic text-slate-300 font-medium">"{item.sentence}"</div>
+                        <div className="text-[11px] text-emerald-400 font-medium">{item.sentenceVi}</div>
+                      </td>
+                      <td className="p-4 text-center">
+                        <div className="flex items-center justify-center gap-1">
                           <button
-                            onClick={() => handleOpenSuperEdit(item)}
-                            className="p-1.5 rounded bg-amber-500/20 text-amber-300 hover:bg-amber-500 hover:text-slate-950 font-bold text-xs"
-                            title="Sửa từ vựng"
+                            onClick={() => handleOpenEditModal(item)}
+                            className="p-2 rounded-xl bg-indigo-950/80 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-900 transition"
+                            title="Sửa từ vựng này"
                           >
                             <Edit className="h-3.5 w-3.5" />
                           </button>
                           <button
-                            onClick={() => handleDeleteSuperCard(item.id, item.word)}
-                            className="p-1.5 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white font-bold text-xs"
-                            title="Xóa từ vựng"
+                            onClick={() => handleDeleteVocabItem(item)}
+                            className="p-2 rounded-xl bg-red-950/80 border border-red-500/40 text-red-300 hover:bg-red-900 transition"
+                            title="Xóa từ vựng này"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
 
-            {/* Bottom Comprehensive Pagination Control Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-950/90 border-t border-slate-800 text-xs font-bold text-slate-300">
-              <div className="text-slate-400">
-                Hiển thị từ <span className="text-yellow-300 font-black">{filteredDatabase.length > 0 ? tableStartIndex + 1 : 0}</span> đến <span className="text-yellow-300 font-black">{tableEndIndex}</span> trong tổng số <span className="text-cyan-300 font-black">{filteredDatabase.length}</span> từ vựng
+            {/* Pagination Controls */}
+            <PaginationControl
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredDatabase.length}
+              pageSize={pageSize}
+              onPageChange={(pg) => setCurrentPage(pg)}
+              pageSizeOptions={[12, 24, 48, 96]}
+              itemLabel="từ vựng"
+              scrollTarget="admin-vocab-table"
+            />
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* ADMIN EDIT / CREATE VOCABULARY MODAL */}
+        {/* ========================================================================= */}
+        {showVocabModal && (
+          <ViewportModalPortal
+            onClose={() => setShowVocabModal(false)}
+            zIndexClass="z-[999925]"
+            backdropClassName="bg-slate-950/90 backdrop-blur-md"
+            className="font-sans cursor-pointer"
+          >
+            <div className="viewport-modal-panel w-full max-w-2xl max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border border-emerald-500/50 bg-slate-900 p-5 sm:p-7 shadow-2xl space-y-6 relative cursor-default" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
+                    <Edit className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-lg md:text-xl font-black font-heading text-white">
+                    {editingWord ? `HIỆU CHỈNH TỪ VỰNG: ${editingWord.word}` : 'THÊM TỪ VỰNG MỚI VÀO KHO DỮ LIỆU'}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowVocabModal(false)}
+                  className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
 
-              {/* Numbered Page Buttons & Navigation */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  onClick={() => setTablePage(1)}
-                  disabled={safeTablePage === 1}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-black transition"
-                  title="Trang đầu"
-                >
-                  ««
-                </button>
-                <button
-                  onClick={() => setTablePage(prev => Math.max(1, prev - 1))}
-                  disabled={safeTablePage === 1}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-bold transition flex items-center gap-1"
-                >
-                  ‹ Trước
-                </button>
+              <form onSubmit={handleSaveVocabItem} className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Word */}
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-300">Từ Tiếng Anh (*):</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: strawberry"
+                      value={vocabForm.word}
+                      onChange={(e) => setVocabForm({ ...vocabForm, word: e.target.value })}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-100 font-bold focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
 
-                {Array.from({ length: totalTablePages }, (_, i) => i + 1)
-                  .filter(p => p === 1 || p === totalTablePages || Math.abs(p - safeTablePage) <= 2)
-                  .reduce((acc, p, idx, arr) => {
-                    if (idx > 0 && p - arr[idx - 1] > 1) {
-                      acc.push('...');
-                    }
-                    acc.push(p);
-                    return acc;
-                  }, [])
-                  .map((item, idx) => {
-                    if (item === '...') {
-                      return <span key={`dots-${idx}`} className="px-1 text-slate-500">...</span>;
-                    }
-                    return (
-                      <button
-                        key={item}
-                        onClick={() => setTablePage(item)}
-                        className={`px-3 py-1 rounded-lg text-xs font-black transition ${
-                          safeTablePage === item
+                  {/* IPA Phonetic */}
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-300">Phiên Âm IPA:</label>
+                    <input
+                      type="text"
+                      placeholder="VD: /ˈstrɔːbəri/"
+                      value={vocabForm.ipa}
+                      onChange={(e) => setVocabForm({ ...vocabForm, ipa: e.target.value })}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 font-mono-code text-cyan-300 focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Meaning */}
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-300">Nghĩa Tiếng Việt (*):</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: quả dâu tây"
+                      value={vocabForm.meaning}
+                      onChange={(e) => setVocabForm({ ...vocabForm, meaning: e.target.value })}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-100 font-bold focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Icon Emoji */}
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-300">Biểu Tượng Icon Emoji:</label>
+                    <input
+                      type="text"
+                      placeholder="VD: 🍓"
+                      value={vocabForm.image}
+                      onChange={(e) => setVocabForm({ ...vocabForm, image: e.target.value })}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-xl text-center focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Level */}
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-300">Cấp Độ (CEFR Level):</label>
+                    <select
+                      value={vocabForm.level}
+                      onChange={(e) => setVocabForm({ ...vocabForm, level: e.target.value })}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-200 font-bold focus:outline-none"
+                    >
+                      {COURSE_LEVELS.map((lvl) => (
+                        <option key={lvl.id} value={lvl.id}>{lvl.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Category */}
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-300">Chủ Đề (Unit Category):</label>
+                    <select
+                      value={vocabForm.category}
+                      onChange={(e) => setVocabForm({ ...vocabForm, category: e.target.value })}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-200 font-bold focus:outline-none"
+                    >
+                      {VOCAB_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => (
+                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Sample Sentences */}
+                <div className="space-y-1 pt-2">
+                  <label className="font-bold text-slate-300">Câu Ví Dụ Tiếng Anh:</label>
+                  <input
+                    type="text"
+                    placeholder="VD: I love fresh strawberries."
+                    value={vocabForm.sentence}
+                    onChange={(e) => setVocabForm({ ...vocabForm, sentence: e.target.value })}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-300">Dịch Nghĩa Câu Tiếng Việt:</label>
+                  <input
+                    type="text"
+                    placeholder="VD: Bé rất thích những quả dâu tây tươi."
+                    value={vocabForm.sentenceVi}
+                    onChange={(e) => setVocabForm({ ...vocabForm, sentenceVi: e.target.value })}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                {/* Form Buttons */}
+                <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowVocabModal(false)}
+                    className="px-5 py-2.5 rounded-xl border border-slate-700 bg-slate-950 font-bold text-slate-400 hover:text-white transition"
+                  >
+                    Hủy Bỏ
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 font-black text-white shadow-xl hover:scale-105 transition"
+                  >
+                    Lưu Từ Vựng
+                  </button>
+                </div>
+              </form>
+            </div>
+          </ViewportModalPortal>
+        )}
+
+
+
+        {showVoiceModal && voiceTargetWord && (
+          <ViewportModalPortal
+            onClose={() => setShowVoiceModal(false)}
+            zIndexClass="z-[999925]"
+            backdropClassName="bg-slate-950/90 backdrop-blur-xl"
+            className="font-sans cursor-pointer"
+          >
+            <div className="viewport-modal-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-cyan-400 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-5 sm:p-7 shadow-2xl space-y-6 text-center relative cursor-default" onClick={(e) => e.stopPropagation()}>
+              {/* Ambient Animated Glows */}
+              <div className="absolute top-0 right-0 -mt-10 -mr-10 h-48 w-48 rounded-full bg-cyan-500/20 blur-3xl pointer-events-none"></div>
+              <div className="absolute bottom-0 left-0 -mb-10 -ml-10 h-48 w-48 rounded-full bg-pink-500/20 blur-3xl pointer-events-none"></div>
+
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
+                    <Mic className="h-5 w-5 animate-pulse" />
+                  </div>
+                  <div className="text-left">
+                    <h3 className="text-base md:text-lg font-black font-heading text-white">MÁY CHẤM PHÁT ÂM AI CHO BÉ MINH ANH</h3>
+                    <p className="text-[11px] text-cyan-300 font-bold">Phân tích âm tiết, phiên âm IPA & cấp điểm số thời gian thật</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowVoiceModal(false)}
+                  className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Target Word Info */}
+              <div className="p-4 rounded-2xl border border-slate-800 bg-slate-950/90 space-y-2 relative">
+                <div className="flex justify-center">
+                  <VocabSmartIcon item={voiceTargetWord} className="w-20 h-20 md:w-24 md:h-24 text-5xl md:text-6xl" />
+                </div>
+                <div className="text-3xl font-black font-heading text-white tracking-tight">{voiceTargetWord.word}</div>
+                <div className="font-mono-code text-sm text-cyan-300 font-bold">{voiceTargetWord.ipa}</div>
+                <div className="text-xs text-yellow-300 font-bold">"{voiceTargetWord.meaning}"</div>
+
+                <div className="pt-2 flex justify-center">
+                  <button
+                    onClick={() => playWordAudio(voiceTargetWord.word)}
+                    className="flex items-center gap-1.5 rounded-full bg-slate-900 border border-slate-700 px-4 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800 transition active:scale-95"
+                  >
+                    <Volume2 className="h-4 w-4 text-cyan-400" /> Nghe Âm Mẫu Chuẩn
+                  </button>
+                </div>
+              </div>
+
+              {/* Mic Record Interactive Control */}
+              <div className="space-y-4">
+                <div className="relative flex justify-center py-2">
+                  <button
+                    onClick={() => handleStartVoiceRecording(voiceTargetWord)}
+                    disabled={isListening}
+                    className={`relative z-10 h-24 w-24 rounded-full flex flex-col items-center justify-center transition-all duration-300 shadow-2xl ${isListening
+                      ? 'bg-rose-600 scale-110 ring-8 ring-rose-500/40 animate-pulse text-white'
+                      : 'bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 text-white hover:scale-105 active:scale-95'
+                      }`}
+                  >
+                    <Mic className={`h-10 w-10 ${isListening ? 'animate-bounce' : ''}`} />
+                    <span className="text-[10px] font-black uppercase mt-1">
+                      {isListening ? 'Đang Nghe...' : 'Bấm Đọc'}
+                    </span>
+                  </button>
+
+                  {/* Pulsing Audio Waves Ring */}
+                  {isListening && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <div className="h-32 w-32 rounded-full border-4 border-rose-500/50 animate-ping"></div>
+                      <div className="h-40 w-40 rounded-full border-2 border-cyan-400/30 animate-pulse"></div>
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-xs text-slate-400 font-bold">
+                  {isListening
+                    ? '🎙️ BÉ NÓI VÀO MICRO THIẾT BỊ ĐỂ MÁY GHI ÂM & CHẤM ĐIỂM THẬT...'
+                    : 'Bấm nút Micro màu xanh ở trên và đọc to từ vựng tiếng Anh nhé!'}
+                </p>
+
+                {/* MANUAL VERIFICATION & TESTING CONSOLE */}
+                <div className="pt-2 border-t border-slate-800 text-left space-y-1 text-xs">
+                  <label className="text-[11px] font-bold text-slate-400">🎯 Hoặc gõ thử từ/câu bé vừa đọc để kiểm tra điểm thuật toán:</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder={`Gõ từ bé vừa đọc (VD: '${voiceTargetWord.word}')`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && e.target.value) {
+                          setRecordedTranscript(e.target.value);
+                          evaluatePronunciation(e.target.value, voiceTargetWord.word);
+                        }
+                      }}
+                      className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none font-mono-code"
+                    />
+                    <button
+                      onClick={(e) => {
+                        const input = e.target.previousElementSibling;
+                        if (input && input.value) {
+                          setRecordedTranscript(input.value);
+                          evaluatePronunciation(input.value, voiceTargetWord.word);
+                        }
+                      }}
+                      className="rounded-xl bg-cyan-600 px-3 py-2 font-bold text-white text-xs hover:bg-cyan-500 transition"
+                    >
+                      Chấm Điểm
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Speech Transcript */}
+              {recordedTranscript && (
+                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono-code">
+                  <span className="text-slate-400">Giọng nói ghi nhận: </span>
+                  <span className="text-white font-bold">"{recordedTranscript}"</span>
+                </div>
+              )}
+
+              {/* Detailed Pronunciation Score Report */}
+              {pronunciationResult && (
+                <div className="p-5 rounded-2xl border-2 bg-slate-950/90 space-y-4 text-left animate-scaleIn border-cyan-500/50">
+                  {/* Main Score Header */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Độ Chuẩn Âm Thanh:</div>
+                      <div className="text-3xl font-black text-white font-heading">{pronunciationResult.score} / 100</div>
+                    </div>
+                    <div className={`px-3 py-1 rounded-xl text-xs font-black border ${pronunciationResult.badgeColor}`}>
+                      {pronunciationResult.feedbackLabel}
+                    </div>
+                  </div>
+
+                  {/* Score Breakdown Metrics */}
+                  <div className="grid grid-cols-3 gap-2 text-[11px] font-mono-code">
+                    <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
+                      <div className="text-slate-400 text-[10px]">Chính Xác</div>
+                      <div className="text-cyan-400 font-bold">{pronunciationResult.wordMatch}%</div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
+                      <div className="text-slate-400 text-[10px]">Trọng Âm</div>
+                      <div className="text-amber-400 font-bold">{pronunciationResult.intonation}%</div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
+                      <div className="text-slate-400 text-[10px]">Trôi Chảy</div>
+                      <div className="text-emerald-400 font-bold">{pronunciationResult.fluency}%</div>
+                    </div>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="space-y-1">
+                    <div className="h-2.5 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                      <div
+                        className={`h-full transition-all duration-700 ${pronunciationResult.score >= 85 ? 'bg-emerald-400' : 'bg-amber-400'
+                          }`}
+                        style={{ width: `${pronunciationResult.score}%` }}
+                      ></div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Close Button */}
+              <div className="pt-2">
+                <button
+                  onClick={() => setShowVoiceModal(false)}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 text-white font-black text-xs shadow-xl hover:scale-105 transition"
+                >
+                  ĐÃ RÕ (ĐÓNG MÁY CHẤM PHÁT ÂM)
+                </button>
+              </div>
+            </div>
+          </ViewportModalPortal>
+        )}
+
+
+        {/* ========================================================================= */}
+        {/* VIEW 5: PERSISTENT DATABASE DATA TABLE VIEW (BẢNG CƠ SỞ DỮ LIỆU SỐ) */}
+        {/* ========================================================================= */}
+        {activeTab === 'db_table' && (
+          <div className="space-y-6 animate-fadeIn font-sans">
+            {/* Top Banner */}
+            <div className="rounded-3xl border-2 border-cyan-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 p-6 shadow-2xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
+                    <FileText className="h-6 w-6 text-cyan-400" />
+                    <span>BẢNG DỮ LIỆU CƠ SỞ DỮ LIỆU KHO TỪ VỰNG & TRANH ({vocabDatabase.length} TỪ)</span>
+                  </h2>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Bảng tổng hợp lưu trữ siêu chi tiết (IPA, Phiên âm Tiếng Việt, Mẹo nhớ, Ví dụ song ngữ). Lưu trữ trực tiếp vào LocalStorage & CSDL hệ thống!
+                  </p>
+                </div>
+
+                {/* Action Buttons: Export & Import & Add */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(vocabDatabase, null, 2));
+                      const downloadAnchor = document.createElement('a');
+                      downloadAnchor.setAttribute("href", dataStr);
+                      downloadAnchor.setAttribute("download", `kids_vocab_database_${new Date().toISOString().slice(0, 10)}.json`);
+                      document.body.appendChild(downloadAnchor);
+                      downloadAnchor.click();
+                      downloadAnchor.remove();
+                      addToast?.("Đã xuất file JSON Database thành công!", "success");
+                    }}
+                    className="px-3.5 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md hover:scale-105 transition flex items-center gap-1.5"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Export JSON DB</span>
+                  </button>
+
+                  <label className="cursor-pointer px-3.5 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md hover:scale-105 transition flex items-center gap-1.5">
+                    <Upload className="h-4 w-4" />
+                    <span>Import JSON DB</span>
+                    <input
+                      type="file"
+                      accept=".json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onload = (ev) => {
+                            try {
+                              const parsed = JSON.parse(ev.target.result);
+                              if (Array.isArray(parsed)) {
+                                saveVocabDatabase(parsed);
+                                addToast?.(`Đã nạp ${parsed.length} từ vựng từ JSON vào Database thành công!`, "success");
+                              }
+                            } catch (err) {
+                              addToast?.("Lỗi định dạng tệp JSON!", "error");
+                            }
+                          };
+                          reader.readAsText(file);
+                        }
+                      }}
+                    />
+                  </label>
+
+                  <button
+                    onClick={() => handleOpenSuperAdd('GENERAL', 'L1')}
+                    className="px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 to-pink-500 text-slate-950 shadow-md hover:scale-105 transition flex items-center gap-1.5"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Thêm Từ Mới Vào DB</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter Search Input */}
+              <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-800">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Tìm kiếm từ tiếng Anh, phiên âm hoặc nghĩa..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-700 bg-slate-950 text-white text-xs font-bold focus:border-cyan-400 focus:outline-none"
+                  />
+                </div>
+
+                <div className="text-xs text-cyan-300 font-bold bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
+                  📊 Tìm thấy: <span className="text-yellow-300 font-black">{filteredDatabase.length}</span> / {vocabDatabase.length} từ vựng
+                </div>
+              </div>
+            </div>
+
+            {/* Interactive Responsive Data Table */}
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/90 shadow-2xl overflow-hidden">
+              {/* Top Pagination Control Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-950/90 border-b border-slate-800 text-xs font-bold text-slate-300">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-slate-400">Hiển thị:</span>
+                  <select
+                    value={itemsPerPage}
+                    onChange={(e) => {
+                      setItemsPerPage(Number(e.target.value));
+                      setTablePage(1);
+                    }}
+                    className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-1 text-xs font-black text-cyan-300 focus:border-cyan-400 focus:outline-none shadow-inner"
+                  >
+                    <option value={20}>20 từ / trang</option>
+                    <option value={50}>50 từ / trang</option>
+                    <option value={100}>100 từ / trang</option>
+                    <option value={filteredDatabase.length || 99999}>Tất cả ({filteredDatabase.length} từ)</option>
+                  </select>
+                  <span className="text-slate-400">
+                    | Đang xem từ <span className="text-yellow-300 font-black">{filteredDatabase.length > 0 ? tableStartIndex + 1 : 0}</span> đến <span className="text-yellow-300 font-black">{tableEndIndex}</span> (Tổng <span className="text-cyan-300 font-black">{filteredDatabase.length}</span> từ)
+                  </span>
+                </div>
+
+                {/* Top Page Buttons */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    onClick={() => setTablePage(1)}
+                    disabled={safeTablePage === 1}
+                    className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-black transition"
+                    title="Trang đầu"
+                  >
+                    ««
+                  </button>
+                  <button
+                    onClick={() => setTablePage(prev => Math.max(1, prev - 1))}
+                    disabled={safeTablePage === 1}
+                    className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-bold transition"
+                  >
+                    ‹ Trước
+                  </button>
+                  <span className="px-3 py-1 rounded-lg bg-indigo-950 border border-indigo-500/40 text-indigo-300 font-black">
+                    Trang {safeTablePage} / {totalTablePages}
+                  </span>
+                  <button
+                    onClick={() => setTablePage(prev => Math.min(totalTablePages, prev + 1))}
+                    disabled={safeTablePage === totalTablePages}
+                    className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-bold transition"
+                  >
+                    Sau ›
+                  </button>
+                  <button
+                    onClick={() => setTablePage(totalTablePages)}
+                    disabled={safeTablePage === totalTablePages}
+                    className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-black transition"
+                    title="Trang cuối"
+                  >
+                    »»
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead className="bg-slate-950 text-cyan-300 font-black uppercase text-[11px] tracking-wider border-b border-slate-800">
+                    <tr>
+                      <th className="p-3 text-center">STT</th>
+                      <th className="p-3 text-center">Emoji</th>
+                      <th className="p-3">Từ Tiếng Anh</th>
+                      <th className="p-3">Phiên Âm (IPA & Việt)</th>
+                      <th className="p-3">Nghĩa Tiếng Việt</th>
+                      <th className="p-3 text-center">Loại Từ</th>
+                      <th className="p-3 text-center">Cấp Độ</th>
+                      <th className="p-3">Ví Dụ & Mẹo Ghi Nhớ</th>
+                      <th className="p-3 text-center">Thao Tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80 text-slate-200">
+                    {paginatedTableDatabase.map((item, idx) => {
+                      const sInfo = getSuperDetailedVocabInfo(item);
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-800/50 transition">
+                          <td className="p-3 text-center text-slate-400 font-mono-code font-bold">{tableStartIndex + idx + 1}</td>
+                          <td className="p-3 text-center"><VocabSmartIcon item={item} className="w-8 h-8 mx-auto text-2xl" /></td>
+                          <td className="p-3 font-black text-white text-sm">
+                            <div className="flex items-center gap-1.5">
+                              <span>{item.word}</span>
+                              <CopyVocabButton item={item} addToast={addToast} iconClassName="h-3 w-3" />
+                              {item.isLongmanVerified && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-500/40" title="Đã đối soát từ điển Longman">
+                                  📖 Longman
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              onClick={() => playWordAudio(item.word)}
+                              className="mt-1 text-cyan-400 hover:text-cyan-200 flex items-center gap-1 text-[11px] font-bold"
+                              title="Nghe phát âm"
+                            >
+                              <Volume2 className="h-3.5 w-3.5 inline" /> Phát âm
+                            </button>
+                          </td>
+                          <td className="p-3 space-y-0.5">
+                            <div className="font-mono-code text-cyan-300 font-bold">{item.ipa || sInfo?.ipa}</div>
+                            <div className="text-[10px] font-extrabold text-pink-300 bg-pink-950/80 px-1.5 py-0.5 rounded inline-block">
+                              {sInfo?.vietnamesePhoneticDisplay || item.vietnamesePhonetic}
+                            </div>
+                          </td>
+                          <td className="p-3 font-bold text-yellow-300">{item.meaning}</td>
+                          <td className="p-3 text-center font-bold text-slate-400">{item.type || 'Danh từ'}</td>
+                          <td className="p-3 text-center">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-800 text-cyan-300 border border-cyan-500/30">
+                              {item.level || 'L1'}
+                            </span>
+                          </td>
+                          <td className="p-3 max-w-xs space-y-1">
+                            {item.example && (
+                              <div className="text-slate-300 italic text-[11px] line-clamp-1">"{item.example}"</div>
+                            )}
+                            {(item.hint || sInfo?.mnemonicHint) && (
+                              <div className="text-purple-300 text-[10px] font-medium line-clamp-1">
+                                {item.hint || sInfo?.mnemonicHint}
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-3 text-center space-x-1 whitespace-nowrap">
+                            <button
+                              onClick={() => handleOpenSuperEdit(item)}
+                              className="p-1.5 rounded bg-amber-500/20 text-amber-300 hover:bg-amber-500 hover:text-slate-950 font-bold text-xs"
+                              title="Sửa từ vựng"
+                            >
+                              <Edit className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteSuperCard(item.id, item.word)}
+                              className="p-1.5 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white font-bold text-xs"
+                              title="Xóa từ vựng"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Bottom Comprehensive Pagination Control Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-950/90 border-t border-slate-800 text-xs font-bold text-slate-300">
+                <div className="text-slate-400">
+                  Hiển thị từ <span className="text-yellow-300 font-black">{filteredDatabase.length > 0 ? tableStartIndex + 1 : 0}</span> đến <span className="text-yellow-300 font-black">{tableEndIndex}</span> trong tổng số <span className="text-cyan-300 font-black">{filteredDatabase.length}</span> từ vựng
+                </div>
+
+                {/* Numbered Page Buttons & Navigation */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    onClick={() => setTablePage(1)}
+                    disabled={safeTablePage === 1}
+                    className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-black transition"
+                    title="Trang đầu"
+                  >
+                    ««
+                  </button>
+                  <button
+                    onClick={() => setTablePage(prev => Math.max(1, prev - 1))}
+                    disabled={safeTablePage === 1}
+                    className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-bold transition flex items-center gap-1"
+                  >
+                    ‹ Trước
+                  </button>
+
+                  {Array.from({ length: totalTablePages }, (_, i) => i + 1)
+                    .filter(p => p === 1 || p === totalTablePages || Math.abs(p - safeTablePage) <= 2)
+                    .reduce((acc, p, idx, arr) => {
+                      if (idx > 0 && p - arr[idx - 1] > 1) {
+                        acc.push('...');
+                      }
+                      acc.push(p);
+                      return acc;
+                    }, [])
+                    .map((item, idx) => {
+                      if (item === '...') {
+                        return <span key={`dots-${idx}`} className="px-1 text-slate-500">...</span>;
+                      }
+                      return (
+                        <button
+                          key={item}
+                          onClick={() => setTablePage(item)}
+                          className={`px-3 py-1 rounded-lg text-xs font-black transition ${safeTablePage === item
                             ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg border border-cyan-400 scale-105'
                             : 'border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800'
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
+                            }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
 
-                <button
-                  onClick={() => setTablePage(prev => Math.min(totalTablePages, prev + 1))}
-                  disabled={safeTablePage === totalTablePages}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-bold transition flex items-center gap-1"
-                >
-                  Sau ›
-                </button>
-                <button
-                  onClick={() => setTablePage(totalTablePages)}
-                  disabled={safeTablePage === totalTablePages}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-black transition"
-                  title="Trang cuối"
-                >
-                  »»
-                </button>
+                  <button
+                    onClick={() => setTablePage(prev => Math.min(totalTablePages, prev + 1))}
+                    disabled={safeTablePage === totalTablePages}
+                    className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-bold transition flex items-center gap-1"
+                  >
+                    Sau ›
+                  </button>
+                  <button
+                    onClick={() => setTablePage(totalTablePages)}
+                    disabled={safeTablePage === totalTablePages}
+                    className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 font-black transition"
+                    title="Trang cuối"
+                  >
+                    »»
+                  </button>
 
-                {/* Direct Page Input Jump */}
-                <div className="flex items-center gap-1 ml-2 border-l border-slate-800 pl-2">
-                  <span className="text-[11px] text-slate-400">Chuyển tới:</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={totalTablePages}
-                    value={safeTablePage}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (val >= 1 && val <= totalTablePages) {
-                        setTablePage(val);
-                      }
-                    }}
-                    className="w-12 text-center rounded-lg border border-slate-700 bg-slate-950 text-yellow-300 font-black py-0.5 text-xs focus:border-cyan-400 focus:outline-none"
-                  />
-                  <span className="text-[11px] text-slate-400">/ {totalTablePages}</span>
+                  {/* Direct Page Input Jump */}
+                  <div className="flex items-center gap-1 ml-2 border-l border-slate-800 pl-2">
+                    <span className="text-[11px] text-slate-400">Chuyển tới:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={totalTablePages}
+                      value={safeTablePage}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (val >= 1 && val <= totalTablePages) {
+                          setTablePage(val);
+                        }
+                      }}
+                      className="w-12 text-center rounded-lg border border-slate-700 bg-slate-950 text-yellow-300 font-black py-0.5 text-xs focus:border-cyan-400 focus:outline-none"
+                    />
+                    <span className="text-[11px] text-slate-400">/ {totalTablePages}</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* ========================================================================= */}
-      {/* VIEW 6: WIZARD NHẬP DỮ LIỆU HÀNG LOẠT & ROLLBACK (SECTION 9.2 & 9.6) */}
-      {/* ========================================================================= */}
-      {activeTab === 'import_wizard' && (
-        <div className="space-y-6 animate-fadeIn font-sans">
-          {/* Top Banner */}
-          <div className="rounded-3xl border-2 border-emerald-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 p-6 shadow-2xl space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
-                  <UploadCloud className="h-6 w-6 text-emerald-400" />
-                  <span>TRÌNH WIZARD NHẬP DỮ LIỆU HÀNG LOẠT (6 BƯỚC & ROLLBACK)</span>
-                </h2>
-                <p className="text-xs text-slate-300 mt-1">
-                  Quy trình 6 bước chuẩn CFP-BRD-DATA-CRUD-001: Dry-Run xem trước, kiểm tra trùng lặp (BR-010), lưu checkpoint và hoàn tác Rollback theo phiên!
-                </p>
+        {/* ========================================================================= */}
+        {/* VIEW 6: WIZARD NHẬP DỮ LIỆU HÀNG LOẠT & ROLLBACK (SECTION 9.2 & 9.6) */}
+        {/* ========================================================================= */}
+        {activeTab === 'import_wizard' && (
+          <div className="space-y-6 animate-fadeIn font-sans">
+            {/* Top Banner */}
+            <div className="rounded-3xl border-2 border-emerald-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 p-6 shadow-2xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
+                    <UploadCloud className="h-6 w-6 text-emerald-400" />
+                    <span>TRÌNH WIZARD NHẬP DỮ LIỆU HÀNG LOẠT (6 BƯỚC & ROLLBACK)</span>
+                  </h2>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Quy trình 6 bước chuẩn CFP-BRD-DATA-CRUD-001: Dry-Run xem trước, kiểm tra trùng lặp (BR-010), lưu checkpoint và hoàn tác Rollback theo phiên!
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={handleAutoEnrichSuperDetails}
+                    disabled={isEnrichingSuperDetails}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-pink-500 to-purple-600 text-white border border-pink-300 shadow-md hover:scale-105 transition flex items-center gap-1 cursor-pointer"
+                  >
+                    <Sparkles className={`h-3.5 w-3.5 text-yellow-300 ${isEnrichingSuperDetails ? 'animate-spin' : ''}`} />
+                    <span>{isEnrichingSuperDetails ? 'Đang Nạp...' : '⚡ Nạp Siêu Chi Tiết'}</span>
+                  </button>
+
+                  {/* --- TEMPLATE 1: JSON SIÊU CHI TIẾT --- */}
+                  <button
+                    onClick={() => {
+                      const sample = [
+                        {
+                          word: "elephant",
+                          ipa: "/ˈel.ə.fənt/",
+                          vietnamesePhonetic: "E-lơ-phơn-tơ",
+                          meaning: "con voi",
+                          type: "Danh từ",
+                          image: "🐘",
+                          hint: "💡 Con voi có cái vòi rất dài và to lớn!",
+                          example: "The elephant drinks water.",
+                          exampleVi: "Con voi uống nước.",
+                          level: "L2",
+                          category: "L2-U03",
+                          audioUrl: "",
+                          tags: ["animals", "wildlife", "zoo"]
+                        },
+                        {
+                          word: "strawberry",
+                          ipa: "/ˈstrɔː.ber.i/",
+                          vietnamesePhonetic: "Stơ-ro-be-ri",
+                          meaning: "quả dâu tây",
+                          type: "Danh từ",
+                          image: "🍓",
+                          hint: "💡 Dâu tây màu đỏ xinh xắn, vị ngọt chua!",
+                          example: "I love eating fresh strawberries.",
+                          exampleVi: "Tớ thích ăn dâu tây tươi.",
+                          level: "L2",
+                          category: "L2-U05",
+                          audioUrl: "",
+                          tags: ["fruits", "food", "sweet"]
+                        },
+                        {
+                          word: "rainbow",
+                          ipa: "/ˈreɪnboʊ/",
+                          vietnamesePhonetic: "Rên-bâu",
+                          meaning: "cầu vồng",
+                          type: "Danh từ",
+                          image: "🌈",
+                          hint: "💡 7 màu cầu vồng xuất hiện sau cơn mưa rào!",
+                          example: "Look at the beautiful rainbow!",
+                          exampleVi: "Hãy nhìn cầu vồng đẹp kia kìa!",
+                          level: "L3",
+                          category: "L3-U02",
+                          audioUrl: "",
+                          tags: ["nature", "weather", "colors"]
+                        }
+                      ];
+                      setImportRawText(JSON.stringify(sample, null, 2));
+                      addToast?.("✅ Đã nạp Mẫu JSON Siêu Chi Tiết (3 từ vựng đầy đủ 12 trường)!", "info");
+                    }}
+                    className="px-3 py-1.5 rounded-xl text-xs font-black bg-cyan-900/80 text-cyan-300 border border-cyan-600 hover:bg-cyan-800 transition"
+                  >
+                    📄 Mẫu JSON Chi Tiết
+                  </button>
+
+                  {/* --- TEMPLATE 2: CSV SIÊU CHI TIẾT --- */}
+                  <button
+                    onClick={() => {
+                      const csv = [
+                        "# HƯỚNG DẪN: word, meaning, ipa, vietnamesePhonetic, level, category, image, type, hint, example, exampleVi",
+                        "butterfly, con bướm, /ˈbʌtərflaɪ/, Bơ-tơ-phơ-lai, L2, L2-U04, 🦋, Danh từ, 💡 Bướm xòe cánh sặc sỡ!, A butterfly is pretty., Một chú bướm rất xinh đẹp.",
+                        "volcano, núi lửa, /vɑːlˈkeɪnoʊ/, Von-cay-nô, L3, L3-U01, 🌋, Danh từ, 💡 Núi lửa phun trào dung nham!, The volcano erupts., Núi lửa phun trào.",
+                        "telescope, kính thiên văn, /ˈtɛləskoʊp/, Te-lơ-sơ-cốp, L3, L3-U06, 🔭, Danh từ, 💡 Ngắm nhìn các vì sao qua kính!, Look through the telescope., Nhìn qua kính thiên văn."
+                      ].join("\n");
+                      setImportRawText(csv);
+                      addToast?.("✅ Đã nạp Mẫu CSV Siêu Chi Tiết (3 dòng, 11 cột)!", "info");
+                    }}
+                    className="px-3 py-1.5 rounded-xl text-xs font-black bg-pink-900/80 text-pink-300 border border-pink-600 hover:bg-pink-800 transition"
+                  >
+                    📊 Mẫu CSV Chi Tiết
+                  </button>
+
+                  {/* --- TEMPLATE 3: BATCH 10 TỪ VỰC --- */}
+                  <button
+                    onClick={() => {
+                      const batch = [
+                        { word: "lion", ipa: "/ˈlaɪ.ən/", vietnamesePhonetic: "Lai-ơn", meaning: "con sư tử", type: "Danh từ", image: "🦁", hint: "💡 Vua của muôn thú trong rừng!", example: "The lion roars loudly.", exampleVi: "Con sư tử gầm to.", level: "L2", category: "L2-U03" },
+                        { word: "giraffe", ipa: "/dʒɪˈræf/", vietnamesePhonetic: "Gi-ráp-phơ", meaning: "hươu cao cổ", type: "Danh từ", image: "🦒", hint: "💡 Cổ dài nhất trong loài động vật!", example: "A giraffe eats leaves.", exampleVi: "Hươu cao cổ ăn lá cây.", level: "L2", category: "L2-U03" },
+                        { word: "dolphin", ipa: "/ˈdɑːlfɪn/", vietnamesePhonetic: "Đon-phin", meaning: "cá heo", type: "Danh từ", image: "🐬", hint: "💡 Cá heo rất thông minh và thân thiện!", example: "Dolphins swim and jump.", exampleVi: "Cá heo bơi và nhảy.", level: "L2", category: "L2-U03" },
+                        { word: "watermelon", ipa: "/ˈwɑːtərˌmelən/", vietnamesePhonetic: "Oa-tơ-me-lần", meaning: "dưa hấu", type: "Danh từ", image: "🍉", hint: "💡 Dưa hấu đỏ mọng giải nhiệt mùa hè!", example: "Watermelon is very sweet.", exampleVi: "Dưa hấu rất ngọt.", level: "L1", category: "L1-U05" },
+                        { word: "mango", ipa: "/ˈmæŋɡoʊ/", vietnamesePhonetic: "Măn-gô", meaning: "quả xoài", type: "Danh từ", image: "🥭", hint: "💡 Xoài chín vàng thơm phức!", example: "I eat a ripe mango.", exampleVi: "Tôi ăn quả xoài chín.", level: "L1", category: "L1-U05" },
+                        { word: "island", ipa: "/ˈaɪlənd/", vietnamesePhonetic: "Ai-lần-đơ", meaning: "hòn đảo", type: "Danh từ", image: "🏝️", hint: "💡 Hòn đảo nằm giữa đại dương xanh!", example: "The island is beautiful.", exampleVi: "Hòn đảo rất đẹp.", level: "L3", category: "L3-U01" },
+                        { word: "compass", ipa: "/ˈkʌmpəs/", vietnamesePhonetic: "Com-pơ-sơ", meaning: "la bàn", type: "Danh từ", image: "🧭", hint: "💡 Kim la bàn luôn chỉ hướng Bắc!", example: "Use a compass to navigate.", exampleVi: "Dùng la bàn để tìm đường.", level: "L3", category: "L3-U06" },
+                        { word: "galaxy", ipa: "/ˈɡæləksi/", vietnamesePhonetic: "Gơ-lắc-si", meaning: "dải ngân hà", type: "Danh từ", image: "🌌", hint: "💡 Hàng tỷ ngôi sao tạo thành dải ngân hà!", example: "Our galaxy is the Milky Way.", exampleVi: "Dải ngân hà của chúng ta là Ngân Hà.", level: "L4", category: "L4-U01" },
+                        { word: "satellite", ipa: "/ˈsætəlaɪt/", vietnamesePhonetic: "Xe-tơ-lai-tơ", meaning: "vệ tinh nhân tạo", type: "Danh từ", image: "🛰️", hint: "💡 Vệ tinh bay quanh Trái Đất để truyền tín hiệu!", example: "A satellite orbits Earth.", exampleVi: "Một vệ tinh bay quanh Trái Đất.", level: "L4", category: "L4-U01" },
+                        { word: "astronaut", ipa: "/ˈæstrənɔːt/", vietnamesePhonetic: "Át-strơ-nót", meaning: "phi hành gia", type: "Danh từ", image: "🧑‍🚀", hint: "💡 Phi hành gia mặc áo vũ trụ bay vào không gian!", example: "The astronaut walks in space.", exampleVi: "Phi hành gia đi bộ trong không gian.", level: "L4", category: "L4-U01" }
+                      ];
+                      setImportRawText(JSON.stringify(batch, null, 2));
+                      addToast?.("✅ Đã nạp Mẫu Batch 10 từ vựng siêu chi tiết sẵn sàng nhập!", "success");
+                    }}
+                    className="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-900/80 text-emerald-300 border border-emerald-600 hover:bg-emerald-800 transition"
+                  >
+                    🚀 Mẫu Batch 10 Từ
+                  </button>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Mode Selector */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800 text-xs">
+                <label className={`p-3 rounded-2xl border cursor-pointer transition ${importMode === 'UPSERT' ? 'bg-emerald-950/80 border-emerald-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
+                  <input type="radio" name="mode" value="UPSERT" checked={importMode === 'UPSERT'} onChange={() => setImportMode('UPSERT')} className="mr-2" />
+                  <span className="font-bold text-emerald-300">⚡ UPSERT</span>
+                  <p className="text-[10px] text-slate-400 mt-1">Có mã/từ thì cập nhật, chưa có thì tạo mới.</p>
+                </label>
+
+                <label className={`p-3 rounded-2xl border cursor-pointer transition ${importMode === 'CREATE_ONLY' ? 'bg-emerald-950/80 border-emerald-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
+                  <input type="radio" name="mode" value="CREATE_ONLY" checked={importMode === 'CREATE_ONLY'} onChange={() => setImportMode('CREATE_ONLY')} className="mr-2" />
+                  <span className="font-bold text-cyan-300">➕ CREATE_ONLY</span>
+                  <p className="text-[10px] text-slate-400 mt-1">Chỉ tạo mới, gặp từ trùng sẽ bỏ qua.</p>
+                </label>
+
+                <label className={`p-3 rounded-2xl border cursor-pointer transition ${importMode === 'UPDATE_ONLY' ? 'bg-emerald-950/80 border-emerald-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
+                  <input type="radio" name="mode" value="UPDATE_ONLY" checked={importMode === 'UPDATE_ONLY'} onChange={() => setImportMode('UPDATE_ONLY')} className="mr-2" />
+                  <span className="font-bold text-amber-300">🔄 UPDATE_ONLY</span>
+                  <p className="text-[10px] text-slate-400 mt-1">Chỉ cập nhật từ đã có, từ mới bỏ qua.</p>
+                </label>
+
+                <label className={`p-3 rounded-2xl border cursor-pointer transition ${importMode === 'SKIP_DUPLICATE' ? 'bg-emerald-950/80 border-emerald-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
+                  <input type="radio" name="mode" value="SKIP_DUPLICATE" checked={importMode === 'SKIP_DUPLICATE'} onChange={() => setImportMode('SKIP_DUPLICATE')} className="mr-2" />
+                  <span className="font-bold text-purple-300">🚫 SKIP_DUPLICATE</span>
+                  <p className="text-[10px] text-slate-400 mt-1">Bỏ qua tất cả dòng bị trùng lặp.</p>
+                </label>
+              </div>
+            </div>
+
+            {/* Raw Text / File Input Box */}
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/90 p-5 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-black text-cyan-300 flex items-center gap-2">
+                  <FileSpreadsheet className="h-4 w-4" /> Dán Nội Dung Dữ Liệu Tệp (JSON hoặc CSV):
+                </label>
+                <span className="text-[11px] text-slate-400">Định dạng JSON Array hoặc CSV phân cách dấu phẩy</span>
+              </div>
+
+              <textarea
+                rows={8}
+                placeholder={`Dán mã JSON hoặc CSV vào đây...\n\nVÍ DỤ JSON:\n[\n  {\n    "word": "elephant",\n    "ipa": "/ˈel.ə.fənt/",\n    "meaning": "con voi",\n    "image": "🐘",\n    "level": "L2"\n  }\n]`}
+                value={importRawText}
+                onChange={(e) => setImportRawText(e.target.value)}
+                className="w-full rounded-2xl border border-slate-700 bg-slate-950 p-4 text-xs font-mono-code text-slate-200 focus:border-emerald-400 focus:outline-none"
+              />
+
+              {/* ===== DATA DICTIONARY / FIELD GUIDE PANEL ===== */}
+              <div className="rounded-2xl border border-indigo-500/40 bg-indigo-950/30 p-4 space-y-3 text-xs">
+                <h4 className="font-black text-indigo-300 flex items-center gap-2 uppercase tracking-wider">
+                  <FileSpreadsheet className="h-4 w-4 text-indigo-400" />
+                  📚 BẢNG HƯỚNG DẪN NHẬP DỮ LIỆU SIÊU CHI TIẾT (DATA DICTIONARY)
+                </h4>
+
+                <div className="overflow-x-auto rounded-xl border border-slate-700">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-indigo-900/60 text-indigo-200 uppercase text-[10px] font-black">
+                      <tr>
+                        <th className="p-2.5 w-32">Tên Trường (Field)</th>
+                        <th className="p-2.5 w-20">Bắt Buộc</th>
+                        <th className="p-2.5 w-28">Kiểu Dữ Liệu</th>
+                        <th className="p-2.5">Mô Tả & Giá Trị Hợp Lệ</th>
+                        <th className="p-2.5 w-48">Ví Dụ Cụ Thể</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800 text-slate-300">
+                      {[
+                        { field: "word", req: true, type: "string", desc: "Từ tiếng Anh cần học. Phải là chữ thường, không dấu, không có ký tự đặc biệt.", ex: "elephant" },
+                        { field: "meaning", req: true, type: "string", desc: "Nghĩa tiếng Việt của từ. Ngắn gọn, chuẩn giáo dục tiểu học, không viết tắt.", ex: "con voi" },
+                        { field: "ipa", req: false, type: "string", desc: "Phiên âm IPA quốc tế. Bọc trong dấu / /. Tra tại oxfordlearnersdictionaries.com.", ex: "/ˈel.ə.fənt/" },
+                        { field: "vietnamesePhonetic", req: false, type: "string", desc: "Cách đọc hướng dẫn cho bé bằng tiếng Việt. Dùng dấu gạch ngang phân vần.", ex: "E-lơ-phơn-tơ" },
+                        { field: "type", req: false, type: "enum", desc: "Loại từ. Giá trị hợp lệ: Danh từ | Động từ | Tính từ | Trạng từ | Số đếm | Giới từ", ex: "Danh từ" },
+                        { field: "image", req: false, type: "string", desc: "Emoji hoặc URL ảnh minh họa. Ưu tiên dùng emoji Unicode để không phụ thuộc hosting.", ex: "🐘" },
+                        { field: "hint", req: false, type: "string", desc: "Mẹo nhớ từ vui, ngắn gọn (<80 ký tự). Bắt đầu bằng 💡 để dễ nhận biết.", ex: "💡 Con voi có vòi rất dài!" },
+                        { field: "example", req: false, type: "string", desc: "Câu ví dụ tiếng Anh. Ngắn, đơn giản, phù hợp lứa tuổi 4-10. Không dùng cấu trúc phức tạp.", ex: "The elephant drinks water." },
+                        { field: "exampleVi", req: false, type: "string", desc: "Bản dịch tiếng Việt của câu ví dụ. Tương ứng 1-1 với trường example.", ex: "Con voi uống nước." },
+                        { field: "level", req: false, type: "enum", desc: "Cấp độ học. Giá trị hợp lệ: L1 (Khởi Động) | L2 (Cơ Bản) | L3 (Nâng Cao) | L4 (Chuyên Sâu)", ex: "L2" },
+                        { field: "category", req: false, type: "string", desc: "Mã đơn vị bài học. Định dạng: [Level]-U[Số]. Dùng để nhóm từ theo chủ đề.", ex: "L2-U03" },
+                        { field: "audioUrl", req: false, type: "string (URL)", desc: "Đường dẫn file âm thanh MP3. Để trống nếu dùng Web Speech API tự động.", ex: "" },
+                        { field: "tags", req: false, type: "string[]", desc: "Mảng các nhãn chủ đề. Chỉ dùng trong JSON. Giúp lọc và tìm kiếm theo danh mục.", ex: "[\"animals\",\"zoo\"]" },
+                      ].map(({ field, req, type, desc, ex }) => (
+                        <tr key={field} className="hover:bg-slate-900/50">
+                          <td className="p-2.5 font-mono-code text-cyan-300 font-bold">{field}</td>
+                          <td className="p-2.5 text-center">
+                            {req
+                              ? <span className="px-1.5 py-0.5 rounded-md bg-rose-900/80 text-rose-300 font-black text-[10px]">✔ BẮT BUỘC</span>
+                              : <span className="px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 font-bold text-[10px]">Tùy chọn</span>}
+                          </td>
+                          <td className="p-2.5 font-mono-code text-yellow-300 text-[10px]">{type}</td>
+                          <td className="p-2.5 text-slate-400 leading-relaxed">{desc}</td>
+                          <td className="p-2.5 font-mono-code text-emerald-300 text-[10px] break-all">{ex || <span className="text-slate-600 italic">""</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* CSV Column Order Guide */}
+                <div className="p-3 rounded-xl bg-slate-950 border border-pink-500/30 space-y-1.5">
+                  <div className="font-black text-pink-300 text-[11px] uppercase">📊 Thứ Tự Cột CSV (Phân Cách Dấu Phẩy):</div>
+                  <div className="font-mono-code text-[11px] text-slate-300 bg-slate-900 p-2 rounded-lg border border-slate-700">
+                    <span className="text-cyan-300">Col 1:</span> word &nbsp;|&nbsp;
+                    <span className="text-cyan-300">Col 2:</span> meaning &nbsp;|&nbsp;
+                    <span className="text-cyan-300">Col 3:</span> ipa &nbsp;|&nbsp;
+                    <span className="text-cyan-300">Col 4:</span> vietnamesePhonetic &nbsp;|&nbsp;
+                    <span className="text-cyan-300">Col 5:</span> level &nbsp;|&nbsp;
+                    <span className="text-cyan-300">Col 6:</span> category &nbsp;|&nbsp;
+                    <span className="text-cyan-300">Col 7:</span> image
+                  </div>
+                  <div className="text-slate-500 text-[10px]">
+                    ⚠️ Dòng bắt đầu bằng # sẽ bị bỏ qua (dòng comment). Không cần header row.
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3">
                 <button
-                  onClick={handleAutoEnrichSuperDetails}
-                  disabled={isEnrichingSuperDetails}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-pink-500 to-purple-600 text-white border border-pink-300 shadow-md hover:scale-105 transition flex items-center gap-1 cursor-pointer"
+                  onClick={handleDryRunImport}
+                  className="px-5 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg hover:scale-105 transition flex items-center gap-2"
                 >
-                  <Sparkles className={`h-3.5 w-3.5 text-yellow-300 ${isEnrichingSuperDetails ? 'animate-spin' : ''}`} />
-                  <span>{isEnrichingSuperDetails ? 'Đang Nạp...' : '⚡ Nạp Siêu Chi Tiết'}</span>
+                  <Search className="h-4 w-4" />
+                  <span>1. Dry-Run Kiểm Tra Hợp Lệ (BR-010)</span>
                 </button>
 
-                {/* --- TEMPLATE 1: JSON SIÊU CHI TIẾT --- */}
                 <button
-                  onClick={() => {
-                    const sample = [
-                      {
-                        word: "elephant",
-                        ipa: "/ˈel.ə.fənt/",
-                        vietnamesePhonetic: "E-lơ-phơn-tơ",
-                        meaning: "con voi",
-                        type: "Danh từ",
-                        image: "🐘",
-                        hint: "💡 Con voi có cái vòi rất dài và to lớn!",
-                        example: "The elephant drinks water.",
-                        exampleVi: "Con voi uống nước.",
-                        level: "L2",
-                        category: "L2-U03",
-                        audioUrl: "",
-                        tags: ["animals", "wildlife", "zoo"]
-                      },
-                      {
-                        word: "strawberry",
-                        ipa: "/ˈstrɔː.ber.i/",
-                        vietnamesePhonetic: "Stơ-ro-be-ri",
-                        meaning: "quả dâu tây",
-                        type: "Danh từ",
-                        image: "🍓",
-                        hint: "💡 Dâu tây màu đỏ xinh xắn, vị ngọt chua!",
-                        example: "I love eating fresh strawberries.",
-                        exampleVi: "Tớ thích ăn dâu tây tươi.",
-                        level: "L2",
-                        category: "L2-U05",
-                        audioUrl: "",
-                        tags: ["fruits", "food", "sweet"]
-                      },
-                      {
-                        word: "rainbow",
-                        ipa: "/ˈreɪnboʊ/",
-                        vietnamesePhonetic: "Rên-bâu",
-                        meaning: "cầu vồng",
-                        type: "Danh từ",
-                        image: "🌈",
-                        hint: "💡 7 màu cầu vồng xuất hiện sau cơn mưa rào!",
-                        example: "Look at the beautiful rainbow!",
-                        exampleVi: "Hãy nhìn cầu vồng đẹp kia kìa!",
-                        level: "L3",
-                        category: "L3-U02",
-                        audioUrl: "",
-                        tags: ["nature", "weather", "colors"]
-                      }
-                    ];
-                    setImportRawText(JSON.stringify(sample, null, 2));
-                    addToast?.("✅ Đã nạp Mẫu JSON Siêu Chi Tiết (3 từ vựng đầy đủ 12 trường)!", "info");
-                  }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-black bg-cyan-900/80 text-cyan-300 border border-cyan-600 hover:bg-cyan-800 transition"
+                  onClick={handleExecuteBatchImport}
+                  disabled={!dryRunResults || !dryRunResults.parsedData.length}
+                  className={`px-5 py-2.5 rounded-xl text-xs font-black shadow-lg transition flex items-center gap-2 ${dryRunResults && dryRunResults.parsedData.length
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white hover:scale-105 cursor-pointer'
+                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    }`}
                 >
-                  📄 Mẫu JSON Chi Tiết
-                </button>
-
-                {/* --- TEMPLATE 2: CSV SIÊU CHI TIẾT --- */}
-                <button
-                  onClick={() => {
-                    const csv = [
-                      "# HƯỚNG DẪN: word, meaning, ipa, vietnamesePhonetic, level, category, image, type, hint, example, exampleVi",
-                      "butterfly, con bướm, /ˈbʌtərflaɪ/, Bơ-tơ-phơ-lai, L2, L2-U04, 🦋, Danh từ, 💡 Bướm xòe cánh sặc sỡ!, A butterfly is pretty., Một chú bướm rất xinh đẹp.",
-                      "volcano, núi lửa, /vɑːlˈkeɪnoʊ/, Von-cay-nô, L3, L3-U01, 🌋, Danh từ, 💡 Núi lửa phun trào dung nham!, The volcano erupts., Núi lửa phun trào.",
-                      "telescope, kính thiên văn, /ˈtɛləskoʊp/, Te-lơ-sơ-cốp, L3, L3-U06, 🔭, Danh từ, 💡 Ngắm nhìn các vì sao qua kính!, Look through the telescope., Nhìn qua kính thiên văn."
-                    ].join("\n");
-                    setImportRawText(csv);
-                    addToast?.("✅ Đã nạp Mẫu CSV Siêu Chi Tiết (3 dòng, 11 cột)!", "info");
-                  }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-black bg-pink-900/80 text-pink-300 border border-pink-600 hover:bg-pink-800 transition"
-                >
-                  📊 Mẫu CSV Chi Tiết
-                </button>
-
-                {/* --- TEMPLATE 3: BATCH 10 TỪ VỰC --- */}
-                <button
-                  onClick={() => {
-                    const batch = [
-                      { word: "lion", ipa: "/ˈlaɪ.ən/", vietnamesePhonetic: "Lai-ơn", meaning: "con sư tử", type: "Danh từ", image: "🦁", hint: "💡 Vua của muôn thú trong rừng!", example: "The lion roars loudly.", exampleVi: "Con sư tử gầm to.", level: "L2", category: "L2-U03" },
-                      { word: "giraffe", ipa: "/dʒɪˈræf/", vietnamesePhonetic: "Gi-ráp-phơ", meaning: "hươu cao cổ", type: "Danh từ", image: "🦒", hint: "💡 Cổ dài nhất trong loài động vật!", example: "A giraffe eats leaves.", exampleVi: "Hươu cao cổ ăn lá cây.", level: "L2", category: "L2-U03" },
-                      { word: "dolphin", ipa: "/ˈdɑːlfɪn/", vietnamesePhonetic: "Đon-phin", meaning: "cá heo", type: "Danh từ", image: "🐬", hint: "💡 Cá heo rất thông minh và thân thiện!", example: "Dolphins swim and jump.", exampleVi: "Cá heo bơi và nhảy.", level: "L2", category: "L2-U03" },
-                      { word: "watermelon", ipa: "/ˈwɑːtərˌmelən/", vietnamesePhonetic: "Oa-tơ-me-lần", meaning: "dưa hấu", type: "Danh từ", image: "🍉", hint: "💡 Dưa hấu đỏ mọng giải nhiệt mùa hè!", example: "Watermelon is very sweet.", exampleVi: "Dưa hấu rất ngọt.", level: "L1", category: "L1-U05" },
-                      { word: "mango", ipa: "/ˈmæŋɡoʊ/", vietnamesePhonetic: "Măn-gô", meaning: "quả xoài", type: "Danh từ", image: "🥭", hint: "💡 Xoài chín vàng thơm phức!", example: "I eat a ripe mango.", exampleVi: "Tôi ăn quả xoài chín.", level: "L1", category: "L1-U05" },
-                      { word: "island", ipa: "/ˈaɪlənd/", vietnamesePhonetic: "Ai-lần-đơ", meaning: "hòn đảo", type: "Danh từ", image: "🏝️", hint: "💡 Hòn đảo nằm giữa đại dương xanh!", example: "The island is beautiful.", exampleVi: "Hòn đảo rất đẹp.", level: "L3", category: "L3-U01" },
-                      { word: "compass", ipa: "/ˈkʌmpəs/", vietnamesePhonetic: "Com-pơ-sơ", meaning: "la bàn", type: "Danh từ", image: "🧭", hint: "💡 Kim la bàn luôn chỉ hướng Bắc!", example: "Use a compass to navigate.", exampleVi: "Dùng la bàn để tìm đường.", level: "L3", category: "L3-U06" },
-                      { word: "galaxy", ipa: "/ˈɡæləksi/", vietnamesePhonetic: "Gơ-lắc-si", meaning: "dải ngân hà", type: "Danh từ", image: "🌌", hint: "💡 Hàng tỷ ngôi sao tạo thành dải ngân hà!", example: "Our galaxy is the Milky Way.", exampleVi: "Dải ngân hà của chúng ta là Ngân Hà.", level: "L4", category: "L4-U01" },
-                      { word: "satellite", ipa: "/ˈsætəlaɪt/", vietnamesePhonetic: "Xe-tơ-lai-tơ", meaning: "vệ tinh nhân tạo", type: "Danh từ", image: "🛰️", hint: "💡 Vệ tinh bay quanh Trái Đất để truyền tín hiệu!", example: "A satellite orbits Earth.", exampleVi: "Một vệ tinh bay quanh Trái Đất.", level: "L4", category: "L4-U01" },
-                      { word: "astronaut", ipa: "/ˈæstrənɔːt/", vietnamesePhonetic: "Át-strơ-nót", meaning: "phi hành gia", type: "Danh từ", image: "🧑‍🚀", hint: "💡 Phi hành gia mặc áo vũ trụ bay vào không gian!", example: "The astronaut walks in space.", exampleVi: "Phi hành gia đi bộ trong không gian.", level: "L4", category: "L4-U01" }
-                    ];
-                    setImportRawText(JSON.stringify(batch, null, 2));
-                    addToast?.("✅ Đã nạp Mẫu Batch 10 từ vựng siêu chi tiết sẵn sàng nhập!", "success");
-                  }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-900/80 text-emerald-300 border border-emerald-600 hover:bg-emerald-800 transition"
-                >
-                  🚀 Mẫu Batch 10 Từ
+                  <UploadCloud className="h-4 w-4" />
+                  <span>2. Thực Thi Nạp Dữ Liệu Hàng Loạt</span>
                 </button>
               </div>
             </div>
 
-            {/* Mode Selector */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800 text-xs">
-              <label className={`p-3 rounded-2xl border cursor-pointer transition ${importMode === 'UPSERT' ? 'bg-emerald-950/80 border-emerald-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
-                <input type="radio" name="mode" value="UPSERT" checked={importMode === 'UPSERT'} onChange={() => setImportMode('UPSERT')} className="mr-2" />
-                <span className="font-bold text-emerald-300">⚡ UPSERT</span>
-                <p className="text-[10px] text-slate-400 mt-1">Có mã/từ thì cập nhật, chưa có thì tạo mới.</p>
-              </label>
+            {/* Dry Run Evaluation Results */}
+            {dryRunResults && (
+              <div className="rounded-3xl border-2 border-cyan-400 bg-slate-950 p-5 shadow-2xl space-y-4 font-sans animate-scaleIn">
+                <h3 className="text-sm font-black text-white flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  KẾT QUẢ DRY-RUN KIỂM TRA ĐỐI SOÁT DỮ LIỆU:
+                </h3>
 
-              <label className={`p-3 rounded-2xl border cursor-pointer transition ${importMode === 'CREATE_ONLY' ? 'bg-emerald-950/80 border-emerald-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
-                <input type="radio" name="mode" value="CREATE_ONLY" checked={importMode === 'CREATE_ONLY'} onChange={() => setImportMode('CREATE_ONLY')} className="mr-2" />
-                <span className="font-bold text-cyan-300">➕ CREATE_ONLY</span>
-                <p className="text-[10px] text-slate-400 mt-1">Chỉ tạo mới, gặp từ trùng sẽ bỏ qua.</p>
-              </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                  <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
+                    <div className="text-xs text-slate-400 font-bold">Tổng số dòng</div>
+                    <div className="text-lg font-black text-white mt-1">{dryRunResults.total}</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-emerald-950/80 border border-emerald-500/40">
+                    <div className="text-xs text-emerald-300 font-bold">Dòng Hợp Lệ</div>
+                    <div className="text-lg font-black text-emerald-300 mt-1">{dryRunResults.valid}</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-amber-950/80 border border-amber-500/40">
+                    <div className="text-xs text-amber-300 font-bold">Dòng Trùng Lặp</div>
+                    <div className="text-lg font-black text-amber-300 mt-1">{dryRunResults.duplicates}</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-rose-950/80 border border-rose-500/40">
+                    <div className="text-xs text-rose-300 font-bold">Dòng Lỗi Schema</div>
+                    <div className="text-lg font-black text-rose-300 mt-1">{dryRunResults.errors}</div>
+                  </div>
+                </div>
 
-              <label className={`p-3 rounded-2xl border cursor-pointer transition ${importMode === 'UPDATE_ONLY' ? 'bg-emerald-950/80 border-emerald-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
-                <input type="radio" name="mode" value="UPDATE_ONLY" checked={importMode === 'UPDATE_ONLY'} onChange={() => setImportMode('UPDATE_ONLY')} className="mr-2" />
-                <span className="font-bold text-amber-300">🔄 UPDATE_ONLY</span>
-                <p className="text-[10px] text-slate-400 mt-1">Chỉ cập nhật từ đã có, từ mới bỏ qua.</p>
-              </label>
+                {dryRunResults.errorRows.length > 0 && (
+                  <div className="p-3 rounded-xl bg-rose-950/50 border border-rose-800 text-xs text-rose-200 space-y-1">
+                    <div className="font-bold flex items-center gap-1">
+                      <AlertTriangle className="h-4 w-4 text-rose-400" /> Báo cáo lỗi chi tiết theo dòng:
+                    </div>
+                    {dryRunResults.errorRows.map((err, idx) => (
+                      <div key={idx} className="font-mono-code text-[11px]">
+                        • Dòng {err.row}: {err.error}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
-              <label className={`p-3 rounded-2xl border cursor-pointer transition ${importMode === 'SKIP_DUPLICATE' ? 'bg-emerald-950/80 border-emerald-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>
-                <input type="radio" name="mode" value="SKIP_DUPLICATE" checked={importMode === 'SKIP_DUPLICATE'} onChange={() => setImportMode('SKIP_DUPLICATE')} className="mr-2" />
-                <span className="font-bold text-purple-300">🚫 SKIP_DUPLICATE</span>
-                <p className="text-[10px] text-slate-400 mt-1">Bỏ qua tất cả dòng bị trùng lặp.</p>
-              </label>
-            </div>
-          </div>
+            {/* Job History & Rollback Table (Section 9.6) */}
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/90 p-5 shadow-2xl space-y-4">
+              <h3 className="text-sm font-black text-white flex items-center gap-2">
+                <History className="h-4 w-4 text-cyan-400" />
+                LỊCH SỬ CÁC JOB NHẬP HÀNG LOẠT & TÍNH NĂNG ROLLBACK:
+              </h3>
 
-          {/* Raw Text / File Input Box */}
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/90 p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-black text-cyan-300 flex items-center gap-2">
-                <FileSpreadsheet className="h-4 w-4" /> Dán Nội Dung Dữ Liệu Tệp (JSON hoặc CSV):
-              </label>
-              <span className="text-[11px] text-slate-400">Định dạng JSON Array hoặc CSV phân cách dấu phẩy</span>
-            </div>
-
-            <textarea
-              rows={8}
-              placeholder={`Dán mã JSON hoặc CSV vào đây...\n\nVÍ DỤ JSON:\n[\n  {\n    "word": "elephant",\n    "ipa": "/ˈel.ə.fənt/",\n    "meaning": "con voi",\n    "image": "🐘",\n    "level": "L2"\n  }\n]`}
-              value={importRawText}
-              onChange={(e) => setImportRawText(e.target.value)}
-              className="w-full rounded-2xl border border-slate-700 bg-slate-950 p-4 text-xs font-mono-code text-slate-200 focus:border-emerald-400 focus:outline-none"
-            />
-
-            {/* ===== DATA DICTIONARY / FIELD GUIDE PANEL ===== */}
-            <div className="rounded-2xl border border-indigo-500/40 bg-indigo-950/30 p-4 space-y-3 text-xs">
-              <h4 className="font-black text-indigo-300 flex items-center gap-2 uppercase tracking-wider">
-                <FileSpreadsheet className="h-4 w-4 text-indigo-400" />
-                📚 BẢNG HƯỚNG DẪN NHẬP DỮ LIỆU SIÊU CHI TIẾT (DATA DICTIONARY)
-              </h4>
-
-              <div className="overflow-x-auto rounded-xl border border-slate-700">
-                <table className="w-full text-left text-[11px]">
-                  <thead className="bg-indigo-900/60 text-indigo-200 uppercase text-[10px] font-black">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead className="bg-slate-950 text-cyan-300 font-black uppercase text-[10px] tracking-wider border-b border-slate-800">
                     <tr>
-                      <th className="p-2.5 w-32">Tên Trường (Field)</th>
-                      <th className="p-2.5 w-20">Bắt Buộc</th>
-                      <th className="p-2.5 w-28">Kiểu Dữ Liệu</th>
-                      <th className="p-2.5">Mô Tả & Giá Trị Hợp Lệ</th>
-                      <th className="p-2.5 w-48">Ví Dụ Cụ Thể</th>
+                      <th className="p-3">Job ID</th>
+                      <th className="p-3">Tên Job</th>
+                      <th className="p-3">Thời Gian</th>
+                      <th className="p-3 text-center">Chế Độ</th>
+                      <th className="p-3 text-center">Tạo Mới</th>
+                      <th className="p-3 text-center">Cập Nhật</th>
+                      <th className="p-3 text-center">Trạng Thái</th>
+                      <th className="p-3 text-center">Thao Tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800 text-slate-300">
-                    {[
-                      { field: "word", req: true, type: "string", desc: "Từ tiếng Anh cần học. Phải là chữ thường, không dấu, không có ký tự đặc biệt.", ex: "elephant" },
-                      { field: "meaning", req: true, type: "string", desc: "Nghĩa tiếng Việt của từ. Ngắn gọn, chuẩn giáo dục tiểu học, không viết tắt.", ex: "con voi" },
-                      { field: "ipa", req: false, type: "string", desc: "Phiên âm IPA quốc tế. Bọc trong dấu / /. Tra tại oxfordlearnersdictionaries.com.", ex: "/ˈel.ə.fənt/" },
-                      { field: "vietnamesePhonetic", req: false, type: "string", desc: "Cách đọc hướng dẫn cho bé bằng tiếng Việt. Dùng dấu gạch ngang phân vần.", ex: "E-lơ-phơn-tơ" },
-                      { field: "type", req: false, type: "enum", desc: "Loại từ. Giá trị hợp lệ: Danh từ | Động từ | Tính từ | Trạng từ | Số đếm | Giới từ", ex: "Danh từ" },
-                      { field: "image", req: false, type: "string", desc: "Emoji hoặc URL ảnh minh họa. Ưu tiên dùng emoji Unicode để không phụ thuộc hosting.", ex: "🐘" },
-                      { field: "hint", req: false, type: "string", desc: "Mẹo nhớ từ vui, ngắn gọn (<80 ký tự). Bắt đầu bằng 💡 để dễ nhận biết.", ex: "💡 Con voi có vòi rất dài!" },
-                      { field: "example", req: false, type: "string", desc: "Câu ví dụ tiếng Anh. Ngắn, đơn giản, phù hợp lứa tuổi 4-10. Không dùng cấu trúc phức tạp.", ex: "The elephant drinks water." },
-                      { field: "exampleVi", req: false, type: "string", desc: "Bản dịch tiếng Việt của câu ví dụ. Tương ứng 1-1 với trường example.", ex: "Con voi uống nước." },
-                      { field: "level", req: false, type: "enum", desc: "Cấp độ học. Giá trị hợp lệ: L1 (Khởi Động) | L2 (Cơ Bản) | L3 (Nâng Cao) | L4 (Chuyên Sâu)", ex: "L2" },
-                      { field: "category", req: false, type: "string", desc: "Mã đơn vị bài học. Định dạng: [Level]-U[Số]. Dùng để nhóm từ theo chủ đề.", ex: "L2-U03" },
-                      { field: "audioUrl", req: false, type: "string (URL)", desc: "Đường dẫn file âm thanh MP3. Để trống nếu dùng Web Speech API tự động.", ex: "" },
-                      { field: "tags", req: false, type: "string[]", desc: "Mảng các nhãn chủ đề. Chỉ dùng trong JSON. Giúp lọc và tìm kiếm theo danh mục.", ex: "[\"animals\",\"zoo\"]" },
-                    ].map(({ field, req, type, desc, ex }) => (
-                      <tr key={field} className="hover:bg-slate-900/50">
-                        <td className="p-2.5 font-mono-code text-cyan-300 font-bold">{field}</td>
-                        <td className="p-2.5 text-center">
-                          {req
-                            ? <span className="px-1.5 py-0.5 rounded-md bg-rose-900/80 text-rose-300 font-black text-[10px]">✔ BẮT BUỘC</span>
-                            : <span className="px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 font-bold text-[10px]">Tùy chọn</span>}
+                  <tbody className="divide-y divide-slate-800/80 text-slate-200">
+                    {importJobs.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="p-6 text-center text-slate-500 font-bold">
+                          Chưa có job nhập dữ liệu nào được thực thi.
                         </td>
-                        <td className="p-2.5 font-mono-code text-yellow-300 text-[10px]">{type}</td>
-                        <td className="p-2.5 text-slate-400 leading-relaxed">{desc}</td>
-                        <td className="p-2.5 font-mono-code text-emerald-300 text-[10px] break-all">{ex || <span className="text-slate-600 italic">""</span>}</td>
+                      </tr>
+                    ) : (
+                      importJobs.map((job) => (
+                        <tr key={job.job_id} className="hover:bg-slate-800/50 transition">
+                          <td className="p-3 font-mono-code font-bold text-cyan-300">{job.job_id}</td>
+                          <td className="p-3 font-bold text-white">{job.job_name}</td>
+                          <td className="p-3 text-slate-400 font-mono-code text-[11px]">
+                            {new Date(job.created_at).toLocaleString('vi-VN')}
+                          </td>
+                          <td className="p-3 text-center font-bold text-slate-300">{job.mode}</td>
+                          <td className="p-3 text-center font-black text-emerald-400">+{job.created_count}</td>
+                          <td className="p-3 text-center font-black text-amber-400">{job.updated_count}</td>
+                          <td className="p-3 text-center">
+                            {job.rolled_back ? (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-950 text-rose-300 border border-rose-500/40">
+                                ĐÃ ROLLBACK
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                                SUCCESS
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3 text-center">
+                            {!job.rolled_back && (
+                              <button
+                                onClick={() => handleRollbackImportJob(job.job_id)}
+                                className="px-3 py-1 rounded-lg bg-rose-600/30 text-rose-300 hover:bg-rose-600 hover:text-white font-bold text-[11px] border border-rose-500/40 transition flex items-center gap-1 mx-auto"
+                              >
+                                <RotateCw className="h-3 w-3" />
+                                <span>Rollback Job</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* VIEW 7: THÙNG RÁC XÓA MỀM & KHÔI PHỤC (SECTION 8.1 - 8.4) */}
+        {/* ========================================================================= */}
+        {activeTab === 'trash_can' && (
+          <div className="space-y-6 animate-fadeIn font-sans">
+            {/* Top Banner */}
+            <div className="rounded-3xl border-2 border-rose-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-rose-950 p-6 shadow-2xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
+                    <Archive className="h-6 w-6 text-rose-400" />
+                    <span>THÙNG RÁC XÓA MỀM & KHÔI PHỤC ({trashCan.length} TỪ VỰNG)</span>
+                  </h2>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Tuân thủ nguyên tắc P02 & BR-008: Dữ liệu xóa mềm được bảo lưu 30 ngày, ghi vết lý do xóa và cho phép khôi phục tức thì!
+                  </p>
+                </div>
+
+                <div className="text-xs text-rose-300 font-bold bg-slate-950 px-4 py-2 rounded-xl border border-rose-500/30">
+                  🔒 Xóa vĩnh viễn yêu cầu vai trò <span className="text-yellow-300 font-black">SUPER_ADMIN</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Trash Table */}
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/90 shadow-2xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead className="bg-slate-950 text-rose-300 font-black uppercase text-[11px] tracking-wider border-b border-slate-800">
+                    <tr>
+                      <th className="p-3 text-center">STT</th>
+                      <th className="p-3 text-center">Emoji</th>
+                      <th className="p-3">Từ Tiếng Anh</th>
+                      <th className="p-3">Nghĩa Tiếng Việt</th>
+                      <th className="p-3 text-center">Cấp Độ</th>
+                      <th className="p-3">Thời Gian Xóa</th>
+                      <th className="p-3 text-center">Người Xóa</th>
+                      <th className="p-3">Lý Do Xóa (BR-008)</th>
+                      <th className="p-3 text-center">Thao Tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80 text-slate-200">
+                    {trashCan.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="p-8 text-center text-slate-500 font-bold">
+                          Thùng rác hiện đang trống. Chưa có bản ghi nào bị xóa mềm! ✨
+                        </td>
+                      </tr>
+                    ) : (
+                      trashCan.map((item, idx) => (
+                        <tr key={item.id} className="hover:bg-slate-800/50 transition">
+                          <td className="p-3 text-center text-slate-400 font-mono-code">{idx + 1}</td>
+                          <td className="p-3 text-center"><VocabSmartIcon item={item} className="w-9 h-9 mx-auto text-2xl" animate={false} /></td>
+                          <td className="p-3 font-black text-white text-sm">{item.word}</td>
+                          <td className="p-3 font-bold text-yellow-300">{item.meaning}</td>
+                          <td className="p-3 text-center font-bold text-slate-400">{item.level || 'L1'}</td>
+                          <td className="p-3 text-slate-400 font-mono-code text-[11px]">
+                            {new Date(item.deleted_at).toLocaleString('vi-VN')}
+                          </td>
+                          <td className="p-3 text-center font-extrabold text-cyan-300">{item.deleted_by}</td>
+                          <td className="p-3 text-rose-300 italic max-w-xs line-clamp-2">"{item.delete_reason}"</td>
+                          <td className="p-3 text-center space-x-2">
+                            <button
+                              onClick={() => handleRestoreVocab(item)}
+                              className="px-3 py-1 rounded-lg bg-emerald-600/30 text-emerald-300 hover:bg-emerald-600 hover:text-white font-bold text-[11px] border border-emerald-500/40 transition inline-flex items-center gap-1"
+                            >
+                              <RefreshCw className="h-3 w-3" />
+                              <span>Khôi Phục</span>
+                            </button>
+                            <button
+                              onClick={() => handleHardDeleteVocab(item)}
+                              className="px-3 py-1 rounded-lg bg-rose-600/30 text-rose-300 hover:bg-rose-600 hover:text-white font-bold text-[11px] border border-rose-500/40 transition inline-flex items-center gap-1"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>Xóa Vĩnh Viễn</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* VIEW 8: NHẬT KÝ AUDIT LOG TRUY VẾT HỆ THỐNG (SECTION 13.1) */}
+        {/* ========================================================================= */}
+        {activeTab === 'audit_log' && (
+          <div className="space-y-6 animate-fadeIn font-sans">
+            {/* Top Banner */}
+            <div className="rounded-3xl border-2 border-purple-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-purple-950 p-6 shadow-2xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
+                    <History className="h-6 w-6 text-purple-400" />
+                    <span>NHẬT KÝ AUDIT LOG TRUY VẾT HỆ THỐNG ({auditLogs.length} SỰ KIỆN)</span>
+                  </h2>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Nhật ký bất biến lưu giữ đầy đủ vết thao tác (Ai thực hiện, thời gian UTC, hành động, diff trước/sau và lý do nghiệp vụ).
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => {
+                    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(auditLogs, null, 2));
+                    const downloadAnchor = document.createElement('a');
+                    downloadAnchor.setAttribute("href", dataStr);
+                    downloadAnchor.setAttribute("download", `audit_logs_${new Date().toISOString().slice(0, 10)}.json`);
+                    document.body.appendChild(downloadAnchor);
+                    downloadAnchor.click();
+                    downloadAnchor.remove();
+                    addToast?.("Đã xuất tệp Audit Logs thành công!", "success");
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md hover:scale-105 transition flex items-center gap-1.5"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>Export Audit Log JSON</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Audit Logs Table */}
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/90 shadow-2xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead className="bg-slate-950 text-purple-300 font-black uppercase text-[10px] tracking-wider border-b border-slate-800">
+                    <tr>
+                      <th className="p-3">Mã Audit</th>
+                      <th className="p-3">Thời Gian (UTC)</th>
+                      <th className="p-3 text-center">Vai Trò</th>
+                      <th className="p-3 text-center">Hành Động</th>
+                      <th className="p-3">Đối Tượng</th>
+                      <th className="p-3 max-w-xs">Nội Dung Chi Tiết / Diff</th>
+                      <th className="p-3">Lý Do / Ghi Chú</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80 text-slate-200">
+                    {auditLogs.map((log) => (
+                      <tr key={log.audit_id} className="hover:bg-slate-800/50 transition">
+                        <td className="p-3 font-mono-code font-bold text-purple-300">{log.audit_id}</td>
+                        <td className="p-3 text-slate-400 font-mono-code text-[11px]">
+                          {new Date(log.occurred_at).toLocaleString('vi-VN')}
+                        </td>
+                        <td className="p-3 text-center font-bold text-cyan-300">{log.actor_role}</td>
+                        <td className="p-3 text-center">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${log.action === 'CREATE' ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/30' :
+                            log.action === 'UPDATE' ? 'bg-amber-950 text-amber-300 border border-amber-500/30' :
+                              log.action === 'DELETE_SOFT' ? 'bg-rose-950 text-rose-300 border border-rose-500/30' :
+                                log.action === 'RESTORE' ? 'bg-cyan-950 text-cyan-300 border border-cyan-500/30' :
+                                  'bg-purple-950 text-purple-300 border border-purple-500/30'
+                            }`}>
+                            {log.action}
+                          </span>
+                        </td>
+                        <td className="p-3 font-black text-white">{log.object_id}</td>
+                        <td className="p-3 font-mono-code text-[10px] text-slate-300 max-w-xs line-clamp-2">
+                          {log.after_diff || log.before_diff || 'N/A'}
+                        </td>
+                        <td className="p-3 text-slate-300 italic text-[11px]">{log.reason}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-
-              {/* CSV Column Order Guide */}
-              <div className="p-3 rounded-xl bg-slate-950 border border-pink-500/30 space-y-1.5">
-                <div className="font-black text-pink-300 text-[11px] uppercase">📊 Thứ Tự Cột CSV (Phân Cách Dấu Phẩy):</div>
-                <div className="font-mono-code text-[11px] text-slate-300 bg-slate-900 p-2 rounded-lg border border-slate-700">
-                  <span className="text-cyan-300">Col 1:</span> word &nbsp;|&nbsp;
-                  <span className="text-cyan-300">Col 2:</span> meaning &nbsp;|&nbsp;
-                  <span className="text-cyan-300">Col 3:</span> ipa &nbsp;|&nbsp;
-                  <span className="text-cyan-300">Col 4:</span> vietnamesePhonetic &nbsp;|&nbsp;
-                  <span className="text-cyan-300">Col 5:</span> level &nbsp;|&nbsp;
-                  <span className="text-cyan-300">Col 6:</span> category &nbsp;|&nbsp;
-                  <span className="text-cyan-300">Col 7:</span> image
-                </div>
-                <div className="text-slate-500 text-[10px]">
-                  ⚠️ Dòng bắt đầu bằng # sẽ bị bỏ qua (dòng comment). Không cần header row.
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <button
-                onClick={handleDryRunImport}
-                className="px-5 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg hover:scale-105 transition flex items-center gap-2"
-              >
-                <Search className="h-4 w-4" />
-                <span>1. Dry-Run Kiểm Tra Hợp Lệ (BR-010)</span>
-              </button>
-
-              <button
-                onClick={handleExecuteBatchImport}
-                disabled={!dryRunResults || !dryRunResults.parsedData.length}
-                className={`px-5 py-2.5 rounded-xl text-xs font-black shadow-lg transition flex items-center gap-2 ${
-                  dryRunResults && dryRunResults.parsedData.length
-                    ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white hover:scale-105 cursor-pointer'
-                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                }`}
-              >
-                <UploadCloud className="h-4 w-4" />
-                <span>2. Thực Thi Nạp Dữ Liệu Hàng Loạt</span>
-              </button>
             </div>
           </div>
+        )}
 
-          {/* Dry Run Evaluation Results */}
-          {dryRunResults && (
-            <div className="rounded-3xl border-2 border-cyan-400 bg-slate-950 p-5 shadow-2xl space-y-4 font-sans animate-scaleIn">
-              <h3 className="text-sm font-black text-white flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                KẾT QUẢ DRY-RUN KIỂM TRA ĐỐI SOÁT DỮ LIỆU:
-              </h3>
+        {/* ========================================================================= */}
+        {/* VIEW 9: BÁO CÁO CHẤT LƯỢNG & QA MEDIA CHECKLIST (SECTION 10.3 & 15.0) */}
+        {/* ========================================================================= */}
+        {activeTab === 'qa_checklist' && (
+          <div className="space-y-6 animate-fadeIn font-sans">
+            {/* Top Banner */}
+            <div className="rounded-3xl border-2 border-teal-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 p-6 shadow-2xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
+                    <FileCheck className="h-6 w-6 text-teal-400" />
+                    <span>BÁO CÁO CHẤT LƯỢNG KHO TỪ VỰNG (QA & MEDIA CHECKLIST)</span>
+                  </h2>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Đánh giá tự động độ đầy đủ dữ liệu (Media, IPA, Phiên âm Việt, Ví dụ, Trùng lặp) chuẩn mực cho bé học tốt nhất!
+                  </p>
+                </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
-                  <div className="text-xs text-slate-400 font-bold">Tổng số dòng</div>
-                  <div className="text-lg font-black text-white mt-1">{dryRunResults.total}</div>
-                </div>
-                <div className="p-3 rounded-2xl bg-emerald-950/80 border border-emerald-500/40">
-                  <div className="text-xs text-emerald-300 font-bold">Dòng Hợp Lệ</div>
-                  <div className="text-lg font-black text-emerald-300 mt-1">{dryRunResults.valid}</div>
-                </div>
-                <div className="p-3 rounded-2xl bg-amber-950/80 border border-amber-500/40">
-                  <div className="text-xs text-amber-300 font-bold">Dòng Trùng Lặp</div>
-                  <div className="text-lg font-black text-amber-300 mt-1">{dryRunResults.duplicates}</div>
-                </div>
-                <div className="p-3 rounded-2xl bg-rose-950/80 border border-rose-500/40">
-                  <div className="text-xs text-rose-300 font-bold">Dòng Lỗi Schema</div>
-                  <div className="text-lg font-black text-rose-300 mt-1">{dryRunResults.errors}</div>
+                <div className="flex items-center gap-3 bg-slate-950 px-5 py-3 rounded-2xl border border-teal-500/40">
+                  <div className="text-right">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase">Chỉ Số Độ Chuẩn Dữ Liệu QA</div>
+                    <div className="text-2xl font-black text-emerald-400">{qaMetrics.completenessScore}%</div>
+                  </div>
+                  <Award className="h-8 w-8 text-yellow-300 animate-bounce" />
                 </div>
               </div>
 
-              {dryRunResults.errorRows.length > 0 && (
-                <div className="p-3 rounded-xl bg-rose-950/50 border border-rose-800 text-xs text-rose-200 space-y-1">
-                  <div className="font-bold flex items-center gap-1">
-                    <AlertTriangle className="h-4 w-4 text-rose-400" /> Báo cáo lỗi chi tiết theo dòng:
+              {/* QA Gauge Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center pt-2 border-t border-slate-800">
+                <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400 font-bold">⭐ Thiếu Ảnh / Icon</div>
+                  <div className="text-xl font-black text-amber-300 mt-1">{qaMetrics.missingImage}</div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400 font-bold">🗣️ Thiếu IPA</div>
+                  <div className="text-xl font-black text-cyan-300 mt-1">{qaMetrics.missingIpa}</div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400 font-bold">🇻🇳 Thiếu Đọc Việt</div>
+                  <div className="text-xl font-black text-pink-300 mt-1">{qaMetrics.missingPhonetic}</div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400 font-bold">💬 Thiếu Ví Dụ</div>
+                  <div className="text-xl font-black text-purple-300 mt-1">{qaMetrics.missingExample}</div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400 font-bold">⚠️ Từ Trùng Lặp</div>
+                  <div className="text-xl font-black text-rose-400 mt-1">{qaMetrics.duplicateWords}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* ========================================================================= */}
+            {/* COMPARISON & DEDUPLICATION CONTROL MATRIX (BẢNG SO SÁNH & XỬ LÝ TRÙNG LẶP) */}
+            {/* ========================================================================= */}
+            <div className="rounded-3xl border-2 border-cyan-500/50 bg-slate-900/95 p-6 shadow-2xl space-y-5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-base font-black text-white flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-yellow-300" />
+                    <span>BẢNG SO SÁNH TỪ VỰNG CHƯA NẠP vs ĐÃ NẠP & XỬ LÝ TRÙNG LẶP (DEDUPLICATION)</span>
+                  </h3>
+                  <p className="text-slate-400 mt-1">
+                    So sánh từ vựng giữa CSDL active, danh sách gợi ý chưa nạp và phát hiện bản ghi trùng lặp key từ vựng.
+                  </p>
+                </div>
+
+                <button
+                  onClick={handleAutoFixAllDuplicatesAndUnimported}
+                  className="px-4 py-2.5 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-xl hover:scale-105 transition flex items-center gap-2 border border-emerald-400 cursor-pointer"
+                >
+                  <Sparkles className="h-4 w-4 text-yellow-300 animate-spin-slow" />
+                  <span>⚡ TỰ ĐỘNG KHỬ TRÙNG LẶP & NẠP ĐẦY ĐỦ TỪ THIẾU</span>
+                </button>
+              </div>
+
+              {/* Summary comparison stats */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-1">
+                  <div className="font-extrabold text-emerald-400 flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4" /> 1. Từ Vựng Đã Nạp VÀO CSDL
                   </div>
-                  {dryRunResults.errorRows.map((err, idx) => (
-                    <div key={idx} className="font-mono-code text-[11px]">
-                      • Dòng {err.row}: {err.error}
-                    </div>
-                  ))}
+                  <div className="text-2xl font-black text-white">{vocabDatabase.length} Từ</div>
+                  <p className="text-slate-400 text-[11px]">Đã lưu trữ và hiển thị đầy đủ trên hệ thống</p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-950 border border-rose-500/30 space-y-1">
+                  <div className="font-extrabold text-rose-400 flex items-center gap-1.5">
+                    <AlertCircle className="h-4 w-4" /> 2. Từ Vựng Phát Hiện Trùng Lặp
+                  </div>
+                  <div className="text-2xl font-black text-rose-300">{qaMetrics.duplicateWords} Bản Ghi</div>
+                  <p className="text-slate-400 text-[11px]">Cần lọc gộp bản ghi chuẩn nhất</p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-950 border border-cyan-500/30 space-y-1">
+                  <div className="font-extrabold text-cyan-400 flex items-center gap-1.5">
+                    <UploadCloud className="h-4 w-4" /> 3. Gợi Ý Từ Vựng Chưa Nạp
+                  </div>
+                  <div className="text-2xl font-black text-cyan-300">15 Từ Gợi Ý</div>
+                  <p className="text-slate-400 text-[11px]">Gồm các từ bộ poster & scanner đã sẵn sàng</p>
+                </div>
+              </div>
+
+              {/* Duplicate Words Resolution Table */}
+              {qaMetrics.duplicateWords > 0 ? (
+                <div className="space-y-3 pt-3 border-t border-slate-800">
+                  <h4 className="font-black text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <AlertCircle className="h-4 w-4 text-rose-400" />
+                    <span>DANH SÁCH BẢN GHI TRÙNG LẶP CẦN XỬ LÝ GỘP:</span>
+                  </h4>
+
+                  <div className="rounded-2xl border border-rose-500/30 bg-slate-950 overflow-hidden">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-rose-950/60 text-rose-200 font-black uppercase text-[10px]">
+                        <tr>
+                          <th className="p-3">Từ Vựng</th>
+                          <th className="p-3 text-center">Số Bản Ghi Trùng</th>
+                          <th className="p-3">Chi Tiết Các Bản Ghi</th>
+                          <th className="p-3 text-center">Thao Tác Xử Lý</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800 text-slate-200">
+                        {Object.entries(
+                          vocabDatabase.reduce((acc, item) => {
+                            const w = item.word.toLowerCase();
+                            acc[w] = acc[w] || [];
+                            acc[w].push(item);
+                            return acc;
+                          }, {})
+                        )
+                          .filter(([_, list]) => list.length > 1)
+                          .map(([wKey, list]) => (
+                            <tr key={wKey} className="hover:bg-slate-900/60">
+                              <td className="p-3 font-black text-white text-sm">
+                                {list[0].word} <span className="text-rose-400">({list[0].image})</span>
+                              </td>
+                              <td className="p-3 text-center font-bold text-rose-400">{list.length} bản ghi</td>
+                              <td className="p-3 font-mono-code text-[11px] text-slate-300 space-y-1">
+                                {list.map((it, i) => (
+                                  <div key={it.id} className="text-slate-400">
+                                    #{i + 1}: ID <span className="text-cyan-300">{it.id}</span> - IPA: {it.ipa || 'N/A'} - Nghĩa: {it.meaning}
+                                  </div>
+                                ))}
+                              </td>
+                              <td className="p-3 text-center">
+                                <button
+                                  onClick={() => handleMergeDuplicates(wKey)}
+                                  className="px-3 py-1.5 rounded-xl font-black bg-rose-600 text-white hover:bg-rose-500 transition shadow-md cursor-pointer"
+                                >
+                                  🧹 Gộp Bản Chuẩn Nhất
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-between">
+                  <span>✅ Tuyệt vời! CSDL hiện tại 100% không có bản ghi từ vựng nào bị trùng lặp.</span>
+                  <span className="text-[10px] font-mono-code bg-emerald-900/60 px-2 py-0.5 rounded text-emerald-200">QA DEDUPLICATED VERIFIED</span>
                 </div>
               )}
             </div>
-          )}
 
-          {/* Job History & Rollback Table (Section 9.6) */}
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/90 p-5 shadow-2xl space-y-4">
-            <h3 className="text-sm font-black text-white flex items-center gap-2">
-              <History className="h-4 w-4 text-cyan-400" />
-              LỊCH SỬ CÁC JOB NHẬP HÀNG LOẠT & TÍNH NĂNG ROLLBACK:
-            </h3>
+            {/* QA Rules & Standard Checklist */}
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/90 p-6 shadow-2xl space-y-4 text-xs">
+              <h3 className="text-sm font-black text-white flex items-center gap-2">
+                <CheckSquare className="h-4 w-4 text-teal-400" />
+                QUY TẮC DUYỆT CHẤT LƯỢNG NỘI DUNG VÀ KIỂM TRA MEDIA (SECTION 10.3):
+              </h3>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-sans">
-                <thead className="bg-slate-950 text-cyan-300 font-black uppercase text-[10px] tracking-wider border-b border-slate-800">
-                  <tr>
-                    <th className="p-3">Job ID</th>
-                    <th className="p-3">Tên Job</th>
-                    <th className="p-3">Thời Gian</th>
-                    <th className="p-3 text-center">Chế Độ</th>
-                    <th className="p-3 text-center">Tạo Mới</th>
-                    <th className="p-3 text-center">Cập Nhật</th>
-                    <th className="p-3 text-center">Trạng Thái</th>
-                    <th className="p-3 text-center">Thao Tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/80 text-slate-200">
-                  {importJobs.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="p-6 text-center text-slate-500 font-bold">
-                        Chưa có job nhập dữ liệu nào được thực thi.
-                      </td>
-                    </tr>
-                  ) : (
-                    importJobs.map((job) => (
-                      <tr key={job.job_id} className="hover:bg-slate-800/50 transition">
-                        <td className="p-3 font-mono-code font-bold text-cyan-300">{job.job_id}</td>
-                        <td className="p-3 font-bold text-white">{job.job_name}</td>
-                        <td className="p-3 text-slate-400 font-mono-code text-[11px]">
-                          {new Date(job.created_at).toLocaleString('vi-VN')}
-                        </td>
-                        <td className="p-3 text-center font-bold text-slate-300">{job.mode}</td>
-                        <td className="p-3 text-center font-black text-emerald-400">+{job.created_count}</td>
-                        <td className="p-3 text-center font-black text-amber-400">{job.updated_count}</td>
-                        <td className="p-3 text-center">
-                          {job.rolled_back ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-950 text-rose-300 border border-rose-500/40">
-                              ĐÃ ROLLBACK
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-950 text-emerald-300 border border-emerald-500/40">
-                              SUCCESS
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3 text-center">
-                          {!job.rolled_back && (
-                            <button
-                              onClick={() => handleRollbackImportJob(job.job_id)}
-                              className="px-3 py-1 rounded-lg bg-rose-600/30 text-rose-300 hover:bg-rose-600 hover:text-white font-bold text-[11px] border border-rose-500/40 transition flex items-center gap-1 mx-auto"
-                            >
-                              <RotateCw className="h-3 w-3" />
-                              <span>Rollback Job</span>
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                  <div className="font-bold text-cyan-300 flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" /> 1. Chuẩn Hóa Ngôn Ngữ & Phát Âm
+                  </div>
+                  <p className="text-slate-400">
+                    Mỗi từ vựng phải có phiên âm chuẩn IPA quốc tế, phiên âm hướng dẫn đọc Tiếng Việt cho bé, dịch nghĩa chuẩn giáo dục tiểu học và giọng đọc phát âm chuẩn bản xứ Mỹ/Anh.
+                  </p>
+                </div>
 
-      {/* ========================================================================= */}
-      {/* VIEW 7: THÙNG RÁC XÓA MỀM & KHÔI PHỤC (SECTION 8.1 - 8.4) */}
-      {/* ========================================================================= */}
-      {activeTab === 'trash_can' && (
-        <div className="space-y-6 animate-fadeIn font-sans">
-          {/* Top Banner */}
-          <div className="rounded-3xl border-2 border-rose-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-rose-950 p-6 shadow-2xl space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
-                  <Archive className="h-6 w-6 text-rose-400" />
-                  <span>THÙNG RÁC XÓA MỀM & KHÔI PHỤC ({trashCan.length} TỪ VỰNG)</span>
-                </h2>
-                <p className="text-xs text-slate-300 mt-1">
-                  Tuân thủ nguyên tắc P02 & BR-008: Dữ liệu xóa mềm được bảo lưu 30 ngày, ghi vết lý do xóa và cho phép khôi phục tức thì!
-                </p>
-              </div>
+                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                  <div className="font-bold text-cyan-300 flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" /> 2. Hình Ảnh Trực Quan & Alt Text
+                  </div>
+                  <p className="text-slate-400">
+                    Hình ảnh / Emoji minh họa sinh động, tỷ lệ sắc nét, không chứa watermark trái phép, đúng ngữ nghĩa của từ đang học.
+                  </p>
+                </div>
 
-              <div className="text-xs text-rose-300 font-bold bg-slate-950 px-4 py-2 rounded-xl border border-rose-500/30">
-                🔒 Xóa vĩnh viễn yêu cầu vai trò <span className="text-yellow-300 font-black">SUPER_ADMIN</span>
+                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                  <div className="font-bold text-cyan-300 flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" /> 3. An Toàn Giáo Dục Trẻ Em (PII Check)
+                  </div>
+                  <p className="text-slate-400">
+                    Nội dung câu ví dụ hoàn toàn lành mạnh, thân thiện với độ tuổi 4-10, không chứa ngôn từ kích động hay quảng cáo thương mại.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                  <div className="font-bold text-cyan-300 flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" /> 4. Mã Định Danh Unique & Phân Cấp
+                  </div>
+                  <p className="text-slate-400">
+                    Khóa từ vựng unique trong cùng bộ giáo trình, đảm bảo liên kết chính xác với Ma trận 4 Cấp Độ (L1 Khởi Động &rarr; L4 Nâng Cao).
+                  </p>
+                </div>
               </div>
             </div>
           </div>
-
-          {/* Trash Table */}
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/90 shadow-2xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-sans">
-                <thead className="bg-slate-950 text-rose-300 font-black uppercase text-[11px] tracking-wider border-b border-slate-800">
-                  <tr>
-                    <th className="p-3 text-center">STT</th>
-                    <th className="p-3 text-center">Emoji</th>
-                    <th className="p-3">Từ Tiếng Anh</th>
-                    <th className="p-3">Nghĩa Tiếng Việt</th>
-                    <th className="p-3 text-center">Cấp Độ</th>
-                    <th className="p-3">Thời Gian Xóa</th>
-                    <th className="p-3 text-center">Người Xóa</th>
-                    <th className="p-3">Lý Do Xóa (BR-008)</th>
-                    <th className="p-3 text-center">Thao Tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/80 text-slate-200">
-                  {trashCan.length === 0 ? (
-                    <tr>
-                      <td colSpan={9} className="p-8 text-center text-slate-500 font-bold">
-                        Thùng rác hiện đang trống. Chưa có bản ghi nào bị xóa mềm! ✨
-                      </td>
-                    </tr>
-                  ) : (
-                    trashCan.map((item, idx) => (
-                      <tr key={item.id} className="hover:bg-slate-800/50 transition">
-                        <td className="p-3 text-center text-slate-400 font-mono-code">{idx + 1}</td>
-                        <td className="p-3 text-center"><VocabSmartIcon item={item} className="w-9 h-9 mx-auto text-2xl" animate={false} /></td>
-                        <td className="p-3 font-black text-white text-sm">{item.word}</td>
-                        <td className="p-3 font-bold text-yellow-300">{item.meaning}</td>
-                        <td className="p-3 text-center font-bold text-slate-400">{item.level || 'L1'}</td>
-                        <td className="p-3 text-slate-400 font-mono-code text-[11px]">
-                          {new Date(item.deleted_at).toLocaleString('vi-VN')}
-                        </td>
-                        <td className="p-3 text-center font-extrabold text-cyan-300">{item.deleted_by}</td>
-                        <td className="p-3 text-rose-300 italic max-w-xs line-clamp-2">"{item.delete_reason}"</td>
-                        <td className="p-3 text-center space-x-2">
-                          <button
-                            onClick={() => handleRestoreVocab(item)}
-                            className="px-3 py-1 rounded-lg bg-emerald-600/30 text-emerald-300 hover:bg-emerald-600 hover:text-white font-bold text-[11px] border border-emerald-500/40 transition inline-flex items-center gap-1"
-                          >
-                            <RefreshCw className="h-3 w-3" />
-                            <span>Khôi Phục</span>
-                          </button>
-                          <button
-                            onClick={() => handleHardDeleteVocab(item)}
-                            className="px-3 py-1 rounded-lg bg-rose-600/30 text-rose-300 hover:bg-rose-600 hover:text-white font-bold text-[11px] border border-rose-500/40 transition inline-flex items-center gap-1"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            <span>Xóa Vĩnh Viễn</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* VIEW 8: NHẬT KÝ AUDIT LOG TRUY VẾT HỆ THỐNG (SECTION 13.1) */}
-      {/* ========================================================================= */}
-      {activeTab === 'audit_log' && (
-        <div className="space-y-6 animate-fadeIn font-sans">
-          {/* Top Banner */}
-          <div className="rounded-3xl border-2 border-purple-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-purple-950 p-6 shadow-2xl space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
-                  <History className="h-6 w-6 text-purple-400" />
-                  <span>NHẬT KÝ AUDIT LOG TRUY VẾT HỆ THỐNG ({auditLogs.length} SỰ KIỆN)</span>
-                </h2>
-                <p className="text-xs text-slate-300 mt-1">
-                  Nhật ký bất biến lưu giữ đầy đủ vết thao tác (Ai thực hiện, thời gian UTC, hành động, diff trước/sau và lý do nghiệp vụ).
-                </p>
-              </div>
-
-              <button
-                onClick={() => {
-                  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(auditLogs, null, 2));
-                  const downloadAnchor = document.createElement('a');
-                  downloadAnchor.setAttribute("href", dataStr);
-                  downloadAnchor.setAttribute("download", `audit_logs_${new Date().toISOString().slice(0,10)}.json`);
-                  document.body.appendChild(downloadAnchor);
-                  downloadAnchor.click();
-                  downloadAnchor.remove();
-                  addToast?.("Đã xuất tệp Audit Logs thành công!", "success");
-                }}
-                className="px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md hover:scale-105 transition flex items-center gap-1.5"
-              >
-                <Download className="h-4 w-4" />
-                <span>Export Audit Log JSON</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Audit Logs Table */}
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/90 shadow-2xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-sans">
-                <thead className="bg-slate-950 text-purple-300 font-black uppercase text-[10px] tracking-wider border-b border-slate-800">
-                  <tr>
-                    <th className="p-3">Mã Audit</th>
-                    <th className="p-3">Thời Gian (UTC)</th>
-                    <th className="p-3 text-center">Vai Trò</th>
-                    <th className="p-3 text-center">Hành Động</th>
-                    <th className="p-3">Đối Tượng</th>
-                    <th className="p-3 max-w-xs">Nội Dung Chi Tiết / Diff</th>
-                    <th className="p-3">Lý Do / Ghi Chú</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/80 text-slate-200">
-                  {auditLogs.map((log) => (
-                    <tr key={log.audit_id} className="hover:bg-slate-800/50 transition">
-                      <td className="p-3 font-mono-code font-bold text-purple-300">{log.audit_id}</td>
-                      <td className="p-3 text-slate-400 font-mono-code text-[11px]">
-                        {new Date(log.occurred_at).toLocaleString('vi-VN')}
-                      </td>
-                      <td className="p-3 text-center font-bold text-cyan-300">{log.actor_role}</td>
-                      <td className="p-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                          log.action === 'CREATE' ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/30' :
-                          log.action === 'UPDATE' ? 'bg-amber-950 text-amber-300 border border-amber-500/30' :
-                          log.action === 'DELETE_SOFT' ? 'bg-rose-950 text-rose-300 border border-rose-500/30' :
-                          log.action === 'RESTORE' ? 'bg-cyan-950 text-cyan-300 border border-cyan-500/30' :
-                          'bg-purple-950 text-purple-300 border border-purple-500/30'
-                        }`}>
-                          {log.action}
-                        </span>
-                      </td>
-                      <td className="p-3 font-black text-white">{log.object_id}</td>
-                      <td className="p-3 font-mono-code text-[10px] text-slate-300 max-w-xs line-clamp-2">
-                        {log.after_diff || log.before_diff || 'N/A'}
-                      </td>
-                      <td className="p-3 text-slate-300 italic text-[11px]">{log.reason}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* VIEW 9: BÁO CÁO CHẤT LƯỢNG & QA MEDIA CHECKLIST (SECTION 10.3 & 15.0) */}
-      {/* ========================================================================= */}
-      {activeTab === 'qa_checklist' && (
-        <div className="space-y-6 animate-fadeIn font-sans">
-          {/* Top Banner */}
-          <div className="rounded-3xl border-2 border-teal-500/60 bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 p-6 shadow-2xl space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl md:text-2xl font-black font-heading text-white flex items-center gap-2">
-                  <FileCheck className="h-6 w-6 text-teal-400" />
-                  <span>BÁO CÁO CHẤT LƯỢNG KHO TỪ VỰNG (QA & MEDIA CHECKLIST)</span>
-                </h2>
-                <p className="text-xs text-slate-300 mt-1">
-                  Đánh giá tự động độ đầy đủ dữ liệu (Media, IPA, Phiên âm Việt, Ví dụ, Trùng lặp) chuẩn mực cho bé học tốt nhất!
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3 bg-slate-950 px-5 py-3 rounded-2xl border border-teal-500/40">
-                <div className="text-right">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Chỉ Số Độ Chuẩn Dữ Liệu QA</div>
-                  <div className="text-2xl font-black text-emerald-400">{qaMetrics.completenessScore}%</div>
-                </div>
-                <Award className="h-8 w-8 text-yellow-300 animate-bounce" />
-              </div>
-            </div>
-
-            {/* QA Gauge Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center pt-2 border-t border-slate-800">
-              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-xs text-slate-400 font-bold">⭐ Thiếu Ảnh / Icon</div>
-                <div className="text-xl font-black text-amber-300 mt-1">{qaMetrics.missingImage}</div>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-xs text-slate-400 font-bold">🗣️ Thiếu IPA</div>
-                <div className="text-xl font-black text-cyan-300 mt-1">{qaMetrics.missingIpa}</div>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-xs text-slate-400 font-bold">🇻🇳 Thiếu Đọc Việt</div>
-                <div className="text-xl font-black text-pink-300 mt-1">{qaMetrics.missingPhonetic}</div>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-xs text-slate-400 font-bold">💬 Thiếu Ví Dụ</div>
-                <div className="text-xl font-black text-purple-300 mt-1">{qaMetrics.missingExample}</div>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-xs text-slate-400 font-bold">⚠️ Từ Trùng Lặp</div>
-                <div className="text-xl font-black text-rose-400 mt-1">{qaMetrics.duplicateWords}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* ========================================================================= */}
-          {/* COMPARISON & DEDUPLICATION CONTROL MATRIX (BẢNG SO SÁNH & XỬ LÝ TRÙNG LẶP) */}
-          {/* ========================================================================= */}
-          <div className="rounded-3xl border-2 border-cyan-500/50 bg-slate-900/95 p-6 shadow-2xl space-y-5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h3 className="text-base font-black text-white flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-yellow-300" />
-                  <span>BẢNG SO SÁNH TỪ VỰNG CHƯA NẠP vs ĐÃ NẠP & XỬ LÝ TRÙNG LẶP (DEDUPLICATION)</span>
-                </h3>
-                <p className="text-slate-400 mt-1">
-                  So sánh từ vựng giữa CSDL active, danh sách gợi ý chưa nạp và phát hiện bản ghi trùng lặp key từ vựng.
-                </p>
-              </div>
-
-              <button
-                onClick={handleAutoFixAllDuplicatesAndUnimported}
-                className="px-4 py-2.5 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-xl hover:scale-105 transition flex items-center gap-2 border border-emerald-400 cursor-pointer"
-              >
-                <Sparkles className="h-4 w-4 text-yellow-300 animate-spin-slow" />
-                <span>⚡ TỰ ĐỘNG KHỬ TRÙNG LẶP & NẠP ĐẦY ĐỦ TỪ THIẾU</span>
-              </button>
-            </div>
-
-            {/* Summary comparison stats */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-1">
-                <div className="font-extrabold text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4" /> 1. Từ Vựng Đã Nạp VÀO CSDL
-                </div>
-                <div className="text-2xl font-black text-white">{vocabDatabase.length} Từ</div>
-                <p className="text-slate-400 text-[11px]">Đã lưu trữ và hiển thị đầy đủ trên hệ thống</p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-950 border border-rose-500/30 space-y-1">
-                <div className="font-extrabold text-rose-400 flex items-center gap-1.5">
-                  <AlertCircle className="h-4 w-4" /> 2. Từ Vựng Phát Hiện Trùng Lặp
-                </div>
-                <div className="text-2xl font-black text-rose-300">{qaMetrics.duplicateWords} Bản Ghi</div>
-                <p className="text-slate-400 text-[11px]">Cần lọc gộp bản ghi chuẩn nhất</p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-950 border border-cyan-500/30 space-y-1">
-                <div className="font-extrabold text-cyan-400 flex items-center gap-1.5">
-                  <UploadCloud className="h-4 w-4" /> 3. Gợi Ý Từ Vựng Chưa Nạp
-                </div>
-                <div className="text-2xl font-black text-cyan-300">15 Từ Gợi Ý</div>
-                <p className="text-slate-400 text-[11px]">Gồm các từ bộ poster & scanner đã sẵn sàng</p>
-              </div>
-            </div>
-
-            {/* Duplicate Words Resolution Table */}
-            {qaMetrics.duplicateWords > 0 ? (
-              <div className="space-y-3 pt-3 border-t border-slate-800">
-                <h4 className="font-black text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <AlertCircle className="h-4 w-4 text-rose-400" />
-                  <span>DANH SÁCH BẢN GHI TRÙNG LẶP CẦN XỬ LÝ GỘP:</span>
-                </h4>
-
-                <div className="rounded-2xl border border-rose-500/30 bg-slate-950 overflow-hidden">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-rose-950/60 text-rose-200 font-black uppercase text-[10px]">
-                      <tr>
-                        <th className="p-3">Từ Vựng</th>
-                        <th className="p-3 text-center">Số Bản Ghi Trùng</th>
-                        <th className="p-3">Chi Tiết Các Bản Ghi</th>
-                        <th className="p-3 text-center">Thao Tác Xử Lý</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800 text-slate-200">
-                      {Object.entries(
-                        vocabDatabase.reduce((acc, item) => {
-                          const w = item.word.toLowerCase();
-                          acc[w] = acc[w] || [];
-                          acc[w].push(item);
-                          return acc;
-                        }, {})
-                      )
-                        .filter(([_, list]) => list.length > 1)
-                        .map(([wKey, list]) => (
-                          <tr key={wKey} className="hover:bg-slate-900/60">
-                            <td className="p-3 font-black text-white text-sm">
-                              {list[0].word} <span className="text-rose-400">({list[0].image})</span>
-                            </td>
-                            <td className="p-3 text-center font-bold text-rose-400">{list.length} bản ghi</td>
-                            <td className="p-3 font-mono-code text-[11px] text-slate-300 space-y-1">
-                              {list.map((it, i) => (
-                                <div key={it.id} className="text-slate-400">
-                                  #{i + 1}: ID <span className="text-cyan-300">{it.id}</span> - IPA: {it.ipa || 'N/A'} - Nghĩa: {it.meaning}
-                                </div>
-                              ))}
-                            </td>
-                            <td className="p-3 text-center">
-                              <button
-                                onClick={() => handleMergeDuplicates(wKey)}
-                                className="px-3 py-1.5 rounded-xl font-black bg-rose-600 text-white hover:bg-rose-500 transition shadow-md cursor-pointer"
-                              >
-                                🧹 Gộp Bản Chuẩn Nhất
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ) : (
-              <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-between">
-                <span>✅ Tuyệt vời! CSDL hiện tại 100% không có bản ghi từ vựng nào bị trùng lặp.</span>
-                <span className="text-[10px] font-mono-code bg-emerald-900/60 px-2 py-0.5 rounded text-emerald-200">QA DEDUPLICATED VERIFIED</span>
-              </div>
-            )}
-          </div>
-
-          {/* QA Rules & Standard Checklist */}
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/90 p-6 shadow-2xl space-y-4 text-xs">
-            <h3 className="text-sm font-black text-white flex items-center gap-2">
-              <CheckSquare className="h-4 w-4 text-teal-400" />
-              QUY TẮC DUYỆT CHẤT LƯỢNG NỘI DUNG VÀ KIỂM TRA MEDIA (SECTION 10.3):
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="font-bold text-cyan-300 flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" /> 1. Chuẩn Hóa Ngôn Ngữ & Phát Âm
-                </div>
-                <p className="text-slate-400">
-                  Mỗi từ vựng phải có phiên âm chuẩn IPA quốc tế, phiên âm hướng dẫn đọc Tiếng Việt cho bé, dịch nghĩa chuẩn giáo dục tiểu học và giọng đọc phát âm chuẩn bản xứ Mỹ/Anh.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="font-bold text-cyan-300 flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" /> 2. Hình Ảnh Trực Quan & Alt Text
-                </div>
-                <p className="text-slate-400">
-                  Hình ảnh / Emoji minh họa sinh động, tỷ lệ sắc nét, không chứa watermark trái phép, đúng ngữ nghĩa của từ đang học.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="font-bold text-cyan-300 flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" /> 3. An Toàn Giáo Dục Trẻ Em (PII Check)
-                </div>
-                <p className="text-slate-400">
-                  Nội dung câu ví dụ hoàn toàn lành mạnh, thân thiện với độ tuổi 4-10, không chứa ngôn từ kích động hay quảng cáo thương mại.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="font-bold text-cyan-300 flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" /> 4. Mã Định Danh Unique & Phân Cấp
-                </div>
-                <p className="text-slate-400">
-                  Khóa từ vựng unique trong cùng bộ giáo trình, đảm bảo liên kết chính xác với Ma trận 4 Cấp Độ (L1 Khởi Động &rarr; L4 Nâng Cao).
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
       </TabErrorBoundary>
 
       {/* ========================================================================= */}
@@ -5644,11 +5623,10 @@ export function KidsEnglishDashboard({
                       setScanPosterPage(pNum);
                       setCustomScanImage(null);
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1 ${
-                      scanPosterPage === pNum && !customScanImage
-                        ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white border border-pink-300 shadow-md scale-105'
-                        : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
-                    }`}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1 ${scanPosterPage === pNum && !customScanImage
+                      ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white border border-pink-300 shadow-md scale-105'
+                      : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
+                      }`}
                   >
                     <span>Trang {pNum}</span>
                   </button>
@@ -5682,11 +5660,10 @@ export function KidsEnglishDashboard({
               <button
                 onClick={handleScanAndConvertCustomPoster}
                 disabled={isScanning}
-                className={`w-full py-3.5 rounded-2xl font-black text-sm transition flex items-center justify-center gap-2 shadow-2xl ${
-                  isScanning
-                    ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 text-white hover:scale-[1.02] active:scale-95 border-2 border-pink-400'
-                }`}
+                className={`w-full py-3.5 rounded-2xl font-black text-sm transition flex items-center justify-center gap-2 shadow-2xl ${isScanning
+                  ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 text-white hover:scale-[1.02] active:scale-95 border-2 border-pink-400'
+                  }`}
               >
                 {isScanning ? (
                   <>
@@ -6302,7 +6279,7 @@ export function KidsEnglishDashboard({
       {zoomModalCard && (() => {
         const currentPg = typeof activePosterPage === 'number' ? activePosterPage : 1;
         const currentPageObj = posterPages.find((p) => p.pageNumber === currentPg) || posterPages[0];
-        
+
         let activeWordList = [];
         if (activeTab === 'poster' && currentPageObj) {
           (currentPageObj.sections || []).forEach((sec) => {
@@ -6373,7 +6350,7 @@ export function KidsEnglishDashboard({
           className="cursor-pointer"
         >
           <div className="viewport-modal-panel relative w-full max-w-2xl rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-900 via-purple-950 to-slate-950 p-5 sm:p-7 shadow-[0_0_50px_rgba(234,179,8,0.3)] space-y-6 max-h-[90dvh] overflow-y-auto custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
-            
+
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-yellow-500/30 pb-4">
               <div className="flex items-center gap-3">
@@ -6439,8 +6416,8 @@ export function KidsEnglishDashboard({
                             {q.qType === 'meaning'
                               ? `Nghĩa tiếng Việt của từ "${q.targetWord.word}" là gì?`
                               : q.qType === 'image'
-                              ? `Hình ảnh đại diện cho từ "${q.targetWord.word}" là gì?`
-                              : `Từ Tiếng Anh tương ứng với nghĩa "${q.targetWord.meaning}"?`}
+                                ? `Hình ảnh đại diện cho từ "${q.targetWord.word}" là gì?`
+                                : `Từ Tiếng Anh tương ứng với nghĩa "${q.targetWord.meaning}"?`}
                           </p>
                           <h3 className="text-2xl font-black text-yellow-300 mt-1">
                             {q.qType === 'meaning' ? q.targetWord.word : q.qType === 'image' ? q.targetWord.word : q.targetWord.meaning}
@@ -6456,11 +6433,10 @@ export function KidsEnglishDashboard({
                             <button
                               key={cIdx}
                               onClick={() => handleSelectTestAnswer(currentTestQIndex, choice.word)}
-                              className={`p-4 rounded-2xl border-2 text-left font-bold text-sm transition-all duration-200 flex items-center justify-between ${
-                                isSelected
-                                  ? 'bg-gradient-to-r from-yellow-500/30 to-amber-500/30 border-yellow-400 text-yellow-200 shadow-[0_0_20px_rgba(250,204,21,0.4)] scale-[1.02]'
-                                  : 'bg-slate-900/60 border-slate-700/80 text-slate-200 hover:border-purple-400 hover:bg-slate-800/80'
-                              }`}
+                              className={`p-4 rounded-2xl border-2 text-left font-bold text-sm transition-all duration-200 flex items-center justify-between ${isSelected
+                                ? 'bg-gradient-to-r from-yellow-500/30 to-amber-500/30 border-yellow-400 text-yellow-200 shadow-[0_0_20px_rgba(250,204,21,0.4)] scale-[1.02]'
+                                : 'bg-slate-900/60 border-slate-700/80 text-slate-200 hover:border-purple-400 hover:bg-slate-800/80'
+                                }`}
                             >
                               <div className="flex items-center gap-3">
                                 <VocabSmartIcon item={choice} className="w-10 h-10 text-2xl shrink-0" animate={false} />
@@ -6473,9 +6449,8 @@ export function KidsEnglishDashboard({
                                   </div>
                                 </div>
                               </div>
-                              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${
-                                isSelected ? 'border-yellow-400 bg-yellow-400 text-slate-950 font-black' : 'border-slate-600'
-                              }`}>
+                              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${isSelected ? 'border-yellow-400 bg-yellow-400 text-slate-950 font-black' : 'border-slate-600'
+                                }`}>
                                 {isSelected ? '✓' : ''}
                               </div>
                             </button>
@@ -6488,11 +6463,10 @@ export function KidsEnglishDashboard({
                         <button
                           disabled={!selectedChoice}
                           onClick={handleNextTestQuestion}
-                          className={`px-8 py-3.5 rounded-2xl font-black text-sm transition-all duration-300 flex items-center gap-2 ${
-                            selectedChoice
-                              ? 'bg-gradient-to-r from-yellow-400 via-amber-500 to-pink-500 text-slate-950 shadow-xl hover:scale-105 cursor-pointer'
-                              : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
-                          }`}
+                          className={`px-8 py-3.5 rounded-2xl font-black text-sm transition-all duration-300 flex items-center gap-2 ${selectedChoice
+                            ? 'bg-gradient-to-r from-yellow-400 via-amber-500 to-pink-500 text-slate-950 shadow-xl hover:scale-105 cursor-pointer'
+                            : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
+                            }`}
                         >
                           <span>{currentTestQIndex < testQuestions.length - 1 ? 'CÂU HỎI TIẾP THEO ➔' : 'HOÀN THÀNH BÀI TEST 🏁'}</span>
                         </button>
@@ -6570,7 +6544,7 @@ export function KidsEnglishDashboard({
             className="cursor-pointer"
           >
             <div className="viewport-modal-panel relative w-full max-w-2xl bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border-2 border-cyan-500/50 rounded-3xl p-4 sm:p-6 md:p-7 shadow-[0_0_50px_rgba(6,182,212,0.3)] space-y-5 max-h-[90dvh] overflow-y-auto custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
-              
+
               {/* Header Badge & Close Button */}
               <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                 <div className="flex items-center gap-3">
@@ -6746,59 +6720,59 @@ export function KidsEnglishDashboard({
       {/* MODULAR LEARNING MODALS (100-POINT BUSINESS SPECIFICATIONS) */}
       {/* ========================================================================= */}
       <Suspense fallback={null}>
-      {isLessonRunnerOpen && (
-        <LessonRunnerModal
-          isOpen={isLessonRunnerOpen}
-          onClose={() => setIsLessonRunnerOpen(false)}
-          topicObj={activeRunnerTopic || { id: 'L1-U01', name: 'Màu sắc (Colors)' }}
-          levelId={selectedLevel === 'all' ? 'L1' : selectedLevel}
-          vocabList={vocabDatabase.filter((w) => w.category === activeRunnerTopic?.id)}
-          voiceGender={voiceGender}
-          onCompleteLesson={(res) => {
-            setIsLessonRunnerOpen(false);
-            const rw = awardLearningStars(res.stars || 3, 'lesson_runner', activeRunnerTopic?.name || 'lesson');
-            setStars(rw.stars);
-            addToast?.(`🎉 Xuất sắc! Bé đã hoàn thành bài học (+${res.xp || 25} XP)!`, 'success');
-          }}
-          addToast={addToast}
-        />
-      )}
+        {isLessonRunnerOpen && (
+          <LessonRunnerModal
+            isOpen={isLessonRunnerOpen}
+            onClose={() => setIsLessonRunnerOpen(false)}
+            topicObj={activeRunnerTopic || { id: 'L1-U01', name: 'Màu sắc (Colors)' }}
+            levelId={selectedLevel === 'all' ? 'L1' : selectedLevel}
+            vocabList={vocabDatabase.filter((w) => w.category === activeRunnerTopic?.id)}
+            voiceGender={voiceGender}
+            onCompleteLesson={(res) => {
+              setIsLessonRunnerOpen(false);
+              const rw = awardLearningStars(res.stars || 3, 'lesson_runner', activeRunnerTopic?.name || 'lesson');
+              setStars(rw.stars);
+              addToast?.(`🎉 Xuất sắc! Bé đã hoàn thành bài học (+${res.xp || 25} XP)!`, 'success');
+            }}
+            addToast={addToast}
+          />
+        )}
 
 
 
-      {isParentDashboardOpen && (
-        <ParentDashboardModal
-          isOpen={isParentDashboardOpen}
-          onClose={() => setIsParentDashboardOpen(false)}
-          childName="Bé Minh Anh"
-          totalXP={stars * 10 + 120}
-          totalStars={stars}
-          streakDays={dailyStreakDays}
-          masteredCount={masteredCards.length}
-          totalWords={vocabDatabase.length}
-          selectedLevel={selectedLevel === 'all' ? 'L1' : selectedLevel}
-        />
-      )}
+        {isParentDashboardOpen && (
+          <ParentDashboardModal
+            isOpen={isParentDashboardOpen}
+            onClose={() => setIsParentDashboardOpen(false)}
+            childName="Bé Minh Anh"
+            totalXP={stars * 10 + 120}
+            totalStars={stars}
+            streakDays={dailyStreakDays}
+            masteredCount={masteredCards.length}
+            totalWords={vocabDatabase.length}
+            selectedLevel={selectedLevel === 'all' ? 'L1' : selectedLevel}
+          />
+        )}
 
-      {isAvatarPetOpen && (
-        <AvatarPetCustomizationModal
-          isOpen={isAvatarPetOpen}
-          onClose={() => setIsAvatarPetOpen(false)}
-          totalXP={stars * 10 + 120}
-          addToast={addToast}
-        />
-      )}
+        {isAvatarPetOpen && (
+          <AvatarPetCustomizationModal
+            isOpen={isAvatarPetOpen}
+            onClose={() => setIsAvatarPetOpen(false)}
+            totalXP={stars * 10 + 120}
+            addToast={addToast}
+          />
+        )}
 
-      {isVocabBookOpen && (
-        <VocabBookModal
-          isOpen={isVocabBookOpen}
-          onClose={() => setIsVocabBookOpen(false)}
-          vocabList={vocabDatabase}
-          voiceGender={voiceGender}
-          masteredCards={masteredCards}
-          addToast={addToast}
-        />
-      )}
+        {isVocabBookOpen && (
+          <VocabBookModal
+            isOpen={isVocabBookOpen}
+            onClose={() => setIsVocabBookOpen(false)}
+            vocabList={vocabDatabase}
+            voiceGender={voiceGender}
+            masteredCards={masteredCards}
+            addToast={addToast}
+          />
+        )}
 
       {isUserProfileOpen && (
         <UserProfileAuthModal
@@ -6806,6 +6780,7 @@ export function KidsEnglishDashboard({
           onClose={() => setIsUserProfileOpen(false)}
           currentActor={currentActor}
           onSwitchActor={onSwitchActorProps || handleRequestSwitchActor}
+          onLogout={onLogoutProps}
           stars={stars}
           masteredCount={masteredCards.length}
           totalXP={stars * 10 + 120}
@@ -6816,42 +6791,42 @@ export function KidsEnglishDashboard({
 
 
 
-      {isCMSOpen && (
-        <CMSContentAuthoringModal
-          isOpen={isCMSOpen}
-          onClose={() => setIsCMSOpen(false)}
-          currentActor={currentActor}
-          vocabDatabase={vocabDatabase}
-          saveVocabDatabase={saveVocabDatabase}
-          addToast={addToast}
-        />
-      )}
+        {isCMSOpen && (
+          <CMSContentAuthoringModal
+            isOpen={isCMSOpen}
+            onClose={() => setIsCMSOpen(false)}
+            currentActor={currentActor}
+            vocabDatabase={vocabDatabase}
+            saveVocabDatabase={saveVocabDatabase}
+            addToast={addToast}
+          />
+        )}
 
-      {isExcelImportOpen && (
-        <ExcelImportWizardModal
-          isOpen={isExcelImportOpen}
-          onClose={() => setIsExcelImportOpen(false)}
-          currentActor={currentActor}
-          addToast={addToast}
-          onImportSuccess={() => {
-            if (addToast) addToast('🎉 Đã đồng bộ thành công dữ liệu V6.0 vào CSDL!', 'success');
-          }}
-        />
-      )}
+        {isExcelImportOpen && (
+          <ExcelImportWizardModal
+            isOpen={isExcelImportOpen}
+            onClose={() => setIsExcelImportOpen(false)}
+            currentActor={currentActor}
+            addToast={addToast}
+            onImportSuccess={() => {
+              if (addToast) addToast('🎉 Đã đồng bộ thành công dữ liệu V6.0 vào CSDL!', 'success');
+            }}
+          />
+        )}
 
-      {isHomeworkGradingOpen && (
-        <HomeworkGradingStudioModal
-          isOpen={isHomeworkGradingOpen}
-          onClose={() => setIsHomeworkGradingOpen(false)}
-          currentActor={currentActor}
-          studentName="Nguyễn Ngọc Minh Anh"
-          addToast={addToast}
-          onAddStars={(amt) => {
-            const rw = awardLearningStars(amt, 'homework_grading', 'Bài tập về nhà');
-            setStars(rw.stars);
-          }}
-        />
-      )}
+        {isHomeworkGradingOpen && (
+          <HomeworkGradingStudioModal
+            isOpen={isHomeworkGradingOpen}
+            onClose={() => setIsHomeworkGradingOpen(false)}
+            currentActor={currentActor}
+            studentName="Nguyễn Ngọc Minh Anh"
+            addToast={addToast}
+            onAddStars={(amt) => {
+              const rw = awardLearningStars(amt, 'homework_grading', 'Bài tập về nhà');
+              setStars(rw.stars);
+            }}
+          />
+        )}
       </Suspense>
 
     </div>

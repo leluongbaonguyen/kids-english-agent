@@ -48,3 +48,26 @@ test('Frontend architecture invariants: boot decoupling, no Dashboard tab-remoun
   const navCount = (navBlock[1].match(/\{\s*id:/g) || []).length;
   assert.equal(navCount, 10, `PRIMARY_NAV_ITEMS must have exact 10 symmetric slots (found ${navCount})`);
 });
+
+test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese override norms, Planner empty delete & CoStudy HSK filter', async () => {
+  const portalSrc = await readFile(path.join(rootDir, 'client/src/components/ViewportModalPortal.jsx'), 'utf8');
+  assert.ok(portalSrc.includes('ACTIVE_MODAL_STACK'), 'ViewportModalPortal must enforce topmost-only keyboard stack');
+
+  const dashSrc = await readFile(path.join(rootDir, 'client/src/components/KidsEnglishDashboard.jsx'), 'utf8');
+  assert.ok(!dashSrc.includes('setZoomCard('), 'KidsEnglishDashboard must not call undefined setZoomCard()');
+  assert.ok(dashSrc.includes('setZoomModalCard(null)'), 'KidsEnglishDashboard Escape handler must close zoomModalCard');
+
+  const srsCardSrc = await readFile(path.join(rootDir, 'client/src/components/SrsReviewCard.jsx'), 'utf8');
+  assert.ok(srsCardSrc.includes('function calculatePhonemeIPAScore('), 'SrsReviewCard must define calculatePhonemeIPAScore');
+
+  const liveCfgSrc = await readFile(path.join(rootDir, 'client/src/services/liveSystemConfig.js'), 'utf8');
+  assert.ok(liveCfgSrc.includes('Array.isArray(snap?.moduleControls)'), 'isModuleEnabled must guard against non-array moduleControls');
+  assert.ok(liveCfgSrc.includes('pinyinTonesNoSpace') && liveCfgSrc.includes('hanVietNorm'), 'applyChineseOverrides must compute normalized search fields');
+
+  const plannerSrc = await readFile(path.join(rootDir, 'client/src/services/dailyPlannerService.js'), 'utf8');
+  assert.ok(!plannerSrc.includes('Array.isArray(parsed) && parsed.length > 0'), 'Deleting last planner item must not resurrect 14 default items');
+
+  const coStudySrc = await readFile(path.join(rootDir, 'client/src/components/CoStudyMultiplayerHub.jsx'), 'utf8');
+  assert.ok(!coStudySrc.includes('size="lg"'), 'CoStudyMultiplayerHub must pass numeric size to VocabSmartIcon');
+  assert.ok(coStudySrc.includes('v.hsk ??'), 'CoStudyMultiplayerHub must filter Chinese words by v.hsk');
+});

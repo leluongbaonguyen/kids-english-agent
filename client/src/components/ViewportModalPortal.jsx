@@ -20,6 +20,10 @@ function unlockBodyScroll() {
   }
 }
 
+// Global stack tracking active modal portals so Escape & Tab trap ONLY run on the topmost modal
+const ACTIVE_MODAL_STACK = [];
+let nextModalSeq = 1;
+
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'button:not([disabled])',
@@ -50,6 +54,19 @@ export function ViewportModalPortal({
   ariaLabel
 }) {
   const containerRef = useRef(null);
+  const modalIdRef = useRef(null);
+  if (modalIdRef.current === null) {
+    modalIdRef.current = nextModalSeq++;
+  }
+
+  useEffect(() => {
+    const id = modalIdRef.current;
+    ACTIVE_MODAL_STACK.push(id);
+    return () => {
+      const idx = ACTIVE_MODAL_STACK.lastIndexOf(id);
+      if (idx >= 0) ACTIVE_MODAL_STACK.splice(idx, 1);
+    };
+  }, []);
 
   useEffect(() => {
     if (!lockScroll) return undefined;
@@ -84,7 +101,11 @@ export function ViewportModalPortal({
 
   useEffect(() => {
     const handleKeyDown = (e) => {
+      // Only handle keyboard events when this portal is the topmost modal in the stack
+      if (ACTIVE_MODAL_STACK[ACTIVE_MODAL_STACK.length - 1] !== modalIdRef.current) return;
+
       if (e.key === 'Escape' && closeOnEsc && typeof onClose === 'function') {
+        e.preventDefault();
         e.stopPropagation();
         onClose();
         return;

@@ -18,7 +18,21 @@ export async function recordQuizAttemptTx(pool, attemptData) {
   try {
     await client.query('BEGIN');
 
-    const learnerId = attemptData.learnerId || '00000000-0000-0000-0000-000000000000';
+    const rawLearner = String(attemptData.learnerId || 'minh_anh');
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawLearner);
+    let learnerId = rawLearner;
+    if (!isUuid) {
+      const existingLearner = await client.query('SELECT id FROM learners WHERE code = $1 LIMIT 1', [rawLearner]);
+      if (existingLearner.rows.length > 0) {
+        learnerId = existingLearner.rows[0].id;
+      } else {
+        const createdLearner = await client.query(
+          `INSERT INTO learners (code, display_name) VALUES ($1, $2) ON CONFLICT (code) DO UPDATE SET display_name = EXCLUDED.display_name RETURNING id`,
+          [rawLearner, attemptData.learnerName || rawLearner]
+        );
+        learnerId = createdLearner.rows[0].id;
+      }
+    }
     const attemptRes = await client.query(
       `INSERT INTO quiz_attempts 
          (learner_id, level_code, quiz_type, mode, total_questions, correct_answers, score_percent, passed, completed_at)

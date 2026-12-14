@@ -476,21 +476,29 @@ export function searchChineseEntries(entries, query = '', scope = 'all') {
     const checkMeaning = scope === 'all' || scope === 'meaning_hanviet';
     const checkExample = scope === 'all' || scope === 'example';
 
+    const entryHanzi = String(entry.hanzi || '');
+    const entryRadicalNorm = String(entry.radicalNorm || '');
+    const entryPinyinTonesNoSpace = String(entry.pinyinTonesNoSpace || '');
+    const entryPinyinNoSpace = String(entry.pinyinNoSpace || '');
+    const entryHanVietNorm = String(entry.hanVietNorm || '');
+    const entryMeaningNorm = String(entry.meaningNorm || '');
+    const entryExampleNorm = String(entry.exampleNorm || '');
+
     if (checkHanzi) {
-      if (entry.hanzi === working.trim() || entry.hanziClean === working.trim()) {
+      if (entryHanzi === working.trim() || entry.hanziClean === working.trim()) {
         score += 1000;
         reasons.push('🎯 Khớp Giản Thể');
-      } else if (entry.hanzi.includes(working.trim())) {
-        score += entry.hanzi.startsWith(working.trim()) ? 540 : 380;
+      } else if (entryHanzi.includes(working.trim())) {
+        score += entryHanzi.startsWith(working.trim()) ? 540 : 380;
         reasons.push('🀄 Chứa Giản Thể');
       }
-      if (entry.traditional && entry.traditional !== entry.hanzi && entry.traditional.includes(working.trim())) {
+      if (entry.traditional && entry.traditional !== entryHanzi && entry.traditional.includes(working.trim())) {
         score += entry.tradClean === working.trim() ? 980 : 420;
         reasons.push('繁 Khớp Phồn Thể');
       }
       if (
         (entry.radical && entry.radical.toLowerCase().includes(cleanRaw)) ||
-        (normQ && entry.radicalNorm.includes(normQ))
+        (normQ && entryRadicalNorm.includes(normQ))
       ) {
         score += 260;
         reasons.push('✍️ Khớp Bộ Thủ');
@@ -499,21 +507,21 @@ export function searchChineseEntries(entries, query = '', scope = 'all') {
 
     if (checkPinyin && compactQ) {
       if (hasToneDigit) {
-        if (entry.pinyinTones === normQ || entry.pinyinTonesNoSpace === compactQ) {
+        if (entry.pinyinTones === normQ || entryPinyinTonesNoSpace === compactQ) {
           score += 940;
           reasons.push('🔢 Khớp Pinyin Thanh Số');
-        } else if (entry.pinyinTonesNoSpace.includes(compactQ)) {
+        } else if (entryPinyinTonesNoSpace.includes(compactQ)) {
           score += 500;
           reasons.push('🔢 Chứa Pinyin Thanh Số');
         }
       } else {
-        if (entry.pinyinNoSpace === compactQ || entry.pinyinNorm === normQ) {
+        if (entryPinyinNoSpace === compactQ || entry.pinyinNorm === normQ) {
           score += 920;
           reasons.push('🔤 Khớp Pinyin');
-        } else if (entry.pinyinNoSpace.startsWith(compactQ)) {
+        } else if (entryPinyinNoSpace.startsWith(compactQ)) {
           score += 580;
           reasons.push('🔤 Pinyin Bắt Đầu');
-        } else if (entry.pinyinNoSpace.includes(compactQ)) {
+        } else if (entryPinyinNoSpace.includes(compactQ)) {
           score += 360;
           reasons.push('🔤 Chứa Pinyin');
         }
@@ -525,18 +533,18 @@ export function searchChineseEntries(entries, query = '', scope = 'all') {
     }
 
     if (checkMeaning && normQ) {
-      if (entry.hanVietNorm === normQ) {
+      if (entryHanVietNorm === normQ) {
         score += 800;
         reasons.push('🇻🇳 Khớp Hán–Việt');
-      } else if (entry.hanVietNorm.includes(normQ)) {
+      } else if (entryHanVietNorm.includes(normQ)) {
         score += 420;
         reasons.push('🇻🇳 Hán–Việt');
       }
-      if (entry.meaningNorm === normQ) {
+      if (entryMeaningNorm === normQ) {
         score += 780;
         reasons.push('💡 Khớp Nghĩa');
-      } else if (entry.meaningNorm.includes(normQ)) {
-        score += entry.meaningNorm.startsWith(normQ) ? 500 : 340;
+      } else if (entryMeaningNorm.includes(normQ)) {
+        score += entryMeaningNorm.startsWith(normQ) ? 500 : 340;
         reasons.push('💡 Nghĩa Việt');
       }
       if (entry.enWord && entry.enWord.toLowerCase().includes(cleanRaw)) {
@@ -555,7 +563,7 @@ export function searchChineseEntries(entries, query = '', scope = 'all') {
     if (checkExample && normQ) {
       if (
         (entry.exampleZh && entry.exampleZh.includes(working.trim())) ||
-        entry.exampleNorm.includes(normQ)
+        entryExampleNorm.includes(normQ)
       ) {
         score += 150;
         reasons.push('💬 Trong Ví Dụ');

@@ -30,6 +30,14 @@ import FunnyExampleCard from './FunnyExampleCard.jsx';
 import { getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
+const DEFAULT_LESSON_WORDS = [
+  { id: 'w1', word: 'Cat', meaning: 'Con mèo', ipa: '/kæt/', image: '🐱', example: 'This is a cat.', hint: 'Động vật kêu meo meo' },
+  { id: 'w2', word: 'Dog', meaning: 'Con chó', ipa: '/dɒɡ/', image: '🐶', example: 'The dog is happy.', hint: 'Động vật trung thành' },
+  { id: 'w3', word: 'Apple', meaning: 'Quả táo', ipa: '/ˈæp.əl/', image: '🍎', example: 'I like red apples.', hint: 'Trái cây màu đỏ' },
+  { id: 'w4', word: 'Sun', meaning: 'Mặt trời', ipa: '/sʌn/', image: '☀️', example: 'The sun is bright.', hint: 'Tỏa sáng ban ngày' },
+  { id: 'w5', word: 'Star', meaning: 'Ngôi sao', ipa: '/stɑːr/', image: '⭐', example: 'Twinkle twinkle little star.', hint: 'Lấp lánh trên trời' }
+];
+
 export default function LessonRunnerModal({
   isOpen,
   onClose,
@@ -42,8 +50,6 @@ export default function LessonRunnerModal({
 }) {
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
 
-  if (!isOpen || !topicObj) return null;
-
   // Active step in the 11-step lesson flow
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [lives, setLives] = useState(3);
@@ -55,17 +61,18 @@ export default function LessonRunnerModal({
   const [dynamicVocab, setDynamicVocab] = useState([]);
   const [isFetchingOnline, setIsFetchingOnline] = useState(false);
 
-  // Active target vocabulary words for this lesson
+  // Active target vocabulary words for this lesson (stable fallback identity prevents infinite reset loop)
   const activeVocabSource = dynamicVocab.length > 0 ? dynamicVocab : (vocabList.length > 0 ? vocabList : []);
-  const lessonWords = activeVocabSource.length > 0 ? activeVocabSource.slice(0, 10) : [
-    { id: 'w1', word: 'Cat', meaning: 'Con mèo', ipa: '/kæt/', image: '🐱', example: 'This is a cat.', hint: 'Động vật kêu meo meo' },
-    { id: 'w2', word: 'Dog', meaning: 'Con chó', ipa: '/dɒɡ/', image: '🐶', example: 'The dog is happy.', hint: 'Động vật trung thành' },
-    { id: 'w3', word: 'Apple', meaning: 'Quả táo', ipa: '/ˈæp.əl/', image: '🍎', example: 'I like red apples.', hint: 'Trái cây màu đỏ' },
-    { id: 'w4', word: 'Sun', meaning: 'Mặt trời', ipa: '/sʌn/', image: '☀️', example: 'The sun is bright.', hint: 'Tỏa sáng ban ngày' },
-    { id: 'w5', word: 'Star', meaning: 'Ngôi sao', ipa: '/stɑːr/', image: '⭐', example: 'Twinkle twinkle little star.', hint: 'Lấp lánh trên trời' }
-  ];
+  const lessonWords = activeVocabSource.length > 0 ? activeVocabSource.slice(0, 10) : DEFAULT_LESSON_WORDS;
 
   const currentWord = lessonWords[currentStepIndex % lessonWords.length] || lessonWords[0];
+  const stepAdvanceTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+    };
+  }, []);
 
   // Tự động truy cập mạng tìm bài tập & từ vựng mới
   const handleFetchOnlineVocab = async () => {
@@ -153,8 +160,11 @@ export default function LessonRunnerModal({
       setIsFlipped(false);
       setSpeechResult('');
       setSpeechScore(null);
+      setIsAutoAdvancing(false);
     }
-  }, [currentStepIndex, currentWord]);
+  }, [currentStepIndex, currentWord?.id, currentWord?.word]);
+
+  if (!isOpen || !topicObj) return null;
 
   // Canvas drawing handlers for Phonics tracing
   const startDrawing = (e) => {
@@ -660,15 +670,20 @@ export default function LessonRunnerModal({
                   return (
                     <button
                       key={wOption.id}
+                      disabled={isAutoAdvancing}
                       onClick={() => {
+                        if (isAutoAdvancing) return;
                         setQuizSelected(wOption.word);
                         setQuizAnswered(true);
                         if (wOption.word === currentWord.word) {
+                          setIsAutoAdvancing(true);
                           playAudio('Correct! Excellent!');
                           setEarnedXp((prev) => prev + 5);
                           setEarnedStars((prev) => prev + 1);
                           addToast?.('🎉 ĐÁP ÁN CHÍNH XÁC! Tự động chuyển bài học tiếp theo...', 'success');
-                          setTimeout(() => {
+                          if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+                          stepAdvanceTimerRef.current = setTimeout(() => {
+                            stepAdvanceTimerRef.current = null;
                             handleNextStep();
                           }, 800);
                         } else {
@@ -777,7 +792,9 @@ export default function LessonRunnerModal({
                   {spellingTiles.map((char, idx) => (
                     <button
                       key={idx}
+                      disabled={isAutoAdvancing}
                       onClick={() => {
+                        if (isAutoAdvancing) return;
                         if (spellingInput.length < currentWord.word.length) {
                           const next = [...spellingInput, char];
                           setSpellingInput(next);
@@ -785,16 +802,25 @@ export default function LessonRunnerModal({
 
                           if (next.length === currentWord.word.length) {
                             if (next.join('').toUpperCase() === currentWord.word.toUpperCase()) {
+                              setIsAutoAdvancing(true);
                               playAudio('Awesome spelling!');
                               setEarnedXp((prev) => prev + 5);
                               setEarnedStars((prev) => prev + 1);
                               addToast?.('🎉 ĐÁP ÁN CHÍNH XÁC! Tự động chuyển bài tiếp theo...', 'success');
-                              setTimeout(() => handleNextStep(), 800);
+                              if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+                              stepAdvanceTimerRef.current = setTimeout(() => {
+                                stepAdvanceTimerRef.current = null;
+                                handleNextStep();
+                              }, 800);
                             } else {
                               playAudio('Oops, try spelling again!');
                               setLives((l) => Math.max(1, l - 1));
                               addToast?.('❌ Chưa chính xác! Hệ thống xóa làm lại...', 'warning');
-                              setTimeout(() => setSpellingInput([]), 600);
+                              if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+                              stepAdvanceTimerRef.current = setTimeout(() => {
+                                stepAdvanceTimerRef.current = null;
+                                setSpellingInput([]);
+                              }, 600);
                             }
                           }
                         }
@@ -962,22 +988,26 @@ export default function LessonRunnerModal({
                 </div>
 
                 <div className="flex justify-center gap-4 py-4">
-                  {lessonWords.slice(0, 3).map((w, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => {
-                        playAudio(w.word);
-                        if (w.word === currentWord.word) {
-                          addToast?.('🎈 Đập bóng thành công! (+10 XP)', 'success');
-                          setEarnedXp((prev) => prev + 10);
-                        }
-                      }}
-                      className="w-24 h-28 rounded-full bg-gradient-to-t from-pink-600 to-purple-500 text-white font-black text-sm shadow-2xl flex flex-col items-center justify-center hover:scale-110 transition cursor-pointer animate-bounce"
-                    >
-                      <VocabSmartIcon item={w} className="w-11 h-11 text-2xl" animate={false} />
-                      <span>{w.word}</span>
-                    </button>
-                  ))}
+                  {(() => {
+                    const distractors = lessonWords.filter((w) => w.word !== currentWord.word).slice(0, 2);
+                    const balloonOptions = [currentWord, ...distractors];
+                    return balloonOptions.map((w, idx) => (
+                      <button
+                        key={w.id || idx}
+                        onClick={() => {
+                          playAudio(w.word);
+                          if (w.word === currentWord.word) {
+                            addToast?.('🎈 Đập bóng thành công! (+10 XP)', 'success');
+                            setEarnedXp((prev) => prev + 10);
+                          }
+                        }}
+                        className="w-24 h-28 rounded-full bg-gradient-to-t from-pink-600 to-purple-500 text-white font-black text-sm shadow-2xl flex flex-col items-center justify-center hover:scale-110 transition cursor-pointer animate-bounce"
+                      >
+                        <VocabSmartIcon item={w} className="w-11 h-11 text-2xl" animate={false} />
+                        <span>{w.word}</span>
+                      </button>
+                    ));
+                  })()}
                 </div>
               </div>
             </div>

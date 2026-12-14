@@ -426,9 +426,18 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   const timerIntervalRef = useRef(null);
   const checkingSafetyTimerRef = useRef(null);
   const mismatchTimerRef = useRef(null);
+  const matchTimerRef = useRef(null);
+  const comboSoundTimerRef = useRef(null);
+  const hintTimerRef = useRef(null);
+  const confettiRafRef = useRef(null);
   const handleCardClickRef = useRef(null);
+  const handleUseHintRef = useRef(null);
+  const matchedPairIdsRef = useRef(matchedPairIds);
+  matchedPairIdsRef.current = matchedPairIds;
   const activeTurnRef = useRef(activeTurn);
   activeTurnRef.current = activeTurn;
+  const pvpModeRef = useRef(pvpMode);
+  pvpModeRef.current = pvpMode;
   const hasMountedRef = useRef(false);
   const currentDiff = DIFFICULTY_CONFIG[difficultyKey] || DIFFICULTY_CONFIG.medium;
 
@@ -502,6 +511,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     if (turnTimerIntervalRef.current) clearInterval(turnTimerIntervalRef.current);
     if (checkingSafetyTimerRef.current) clearTimeout(checkingSafetyTimerRef.current);
     if (mismatchTimerRef.current) clearTimeout(mismatchTimerRef.current);
+    if (matchTimerRef.current) clearTimeout(matchTimerRef.current);
+    if (comboSoundTimerRef.current) clearTimeout(comboSoundTimerRef.current);
+    if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    if (confettiRafRef.current) cancelAnimationFrame(confettiRafRef.current);
 
     const stage = options.stage || null;
     const targetStageNumber = stage ? stage.stageNumber : campaignState.currentStage;
@@ -882,21 +895,27 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       if (turnTimerIntervalRef.current) clearInterval(turnTimerIntervalRef.current);
       if (checkingSafetyTimerRef.current) clearTimeout(checkingSafetyTimerRef.current);
+      if (mismatchTimerRef.current) clearTimeout(mismatchTimerRef.current);
+      if (matchTimerRef.current) clearTimeout(matchTimerRef.current);
+      if (comboSoundTimerRef.current) clearTimeout(comboSoundTimerRef.current);
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+      if (confettiRafRef.current) cancelAnimationFrame(confettiRafRef.current);
     };
   }, [startNewGame]);
 
-  // Keyboard Shortcuts (R to restart, H for hint, Escape to close modals)
+  // Keyboard Shortcuts (R to restart except online_pvp, H for hint via fresh ref, Escape to close modals)
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
       if (e.key === 'r' || e.key === 'R') {
+        if (pvpModeRef.current === 'online_pvp') return;
         e.preventDefault();
         setIsGameWon(false);
         setIsTimeUp(false);
         startNewGame();
       } else if (e.key === 'h' || e.key === 'H') {
         e.preventDefault();
-        handleUseHint();
+        handleUseHintRef.current?.();
       } else if (e.key === 'Escape') {
         setIsGameWon(false);
         setIsTimeUp(false);
@@ -1243,43 +1262,47 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     networkMsgHandlerRef.current = handleIncomingNetworkMessage;
   }, [handleIncomingNetworkMessage]);
 
-  // PvP Turn Countdown Interval (Authoritative host-driven turn timeout in online_pvp)
+  // PvP Turn Countdown Interval (side effects run outside setState updater — StrictMode safe)
   useEffect(() => {
     if (pvpMode === 'solo' || !isGameActive || isGameWon || isChecking) {
       if (turnTimerIntervalRef.current) clearInterval(turnTimerIntervalRef.current);
       return;
     }
 
+    let localLeft = turnTimer;
     turnTimerIntervalRef.current = setInterval(() => {
-      setTurnTimer(prev => {
-        if (prev <= 1) {
-          if (pvpMode === 'online_pvp' && connectionState.role !== 'host') {
-            return 1; // Wait for authoritative Host TURN_CHANGE packet
-          }
-          if (flippedIndices.length === 1) {
-            setFlippedIndices([]);
-          }
-          const nextTurn = activeTurn === 'p1' ? 'p2' : 'p1';
-          setActiveTurn(nextTurn);
-          setIsBonusTurn(false);
+      if (localLeft <= 1) {
+        if (pvpMode === 'online_pvp' && connectionState.role !== 'host') {
+          localLeft = 1;
+          setTurnTimer(1);
+          return; // Wait for authoritative Host TURN_CHANGE packet
+        }
+        if (flippedIndices.length === 1) {
+          setFlippedIndices([]);
+        }
+        const nextTurn = activeTurn === 'p1' ? 'p2' : 'p1';
+        setActiveTurn(nextTurn);
+        setIsBonusTurn(false);
 
-          if (pvpMode === 'online_pvp') {
-            realtimeGameService.sendTurnChange(nextTurn, 'timeout');
-          }
-
-          const isMyTurnNow = (pvpMode === 'online_pvp')
-            ? ((connectionState.role === 'host' && nextTurn === 'p1') || (connectionState.role === 'guest' && nextTurn === 'p2'))
-            : true;
-          playTurnChangeSound(isMyTurnNow);
-          addToast?.('⏰ Hết 15 giây lượt chơi! Đã chuyển lượt.', 'warning');
-          return 15;
+        if (pvpMode === 'online_pvp') {
+          realtimeGameService.sendTurnChange(nextTurn, 'timeout');
         }
 
-        if (prev <= 4) {
-          playTurnAlertSound();
-        }
-        return prev - 1;
-      });
+        const isMyTurnNow = (pvpMode === 'online_pvp')
+          ? ((connectionState.role === 'host' && nextTurn === 'p1') || (connectionState.role === 'guest' && nextTurn === 'p2'))
+          : true;
+        playTurnChangeSound(isMyTurnNow);
+        addToast?.('⏰ Hết 15 giây lượt chơi! Đã chuyển lượt.', 'warning');
+        localLeft = 15;
+        setTurnTimer(15);
+        return;
+      }
+
+      if (localLeft <= 4) {
+        playTurnAlertSound();
+      }
+      localLeft -= 1;
+      setTurnTimer(localLeft);
     }, 1000);
 
     return () => {
@@ -1287,7 +1310,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     };
   }, [pvpMode, isGameActive, isGameWon, isChecking, activeTurn, flippedIndices, connectionState.role, addToast]);
 
-  // AI Opponent Decision Engine (Natural thinking delay + memory algorithm)
+  // AI Opponent Decision Engine (Natural thinking delay + fresh ref invocation + full cleanup)
   useEffect(() => {
     if (pvpMode !== 'vs_ai' || activeTurn !== 'p2' || !isGameActive || isChecking || isGameWon) {
       return;
@@ -1295,6 +1318,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
     const aiCfg = AI_LEVELS[aiLevel] || AI_LEVELS.owl;
     let isCancelled = false;
+    let timer2 = null;
 
     const randomQuote = aiCfg.quotes[Math.floor(Math.random() * aiCfg.quotes.length)];
     setAiSpeech(randomQuote);
@@ -1332,9 +1356,9 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         firstChoice = availableIndices[Math.floor(Math.random() * availableIndices.length)];
       }
 
-      handleCardClick(firstChoice, true);
+      handleCardClickRef.current?.(firstChoice, true);
 
-      const timer2 = setTimeout(() => {
+      timer2 = setTimeout(() => {
         if (isCancelled || !isGameActive) return;
 
         const firstCard = cards[firstChoice];
@@ -1355,44 +1379,45 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         }
 
         if (secondChoice !== null) {
-          handleCardClick(secondChoice, true);
+          handleCardClickRef.current?.(secondChoice, true);
         }
         setAiSpeech('');
       }, 900);
-
-      return () => clearTimeout(timer2);
     }, aiCfg.delay);
 
     return () => {
       isCancelled = true;
       clearTimeout(timer1);
+      if (timer2) clearTimeout(timer2);
     };
   }, [pvpMode, activeTurn, isGameActive, isChecking, isGameWon, aiLevel, cards, matchedPairIds]);
 
-  // Solo Timer Tick Engine
+  // Solo Timer Tick Engine (side effects outside setState updater)
   useEffect(() => {
     if (!isGameActive || isGameWon || isTimeUp || pvpMode !== 'solo') {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       return;
     }
 
+    let localSecs = timerSeconds;
     timerIntervalRef.current = setInterval(() => {
-      setTimerSeconds(prev => {
-        if (timerMode === 'countdown') {
-          if (prev <= 1) {
-            clearInterval(timerIntervalRef.current);
-            setIsTimeUp(true);
-            setIsGameActive(false);
-            playMismatchSound();
-            addToast?.('⏰ Hết giờ rồi! Đừng nản lòng, hãy nhấn "Chơi Lại" để thử lại nhé!', 'warning');
-            return 0;
-          }
-          if (prev <= 10) playTickSound();
-          return prev - 1;
-        } else {
-          return prev + 1;
+      if (timerMode === 'countdown') {
+        if (localSecs <= 1) {
+          clearInterval(timerIntervalRef.current);
+          setTimerSeconds(0);
+          setIsTimeUp(true);
+          setIsGameActive(false);
+          playMismatchSound();
+          addToast?.('⏰ Hết giờ rồi! Đừng nản lòng, hãy nhấn "Chơi Lại" để thử lại nhé!', 'warning');
+          return;
         }
-      });
+        if (localSecs <= 10) playTickSound();
+        localSecs -= 1;
+        setTimerSeconds(localSecs);
+      } else {
+        localSecs += 1;
+        setTimerSeconds(localSecs);
+      }
     }, 1000);
 
     return () => {
@@ -1517,36 +1542,38 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             setTurnTimer(15);
           }
 
-          setTimeout(() => {
+          if (matchTimerRef.current) clearTimeout(matchTimerRef.current);
+          matchTimerRef.current = setTimeout(() => {
+            matchTimerRef.current = null;
             clearTimeout(checkingSafetyTimerRef.current);
             playMatchSound();
             if (newStreak > 1) {
-              setTimeout(() => playComboSound(newStreak), 200);
+              if (comboSoundTimerRef.current) clearTimeout(comboSoundTimerRef.current);
+              comboSoundTimerRef.current = setTimeout(() => playComboSound(newStreak), 200);
             }
 
-            setMatchedPairIds(prev => {
-              const next = new Set(prev);
-              next.add(firstCard.pairId);
+            const nextMatched = new Set(matchedPairIdsRef.current);
+            nextMatched.add(firstCard.pairId);
+            matchedPairIdsRef.current = nextMatched;
+            setMatchedPairIds(nextMatched);
 
-              if (pvpMode === 'online_pvp' && !isFromNetwork) {
-                realtimeGameService.sendMatchResult({
-                  firstIndex,
-                  secondIndex: cardIndex,
-                  isMatch: true,
-                  pairId: firstCard.pairId,
-                  points: matchPoints,
-                  combo: newStreak,
-                  nextTurn: activeTurn,
-                  matchedPairIds: next
-                });
-              }
+            if (pvpMode === 'online_pvp' && !isFromNetwork) {
+              realtimeGameService.sendMatchResult({
+                firstIndex,
+                secondIndex: cardIndex,
+                isMatch: true,
+                pairId: firstCard.pairId,
+                points: matchPoints,
+                combo: newStreak,
+                nextTurn: activeTurn,
+                matchedPairIds: nextMatched
+              });
+            }
 
-              const totalPairsOnBoard = new Set(cards.map(c => c.pairId)).size;
-              if (totalPairsOnBoard > 0 && next.size >= totalPairsOnBoard) {
-                handleGameVictory(newStreak);
-              }
-              return next;
-            });
+            const totalPairsOnBoard = new Set(cards.map(c => c.pairId)).size;
+            if (totalPairsOnBoard > 0 && nextMatched.size >= totalPairsOnBoard) {
+              handleGameVictory(newStreak);
+            }
 
             setFlippedIndices([]);
             setIsChecking(false);
@@ -1783,15 +1810,18 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     if (hintsRemaining <= 0 || isHintActive || isChecking || !isGameActive) return;
 
     playHintSound();
-    setHintsRemaining(prev => prev - 1);
+    setHintsRemaining(prev => Math.max(0, prev - 1));
     setIsHintActive(true);
 
     addToast?.('💡 Bảo bối thần kỳ: Hé lộ nhanh toàn bộ thẻ trong 1.3 giây!', 'info');
 
-    setTimeout(() => {
+    if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    hintTimerRef.current = setTimeout(() => {
+      hintTimerRef.current = null;
       setIsHintActive(false);
     }, 1300);
   };
+  handleUseHintRef.current = handleUseHint;
 
   // Canvas Confetti
   const triggerConfetti = () => {
@@ -1835,13 +1865,15 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
       frames++;
       if (frames < 220) {
-        animId = requestAnimationFrame(render);
+        confettiRafRef.current = requestAnimationFrame(render);
       } else {
+        confettiRafRef.current = null;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
     };
 
-    render();
+    if (confettiRafRef.current) cancelAnimationFrame(confettiRafRef.current);
+    confettiRafRef.current = requestAnimationFrame(render);
   };
 
   const formatTime = (secs) => {
@@ -2973,7 +3005,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       {/* ========================================================================= */}
       {/* 5. VICTORY CELEBRATION MODAL (VIEWPORT-CENTERED PORTAL DIALOG)            */}
       {/* ========================================================================= */}
-      {isGameWon && (
+      {isGameWon && pvpMode === 'solo' && (
         <ViewportModalPortal
           onClose={() => setIsGameWon(false)}
           zIndexClass="z-[999925]"

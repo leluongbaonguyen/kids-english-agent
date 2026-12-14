@@ -50,9 +50,9 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
   return (
     <nav
       aria-label="Điều hướng di động"
-      className="no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] rounded-t-3xl bg-gradient-to-r from-[#140d28]/95 via-[#181032]/95 to-[#101632]/95 backdrop-blur-xl border-t-2 border-pink-300/25 px-2 py-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] shadow-[0_-8px_28px_rgba(236,72,153,0.22)] select-none"
+      className="no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] rounded-t-2xl bg-[#110c24]/95 backdrop-blur-xl border-t border-pink-300/20 px-1.5 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+5px)] shadow-[0_-6px_22px_rgba(15,23,42,0.55)] select-none"
     >
-      <div className="grid grid-cols-5 w-full max-w-lg mx-auto gap-1 items-center">
+      <div className="grid grid-cols-5 w-full max-w-lg mx-auto gap-0.5 items-center">
         {tabs.map((tab) => {
           const MainIcon = tab.mainIcon;
           const isLauncher = tab.id === '__launcher__';
@@ -78,18 +78,17 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
                 setActiveTab?.(tab.id);
                 scrollToTop(true);
               }}
-              className={`relative flex flex-col items-center justify-center py-1 px-0.5 rounded-2xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 group min-w-0 ${
-                isActive ? '-translate-y-0.5' : 'opacity-85 hover:opacity-100'
+              className={`relative flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all duration-150 cursor-pointer touch-manipulation active:scale-95 group min-w-0 ${
+                isActive ? 'opacity-100' : 'opacity-80 hover:opacity-100'
               }`}
             >
               <div
-                data-4d-icon="true"
-                className={`icon-4d-nav relative flex items-center justify-center h-8 w-8 rounded-xl transition-all duration-200 ${
+                className={`relative flex items-center justify-center h-7 w-9 rounded-xl transition-all duration-200 ${
                   isActive
-                    ? `icon-4d-nav-active bg-gradient-to-tr ${tab.gradient} border border-white/60 shadow-[0_6px_16px_rgba(244,114,182,0.5),inset_0_1.5px_0_rgba(255,255,255,0.55)] -translate-y-0.5 scale-110`
+                    ? `bg-gradient-to-tr ${tab.gradient} border border-white/50 shadow-md`
                     : isLauncher
-                    ? 'bg-pink-500/20 border border-pink-300/35'
-                    : 'bg-slate-900/90 border border-white/10 group-hover:border-pink-300/30'
+                    ? 'bg-pink-500/15 border border-pink-300/30'
+                    : 'bg-slate-900/75 border border-white/10 group-hover:border-pink-300/30'
                 }`}
               >
                 <MainIcon

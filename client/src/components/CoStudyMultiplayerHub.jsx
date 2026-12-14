@@ -209,7 +209,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
     }
     const zhList = studyLevel === 'all'
       ? CHINESE_DICTIONARY_DATABASE
-      : CHINESE_DICTIONARY_DATABASE.filter((v) => String(v.hskLevel || '1') === studyLevel);
+      : CHINESE_DICTIONARY_DATABASE.filter((v) => String(v.hsk ?? v.hskLevel ?? '1') === studyLevel);
     return zhList.slice(0, 120);
   }, [studyLang, studyLevel]);
 
@@ -321,9 +321,25 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
     return () => unsub();
   }, [autoPlayRemoteAudio, addToast, drawStrokeOnCanvas, clearCanvasLocal, quizQuestions.length]);
 
-  // Quiz countdown timer
+  // Quiz countdown timer (pauses cleanly in solo mode once answered so questions never double-skip)
   useEffect(() => {
     if (quizPhase !== 'playing' || subView !== 'quiz') return;
+    if (!isConnected && myQuizAnswer !== null) {
+      const t = setTimeout(() => {
+        const nextIdx = currentQIdx + 1;
+        if (nextIdx >= quizQuestions.length) {
+          setQuizPhase('finished');
+          playVictorySound();
+          awardLearningStars(10, 'quiz_practice', 'Hoàn thành luyện Quiz Tốc Độ');
+        } else {
+          setCurrentQIdx(nextIdx);
+          setQTimeLeft(12);
+          setMyQuizAnswer(null);
+          qStartTimeRef.current = Date.now();
+        }
+      }, 1100);
+      return () => clearTimeout(t);
+    }
     if (qTimeLeft <= 0) {
       // Host advances to next question automatically after brief pause
       if (roomState.role === 'host' || !isConnected) {
@@ -582,22 +598,8 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
 
     if (isConnected) {
       realtimeGameService.sendQuizAnswer(currentQIdx, isCorrect, scoreDelta, nextCombo, elapsedMs);
-    } else {
-      // Solo practice auto-advance
-      setTimeout(() => {
-        const nextIdx = currentQIdx + 1;
-        if (nextIdx >= quizQuestions.length) {
-          setQuizPhase('finished');
-          playVictorySound();
-          awardLearningStars(10, 'quiz_practice', 'Hoàn thành luyện Quiz Tốc Độ');
-        } else {
-          setCurrentQIdx(nextIdx);
-          setQTimeLeft(12);
-          setMyQuizAnswer(null);
-          qStartTimeRef.current = Date.now();
-        }
-      }, 1100);
     }
+    // Solo practice auto-advance is handled cleanly inside the quiz useEffect above (no duplicate timer race)
   };
 
   const handleSendChatSubmit = (e) => {
@@ -1098,7 +1100,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
                       Thẻ {(studyIndex % studyWords.length) + 1} / {studyWords.length}
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-cyan-300">
-                      {studyLang === 'zh' ? `HSK ${activeWord.hskLevel || 1}` : activeWord.level || 'L1'}
+                      {studyLang === 'zh' ? `HSK ${activeWord.hsk ?? activeWord.hskLevel ?? 1}` : activeWord.level || 'L1'}
                     </span>
                   </div>
 
@@ -1114,7 +1116,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
                       <>
                         <div className="text-5xl sm:text-6xl">
                           {studyLang === 'en' ? (
-                            <VocabSmartIcon word={activeWord.word} emoji={activeWord.emoji} size="lg" />
+                            <VocabSmartIcon item={activeWord} word={activeWord.word} image={activeWord.image} size={64} />
                           ) : (
                             <span className="font-black text-white">{activeWord.hanziClean || activeWord.hanzi}</span>
                           )}

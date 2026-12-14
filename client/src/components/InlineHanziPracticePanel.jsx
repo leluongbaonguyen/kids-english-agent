@@ -160,6 +160,7 @@ export default function InlineHanziPracticePanel({
           },
           onCorrectStroke: (d) => {
             if (cancelled) return;
+            setFocusedStrokeIdx(-1);
             setQuizProgress(d.strokeNum + 1);
             playClickSound();
           },

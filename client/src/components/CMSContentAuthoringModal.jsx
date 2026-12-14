@@ -16,8 +16,6 @@ export default function CMSContentAuthoringModal({
   saveVocabDatabase,
   addToast
 }) {
-  if (!isOpen) return null;
-
   const isAdmin = currentActor === 'bao_nguyen';
 
   const [activeTab, setActiveTab] = useState('lessons'); // 'lessons' | 'fast_creator' | 'vocab' | 'overrides' | 'backup' | 'audit'
@@ -39,7 +37,7 @@ export default function CMSContentAuthoringModal({
   const [newWord, setNewWord] = useState('');
   const [newMeaning, setNewMeaning] = useState('');
   const [newIPA, setNewIPA] = useState('');
-  const [newCategory, setNewCategory] = useState('Animals');
+  const [newCategory, setNewCategory] = useState(() => VOCAB_CATEGORIES.find((c) => c.id !== 'all')?.id || 'L1-U01');
   const [newLevel, setNewLevel] = useState('L1');
   const [newEmoji, setNewEmoji] = useState('🌟');
   const [isFetchingAI, setIsFetchingAI] = useState(false);
@@ -62,6 +60,8 @@ export default function CMSContentAuthoringModal({
       return [];
     }
   });
+
+  if (!isOpen) return null;
 
   // Fast AI Dictionary Auto Fetcher (Datamuse & FreeDictionary API)
   const handleFetchAIDictionary = async () => {
@@ -472,7 +472,7 @@ export default function CMSContentAuthoringModal({
                     className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold cursor-pointer"
                   >
                     {VOCAB_CATEGORIES.filter(c => c.id !== 'all').map(cat => (
-                      <option key={cat.id} value={cat.name}>{cat.name}</option>
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
                     ))}
                   </select>
                 </div>

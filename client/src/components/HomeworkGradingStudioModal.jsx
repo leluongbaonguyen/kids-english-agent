@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -301,8 +301,6 @@ export default function HomeworkGradingStudioModal({
   addToast,
   onAddStars
 }) {
-  if (!isOpen) return null;
-
   const isAdmin = currentActor === 'bao_nguyen';
 
   // Active Student State
@@ -368,9 +366,22 @@ export default function HomeworkGradingStudioModal({
   const [isRecordingMic, setIsRecordingMic] = useState(false);
   const [recordingCountdown, setRecordingCountdown] = useState(0);
   const [aiAnalyzingState, setAiAnalyzingState] = useState(false);
+  const micIntervalRef = useRef(null);
+  const micAnalyzeTimeoutRef = useRef(null);
 
-  // Active Homework Details
-  const activeHw = submissions.find((s) => s.id === selectedSubmissionId) || submissions[0] || {};
+  useEffect(() => {
+    return () => {
+      if (micIntervalRef.current) clearInterval(micIntervalRef.current);
+      if (micAnalyzeTimeoutRef.current) clearTimeout(micAnalyzeTimeoutRef.current);
+    };
+  }, []);
+
+  // Student-scoped Active Homework Details (never leak another student's submission!)
+  const studentSubmissions = submissions.filter((s) => s.studentId === selectedStudentId);
+  const activeHw =
+    studentSubmissions.find((s) => s.id === selectedSubmissionId) ||
+    studentSubmissions[0] ||
+    {};
 
   // Form State for Admin Evaluation Studio
   const [gradingForm, setGradingForm] = useState({
@@ -393,7 +404,9 @@ export default function HomeworkGradingStudioModal({
         revisionNotes: activeHw.revisionNotes || ''
       });
     }
-  }, [selectedSubmissionId]);
+  }, [selectedSubmissionId, selectedStudentId, activeHw?.id]);
+
+  if (!isOpen) return null;
 
   // Persist Submissions to LocalStorage & Sync
   const saveSubmissionsToStorage = (newList) => {
@@ -517,24 +530,30 @@ export default function HomeworkGradingStudioModal({
     speakWord(text);
   };
 
-  // Student Recording Workflow Simulation
+  // Student Recording Workflow Simulation (clean ref-managed timers, no side effects in updater)
   const handleStartMicRecord = () => {
+    if (isRecordingMic) return;
+    if (micIntervalRef.current) clearInterval(micIntervalRef.current);
+    if (micAnalyzeTimeoutRef.current) clearTimeout(micAnalyzeTimeoutRef.current);
     setIsRecordingMic(true);
-    setRecordingCountdown(3);
-    const timer = setInterval(() => {
-      setRecordingCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          setIsRecordingMic(false);
-          setAiAnalyzingState(true);
-          setTimeout(() => {
-            setAiAnalyzingState(false);
-            if (addToast) addToast('✅ AI đã phân tích phát âm thành công: 95% Xuất sắc!', 'success');
-          }, 1500);
-          return 0;
-        }
-        return prev - 1;
-      });
+    let secs = 3;
+    setRecordingCountdown(secs);
+    micIntervalRef.current = setInterval(() => {
+      secs -= 1;
+      if (secs <= 0) {
+        clearInterval(micIntervalRef.current);
+        micIntervalRef.current = null;
+        setRecordingCountdown(0);
+        setIsRecordingMic(false);
+        setAiAnalyzingState(true);
+        micAnalyzeTimeoutRef.current = setTimeout(() => {
+          micAnalyzeTimeoutRef.current = null;
+          setAiAnalyzingState(false);
+          if (addToast) addToast('✅ AI đã phân tích phát âm thành công: 95% Xuất sắc!', 'success');
+        }, 1500);
+      } else {
+        setRecordingCountdown(secs);
+      }
     }, 1000);
   };
 
@@ -647,13 +666,15 @@ export default function HomeworkGradingStudioModal({
       );
     })
     .sort((a, b) => {
-      if (sortBy === 'oldest') return new Date(a.submittedAtLocal) - new Date(b.submittedAtLocal);
+      const timeA = Date.parse(a.submittedAt || '') || 0;
+      const timeB = Date.parse(b.submittedAt || '') || 0;
+      if (sortBy === 'oldest') return timeA - timeB;
       if (sortBy === 'score_high') return (b.finalScore || 0) - (a.finalScore || 0);
       if (sortBy === 'waiting_first') {
         if (a.status === 'WAITING_FOR_PARENT' && b.status !== 'WAITING_FOR_PARENT') return -1;
         if (b.status === 'WAITING_FOR_PARENT' && a.status !== 'WAITING_FOR_PARENT') return 1;
       }
-      return new Date(b.submittedAtLocal) - new Date(a.submittedAtLocal);
+      return timeB - timeA;
     });
 
   // Get Score Classification Badge
@@ -1000,7 +1021,9 @@ export default function HomeworkGradingStudioModal({
                     <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] text-amber-300 font-bold">✍️ Bài Viết Mẫu Câu Tiếng Anh Của Bé:</span>
-                        <span className="text-[10px] text-emerald-400 font-bold">AI Checker: 100/100 Điểm</span>
+                        <span className="text-[10px] text-emerald-400 font-bold">
+                          AI Checker: {activeHw.writingAnswer?.totalWritingScore ?? 0}/100 Điểm
+                        </span>
                       </div>
                       <div className="text-sm font-bold text-white font-serif italic bg-slate-950 p-3 rounded-xl border border-slate-800">
                         "{activeHw.writingAnswer.text}"
@@ -1229,9 +1252,10 @@ export default function HomeworkGradingStudioModal({
 
                       <button
                         onClick={handleStartMicRecord}
-                        className="flex-1 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold flex items-center justify-center gap-1 shadow"
+                        disabled={isRecordingMic || aiAnalyzingState}
+                        className="flex-1 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold flex items-center justify-center gap-1 shadow disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        <Mic className="h-3.5 w-3.5" /> 🎙️ Thu Âm Lại
+                        <Mic className="h-3.5 w-3.5" /> {isRecordingMic ? `Đang thu (${recordingCountdown}s)...` : aiAnalyzingState ? 'AI đang chấm...' : '🎙️ Thu Âm Lại'}
                       </button>
                     </div>
                   </div>

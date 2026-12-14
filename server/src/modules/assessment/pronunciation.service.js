@@ -230,6 +230,16 @@ export function validateAudioQuality(audioBuffer, options = {}) {
   }
 
   // Audio Validation Rules
+  if (Buffer.isBuffer(audioBuffer) && bufferLength === 0) {
+    return {
+      isValid: false,
+      status: 'RETRY_AUDIO_TOO_SHORT',
+      code: 'AUDIO_EMPTY',
+      userMessage: '🎤 Không phát hiện dữ liệu âm thanh! Con hãy kiểm tra micro và đọc lại nhé.',
+      technicalReason: 'Empty 0-byte audio buffer'
+    };
+  }
+
   if (bufferLength > 0 && estimatedDurationMs < minDurationMs) {
     return {
       isValid: false,
@@ -291,13 +301,13 @@ function calibratePhonemeGOP(rawGOP, profileConfig, phonemeWeight = 1.0) {
   // Formula: PhoneScore = 100 * sigmoid(a * rawGOP + b)
   const a = profileConfig.calibrationA;
   const b = profileConfig.calibrationB;
-  
+
   // Normalize raw GOP
   const calibrated = 100 * sigmoid(a * (rawGOP + 1.2) + b);
-  
+
   // Apply weight & clamp between 0 and 100
   const finalScore = Math.max(0, Math.min(100, Math.round(calibrated * phonemeWeight)));
-  
+
   let status = 'EXCELLENT';
   if (finalScore < 60) status = 'RETRY';
   else if (finalScore < 75) status = 'PRACTICE';
@@ -346,7 +356,7 @@ export async function analyzePronunciationAttempt({
 }) {
   const attemptId = `ATT_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const profile = SCORING_PROFILES[profileCode] || SCORING_PROFILES['KID_STANDARD'];
-  
+
   // 1. Audio Quality Validation Step
   const audioValidation = validateAudioQuality(audioBuffer);
   if (!audioValidation.isValid) {
@@ -488,6 +498,7 @@ export function getStudentWordAttempts(studentId, word) {
   const norm = String(word || '').toLowerCase().trim();
   return Array.from(ATTEMPTS_STORE.values())
     .filter(a => a.studentId === studentId && a.normalizedWord === norm)
+    .filter(a => a.studentId === studentId && (!norm || a.normalizedWord === norm))
     .sort((a, b) => new Date(a.attemptedAt) - new Date(b.attemptedAt));
 }
 

@@ -309,12 +309,17 @@ export function verifyAuthToken(token) {
 
     const userId = payload.id || payload.sub;
     const storedUser = findUserById(userId);
-    if (storedUser && typeof payload.tv === 'number' && payload.tv !== (storedUser.tokenVersion || 1)) {
+    // Fail-closed: reject tokens belonging to deleted/unknown accounts or revoked token versions
+    if (!storedUser) return null;
+    const expectedTv = storedUser.tokenVersion || 1;
+    const tokenTv = typeof payload.tv === 'number' ? payload.tv : 1;
+    if (tokenTv !== expectedTv) {
       return null;
     }
 
     return {
       ...payload,
+      ...toPublicUser(storedUser),
       id: userId,
       sub: userId
     };

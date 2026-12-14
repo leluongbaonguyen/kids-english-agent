@@ -129,8 +129,26 @@ function encodeBoundedPayload(payloadObj) {
       body: String(payloadObj.body || '').slice(0, 320)
     };
     encoded = TEXT_ENCODER.encode(JSON.stringify(trimmed));
+    if (encoded.length <= MAX_AES128GCM_PLAINTEXT_BYTES) return encoded;
+
+    // Still oversized (e.g. large extra fields): emit minimal valid JSON payload without slicing mid-UTF8/JSON
+    let bodyLimit = 280;
+    const safeTitle = String(payloadObj.title || 'Kids Academy').slice(0, 96);
+    const safeUrl = typeof payloadObj.url === 'string' ? payloadObj.url.slice(0, 160) : '/';
+    const safeTag = typeof payloadObj.tag === 'string' ? payloadObj.tag.slice(0, 64) : 'kids-academy';
+    while (bodyLimit >= 0) {
+      const minimal = JSON.stringify({
+        title: safeTitle,
+        body: String(payloadObj.body || '').slice(0, bodyLimit),
+        url: safeUrl,
+        tag: safeTag
+      });
+      const bytes = TEXT_ENCODER.encode(minimal);
+      if (bytes.length <= MAX_AES128GCM_PLAINTEXT_BYTES) return bytes;
+      bodyLimit -= 40;
+    }
   }
-  return encoded.slice(0, MAX_AES128GCM_PLAINTEXT_BYTES);
+  return TEXT_ENCODER.encode(JSON.stringify({ title: 'Kids Academy', body: String(rawStr || '').slice(0, 200) }));
 }
 
 export async function encryptWebPushPayload(payloadObj, p256dhB64, authB64) {

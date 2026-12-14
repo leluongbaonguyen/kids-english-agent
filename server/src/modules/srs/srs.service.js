@@ -69,12 +69,12 @@ export async function getSrsDueItems(pool, learnerId = 'minh_anh', ageGroup = '4
   if (pool) {
     try {
       let query = `
-        SELECT s.*, v.word, v.ipa, v.meaning, v.image_emoji, v.example_sentence, v.level_code
+        SELECT s.*, v.word, v.ipa, v.meaning_vi AS meaning, v.image_value AS image_emoji, v.example_en AS example_sentence, v.level_code
         FROM word_mastery_srs s
-        JOIN vocabulary_items v ON v.id = s.vocab_id
+        LEFT JOIN vocabulary v ON v.id::text = s.vocab_id::text
         WHERE s.student_id = $1
           AND s.next_review_at <= NOW()
-          AND s.mastery_stage <> 'MASTERED'
+          AND s.stage_code <> 'MASTERED'
       `;
       const queryParams = [learnerId];
 
@@ -159,9 +159,9 @@ export async function recordSrsEvidence(pool, evidenceData) {
   }
 
   const data = evidenceData || {};
+  const learnerId = data.learnerId || data.studentId || 'minh_anh';
   const {
     clientEventId,
-    learnerId = 'minh_anh',
     vocabId,
     rating = 'GOOD',
     accuracy = 1.0,
@@ -170,14 +170,21 @@ export async function recordSrsEvidence(pool, evidenceData) {
     durationMs = 5000
   } = data;
 
-  // Idempotency Check
-  if (clientEventId && processedClientEvents.has(clientEventId)) {
+  // Idempotency Check (bounded at 5,000 events)
+  const scopedEventKey = clientEventId ? `${learnerId}:${clientEventId}` : null;
+  if (scopedEventKey && processedClientEvents.has(scopedEventKey)) {
     return {
       status: 'duplicate_ignored',
       message: 'Event already processed idempotently'
     };
   }
-  if (clientEventId) processedClientEvents.add(clientEventId);
+  if (scopedEventKey) {
+    if (processedClientEvents.size >= 5000) {
+      const oldest = processedClientEvents.values().next().value;
+      processedClientEvents.delete(oldest);
+    }
+    processedClientEvents.add(scopedEventKey);
+  }
 
   let currentStageCode = 'NEW';
   let learnerItems = memorySrsStore.get(learnerId);
