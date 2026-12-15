@@ -92,7 +92,8 @@ export default function BodyFatMapSvg({
   const isMale = gender === 'male';
   const [view, setView] = useState('front'); // 'front' | 'back'
   const [selectedId, setSelectedId] = useState('waist');
-  const [renderMode, setRenderMode] = useState('heatmap'); // 'heatmap' | 'hologram' | 'crystal'
+  const [renderMode, setRenderMode] = useState('crystal'); // 'heatmap' | 'hologram' | 'crystal'
+  const [useSixPack, setUseSixPack] = useState(true); // For male: handsome 6-pack fitness model vs pearl glass
   const [scanEnabled, setScanEnabled] = useState(true);
   const [previewTarget, setPreviewTarget] = useState(false);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
@@ -138,8 +139,13 @@ export default function BodyFatMapSvg({
       ? 'brightness(1.06) contrast(1.08) saturate(1.1) drop-shadow(0 0 16px rgba(244,114,182,0.22))'
       : 'brightness(1.02) contrast(1.1) saturate(1.05) drop-shadow(0 0 14px rgba(56,189,248,0.22))';
 
-  const frontSrc = isMale ? '/body3d/male_front.jpg' : '/body3d/female_front.jpg';
-  const backSrc = isMale ? '/body3d/male_back.jpg' : '/body3d/female_back.jpg';
+  const isSixPackActive = isMale && (useSixPack || previewTarget);
+  const frontSrc = isSixPackActive
+    ? '/body3d/male_6pack_front.jpg'
+    : (isMale ? '/body3d/male_front.jpg' : '/body3d/female_front.jpg');
+  const backSrc = isSixPackActive
+    ? '/body3d/male_6pack_back.jpg'
+    : (isMale ? '/body3d/male_back.jpg' : '/body3d/female_back.jpg');
 
   const renderThermalOverlay = () => {
     if (renderMode === 'crystal') return null;
@@ -274,13 +280,13 @@ export default function BodyFatMapSvg({
             }}
           />
 
-          {/* Top Controls: Render Mode + Laser Scan Toggle */}
+          {/* Top Controls: Render Mode + 6-Pack Model Switch + Laser Scan Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-1.5 relative z-20">
             <div className="inline-flex rounded-xl bg-slate-900/90 border border-white/10 p-0.5 text-[10px] font-black backdrop-blur-md">
               {[
-                { id: 'heatmap', label: '🔥 Nhiệt 3D' },
-                { id: 'hologram', label: '🧬 Hologram' },
-                { id: 'crystal', label: '✨ Pha Lê' }
+                { id: 'crystal', label: isSixPackActive ? '📸 Ảnh Gốc' : '✨ Pha Lê' },
+                { id: 'heatmap', label: '🔥 Nhiệt Mỡ' },
+                { id: 'hologram', label: '🧬 Hologram' }
               ].map((m) => (
                 <button
                   key={m.id}
@@ -295,17 +301,33 @@ export default function BodyFatMapSvg({
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setScanEnabled((v) => !v)}
-              className={`px-2 py-1 rounded-xl border text-[10px] font-black flex items-center gap-1 cursor-pointer transition ${
-                scanEnabled ? 'bg-cyan-500/20 border-cyan-300/60 text-cyan-200' : 'bg-slate-900 border-white/10 text-slate-400'
-              }`}
-              title="Bật/Tắt tia Laser quét"
-            >
-              <ScanLine className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Quét AI</span>
-            </button>
+            <div className="flex items-center gap-1">
+              {isMale && (
+                <button
+                  type="button"
+                  onClick={() => setUseSixPack((v) => !v)}
+                  className={`px-2 py-1 rounded-xl border text-[10px] font-black cursor-pointer transition ${
+                    isSixPackActive
+                      ? 'bg-amber-400/25 border-amber-300/70 text-amber-200'
+                      : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
+                  }`}
+                  title="Chuyển giữa Mẫu Nam 6 Múi & Mô hình Pha Lê 3D"
+                >
+                  {isSixPackActive ? '💪 6 Múi' : '✨ Pha Lê'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setScanEnabled((v) => !v)}
+                className={`px-2 py-1 rounded-xl border text-[10px] font-black flex items-center gap-1 cursor-pointer transition ${
+                  scanEnabled ? 'bg-cyan-500/20 border-cyan-300/60 text-cyan-200' : 'bg-slate-900 border-white/10 text-slate-400'
+                }`}
+                title="Bật/Tắt tia Laser quét"
+              >
+                <ScanLine className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Quét AI</span>
+              </button>
+            </div>
           </div>
 
           {/* 3D Perspective Viewport (Aspect 3:4 centered) */}
@@ -346,10 +368,10 @@ export default function BodyFatMapSvg({
                       draggable={false}
                       className="w-full h-full object-contain pointer-events-none"
                       style={{
-                        mixBlendMode: 'lighten',
-                        filter: imgFilter,
-                        maskImage: 'radial-gradient(ellipse 85% 92% at 50% 50%, #000 72%, transparent 100%)',
-                        WebkitMaskImage: 'radial-gradient(ellipse 85% 92% at 50% 50%, #000 72%, transparent 100%)'
+                        mixBlendMode: isSixPackActive && renderMode === 'crystal' ? 'normal' : 'lighten',
+                        filter: isSixPackActive && renderMode === 'crystal' ? 'contrast(1.04) saturate(1.04)' : imgFilter,
+                        maskImage: 'radial-gradient(ellipse 84% 92% at 50% 50%, #000 72%, transparent 100%)',
+                        WebkitMaskImage: 'radial-gradient(ellipse 84% 92% at 50% 50%, #000 72%, transparent 100%)'
                       }}
                     />
                     {renderThermalOverlay()}
@@ -375,10 +397,10 @@ export default function BodyFatMapSvg({
                       draggable={false}
                       className="w-full h-full object-contain pointer-events-none"
                       style={{
-                        mixBlendMode: 'lighten',
-                        filter: imgFilter,
-                        maskImage: 'radial-gradient(ellipse 85% 92% at 50% 50%, #000 72%, transparent 100%)',
-                        WebkitMaskImage: 'radial-gradient(ellipse 85% 92% at 50% 50%, #000 72%, transparent 100%)'
+                        mixBlendMode: isSixPackActive && renderMode === 'crystal' ? 'normal' : 'lighten',
+                        filter: isSixPackActive && renderMode === 'crystal' ? 'contrast(1.04) saturate(1.04)' : imgFilter,
+                        maskImage: 'radial-gradient(ellipse 84% 92% at 50% 50%, #000 72%, transparent 100%)',
+                        WebkitMaskImage: 'radial-gradient(ellipse 84% 92% at 50% 50%, #000 72%, transparent 100%)'
                       }}
                     />
                     {renderThermalOverlay()}

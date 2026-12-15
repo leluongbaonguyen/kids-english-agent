@@ -333,6 +333,33 @@ const doc = new Document({
 
         ...makeImgParagraph('bmi_scale_male.jpg', 640, 360, 'Hình 1B: 5 mức thể trạng BMI 3D chuẩn WHO Châu Á — Dáng Nam (từ trái sang phải)'),
 
+        h2('1.0. Hình Mẫu Body 6 Múi Mục Tiêu Chuẩn Fitness (BMI 21.5–22.8 • Mỡ 10–13%)'),
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  borders: cellBorders,
+                  shading: { type: ShadingType.CLEAR, fill: '070B1A' },
+                  children: [
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [imgRun('male_6pack_front.jpg', 260, 346)] }),
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Mẫu 6 Múi — Mặt Trước (Vai/Ngực/Bụng)', color: '7DD3FC', bold: true, size: 17, font: 'Segoe UI' })] })
+                  ]
+                }),
+                new TableCell({
+                  borders: cellBorders,
+                  shading: { type: ShadingType.CLEAR, fill: '070B1A' },
+                  children: [
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [imgRun('male_6pack_back.jpg', 260, 346)] }),
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Mẫu 6 Múi — Mặt Sau (Lưng Chữ V V-Taper)', color: 'FCD34D', bold: true, size: 17, font: 'Segoe UI' })] })
+                  ]
+                })
+              ]
+            })
+          ]
+        }),
+
         h2('1.1. Bảng đối chiếu WHO Châu Á vs WHO Quốc Tế & Khuyến nghị'),
         makeStyledTable(
           ['Phân Loại', 'BMI Châu Á', 'BMI Quốc Tế', 'Nguy Cơ Chuyển Hóa', 'Khuyến Nghị Hành Động Chi Tiết'],

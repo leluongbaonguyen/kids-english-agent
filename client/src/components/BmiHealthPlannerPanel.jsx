@@ -1297,6 +1297,31 @@ export default function BmiHealthPlannerPanel({ addToast }) {
             </div>
           </div>
 
+          {/* Ideal 6-Pack Fitness Goal Showcase Card */}
+          <div className="studio-surface rounded-[28px] p-4 sm:p-5 border border-amber-300/30 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm sm:text-base font-black text-white">🏆 Hình Mẫu Body 6 Múi Mục Tiêu Chuẩn Fitness</h3>
+                <p className="text-[11px] text-slate-300">
+                  Mục tiêu tham khảo: <strong className="text-emerald-300">BMI 21.5 – 22.8</strong> • <strong className="text-amber-300">Mỡ cơ thể 10% – 13%</strong> • <strong className="text-cyan-300">Tỷ lệ Vai/Eo 1.618 (V-Taper)</strong>
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/45 text-amber-200 text-[10.5px] font-black">
+                💪 Động Lực Tăng Cơ Đốt Mỡ
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 max-w-2xl mx-auto">
+              <div className="rounded-3xl overflow-hidden border border-white/15 bg-[#070b1a] text-center">
+                <img src="/body3d/male_6pack_front.jpg" alt="Mẫu nam 6 múi mặt trước" className="w-full h-auto object-cover block" />
+                <div className="py-1.5 text-[11px] font-black text-cyan-300 bg-slate-950/85 border-t border-white/10">Mặt Trước — 6 Múi &amp; Ngực Vai</div>
+              </div>
+              <div className="rounded-3xl overflow-hidden border border-white/15 bg-[#070b1a] text-center">
+                <img src="/body3d/male_6pack_back.jpg" alt="Mẫu nam 6 múi mặt sau" className="w-full h-auto object-cover block" />
+                <div className="py-1.5 text-[11px] font-black text-amber-300 bg-slate-950/85 border-t border-white/10">Mặt Sau — Lưng Chữ V (V-Taper)</div>
+              </div>
+            </div>
+          </div>
+
           {/* Interactive Color-Coded BMI Matrix */}
           <div className="studio-surface rounded-[28px] p-4 sm:p-5 border border-cyan-300/25 space-y-3">
             <div>
