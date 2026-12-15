@@ -356,6 +356,22 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return { theme: 'galaxy3d', customUrl: '', customType: 'image', opacity: 0.85, blur: 0, speed: 1.0 };
   });
 
+  // React immediately (<1s) when another device updates background or synced UI config
+  useEffect(() => {
+    const onRemoteVaultSync = (ev) => {
+      const keys = ev?.detail?.keys;
+      if (!Array.isArray(keys)) return;
+      if (keys.includes('system_bg_config_v1')) {
+        try {
+          const saved = localStorage.getItem('system_bg_config_v1');
+          if (saved) setBgConfig(JSON.parse(saved));
+        } catch {}
+      }
+    };
+    window.addEventListener('kids-vault-updated', onRemoteVaultSync);
+    return () => window.removeEventListener('kids-vault-updated', onRemoteVaultSync);
+  }, []);
+
   // Verify server session on load (skips seamlessly on static hosts or local token_v6_ sessions)
   useEffect(() => {
     const token = localStorage.getItem('v5_auth_token');

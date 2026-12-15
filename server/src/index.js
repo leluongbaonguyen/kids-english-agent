@@ -532,11 +532,12 @@ const handleExpressVaultSync = (req, res) => {
     const value = deleted ? null : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value ?? null));
     if (value && value.length > 512000) continue;
     const existing = userMap.get(key);
-    if (existing && existing.updatedAt > clientUpdatedAt) {
+    const existingTs = existing ? Number(existing.updatedAt) || 0 : 0;
+    if (existing && existingTs > clientUpdatedAt + 3000) {
       conflicts.push({ key, ...existing });
       continue;
     }
-    const effectiveTs = existing ? Math.max(clientUpdatedAt, existing.updatedAt + 1) : clientUpdatedAt;
+    const effectiveTs = Math.max(now, existingTs + 1);
     userMap.set(key, { value, deleted, updatedAt: effectiveTs });
     applied += 1;
   }

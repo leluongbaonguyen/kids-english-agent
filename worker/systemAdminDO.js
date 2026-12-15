@@ -1008,19 +1008,19 @@ export class SystemAdminDO extends DurableObject {
         key
       ).toArray();
 
-      if (existing.length > 0 && Number(existing[0].updated_at) > clientUpdatedAt) {
+      const existingTs = existing.length > 0 ? Number(existing[0].updated_at) || 0 : 0;
+      if (existing.length > 0 && existingTs > clientUpdatedAt + 3000) {
         conflicts.push({
           key,
           value: existing[0].deleted ? null : existing[0].vault_value,
           deleted: Boolean(existing[0].deleted),
-          updatedAt: Number(existing[0].updated_at)
+          updatedAt: existingTs
         });
         continue;
       }
 
-      const effectiveTs = existing.length > 0
-        ? Math.max(clientUpdatedAt, Number(existing[0].updated_at) + 1)
-        : clientUpdatedAt;
+      // Server-authoritative monotonic commit timestamp guarantees `since` queries never miss a write
+      const effectiveTs = Math.max(now, existingTs + 1);
 
       sql.exec(
         `INSERT INTO user_vault_state (owner_id, vault_key, vault_value, deleted, updated_at)

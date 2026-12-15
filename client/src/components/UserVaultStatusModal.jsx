@@ -177,22 +177,32 @@ export default function UserVaultStatusModal({
             </div>
           </div>
 
-          {/* Real-Time Cloud Sync (<1s) Banner */}
+          {/* Real-Time Cloud Sync (1s Continuous Heartbeat + WebSocket) Banner */}
           <div className={`rounded-2xl p-3 border flex flex-wrap items-center justify-between gap-2 text-xs ${
-            cloudStatus.connected
-              ? 'bg-cyan-500/10 border-cyan-400/40 text-cyan-100'
-              : 'bg-amber-500/10 border-amber-400/35 text-amber-100'
+            cloudStatus.authMode === 'local_offline_only'
+              ? 'bg-rose-500/15 border-rose-400/45 text-rose-100'
+              : cloudStatus.connected
+                ? 'bg-cyan-500/10 border-cyan-400/40 text-cyan-100'
+                : 'bg-amber-500/10 border-amber-400/35 text-amber-100'
           }`}>
             <div className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${cloudStatus.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                cloudStatus.authMode === 'local_offline_only'
+                  ? 'bg-rose-400'
+                  : cloudStatus.connected
+                    ? 'bg-emerald-400 animate-pulse'
+                    : 'bg-amber-400'
+              }`} />
               <div>
                 <div className="font-black">
-                  {cloudStatus.connected
-                    ? `⚡ Đồng Bộ Thời Gian Thực <1s (WebSocket Live • ${cloudStatus.activePeers} thiết bị đang kết nối)`
-                    : '☁️ Đồng Bộ Cloud Tự Động (HTTP Fallback • Tự kết nối lại WebSocket)'}
+                  {cloudStatus.authMode === 'local_offline_only'
+                    ? '⚠️ Thiết bị đang ở phiên Offline Cục Bộ — Hãy đăng xuất & đăng nhập lại tài khoản để bật đồng bộ 1s!'
+                    : cloudStatus.wsConnected
+                      ? `⚡ Đồng Bộ Liên Tục Mỗi 1 Giây (${cloudStatus.transport} • ${cloudStatus.activePeers} thiết bị online)`
+                      : `☁️ Đồng Bộ Liên Tục Mỗi 1 Giây (${cloudStatus.transport})`}
                 </div>
                 <div className="text-[11px] opacity-80">
-                  Hàng đợi: <strong>{cloudStatus.pendingCount}</strong> mục
+                  Nhịp đồng bộ: <strong>1s/lần</strong> (đã chạy <strong>{cloudStatus.syncTickCount || 0}</strong> nhịp) • Chờ đẩy: <strong>{cloudStatus.pendingCount}</strong> mục
                   {cloudStatus.lastSyncAt && (
                     <span> • Lần cuối: {new Date(cloudStatus.lastSyncAt).toLocaleTimeString('vi-VN')}</span>
                   )}
