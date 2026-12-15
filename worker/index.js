@@ -1451,9 +1451,17 @@ export default {
     }
 
     const resCt = (assetRes.headers.get('content-type') || '').toLowerCase();
-    if (resCt.includes('text/html') || url.pathname === '/' || url.pathname.endsWith('.html')) {
+    const isNoStoreShellAsset =
+      resCt.includes('text/html') ||
+      url.pathname === '/' ||
+      url.pathname.endsWith('.html') ||
+      url.pathname === '/sw.js' ||
+      url.pathname === '/manifest.json' ||
+      url.pathname === '/build-meta.json';
+    if (isNoStoreShellAsset) {
       const freshHeaders = new Headers(assetRes.headers);
       freshHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+      freshHeaders.set('Pragma', 'no-cache');
       for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
         freshHeaders.set(k, v);
       }

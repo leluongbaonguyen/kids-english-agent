@@ -2,47 +2,57 @@ import { useState, useEffect, useMemo, useRef, Suspense, memo } from 'react';
 import {
   Bell,
   BellOff,
+  BookOpen,
   Calendar,
+  Check,
+  CheckCheck,
   CheckCircle2,
   Circle,
+  ClipboardList,
   Clock,
+  Columns3,
   Download,
   Droplets,
   Edit3,
   FileSpreadsheet,
   Flame,
+  Moon,
   Plus,
+  RefreshCw,
+  RotateCcw,
   Scale,
   Smartphone,
   Sparkles,
   Trash2,
   Upload,
   Volume2,
-  X,
-  BookOpen,
-  RotateCcw,
-  Check
+  X
 } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
-
-const BmiHealthPlannerPanel = lazyWithRetry(() => import('./BmiHealthPlannerPanel.jsx'));
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
+import DailyPlannerSummaryPanel from './DailyPlannerSummaryPanel.jsx';
+import DailyPlannerVerticalBoard from './DailyPlannerVerticalBoard.jsx';
 import {
   PLANNER_CATEGORIES,
-  PLANNER_UPDATED_EVENT,
   DEFAULT_DAILY_PLAN,
   getLocalPlanItems,
   getPlannerSettings,
   savePlannerSettings,
+  getPlannerSummaries,
   getTodayDateStr,
   getTodayDayCode,
   isItemActiveOnDay,
+  isItemScheduledOnDay,
+  isItemCompletedOnDate,
+  computeDailySummaryMetrics,
   getTodayWaterMl,
   addTodayWaterMl,
   syncDailyPlanFromCloud,
+  subscribeDailyPlannerUpdates,
   upsertDailyPlanItem,
   batchImportDailyPlan,
   toggleDailyPlanItemDone,
+  setDailyPlanItemsDoneBatch,
   deleteDailyPlanItem,
   detectDeviceNotificationEnv,
   requestIphoneRichNotifications,
@@ -56,7 +66,10 @@ import {
 } from '../utils/plannerExcelEngine.js';
 import { CUTE_BELL_TONES, playCuteBellTone, unlockCuteBellAudio } from '../utils/cuteBellAudio.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
+import { getCloudSyncStatus, syncCloudVaultNow } from '../services/userStateVault.js';
 import { playClickSound, playMatchSound } from '../utils/gameAudio.js';
+
+const BmiHealthPlannerPanel = lazyWithRetry(() => import('./BmiHealthPlannerPanel.jsx'));
 
 const WEEK_DAYS = [
   { code: 'Mon', label: 'T2' },
@@ -89,6 +102,17 @@ function toMinutes(hhmm) {
   return h * 60 + m;
 }
 
+function isSameSyncStatus(prev, next) {
+  if (prev === next) return true;
+  if (!prev || !next) return false;
+  return (
+    prev.authMode === next.authMode &&
+    prev.activePeers === next.activePeers &&
+    prev.dirtyCount === next.dirtyCount &&
+    prev.wsConnected === next.wsConnected
+  );
+}
+
 const LivePlannerClock = memo(function LivePlannerClock() {
   const [clockStr, setClockStr] = useState(() =>
     new Date().toLocaleTimeString('vi-VN', { hour12: false })
@@ -112,9 +136,9 @@ const LivePlannerClock = memo(function LivePlannerClock() {
   }, []);
 
   return (
-    <div className="px-4 py-1.5 sm:py-2 rounded-2xl bg-slate-950/85 border border-cyan-400/35 shadow-inner flex items-center gap-2.5">
-      <Clock className="w-4 h-4 text-cyan-300 shrink-0" />
-      <span className="font-mono-code text-xl sm:text-2xl font-black bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
+    <div className="px-3 py-1 rounded-xl bg-slate-950/85 border border-cyan-400/35 shadow-inner flex items-center gap-2">
+      <Clock className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+      <span className="font-mono-code text-base sm:text-lg font-black bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
         {clockStr}
       </span>
     </div>
@@ -125,11 +149,22 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   const [items, setItems] = useState(() => getLocalPlanItems());
   const [settings, setSettings] = useState(() => getPlannerSettings());
   const [waterMl, setWaterMl] = useState(() => getTodayWaterMl());
+  const [summaries, setSummaries] = useState(() => getPlannerSummaries());
   const [nowMinuteKey, setNowMinuteKey] = useState(() => Math.floor(Date.now() / 60000));
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'todo' | 'done'
   const [selectedDay, setSelectedDay] = useState(() => getTodayDayCode());
   const [notifEnv, setNotifEnv] = useState(() => detectDeviceNotificationEnv());
-  const [plannerSection, setPlannerSection] = useState('schedule'); // 'schedule' | 'bmi'
+  const [plannerSection, setPlannerSection] = useState('schedule'); // 'schedule' | 'columns' | 'summary' | 'bmi'
+  const [showInlineColumns, setShowInlineColumns] = useState(true);
+  const [expandedRowId, setExpandedRowId] = useState(null);
+  const [syncStatus, setSyncStatus] = useState(() => getCloudSyncStatus());
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  // Quick-add inline form
+  const [quickTime, setQuickTime] = useState('09:00');
+  const [quickCat, setQuickCat] = useState('work');
+  const [quickTitle, setQuickTitle] = useState('');
 
   // Modals
   const [editorOpen, setEditorOpen] = useState(false);
@@ -143,6 +178,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   const fileInputRef = useRef(null);
 
   const todayStr = getTodayDateStr();
+  const todayDayCode = getTodayDayCode();
 
   useEffect(() => {
     unlockCuteBellAudio();
@@ -150,94 +186,165 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
       if (Array.isArray(synced)) setItems(synced);
     });
 
-    const onUpdated = () => {
-      setItems(getLocalPlanItems());
-      setSettings(getPlannerSettings());
-      setWaterMl(getTodayWaterMl());
-    };
-    window.addEventListener(PLANNER_UPDATED_EVENT, onUpdated);
+    const unsub = subscribeDailyPlannerUpdates((snapshot) => {
+      setItems(snapshot.items);
+      setSettings(snapshot.settings);
+      setWaterMl(snapshot.waterMl);
+      setSummaries(snapshot.summaries);
+      const nextStatus = getCloudSyncStatus();
+      setSyncStatus((prev) => (isSameSyncStatus(prev, nextStatus) ? prev : nextStatus));
+    });
 
-    // Root only refreshes on minute boundary (60x fewer full-page/BMI re-renders); seconds tick inside LivePlannerClock
+    // Refresh minute boundary (seconds tick strictly inside LivePlannerClock)
     const minuteTick = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       const nextMin = Math.floor(Date.now() / 60000);
       setNowMinuteKey((prev) => (prev === nextMin ? prev : nextMin));
     }, 15000);
+
+    const statusTick = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const nextStatus = getCloudSyncStatus();
+      setSyncStatus((prev) => (isSameSyncStatus(prev, nextStatus) ? prev : nextStatus));
+    }, 6000);
+
     return () => {
-      window.removeEventListener(PLANNER_UPDATED_EVENT, onUpdated);
+      unsub();
       clearInterval(minuteTick);
+      clearInterval(statusTick);
     };
   }, []);
 
   const dayItems = useMemo(() => {
     return items
-      .filter((it) => isItemActiveOnDay({ ...it, enabled: true }, selectedDay))
+      .filter((it) => isItemScheduledOnDay(it, selectedDay))
       .sort((a, b) => String(a.startTime || '').localeCompare(String(b.startTime || '')));
   }, [items, selectedDay]);
 
   const filteredItems = useMemo(() => {
-    if (selectedCategory === 'all') return dayItems;
-    return dayItems.filter((it) => it.category === selectedCategory);
-  }, [dayItems, selectedCategory]);
+    return dayItems.filter((it) => {
+      if (selectedCategory !== 'all' && it.category !== selectedCategory) return false;
+      const isDone = isItemCompletedOnDate(it, todayStr);
+      if (statusFilter === 'todo' && isDone) return false;
+      if (statusFilter === 'done' && !isDone) return false;
+      return true;
+    });
+  }, [dayItems, selectedCategory, statusFilter, todayStr]);
 
-  const stats = useMemo(() => {
+  const todaySummaryMetrics = useMemo(
+    () => computeDailySummaryMetrics(items, todayStr, waterMl, settings),
+    [items, todayStr, waterMl, settings]
+  );
+
+  const dayStats = useMemo(() => {
     const total = dayItems.length;
-    const done = dayItems.filter((it) => Array.isArray(it.completedDates) && it.completedDates.includes(todayStr)).length;
-    const totalCalories = dayItems.reduce((sum, it) => sum + (Number(it.calories) || 0), 0);
-    const workCount = dayItems.filter((it) => it.category === 'work').length;
-    const studyCount = dayItems.filter((it) => it.category === 'study').length;
-    const mealCount = dayItems.filter((it) => it.category === 'meal').length;
+    const done = dayItems.filter((it) => isItemCompletedOnDate(it, todayStr)).length;
+    const caloriesPlanned = dayItems.reduce((sum, it) => sum + (Number(it.calories) || 0), 0);
+    const caloriesDone = dayItems.reduce(
+      (sum, it) => sum + (isItemCompletedOnDate(it, todayStr) ? Number(it.calories) || 0 : 0),
+      0
+    );
     const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-    return { total, done, totalCalories, workCount, studyCount, mealCount, pct };
+    return { total, done, remaining: Math.max(0, total - done), caloriesPlanned, caloriesDone, pct };
   }, [dayItems, todayStr]);
 
   const nextUpcoming = useMemo(() => {
     const now = new Date(nowMinuteKey * 60000);
     const curMin = now.getHours() * 60 + now.getMinutes();
     const todayItems = items
-      .filter((it) => isItemActiveOnDay(it, getTodayDayCode()))
-      .filter((it) => !(Array.isArray(it.completedDates) && it.completedDates.includes(todayStr)))
+      .filter((it) => isItemActiveOnDay(it, todayDayCode))
+      .filter((it) => !isItemCompletedOnDate(it, todayStr))
       .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
 
     const upcoming = todayItems.find((it) => toMinutes(it.startTime) >= curMin);
     if (!upcoming) return null;
-    const diffMin = toMinutes(upcoming.startTime) - curMin;
-    return { item: upcoming, diffMin };
-  }, [items, nowMinuteKey, todayStr]);
+    return { item: upcoming, diffMin: toMinutes(upcoming.startTime) - curMin };
+  }, [items, nowMinuteKey, todayStr, todayDayCode]);
 
-  const groupedSections = useMemo(() => {
-    const morning = [];
-    const afternoon = [];
-    const evening = [];
+  const tableRowsWithSessions = useMemo(() => {
+    const groups = [
+      { id: 'morning', label: '🌅 Buổi Sáng (05:00 – 11:59)', items: [] },
+      { id: 'afternoon', label: '☀️ Buổi Trưa & Chiều (12:00 – 17:59)', items: [] },
+      { id: 'evening', label: '🌙 Buổi Tối (18:00 – 23:59)', items: [] }
+    ];
     for (const it of filteredItems) {
       const m = toMinutes(it.startTime);
-      if (m < 12 * 60) morning.push(it);
-      else if (m < 18 * 60) afternoon.push(it);
-      else evening.push(it);
+      if (m < 12 * 60) groups[0].items.push(it);
+      else if (m < 18 * 60) groups[1].items.push(it);
+      else groups[2].items.push(it);
     }
-    return [
-      { id: 'morning', title: '🌅 Buổi Sáng (05:00 – 11:59)', items: morning },
-      { id: 'afternoon', title: '☀️ Buổi Trưa & Chiều (12:00 – 17:59)', items: afternoon },
-      { id: 'evening', title: '🌙 Buổi Tối & Nghỉ Ngơi (18:00 – 23:59)', items: evening }
-    ].filter((g) => g.items.length > 0);
+    return groups.filter((g) => g.items.length > 0);
   }, [filteredItems]);
 
-  const handleToggleDone = async (item) => {
-    const { items: nextItems, isNowDone } = await toggleDailyPlanItemDone(item.id, todayStr);
+  const todaySavedSummary = summaries?.[todayStr] || null;
+  const waterPct = Math.min(100, Math.round((waterMl / (settings.dailyWaterGoalMl || 2000)) * 100));
+
+  const handleForceSync = async () => {
+    setIsSyncing(true);
+    try {
+      await Promise.allSettled([syncCloudVaultNow(true), syncDailyPlanFromCloud()]);
+      setItems(getLocalPlanItems());
+      setSettings(getPlannerSettings());
+      setWaterMl(getTodayWaterMl());
+      setSummaries(getPlannerSummaries());
+      setSyncStatus(getCloudSyncStatus());
+      addToast?.('⚡ Đã đồng bộ bảng kế hoạch, tiến độ hoàn thành & tổng kết ngày trên mọi thiết bị!', 'success');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleToggleDone = async (item, dateTarget = todayStr) => {
+    const { items: nextItems, isNowDone } = await toggleDailyPlanItemDone(item.id, dateTarget);
     setItems(nextItems);
     if (isNowDone) {
       try {
         awardLearningStars(10, 'daily_planner', item.title);
         playMatchSound();
       } catch {}
-      if (item.waterMl > 0) {
+      if (dateTarget === todayStr && item.waterMl > 0) {
         const nextW = addTodayWaterMl(item.waterMl);
         setWaterMl(nextW);
       }
-      addToast?.(`🎉 Đã hoàn thành "${item.title}" (+10 ⭐)!`, 'success');
+      addToast?.(`✅ Hoàn thành "${item.title}" (+10 ⭐)!`, 'success');
     } else {
       playClickSound();
     }
+  };
+
+  const handleBatchToggleVisible = async () => {
+    if (filteredItems.length === 0) return;
+    const allDone = filteredItems.every((it) => isItemCompletedOnDate(it, todayStr));
+    const ids = filteredItems.map((it) => it.id);
+    const saved = await setDailyPlanItemsDoneBatch(ids, !allDone, todayStr);
+    setItems(saved);
+    if (!allDone) {
+      playMatchSound();
+      addToast?.(`✅ Đã đánh dấu hoàn thành ${ids.length} mục đang hiển thị!`, 'success');
+    } else {
+      playClickSound();
+      addToast?.(`↩️ Đã bỏ chọn hoàn thành ${ids.length} mục.`, 'info');
+    }
+  };
+
+  const handleQuickAdd = async (e) => {
+    e.preventDefault();
+    const title = String(quickTitle || '').trim();
+    if (!title) return;
+    await upsertDailyPlanItem({
+      ...EMPTY_FORM,
+      startTime: quickTime || '09:00',
+      endTime: '',
+      category: quickCat,
+      title,
+      priority: 'medium',
+      days: selectedDay === todayDayCode ? ['daily'] : [selectedDay],
+      bellTone: settings.defaultBellTone || 'kitty_bell'
+    });
+    setItems(getLocalPlanItems());
+    setQuickTitle('');
+    playMatchSound();
+    addToast?.(`➕ Đã thêm "${title}" lúc ${quickTime} & đồng bộ đám mây!`, 'success');
   };
 
   const handleToggleItemBell = async (item) => {
@@ -255,6 +362,19 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     setForm({
       ...EMPTY_FORM,
       category: defaultCat === 'all' ? 'work' : defaultCat,
+      bellTone: settings.defaultBellTone || 'kitty_bell'
+    });
+    setEditorOpen(true);
+  };
+
+  const handleOpenAddWithPreset = ({ startTime = '08:00', category = 'work', day = null } = {}) => {
+    playClickSound();
+    setForm({
+      ...EMPTY_FORM,
+      startTime,
+      endTime: '',
+      category: category === 'all' ? 'work' : category,
+      days: day ? [day] : ['daily'],
       bellTone: settings.defaultBellTone || 'kitty_bell'
     });
     setEditorOpen(true);
@@ -280,21 +400,21 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     setItems(getLocalPlanItems());
     setEditorOpen(false);
     playMatchSound();
-    addToast?.(`✅ Đã lưu "${form.title}" vào Kế Hoạch Hằng Ngày & Cloudflare SQLite!`, 'success');
+    addToast?.(`✅ Đã lưu "${form.title}" & đồng bộ toàn thiết bị!`, 'success');
   };
 
   const handleDelete = async (item) => {
     playClickSound();
     const next = await deleteDailyPlanItem(item.id);
     setItems(next);
-    addToast?.(`🗑️ Đã xóa "${item.title}" khỏi lịch trình.`, 'info');
+    addToast?.(`🗑️ Đã xóa "${item.title}" khỏi bảng kế hoạch.`, 'info');
   };
 
   const handleDrinkWater = () => {
     const next = addTodayWaterMl(250);
     setWaterMl(next);
     playCuteBellTone('candy_bubble', settings.bellVolume, 1);
-    addToast?.(`💧 Tuyệt vời! Đã nạp +250ml nước (${next}/${settings.dailyWaterGoalMl}ml)`, 'success');
+    addToast?.(`💧 +250ml nước (${next}/${settings.dailyWaterGoalMl}ml)`, 'success');
   };
 
   const handleExcelFileSelect = async (e) => {
@@ -326,10 +446,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     setExcelPreview([]);
     setExcelFileName('');
     playCuteBellTone('fairy_sparkle', settings.bellVolume, 1);
-    addToast?.(
-      `🚀 Đã nạp ${excelPreview.length} mục từ Excel vào Kế Hoạch Hằng Ngày & đồng bộ Cloudflare SQLite!`,
-      'success'
-    );
+    addToast?.(`🚀 Đã nạp ${excelPreview.length} mục từ Excel & đồng bộ Cloudflare!`, 'success');
   };
 
   const handleEnableIphoneNotif = async () => {
@@ -348,7 +465,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     if (res?.ok) {
       playCuteBellTone('fairy_sparkle', settings.bellVolume, 1);
       addToast?.(
-        '🚀 Đã hẹn Cloudflare Edge bắn Push thật sau 10 giây! Bạn hãy VUỐT TẮT HẲN APP ngay bây giờ để kiểm tra iPhone tự báo trên màn hình khóa nhé!',
+        '🚀 Đã hẹn Cloudflare Edge bắn Push thật sau 10 giây! Vuốt tắt app ngay để kiểm tra thông báo màn hình khóa!',
         'success'
       );
     } else {
@@ -359,10 +476,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   const handleExportIphoneIcs = () => {
     const count = downloadIphoneCalendarIcs(items);
     playCuteBellTone('kitty_bell', settings.bellVolume, 1);
-    addToast?.(
-      `📱 Đã tạo Lịch Báo Thức Gốc iPhone (.ics) gồm ${count} mốc lặp hằng ngày! Trên iPhone bấm "Thêm Tất Cả" để nhận báo thức không bao giờ bị chặn!`,
-      'success'
-    );
+    addToast?.(`📱 Đã xuất Lịch Báo Thức Gốc iPhone (.ics) gồm ${count} mốc!`, 'success');
   };
 
   const handleTestCuteBell = (toneId = settings.defaultBellTone) => {
@@ -413,107 +527,127 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
       }),
     [nowMinuteKey]
   );
-  const waterPct = Math.min(100, Math.round((waterMl / (settings.dailyWaterGoalMl || 2000)) * 100));
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-5 pb-24 sm:pb-10 font-sans">
-      {/* 1. SUPER CUTE 3D HERO BANNER & LIVE CLOCK */}
-      <section className="studio-surface rounded-3xl p-4 sm:p-6 relative overflow-hidden">
-        <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-gradient-to-br from-pink-500/20 via-purple-500/20 to-cyan-400/20 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-4">
-          <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+    <div className="w-full max-w-6xl mx-auto space-y-4 pb-24 sm:pb-10 font-sans">
+      {/* 1. COMPACT HEADER, LIVE SYNC BAR & MODE SWITCHER */}
+      <section className="studio-surface rounded-2xl p-3.5 sm:p-4 space-y-3 border border-white/12">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => handleTestCuteBell(settings.defaultBellTone)}
-              className="btn-3d-kawaii relative w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-tr from-pink-500 via-fuchsia-500 to-amber-400 border-2 border-white/70 flex items-center justify-center shrink-0 cursor-pointer group"
-              title="Bấm để nghe thử Chuông Báo Siêu Cute ngay!"
+              className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-pink-500 via-fuchsia-500 to-amber-400 border border-white/60 flex items-center justify-center shrink-0 cursor-pointer shadow"
+              title="Nghe thử chuông báo cute"
             >
-              <Bell className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow animate-bell-ring" />
-              <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black text-[9px] shadow border border-white">
-                CUTE
-              </span>
+              <Bell className="w-5 h-5 text-white" />
             </button>
-
-            <div className="space-y-0.5 min-w-0">
-              <h1 className="text-lg sm:text-2xl font-black text-white font-heading leading-tight">
-                📅 Kế Hoạch Hằng Ngày &amp; Nhắc Lịch
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-xl font-black text-white font-heading leading-tight truncate">
+                📅 Bảng Kế Hoạch Hằng Ngày
               </h1>
-              <p className="text-xs text-slate-300 capitalize truncate">
-                {dateLabel} • Đồng bộ tự động &amp; Báo thức iPhone
+              <p className="text-[11px] sm:text-xs text-slate-300 capitalize truncate">
+                {dateLabel}
               </p>
             </div>
           </div>
 
-          {/* Live Digital Clock + Next Countdown */}
-          <div className="w-full lg:w-auto flex flex-col sm:flex-row lg:flex-col items-center lg:items-end justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <LivePlannerClock />
-
             {nextUpcoming ? (
-              <div className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200 max-w-full sm:max-w-xs truncate">
-                ⏰ Tiếp theo ({nextUpcoming.diffMin === 0 ? 'Ngay bây giờ!' : `sau ${nextUpcoming.diffMin}p`}):{' '}
+              <div className="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200 max-w-[230px] truncate">
+                ⏰ {nextUpcoming.diffMin === 0 ? 'Ngay bây giờ' : `Còn ${nextUpcoming.diffMin}p`}:{' '}
                 <strong className="text-white">{nextUpcoming.item.startTime}</strong> {nextUpcoming.item.title}
               </div>
             ) : (
-              <div className="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-200">
-                🌟 Đã hoàn thành hết các mốc hôm nay!
+              <div className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-200">
+                🌟 Xong hết mốc hôm nay
               </div>
             )}
           </div>
         </div>
 
-        {/* 4 Balanced Compact KPI Metrics */}
-        <div className="relative z-10 mt-3.5 grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
-          {/* Progress */}
-          <div className="rounded-2xl bg-slate-950/75 border border-white/10 p-3 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
-              <span>🎯 Tiến Độ Ngày</span>
-              <span className="text-emerald-300 font-black">{stats.pct}%</span>
+        {/* Live Cross-Device Sync Status Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/75 border border-white/10">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                syncStatus.authMode === 'cloud_jwt' ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}
+            />
+            <span className="text-[11px] font-bold text-slate-200 truncate">
+              {syncStatus.authMode === 'cloud_jwt'
+                ? `⚡ Lưu & đồng bộ tự động mọi thiết bị (${Math.max(1, syncStatus.activePeers || 1)} máy online)`
+                : '💾 Đang lưu cục bộ — Đăng nhập tài khoản để đồng bộ toàn thiết bị'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleForceSync}
+            disabled={isSyncing}
+            className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[11px] font-black flex items-center gap-1 cursor-pointer transition"
+          >
+            <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>Đồng bộ</span>
+          </button>
+        </div>
+
+        {/* 4 Ultra-Compact KPI Pills */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="rounded-xl bg-slate-950/75 border border-white/10 px-3 py-2 space-y-1">
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-400">
+              <span>🎯 TIẾN ĐỘ</span>
+              <span className="text-emerald-300 font-black">{dayStats.pct}%</span>
             </div>
-            <div className="text-lg sm:text-xl font-black text-white">
-              {stats.done} <span className="text-xs text-slate-400 font-bold">/ {stats.total} mục</span>
+            <div className="text-sm sm:text-base font-black text-white">
+              {dayStats.done}/{dayStats.total}{' '}
+              <span className="text-[11px] font-semibold text-slate-400">mục</span>
             </div>
-            <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-400 transition-all duration-500"
-                style={{ width: `${stats.pct}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
+                style={{ width: `${dayStats.pct}%` }}
               />
             </div>
           </div>
 
-          {/* Nutrition & Calories */}
-          <div className="rounded-2xl bg-slate-950/75 border border-white/10 p-3 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
-              <span>🍱 Dinh Dưỡng</span>
-              <span className="text-amber-300 font-black">{stats.mealCount} bữa</span>
+          <div className="rounded-xl bg-slate-950/75 border border-white/10 px-3 py-2 space-y-1">
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-400">
+              <span>🔥 CALO NGÀY</span>
+              <span className="text-orange-300 font-black">
+                {dayStats.caloriesPlanned > 0
+                  ? `${Math.round((dayStats.caloriesDone / dayStats.caloriesPlanned) * 100)}%`
+                  : '0%'}
+              </span>
             </div>
-            <div className="text-lg sm:text-xl font-black text-white flex items-center gap-1">
-              <Flame className="w-4 h-4 text-orange-400" />
-              {stats.totalCalories.toLocaleString()} <span className="text-xs text-slate-400 font-bold">kcal</span>
+            <div className="text-sm sm:text-base font-black text-white flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+              <span>{dayStats.caloriesDone.toLocaleString()}</span>
+              <span className="text-[11px] font-semibold text-slate-400">
+                /{dayStats.caloriesPlanned.toLocaleString()}
+              </span>
             </div>
-            <div className="text-[10px] text-slate-400 truncate">
-              💼 {stats.workCount} việc làm • 📚 {stats.studyCount} phiên học
-            </div>
+            <div className="text-[10px] text-slate-400 truncate">Đã nạp / kế hoạch (kcal)</div>
           </div>
 
-          {/* Water Tracker */}
-          <div className="rounded-2xl bg-slate-950/75 border border-cyan-400/25 p-3 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-bold text-cyan-200">
-              <span className="flex items-center gap-1">
-                <Droplets className="w-3.5 h-3.5 text-cyan-400" /> Nước Uống
-              </span>
+          <div className="rounded-xl bg-slate-950/75 border border-cyan-400/20 px-3 py-2 space-y-1">
+            <div className="flex items-center justify-between text-[10px] font-bold text-cyan-200">
+              <span>💧 NƯỚC UỐNG</span>
               <button
                 type="button"
                 onClick={handleDrinkWater}
-                className="px-2 py-0.5 rounded-lg bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/50 text-[10px] font-black text-cyan-100 cursor-pointer transition"
+                className="px-1.5 py-0.5 rounded bg-cyan-500/25 hover:bg-cyan-500/40 text-[10px] font-black text-cyan-100 cursor-pointer"
               >
-                +250ml 💧
+                +250ml
               </button>
             </div>
-            <div className="text-lg sm:text-xl font-black text-white">
-              {waterMl} <span className="text-xs text-slate-400 font-bold">/ {settings.dailyWaterGoalMl}ml</span>
+            <div className="text-sm sm:text-base font-black text-white">
+              {waterMl}
+              <span className="text-[11px] font-semibold text-slate-400">
+                /{settings.dailyWaterGoalMl}ml
+              </span>
             </div>
-            <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-all duration-300"
                 style={{ width: `${waterPct}%` }}
@@ -521,361 +655,456 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
             </div>
           </div>
 
-          {/* iPhone Notification Status */}
           <button
             type="button"
-            onClick={() => setIphoneStudioOpen(true)}
-            className="rounded-2xl bg-gradient-to-br from-pink-950/60 to-indigo-950/60 border border-pink-400/40 hover:border-pink-300 p-3 text-left space-y-1 cursor-pointer transition"
+            onClick={() => {
+              playClickSound();
+              setPlannerSection('summary');
+            }}
+            className="rounded-xl bg-gradient-to-br from-fuchsia-950/60 to-indigo-950/60 border border-fuchsia-400/35 hover:border-fuchsia-300 px-3 py-2 text-left space-y-1 cursor-pointer transition"
           >
-            <div className="flex items-center justify-between text-[11px] font-bold text-pink-200">
-              <span className="flex items-center gap-1">
-                <Smartphone className="w-3.5 h-3.5 text-pink-400" /> Thông Báo iPhone
-              </span>
+            <div className="flex items-center justify-between text-[10px] font-bold text-fuchsia-200">
+              <span>🌙 TỔNG KẾT NGÀY</span>
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${
-                  notifEnv.permission === 'granted'
+                  todaySavedSummary
                     ? 'bg-emerald-500/25 text-emerald-300'
                     : 'bg-amber-500/25 text-amber-200'
                 }`}
               >
-                {notifEnv.permission === 'granted' ? 'ĐANG BẬT' : 'CÀI NGAY'}
+                {todaySavedSummary ? 'ĐÃ LƯU' : 'CHỐT NGAY'}
               </span>
             </div>
-            <div className="text-xs sm:text-sm font-black text-white truncate">
-              {settings.alarmEnabled ? '🔔 Chuông Cute Hoạt Động' : '🔕 Chuông Đang Tắt'}
+            <div className="text-sm sm:text-base font-black text-white">
+              Hạng {todaySummaryMetrics.grade} • {todaySummaryMetrics.disciplineScore}đ
             </div>
-            <div className="text-[10px] text-pink-200/80 truncate">
-              Bấm cài App iPhone &amp; Xuất Lịch .ics →
+            <div className="text-[10px] text-fuchsia-200/80 truncate">
+              {Object.keys(summaries || {}).length} ngày đã lưu →
             </div>
           </button>
         </div>
 
-        {/* Mode Switcher: Daily Schedule <-> BMI, Calorie & Weight-Loss */}
-        <div className="relative z-10 mt-3.5 pt-3 border-t border-white/10 grid grid-cols-2 gap-2">
+        {/* 4-Tab Mode Switcher */}
+        <div className="pt-2 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setPlannerSection('schedule')}
-            className={`min-h-[44px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 ${
+            className={`min-h-[40px] px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
               plannerSection === 'schedule'
-                ? 'bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 text-white shadow-[0_6px_18px_rgba(56,189,248,0.32)] border border-white/40'
-                : 'bg-slate-950/65 text-slate-300 hover:text-white border border-white/10 hover:border-cyan-300/35'
+                ? 'bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 text-white border border-white/40 shadow'
+                : 'bg-slate-950/70 text-slate-300 hover:text-white border border-white/10'
             }`}
           >
-            <Calendar className="w-4 h-4 shrink-0" />
-            <span className="truncate">Lịch Trình Hằng Ngày</span>
+            <ClipboardList className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Bảng Kế Hoạch</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setPlannerSection('columns')}
+            className={`min-h-[40px] px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              plannerSection === 'columns'
+                ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white border border-white/40 shadow'
+                : 'bg-slate-950/70 text-emerald-200 hover:text-white border border-emerald-300/20'
+            }`}
+          >
+            <Columns3 className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Chia Dọc Cột</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPlannerSection('summary')}
+            className={`min-h-[40px] px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              plannerSection === 'summary'
+                ? 'bg-gradient-to-r from-fuchsia-500 via-purple-600 to-indigo-500 text-white border border-white/40 shadow'
+                : 'bg-slate-950/70 text-fuchsia-200 hover:text-white border border-fuchsia-300/20'
+            }`}
+          >
+            <Moon className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Tổng Kết Ngày</span>
+            {todaySavedSummary && <span className="text-emerald-300">✓</span>}
+          </button>
+
           <button
             type="button"
             onClick={() => setPlannerSection('bmi')}
-            className={`min-h-[44px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 ${
+            className={`min-h-[40px] px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
               plannerSection === 'bmi'
-                ? 'bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 text-white shadow-[0_6px_18px_rgba(244,114,182,0.35)] border border-white/45'
-                : 'bg-slate-950/65 text-pink-200 hover:text-white border border-pink-300/20 hover:border-pink-300/50'
+                ? 'bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 text-white border border-white/45 shadow'
+                : 'bg-slate-950/70 text-pink-200 hover:text-white border border-pink-300/20'
             }`}
           >
-            <Scale className="w-4 h-4 shrink-0" />
-            <span className="truncate">BMI, Calo &amp; Giảm Cân</span>
+            <Scale className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">BMI &amp; Calo</span>
           </button>
         </div>
       </section>
 
       {plannerSection === 'bmi' ? (
-        <Suspense fallback={<div className="studio-surface rounded-3xl p-8 text-center text-xs font-bold text-pink-200 animate-pulse">Đang mở bảng tính BMI, Calo &amp; Biểu đồ...</div>}>
+        <Suspense
+          fallback={
+            <div className="studio-surface rounded-2xl p-8 text-center text-xs font-bold text-pink-200">
+              Đang mở bảng tính BMI, Calo &amp; Biểu đồ...
+            </div>
+          }
+        >
           <BmiHealthPlannerPanel addToast={addToast} />
         </Suspense>
+      ) : plannerSection === 'columns' ? (
+        <DailyPlannerVerticalBoard
+          items={items}
+          selectedDay={selectedDay}
+          todayStr={todayStr}
+          nextUpcomingId={nextUpcoming?.item?.id}
+          compact={false}
+          onToggleDone={handleToggleDone}
+          onEditItem={handleOpenEdit}
+          onQuickAddInColumn={handleOpenAddWithPreset}
+          onOpenSummary={() => setPlannerSection('summary')}
+        />
+      ) : plannerSection === 'summary' ? (
+        <DailyPlannerSummaryPanel
+          items={items}
+          waterMl={waterMl}
+          settings={settings}
+          summaries={summaries}
+          onToggleItemDone={handleToggleDone}
+          onDrinkWater={handleDrinkWater}
+          onSummariesChanged={setSummaries}
+          addToast={addToast}
+        />
       ) : (
         <>
-      {/* 2. PRIMARY ACTION TOOLBAR (4 EQUAL BUTTONS) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <button
-          type="button"
-          onClick={() => handleOpenAdd(selectedCategory)}
-          className="btn-3d-kawaii py-3 px-3 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-600 to-purple-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <Plus className="w-4 h-4 shrink-0" />
-          <span>Thêm Mục Mới</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            playClickSound();
-            setExcelError('');
-            setExcelOpen(true);
-          }}
-          className="btn-3d-kawaii py-3 px-3 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <FileSpreadsheet className="w-4 h-4 shrink-0" />
-          <span>Nạp / Xuất Excel</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            playClickSound();
-            setIphoneStudioOpen(true);
-          }}
-          className="btn-3d-kawaii py-3 px-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <Bell className="w-4 h-4 shrink-0" />
-          <span>Chuông Cute &amp; iPhone</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleLaunchOmniAiPlanner}
-          className="btn-3d-kawaii py-3 px-3 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
-          <span>Siêu AI Lập Lịch</span>
-        </button>
-      </div>
-
-      {/* 3. CATEGORY & DAY-OF-WEEK FILTERS */}
-      <div className="glass-panel rounded-2xl p-3 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
-          <div className="flex flex-wrap items-center justify-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer transition ${
-                selectedCategory === 'all'
-                  ? 'bg-gradient-to-r from-pink-500 to-purple-600 border-pink-300 text-white shadow'
-                  : 'bg-slate-900/90 border-white/10 text-slate-300 hover:text-white'
-              }`}
-            >
-              🌈 Tất Cả ({dayItems.length})
-            </button>
-            {PLANNER_CATEGORIES.map((cat) => {
-              const cnt = dayItems.filter((it) => it.category === cat.id).length;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer transition ${
-                    selectedCategory === cat.id
-                      ? `bg-gradient-to-r ${cat.gradient} border-white/50 text-white shadow`
-                      : 'bg-slate-900/90 border-white/10 text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {cat.emoji} {cat.shortLabel} ({cnt})
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-1 flex-wrap justify-center">
-            {WEEK_DAYS.map((d) => {
-              const isToday = d.code === getTodayDayCode();
-              const active = selectedDay === d.code;
-              return (
-                <button
-                  key={d.code}
-                  type="button"
-                  onClick={() => setSelectedDay(d.code)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer transition ${
-                    active
-                      ? 'bg-cyan-500/30 border-cyan-400 text-cyan-100'
-                      : 'bg-slate-900/80 border-white/10 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {d.label}
-                  {isToday ? '•' : ''}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* 4. SUPER DETAILED DAILY TIMELINE */}
-      {groupedSections.length === 0 ? (
-        <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
-          <div className="text-4xl">📅</div>
-          <h3 className="text-lg font-black text-white">Chưa có mục kế hoạch nào trong bộ lọc này</h3>
-          <p className="text-xs text-slate-300">
-            Bạn có thể bấm <strong>Thêm Mục Mới</strong>, <strong>Nạp từ Excel</strong>, hoặc nhờ{' '}
-            <strong>Siêu AI Omni</strong> tạo lịch mẫu cho cả ngày!
-          </p>
-          <div className="flex flex-wrap justify-center gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => handleOpenAdd('work')}
-              className="px-4 py-2 rounded-xl bg-pink-500 text-white font-black text-xs cursor-pointer"
-            >
-              ➕ Thêm Mục Ngay
-            </button>
-            <button
-              type="button"
-              onClick={handleResetDefaultPlan}
-              className="px-4 py-2 rounded-xl bg-slate-800 border border-white/15 text-slate-200 font-black text-xs cursor-pointer flex items-center gap-1"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Nạp 14 Mốc Mẫu Chuẩn
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {groupedSections.map((group) => (
-            <div key={group.id} className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-sm sm:text-base font-black text-pink-200 font-heading">{group.title}</h2>
-                <span className="text-[11px] font-bold text-slate-400">{group.items.length} mốc thời gian</span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {group.items.map((item) => {
-                  const isDone = Array.isArray(item.completedDates) && item.completedDates.includes(todayStr);
-                  const catMeta = PLANNER_CATEGORIES.find((c) => c.id === item.category) || PLANNER_CATEGORIES[0];
-                  const bellMeta = CUTE_BELL_TONES.find((b) => b.id === item.bellTone) || CUTE_BELL_TONES[0];
-                  const isNext = nextUpcoming?.item?.id === item.id;
-
+          {/* 2. COMPACT CONTROLS, FILTERS & 1-LINE QUICK-ADD */}
+          <section className="studio-surface rounded-2xl p-3 space-y-2.5 border border-white/10">
+            {/* Row 1: Days + Utility Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 flex-wrap">
+                {WEEK_DAYS.map((d) => {
+                  const isToday = d.code === todayDayCode;
+                  const active = selectedDay === d.code;
                   return (
-                    <div
-                      key={item.id}
-                      className={`studio-card rounded-2xl p-3.5 sm:p-4 border transition flex flex-col justify-between gap-3 ${
-                        isDone
-                          ? 'bg-emerald-950/35 border-emerald-400/35 opacity-85'
-                          : isNext
-                            ? 'bg-gradient-to-br from-fuchsia-950/75 via-indigo-950/75 to-slate-950/95 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.28)]'
-                            : 'bg-slate-950/85 border-white/12 hover:border-pink-400/45'
+                    <button
+                      key={d.code}
+                      type="button"
+                      onClick={() => setSelectedDay(d.code)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer transition ${
+                        active
+                          ? 'bg-cyan-500/30 border-cyan-400 text-cyan-100'
+                          : 'bg-slate-950/80 border-white/10 text-slate-400 hover:text-white'
                       }`}
                     >
-                      <div className="flex items-start gap-3">
-                        {/* Check button */}
-                        <button
-                          type="button"
-                          onClick={() => handleToggleDone(item)}
-                          className={`mt-0.5 shrink-0 cursor-pointer transition ${
-                            isDone ? 'text-emerald-400 scale-110' : 'text-slate-400 hover:text-pink-300'
-                          }`}
-                          title={isDone ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu hoàn thành (+10 ⭐)'}
-                        >
-                          {isDone ? <CheckCircle2 className="w-6 h-6" /> : <Circle className="w-6 h-6" />}
-                        </button>
-
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex items-center flex-wrap gap-1.5">
-                            <span className="px-2 py-0.5 rounded-lg bg-slate-900 border border-cyan-400/35 font-mono-code text-[11px] font-black text-cyan-200">
-                              🕒 {item.startTime}
-                              {item.endTime ? ` – ${item.endTime}` : ''}
-                            </span>
-                            <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black ${catMeta.pill}`}>
-                              {catMeta.emoji} {catMeta.shortLabel}
-                            </span>
-                            {isNext && (
-                              <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black animate-pulse">
-                                ⚡ SẮP TỚI
-                              </span>
-                            )}
-                            {item.priority === 'high' && !isDone && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[9px] font-black">
-                                Ưu tiên cao
-                              </span>
-                            )}
-                          </div>
-
-                          <h3
-                            className={`text-sm sm:text-[15px] font-black leading-snug ${
-                              isDone ? 'line-through text-emerald-200/80' : 'text-white'
-                            }`}
-                          >
-                            {item.title}
-                          </h3>
-
-                          {item.detail && (
-                            <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
-                              {item.detail}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Meta tags & Action Footer */}
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.08] flex-wrap">
-                        <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-bold">
-                          <button
-                            type="button"
-                            onClick={() => playCuteBellTone(item.bellTone, settings.bellVolume, 1)}
-                            className="px-2 py-1 rounded-lg bg-pink-500/15 hover:bg-pink-500/30 border border-pink-400/30 text-pink-200 flex items-center gap-1 cursor-pointer transition"
-                            title="Bấm để nghe thử chuông của mục này"
-                          >
-                            <Volume2 className="w-3 h-3" />
-                            <span>
-                              {bellMeta.emoji} {bellMeta.name}
-                            </span>
-                          </button>
-
-                          {item.remindBefore > 0 && (
-                            <span className="px-2 py-1 rounded-lg bg-slate-900 border border-white/10 text-amber-200">
-                              ⏰ -{item.remindBefore}p
-                            </span>
-                          )}
-                          {item.calories > 0 && (
-                            <span className="px-2 py-1 rounded-lg bg-orange-500/15 border border-orange-400/30 text-orange-200">
-                              🔥 {item.calories} kcal
-                            </span>
-                          )}
-                          {item.waterMl > 0 && (
-                            <span className="px-2 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-200">
-                              💧 {item.waterMl}ml
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          {item.category === 'study' && onNavigateTab && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onNavigateTab(
-                                  /trung|hsk|hán/i.test(`${item.title} ${item.detail}`) ? 'chinese_dict' : 'flashcards'
-                                )
-                              }
-                              className="px-2 py-1 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/40 text-fuchsia-200 text-[10px] font-black flex items-center gap-1 cursor-pointer"
-                              title="Vào học ngay"
-                            >
-                              <BookOpen className="w-3 h-3" /> Học
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleItemBell(item)}
-                            className={`p-1.5 rounded-lg border cursor-pointer transition ${
-                              item.enabled !== false
-                                ? 'bg-amber-500/20 border-amber-400/40 text-amber-300'
-                                : 'bg-slate-900 border-white/10 text-slate-500'
-                            }`}
-                            title={item.enabled !== false ? 'Đang bật chuông nhắc (Bấm để tắt)' : 'Chuông đang tắt'}
-                          >
-                            {item.enabled !== false ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(item)}
-                            className="p-1.5 rounded-lg bg-slate-900 hover:bg-indigo-500/25 border border-white/10 text-slate-300 hover:text-white cursor-pointer"
-                            title="Chỉnh sửa"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(item)}
-                            className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-500/25 border border-white/10 text-slate-300 hover:text-rose-300 cursor-pointer"
-                            title="Xóa"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                      {d.label}
+                      {isToday ? '•' : ''}
+                    </button>
                   );
                 })}
               </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => handleOpenAdd(selectedCategory)}
+                  className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-pink-500 to-purple-600 text-white font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Thêm chi tiết
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickSound();
+                    setExcelError('');
+                    setExcelOpen(true);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickSound();
+                    setIphoneStudioOpen(true);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                >
+                  <Smartphone className="w-3.5 h-3.5" /> Chuông iPhone
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLaunchOmniAiPlanner}
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> AI Lập Lịch
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickSound();
+                    setShowInlineColumns((v) => !v);
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg border font-black text-[11px] flex items-center gap-1 cursor-pointer ${
+                    showInlineColumns
+                      ? 'bg-teal-500/25 border-teal-400/50 text-teal-100'
+                      : 'bg-slate-950/80 border-white/15 text-slate-300'
+                  }`}
+                >
+                  <Columns3 className="w-3.5 h-3.5" />
+                  <span>{showInlineColumns ? 'Ẩn cột dọc' : 'Hiện cột dọc'}</span>
+                </button>
+              </div>
             </div>
-          ))}
-        </div>
+
+            {/* Row 2: Category + Status Filter + Batch Check */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('all')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer transition ${
+                    selectedCategory === 'all'
+                      ? 'bg-pink-500/30 border-pink-300 text-white'
+                      : 'bg-slate-950/75 border-white/10 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Tất cả ({dayItems.length})
+                </button>
+                {PLANNER_CATEGORIES.map((cat) => {
+                  const cnt = dayItems.filter((it) => it.category === cat.id).length;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                        selectedCategory === cat.id
+                          ? `bg-gradient-to-r ${cat.gradient} border-white/50 text-white`
+                          : 'bg-slate-950/75 border-white/10 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {cat.emoji} {cat.shortLabel} ({cnt})
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex rounded-lg bg-slate-950 border border-white/10 p-0.5 text-[10px] font-black">
+                  {[
+                    { id: 'all', label: 'Tất cả' },
+                    { id: 'todo', label: `Chưa (${dayStats.remaining})` },
+                    { id: 'done', label: `Xong (${dayStats.done})` }
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setStatusFilter(st.id)}
+                      className={`px-2 py-1 rounded-md cursor-pointer transition ${
+                        statusFilter === st.id
+                          ? 'bg-cyan-500/30 text-cyan-100'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+
+                {filteredItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleBatchToggleVisible}
+                    className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-[10px] font-black flex items-center gap-1 cursor-pointer"
+                    title="Đánh dấu hoàn thành hoặc bỏ chọn tất cả dòng đang hiển thị"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5" />
+                    <span>
+                      {filteredItems.every((it) => isItemCompletedOnDate(it, todayStr))
+                        ? 'Bỏ chọn'
+                        : 'Xong hết'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Row 3: 1-Line Quick Add Bar */}
+            <form onSubmit={handleQuickAdd} className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 pt-1">
+              <input
+                type="time"
+                value={quickTime}
+                onChange={(e) => setQuickTime(e.target.value)}
+                aria-label="Giờ thêm nhanh"
+                className="w-24 px-2 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-xs text-cyan-200 font-mono-code focus:border-cyan-400 focus:outline-none"
+              />
+              <select
+                value={quickCat}
+                onChange={(e) => setQuickCat(e.target.value)}
+                aria-label="Nhóm thêm nhanh"
+                className="px-2 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-xs text-white font-bold focus:border-cyan-400 focus:outline-none"
+              >
+                {PLANNER_CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.emoji} {c.shortLabel}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={quickTitle}
+                onChange={(e) => setQuickTitle(e.target.value)}
+                placeholder="Thêm nhanh 1 dòng kế hoạch rồi bấm Enter..."
+                className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-xs text-white placeholder:text-slate-500 focus:border-pink-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!quickTitle.trim()}
+                className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-black text-xs cursor-pointer shrink-0 transition"
+              >
+                + Thêm
+              </button>
+            </form>
+          </section>
+
+          {/* 2.5 EMBEDDED ULTRA-SUMMARY VERTICAL COLUMNS BOARD */}
+          {showInlineColumns && (
+            <DailyPlannerVerticalBoard
+              items={items}
+              selectedDay={selectedDay}
+              todayStr={todayStr}
+              nextUpcomingId={nextUpcoming?.item?.id}
+              compact
+              onToggleDone={handleToggleDone}
+              onEditItem={handleOpenEdit}
+              onQuickAddInColumn={handleOpenAddWithPreset}
+              onOpenFullColumns={() => setPlannerSection('columns')}
+              onOpenSummary={() => setPlannerSection('summary')}
+            />
+          )}
+
+          {/* 3. UNIFIED COMPACT SCHEDULE TABLE */}
+          {tableRowsWithSessions.length === 0 ? (
+            <div className="studio-surface rounded-2xl p-6 text-center space-y-2.5 border border-white/10">
+              <div className="text-3xl">📋</div>
+              <h3 className="text-sm sm:text-base font-black text-white">
+                Không có mục nào khớp bộ lọc hiện tại
+              </h3>
+              <p className="text-xs text-slate-400">
+                Thêm nhanh ở thanh trên, đổi bộ lọc trạng thái, hoặc nạp lại 14 mốc mẫu chuẩn.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 pt-1">
+                {statusFilter !== 'all' || selectedCategory !== 'all' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('all');
+                      setSelectedCategory('all');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-black text-xs cursor-pointer"
+                  >
+                    Hiện tất cả mục
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={handleResetDefaultPlan}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 border border-white/15 text-slate-200 font-black text-xs cursor-pointer flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Nạp 14 mốc mẫu
+                </button>
+              </div>
+            </div>
+          ) : (
+            <section className="studio-surface rounded-2xl border border-white/12 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/12 bg-slate-950/90 text-[10px] uppercase tracking-wider text-slate-400">
+                      <th className="py-2.5 pl-3 pr-1.5 w-10 font-black text-center">Xong</th>
+                      <th className="py-2.5 px-2 w-28 font-black">Khung Giờ</th>
+                      <th className="py-2.5 px-2 w-24 font-black hidden sm:table-cell">Nhóm</th>
+                      <th className="py-2.5 px-2 font-black">Nội Dung Kế Hoạch &amp; Chi Tiết</th>
+                      <th className="py-2.5 px-2 w-32 font-black hidden md:table-cell">Chỉ Số / Nhắc</th>
+                      <th className="py-2.5 pl-2 pr-3 w-28 font-black text-right">Thao Tác</th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-white/[0.06] text-xs">
+                    {tableRowsWithSessions.map((session) => (
+                      <SessionTableBlock
+                        key={session.id}
+                        session={session}
+                        todayStr={todayStr}
+                        nextUpcomingId={nextUpcoming?.item?.id}
+                        expandedRowId={expandedRowId}
+                        onToggleExpand={(id) => setExpandedRowId((prev) => (prev === id ? null : id))}
+                        onToggleDone={handleToggleDone}
+                        onToggleBell={handleToggleItemBell}
+                        onPreviewBell={(toneId) => playCuteBellTone(toneId, settings.bellVolume, 1)}
+                        onEdit={handleOpenEdit}
+                        onDelete={handleDelete}
+                        onNavigateTab={onNavigateTab}
+                      />
+                    ))}
+                  </tbody>
+
+                  {/* Table Footer: Live End-of-Day Summary Bar */}
+                  <tfoot>
+                    <tr className="border-t border-white/15 bg-slate-950/95">
+                      <td colSpan={6} className="px-3 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                            <span className="font-black text-white">
+                              Tổng ngày:{' '}
+                              <span className="text-emerald-300">
+                                {dayStats.done}/{dayStats.total} ({dayStats.pct}%)
+                              </span>
+                            </span>
+                            <span className="text-slate-300">
+                              🔥 Calo:{' '}
+                              <strong className="text-orange-300">
+                                {dayStats.caloriesDone}/{dayStats.caloriesPlanned}
+                              </strong>
+                            </span>
+                            <span className="text-slate-300">
+                              💧 Nước:{' '}
+                              <strong className="text-cyan-300">
+                                {waterMl}/{settings.dailyWaterGoalMl}ml
+                              </strong>
+                            </span>
+                            <span className="text-slate-300">
+                              🏆 Kỷ luật:{' '}
+                              <strong className="text-amber-300">
+                                Hạng {todaySummaryMetrics.grade} ({todaySummaryMetrics.disciplineScore}đ)
+                              </strong>
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playClickSound();
+                              setPlannerSection('summary');
+                            }}
+                            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500 via-purple-600 to-indigo-600 hover:brightness-110 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer shadow"
+                          >
+                            <Moon className="w-3.5 h-3.5" />
+                            <span>
+                              {todaySavedSummary
+                                ? 'Xem / Sửa Tổng Kết Cuối Ngày'
+                                : 'Tổng Kết & Lưu Cuối Ngày →'}
+                            </span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       {/* ==================== MODAL 1: ADD / EDIT PLAN ITEM ==================== */}
@@ -937,7 +1166,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-300 mb-1">Tiêu đề việc làm / giờ học / bữa ăn *</label>
+              <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                Tiêu đề việc làm / giờ học / bữa ăn *
+              </label>
               <input
                 type="text"
                 required
@@ -949,7 +1180,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-300 mb-1">Chi tiết thực đơn / checklist / ghi chú</label>
+              <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                Chi tiết thực đơn / checklist / ghi chú
+              </label>
               <textarea
                 rows={3}
                 placeholder="Mô tả chi tiết các đầu việc, món ăn, bài học hoặc lời nhắc cho thông báo iPhone..."
@@ -1009,7 +1242,6 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </div>
             </div>
 
-            {/* Cute Bell Tone Picker with Instant Audio Preview */}
             <div>
               <label className="block text-[11px] font-bold text-pink-200 mb-1.5">
                 🔔 Chọn Chuông Báo Siêu Cute (Bấm để nghe thử ngay)
@@ -1039,7 +1271,6 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </div>
             </div>
 
-            {/* Repeat Days */}
             <div>
               <label className="block text-[11px] font-bold text-slate-300 mb-1.5">Lặp lại các ngày</label>
               <div className="flex flex-wrap gap-1.5">
@@ -1121,7 +1352,6 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </button>
             </div>
 
-            {/* Step 1: Download Sample Template / Export Current */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -1154,17 +1384,18 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </button>
             </div>
 
-            {/* Step 2: Upload Excel File */}
             <div
               onClick={() => fileInputRef.current?.click()}
               className="p-6 rounded-2xl border-2 border-dashed border-emerald-400/50 bg-slate-950/70 hover:bg-emerald-950/30 text-center space-y-2 cursor-pointer transition"
             >
               <Upload className="w-9 h-9 text-emerald-400 mx-auto" />
               <div className="text-sm font-black text-white">
-                {excelFileName ? `📄 Đã chọn: ${excelFileName}` : 'Bấm chọn File Excel (.xlsx, .xls, .csv) để nạp ngay'}
+                {excelFileName
+                  ? `📄 Đã chọn: ${excelFileName}`
+                  : 'Bấm chọn File Excel (.xlsx, .xls, .csv) để nạp ngay'}
               </div>
               <div className="text-[11px] text-slate-400">
-                Tự động nhận diện cột: Giờ bắt đầu • Giờ kết thúc • Nhóm (Việc làm / Học tập / Ăn uống / Sức khỏe) • Tiêu đề • Chi tiết thực đơn • Calo • Nước • Chuông Cute
+                Tự động nhận diện cột: Giờ bắt đầu • Giờ kết thúc • Nhóm • Tiêu đề • Chi tiết • Calo • Nước • Chuông
               </div>
               <input
                 ref={fileInputRef}
@@ -1181,7 +1412,6 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </div>
             )}
 
-            {/* Step 3: Live Preview Table */}
             {excelPreview.length > 0 && (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1198,7 +1428,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                           : 'bg-slate-900 border-white/10 text-slate-400'
                       }`}
                     >
-                      ➕ Gộp thêm vào lịch hiện tại
+                      ➕ Gộp thêm
                     </button>
                     <button
                       type="button"
@@ -1209,7 +1439,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                           : 'bg-slate-900 border-white/10 text-slate-400'
                       }`}
                     >
-                      🔄 Thay thế toàn bộ lịch
+                      🔄 Thay thế toàn bộ
                     </button>
                   </div>
                 </div>
@@ -1230,7 +1460,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                             </span>
                             <span className="truncate">{row.title}</span>
                           </div>
-                          {row.detail && <div className="text-[11px] text-slate-400 truncate mt-0.5">{row.detail}</div>}
+                          {row.detail && (
+                            <div className="text-[11px] text-slate-400 truncate mt-0.5">{row.detail}</div>
+                          )}
                         </div>
                         <span className="shrink-0 text-[10px] text-amber-300 font-bold">
                           {row.calories ? `🔥${row.calories} ` : ''}
@@ -1264,7 +1496,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-pink-500 to-amber-400 flex items-center justify-center text-white shadow-lg">
-                  <Bell className="w-5 h-5 animate-bell-ring" />
+                  <Bell className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-white font-heading">
@@ -1284,7 +1516,6 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </button>
             </div>
 
-            {/* LAYER 1: iPhone PWA Standalone Push */}
             <div className="p-4 rounded-2xl bg-slate-950/80 border border-cyan-400/35 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="text-xs sm:text-sm font-black text-cyan-200 flex items-center gap-1.5">
@@ -1306,17 +1537,6 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                 </span>
               </div>
 
-              <div className="text-xs text-slate-300 space-y-1.5 leading-relaxed">
-                <p>
-                  Để iPhone hiển thị thông báo hằng ngày <strong>y như một ứng dụng App Store</strong> mà không bị Safari chặn:
-                </p>
-                <ol className="list-decimal list-inside space-y-1 text-[11px] text-cyan-100/90 bg-slate-900/90 p-2.5 rounded-xl border border-white/10">
-                  <li>Mở trang web bằng <strong>Safari trên iPhone</strong> → Bấm nút <strong>Chia sẻ (⬆️)</strong> ở cạnh dưới.</li>
-                  <li>Chọn <strong>"Thêm vào MH chính" (Add to Home Screen)</strong> → Bấm <strong>Thêm</strong>.</li>
-                  <li>Mở biểu tượng <strong>Kids Academy</strong> từ Màn Hình Chính iPhone → Bấm nút <strong>"Bật Thông Báo Ngay"</strong> bên dưới!</li>
-                </ol>
-              </div>
-
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -1329,7 +1549,6 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                   type="button"
                   onClick={handleTestBackgroundPushAfterClose}
                   className="py-2.5 px-3.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-100 font-black text-xs cursor-pointer"
-                  title="Hẹn server bắn Push thật sau 10 giây — vuốt tắt hẳn app để kiểm chứng!"
                 >
                   🚀 Test Tắt App (10s)
                 </button>
@@ -1343,10 +1562,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </div>
             </div>
 
-            {/* LAYER 2: 100% Unblockable Native Apple Calendar .ics Alarms */}
             <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/60 via-rose-950/50 to-slate-950/80 border-2 border-amber-400/50 space-y-2.5">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="text-xs sm:text-sm font-black text-amber-200 flex items-center gap-1.5">
+                <div className="text-xs sm:text-sm font-black text-amber-200">
                   🛡️ Lớp 2: Đồng Bộ Lịch Báo Thức Gốc iPhone (.ics — Không Thể Bị Chặn 100%)
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black">
@@ -1354,7 +1572,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                 </span>
               </div>
               <p className="text-xs text-slate-200 leading-relaxed">
-                Xuất toàn bộ <strong>{items.filter((i) => i.enabled !== false).length} mốc việc làm, học tập &amp; ăn uống</strong> thành tệp Lịch iPhone chuẩn Apple (<code>.ics</code>) lặp lại <strong>mỗi ngày</strong> kèm 2 lần chuông báo (báo trước + đúng giờ). Khi bấm nút bên dưới trên iPhone, Apple Calendar tự mở → chỉ cần chọn <strong>"Thêm Tất Cả"</strong>, iPhone &amp; Apple Watch sẽ reo báo siêu chi tiết ngay cả khi tắt mạng hoặc đóng trình duyệt!
+                Xuất toàn bộ <strong>{items.filter((i) => i.enabled !== false).length} mốc</strong> thành tệp Lịch iPhone chuẩn Apple (<code>.ics</code>) lặp lại hằng ngày.
               </p>
               <button
                 type="button"
@@ -1366,7 +1584,6 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </button>
             </div>
 
-            {/* LAYER 3: Super Cute Bell Synthesizer Studio */}
             <div className="p-4 rounded-2xl bg-slate-950/80 border border-pink-400/35 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="text-xs sm:text-sm font-black text-pink-200">
@@ -1445,8 +1662,214 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
           </div>
         </ViewportModalPortal>
       )}
-        </>
-      )}
     </div>
+  );
+}
+
+function SessionTableBlock({
+  session,
+  todayStr,
+  nextUpcomingId,
+  expandedRowId,
+  onToggleExpand,
+  onToggleDone,
+  onToggleBell,
+  onPreviewBell,
+  onEdit,
+  onDelete,
+  onNavigateTab
+}) {
+  const doneInSession = session.items.filter((it) => isItemCompletedOnDate(it, todayStr)).length;
+
+  return (
+    <>
+      <tr className="bg-white/[0.03]">
+        <td colSpan={6} className="px-3 py-1.5">
+          <div className="flex items-center justify-between text-[11px] font-black text-pink-200">
+            <span>{session.label}</span>
+            <span className="text-[10px] font-bold text-slate-400">
+              {doneInSession}/{session.items.length} xong
+            </span>
+          </div>
+        </td>
+      </tr>
+      {session.items.map((item) => {
+        const isDone = isItemCompletedOnDate(item, todayStr);
+        const isNext = nextUpcomingId === item.id;
+        const isExpanded = expandedRowId === item.id;
+        const catMeta = PLANNER_CATEGORIES.find((c) => c.id === item.category) || PLANNER_CATEGORIES[0];
+
+        return (
+          <tr
+            key={item.id}
+            className={`transition ${
+              isDone
+                ? 'bg-emerald-950/25 hover:bg-emerald-950/35'
+                : isNext
+                  ? 'bg-amber-500/10 hover:bg-amber-500/15'
+                  : 'hover:bg-white/[0.03]'
+            }`}
+          >
+            {/* 1. Checkbox */}
+            <td className="py-2.5 pl-3 pr-1.5 text-center align-middle">
+              <button
+                type="button"
+                onClick={() => onToggleDone(item)}
+                className={`inline-flex items-center justify-center cursor-pointer transition ${
+                  isDone ? 'text-emerald-400' : 'text-slate-400 hover:text-pink-300'
+                }`}
+                title={isDone ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu hoàn thành (+10 ⭐)'}
+                aria-label={isDone ? `Bỏ hoàn thành ${item.title}` : `Hoàn thành ${item.title}`}
+              >
+                {isDone ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
+              </button>
+            </td>
+
+            {/* 2. Time */}
+            <td className="py-2.5 px-2 align-middle whitespace-nowrap">
+              <div className="font-mono-code font-black text-cyan-200 text-[11px] sm:text-xs">
+                {item.startTime}
+                {item.endTime ? <span className="text-slate-400 font-semibold">–{item.endTime}</span> : null}
+              </div>
+              {isNext && (
+                <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[9px] font-black">
+                  ⚡ SẮP TỚI
+                </span>
+              )}
+            </td>
+
+            {/* 3. Category (desktop/tablet) */}
+            <td className="py-2.5 px-2 align-middle hidden sm:table-cell whitespace-nowrap">
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-black ${catMeta.pill}`}>
+                <span>{catMeta.emoji}</span>
+                <span>{catMeta.shortLabel}</span>
+              </span>
+            </td>
+
+            {/* 4. Title & Compact Detail */}
+            <td
+              className="py-2.5 px-2 align-middle cursor-pointer"
+              onClick={() => item.detail && onToggleExpand(item.id)}
+            >
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="sm:hidden text-xs">{catMeta.emoji}</span>
+                <span
+                  className={`font-bold text-xs sm:text-[13px] leading-snug ${
+                    isDone ? 'line-through text-emerald-200/75' : 'text-white'
+                  }`}
+                >
+                  {item.title}
+                </span>
+                {item.priority === 'high' && !isDone && (
+                  <span
+                    className="px-1.5 py-0.2 rounded bg-rose-500/20 border border-rose-400/35 text-rose-200 text-[9px] font-black shrink-0"
+                    title="Ưu tiên cao"
+                  >
+                    Ưu tiên
+                  </span>
+                )}
+              </div>
+              {item.detail && (
+                <p
+                  className={`text-[11px] text-slate-400 mt-0.5 ${
+                    isExpanded ? 'whitespace-pre-line text-slate-300' : 'line-clamp-1'
+                  }`}
+                >
+                  {item.detail}
+                </p>
+              )}
+              {/* Mobile-only inline metrics */}
+              {(item.calories > 0 || item.waterMl > 0 || item.remindBefore > 0) && (
+                <div className="md:hidden flex items-center gap-2 mt-1 text-[10px] font-bold text-slate-400">
+                  {item.calories > 0 && <span className="text-orange-300">🔥 {item.calories}</span>}
+                  {item.waterMl > 0 && <span className="text-cyan-300">💧 {item.waterMl}ml</span>}
+                  {item.remindBefore > 0 && <span className="text-amber-300">⏰ -{item.remindBefore}p</span>}
+                </div>
+              )}
+            </td>
+
+            {/* 5. Metrics (desktop) */}
+            <td className="py-2.5 px-2 align-middle hidden md:table-cell whitespace-nowrap">
+              <div className="flex items-center gap-1 flex-wrap text-[10px] font-bold">
+                {item.calories > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-orange-500/15 border border-orange-400/30 text-orange-200">
+                    🔥 {item.calories}
+                  </span>
+                )}
+                {item.waterMl > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/30 text-cyan-200">
+                    💧 {item.waterMl}ml
+                  </span>
+                )}
+                {item.remindBefore > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-white/10 text-amber-200">
+                    ⏰ -{item.remindBefore}p
+                  </span>
+                )}
+                {!item.calories && !item.waterMl && !item.remindBefore && (
+                  <span className="text-slate-500">—</span>
+                )}
+              </div>
+            </td>
+
+            {/* 6. Compact Actions */}
+            <td className="py-2.5 pl-2 pr-3 align-middle text-right whitespace-nowrap">
+              <div className="inline-flex items-center gap-1">
+                {item.category === 'study' && onNavigateTab && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigateTab(
+                        /trung|hsk|hán/i.test(`${item.title} ${item.detail}`) ? 'chinese_dict' : 'flashcards'
+                      )
+                    }
+                    className="p-1.5 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500/35 text-fuchsia-200 cursor-pointer"
+                    title="Vào học ngay"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onPreviewBell(item.bellTone)}
+                  className="p-1.5 rounded-lg text-pink-300 hover:bg-pink-500/20 cursor-pointer hidden sm:inline-flex"
+                  title="Nghe thử chuông"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleBell(item)}
+                  className={`p-1.5 rounded-lg cursor-pointer ${
+                    item.enabled !== false
+                      ? 'text-amber-300 hover:bg-amber-500/20'
+                      : 'text-slate-500 hover:bg-white/10'
+                  }`}
+                  title={item.enabled !== false ? 'Đang bật chuông (bấm để tắt)' : 'Đang tắt chuông'}
+                >
+                  {item.enabled !== false ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onEdit(item)}
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-indigo-500/25 cursor-pointer"
+                  title="Chỉnh sửa"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete(item)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                  title="Xóa"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </td>
+          </tr>
+        );
+      })}
+    </>
   );
 }

@@ -617,6 +617,7 @@ let lastSyncError = '';
 let lastCloudPullAt = 0;
 let lastCloudSyncAt = 0;
 let vaultWs = null;
+let lastWsMessageAt = 0;
 let vaultWsReconnectTimer = null;
 let vaultWsPingTimer = null;
 let vaultWsBackoffMs = 500;
@@ -1044,9 +1045,10 @@ function notifyUiForRemoteKeys(changedRecords = []) {
   emitVaultEvent('kids-vault-updated', { kind: 'cloud_delta', count: changedKeys.length, keys: changedKeys });
 }
 
-function applyRemoteVaultEntries(entries = []) {
+function applyRemoteVaultEntries(entries = [], { forceAuthoritative = false } = {}) {
   if (!hasWindow() || !Array.isArray(entries) || entries.length === 0) return 0;
   const meta = readCloudMeta();
+  const dirty = forceAuthoritative ? readDirtyMap() : null;
   const changedRecords = [];
 
   isApplyingRemoteVault = true;
@@ -1055,7 +1057,8 @@ function applyRemoteVaultEntries(entries = []) {
       if (!entry || !shouldCloudSyncKey(entry.key)) continue;
       const localTs = Number(meta.keyTimestamps[entry.key]) || 0;
       const remoteTs = Number(entry.updatedAt) || 0;
-      if (localTs > remoteTs) continue;
+      const hasPendingLocalWrite = Boolean(dirty && dirty[entry.key]);
+      if (localTs > remoteTs && (!forceAuthoritative || hasPendingLocalWrite)) continue;
 
       const prevVal = window.localStorage.getItem(entry.key);
       if (entry.deleted || entry.value === null || entry.value === undefined) {
@@ -1123,7 +1126,8 @@ export async function pullCloudVault(forceFull = false) {
   try {
     const res = await fetch(`/api/v1/user/vault?since=${since}`, {
       method: 'GET',
-      headers: { Authorization: `Bearer ${token}` }
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store'
     });
     if (!res.ok) {
       lastSyncError = `HTTP ${res.status}`;
@@ -1139,7 +1143,7 @@ export async function pullCloudVault(forceFull = false) {
     if (data.serverTime) {
       updateClockOffset(data.serverTime);
     }
-    const applied = applyRemoteVaultEntries(entries);
+    const applied = applyRemoteVaultEntries(entries, { forceAuthoritative: forceFull });
     if (data.serverTime) {
       const updatedMeta = readCloudMeta();
       updatedMeta.lastServerTime = Math.max(updatedMeta.lastServerTime, Number(data.serverTime) || 0);
@@ -1360,20 +1364,35 @@ export function installCloudVaultHooks() {
     pushCloudVaultChanges({ keepalive: true }).catch(() => {});
   });
 
+  const handleForegroundResume = () => {
+    httpPullBackoffTicks = 0;
+    const token = getAuthToken();
+    if (!isCloudJwtToken(token) || isPendingPasswordChange()) return;
+    // Detect mobile/desktop OS-suspended zombie WebSockets and force clean reconnect
+    if (vaultWs && vaultWs.readyState === WebSocket.OPEN && lastWsMessageAt > 0 && Date.now() - lastWsMessageAt > 20000) {
+      try { vaultWs.close(4000, 'Resume stale socket'); } catch {}
+      vaultWs = null;
+    }
+    if (!vaultWs || vaultWs.readyState !== WebSocket.OPEN) {
+      connectCloudVaultWebSocket();
+    }
+    if (Date.now() - lastCloudPullAt > 1500) {
+      syncCloudVaultNow(false).catch(() => {});
+    }
+  };
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       flushDirtyMapNow();
       flushCloudMetaNow();
       pushCloudVaultChanges({ keepalive: true }).catch(() => {});
     } else if (document.visibilityState === 'visible') {
-      httpPullBackoffTicks = 0;
-      if (getAuthToken() && (!vaultWs || vaultWs.readyState !== WebSocket.OPEN)) {
-        connectCloudVaultWebSocket();
-      }
-      if (Date.now() - lastCloudPullAt > 10000) {
-        syncCloudVaultNow(false).catch(() => {});
-      }
+      handleForegroundResume();
     }
+  });
+  window.addEventListener('focus', handleForegroundResume);
+  window.addEventListener('pageshow', (ev) => {
+    if (ev?.persisted) handleForegroundResume();
   });
 
   // Smart Adaptive Sync Heartbeat:
@@ -1452,9 +1471,14 @@ function connectCloudVaultWebSocket() {
 
     ws.onopen = () => {
       vaultWsBackoffMs = 500;
+      lastWsMessageAt = Date.now();
       if (vaultWsPingTimer) clearInterval(vaultWsPingTimer);
       vaultWsPingTimer = setInterval(() => {
         if (ws.readyState === WebSocket.OPEN) {
+          if (lastWsMessageAt > 0 && Date.now() - lastWsMessageAt > 35000) {
+            try { ws.close(4000, 'Ping timeout'); } catch {}
+            return;
+          }
           try { ws.send(JSON.stringify({ type: 'ping' })); } catch {}
         }
       }, 20000);
@@ -1469,6 +1493,7 @@ function connectCloudVaultWebSocket() {
     };
 
     ws.onmessage = (event) => {
+      lastWsMessageAt = Date.now();
       try {
         const msg = JSON.parse(event.data);
         if (msg?.serverTime) {
@@ -1514,6 +1539,7 @@ function connectCloudVaultWebSocket() {
     ws.onclose = (ev) => {
       if (vaultWsPingTimer) clearInterval(vaultWsPingTimer);
       vaultWs = null;
+      lastWsMessageAt = 0;
       emitVaultEvent('kids-vault-updated', { kind: 'ws_disconnected' });
       if (ev?.code === 4001) {
         notifyVaultSessionRevoked('Phiên đăng nhập trên thiết bị này đã bị thu hồi.');

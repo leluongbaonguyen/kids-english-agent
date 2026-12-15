@@ -59,8 +59,38 @@ function waitForApiBackendPlugin() {
   };
 }
 
+const APP_BUILT_AT = Date.now();
+const APP_BUILD_ID = process.env.VITE_APP_BUILD_ID || `b_${APP_BUILT_AT.toString(36)}`;
+const APP_RELEASE_NOTES = [
+  'Nút Cập Nhật Phiên Bản Mới Nhất 1 chạm (đồng bộ dữ liệu trước, xóa sạch cache cũ, tải lại an toàn)',
+  'Bảng Kế Hoạch Hằng Ngày gọn 1 màn hình + Bảng Siêu Tóm Tắt Chia Dọc 3/5/7 Cột + Tổng Kết Cuối Ngày',
+  'Sửa lỗi tự động cập nhật & đồng bộ xuyên thiết bị cho App Desktop (PWA) và App Mobile (PWA)'
+];
+
+function emitBuildMetaPlugin() {
+  return {
+    name: 'emit-build-meta',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'build-meta.json',
+        source: JSON.stringify({
+          version: 'V20.0',
+          buildId: APP_BUILD_ID,
+          builtAt: APP_BUILT_AT,
+          releaseNotes: APP_RELEASE_NOTES
+        })
+      });
+    }
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), waitForApiBackendPlugin()],
+  define: {
+    __APP_BUILD_ID__: JSON.stringify(APP_BUILD_ID),
+    __APP_BUILT_AT__: JSON.stringify(APP_BUILT_AT)
+  },
+  plugins: [react(), waitForApiBackendPlugin(), emitBuildMetaPlugin()],
   resolve: {
     dedupe: ['react', 'react-dom']
   },

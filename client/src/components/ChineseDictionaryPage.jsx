@@ -48,7 +48,7 @@ import {
   toggleZhMasteredId,
   subscribeLearningProgress
 } from '../services/learningProgressHub.js';
-import { scrollToTop } from '../utils/scrollHelper.js';
+import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import {
   getChineseVocabMasterDirectory,
@@ -1699,7 +1699,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           </button>
         </div>
       ) : (
-        <div className="grid-auto-cards items-stretch">
+        <div id="zh-vocab-cards-top" className="grid-auto-cards items-stretch">
           {visibleEntries.map((entry) => (
             <ChineseDictCard
               key={entry.id}
@@ -1724,7 +1724,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             disabled={safePage <= 1}
             onClick={() => {
               setCurrentPage((p) => Math.max(1, p - 1));
-              scrollToTop(true);
+              scrollToVocabCards('zh-vocab-cards-top', 88);
             }}
             className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1 hover:border-amber-400"
           >
@@ -1741,7 +1741,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             disabled={safePage >= totalPages}
             onClick={() => {
               setCurrentPage((p) => Math.min(totalPages, p + 1));
-              scrollToTop(true);
+              scrollToVocabCards('zh-vocab-cards-top', 88);
             }}
             className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1 hover:border-amber-400"
           >

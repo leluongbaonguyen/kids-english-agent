@@ -46,7 +46,7 @@ import { HSK30_TOTAL_WORDS } from '../services/hsk30VocabService.js';
 import HskCbtQuestionBody, { playQuestionAudio } from './HskCbtQuestionBody.jsx';
 import { stopSpeaking } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
-import { scrollToTop } from '../utils/scrollHelper.js';
+import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 
 const STORAGE_RESULTS_KEY = 'kids_hsk_exam_results_v1';
 const LEGACY_EXAMS_PER_PAGE = 18;
@@ -1271,7 +1271,7 @@ export default function HskExamSuite({
                 ⏳ Đang nạp bộ đề CBT HSK 1–9...
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div id="hsk-exams-cards-top" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {visibleCbtExams.map((exam) => {
                   const bp = getTierBlueprint(exam.level);
                   const best = bestCbtById[exam.id];
@@ -1473,7 +1473,7 @@ export default function HskExamSuite({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div id="hsk-exams-cards-top" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {visibleLegacyExams.map((exam) => (
               <LegacyExamCard
                 key={exam.id}
@@ -1489,7 +1489,7 @@ export default function HskExamSuite({
               <button
                 type="button"
                 disabled={safePage <= 1}
-                onClick={() => { setCurrentPage((p) => Math.max(1, p - 1)); scrollToTop(true); }}
+                onClick={() => { setCurrentPage((p) => Math.max(1, p - 1)); scrollToVocabCards('hsk-exams-cards-top', 88); }}
                 className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -1501,7 +1501,7 @@ export default function HskExamSuite({
               <button
                 type="button"
                 disabled={safePage >= totalPages}
-                onClick={() => { setCurrentPage((p) => Math.min(totalPages, p + 1)); scrollToTop(true); }}
+                onClick={() => { setCurrentPage((p) => Math.min(totalPages, p + 1)); scrollToVocabCards('hsk-exams-cards-top', 88); }}
                 className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
               >
                 <span>Trang Sau</span>

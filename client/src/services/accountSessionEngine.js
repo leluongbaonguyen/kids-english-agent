@@ -76,6 +76,7 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_daily_planner_items_v12',
   'kids_daily_planner_settings_v12',
   'kids_daily_planner_water_v12',
+  'kids_daily_planner_summaries_v1',
   'kids_daily_planner_bmi_v1',
   'kids_hsk30_daily_review_v16',
   'srs_offline_queue_v1',

@@ -6,16 +6,13 @@
  * - Real iOS 16.4+ / Android / Desktop Web Push & deep-link click routing
  */
 
-const CACHE_VERSION = 'v20';
+const CACHE_VERSION = 'v21';
 const STATIC_CACHE = `kids-academy-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kids-academy-runtime-${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_URLS = [
-  '/',
-  '/index.html',
   OFFLINE_URL,
-  '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-96.png'
 ];
@@ -50,12 +47,20 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/')) return;
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/ws/') ||
+    url.pathname === '/sw.js' ||
+    url.pathname === '/build-meta.json' ||
+    url.pathname === '/manifest.json'
+  ) {
+    return;
+  }
 
-  // 1. Navigation requests: Network-first, fall back to cached SPA shell (/index.html), then /offline.html
+  // 1. Navigation requests: Strict network-first (bypassing browser HTTP cache), offline fallback only on network error
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(new Request(req.url, { cache: 'no-store' }))
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
@@ -64,7 +69,7 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(async () => {
-          const cachedApp = await caches.match('/index.html') || await caches.match('/');
+          const cachedApp = (await caches.match('/index.html')) || (await caches.match('/'));
           if (cachedApp) return cachedApp;
           const cachedOffline = await caches.match(OFFLINE_URL);
           return cachedOffline || new Response('Offline — Không có kết nối Internet', { status: 503 });
@@ -141,7 +146,18 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('message', (event) => {
   const payload = event.data;
-  if (!payload || payload.type !== 'SHOW_PLANNER_NOTIFICATION') return;
+  if (!payload) return;
+  if (payload.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+  if (payload.type === 'PURGE_ALL_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+    );
+    return;
+  }
+  if (payload.type !== 'SHOW_PLANNER_NOTIFICATION') return;
   const title = payload.title || '🔔 Chuông Nhắc Hằng Ngày';
   event.waitUntil(
     self.registration.showNotification(title, buildRichNotificationOptions(payload))

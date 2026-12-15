@@ -51,7 +51,7 @@ import { speakChineseWord, stopSpeaking } from '../services/nativeSpeechEngine.j
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
-import { scrollToTop } from '../utils/scrollHelper.js';
+import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 
 const UNIT_SIZE = 25;
 const CARDS_PER_PAGE = 25;
@@ -812,7 +812,7 @@ export default function Hsk30VocabBankPanel({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div id="hsk30-vocab-cards-top" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {visibleWords.map((item) => (
             <Hsk30WordCard
               key={item.n}
@@ -834,7 +834,7 @@ export default function Hsk30VocabBankPanel({
           <button
             type="button"
             disabled={safePage <= 1}
-            onClick={() => { setCurrentPage((p) => Math.max(1, p - 1)); scrollToTop(true); }}
+            onClick={() => { setCurrentPage((p) => Math.max(1, p - 1)); scrollToVocabCards('hsk30-vocab-cards-top', 88); }}
             className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1 hover:border-pink-400"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -846,7 +846,7 @@ export default function Hsk30VocabBankPanel({
           <button
             type="button"
             disabled={safePage >= totalPages}
-            onClick={() => { setCurrentPage((p) => Math.min(totalPages, p + 1)); scrollToTop(true); }}
+            onClick={() => { setCurrentPage((p) => Math.min(totalPages, p + 1)); scrollToVocabCards('hsk30-vocab-cards-top', 88); }}
             className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1 hover:border-pink-400"
           >
             <span>Trang Sau</span>

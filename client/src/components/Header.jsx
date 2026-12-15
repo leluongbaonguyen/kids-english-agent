@@ -1,10 +1,11 @@
 import { useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid, Sparkles, ChevronLeft } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
+import { getAppUpdateState, subscribeAppUpdate } from '../services/appUpdateService.js';
 import {
   getVoiceSettings,
   subscribeVoiceSettings
@@ -18,6 +19,7 @@ import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
 const NativeVoiceStudioModal = lazyWithRetry(() => import('./NativeVoiceStudioModal.jsx'));
 const GlobalSpeechControlBar = lazyWithRetry(() => import('./GlobalSpeechControlBar.jsx'));
+const AppUpdateModal = lazyWithRetry(() => import('./AppUpdateModal.jsx'));
 const AppLauncherDrawer = lazyWithRetry(() =>
   import('./AppLauncherDrawer.jsx').then((m) => ({ default: m.AppLauncherDrawer }))
 );
@@ -45,6 +47,8 @@ export function Header({
   const [voiceStudioTab, setVoiceStudioTab] = useState(null);
   const [isQuickAudioOpen, setIsQuickAudioOpen] = useState(false);
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
+  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [updateState, setUpdateState] = useState(getAppUpdateState);
   const [voiceSettings, setVoiceSettings] = useState(getVoiceSettings);
   const [progressSnap, setProgressSnap] = useState(getUnifiedProgressSnapshot);
   const [ecoSnap, setEcoSnap] = useState(getLifecycleSnapshot);
@@ -66,17 +70,22 @@ export function Header({
     const unsub = subscribeVoiceSettings(setVoiceSettings);
     const unsubProg = subscribeLearningProgress(setProgressSnap);
     const unsubEco = subscribeLifecycle(setEcoSnap);
+    const unsubUpdate = subscribeAppUpdate(setUpdateState);
     const openLauncher = () => setIsLauncherOpen(true);
+    const openUpdate = () => setIsUpdateModalOpen(true);
     const onEsc = (e) => {
       if (e.key === 'Escape') setIsQuickAudioOpen(false);
     };
     window.addEventListener('kids-open-app-launcher', openLauncher);
+    window.addEventListener('kids-open-app-update', openUpdate);
     window.addEventListener('keydown', onEsc);
     return () => {
       unsub();
       unsubProg();
       unsubEco();
+      unsubUpdate();
       window.removeEventListener('kids-open-app-launcher', openLauncher);
+      window.removeEventListener('kids-open-app-update', openUpdate);
       window.removeEventListener('keydown', onEsc);
     };
   }, []);
@@ -239,11 +248,43 @@ export function Header({
                         langMode={isZhRoute ? 'zh' : 'en'}
                         variant="compact"
                       />
-                    </Suspense>
+                      {isUpdateModalOpen && (
+          <AppUpdateModal
+            isOpen={isUpdateModalOpen}
+            onClose={() => setIsUpdateModalOpen(false)}
+            addToast={addToast}
+          />
+        )}
+      </Suspense>
                   </div>
                 </>
               )}
             </div>
+
+            {/* 1-Tap App Update Button (Web, Desktop PWA & Mobile PWA) */}
+            <button
+              type="button"
+              onClick={() => setIsUpdateModalOpen(true)}
+              className={`relative inline-flex h-8 sm:h-9 items-center gap-1 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl text-[11px] font-black transition cursor-pointer border whitespace-nowrap shrink-0 ${
+                updateState.hasUpdate
+                  ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.4)]'
+                  : 'bg-slate-900/90 border-cyan-400/25 text-cyan-200 hover:text-white hover:border-cyan-400/60'
+              }`}
+              title={
+                updateState.hasUpdate
+                  ? '🚀 Đã có phiên bản mới! Bấm để cập nhật an toàn ngay'
+                  : 'Kiểm tra & cập nhật phiên bản mới nhất'
+              }
+              aria-label="Cập nhật phiên bản mới nhất"
+            >
+              <DownloadCloud className="h-3.5 w-3.5 shrink-0" />
+              <span className={updateState.hasUpdate ? 'inline' : 'hidden xl:inline'}>
+                {updateState.hasUpdate ? 'Bản mới!' : 'Cập nhật'}
+              </span>
+              {updateState.hasUpdate && (
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-950" />
+              )}
+            </button>
 
             {/* User Profile + Live Stars / Streak */}
             {onOpenUserProfile && (
@@ -356,6 +397,8 @@ export function Header({
             onOpenEcoSleep={onOpenEcoSleep}
             onOpenVault={onOpenVault}
             onOpenSessionGuard={onOpenSessionGuard}
+            onOpenAppUpdate={() => setIsUpdateModalOpen(true)}
+            hasAppUpdate={updateState.hasUpdate}
             uiTheme={uiTheme}
             onToggleTheme={onToggleTheme}
             sessionLockEnabled={sessionLockEnabled}
@@ -377,6 +420,13 @@ export function Header({
             }}
             isCoStudyConnected={isCoStudyConnected}
             coStudyRoomCode={coStudyRoom?.roomState?.roomCode}
+          />
+        )}
+        {isUpdateModalOpen && (
+          <AppUpdateModal
+            isOpen={isUpdateModalOpen}
+            onClose={() => setIsUpdateModalOpen(false)}
+            addToast={addToast}
           />
         )}
       </Suspense>

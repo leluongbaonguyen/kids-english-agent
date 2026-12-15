@@ -11,7 +11,8 @@ import {
   Search,
   Lock,
   Music,
-  Zap
+  Zap,
+  DownloadCloud
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
@@ -81,6 +82,8 @@ export function AppLauncherDrawer({
   onOpenEcoSleep,
   onOpenVault,
   onOpenSessionGuard,
+  onOpenAppUpdate,
+  hasAppUpdate = false,
   uiTheme = 'cosmic',
   onToggleTheme,
   sessionLockEnabled,
@@ -268,6 +271,24 @@ export function AppLauncherDrawer({
                 <Music className="h-3.5 w-3.5 shrink-0 text-pink-300" />
                 <span className="truncate">Nhạc Chill</span>
               </button>
+
+              {onOpenAppUpdate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAppUpdate();
+                  }}
+                  className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                    hasAppUpdate
+                      ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-white shadow'
+                      : 'bg-slate-900 border-cyan-400/35 text-cyan-200 hover:text-white'
+                  }`}
+                >
+                  <DownloadCloud className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                  <span className="truncate">{hasAppUpdate ? 'Cập Nhật Ngay!' : 'Cập Nhật App'}</span>
+                </button>
+              )}
 
               <button
                 type="button"

@@ -7,7 +7,16 @@ import { playCuteBellTone, announceReminderVoice } from '../utils/cuteBellAudio.
 export const PLANNER_STORAGE_KEY = 'kids_daily_planner_items_v12';
 export const PLANNER_SETTINGS_KEY = 'kids_daily_planner_settings_v12';
 export const PLANNER_WATER_KEY = 'kids_daily_planner_water_v12';
+export const PLANNER_SUMMARY_KEY = 'kids_daily_planner_summaries_v1';
 export const PLANNER_UPDATED_EVENT = 'kids-daily-planner-updated';
+
+export const PLANNER_MOODS = [
+  { id: 'great', emoji: '🤩', label: 'Xuất sắc' },
+  { id: 'good', emoji: '😊', label: 'Tốt' },
+  { id: 'ok', emoji: '🙂', label: 'Ổn định' },
+  { id: 'tired', emoji: '😅', label: 'Hơi mệt' },
+  { id: 'rest', emoji: '😴', label: 'Cần nghỉ' }
+];
 
 export const PLANNER_CATEGORIES = [
   {
@@ -302,10 +311,408 @@ export function getTodayDayCode() {
   return codes[new Date().getDay()];
 }
 
-export function isItemActiveOnDay(item, dayCode = getTodayDayCode()) {
-  if (!item || item.enabled === false) return false;
+export function getDayCodeFromDateStr(dateStr = getTodayDateStr()) {
+  const codes = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const parts = String(dateStr || '').split('-').map(Number);
+  if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
+    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (!Number.isNaN(dt.getTime())) return codes[dt.getDay()];
+  }
+  return getTodayDayCode();
+}
+
+export function isItemScheduledOnDay(item, dayCode = getTodayDayCode()) {
+  if (!item) return false;
   if (!Array.isArray(item.days) || item.days.length === 0 || item.days.includes('daily')) return true;
   return item.days.includes(dayCode);
+}
+
+export function isItemActiveOnDay(item, dayCode = getTodayDayCode()) {
+  if (!item || item.enabled === false) return false;
+  return isItemScheduledOnDay(item, dayCode);
+}
+
+export function isItemCompletedOnDate(item, dateStr = getTodayDateStr()) {
+  return Boolean(item && Array.isArray(item.completedDates) && item.completedDates.includes(dateStr));
+}
+
+function parseStartTimeMinutes(hhmm) {
+  const [h, m] = String(hhmm || '00:00').split(':').map((n) => parseInt(n, 10) || 0);
+  return h * 60 + m;
+}
+
+function summarizeColumnItems(columnItems, dateStr) {
+  const sorted = [...columnItems].sort((a, b) =>
+    String(a.startTime || '').localeCompare(String(b.startTime || ''))
+  );
+  const total = sorted.length;
+  let done = 0;
+  let highTotal = 0;
+  let highDone = 0;
+  let caloriesPlanned = 0;
+  let caloriesDone = 0;
+  let waterPlanned = 0;
+  let bellEnabledCount = 0;
+
+  for (const it of sorted) {
+    const isDone = isItemCompletedOnDate(it, dateStr);
+    const cal = Math.max(0, Number(it.calories) || 0);
+    const wat = Math.max(0, Number(it.waterMl) || 0);
+    caloriesPlanned += cal;
+    waterPlanned += wat;
+    if (it.enabled !== false) bellEnabledCount += 1;
+    if (it.priority === 'high') highTotal += 1;
+    if (isDone) {
+      done += 1;
+      caloriesDone += cal;
+      if (it.priority === 'high') highDone += 1;
+    }
+  }
+
+  return {
+    items: sorted,
+    total,
+    done,
+    remaining: Math.max(0, total - done),
+    pct: total > 0 ? Math.round((done / total) * 100) : 0,
+    highTotal,
+    highDone,
+    caloriesPlanned,
+    caloriesDone,
+    waterPlanned,
+    bellEnabledCount
+  };
+}
+
+/**
+ * Build vertical columns for the Ultra-Summary Vertical Board:
+ * - 'session': 3 vertical columns (Morning / Afternoon / Evening)
+ * - 'category': 5 vertical columns (Work / Study / Meal / Health / Personal)
+ * - 'week': 7 vertical columns (Mon .. Sun)
+ */
+export function computeVerticalColumnGroups(
+  items = [],
+  { mode = 'session', selectedDay = getTodayDayCode(), dateStr = getTodayDateStr() } = {}
+) {
+  const safeItems = Array.isArray(items) ? items : [];
+
+  if (mode === 'category') {
+    const dayItems = safeItems.filter((it) => isItemScheduledOnDay(it, selectedDay));
+    return PLANNER_CATEGORIES.map((cat) => ({
+      id: cat.id,
+      emoji: cat.emoji,
+      title: cat.shortLabel,
+      subtitle: cat.label,
+      accent: cat.gradient,
+      pill: cat.pill,
+      defaultTime: cat.id === 'meal' ? '12:00' : cat.id === 'study' ? '20:00' : '09:00',
+      defaultCategory: cat.id,
+      ...summarizeColumnItems(
+        dayItems.filter((it) => it.category === cat.id),
+        dateStr
+      )
+    }));
+  }
+
+  if (mode === 'week') {
+    const todayCode = getTodayDayCode();
+    const weekDefs = [
+      { code: 'Mon', label: 'Thứ 2', short: 'T2' },
+      { code: 'Tue', label: 'Thứ 3', short: 'T3' },
+      { code: 'Wed', label: 'Thứ 4', short: 'T4' },
+      { code: 'Thu', label: 'Thứ 5', short: 'T5' },
+      { code: 'Fri', label: 'Thứ 6', short: 'T6' },
+      { code: 'Sat', label: 'Thứ 7', short: 'T7' },
+      { code: 'Sun', label: 'Chủ Nhật', short: 'CN' }
+    ];
+    return weekDefs.map((d) => ({
+      id: d.code,
+      emoji: d.code === todayCode ? '⭐' : '📅',
+      title: d.label,
+      subtitle: d.code === todayCode ? 'Hôm nay' : d.short,
+      isToday: d.code === todayCode,
+      accent: d.code === todayCode ? 'from-cyan-500 to-indigo-500' : 'from-slate-600 to-slate-700',
+      pill: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/30',
+      defaultTime: '08:30',
+      defaultCategory: 'work',
+      defaultDay: d.code,
+      ...summarizeColumnItems(
+        safeItems.filter((it) => isItemScheduledOnDay(it, d.code)),
+        dateStr
+      )
+    }));
+  }
+
+  // Default: 'session' (3 vertical columns: Morning, Afternoon, Evening)
+  const dayItems = safeItems.filter((it) => isItemScheduledOnDay(it, selectedDay));
+  const morning = [];
+  const afternoon = [];
+  const evening = [];
+  for (const it of dayItems) {
+    const mins = parseStartTimeMinutes(it.startTime);
+    if (mins < 12 * 60) morning.push(it);
+    else if (mins < 18 * 60) afternoon.push(it);
+    else evening.push(it);
+  }
+
+  return [
+    {
+      id: 'morning',
+      emoji: '🌅',
+      title: 'Buổi Sáng',
+      subtitle: '05:00 – 11:59',
+      accent: 'from-amber-400 via-orange-500 to-pink-500',
+      pill: 'bg-amber-500/20 text-amber-200 border-amber-400/40',
+      defaultTime: '07:30',
+      defaultCategory: 'work',
+      ...summarizeColumnItems(morning, dateStr)
+    },
+    {
+      id: 'afternoon',
+      emoji: '☀️',
+      title: 'Trưa & Chiều',
+      subtitle: '12:00 – 17:59',
+      accent: 'from-cyan-400 via-sky-500 to-indigo-500',
+      pill: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40',
+      defaultTime: '14:00',
+      defaultCategory: 'work',
+      ...summarizeColumnItems(afternoon, dateStr)
+    },
+    {
+      id: 'evening',
+      emoji: '🌙',
+      title: 'Buổi Tối',
+      subtitle: '18:00 – 23:59',
+      accent: 'from-fuchsia-500 via-purple-600 to-indigo-600',
+      pill: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/40',
+      defaultTime: '20:00',
+      defaultCategory: 'study',
+      ...summarizeColumnItems(evening, dateStr)
+    }
+  ];
+}
+
+export function computeDailySummaryMetrics(
+  items = [],
+  dateStr = getTodayDateStr(),
+  waterMl = 0,
+  settings = DEFAULT_PLANNER_SETTINGS
+) {
+  const safeItems = Array.isArray(items) ? items : [];
+  const dayCode = getDayCodeFromDateStr(dateStr);
+  const scheduled = safeItems
+    .filter((it) => isItemScheduledOnDay(it, dayCode))
+    .sort((a, b) => String(a.startTime || '').localeCompare(String(b.startTime || '')));
+
+  const total = scheduled.length;
+  const completedItems = [];
+  const unfinishedItems = [];
+  let caloriesPlanned = 0;
+  let caloriesDone = 0;
+  let highTotal = 0;
+  let highDone = 0;
+
+  for (const it of scheduled) {
+    const isDone = isItemCompletedOnDate(it, dateStr);
+    const cal = Math.max(0, Number(it.calories) || 0);
+    caloriesPlanned += cal;
+    if (it.priority === 'high') highTotal += 1;
+    if (isDone) {
+      caloriesDone += cal;
+      if (it.priority === 'high') highDone += 1;
+      completedItems.push({
+        id: it.id,
+        startTime: it.startTime || '',
+        endTime: it.endTime || '',
+        title: it.title || '',
+        category: it.category || 'work',
+        priority: it.priority || 'medium'
+      });
+    } else {
+      unfinishedItems.push({
+        id: it.id,
+        startTime: it.startTime || '',
+        endTime: it.endTime || '',
+        title: it.title || '',
+        category: it.category || 'work',
+        priority: it.priority || 'medium'
+      });
+    }
+  }
+
+  const done = completedItems.length;
+  const remaining = Math.max(0, total - done);
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+  const byCategory = PLANNER_CATEGORIES.map((cat) => {
+    const catItems = scheduled.filter((it) => it.category === cat.id);
+    const catDone = catItems.filter((it) => isItemCompletedOnDate(it, dateStr)).length;
+    return {
+      id: cat.id,
+      label: cat.label,
+      shortLabel: cat.shortLabel,
+      emoji: cat.emoji,
+      total: catItems.length,
+      done: catDone,
+      pct: catItems.length > 0 ? Math.round((catDone / catItems.length) * 100) : 0
+    };
+  });
+
+  const waterGoalMl = Math.max(500, Number(settings?.dailyWaterGoalMl) || DEFAULT_PLANNER_SETTINGS.dailyWaterGoalMl);
+  const safeWaterMl = Math.max(0, Number(waterMl) || 0);
+  const waterPct = Math.min(100, Math.round((safeWaterMl / waterGoalMl) * 100));
+  const calorieGoal = Math.max(800, Number(settings?.dailyCalorieGoal) || DEFAULT_PLANNER_SETTINGS.dailyCalorieGoal);
+
+  const taskScore = (pct / 100) * 70;
+  const priorityScore = highTotal > 0 ? (highDone / highTotal) * 15 : (pct / 100) * 15;
+  const waterScore = Math.min(1, safeWaterMl / waterGoalMl) * 15;
+  const disciplineScore = total === 0 && safeWaterMl === 0 ? 0 : Math.min(100, Math.round(taskScore + priorityScore + waterScore));
+
+  let grade = 'C';
+  let gradeLabel = 'Cần cố gắng';
+  if (disciplineScore >= 90) {
+    grade = 'S';
+    gradeLabel = 'Xuất sắc';
+  } else if (disciplineScore >= 75) {
+    grade = 'A';
+    gradeLabel = 'Rất tốt';
+  } else if (disciplineScore >= 55) {
+    grade = 'B';
+    gradeLabel = 'Khá ổn';
+  }
+
+  return {
+    date: dateStr,
+    dayCode,
+    total,
+    done,
+    remaining,
+    pct,
+    highTotal,
+    highDone,
+    caloriesPlanned,
+    caloriesDone,
+    calorieGoal,
+    waterMl: safeWaterMl,
+    waterGoalMl,
+    waterPct,
+    byCategory,
+    completedItems,
+    unfinishedItems,
+    disciplineScore,
+    grade,
+    gradeLabel
+  };
+}
+
+export function getPlannerSummaries() {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(PLANNER_SUMMARY_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed;
+    }
+  } catch {}
+  return {};
+}
+
+export function getPlannerSummaryList() {
+  const map = getPlannerSummaries();
+  return Object.values(map)
+    .filter((row) => row && typeof row === 'object' && typeof row.date === 'string')
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+
+export function getDailySummary(dateStr = getTodayDateStr()) {
+  const map = getPlannerSummaries();
+  return map[dateStr] || null;
+}
+
+export function saveDailySummary(dateStr = getTodayDateStr(), input = {}) {
+  const currentMap = getPlannerSummaries();
+  const prev = currentMap[dateStr] || {};
+  const nowIso = new Date().toISOString();
+  const record = {
+    ...prev,
+    ...input,
+    date: dateStr,
+    mood: PLANNER_MOODS.some((m) => m.id === input.mood) ? input.mood : prev.mood || 'good',
+    highlight: String(input.highlight ?? prev.highlight ?? '').trim().slice(0, 400),
+    tomorrowFocus: String(input.tomorrowFocus ?? prev.tomorrowFocus ?? '').trim().slice(0, 400),
+    note: String(input.note ?? prev.note ?? '').trim().slice(0, 500),
+    savedAt: prev.savedAt || nowIso,
+    updatedAt: nowIso,
+    updatedTs: Date.now()
+  };
+
+  const merged = { ...currentMap, [dateStr]: record };
+  // Keep latest 90 daily summaries so vault payload stays lightweight
+  const keptDates = Object.keys(merged).sort((a, b) => b.localeCompare(a)).slice(0, 90);
+  const pruned = {};
+  for (const d of keptDates) pruned[d] = merged[d];
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(PLANNER_SUMMARY_KEY, JSON.stringify(pruned));
+    }
+  } catch {}
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PLANNER_UPDATED_EVENT, { detail: { summaries: pruned, summary: record } }));
+  }
+  return { summaries: pruned, summary: record };
+}
+
+export function deleteDailySummary(dateStr) {
+  const currentMap = getPlannerSummaries();
+  if (!currentMap[dateStr]) return currentMap;
+  const next = { ...currentMap };
+  delete next[dateStr];
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(PLANNER_SUMMARY_KEY, JSON.stringify(next));
+    }
+  } catch {}
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PLANNER_UPDATED_EVENT, { detail: { summaries: next, deletedDate: dateStr } }));
+  }
+  return next;
+}
+
+export function subscribeDailyPlannerUpdates(callback) {
+  if (typeof window === 'undefined' || typeof callback !== 'function') return () => {};
+  const refresh = () => {
+    callback({
+      items: getLocalPlanItems(),
+      settings: getPlannerSettings(),
+      waterMl: getTodayWaterMl(),
+      summaries: getPlannerSummaries()
+    });
+  };
+  const onVaultUpdated = (ev) => {
+    const keys = ev?.detail?.keys;
+    if (Array.isArray(keys) && keys.some((k) => String(k).startsWith('kids_daily_planner_'))) {
+      refresh();
+    }
+  };
+  const onStorage = (ev) => {
+    if (!ev?.key || String(ev.key).startsWith('kids_daily_planner_')) {
+      refresh();
+    }
+  };
+  window.addEventListener(PLANNER_UPDATED_EVENT, refresh);
+  window.addEventListener('kids-account-switched', refresh);
+  window.addEventListener('kids-vault-restored', refresh);
+  window.addEventListener('kids-vault-updated', onVaultUpdated);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(PLANNER_UPDATED_EVENT, refresh);
+    window.removeEventListener('kids-account-switched', refresh);
+    window.removeEventListener('kids-vault-restored', refresh);
+    window.removeEventListener('kids-vault-updated', onVaultUpdated);
+    window.removeEventListener('storage', onStorage);
+  };
 }
 
 export function getLocalPlanItems() {
@@ -315,7 +722,7 @@ export function getLocalPlanItems() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
     }
-  } catch {}
+  } catch { }
   return DEFAULT_DAILY_PLAN;
 }
 
@@ -325,8 +732,10 @@ export function saveLocalPlanItems(items) {
   );
   try {
     localStorage.setItem(PLANNER_STORAGE_KEY, JSON.stringify(sorted));
-  } catch {}
-  window.dispatchEvent(new CustomEvent(PLANNER_UPDATED_EVENT, { detail: { items: sorted } }));
+  } catch { }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PLANNER_UPDATED_EVENT, { detail: { items: sorted } }));
+  }
   return sorted;
 }
 
@@ -334,7 +743,7 @@ export function getPlannerSettings() {
   try {
     const raw = localStorage.getItem(PLANNER_SETTINGS_KEY);
     if (raw) return { ...DEFAULT_PLANNER_SETTINGS, ...JSON.parse(raw) };
-  } catch {}
+  } catch { }
   return { ...DEFAULT_PLANNER_SETTINGS };
 }
 
@@ -342,8 +751,10 @@ export function savePlannerSettings(partial) {
   const next = { ...getPlannerSettings(), ...partial };
   try {
     localStorage.setItem(PLANNER_SETTINGS_KEY, JSON.stringify(next));
-  } catch {}
-  window.dispatchEvent(new CustomEvent(PLANNER_UPDATED_EVENT, { detail: { settings: next } }));
+  } catch { }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PLANNER_UPDATED_EVENT, { detail: { settings: next } }));
+  }
   return next;
 }
 
@@ -354,7 +765,7 @@ export function getTodayWaterMl() {
       const data = JSON.parse(raw);
       if (data.date === getTodayDateStr()) return Number(data.ml) || 0;
     }
-  } catch {}
+  } catch { }
   return 0;
 }
 
@@ -362,8 +773,10 @@ export function addTodayWaterMl(delta = 250) {
   const next = Math.max(0, Math.min(6000, getTodayWaterMl() + delta));
   try {
     localStorage.setItem(PLANNER_WATER_KEY, JSON.stringify({ date: getTodayDateStr(), ml: next }));
-  } catch {}
-  window.dispatchEvent(new CustomEvent(PLANNER_UPDATED_EVENT, { detail: { waterMl: next } }));
+  } catch { }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PLANNER_UPDATED_EVENT, { detail: { waterMl: next } }));
+  }
   return next;
 }
 
@@ -372,7 +785,7 @@ function getAuthHeaders() {
   try {
     const token = localStorage.getItem('v5_auth_token');
     if (token) headers.Authorization = `Bearer ${token}`;
-  } catch {}
+  } catch { }
   return headers;
 }
 
@@ -380,6 +793,10 @@ function getAuthHeaders() {
 
 export async function syncDailyPlanFromCloud() {
   const local = getLocalPlanItems();
+  let hasLocalSaved = false;
+  try {
+    hasLocalSaved = typeof localStorage !== 'undefined' && localStorage.getItem(PLANNER_STORAGE_KEY) !== null;
+  } catch { }
   try {
     const res = await fetch('/api/v1/planner', {
       method: 'GET',
@@ -389,7 +806,32 @@ export async function syncDailyPlanFromCloud() {
     if (!res.ok) return local;
     const data = await res.json();
     if (data?.ok && Array.isArray(data.items) && data.items.length > 0) {
-      return saveLocalPlanItems(data.items);
+      if (!hasLocalSaved) {
+        return saveLocalPlanItems(data.items);
+      }
+      // Avoid clobbering newer cross-device vault edits with stale SQLite rows:
+      // only merge missing completedDates on matching IDs and write only if changed.
+      const cloudById = new Map(data.items.map((it) => [it.id, it]));
+      let changed = false;
+      const merged = local.map((it) => {
+        const remote = cloudById.get(it.id);
+        if (!remote || !Array.isArray(remote.completedDates) || remote.completedDates.length === 0) {
+          return it;
+        }
+        const curDates = Array.isArray(it.completedDates) ? it.completedDates : [];
+        const dateSet = new Set(curDates);
+        let itemChanged = false;
+        for (const d of remote.completedDates) {
+          if (d && !dateSet.has(d)) {
+            dateSet.add(d);
+            itemChanged = true;
+          }
+        }
+        if (!itemChanged) return it;
+        changed = true;
+        return { ...it, completedDates: Array.from(dateSet).sort().slice(-60) };
+      });
+      return changed ? saveLocalPlanItems(merged) : local;
     }
     // Cloud is empty on first run -> seed local defaults cleanly up to Cloudflare SQLite
     if (local.length > 0) {
@@ -397,9 +839,9 @@ export async function syncDailyPlanFromCloud() {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({ items: local, mode: 'replace' })
-      }).catch(() => {});
+      }).catch(() => { });
     }
-  } catch {}
+  } catch { }
   return local;
 }
 
@@ -431,7 +873,7 @@ export async function upsertDailyPlanItem(item) {
       headers: getAuthHeaders(),
       body: JSON.stringify(normalized)
     });
-  } catch {}
+  } catch { }
   return normalized;
 }
 
@@ -445,7 +887,7 @@ export async function batchImportDailyPlan(items, mode = 'merge') {
       headers: getAuthHeaders(),
       body: JSON.stringify({ items, mode })
     });
-  } catch {}
+  } catch { }
   return saved;
 }
 
@@ -472,8 +914,30 @@ export async function toggleDailyPlanItemDone(itemId, dateStr = getTodayDateStr(
       headers: getAuthHeaders(),
       body: JSON.stringify({ id: itemId, date: dateStr })
     });
-  } catch {}
+  } catch { }
   return { items: next, isNowDone };
+}
+
+export async function setDailyPlanItemsDoneBatch(itemIds = [], done = true, dateStr = getTodayDateStr()) {
+  const idSet = new Set(Array.isArray(itemIds) ? itemIds : []);
+  if (idSet.size === 0) return getLocalPlanItems();
+  const current = getLocalPlanItems();
+  const next = current.map((it) => {
+    if (!idSet.has(it.id)) return it;
+    const set = new Set(Array.isArray(it.completedDates) ? it.completedDates : []);
+    if (done) set.add(dateStr);
+    else set.delete(dateStr);
+    return { ...it, completedDates: Array.from(set).slice(-60) };
+  });
+  const saved = saveLocalPlanItems(next);
+  try {
+    await fetch('/api/v1/planner/batch', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ items: saved, mode: 'replace' })
+    });
+  } catch {}
+  return saved;
 }
 
 export async function deleteDailyPlanItem(itemId) {
@@ -484,7 +948,7 @@ export async function deleteDailyPlanItem(itemId) {
       method: 'DELETE',
       headers: getAuthHeaders()
     });
-  } catch {}
+  } catch { }
   return next;
 }
 
@@ -533,7 +997,7 @@ async function subscribeRealWebPush(reg, env) {
       existingKey.length !== appServerKey.length ||
       existingKey.some((b, i) => b !== appServerKey[i]);
     if (mismatch) {
-      await sub.unsubscribe().catch(() => {});
+      await sub.unsubscribe().catch(() => { });
       sub = null;
     }
   }
@@ -567,8 +1031,8 @@ async function subscribeRealWebPush(reg, env) {
 export async function ensureBackgroundWebPushSynced() {
   if (typeof window === 'undefined') return null;
   try {
-    if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(() => {});
-  } catch {}
+    if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(() => { });
+  } catch { }
   const env = detectDeviceNotificationEnv();
   if (env.permission !== 'granted' || !('serviceWorker' in navigator)) return null;
   try {
@@ -626,7 +1090,7 @@ export async function requestIphoneRichNotifications() {
       realPushOk = Boolean(pushRes?.isRealWebPush);
 
       // Ensure today's daily plan is synced to Cloudflare SQLite so 24/7 Edge Alarm has the exact schedule
-      syncDailyPlanFromCloud().catch(() => {});
+      syncDailyPlanFromCloud().catch(() => { });
 
       reg.active?.postMessage({
         type: 'SHOW_PLANNER_NOTIFICATION',
@@ -704,7 +1168,7 @@ export async function dispatchRichPlannerNotification(item, { advanceMinutes = 0
         badge: '/icons/icon-96.png',
         tag: `planner-${item.id}`
       });
-    } catch {}
+    } catch { }
   }
   return true;
 }
