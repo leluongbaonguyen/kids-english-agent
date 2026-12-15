@@ -56,7 +56,6 @@ export function Header({
   const coStudyRoom = useCoStudyRoom();
   const isCoStudyConnected = coStudyRoom?.isConnected;
   const isZhRoute = activeTab === 'chinese_dict' || activeTab === 'zh_flip_game';
-  const isViRoute = activeTab === 'daily_planner';
   const activeRateDisplay = isZhRoute && voiceSettings.syncGlobalSpeech === false
     ? (voiceSettings.zhRate ?? 0.9)
     : (voiceSettings.rate ?? 0.92);
@@ -106,7 +105,7 @@ export function Header({
 
   return (
     <>
-      <header className="mobile-top-header w-full max-w-7xl mx-auto rounded-none sm:rounded-[28px] px-3 sm:px-4 py-2 border-b sm:border border-pink-200/15 sm:border-pink-200/25 bg-[#0f0b24]/90 sm:bg-gradient-to-r sm:from-[#191233]/92 sm:via-[#1e153d]/92 sm:to-[#141a3a]/92 sm:shadow-[0_10px_32px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl sm:mb-1.5 select-none transition-all duration-300">
+      <header className="mobile-top-header w-full mx-auto rounded-none sm:rounded-[24px] px-3 sm:px-4 py-2 border-b sm:border border-pink-200/15 sm:border-pink-200/25 bg-[#0f0b24]/90 sm:bg-gradient-to-r sm:from-[#191233]/92 sm:via-[#1e153d]/92 sm:to-[#141a3a]/92 sm:shadow-[0_10px_32px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl sm:mb-1.5 select-none transition-all duration-300">
         {/* Tier 1: Ultra-Clean Native Mobile Bar (< md) + Full Desktop Strip (md+) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
           {/* Left: Dynamic Back + Route Title on mobile sub-pages | Brand Emblem on Home & Desktop */}
@@ -218,18 +217,6 @@ export function Header({
                         🎛️ Tốc Độ &amp; Âm Lượng Toàn Hệ Thống
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsQuickAudioOpen(false);
-                            setVoiceStudioTab('vi');
-                            setIsVoiceStudioOpen(true);
-                          }}
-                          className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-[10px] font-black text-amber-200 cursor-pointer whitespace-nowrap"
-                          title="Mở Studio Giọng Nam Hà Nội Trầm Ấm"
-                        >
-                          🇻🇳 Giọng Hà Nội
-                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -375,7 +362,7 @@ export function Header({
               setVoiceStudioTab(null);
             }}
             addToast={addToast}
-            initialLangTab={voiceStudioTab || (isZhRoute ? 'zh' : isViRoute ? 'vi' : 'en')}
+            initialLangTab={voiceStudioTab || (isZhRoute ? 'zh' : 'en')}
           />
         )}
 

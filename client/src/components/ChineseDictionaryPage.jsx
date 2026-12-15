@@ -681,7 +681,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   }, []);
 
   return (
-    <div className="cq-container w-full max-w-7xl mx-auto py-2 space-y-5 animate-fadeIn">
+    <div className="cq-container w-full mx-auto py-2 space-y-5 animate-fadeIn">
       {/* TOP MODE SWITCHER: SYMMETRIC 2x4 / 4x2 CENTERED GRID */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg">
         <button

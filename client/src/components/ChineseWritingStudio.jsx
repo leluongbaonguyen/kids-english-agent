@@ -974,7 +974,7 @@ export default function ChineseWritingStudio({
   }, [masteryMap]);
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-5 animate-fadeIn">
+    <div className="w-full mx-auto space-y-5 animate-fadeIn">
       {/* 1. STUDIO WORKSPACE HEADER */}
       <section className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-slate-900/95 via-slate-950/98 to-rose-950/45 p-4 sm:p-6 shadow-2xl space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">

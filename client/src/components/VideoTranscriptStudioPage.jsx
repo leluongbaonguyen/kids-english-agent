@@ -41,8 +41,6 @@ import { apiRequest } from '../services/apiClient.js';
 import {
   speakWord,
   speakChineseWord,
-  speakVietnamese,
-  speakBilingualWord,
   stopSpeaking,
 } from '../services/nativeSpeechEngine.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
@@ -680,15 +678,14 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     }
   };
 
-  const speakPair = (text, translation) => {
+  const speakPair = (text) => {
     const clean = String(text || '').trim();
-    const vi = String(translation || '').trim();
-    if (!clean && !vi) return;
+    if (!clean) return;
     const isZh = doc.lang === 'zh' || /[\u4e00-\u9fff]/.test(clean);
     if (isZh) {
-      speakChineseWord(clean, vi, { bilingual: Boolean(vi) });
+      speakChineseWord(clean, '', { bilingual: false });
     } else {
-      speakBilingualWord({ word: clean, meaning: vi });
+      speakWord(clean);
     }
   };
 
@@ -1497,28 +1494,8 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                             className="px-2 py-1 rounded-lg bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 text-[10px] font-bold cursor-pointer"
                             title="Đọc câu gốc"
                           >
-                            🔊 Gốc
+                            🔊 Nghe
                           </button>
-                          {ln.translation && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => speakVietnamese(ln.translation)}
-                                className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500 hover:text-slate-950 text-[10px] font-bold cursor-pointer"
-                                title="Đọc nghĩa tiếng Việt (giọng Hà Nội trầm ấm)"
-                              >
-                                🇻🇳 Việt
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => speakPair(ln.text, ln.translation)}
-                                className="px-2 py-1 rounded-lg bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500 hover:text-white text-[10px] font-bold cursor-pointer"
-                                title="Đọc song ngữ"
-                              >
-                                🌐 Cả 2
-                              </button>
-                            </>
-                          )}
                           <button
                             type="button"
                             onClick={() => moveLine(idx, -1)}

@@ -20,7 +20,6 @@ import {
   updateMasterAudioControls,
   speakWord,
   speakChineseWord,
-  speakVietnamese,
   SPEED_PRESETS,
   VOLUME_PRESETS
 } from '../services/nativeSpeechEngine.js';
@@ -61,17 +60,12 @@ export default function GlobalSpeechControlBar({
   }, []);
 
   const isZh = langMode === 'zh';
-  const isVi = langMode === 'vi';
   const syncBoth = settings.syncGlobalSpeech !== false;
   const activeRate = Number(
-    isVi
-      ? (settings.viRate ?? 0.9)
-      : (isZh && !syncBoth ? (settings.zhRate ?? settings.rate ?? 0.9) : (settings.rate ?? 0.92))
+    isZh && !syncBoth ? (settings.zhRate ?? settings.rate ?? 0.9) : (settings.rate ?? 0.92)
   );
   const activeVol = Number(
-    isVi && !syncBoth
-      ? (settings.viVolume ?? settings.volume ?? 1.0)
-      : (isZh && !syncBoth ? (settings.zhVolume ?? settings.volume ?? 1.0) : (settings.volume ?? 1.0))
+    isZh && !syncBoth ? (settings.zhVolume ?? settings.volume ?? 1.0) : (settings.volume ?? 1.0)
   );
   const volPercent = Math.round(activeVol * 100);
 
@@ -97,12 +91,7 @@ export default function GlobalSpeechControlBar({
   };
 
   const handlePreviewSample = () => {
-    if (isVi) {
-      speakVietnamese('Chào bạn, chúc bạn một ngày thật nhẹ nhàng và hiệu quả nhé.', {
-        viRate: activeRate,
-        viVolume: activeVol
-      });
-    } else if (isZh) {
+    if (isZh) {
       speakChineseWord('你好！现在我们来练习标准汉语发音！', '', {
         rate: activeRate,
         volume: activeVol,

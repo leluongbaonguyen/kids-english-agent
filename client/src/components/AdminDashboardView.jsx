@@ -30,7 +30,8 @@ import {
   KeyRound,
   Power,
   RotateCcw,
-  Smartphone
+  Smartphone,
+  Gamepad2
 } from 'lucide-react';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
@@ -55,6 +56,7 @@ import {
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
 import { AdminEntityModals } from './AdminEntityModals.jsx';
+import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
 
 function extractYouTubeId(input) {
   if (!input) return '';
@@ -79,6 +81,7 @@ const NAV_GROUPS = [
       { key: 'users', label: 'Tài Khoản & Cấp Phát', icon: Users },
       { key: 'sessions_security', label: 'Thiết Bị & Lịch Sử', icon: Smartphone },
       { key: 'level_controls', label: 'Khóa Cấp Độ L1–L6', icon: ShieldCheck },
+      { key: 'arena_control', label: 'Quản Lý Game & 40 Ải', icon: Gamepad2 },
       { key: 'homework', label: 'Bài Tập & Chấm Điểm', icon: FileText }
     ]
   },
@@ -128,6 +131,7 @@ export default function AdminDashboardView({
   const [reAuthPassword, setReAuthPassword] = useState('');
   const [reAuthError, setReAuthError] = useState('');
   const [securitySummary, setSecuritySummary] = useState({});
+  const [arenaConfig, setArenaConfig] = useState(null);
   const [inspectingUserId, setInspectingUserId] = useState(null);
   const [credentialSlip, setCredentialSlip] = useState({ title: '', items: [] });
   const [bulkCreateOpen, setBulkCreateOpen] = useState(false);
@@ -248,6 +252,7 @@ export default function AdminDashboardView({
       setReAuthError('');
       if (data.systemConfig) setSysConfig((prev) => ({ ...prev, ...data.systemConfig }));
       if (data.globalLevelLocks) setGlobalLevelLocks(data.globalLevelLocks);
+      if (data.arenaConfig) setArenaConfig(data.arenaConfig);
       setModulesList(data.modules || []);
       setUsersList(data.users || []);
       setVocabOverrides(data.vocabOverrides || []);
@@ -533,7 +538,7 @@ export default function AdminDashboardView({
     <div className="w-full min-h-screen bg-transparent text-slate-100 font-sans flex flex-col relative z-10">
       {/* ═══════════ SLIM TOP COMMAND HEADER (CENTERED & BALANCED ACROSS ALL DEVICES) ═══════════ */}
       <header className="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-xl border-b border-purple-400/20 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),10px)] pb-2.5 shadow-lg">
-        <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row items-center justify-between gap-2.5">
+        <div className="w-full mx-auto flex flex-col lg:flex-row items-center justify-between gap-2.5">
           {/* Brand & Concise Status Strip */}
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-indigo-600 flex items-center justify-center text-lg sm:text-xl shadow border border-amber-300/60">
@@ -596,7 +601,7 @@ export default function AdminDashboardView({
       {/* ═══════════ 6 LIVE KPI TILES (AUTO-SHOWN ON OVERVIEW, COLLAPSIBLE ON EDITING TABS) ═══════════ */}
       {!needsReAuth && (
         <div className="bg-slate-950/80 border-b border-purple-500/15 px-3 sm:px-6 py-2">
-          <div className="max-w-[1440px] mx-auto">
+          <div className="w-full mx-auto">
             {activeTab !== 'overview' && (
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="text-slate-400 font-bold truncate">
@@ -693,7 +698,7 @@ export default function AdminDashboardView({
 
       {/* ═══════════ MAIN WORKSPACE (SIDEBAR + CONTENT) ═══════════ */}
       {!needsReAuth && (
-        <div className="flex-1 max-w-[1440px] w-full mx-auto flex flex-col lg:flex-row">
+        <div className="flex-1 w-full mx-auto flex flex-col lg:flex-row">
           {/* COMPACT HORIZONTAL SCROLL NAV ON MOBILE/TABLET + STRUCTURED RAIL ON DESKTOP */}
           <div className="lg:hidden sticky top-0 z-20 bg-slate-950/95 backdrop-blur-md border-b border-purple-500/20 px-3 py-2 overflow-x-auto no-scrollbar">
             <div className="flex items-center gap-1.5 min-w-max">
@@ -1452,6 +1457,15 @@ export default function AdminDashboardView({
 
                     <button
                       type="button"
+                      onClick={() => setActiveTab('arena_control')}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-indigo-600 hover:brightness-110 text-white font-black text-xs cursor-pointer flex items-center gap-1.5 shadow"
+                    >
+                      <Gamepad2 className="h-3.5 w-3.5" />
+                      <span>Mở Quản Lý 40 Ải & 6 Siêu Game →</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() =>
                         runLiveMutation(
                           () => adminApi.updateConfig({ overrideAutoProgression: !sysConfig.overrideAutoProgression }),
@@ -1508,6 +1522,16 @@ export default function AdminDashboardView({
                   })}
                 </div>
               </div>
+            )}
+
+            {/* ══════════════════ TAB 5B: ADMIN SUPER ARENA CONTROL ══════════════════ */}
+            {activeTab === 'arena_control' && (
+              <AdminArenaControlPanel
+                arenaConfig={arenaConfig}
+                usersList={usersList}
+                isSaving={isSaving}
+                runLiveMutation={runLiveMutation}
+              />
             )}
 
             {/* ══════════════════ TAB 6: HOMEWORK GRADING ══════════════════ */}

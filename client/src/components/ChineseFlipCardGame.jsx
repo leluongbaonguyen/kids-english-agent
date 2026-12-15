@@ -2186,7 +2186,7 @@ export default function ChineseFlipCardGame({ addToast, onNavigateTab }) {
   const dailyAlreadyWonToday = dailyCompletedDate === getTodayIso();
 
   return (
-    <div className="cq-container w-full max-w-7xl mx-auto pb-16 flex flex-col gap-4 animate-fadeIn">
+    <div className="cq-container w-full mx-auto pb-16 flex flex-col gap-4 animate-fadeIn">
       {/* Victory Fireworks Overlay (Portaled directly to document.body) */}
       <ViewportFixedPortal>
         <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-[999935] w-full h-full" />

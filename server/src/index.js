@@ -32,6 +32,11 @@ import {
   registerPushSubscription,
   updateLearnerLevelLockStatus,
   getSystemConfig,
+  reportArenaStats,
+  getArenaLeaderboard,
+  getArenaAdminConfig,
+  getEffectiveArenaPolicyForUser,
+  updateArenaAdminConfig,
   pool,
   closeDbPool
 } from './store.js';
@@ -1757,6 +1762,38 @@ app.get('/api/v1/admin/data-quality', async (req, res) => {
 // Global JSON 404 & Error Handlers
 app.use((req, res) => {
   return sendV1Error(res, 'NOT_FOUND', `Endpoint ${req.method} ${req.path} không tồn tại.`, 404);
+});
+
+app.get('/api/v1/arena/leaderboard', authenticateToken, async (req, res) => {
+  try {
+    const sortBy = String(req.query.sortBy || 'xp');
+    const result = await getArenaLeaderboard(req.user.id, sortBy);
+    return res.json(result);
+  } catch (err) {
+    return sendV1Error(res, 'ARENA_LEADERBOARD_ERROR', err?.message || 'Không thể tải bảng xếp hạng', 500);
+  }
+});
+
+app.post('/api/v1/arena/report', authenticateToken, async (req, res) => {
+  try {
+    const result = await reportArenaStats(req.user.id, req.body || {});
+    return res.status(result.ok ? 200 : (result.status || 400)).json(result);
+  } catch (err) {
+    return sendV1Error(res, 'ARENA_REPORT_ERROR', err?.message || 'Không thể lưu điểm xếp hạng', 500);
+  }
+});
+
+app.get('/api/v1/arena/my-policy', authenticateToken, (req, res) => {
+  const result = getEffectiveArenaPolicyForUser(req.user.id);
+  return res.json({ ...result, isAdmin: req.user.role === 'admin' });
+});
+
+app.get('/api/v1/admin/arena/config', authenticateToken, requireRole('admin'), (_req, res) => {
+  return res.json({ ok: true, arenaConfig: getArenaAdminConfig() });
+});
+
+app.put('/api/v1/admin/arena/config', authenticateToken, requireRole('admin'), (req, res) => {
+  return res.json(updateArenaAdminConfig(req.body || {}));
 });
 
 app.use((err, req, res, _next) => {

@@ -237,7 +237,7 @@ test('PWA auto-update button, build comparison engine, and zombie-WS recovery in
   const updateModalSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/AppUpdateModal.jsx'), 'utf8');
   const headerSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/Header.jsx'), 'utf8');
   const drawerSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/AppLauncherDrawer.jsx'), 'utf8');
-  const workerSrc = fs.readFileSync(path.join(rootDir, 'worker/index.js'), 'utf8');
+  const headersSrc = fs.readFileSync(path.join(rootDir, 'client/public/_headers'), 'utf8');
   const vaultSrc = fs.readFileSync(path.join(rootDir, 'client/src/services/userStateVault.js'), 'utf8');
 
   assert.ok(!swSrc.includes("CACHE_VERSION = 'v20'"), 'sw.js cache version must be bumped past stale v20');
@@ -252,8 +252,8 @@ test('PWA auto-update button, build comparison engine, and zombie-WS recovery in
   assert.ok(headerSrc.includes('AppUpdateModal') && headerSrc.includes('Cập nhật phiên bản mới nhất'), 'Header must expose 1-tap update button & modal');
   assert.ok(drawerSrc.includes('onOpenAppUpdate'), 'AppLauncherDrawer must expose app update entry');
   assert.ok(
-    workerSrc.includes("url.pathname === '/sw.js'") && workerSrc.includes("url.pathname === '/build-meta.json'"),
-    'worker/index.js must send no-store headers for /sw.js and /build-meta.json'
+    headersSrc.includes('/sw.js') && headersSrc.includes('/build-meta.json') && headersSrc.includes('no-store, no-cache, must-revalidate'),
+    'client/public/_headers must send no-store headers for /sw.js and /build-meta.json on Workers Assets'
   );
   assert.ok(vaultSrc.includes('lastWsMessageAt'), 'userStateVault must detect and recover zombie WebSockets');
   assert.ok(vaultSrc.includes("cache: 'no-store'"), 'pullCloudVault must bypass HTTP cache');

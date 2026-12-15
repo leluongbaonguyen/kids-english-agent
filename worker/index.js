@@ -590,6 +590,42 @@ export default {
       return jsonResponse({ ok: true, success: true, data: result }, 200, reqHeaders);
     }
 
+    // 4A. Super Arena Multi-Account Achievements & Leaderboard Endpoints (Strictly Authenticated)
+    if (url.pathname === '/api/v1/arena/leaderboard') {
+      if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const token = extractBearerToken(request);
+      const user = token ? await getAdminStub().verifyToken(token) : null;
+      if (!user) return jsonResponse({ ok: false, success: false, error: 'Yêu cầu đăng nhập để xem bảng xếp hạng!' }, 401, reqHeaders);
+      const pwdBlockArena = passwordChangeBlockedResponse(user);
+      if (pwdBlockArena) return pwdBlockArena;
+      const sortBy = url.searchParams.get('sortBy') || 'xp';
+      const result = await getAdminStub().getArenaLeaderboard(user.id, sortBy);
+      return jsonResponse(result, 200, { ...reqHeaders, 'Cache-Control': 'no-store' });
+    }
+
+    if (url.pathname === '/api/v1/arena/report') {
+      if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const token = extractBearerToken(request);
+      const user = token ? await getAdminStub().verifyToken(token) : null;
+      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const pwdBlockReport = passwordChangeBlockedResponse(user);
+      if (pwdBlockReport) return pwdBlockReport;
+      const body = await safeReadBody(request, 16384);
+      const result = await getAdminStub().reportArenaStats(user.id, body || {});
+      return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/arena/my-policy') {
+      if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const token = extractBearerToken(request);
+      const user = token ? await getAdminStub().verifyToken(token) : null;
+      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const pwdBlockPol = passwordChangeBlockedResponse(user);
+      if (pwdBlockPol) return pwdBlockPol;
+      const result = await getAdminStub().getEffectiveArenaPolicyForUser(user.id);
+      return jsonResponse({ ...result, isAdmin: user.role === 'admin' }, 200, { ...reqHeaders, 'Cache-Control': 'no-store' });
+    }
+
     if (url.pathname === '/api/analytics/events') {
       if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       const rl = checkRateLimit(request, 'analytics', 60, 60 * 1000);
@@ -743,6 +779,30 @@ export default {
         if (subPath === 'config' && (method === 'PUT' || method === 'POST')) {
           const body = await safeReadBody(request, 65536);
           return jsonResponse(await adminStub.updateGlobalConfig(body, actorName), 200, reqHeaders);
+        }
+
+        // Super Arena Admin Control Plane (unlock all, 40-stage matrix, rules & per-user edit)
+        if (subPath === 'arena/config' && method === 'GET') {
+          const cfg = await adminStub.getArenaAdminConfig();
+          return jsonResponse({ ok: true, arenaConfig: cfg }, 200, { ...reqHeaders, 'Cache-Control': 'no-store' });
+        }
+        if (subPath === 'arena/config' && (method === 'PUT' || method === 'POST')) {
+          const body = await safeReadBody(request, 131072);
+          const result = await adminStub.updateArenaAdminConfig(body || {}, actorName);
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        if (subPath === 'arena/unlock-everything' && method === 'POST') {
+          const body = await safeReadBody(request, 16384);
+          const result = await adminStub.adminUnlockAllContent(body || {}, actorName);
+          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+        }
+        const arenaUserMatch = subPath.match(/^arena\/users\/([^/]+)\/edit$/);
+        if (arenaUserMatch && (method === 'POST' || method === 'PUT')) {
+          const dec = safeDecodeUriComponent(arenaUserMatch[1]);
+          if (!dec.ok || !dec.value) return jsonResponse({ ok: false, error: 'Invalid user id' }, 400, reqHeaders);
+          const body = await safeReadBody(request, 32768);
+          const result = await adminStub.adminEditUserArenaState(dec.value, body || {}, actorName);
+          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
         }
 
         if (subPath.startsWith('modules/') && (method === 'PUT' || method === 'PATCH')) {
@@ -1451,17 +1511,9 @@ export default {
     }
 
     const resCt = (assetRes.headers.get('content-type') || '').toLowerCase();
-    const isNoStoreShellAsset =
-      resCt.includes('text/html') ||
-      url.pathname === '/' ||
-      url.pathname.endsWith('.html') ||
-      url.pathname === '/sw.js' ||
-      url.pathname === '/manifest.json' ||
-      url.pathname === '/build-meta.json';
-    if (isNoStoreShellAsset) {
+    if (resCt.includes('text/html') || url.pathname === '/' || url.pathname.endsWith('.html')) {
       const freshHeaders = new Headers(assetRes.headers);
       freshHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
-      freshHeaders.set('Pragma', 'no-cache');
       for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
         freshHeaders.set(k, v);
       }

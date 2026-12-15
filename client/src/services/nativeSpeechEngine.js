@@ -5,10 +5,8 @@
  *   with automatic LRU audio caching and seamless fallback to Web Speech API.
  * - Chinese (zh-CN / zh-TW / zh-SG / zh-HK): 8 distinct tonal-safe regional speakers with
  *   strict Cantonese (zh-HK) isolation, smart pitch adaptation & 3 study modes.
- * - Vietnamese (North / Central / South): 7 distinct speakers (default: Anh Minh — Hà Nội
- *   trầm ấm) with 6-tone-safe prosody, smart pitch adaptation & 4 reading modes.
  * - Authentic clause-level intonation via `buildProsodyPlan` (Wh- vs Yes/No questions in EN,
- *   tonal-safe bounds in ZH/VI, per-speaker cadence, pauses & declination).
+ *   tonal-safe bounds in ZH, per-speaker cadence, pauses & declination).
  * - Real-time cross-device sync via `localStorage` (`kids_*` Vault key) & CustomEvents.
  */
 
@@ -25,15 +23,10 @@ import {
   CHINESE_VOICE_PERSONAS,
   CHINESE_READING_MODES,
   CHINESE_SAMPLE_PHRASES,
-  VIETNAMESE_REGIONS,
-  VIETNAMESE_VOICE_PERSONAS,
-  VIETNAMESE_READING_MODES,
-  VIETNAMESE_SAMPLE_PHRASES,
   getEnglishPersonasByAccent,
   resolveEnglishPersona,
   getContrastingEnglishPersona,
   getContrastingChinesePersona,
-  getContrastingVietnamesePersona,
   classifyEnglishVoice,
   scoreEnglishVoice,
   classifyChineseVoice,
@@ -56,15 +49,10 @@ export {
   CHINESE_VOICE_PERSONAS,
   CHINESE_READING_MODES,
   CHINESE_SAMPLE_PHRASES,
-  VIETNAMESE_REGIONS,
-  VIETNAMESE_VOICE_PERSONAS,
-  VIETNAMESE_READING_MODES,
-  VIETNAMESE_SAMPLE_PHRASES,
   getEnglishPersonasByAccent,
   resolveEnglishPersona,
   getContrastingEnglishPersona,
   getContrastingChinesePersona,
-  getContrastingVietnamesePersona,
   classifyEnglishVoice,
   scoreEnglishVoice,
   classifyChineseVoice,
@@ -107,18 +95,7 @@ export const DEFAULT_VOICE_SETTINGS = {
   zhMode: 'natural',
   zhBreathPauseMs: 155,
   zhSmartPitch: true,
-  zhVoiceURI: '',
-  // Vietnamese Studio settings (Default: Hanoi warm deep male)
-  viRegion: 'north',
-  viPersona: 'hanoi_male_warm',
-  viRate: 0.9,
-  viPitch: 0.94,
-  viVolume: 1.0,
-  viWarmth: 0.85,
-  viMode: 'natural',
-  viBreathPauseMs: 170,
-  viSmartPitch: true,
-  viVoiceURI: ''
+  zhVoiceURI: ''
 };
 
 // In-memory state, controllers & Cloud TTS LRU cache
@@ -165,7 +142,6 @@ function migrateLoadedSettings(rawObj) {
   }
   if (!CHINESE_REGIONS[merged.zhRegion]) merged.zhRegion = 'zh-CN';
   if (!CHINESE_VOICE_PERSONAS[merged.zhPersona]) merged.zhPersona = 'xiaoxiao';
-  if (!VIETNAMESE_VOICE_PERSONAS[merged.viPersona]) merged.viPersona = 'hanoi_male_warm';
   // One-time upgrade from legacy 'hybrid' to 'cloud_neural' so users immediately get distinct national voices
   if ((rawObj?.voiceEngineSchemaVersion || 1) < VOICE_SCHEMA_VERSION) {
     if (merged.mode === 'hybrid') merged.mode = 'cloud_neural';
@@ -245,19 +221,14 @@ export function updateMasterAudioControls({ rate, volume, delayMs, lang = 'both'
 
   if (rate !== undefined && Number.isFinite(Number(rate))) {
     const cleanRate = Math.max(0.4, Math.min(1.5, +Number(rate).toFixed(2)));
-    if (lang === 'vi') {
-      patch.viRate = Math.max(0.55, Math.min(1.4, cleanRate));
-    } else {
-      if (shouldSync || lang === 'en' || lang === 'both') patch.rate = cleanRate;
-      if (shouldSync || lang === 'zh' || lang === 'both') patch.zhRate = cleanRate;
-    }
+    if (shouldSync || lang === 'en' || lang === 'both') patch.rate = cleanRate;
+    if (shouldSync || lang === 'zh' || lang === 'both') patch.zhRate = cleanRate;
   }
 
   if (volume !== undefined && Number.isFinite(Number(volume))) {
     const cleanVol = Math.max(0.0, Math.min(1.0, +Number(volume).toFixed(2)));
     if (shouldSync || lang === 'en' || lang === 'both') patch.volume = cleanVol;
     if (shouldSync || lang === 'zh' || lang === 'both') patch.zhVolume = cleanVol;
-    if (shouldSync || lang === 'vi' || lang === 'both') patch.viVolume = cleanVol;
   }
 
   if (delayMs !== undefined && Number.isFinite(Number(delayMs))) {
@@ -742,255 +713,6 @@ export function getChineseVoiceDiagnostics(settingsOverride = null) {
 // VIETNAMESE VOICE MATCHING & DIAGNOSTICS
 // ============================================================================
 
-export function formatVietnameseForSpeech(rawMeaning) {
-  if (!rawMeaning) return '';
-  const original = String(rawMeaning).trim();
-  const stripped = original
-    .replace(/\s*\([^)]*\)/g, '')
-    .replace(/\s*\[[^\]]*\]/g, '')
-    .replace(/\s*\/\s*/g, ', ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return stripped || original;
-}
-
-function classifyVietnameseVoice(voice) {
-  if (!voice) {
-    return {
-      isNamMinh: false, isMicrosoftAn: false, isHoaiMy: false, isLinh: false,
-      isGoogleMale: false, isGoogleFemale: false, isExplicitMale: false, isExplicitFemale: false,
-      isNeural: false, isHanoiNeural: false, genderTag: 'unknown', badge: 'Mặc định trình duyệt'
-    };
-  }
-  const combined = `${voice.name || ''} ${voice.voiceURI || ''}`.toLowerCase();
-  const isNamMinh = /nam\s*minh|vi-vn-namminh/i.test(combined);
-  const isMicrosoftAn = /\bmicrosoft\s+an\b|\ban\s+online\b|\ban\s*-\s*vietnamese|\ban\s+desktop/i.test(combined);
-  const isHoaiMy = /hoai\s*my|vi-vn-hoaimy/i.test(combined);
-  const isLinh = /\blinh\b/i.test(combined);
-  const isGoogleMale = /(wavenet|neural2|standard|chirp3?-hd|studio)-[bd]\b/i.test(combined) || /vi-vn-x-gft/i.test(combined);
-  const isGoogleFemale = /google\s+ti[eế]ng\s+vi[eệ]t/i.test(combined) || /(wavenet|neural2|standard)-[ac]\b/i.test(combined) || /vi-vn-x-vid/i.test(combined);
-
-  const isExplicitMale = isNamMinh || isMicrosoftAn || isGoogleMale || /\b(male|man)\b/i.test(combined);
-  const isExplicitFemale = !isExplicitMale && (isHoaiMy || isLinh || isGoogleFemale || /\b(female|woman)\b/i.test(combined));
-  const isNeural = /online\s*\(natural\)|natural|neural|google|enhanced|premium|siri/i.test(combined);
-  const isHanoiNeural = isNamMinh && isNeural;
-
-  let badge = 'Giọng hệ thống vi-VN';
-  if (isHanoiNeural) badge = 'Neural Nam Hà Nội HD';
-  else if (isNamMinh) badge = 'Nam Hà Nội';
-  else if (isMicrosoftAn) badge = 'Nam Windows (Offline)';
-  else if (isGoogleMale && isNeural) badge = 'Nam Neural';
-  else if (isGoogleMale) badge = 'Nam vi-VN';
-  else if (isHoaiMy) badge = 'Neural Nữ Hà Nội';
-  else if (isLinh) badge = 'Nữ Apple (Linh)';
-  else if (isGoogleFemale) badge = 'Nữ Google (Neural)';
-  else if (isExplicitMale) badge = 'Giọng Nam vi-VN';
-  else if (isExplicitFemale) badge = 'Giọng Nữ vi-VN';
-
-  return {
-    isNamMinh, isMicrosoftAn, isHoaiMy, isLinh, isGoogleMale, isGoogleFemale,
-    isExplicitMale, isExplicitFemale, isNeural, isHanoiNeural,
-    genderTag: isExplicitMale ? 'male' : isExplicitFemale ? 'female' : 'unknown',
-    badge
-  };
-}
-
-function scoreVietnameseVoice(voice, personaObj, isFemaleTarget) {
-  const nameLower = `${voice.name || ''} ${voice.voiceURI || ''}`.toLowerCase();
-  const langNorm = (voice.lang || '').toLowerCase().replace('_', '-');
-  const meta = classifyVietnameseVoice(voice);
-  let score = 0;
-
-  if (langNorm === 'vi-vn') score += 90;
-  else if (langNorm.startsWith('vi')) score += 60;
-  if (meta.isNeural) score += 130;
-  if (/online\s*\(natural\)|neural/i.test(nameLower)) score += 90;
-
-  if (!isFemaleTarget) {
-    if (meta.isNamMinh) score += 460;
-    else if (meta.isGoogleMale) score += 290;
-    else if (meta.isMicrosoftAn) score += 260;
-    else if (meta.isExplicitMale) score += 180;
-    if (meta.isExplicitFemale) score -= 280;
-  } else {
-    if (personaObj?.id === 'saigon_female_soft' && meta.isLinh) score += 420;
-    if (personaObj?.id === 'hanoi_female_warm' && meta.isHoaiMy) score += 420;
-    if (meta.isExplicitFemale) score += 220;
-    if (meta.isExplicitMale) score -= 240;
-  }
-
-  (personaObj?.keywords || []).forEach((kw, idx) => {
-    if (nameLower.includes(kw)) score += Math.max(20, 120 - idx * 8);
-  });
-  return score;
-}
-
-export function getAvailableVietnameseVoices(personaOrGender = null) {
-  const voices = getRawSpeechVoices();
-  const settings = getVoiceSettings();
-  const key = personaOrGender || settings.viPersona || 'hanoi_male_warm';
-  const personaObj = VIETNAMESE_VOICE_PERSONAS[key] || VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm;
-  const isFemaleTarget = key === 'female' || key === 'kid' || personaObj.gender === 'female';
-
-  return (voices || [])
-    .filter((v) => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi'))
-    .map((v) => {
-      const meta = classifyVietnameseVoice(v);
-      return {
-        name: v.name,
-        voiceURI: v.voiceURI || v.name,
-        lang: v.lang,
-        localService: Boolean(v.localService),
-        isNeural: meta.isNeural,
-        isHanoiNeural: meta.isHanoiNeural,
-        isTrueMale: meta.isExplicitMale,
-        genderTag: meta.genderTag,
-        badge: meta.badge,
-        score: scoreVietnameseVoice(v, personaObj, isFemaleTarget)
-      };
-    })
-    .sort((a, b) => b.score - a.score);
-}
-
-export function findBestVietnameseVoice(personaOrGender = null, explicitVoiceURI = '') {
-  const voices = getRawSpeechVoices();
-  const viVoices = (voices || []).filter((v) => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi'));
-  if (viVoices.length === 0) return null;
-
-  const settings = getVoiceSettings();
-  const targetURI = String(explicitVoiceURI !== undefined && explicitVoiceURI !== '' ? explicitVoiceURI : (settings.viVoiceURI || '')).trim();
-  if (targetURI) {
-    const exact = viVoices.find((v) => (v.voiceURI || v.name) === targetURI || v.name === targetURI);
-    if (exact) return exact;
-  }
-
-  const key = personaOrGender || settings.viPersona || 'hanoi_male_warm';
-  const personaObj = VIETNAMESE_VOICE_PERSONAS[key]
-    || (key === 'female' || key === 'kid' ? VIETNAMESE_VOICE_PERSONAS.hanoi_female_warm : VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm);
-  const isFemaleTarget = key === 'female' || key === 'kid' || personaObj.gender === 'female';
-
-  let best = viVoices[0];
-  let bestScore = -99999;
-  for (const v of viVoices) {
-    const s = scoreVietnameseVoice(v, personaObj, isFemaleTarget);
-    if (s > bestScore) {
-      bestScore = s;
-      best = v;
-    }
-  }
-  return best;
-}
-
-function getVietnameseSpeechDefaults(options = {}) {
-  const settings = getVoiceSettings();
-  const viPersonaKey = options.viPersona || settings.viPersona || 'hanoi_male_warm';
-  const persona = VIETNAMESE_VOICE_PERSONAS[viPersonaKey] || VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm;
-  const viModeKey = options.viMode || settings.viMode || 'natural';
-  const readingMode = VIETNAMESE_READING_MODES[viModeKey] || VIETNAMESE_READING_MODES.natural;
-
-  const warmth = Math.max(0, Math.min(1, Number(options.viWarmth ?? settings.viWarmth ?? persona.warmth ?? 0.85)));
-  const explicitViRate = options.viRate !== undefined ? Number(options.viRate) : undefined;
-  const baseRate = Math.max(0.55, Math.min(1.4, Number.isFinite(explicitViRate) ? explicitViRate : Number(settings.viRate ?? persona.rate ?? 0.9)));
-  const slowFactor = options.slow ? 0.78 : readingMode.rateMultiplier;
-  const effectiveRate = +Math.max(0.5, Math.min(1.45, baseRate * slowFactor)).toFixed(2);
-
-  const explicitViPitch = options.viPitch !== undefined ? Number(options.viPitch) : undefined;
-  const rawPitch = Math.max(0.6, Math.min(1.3, Number.isFinite(explicitViPitch) ? explicitViPitch : Number(settings.viPitch ?? persona.pitch ?? 0.94)));
-
-  const smartPitch = options.viSmartPitch !== undefined ? Boolean(options.viSmartPitch) : (settings.viSmartPitch !== false);
-  const voiceURI = options.viVoiceURI !== undefined ? options.viVoiceURI : (settings.viVoiceURI || '');
-  const voice = findBestVietnameseVoice(viPersonaKey, voiceURI);
-  const voiceMeta = classifyVietnameseVoice(voice);
-
-  let smartPitchDelta = 0;
-  if (smartPitch && persona.gender === 'male') {
-    if (voiceMeta.isHanoiNeural || voiceMeta.isNamMinh) smartPitchDelta = 0;
-    else if (voiceMeta.isExplicitMale) smartPitchDelta = -0.04;
-    else smartPitchDelta = persona.fallbackPitchShift ?? -0.18;
-  } else if (smartPitch && persona.gender === 'female' && voiceMeta.isExplicitMale) {
-    smartPitchDelta = 0.14;
-  }
-
-  const warmthPitchOffset = persona.gender === 'male' ? -0.04 * (warmth - 0.5) : 0;
-  const effectivePitch = +Math.max(0.56, Math.min(1.32, rawPitch + smartPitchDelta + warmthPitchOffset + (readingMode.pitchOffset || 0) + (options.pitchBoost || 0))).toFixed(2);
-
-  const basePause = Math.max(40, Math.min(450, Number(options.viBreathPauseMs ?? settings.viBreathPauseMs ?? persona.breathPauseMs ?? 170)));
-  const breathPauseMs = Math.round(basePause * readingMode.pauseMultiplier * (0.85 + warmth * 0.3));
-  const volume = Math.max(0, Math.min(1, Number(options.viVolume ?? options.volume ?? settings.viVolume ?? settings.volume ?? 1.0)));
-
-  return {
-    persona,
-    readingMode,
-    voice,
-    voiceMeta,
-    warmth,
-    rawPitch,
-    smartPitch,
-    smartPitchDelta: +smartPitchDelta.toFixed(2),
-    effectivePitch,
-    effectiveRate,
-    breathPauseMs,
-    volume
-  };
-}
-
-export function getVietnameseVoiceDiagnostics(settingsOverride = null) {
-  const cfg = getVietnameseSpeechDefaults(settingsOverride || {});
-  const availableViVoices = getAvailableVietnameseVoices(cfg.persona.id);
-  const wantsMale = cfg.persona.gender === 'male';
-
-  let statusTier = 'fallback';
-  let statusLabel = 'Chưa tìm thấy gói giọng vi-VN trên trình duyệt';
-  let recommendation = 'Mở trang bằng Microsoft Edge (có sẵn Microsoft NamMinh Online - giọng nam Hà Nội Neural miễn phí & HoaiMy nữ Hà Nội) hoặc cài gói Tiếng Việt trên Windows.';
-
-  if (cfg.voice) {
-    if (wantsMale && cfg.voiceMeta.isHanoiNeural) {
-      statusTier = 'optimal';
-      statusLabel = 'Đang dùng giọng Neural Nam Hà Nội thật (NamMinh)';
-      recommendation = 'Chất lượng tốt nhất: âm sắc nam Hà Nội tự nhiên, trầm ấm & không cần hạ tông giả lập.';
-    } else if (wantsMale && cfg.voiceMeta.isExplicitMale) {
-      statusTier = 'good';
-      statusLabel = `Đang dùng giọng Nam thật (${cfg.voiceMeta.badge})`;
-      recommendation = 'Mở web trên Microsoft Edge để nâng cấp lên Microsoft NamMinh Online (Natural) mượt hơn nữa.';
-    } else if (wantsMale) {
-      statusTier = 'simulated';
-      statusLabel = `Trình duyệt chỉ có giọng nền ${cfg.voiceMeta.isExplicitFemale ? 'nữ' : 'mặc định'} — đã tự hạ trầm (${cfg.smartPitchDelta.toFixed(2)})`;
-      recommendation = 'Chrome/Cốc Cốc thường chỉ có sẵn Google Tiếng Việt (nữ). Hãy mở web bằng Microsoft Edge để nghe Microsoft NamMinh (Nam Hà Nội thật), hoặc cài Microsoft An trong Windows Settings.';
-    } else if (cfg.persona.regionId === 'central') {
-      statusTier = 'simulated';
-      statusLabel = `Đang dùng ${cfg.voice.name} (mô phỏng nhịp chậm miền Trung)`;
-      recommendation = 'Các trình duyệt phổ thông chưa cài sẵn giọng Huế/Đà Nẵng riêng; hệ thống đã điều chỉnh nhịp nghỉ & âm sắc êm chậm nhất có thể.';
-    } else {
-      statusTier = cfg.voiceMeta.isNeural ? 'optimal' : 'good';
-      statusLabel = `Đang dùng ${cfg.voice.name}`;
-      recommendation = cfg.persona.regionId === 'south' && !cfg.voiceMeta.isLinh
-        ? 'Giọng nữ miền Nam thật (Apple Linh) có sẵn trên iPhone/iPad/Mac; trên Windows hệ thống dùng giọng nữ vi-VN tối ưu kèm nhịp mềm mại.'
-        : 'Đã khớp giọng nữ tiếng Việt khả dụng trên thiết bị.';
-    }
-  }
-
-  return {
-    persona: cfg.persona,
-    readingMode: cfg.readingMode,
-    matchedVoiceName: cfg.voice?.name || null,
-    matchedVoiceURI: cfg.voice ? (cfg.voice.voiceURI || cfg.voice.name) : '',
-    isTrueMaleVoice: cfg.voiceMeta.isExplicitMale,
-    isHanoiNeural: cfg.voiceMeta.isHanoiNeural,
-    isNeural: cfg.voiceMeta.isNeural,
-    genderTag: cfg.voiceMeta.genderTag,
-    badge: cfg.voiceMeta.badge,
-    rawPitch: cfg.rawPitch,
-    effectivePitch: cfg.effectivePitch,
-    smartPitchDelta: cfg.smartPitchDelta,
-    effectiveRate: cfg.effectiveRate,
-    breathPauseMs: cfg.breathPauseMs,
-    availableViVoices,
-    statusTier,
-    statusLabel,
-    recommendation
-  };
-}
-
 // ============================================================================
 // CORE AUDIO & CLOUD NEURAL TTS PLAYBACK
 // ============================================================================
@@ -1171,17 +893,14 @@ async function playSingleUtterance(cleanText, options, myToken) {
   const settings = getVoiceSettings();
   const isExpressive = options.expressive !== undefined ? Boolean(options.expressive) : (settings.expressive !== false);
 
-  const forceVi = options.lang && String(options.lang).toLowerCase().startsWith('vi');
   const forceZh = options.lang && String(options.lang).toLowerCase().startsWith('zh');
   const forceEn = options.lang && String(options.lang).toLowerCase().startsWith('en');
-  const isChinese = forceZh || (!forceVi && !forceEn && /[\u4E00-\u9FFF]/.test(cleanText));
-  const isVietnamese = !isChinese && (forceVi || (!forceEn && /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i.test(cleanText)));
+  const isChinese = forceZh || (!forceEn && /[\u4E00-\u9FFF]/.test(cleanText));
 
-  const viCfg = isVietnamese ? getVietnameseSpeechDefaults(options) : null;
   const zhCfg = isChinese ? getChineseSpeechDefaults(options) : null;
-  const enCfg = (!isChinese && !isVietnamese) ? getEnglishSpeechDefaults(options) : null;
+  const enCfg = !isChinese ? getEnglishSpeechDefaults(options) : null;
 
-  const effectiveVolume = isVietnamese ? viCfg.volume : isChinese ? zhCfg.zhVolume : enCfg.volume;
+  const effectiveVolume = isChinese ? zhCfg.zhVolume : enCfg.volume;
   if (effectiveVolume <= 0.005) return true;
   if (myToken !== playbackToken) return false;
 
@@ -1203,9 +922,6 @@ async function playSingleUtterance(cleanText, options, myToken) {
         if (isChinese) {
           utterance.lang = zhCfg.zhRegion;
           if (zhCfg.voice) utterance.voice = zhCfg.voice;
-        } else if (isVietnamese) {
-          utterance.lang = 'vi-VN';
-          if (viCfg.voice) utterance.voice = viCfg.voice;
         } else {
           utterance.lang = enCfg.accentProfile.langCode;
           if (enCfg.voice) utterance.voice = enCfg.voice;
@@ -1235,15 +951,7 @@ async function playSingleUtterance(cleanText, options, myToken) {
   };
 
   const playViaWebSpeech = async () => {
-    const plan = buildProsodyPlan(cleanText, isVietnamese ? {
-      lang: 'vi',
-      persona: viCfg.persona,
-      baseRate: viCfg.effectiveRate,
-      basePitch: viCfg.effectivePitch,
-      warmth: viCfg.warmth,
-      breathPauseMs: viCfg.breathPauseMs,
-      expressive: isExpressive
-    } : isChinese ? {
+    const plan = buildProsodyPlan(cleanText, isChinese ? {
       lang: 'zh',
       region: zhCfg.zhRegion,
       persona: zhCfg.personaObj,
@@ -1266,12 +974,10 @@ async function playSingleUtterance(cleanText, options, myToken) {
 
     setLastPlaybackSource({
       engine: 'web_speech',
-      label: isVietnamese
-        ? `${viCfg.voice?.name || 'vi-VN'} • ${viCfg.persona.shortTitle}`
-        : isChinese
-          ? `${zhCfg.voice?.name || zhCfg.zhRegion} • ${zhCfg.personaObj.shortTitle}`
-          : `${enCfg.voice?.name || enCfg.accentProfile.langCode} • ${enCfg.persona.shortTitle}`,
-      accent: isVietnamese ? viCfg.persona.region : isChinese ? zhCfg.zhRegion : enCfg.accent,
+      label: isChinese
+        ? `${zhCfg.voice?.name || zhCfg.zhRegion} • ${zhCfg.personaObj.shortTitle}`
+        : `${enCfg.voice?.name || enCfg.accentProfile.langCode} • ${enCfg.persona.shortTitle}`,
+      accent: isChinese ? zhCfg.zhRegion : enCfg.accent,
       cached: false
     });
 
@@ -1344,62 +1050,14 @@ export async function speakWord(text, options = {}) {
   }
 }
 
-export async function speakVietnamese(text, options = {}) {
-  if (!text || typeof window === 'undefined') return;
-  const cleanText = cleanTextForSpeech(text);
-  if (!cleanText) return;
-
-  const { rate, pitch: _p, gender: _g, accent: _a, ...viSafeOpts } = options;
-  if (viSafeOpts.viRate === undefined && rate !== undefined && options.accent === undefined) {
-    viSafeOpts.viRate = rate;
-  }
-  const repeatTotal = options.repeat !== undefined ? options.repeat : 1;
-  const repeatDelay = options.repeatDelayMs !== undefined ? options.repeatDelayMs : 550;
-
-  stopSpeaking();
-  const myToken = playbackToken;
-  setSpeakingState(true, cleanText);
-  if (options.onStart) options.onStart();
-
-  try {
-    if (!(await waitPreSpeechDelay(myToken))) return;
-    for (let i = 0; i < repeatTotal; i += 1) {
-      if (myToken !== playbackToken) break;
-      await playSingleUtterance(cleanText, {
-        ...viSafeOpts,
-        lang: 'vi-VN',
-        expressive: options.expressive !== undefined ? options.expressive : true
-      }, myToken);
-      if (myToken !== playbackToken) break;
-      if (i < repeatTotal - 1) await new Promise((r) => setTimeout(r, repeatDelay));
-    }
-  } catch (err) {
-    console.error('[NativeSpeechEngine] Vietnamese playback error:', err);
-  } finally {
-    if (myToken === playbackToken) {
-      setSpeakingState(false, null);
-      if (options.onEnd) options.onEnd();
-    }
-  }
-}
-
-function buildVietnameseFollowupOptions(options = {}) {
-  const { rate: _r, pitch: _p, gender: _g, accent: _a, enPersona: _ep, zhPersona: _zp, onStart: _os, onEnd: _oe, ...rest } = options;
-  return { ...rest, lang: 'vi-VN', expressive: options.expressive !== undefined ? options.expressive : true };
-}
-
 export async function speakBilingualWord(itemOrWord, options = {}) {
   if (typeof window === 'undefined') return;
   const enText = typeof itemOrWord === 'string' ? itemOrWord.trim() : String(itemOrWord?.word || '').trim();
-  const rawMeaning = typeof itemOrWord === 'string'
-    ? (options.meaning || '')
-    : (itemOrWord?.meaning || itemOrWord?.meaning_vi || options.meaning || '');
-  const viText = formatVietnameseForSpeech(rawMeaning);
-  if (!enText && !viText) return;
+  if (!enText) return;
 
   stopSpeaking();
   const myToken = playbackToken;
-  setSpeakingState(true, enText || viText);
+  setSpeakingState(true, enText);
   if (options.onStart) options.onStart();
 
   try {
@@ -1407,14 +1065,8 @@ export async function speakBilingualWord(itemOrWord, options = {}) {
     if (enText && myToken === playbackToken) {
       await playSingleUtterance(enText, { ...options, lang: 'en' }, myToken);
     }
-    if (viText && myToken === playbackToken) {
-      await new Promise((r) => setTimeout(r, options.pauseBetweenMs ?? 240));
-      if (myToken === playbackToken) {
-        await playSingleUtterance(viText, buildVietnameseFollowupOptions(options), myToken);
-      }
-    }
   } catch (err) {
-    console.error('[NativeSpeechEngine] Bilingual playback error:', err);
+    console.error('[NativeSpeechEngine] English playback error:', err);
   } finally {
     if (myToken === playbackToken) {
       setSpeakingState(false, null);
@@ -1426,8 +1078,7 @@ export async function speakBilingualWord(itemOrWord, options = {}) {
 export async function speakFunnyExample(itemOrPair, options = {}) {
   if (typeof window === 'undefined') return;
   const en = String(itemOrPair?.funnyExample || itemOrPair?.ex || itemOrPair?.example || '').trim();
-  const vi = String(itemOrPair?.funnyExampleVi || itemOrPair?.vi || itemOrPair?.exampleVi || '').trim();
-  if (!en && !vi) return;
+  if (!en) return;
 
   stopSpeaking();
   const myToken = playbackToken;
@@ -1438,12 +1089,6 @@ export async function speakFunnyExample(itemOrPair, options = {}) {
     if (!(await waitPreSpeechDelay(myToken))) return;
     if (en && myToken === playbackToken) {
       await playSingleUtterance(en, { ...options, lang: 'en', expressive: true, pitchBoost: 0.03 }, myToken);
-    }
-    if (vi && myToken === playbackToken) {
-      await new Promise((r) => setTimeout(r, 260));
-      if (myToken === playbackToken) {
-        await playSingleUtterance(cleanTextForSpeech(vi) || vi, buildVietnameseFollowupOptions(options), myToken);
-      }
     }
   } catch (err) {
     console.error('[NativeSpeechEngine] Funny example playback error:', err);
@@ -1459,16 +1104,15 @@ function extractChineseCharacters(text) {
   return String(text || '').match(/[\u4E00-\u9FFF]/g) || [];
 }
 
-export async function speakChineseWord(hanzi, meaningVi = '', options = {}) {
+export async function speakChineseWord(hanzi, _meaningVi = '', options = {}) {
   if (!hanzi || typeof window === 'undefined') return;
   const zhText = String(hanzi).trim();
-  const viText = formatVietnameseForSpeech(meaningVi);
-  if (!zhText && !viText) return;
+  if (!zhText) return;
 
   const settings = getVoiceSettings();
   const effectiveZhMode = options.zhMode || settings.zhMode || 'natural';
   if (options.detailed || (!options.slow && !options.bilingual && effectiveZhMode === 'char_by_char' && zhText.length <= 8)) {
-    return speakChineseDetailed(zhText, meaningVi, options);
+    return speakChineseDetailed(zhText, '', options);
   }
   if (!options.slow && !options.bilingual && effectiveZhMode === 'shadowing_3x') {
     return speakChineseShadowing(zhText, options);
@@ -1484,12 +1128,6 @@ export async function speakChineseWord(hanzi, meaningVi = '', options = {}) {
     if (zhText && myToken === playbackToken) {
       await playSingleUtterance(zhText, { ...options, lang: 'zh', expressive: true }, myToken);
     }
-    if (viText && options.bilingual && myToken === playbackToken) {
-      await new Promise((r) => setTimeout(r, options.pauseBetweenMs ?? 240));
-      if (myToken === playbackToken) {
-        await playSingleUtterance(viText, buildVietnameseFollowupOptions(options), myToken);
-      }
-    }
   } catch (err) {
     console.error('[NativeSpeechEngine] Chinese speech error:', err);
   } finally {
@@ -1500,11 +1138,10 @@ export async function speakChineseWord(hanzi, meaningVi = '', options = {}) {
   }
 }
 
-export async function speakChineseDetailed(hanzi, meaningVi = '', options = {}) {
+export async function speakChineseDetailed(hanzi, _meaningVi = '', options = {}) {
   if (!hanzi || typeof window === 'undefined') return;
   const zhText = String(hanzi).split('/')[0].trim();
   const chars = extractChineseCharacters(zhText);
-  const viText = formatVietnameseForSpeech(meaningVi);
   if (!zhText) return;
 
   const cfg = getChineseSpeechDefaults(options);
@@ -1537,12 +1174,6 @@ export async function speakChineseDetailed(hanzi, meaningVi = '', options = {}) 
       await new Promise((r) => setTimeout(r, 200));
       if (myToken === playbackToken) {
         await playSingleUtterance(zhText, { ...options, lang: 'zh', rate: Math.max(0.88, cfg.zhRate), expressive: true }, myToken);
-      }
-    }
-    if (viText && options.bilingual !== false && options.includeMeaning && myToken === playbackToken) {
-      await new Promise((r) => setTimeout(r, 240));
-      if (myToken === playbackToken) {
-        await playSingleUtterance(viText, buildVietnameseFollowupOptions(options), myToken);
       }
     }
   } catch (err) {

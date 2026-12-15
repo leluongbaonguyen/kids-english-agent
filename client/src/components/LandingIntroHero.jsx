@@ -418,7 +418,7 @@ export default function LandingIntroHero({
       {/* 1. STICKY V10.0 3D KAWAII GLASS NAVIGATION HEADER                     */}
       {/* ===================================================================== */}
       <header className="sticky top-0 z-40 w-full bg-[#090717]/88 backdrop-blur-xl border-b border-pink-300/20 shadow-[0_10px_36px_rgba(236,72,153,0.16)] pt-[env(safe-area-inset-top,0px)]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-col gap-2">
+        <div className="w-full mx-auto px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2">
           {/* Tier 1: 3D Kawaii App Icon Brand Left · Action Buttons Right */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <button
@@ -617,7 +617,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       <section
         id="hero-3d"
-        className="relative pt-6 sm:pt-10 pb-12 sm:pb-16 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto"
+        className="relative pt-6 sm:pt-10 pb-12 sm:pb-16 px-3 sm:px-5 lg:px-6 w-full mx-auto"
       >
         {/* Interactive Live 3D Background Theme Switcher Pill */}
         <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-6 sm:mb-8">
@@ -1044,7 +1044,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 3. REAL-TIME SYSTEM METRICS 3D RIBBON                                 */}
       {/* ===================================================================== */}
-      <section id="stats" className="py-10 sm:py-14 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+      <section id="stats" className="py-10 sm:py-14 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10">
         <div className="text-center space-y-2 mb-8">
           <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-amber-200 text-xs font-black uppercase">
             <Trophy className="w-3.5 h-3.5 text-amber-300" />
@@ -1081,7 +1081,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 4. DUAL-ECOSYSTEM INTERACTIVE 3D CURRICULUM EXPLORER                  */}
       {/* ===================================================================== */}
-      <section id="curriculum" className="py-10 sm:py-16 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+      <section id="curriculum" className="py-10 sm:py-16 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10">
         <div className="text-center space-y-3 mb-8 sm:mb-10">
           <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-purple-200 text-xs font-black uppercase">
             <GraduationCap className="w-4 h-4 text-pink-300" />
@@ -1201,7 +1201,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 5. V10.0 CORE 3D & AI ARCHITECTURE BENTO GRID                         */}
       {/* ===================================================================== */}
-      <section id="features" className="py-10 sm:py-16 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+      <section id="features" className="py-10 sm:py-16 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10">
         <div className="text-center space-y-2 mb-10">
           <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-pink-200 text-xs font-black uppercase">
             <Cpu className="w-3.5 h-3.5 text-cyan-300" />
@@ -1268,7 +1268,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 6. 3 INTERACTIVE VECTOR GALLERIES + PRINT & EXCEL STUDIO              */}
       {/* ===================================================================== */}
-      <section id="exports" className="py-10 sm:py-16 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10 space-y-10">
+      <section id="exports" className="py-10 sm:py-16 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10 space-y-10">
         <div className="text-center space-y-2">
           <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-cyan-200 text-xs font-black uppercase">
             <Palette className="w-3.5 h-3.5 text-cyan-300" />

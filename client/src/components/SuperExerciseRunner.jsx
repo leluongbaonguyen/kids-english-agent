@@ -1,0 +1,965 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import {
+  playClickSound,
+  playMatchSound,
+  playMismatchSound,
+  playVictorySound,
+  playComboSound,
+  playHintSound
+} from '../utils/gameAudio.js';
+import {
+  ARENA_TIERS,
+  STAGE_PASS_PCT,
+  BOSS_PASS_PCT,
+  STAGES_PER_TIER
+} from '../services/superArenaEngine.js';
+import { recordWrongExercises } from '../services/superArenaStorage.js';
+import HanziScratchPad from './HanziScratchPad.jsx';
+import { RadialGauge } from './games/GameStudioHud.jsx';
+
+function normalizeAnswerText(val, lang) {
+  const s = String(val || '').trim();
+  if (lang === 'zh') {
+    return s.replace(/[\s，。！？、；：""''（）《》,.!?;:()…—\-]/g, '');
+  }
+  return s
+    .toLowerCase()
+    .replace(/[.!?;:,"()]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const MODE_THEMES = {
+  mcq: {
+    border: 'border-cyan-400/35',
+    bg: 'from-slate-900 via-cyan-950/35 to-indigo-950/60',
+    pill: 'bg-cyan-500/25 border-cyan-400/45 text-cyan-100',
+    arenaTag: '🎯 ĐẤU TRÍ TRẮC NGHIỆM'
+  },
+  scramble: {
+    border: 'border-fuchsia-400/35',
+    bg: 'from-slate-900 via-fuchsia-950/35 to-purple-950/60',
+    pill: 'bg-fuchsia-500/25 border-fuchsia-400/45 text-fuchsia-100',
+    arenaTag: '🧩 XƯỞNG LẮP RÁP NGỮ PHÁP'
+  },
+  translate: {
+    border: 'border-emerald-400/35',
+    bg: 'from-slate-900 via-emerald-950/35 to-teal-950/60',
+    pill: 'bg-emerald-500/25 border-emerald-400/45 text-emerald-100',
+    arenaTag: '🌐 PHÒNG PHIÊN DỊCH SONG NGỮ'
+  },
+  write_hanzi: {
+    border: 'border-amber-400/40',
+    bg: 'from-slate-900 via-amber-950/30 to-rose-950/50',
+    pill: 'bg-amber-500/25 border-amber-400/45 text-amber-100',
+    arenaTag: '✍️ THƯ PHÁP 米字格 & CHÍNH TẢ'
+  },
+  vi_to_build: {
+    border: 'border-indigo-400/40',
+    bg: 'from-slate-900 via-indigo-950/45 to-cyan-950/55',
+    pill: 'bg-indigo-500/25 border-indigo-400/45 text-indigo-100',
+    arenaTag: '⚡ TRẠM CHUYỂN NGỮ VIỆT → ANH/TRUNG'
+  },
+  image_guess: {
+    border: 'border-pink-400/40',
+    bg: 'from-slate-900 via-pink-950/35 to-amber-950/45',
+    pill: 'bg-pink-500/25 border-pink-400/45 text-pink-100',
+    arenaTag: '🖼️ TRIỂN LÃM 3D ĐOÁN NGHĨA'
+  }
+};
+
+export default function SuperExerciseRunner({
+  exercises = [],
+  title = 'Siêu Bài Tập Song Ngữ',
+  subtitle = '',
+  tier = 1,
+  stage = null,
+  maxHearts = 0,
+  secondsPerQuestion = 0,
+  singleQuestionMode = false,
+  onComplete,
+  onCancel,
+  onReplayNew
+}) {
+  const [idx, setIdx] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [solvedCount, setSolvedCount] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
+  const [hearts, setHearts] = useState(maxHearts > 0 ? maxHearts : 0);
+  const [feedback, setFeedback] = useState(null);
+  const [selectedChoiceId, setSelectedChoiceId] = useState(null);
+  const [pickedTiles, setPickedTiles] = useState([]);
+  const [typedInput, setTypedInput] = useState('');
+  const [hintLevel, setHintLevel] = useState(0); // 0..3 progressive clues
+  const [eliminatedIds, setEliminatedIds] = useState([]); // 50:50 lifeline
+  const [lifelines, setLifelines] = useState({ fifty: 2, step: 2, freeze: 2 });
+  const [timeLeft, setTimeLeft] = useState(secondsPerQuestion || 0);
+  const [history, setHistory] = useState([]); // Detailed review log
+  const [finished, setFinished] = useState(false);
+
+  const current = exercises[idx] || null;
+  const total = exercises.length;
+  const tierMeta = useMemo(() => ARENA_TIERS.find((t) => t.tier === tier) || ARENA_TIERS[0], [tier]);
+  const theme = MODE_THEMES[current?.mode] || MODE_THEMES.mcq;
+
+  useEffect(() => {
+    setFeedback(null);
+    setSelectedChoiceId(null);
+    setPickedTiles([]);
+    setTypedInput('');
+    setHintLevel(0);
+    setEliminatedIds([]);
+    setTimeLeft(secondsPerQuestion || 0);
+  }, [idx, exercises, secondsPerQuestion]);
+
+  const speakAudio = useCallback((text, lang, slow = false) => {
+    if (!text) return;
+    playClickSound();
+    try {
+      const rate = slow ? 0.68 : 0.94;
+      if (lang === 'zh') speakChineseWord(text, '', { rate });
+      else speakWord(text, { rate });
+    } catch {}
+  }, []);
+
+  const finalizeSession = useCallback(
+    (finalSolved, finalCorrect, finalBestStreak, finalHistory, failedByHearts = false) => {
+      setFinished(true);
+      const missed = (finalHistory || []).filter((h) => !h.isCorrect).map((h) => h.exercise);
+      if (missed.length > 0 && !singleQuestionMode) {
+        try { recordWrongExercises(missed); } catch {}
+      }
+      if (!failedByHearts && finalSolved > 0 && finalCorrect / finalSolved >= 0.7) {
+        playVictorySound();
+      }
+      if (typeof onComplete === 'function') {
+        onComplete({
+          solved: finalSolved,
+          correct: finalCorrect,
+          bestStreak: finalBestStreak,
+          failedByHearts,
+          missedCount: missed.length,
+          timeLeft,
+          exerciseIds: exercises.slice(0, finalSolved).map((e) => e.exerciseId)
+        });
+      }
+    },
+    [exercises, onComplete, singleQuestionMode, timeLeft]
+  );
+
+  const commitAnswer = useCallback(
+    (isCorrect, chosenLabel = '') => {
+      if (feedback || !current) return;
+      const nextSolved = solvedCount + 1;
+      const nextCorrect = correctCount + (isCorrect ? 1 : 0);
+      const nextStreak = isCorrect ? streak + 1 : 0;
+      const nextBestStreak = Math.max(bestStreak, nextStreak);
+      const nextHearts = maxHearts > 0 && !isCorrect ? Math.max(0, hearts - 1) : hearts;
+      const entry = {
+        exercise: current,
+        isCorrect,
+        chosenLabel: chosenLabel || '(Hết giờ / Bỏ trống)'
+      };
+      const nextHistory = [...history, entry];
+
+      setSolvedCount(nextSolved);
+      setCorrectCount(nextCorrect);
+      setStreak(nextStreak);
+      setBestStreak(nextBestStreak);
+      setHistory(nextHistory);
+      if (maxHearts > 0) setHearts(nextHearts);
+
+      if (isCorrect) {
+        if (nextStreak >= 3) playComboSound(nextStreak);
+        else playMatchSound();
+      } else {
+        playMismatchSound();
+      }
+
+      setFeedback({
+        isCorrect,
+        chosenLabel: entry.chosenLabel,
+        expectedDisplay: current.answerDisplay || current.term,
+        outOfHearts: maxHearts > 0 && nextHearts <= 0
+      });
+
+      if (singleQuestionMode) {
+        setTimeout(() => {
+          finalizeSession(nextSolved, nextCorrect, nextBestStreak, nextHistory, maxHearts > 0 && nextHearts <= 0);
+        }, 900);
+      }
+    },
+    [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession]
+  );
+
+  // Optional countdown timer for Speed / Reflex / Gameshow modes
+  useEffect(() => {
+    if (!secondsPerQuestion || secondsPerQuestion <= 0 || finished || feedback || !current) return;
+    if (timeLeft <= 0) {
+      commitAnswer(false, '⏰ Hết giờ');
+      return;
+    }
+    const id = setTimeout(() => setTimeLeft((t) => Math.max(0, t - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [secondsPerQuestion, timeLeft, finished, feedback, current, commitAnswer]);
+
+  // Keyboard shortcuts 1-4 for MCQ/Translate/Image & Enter to go next
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (finished || !current) return;
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+      if (feedback && !singleQuestionMode && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        if (feedback.outOfHearts || idx + 1 >= total) {
+          finalizeSession(solvedCount, correctCount, bestStreak, history, Boolean(feedback.outOfHearts));
+        } else {
+          setIdx((p) => p + 1);
+        }
+        return;
+      }
+      if (!feedback && (current.interaction === 'choice' || current.interaction === 'image_choice')) {
+        const num = Number(e.key);
+        if (num >= 1 && num <= 4) {
+          const opt = current.options?.[num - 1];
+          if (opt && !eliminatedIds.includes(opt.id)) {
+            setSelectedChoiceId(opt.id);
+            commitAnswer(Boolean(opt.isCorrect), opt.label);
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [finished, current, feedback, singleQuestionMode, idx, total, solvedCount, correctCount, bestStreak, history, eliminatedIds, commitAnswer, finalizeSession]);
+
+  const useFiftyFifty = () => {
+    if (!current || feedback || lifelines.fifty <= 0 || eliminatedIds.length > 0) return;
+    const wrongs = (current.options || []).filter((o) => !o.isCorrect).slice(0, 2);
+    if (wrongs.length < 2) return;
+    playHintSound();
+    setEliminatedIds(wrongs.map((w) => w.id));
+    setLifelines((l) => ({ ...l, fifty: l.fifty - 1 }));
+  };
+
+  const useStepHint = () => {
+    if (!current || feedback || lifelines.step <= 0) return;
+    const targets = current.targetTokens || [];
+    if (!targets.length) return;
+    // Place the next correct token that hasn't been matched from index 0
+    const nextPos = pickedTiles.length;
+    if (nextPos >= targets.length) return;
+    const expectedText = targets[nextPos];
+    const usedSet = new Set(pickedTiles.map((t) => t.id));
+    const matchTile = (current.shuffledTiles || []).find(
+      (t) => !usedSet.has(t.id) && t.text === expectedText
+    );
+    if (!matchTile) return;
+    playHintSound();
+    setPickedTiles((prev) => [...prev, matchTile]);
+    setLifelines((l) => ({ ...l, step: l.step - 1 }));
+  };
+
+  const useFreezeTimer = () => {
+    if (!secondsPerQuestion || feedback || lifelines.freeze <= 0) return;
+    playHintSound();
+    setTimeLeft((t) => t + 10);
+    setLifelines((l) => ({ ...l, freeze: l.freeze - 1 }));
+  };
+
+  const handleSelectChoice = (opt) => {
+    if (feedback || eliminatedIds.includes(opt.id)) return;
+    setSelectedChoiceId(opt.id);
+    commitAnswer(Boolean(opt.isCorrect), opt.label);
+  };
+
+  const handleToggleTile = (tile) => {
+    if (feedback) return;
+    playClickSound();
+    const exists = pickedTiles.some((t) => t.id === tile.id);
+    if (exists) setPickedTiles((prev) => prev.filter((t) => t.id !== tile.id));
+    else setPickedTiles((prev) => [...prev, tile]);
+  };
+
+  const handleRemovePickedAt = (pos) => {
+    if (feedback) return;
+    playClickSound();
+    setPickedTiles((prev) => prev.filter((_, i) => i !== pos));
+  };
+
+  const handleCheckTiles = () => {
+    if (feedback || !current) return;
+    const joiner = current.joiner ?? ' ';
+    const userJoined = pickedTiles.map((t) => t.text).join(joiner);
+    const expectedJoined = (current.targetTokens || []).join(joiner);
+    commitAnswer(
+      normalizeAnswerText(userJoined, current.lang) === normalizeAnswerText(expectedJoined, current.lang),
+      userJoined
+    );
+  };
+
+  const handleCheckWrite = (e) => {
+    if (e) e.preventDefault();
+    if (feedback || !current) return;
+    const candidate = typedInput.trim() || pickedTiles.map((t) => t.text).join('');
+    if (!candidate) return;
+    const expected = current.expectedText || current.term;
+    const normCand = normalizeAnswerText(candidate, current.lang);
+    const normExp = normalizeAnswerText(expected, current.lang);
+    // Allow matching multi-word English phrases without spaces when constructed from letter tiles
+    const isCorrect =
+      normCand === normExp ||
+      normCand.replace(/\s+/g, '') === normExp.replace(/\s+/g, '');
+    commitAnswer(isCorrect, candidate);
+  };
+
+  const handleNext = () => {
+    playClickSound();
+    if (feedback?.outOfHearts || idx + 1 >= total) {
+      finalizeSession(solvedCount, correctCount, bestStreak, history, Boolean(feedback?.outOfHearts));
+      return;
+    }
+    setIdx((prev) => prev + 1);
+  };
+
+  if (!exercises.length) {
+    return (
+      <div className="rounded-3xl border border-white/15 bg-slate-900 p-6 text-center text-white">
+        <div className="text-4xl mb-2">✨</div>
+        <p className="text-sm text-slate-300">Không tìm thấy câu hỏi phù hợp. Vui lòng thử lại!</p>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="mt-4 px-5 py-2 rounded-xl bg-indigo-600 font-bold text-sm cursor-pointer">
+            Quay lại
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // DETAILED COMPLETION & PER-QUESTION REVIEW SCREEN
+  if (finished && !singleQuestionMode) {
+    const pct = solvedCount > 0 ? Math.round((correctCount / solvedCount) * 100) : 0;
+    const reqPct = stage === STAGES_PER_TIER ? BOSS_PASS_PCT : STAGE_PASS_PCT;
+    const passed = stage ? pct >= reqPct && solvedCount >= 3 && !(maxHearts > 0 && hearts <= 0) : pct >= 70;
+    const earnedStars = pct >= 95 ? 3 : pct >= 85 ? 2 : passed ? 1 : 0;
+    const grade = pct >= 98 ? 'S+' : pct >= 90 ? 'S' : pct >= 80 ? 'A' : pct >= 65 ? 'B' : 'C';
+    const missedCount = history.filter((h) => !h.isCorrect).length;
+
+    return (
+      <div className="rounded-3xl border border-indigo-400/35 bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 p-5 sm:p-8 text-white shadow-2xl space-y-6">
+        <div className="text-center">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-400 via-pink-500 to-cyan-400 text-slate-950 text-3xl font-black shadow-xl mb-3">
+            {grade}
+          </div>
+          <h3 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300 bg-clip-text text-transparent">
+            {passed
+              ? stage
+                ? `Vượt Ải ${tierMeta.emoji} Cấp ${tier} – Ải ${stage} Thành Công!`
+                : 'Hoàn Thành Phiên Luyện Siêu Đẳng!'
+              : 'Chưa Đủ Điểm Đạt — Ôn Câu Sai & Thử Lại Nhé!'}
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-300 mt-1">
+            {stage
+              ? `Điều kiện mở khóa ải kế tiếp: ≥ ${reqPct}% đúng (${stage === STAGES_PER_TIER ? 'Ải Boss Thăng Cấp' : 'Ải Chuẩn'})`
+              : 'Đã tự động cộng XP, Sao, Xu Đấu Trường & đồng bộ lên Bảng Xếp Hạng!'}
+            {missedCount > 0 && ` • Đã lưu ${missedCount} câu sai vào 📓 Sổ Lỗi Sai để ôn lại!`}
+          </p>
+
+          {earnedStars > 0 && (
+            <div className="flex items-center justify-center gap-2 mt-3 text-3xl">
+              {[1, 2, 3].map((s) => (
+                <span key={s} className={s <= earnedStars ? 'opacity-100' : 'opacity-20'}>⭐</span>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
+              <div className="text-xs text-slate-300">Đúng / Tổng</div>
+              <div className="text-xl font-black text-emerald-300">{correctCount}/{solvedCount}</div>
+            </div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
+              <div className="text-xs text-slate-300">Độ chính xác</div>
+              <div className="text-xl font-black text-cyan-300">{pct}%</div>
+            </div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
+              <div className="text-xs text-slate-300">Chuỗi dài nhất</div>
+              <div className="text-xl font-black text-amber-300">🔥 {bestStreak}</div>
+            </div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
+              <div className="text-xs text-slate-300">Xếp loại</div>
+              <div className="text-xl font-black text-pink-300">Hạng {grade} • {tierMeta.emoji} C{tier}</div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
+            {onReplayNew && (
+              <button
+                type="button"
+                onClick={onReplayNew}
+                className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-pink-500 hover:brightness-110 text-white font-black text-sm shadow-lg cursor-pointer"
+              >
+                🔄 Làm Bộ Đề Mới (Không Trùng Lặp)
+              </button>
+            )}
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:brightness-110 text-white font-black text-sm shadow-lg cursor-pointer"
+              >
+                ✨ Quay Về Đấu Trường
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Detailed Per-Question Review Table */}
+        <div className="rounded-2xl border border-white/15 bg-slate-950/70 p-4">
+          <h4 className="text-sm font-black text-amber-300 mb-3">
+            📋 Xem Lại Chi Tiết Từng Câu ({history.length} câu đã giải)
+          </h4>
+          <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
+            {history.map((h, i) => (
+              <div
+                key={`${h.exercise.exerciseId}_${i}`}
+                className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                  h.isCorrect
+                    ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-100'
+                    : 'bg-rose-500/10 border-rose-400/35 text-rose-100'
+                }`}
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="font-black">
+                    {h.isCorrect ? '✅' : '❌'} Câu {i + 1}: <span className="text-white">{h.exercise.term}</span>{' '}
+                    {h.exercise.phonetic && <span className="text-cyan-300">({h.exercise.phonetic})</span>}
+                    {' — '}
+                    <span className="text-amber-200">{h.exercise.meaning}</span>
+                  </div>
+                  {!h.isCorrect && (
+                    <div className="text-[11px] text-rose-200">
+                      Bạn chọn: <em>{h.chosenLabel}</em> • Chuẩn: <strong className="text-emerald-300">{h.exercise.answerDisplay}</strong>
+                    </div>
+                  )}
+                  <div className="text-[11px] text-slate-300 truncate">
+                    {h.exercise.sentence} → {h.exercise.sentenceVi}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speakAudio(h.exercise.audioText || h.exercise.term, h.exercise.lang, false)}
+                  className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-100 font-bold shrink-0 cursor-pointer"
+                >
+                  🔊 Nghe
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!current) return null;
+  const progressPct = Math.round(((idx + (feedback ? 1 : 0)) / Math.max(1, total)) * 100);
+  const pickedIds = new Set(pickedTiles.map((t) => t.id));
+  const isChoiceMode = current.interaction === 'choice' || current.interaction === 'image_choice';
+
+  return (
+    <div className={`arena-shell arena-panel arena-reticle rounded-3xl border-2 ${theme.border} p-4 sm:p-6 text-white shadow-2xl`}>
+      {/* Top Runner Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className={`px-2.5 py-1 rounded-xl text-xs font-black bg-gradient-to-r ${tierMeta.gradient} text-white shrink-0`}>
+            {tierMeta.emoji} C{tier}{stage ? `•Ải ${stage}` : ''}
+          </span>
+          <div className="truncate">
+            <div className="text-sm sm:text-base font-black text-white truncate">{title}</div>
+            {subtitle && <div className="text-xs text-slate-400 truncate">{subtitle}</div>}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {secondsPerQuestion > 0 && (
+            <RadialGauge
+              value={timeLeft}
+              max={Math.max(secondsPerQuestion, timeLeft)}
+              size={40}
+              stroke={4}
+              color={timeLeft <= 5 ? '#f43f5e' : '#22d3ee'}
+              centerText={`${timeLeft}s`}
+            />
+          )}
+          {maxHearts > 0 && (
+            <span className="px-2.5 py-1 rounded-xl bg-rose-500/20 border border-rose-400/30 text-xs font-bold text-rose-200">
+              {'❤️'.repeat(Math.max(0, hearts))}{'🖤'.repeat(Math.max(0, maxHearts - hearts))}
+            </span>
+          )}
+          <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/30 text-xs font-bold text-amber-200">
+            🔥 {streak}
+          </span>
+          <span className="px-2.5 py-1 rounded-xl bg-white/10 text-xs font-bold text-cyan-200">
+            {idx + 1}/{total}
+          </span>
+          {onCancel && (
+            <button type="button" onClick={onCancel} className="arena-tactile-btn px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 cursor-pointer">
+              ✕ Thoát
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Live Question Status Stepper + Progress Bar */}
+      <div className="mt-3 mb-4 space-y-2">
+        {total > 1 && total <= 20 && (
+          <div className="flex items-center gap-1">
+            {Array.from({ length: total }, (_, qIdx) => {
+              const past = history[qIdx];
+              const isCur = qIdx === idx && !finished;
+              const cls = past
+                ? past.isCorrect
+                  ? 'bg-emerald-400 border-emerald-200'
+                  : 'bg-rose-500 border-rose-300'
+                : isCur
+                ? 'bg-cyan-300 border-white scale-y-125'
+                : 'bg-white/15 border-transparent';
+              return <div key={qIdx} className={`flex-1 h-1.5 rounded-full border transition-all ${cls}`} title={`Câu ${qIdx + 1}`} />;
+            })}
+          </div>
+        )}
+        <div className="w-full h-1 rounded-full bg-white/10 overflow-hidden">
+          <div
+            className={`h-full rounded-full bg-gradient-to-r ${tierMeta.gradient} transition-all duration-300`}
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Mode-Themed Question Arena Card */}
+      <div className={`rounded-2xl border ${theme.border} bg-gradient-to-br ${theme.bg} p-4 sm:p-6`}>
+        {/* Mode Identity Strip + Audio & Lifelines */}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`px-2.5 py-1 rounded-full border text-[11px] font-black ${theme.pill}`}>
+              {theme.arenaTag}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-white/10 text-[11px] font-bold text-slate-200">
+              {current.lang === 'zh' ? '🇨🇳 Trung' : '🇬🇧 Anh'} • #{current.bankIdx + 1}/3,000
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {current.audioText && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => speakAudio(current.audioText, current.lang, false)}
+                  className="px-2.5 py-1.5 rounded-xl bg-cyan-500/25 hover:bg-cyan-500/35 border border-cyan-400/40 text-xs font-bold text-cyan-100 cursor-pointer"
+                >
+                  🔊 Nghe {current.lang === 'zh' ? 'TQ' : 'Anh'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => speakAudio(current.audioText, current.lang, true)}
+                  className="px-2 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-xs font-bold text-sky-100 cursor-pointer"
+                  title="Nghe phát âm chậm 0.7x"
+                >
+                  🐢 0.7x
+                </button>
+              </>
+            )}
+
+            {/* Mode-Specific Lifelines */}
+            {!feedback && isChoiceMode && !singleQuestionMode && (
+              <button
+                type="button"
+                disabled={lifelines.fifty <= 0 || eliminatedIds.length > 0}
+                onClick={useFiftyFifty}
+                className="px-2.5 py-1.5 rounded-xl bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-400/40 text-xs font-black text-fuchsia-100 disabled:opacity-35 cursor-pointer"
+              >
+                ⚡ 50:50 ({lifelines.fifty})
+              </button>
+            )}
+            {!feedback && !isChoiceMode && !singleQuestionMode && (
+              <button
+                type="button"
+                disabled={lifelines.step <= 0}
+                onClick={useStepHint}
+                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/40 text-xs font-black text-emerald-100 disabled:opacity-35 cursor-pointer"
+              >
+                🎯 Đặt 1 mảnh ({lifelines.step})
+              </button>
+            )}
+            {!feedback && secondsPerQuestion > 0 && !singleQuestionMode && (
+              <button
+                type="button"
+                disabled={lifelines.freeze <= 0}
+                onClick={useFreezeTimer}
+                className="px-2.5 py-1.5 rounded-xl bg-blue-500/25 hover:bg-blue-500/35 border border-blue-400/40 text-xs font-black text-blue-100 disabled:opacity-35 cursor-pointer"
+              >
+                ❄️ +10s ({lifelines.freeze})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                playHintSound();
+                setHintLevel((h) => Math.min(3, h + 1));
+              }}
+              className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-xs font-bold text-amber-200 cursor-pointer"
+            >
+              💡 Gợi ý {hintLevel > 0 ? `(${hintLevel}/3)` : ''}
+            </button>
+          </div>
+        </div>
+
+        {/* Progressive 3-Tier Hint Strip */}
+        {hintLevel > 0 && (
+          <div className="mb-4 flex flex-wrap justify-center gap-2 text-xs">
+            <span className="px-3 py-1 rounded-xl bg-amber-500/20 border border-amber-400/35 text-amber-100">
+              1️⃣ Chủ đề: <strong>{current.topic}</strong> ({current.pos})
+            </span>
+            {hintLevel >= 2 && (
+              <span className="px-3 py-1 rounded-xl bg-cyan-500/20 border border-cyan-400/35 text-cyan-100">
+                2️⃣ Khung từ: <strong>{current.letterHint}</strong>
+                {current.hanViet ? ` • Hán–Việt: ${current.hanViet}` : ''}
+              </span>
+            )}
+            {hintLevel >= 3 && (
+              <span className="px-3 py-1 rounded-xl bg-pink-500/20 border border-pink-400/35 text-pink-100">
+                3️⃣ Phiên âm: <strong>{current.phonetic || '—'}</strong>
+                {current.radical ? ` • Bộ thủ: ${current.radical}` : ''}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* IMAGE_GUESS: 3D Museum Pedestal Showcase */}
+        {current.interaction === 'image_choice' && (
+          <div className="flex flex-col items-center justify-center my-4">
+            <div className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-br from-pink-500/25 via-indigo-500/30 to-amber-500/25 border-2 border-pink-300/45 flex items-center justify-center shadow-2xl overflow-hidden">
+              {current.icon3dUrl ? (
+                <img src={current.icon3dUrl} alt={current.meaning} className="w-full h-full object-contain p-3" loading="lazy" />
+              ) : (
+                <span className="text-7xl sm:text-8xl select-none">{current.emoji || '✨'}</span>
+              )}
+              <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-black/55 text-[10px] font-black text-amber-200">
+                3D • {current.lang === 'zh' ? 'TQ' : 'EN'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* TRANSLATE & VI_TO_BUILD: Special Bilingual Quotation Stage */}
+        {current.mode === 'translate' || current.mode === 'vi_to_build' ? (
+          <div className="my-3 rounded-2xl border border-white/20 bg-slate-950/65 p-4 sm:p-5 text-center">
+            <div className="text-[11px] font-black uppercase tracking-wider text-amber-300 mb-1">
+              {current.badge}
+            </div>
+            <div className="text-xl sm:text-3xl font-black text-white leading-snug break-words">
+              “{current.prompt}”
+            </div>
+            {current.promptSub && (
+              <div className="text-xs sm:text-sm text-cyan-200/90 mt-2 font-medium">{current.promptSub}</div>
+            )}
+          </div>
+        ) : (
+          <div className="text-center my-3">
+            <div className="text-xs font-bold text-slate-300 mb-1">{current.badge}</div>
+            <div className="text-2xl sm:text-4xl font-black text-white leading-snug break-words">
+              {current.prompt}
+            </div>
+            {current.promptSub && (
+              <div className="text-sm text-cyan-200/90 mt-1.5 font-medium">{current.promptSub}</div>
+            )}
+          </div>
+        )}
+
+        {/* MODE INTERACTION 1: CHOICE / IMAGE_CHOICE (with 50:50 & keyboard 1-4) */}
+        {isChoiceMode && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+            {(current.options || []).map((opt, oIdx) => {
+              const letters = ['A', 'B', 'C', 'D'];
+              const isSelected = selectedChoiceId === opt.id;
+              const isEliminated = eliminatedIds.includes(opt.id);
+              let cls = 'bg-slate-900/90 hover:bg-indigo-900/70 border-white/15 hover:border-cyan-400/60 text-white';
+              if (isEliminated) {
+                cls = 'bg-slate-950/40 border-white/5 text-slate-600 line-through opacity-30 cursor-not-allowed';
+              } else if (feedback) {
+                if (opt.isCorrect) cls = 'bg-emerald-500/25 border-emerald-400 text-emerald-100';
+                else if (isSelected && !opt.isCorrect) cls = 'bg-rose-500/25 border-rose-400 text-rose-100';
+                else cls = 'bg-slate-900/40 border-white/10 text-slate-400 opacity-55';
+              }
+              return (
+                <button
+                  key={opt.id || oIdx}
+                  type="button"
+                  disabled={Boolean(feedback) || isEliminated}
+                  onClick={() => handleSelectChoice(opt)}
+                  className={`text-left rounded-2xl border-2 p-3.5 sm:p-4 transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="w-7 h-7 shrink-0 rounded-xl bg-white/15 flex items-center justify-center text-xs font-black">
+                      {letters[oIdx] || oIdx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm sm:text-base leading-snug break-words">{opt.label}</div>
+                      {opt.sub && <div className="text-xs opacity-80 mt-0.5">{opt.sub}</div>}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* MODE INTERACTION 2: TILE ORDER (SCRAMBLE & VI_TO_BUILD with numbered slots & decoy tag) */}
+        {current.interaction === 'tile_order' && (
+          <div className="mt-5 space-y-4">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-300 px-1">
+              <span>Đã ghép: <strong className="text-cyan-300">{pickedTiles.length}</strong> / {(current.targetTokens || []).length} mảnh chuẩn</span>
+              {current.mode === 'vi_to_build' && (
+                <span className="text-amber-300">⚠️ Kiểm tra kỹ tránh chọn nhầm mảnh nhiễu!</span>
+              )}
+            </div>
+
+            <div className="min-h-[68px] rounded-2xl border-2 border-dashed border-cyan-400/45 bg-slate-950/70 p-3 flex flex-wrap items-center gap-2">
+              {pickedTiles.length === 0 ? (
+                <span className="text-xs sm:text-sm text-slate-400 mx-auto">
+                  👇 Bấm lần lượt từng mảnh bên dưới để lắp ráp thành câu hoàn chỉnh...
+                </span>
+              ) : (
+                pickedTiles.map((tile, pIdx) => (
+                  <button
+                    key={`${tile.id}_${pIdx}`}
+                    type="button"
+                    disabled={Boolean(feedback)}
+                    onClick={() => handleRemovePickedAt(pIdx)}
+                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-bold text-sm sm:text-base shadow cursor-pointer flex items-center gap-1.5"
+                  >
+                    <span className="w-4 h-4 rounded-full bg-black/30 text-[10px] flex items-center justify-center">
+                      {pIdx + 1}
+                    </span>
+                    <span>{tile.text}</span>
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {(current.shuffledTiles || []).map((tile) => {
+                const used = pickedIds.has(tile.id);
+                const showDecoyMark = Boolean(feedback && tile.isDecoy);
+                return (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    disabled={Boolean(feedback) || used}
+                    onClick={() => handleToggleTile(tile)}
+                    className={`px-3.5 py-2 rounded-xl border font-bold text-sm sm:text-base transition-all cursor-pointer ${
+                      showDecoyMark
+                        ? 'bg-rose-500/20 border-rose-400/50 text-rose-200 line-through'
+                        : used
+                        ? 'bg-white/5 border-white/10 text-slate-500 opacity-35 cursor-default'
+                        : 'bg-slate-800 hover:bg-indigo-700 border-white/20 text-white shadow'
+                    }`}
+                  >
+                    {tile.text}{showDecoyMark ? ' 🚫' : ''}
+                  </button>
+                );
+              })}
+            </div>
+
+            {!feedback && (
+              <div className="flex items-center justify-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPickedTiles([])}
+                  disabled={pickedTiles.length === 0}
+                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 disabled:opacity-40 cursor-pointer"
+                >
+                  ↺ Xếp lại
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCheckTiles}
+                  disabled={pickedTiles.length === 0}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-sm shadow-lg disabled:opacity-40 cursor-pointer"
+                >
+                  ✅ Kiểm Tra Câu
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* MODE INTERACTION 3: WRITE HANZI / SPELL ENGLISH (2-Column: Mi-Zi-Ge Pad + Tiles/Typing!) */}
+        {current.interaction === 'write_construct' && (
+          <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-5 flex justify-center">
+              <HanziScratchPad
+                targetText={current.expectedText || current.term}
+                isChinese={current.lang === 'zh'}
+                totalStrokes={current.strokes || 0}
+                revealTrace={Boolean(feedback)}
+              />
+            </div>
+
+            <form onSubmit={handleCheckWrite} className="lg:col-span-7 space-y-3.5">
+              {/* Linguistic Metadata Badges */}
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                  📏 {current.charCount} {current.lang === 'zh' ? 'chữ Hán' : 'chữ cái'}
+                </span>
+                {current.strokes > 0 && (
+                  <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 border border-rose-400/30">
+                    🖌️ {current.strokes} nét
+                  </span>
+                )}
+                {current.radical && (
+                  <span className="px-2.5 py-1 rounded-lg bg-pink-500/20 text-pink-200 border border-pink-400/30">
+                    🏮 Bộ thủ: {current.radical}
+                  </span>
+                )}
+                {current.hanViet && (
+                  <span className="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-200 border border-purple-400/30">
+                    📖 Hán–Việt: {current.hanViet}
+                  </span>
+                )}
+              </div>
+
+              <div className="min-h-[60px] rounded-2xl border-2 border-dashed border-amber-400/45 bg-slate-950/70 p-3 flex flex-wrap items-center justify-center gap-2">
+                {pickedTiles.length > 0 ? (
+                  pickedTiles.map((tile, pIdx) => (
+                    <button
+                      key={`${tile.id}_${pIdx}`}
+                      type="button"
+                      disabled={Boolean(feedback)}
+                      onClick={() => handleRemovePickedAt(pIdx)}
+                      className="min-w-[42px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-black text-xl shadow cursor-pointer"
+                    >
+                      {tile.text}
+                    </button>
+                  ))
+                ) : (
+                  <span className="text-xs text-slate-400 text-center">
+                    ✍️ Tập viết tay ở bảng 米字格 bên trái, rồi ghép ô chữ bên dưới HOẶC gõ trực tiếp!
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={typedInput}
+                  disabled={Boolean(feedback)}
+                  onChange={(e) => setTypedInput(e.target.value)}
+                  placeholder={current.lang === 'zh' ? 'Gõ Hán tự (VD: 学习)...' : 'Gõ từ Tiếng Anh...'}
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-white/20 text-white text-center font-bold text-base focus:outline-none focus:border-amber-400"
+                />
+                {!feedback && (
+                  <button
+                    type="submit"
+                    disabled={!typedInput.trim() && pickedTiles.length === 0}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-pink-500 hover:brightness-110 text-white font-black text-sm shadow-lg disabled:opacity-40 cursor-pointer"
+                  >
+                    ✅ Xác Nhận
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {(current.shuffledTiles || []).map((tile) => {
+                  const used = pickedIds.has(tile.id);
+                  return (
+                    <button
+                      key={tile.id}
+                      type="button"
+                      disabled={Boolean(feedback) || used}
+                      onClick={() => handleToggleTile(tile)}
+                      className={`min-w-[44px] px-3.5 py-2 rounded-xl border font-black text-lg transition-all cursor-pointer ${
+                        used
+                          ? 'bg-white/5 border-white/10 text-slate-500 opacity-35 cursor-default'
+                          : 'bg-slate-800 hover:bg-amber-600/80 border-white/20 text-white shadow'
+                      }`}
+                    >
+                      {tile.text}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!feedback && pickedTiles.length > 0 && (
+                <div className="text-center">
+                  <button type="button" onClick={() => setPickedTiles([])} className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 cursor-pointer">
+                    ↺ Xóa ô đã chọn
+                  </button>
+                </div>
+              )}
+            </form>
+          </div>
+        )}
+
+        {/* Rich Deep Feedback & Keyword Breakdown Panel */}
+        {feedback && (
+          <div className={`mt-5 rounded-2xl border p-4 space-y-2.5 ${
+            feedback.isCorrect
+              ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-100'
+              : 'bg-rose-500/15 border-rose-400/45 text-rose-100'
+          }`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-black text-base">
+                {feedback.isCorrect ? '🎉 Chuẩn Siêu Trí Tuệ! +XP & +Xu!' : '💡 Chưa Chính Xác — Đã Ghi Nhớ Vào Sổ Lỗi Sai!'}
+              </div>
+              {!singleQuestionMode && (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:brightness-110 text-white font-black text-sm shadow cursor-pointer"
+                >
+                  {feedback.outOfHearts ? 'Xem Kết Quả →' : idx + 1 >= total ? 'Hoàn Thành 🏆' : 'Câu Tiếp Theo (Enter) →'}
+                </button>
+              )}
+            </div>
+
+            <div className="text-xs sm:text-sm space-y-1 text-white/95">
+              <div>
+                <span className="text-slate-300">Đáp án chuẩn: </span>
+                <strong className="text-amber-200">{feedback.expectedDisplay}</strong>
+              </div>
+              <div>
+                <span className="text-slate-300">Từ vựng gốc: </span>
+                <strong>{current.term}</strong>{' '}
+                {current.phonetic && <span className="text-cyan-200">({current.phonetic})</span>}
+                {current.hanViet && <span className="text-pink-200"> • Hán–Việt: {current.hanViet}</span>}
+                {' — '}
+                <span className="text-emerald-200">{current.meaning}</span>
+              </div>
+              {current.structureTip && (
+                <div className="text-xs text-indigo-200/95">🧠 {current.structureTip}</div>
+              )}
+              {current.sentence && (
+                <div className="text-xs sm:text-sm text-slate-200 bg-black/30 rounded-xl px-3 py-2 mt-2">
+                  <div>📌 <strong>{current.sentence}</strong></div>
+                  {current.sentencePhonetic && <div className="text-cyan-300">{current.sentencePhonetic}</div>}
+                  <div className="text-amber-200/95">👉 {current.sentenceVi}</div>
+                </div>
+              )}
+              {Array.isArray(current.keywordChips) && current.keywordChips.length > 1 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {current.keywordChips.map((chip, cIdx) => (
+                    <span key={cIdx} className="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 text-[11px] font-bold text-cyan-100">
+                      {chip.label} <span className="text-slate-400">({chip.note})</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

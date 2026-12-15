@@ -1014,5 +1014,151 @@ export async function getDataQualityMetrics() {
   };
 }
 
+// ============================================================================
+// SUPER ARENA MULTI-ACCOUNT LEADERBOARD (Express Local Parity)
+// ============================================================================
+const memoryArenaLeaderboard = new Map();
+
+export async function reportArenaStats(userId, payload = {}) {
+  const uid = String(userId || '').trim();
+  if (!uid) return { ok: false, status: 400, error: 'Missing userId' };
+  const clampInt = (v, min, max, def = 0) => {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
+  };
+  const prev = memoryArenaLeaderboard.get(uid) || {};
+  const totalSolved = Math.max(prev.totalSolved || 0, clampInt(payload.totalSolved, 0, 5_000_000, 0));
+  const totalCorrect = Math.max(prev.totalCorrect || 0, clampInt(payload.totalCorrect, 0, totalSolved, 0));
+  const record = {
+    userId: uid,
+    arenaXp: Math.max(prev.arenaXp || 0, clampInt(payload.arenaXp, 0, 50_000_000, 0)),
+    arenaStars: Math.max(prev.arenaStars || 0, clampInt(payload.arenaStars, 0, 5_000_000, 0)),
+    highestTier: Math.max(prev.highestTier || 1, clampInt(payload.highestTier, 1, 8, 1)),
+    stagesCleared: Math.max(prev.stagesCleared || 0, clampInt(payload.stagesCleared, 0, 40, 0)),
+    totalSolved,
+    totalCorrect,
+    accuracyPct: totalSolved > 0 ? Math.round((totalCorrect / totalSolved) * 100) : clampInt(payload.accuracyPct, 0, 100, 0),
+    bestStreak: Math.max(prev.bestStreak || 0, clampInt(payload.bestStreak, 0, 100_000, 0)),
+    petName: String(payload.petName || prev.petName || 'Bông Sao').slice(0, 32),
+    petStage: Math.max(prev.petStage || 1, clampInt(payload.petStage, 1, 5, 1)),
+    petEmoji: String(payload.petEmoji || prev.petEmoji || '🥚').slice(0, 8),
+    gardenTrees: Math.max(prev.gardenTrees || 0, clampInt(payload.gardenTrees, 0, 100_000, 0)),
+    towerBestFloor: Math.max(prev.towerBestFloor || 0, clampInt(payload.towerBestFloor, 0, 100, 0)),
+    mazesEscaped: Math.max(prev.mazesEscaped || 0, clampInt(payload.mazesEscaped, 0, 100_000, 0)),
+    treasuresFound: Math.max(prev.treasuresFound || 0, clampInt(payload.treasuresFound, 0, 100_000, 0)),
+    badgesCount: Math.max(prev.badgesCount || 0, clampInt(payload.badgesCount, 0, 64, 0)),
+    rankTitle: String(payload.rankTitle || prev.rankTitle || 'Khởi Nguyên Tinh Tú').slice(0, 64),
+    updatedAt: new Date().toISOString()
+  };
+  memoryArenaLeaderboard.set(uid, record);
+  return { ok: true, userId: uid, updatedAt: record.updatedAt };
+}
+
+export async function getArenaLeaderboard(currentUserId = '', sortBy = 'xp') {
+  const safeSort = ['xp', 'stages', 'accuracy', 'streak', 'solved'].includes(String(sortBy)) ? String(sortBy) : 'xp';
+  const users = await getAllUsers();
+  const rows = users
+    .filter((u) => (u.status || 'active') === 'active')
+    .map((u) => {
+      const a = memoryArenaLeaderboard.get(String(u.id)) || {};
+      return {
+        userId: u.id,
+        username: u.username,
+        displayName: u.displayName || u.display_name || u.username,
+        role: u.role || 'student',
+        avatar: u.avatar || '🌟',
+        className: u.className || u.class_name || '',
+        isMe: Boolean(currentUserId && String(u.id) === String(currentUserId)),
+        arenaXp: a.arenaXp || 0,
+        arenaStars: a.arenaStars || 0,
+        profileStars: Number(u.stars) || 0,
+        highestTier: a.highestTier || 1,
+        stagesCleared: a.stagesCleared || 0,
+        totalSolved: a.totalSolved || 0,
+        totalCorrect: a.totalCorrect || 0,
+        accuracyPct: a.accuracyPct || 0,
+        bestStreak: a.bestStreak || 0,
+        petName: a.petName || 'Bông Sao',
+        petStage: a.petStage || 1,
+        petEmoji: a.petEmoji || '🥚',
+        gardenTrees: a.gardenTrees || 0,
+        towerBestFloor: a.towerBestFloor || 0,
+        mazesEscaped: a.mazesEscaped || 0,
+        treasuresFound: a.treasuresFound || 0,
+        badgesCount: a.badgesCount || 0,
+        rankTitle: a.rankTitle || 'Khởi Nguyên Tinh Tú',
+        updatedAt: a.updatedAt || u.lastActiveAt || null
+      };
+    });
+
+  rows.sort((x, y) => {
+    if (safeSort === 'stages') return (y.stagesCleared - x.stagesCleared) || (y.arenaXp - x.arenaXp);
+    if (safeSort === 'accuracy') return (y.accuracyPct - x.accuracyPct) || (y.totalSolved - x.totalSolved);
+    if (safeSort === 'streak') return (y.bestStreak - x.bestStreak) || (y.arenaXp - x.arenaXp);
+    if (safeSort === 'solved') return (y.totalCorrect - x.totalCorrect) || (y.arenaXp - x.arenaXp);
+    return (y.arenaXp - x.arenaXp) || (y.stagesCleared - x.stagesCleared) || (y.profileStars - x.profileStars);
+  });
+
+  const entries = rows.map((row, idx) => ({ rank: idx + 1, ...row }));
+  const myEntry = entries.find((e) => e.isMe) || null;
+  return {
+    ok: true,
+    sortBy: safeSort,
+    totalAccounts: entries.length,
+    myRank: myEntry ? myEntry.rank : null,
+    myEntry,
+    entries,
+    generatedAt: new Date().toISOString()
+  };
+}
+
+let memoryArenaAdminConfig = {
+  unlockAllArenaStages: false,
+  unlockAllMemoryStages: false,
+  unlockedMaxTier: 1,
+  unlockedStages: [],
+  lockedStages: [],
+  enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true },
+  enabledModes: { mcq: true, scramble: true, translate: true, write_hanzi: true, vi_to_build: true, image_guess: true },
+  stagePassPct: 75,
+  bossPassPct: 80,
+  xpMultiplier: 1,
+  coinsMultiplier: 1,
+  defaultQuestionsPerRound: 10,
+  tierOverrides: {},
+  userOverrides: {}
+};
+
+export function getArenaAdminConfig() {
+  return memoryArenaAdminConfig;
+}
+
+export function getEffectiveArenaPolicyForUser(userId = '') {
+  const { userOverrides, ...pub } = memoryArenaAdminConfig;
+  const ov = userId && userOverrides ? userOverrides[String(userId)] : null;
+  if (!ov) return { ok: true, policy: pub };
+  return {
+    ok: true,
+    policy: {
+      ...pub,
+      unlockAllArenaStages: Boolean(pub.unlockAllArenaStages || ov.unlockAllArenaStages),
+      unlockAllMemoryStages: Boolean(pub.unlockAllMemoryStages || ov.unlockAllMemoryStages),
+      unlockedMaxTier: Math.max(pub.unlockedMaxTier || 1, ov.unlockedMaxTier || 1)
+    }
+  };
+}
+
+export function updateArenaAdminConfig(updates = {}) {
+  memoryArenaAdminConfig = {
+    ...memoryArenaAdminConfig,
+    ...updates,
+    enabledGames: { ...memoryArenaAdminConfig.enabledGames, ...(updates.enabledGames || {}) },
+    enabledModes: { ...memoryArenaAdminConfig.enabledModes, ...(updates.enabledModes || {}) },
+    tierOverrides: { ...memoryArenaAdminConfig.tierOverrides, ...(updates.tierOverrides || {}) },
+    userOverrides: { ...memoryArenaAdminConfig.userOverrides, ...(updates.userOverrides || {}) }
+  };
+  return { ok: true, arenaConfig: memoryArenaAdminConfig };
+}
+
 
 

@@ -151,21 +151,36 @@ export function loadMemoryCampaignState() {
     unlockAll: false,
     stageRecords: {}
   };
+  let adminUnlockAll = false;
+  try {
+    const bootRaw = localStorage.getItem('kids_live_bootstrap_cache_v9');
+    if (bootRaw) {
+      const boot = JSON.parse(bootRaw);
+      if (boot?.arenaConfig?.unlockAllMemoryStages) adminUnlockAll = true;
+    }
+  } catch {}
+
   try {
     const raw = localStorage.getItem(CAMPAIGN_STORAGE_KEY);
-    if (!raw) return fallback;
+    if (!raw) {
+      return adminUnlockAll
+        ? { ...fallback, unlockAll: true, unlockedStage: MEMORY_CAMPAIGN_STAGES.length }
+        : fallback;
+    }
     const parsed = JSON.parse(raw);
     const clampStage = (n) =>
       Math.max(1, Math.min(MEMORY_CAMPAIGN_STAGES.length, Number(n) || 1));
     return {
       playStyle: parsed.playStyle === 'free' ? 'free' : 'campaign',
       currentStage: clampStage(parsed.currentStage),
-      unlockedStage: clampStage(parsed.unlockedStage),
-      unlockAll: Boolean(parsed.unlockAll),
+      unlockedStage: adminUnlockAll ? MEMORY_CAMPAIGN_STAGES.length : clampStage(parsed.unlockedStage),
+      unlockAll: Boolean(parsed.unlockAll || adminUnlockAll),
       stageRecords: parsed.stageRecords && typeof parsed.stageRecords === 'object' ? parsed.stageRecords : {}
     };
   } catch {
-    return fallback;
+    return adminUnlockAll
+      ? { ...fallback, unlockAll: true, unlockedStage: MEMORY_CAMPAIGN_STAGES.length }
+      : fallback;
   }
 }
 

@@ -181,7 +181,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 space-y-4 sm:space-y-5">
+    <div className="w-full mx-auto space-y-4 sm:space-y-5">
       {/* Hero Banner — Symmetrically Centered */}
       <section className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-slate-900/95 via-indigo-950/75 to-slate-950/95 p-4 sm:p-6 shadow-2xl space-y-4">
         <div className="flex flex-col items-center text-center gap-3.5">

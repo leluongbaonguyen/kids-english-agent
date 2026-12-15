@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Sparkles,
   Trophy,
@@ -1179,7 +1179,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
           setIsBonusTurn(false);
           const liveRole = realtimeGameService.getState().role || connectionState.role;
           const isMyTurn = (liveRole === 'host' && msg.nextTurn === 'p1') ||
-                           (liveRole === 'guest' && msg.nextTurn === 'p2');
+            (liveRole === 'guest' && msg.nextTurn === 'p2');
           playTurnChangeSound(isMyTurn);
           if (msg.reason === 'timeout') {
             addToast?.(
@@ -1443,7 +1443,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       }
       if (pvpMode === 'online_pvp') {
         const isMyTurn = (liveRole === 'host' && activeTurn === 'p1') ||
-                         (liveRole === 'guest' && activeTurn === 'p2');
+          (liveRole === 'guest' && activeTurn === 'p2');
         if (!isMyTurn) {
           addToast?.('⏳ Chưa đến lượt của bạn! Đang là lượt của đối thủ.', 'info');
           return;
@@ -1664,7 +1664,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       setHighScores(nextHighScores);
       try {
         localStorage.setItem('kids_memory_high_scores_v1', JSON.stringify(nextHighScores));
-      } catch {}
+      } catch { }
 
       // Progressive 10-Stage Campaign Records & Unlocks
       if (campaignState.playStyle === 'campaign' && activeCampaignStage) {
@@ -1893,7 +1893,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   }, [cards]);
 
   return (
-    <div className="cq-container w-full max-w-7xl mx-auto py-2 sm:py-3 select-none relative">
+    <div className="cq-container w-full mx-auto py-2 sm:py-3 select-none relative">
       {/* Confetti Overlay (Portaled to document.body so it always covers the full viewport) */}
       <ViewportFixedPortal>
         <canvas
@@ -1936,11 +1936,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             {/* Toggle SFX Button */}
             <button
               onClick={toggleSfx}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border ${
-                audioSettings.sfx
-                  ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40 shadow-sm'
-                  : 'bg-slate-900 text-slate-500 border-slate-800'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border ${audioSettings.sfx
+                ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40 shadow-sm'
+                : 'bg-slate-900 text-slate-500 border-slate-800'
+                }`}
               title="Bật/Tắt âm thanh hiệu ứng SFX"
             >
               {audioSettings.sfx ? <Volume2 className="h-3.5 w-3.5 text-emerald-400" /> : <VolumeX className="h-3.5 w-3.5" />}
@@ -1951,11 +1950,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             {/* Toggle Voice Pronunciation Button */}
             <button
               onClick={toggleVoice}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border ${
-                audioSettings.voice
-                  ? 'bg-purple-950/80 text-purple-300 border-purple-500/40 shadow-sm'
-                  : 'bg-slate-900 text-slate-500 border-slate-800'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border ${audioSettings.voice
+                ? 'bg-purple-950/80 text-purple-300 border-purple-500/40 shadow-sm'
+                : 'bg-slate-900 text-slate-500 border-slate-800'
+                }`}
               title="Bật/Tắt phát âm tiếng Anh AI"
             >
               <Mic className="h-3.5 w-3.5 text-pink-400" />
@@ -1966,11 +1964,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             {/* Toggle Slow Turtle Pronunciation */}
             <button
               onClick={toggleSlowMode}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border ${
-                audioSettings.slowMode
-                  ? 'bg-amber-950/90 text-amber-300 border-amber-400 shadow-sm animate-pulse'
-                  : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
-              }`}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border ${audioSettings.slowMode
+                ? 'bg-amber-950/90 text-amber-300 border-amber-400 shadow-sm animate-pulse'
+                : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                }`}
               title="Chế độ đọc chậm 0.5x"
             >
               <span>🐢</span>
@@ -2025,22 +2022,20 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               <button
                 type="button"
                 onClick={() => handleSwitchPlayStyle('campaign')}
-                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black transition cursor-pointer flex items-center gap-1 ${
-                  campaignState.playStyle === 'campaign'
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
+                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black transition cursor-pointer flex items-center gap-1 ${campaignState.playStyle === 'campaign'
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+                  }`}
               >
                 <span>🏆 Vượt Cấp</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSwitchPlayStyle('free')}
-                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black transition cursor-pointer flex items-center gap-1 ${
-                  campaignState.playStyle === 'free'
-                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
+                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black transition cursor-pointer flex items-center gap-1 ${campaignState.playStyle === 'free'
+                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+                  }`}
               >
                 <span>🎲 Tự Do ({filteredVocabPool.length})</span>
               </button>
@@ -2057,11 +2052,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             <button
               type="button"
               onClick={handleToggleUnlockAll}
-              className={`px-2 py-1 rounded-xl text-[10.5px] font-bold border transition cursor-pointer flex items-center gap-1 ${
-                campaignState.unlockAll
-                  ? 'bg-emerald-950/80 text-emerald-300 border-emerald-400 shadow-sm'
-                  : 'bg-slate-900 text-slate-400 hover:text-white border-slate-800'
-              }`}
+              className={`px-2 py-1 rounded-xl text-[10.5px] font-bold border transition cursor-pointer flex items-center gap-1 ${campaignState.unlockAll
+                ? 'bg-emerald-950/80 text-emerald-300 border-emerald-400 shadow-sm'
+                : 'bg-slate-900 text-slate-400 hover:text-white border-slate-800'
+                }`}
               title={campaignState.unlockAll ? 'Nhấn để khóa lại theo thứ tự vượt cấp' : 'Mở khóa tất cả 10 cấp độ để bé tự do chọn cấp'}
             >
               {campaignState.unlockAll ? <Unlock className="h-3 w-3 text-emerald-400" /> : <Lock className="h-3 w-3" />}
@@ -2085,13 +2079,12 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   key={stg.id}
                   type="button"
                   onClick={() => handleSelectCampaignStage(stg)}
-                  className={`w-full p-2 sm:p-2.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer relative flex flex-col justify-between group ${
-                    isActive
-                      ? 'bg-gradient-to-b from-amber-950/90 via-slate-900 to-slate-950 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.35)] scale-[1.02] ring-2 ring-amber-400/50'
-                      : isLocked
+                  className={`w-full p-2 sm:p-2.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer relative flex flex-col justify-between group ${isActive
+                    ? 'bg-gradient-to-b from-amber-950/90 via-slate-900 to-slate-950 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.35)] scale-[1.02] ring-2 ring-amber-400/50'
+                    : isLocked
                       ? 'bg-slate-950/60 border-slate-800/80 text-slate-500 opacity-65 hover:opacity-85'
                       : 'bg-slate-900/85 hover:bg-slate-800/90 border-slate-700/80 hover:border-slate-600 text-slate-200'
-                  }`}
+                    }`}
                 >
                   {/* Top Row: Number, Icon, Lock / Check */}
                   <div className="flex items-center justify-between w-full">
@@ -2133,23 +2126,21 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                       {[1, 2, 3].map((starI) => (
                         <Star
                           key={starI}
-                          className={`h-2.5 w-2.5 ${
-                            starI <= stgStars
-                              ? 'text-yellow-400 fill-yellow-400 drop-shadow-[0_0_6px_#facc15]'
-                              : 'text-slate-700'
-                          }`}
+                          className={`h-2.5 w-2.5 ${starI <= stgStars
+                            ? 'text-yellow-400 fill-yellow-400 drop-shadow-[0_0_6px_#facc15]'
+                            : 'text-slate-700'
+                            }`}
                         />
                       ))}
                     </div>
-                    <span className={`px-1.5 py-0.2 rounded font-bold uppercase text-[8.5px] ${
-                      stg.defaultDifficulty === 'easy' || stg.defaultDifficulty === 'starter'
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : stg.defaultDifficulty === 'medium'
+                    <span className={`px-1.5 py-0.2 rounded font-bold uppercase text-[8.5px] ${stg.defaultDifficulty === 'easy' || stg.defaultDifficulty === 'starter'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : stg.defaultDifficulty === 'medium'
                         ? 'bg-cyan-500/20 text-cyan-300'
                         : stg.defaultDifficulty === 'hard'
-                        ? 'bg-purple-500/20 text-purple-300'
-                        : 'bg-rose-500/20 text-rose-300'
-                    }`}>
+                          ? 'bg-purple-500/20 text-purple-300'
+                          : 'bg-rose-500/20 text-rose-300'
+                      }`}>
                       {DIFFICULTY_CONFIG[stg.defaultDifficulty]?.shortName || stg.defaultDifficulty}
                     </span>
                   </div>
@@ -2192,11 +2183,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                   type="button"
                   onClick={() => handleSelectCampaignStage(nextCampaignStage)}
                   disabled={nextCampaignStage.stageNumber > campaignState.unlockedStage && !campaignState.unlockAll}
-                  className={`px-3 py-1 rounded-xl text-[11px] font-black cursor-pointer transition active:scale-95 flex items-center gap-1 border ${
-                    nextCampaignStage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll
-                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 border-yellow-300 shadow-md'
-                      : 'bg-slate-900 text-slate-500 border-slate-800 opacity-60 cursor-not-allowed'
-                  }`}
+                  className={`px-3 py-1 rounded-xl text-[11px] font-black cursor-pointer transition active:scale-95 flex items-center gap-1 border ${nextCampaignStage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll
+                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 border-yellow-300 shadow-md'
+                    : 'bg-slate-900 text-slate-500 border-slate-800 opacity-60 cursor-not-allowed'
+                    }`}
                 >
                   <span>Cấp {nextCampaignStage.stageNumber}: {nextCampaignStage.title}</span>
                   {nextCampaignStage.stageNumber <= campaignState.unlockedStage || campaignState.unlockAll ? (
@@ -2215,7 +2205,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       {/* 2. SUPER CONFIGURATION & FILTERS BAR (RESPONSIVE FLUID GRID)             */}
       {/* ========================================================================= */}
       <div className="glass-panel rounded-2xl p-2.5 sm:p-4 border border-white/10 bg-slate-950/85 shadow-xl mb-3 sm:mb-4 space-y-2.5">
-        
+
         {/* ROW 0: 4-TIER MATCH MODES SELECTOR (Solo, Pass & Play, Online 2 Devices, Vs AI) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2 pb-2.5 border-b border-white/10">
           {PVP_MODES.map(mode => {
@@ -2229,17 +2219,15 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                     setShowOnlineLobby(true);
                   }
                 }}
-                className={`p-2 sm:p-2.5 rounded-2xl border transition-all cursor-pointer flex flex-col items-start relative overflow-hidden group text-left ${
-                  isActive
-                    ? `bg-gradient-to-r ${mode.color} text-white border-white/50 shadow-lg scale-[1.02] ring-2 ring-white/30`
-                    : 'bg-slate-900/90 text-slate-300 hover:text-white border-slate-800 hover:border-slate-700'
-                }`}
+                className={`p-2 sm:p-2.5 rounded-2xl border transition-all cursor-pointer flex flex-col items-start relative overflow-hidden group text-left ${isActive
+                  ? `bg-gradient-to-r ${mode.color} text-white border-white/50 shadow-lg scale-[1.02] ring-2 ring-white/30`
+                  : 'bg-slate-900/90 text-slate-300 hover:text-white border-slate-800 hover:border-slate-700'
+                  }`}
               >
                 <div className="flex items-center justify-between w-full">
                   <span className="text-base sm:text-lg">{mode.icon}</span>
-                  <span className={`text-[8.5px] px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'
-                  }`}>
+                  <span className={`text-[8.5px] px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider ${isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'
+                    }`}>
                     {mode.badge}
                   </span>
                 </div>
@@ -2266,11 +2254,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 <button
                   key={lvl.id}
                   onClick={() => setAiLevel(lvl.id)}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer transition border ${
-                    aiLevel === lvl.id
-                      ? 'bg-purple-600 text-white border-purple-300 shadow-md scale-105'
-                      : 'bg-slate-900 text-slate-400 hover:text-white border-slate-800'
-                  }`}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer transition border ${aiLevel === lvl.id
+                    ? 'bg-purple-600 text-white border-purple-300 shadow-md scale-105'
+                    : 'bg-slate-900 text-slate-400 hover:text-white border-slate-800'
+                    }`}
                 >
                   {lvl.name}
                 </button>
@@ -2283,9 +2270,8 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         {pvpMode === 'online_pvp' && (
           <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-cyan-950/50 border border-cyan-500/40 text-xs flex-wrap animate-fadeIn">
             <div className="flex items-center gap-2">
-              <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${
-                connectionState.status === 'connected' ? 'bg-emerald-400 animate-ping' : 'bg-amber-400 animate-pulse'
-              }`} />
+              <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${connectionState.status === 'connected' ? 'bg-emerald-400 animate-ping' : 'bg-amber-400 animate-pulse'
+                }`} />
               <span className="font-bold text-white text-[11px] truncate">
                 {connectionState.status === 'connected'
                   ? `Đã kết nối: ${connectionState.opponentInfo?.name || 'Đối thủ'} (${connectionState.latency}ms)`
@@ -2339,11 +2325,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                       ]
                     );
                   }}
-                  className={`px-2 sm:px-3 py-1.5 rounded-xl text-[10.5px] sm:text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 border touch-anchor-btn ${
-                    isActive
-                      ? 'bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 text-white border-pink-400 shadow-md scale-[1.02]'
-                      : 'bg-slate-900/90 text-slate-400 hover:text-white border-slate-800 hover:border-slate-700'
-                  }`}
+                  className={`px-2 sm:px-3 py-1.5 rounded-xl text-[10.5px] sm:text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 border touch-anchor-btn ${isActive
+                    ? 'bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 text-white border-pink-400 shadow-md scale-[1.02]'
+                    : 'bg-slate-900/90 text-slate-400 hover:text-white border-slate-800 hover:border-slate-700'
+                    }`}
                   title={`${diff.name} - ${diff.cardsCount} Thẻ (${diff.pairs} Cặp)`}
                 >
                   <span className="truncate">{diff.shortName || diff.name.split(' ')[1]}</span>
@@ -2365,11 +2350,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
             <button
               onClick={() => setShowFilters(prev => !prev)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer border shrink-0 ${
-                showFilters
-                  ? 'bg-purple-950/90 text-purple-200 border-purple-400 shadow'
-                  : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer border shrink-0 ${showFilters
+                ? 'bg-purple-950/90 text-purple-200 border-purple-400 shadow'
+                : 'bg-slate-900 text-slate-300 hover:text-white border-slate-800'
+                }`}
             >
               <Filter className="h-3.5 w-3.5 text-pink-400 shrink-0" />
               <span>{showFilters ? 'Ẩn Lọc' : 'Bộ Lọc'}</span>
@@ -2413,11 +2397,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                       ]
                     );
                   }}
-                  className={`col-span-2 w-full px-2.5 py-1.5 rounded-xl text-xs font-black transition cursor-pointer text-center touch-anchor-btn ${
-                    selectedLevel === 'all'
-                      ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md'
-                      : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-                  }`}
+                  className={`col-span-2 w-full px-2.5 py-1.5 rounded-xl text-xs font-black transition cursor-pointer text-center touch-anchor-btn ${selectedLevel === 'all'
+                    ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md'
+                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                    }`}
                 >
                   🌈 Toàn Bộ 1,500 Từ
                 </button>
@@ -2440,11 +2423,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                         ]
                       );
                     }}
-                    className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 touch-anchor-btn ${
-                      selectedLevel === lvl.id
-                        ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md border border-cyan-400'
-                        : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-                    }`}
+                    className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 touch-anchor-btn ${selectedLevel === lvl.id
+                      ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md border border-cyan-400'
+                      : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                      }`}
                   >
                     <span>{lvl.icon}</span>
                     <span>{lvl.id}</span>
@@ -2569,11 +2551,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                         ]
                       );
                     }}
-                    className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition cursor-pointer border flex items-center justify-center gap-1 ${
-                      timerMode === 'countdown'
-                        ? 'bg-rose-950 text-rose-300 border-rose-500/50'
-                        : 'bg-emerald-950 text-emerald-300 border-emerald-500/50'
-                    }`}
+                    className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition cursor-pointer border flex items-center justify-center gap-1 ${timerMode === 'countdown'
+                      ? 'bg-rose-950 text-rose-300 border-rose-500/50'
+                      : 'bg-emerald-950 text-emerald-300 border-emerald-500/50'
+                      }`}
                   >
                     <span>{timerMode === 'countdown' ? '⚡ Đếm Ngược' : '⏱️ Thư Giãn (Zen)'}</span>
                   </button>
@@ -2664,11 +2645,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               <button
                 onClick={handleUseHint}
                 disabled={hintsRemaining <= 0 || isHintActive || isChecking}
-                className={`px-2 py-1.5 rounded-lg text-[10px] sm:text-xs font-black transition flex items-center gap-1 border shrink-0 ${
-                  hintsRemaining > 0 && !isHintActive
-                    ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border-yellow-300 shadow hover:scale-105 active:scale-95 cursor-pointer'
-                    : 'bg-slate-900 text-slate-500 border-slate-800 cursor-not-allowed opacity-50'
-                }`}
+                className={`px-2 py-1.5 rounded-lg text-[10px] sm:text-xs font-black transition flex items-center gap-1 border shrink-0 ${hintsRemaining > 0 && !isHintActive
+                  ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border-yellow-300 shadow hover:scale-105 active:scale-95 cursor-pointer'
+                  : 'bg-slate-900 text-slate-500 border-slate-800 cursor-not-allowed opacity-50'
+                  }`}
                 title="Hé lộ nhanh tất cả các thẻ trong 1.3 giây"
               >
                 <HelpCircle className="h-3.5 w-3.5" />
@@ -2695,7 +2675,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
           isMyTurn={
             pvpMode === 'online_pvp'
               ? (((realtimeGameService.getState().role || connectionState.role) === 'host' && activeTurn === 'p1') ||
-                 ((realtimeGameService.getState().role || connectionState.role) === 'guest' && activeTurn === 'p2'))
+                ((realtimeGameService.getState().role || connectionState.role) === 'guest' && activeTurn === 'p2'))
               : true
           }
         />
@@ -2716,15 +2696,14 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             <div
               key={card.cardId}
               onClick={() => handleCardClick(idx)}
-              className={`w-full aspect-[3/4.2] sm:aspect-[3/4.1] min-h-[114px] xs:min-h-[128px] sm:min-h-[155px] md:min-h-[180px] relative cursor-pointer select-none transition-transform duration-200 card-flip-item ${
-                isMatched
-                  ? 'scale-[0.98] opacity-95 animate-card-match'
-                  : 'hover:scale-[1.02] active:scale-95'
-              } ${isMismatched ? 'animate-card-mismatch' : ''}`}
+              className={`w-full aspect-[3/4.2] sm:aspect-[3/4.1] min-h-[114px] xs:min-h-[128px] sm:min-h-[155px] md:min-h-[180px] relative cursor-pointer select-none transition-transform duration-200 card-flip-item ${isMatched
+                ? 'scale-[0.98] opacity-95 animate-card-match'
+                : 'hover:scale-[1.02] active:scale-95'
+                } ${isMismatched ? 'animate-card-mismatch' : ''}`}
             >
               {/* 3D Flip Container Inner */}
               <div className={`card-flip-inner ${isFlipped ? 'is-flipped' : ''}`}>
-                
+
                 {/* ---------------- CARD BACK (MAGICAL COSMIC FOIL) ---------------- */}
                 <div className="card-flip-face card-flip-back bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border-2 border-indigo-400/50 shadow-xl flex flex-col items-center justify-between p-1.5 xs:p-2 sm:p-2.5 relative overflow-hidden group">
                   {/* Holographic Shimmer Aura */}
@@ -2758,30 +2737,27 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
                 {/* ---------------- CARD FRONT (SUPER DETAILED FACE) ---------------- */}
                 <div
-                  className={`card-flip-face card-flip-front flex flex-col items-center justify-between p-1.5 xs:p-2 sm:p-2.5 md:p-3 relative border-2 shadow-xl ${
-                    isMatched
-                      ? 'bg-gradient-to-b from-emerald-950/95 via-slate-900 to-slate-950 border-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.4)]'
-                      : 'bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-pink-400/60 shadow-lg'
-                  }`}
+                  className={`card-flip-face card-flip-front flex flex-col items-center justify-between p-1.5 xs:p-2 sm:p-2.5 md:p-3 relative border-2 shadow-xl ${isMatched
+                    ? 'bg-gradient-to-b from-emerald-950/95 via-slate-900 to-slate-950 border-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.4)]'
+                    : 'bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-pink-400/60 shadow-lg'
+                    }`}
                 >
                   {/* Category & Card Type Indicator Badge */}
                   <div className="w-full flex items-center justify-between text-[7.5px] xs:text-[8px] sm:text-[9px] font-bold text-slate-400 pb-0.5 sm:pb-1 border-b border-white/10">
-                    <span className={`px-1 sm:px-1.5 py-0.5 rounded font-mono-code border text-[7.5px] xs:text-[8px] ${
-                      LEVEL_BADGE_MAP[card.vocab?.level]?.color || 'bg-pink-500/20 text-pink-300 border-pink-400/30'
-                    }`}>
+                    <span className={`px-1 sm:px-1.5 py-0.5 rounded font-mono-code border text-[7.5px] xs:text-[8px] ${LEVEL_BADGE_MAP[card.vocab?.level]?.color || 'bg-pink-500/20 text-pink-300 border-pink-400/30'
+                      }`}>
                       {card.vocab?.level || 'L1'}
                     </span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[7px] xs:text-[8px] font-black uppercase tracking-wider border ${
-                      card.type === 'word'
-                        ? 'bg-purple-500/20 text-purple-300 border-purple-400/40'
-                        : card.type === 'image'
+                    <span className={`px-1.5 py-0.5 rounded-full text-[7px] xs:text-[8px] font-black uppercase tracking-wider border ${card.type === 'word'
+                      ? 'bg-purple-500/20 text-purple-300 border-purple-400/40'
+                      : card.type === 'image'
                         ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'
                         : card.type === 'meaning'
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
-                        : card.type === 'audio'
-                        ? 'bg-pink-500/20 text-pink-300 border-pink-400/40'
-                        : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                    }`}>
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                          : card.type === 'audio'
+                            ? 'bg-pink-500/20 text-pink-300 border-pink-400/40'
+                            : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                      }`}>
                       {card.type === 'word' && '🔤 Thẻ Từ'}
                       {card.type === 'image' && '🖼️ Thẻ Hình'}
                       {card.type === 'meaning' && '🇻🇳 Thẻ Nghĩa'}
@@ -2792,7 +2768,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
                   {/* Center Content based on card type */}
                   <div className="flex-1 flex flex-col items-center justify-between w-full my-0.5 sm:my-1 text-center overflow-hidden">
-                    
+
                     {/* A. IMAGE CARD - Super Detailed with Translated Meaning & Phonetics */}
                     {card.type === 'image' && (
                       <div className="flex-1 flex flex-col items-center justify-between w-full h-full py-0.5">
@@ -2910,11 +2886,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                     {card.type === 'audio' && (
                       <div className="flex-1 flex flex-col items-center justify-between w-full h-full py-0.5 text-center">
                         <div className="my-auto flex flex-col items-center">
-                          <div className={`p-2 xs:p-2.5 sm:p-3 rounded-2xl border transition-all ${
-                            isSpeaking
-                              ? 'bg-pink-600 border-white text-white scale-110 shadow-lg'
-                              : 'bg-slate-900 border-purple-500/50 text-purple-300'
-                          }`}>
+                          <div className={`p-2 xs:p-2.5 sm:p-3 rounded-2xl border transition-all ${isSpeaking
+                            ? 'bg-pink-600 border-white text-white scale-110 shadow-lg'
+                            : 'bg-slate-900 border-purple-500/50 text-purple-300'
+                            }`}>
                             <Volume2 className="h-5 w-5 xs:h-6 xs:w-6 sm:h-7 sm:w-7" />
                           </div>
                           <span className="text-[8.5px] xs:text-[9.5px] font-black text-purple-300 mt-1">
@@ -2982,11 +2957,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                             onEnd: () => setCurrentlySpeakingCardId(null)
                           });
                         }}
-                        className={`w-full py-0.5 sm:py-1 rounded-lg flex items-center justify-center gap-1 font-bold text-[7.5px] xs:text-[8px] sm:text-[9px] transition-all cursor-pointer border active:scale-95 ${
-                          isSpeaking
-                            ? 'bg-pink-600 text-white border-white scale-[1.02]'
-                            : 'bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white border-white/10'
-                        }`}
+                        className={`w-full py-0.5 sm:py-1 rounded-lg flex items-center justify-center gap-1 font-bold text-[7.5px] xs:text-[8px] sm:text-[9px] transition-all cursor-pointer border active:scale-95 ${isSpeaking
+                          ? 'bg-pink-600 text-white border-white scale-[1.02]'
+                          : 'bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white border-white/10'
+                          }`}
                         title="Nghe lại phát âm từ này"
                       >
                         <Volume2 className={`h-2.5 w-2.5 xs:h-3 xs:w-3 ${isSpeaking ? 'text-white animate-bounce' : 'text-pink-400'}`} />
@@ -3034,11 +3008,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 return (
                   <Star
                     key={starIdx}
-                    className={`h-7 w-7 sm:h-9 sm:w-9 transition-all duration-500 ${
-                      earned
-                        ? 'text-yellow-400 fill-yellow-400 drop-shadow-[0_0_12px_#facc15] scale-110'
-                        : 'text-slate-700'
-                    }`}
+                    className={`h-7 w-7 sm:h-9 sm:w-9 transition-all duration-500 ${earned
+                      ? 'text-yellow-400 fill-yellow-400 drop-shadow-[0_0_12px_#facc15] scale-110'
+                      : 'text-slate-700'
+                      }`}
                   />
                 );
               })}

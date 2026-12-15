@@ -93,6 +93,18 @@ export const adminApi = {
       body: JSON.stringify({ unlockedLevels, overrideAutoProgression })
     }),
 
+  // Super Arena Control Center (unlock all, 40-stage matrix, rules & per-user edit)
+  getArenaConfig: () => adminRequest('/arena/config', { method: 'GET' }),
+  updateArenaConfig: (payload) =>
+    adminRequest('/arena/config', { method: 'PUT', body: JSON.stringify(payload) }),
+  unlockAllArenaContent: (payload) =>
+    adminRequest('/arena/unlock-everything', { method: 'POST', body: JSON.stringify(payload) }),
+  editUserArenaState: (userId, edits) =>
+    adminRequest(`/arena/users/${encodeURIComponent(userId)}/edit`, {
+      method: 'POST',
+      body: JSON.stringify(edits)
+    }),
+
   // English 3D Vocabulary live CMS
   saveVocab: (payload) =>
     adminRequest('/vocab', { method: 'POST', body: JSON.stringify(payload) }),

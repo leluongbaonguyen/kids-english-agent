@@ -455,6 +455,30 @@ export class SystemAdminDO extends DurableObject {
 
       CREATE INDEX IF NOT EXISTS idx_login_history_user ON login_history(user_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_login_history_created ON login_history(created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS arena_leaderboard (
+        user_id TEXT PRIMARY KEY,
+        arena_xp INTEGER NOT NULL DEFAULT 0,
+        arena_stars INTEGER NOT NULL DEFAULT 0,
+        highest_tier INTEGER NOT NULL DEFAULT 1,
+        stages_cleared INTEGER NOT NULL DEFAULT 0,
+        total_solved INTEGER NOT NULL DEFAULT 0,
+        total_correct INTEGER NOT NULL DEFAULT 0,
+        accuracy_pct INTEGER NOT NULL DEFAULT 0,
+        best_streak INTEGER NOT NULL DEFAULT 0,
+        pet_name TEXT DEFAULT 'Bông Sao',
+        pet_stage INTEGER NOT NULL DEFAULT 1,
+        pet_emoji TEXT DEFAULT '🥚',
+        garden_trees INTEGER NOT NULL DEFAULT 0,
+        tower_best_floor INTEGER NOT NULL DEFAULT 0,
+        mazes_escaped INTEGER NOT NULL DEFAULT 0,
+        treasures_found INTEGER NOT NULL DEFAULT 0,
+        badges_count INTEGER NOT NULL DEFAULT 0,
+        rank_title TEXT DEFAULT 'Khởi Nguyên Tinh Tú',
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_arena_leaderboard_xp ON arena_leaderboard(arena_xp DESC, stages_cleared DESC);
     `);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
@@ -1900,6 +1924,7 @@ export class SystemAdminDO extends DurableObject {
     // Global default level locks from primary learner / global row
     const globalLockRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'global_level_locks'").toArray()[0];
     const levelOverrides = safeJsonParse(globalLockRow?.value_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
+    const arenaConfig = this.getPublicArenaConfig();
 
     // Strip sensitive admin-only configuration keys before public bootstrap broadcast
     const { defaultChildLockPin: _omitPin, aiCustomSystemPrompt: _omitPrompt, ...publicSystemConfig } = config;
@@ -1912,6 +1937,7 @@ export class SystemAdminDO extends DurableObject {
       moduleControls,
       featureFlags,
       levelOverrides,
+      arenaConfig,
       vocabOverrides,
       chineseOverrides,
       videoOverrides,
@@ -2202,6 +2228,7 @@ export class SystemAdminDO extends DurableObject {
       storageEngine: 'Cloudflare Durable Object SQLite (Live Production)',
       systemConfig: config,
       globalLevelLocks: safeJsonParse(globalLockRow?.value_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }),
+      arenaConfig: this.getArenaAdminConfig(),
       modules,
       users,
       vocabOverrides,
@@ -3840,6 +3867,563 @@ export class SystemAdminDO extends DurableObject {
         ws.send(JSON.stringify({ type: 'vault_ack', ...result }));
       }
     } catch {}
+  }
+
+  async reportArenaStats(userId, payload = {}) {
+    await this._ready;
+    const uid = String(userId || '').trim();
+    if (!uid) return { ok: false, status: 400, error: 'Missing userId' };
+
+    const clampInt = (val, min, max, fallback = 0) => {
+      const n = Math.floor(Number(val));
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(min, Math.min(max, n));
+    };
+
+    const arenaXp = clampInt(payload.arenaXp, 0, 50_000_000, 0);
+    const arenaStars = clampInt(payload.arenaStars, 0, 5_000_000, 0);
+    const highestTier = clampInt(payload.highestTier, 1, 8, 1);
+    const stagesCleared = clampInt(payload.stagesCleared, 0, 40, 0);
+    const totalSolved = clampInt(payload.totalSolved, 0, 5_000_000, 0);
+    const totalCorrect = clampInt(payload.totalCorrect, 0, totalSolved, 0);
+    const accuracyPct = totalSolved > 0
+      ? Math.round((totalCorrect / totalSolved) * 100)
+      : clampInt(payload.accuracyPct, 0, 100, 0);
+    const bestStreak = clampInt(payload.bestStreak, 0, 100_000, 0);
+    const petName = String(payload.petName || 'Bông Sao').trim().slice(0, 32) || 'Bông Sao';
+    const petStage = clampInt(payload.petStage, 1, 5, 1);
+    const petEmoji = String(payload.petEmoji || '🥚').trim().slice(0, 8) || '🥚';
+    const gardenTrees = clampInt(payload.gardenTrees, 0, 100_000, 0);
+    const towerBestFloor = clampInt(payload.towerBestFloor, 0, 100, 0);
+    const mazesEscaped = clampInt(payload.mazesEscaped, 0, 100_000, 0);
+    const treasuresFound = clampInt(payload.treasuresFound, 0, 100_000, 0);
+    const badgesCount = clampInt(payload.badgesCount, 0, 64, 0);
+    const rankTitle = String(payload.rankTitle || 'Khởi Nguyên Tinh Tú').trim().slice(0, 64) || 'Khởi Nguyên Tinh Tú';
+    const now = new Date().toISOString();
+
+    this.ctx.storage.sql.exec(
+      `INSERT INTO arena_leaderboard (
+        user_id, arena_xp, arena_stars, highest_tier, stages_cleared,
+        total_solved, total_correct, accuracy_pct, best_streak,
+        pet_name, pet_stage, pet_emoji, garden_trees,
+        tower_best_floor, mazes_escaped, treasures_found,
+        badges_count, rank_title, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        arena_xp = MAX(arena_leaderboard.arena_xp, excluded.arena_xp),
+        arena_stars = MAX(arena_leaderboard.arena_stars, excluded.arena_stars),
+        highest_tier = MAX(arena_leaderboard.highest_tier, excluded.highest_tier),
+        stages_cleared = MAX(arena_leaderboard.stages_cleared, excluded.stages_cleared),
+        total_solved = MAX(arena_leaderboard.total_solved, excluded.total_solved),
+        total_correct = MAX(arena_leaderboard.total_correct, excluded.total_correct),
+        accuracy_pct = excluded.accuracy_pct,
+        best_streak = MAX(arena_leaderboard.best_streak, excluded.best_streak),
+        pet_name = excluded.pet_name,
+        pet_stage = MAX(arena_leaderboard.pet_stage, excluded.pet_stage),
+        pet_emoji = excluded.pet_emoji,
+        garden_trees = MAX(arena_leaderboard.garden_trees, excluded.garden_trees),
+        tower_best_floor = MAX(arena_leaderboard.tower_best_floor, excluded.tower_best_floor),
+        mazes_escaped = MAX(arena_leaderboard.mazes_escaped, excluded.mazes_escaped),
+        treasures_found = MAX(arena_leaderboard.treasures_found, excluded.treasures_found),
+        badges_count = MAX(arena_leaderboard.badges_count, excluded.badges_count),
+        rank_title = excluded.rank_title,
+        updated_at = excluded.updated_at`,
+      uid, arenaXp, arenaStars, highestTier, stagesCleared,
+      totalSolved, totalCorrect, accuracyPct, bestStreak,
+      petName, petStage, petEmoji, gardenTrees,
+      towerBestFloor, mazesEscaped, treasuresFound,
+      badgesCount, rankTitle, now
+    );
+
+    try {
+      this.ctx.storage.sql.exec(
+        'UPDATE users SET last_active_at = ? WHERE id = ?',
+        now, uid
+      );
+    } catch {}
+
+    return { ok: true, userId: uid, updatedAt: now };
+  }
+
+  async getArenaLeaderboard(currentUserId = '', sortBy = 'xp') {
+    await this._ready;
+    const safeSort = ['xp', 'stages', 'accuracy', 'streak', 'solved'].includes(String(sortBy))
+      ? String(sortBy)
+      : 'xp';
+
+    const orderSqlMap = {
+      xp: 'COALESCE(a.arena_xp, 0) DESC, COALESCE(a.stages_cleared, 0) DESC, COALESCE(u.stars, 0) DESC, u.created_at ASC',
+      stages: 'COALESCE(a.stages_cleared, 0) DESC, COALESCE(a.highest_tier, 1) DESC, COALESCE(a.arena_xp, 0) DESC, u.created_at ASC',
+      accuracy: 'COALESCE(a.accuracy_pct, 0) DESC, COALESCE(a.total_solved, 0) DESC, COALESCE(a.arena_xp, 0) DESC, u.created_at ASC',
+      streak: 'COALESCE(a.best_streak, 0) DESC, COALESCE(a.arena_xp, 0) DESC, u.created_at ASC',
+      solved: 'COALESCE(a.total_correct, 0) DESC, COALESCE(a.total_solved, 0) DESC, COALESCE(a.arena_xp, 0) DESC, u.created_at ASC'
+    };
+
+    const rows = this.ctx.storage.sql.exec(
+      `SELECT
+        u.id AS user_id,
+        u.username,
+        u.display_name,
+        u.role,
+        u.class_name,
+        u.stars AS profile_stars,
+        u.streak AS profile_streak,
+        u.last_active_at,
+        COALESCE(a.arena_xp, 0) AS arena_xp,
+        COALESCE(a.arena_stars, 0) AS arena_stars,
+        COALESCE(a.highest_tier, 1) AS highest_tier,
+        COALESCE(a.stages_cleared, 0) AS stages_cleared,
+        COALESCE(a.total_solved, 0) AS total_solved,
+        COALESCE(a.total_correct, 0) AS total_correct,
+        COALESCE(a.accuracy_pct, 0) AS accuracy_pct,
+        COALESCE(a.best_streak, 0) AS best_streak,
+        COALESCE(a.pet_name, 'Bông Sao') AS pet_name,
+        COALESCE(a.pet_stage, 1) AS pet_stage,
+        COALESCE(a.pet_emoji, '🥚') AS pet_emoji,
+        COALESCE(a.garden_trees, 0) AS garden_trees,
+        COALESCE(a.tower_best_floor, 0) AS tower_best_floor,
+        COALESCE(a.mazes_escaped, 0) AS mazes_escaped,
+        COALESCE(a.treasures_found, 0) AS treasures_found,
+        COALESCE(a.badges_count, 0) AS badges_count,
+        COALESCE(a.rank_title, 'Khởi Nguyên Tinh Tú') AS rank_title,
+        COALESCE(a.updated_at, u.last_active_at, u.created_at) AS updated_at
+      FROM users u
+      LEFT JOIN arena_leaderboard a ON u.id = a.user_id
+      WHERE COALESCE(u.status, 'active') = 'active'
+      ORDER BY ${orderSqlMap[safeSort]}
+      LIMIT 200`
+    ).toArray();
+
+    const entries = rows.map((r, idx) => ({
+      rank: idx + 1,
+      userId: r.user_id,
+      username: r.username,
+      displayName: r.display_name || r.username,
+      role: r.role || 'student',
+      avatar: r.avatar || '🌟',
+      className: r.class_name || '',
+      isMe: Boolean(currentUserId && String(r.user_id) === String(currentUserId)),
+      arenaXp: Number(r.arena_xp) || 0,
+      arenaStars: Number(r.arena_stars) || 0,
+      profileStars: Number(r.profile_stars) || 0,
+      highestTier: Number(r.highest_tier) || 1,
+      stagesCleared: Number(r.stages_cleared) || 0,
+      totalSolved: Number(r.total_solved) || 0,
+      totalCorrect: Number(r.total_correct) || 0,
+      accuracyPct: Number(r.accuracy_pct) || 0,
+      bestStreak: Number(r.best_streak) || 0,
+      petName: r.pet_name || 'Bông Sao',
+      petStage: Number(r.pet_stage) || 1,
+      petEmoji: r.pet_emoji || '🥚',
+      gardenTrees: Number(r.garden_trees) || 0,
+      towerBestFloor: Number(r.tower_best_floor) || 0,
+      mazesEscaped: Number(r.mazes_escaped) || 0,
+      treasuresFound: Number(r.treasures_found) || 0,
+      badgesCount: Number(r.badges_count) || 0,
+      rankTitle: r.rank_title || 'Khởi Nguyên Tinh Tú',
+      updatedAt: r.updated_at || null
+    }));
+
+    const myEntry = entries.find((e) => e.isMe) || null;
+    return {
+      ok: true,
+      sortBy: safeSort,
+      totalAccounts: entries.length,
+      myRank: myEntry ? myEntry.rank : null,
+      myEntry,
+      entries,
+      generatedAt: new Date().toISOString()
+    };
+  }
+
+  // =========================================================================
+  // ADMIN SUPER ARENA CONTROL (UNLOCK ALL, 40-STAGE MATRIX, RULES & USER EDIT)
+  // =========================================================================
+
+  _defaultArenaAdminConfig() {
+    return {
+      unlockAllArenaStages: false,
+      unlockAllMemoryStages: false,
+      unlockedMaxTier: 1,
+      unlockedStages: [],
+      lockedStages: [],
+      enabledGames: {
+        tower: true,
+        maze: true,
+        treasure: true,
+        pet: true,
+        garden: true,
+        brain_sprint: true
+      },
+      enabledModes: {
+        mcq: true,
+        scramble: true,
+        translate: true,
+        write_hanzi: true,
+        vi_to_build: true,
+        image_guess: true
+      },
+      stagePassPct: 75,
+      bossPassPct: 80,
+      xpMultiplier: 1,
+      coinsMultiplier: 1,
+      defaultQuestionsPerRound: 10,
+      tierOverrides: {},
+      userOverrides: {},
+      updatedAt: null,
+      updatedBy: 'system'
+    };
+  }
+
+  _sanitizeArenaAdminConfig(raw = {}, base = null) {
+    const def = base || this._defaultArenaAdminConfig();
+    const clampNum = (v, min, max, fb) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fb;
+    };
+    const validStageKey = (k) => /^T[1-8]_S[1-5]$/.test(String(k || ''));
+    const cleanStageArr = (arr, fb = []) =>
+      Array.isArray(arr) ? Array.from(new Set(arr.map(String).filter(validStageKey))) : fb;
+
+    const cleanBoolMap = (incoming, defaults) => {
+      const out = { ...defaults };
+      if (incoming && typeof incoming === 'object') {
+        for (const k of Object.keys(defaults)) {
+          if (incoming[k] !== undefined) out[k] = Boolean(incoming[k]);
+        }
+      }
+      return out;
+    };
+
+    const tierOverrides = {};
+    const srcTiers = raw.tierOverrides && typeof raw.tierOverrides === 'object' ? raw.tierOverrides : def.tierOverrides;
+    if (srcTiers && typeof srcTiers === 'object') {
+      for (const tKey of ['1', '2', '3', '4', '5', '6', '7', '8']) {
+        const ov = srcTiers[tKey];
+        if (!ov || typeof ov !== 'object') continue;
+        tierOverrides[tKey] = {
+          name: ov.name ? String(ov.name).trim().slice(0, 40) : undefined,
+          questionsPerStage: ov.questionsPerStage !== undefined ? Math.round(clampNum(ov.questionsPerStage, 3, 25, 6)) : undefined,
+          xpPerCorrect: ov.xpPerCorrect !== undefined ? Math.round(clampNum(ov.xpPerCorrect, 5, 500, 15)) : undefined,
+          stageBonusXp: ov.stageBonusXp !== undefined ? Math.round(clampNum(ov.stageBonusXp, 10, 5000, 60)) : undefined
+        };
+      }
+    }
+
+    const userOverrides = {};
+    const srcUsers = raw.userOverrides && typeof raw.userOverrides === 'object' ? raw.userOverrides : def.userOverrides;
+    if (srcUsers && typeof srcUsers === 'object') {
+      for (const [uid, ov] of Object.entries(srcUsers)) {
+        if (!uid || !ov || typeof ov !== 'object') continue;
+        userOverrides[String(uid).slice(0, 80)] = {
+          unlockAllArenaStages: Boolean(ov.unlockAllArenaStages),
+          unlockAllMemoryStages: Boolean(ov.unlockAllMemoryStages),
+          unlockedMaxTier: Math.round(clampNum(ov.unlockedMaxTier, 1, 8, 1)),
+          unlockedStages: cleanStageArr(ov.unlockedStages, []),
+          lockedStages: cleanStageArr(ov.lockedStages, [])
+        };
+      }
+    }
+
+    return {
+      unlockAllArenaStages: raw.unlockAllArenaStages !== undefined ? Boolean(raw.unlockAllArenaStages) : def.unlockAllArenaStages,
+      unlockAllMemoryStages: raw.unlockAllMemoryStages !== undefined ? Boolean(raw.unlockAllMemoryStages) : def.unlockAllMemoryStages,
+      unlockedMaxTier: Math.round(clampNum(raw.unlockedMaxTier, 1, 8, def.unlockedMaxTier)),
+      unlockedStages: cleanStageArr(raw.unlockedStages, def.unlockedStages),
+      lockedStages: cleanStageArr(raw.lockedStages, def.lockedStages),
+      enabledGames: cleanBoolMap(raw.enabledGames, def.enabledGames),
+      enabledModes: cleanBoolMap(raw.enabledModes, def.enabledModes),
+      stagePassPct: Math.round(clampNum(raw.stagePassPct, 30, 100, def.stagePassPct)),
+      bossPassPct: Math.round(clampNum(raw.bossPassPct, 30, 100, def.bossPassPct)),
+      xpMultiplier: Number(clampNum(raw.xpMultiplier, 0.5, 10, def.xpMultiplier).toFixed(2)),
+      coinsMultiplier: Number(clampNum(raw.coinsMultiplier, 0.5, 10, def.coinsMultiplier).toFixed(2)),
+      defaultQuestionsPerRound: Math.round(clampNum(raw.defaultQuestionsPerRound, 3, 25, def.defaultQuestionsPerRound)),
+      tierOverrides,
+      userOverrides,
+      updatedAt: raw.updatedAt || def.updatedAt,
+      updatedBy: raw.updatedBy || def.updatedBy
+    };
+  }
+
+  getArenaAdminConfig() {
+    const row = this.ctx.storage.sql
+      .exec("SELECT value_json FROM system_config WHERE key = 'arena_admin_config'")
+      .toArray()[0];
+    const parsed = safeJsonParse(row?.value_json, {});
+    return this._sanitizeArenaAdminConfig(parsed, this._defaultArenaAdminConfig());
+  }
+
+  getPublicArenaConfig() {
+    const { userOverrides: _omit, ...pub } = this.getArenaAdminConfig();
+    return pub;
+  }
+
+  getEffectiveArenaPolicyForUser(userId = '') {
+    const full = this.getArenaAdminConfig();
+    const { userOverrides, ...pub } = full;
+    const ov = userId && userOverrides ? userOverrides[String(userId)] : null;
+    if (!ov) return { ok: true, policy: pub };
+    return {
+      ok: true,
+      policy: {
+        ...pub,
+        unlockAllArenaStages: Boolean(pub.unlockAllArenaStages || ov.unlockAllArenaStages),
+        unlockAllMemoryStages: Boolean(pub.unlockAllMemoryStages || ov.unlockAllMemoryStages),
+        unlockedMaxTier: Math.max(pub.unlockedMaxTier || 1, ov.unlockedMaxTier || 1),
+        unlockedStages: Array.from(new Set([...(pub.unlockedStages || []), ...(ov.unlockedStages || [])])),
+        lockedStages: Array.from(new Set([...(pub.lockedStages || []), ...(ov.lockedStages || [])]))
+      }
+    };
+  }
+
+  updateArenaAdminConfig(updates = {}, actor = 'Admin') {
+    const current = this.getArenaAdminConfig();
+    const now = new Date().toISOString();
+    const next = this._sanitizeArenaAdminConfig({ ...updates, updatedAt: now, updatedBy: actor }, current);
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES ('arena_admin_config', ?, ?, ?)",
+      JSON.stringify(next),
+      now,
+      actor
+    );
+    const rev = this._bumpRevision(actor);
+    this._recordAudit(
+      'ARENA.CONFIG_UPDATE',
+      'ARENA',
+      'global',
+      `Admin cập nhật cấu hình Đấu Trường (unlockAll=${next.unlockAllArenaStages}, maxTier=${next.unlockedMaxTier}, pass=${next.stagePassPct}%/${next.bossPassPct}%)`,
+      actor
+    );
+    return { ok: true, revision: rev, arenaConfig: next };
+  }
+
+  async _readUserVaultKey(userId, key, fallback = {}) {
+    const row = this.ctx.storage.sql
+      .exec('SELECT vault_value, deleted FROM user_vault_state WHERE owner_id = ? AND vault_key = ?', userId, key)
+      .toArray()[0];
+    if (!row || row.deleted) return fallback;
+    return safeJsonParse(row.vault_value, fallback);
+  }
+
+  async _readUserArenaVault(userId) {
+    return this._readUserVaultKey(userId, 'kids_super_arena_state_v1', {});
+  }
+
+  async adminUnlockAllContent(payload = {}, actor = 'Admin') {
+    await this._ready;
+    const targetId = String(payload.targetId || 'global').trim();
+    const unlock = Boolean(payload.unlock !== false);
+    const includeLevels = payload.includeLevelsL1L6 !== false;
+    const includeArena = payload.includeArena40 !== false;
+    const includeMemory = payload.includeMemory10 !== false;
+    const now = new Date().toISOString();
+    const curCfg = this.getArenaAdminConfig();
+
+    const allStages = [];
+    for (let t = 1; t <= 8; t += 1) {
+      for (let s = 1; s <= 5; s += 1) allStages.push(`T${t}_S${s}`);
+    }
+
+    if (targetId === 'global') {
+      if (includeLevels) {
+        const locks = unlock
+          ? { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }
+          : { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false };
+        this.updateLearnerLevels('global', { unlockedLevels: locks, overrideAutoProgression: unlock }, actor);
+      }
+      const nextCfg = this.updateArenaAdminConfig(
+        {
+          ...(includeArena ? { unlockAllArenaStages: unlock, unlockedMaxTier: unlock ? 8 : 1, lockedStages: unlock ? [] : curCfg.lockedStages } : {}),
+          ...(includeMemory ? { unlockAllMemoryStages: unlock } : {}),
+          ...(unlock
+            ? {
+                enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true },
+                enabledModes: { mcq: true, scramble: true, translate: true, write_hanzi: true, vi_to_build: true, image_guess: true }
+              }
+            : {})
+        },
+        actor
+      );
+      return { ok: true, scope: 'global', unlock, arenaConfig: nextCfg.arenaConfig };
+    }
+
+    // Per-user unlock/lock + live vault push
+    const userRow = this.ctx.storage.sql.exec('SELECT id, username FROM users WHERE id = ?', targetId).toArray()[0];
+    if (!userRow) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+
+    if (includeLevels) {
+      const locks = unlock
+        ? { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }
+        : { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false };
+      this.updateLearnerLevels(targetId, { unlockedLevels: locks, overrideAutoProgression: unlock }, actor);
+    }
+
+    const nextUserOverrides = {
+      ...(curCfg.userOverrides || {}),
+      [targetId]: {
+        unlockAllArenaStages: includeArena ? unlock : Boolean(curCfg.userOverrides?.[targetId]?.unlockAllArenaStages),
+        unlockAllMemoryStages: includeMemory ? unlock : Boolean(curCfg.userOverrides?.[targetId]?.unlockAllMemoryStages),
+        unlockedMaxTier: includeArena ? (unlock ? 8 : 1) : (curCfg.userOverrides?.[targetId]?.unlockedMaxTier || 1),
+        unlockedStages: includeArena && unlock ? allStages : [],
+        lockedStages: []
+      }
+    };
+    const savedCfg = this.updateArenaAdminConfig({ userOverrides: nextUserOverrides }, actor);
+
+    const vaultChanges = [];
+    if (includeArena) {
+      const prevArena = await this._readUserArenaVault(targetId);
+      const clearedStages = { ...(prevArena.clearedStages || {}) };
+      if (unlock) {
+        for (const k of allStages) {
+          if (!clearedStages[k]?.passed) {
+            clearedStages[k] = { passed: true, stars: 3, bestPct: 100, clearedAt: now, unlockedByAdmin: true };
+          }
+        }
+      } else {
+        for (const k of Object.keys(clearedStages)) {
+          if (clearedStages[k]?.unlockedByAdmin) delete clearedStages[k];
+        }
+      }
+      const nextArena = {
+        ...prevArena,
+        highestTier: unlock ? 8 : 1,
+        clearedStages,
+        updatedAt: Date.now()
+      };
+      vaultChanges.push({ key: 'kids_super_arena_state_v1', value: JSON.stringify(nextArena) });
+    }
+
+    if (includeMemory) {
+      const prevMem = await this._readUserVaultKey(targetId, 'kids_memory_campaign_v1', {
+        playStyle: 'campaign',
+        currentStage: 1,
+        stageRecords: {}
+      });
+      const nextMem = {
+        ...prevMem,
+        unlockAll: unlock,
+        unlockedStage: unlock ? 10 : Math.max(1, Number(prevMem.unlockedStage) || 1)
+      };
+      vaultChanges.push({ key: 'kids_memory_campaign_v1', value: JSON.stringify(nextMem) });
+    }
+
+    if (vaultChanges.length > 0) {
+      await this.adminUpdateUserVault(targetId, vaultChanges, actor);
+    }
+
+    this._recordAudit(
+      unlock ? 'ARENA.USER_UNLOCK_ALL' : 'ARENA.USER_LOCK_RESET',
+      'USER',
+      targetId,
+      `Admin ${unlock ? 'MỞ TOÀN BỘ' : 'KHÓA LẠI'} cấp độ game & bài tập cho @${userRow.username}`,
+      actor
+    );
+    return { ok: true, scope: targetId, unlock, arenaConfig: savedCfg.arenaConfig };
+  }
+
+  async adminEditUserArenaState(userId, edits = {}, actor = 'Admin') {
+    await this._ready;
+    const uid = String(userId || '').trim();
+    const userRow = this.ctx.storage.sql.exec('SELECT id, username FROM users WHERE id = ?', uid).toArray()[0];
+    if (!userRow) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+
+    const clampInt = (v, min, max, fb) => {
+      const n = Math.floor(Number(v));
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fb;
+    };
+
+    const prev = edits.resetAll ? {} : await this._readUserArenaVault(uid);
+    const nextXp = edits.xp !== undefined ? clampInt(edits.xp, 0, 50_000_000, prev.xp || 0) : (prev.xp || 0) + clampInt(edits.addXp, -1_000_000, 1_000_000, 0);
+    const nextCoins = edits.coins !== undefined ? clampInt(edits.coins, 0, 50_000_000, prev.coins ?? 120) : (prev.coins ?? 120) + clampInt(edits.addCoins, -1_000_000, 1_000_000, 0);
+    const nextStars = edits.starsEarned !== undefined ? clampInt(edits.starsEarned, 0, 5_000_000, prev.starsEarned || 0) : (prev.starsEarned || 0);
+    const nextTier = edits.highestTier !== undefined ? clampInt(edits.highestTier, 1, 8, prev.highestTier || 1) : (prev.highestTier || 1);
+
+    const clearedStages = { ...(prev.clearedStages || {}) };
+    if (edits.unlockUpToTier !== undefined) {
+      const upto = clampInt(edits.unlockUpToTier, 1, 8, 1);
+      const now = new Date().toISOString();
+      for (let t = 1; t < upto; t += 1) {
+        for (let s = 1; s <= 5; s += 1) {
+          const k = `T${t}_S${s}`;
+          if (!clearedStages[k]?.passed) {
+            clearedStages[k] = { passed: true, stars: 3, bestPct: 100, clearedAt: now, unlockedByAdmin: true };
+          }
+        }
+      }
+    }
+
+    const nextPet = {
+      name: 'Bông Sao',
+      xp: 0,
+      happiness: 85,
+      hunger: 85,
+      energy: 90,
+      intellect: 10,
+      ...(prev.pet || {}),
+      ...(edits.petName ? { name: String(edits.petName).trim().slice(0, 24) } : {}),
+      ...(edits.petXp !== undefined ? { xp: clampInt(edits.petXp, 0, 1_000_000, 0) } : {})
+    };
+
+    const nextGarden = {
+      ...(prev.garden || {}),
+      ...(edits.fertilizers !== undefined ? { fertilizers: clampInt(edits.fertilizers, 0, 999, 2) } : {})
+    };
+
+    const nextArena = {
+      version: 2,
+      ...prev,
+      xp: Math.max(0, nextXp),
+      coins: Math.max(0, nextCoins),
+      starsEarned: Math.max(0, nextStars),
+      highestTier: edits.unlockUpToTier !== undefined ? clampInt(edits.unlockUpToTier, 1, 8, 1) : nextTier,
+      clearedStages,
+      pet: nextPet,
+      garden: nextGarden,
+      updatedAt: Date.now()
+    };
+
+    await this.adminUpdateUserVault(uid, [{ key: 'kids_super_arena_state_v1', value: JSON.stringify(nextArena) }], actor);
+
+    // Sync user leaderboard row too (allow exact overwrite when admin resets/edits)
+    const stagesCleared = Object.values(clearedStages).filter((s) => s?.passed).length;
+    const nowIso = new Date().toISOString();
+    this.ctx.storage.sql.exec(
+      `INSERT INTO arena_leaderboard (user_id, arena_xp, arena_stars, highest_tier, stages_cleared, pet_name, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         arena_xp = excluded.arena_xp,
+         arena_stars = excluded.arena_stars,
+         highest_tier = excluded.highest_tier,
+         stages_cleared = excluded.stages_cleared,
+         pet_name = excluded.pet_name,
+         updated_at = excluded.updated_at`,
+      uid, nextArena.xp, nextArena.starsEarned, nextArena.highestTier, stagesCleared, nextPet.name, nowIso
+    );
+
+    if (edits.unlockUpToTier !== undefined || edits.resetAll) {
+      const curCfg = this.getArenaAdminConfig();
+      const nextUov = { ...(curCfg.userOverrides || {}) };
+      if (edits.resetAll) {
+        delete nextUov[uid];
+      } else {
+        nextUov[uid] = {
+          ...(nextUov[uid] || {}),
+          unlockAllArenaStages: nextArena.highestTier >= 8,
+          unlockedMaxTier: nextArena.highestTier
+        };
+      }
+      this.updateArenaAdminConfig({ userOverrides: nextUov }, actor);
+    }
+
+    this._recordAudit(
+      'ARENA.USER_EDIT',
+      'USER',
+      uid,
+      `Admin chỉnh sửa Đấu Trường @${userRow.username}: XP=${nextArena.xp}, Xu=${nextArena.coins}, Tier=${nextArena.highestTier}${edits.resetAll ? ' (RESET)' : ''}`,
+      actor
+    );
+    return { ok: true, userId: uid, state: nextArena };
   }
 
   async webSocketClose(ws) {

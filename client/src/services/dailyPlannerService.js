@@ -2,7 +2,7 @@
  * dailyPlannerService.js — Super-Detailed Daily Plan Store + Cloudflare SQLite Sync + iPhone 3-Layer Notification Engine
  */
 
-import { playCuteBellTone, announceReminderVoice } from '../utils/cuteBellAudio.js';
+import { playCuteBellTone } from '../utils/cuteBellAudio.js';
 
 export const PLANNER_STORAGE_KEY = 'kids_daily_planner_items_v12';
 export const PLANNER_SETTINGS_KEY = 'kids_daily_planner_settings_v12';
@@ -292,7 +292,6 @@ export const DEFAULT_PLANNER_SETTINGS = {
   alarmEnabled: true,
   bellVolume: 0.88,
   defaultBellTone: 'kitty_bell',
-  voiceAnnouncement: true,
   osNotificationsEnabled: true,
   dailyWaterGoalMl: 2000,
   dailyCalorieGoal: 1850
@@ -1141,9 +1140,6 @@ export async function dispatchRichPlannerNotification(item, { advanceMinutes = 0
 
   if (playSound) {
     playCuteBellTone(item.bellTone || settings.defaultBellTone || 'kitty_bell', settings.bellVolume, 2);
-    if (settings.voiceAnnouncement) {
-      setTimeout(() => announceReminderVoice(item), 1200);
-    }
   }
 
   // Send OS / iPhone PWA Service Worker Notification if granted

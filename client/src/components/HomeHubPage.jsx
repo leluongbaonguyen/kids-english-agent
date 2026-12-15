@@ -345,6 +345,13 @@ export default function HomeHubPage({
       accent: 'text-emerald-300 border-emerald-500/25 hover:border-emerald-400/60 bg-emerald-950/15'
     },
     {
+      id: 'super_arena',
+      icon: '🧠',
+      title: 'Siêu Bài Tập & 6 Siêu Game Trí Tuệ (3,000+ Bài/Dạng)',
+      subtitle: 'Leo Tháp, Mê Cung, Kho Báu, Thú Cưng, Vườn Cây, Vượt 40 Ải & BXH Toàn Hệ Thống',
+      accent: 'text-pink-200 border-pink-400/55 hover:border-amber-300 bg-gradient-to-r from-pink-950/35 to-indigo-950/35'
+    },
+    {
       id: 'daily_planner',
       icon: '📅',
       title: 'Kế Hoạch Hằng Ngày & Chuông iPhone',
@@ -385,7 +392,7 @@ export default function HomeHubPage({
   const claimableQuestsCount = dailyQuests.filter((q) => q.completed && !q.claimed).length;
 
   return (
-    <div className="cq-container w-full max-w-7xl mx-auto py-1 sm:py-2 space-y-4 sm:space-y-5 animate-fadeIn font-sans">
+    <div className="cq-container w-full mx-auto py-1 sm:py-2 space-y-4 sm:space-y-5 animate-fadeIn font-sans">
       {/* 1. CLEAN FOCUSED COMMAND HERO (KAWAII CANDY-GLASS PRO • PHONE, TABLET & DESKTOP) */}
       <section className="studio-surface kawaii-hero-card rounded-[26px] sm:rounded-[32px] p-4 sm:p-6 lg:p-7 relative overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-400 opacity-90" />

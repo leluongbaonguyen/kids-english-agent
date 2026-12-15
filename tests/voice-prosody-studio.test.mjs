@@ -9,8 +9,6 @@ import {
   ENGLISH_VOICE_PERSONAS,
   CHINESE_REGIONS,
   CHINESE_VOICE_PERSONAS,
-  VIETNAMESE_REGIONS,
-  VIETNAMESE_VOICE_PERSONAS,
   resolveEnglishPersona,
   scoreEnglishVoice,
   scoreChineseVoice,
@@ -26,18 +24,15 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
-test('Voice catalog has 28 unique authentic personas (13 EN + 8 ZH + 7 VI) with accurate regional metadata', () => {
+test('Voice catalog has 21 unique authentic personas (13 EN + 8 ZH) with Vietnamese TTS completely removed', () => {
   const en = Object.values(ENGLISH_VOICE_PERSONAS);
   const zh = Object.values(CHINESE_VOICE_PERSONAS);
-  const vi = Object.values(VIETNAMESE_VOICE_PERSONAS);
   assert.equal(en.length, 13);
   assert.equal(zh.length, 8);
-  assert.equal(vi.length, 7);
-  assert.equal(en.length + zh.length + vi.length, 28);
+  assert.equal(en.length + zh.length, 21);
 
   assert.deepEqual(Object.keys(ACCENT_PROFILES), ['US', 'UK', 'AU', 'IE']);
   assert.deepEqual(Object.keys(CHINESE_REGIONS), ['zh-CN', 'zh-TW', 'zh-SG', 'zh-HK']);
-  assert.deepEqual(Object.keys(VIETNAMESE_REGIONS), ['north', 'central', 'south']);
 
   // AU & IE must never fake with US Youdao dictionary MP3
   assert.equal(ACCENT_PROFILES.US.humanVoiceType, 2);
@@ -49,11 +44,19 @@ test('Voice catalog has 28 unique authentic personas (13 EN + 8 ZH + 7 VI) with 
   assert.ok(getNativeHumanAudioUrl('water', 'US').includes('type=2'));
   assert.ok(getNativeHumanAudioUrl('water', 'UK').includes('type=1'));
 
-  for (const p of [...en, ...zh, ...vi]) {
+  for (const p of [...en, ...zh]) {
     assert.ok(p.title && p.desc && p.signatureLine, `Missing copy for ${p.id}`);
     assert.ok(Array.isArray(p.traitTags) && p.traitTags.length >= 2, `Missing traitTags for ${p.id}`);
     assert.ok(p.meters && typeof p.meters.brightness === 'number', `Missing meters for ${p.id}`);
   }
+
+  // Verify Vietnamese TTS is cleanly purged from speech engine & voice studio
+  const speechSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/nativeSpeechEngine.js'), 'utf8');
+  const studioSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/NativeVoiceStudioModal.jsx'), 'utf8');
+  assert.ok(!speechSrc.includes('speakVietnamese'), 'nativeSpeechEngine must not contain speakVietnamese');
+  assert.ok(!speechSrc.includes("'vi-VN'"), 'nativeSpeechEngine must not synthesize vi-VN speech');
+  assert.ok(!studioSrc.includes('VIETNAMESE_VOICE_PERSONAS'), 'NativeVoiceStudioModal must not expose Vietnamese TTS');
+  assert.equal(DEFAULT_VOICE_SETTINGS.viPersona, undefined);
 });
 
 test('All 12 Cloud Neural English voices match Worker ALLOWED_TTS_VOICES allowlist with unique (model, speaker) pairs', () => {
@@ -160,6 +163,5 @@ test('buildProsodyPlan produces authentic EN Wh- vs Yes/No intonation, tonal-saf
   // Legacy persona resolution maps cleanly to accent-matched speaker
   assert.equal(resolveEnglishPersona({ accent: 'UK', gender: 'male' }).id, 'en_gb_draco');
   assert.equal(resolveEnglishPersona({ accent: 'AU', gender: 'female' }).id, 'en_au_theia');
-  assert.equal(DEFAULT_VOICE_SETTINGS.viPersona, 'hanoi_male_warm');
   assert.equal(DEFAULT_VOICE_SETTINGS.mode, 'cloud_neural');
 });

@@ -1,0 +1,28 @@
+/
+  Cache-Control: no-store, no-cache, must-revalidate
+  Pragma: no-cache
+  X-Content-Type-Options: nosniff
+
+/index.html
+  Cache-Control: no-store, no-cache, must-revalidate
+  Pragma: no-cache
+  X-Content-Type-Options: nosniff
+
+/sw.js
+  Cache-Control: no-store, no-cache, must-revalidate
+  Pragma: no-cache
+  X-Content-Type-Options: nosniff
+
+/build-meta.json
+  Cache-Control: no-store, no-cache, must-revalidate
+  Pragma: no-cache
+  X-Content-Type-Options: nosniff
+
+/manifest.json
+  Cache-Control: no-store, no-cache, must-revalidate
+  Pragma: no-cache
+  X-Content-Type-Options: nosniff
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff

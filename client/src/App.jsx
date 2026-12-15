@@ -1060,8 +1060,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         />
       )}
 
-      {/* Auto-Responsive Main Application Container */}
-      <div className="w-full max-w-[1440px] mx-auto px-0 sm:px-4 lg:px-6 flex flex-col items-center">
+      {/* Auto-Responsive Full-Viewport Application Container (even edge-to-edge gutters, zero overflow) */}
+      <div className="w-full mx-auto px-0 sm:px-3 lg:px-4 xl:px-5 flex flex-col items-stretch">
         {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
         {!isChildLocked && (
           <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),6px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
@@ -1095,7 +1095,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           String(liveSysCfg.announcementText || '').trim() &&
           dismissedAnnouncement !== liveSysCfg.announcementText && (
             <div
-              className={`w-full max-w-7xl mx-auto mt-2 px-4 py-2.5 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2.5 text-xs font-bold shadow-lg ${liveSysCfg.announcementType === 'warning'
+              className={`w-full mx-auto mt-2 px-4 py-2.5 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2.5 text-xs font-bold shadow-lg ${liveSysCfg.announcementType === 'warning'
                 ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
                 : liveSysCfg.announcementType === 'success'
                   ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
@@ -1117,7 +1117,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
         {/* Live Offline Status Pill when Internet Drops */}
         {isOffline && !offlineScreenOpen && (
-          <div className="w-full max-w-7xl mx-auto mt-2 px-4 py-2 rounded-2xl border border-amber-400/50 bg-amber-500/20 text-amber-100 text-xs font-black flex items-center justify-center gap-3 shadow-lg">
+          <div className="w-full mx-auto mt-2 px-4 py-2 rounded-2xl border border-amber-400/50 bg-amber-500/20 text-amber-100 text-xs font-black flex items-center justify-center gap-3 shadow-lg">
             <span>📡 Đang Mất Mạng (Chế Độ Học Offline)</span>
             <button
               type="button"
@@ -1129,8 +1129,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           </div>
         )}
 
-        {/* Main Learning Dashboard Workspace (Safe bottom clearance above MobileBottomBar & floating docks) */}
-        <main className="w-full max-w-7xl mx-auto flex flex-col items-center px-2.5 sm:px-0 pt-2.5 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+82px)] md:pb-14">
+        {/* Main Learning Dashboard Workspace (Aligned flush with Header; safe bottom clearance on mobile) */}
+        <main className="w-full mx-auto flex flex-col items-stretch px-2.5 sm:px-0 pt-2.5 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+82px)] md:pb-14">
           {offlineScreenOpen ? (
             <SystemStatusErrorScreen
               mode="offline"

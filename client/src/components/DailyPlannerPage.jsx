@@ -529,7 +529,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   );
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-4 pb-24 sm:pb-10 font-sans">
+    <div className="w-full mx-auto space-y-4 pb-24 sm:pb-10 font-sans">
       {/* 1. COMPACT HEADER, LIVE SYNC BAR & MODE SWITCHER */}
       <section className="studio-surface rounded-2xl p-3.5 sm:p-4 space-y-3 border border-white/12">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1632,10 +1632,10 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                 })}
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-white/10">
-                <div className="flex items-center gap-2.5 w-full sm:w-auto">
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                <div className="flex items-center gap-2.5 w-full">
                   <span className="text-xs font-bold text-slate-300 whitespace-nowrap">
-                    🔊 Âm lượng: {Math.round((settings.bellVolume || 0.88) * 100)}%
+                    🔊 Âm lượng chuông: {Math.round((settings.bellVolume || 0.88) * 100)}%
                   </span>
                   <input
                     type="range"
@@ -1644,19 +1644,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                     step="0.05"
                     value={settings.bellVolume}
                     onChange={(e) => setSettings(savePlannerSettings({ bellVolume: parseFloat(e.target.value) }))}
-                    className="flex-1 sm:w-32 accent-pink-500 cursor-pointer"
+                    className="flex-1 sm:w-40 accent-pink-500 cursor-pointer"
                   />
                 </div>
-
-                <label className="inline-flex items-center gap-2 text-xs font-bold text-cyan-200 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={settings.voiceAnnouncement}
-                    onChange={(e) => setSettings(savePlannerSettings({ voiceAnnouncement: e.target.checked }))}
-                    className="accent-cyan-400 w-4 h-4"
-                  />
-                  🗣️ Đọc giọng Tiếng Việt nhắc nội dung
-                </label>
               </div>
             </div>
           </div>

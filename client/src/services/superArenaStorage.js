@@ -1,0 +1,666 @@
+/**
+ * superArenaStorage.js — Per-Account Persistent Store, <1s Cross-Device Vault Sync,
+ * & Real Multi-Account Global Leaderboard Client for Super Arena (3,000+ Bilingual Exercises)
+ */
+
+import {
+  ARENA_TIERS,
+  BOSS_PASS_PCT,
+  GARDEN_SPECIES,
+  PET_ACCESSORIES,
+  PET_FOODS,
+  STAGE_PASS_PCT,
+  STAGES_PER_TIER,
+  computeHighestUnlockedTier,
+  computeUnlockedAchievements,
+  getPetEvolution,
+  getRankTitleForTier,
+  makeStageKey
+} from './superArenaEngine.js';
+import { awardLearningStars } from './learningProgressHub.js';
+import { syncCloudVaultNow } from './userStateVault.js';
+import { getLiveSystemSnapshot } from './liveSystemConfig.js';
+
+export const SUPER_ARENA_STORAGE_KEY = 'kids_super_arena_state_v1';
+export const SUPER_ARENA_UPDATED_EVENT = 'kids-super-arena-updated';
+
+const GARDEN_PLOT_COUNT = 12;
+const MAX_SEEN_PER_MODE = 600;
+
+function createInitialGardenPlots() {
+  return Array.from({ length: GARDEN_PLOT_COUNT }, (_, idx) => ({
+    id: idx,
+    seedType: idx === 0 ? 'mcq' : null,
+    growth: idx === 0 ? 1 : 0, // 0=empty, 1=seed, 2=sprout, 3=flower, 4=golden tree ready to harvest
+    label: idx === 0 ? 'Hạt Trắc Nghiệm' : ''
+  }));
+}
+
+export function createDefaultArenaState() {
+  return {
+    version: 2,
+    langFilter: 'both', // 'both' | 'en' | 'zh'
+    xp: 0,
+    starsEarned: 0,
+    coins: 120, // Starter Arena Coins for buying Pet food, accessories & garden fertilizers
+    totalSolved: 0,
+    totalCorrect: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    highestTier: 1,
+    clearedStages: {}, // { 'T1_S1': { passed: true, stars: 3, bestPct: 100, clearedAt } }
+    modeSolved: {
+      mcq: 0,
+      scramble: 0,
+      translate: 0,
+      write_hanzi: 0,
+      vi_to_build: 0,
+      image_guess: 0
+    },
+    seenByMode: {}, // { [mode]: string[] }
+    wrongBook: [], // Up to 120 recent missed items for targeted review
+    pet: {
+      name: 'Bông Sao',
+      xp: 0,
+      happiness: 85,
+      hunger: 85,
+      energy: 90,
+      intellect: 10,
+      feeds: 0,
+      equippedAccessory: 'none',
+      unlockedAccessories: ['none'],
+      lastFedAt: null
+    },
+    garden: {
+      plots: createInitialGardenPlots(),
+      harvestedTrees: 0,
+      harvestBySpecies: { mcq: 0, scramble: 0, translate: 0, write_hanzi: 0, vi_to_build: 0, image_guess: 0 },
+      waterDrops: 3,
+      fertilizers: 2,
+      bugsCleared: 0
+    },
+    games: {
+      towerBestFloor: 0,
+      towerClears: 0,
+      mazesEscaped: 0,
+      treasuresFound: 0,
+      sprintBestScore: 0,
+      sprintBestGrade: ''
+    },
+    updatedAt: 0
+  };
+}
+
+function normalizeArenaState(raw) {
+  const def = createDefaultArenaState();
+  if (!raw || typeof raw !== 'object') return def;
+  const clearedStages = raw.clearedStages && typeof raw.clearedStages === 'object' ? raw.clearedStages : {};
+  const highestTier = Math.max(1, Number(raw.highestTier) || 1, computeHighestUnlockedTier(clearedStages));
+  const plots = Array.isArray(raw.garden?.plots) && raw.garden.plots.length === GARDEN_PLOT_COUNT
+    ? raw.garden.plots
+    : def.garden.plots;
+
+  return {
+    ...def,
+    ...raw,
+    langFilter: ['both', 'en', 'zh'].includes(raw.langFilter) ? raw.langFilter : 'both',
+    xp: Math.max(0, Number(raw.xp) || 0),
+    starsEarned: Math.max(0, Number(raw.starsEarned) || 0),
+    coins: Math.max(0, Number(raw.coins ?? def.coins) || 0),
+    totalSolved: Math.max(0, Number(raw.totalSolved) || 0),
+    totalCorrect: Math.max(0, Number(raw.totalCorrect) || 0),
+    currentStreak: Math.max(0, Number(raw.currentStreak) || 0),
+    bestStreak: Math.max(0, Number(raw.bestStreak) || 0),
+    highestTier,
+    clearedStages,
+    modeSolved: { ...def.modeSolved, ...(raw.modeSolved || {}) },
+    seenByMode: raw.seenByMode && typeof raw.seenByMode === 'object' ? raw.seenByMode : {},
+    wrongBook: Array.isArray(raw.wrongBook) ? raw.wrongBook.slice(0, 120) : [],
+    pet: {
+      ...def.pet,
+      ...(raw.pet || {}),
+      unlockedAccessories: Array.isArray(raw.pet?.unlockedAccessories) && raw.pet.unlockedAccessories.length
+        ? Array.from(new Set(['none', ...raw.pet.unlockedAccessories]))
+        : ['none']
+    },
+    garden: {
+      ...def.garden,
+      ...(raw.garden || {}),
+      harvestBySpecies: { ...def.garden.harvestBySpecies, ...(raw.garden?.harvestBySpecies || {}) },
+      plots
+    },
+    games: { ...def.games, ...(raw.games || {}) },
+    updatedAt: Number(raw.updatedAt) || 0
+  };
+}
+
+export function getSuperArenaState() {
+  try {
+    if (typeof localStorage === 'undefined') return createDefaultArenaState();
+    const raw = localStorage.getItem(SUPER_ARENA_STORAGE_KEY);
+    if (!raw) return createDefaultArenaState();
+    return normalizeArenaState(JSON.parse(raw));
+  } catch {
+    return createDefaultArenaState();
+  }
+}
+
+export function saveSuperArenaState(nextState) {
+  const normalized = normalizeArenaState({ ...nextState, updatedAt: Date.now() });
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(SUPER_ARENA_STORAGE_KEY, JSON.stringify(normalized));
+    }
+  } catch {}
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SUPER_ARENA_UPDATED_EVENT, { detail: normalized }));
+  }
+  return normalized;
+}
+
+export function subscribeSuperArenaUpdates(callback) {
+  if (typeof window === 'undefined' || typeof callback !== 'function') return () => {};
+  const refresh = () => callback(getSuperArenaState());
+  const onVaultUpdated = (ev) => {
+    const keys = ev?.detail?.keys;
+    if (Array.isArray(keys) && keys.includes(SUPER_ARENA_STORAGE_KEY)) refresh();
+  };
+  const onStorage = (ev) => {
+    if (!ev?.key || ev.key === SUPER_ARENA_STORAGE_KEY) refresh();
+  };
+  window.addEventListener(SUPER_ARENA_UPDATED_EVENT, refresh);
+  window.addEventListener('kids-account-switched', refresh);
+  window.addEventListener('kids-vault-restored', refresh);
+  window.addEventListener('kids-vault-updated', onVaultUpdated);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(SUPER_ARENA_UPDATED_EVENT, refresh);
+    window.removeEventListener('kids-account-switched', refresh);
+    window.removeEventListener('kids-vault-restored', refresh);
+    window.removeEventListener('kids-vault-updated', onVaultUpdated);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+export function updateArenaPreferences(partial = {}) {
+  const cur = getSuperArenaState();
+  return saveSuperArenaState({ ...cur, ...partial });
+}
+
+export function plantGardenSeed(plotIndex, seedType = 'mcq', label = 'Hạt Kiến Thức') {
+  const cur = getSuperArenaState();
+  const plots = cur.garden.plots.map((p, idx) =>
+    idx === plotIndex && p.growth === 0
+      ? { ...p, seedType, growth: 1, label }
+      : p
+  );
+  return saveSuperArenaState({
+    ...cur,
+    garden: { ...cur.garden, plots }
+  });
+}
+
+export function harvestGardenPlot(plotIndex, { xpMult = 1, starMult = 1 } = {}) {
+  const cur = getSuperArenaState();
+  const target = cur.garden.plots[plotIndex];
+  if (!target || target.growth < 4) return { state: cur, harvested: false };
+  const speciesId = target.seedType && GARDEN_SPECIES[target.seedType] ? target.seedType : 'mcq';
+  const species = GARDEN_SPECIES[speciesId];
+  const plots = cur.garden.plots.map((p, idx) =>
+    idx === plotIndex ? { id: idx, seedType: null, growth: 0, label: '' } : p
+  );
+  const bonusXp = Math.round((species.xpReward || 120) * xpMult);
+  const bonusStars = Math.round((species.starReward || 25) * starMult);
+  const bonusCoins = species.coinReward || 45;
+  try {
+    awardLearningStars(bonusStars, 'super_arena_garden', `Thu hoạch ${species.name}`);
+  } catch {}
+  const next = saveSuperArenaState({
+    ...cur,
+    xp: cur.xp + bonusXp,
+    starsEarned: cur.starsEarned + bonusStars,
+    coins: (cur.coins || 0) + bonusCoins,
+    garden: {
+      ...cur.garden,
+      plots,
+      harvestedTrees: (cur.garden.harvestedTrees || 0) + 1,
+      harvestBySpecies: {
+        ...(cur.garden.harvestBySpecies || {}),
+        [speciesId]: (cur.garden.harvestBySpecies?.[speciesId] || 0) + 1
+      }
+    }
+  });
+  reportArenaStatsToServer(next).catch(() => {});
+  return { state: next, harvested: true, species, bonusXp, bonusStars, bonusCoins };
+}
+
+export function useGardenFertilizer(plotIndex) {
+  const cur = getSuperArenaState();
+  if ((cur.garden.fertilizers || 0) <= 0) return { ok: false, state: cur, error: 'Hết Phân Bón Ánh Sao!' };
+  const target = cur.garden.plots[plotIndex];
+  if (!target || target.growth <= 0 || target.growth >= 4) return { ok: false, state: cur };
+  const plots = cur.garden.plots.map((p, idx) =>
+    idx === plotIndex ? { ...p, growth: Math.min(4, p.growth + 2) } : p
+  );
+  const next = saveSuperArenaState({
+    ...cur,
+    garden: { ...cur.garden, plots, fertilizers: Math.max(0, cur.garden.fertilizers - 1) }
+  });
+  return { ok: true, state: next };
+}
+
+export function buyGardenFertilizer() {
+  const PRICE = 60;
+  const cur = getSuperArenaState();
+  if ((cur.coins || 0) < PRICE) return { ok: false, state: cur, error: `Cần ${PRICE} xu để mua Phân Bón Ánh Sao!` };
+  const next = saveSuperArenaState({
+    ...cur,
+    coins: cur.coins - PRICE,
+    garden: { ...cur.garden, fertilizers: (cur.garden.fertilizers || 0) + 1 }
+  });
+  return { ok: true, state: next };
+}
+
+export function buyOrEquipPetAccessory(accessoryId) {
+  const item = PET_ACCESSORIES.find((a) => a.id === accessoryId);
+  if (!item) return { ok: false, state: getSuperArenaState() };
+  const cur = getSuperArenaState();
+  const owned = (cur.pet.unlockedAccessories || ['none']).includes(item.id);
+  if (owned) {
+    const next = saveSuperArenaState({
+      ...cur,
+      pet: { ...cur.pet, equippedAccessory: item.id }
+    });
+    return { ok: true, state: next, action: 'equipped', item };
+  }
+  if ((cur.coins || 0) < item.price) {
+    return { ok: false, state: cur, error: `Cần ${item.price} xu (bạn đang có ${cur.coins || 0} xu)!` };
+  }
+  const next = saveSuperArenaState({
+    ...cur,
+    coins: cur.coins - item.price,
+    pet: {
+      ...cur.pet,
+      unlockedAccessories: [...(cur.pet.unlockedAccessories || ['none']), item.id],
+      equippedAccessory: item.id
+    }
+  });
+  return { ok: true, state: next, action: 'bought', item };
+}
+
+export function feedPetSpecialFood(foodId) {
+  const food = PET_FOODS.find((f) => f.id === foodId);
+  if (!food) return { ok: false, state: getSuperArenaState() };
+  const cur = getSuperArenaState();
+  if ((cur.coins || 0) < food.price) {
+    return { ok: false, state: cur, error: `Cần ${food.price} xu để mua ${food.name}!` };
+  }
+  const xpMult = cur.pet.equippedAccessory === 'wizard' ? 1.15 : 1;
+  const next = saveSuperArenaState({
+    ...cur,
+    coins: cur.coins - food.price,
+    pet: {
+      ...cur.pet,
+      xp: (cur.pet.xp || 0) + Math.round(food.xp * xpMult),
+      hunger: Math.min(100, (cur.pet.hunger || 70) + food.hunger),
+      happiness: Math.min(100, (cur.pet.happiness || 70) + food.happy),
+      energy: Math.min(100, (cur.pet.energy || 70) + food.energy),
+      feeds: (cur.pet.feeds || 0) + 1,
+      lastFedAt: new Date().toISOString()
+    }
+  });
+  reportArenaStatsToServer(next).catch(() => {});
+  return { ok: true, state: next, food };
+}
+
+export function interactArenaPet(action = 'play') {
+  const cur = getSuperArenaState();
+  const nextPet = { ...cur.pet };
+  if (action === 'rest') {
+    nextPet.energy = Math.min(100, (nextPet.energy || 60) + 25);
+    nextPet.happiness = Math.min(100, (nextPet.happiness || 70) + 5);
+  } else {
+    nextPet.happiness = Math.min(100, (nextPet.happiness || 70) + (cur.pet.equippedAccessory === 'ribbon' ? 14 : 10));
+    nextPet.xp = (nextPet.xp || 0) + 8;
+  }
+  return saveSuperArenaState({ ...cur, pet: nextPet });
+}
+
+export function recordWrongExercises(missedList = []) {
+  if (!Array.isArray(missedList) || missedList.length === 0) return getSuperArenaState();
+  const cur = getSuperArenaState();
+  const map = new Map((cur.wrongBook || []).map((w) => [`${w.mode}:${w.uid || w.term}`, w]));
+  for (const m of missedList) {
+    const key = `${m.mode}:${m.uid || m.term}`;
+    const prev = map.get(key);
+    map.set(key, {
+      uid: m.uid || m.term,
+      mode: m.mode || 'mcq',
+      lang: m.lang || 'en',
+      term: m.term || '',
+      phonetic: m.phonetic || '',
+      meaning: m.meaning || '',
+      sentence: m.sentence || '',
+      sentenceVi: m.sentenceVi || '',
+      count: (prev?.count || 0) + 1,
+      lastAt: new Date().toISOString()
+    });
+  }
+  const merged = Array.from(map.values())
+    .sort((a, b) => String(b.lastAt).localeCompare(String(a.lastAt)))
+    .slice(0, 120);
+  return saveSuperArenaState({ ...cur, wrongBook: merged });
+}
+
+export function removeWrongExercise(keyOrUid) {
+  const cur = getSuperArenaState();
+  const filtered = (cur.wrongBook || []).filter((w) => `${w.mode}:${w.uid}` !== keyOrUid && w.uid !== keyOrUid);
+  return saveSuperArenaState({ ...cur, wrongBook: filtered });
+}
+
+export function renameArenaPet(name) {
+  const clean = String(name || '').trim().slice(0, 24);
+  if (!clean) return getSuperArenaState();
+  const cur = getSuperArenaState();
+  const next = saveSuperArenaState({
+    ...cur,
+    pet: { ...cur.pet, name: clean }
+  });
+  reportArenaStatsToServer(next).catch(() => {});
+  return next;
+}
+
+/**
+ * Records a completed exercise/stage/game round, unlocks stages/tiers strictly on pass,
+ * grows pet & garden, awards stars, saves locally (<1s WS vault sync), and pushes to multi-account leaderboard!
+ */
+export function recordArenaSessionResult({
+  mode = 'mcq',
+  gameId = null,
+  tier = 1,
+  stage = null,
+  solved = 0,
+  correct = 0,
+  sessionBestStreak = 0,
+  exerciseIds = [],
+  towerFloor = 0,
+  mazeEscaped = false,
+  treasureFound = false,
+  sprintScore = 0,
+  gardenPlotIndex = null
+} = {}) {
+  const cur = getSuperArenaState();
+  const tierMeta = ARENA_TIERS.find((t) => t.tier === tier) || ARENA_TIERS[0];
+  const safeSolved = Math.max(0, Number(solved) || 0);
+  const safeCorrect = Math.max(0, Math.min(safeSolved, Number(correct) || 0));
+  const pct = safeSolved > 0 ? Math.round((safeCorrect / safeSolved) * 100) : 0;
+
+  const liveArenaCfg = getLiveSystemSnapshot()?.arenaConfig || {};
+  const xpMult = Math.max(0.5, Math.min(10, Number(liveArenaCfg.xpMultiplier) || 1));
+  const coinsMult = Math.max(0.5, Math.min(10, Number(liveArenaCfg.coinsMultiplier) || 1));
+  const cfgStagePass = Math.max(30, Math.min(100, Number(liveArenaCfg.stagePassPct) || STAGE_PASS_PCT));
+  const cfgBossPass = Math.max(30, Math.min(100, Number(liveArenaCfg.bossPassPct) || BOSS_PASS_PCT));
+
+  let xpGain = Math.round((safeCorrect * tierMeta.xpPerCorrect + Math.min(50, sessionBestStreak * 3)) * xpMult);
+  let starsGain = Math.max(1, Math.round(safeCorrect * (1 + tier * 0.4)));
+  let coinsGain = Math.round(Math.max(5, safeCorrect * 6 + (sessionBestStreak >= 3 ? 10 : 0)) * coinsMult);
+  let stagePassed = false;
+  let tierPromotedTo = null;
+
+  const clearedStages = { ...cur.clearedStages };
+  if (stage !== null && stage >= 1 && stage <= STAGES_PER_TIER) {
+    const reqPct = stage === STAGES_PER_TIER ? cfgBossPass : cfgStagePass;
+    if (pct >= reqPct && safeSolved >= 3) {
+      stagePassed = true;
+      const key = makeStageKey(tier, stage);
+      const prev = clearedStages[key];
+      const earnedStars = pct >= 95 ? 3 : pct >= 85 ? 2 : 1;
+      clearedStages[key] = {
+        passed: true,
+        stars: Math.max(prev?.stars || 0, earnedStars),
+        bestPct: Math.max(prev?.bestPct || 0, pct),
+        clearedAt: new Date().toISOString()
+      };
+      if (!prev?.passed) {
+        xpGain += tierMeta.stageBonusXp;
+        starsGain += stage === STAGES_PER_TIER ? 30 : 15;
+      }
+    }
+  }
+
+  const nextHighestTier = Math.max(cur.highestTier, computeHighestUnlockedTier(clearedStages));
+  if (nextHighestTier > cur.highestTier) {
+    tierPromotedTo = nextHighestTier;
+    xpGain += 250;
+    starsGain += 50;
+  }
+
+  // Merge non-repeating seen IDs per mode cleanly (ring-buffered)
+  const seenByMode = { ...cur.seenByMode };
+  if (Array.isArray(exerciseIds) && exerciseIds.length > 0) {
+    const bucketKey = mode || 'mixed';
+    const existing = Array.isArray(seenByMode[bucketKey]) ? seenByMode[bucketKey] : [];
+    const dedup = Array.from(new Set([...existing, ...exerciseIds])).slice(-MAX_SEEN_PER_MODE);
+    seenByMode[bucketKey] = dedup;
+  }
+
+  const modeSolved = { ...cur.modeSolved };
+  if (mode && Object.prototype.hasOwnProperty.call(modeSolved, mode)) {
+    modeSolved[mode] = (modeSolved[mode] || 0) + safeCorrect;
+  }
+
+  // Pet feeding & XP growth
+  const petXpGain = Math.round(safeCorrect * 12 + (stagePassed ? 35 : 0));
+  const nextPet = {
+    ...cur.pet,
+    xp: (cur.pet?.xp || 0) + petXpGain,
+    happiness: Math.min(100, (cur.pet?.happiness || 70) + safeCorrect * 3),
+    hunger: Math.min(100, (cur.pet?.hunger || 70) + safeCorrect * 4),
+    feeds: (cur.pet?.feeds || 0) + (gameId === 'pet' || safeCorrect > 0 ? 1 : 0),
+    lastFedAt: new Date().toISOString()
+  };
+
+  // Garden watering growth
+  let nextPlots = cur.garden.plots;
+  if (gardenPlotIndex !== null && gardenPlotIndex >= 0 && gardenPlotIndex < nextPlots.length && safeCorrect > 0) {
+    nextPlots = nextPlots.map((p, idx) => {
+      if (idx !== gardenPlotIndex) return p;
+      const baseGrowth = p.growth === 0 ? 1 : p.growth;
+      const nextGrowth = Math.min(4, baseGrowth + (pct >= 70 ? 1 : 0));
+      return {
+        ...p,
+        seedType: p.seedType || mode,
+        label: p.label || 'Cây Tri Thức',
+        growth: nextGrowth
+      };
+    });
+  }
+
+  const nextGames = {
+    ...cur.games,
+    towerBestFloor: Math.max(cur.games?.towerBestFloor || 0, Number(towerFloor) || 0),
+    towerClears: (cur.games?.towerClears || 0) + (gameId === 'tower' && towerFloor >= 10 ? 1 : 0),
+    mazesEscaped: (cur.games?.mazesEscaped || 0) + (mazeEscaped ? 1 : 0),
+    treasuresFound: (cur.games?.treasuresFound || 0) + (treasureFound ? 1 : 0),
+    sprintBestScore: Math.max(cur.games?.sprintBestScore || 0, Number(sprintScore) || 0)
+  };
+
+  if (mazeEscaped) {
+    xpGain += 120;
+    starsGain += 20;
+  }
+  if (treasureFound) {
+    xpGain += 150;
+    starsGain += 25;
+  }
+
+  try {
+    awardLearningStars(starsGain, 'super_arena', `${gameId || mode} T${tier}`);
+  } catch {}
+
+  const nextState = saveSuperArenaState({
+    ...cur,
+    xp: cur.xp + xpGain,
+    starsEarned: cur.starsEarned + starsGain,
+    coins: (cur.coins || 0) + coinsGain,
+    totalSolved: cur.totalSolved + safeSolved,
+    totalCorrect: cur.totalCorrect + safeCorrect,
+    currentStreak: pct >= 70 ? cur.currentStreak + safeCorrect : 0,
+    bestStreak: Math.max(cur.bestStreak, sessionBestStreak, pct >= 70 ? cur.currentStreak + safeCorrect : 0),
+    highestTier: nextHighestTier,
+    clearedStages,
+    modeSolved,
+    seenByMode,
+    pet: {
+      ...nextPet,
+      intellect: (cur.pet?.intellect || 10) + safeCorrect * (cur.pet?.equippedAccessory === 'grad' ? 4 : cur.pet?.equippedAccessory === 'glasses' ? 2 : 1)
+    },
+    garden: {
+      ...cur.garden,
+      plots: nextPlots,
+      waterDrops: Math.min(99, (cur.garden?.waterDrops || 0) + (safeCorrect >= 3 ? 1 : 0))
+    },
+    games: nextGames
+  });
+
+  // Fire-and-forget multi-account leaderboard report + vault sync
+  reportArenaStatsToServer(nextState).catch(() => {});
+  syncCloudVaultNow(false).catch(() => {});
+
+  return {
+    state: nextState,
+    xpGain,
+    starsGain,
+    coinsGain,
+    pct,
+    stagePassed,
+    tierPromotedTo
+  };
+}
+
+function getAuthHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  try {
+    const token = localStorage.getItem('v5_auth_token');
+    if (token) headers.Authorization = `Bearer ${token}`;
+  } catch {}
+  return headers;
+}
+
+export function buildArenaReportPayload(state = getSuperArenaState()) {
+  const stagesCleared = Object.values(state.clearedStages || {}).filter((s) => s?.passed).length;
+  const accuracyPct = state.totalSolved > 0 ? Math.round((state.totalCorrect / state.totalSolved) * 100) : 0;
+  const petEvo = getPetEvolution(state.pet?.xp || 0);
+  const badgesCount = computeUnlockedAchievements(state).filter((a) => a.unlocked).length;
+
+  return {
+    arenaXp: state.xp,
+    arenaStars: state.starsEarned,
+    highestTier: state.highestTier,
+    stagesCleared,
+    totalSolved: state.totalSolved,
+    totalCorrect: state.totalCorrect,
+    accuracyPct,
+    bestStreak: state.bestStreak,
+    petName: state.pet?.name || 'Bông Sao',
+    petStage: petEvo.stage,
+    petEmoji: petEvo.emoji,
+    gardenTrees: state.garden?.harvestedTrees || 0,
+    towerBestFloor: state.games?.towerBestFloor || 0,
+    mazesEscaped: state.games?.mazesEscaped || 0,
+    treasuresFound: state.games?.treasuresFound || 0,
+    badgesCount,
+    rankTitle: getRankTitleForTier(state.highestTier, state.xp)
+  };
+}
+
+export async function reportArenaStatsToServer(state = getSuperArenaState()) {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return { ok: false };
+  const headers = getAuthHeaders();
+  if (!headers.Authorization) return { ok: false, offline: true };
+  try {
+    const res = await fetch('/api/v1/arena/report', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(buildArenaReportPayload(state))
+    });
+    if (!res.ok) return { ok: false, status: res.status };
+    return await res.json();
+  } catch {
+    return { ok: false, offline: true };
+  }
+}
+
+export async function fetchMyArenaPolicy() {
+  const fallbackPolicy = getLiveSystemSnapshot()?.arenaConfig || null;
+  const headers = getAuthHeaders();
+  if (typeof window !== 'undefined' && typeof fetch !== 'undefined' && headers.Authorization) {
+    try {
+      const res = await fetch('/api/v1/arena/my-policy', {
+        method: 'GET',
+        headers,
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.ok && json.policy) {
+          return { ok: true, policy: json.policy, isAdmin: Boolean(json.isAdmin) };
+        }
+      }
+    } catch {}
+  }
+  let isAdmin = false;
+  try {
+    const info = JSON.parse(localStorage.getItem('v5_user_info') || '{}');
+    isAdmin = info?.role === 'admin';
+  } catch {}
+  return { ok: true, policy: fallbackPolicy, isAdmin };
+}
+
+export async function fetchArenaLeaderboard(sortBy = 'xp') {
+  const localState = getSuperArenaState();
+  const headers = getAuthHeaders();
+  if (typeof window !== 'undefined' && typeof fetch !== 'undefined' && headers.Authorization) {
+    try {
+      const res = await fetch(`/api/v1/arena/leaderboard?sortBy=${encodeURIComponent(sortBy)}`, {
+        method: 'GET',
+        headers,
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.entries)) {
+          return json;
+        }
+      }
+    } catch {}
+  }
+
+  // Graceful local fallback when offline
+  let meName = 'Học Viên';
+  let meUsername = 'local';
+  try {
+    const info = JSON.parse(localStorage.getItem('v5_user_info') || '{}');
+    if (info.displayName || info.name) meName = info.displayName || info.name;
+    if (info.username) meUsername = info.username;
+  } catch {}
+  const payload = buildArenaReportPayload(localState);
+  return {
+    ok: true,
+    offline: true,
+    sortBy,
+    totalAccounts: 1,
+    myRank: 1,
+    entries: [
+      {
+        rank: 1,
+        userId: 'local_me',
+        username: meUsername,
+        displayName: meName,
+        role: 'student',
+        isMe: true,
+        ...payload
+      }
+    ]
+  };
+}

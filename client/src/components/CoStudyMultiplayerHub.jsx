@@ -612,7 +612,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
   const currentQuestion = quizQuestions[currentQIdx];
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 space-y-4 sm:space-y-5 relative">
+    <div className="w-full mx-auto space-y-4 sm:space-y-5 relative">
       {/* Floating Emote Reaction (Portaled cleanly below Header) */}
       {floatingEmote && (
         <ViewportFixedPortal>

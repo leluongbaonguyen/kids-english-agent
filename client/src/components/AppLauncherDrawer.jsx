@@ -52,6 +52,7 @@ const FEATURE_GROUPS = [
     gridCls: 'grid-cols-2 sm:grid-cols-3',
     items: [
       { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: `Tổng quan tiến độ ${APP_VERSION}` },
+      { id: 'super_arena', icon: '🧠', label: 'Siêu Trí Tuệ 3,000+', desc: '6 Siêu Bài Tập, 6 Game Vượt Ải & BXH' },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch Hằng Ngày', desc: 'Lịch trình, dinh dưỡng & chuông nhắc' },
       { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '100 khóa bài giảng mới nhất' },
       { id: 'video_composer', icon: '✍️', label: 'Soạn Thảo Video → Chữ', desc: 'Nhập video tạo giáo trình AI & Word' },

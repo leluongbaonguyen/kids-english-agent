@@ -27,7 +27,6 @@ import {
 import {
   speakWord,
   speakChineseWord,
-  speakVietnamese,
   speakBilingualWord,
   stopSpeaking,
 } from '../services/nativeSpeechEngine.js';
@@ -673,16 +672,6 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
                             >
                               <Volume2 className="h-4 w-4" />
                             </button>
-                            {item.meaning && (
-                              <button
-                                type="button"
-                                onClick={() => speakVietnamese(item.meaning)}
-                                className="px-2 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 hover:bg-emerald-500 hover:text-slate-950 text-[10px] font-black transition cursor-pointer"
-                                title="Nghe nghĩa tiếng Việt (giọng Hà Nội trầm ấm)"
-                              >
-                                VN
-                              </button>
-                            )}
                           </div>
                         </div>
                       ))}

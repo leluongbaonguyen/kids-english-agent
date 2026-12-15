@@ -755,222 +755,7 @@ export const CHINESE_SAMPLE_PHRASES = [
 ];
 
 // ============================================================================
-// 3. VIETNAMESE — 3 REGIONS & 7 DISTINCT SPEAKERS
-// ============================================================================
-
-export const VIETNAMESE_REGIONS = {
-  north: {
-    id: 'north',
-    name: 'Miền Bắc — Hà Nội',
-    shortName: 'Hà Nội',
-    flag: '🏛️',
-    desc: 'Chuẩn đủ 6 thanh điệu (rõ hỏi/ngã), tròn vành rõ chữ',
-    phonology: {
-      tones: 'Phân biệt đủ 6 thanh điệu: ngang, huyền, sắc, hỏi, ngã (có tắc thanh hầu), nặng',
-      consonants: 'Đọc dứt khoát phụ âm cuối -n/-ng, -t/-c; rõ âm v-, g-, kh-',
-      cadence: 'Điềm đạm, chắc nhịp, hạ giọng êm cuối câu trần thuật'
-    }
-  },
-  central: {
-    id: 'central',
-    name: 'Miền Trung — Huế / Đà Nẵng',
-    shortName: 'Miền Trung',
-    flag: '🏮',
-    desc: 'Nhịp sâu lắng, chậm rãi, tình cảm (phụ thuộc gói giọng máy)',
-    phonology: {
-      tones: 'Âm vực trầm sâu hơn, nhiều sắc thái thanh hỏi/nặng',
-      consonants: 'Nhấn chắc phụ âm đầu tr-, s-, r-',
-      cadence: 'Chậm rãi, mềm sâu, ngân nhẹ cuối câu'
-    }
-  },
-  south: {
-    id: 'south',
-    name: 'Miền Nam — Sài Gòn',
-    shortName: 'Sài Gòn',
-    flag: '🌴',
-    desc: 'Ngọt ngào, phóng khoáng, thân mật (ưu tiên Apple Linh trên iOS/Mac)',
-    phonology: {
-      tones: 'Thanh hỏi và ngã hòa dịu nhẹ, ngữ điệu mềm mở',
-      consonants: 'Âm v- đọc mềm, phân biệt rõ r-, tr-, s- khi đọc chuẩn',
-      cadence: 'Cởi mở, gần gũi, lên nhẹ cuối tiểu từ (nha, nè, nghen)'
-    }
-  }
-};
-
-export const VIETNAMESE_VOICE_PERSONAS = {
-  hanoi_male_warm: {
-    id: 'hanoi_male_warm',
-    gender: 'male',
-    regionId: 'north',
-    region: 'Hà Nội',
-    badge: 'Khuyên dùng',
-    title: 'Anh Minh — Trai Hà Nội Trầm Ấm',
-    shortTitle: 'Anh Minh (Hà Nội)',
-    desc: 'Nam Hà Nội trưởng thành, trầm ấm, điềm đạm, nhả chữ tròn vành rõ nghĩa',
-    traitTags: ['Trầm ấm', 'Chuẩn 6 thanh', 'Điềm đạm'],
-    icon: '🎙️',
-    pitch: 0.94,
-    fallbackPitchShift: -0.18,
-    rate: 0.9,
-    warmth: 0.85,
-    breathPauseMs: 170,
-    endDrop: -0.045,
-    intonationSpan: 0.95,
-    meters: { brightness: 34, pace: 48, expressiveness: 62 },
-    signatureLine: 'Chào em, Hà Nội hôm nay thật dịu nhẹ. Cố gắng thêm một chút thôi nhé.',
-    keywords: ['namminh', 'nam minh', 'vi-vn-namminh', 'microsoft an', 'an online', 'an - vietnamese', 'wavenet-d', 'wavenet-b', 'neural2-d', 'standard-d', 'standard-b', 'vi-vn-x-gft', 'male', 'man']
-  },
-  hanoi_male_radio: {
-    id: 'hanoi_male_radio',
-    gender: 'male',
-    regionId: 'north',
-    region: 'Hà Nội',
-    badge: 'Siêu trầm',
-    title: 'MC Tuấn — Radio Đêm Hà Nội',
-    shortTitle: 'MC Tuấn (Radio)',
-    desc: 'Âm sắc trầm sâu lắng, nhịp chậm rãi & ngắt hơi êm như phát thanh viên đêm',
-    traitTags: ['Siêu trầm', 'Podcast đêm', 'Nghỉ hơi sâu'],
-    icon: '🌙',
-    pitch: 0.85,
-    fallbackPitchShift: -0.24,
-    rate: 0.82,
-    warmth: 0.95,
-    breathPauseMs: 255,
-    endDrop: -0.065,
-    intonationSpan: 0.78,
-    meters: { brightness: 16, pace: 30, expressiveness: 50 },
-    signatureLine: 'Đêm đã về khuya. Hãy thở chậm lại, và lắng nghe từng con chữ thật bình yên.',
-    keywords: ['namminh', 'nam minh', 'vi-vn-namminh', 'microsoft an', 'wavenet-d', 'standard-d', 'neural2-d', 'vi-vn-x-gft', 'male']
-  },
-  hanoi_male_bright: {
-    id: 'hanoi_male_bright',
-    gender: 'male',
-    regionId: 'north',
-    region: 'Hà Nội',
-    badge: 'Trẻ trung',
-    title: 'Anh Khôi — Nam Hà Nội Sáng Rõ',
-    shortTitle: 'Anh Khôi (Sáng)',
-    desc: 'Trẻ trung, nam tính, rõ âm dứt khoát — hợp đọc nghĩa từ & nhắc lịch nhanh gọn',
-    traitTags: ['Sáng rõ', 'Gọn gàng', 'Nhanh nhẹn'],
-    icon: '👨‍🏫',
-    pitch: 1.0,
-    fallbackPitchShift: -0.14,
-    rate: 0.98,
-    warmth: 0.5,
-    breathPauseMs: 110,
-    endDrop: -0.02,
-    intonationSpan: 1.12,
-    meters: { brightness: 50, pace: 70, expressiveness: 74 },
-    signatureLine: 'Bắt đầu ngay thôi! Mình cùng đọc to và ghi nhớ từ mới thật nhanh nhé!',
-    keywords: ['namminh', 'nam minh', 'vi-vn-namminh', 'microsoft an', 'wavenet-b', 'standard-b', 'vi-vn-x-gft', 'male']
-  },
-  hanoi_female_warm: {
-    id: 'hanoi_female_warm',
-    gender: 'female',
-    regionId: 'north',
-    region: 'Hà Nội',
-    badge: 'Dịu dàng',
-    title: 'Cô Hoài My — Nữ Hà Nội Ấm Áp',
-    shortTitle: 'Cô Hoài My',
-    desc: 'Giọng nữ miền Bắc nhẹ nhàng, chuẩn phổ thông, truyền cảm & thân thiện',
-    traitTags: ['Truyền cảm', 'Chuẩn Bắc', 'Dịu dàng'],
-    icon: '👩‍🏫',
-    pitch: 1.02,
-    fallbackPitchShift: 0,
-    rate: 0.94,
-    warmth: 0.72,
-    breathPauseMs: 145,
-    endDrop: -0.025,
-    intonationSpan: 1.08,
-    meters: { brightness: 68, pace: 56, expressiveness: 72 },
-    signatureLine: 'Xin chào các em, hôm nay cô trò mình cùng khám phá bài học mới thật vui nhé.',
-    keywords: ['hoaimy', 'hoai my', 'vi-vn-hoaimy', 'wavenet-a', 'wavenet-c', 'neural2-a', 'standard-a', 'standard-c', 'google tiếng việt', 'female', 'woman']
-  },
-  saigon_female_soft: {
-    id: 'saigon_female_soft',
-    gender: 'female',
-    regionId: 'south',
-    region: 'Miền Nam',
-    badge: 'Êm ái',
-    title: 'Chị Linh — Nữ Sài Gòn Mềm Mại',
-    shortTitle: 'Chị Linh',
-    desc: 'Ngọt ngào, gần gũi (ưu tiên giọng Apple Linh khi dùng iPhone, iPad hoặc Mac)',
-    traitTags: ['Ngọt ngào', 'Gần gũi', 'Apple Linh'],
-    icon: '🌸',
-    pitch: 1.05,
-    fallbackPitchShift: 0.03,
-    rate: 0.93,
-    warmth: 0.68,
-    breathPauseMs: 155,
-    endDrop: -0.015,
-    intonationSpan: 1.15,
-    meters: { brightness: 74, pace: 54, expressiveness: 78 },
-    signatureLine: 'Chào bạn nha! Hôm nay mình học nhẹ nhàng từng chút một thôi nè.',
-    keywords: ['linh', 'mai', 'chi', 'female', 'woman', 'google tiếng việt']
-  },
-  saigon_male_warm: {
-    id: 'saigon_male_warm',
-    gender: 'male',
-    regionId: 'south',
-    region: 'Miền Nam',
-    badge: 'Thân thiện',
-    title: 'Anh Huy — Nam Sài Gòn Cởi Mở',
-    shortTitle: 'Anh Huy (Nam)',
-    desc: 'Phóng khoáng, vui vẻ, ấm áp kiểu trò chuyện gần gũi (ưu tiên giọng nam vi-VN)',
-    traitTags: ['Phóng khoáng', 'Vui vẻ', 'Thân mật'],
-    icon: '🌴',
-    pitch: 0.96,
-    fallbackPitchShift: -0.16,
-    rate: 0.95,
-    warmth: 0.68,
-    breathPauseMs: 140,
-    endDrop: -0.02,
-    intonationSpan: 1.16,
-    meters: { brightness: 44, pace: 62, expressiveness: 78 },
-    signatureLine: 'Chào bạn nè! Cứ thoải mái luyện tập, sai thì sửa, không có gì phải ngại hết.',
-    keywords: ['wavenet-b', 'standard-b', 'namminh', 'microsoft an', 'male']
-  },
-  hue_female_gentle: {
-    id: 'hue_female_gentle',
-    gender: 'female',
-    regionId: 'central',
-    region: 'Miền Trung',
-    badge: 'Sâu lắng',
-    title: 'Cô Thảo — Nữ Miền Trung Dịu Dàng',
-    shortTitle: 'Cô Thảo (Trung)',
-    desc: 'Nhịp đọc êm chậm, sâu lắng (trình duyệt thường dùng nền Bắc/Nam mô phỏng nhịp)',
-    traitTags: ['Êm chậm', 'Sâu lắng', 'Mô phỏng nhịp'],
-    icon: '🏮',
-    pitch: 0.97,
-    fallbackPitchShift: -0.05,
-    rate: 0.87,
-    warmth: 0.88,
-    breathPauseMs: 210,
-    endDrop: -0.04,
-    intonationSpan: 0.92,
-    meters: { brightness: 48, pace: 38, expressiveness: 60 },
-    signatureLine: 'Chào em, hãy lắng nghe thật chậm và cảm nhận vẻ đẹp của từng câu chữ nhé.',
-    keywords: ['hoaimy', 'linh', 'google tiếng việt', 'female']
-  }
-};
-
-export const VIETNAMESE_READING_MODES = {
-  natural: { id: 'natural', title: 'Tự Nhiên Trầm Ấm', desc: 'Ngắt nghỉ vừa phải, hạ giọng êm cuối câu', icon: '🎙️', rateMultiplier: 1.0, pauseMultiplier: 1.0, pitchOffset: 0 },
-  storytelling: { id: 'storytelling', title: 'Kể Chuyện / Podcast', desc: 'Nhịp chậm nhẹ, nghỉ hơi sâu & hạ âm cuối mềm', icon: '☕', rateMultiplier: 0.9, pauseMultiplier: 1.45, pitchOffset: -0.025 },
-  slow_clear: { id: 'slow_clear', title: 'Chậm Rõ Từng Ý', desc: 'Chậm rãi 0.78x nghe rõ từng vần & 6 thanh điệu', icon: '🐢', rateMultiplier: 0.78, pauseMultiplier: 1.35, pitchOffset: -0.01 },
-  encouraging: { id: 'encouraging', title: 'Động Viên & Nhắc Lịch', desc: 'Tươi ấm, gọn gàng, vẫn giữ nét trầm', icon: '✨', rateMultiplier: 1.04, pauseMultiplier: 0.82, pitchOffset: 0.02 }
-};
-
-export const VIETNAMESE_SAMPLE_PHRASES = [
-  { text: 'Chào em, Hà Nội hôm nay thật dịu nhẹ. Cố gắng thêm một chút thôi nhé, rồi mọi thứ sẽ thật rực rỡ.', label: 'Chào Hà Nội trầm ấm', icon: '🍂' },
-  { text: 'Đừng vội vàng quá, cứ học từng chút một mỗi ngày. Kiên trì mới là điều làm nên khác biệt.', label: 'Động viên học tập', icon: '🌟' },
-  { text: 'Đã đến giờ nghỉ ngơi và uống một cốc nước ấm rồi. Hít thở thật sâu, thả lỏng vai ra nhé.', label: 'Nhắc lịch sức khỏe', icon: '☕' },
-  { text: 'Chiều thu bên hồ Gươm, gió heo may khẽ thổi qua hàng liễu rủ, mang theo mùi hoa sữa thoang thoảng.', label: 'Radio kể chuyện đêm', icon: '🌙' },
-  { text: 'Nồi đồng nấu ốc, nồi đất nấu ếch. Ngã bảy rẽ phải, hỏi thăm bác Hải.', label: 'Thử 6 thanh (hỏi/ngã)', icon: '🎯' }
-];
-
-// ============================================================================
-// 4. PERSONA RESOLUTION & ALLOWED CLOUD SPEAKERS
+// 3. PERSONA RESOLUTION & ALLOWED CLOUD SPEAKERS
 // ============================================================================
 
 export function getEnglishPersonasByAccent(accent = 'US') {
@@ -1016,16 +801,6 @@ export function getContrastingChinesePersona(currentId, region = 'zh-CN') {
     all.find((p) => p.region === region && p.gender !== cur.gender) ||
     all.find((p) => p.gender !== cur.gender) ||
     CHINESE_VOICE_PERSONAS.yunxi
-  );
-}
-
-export function getContrastingVietnamesePersona(currentId) {
-  const cur = VIETNAMESE_VOICE_PERSONAS[currentId] || VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm;
-  const all = Object.values(VIETNAMESE_VOICE_PERSONAS);
-  return (
-    all.find((p) => p.gender !== cur.gender && p.regionId === cur.regionId) ||
-    all.find((p) => p.gender !== cur.gender) ||
-    VIETNAMESE_VOICE_PERSONAS.hanoi_female_warm
   );
 }
 
@@ -1188,10 +963,10 @@ function splitClauses(text, lang) {
     return merged;
   }
 
-  // English & Vietnamese: split on hard punctuation, or commas once clause is substantial
+  // English: split on hard punctuation, or commas once clause is substantial
   const tokens = normalized.split(/(?<=[.!?;:,\u2026])\s+/).map((s) => s.trim()).filter(Boolean);
   if (tokens.length <= 1) return [normalized];
-  const minCommaLen = lang === 'vi' ? 20 : 24;
+  const minCommaLen = 24;
   const merged = [];
   let buf = '';
   for (const tk of tokens) {
@@ -1213,7 +988,7 @@ function splitClauses(text, lang) {
  */
 export function buildProsodyPlan(text, config = {}) {
   const {
-    lang = 'en', // 'en' | 'zh' | 'vi'
+    lang = 'en', // 'en' | 'zh'
     accent = 'US',
     region = 'zh-CN',
     persona = null,
@@ -1288,25 +1063,6 @@ export function buildProsodyPlan(text, config = {}) {
           kind = 'statement';
           pitchDelta = Math.max(-cap, reg.statementDrop);
           if (isLast && clauses.length > 1) rateDelta = -0.02;
-        }
-      } else if (lang === 'vi') {
-        // TONAL-SAFE Vietnamese prosody respecting 6 tones & persona warmth/endDrop
-        const liftScale = (1.1 - warmth * 0.4) * span;
-        const endDrop = Number(persona?.endDrop ?? -0.035) * (0.65 + warmth * 0.65);
-        if (isQ) {
-          kind = 'question';
-          pitchDelta = Math.min(0.04, 0.028 * liftScale);
-        } else if (isExc) {
-          kind = 'exclamation';
-          pitchDelta = Math.min(0.045, 0.034 * liftScale);
-          rateDelta = 0.02;
-        } else if (isComma) {
-          kind = 'continuation';
-          pitchDelta = 0.008 * (1 - warmth * 0.5);
-        } else {
-          kind = 'statement';
-          pitchDelta = (isLast || clauses.length > 1) ? endDrop : endDrop * 0.5;
-          if (isLast && clauses.length > 1) rateDelta = -0.025;
         }
       }
     }

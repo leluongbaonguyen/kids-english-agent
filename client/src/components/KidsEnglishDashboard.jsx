@@ -91,6 +91,7 @@ const ChineseTheoryMasterPage = lazyWithRetry(() => import('./ChineseTheoryMaste
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
 const BilingualVideoAcademyPage = lazyWithRetry(() => import('./BilingualVideoAcademyPage.jsx'));
 const VideoTranscriptStudioPage = lazyWithRetry(() => import('./VideoTranscriptStudioPage.jsx'));
+const SuperArenaPage = lazyWithRetry(() => import('./SuperArenaPage.jsx'));
 const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
@@ -2932,6 +2933,15 @@ export function KidsEnglishDashboard({
         )}
 
         {/* ============================================================== */}
+        {/* VIEW: SIÊU BÀI TẬP (3,000/DẠNG) & 6 SIÊU GAME TRÍ TUỆ VƯỢT ẢI */}
+        {/* ============================================================== */}
+        {activeTab === 'super_arena' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <SuperArenaPage />
+          </Suspense>
+        )}
+
+        {/* ============================================================== */}
         {/* VIEW: PHÒNG SOẠN THẢO VIDEO → VĂN BẢN HỌC TẬP (AI STUDIO)     */}
         {/* ============================================================== */}
         {activeTab === 'video_composer' && (
@@ -3458,6 +3468,13 @@ export function KidsEnglishDashboard({
               >
                 <span>🎮</span>
                 <span>100 Bài Trắc Nghiệm</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('super_arena')}
+                className="flex-1 min-w-[160px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white shadow-lg border border-pink-300 hover:brightness-110"
+              >
+                <span>🧠</span>
+                <span>Siêu Trí Tuệ 3,000+</span>
               </button>
             </div>
 

@@ -359,7 +359,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
   };
 
   return (
-    <div className="cq-container w-full max-w-7xl mx-auto py-2 pb-16 space-y-5 animate-fadeIn font-sans">
+    <div className="cq-container w-full mx-auto py-2 pb-16 space-y-5 animate-fadeIn font-sans">
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {/* 1. HERO & NAVIGATION BETWEEN ENGLISH IPA / CHINESE PINYIN / LAB        */}
       {/* ══════════════════════════════════════════════════════════════════════ */}

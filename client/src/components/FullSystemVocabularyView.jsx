@@ -763,7 +763,7 @@ export default function FullSystemVocabularyView({
   }, [vocabList, masteredCards]);
 
   return (
-    <div className="cq-container w-full max-w-7xl mx-auto space-y-5 sm:space-y-6 animate-fadeIn pb-12 select-none">
+    <div className="cq-container w-full mx-auto space-y-5 sm:space-y-6 animate-fadeIn pb-12 select-none">
       {/* 1. COMPACT COMMAND HEADER & HORIZONTAL LEVEL RAIL (SEARCH & CARDS IMMEDIATELY ABOVE THE FOLD) */}
       <div className="relative rounded-2xl sm:rounded-3xl border border-cyan-400/35 bg-gradient-to-r from-slate-950/95 via-indigo-950/90 to-slate-950/95 p-3.5 sm:p-5 shadow-lg overflow-hidden space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

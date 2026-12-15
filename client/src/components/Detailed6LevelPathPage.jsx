@@ -116,7 +116,7 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
   ];
 
   return (
-    <div className="cq-container w-full max-w-7xl mx-auto py-3 space-y-6 animate-fadeIn">
+    <div className="cq-container w-full mx-auto py-3 space-y-6 animate-fadeIn">
       {/* 1. RESTRUCTURED CURRICULUM HERO */}
       <div className="glass-panel rounded-3xl p-4 sm:p-6 md:p-7 border border-cyan-500/30 bg-gradient-to-br from-slate-950 via-indigo-950/60 to-slate-950 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400" />

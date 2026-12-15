@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sparkles, CheckCircle2, ShieldCheck, Play, Layers } from 'lucide-react';
 import { fetchSrsDueItems, fetchSrsStats, submitSrsEvidence, SRS_CONFIG } from '../services/srsService';
 import SrsReviewCard from './SrsReviewCard';
@@ -113,7 +113,7 @@ export default function ReviewCyclesPage({
           completedAt: new Date().toISOString()
         });
         localStorage.setItem('kids_srs_completed_reports_v20', JSON.stringify(savedReports.slice(0, 50)));
-      } catch {}
+      } catch { }
 
       loadData(); // Refresh counts from backend
     }
@@ -127,8 +127,8 @@ export default function ReviewCyclesPage({
   const activeItem = sessionItems[currentIndex];
 
   return (
-    <div className="cq-container w-full max-w-7xl mx-auto space-y-6 py-3 font-sans">
-      
+    <div className="cq-container w-full mx-auto space-y-6 py-3 font-sans">
+
       {/* SECTION 1: HERO SRS HEADER — SYMMETRICALLY CENTERED */}
       <div className="relative overflow-hidden rounded-3xl border border-purple-500/40 bg-gradient-to-br from-purple-950/90 via-slate-900 to-slate-950 p-4 sm:p-7 shadow-2xl space-y-4">
         <div className="flex flex-col items-center text-center gap-4 border-b border-purple-500/30 pb-4">
@@ -172,13 +172,11 @@ export default function ReviewCyclesPage({
                 <button
                   key={grp.key}
                   onClick={() => setAgeGroup(grp.key)}
-                  className={`w-full px-2 py-2 rounded-xl text-[11px] font-black transition whitespace-nowrap text-center touch-anchor-btn cursor-pointer ${
-                    idx === 4 ? 'col-span-2 sm:col-span-1' : ''
-                  } ${
-                    ageGroup === grp.key
+                  className={`w-full px-2 py-2 rounded-xl text-[11px] font-black transition whitespace-nowrap text-center touch-anchor-btn cursor-pointer ${idx === 4 ? 'col-span-2 sm:col-span-1' : ''
+                    } ${ageGroup === grp.key
                       ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md'
                       : 'text-slate-400 hover:text-white bg-slate-950/60'
-                  }`}
+                    }`}
                 >
                   {grp.label}
                 </button>
@@ -236,11 +234,10 @@ export default function ReviewCyclesPage({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <button
             onClick={() => setActiveStageFilter(null)}
-            className={`w-full px-3 py-2 rounded-2xl text-xs font-black transition flex items-center justify-between gap-1.5 cursor-pointer touch-anchor-btn ${
-              activeStageFilter === null
-                ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
-                : 'bg-slate-900/90 text-slate-400 border border-slate-800 hover:text-slate-200'
-            }`}
+            className={`w-full px-3 py-2 rounded-2xl text-xs font-black transition flex items-center justify-between gap-1.5 cursor-pointer touch-anchor-btn ${activeStageFilter === null
+              ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
+              : 'bg-slate-900/90 text-slate-400 border border-slate-800 hover:text-slate-200'
+              }`}
           >
             <span className="truncate">Tất Cả Hạn</span>
             <span className="px-2 py-0.5 rounded-full bg-purple-950 text-yellow-300 font-mono-code text-[10px] shrink-0">
@@ -255,16 +252,14 @@ export default function ReviewCyclesPage({
               <button
                 key={stg.code}
                 onClick={() => setActiveStageFilter(stg.code)}
-                className={`w-full px-3 py-2 rounded-2xl text-xs font-black transition flex items-center justify-between gap-1.5 cursor-pointer touch-anchor-btn ${
-                  isActive
-                    ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
-                    : 'bg-slate-900/90 text-slate-400 border border-slate-800 hover:text-slate-200'
-                }`}
+                className={`w-full px-3 py-2 rounded-2xl text-xs font-black transition flex items-center justify-between gap-1.5 cursor-pointer touch-anchor-btn ${isActive
+                  ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
+                  : 'bg-slate-900/90 text-slate-400 border border-slate-800 hover:text-slate-200'
+                  }`}
               >
                 <span className="truncate">{stg.label} ({stg.desc})</span>
-                <span className={`px-2 py-0.5 rounded-full font-mono-code text-[10px] shrink-0 ${
-                  count > 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40' : 'bg-slate-800 text-slate-500'
-                }`}>
+                <span className={`px-2 py-0.5 rounded-full font-mono-code text-[10px] shrink-0 ${count > 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40' : 'bg-slate-800 text-slate-500'
+                  }`}>
                   {count}
                 </span>
               </button>
