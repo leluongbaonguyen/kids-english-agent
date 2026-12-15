@@ -796,7 +796,7 @@ export default function LandingIntroHero({
               {/* 3-Role Quick Access Bar */}
               <div className="grid grid-cols-3 gap-2 w-full">
                 {[
-                  { id: 'minh_anh', icon: '👧', label: 'Bé Minh Anh', sub: 'Học 1-chạm', border: 'border-pink-400/45 hover:border-pink-300' },
+                  { id: 'minh_anh', icon: '👧', label: 'Học Viên', sub: 'Đăng nhập học', border: 'border-pink-400/45 hover:border-pink-300' },
                   { id: 'parent_user', icon: '👨‍👩‍👧', label: 'Phụ Huynh', sub: 'Báo cáo & Khóa', border: 'border-cyan-400/45 hover:border-cyan-300' },
                   { id: 'bao_nguyen', icon: '👨‍💼', label: 'Quản Trị Viên', sub: 'Xác thực an toàn', border: 'border-amber-400/45 hover:border-amber-300' }
                 ].map((roleBtn) => (

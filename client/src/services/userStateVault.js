@@ -27,7 +27,9 @@ const SENSITIVE_VAULT_EXCLUDED_KEYS = new Set([
   'kids_gemini_api_key_v1',
   'kids_admin_password',
   'kids_registered_users_v1',
-  'kids_child_lock_pin'
+  'kids_child_lock_pin',
+  'kids_device_id_v1',
+  'kids_remembered_login_v1'
 ]);
 
 const AUTH_SESSION_KEYS = ['kids_authenticated', 'v5_auth_token', 'v5_user_info'];
@@ -536,7 +538,9 @@ const CLOUD_SYNC_EXCLUDED = new Set([
   'kids_current_account_id_v14',
   'kids_child_lock_active',
   'kids_child_lock_target',
-  'kids_child_lock_time'
+  'kids_child_lock_time',
+  'kids_device_id_v1',
+  'kids_remembered_login_v1'
 ]);
 
 const CLOUD_SYNC_EXCLUDED_PREFIXES = ['kids_acct_partition_v14::'];
@@ -567,6 +571,25 @@ function isCloudJwtToken(token) {
   if (!token || typeof token !== 'string') return false;
   if (token.startsWith('token_v6_')) return false;
   return token.split('.').length === 3;
+}
+
+function isPendingPasswordChange() {
+  if (!hasWindow()) return false;
+  try {
+    const raw = window.localStorage.getItem('v5_user_info');
+    if (!raw) return false;
+    return Boolean(JSON.parse(raw)?.mustChangePassword);
+  } catch {
+    return false;
+  }
+}
+
+function notifyVaultSessionRevoked(reason = 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi từ thiết bị khác.') {
+  if (!hasWindow()) return;
+  try {
+    disconnectCloudVaultWebSocket();
+    window.dispatchEvent(new CustomEvent('kids-session-revoked', { detail: { reason } }));
+  } catch {}
 }
 
 function rebuildSnapshotCache() {
@@ -738,7 +761,7 @@ function markKeyDirty(key, deleted = false) {
 export async function pushCloudVaultChanges({ keepalive = false } = {}) {
   if (!hasWindow()) return { pushed: 0 };
   const token = getAuthToken();
-  if (!isCloudJwtToken(token)) return { pushed: 0, skipped: 'no_cloud_jwt' };
+  if (!isCloudJwtToken(token) || isPendingPasswordChange()) return { pushed: 0, skipped: 'no_cloud_jwt' };
 
   const dirty = readDirtyMap();
   const keys = Object.keys(dirty);
@@ -968,7 +991,7 @@ function queueUnsyncedLocalKeysForUpload(remoteKeySet) {
 export async function pullCloudVault(forceFull = false) {
   if (!hasWindow()) return { pulled: 0 };
   const token = getAuthToken();
-  if (!isCloudJwtToken(token)) return { pulled: 0, skipped: 'no_cloud_jwt' };
+  if (!isCloudJwtToken(token) || isPendingPasswordChange()) return { pulled: 0, skipped: 'no_cloud_jwt' };
 
   const meta = readCloudMeta();
   // 2000ms overlap safety window guarantees zero missed writes even under network jitter
@@ -980,6 +1003,9 @@ export async function pullCloudVault(forceFull = false) {
     });
     if (!res.ok) {
       lastSyncError = `HTTP ${res.status}`;
+      if (res.status === 401 && isCloudJwtToken(getAuthToken())) {
+        notifyVaultSessionRevoked('Phiên đăng nhập đã hết hạn hoặc bị thu hồi.');
+      }
       return { pulled: 0, error: lastSyncError };
     }
     lastSyncError = '';
@@ -1147,7 +1173,7 @@ export function installCloudVaultHooks() {
   cloudPollTimer = setInterval(async () => {
     if (document.visibilityState !== 'visible') return;
     const token = getAuthToken();
-    if (!isCloudJwtToken(token)) return;
+    if (!isCloudJwtToken(token) || isPendingPasswordChange()) return;
     if (isOneSecTickRunning) return;
     isOneSecTickRunning = true;
     try {
@@ -1179,7 +1205,7 @@ export function installCloudVaultHooks() {
 function connectCloudVaultWebSocket() {
   if (!hasWindow() || typeof WebSocket === 'undefined') return;
   const token = getAuthToken();
-  if (!isCloudJwtToken(token)) return;
+  if (!isCloudJwtToken(token) || isPendingPasswordChange()) return;
   if (vaultWs && (vaultWs.readyState === WebSocket.OPEN || vaultWs.readyState === WebSocket.CONNECTING)) {
     return;
   }
@@ -1236,17 +1262,24 @@ function connectCloudVaultWebSocket() {
             const remoteKeys = new Set(msg.entries.map((e) => e.key));
             queueUnsyncedLocalKeysForUpload(remoteKeys);
           }
+        } else if (msg?.type === 'session_revoked') {
+          notifyVaultSessionRevoked(msg.reason || 'Phiên đăng nhập đã bị thu hồi.');
+          return;
         } else if (msg?.type === 'vault_ack' && Array.isArray(msg.conflicts) && msg.conflicts.length > 0) {
           applyRemoteVaultEntries(msg.conflicts);
         }
       } catch {}
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (vaultWsPingTimer) clearInterval(vaultWsPingTimer);
       vaultWs = null;
       emitVaultEvent('kids-vault-updated', { kind: 'ws_disconnected' });
-      if (getAuthToken()) {
+      if (ev?.code === 4001) {
+        notifyVaultSessionRevoked('Phiên đăng nhập trên thiết bị này đã bị thu hồi.');
+        return;
+      }
+      if (getAuthToken() && !isPendingPasswordChange()) {
         if (vaultWsReconnectTimer) clearTimeout(vaultWsReconnectTimer);
         const delay = vaultWsBackoffMs;
         vaultWsBackoffMs = Math.min(vaultWsBackoffMs * 2, 10000);

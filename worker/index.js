@@ -13,8 +13,25 @@ const SECURITY_HEADERS = {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Auth-Token, X-Request-Id'
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Auth-Token, X-Request-Id, X-Device-Id, X-Device-Name'
 };
+
+function extractReqMeta(request) {
+  let deviceName = '';
+  try {
+    const rawName = request.headers.get('X-Device-Name') || '';
+    deviceName = rawName ? decodeURIComponent(rawName).slice(0, 120) : '';
+  } catch {
+    deviceName = (request.headers.get('X-Device-Name') || '').slice(0, 120);
+  }
+  return {
+    ip: request.headers.get('CF-Connecting-IP') || (request.headers.get('X-Forwarded-For') || '').split(',')[0].trim() || '',
+    country: request.cf?.country || request.headers.get('CF-IPCountry') || '',
+    userAgent: (request.headers.get('User-Agent') || '').slice(0, 320),
+    deviceId: (request.headers.get('X-Device-Id') || '').slice(0, 120),
+    deviceName
+  };
+}
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
   return Response.json(data, {
@@ -320,21 +337,43 @@ export default {
       return jsonResponse({ ok: false, error: 'Stroke data unavailable for this character' }, 404, reqHeaders);
     }
 
-    // 3. Real Production Authentication Endpoints (Rate Limited + PBKDF2 + Token Revocation)
+    // 3. Real Production Authentication Endpoints (Rate Limited + PBKDF2 + 5-Device Session Enforcement)
+    const passwordChangeBlockedResponse = (user) =>
+      user?.mustChangePassword
+        ? jsonResponse({
+            ok: false,
+            success: false,
+            code: 'PASSWORD_CHANGE_REQUIRED',
+            error: 'Bạn cần đổi mật khẩu mới trong lần đăng nhập đầu tiên trước khi sử dụng hệ thống.'
+          }, 403, reqHeaders)
+        : null;
+
     if (url.pathname === '/api/v1/auth/login') {
       if (method !== 'POST') return jsonResponse({ ok: false, success: false, error: 'Method Not Allowed' }, 405, reqHeaders);
-      const rl = checkRateLimit(request, 'auth-login', 20, 5 * 60 * 1000);
+      const rl = checkRateLimit(request, 'auth-login', 30, 5 * 60 * 1000);
       if (!rl.allowed) return jsonResponse({ ok: false, success: false, error: 'Thử đăng nhập quá nhiều lần. Vui lòng đợi ít phút!' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
       try {
         const body = await safeReadBody(request, 16384);
-        const result = await getAdminStub().login(body);
+        const result = await getAdminStub().login(body, extractReqMeta(request));
         if (!result.ok) {
-          return jsonResponse({ ok: false, success: false, error: result.error }, result.status || 401, reqHeaders);
+          return jsonResponse({
+            ok: false,
+            success: false,
+            code: result.code || 'AUTH_FAILED',
+            error: result.error,
+            ...(result.data ? { data: result.data } : {})
+          }, result.status || 401, reqHeaders);
         }
         return jsonResponse({
           ok: true,
           success: true,
-          data: { token: result.token, user: result.user }
+          data: {
+            token: result.token,
+            user: result.user,
+            session: result.session,
+            activeDevicesCount: result.activeDevicesCount,
+            maxDevices: result.maxDevices
+          }
         }, 200, reqHeaders);
       } catch (err) {
         const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
@@ -344,50 +383,73 @@ export default {
 
     if (url.pathname === '/api/v1/auth/register') {
       if (method !== 'POST') return jsonResponse({ ok: false, success: false, error: 'Method Not Allowed' }, 405, reqHeaders);
-      const rl = checkRateLimit(request, 'auth-register', 10, 10 * 60 * 1000);
-      if (!rl.allowed) return jsonResponse({ ok: false, success: false, error: 'Tạo tài khoản quá nhanh. Vui lòng thử lại sau!' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
-      try {
-        const body = await safeReadBody(request, 16384);
-        const result = await getAdminStub().register(body);
-        if (!result.ok) {
-          return jsonResponse({ ok: false, success: false, error: result.error }, result.status || 400, reqHeaders);
-        }
-        return jsonResponse({
-          ok: true,
-          success: true,
-          data: { token: result.token, user: result.user }
-        }, 201, reqHeaders);
-      } catch (err) {
-        const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
-        return jsonResponse({ ok: false, success: false, error: status === 413 ? 'Payload quá lớn' : 'Register failed' }, status, reqHeaders);
-      }
+      const result = await getAdminStub().register();
+      return jsonResponse({
+        ok: false,
+        success: false,
+        code: result.code || 'SELF_REGISTRATION_DISABLED',
+        error: result.error
+      }, result.status || 403, reqHeaders);
     }
 
     if (url.pathname === '/api/v1/auth/logout') {
       if (method !== 'POST') return jsonResponse({ ok: false, success: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       const token = extractBearerToken(request);
       const user = token ? await getAdminStub().verifyToken(token) : null;
+      const body = await safeReadBody(request, 2048).catch(() => ({}));
       if (user) {
-        await getAdminStub().logoutUser(user.id);
+        await getAdminStub().logoutUser(user.id, user.currentSessionId || null, Boolean(body?.allDevices));
       }
-      return jsonResponse({ ok: true, success: true, data: { loggedOut: true } }, 200, reqHeaders);
+      return jsonResponse({ ok: true, success: true, data: { loggedOut: true, allDevices: Boolean(body?.allDevices) } }, 200, reqHeaders);
     }
 
     if (url.pathname === '/api/v1/auth/change-password') {
       if (method !== 'POST') return jsonResponse({ ok: false, success: false, error: 'Method Not Allowed' }, 405, reqHeaders);
-      const rl = checkRateLimit(request, 'auth-chgpass', 10, 10 * 60 * 1000);
+      const rl = checkRateLimit(request, 'auth-chgpass', 15, 10 * 60 * 1000);
       if (!rl.allowed) return jsonResponse({ ok: false, success: false, error: 'Quá nhiều lần đổi mật khẩu. Vui lòng thử lại sau!' }, 429, reqHeaders);
       try {
         const token = extractBearerToken(request);
         const user = token ? await getAdminStub().verifyToken(token) : null;
         if (!user) return jsonResponse({ ok: false, success: false, error: 'Yêu cầu đăng nhập để đổi mật khẩu' }, 401, reqHeaders);
         const body = await safeReadBody(request, 8192);
-        const result = await getAdminStub().changePassword(user.id, body);
+        const result = await getAdminStub().changePassword(user.id, body, user.currentSessionId || null, extractReqMeta(request));
         if (!result.ok) return jsonResponse({ ok: false, success: false, error: result.error }, result.status || 400, reqHeaders);
-        return jsonResponse({ ok: true, success: true, data: { token: result.token, user: result.user, changed: true } }, 200, reqHeaders);
+        return jsonResponse({
+          ok: true,
+          success: true,
+          data: { token: result.token, user: result.user, revokedOthersCount: result.revokedOthersCount || 0, changed: true }
+        }, 200, reqHeaders);
       } catch {
         return jsonResponse({ ok: false, success: false, error: 'Không thể đổi mật khẩu lúc này' }, 500, reqHeaders);
       }
+    }
+
+    if (url.pathname === '/api/v1/auth/sessions') {
+      if (method !== 'GET') return jsonResponse({ ok: false, success: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const token = extractBearerToken(request);
+      const user = token ? await getAdminStub().verifyToken(token) : null;
+      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const res = await getAdminStub().getUserSessions(user.id, user.currentSessionId || null);
+      return jsonResponse({ ok: true, success: true, data: res }, 200, reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/auth/sessions/revoke-others') {
+      if (method !== 'POST') return jsonResponse({ ok: false, success: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const token = extractBearerToken(request);
+      const user = token ? await getAdminStub().verifyToken(token) : null;
+      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const res = await getAdminStub().revokeOtherSessions(user.id, user.currentSessionId || null);
+      return jsonResponse({ ok: true, success: true, data: res }, 200, reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/auth/sessions/') && method === 'DELETE') {
+      const token = extractBearerToken(request);
+      const user = token ? await getAdminStub().verifyToken(token) : null;
+      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const dec = safeDecodeUriComponent(url.pathname.slice('/api/v1/auth/sessions/'.length));
+      if (!dec.ok || !dec.value) return jsonResponse({ ok: false, success: false, error: 'Invalid session id' }, 400, reqHeaders);
+      const res = await getAdminStub().revokeOwnSession(user.id, dec.value);
+      return jsonResponse({ ok: res.ok, success: res.ok, data: res, ...(res.error ? { error: res.error } : {}) }, res.ok ? 200 : (res.status || 400), reqHeaders);
     }
 
     if (url.pathname === '/api/v1/me') {
@@ -414,6 +476,8 @@ export default {
       if (!user) {
         return jsonResponse({ ok: false, success: false, localOnly: true, error: 'Yêu cầu đăng nhập để đồng bộ tiến độ đám mây' }, 401, reqHeaders);
       }
+      const pwdBlock = passwordChangeBlockedResponse(user);
+      if (pwdBlock) return pwdBlock;
       if (method === 'GET') {
         return jsonResponse({
           ok: true,
@@ -443,6 +507,8 @@ export default {
       if (!user) {
         return jsonResponse({ ok: false, success: false, localOnly: true, error: 'Unauthorized' }, 401, reqHeaders);
       }
+      const pwdBlock = passwordChangeBlockedResponse(user);
+      if (pwdBlock) return pwdBlock;
       if (method === 'GET') {
         const since = Number(url.searchParams.get('since') || 0);
         const vault = await getAdminStub().getUserVault(user.id, since);
@@ -459,6 +525,8 @@ export default {
       const token = extractBearerToken(request);
       const user = token ? await getAdminStub().verifyToken(token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const pwdBlockDue = passwordChangeBlockedResponse(user);
+      if (pwdBlockDue) return pwdBlockDue;
       const stage = url.searchParams.get('stage') || null;
       const result = await getAdminStub().getSrsDue(user.id, stage);
       return jsonResponse({ ok: true, success: true, data: result }, 200, reqHeaders);
@@ -469,6 +537,8 @@ export default {
       const token = extractBearerToken(request);
       const user = token ? await getAdminStub().verifyToken(token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const pwdBlockStats = passwordChangeBlockedResponse(user);
+      if (pwdBlockStats) return pwdBlockStats;
       const stats = await getAdminStub().getSrsStats(user.id);
       return jsonResponse({ ok: true, success: true, data: stats }, 200, reqHeaders);
     }
@@ -478,6 +548,8 @@ export default {
       const token = extractBearerToken(request);
       const user = token ? await getAdminStub().verifyToken(token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const pwdBlockEv = passwordChangeBlockedResponse(user);
+      if (pwdBlockEv) return pwdBlockEv;
       const body = await safeReadBody(request, 32768);
       const result = await getAdminStub().recordSrsEvidence(user.id, body);
       return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
@@ -500,6 +572,8 @@ export default {
       const token = extractBearerToken(request);
       const user = token ? await getAdminStub().verifyToken(token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const pwdBlockBatch = passwordChangeBlockedResponse(user);
+      if (pwdBlockBatch) return pwdBlockBatch;
       const body = await safeReadBody(request, 262144);
       const result = await getAdminStub().processSyncBatch(user.id, body);
       return jsonResponse({ ok: true, success: true, data: result }, 200, reqHeaders);
@@ -534,6 +608,8 @@ export default {
         if (!user) {
           return jsonResponse({ ok: false, success: false, error: 'Yêu cầu đăng nhập để đồng bộ Kế hoạch Hằng ngày' }, 401, reqHeaders);
         }
+        const pwdBlockPlan = passwordChangeBlockedResponse(user);
+        if (pwdBlockPlan) return pwdBlockPlan;
         const ownerId = user.id;
 
         if (url.pathname === '/api/v1/planner' && method === 'GET') {
@@ -627,6 +703,8 @@ export default {
         if (actorUser.role !== 'admin') {
           return jsonResponse({ ok: false, error: 'Tài khoản không có quyền Super Admin (403)' }, 403, reqHeaders);
         }
+        const pwdBlockAdmin = passwordChangeBlockedResponse(actorUser);
+        if (pwdBlockAdmin) return pwdBlockAdmin;
 
         const actorName = actorUser.displayName || actorUser.username || 'Super Admin';
         const subPath = url.pathname.slice('/api/v1/admin/'.length);
@@ -664,16 +742,96 @@ export default {
           return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
         }
 
+        if (subPath === 'users' && method === 'GET') {
+          const snap = await adminStub.getAdminFullSnapshot();
+          return jsonResponse({ ok: true, users: snap.users || [], total: (snap.users || []).length }, 200, reqHeaders);
+        }
         if (subPath === 'users' && (method === 'POST' || method === 'PUT')) {
           const body = await safeReadBody(request, 32768);
           const result = await adminStub.saveUser(body, actorName);
           return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
         }
+        if (subPath === 'users/bulk' && method === 'POST') {
+          const body = await safeReadBody(request, 262144);
+          const result = await adminStub.adminBulkCreateUsers(body?.users || body?.items || [], actorName);
+          return jsonResponse(result, 200, reqHeaders);
+        }
+
+        const userActionMatch = subPath.match(/^users\/([^/]+)\/(reset-password|unlock|revoke-sessions|detail|vault|export)$/);
+        if (userActionMatch) {
+          const dec = safeDecodeUriComponent(userActionMatch[1]);
+          if (!dec.ok || !dec.value) return jsonResponse({ ok: false, error: 'Invalid user id' }, 400, reqHeaders);
+          const targetId = dec.value;
+          const action = userActionMatch[2];
+          if (action === 'reset-password' && method === 'POST') {
+            const body = await safeReadBody(request, 8192);
+            const result = await adminStub.adminResetUserPassword(targetId, body, actorName);
+            return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+          }
+          if (action === 'unlock' && method === 'POST') {
+            const result = await adminStub.adminUnlockUser(targetId, actorName);
+            return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+          }
+          if (action === 'revoke-sessions' && method === 'POST') {
+            const result = await adminStub.adminRevokeUserSessions(targetId, actorName);
+            return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+          }
+          if (action === 'detail' && method === 'GET') {
+            const result = await adminStub.adminGetUserDetail(targetId);
+            return jsonResponse(result, result.ok ? 200 : (result.status || 404), reqHeaders);
+          }
+          if (action === 'vault' && (method === 'PUT' || method === 'POST')) {
+            const body = await safeReadBody(request, 1048576);
+            const result = await adminStub.adminUpdateUserVault(targetId, body?.changes || [], actorName);
+            return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+          }
+          if (action === 'export' && method === 'GET') {
+            const result = await adminStub.adminExportUserData(targetId);
+            return jsonResponse(result, result.ok === false ? (result.status || 404) : 200, reqHeaders);
+          }
+          return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+        }
+
         if (subPath.startsWith('users/') && method === 'DELETE') {
           const userId = decodeTail('users/');
           if (!userId) return jsonResponse({ ok: false, error: 'Invalid user id' }, 400, reqHeaders);
           const result = await adminStub.softDeleteEntity('USER', userId, actorName);
           return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+        }
+
+        if (subPath === 'sessions' && method === 'GET') {
+          const result = await adminStub.adminListSessions({
+            userId: url.searchParams.get('userId') || '',
+            status: url.searchParams.get('status') || 'active',
+            search: url.searchParams.get('search') || '',
+            limit: Number(url.searchParams.get('limit') || 200)
+          });
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        if (subPath.startsWith('sessions/') && method === 'DELETE') {
+          const sessionId = decodeTail('sessions/');
+          if (!sessionId) return jsonResponse({ ok: false, error: 'Invalid session id' }, 400, reqHeaders);
+          const result = await adminStub.adminRevokeSession(sessionId, actorName);
+          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+        }
+
+        if (subPath === 'login-history' && method === 'GET') {
+          const result = await adminStub.adminGetLoginHistory({
+            userId: url.searchParams.get('userId') || '',
+            eventType: url.searchParams.get('eventType') || 'ALL',
+            search: url.searchParams.get('search') || '',
+            limit: Number(url.searchParams.get('limit') || 300)
+          });
+          return jsonResponse(result, 200, reqHeaders);
+        }
+
+        if (subPath === 'audit-logs' && method === 'GET') {
+          const result = await adminStub.adminGetAuditLogs({
+            entityType: url.searchParams.get('entityType') || 'ALL',
+            search: url.searchParams.get('search') || '',
+            limit: Number(url.searchParams.get('limit') || 500)
+          });
+          return jsonResponse(result, 200, reqHeaders);
         }
 
         const learnerLvlMatch = subPath.match(/^learners\/([^/]+)\/levels$/);
@@ -873,11 +1031,19 @@ export default {
         }
 
         const token = extractBearerToken(request);
+        if (!token) {
+          return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để sử dụng Gia sư AI (401)' }, 401, reqHeaders);
+        }
         let actorUser = null;
         let adminContextPrompt = '';
         if (env.SYSTEM_ADMIN && token) {
           try {
             actorUser = await getAdminStub().verifyToken(token);
+            if (!actorUser) {
+              return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+            }
+            const pwdBlockAi = passwordChangeBlockedResponse(actorUser);
+            if (pwdBlockAi) return pwdBlockAi;
             if (actorUser) {
               const planRes = await getAdminStub().getDailyPlan(actorUser.id);
               const planItems = planRes?.items || [];
@@ -919,6 +1085,9 @@ export default {
           } catch (verifyErr) {
             console.warn('AI Omni context error:', verifyErr);
           }
+        }
+        if (!actorUser) {
+          return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập hợp lệ để sử dụng Gia sư AI (401)' }, 401, reqHeaders);
         }
 
         const body = await safeReadBody(request, 65536);

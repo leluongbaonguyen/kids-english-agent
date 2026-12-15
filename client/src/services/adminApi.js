@@ -6,6 +6,7 @@
  */
 
 import { apiRequest, extractApiErrorMessage, fetchWithTimeout } from './apiClient.js';
+import { getDeviceProfile, getDeviceHeaders } from './deviceIdentity.js';
 
 async function adminRequest(path, options = {}) {
   const { data } = await apiRequest(`/api/v1/admin${path}`, {
@@ -32,11 +33,60 @@ export const adminApi = {
       body: JSON.stringify(updates)
     }),
 
-  // Users & Level Locks
+  // Users, Provisioning, Sessions, Vault & Level Locks
+  listUsers: () => adminRequest('/users', { method: 'GET' }),
   saveUser: (userPayload) =>
     adminRequest('/users', { method: 'POST', body: JSON.stringify(userPayload) }),
+  bulkCreateUsers: (users) =>
+    adminRequest('/users/bulk', { method: 'POST', body: JSON.stringify({ users }) }),
   deleteUser: (userId) =>
     adminRequest(`/users/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+  resetUserPassword: (userId, payload = { mustChangePassword: true }) =>
+    adminRequest(`/users/${encodeURIComponent(userId)}/reset-password`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  unlockUser: (userId) =>
+    adminRequest(`/users/${encodeURIComponent(userId)}/unlock`, { method: 'POST' }),
+  revokeUserSessions: (userId) =>
+    adminRequest(`/users/${encodeURIComponent(userId)}/revoke-sessions`, { method: 'POST' }),
+  getUserDetail: (userId) =>
+    adminRequest(`/users/${encodeURIComponent(userId)}/detail`, { method: 'GET' }),
+  updateUserVault: (userId, changes) =>
+    adminRequest(`/users/${encodeURIComponent(userId)}/vault`, {
+      method: 'PUT',
+      body: JSON.stringify({ changes })
+    }),
+  exportUserData: (userId) =>
+    adminRequest(`/users/${encodeURIComponent(userId)}/export`, { method: 'GET' }),
+
+  // Global Device Sessions, Login History & Audit Logs
+  listSessions: ({ userId = '', status = 'active', search = '', limit = 200 } = {}) => {
+    const qs = new URLSearchParams();
+    if (userId) qs.set('userId', userId);
+    if (status) qs.set('status', status);
+    if (search) qs.set('search', search);
+    if (limit) qs.set('limit', String(limit));
+    return adminRequest(`/sessions?${qs.toString()}`, { method: 'GET' });
+  },
+  revokeSession: (sessionId) =>
+    adminRequest(`/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }),
+  getLoginHistory: ({ userId = '', eventType = 'ALL', search = '', limit = 300 } = {}) => {
+    const qs = new URLSearchParams();
+    if (userId) qs.set('userId', userId);
+    if (eventType) qs.set('eventType', eventType);
+    if (search) qs.set('search', search);
+    if (limit) qs.set('limit', String(limit));
+    return adminRequest(`/login-history?${qs.toString()}`, { method: 'GET' });
+  },
+  getAuditLogs: ({ entityType = 'ALL', search = '', limit = 500 } = {}) => {
+    const qs = new URLSearchParams();
+    if (entityType) qs.set('entityType', entityType);
+    if (search) qs.set('search', search);
+    if (limit) qs.set('limit', String(limit));
+    return adminRequest(`/audit-logs?${qs.toString()}`, { method: 'GET' });
+  },
+
   updateLearnerLevels: (learnerId, unlockedLevels, overrideAutoProgression) =>
     adminRequest(`/learners/${encodeURIComponent(learnerId)}/levels`, {
       method: 'POST',
@@ -126,26 +176,36 @@ export const adminApi = {
     adminRequest('/restore', { method: 'POST', body: JSON.stringify(backupJson) }),
   runOmniAutofix: () => adminRequest('/omni/autofix', { method: 'POST' }),
 
-  // Re-authenticate as Admin directly inside the dashboard if session token is legacy local-only
+  // Re-authenticate as Admin directly inside the dashboard
   async loginAdmin(email, password) {
+    const profile = getDeviceProfile();
     const res = await fetchWithTimeout('/api/v1/auth/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, role: 'admin' })
+      headers: { 'Content-Type': 'application/json', ...getDeviceHeaders() },
+      body: JSON.stringify({
+        email,
+        username: email,
+        password,
+        deviceId: profile.deviceId,
+        deviceName: profile.deviceName,
+        browser: profile.browser,
+        os: profile.os,
+        deviceType: profile.deviceType
+      })
     }, 8000);
     const ct = (res.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) {
       throw new Error('Không thể kết nối máy chủ xác thực.');
     }
     const json = await res.json();
-    if (!res.ok || !json?.success || !json?.data?.token) {
+    if (!res.ok || (!json?.success && !json?.ok) || !json?.data?.token) {
       throw new Error(extractApiErrorMessage(json, 'Sai email hoặc mật khẩu Quản trị viên'));
     }
     try {
-      localStorage.setItem('v5_auth_token', json.data.token);
       localStorage.setItem('v5_user_info', JSON.stringify(json.data.user));
       localStorage.setItem('kids_authenticated', 'true');
-      localStorage.setItem('kids_active_actor', json.data.user.username || 'bao_nguyen');
+      localStorage.setItem('kids_active_actor', json.data.user.username || json.data.user.id || 'admin');
+      localStorage.setItem('v5_auth_token', json.data.token);
     } catch {}
     return json.data;
   }

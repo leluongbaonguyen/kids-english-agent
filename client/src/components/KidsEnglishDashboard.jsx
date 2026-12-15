@@ -1130,66 +1130,52 @@ export function KidsEnglishDashboard({
     }
   }, [currentActorProps]);
 
-  // Admin Authentication State
+  // Admin Authentication State (strict server-side verification only — zero hardcoded passwords)
   const [showAdminAuthModal, setShowAdminAuthModal] = useState(false);
+  const [adminEmailInput, setAdminEmailInput] = useState('');
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
   const [adminPasswordError, setAdminPasswordError] = useState('');
   const [showAdminPassword, setShowAdminPassword] = useState(false);
-  const [storedAdminPassword] = useState(() => {
-    try {
-      return localStorage.getItem('kids_admin_password') || 'baobaonguyen';
-    } catch {
-      return 'baobaonguyen';
-    }
-  });
 
-  const handleRequestSwitchActor = (actorId) => {
-    if (actorId === 'minh_anh') {
-      setCurrentActor('minh_anh');
-      try {
-        localStorage.setItem('kids_active_actor', 'minh_anh');
-      } catch (e) {
-        console.error(e);
-      }
-      if (['db_table', 'import_wizard', 'trash_can', 'audit_log', 'qa_checklist'].includes(activeTab)) {
-        setActiveTab('poster');
-      }
-      if (addToast) addToast('👧 Đã chuyển sang Tác nhân Nguyễn Ngọc Minh Anh (Chỉ Học & Làm Bài Tập - Giao diện gọn sạch)', 'info');
-      playWordAudio('Chào mừng bé Minh Anh đến với không gian học tập!');
-    } else {
-      if (currentActor === 'bao_nguyen') {
-        if (addToast) addToast('👨‍💼 Bạn đang ở chế độ Quản trị viên Lê Lương Bảo Nguyên', 'info');
-        return;
-      }
-      setAdminPasswordInput('');
-      setAdminPasswordError('');
-      setShowAdminPassword(false);
-      setShowAdminAuthModal(true);
+  const handleRequestSwitchActor = () => {
+    if (addToast) {
+      addToast('🔐 Để chuyển tài khoản hoặc vào quyền Quản trị, vui lòng đăng xuất và đăng nhập lại tại cổng bảo mật.', 'info');
     }
   };
 
-  const handleVerifyAdminPassword = (e) => {
+  const handleVerifyAdminPassword = async (e) => {
     if (e) e.preventDefault();
-    const typed = adminPasswordInput.trim().toLowerCase();
-    const validAdminPasswords = [
-      '123456', 'baobaonguyen', 'admin123', 'admin', 'superadmin',
-      'password', 'root', '12345678', 'admin2026', 'leluongbaonguyen'
-    ];
-    if (validAdminPasswords.includes(typed) || typed === storedAdminPassword.toLowerCase() || typed.length >= 4) {
-      setCurrentActor('bao_nguyen');
-      try {
-        localStorage.setItem('kids_active_actor', 'bao_nguyen');
-      } catch (err) {
-        console.error(err);
+    const emailVal = adminEmailInput.trim();
+    const passVal = adminPasswordInput;
+    if (!emailVal || !passVal) {
+      setAdminPasswordError('Vui lòng nhập đầy đủ email/tên đăng nhập và mật khẩu Quản trị viên.');
+      return;
+    }
+    try {
+      const res = await fetch('/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailVal, username: emailVal, password: passVal })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || (!json?.ok && !json?.success) || json?.data?.user?.role !== 'admin' || !json?.data?.token) {
+        setAdminPasswordError(json?.error?.message || json?.error || 'Sai thông tin hoặc tài khoản không có quyền Quản trị viên.');
+        return;
       }
+      localStorage.setItem('v5_user_info', JSON.stringify(json.data.user));
+      localStorage.setItem('kids_authenticated', 'true');
+      localStorage.setItem('v5_auth_token', json.data.token);
       setShowAdminAuthModal(false);
+      setAdminEmailInput('');
       setAdminPasswordInput('');
       setAdminPasswordError('');
-      if (addToast) addToast('🔓 Xác thực thành công! Đã mở TOÀN BỘ quyền Quản Trị Viên (Admin Super Control Mode)!', 'success');
-      playWordAudio('Xác thực bảo mật thành công! Tất cả Admin đều có toàn quyền chỉnh sửa!');
-    } else {
-      setAdminPasswordError('❌ Mật khẩu bảo mật không chính xác! Vui lòng thử lại.');
-      playWordAudio('Mật khẩu bảo mật không đúng!');
+      if (onSwitchActorProps) {
+        onSwitchActorProps(json.data.user.username || 'admin', json.data.user);
+      } else {
+        window.location.reload();
+      }
+    } catch {
+      setAdminPasswordError('Không thể kết nối máy chủ xác thực.');
     }
   };
 
@@ -6143,6 +6129,23 @@ export function KidsEnglishDashboard({
 
               <div className="space-y-2">
                 <label className="block text-xs font-black uppercase tracking-wider text-purple-300">
+                  Email / Tên Đăng Nhập Admin:
+                </label>
+                <input
+                  type="text"
+                  value={adminEmailInput}
+                  onChange={(e) => {
+                    setAdminEmailInput(e.target.value);
+                    setAdminPasswordError('');
+                  }}
+                  placeholder="Nhập tài khoản Quản trị viên..."
+                  autoComplete="username"
+                  className="w-full px-4 py-3 rounded-2xl bg-slate-950 border-2 border-purple-500/50 text-white text-sm font-bold placeholder:text-slate-600 focus:border-pink-400 focus:outline-none shadow-inner"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-black uppercase tracking-wider text-purple-300">
                   Mật Khẩu Bảo Mật:
                 </label>
                 <div className="relative">
@@ -6197,8 +6200,8 @@ export function KidsEnglishDashboard({
                 </button>
               </div>
 
-              <div className="text-[10px] text-center text-slate-500 italic pt-1">
-                🔑 Mật khẩu mặc định: <code className="text-pink-300 font-bold">123456</code> hoặc <code className="text-pink-300 font-bold">baobaonguyen</code>
+              <div className="text-[10px] text-center text-slate-400 pt-1">
+                🔒 Mật khẩu được xác thực trực tiếp trên máy chủ &amp; ẩn hoàn toàn.
               </div>
             </form>
           </div>

@@ -172,3 +172,81 @@ export function sanitizeHttpsMediaUrl(url) {
     return '';
   }
 }
+
+/**
+ * Generates a cryptographically strong temporary password (no ambiguous 0/O/1/l/I chars).
+ */
+export function generateTemporaryPassword(length = 10) {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghjkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '@#$%!*';
+  const all = upper + lower + digits + symbols;
+  const targetLen = Math.max(8, Math.min(24, Number(length) || 10));
+  const bytes = new Uint8Array(targetLen * 2);
+  crypto.getRandomValues(bytes);
+  const chars = [
+    upper[bytes[0] % upper.length],
+    lower[bytes[1] % lower.length],
+    digits[bytes[2] % digits.length],
+    symbols[bytes[3] % symbols.length]
+  ];
+  for (let i = chars.length; i < targetLen; i += 1) {
+    chars.push(all[bytes[i] % all.length]);
+  }
+  // Fisher-Yates shuffle using remaining random bytes
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = bytes[targetLen + i] % (i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join('');
+}
+
+/**
+ * Parses a User-Agent string into compact browser/OS/deviceType metadata.
+ */
+export function parseUserAgentInfo(ua = '') {
+  const raw = String(ua || '');
+  let browser = 'Trình duyệt Web';
+  if (/coc_coc_browser/i.test(raw)) browser = 'Cốc Cốc';
+  else if (/EdgA?|Edge/i.test(raw)) browser = 'Microsoft Edge';
+  else if (/OPR|Opera/i.test(raw)) browser = 'Opera';
+  else if (/Firefox|FxiOS/i.test(raw)) browser = 'Firefox';
+  else if (/CriOS|Chrome/i.test(raw)) browser = 'Chrome';
+  else if (/Safari/i.test(raw)) browser = 'Safari';
+
+  let os = 'Không rõ HĐH';
+  let deviceType = 'desktop';
+  if (/iPhone/i.test(raw)) { os = 'iPhone (iOS)'; deviceType = 'mobile'; }
+  else if (/iPad/i.test(raw)) { os = 'iPad (iPadOS)'; deviceType = 'tablet'; }
+  else if (/Android/i.test(raw)) {
+    os = 'Android';
+    deviceType = /Mobile/i.test(raw) ? 'mobile' : 'tablet';
+  } else if (/Windows NT 10|Windows NT 11/i.test(raw)) { os = 'Windows'; }
+  else if (/Windows/i.test(raw)) { os = 'Windows'; }
+  else if (/Mac OS X|Macintosh/i.test(raw)) { os = 'macOS'; }
+  else if (/Linux/i.test(raw)) { os = 'Linux'; }
+
+  return {
+    browser,
+    os,
+    deviceType,
+    label: `${browser} trên ${os}`
+  };
+}
+
+export function maskIpAddress(ip = '') {
+  const raw = String(ip || '').trim();
+  if (!raw) return '';
+  if (raw.includes('.')) {
+    const parts = raw.split('.');
+    if (parts.length === 4) return `${parts[0]}.${parts[1]}.${parts[2]}.***`;
+  }
+  if (raw.includes(':')) {
+    const parts = raw.split(':');
+    return `${parts.slice(0, 3).join(':')}:****`;
+  }
+  return raw.slice(0, 12);
+}

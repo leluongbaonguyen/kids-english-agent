@@ -375,10 +375,10 @@ exit
               </button>
             </div>
 
-            {/* Default PIN Hint */}
+            {/* Masked PIN Notice */}
             <div className="text-center pt-1">
               <span className="text-[11px] text-slate-400">
-                💡 PIN mặc định: <span className="text-amber-300 font-mono font-bold bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-500/30">8888</span>
+                🔒 Mã PIN phụ huynh được ẩn bảo mật. Liên hệ Quản trị viên nếu quên PIN.
               </span>
             </div>
           </div>

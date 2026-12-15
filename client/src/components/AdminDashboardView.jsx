@@ -29,7 +29,8 @@ import {
   Server,
   KeyRound,
   Power,
-  RotateCcw
+  RotateCcw,
+  Smartphone
 } from 'lucide-react';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
@@ -37,6 +38,15 @@ import { FsrsMemoryEngine } from '../services/oop/FsrsMemoryEngine.js';
 import { ConfirmActionModal } from './ConfirmActionModal.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { adminApi } from '../services/adminApi.js';
+import { getStoredAuthToken } from '../services/apiClient.js';
+import {
+  AdminSessionsAndLogsPanel,
+  AdminUserInspectorModal,
+  AdminOneTimeCredentialModal,
+  AdminBulkCreateUsersModal,
+  downloadTextFile,
+  toCsvString
+} from './AdminSecurityAndVaultPanels.jsx';
 import {
   applyVocabOverrides,
   applyChineseOverrides,
@@ -66,7 +76,8 @@ const NAV_GROUPS = [
   {
     groupTitle: '2. NGƯỜI DÙNG & LỚP',
     items: [
-      { key: 'users', label: 'Tài Khoản & Quyền', icon: Users },
+      { key: 'users', label: 'Tài Khoản & Cấp Phát', icon: Users },
+      { key: 'sessions_security', label: 'Thiết Bị & Lịch Sử', icon: Smartphone },
       { key: 'level_controls', label: 'Khóa Cấp Độ L1–L6', icon: ShieldCheck },
       { key: 'homework', label: 'Bài Tập & Chấm Điểm', icon: FileText }
     ]
@@ -113,10 +124,14 @@ export default function AdminDashboardView({
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [needsReAuth, setNeedsReAuth] = useState(false);
-  const [reAuthEmail, setReAuthEmail] = useState('baonguyen@kidsenglish.edu.vn');
+  const [reAuthEmail, setReAuthEmail] = useState('');
   const [reAuthPassword, setReAuthPassword] = useState('');
   const [reAuthError, setReAuthError] = useState('');
-  const [revealedPinIds, setRevealedPinIds] = useState({});
+  const [securitySummary, setSecuritySummary] = useState({});
+  const [inspectingUserId, setInspectingUserId] = useState(null);
+  const [credentialSlip, setCredentialSlip] = useState({ title: '', items: [] });
+  const [bulkCreateOpen, setBulkCreateOpen] = useState(false);
+  const [userStatusFilter, setUserStatusFilter] = useState('all');
   const [confirmState, setConfirmState] = useState({ isOpen: false, title: '', description: '', tone: 'danger', onConfirm: null });
   const [liveMeta, setLiveMeta] = useState({
     revision: 0,
@@ -146,7 +161,13 @@ export default function AdminDashboardView({
     speechRateZh: 0.88,
     maxDailyWords: 15,
     srsThreshold: 0.8,
-    defaultChildLockPin: '1234',
+    defaultChildLockPin: '',
+    defaultMaxDevices: 5,
+    sessionTtlDays: 14,
+    maxFailedLoginAttempts: 7,
+    lockoutMinutes: 15,
+    minPasswordLength: 6,
+    requirePasswordChangeFirstLogin: true,
     strictFailClosedAuth: true,
     sessionLockDefault: true,
     overrideAutoProgression: false,
@@ -205,7 +226,7 @@ export default function AdminDashboardView({
   const [formVocab, setFormVocab] = useState({ word: '', ipa: '', vietnamesePhonetic: '', meaning: '', level: 'L1', category: 'Custom', ageGroup: '3-6', image: '🌟', example: '', exampleVi: '', difficulty: 'Medium' });
   const [formChinese, setFormChinese] = useState({ hanzi: '', traditional: '', pinyin: '', hanViet: '', meaning: '', hsk: 1, category: 'HSK Live', strokes: 6, exampleZh: '', examplePinyin: '', exampleVi: '' });
   const [formVideo, setFormVideo] = useState({ title: '', youtubeId: '', lang: 'en', category: 'Bài Giảng Admin', level: 'Cơ bản', duration: '10:00', channel: 'Kids Academy Official', summary: '' });
-  const [formUser, setFormUser] = useState({ username: '', displayName: '', email: '', password: '', role: 'student', age: 6, ageGroup: '3-6', stars: 120, level: 'L1', streak: 1, parentPhone: '', pinCode: '1234', status: 'active' });
+  const [formUser, setFormUser] = useState({ username: '', displayName: '', email: '', password: '', role: 'student', age: 6, ageGroup: '3-6', className: '', stars: 0, level: 'L1', streak: 0, parentPhone: '', pinCode: '', status: 'active', maxDevices: 5, mustChangePassword: true, notes: '', expiresAt: '' });
   const [formLesson, setFormLesson] = useState({ unitId: 'U01', level: 'L1', title: '', ageGroup: '3-6', wordCount: 12, passingScore: 80, status: 'PUBLISHED', version: 'v1.0', description: '' });
   const [formHomework, setFormHomework] = useState({ studentName: '', level: 'L1', assignment: '', score: 95, feedback: '', status: 'graded' });
   const [formSrs, setFormSrs] = useState({ word: '', user: 'Bé Nguyễn Ngọc Minh Anh', stage: 'Stage 1 (1 ngày)', next_review: '', recall_rate: 90, interval_days: 1, ease_factor: 2.5, status: 'Active' });
@@ -241,6 +262,7 @@ export default function AdminDashboardView({
       setTrashList(data.trash || []);
       setAuditLogs(data.auditLogs || []);
       setErrorGroups(data.errors || []);
+      if (data.securitySummary) setSecuritySummary(data.securitySummary);
       setLiveMeta({
         revision: data.revision || 1,
         edgeLatencyMs: data.edgeLatencyMs ?? rtt,
@@ -370,14 +392,19 @@ export default function AdminDashboardView({
     const q = userSearch.trim().toLowerCase();
     return usersList.filter((u) => {
       if (userRoleFilter !== 'all' && u.role !== userRoleFilter) return false;
+      if (userStatusFilter === 'active' && (u.status !== 'active' || u.isLocked)) return false;
+      if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
+      if (userStatusFilter === 'locked' && !u.isLocked) return false;
+      if (userStatusFilter === 'must_change' && !u.mustChangePassword) return false;
       if (!q) return true;
       return (
         String(u.displayName || '').toLowerCase().includes(q) ||
         String(u.username || '').toLowerCase().includes(q) ||
-        String(u.email || '').toLowerCase().includes(q)
+        String(u.email || '').toLowerCase().includes(q) ||
+        String(u.className || '').toLowerCase().includes(q)
       );
     });
-  }, [usersList, userSearch, userRoleFilter]);
+  }, [usersList, userSearch, userRoleFilter, userStatusFilter]);
 
   const filteredHomework = useMemo(() => {
     if (homeworkFilter === 'all') return homeworkList;
@@ -430,9 +457,13 @@ export default function AdminDashboardView({
   const handleTestLiveAi = async () => {
     setAiTestReply('⏳ Đang gọi Cloudflare Workers AI trực tiếp...');
     try {
+      const token = getStoredAuthToken();
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({
           messages: [
             { role: 'user', content: 'Trả lời đúng 1 câu tiếng Việt ngắn gọn xác nhận hệ thống Gia Sư AI Kids Academy đang hoạt động tốt.' }
@@ -1120,24 +1151,47 @@ export default function AdminDashboardView({
             {activeTab === 'users' && (
               <div className="space-y-4">
                 <div className="rounded-3xl border border-cyan-500/35 bg-slate-900/90 p-5 space-y-4 text-center">
-                  <h2 className="text-lg font-black text-cyan-200 font-heading">
-                    👥 Quản Lý Tài Khoản, Vai Trò &amp; Bảo Mật ({filteredUsers.length}/{usersList.length})
-                  </h2>
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
-                    <div className="relative flex-1 w-full">
+                  <div className="space-y-1">
+                    <h2 className="text-lg font-black text-cyan-200 font-heading">
+                      👥 Quản Lý &amp; Cấp Phát Tài Khoản Học Viên ({filteredUsers.length}/{usersList.length})
+                    </h2>
+                    <p className="text-[11px] text-slate-300">
+                      🔒 Tự đăng ký đã tắt • Chỉ Admin tạo &amp; cấp tài khoản • Mật khẩu mã hóa PBKDF2 &amp; ẩn hoàn toàn • Mặc định tối đa {sysConfig.defaultMaxDevices || 5} thiết bị/tài khoản
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                    <div className="p-2 rounded-2xl bg-slate-950 border border-emerald-400/30">
+                      <div className="font-mono-code font-black text-emerald-300 text-base">{securitySummary.totalActiveSessions ?? 0}</div>
+                      <div className="text-[10px] text-slate-400">Thiết bị đang online</div>
+                    </div>
+                    <div className="p-2 rounded-2xl bg-slate-950 border border-amber-400/30">
+                      <div className="font-mono-code font-black text-amber-300 text-base">{securitySummary.pendingPasswordChangeCount ?? usersList.filter((u) => u.mustChangePassword).length}</div>
+                      <div className="text-[10px] text-slate-400">Chờ đổi MK lần đầu</div>
+                    </div>
+                    <div className="p-2 rounded-2xl bg-slate-950 border border-rose-400/30">
+                      <div className="font-mono-code font-black text-rose-300 text-base">{(securitySummary.lockedUsersCount ?? 0) + (securitySummary.suspendedUsersCount ?? 0)}</div>
+                      <div className="text-[10px] text-slate-400">Đang khóa / tạm ngưng</div>
+                    </div>
+                    <div className="p-2 rounded-2xl bg-slate-950 border border-orange-400/30">
+                      <div className="font-mono-code font-black text-orange-300 text-base">{securitySummary.blockedMaxDevices24h ?? 0}</div>
+                      <div className="text-[10px] text-slate-400">Bị chặn &gt;5 thiết bị (24h)</div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <div className="relative flex-1 min-w-[200px]">
                       <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={userSearch}
                         onChange={(e) => setUserSearch(e.target.value)}
-                        placeholder="Tìm theo tên, username hoặc email..."
+                        placeholder="Tìm theo tên, username, email hoặc lớp..."
                         className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
                       />
                     </div>
                     <select
                       value={userRoleFilter}
                       onChange={(e) => setUserRoleFilter(e.target.value)}
-                      className="w-full sm:w-44 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-bold"
+                      className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-bold"
                     >
                       <option value="all">Tất cả vai trò</option>
                       <option value="student">Học Viên (Student)</option>
@@ -1145,17 +1199,49 @@ export default function AdminDashboardView({
                       <option value="teacher">Giảng Viên (Teacher)</option>
                       <option value="admin">Super Admin</option>
                     </select>
+                    <select
+                      value={userStatusFilter}
+                      onChange={(e) => setUserStatusFilter(e.target.value)}
+                      className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-bold"
+                    >
+                      <option value="all">Mọi trạng thái</option>
+                      <option value="active">🟢 Hoạt động</option>
+                      <option value="must_change">🔐 Chờ đổi MK</option>
+                      <option value="locked">🔒 Bị khóa sai MK</option>
+                      <option value="suspended">⛔ Tạm khóa</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const csv = toCsvString(
+                          ['ID', 'Username', 'DisplayName', 'Email', 'Role', 'Status', 'Class', 'Level', 'Stars', 'ActiveDevices', 'MaxDevices', 'MustChangePassword', 'LoginCount', 'LastLoginDevice', 'LastActiveAt', 'CreatedAt'],
+                          filteredUsers.map((u) => [u.id, u.username, u.displayName, u.email, u.role, u.status, u.className, u.level, u.stars, u.activeSessionsCount ?? 0, u.maxDevices ?? 5, u.mustChangePassword, u.loginCount ?? 0, u.lastLoginDevice, u.lastActiveAt, u.createdAt])
+                        );
+                        downloadTextFile(`users_export_${Date.now()}.csv`, csv, 'text/csv;charset=utf-8');
+                        addToast?.('📥 Đã xuất danh sách tài khoản CSV (không kèm mật khẩu)!', 'success');
+                      }}
+                      className="px-3 py-2.5 rounded-xl bg-emerald-600/25 border border-emerald-400/40 text-emerald-200 font-black text-xs cursor-pointer flex items-center gap-1"
+                    >
+                      <Download className="h-3.5 w-3.5" /> CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBulkCreateOpen(true)}
+                      className="px-3.5 py-2.5 rounded-xl bg-indigo-600/35 hover:bg-indigo-600/55 border border-indigo-400/45 text-indigo-100 font-black text-xs cursor-pointer flex items-center gap-1.5"
+                    >
+                      <Upload className="h-3.5 w-3.5" /> Cấp Hàng Loạt
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
                         setEditingItem(null);
-                        setFormUser({ username: '', displayName: '', email: '', password: '', role: 'student', age: 6, ageGroup: '3-6', stars: 120, level: 'L1', streak: 1, parentPhone: '', pinCode: '1234', status: 'active' });
+                        setFormUser({ username: '', displayName: '', email: '', password: '', role: 'student', age: 6, ageGroup: '3-6', className: '', stars: 0, level: 'L1', streak: 0, parentPhone: '', pinCode: '', status: 'active', maxDevices: sysConfig.defaultMaxDevices || 5, mustChangePassword: true, notes: '', expiresAt: '' });
                         setModalType('user');
                       }}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-xs shadow cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-xs shadow cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                     >
                       <Plus className="h-4 w-4" />
-                      <span>Tạo Tài Khoản Mới</span>
+                      <span>Tạo &amp; Cấp Tài Khoản</span>
                     </button>
                   </div>
                 </div>
@@ -1165,7 +1251,7 @@ export default function AdminDashboardView({
                     <div
                       key={usr.id}
                       className={`p-4 rounded-3xl bg-slate-900/90 border flex flex-col justify-between gap-3 text-center shadow-lg ${
-                        usr.status === 'active' ? 'border-cyan-500/30' : 'border-rose-500/45 bg-rose-950/15'
+                        usr.status === 'active' && !usr.isLocked ? 'border-cyan-500/30' : 'border-rose-500/45 bg-rose-950/15'
                       }`}
                     >
                       <div className="space-y-1.5">
@@ -1176,6 +1262,21 @@ export default function AdminDashboardView({
                           <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${usr.status === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/25 text-rose-200'}`}>
                             {usr.status === 'active' ? '🟢 ACTIVE' : '⛔ SUSPENDED'}
                           </span>
+                          {usr.mustChangePassword && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[9.5px] font-black">
+                              🔐 Chờ đổi MK
+                            </span>
+                          )}
+                          {usr.isLocked && (
+                            <span className="px-2 py-0.5 rounded-full bg-rose-600/30 text-rose-100 text-[9.5px] font-black">
+                              🔒 Khóa tạm
+                            </span>
+                          )}
+                          {usr.className && (
+                            <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 text-[9.5px] font-bold">
+                              {usr.className}
+                            </span>
+                          )}
                         </div>
                         <div className="text-base font-black text-white">{usr.displayName}</div>
                         <div className="text-[11px] font-mono-code text-slate-400 break-all">@{usr.username} • {usr.email}</div>
@@ -1183,34 +1284,73 @@ export default function AdminDashboardView({
 
                       <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-slate-950/90 border border-white/5 text-[11px] font-mono-code">
                         <div>
-                          <div className="text-slate-400 text-[9px] uppercase">Level</div>
-                          <div className="font-black text-cyan-300">{usr.level}</div>
+                          <div className="text-slate-400 text-[9px] uppercase">Thiết bị</div>
+                          <div className={`font-black ${(usr.activeSessionsCount ?? 0) >= (usr.maxDevices ?? 5) ? 'text-rose-300' : 'text-cyan-300'}`}>
+                            {usr.activeSessionsCount ?? 0}/{usr.maxDevices ?? 5}
+                          </div>
                         </div>
                         <div>
-                          <div className="text-slate-400 text-[9px] uppercase">Sao ⭐</div>
-                          <div className="font-black text-amber-300">{usr.stars}</div>
+                          <div className="text-slate-400 text-[9px] uppercase">Level / ⭐</div>
+                          <div className="font-black text-amber-300">{usr.level} • {usr.stars}</div>
                         </div>
                         <div>
-                          <div className="text-slate-400 text-[9px] uppercase">PIN</div>
-                          <button
-                            type="button"
-                            onClick={() => setRevealedPinIds((p) => ({ ...p, [usr.id]: !p[usr.id] }))}
-                            className="font-black text-rose-300 hover:text-rose-200 cursor-pointer"
-                            title="Bấm để hiện/ẩn mã PIN"
-                          >
-                            {revealedPinIds[usr.id] ? (usr.pinCode || '1234') : '••••'}
-                          </button>
+                          <div className="text-slate-400 text-[9px] uppercase">Mật khẩu</div>
+                          <div className="font-black text-emerald-300" title="Đã mã hóa PBKDF2-SHA256 & ẩn hoàn toàn">
+                            ••••••••
+                          </div>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-3 gap-1.5 pt-1">
                         <button
                           type="button"
+                          onClick={() => setInspectingUserId(usr.id)}
+                          className="py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>Chi tiết</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Cấp lại mật khẩu tạm mới (ngẫu nhiên) cho @${usr.username}? Tất cả thiết bị cũ sẽ bị đăng xuất.`)) return;
+                            try {
+                              const res = await adminApi.resetUserPassword(usr.id, { mustChangePassword: true });
+                              await loadFullSync(true);
+                              if (res.oneTimeTemporaryPassword) {
+                                setCredentialSlip({
+                                  title: `Cấp Lại Mật Khẩu Tạm — @${usr.username}`,
+                                  items: [{ user: res.user || usr, oneTimeTemporaryPassword: res.oneTimeTemporaryPassword }]
+                                });
+                              }
+                            } catch (err) {
+                              addToast?.(`❌ ${err.message}`, 'error');
+                            }
+                          }}
+                          className="py-2 rounded-xl bg-orange-500/20 hover:bg-orange-500/35 text-orange-200 text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1"
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          <span>Đổi MK tạm</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingItem(usr);
+                            setFormUser({ ...usr, password: '', pinCode: '' });
+                            setModalType('user');
+                          }}
+                          className="py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1"
+                        >
+                          <Edit className="h-3.5 w-3.5" />
+                          <span>Sửa</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => {
                             setSelectedLearnerId(usr.id);
                             setActiveTab('level_controls');
                           }}
-                          className="py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 text-purple-200 text-[11px] font-black cursor-pointer flex items-center justify-center gap-1"
+                          className="py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 text-purple-200 text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1"
                         >
                           <ShieldCheck className="h-3.5 w-3.5" />
                           <span>L1–L6</span>
@@ -1218,14 +1358,21 @@ export default function AdminDashboardView({
                         <button
                           type="button"
                           onClick={() => {
-                            setEditingItem(usr);
-                            setFormUser({ ...usr, password: '' });
-                            setModalType('user');
+                            const willUnlock = usr.status !== 'active' || usr.isLocked;
+                            if (willUnlock) {
+                              runLiveMutation(() => adminApi.unlockUser(usr.id), `🔓 Đã mở khóa tài khoản @${usr.username}!`);
+                            } else if (window.confirm(`Tạm khóa tài khoản @${usr.username} và đăng xuất mọi thiết bị?`)) {
+                              runLiveMutation(() => adminApi.saveUser({ id: usr.id, status: 'suspended' }), `⛔ Đã tạm khóa @${usr.username}!`);
+                            }
                           }}
-                          className="py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-[11px] font-black cursor-pointer flex items-center justify-center gap-1"
+                          className={`py-2 rounded-xl text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1 ${
+                            usr.status !== 'active' || usr.isLocked
+                              ? 'bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200'
+                              : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                          }`}
                         >
-                          <Edit className="h-3.5 w-3.5" />
-                          <span>Sửa</span>
+                          {usr.status !== 'active' || usr.isLocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                          <span>{usr.status !== 'active' || usr.isLocked ? 'Mở khóa' : 'Khóa'}</span>
                         </button>
                         <button
                           type="button"
@@ -1234,7 +1381,7 @@ export default function AdminDashboardView({
                               runLiveMutation(() => adminApi.deleteUser(usr.id), `🗑️ Đã chuyển "${usr.displayName}" vào Thùng Rác!`);
                             }
                           }}
-                          className="py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[11px] font-black cursor-pointer flex items-center justify-center gap-1"
+                          className="py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[10.5px] font-black cursor-pointer flex items-center justify-center gap-1"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>Xóa</span>
@@ -1244,6 +1391,15 @@ export default function AdminDashboardView({
                   ))}
                 </div>
               </div>
+            )}
+
+            {activeTab === 'sessions_security' && (
+              <AdminSessionsAndLogsPanel
+                usersList={usersList}
+                securitySummary={securitySummary}
+                onRefreshSnapshot={() => loadFullSync(true)}
+                addToast={addToast}
+              />
             )}
 
             {/* ══════════════════ TAB 5: LEVEL CONTROLS L1-L6 ══════════════════ */}
@@ -2157,8 +2313,33 @@ export default function AdminDashboardView({
                         <input type="number" step="0.05" min="0.6" max="1.3" value={sysConfig.speechRateZh} onChange={(e) => setSysConfig((p) => ({ ...p, speechRateZh: parseFloat(e.target.value) }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-rose-300 font-mono-code font-bold" />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block font-bold text-slate-300 mb-1">Mã PIN Khóa Trẻ Em Mặc Định</label>
-                        <input type="text" value={sysConfig.defaultChildLockPin} onChange={(e) => setSysConfig((p) => ({ ...p, defaultChildLockPin: e.target.value }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-rose-300 font-mono-code font-bold" />
+                        <label className="block font-bold text-slate-300 mb-1">Mã PIN Khóa Trẻ Em Mặc Định (Ẩn — để trống để giữ nguyên)</label>
+                        <input type="password" autoComplete="off" value={sysConfig.defaultChildLockPin || ''} onChange={(e) => setSysConfig((p) => ({ ...p, defaultChildLockPin: e.target.value }))} placeholder="•••• (nhập mới nếu muốn thay đổi)" className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-rose-300 font-mono-code font-bold" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Giới hạn thiết bị mặc định / tài khoản</label>
+                        <input type="number" min="1" max="20" value={sysConfig.defaultMaxDevices ?? 5} onChange={(e) => setSysConfig((p) => ({ ...p, defaultMaxDevices: Number(e.target.value) || 5 }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-cyan-300 font-mono-code font-bold" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Thời hạn phiên đăng nhập (ngày)</label>
+                        <input type="number" min="1" max="90" value={sysConfig.sessionTtlDays ?? 14} onChange={(e) => setSysConfig((p) => ({ ...p, sessionTtlDays: Number(e.target.value) || 14 }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-mono-code font-bold" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Khóa sau số lần sai mật khẩu</label>
+                        <input type="number" min="3" max="20" value={sysConfig.maxFailedLoginAttempts ?? 7} onChange={(e) => setSysConfig((p) => ({ ...p, maxFailedLoginAttempts: Number(e.target.value) || 7 }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-mono-code font-bold" />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Thời gian khóa tạm (phút)</label>
+                        <input type="number" min="1" max="180" value={sysConfig.lockoutMinutes ?? 15} onChange={(e) => setSysConfig((p) => ({ ...p, lockoutMinutes: Number(e.target.value) || 15 }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-rose-300 font-mono-code font-bold" />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950 border border-amber-400/35 text-amber-100 font-bold cursor-pointer">
+                          <input type="checkbox" checked={sysConfig.requirePasswordChangeFirstLogin !== false} onChange={(e) => setSysConfig((p) => ({ ...p, requirePasswordChangeFirstLogin: e.target.checked }))} className="accent-amber-400 w-4 h-4" />
+                          <span>Mặc định bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên khi Admin tạo tài khoản mới</span>
+                        </label>
+                      </div>
+                      <div className="sm:col-span-2 p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-400/35 text-[11px] text-emerald-200 font-bold">
+                        🔒 Chính sách cứng trên máy chủ: Bắt buộc đăng nhập mới vào học • Tắt hoàn toàn tự đăng ký công khai • Chỉ Admin tạo/cấp tài khoản • Mật khẩu băm PBKDF2-SHA256.
                       </div>
                     </div>
 
@@ -2174,9 +2355,14 @@ export default function AdminDashboardView({
                             speechRateEn: sysConfig.speechRateEn,
                             speechRateZh: sysConfig.speechRateZh,
                             maxDailyWords: sysConfig.maxDailyWords,
-                            defaultChildLockPin: sysConfig.defaultChildLockPin
+                            defaultMaxDevices: sysConfig.defaultMaxDevices ?? 5,
+                            sessionTtlDays: sysConfig.sessionTtlDays ?? 14,
+                            maxFailedLoginAttempts: sysConfig.maxFailedLoginAttempts ?? 7,
+                            lockoutMinutes: sysConfig.lockoutMinutes ?? 15,
+                            requirePasswordChangeFirstLogin: sysConfig.requirePasswordChangeFirstLogin !== false,
+                            ...(sysConfig.defaultChildLockPin ? { defaultChildLockPin: sysConfig.defaultChildLockPin } : {})
                           }),
-                          '⚙️ Đã lưu cấu hình 3D & hệ thống lên Production!'
+                          '⚙️ Đã lưu cấu hình 3D & bảo mật lên Production!'
                         )
                       }
                       className="btn-3d-kawaii w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white font-black text-xs shadow cursor-pointer"
@@ -2478,9 +2664,28 @@ export default function AdminDashboardView({
         }}
         formUser={formUser}
         setFormUser={setFormUser}
-        onSubmitUser={(e) => {
+        onSubmitUser={async (e) => {
           e.preventDefault();
-          runLiveMutation(() => adminApi.saveUser(formUser), `👤 Đã lưu tài khoản "${formUser.displayName}" lên SQLite!`);
+          setIsSaving(true);
+          try {
+            const res = await adminApi.saveUser(formUser);
+            await loadFullSync(true);
+            onRefreshLiveConfig?.();
+            setModalType(null);
+            setEditingItem(null);
+            if (res?.oneTimeTemporaryPassword) {
+              setCredentialSlip({
+                title: editingItem ? `Đặt Lại Mật Khẩu — @${res.user?.username || formUser.username}` : `Phiếu Cấp Tài Khoản Mới — @${res.user?.username || formUser.username}`,
+                items: [{ user: res.user || formUser, oneTimeTemporaryPassword: res.oneTimeTemporaryPassword }]
+              });
+            }
+            addToast?.(`👤 Đã lưu tài khoản "${formUser.displayName}" lên SQLite!`, 'success');
+          } catch (err) {
+            if (err.status === 401 || err.status === 403) setNeedsReAuth(true);
+            addToast?.(`❌ ${err.message}`, 'error');
+          } finally {
+            setIsSaving(false);
+          }
         }}
         formLesson={formLesson}
         setFormLesson={setFormLesson}
@@ -2524,6 +2729,48 @@ export default function AdminDashboardView({
           e.preventDefault();
           runLiveMutation(() => adminApi.saveRelease(formRelease), `🚀 Đã tạo Snapshot ${formRelease.version}!`);
         }}
+      />
+
+      <AdminUserInspectorModal
+        userId={inspectingUserId}
+        onClose={() => setInspectingUserId(null)}
+        onRefreshSnapshot={() => loadFullSync(true)}
+        onTriggerResetPassword={async (usr) => {
+          if (!window.confirm(`Cấp lại mật khẩu tạm mới (ngẫu nhiên) cho @${usr.username}? Mọi thiết bị cũ sẽ bị đăng xuất.`)) return;
+          try {
+            const res = await adminApi.resetUserPassword(usr.id, { mustChangePassword: true });
+            await loadFullSync(true);
+            if (res.oneTimeTemporaryPassword) {
+              setCredentialSlip({
+                title: `Cấp Lại Mật Khẩu Tạm — @${usr.username}`,
+                items: [{ user: res.user || usr, oneTimeTemporaryPassword: res.oneTimeTemporaryPassword }]
+              });
+            }
+          } catch (err) {
+            addToast?.(`❌ ${err.message}`, 'error');
+          }
+        }}
+        addToast={addToast}
+      />
+
+      <AdminOneTimeCredentialModal
+        title={credentialSlip.title}
+        items={credentialSlip.items}
+        onClose={() => setCredentialSlip({ title: '', items: [] })}
+        addToast={addToast}
+      />
+
+      <AdminBulkCreateUsersModal
+        isOpen={bulkCreateOpen}
+        onClose={() => setBulkCreateOpen(false)}
+        onCreated={async (createdItems) => {
+          await loadFullSync(true);
+          setCredentialSlip({
+            title: `Đã Cấp ${createdItems.length} Tài Khoản Học Viên Mới`,
+            items: createdItems
+          });
+        }}
+        addToast={addToast}
       />
 
       <ConfirmActionModal

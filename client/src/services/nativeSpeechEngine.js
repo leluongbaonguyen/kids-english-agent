@@ -62,6 +62,14 @@ export const VOLUME_PRESETS = [
   { value: 1.0, label: '100%', title: 'Tối đa HD', icon: '🔥' }
 ];
 
+export const DELAY_PRESETS = [
+  { value: 0, label: '0s', title: 'Đọc ngay lập tức', icon: '⚡' },
+  { value: 1000, label: '1s', title: 'Chờ 1 giây', icon: '⏱️' },
+  { value: 2000, label: '2s', title: 'Chờ 2 giây (Chuẩn)', icon: '⏳' },
+  { value: 3000, label: '3s', title: 'Chờ 3 giây suy nghĩ', icon: '🧘' },
+  { value: 5000, label: '5s', title: 'Chờ 5 giây tự nhẩm', icon: '🐢' }
+];
+
 export const ACCENT_PROFILES = {
   US: {
     id: 'US',
@@ -220,6 +228,212 @@ export const CHINESE_SAMPLE_PHRASES = [
   { zh: '只要坚持每天练习，就一定能考过HSK！', pinyin: 'Zhǐyào jiānchí měitiān liànxí, jiù yídìng néng kǎoguò HSK!', vi: 'Chỉ cần kiên trì mỗi ngày là chắc chắn đỗ HSK!', icon: '🏆' }
 ];
 
+export const VIETNAMESE_VOICE_PERSONAS = {
+  hanoi_male_warm: {
+    id: 'hanoi_male_warm',
+    gender: 'male',
+    region: 'Hà Nội',
+    badge: 'Khuyên dùng',
+    title: 'Anh Minh — Trai Hà Nội Trầm Ấm',
+    shortTitle: 'Anh Minh (Hà Nội)',
+    desc: 'Chất giọng nam Hà Nội trưởng thành, trầm ấm, điềm đạm, nhả chữ tròn vành rõ nghĩa',
+    icon: '🎙️',
+    pitch: 0.94,
+    fallbackPitchShift: -0.18,
+    rate: 0.9,
+    warmth: 0.85,
+    breathPauseMs: 170,
+    endDrop: -0.05,
+    keywords: [
+      'namminh',
+      'nam minh',
+      'vi-vn-namminh',
+      'microsoft an',
+      'an online',
+      'an - vietnamese',
+      'wavenet-d',
+      'wavenet-b',
+      'neural2-d',
+      'standard-d',
+      'standard-b',
+      'vi-vn-x-gft',
+      'male',
+      'man'
+    ]
+  },
+  hanoi_male_radio: {
+    id: 'hanoi_male_radio',
+    gender: 'male',
+    region: 'Hà Nội',
+    badge: 'Siêu trầm',
+    title: 'MC Tuấn — Radio Đêm Hà Nội',
+    shortTitle: 'MC Tuấn (Radio)',
+    desc: 'Âm sắc trầm sâu lắng, nhịp chậm rãi & ngắt hơi êm như phát thanh viên podcast đêm',
+    icon: '🌙',
+    pitch: 0.86,
+    fallbackPitchShift: -0.2,
+    rate: 0.84,
+    warmth: 0.95,
+    breathPauseMs: 240,
+    endDrop: -0.075,
+    keywords: [
+      'namminh',
+      'nam minh',
+      'vi-vn-namminh',
+      'microsoft an',
+      'wavenet-d',
+      'standard-d',
+      'neural2-d',
+      'vi-vn-x-gft',
+      'male'
+    ]
+  },
+  hanoi_male_bright: {
+    id: 'hanoi_male_bright',
+    gender: 'male',
+    region: 'Hà Nội',
+    badge: 'Trẻ trung',
+    title: 'Anh Khôi — Nam Hà Nội Sáng Rõ',
+    shortTitle: 'Anh Khôi (Sáng)',
+    desc: 'Trẻ trung, nam tính, rõ âm dứt khoát — hợp đọc nghĩa từ vựng & nhắc lịch nhanh gọn',
+    icon: '👨‍🏫',
+    pitch: 1.0,
+    fallbackPitchShift: -0.14,
+    rate: 0.96,
+    warmth: 0.55,
+    breathPauseMs: 120,
+    endDrop: -0.02,
+    keywords: [
+      'namminh',
+      'nam minh',
+      'vi-vn-namminh',
+      'microsoft an',
+      'wavenet-b',
+      'standard-b',
+      'vi-vn-x-gft',
+      'male'
+    ]
+  },
+  hanoi_female_warm: {
+    id: 'hanoi_female_warm',
+    gender: 'female',
+    region: 'Hà Nội',
+    badge: 'Dịu dàng',
+    title: 'Cô Hoài My — Nữ Hà Nội Ấm Áp',
+    shortTitle: 'Cô Hoài My',
+    desc: 'Giọng nữ miền Bắc nhẹ nhàng, chuẩn phổ thông, truyền cảm & thân thiện',
+    icon: '👩‍🏫',
+    pitch: 1.02,
+    fallbackPitchShift: 0,
+    rate: 0.94,
+    warmth: 0.72,
+    breathPauseMs: 145,
+    endDrop: -0.02,
+    keywords: [
+      'hoaimy',
+      'hoai my',
+      'vi-vn-hoaimy',
+      'wavenet-a',
+      'wavenet-c',
+      'neural2-a',
+      'standard-a',
+      'standard-c',
+      'google tiếng việt',
+      'female',
+      'woman'
+    ]
+  },
+  saigon_female_soft: {
+    id: 'saigon_female_soft',
+    gender: 'female',
+    region: 'Miền Nam',
+    badge: 'Êm ái',
+    title: 'Chị Linh — Nữ Miền Nam Mềm Mại',
+    shortTitle: 'Chị Linh',
+    desc: 'Ngọt ngào, gần gũi (ưu tiên giọng Apple Linh khi dùng iPhone, iPad hoặc Mac)',
+    icon: '🌸',
+    pitch: 1.04,
+    fallbackPitchShift: 0,
+    rate: 0.93,
+    warmth: 0.68,
+    breathPauseMs: 150,
+    endDrop: -0.02,
+    keywords: ['linh', 'mai', 'chi', 'female', 'woman', 'google tiếng việt']
+  }
+};
+
+export const VIETNAMESE_READING_MODES = {
+  natural: {
+    id: 'natural',
+    title: 'Tự Nhiên Trầm Ấm',
+    desc: 'Ngắt nghỉ theo dấu câu vừa phải, hạ giọng êm cuối câu',
+    icon: '🎙️',
+    rateMultiplier: 1.0,
+    pauseMultiplier: 1.0,
+    pitchOffset: 0
+  },
+  storytelling: {
+    id: 'storytelling',
+    title: 'Kể Chuyện / Podcast',
+    desc: 'Nhịp chậm nhẹ, nghỉ hơi sâu & hạ âm cuối mềm mại',
+    icon: '☕',
+    rateMultiplier: 0.9,
+    pauseMultiplier: 1.45,
+    pitchOffset: -0.03
+  },
+  slow_clear: {
+    id: 'slow_clear',
+    title: 'Chậm Rõ Từng Ý',
+    desc: 'Chậm rãi 0.78x giúp nghe rõ từng vần và thanh điệu',
+    icon: '🐢',
+    rateMultiplier: 0.78,
+    pauseMultiplier: 1.35,
+    pitchOffset: -0.01
+  },
+  encouraging: {
+    id: 'encouraging',
+    title: 'Động Viên & Nhắc Lịch',
+    desc: 'Tươi ấm, gọn gàng, vẫn giữ trọn nét trầm nam tính',
+    icon: '✨',
+    rateMultiplier: 1.03,
+    pauseMultiplier: 0.85,
+    pitchOffset: 0.02
+  }
+};
+
+export const VIETNAMESE_SAMPLE_PHRASES = [
+  {
+    text: 'Chào em, Hà Nội hôm nay thật dịu nhẹ. Cố gắng thêm một chút thôi nhé, rồi mọi thứ sẽ thật rực rỡ.',
+    label: 'Chào Hà Nội trầm ấm',
+    icon: '🍂'
+  },
+  {
+    text: 'Đừng vội vàng quá, cứ học từng chút một mỗi ngày. Kiên trì mới là điều làm nên khác biệt.',
+    label: 'Động viên học tập',
+    icon: '🌟'
+  },
+  {
+    text: 'Đã đến giờ nghỉ ngơi và uống một cốc nước ấm rồi. Hít thở thật sâu, thả lỏng vai ra nhé.',
+    label: 'Nhắc lịch sức khỏe',
+    icon: '☕'
+  },
+  {
+    text: 'Chỉ số cơ thể của bạn đang tiến triển rất tốt. Giữ vững chế độ ăn cân bằng và tập luyện đều đặn nhé.',
+    label: 'Đọc BMI & Calo',
+    icon: '💪'
+  },
+  {
+    text: 'Chiều thu bên hồ Gươm, gió heo may khẽ thổi qua hàng liễu rủ, mang theo mùi hoa sữa thoang thoảng.',
+    label: 'Radio kể chuyện đêm',
+    icon: '🌙'
+  },
+  {
+    text: 'Nồi đồng nấu ốc, nồi đất nấu ếch. Trăm năm trong cõi người ta, chữ tài chữ mệnh khéo là ghét nhau.',
+    label: 'Thử độ tròn vành rõ chữ',
+    icon: '🎯'
+  }
+];
+
 export const DEFAULT_VOICE_SETTINGS = {
   accent: 'US',
   gender: 'female',
@@ -239,19 +453,47 @@ export const DEFAULT_VOICE_SETTINGS = {
   zhRate: 0.9,
   zhPitch: 1.03,
   zhVolume: 1.0,
-  zhMode: 'natural'
+  zhMode: 'natural',
+  // Super-detailed Vietnamese Studio settings (Default: Hanoi warm deep male)
+  viPersona: 'hanoi_male_warm',
+  viRate: 0.9,
+  viPitch: 0.94,
+  viVolume: 1.0,
+  viWarmth: 0.85,
+  viMode: 'natural',
+  viBreathPauseMs: 170,
+  viSmartPitch: true,
+  viVoiceURI: ''
 };
 
 // In-Memory cache & current audio controller
 let currentSettings = null;
+let lastSettingsRaw = null;
 let currentAudioElement = null;
 let playbackToken = 0;
 let currentSpeakingState = {
   isSpeaking: false,
   word: null
 };
+let currentCountdownState = {
+  remainingMs: 0,
+  totalMs: 0,
+  word: null
+};
+let skipDelayFlag = false;
 
 const listeners = new Set();
+const countdownListeners = new Set();
+
+function notifyVoiceListeners(merged) {
+  listeners.forEach(fn => {
+    try {
+      fn(merged);
+    } catch (e) {
+      console.error(e);
+    }
+  });
+}
 
 /**
  * Load Voice Settings from localStorage
@@ -262,6 +504,7 @@ export function getVoiceSettings() {
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+    lastSettingsRaw = raw;
     if (raw) {
       currentSettings = { ...DEFAULT_VOICE_SETTINGS, ...JSON.parse(raw) };
     } else {
@@ -284,22 +527,42 @@ export function saveVoiceSettings(newSettings) {
 
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+      const serialized = JSON.stringify(merged);
+      lastSettingsRaw = serialized;
+      localStorage.setItem(STORAGE_KEY, serialized);
       window.dispatchEvent(new CustomEvent('kids-voice-settings-changed', { detail: merged }));
     } catch (err) {
       console.warn('[NativeSpeechEngine] Error persisting voice settings:', err);
     }
   }
 
-  listeners.forEach(fn => {
+  notifyVoiceListeners(merged);
+  return merged;
+}
+
+if (typeof window !== 'undefined') {
+  const syncFromExternalStorage = () => {
     try {
-      fn(merged);
-    } catch (e) {
-      console.error(e);
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw === lastSettingsRaw) return;
+      lastSettingsRaw = raw;
+      const merged = raw ? { ...DEFAULT_VOICE_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_VOICE_SETTINGS };
+      currentSettings = merged;
+      window.dispatchEvent(new CustomEvent('kids-voice-settings-changed', { detail: merged }));
+      notifyVoiceListeners(merged);
+    } catch {}
+  };
+  window.addEventListener('storage', (e) => {
+    if (!e.key || e.key === STORAGE_KEY) syncFromExternalStorage();
+  });
+  window.addEventListener('kids-vault-updated', (e) => {
+    const detail = e?.detail;
+    if (!detail || detail.kind === 'cloud_delta' || detail.kind === 'hydrated') {
+      if (!Array.isArray(detail?.keys) || detail.keys.includes(STORAGE_KEY)) {
+        syncFromExternalStorage();
+      }
     }
   });
-
-  return merged;
 }
 
 /**
@@ -311,7 +574,7 @@ export function subscribeVoiceSettings(callback) {
 }
 
 /**
- * Clamp and update global speech rate, volume & pre-read delay cleanly for English, Chinese, or both synced.
+ * Clamp and update global speech rate, volume & pre-read delay cleanly for English, Chinese, Vietnamese, or synced.
  */
 export function updateMasterAudioControls({ rate, volume, delayMs, lang = 'both', syncBoth } = {}) {
   const cur = getVoiceSettings();
@@ -320,14 +583,19 @@ export function updateMasterAudioControls({ rate, volume, delayMs, lang = 'both'
 
   if (rate !== undefined && Number.isFinite(Number(rate))) {
     const cleanRate = Math.max(0.4, Math.min(1.5, +Number(rate).toFixed(2)));
-    if (shouldSync || lang === 'en' || lang === 'both') patch.rate = cleanRate;
-    if (shouldSync || lang === 'zh' || lang === 'both') patch.zhRate = cleanRate;
+    if (lang === 'vi') {
+      patch.viRate = Math.max(0.55, Math.min(1.4, cleanRate));
+    } else {
+      if (shouldSync || lang === 'en' || lang === 'both') patch.rate = cleanRate;
+      if (shouldSync || lang === 'zh' || lang === 'both') patch.zhRate = cleanRate;
+    }
   }
 
   if (volume !== undefined && Number.isFinite(Number(volume))) {
     const cleanVol = Math.max(0.0, Math.min(1.0, +Number(volume).toFixed(2)));
     if (shouldSync || lang === 'en' || lang === 'both') patch.volume = cleanVol;
     if (shouldSync || lang === 'zh' || lang === 'both') patch.zhVolume = cleanVol;
+    if (shouldSync || lang === 'vi' || lang === 'both') patch.viVolume = cleanVol;
   }
 
   if (delayMs !== undefined && Number.isFinite(Number(delayMs))) {
@@ -337,7 +605,44 @@ export function updateMasterAudioControls({ rate, volume, delayMs, lang = 'both'
   return saveVoiceSettings(patch);
 }
 
+function emitCountdownState(remainingMs, totalMs, word) {
+  currentCountdownState = { remainingMs, totalMs, word };
+  countdownListeners.forEach((fn) => {
+    try {
+      fn(currentCountdownState);
+    } catch (e) { }
+  });
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('kids-speech-countdown', {
+      detail: currentCountdownState
+    }));
+  }
+}
+
+export function subscribeSpeechCountdown(callback) {
+  countdownListeners.add(callback);
+  return () => countdownListeners.delete(callback);
+}
+
+export function getCountdownState() {
+  return { ...currentCountdownState };
+}
+
+/**
+ * Skip an active pre-speech countdown immediately so audio begins right away.
+ */
+export function skipPreSpeechDelay() {
+  skipDelayFlag = true;
+}
+
+/**
+ * Configurable pre-speech countdown timer (default 2000ms = 2 seconds before speaking).
+ * Broadcasts live remaining time every 100ms and cancels cleanly if a new word or stopSpeaking() arrives.
+ */
 export async function waitPreSpeechDelay(myToken) {
+  // Pre-speech wait timer removed per user preference: speak immediately!
+  emitCountdownState(0, 0, null);
+  skipDelayFlag = false;
   return myToken === playbackToken;
 }
 
@@ -346,12 +651,14 @@ export async function waitPreSpeechDelay(myToken) {
  */
 export function stopSpeaking() {
   playbackToken += 1;
+  skipDelayFlag = false;
+  emitCountdownState(0, 0, null);
 
   if (currentAudioElement) {
     try {
       currentAudioElement.pause();
       currentAudioElement.currentTime = 0;
-    } catch (e) {}
+    } catch (e) { }
     currentAudioElement = null;
   }
 
@@ -361,7 +668,7 @@ export function stopSpeaking() {
         window.speechSynthesis.resume();
       }
       window.speechSynthesis.cancel();
-    } catch (e) {}
+    } catch (e) { }
   }
 
   setSpeakingState(false, null);
@@ -403,15 +710,22 @@ function updateVoices() {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       const v = window.speechSynthesis.getVoices();
-      if (v && v.length > 0) cachedVoices = v;
-    } catch (e) {}
+      if (v && v.length > 0) {
+        cachedVoices = v;
+        window.dispatchEvent(new CustomEvent('kids-voices-loaded', { detail: { count: v.length } }));
+      }
+    } catch (e) { }
   }
 }
 updateVoices();
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   try {
-    window.speechSynthesis.onvoiceschanged = updateVoices;
-  } catch (e) {}
+    if (typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', updateVoices);
+    } else {
+      window.speechSynthesis.onvoiceschanged = updateVoices;
+    }
+  } catch (e) { }
 }
 
 /**
@@ -577,22 +891,176 @@ export function findBestChineseVoice(genderOrPersona = 'female', region = null) 
   return best;
 }
 
-export function findBestVietnameseVoice(gender = 'female') {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const rawVoices = window.speechSynthesis.getVoices();
-  const voices = (rawVoices && rawVoices.length > 0) ? rawVoices : cachedVoices;
+function getRawSpeechVoices() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  try {
+    const rawVoices = window.speechSynthesis.getVoices();
+    return (rawVoices && rawVoices.length > 0) ? rawVoices : cachedVoices;
+  } catch {
+    return cachedVoices;
+  }
+}
+
+function classifyVietnameseVoice(voice) {
+  if (!voice) {
+    return {
+      isNamMinh: false,
+      isMicrosoftAn: false,
+      isHoaiMy: false,
+      isLinh: false,
+      isGoogleMale: false,
+      isGoogleFemale: false,
+      isExplicitMale: false,
+      isExplicitFemale: false,
+      isNeural: false,
+      isHanoiNeural: false,
+      genderTag: 'unknown',
+      badge: 'Mặc định trình duyệt'
+    };
+  }
+  const name = String(voice.name || '');
+  const uri = String(voice.voiceURI || '');
+  const combined = `${name} ${uri}`.toLowerCase();
+
+  const isNamMinh = /nam\s*minh|vi-vn-namminh/i.test(combined);
+  const isMicrosoftAn = /\bmicrosoft\s+an\b|\ban\s+online\b|\ban\s*-\s*vietnamese|\ban\s+desktop/i.test(combined);
+  const isHoaiMy = /hoai\s*my|vi-vn-hoaimy/i.test(combined);
+  const isLinh = /\blinh\b/i.test(combined);
+  const isGoogleMale = /(wavenet|neural2|standard|chirp3?-hd|studio)-[bd]\b/i.test(combined) || /vi-vn-x-gft/i.test(combined);
+  const isGoogleFemale = /google\s+ti[eế]ng\s+vi[eệ]t/i.test(combined)
+    || /(wavenet|neural2|standard)-[ac]\b/i.test(combined)
+    || /vi-vn-x-vid/i.test(combined);
+
+  const isExplicitMale = isNamMinh || isMicrosoftAn || isGoogleMale || /\b(male|man)\b/i.test(combined);
+  const isExplicitFemale = !isExplicitMale && (
+    isHoaiMy || isLinh || isGoogleFemale || /\b(female|woman)\b/i.test(combined)
+  );
+  const isNeural = /online\s*\(natural\)|natural|neural|google|enhanced|premium|siri/i.test(combined);
+  const isHanoiNeural = isNamMinh && isNeural;
+
+  let genderTag = 'unknown';
+  if (isExplicitMale) genderTag = 'male';
+  else if (isExplicitFemale) genderTag = 'female';
+
+  let badge = 'Giọng hệ thống vi-VN';
+  if (isHanoiNeural) badge = 'Neural Nam Hà Nội HD';
+  else if (isNamMinh) badge = 'Nam Hà Nội';
+  else if (isMicrosoftAn) badge = 'Nam Windows (Offline)';
+  else if (isGoogleMale && isNeural) badge = 'Nam Neural';
+  else if (isGoogleMale) badge = 'Nam vi-VN';
+  else if (isHoaiMy) badge = 'Neural Nữ Hà Nội';
+  else if (isLinh) badge = 'Nữ Apple (Linh)';
+  else if (isGoogleFemale) badge = 'Nữ Google (Neural)';
+  else if (isExplicitMale) badge = 'Giọng Nam vi-VN';
+  else if (isExplicitFemale) badge = 'Giọng Nữ vi-VN';
+
+  return {
+    isNamMinh,
+    isMicrosoftAn,
+    isHoaiMy,
+    isLinh,
+    isGoogleMale,
+    isGoogleFemale,
+    isExplicitMale,
+    isExplicitFemale,
+    isNeural,
+    isHanoiNeural,
+    genderTag,
+    badge
+  };
+}
+
+function scoreVietnameseVoice(voice, personaObj, isFemaleTarget) {
+  const nameLower = `${voice.name || ''} ${voice.voiceURI || ''}`.toLowerCase();
+  const langNorm = (voice.lang || '').toLowerCase().replace('_', '-');
+  const meta = classifyVietnameseVoice(voice);
+  let score = 0;
+
+  if (langNorm === 'vi-vn') score += 90;
+  else if (langNorm.startsWith('vi')) score += 60;
+
+  if (meta.isNeural) score += 130;
+  if (/online\s*\(natural\)|neural/i.test(nameLower)) score += 90;
+
+  if (!isFemaleTarget) {
+    if (meta.isNamMinh) score += 460;
+    else if (meta.isGoogleMale) score += 290;
+    else if (meta.isMicrosoftAn) score += 260;
+    else if (meta.isExplicitMale) score += 180;
+
+    if (meta.isExplicitFemale) score -= 280;
+  } else {
+    if (personaObj?.id === 'saigon_female_soft' && meta.isLinh) score += 420;
+    if (personaObj?.id === 'hanoi_female_warm' && meta.isHoaiMy) score += 420;
+    if (meta.isExplicitFemale) score += 220;
+    if (meta.isExplicitMale) score -= 240;
+  }
+
+  const personaKws = personaObj?.keywords || [];
+  personaKws.forEach((kw, idx) => {
+    if (nameLower.includes(kw)) score += Math.max(20, 120 - idx * 8);
+  });
+
+  if (voice.localService === false && !meta.isExplicitFemale && !isFemaleTarget) {
+    score += 35;
+  }
+
+  return score;
+}
+
+export function getAvailableVietnameseVoices(personaOrGender = null) {
+  const voices = getRawSpeechVoices();
+  const settings = getVoiceSettings();
+  const key = personaOrGender || settings.viPersona || 'hanoi_male_warm';
+  const personaObj = VIETNAMESE_VOICE_PERSONAS[key] || VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm;
+  const isFemaleTarget = key === 'female' || key === 'kid' || personaObj.gender === 'female';
+
+  return (voices || [])
+    .filter(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi'))
+    .map(v => {
+      const meta = classifyVietnameseVoice(v);
+      return {
+        name: v.name,
+        voiceURI: v.voiceURI || v.name,
+        lang: v.lang,
+        localService: Boolean(v.localService),
+        isNeural: meta.isNeural,
+        isHanoiNeural: meta.isHanoiNeural,
+        isTrueMale: meta.isExplicitMale,
+        genderTag: meta.genderTag,
+        badge: meta.badge,
+        score: scoreVietnameseVoice(v, personaObj, isFemaleTarget)
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
+export function findBestVietnameseVoice(personaOrGender = null, explicitVoiceURI = '') {
+  const voices = getRawSpeechVoices();
   const viVoices = (voices || []).filter(v =>
     v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi')
   );
   if (viVoices.length === 0) return null;
 
-  const isFemale = gender === 'female' || gender === 'kid';
-  const genderKeywords = isFemale ? ['hoaimy', 'linh', 'female', 'woman'] : ['namminh', 'an', 'male', 'man'];
+  const settings = getVoiceSettings();
+  const targetURI = String(explicitVoiceURI !== undefined && explicitVoiceURI !== '' ? explicitVoiceURI : (settings.viVoiceURI || '')).trim();
+  if (targetURI) {
+    const exact = viVoices.find(v => (v.voiceURI || v.name) === targetURI || v.name === targetURI);
+    if (exact) return exact;
+  }
+
+  const key = personaOrGender || settings.viPersona || 'hanoi_male_warm';
+  const personaObj = VIETNAMESE_VOICE_PERSONAS[key] || (
+    key === 'female' || key === 'kid'
+      ? VIETNAMESE_VOICE_PERSONAS.hanoi_female_warm
+      : VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm
+  );
+  const isFemaleTarget = key === 'female' || key === 'kid' || (VIETNAMESE_VOICE_PERSONAS[key] ? personaObj.gender === 'female' : false);
 
   let best = viVoices[0];
-  let bestScore = -9999;
+  let bestScore = -99999;
   viVoices.forEach(v => {
-    const score = scoreVoiceQuality(v, 'vi', genderKeywords);
+    const score = scoreVietnameseVoice(v, personaObj, isFemaleTarget);
     if (score > bestScore) {
       bestScore = score;
       best = v;
@@ -601,15 +1069,169 @@ export function findBestVietnameseVoice(gender = 'female') {
   return best;
 }
 
-function splitExpressiveClauses(text, isChineseText = false) {
+function getVietnameseSpeechDefaults(options = {}) {
+  const settings = getVoiceSettings();
+  const viPersonaKey = options.viPersona || settings.viPersona || 'hanoi_male_warm';
+  const persona = VIETNAMESE_VOICE_PERSONAS[viPersonaKey] || VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm;
+  const viModeKey = options.viMode || settings.viMode || 'natural';
+  const readingMode = VIETNAMESE_READING_MODES[viModeKey] || VIETNAMESE_READING_MODES.natural;
+
+  const warmthRaw = options.viWarmth ?? settings.viWarmth ?? persona.warmth ?? 0.85;
+  const warmth = Math.max(0, Math.min(1, Number.isFinite(Number(warmthRaw)) ? Number(warmthRaw) : 0.85));
+
+  const explicitViRate = options.viRate !== undefined ? Number(options.viRate) : undefined;
+  const baseRateRaw = Number.isFinite(explicitViRate)
+    ? explicitViRate
+    : Number(settings.viRate ?? persona.rate ?? 0.9);
+  const baseRate = Math.max(0.55, Math.min(1.4, Number.isFinite(baseRateRaw) ? baseRateRaw : 0.9));
+  const slowFactor = options.slow ? 0.78 : readingMode.rateMultiplier;
+  const applyModeMultiplier = !Number.isFinite(explicitViRate) || Boolean(options.viMode) || Boolean(options.slow);
+  const effectiveRate = +Math.max(0.5, Math.min(1.45, baseRate * (applyModeMultiplier ? slowFactor : 1))).toFixed(2);
+
+  const explicitViPitch = options.viPitch !== undefined ? Number(options.viPitch) : undefined;
+  const rawPitchNum = Number.isFinite(explicitViPitch)
+    ? explicitViPitch
+    : Number(settings.viPitch ?? persona.pitch ?? 0.94);
+  const rawPitch = Math.max(0.6, Math.min(1.3, Number.isFinite(rawPitchNum) ? rawPitchNum : 0.94));
+
+  const smartPitch = options.viSmartPitch !== undefined ? Boolean(options.viSmartPitch) : (settings.viSmartPitch !== false);
+  const voiceURI = options.viVoiceURI !== undefined ? options.viVoiceURI : (settings.viVoiceURI || '');
+  const voice = findBestVietnameseVoice(viPersonaKey, voiceURI);
+  const voiceMeta = classifyVietnameseVoice(voice);
+
+  let smartPitchDelta = 0;
+  if (smartPitch && persona.gender === 'male') {
+    if (voiceMeta.isHanoiNeural || voiceMeta.isNamMinh) {
+      smartPitchDelta = 0;
+    } else if (voiceMeta.isExplicitMale) {
+      smartPitchDelta = -0.04;
+    } else {
+      smartPitchDelta = persona.fallbackPitchShift ?? -0.18;
+    }
+  }
+
+  const warmthPitchOffset = persona.gender === 'male' ? -0.04 * (warmth - 0.5) : 0;
+  const unclampedPitch = rawPitch + smartPitchDelta + warmthPitchOffset + (readingMode.pitchOffset || 0) + (options.pitchBoost || 0);
+  const effectivePitch = +Math.max(0.56, Math.min(1.3, unclampedPitch)).toFixed(2);
+
+  const basePauseRaw = options.viBreathPauseMs ?? settings.viBreathPauseMs ?? persona.breathPauseMs ?? 170;
+  const basePause = Math.max(40, Math.min(450, Number.isFinite(Number(basePauseRaw)) ? Number(basePauseRaw) : 170));
+  const breathPauseMs = Math.round(basePause * readingMode.pauseMultiplier * (0.85 + warmth * 0.3));
+
+  const endDrop = +(persona.endDrop * (0.65 + warmth * 0.65)).toFixed(3);
+
+  const rawVol = options.viVolume ?? options.volume ?? settings.viVolume ?? settings.volume ?? 1.0;
+  const volume = Math.max(0, Math.min(1, Number.isFinite(Number(rawVol)) ? Number(rawVol) : 1.0));
+
+  return {
+    persona,
+    readingMode,
+    voice,
+    voiceMeta,
+    warmth,
+    rawPitch,
+    smartPitch,
+    smartPitchDelta: +smartPitchDelta.toFixed(2),
+    effectivePitch,
+    effectiveRate,
+    breathPauseMs,
+    endDrop,
+    volume
+  };
+}
+
+export function getVietnameseVoiceDiagnostics(settingsOverride = null) {
+  const cfg = getVietnameseSpeechDefaults(settingsOverride || {});
+  const availableViVoices = getAvailableVietnameseVoices(cfg.persona.id);
+  const wantsMale = cfg.persona.gender === 'male';
+
+  let statusTier = 'fallback';
+  let statusLabel = 'Chưa tìm thấy gói giọng vi-VN trên trình duyệt';
+  let recommendation = 'Mở trang bằng Microsoft Edge (có sẵn Microsoft NamMinh Online - giọng nam Hà Nội Neural miễn phí) hoặc cài gói giọng Tiếng Việt trong Cài đặt thiết bị.';
+
+  if (cfg.voice) {
+    if (wantsMale && cfg.voiceMeta.isHanoiNeural) {
+      statusTier = 'optimal';
+      statusLabel = 'Đang dùng giọng Neural Nam Hà Nội thật (NamMinh)';
+      recommendation = 'Chất lượng tốt nhất: âm sắc nam Hà Nội tự nhiên, trầm ấm & không cần hạ tông giả lập.';
+    } else if (wantsMale && cfg.voiceMeta.isExplicitMale) {
+      statusTier = 'good';
+      statusLabel = `Đang dùng giọng Nam thật (${cfg.voiceMeta.badge})`;
+      recommendation = 'Nếu muốn giọng truyền cảm & mượt hơn nữa, bạn có thể mở web trên Microsoft Edge để dùng Microsoft NamMinh Online (Natural).';
+    } else if (wantsMale) {
+      statusTier = 'simulated';
+      statusLabel = `Trình duyệt đang chỉ có giọng nền ${cfg.voiceMeta.isExplicitFemale ? 'nữ' : 'mặc định'} — đã tự hạ trầm ấm`;
+      recommendation = 'Chrome/Cốc Cốc thường chỉ có sẵn Google Tiếng Việt (nữ). Để nghe giọng nam Hà Nội Neural thật (Microsoft NamMinh), hãy mở web bằng Microsoft Edge hoặc cài gói giọng Tiếng Việt (Microsoft An) trong Windows Settings -> Time & language -> Speech.';
+    } else {
+      statusTier = cfg.voiceMeta.isNeural ? 'optimal' : 'good';
+      statusLabel = `Đang dùng ${cfg.voice.name}`;
+      recommendation = 'Đã khớp giọng nữ tiếng Việt khả dụng trên thiết bị.';
+    }
+  }
+
+  return {
+    persona: cfg.persona,
+    readingMode: cfg.readingMode,
+    matchedVoiceName: cfg.voice?.name || null,
+    matchedVoiceURI: cfg.voice ? (cfg.voice.voiceURI || cfg.voice.name) : '',
+    isTrueMaleVoice: cfg.voiceMeta.isExplicitMale,
+    isHanoiNeural: cfg.voiceMeta.isHanoiNeural,
+    isNeural: cfg.voiceMeta.isNeural,
+    genderTag: cfg.voiceMeta.genderTag,
+    badge: cfg.voiceMeta.badge,
+    rawPitch: cfg.rawPitch,
+    effectivePitch: cfg.effectivePitch,
+    smartPitchDelta: cfg.smartPitchDelta,
+    effectiveRate: cfg.effectiveRate,
+    breathPauseMs: cfg.breathPauseMs,
+    availableViVoices,
+    statusTier,
+    statusLabel,
+    recommendation
+  };
+}
+
+function cleanVietnameseForUtterance(text) {
+  const raw = String(text || '');
+  const cleaned = raw
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+    .replace(/[*_`~#]+/g, '')
+    .replace(/\s*[•|→]\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || raw.trim();
+}
+
+function splitExpressiveClauses(text, isChineseText = false, isVietnameseText = false) {
+  const normalized = String(text || '').trim();
+  if (!normalized) return [''];
+
+  if (isVietnameseText) {
+    const rawTokens = normalized.split(/(?<=[.!?;:,\u2026])\s+/).map(p => p.trim()).filter(Boolean);
+    if (rawTokens.length <= 1) return [normalized];
+    const merged = [];
+    let buffer = '';
+    for (const token of rawTokens) {
+      buffer = buffer ? `${buffer} ${token}` : token;
+      const endsHard = /[.!?;:\u2026]$/.test(token);
+      const endsComma = /,$/.test(token);
+      if (endsHard || (endsComma && buffer.length >= 22)) {
+        merged.push(buffer);
+        buffer = '';
+      }
+    }
+    if (buffer) merged.push(buffer);
+    return merged.length > 0 ? merged : [normalized];
+  }
+
   const regex = isChineseText
     ? /(?<=[.!?，、；：。！？])\s*/
     : /(?<=[.!?\u3002\uff01\uff1f])\s*/;
-  const parts = String(text || '')
+  const parts = normalized
     .split(regex)
     .map(p => p.trim())
     .filter(Boolean);
-  return parts.length > 0 ? parts : [String(text || '').trim()];
+  return parts.length > 0 ? parts : [normalized];
 }
 
 async function playSingleUtterance(cleanText, options, myToken) {
@@ -624,13 +1246,18 @@ async function playSingleUtterance(cleanText, options, myToken) {
   const isChinese = forceZh || (!forceVi && !forceEn && /[\u4E00-\u9FFF]/.test(cleanText));
   const isVietnamese = !isChinese && (forceVi || (!forceEn && /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i.test(cleanText)));
 
+  const viCfg = isVietnamese ? getVietnameseSpeechDefaults(options) : null;
   const baseEngineRate = isChinese ? (settings.zhRate ?? 0.9) : (settings.rate ?? 0.92);
   const proportionalSlowRate = Math.max(0.4, Math.min(0.85, +((baseEngineRate || 0.92) * 0.68).toFixed(2)));
-  const effectiveRate = options.rate !== undefined ? options.rate : (options.slow ? proportionalSlowRate : baseEngineRate);
+  const effectiveRate = isVietnamese
+    ? viCfg.effectiveRate
+    : (options.rate !== undefined ? options.rate : (options.slow ? proportionalSlowRate : baseEngineRate));
   const basePersonaPitch = VOICE_PERSONAS[effectiveGender]?.pitch || settings.pitch || 1.06;
-  const effectivePitch = (options.pitch !== undefined ? options.pitch : basePersonaPitch) + (options.pitchBoost || 0);
-  const defaultVol = isChinese ? (settings.zhVolume ?? settings.volume ?? 1.0) : (settings.volume ?? 1.0);
-  const rawVol = options.volume !== undefined ? options.volume : defaultVol;
+  const effectivePitch = isVietnamese
+    ? viCfg.effectivePitch
+    : ((options.pitch !== undefined ? options.pitch : basePersonaPitch) + (options.pitchBoost || 0));
+  const defaultVol = isVietnamese ? viCfg.volume : (isChinese ? (settings.zhVolume ?? settings.volume ?? 1.0) : (settings.volume ?? 1.0));
+  const rawVol = isVietnamese ? viCfg.volume : (options.volume !== undefined ? options.volume : defaultVol);
   const effectiveVolume = Math.max(0.0, Math.min(1.0, Number.isFinite(Number(rawVol)) ? Number(rawVol) : 1.0));
   const effectiveMode = options.mode || settings.mode || 'hybrid';
 
@@ -655,15 +1282,15 @@ async function playSingleUtterance(cleanText, options, myToken) {
           if (zhVoice) utterance.voice = zhVoice;
         } else if (isVietnamese) {
           utterance.lang = 'vi-VN';
-          const viVoice = findBestVietnameseVoice(effectiveGender);
-          if (viVoice) utterance.voice = viVoice;
+          if (viCfg.voice) utterance.voice = viCfg.voice;
         } else {
           const voice = findBestWebSpeechVoice(effectiveAccent, effectiveGender);
           if (voice) utterance.voice = voice;
           utterance.lang = ACCENT_PROFILES[effectiveAccent]?.langCode || 'en-US';
         }
 
-        utterance.rate = Math.max(0.35, Math.min(1.8, effectiveRate));
+        const clampedRate = Math.max(0.35, Math.min(1.8, effectiveRate));
+        utterance.rate = clampedRate;
         utterance.pitch = Math.max(0.5, Math.min(1.8, clausePitch));
         utterance.volume = effectiveVolume;
 
@@ -674,7 +1301,8 @@ async function playSingleUtterance(cleanText, options, myToken) {
           clearTimeout(guardTimer);
           resolve(ok);
         };
-        const guardTimer = setTimeout(() => finish(true), Math.min(10000, Math.max(3200, clauseText.length * 220)));
+        const guardMs = Math.min(18000, Math.max(4000, Math.ceil((clauseText.length * 210) / Math.max(0.45, clampedRate))));
+        const guardTimer = setTimeout(() => finish(true), guardMs);
         utterance.onend = () => finish(true);
         utterance.onerror = () => finish(false);
 
@@ -687,18 +1315,35 @@ async function playSingleUtterance(cleanText, options, myToken) {
   };
 
   const playViaWebSpeech = async () => {
-    const clauses = isExpressive ? splitExpressiveClauses(cleanText, isChinese) : [cleanText];
+    const preparedText = isVietnamese ? cleanVietnameseForUtterance(cleanText) : cleanText;
+    const clauses = isExpressive ? splitExpressiveClauses(preparedText, isChinese, isVietnamese) : [preparedText];
     for (let i = 0; i < clauses.length; i++) {
       if (myToken !== playbackToken) return false;
       const cl = clauses[i];
       const isQ = cl.endsWith('?') || cl.endsWith('？');
       const isExc = cl.endsWith('!') || cl.endsWith('！');
       const isComma = cl.endsWith('，') || cl.endsWith('、') || cl.endsWith(',');
-      const boost = !isExpressive ? 0 : (isExc ? 0.06 : isQ ? 0.05 : isComma ? 0.02 : 0);
+      const isSoftEnd = cl.endsWith('.') || cl.endsWith('…') || cl.endsWith('。');
+      const isLast = i === clauses.length - 1;
+
+      let boost = 0;
+      if (isExpressive && isVietnamese && viCfg) {
+        const liftScale = 1.15 - viCfg.warmth * 0.45;
+        if (isQ) boost = 0.03 * liftScale;
+        else if (isExc) boost = 0.04 * liftScale;
+        else if (isComma) boost = 0.01 * (1 - viCfg.warmth * 0.55);
+        else if (isSoftEnd || (isLast && clauses.length > 1)) boost = viCfg.endDrop;
+      } else if (isExpressive) {
+        boost = isExc ? 0.06 : isQ ? 0.05 : isComma ? 0.02 : 0;
+      }
+
       const ok = await speakWebClause(cl, effectivePitch + boost);
       if (!ok) return false;
-      if (i < clauses.length - 1 && myToken === playbackToken) {
-        await new Promise(r => setTimeout(r, isComma ? 120 : 180));
+      if (!isLast && myToken === playbackToken) {
+        const pauseMs = isVietnamese && viCfg
+          ? Math.round(viCfg.breathPauseMs * (isComma ? 0.72 : 1.0))
+          : (isComma ? 120 : 180);
+        await new Promise(r => setTimeout(r, pauseMs));
       }
     }
     return true;
@@ -724,7 +1369,7 @@ async function playSingleUtterance(cleanText, options, myToken) {
           audio.preservesPitch = true;
           audio.mozPreservesPitch = true;
           audio.webkitPreservesPitch = true;
-        } catch (e) {}
+        } catch (e) { }
         audio.src = studioUrl;
         audio.volume = effectiveVolume;
         const reapplyRate = () => {
@@ -733,7 +1378,7 @@ async function playSingleUtterance(cleanText, options, myToken) {
               audio.defaultPlaybackRate = targetRate;
               audio.playbackRate = targetRate;
             }
-          } catch (e) {}
+          } catch (e) { }
         };
         ['loadstart', 'loadedmetadata', 'canplay', 'play', 'playing'].forEach(ev => audio.addEventListener(ev, reapplyRate));
         let hasEnded = false;
@@ -755,7 +1400,7 @@ async function playSingleUtterance(cleanText, options, myToken) {
         };
         audio.addEventListener('playing', clearStallTimer, { once: true });
         stallTimer = setTimeout(() => {
-          try { audio.pause(); } catch (e) {}
+          try { audio.pause(); } catch (e) { }
           finish(false);
         }, 3500);
         audio.onended = () => finish(true);
@@ -822,6 +1467,60 @@ export async function speakWord(text, options = {}) {
 }
 
 /**
+ * VIETNAMESE EXPRESSIVE PRONUNCIATION (Default: Hanoi warm deep male — Anh Minh / NamMinh Neural)
+ */
+export async function speakVietnamese(text, options = {}) {
+  if (!text || typeof window === 'undefined') return;
+  const cleanText = cleanVietnameseForUtterance(text);
+  if (!cleanText) return;
+
+  const { rate, pitch: _p, gender: _g, accent, ...viSafeOpts } = options;
+  if (viSafeOpts.viRate === undefined && rate !== undefined && accent === undefined) {
+    viSafeOpts.viRate = rate;
+  }
+  const repeatTotal = options.repeat !== undefined ? options.repeat : 1;
+  const repeatDelay = options.repeatDelayMs !== undefined ? options.repeatDelayMs : 550;
+
+  stopSpeaking();
+  const myToken = playbackToken;
+  setSpeakingState(true, cleanText);
+  if (options.onStart) options.onStart();
+
+  try {
+    const ready = await waitPreSpeechDelay(myToken, cleanText, viSafeOpts);
+    if (!ready) return;
+    for (let i = 0; i < repeatTotal; i++) {
+      if (myToken !== playbackToken) break;
+      await playSingleUtterance(cleanText, {
+        ...viSafeOpts,
+        lang: 'vi-VN',
+        expressive: options.expressive !== undefined ? options.expressive : true
+      }, myToken);
+      if (myToken !== playbackToken) break;
+      if (i < repeatTotal - 1) {
+        await new Promise(r => setTimeout(r, repeatDelay));
+      }
+    }
+  } catch (err) {
+    console.error('[NativeSpeechEngine] Vietnamese playback error:', err);
+  } finally {
+    if (myToken === playbackToken) {
+      setSpeakingState(false, null);
+      if (options.onEnd) options.onEnd();
+    }
+  }
+}
+
+function buildVietnameseFollowupOptions(options = {}) {
+  const { rate: _r, pitch: _p, gender: _g, accent: _a, onStart: _os, onEnd: _oe, ...rest } = options;
+  return {
+    ...rest,
+    lang: 'vi-VN',
+    expressive: options.expressive !== undefined ? options.expressive : true
+  };
+}
+
+/**
  * BILINGUAL PRONUNCIATION (English word -> natural pause -> Vietnamese meaning)
  * Ideal for interactive flashcard flips so children immediately hear both languages.
  */
@@ -854,8 +1553,7 @@ export async function speakBilingualWord(itemOrWord, options = {}) {
     if (viText && myToken === playbackToken) {
       await new Promise(r => setTimeout(r, options.pauseBetweenMs ?? 220));
       if (myToken === playbackToken) {
-        const viRate = options.viRate ?? (options.slow ? 0.8 : Math.max(0.85, Math.min(1.15, (settings.rate || 0.9) + 0.05)));
-        await playSingleUtterance(viText, { ...options, lang: 'vi-VN', rate: viRate }, myToken);
+        await playSingleUtterance(viText, buildVietnameseFollowupOptions(options), myToken);
       }
     }
   } catch (err) {
@@ -898,14 +1596,10 @@ export async function speakFunnyExample(itemOrPair, options = {}) {
     if (vi && myToken === playbackToken) {
       await new Promise(r => setTimeout(r, 260));
       if (myToken === playbackToken) {
-        const viClean = vi.replace(/[\u{1F300}-\u{1FAFF}]/gu, '').trim() || vi;
-        const viRate = Math.max(0.75, Math.min(1.3, (settings.rate || 0.92) + 0.04));
+        const viClean = cleanVietnameseForUtterance(vi) || vi;
         await playSingleUtterance(viClean, {
-          ...options,
-          lang: 'vi-VN',
-          expressive: true,
-          rate: viRate,
-          pitchBoost: 0.03
+          ...buildVietnameseFollowupOptions(options),
+          expressive: true
         }, myToken);
       }
     }
@@ -981,8 +1675,7 @@ export async function speakChineseWord(hanzi, meaningVi = '', options = {}) {
     if (viText && options.bilingual && myToken === playbackToken) {
       await new Promise(r => setTimeout(r, options.pauseBetweenMs ?? 240));
       if (myToken === playbackToken) {
-        const viRate = Math.max(0.88, Math.min(1.15, (settings.rate || 0.92) + 0.04));
-        await playSingleUtterance(viText, { ...options, lang: 'vi-VN', rate: viRate }, myToken);
+        await playSingleUtterance(viText, buildVietnameseFollowupOptions(options), myToken);
       }
     }
   } catch (err) {
@@ -1075,8 +1768,7 @@ export async function speakChineseDetailed(hanzi, meaningVi = '', options = {}) 
     if (viText && options.bilingual !== false && options.includeMeaning && myToken === playbackToken) {
       await new Promise(r => setTimeout(r, 240));
       if (myToken === playbackToken) {
-        const viRate = Math.max(0.9, Math.min(1.15, (settings.rate || 0.92) + 0.04));
-        await playSingleUtterance(viText, { ...options, lang: 'vi-VN', rate: viRate }, myToken);
+        await playSingleUtterance(viText, buildVietnameseFollowupOptions(options), myToken);
       }
     }
   } catch (err) {
@@ -1205,5 +1897,5 @@ export async function speakChineseDialogue(turns = [], options = {}) {
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   try {
     window.speechSynthesis.getVoices();
-  } catch {}
+  } catch { }
 }

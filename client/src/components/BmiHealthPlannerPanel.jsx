@@ -39,6 +39,15 @@ import {
   computeRegionalBodyFat
 } from '../services/bmiHealthService.js';
 import BodyFatMapSvg from './BodyFatMapSvg.jsx';
+import {
+  ChartStylesOnce,
+  AnimatedBmiGauge as BmiGaugeBar,
+  AnimatedMacroDonut as MacroDonutChart,
+  AnimatedWaveChart as SmoothWaveChart,
+  AnimatedRegionalFatBarChart as RegionalFatBarChart,
+  AnimatedBodyRadarChart,
+  AnimatedCalorieBarChart as CalorieBarChart
+} from './BmiAnimatedCharts.jsx';
 import { syncCloudVaultNow, getCloudSyncStatus } from '../services/userStateVault.js';
 import { getTodayDateStr } from '../services/learningProgressHub.js';
 
@@ -52,377 +61,6 @@ const MEAL_TYPE_LABELS = {
 function shortDateLabel(isoDate) {
   if (!isoDate || isoDate.length < 10) return isoDate || '';
   return `${isoDate.slice(8, 10)}/${isoDate.slice(5, 7)}`;
-}
-
-// ============================================================================
-// SVG CHART 1: BMI ASIA SCALE GAUGE
-// ============================================================================
-function BmiGaugeBar({ bmi }) {
-  const clamped = Math.max(13, Math.min(36, Number(bmi) || 20));
-  const pct = ((clamped - 13) / (36 - 13)) * 100;
-  return (
-    <div className="space-y-1.5">
-      <div className="relative h-4 rounded-full overflow-hidden flex border border-white/15 shadow-inner">
-        <div className="h-full bg-sky-400" style={{ width: '23.9%' }} title="Thiếu cân (<18.5)" />
-        <div className="h-full bg-emerald-400" style={{ width: '19.6%' }} title="Bình thường (18.5–22.9)" />
-        <div className="h-full bg-amber-400" style={{ width: '8.7%' }} title="Thừa cân (23–24.9)" />
-        <div className="h-full bg-orange-500" style={{ width: '21.7%' }} title="Béo phì độ I (25–29.9)" />
-        <div className="h-full bg-rose-500 flex-1" title="Béo phì độ II (≥30)" />
-        <div
-          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-6 rounded-full bg-white border-2 border-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.95)] transition-all duration-300"
-          style={{ left: `${pct}%` }}
-        />
-      </div>
-      <div className="flex justify-between text-[10px] font-bold text-slate-400 px-0.5">
-        <span>13</span>
-        <span className="text-sky-300">18.5</span>
-        <span className="text-emerald-300">23.0</span>
-        <span className="text-amber-300">25.0</span>
-        <span className="text-orange-300">30.0</span>
-        <span className="text-rose-300">36</span>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// SVG CHART 2: MACRO DONUT CHART
-// ============================================================================
-function MacroDonutChart({ proteinPct, carbPct, fatPct, targetKcal }) {
-  const r = 46;
-  const c = 2 * Math.PI * r;
-  const pLen = (proteinPct / 100) * c;
-  const cbLen = (carbPct / 100) * c;
-  const fLen = (fatPct / 100) * c;
-  return (
-    <div className="relative w-32 h-32 mx-auto shrink-0">
-      <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="14" />
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#f472b6" strokeWidth="14" strokeDasharray={`${pLen} ${c}`} strokeDashoffset={0} strokeLinecap="butt" />
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#38bdf8" strokeWidth="14" strokeDasharray={`${cbLen} ${c}`} strokeDashoffset={-pLen} strokeLinecap="butt" />
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#fbbf24" strokeWidth="14" strokeDasharray={`${fLen} ${c}`} strokeDashoffset={-(pLen + cbLen)} strokeLinecap="butt" />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-        <span className="text-base font-black text-white font-mono-code leading-none">{targetKcal}</span>
-        <span className="text-[9px] font-bold text-slate-300 mt-0.5">kcal/ngày</span>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// HELPER: BUILD SMOOTH CUBIC BEZIER WAVE PATH (CATMULL-ROM -> BEZIER)
-// ============================================================================
-function buildSmoothWavePath(coords) {
-  if (!coords || coords.length === 0) return '';
-  if (coords.length === 1) return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
-  let d = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
-  for (let i = 0; i < coords.length - 1; i += 1) {
-    const p0 = coords[i - 1] || coords[i];
-    const p1 = coords[i];
-    const p2 = coords[i + 1];
-    const p3 = coords[i + 2] || p2;
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
-}
-
-// ============================================================================
-// SVG CHART 3: SMOOTH WAVE AREA CHART (WEIGHT / BMI / BODY FAT / WAIST)
-// ============================================================================
-function SmoothWaveChart({ points, targetValue, valueKey = 'weightKg', unit = 'kg', strokeColor = '#f472b6', showBars = false, barKey = 'deltaAbs', emptyText }) {
-  if (!points || points.length === 0) {
-    return (
-      <div className="h-52 rounded-2xl border border-dashed border-white/15 bg-slate-950/40 flex items-center justify-center text-xs text-slate-400 p-4 text-center">
-        {emptyText || 'Chưa có dữ liệu biểu đồ. Hãy bấm "Lưu mốc cân nặng" để bắt đầu vẽ biểu đồ sóng!'}
-      </div>
-    );
-  }
-
-  const width = 600;
-  const height = 225;
-  const padL = 44;
-  const padR = 22;
-  const padT = 24;
-  const padB = 34;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-
-  const vals = points.map((p) => Number(p[valueKey]) || 0);
-  if (targetValue > 0) vals.push(Number(targetValue));
-  const minVal = Math.floor((Math.min(...vals) - 1.5) * 2) / 2;
-  const maxVal = Math.ceil((Math.max(...vals) + 1.5) * 2) / 2;
-  const span = Math.max(1, maxVal - minVal);
-
-  const toX = (idx) => (points.length === 1 ? padL + plotW / 2 : padL + (idx / (points.length - 1)) * plotW);
-  const toY = (v) => padT + plotH - ((v - minVal) / span) * plotH;
-
-  const coords = points.map((p, i) => ({ x: toX(i), y: toY(Number(p[valueKey]) || 0), p }));
-  const wavePath = buildSmoothWavePath(coords);
-  const areaPath = coords.length > 1
-    ? `${wavePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
-    : '';
-
-  const yTicks = [minVal, minVal + span * 0.33, minVal + span * 0.66, maxVal];
-  const labelStep = Math.max(1, Math.ceil(points.length / 8));
-  const gradId = `wave_${valueKey}_${strokeColor.replace('#', '')}_${showBars ? 'cb' : 'st'}`;
-  const maxBar = showBars ? Math.max(1, ...points.map((p) => Math.abs(Number(p[barKey]) || 0))) : 1;
-  const colW = Math.min(20, (plotW / Math.max(2, points.length)) * 0.45);
-
-  return (
-    <div className="w-full overflow-x-auto no-scrollbar">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[340px] h-auto select-none">
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.48" />
-            <stop offset="65%" stopColor={strokeColor} stopOpacity="0.14" />
-            <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
-          </linearGradient>
-        </defs>
-
-        {yTicks.map((tv, i) => {
-          const y = toY(tv);
-          return (
-            <g key={i}>
-              <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
-              <text x={padL - 6} y={y + 3.5} textAnchor="end" fontSize="10" fill="#94a3b8" fontWeight="700">
-                {tv.toFixed(1)}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Optional Background Columns (Combo Wave + Bar Chart) */}
-        {showBars && coords.map(({ x, p }, i) => {
-          const bv = Math.abs(Number(p[barKey]) || 0);
-          const bh = (bv / maxBar) * (plotH * 0.45);
-          if (bh <= 0.5) return null;
-          return (
-            <rect
-              key={`bar_${i}`}
-              x={x - colW / 2}
-              y={padT + plotH - bh}
-              width={colW}
-              height={bh}
-              rx="4"
-              fill="rgba(56,189,248,0.28)"
-              stroke="rgba(56,189,248,0.55)"
-              strokeWidth="1"
-            >
-              <title>{`${p.label}: thay đổi ${p.deltaLabel || bv}`}</title>
-            </rect>
-          );
-        })}
-
-        {targetValue > 0 && (
-          <g>
-            <line
-              x1={padL}
-              y1={toY(targetValue)}
-              x2={width - padR}
-              y2={toY(targetValue)}
-              stroke="#34d399"
-              strokeWidth="1.6"
-              strokeDasharray="6 4"
-            />
-            <text x={width - padR - 4} y={toY(targetValue) - 6} textAnchor="end" fontSize="10" fill="#34d399" fontWeight="800">
-              Mục tiêu: {targetValue} {unit}
-            </text>
-          </g>
-        )}
-
-        {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
-        <path
-          d={wavePath}
-          fill="none"
-          stroke={strokeColor}
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          style={{ filter: `drop-shadow(0 0 6px ${strokeColor}88)` }}
-        />
-
-        {coords.map(({ x, y, p }, i) => {
-          const showLabel = i === 0 || i === coords.length - 1 || i % labelStep === 0;
-          return (
-            <g key={p.id || i}>
-              <circle cx={x} cy={y} r="4.8" fill="#0b1022" stroke={strokeColor} strokeWidth="2.6">
-                <title>{`${p.label}: ${p[valueKey]} ${unit}`}</title>
-              </circle>
-              {(coords.length <= 12 || i === coords.length - 1 || i === 0) && (
-                <text x={x} y={y - 10} textAnchor="middle" fontSize="9.5" fill="#ffffff" fontWeight="800">
-                  {p[valueKey]}
-                </text>
-              )}
-              {showLabel && (
-                <text x={x} y={height - 10} textAnchor="middle" fontSize="9.5" fill="#cbd5e1" fontWeight="700">
-                  {p.label}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
-
-// ============================================================================
-// SVG CHART 3B: REGIONAL 6-ZONE BODY FAT COLUMN BAR CHART
-// ============================================================================
-function RegionalFatBarChart({ zones = [] }) {
-  const width = 600;
-  const height = 215;
-  const padL = 40;
-  const padR = 16;
-  const padT = 22;
-  const padB = 42;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-  const maxPct = Math.max(35, ...zones.map((z) => Math.max(z.fatPct, z.idealMaxPct) * 1.18));
-  const toY = (v) => padT + plotH - (v / maxPct) * plotH;
-  const groupW = plotW / Math.max(1, zones.length);
-  const barW = Math.min(26, groupW * 0.34);
-
-  return (
-    <div className="w-full overflow-x-auto no-scrollbar">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[360px] h-auto select-none">
-        {[0, 0.25, 0.5, 0.75, 1].map((r, i) => {
-          const val = Math.round(maxPct * r);
-          const y = toY(val);
-          return (
-            <g key={i}>
-              <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
-              <text x={padL - 6} y={y + 3.5} textAnchor="end" fontSize="9.5" fill="#94a3b8" fontWeight="700">
-                {val}%
-              </text>
-            </g>
-          );
-        })}
-
-        {zones.map((z, i) => {
-          const cx = padL + i * groupW + groupW / 2;
-          const actualH = Math.max(2, plotH - (toY(z.fatPct) - padT));
-          const idealH = Math.max(2, plotH - (toY(z.idealMaxPct) - padT));
-          const shortName = z.name.split('&')[0].trim();
-          return (
-            <g key={z.id}>
-              {/* Actual Fat % Bar */}
-              <rect x={cx - barW - 2} y={toY(z.fatPct)} width={barW} height={actualH} rx="6" fill={z.color} style={{ filter: `drop-shadow(0 0 5px ${z.glow})` }}>
-                <title>{`${z.name} — Thực tế: ${z.fatPct}% (${z.fatKg}kg)`}</title>
-              </rect>
-              <text x={cx - barW / 2 - 2} y={toY(z.fatPct) - 5} textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#ffffff">
-                {z.fatPct}%
-              </text>
-              {/* Ideal Max Bar */}
-              <rect x={cx + 2} y={toY(z.idealMaxPct)} width={barW} height={idealH} rx="6" fill="rgba(148,163,184,0.28)" stroke="rgba(203,213,225,0.5)" strokeDasharray="3 2">
-                <title>{`${z.name} — Ngưỡng chuẩn tối đa: ${z.idealMaxPct}%`}</title>
-              </rect>
-              <text x={cx + barW / 2 + 2} y={toY(z.idealMaxPct) - 5} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#94a3b8">
-                {z.idealMaxPct}%
-              </text>
-              <text x={cx} y={height - 20} textAnchor="middle" fontSize="12">{z.icon}</text>
-              <text x={cx} y={height - 6} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#e2e8f0">
-                {shortName}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
-
-// ============================================================================
-// SVG CHART 4: CALORIE INTAKE VS BURNED BAR CHART (LAST 10 DAYS)
-// ============================================================================
-function CalorieBarChart({ dailySeries, targetKcal }) {
-  const width = 580;
-  const height = 200;
-  const padL = 44;
-  const padR = 16;
-  const padT = 18;
-  const padB = 34;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-
-  const maxKcal = Math.max(
-    targetKcal * 1.2,
-    ...dailySeries.map((d) => Math.max(d.intake, d.burned)),
-    1200
-  );
-  const toY = (v) => padT + plotH - (v / maxKcal) * plotH;
-  const groupW = plotW / dailySeries.length;
-  const barW = Math.min(18, groupW * 0.36);
-
-  return (
-    <div className="w-full overflow-x-auto no-scrollbar">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[340px] h-auto select-none">
-        {[0, 0.25, 0.5, 0.75, 1].map((r, i) => {
-          const val = Math.round(maxKcal * r);
-          const y = toY(val);
-          return (
-            <g key={i}>
-              <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
-              <text x={padL - 6} y={y + 3.5} textAnchor="end" fontSize="9.5" fill="#94a3b8" fontWeight="700">
-                {val}
-              </text>
-            </g>
-          );
-        })}
-
-        <line
-          x1={padL}
-          y1={toY(targetKcal)}
-          x2={width - padR}
-          y2={toY(targetKcal)}
-          stroke="#fbbf24"
-          strokeWidth="1.5"
-          strokeDasharray="5 4"
-        />
-        <text x={width - padR - 2} y={toY(targetKcal) - 4} textAnchor="end" fontSize="9.5" fill="#fbbf24" fontWeight="800">
-          Mục tiêu: {targetKcal} kcal
-        </text>
-
-        {dailySeries.map((d, i) => {
-          const cx = padL + i * groupW + groupW / 2;
-          const inH = Math.max(0, plotH - (toY(d.intake) - padT));
-          const burnH = Math.max(0, plotH - (toY(d.burned) - padT));
-          return (
-            <g key={d.date}>
-              <rect
-                x={cx - barW - 1.5}
-                y={toY(d.intake)}
-                width={barW}
-                height={inH}
-                rx="4"
-                fill={d.intake > targetKcal ? '#fb7185' : '#38bdf8'}
-              >
-                <title>{`${d.label} — Nạp vào: ${d.intake} kcal`}</title>
-              </rect>
-              <rect
-                x={cx + 1.5}
-                y={toY(d.burned)}
-                width={barW}
-                height={burnH}
-                rx="4"
-                fill="#34d399"
-              >
-                <title>{`${d.label} — Đốt cháy: ${d.burned} kcal`}</title>
-              </rect>
-              <text x={cx} y={height - 10} textAnchor="middle" fontSize="9.5" fill="#cbd5e1" fontWeight="700">
-                {d.label}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
 }
 
 // ============================================================================
@@ -819,6 +457,7 @@ export default function BmiHealthPlannerPanel({ addToast }) {
 
   return (
     <div className="space-y-4 sm:space-y-5 animate-fadeIn">
+      <ChartStylesOnce />
       {/* Live Sync Status & Sub-Tab Bar */}
       <div className="studio-surface rounded-[26px] p-3 sm:p-4 space-y-3 border border-pink-300/25">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1191,6 +830,9 @@ export default function BmiHealthPlannerPanel({ addToast }) {
                     proteinPct={metrics.macros.preset.proteinPct}
                     carbPct={metrics.macros.preset.carbPct}
                     fatPct={metrics.macros.preset.fatPct}
+                    proteinG={metrics.macros.proteinG}
+                    carbG={metrics.macros.carbG}
+                    fatG={metrics.macros.fatG}
                     targetKcal={metrics.targetKcal}
                   />
                 </div>
@@ -1262,18 +904,22 @@ export default function BmiHealthPlannerPanel({ addToast }) {
 
             <div className="rounded-3xl overflow-hidden border border-white/15 bg-[#070b1a]">
               <img
-                src={profile.gender === 'male' ? '/body3d/bmi_scale_male.jpg' : '/body3d/bmi_scale_female.jpg'}
+                src={profile.gender === 'male' ? '/body3d/bmi_scale_male.jpg?v=2' : '/body3d/bmi_scale_female.jpg?v=2'}
                 alt="Bảng 5 mức thể trạng BMI 3D chuẩn WHO Châu Á"
                 className="w-full h-auto block object-cover"
               />
               <div className="grid grid-cols-5 border-t border-white/10 text-center">
-                {[
-                  { code: 'underweight', title: 'Thiếu cân', range: '< 18.5', desc: 'Tăng cơ nhẹ', cls: 'text-sky-300', bg: 'bg-sky-500/20 border-sky-400' },
-                  { code: 'normal', title: 'Chuẩn đẹp', range: '18.5–22.9', desc: 'Lý tưởng nhất', cls: 'text-emerald-300', bg: 'bg-emerald-500/20 border-emerald-400' },
-                  { code: 'overweight', title: 'Thừa cân', range: '23.0–24.9', desc: 'Tích mỡ nhẹ', cls: 'text-amber-300', bg: 'bg-amber-500/20 border-amber-400' },
-                  { code: 'obese_1', title: 'Béo phì I', range: '25.0–29.9', desc: 'Giảm 0.5kg/tuần', cls: 'text-orange-300', bg: 'bg-orange-500/20 border-orange-400' },
-                  { code: 'obese_2', title: 'Béo phì II', range: '≥ 30.0', desc: 'Ưu tiên giảm', cls: 'text-rose-300', bg: 'bg-rose-500/20 border-rose-400' }
-                ].map((col) => {
+                {(() => {
+                  const h2 = ((Number(profile.heightCm) || 170) / 100) ** 2;
+                  const isM = profile.gender === 'male';
+                  return [
+                    { code: 'underweight', title: 'Thiếu cân', range: '< 18.5', kg: `< ${(18.5 * h2).toFixed(1)} kg`, bf: isM ? '6–9% mỡ' : '14–17% mỡ', desc: isM ? 'Mảnh, cần tăng cơ' : 'Mảnh, cần tăng cơ', cls: 'text-sky-300', bg: 'bg-sky-500/20 border-sky-400' },
+                    { code: 'normal', title: isM ? 'Chuẩn 6 Múi' : 'Chuẩn đẹp', range: '18.5–22.9', kg: `${(18.5 * h2).toFixed(1)}–${(22.9 * h2).toFixed(1)} kg`, bf: isM ? '10–14% mỡ' : '18–23% mỡ', desc: isM ? '6 múi rõ nét, V-Taper' : 'Săn chắc, lý tưởng', cls: 'text-emerald-300', bg: 'bg-emerald-500/20 border-emerald-400' },
+                    { code: 'overweight', title: 'Thừa cân', range: '23.0–24.9', kg: `${(23 * h2).toFixed(1)}–${(24.9 * h2).toFixed(1)} kg`, bf: isM ? '15–19% mỡ' : '24–27% mỡ', desc: 'Mỡ bụng nhẹ, giảm nhẹ', cls: 'text-amber-300', bg: 'bg-amber-500/20 border-amber-400' },
+                    { code: 'obese_1', title: 'Béo phì I', range: '25.0–29.9', kg: `${(25 * h2).toFixed(1)}–${(29.9 * h2).toFixed(1)} kg`, bf: isM ? '20–26% mỡ' : '28–33% mỡ', desc: 'Giảm chuẩn 0.5kg/tuần', cls: 'text-orange-300', bg: 'bg-orange-500/20 border-orange-400' },
+                    { code: 'obese_2', title: 'Béo phì II', range: '≥ 30.0', kg: `≥ ${(30 * h2).toFixed(1)} kg`, bf: isM ? '≥ 27% mỡ' : '≥ 34% mỡ', desc: 'Ưu tiên giảm bền vững', cls: 'text-rose-300', bg: 'bg-rose-500/20 border-rose-400' }
+                  ];
+                })().map((col) => {
                   const isMine = metrics.category.code === col.code;
                   return (
                     <div
@@ -1283,13 +929,15 @@ export default function BmiHealthPlannerPanel({ addToast }) {
                       }`}
                     >
                       {isMine && (
-                        <div className="text-[9px] font-black uppercase text-white bg-pink-500 rounded-full px-1.5 py-0.5 inline-block mb-1 shadow">
+                        <div className="text-[8.5px] sm:text-[9px] font-black uppercase text-white bg-pink-500 rounded-full px-1.5 py-0.5 inline-block mb-1 shadow">
                           ★ Bạn ở đây
                         </div>
                       )}
-                      <div className={`text-[10.5px] sm:text-xs font-black ${col.cls}`}>{col.title}</div>
+                      <div className={`text-[10px] sm:text-xs font-black ${col.cls}`}>{col.title}</div>
                       <div className="text-[10px] sm:text-xs font-mono-code font-black text-white mt-0.5">{col.range}</div>
-                      <div className="hidden sm:block text-[9.5px] text-slate-400 mt-0.5">{col.desc}</div>
+                      <div className="text-[9px] sm:text-[10px] font-mono-code font-bold text-cyan-200 mt-0.5">{col.kg}</div>
+                      <div className="hidden sm:block text-[9.5px] font-bold text-amber-200/90 mt-0.5">{col.bf}</div>
+                      <div className="hidden md:block text-[9.5px] text-slate-400 mt-0.5">{col.desc}</div>
                     </div>
                   );
                 })}
@@ -1682,16 +1330,23 @@ export default function BmiHealthPlannerPanel({ addToast }) {
             />
           </div>
 
-          {/* Chart 2: Regional 6-Zone Body Fat Column Bar Chart */}
-          <div className="studio-surface rounded-[26px] p-4 sm:p-5 border border-amber-300/20 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-black text-white">📊 Biểu Đồ Cột Phân Bố Mỡ Theo 6 Vùng Cơ Thể</h3>
-              <div className="flex items-center gap-2 text-[10px] font-bold">
-                <span className="text-pink-300">■ Thực tế của bạn (%)</span>
-                <span className="text-slate-400">■ Ngưỡng chuẩn tối đa (%)</span>
+          {/* Chart 2 & 2B: Regional 6-Zone Body Fat Column Bar + Radar Spider Chart */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-7 studio-surface rounded-[26px] p-4 sm:p-5 border border-amber-300/20 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-black text-white">📊 Biểu Đồ Cột Động — Mỡ 6 Vùng Cơ Thể</h3>
+                <div className="flex items-center gap-2 text-[10px] font-bold">
+                  <span className="text-pink-300">■ Thực tế (%)</span>
+                  <span className="text-slate-400">■ Chuẩn tối đa (%)</span>
+                </div>
               </div>
+              <RegionalFatBarChart zones={regionalData.zones} />
             </div>
-            <RegionalFatBarChart zones={regionalData.zones} />
+
+            <div className="lg:col-span-5 studio-surface rounded-[26px] p-4 sm:p-5 border border-fuchsia-300/25 space-y-3">
+              <h3 className="text-sm font-black text-white text-center">🕸️ Biểu Đồ Radar 6 Góc (Cân Đối Mỡ)</h3>
+              <AnimatedBodyRadarChart zones={regionalData.zones} />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

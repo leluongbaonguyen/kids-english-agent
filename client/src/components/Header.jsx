@@ -42,6 +42,7 @@ export function Header({
   const isMinhAnh = currentActor === 'minh_anh';
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
   const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState(false);
+  const [voiceStudioTab, setVoiceStudioTab] = useState(null);
   const [isQuickAudioOpen, setIsQuickAudioOpen] = useState(false);
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
   const [voiceSettings, setVoiceSettings] = useState(getVoiceSettings);
@@ -51,6 +52,7 @@ export function Header({
   const coStudyRoom = useCoStudyRoom();
   const isCoStudyConnected = coStudyRoom?.isConnected;
   const isZhRoute = activeTab === 'chinese_dict' || activeTab === 'zh_flip_game';
+  const isViRoute = activeTab === 'daily_planner';
   const activeRateDisplay = isZhRoute && voiceSettings.syncGlobalSpeech === false
     ? (voiceSettings.zhRate ?? 0.9)
     : (voiceSettings.rate ?? 0.92);
@@ -206,16 +208,31 @@ export function Header({
                       <span className="text-xs font-black text-white">
                         🎛️ Tốc Độ &amp; Âm Lượng Toàn Hệ Thống
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsQuickAudioOpen(false);
-                          setIsVoiceStudioOpen(true);
-                        }}
-                        className="px-2 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/40 border border-indigo-400/40 text-[10px] font-black text-indigo-200 cursor-pointer"
-                      >
-                        Studio Đầy Đủ →
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsQuickAudioOpen(false);
+                            setVoiceStudioTab('vi');
+                            setIsVoiceStudioOpen(true);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-[10px] font-black text-amber-200 cursor-pointer whitespace-nowrap"
+                          title="Mở Studio Giọng Nam Hà Nội Trầm Ấm"
+                        >
+                          🇻🇳 Giọng Hà Nội
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsQuickAudioOpen(false);
+                            setVoiceStudioTab(null);
+                            setIsVoiceStudioOpen(true);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/40 border border-indigo-400/40 text-[10px] font-black text-indigo-200 cursor-pointer whitespace-nowrap"
+                        >
+                          Studio Đầy Đủ →
+                        </button>
+                      </div>
                     </div>
                     <Suspense fallback={<div className="py-4 text-center text-xs text-slate-400">Đang tải điều khiển âm thanh...</div>}>
                       <GlobalSpeechControlBar
@@ -312,9 +329,12 @@ export function Header({
         {isVoiceStudioOpen && (
           <NativeVoiceStudioModal
             isOpen={isVoiceStudioOpen}
-            onClose={() => setIsVoiceStudioOpen(false)}
+            onClose={() => {
+              setIsVoiceStudioOpen(false);
+              setVoiceStudioTab(null);
+            }}
             addToast={addToast}
-            initialLangTab={isZhRoute ? 'zh' : 'en'}
+            initialLangTab={voiceStudioTab || (isZhRoute ? 'zh' : isViRoute ? 'vi' : 'en')}
           />
         )}
 

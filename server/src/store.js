@@ -11,6 +11,17 @@ import {
   revokeUserTokens,
   generateAuthToken,
   verifyAuthToken,
+  getUserSessions,
+  revokeOwnSession,
+  revokeOtherSessions,
+  adminListUsers,
+  adminSaveUser,
+  adminResetUserPassword,
+  adminUnlockUser,
+  adminDeleteUser,
+  adminListSessions,
+  adminRevokeSession,
+  adminGetLoginHistory,
   SYSTEM_USERS
 } from './modules/identity/auth.service.js';
 import { computeSrsUpdate } from './modules/srs/srs.service.js';
@@ -99,6 +110,17 @@ export {
   revokeUserTokens,
   generateAuthToken,
   verifyAuthToken,
+  getUserSessions,
+  revokeOwnSession,
+  revokeOtherSessions,
+  adminListUsers,
+  adminSaveUser,
+  adminResetUserPassword,
+  adminUnlockUser,
+  adminDeleteUser,
+  adminListSessions,
+  adminRevokeSession,
+  adminGetLoginHistory,
   SYSTEM_USERS
 };
 

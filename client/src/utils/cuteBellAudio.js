@@ -5,6 +5,12 @@
  * 6 adorable hand-crafted melodic bell tones for Work, Study, Meals, Water & Health.
  */
 
+import {
+  speakVietnamese,
+  getVoiceSettings,
+  VIETNAMESE_VOICE_PERSONAS
+} from '../services/nativeSpeechEngine.js';
+
 export const CUTE_BELL_TONES = [
   {
     id: 'music_box',
@@ -213,25 +219,33 @@ export function playCuteBellTone(toneId = 'music_box', volume = 0.85, repeats = 
 }
 
 export function announceReminderVoice(item) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !item) return;
+  if (typeof window === 'undefined' || !item) return;
   try {
-    window.speechSynthesis.cancel();
-    const catPrefix =
-      item.category === 'meal'
-        ? 'Đến giờ ăn uống rồi nè!'
-        : item.category === 'study'
-          ? 'Đến giờ học tập siêu vui rồi nè!'
-          : item.category === 'health'
-            ? 'Đến giờ chăm sóc sức khỏe rồi nè!'
-            : 'Chuông nhắc việc siêu cute reng rồi nè!';
+    const settings = getVoiceSettings();
+    const persona = VIETNAMESE_VOICE_PERSONAS[settings.viPersona] || VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm;
+    const isMale = persona.gender === 'male';
+    const catPrefix = isMale
+      ? (
+        item.category === 'meal'
+          ? 'Đến giờ ăn uống rồi, nhớ chăm sóc sức khỏe nhé!'
+          : item.category === 'study'
+            ? 'Đến giờ học rồi, mình cùng tập trung một chút nhé!'
+            : item.category === 'health'
+              ? 'Đến giờ chăm sóc sức khỏe rồi nhé!'
+              : 'Nhắc nhẹ bạn đến giờ thực hiện công việc:'
+      )
+      : (
+        item.category === 'meal'
+          ? 'Đến giờ ăn uống rồi nè!'
+          : item.category === 'study'
+            ? 'Đến giờ học tập siêu vui rồi nè!'
+            : item.category === 'health'
+              ? 'Đến giờ chăm sóc sức khỏe rồi nè!'
+              : 'Chuông nhắc việc siêu cute reng rồi nè!'
+      );
     const detailSnippet = item.detail ? ` ${String(item.detail).slice(0, 120)}` : '';
-    const msg = new SpeechSynthesisUtterance(`${catPrefix} ${item.title}.${detailSnippet}`);
-    msg.lang = 'vi-VN';
-    msg.rate = 1.02;
-    msg.pitch = 1.15;
-    const voices = window.speechSynthesis.getVoices() || [];
-    const viVoice = voices.find((v) => /vi/i.test(v.lang));
-    if (viVoice) msg.voice = viVoice;
-    window.speechSynthesis.speak(msg);
+    speakVietnamese(`${catPrefix} ${item.title}.${detailSnippet}`, {
+      viMode: 'encouraging'
+    });
   } catch {}
 }

@@ -32,8 +32,15 @@ import {
   getSavedScrollPosition,
   recordUserAction,
   snapshotAllLocalStorageToVault,
-  purgeAuthKeysFromVault
+  purgeAuthKeysFromVault,
+  syncCloudVaultNow
 } from './services/userStateVault.js';
+import {
+  isRealJwtToken,
+  purgeLegacyPlaintextSecrets,
+  getDeviceHeaders,
+  SESSION_REVOKED_EVENT
+} from './services/deviceIdentity.js';
 import {
   installResourceLifecycleHooks,
   notifyActiveRouteChange
@@ -64,6 +71,7 @@ const BackgroundMusicPlayer = lazyWithRetry(() =>
   import('./components/BackgroundMusicPlayer.jsx').then((m) => ({ default: m.BackgroundMusicPlayer }))
 );
 const AuthGateScreen = lazyWithRetry(() => import('./components/AuthGateScreen.jsx'));
+const FirstLoginPasswordGate = lazyWithRetry(() => import('./components/FirstLoginPasswordGate.jsx'));
 const ParentalUnlockModal = lazyWithRetry(() => import('./components/ParentalUnlockModal.jsx'));
 const KioskExitOverlay = lazyWithRetry(() => import('./components/KioskExitOverlay.jsx'));
 const SessionGuardModal = lazyWithRetry(() => import('./components/SessionGuardModal.jsx'));
@@ -100,7 +108,9 @@ const isSessionGuardActive = () => {
 
 const isLocalAuthActive = () => {
   try {
-    return localStorage.getItem('kids_authenticated') === 'true' && Boolean(localStorage.getItem('v5_auth_token'));
+    purgeLegacyPlaintextSecrets();
+    const token = localStorage.getItem('v5_auth_token') || '';
+    return localStorage.getItem('kids_authenticated') === 'true' && isRealJwtToken(token);
   } catch {
     return false;
   }
@@ -169,13 +179,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
   }, [addToast]);
 
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    try {
-      return localStorage.getItem('kids_authenticated') === 'true' && Boolean(localStorage.getItem('v5_auth_token'));
-    } catch {
-      return false;
-    }
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState(() => isLocalAuthActive());
 
   const [currentActor, setCurrentActor] = useState(() => {
     try {
@@ -372,16 +376,24 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return () => window.removeEventListener('kids-vault-updated', onRemoteVaultSync);
   }, []);
 
-  // Verify server session on load (skips seamlessly on static hosts or local token_v6_ sessions)
+  const handleLogoutRef = useRef(null);
+  const revocationHandledRef = useRef(false);
+
+  // Strict server session verification on load (rejects fake token_v6_, expired, or revoked sessions)
   useEffect(() => {
-    const token = localStorage.getItem('v5_auth_token');
-    if (!token || token.startsWith('token_v6_') || !shouldProbeBackendApi()) return;
+    purgeLegacyPlaintextSecrets();
+    const token = localStorage.getItem('v5_auth_token') || '';
+    if (!token) return;
+    if (!isRealJwtToken(token)) {
+      handleLogoutRef.current?.('auth', { silentServer: true, reason: 'Phiên cục bộ cũ không còn hợp lệ. Vui lòng đăng nhập lại bằng tài khoản được cấp.' });
+      return;
+    }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 1800);
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
 
     fetch('/api/v1/me', {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...getDeviceHeaders() },
       signal: controller.signal
     })
       .then(async (res) => {
@@ -391,33 +403,29 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           markBackendApiUnavailable();
           return null;
         }
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
         return { status: res.status, data };
       })
       .then((payload) => {
         if (!payload) return;
-        if (payload.data?.success && payload.data?.data?.user) {
+        if ((payload.data?.success || payload.data?.ok) && payload.data?.data?.user) {
+          revocationHandledRef.current = false;
           const user = payload.data.data.user;
           setCurrentUser(user);
           setIsAuthenticated(true);
-          const actor = user.role === 'admin' ? 'bao_nguyen' : 'minh_anh';
+          const actor = user.username || user.id || 'learner';
           setCurrentActor(actor);
           try {
             localStorage.setItem('kids_active_actor', actor);
             localStorage.setItem('v5_user_info', JSON.stringify(user));
           } catch { }
-        } else if (payload.status === 401 || payload.status === 403) {
-          // Never force-kick authenticated learners out to Intro if session lock is enabled
-          if (!isSessionGuardActive()) {
-            handleLogout();
-          } else {
-            markBackendApiUnavailable();
-          }
+        } else if (payload.status === 401 || (payload.status === 403 && payload.data?.code !== 'PASSWORD_CHANGE_REQUIRED' && payload.data?.error?.code !== 'PASSWORD_CHANGE_REQUIRED')) {
+          const reason = payload.data?.error?.message || payload.data?.error || 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi từ thiết bị khác.';
+          handleLogoutRef.current?.('auth', { silentServer: true, reason });
         }
       })
       .catch(() => {
         clearTimeout(timeoutId);
-        markBackendApiUnavailable();
       });
 
     return () => {
@@ -426,23 +434,41 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
   }, []);
 
-  const handleLoginSuccess = (actorId, userObj) => {
+  // Immediate forced logout when backend revokes this device session (via WebSocket 4001 or HTTP 401)
+  useEffect(() => {
+    const onRevoked = (ev) => {
+      if (!isAuthenticatedRef.current || revocationHandledRef.current) return;
+      revocationHandledRef.current = true;
+      const reason = ev?.detail?.reason || 'Phiên đăng nhập trên thiết bị này đã bị thu hồi. Vui lòng đăng nhập lại.';
+      handleLogoutRef.current?.('auth', { silentServer: true, reason });
+    };
+    window.addEventListener(SESSION_REVOKED_EVENT, onRevoked);
+    return () => window.removeEventListener(SESSION_REVOKED_EVENT, onRevoked);
+  }, []);
+
+  const handleLoginSuccess = (actorId, userObj, tokenOverride = null) => {
+    const activeToken = tokenOverride || (() => { try { return localStorage.getItem('v5_auth_token') || ''; } catch { return ''; } })();
+    if (!isRealJwtToken(activeToken) || !userObj) {
+      addToast('❌ Yêu cầu xác thực máy chủ hợp lệ để đăng nhập.', 'error');
+      setActiveTab('auth');
+      return;
+    }
+    revocationHandledRef.current = false;
+
     // V14.0 Per-Account Isolated Partition Hot-Swap + Separate Daily Attendance Check-In
     const swapped = activateAccountPartition(actorId, userObj);
     setCurrentAccountId(swapped.accountId);
     setIsAuthenticated(true);
     setCurrentActor(actorId);
-    setCurrentUser(userObj || null);
+    setCurrentUser(userObj);
     setReturnIntroNotice(null);
     clearLastReturnReason();
 
     try {
+      localStorage.setItem('v5_user_info', JSON.stringify(userObj));
       localStorage.setItem('kids_authenticated', 'true');
       localStorage.setItem('kids_active_actor', actorId);
-      if (!localStorage.getItem('v5_auth_token')) {
-        localStorage.setItem('v5_auth_token', `token_v6_session_${Date.now()}`);
-      }
-      if (userObj) localStorage.setItem('v5_user_info', JSON.stringify(userObj));
+      localStorage.setItem('v5_auth_token', activeToken);
     } catch (e) { }
 
     recordDailyActivity('login');
@@ -474,17 +500,23 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     } catch (e) { }
   };
 
-  const handleLogout = useCallback((targetAfterLogout = 'auth') => {
+  const handleLogout = useCallback((targetAfterLogout = 'auth', opts = {}) => {
     cancelPendingCloudProgressSync();
+    const { silentServer = false, allDevices = false, reason = '' } = opts || {};
     const existingToken = (() => {
       try { return localStorage.getItem('v5_auth_token') || ''; } catch { return ''; }
     })();
 
-    // Best-effort server token revocation (non-blocking)
-    if (existingToken && !existingToken.startsWith('token_v6_')) {
+    // Best-effort server session revocation (single device unless allDevices=true)
+    if (!silentServer && isRealJwtToken(existingToken)) {
       fetch('/api/v1/auth/logout', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${existingToken}` }
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${existingToken}`,
+          ...getDeviceHeaders()
+        },
+        body: JSON.stringify({ allDevices })
       }).catch(() => { });
     }
 
@@ -498,14 +530,28 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
     // Purge auth keys from BOTH localStorage and IndexedDB Vault (eliminates Zombie Login bug)
     purgeAuthKeysFromVault().catch(() => { });
+    try {
+      localStorage.removeItem('kids_authenticated');
+      localStorage.removeItem('v5_auth_token');
+      localStorage.removeItem('v5_user_info');
+      localStorage.removeItem('kids_active_actor');
+    } catch { }
 
     setIsAuthenticated(false);
     setCurrentUser(null);
+    setStudentPreviewMode(false);
     setReturnIntroNotice(null);
     setGuardModal({ isOpen: false, mode: 'logout' });
     setActiveTab(targetAfterLogout);
-    addToast('🔒 Đã đăng xuất an toàn! Phiên đăng nhập đã được thu hồi và dữ liệu học tập vẫn lưu riêng biệt.', 'info');
+    addToast(
+      reason ? `🔒 ${reason}` : '🔒 Đã đăng xuất an toàn! Phiên thiết bị này đã được thu hồi.',
+      reason ? 'warning' : 'info'
+    );
   }, [currentAccountId, addToast]);
+
+  useEffect(() => {
+    handleLogoutRef.current = handleLogout;
+  }, [handleLogout]);
 
   const handleSafeLogout = () => {
     if (isChildLocked) {
@@ -516,28 +562,33 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   };
 
   const handleSwitchActor = (actorId, userObj = null) => {
+    if (!userObj || !userObj.id) {
+      addToast('🔐 Để đổi tài khoản, vui lòng đăng xuất và đăng nhập bằng tài khoản được Quản trị viên cấp.', 'info');
+      return;
+    }
+    const token = (() => { try { return localStorage.getItem('v5_auth_token') || ''; } catch { return ''; } })();
+    if (!isRealJwtToken(token)) {
+      handleLogout('auth', { silentServer: true });
+      return;
+    }
     const swapped = activateAccountPartition(actorId, userObj);
     setCurrentActor(actorId);
     setCurrentAccountId(swapped.accountId);
-    setCurrentUser(userObj || null);
-    if (!userObj && actorId !== 'bao_nguyen') {
+    setCurrentUser(userObj);
+    if (userObj.role !== 'admin') {
       setStudentPreviewMode(false);
     }
     try {
       localStorage.setItem('kids_active_actor', actorId);
-      if (userObj) localStorage.setItem('v5_user_info', JSON.stringify(userObj));
-      else localStorage.removeItem('v5_user_info');
+      localStorage.setItem('v5_user_info', JSON.stringify(userObj));
     } catch (e) { }
     recordUserAction(
       'account_switch',
-      `Chuyển sang tài khoản: ${swapped.meta?.displayName || actorId} (Điểm danh chuỗi ${swapped.checkIn?.streakDays || 1} ngày)`,
+      `Chuyển sang tài khoản: ${swapped.meta?.displayName || actorId}`,
       { important: true, accountId: swapped.accountId }
     );
     saveCurrentAccountPartition(swapped.accountId);
-    addToast(
-      `👤 Đã chuyển sang dữ liệu & điểm danh riêng của ${swapped.meta?.displayName || actorId}!`,
-      'success'
-    );
+    addToast(`👤 Đã chuyển sang tài khoản ${swapped.meta?.displayName || actorId}!`, 'success');
   };
 
   const handleSafeSwitchActor = (actorId, userObj = null) => {
@@ -596,14 +647,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return () => document.removeEventListener('fullscreenchange', handleFs);
   }, []);
 
-  // Admin route protection guard
+  // Admin route protection guard (strictly server-verified role)
   const adminTabs = ['db_table', 'import_wizard', 'trash_can', 'audit_log', 'qa_checklist'];
   useEffect(() => {
-    if (adminTabs.includes(activeTab) && currentActor !== 'bao_nguyen' && currentUser?.role !== 'admin') {
+    if (adminTabs.includes(activeTab) && currentUser?.role !== 'admin') {
       addToast('⚠️ Bạn không có quyền truy cập trang Quản Trị Viên! (Yêu cầu tài khoản Admin)', 'warning');
       setActiveTab('home');
     }
-  }, [activeTab, currentActor, currentUser]);
+  }, [activeTab, currentUser]);
 
   // Persist last active learning tab & synchronize activeTab with URL hash
   useEffect(() => {
@@ -806,22 +857,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             setActiveTab('auth');
             scrollToTop(true);
           }}
-          onQuickLogin={async (roleId = 'minh_anh') => {
-            // Security V20.0: Never auto-login into Production Super Admin without real password verification!
-            if (roleId === 'bao_nguyen') {
-              allowIntroPeekRef.current = true;
-              setActiveTab('auth');
-              scrollToTop(true);
-              addToast('🔐 Vui lòng xác thực tài khoản Quản Trị Viên tại cổng đăng nhập an toàn.', 'info');
-              return;
-            }
-            const demoProfiles = {
-              minh_anh: { id: 'minh_anh', name: 'Bé Nguyễn Ngọc Minh Anh', role: 'student', email: 'minhanh@kidsenglish.edu.vn' },
-              parent_user: { id: 'parent_user', name: 'Phụ Huynh Bé Minh Anh', role: 'parent', email: 'parent@kidsenglish.edu.vn' }
-            };
-            const picked = demoProfiles[roleId] || demoProfiles.minh_anh;
-            handleLoginSuccess(roleId, picked);
-            addToast(`🎉 Vào học ngay thành công! Chào mừng ${picked.name}!`, 'success');
+          onQuickLogin={() => {
+            allowIntroPeekRef.current = true;
+            setActiveTab('auth');
+            scrollToTop(true);
+            addToast('🔐 Vui lòng đăng nhập bằng tài khoản do Quản Trị Viên cấp để vào học.', 'info');
           }}
           isAuthenticated={isAuthenticated}
           currentActor={currentActor}
@@ -871,7 +911,27 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     );
   }
 
-  const isAdmin = currentActor === 'bao_nguyen' || (currentUser && currentUser.role === 'admin');
+  // 2.2 MANDATORY FIRST-LOGIN PASSWORD CHANGE GATE
+  if (isAuthenticated && currentUser?.mustChangePassword) {
+    return (
+      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <Suspense fallback={<AppShellSkeleton />}>
+          <FirstLoginPasswordGate
+            currentUser={currentUser}
+            onPasswordChanged={(nextUser) => {
+              setCurrentUser(nextUser);
+              syncCloudVaultNow(true).catch(() => {});
+            }}
+            onLogout={() => handleLogout('auth')}
+            addToast={addToast}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
+  const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
   isAdminWorkspaceRef.current = Boolean(isAdmin && !studentPreviewMode && !isChildLocked);
   const effectiveActiveTab = isChildLocked && (activeTab === 'intro' || activeTab === 'auth')
     ? (lockedTarget?.tab && lockedTarget.tab !== 'intro' ? lockedTarget.tab : 'home')

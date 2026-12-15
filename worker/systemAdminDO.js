@@ -6,7 +6,10 @@ import {
   hashPasswordPBKDF2,
   verifyPasswordWithUpgrade,
   evaluateReminderWindow,
-  sanitizeHttpsMediaUrl
+  sanitizeHttpsMediaUrl,
+  generateTemporaryPassword,
+  parseUserAgentInfo,
+  maskIpAddress
 } from './securityHelpers.js';
 
 const DEFAULT_SYSTEM_CONFIG = {
@@ -28,8 +31,16 @@ const DEFAULT_SYSTEM_CONFIG = {
   speechRateZh: 0.88,
   maxDailyWords: 15,
   srsThreshold: 0.8,
-  defaultChildLockPin: '1234',
+  defaultChildLockPin: '',
   strictFailClosedAuth: true,
+  requireLoginToLearn: true,
+  allowSelfRegistration: false,
+  requirePasswordChangeFirstLogin: true,
+  defaultMaxDevices: 5,
+  sessionTtlDays: 14,
+  maxFailedLoginAttempts: 7,
+  lockoutMinutes: 15,
+  minPasswordLength: 6,
   sessionLockDefault: true,
   overrideAutoProgression: false,
   aiEnabled: true,
@@ -400,16 +411,69 @@ export class SystemAdminDO extends DurableObject {
         updated_at INTEGER NOT NULL,
         PRIMARY KEY (owner_id, vault_key)
       );
+
+      CREATE TABLE IF NOT EXISTS user_sessions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        device_name TEXT NOT NULL DEFAULT 'Thiết bị web',
+        browser TEXT DEFAULT '',
+        os TEXT DEFAULT '',
+        device_type TEXT DEFAULT 'desktop',
+        user_agent TEXT DEFAULT '',
+        ip_address TEXT DEFAULT '',
+        country TEXT DEFAULT '',
+        token_version INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        last_seen_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT DEFAULT NULL,
+        revoked_by TEXT DEFAULT NULL,
+        revoke_reason TEXT DEFAULT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id, revoked_at);
+      CREATE INDEX IF NOT EXISTS idx_user_sessions_device ON user_sessions(user_id, device_id);
+
+      CREATE TABLE IF NOT EXISTS login_history (
+        id TEXT PRIMARY KEY,
+        user_id TEXT DEFAULT '',
+        username TEXT DEFAULT '',
+        display_name TEXT DEFAULT '',
+        event_type TEXT NOT NULL,
+        success INTEGER NOT NULL DEFAULT 0,
+        reason TEXT DEFAULT '',
+        session_id TEXT DEFAULT '',
+        device_id TEXT DEFAULT '',
+        device_name TEXT DEFAULT '',
+        browser TEXT DEFAULT '',
+        os TEXT DEFAULT '',
+        ip_address TEXT DEFAULT '',
+        country TEXT DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_login_history_user ON login_history(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_login_history_created ON login_history(created_at DESC);
     `);
-    try {
-      this.ctx.storage.sql.exec('ALTER TABLE push_subscriptions ADD COLUMN tz_offset_min INTEGER DEFAULT -420');
-    } catch {}
-    try {
-      this.ctx.storage.sql.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1');
-    } catch {}
-    try {
-      this.ctx.storage.sql.exec("ALTER TABLE users ADD COLUMN progress_json TEXT DEFAULT '{}'");
-    } catch {}
+    const safeAlter = (stmt) => {
+      try { this.ctx.storage.sql.exec(stmt); } catch {}
+    };
+    safeAlter('ALTER TABLE push_subscriptions ADD COLUMN tz_offset_min INTEGER DEFAULT -420');
+    safeAlter('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1');
+    safeAlter("ALTER TABLE users ADD COLUMN progress_json TEXT DEFAULT '{}'");
+    safeAlter('ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0');
+    safeAlter('ALTER TABLE users ADD COLUMN password_changed_at TEXT DEFAULT NULL');
+    safeAlter('ALTER TABLE users ADD COLUMN max_devices INTEGER NOT NULL DEFAULT 5');
+    safeAlter("ALTER TABLE users ADD COLUMN notes TEXT DEFAULT ''");
+    safeAlter("ALTER TABLE users ADD COLUMN created_by TEXT DEFAULT 'admin'");
+    safeAlter('ALTER TABLE users ADD COLUMN failed_login_count INTEGER NOT NULL DEFAULT 0');
+    safeAlter('ALTER TABLE users ADD COLUMN locked_until TEXT DEFAULT NULL');
+    safeAlter("ALTER TABLE users ADD COLUMN last_login_ip TEXT DEFAULT ''");
+    safeAlter("ALTER TABLE users ADD COLUMN last_login_device TEXT DEFAULT ''");
+    safeAlter('ALTER TABLE users ADD COLUMN login_count INTEGER NOT NULL DEFAULT 0');
+    safeAlter("ALTER TABLE users ADD COLUMN class_name TEXT DEFAULT ''");
+    safeAlter('ALTER TABLE users ADD COLUMN expires_at TEXT DEFAULT NULL');
     // Migrate legacy single-column PK daily_planner_items(id) -> composite PRIMARY KEY (owner_id, id)
     try {
       const cols = this.ctx.storage.sql.exec('PRAGMA table_info(daily_planner_items)').toArray();
@@ -497,26 +561,31 @@ export class SystemAdminDO extends DurableObject {
       );
     }
 
-    // 5. Default Users
+    // 5. Bootstrap primary Super Admin ONLY on a brand-new empty SQLite database (no hardcoded demo passwords)
     const userCount = sql.exec('SELECT COUNT(*) AS cnt FROM users').one().cnt;
     if (userCount === 0) {
       const allOpen = JSON.stringify({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
-      const adminSeedPass = String(this.env?.ADMIN_BOOTSTRAP_PASSWORD || 'admin123');
-      const defaultUsers = [
-        { id: 'usr_01', username: 'minh_anh', display_name: 'Bé Nguyễn Ngọc Minh Anh', email: 'minhanh@kidsenglish.edu.vn', pass: 'minhanh123', role: 'student', age: 6, age_group: '3-6', stars: 150, level: 'L1', streak: 12, parent_phone: '0901234567', pin_code: '1234' },
-        { id: 'usr_02', username: 'parent_user', display_name: 'Phụ Huynh Bé Minh Anh', email: 'parent@kidsenglish.edu.vn', pass: 'parent123', role: 'parent', age: 34, age_group: '16+', stars: 0, level: 'L1', streak: 0, parent_phone: '0901234567', pin_code: '8888' },
-        { id: 'usr_03', username: 'bao_nguyen', display_name: 'Ba Bảo Nguyên (Super Admin)', email: 'baonguyen@kidsenglish.edu.vn', pass: adminSeedPass, role: 'admin', age: 29, age_group: '16+', stars: 9999, level: 'L6', streak: 100, parent_phone: '0988888888', pin_code: '9999' },
-        { id: 'usr_04', username: 'gia_bao', display_name: 'Bé Gia Bảo', email: 'giabao@kidsenglish.edu.vn', pass: 'giabao123', role: 'student', age: 9, age_group: '7-10', stars: 320, level: 'L3', streak: 24, parent_phone: '0912345678', pin_code: '4321' },
-        { id: 'usr_05', username: 'teacher_ha', display_name: 'Cô Thu Hà (Giảng Viên)', email: 'thuha@kidsenglish.edu.vn', pass: 'teacher123', role: 'teacher', age: 29, age_group: '16+', stars: 500, level: 'L6', streak: 45, parent_phone: '0933333333', pin_code: '5555' }
-      ];
-      for (const u of defaultUsers) {
-        const hash = await hashPasswordPBKDF2(u.pass);
-        sql.exec(
-          `INSERT INTO users (id, username, display_name, email, password_hash, role, age, age_group, stars, level, streak, parent_phone, pin_code, status, unlocked_levels_json, last_active_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
-          u.id, u.username, u.display_name, u.email, hash, u.role, u.age, u.age_group, u.stars, u.level, u.streak, u.parent_phone, u.pin_code, allOpen, now, now, now
-        );
-      }
+      const configuredAdminPass = String(this.env?.ADMIN_BOOTSTRAP_PASSWORD || '').trim();
+      const adminSeedPass = configuredAdminPass.length >= 6 ? configuredAdminPass : generateTemporaryPassword(20);
+      const adminHash = await hashPasswordPBKDF2(adminSeedPass);
+      sql.exec(
+        `INSERT INTO users (
+           id, username, display_name, email, password_hash, role, age, age_group,
+           stars, level, streak, parent_phone, pin_code, status, unlocked_levels_json,
+           must_change_password, max_devices, created_by, last_active_at, created_at, updated_at
+         )
+         VALUES (?, ?, ?, ?, ?, 'admin', 29, '16+', 9999, 'L6', 100, '', '', 'active', ?, ?, 5, 'system', ?, ?, ?)`,
+        'usr_03',
+        'bao_nguyen',
+        'Ba Bảo Nguyên (Super Admin)',
+        'baonguyen@kidsenglish.edu.vn',
+        adminHash,
+        allOpen,
+        configuredAdminPass.length >= 6 ? 0 : 1,
+        now,
+        now,
+        now
+      );
     }
 
     // 6. Lessons, Homework, SRS, Age Groups, Feature Flags, AI Agents, Releases
@@ -622,12 +691,114 @@ export class SystemAdminDO extends DurableObject {
       String(actor || 'Admin'),
       new Date().toISOString()
     );
-    // Keep audit log bounded to latest 500 records
+    // Keep audit log bounded to latest 2000 records
     sql.exec(`
       DELETE FROM audit_logs WHERE id NOT IN (
-        SELECT id FROM audit_logs ORDER BY created_at DESC LIMIT 500
+        SELECT id FROM audit_logs ORDER BY created_at DESC LIMIT 2000
       )
     `);
+  }
+
+  _recordLoginHistory({
+    userId = '',
+    username = '',
+    displayName = '',
+    eventType = 'LOGIN_OK',
+    success = false,
+    reason = '',
+    sessionId = '',
+    deviceMeta = {}
+  } = {}) {
+    const sql = this.ctx.storage.sql;
+    sql.exec(
+      `INSERT INTO login_history (
+         id, user_id, username, display_name, event_type, success, reason,
+         session_id, device_id, device_name, browser, os, ip_address, country, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      randomId('lh'),
+      String(userId || '').slice(0, 80),
+      String(username || '').slice(0, 80),
+      String(displayName || '').slice(0, 120),
+      String(eventType || 'EVENT').slice(0, 48),
+      success ? 1 : 0,
+      String(reason || '').slice(0, 300),
+      String(sessionId || '').slice(0, 80),
+      String(deviceMeta.deviceId || '').slice(0, 120),
+      String(deviceMeta.deviceName || '').slice(0, 120),
+      String(deviceMeta.browser || '').slice(0, 60),
+      String(deviceMeta.os || '').slice(0, 60),
+      String(deviceMeta.ip || '').slice(0, 80),
+      String(deviceMeta.country || '').slice(0, 16),
+      new Date().toISOString()
+    );
+    sql.exec(`
+      DELETE FROM login_history WHERE id NOT IN (
+        SELECT id FROM login_history ORDER BY created_at DESC LIMIT 2000
+      )
+    `);
+  }
+
+  _normalizeDeviceMeta(body = {}, reqMeta = {}) {
+    const ua = String(reqMeta.userAgent || body.userAgent || '').slice(0, 320);
+    const parsed = parseUserAgentInfo(ua);
+    const ip = String(reqMeta.ip || '').slice(0, 80);
+    const country = String(reqMeta.country || '').slice(0, 16);
+    const rawDid = String(body.deviceId || reqMeta.deviceId || '').trim().replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 120);
+    const deviceId = rawDid || `anon_${bytesToBase64Url(new TextEncoder().encode(`${ip}|${ua}`).slice(0, 36)).slice(0, 48)}`;
+    const rawName = String(body.deviceName || reqMeta.deviceName || '').trim().slice(0, 120);
+    return {
+      deviceId,
+      deviceName: rawName || parsed.label,
+      browser: String(body.browser || parsed.browser).slice(0, 60),
+      os: String(body.os || parsed.os).slice(0, 60),
+      deviceType: ['desktop', 'mobile', 'tablet'].includes(String(body.deviceType)) ? String(body.deviceType) : parsed.deviceType,
+      userAgent: ua,
+      ip,
+      country
+    };
+  }
+
+  _pruneExpiredSessions() {
+    const nowIso = new Date().toISOString();
+    this.ctx.storage.sql.exec(
+      "UPDATE user_sessions SET revoked_at = ?, revoked_by = 'system', revoke_reason = 'expired' WHERE revoked_at IS NULL AND expires_at <= ?",
+      nowIso,
+      nowIso
+    );
+  }
+
+  _formatSessionRow(row, { includeFullIp = false, currentSessionId = null } = {}) {
+    if (!row) return null;
+    const isActive = !row.revoked_at && row.expires_at > new Date().toISOString();
+    return {
+      id: row.id,
+      userId: row.user_id,
+      username: row.username || undefined,
+      displayName: row.display_name || undefined,
+      role: row.role || undefined,
+      deviceId: row.device_id,
+      deviceName: row.device_name || 'Thiết bị web',
+      browser: row.browser || '',
+      os: row.os || '',
+      deviceType: row.device_type || 'desktop',
+      ipAddress: includeFullIp ? (row.ip_address || '') : maskIpAddress(row.ip_address || ''),
+      country: row.country || '',
+      createdAt: row.created_at,
+      lastSeenAt: row.last_seen_at,
+      expiresAt: row.expires_at,
+      revokedAt: row.revoked_at || null,
+      revokedBy: row.revoked_by || null,
+      revokeReason: row.revoke_reason || null,
+      isActive,
+      isCurrent: Boolean(currentSessionId && row.id === currentSessionId)
+    };
+  }
+
+  _getEffectiveMaxDevices(userRow, cfg = null) {
+    const settings = cfg || this.getGlobalSettings();
+    const raw = Number(userRow?.max_devices);
+    if (Number.isFinite(raw) && raw >= 1) return Math.min(20, Math.round(raw));
+    return Math.max(1, Math.min(20, Number(settings.defaultMaxDevices) || 5));
   }
 
   _getHmacSecret() {
@@ -691,21 +862,47 @@ export class SystemAdminDO extends DurableObject {
       const expMs = payload.exp > 1e12 ? payload.exp : payload.exp * 1000;
       if (Date.now() > expMs) return null;
 
-      // Ensure user still exists, is active, and token version matches (revocation guard, incl. legacy tokens without tv)
+      // Ensure user still exists, is active, not expired, and token version matches
       const userRow = this.ctx.storage.sql.exec('SELECT * FROM users WHERE id = ?', payload.sub).toArray()[0];
       if (!userRow || userRow.status !== 'active') return null;
+      const nowIso = new Date().toISOString();
+      if (userRow.expires_at && userRow.expires_at <= nowIso) return null;
+      if (userRow.locked_until && userRow.locked_until > nowIso) return null;
       const currentTv = Number(userRow.token_version) || 1;
       const tokenTv = typeof payload.tv === 'number' ? payload.tv : 1;
       if (tokenTv !== currentTv) return null;
 
-      return this._formatUserPublic(userRow, false);
+      // Require an active, non-revoked session row (enforces 5-device cap & instant revocation)
+      if (!payload.sid || typeof payload.sid !== 'string') return null;
+      const sessionRow = this.ctx.storage.sql.exec(
+        'SELECT id, user_id, device_id, last_seen_at, expires_at, revoked_at FROM user_sessions WHERE id = ? AND user_id = ? LIMIT 1',
+        payload.sid,
+        userRow.id
+      ).toArray()[0];
+      if (!sessionRow || sessionRow.revoked_at || sessionRow.expires_at <= nowIso) return null;
+
+      // Throttle last_seen_at heartbeat writes to once every 60s
+      const lastSeenMs = Date.parse(sessionRow.last_seen_at || '');
+      if (!Number.isFinite(lastSeenMs) || (Date.now() - lastSeenMs) > 60000) {
+        try {
+          this.ctx.storage.sql.exec('UPDATE user_sessions SET last_seen_at = ? WHERE id = ?', nowIso, sessionRow.id);
+        } catch {}
+      }
+
+      const formatted = this._formatUserPublic(userRow, false);
+      formatted.currentSessionId = sessionRow.id;
+      formatted.currentDeviceId = sessionRow.device_id;
+      return formatted;
     } catch {
       return null;
     }
   }
 
-  _formatUserPublic(row, includeSensitive = false) {
+  _formatUserPublic(row, includeSensitive = false, activeSessionsCount = undefined) {
     const extraProgress = safeJsonParse(row.progress_json, {});
+    const nowIso = new Date().toISOString();
+    const isLocked = Boolean(row.locked_until && row.locked_until > nowIso);
+    const isExpired = Boolean(row.expires_at && row.expires_at <= nowIso);
     const base = {
       id: row.id,
       username: row.username,
@@ -715,10 +912,19 @@ export class SystemAdminDO extends DurableObject {
       role: row.role,
       age: Number(row.age) || 6,
       ageGroup: row.age_group || '3-6',
+      className: row.class_name || '',
       stars: Number(row.stars) || 0,
       level: row.level || 'L1',
       streak: Number(row.streak) || 0,
       status: row.status || 'active',
+      mustChangePassword: Boolean(row.must_change_password),
+      passwordChangedAt: row.password_changed_at || null,
+      hasPassword: Boolean(row.password_hash),
+      hasPinCode: Boolean(row.pin_code),
+      maxDevices: this._getEffectiveMaxDevices(row),
+      expiresAt: row.expires_at || null,
+      isExpired,
+      isLocked,
       unlockedLevels: safeJsonParse(row.unlocked_levels_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }),
       masteredWords: Array.isArray(extraProgress.masteredWords) ? extraProgress.masteredWords : [],
       completedTopics: Array.isArray(extraProgress.completedTopics) ? extraProgress.completedTopics : [],
@@ -726,181 +932,469 @@ export class SystemAdminDO extends DurableObject {
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
+    if (typeof activeSessionsCount === 'number') {
+      base.activeSessionsCount = activeSessionsCount;
+    }
     if (includeSensitive) {
       base.parentPhone = row.parent_phone || '';
-      base.pinCode = row.pin_code || '1234';
+      // NEVER expose plaintext pinCode or password_hash
+      base.pinCodeMasked = row.pin_code ? '••••' : 'Chưa đặt';
+      base.notes = row.notes || '';
+      base.createdBy = row.created_by || 'admin';
+      base.failedLoginCount = Number(row.failed_login_count) || 0;
+      base.lockedUntil = row.locked_until || null;
+      base.lastLoginIp = row.last_login_ip || '';
+      base.lastLoginDevice = row.last_login_device || '';
+      base.loginCount = Number(row.login_count) || 0;
     }
     return base;
   }
 
   getGlobalSettings() {
     const row = this.ctx.storage.sql.exec("SELECT value_json FROM system_config WHERE key = 'global_settings'").toArray()[0];
-    return { ...DEFAULT_SYSTEM_CONFIG, ...safeJsonParse(row?.value_json, {}) };
+    return {
+      ...DEFAULT_SYSTEM_CONFIG,
+      ...safeJsonParse(row?.value_json, {}),
+      // Enforce non-bypassable policy invariants
+      allowSelfRegistration: false,
+      strictFailClosedAuth: true
+    };
   }
 
   // =========================================================================
-  // AUTHENTICATION ENDPOINTS
+  // AUTHENTICATION & 5-DEVICE SESSION ENDPOINTS
   // =========================================================================
-  async login({ email, username, password }) {
+  async login(body = {}, reqMeta = {}) {
+    const sql = this.ctx.storage.sql;
+    const cfg = this.getGlobalSettings();
+    const { email, username, password } = body || {};
     const identifier = String(email || username || '').trim().toLowerCase();
-    if (!identifier) return { ok: false, status: 400, error: 'Thiếu email hoặc tên đăng nhập' };
+    const deviceMeta = this._normalizeDeviceMeta(body, reqMeta);
+    if (!identifier) return { ok: false, status: 400, code: 'MISSING_IDENTIFIER', error: 'Vui lòng nhập email hoặc tên đăng nhập' };
+    if (!password || typeof password !== 'string') {
+      return { ok: false, status: 401, code: 'MISSING_PASSWORD', error: 'Vui lòng nhập mật khẩu' };
+    }
 
-    const rows = this.ctx.storage.sql.exec(
+    const rows = sql.exec(
       'SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ? LIMIT 1',
       identifier,
       identifier
     ).toArray();
 
     if (rows.length === 0) {
-      return { ok: false, status: 401, error: 'Tài khoản không tồn tại trên hệ thống' };
+      this._recordLoginHistory({ username: identifier, eventType: 'LOGIN_FAILED', success: false, reason: 'Không tìm thấy tài khoản', deviceMeta });
+      return { ok: false, status: 401, code: 'INVALID_CREDENTIALS', error: 'Tài khoản hoặc mật khẩu không chính xác' };
     }
 
     const userRow = rows[0];
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+
     if (userRow.status !== 'active') {
-      return { ok: false, status: 403, error: 'Tài khoản đã bị tạm khóa bởi Quản trị viên' };
+      this._recordLoginHistory({ userId: userRow.id, username: userRow.username, displayName: userRow.display_name, eventType: 'LOGIN_BLOCKED_SUSPENDED', success: false, reason: 'Tài khoản bị khóa', deviceMeta });
+      return { ok: false, status: 403, code: 'ACCOUNT_SUSPENDED', error: 'Tài khoản đã bị tạm khóa bởi Quản trị viên' };
+    }
+
+    if (userRow.expires_at && userRow.expires_at <= now) {
+      this._recordLoginHistory({ userId: userRow.id, username: userRow.username, displayName: userRow.display_name, eventType: 'LOGIN_BLOCKED_EXPIRED', success: false, reason: 'Tài khoản đã hết hạn', deviceMeta });
+      return { ok: false, status: 403, code: 'ACCOUNT_EXPIRED', error: 'Tài khoản đã hết hạn sử dụng. Vui lòng liên hệ Quản trị viên.' };
+    }
+
+    if (userRow.locked_until && userRow.locked_until > now) {
+      const remainMin = Math.max(1, Math.ceil((Date.parse(userRow.locked_until) - nowMs) / 60000));
+      this._recordLoginHistory({ userId: userRow.id, username: userRow.username, displayName: userRow.display_name, eventType: 'LOGIN_BLOCKED_LOCKED', success: false, reason: `Đang tạm khóa do sai mật khẩu (còn ${remainMin}p)`, deviceMeta });
+      return {
+        ok: false,
+        status: 423,
+        code: 'ACCOUNT_LOCKED',
+        error: `Tài khoản đang tạm khóa do nhập sai mật khẩu nhiều lần. Vui lòng thử lại sau ${remainMin} phút hoặc nhờ Quản trị viên mở khóa.`
+      };
     }
 
     const passCheck = await verifyPasswordWithUpgrade(password, userRow.password_hash);
     if (!passCheck.valid) {
-      return { ok: false, status: 401, error: 'Tài khoản hoặc mật khẩu không chính xác' };
+      const nextFails = (Number(userRow.failed_login_count) || 0) + 1;
+      const maxFails = Math.max(3, Math.min(20, Number(cfg.maxFailedLoginAttempts) || 7));
+      const lockMin = Math.max(1, Math.min(180, Number(cfg.lockoutMinutes) || 15));
+      const willLock = nextFails >= maxFails;
+      const lockedUntil = willLock ? new Date(nowMs + lockMin * 60000).toISOString() : null;
+      sql.exec(
+        'UPDATE users SET failed_login_count = ?, locked_until = ?, updated_at = ? WHERE id = ?',
+        nextFails,
+        lockedUntil,
+        now,
+        userRow.id
+      );
+      this._recordLoginHistory({
+        userId: userRow.id,
+        username: userRow.username,
+        displayName: userRow.display_name,
+        eventType: willLock ? 'ACCOUNT_LOCKED' : 'LOGIN_FAILED',
+        success: false,
+        reason: willLock ? `Sai mật khẩu ${nextFails} lần — khóa ${lockMin} phút` : `Sai mật khẩu (lần ${nextFails}/${maxFails})`,
+        deviceMeta
+      });
+      if (willLock) {
+        this._recordAudit('AUTH.LOCKED', 'USER', userRow.id, `Tự động tạm khóa @${userRow.username} ${lockMin} phút sau ${nextFails} lần nhập sai mật khẩu`, 'System');
+      }
+      return {
+        ok: false,
+        status: willLock ? 423 : 401,
+        code: willLock ? 'ACCOUNT_LOCKED' : 'INVALID_CREDENTIALS',
+        error: willLock
+          ? `Nhập sai mật khẩu quá ${maxFails} lần. Tài khoản tạm khóa ${lockMin} phút.`
+          : 'Tài khoản hoặc mật khẩu không chính xác'
+      };
     }
 
-    const now = new Date().toISOString();
-    if (passCheck.needsRehash) {
-      const upgradedHash = await hashPasswordPBKDF2(password);
-      this.ctx.storage.sql.exec('UPDATE users SET password_hash = ?, last_active_at = ?, updated_at = ? WHERE id = ?', upgradedHash, now, now, userRow.id);
-    } else {
-      this.ctx.storage.sql.exec('UPDATE users SET last_active_at = ? WHERE id = ?', now, userRow.id);
+    // Enforce max concurrent active devices per account (default 5)
+    this._pruneExpiredSessions();
+    const activeRows = sql.exec(
+      'SELECT * FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC',
+      userRow.id,
+      now
+    ).toArray();
+
+    const sameDeviceRows = activeRows.filter((r) => r.device_id === deviceMeta.deviceId);
+    const otherActiveRows = activeRows.filter((r) => r.device_id !== deviceMeta.deviceId);
+    const maxDevices = this._getEffectiveMaxDevices(userRow, cfg);
+
+    if (sameDeviceRows.length === 0 && otherActiveRows.length >= maxDevices) {
+      const activeDevices = otherActiveRows.map((r) => this._formatSessionRow(r, { includeFullIp: false }));
+      this._recordLoginHistory({
+        userId: userRow.id,
+        username: userRow.username,
+        displayName: userRow.display_name,
+        eventType: 'LOGIN_BLOCKED_MAX_DEVICES',
+        success: false,
+        reason: `Vượt giới hạn ${otherActiveRows.length}/${maxDevices} thiết bị đang đăng nhập`,
+        deviceMeta
+      });
+      this._recordAudit('AUTH.MAX_DEVICES', 'USER', userRow.id, `Chặn đăng nhập thiết bị mới "${deviceMeta.deviceName}" do @${userRow.username} đã đạt ${otherActiveRows.length}/${maxDevices} thiết bị`, userRow.display_name);
+      return {
+        ok: false,
+        status: 409,
+        code: 'MAX_DEVICES_REACHED',
+        error: `Tài khoản đã đạt giới hạn tối đa ${maxDevices} thiết bị đăng nhập cùng lúc. Vui lòng đăng xuất bớt trên 1 thiết bị cũ hoặc liên hệ Quản trị viên.`,
+        data: {
+          maxDevices,
+          activeCount: otherActiveRows.length,
+          activeDevices
+        }
+      };
     }
-    const user = this._formatUserPublic({ ...userRow, last_active_at: now }, false);
-    const nowSec = Math.floor(Date.now() / 1000);
+
+    // Rotate any prior active session on the exact same deviceId so it reuses its slot cleanly
+    for (const oldRow of sameDeviceRows) {
+      sql.exec(
+        "UPDATE user_sessions SET revoked_at = ?, revoked_by = 'system', revoke_reason = 'replaced_same_device' WHERE id = ?",
+        now,
+        oldRow.id
+      );
+      this._closeWebSocketsForSession(oldRow.id, 'Phiên trên thiết bị này đã được làm mới.');
+    }
+
+    const nextHash = passCheck.needsRehash ? await hashPasswordPBKDF2(password) : userRow.password_hash;
+    const nextLoginCount = (Number(userRow.login_count) || 0) + 1;
+    sql.exec(
+      `UPDATE users SET
+         password_hash = ?, failed_login_count = 0, locked_until = NULL,
+         last_active_at = ?, last_login_ip = ?, last_login_device = ?,
+         login_count = ?, updated_at = ?
+       WHERE id = ?`,
+      nextHash,
+      now,
+      deviceMeta.ip,
+      deviceMeta.deviceName,
+      nextLoginCount,
+      now,
+      userRow.id
+    );
+
+    const ttlDays = Math.max(1, Math.min(90, Number(cfg.sessionTtlDays) || 14));
+    const ttlSec = ttlDays * 24 * 3600;
+    const nowSec = Math.floor(nowMs / 1000);
+    const expiresAt = new Date((nowSec + ttlSec) * 1000).toISOString();
+    const sessionId = randomId('ses');
+    const tv = Number(userRow.token_version) || 1;
+
+    sql.exec(
+      `INSERT INTO user_sessions (
+         id, user_id, device_id, device_name, browser, os, device_type, user_agent,
+         ip_address, country, token_version, created_at, last_seen_at, expires_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      sessionId,
+      userRow.id,
+      deviceMeta.deviceId,
+      deviceMeta.deviceName,
+      deviceMeta.browser,
+      deviceMeta.os,
+      deviceMeta.deviceType,
+      deviceMeta.userAgent,
+      deviceMeta.ip,
+      deviceMeta.country,
+      tv,
+      now,
+      now,
+      expiresAt
+    );
+
+    const freshUserRow = sql.exec('SELECT * FROM users WHERE id = ?', userRow.id).one();
+    const activeDevicesCount = otherActiveRows.length + 1;
+    const user = this._formatUserPublic(freshUserRow, false, activeDevicesCount);
+    user.currentSessionId = sessionId;
+    user.currentDeviceId = deviceMeta.deviceId;
 
     const token = await this._signToken({
       sub: user.id,
       username: user.username,
       role: user.role,
-      tv: Number(userRow.token_version) || 1,
+      tv,
+      sid: sessionId,
+      did: deviceMeta.deviceId,
       iat: nowSec,
-      exp: nowSec + 60 * 60 * 24 * 14 // 14 days (RFC 7519 seconds)
+      exp: nowSec + ttlSec
     });
 
-    this._recordAudit('AUTH.LOGIN', 'USER', user.id, `${user.displayName} (${user.role}) đăng nhập vào hệ thống thật`, user.displayName);
-
-    return { ok: true, token, user };
-  }
-
-  async logoutUser(userId) {
-    if (!userId) return { ok: false };
-    this.ctx.storage.sql.exec(
-      'UPDATE users SET token_version = COALESCE(token_version, 1) + 1, updated_at = ? WHERE id = ?',
-      new Date().toISOString(),
-      userId
+    const session = this._formatSessionRow(
+      sql.exec('SELECT * FROM user_sessions WHERE id = ?', sessionId).one(),
+      { includeFullIp: false, currentSessionId: sessionId }
     );
-    return { ok: true, loggedOut: true };
+
+    this._recordLoginHistory({
+      userId: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      eventType: 'LOGIN_OK',
+      success: true,
+      reason: `Đăng nhập thành công (${activeDevicesCount}/${maxDevices} thiết bị)`,
+      sessionId,
+      deviceMeta
+    });
+    this._recordAudit('AUTH.LOGIN', 'USER', user.id, `${user.displayName} (${user.role}) đăng nhập trên "${deviceMeta.deviceName}" (${activeDevicesCount}/${maxDevices} thiết bị)`, user.displayName);
+
+    return { ok: true, token, user, session, activeDevicesCount, maxDevices };
   }
 
-  async changePassword(userId, { currentPassword, newPassword } = {}) {
-    if (!userId) return { ok: false, status: 401, error: 'Chưa xác thực người dùng' };
-    const cleanNew = String(newPassword || '');
-    if (cleanNew.length < 6) {
-      return { ok: false, status: 400, error: 'Mật khẩu mới phải có ít nhất 6 ký tự' };
+  async logoutUser(userId, sessionId = null, allDevices = false) {
+    if (!userId) return { ok: false };
+    const sql = this.ctx.storage.sql;
+    const now = new Date().toISOString();
+    if (allDevices || !sessionId) {
+      sql.exec(
+        "UPDATE user_sessions SET revoked_at = ?, revoked_by = 'user', revoke_reason = 'logout_all' WHERE user_id = ? AND revoked_at IS NULL",
+        now,
+        userId
+      );
+      sql.exec(
+        'UPDATE users SET token_version = COALESCE(token_version, 1) + 1, updated_at = ? WHERE id = ?',
+        now,
+        userId
+      );
+      this._closeWebSocketsForUser(userId, null, 'Bạn đã đăng xuất trên tất cả thiết bị.');
+    } else {
+      sql.exec(
+        "UPDATE user_sessions SET revoked_at = ?, revoked_by = 'user', revoke_reason = 'logout' WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
+        now,
+        sessionId,
+        userId
+      );
+      this._closeWebSocketsForSession(sessionId, 'Bạn đã đăng xuất khỏi thiết bị này.');
     }
-    const userRow = this.ctx.storage.sql.exec('SELECT * FROM users WHERE id = ?', userId).toArray()[0];
+    this._recordLoginHistory({ userId, eventType: allDevices ? 'LOGOUT_ALL' : 'LOGOUT', success: true, reason: allDevices ? 'Đăng xuất tất cả thiết bị' : 'Đăng xuất thiết bị hiện tại', sessionId: sessionId || '' });
+    return { ok: true, loggedOut: true, allDevices: Boolean(allDevices || !sessionId) };
+  }
+
+  async changePassword(userId, { currentPassword, newPassword, revokeOtherSessions = true } = {}, currentSessionId = null, reqMeta = {}) {
+    if (!userId) return { ok: false, status: 401, error: 'Chưa xác thực người dùng' };
+    const cfg = this.getGlobalSettings();
+    const minLen = Math.max(6, Math.min(32, Number(cfg.minPasswordLength) || 6));
+    const cleanCurr = String(currentPassword || '');
+    const cleanNew = String(newPassword || '');
+    if (cleanNew.length < minLen) {
+      return { ok: false, status: 400, error: `Mật khẩu mới phải có ít nhất ${minLen} ký tự` };
+    }
+    if (cleanNew.length > 128) {
+      return { ok: false, status: 400, error: 'Mật khẩu mới tối đa 128 ký tự' };
+    }
+    if (cleanCurr && cleanCurr === cleanNew) {
+      return { ok: false, status: 400, error: 'Mật khẩu mới không được trùng với mật khẩu hiện tại' };
+    }
+
+    const sql = this.ctx.storage.sql;
+    const userRow = sql.exec('SELECT * FROM users WHERE id = ?', userId).toArray()[0];
     if (!userRow) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
 
-    const check = await verifyPasswordWithUpgrade(currentPassword, userRow.password_hash);
+    const check = await verifyPasswordWithUpgrade(cleanCurr, userRow.password_hash);
     if (!check.valid) {
       return { ok: false, status: 401, error: 'Mật khẩu hiện tại không chính xác' };
     }
 
     const nextHash = await hashPasswordPBKDF2(cleanNew);
-    const nextTv = (Number(userRow.token_version) || 1) + 1;
+    const shouldRevokeOthers = revokeOtherSessions !== false;
+    const nextTv = shouldRevokeOthers ? ((Number(userRow.token_version) || 1) + 1) : (Number(userRow.token_version) || 1);
     const now = new Date().toISOString();
-    this.ctx.storage.sql.exec(
-      'UPDATE users SET password_hash = ?, token_version = ?, updated_at = ? WHERE id = ?',
+    sql.exec(
+      `UPDATE users SET
+         password_hash = ?, token_version = ?, must_change_password = 0,
+         password_changed_at = ?, failed_login_count = 0, locked_until = NULL, updated_at = ?
+       WHERE id = ?`,
       nextHash,
       nextTv,
+      now,
       now,
       userId
     );
 
-    const user = this._formatUserPublic(userRow, false);
+    let revokedOthersCount = 0;
+    if (shouldRevokeOthers) {
+      if (currentSessionId) {
+        revokedOthersCount = sql.exec(
+          'SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL AND id != ?',
+          userId,
+          currentSessionId
+        ).one().cnt;
+        sql.exec(
+          "UPDATE user_sessions SET revoked_at = ?, revoked_by = 'user', revoke_reason = 'password_changed' WHERE user_id = ? AND revoked_at IS NULL AND id != ?",
+          now,
+          userId,
+          currentSessionId
+        );
+        sql.exec('UPDATE user_sessions SET token_version = ?, last_seen_at = ? WHERE id = ?', nextTv, now, currentSessionId);
+        this._closeWebSocketsForUser(userId, currentSessionId, 'Mật khẩu đã được đổi trên một thiết bị khác.');
+      } else {
+        sql.exec(
+          "UPDATE user_sessions SET revoked_at = ?, revoked_by = 'user', revoke_reason = 'password_changed' WHERE user_id = ? AND revoked_at IS NULL",
+          now,
+          userId
+        );
+        this._closeWebSocketsForUser(userId, null, 'Mật khẩu đã được đổi.');
+      }
+    }
+
+    const activeRow = currentSessionId
+      ? sql.exec('SELECT id, device_id, expires_at FROM user_sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1', currentSessionId, userId).toArray()[0]
+      : null;
+
+    let effectiveSid = activeRow?.id || null;
+    let effectiveDid = activeRow?.device_id || 'web';
+    const ttlSec = Math.max(1, Math.min(90, Number(cfg.sessionTtlDays) || 14)) * 24 * 3600;
     const nowSec = Math.floor(Date.now() / 1000);
+    if (!effectiveSid) {
+      effectiveSid = randomId('ses');
+      const dMeta = this._normalizeDeviceMeta({}, reqMeta);
+      effectiveDid = dMeta.deviceId;
+      sql.exec(
+        `INSERT INTO user_sessions (id, user_id, device_id, device_name, browser, os, device_type, user_agent, ip_address, country, token_version, created_at, last_seen_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        effectiveSid, userId, dMeta.deviceId, dMeta.deviceName, dMeta.browser, dMeta.os, dMeta.deviceType, dMeta.userAgent, dMeta.ip, dMeta.country, nextTv, now, now, new Date((nowSec + ttlSec) * 1000).toISOString()
+      );
+    }
+
+    const freshRow = sql.exec('SELECT * FROM users WHERE id = ?', userId).one();
+    const activeCount = sql.exec('SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?', userId, now).one().cnt;
+    const user = this._formatUserPublic(freshRow, false, activeCount);
+    user.currentSessionId = effectiveSid;
+    user.currentDeviceId = effectiveDid;
+
     const token = await this._signToken({
       sub: user.id,
       username: user.username,
       role: user.role,
       tv: nextTv,
+      sid: effectiveSid,
+      did: effectiveDid,
       iat: nowSec,
-      exp: nowSec + 60 * 60 * 24 * 14
+      exp: nowSec + ttlSec
     });
 
-    this._recordAudit('AUTH.PASSWORD_CHANGE', 'USER', userId, `${user.displayName} đổi mật khẩu thành công`, user.displayName);
-    return { ok: true, token, user };
+    this._recordLoginHistory({
+      userId,
+      username: user.username,
+      displayName: user.displayName,
+      eventType: 'PASSWORD_CHANGED',
+      success: true,
+      reason: shouldRevokeOthers ? `Đổi mật khẩu & thu hồi ${revokedOthersCount} thiết bị khác` : 'Đổi mật khẩu (giữ các thiết bị khác)',
+      sessionId: effectiveSid,
+      deviceMeta: this._normalizeDeviceMeta({}, reqMeta)
+    });
+    this._recordAudit('AUTH.PASSWORD_CHANGE', 'USER', userId, `${user.displayName} đổi mật khẩu thành công (thu hồi ${revokedOthersCount} phiên khác)`, user.displayName);
+    return { ok: true, token, user, revokedOthersCount };
   }
 
-  async register({ name, email, username, password, role = 'student' }) {
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    const cleanUsername = String(username || cleanEmail.split('@')[0] || `user_${Date.now()}`)
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_.-]/g, '_');
+  async register() {
+    return {
+      ok: false,
+      status: 403,
+      code: 'SELF_REGISTRATION_DISABLED',
+      error: 'Hệ thống đã tắt tự đăng ký. Chỉ Quản Trị Viên mới được tạo và cấp tài khoản học viên.'
+    };
+  }
 
-    if (!cleanEmail && !cleanUsername) {
-      return { ok: false, status: 400, error: 'Vui lòng nhập email hoặc tên đăng nhập' };
-    }
-    if (!password || String(password).length < 6) {
-      return { ok: false, status: 400, error: 'Mật khẩu tối thiểu 6 ký tự' };
-    }
-
-    // Never allow public self-registration as admin
-    const safeRole = role === 'parent' ? 'parent' : 'student';
-
-    const exists = this.ctx.storage.sql.exec(
-      'SELECT id FROM users WHERE LOWER(email) = ? OR LOWER(username) = ?',
-      cleanEmail || cleanUsername,
-      cleanUsername
-    ).toArray();
-    if (exists.length > 0) {
-      return { ok: false, status: 409, error: 'Email hoặc tên đăng nhập đã được sử dụng' };
-    }
-
-    const id = randomId('usr');
+  getUserSessions(userId, currentSessionId = null) {
+    this._pruneExpiredSessions();
+    const sql = this.ctx.storage.sql;
     const now = new Date().toISOString();
-    const hash = await hashPasswordPBKDF2(password);
-    const defaultLocks = JSON.stringify({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
-
-    this.ctx.storage.sql.exec(
-      `INSERT INTO users (id, username, display_name, email, password_hash, role, age, age_group, stars, level, streak, parent_phone, pin_code, status, unlocked_levels_json, last_active_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 7, '7-10', 120, 'L1', 1, '', '1234', 'active', ?, ?, ?, ?)`,
-      id,
-      cleanUsername,
-      String(name || cleanUsername).trim().slice(0, 80),
-      cleanEmail || `${cleanUsername}@kidsenglish.edu.vn`,
-      hash,
-      safeRole,
-      defaultLocks,
-      now,
-      now,
+    const userRow = sql.exec('SELECT * FROM users WHERE id = ?', userId).toArray()[0];
+    if (!userRow) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+    const activeRows = sql.exec(
+      'SELECT * FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC',
+      userId,
       now
+    ).toArray();
+    const historyRows = sql.exec(
+      'SELECT * FROM login_history WHERE user_id = ? ORDER BY created_at DESC LIMIT 30',
+      userId
+    ).toArray();
+    return {
+      ok: true,
+      maxDevices: this._getEffectiveMaxDevices(userRow),
+      activeCount: activeRows.length,
+      sessions: activeRows.map((r) => this._formatSessionRow(r, { includeFullIp: false, currentSessionId })),
+      loginHistory: historyRows.map((h) => ({
+        id: h.id,
+        eventType: h.event_type,
+        success: Boolean(h.success),
+        reason: h.reason,
+        deviceName: h.device_name,
+        browser: h.browser,
+        os: h.os,
+        ipAddress: maskIpAddress(h.ip_address),
+        country: h.country,
+        createdAt: h.created_at
+      }))
+    };
+  }
+
+  revokeOwnSession(userId, sessionId) {
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT * FROM user_sessions WHERE id = ? AND user_id = ? LIMIT 1', sessionId, userId).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy phiên thiết bị' };
+    if (!row.revoked_at) {
+      sql.exec("UPDATE user_sessions SET revoked_at = ?, revoked_by = 'user', revoke_reason = 'revoked_by_owner' WHERE id = ?", new Date().toISOString(), sessionId);
+      this._closeWebSocketsForSession(sessionId, 'Phiên đăng nhập đã được thu hồi từ thiết bị khác của bạn.');
+      this._recordLoginHistory({ userId, eventType: 'SESSION_REVOKED', success: true, reason: `Người dùng tự thu hồi thiết bị "${row.device_name}"`, sessionId });
+    }
+    return { ok: true, revoked: true, sessionId };
+  }
+
+  revokeOtherSessions(userId, currentSessionId) {
+    const sql = this.ctx.storage.sql;
+    const now = new Date().toISOString();
+    const cnt = sql.exec(
+      'SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL AND id != ?',
+      userId,
+      String(currentSessionId || '')
+    ).one().cnt;
+    sql.exec(
+      "UPDATE user_sessions SET revoked_at = ?, revoked_by = 'user', revoke_reason = 'revoke_others' WHERE user_id = ? AND revoked_at IS NULL AND id != ?",
+      now,
+      userId,
+      String(currentSessionId || '')
     );
-
-    const row = this.ctx.storage.sql.exec('SELECT * FROM users WHERE id = ?', id).one();
-    const user = this._formatUserPublic(row, false);
-    const nowSec = Math.floor(Date.now() / 1000);
-    const token = await this._signToken({
-      sub: user.id,
-      username: user.username,
-      role: user.role,
-      tv: 1,
-      iat: nowSec,
-      exp: nowSec + 60 * 60 * 24 * 14
-    });
-
-    this._recordAudit('USER.REGISTER', 'USER', user.id, `Đăng ký tài khoản mới: ${user.displayName} (${user.role})`, user.displayName);
-    this._bumpRevision('register');
-
-    return { ok: true, token, user };
+    this._closeWebSocketsForUser(userId, currentSessionId, 'Bạn đã đăng xuất tất cả các thiết bị khác.');
+    this._recordLoginHistory({ userId, eventType: 'SESSION_REVOKED', success: true, reason: `Đăng xuất ${cnt} thiết bị khác`, sessionId: currentSessionId || '' });
+    return { ok: true, revokedCount: cnt };
   }
 
   async syncUserProgress(userId, payload = {}) {
@@ -984,7 +1478,9 @@ export class SystemAdminDO extends DurableObject {
       'kids_gemini_api_key_v1',
       'kids_admin_password',
       'kids_registered_users_v1',
-      'kids_child_lock_pin'
+      'kids_child_lock_pin',
+      'kids_device_id_v1',
+      'kids_remembered_login_v1'
     ]);
     const list = Array.isArray(changes) ? changes : [];
     const sql = this.ctx.storage.sql;
@@ -1475,12 +1971,70 @@ export class SystemAdminDO extends DurableObject {
   // ADMIN FULL SNAPSHOT & OPERATIONS
   // =========================================================================
   getAdminFullSnapshot() {
+    this._pruneExpiredSessions();
     const sql = this.ctx.storage.sql;
-    const config = this.getGlobalSettings();
+    const rawConfig = this.getGlobalSettings();
+    const { defaultChildLockPin: _omitPin, ...safeConfig } = rawConfig;
+    const config = { ...safeConfig, defaultChildLockPin: '', hasDefaultChildLockPin: Boolean(rawConfig.defaultChildLockPin) };
     const revRow = sql.exec("SELECT value_json FROM system_config WHERE key = '_revision'").toArray()[0];
     const globalLockRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'global_level_locks'").toArray()[0];
+    const nowIso = new Date().toISOString();
+    const since24h = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
 
-    const users = sql.exec('SELECT * FROM users ORDER BY created_at DESC').toArray().map((u) => this._formatUserPublic(u, true));
+    const activeCountMap = new Map();
+    const activeSessionRows = sql.exec(
+      `SELECT s.*, u.username, u.display_name, u.role
+       FROM user_sessions s
+       LEFT JOIN users u ON u.id = s.user_id
+       WHERE s.revoked_at IS NULL AND s.expires_at > ?
+       ORDER BY s.last_seen_at DESC
+       LIMIT 250`,
+      nowIso
+    ).toArray();
+    for (const sr of activeSessionRows) {
+      activeCountMap.set(sr.user_id, (activeCountMap.get(sr.user_id) || 0) + 1);
+    }
+
+    const users = sql.exec('SELECT * FROM users ORDER BY created_at DESC').toArray().map((u) =>
+      this._formatUserPublic(u, true, activeCountMap.get(u.id) || 0)
+    );
+    const activeSessions = activeSessionRows.map((r) => this._formatSessionRow(r, { includeFullIp: true }));
+    const recentLoginHistory = sql.exec('SELECT * FROM login_history ORDER BY created_at DESC LIMIT 120').toArray().map((h) => ({
+      id: h.id,
+      userId: h.user_id,
+      username: h.username,
+      displayName: h.display_name,
+      eventType: h.event_type,
+      success: Boolean(h.success),
+      reason: h.reason,
+      sessionId: h.session_id,
+      deviceId: h.device_id,
+      deviceName: h.device_name,
+      browser: h.browser,
+      os: h.os,
+      ipAddress: h.ip_address,
+      country: h.country,
+      createdAt: h.created_at
+    }));
+    const blockedMaxDevices24h = sql.exec(
+      "SELECT COUNT(*) AS cnt FROM login_history WHERE event_type = 'LOGIN_BLOCKED_MAX_DEVICES' AND created_at >= ?",
+      since24h
+    ).one().cnt;
+    const failedLogins24h = sql.exec(
+      "SELECT COUNT(*) AS cnt FROM login_history WHERE event_type IN ('LOGIN_FAILED', 'ACCOUNT_LOCKED') AND created_at >= ?",
+      since24h
+    ).one().cnt;
+    const securitySummary = {
+      totalActiveSessions: activeSessionRows.length,
+      onlineUsersCount: activeCountMap.size,
+      pendingPasswordChangeCount: users.filter((u) => u.mustChangePassword).length,
+      lockedUsersCount: users.filter((u) => u.isLocked).length,
+      suspendedUsersCount: users.filter((u) => u.status !== 'active').length,
+      blockedMaxDevices24h,
+      failedLogins24h,
+      defaultMaxDevices: config.defaultMaxDevices || 5,
+      selfRegistrationDisabled: true
+    };
     const modules = sql.exec('SELECT * FROM module_controls ORDER BY sort_order ASC').toArray().map((m) => ({
       moduleKey: m.module_key,
       label: m.label,
@@ -1620,7 +2174,7 @@ export class SystemAdminDO extends DurableObject {
       deletedBy: t.deleted_by,
       deletedAt: t.deleted_at
     }));
-    const auditLogs = sql.exec('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 80').toArray().map((l) => ({
+    const auditLogs = sql.exec('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 150').toArray().map((l) => ({
       id: l.id,
       action: l.action,
       entityType: l.entity_type,
@@ -1662,7 +2216,10 @@ export class SystemAdminDO extends DurableObject {
       releases,
       trash,
       auditLogs,
-      errors
+      errors,
+      activeSessions,
+      loginHistory: recentLoginHistory,
+      securitySummary
     };
   }
 
@@ -1671,9 +2228,21 @@ export class SystemAdminDO extends DurableObject {
     const merged = { ...current };
     for (const k of Object.keys(DEFAULT_SYSTEM_CONFIG)) {
       if (Object.prototype.hasOwnProperty.call(updates, k)) {
+        // Keep existing defaultChildLockPin if admin left field blank (since it's never echoed back)
+        if (k === 'defaultChildLockPin' && !String(updates[k] || '').trim()) continue;
         merged[k] = updates[k];
       }
     }
+    // Enforce hard security bounds & non-bypassable policy flags
+    merged.allowSelfRegistration = false;
+    merged.strictFailClosedAuth = true;
+    merged.requireLoginToLearn = true;
+    merged.defaultMaxDevices = Math.max(1, Math.min(20, Math.round(Number(merged.defaultMaxDevices) || 5)));
+    merged.sessionTtlDays = Math.max(1, Math.min(90, Math.round(Number(merged.sessionTtlDays) || 14)));
+    merged.maxFailedLoginAttempts = Math.max(3, Math.min(20, Math.round(Number(merged.maxFailedLoginAttempts) || 7)));
+    merged.lockoutMinutes = Math.max(1, Math.min(180, Math.round(Number(merged.lockoutMinutes) || 15)));
+    merged.minPasswordLength = Math.max(6, Math.min(32, Math.round(Number(merged.minPasswordLength) || 6)));
+
     const now = new Date().toISOString();
     this.ctx.storage.sql.exec(
       "INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES ('global_settings', ?, ?, ?)",
@@ -1683,7 +2252,8 @@ export class SystemAdminDO extends DurableObject {
     );
     const rev = this._bumpRevision(actor);
     this._recordAudit('CONFIG.UPDATE', 'SYSTEM_CONFIG', 'global_settings', `Cập nhật cấu hình hệ thống thật (Rev #${rev})`, actor);
-    return { ok: true, revision: rev, systemConfig: merged };
+    const { defaultChildLockPin: _omitPin, ...safeMerged } = merged;
+    return { ok: true, revision: rev, systemConfig: { ...safeMerged, defaultChildLockPin: '', hasDefaultChildLockPin: Boolean(merged.defaultChildLockPin) } };
   }
 
   updateModuleControl(moduleKey, updates = {}, actor = 'Admin') {
@@ -1711,16 +2281,20 @@ export class SystemAdminDO extends DurableObject {
     return { ok: true, revision: rev };
   }
 
-  // USERS CRUD
+  // USERS CRUD (ADMIN-ONLY PROVISIONING — ZERO PLAINTEXT PASSWORD STORAGE/EXPOSURE)
   async saveUser(payload = {}, actor = 'Admin') {
     const sql = this.ctx.storage.sql;
+    const cfg = this.getGlobalSettings();
+    const minLen = Math.max(6, Math.min(32, Number(cfg.minPasswordLength) || 6));
     const now = new Date().toISOString();
     const isEdit = Boolean(payload.id && sql.exec('SELECT id FROM users WHERE id = ?', payload.id).toArray().length > 0);
+    const allowedRoles = new Set(['student', 'parent', 'teacher', 'admin']);
 
     if (isEdit) {
       const existing = sql.exec('SELECT * FROM users WHERE id = ?', payload.id).one();
-      const nextRole = String(payload.role || existing.role);
-      const nextStatus = String(payload.status || existing.status || 'active');
+      const rawRole = String(payload.role || existing.role).toLowerCase();
+      const nextRole = allowedRoles.has(rawRole) ? rawRole : existing.role;
+      const nextStatus = payload.status === 'suspended' ? 'suspended' : (payload.status === 'active' ? 'active' : (existing.status || 'active'));
 
       // Prevent demoting or suspending the last active Super Admin
       if (existing.role === 'admin' && existing.status === 'active' && (nextRole !== 'admin' || nextStatus !== 'active')) {
@@ -1730,42 +2304,64 @@ export class SystemAdminDO extends DurableObject {
         }
       }
 
-      const passwordChanged = Boolean(payload.password && String(payload.password).trim().length >= 6);
-      const newHash = passwordChanged
-        ? await hashPasswordPBKDF2(String(payload.password).trim())
-        : existing.password_hash;
-      const nextTv = (passwordChanged || nextStatus !== existing.status || nextRole !== existing.role)
+      const rawNewPass = typeof payload.password === 'string' ? payload.password : '';
+      if (rawNewPass.length > 0 && rawNewPass.length < minLen) {
+        return { ok: false, status: 400, error: `Mật khẩu mới phải có ít nhất ${minLen} ký tự` };
+      }
+      const passwordChanged = rawNewPass.length >= minLen;
+      const newHash = passwordChanged ? await hashPasswordPBKDF2(rawNewPass) : existing.password_hash;
+      const nextMustChange = payload.mustChangePassword !== undefined
+        ? (payload.mustChangePassword ? 1 : 0)
+        : (passwordChanged ? 1 : Number(existing.must_change_password) || 0);
+      const nextMaxDevices = payload.maxDevices !== undefined && payload.maxDevices !== ''
+        ? Math.max(1, Math.min(20, Math.round(Number(payload.maxDevices) || 5)))
+        : this._getEffectiveMaxDevices(existing, cfg);
+      const shouldInvalidateSessions = passwordChanged || nextStatus !== existing.status || nextRole !== existing.role;
+      const nextTv = shouldInvalidateSessions
         ? (Number(existing.token_version) || 1) + 1
         : (Number(existing.token_version) || 1);
 
-      const nextUsername = String(payload.username || existing.username).trim().toLowerCase();
+      const nextUsername = String(payload.username || existing.username).trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
       const nextEmail = String(payload.email || existing.email).trim().toLowerCase();
+      if (!nextUsername || nextUsername.length < 3) {
+        return { ok: false, status: 400, error: 'Username phải có ít nhất 3 ký tự hợp lệ' };
+      }
       const emailConflict = sql.exec('SELECT id FROM users WHERE LOWER(email) = ? AND id != ?', nextEmail, existing.id).toArray();
       if (emailConflict.length > 0) {
         return { ok: false, status: 409, error: 'Email đã được sử dụng bởi một tài khoản khác' };
       }
+      const nextPin = String(payload.pinCode || '').trim() ? String(payload.pinCode).trim().slice(0, 16) : existing.pin_code;
+      const nextExpiresAt = payload.expiresAt !== undefined
+        ? (String(payload.expiresAt || '').trim() || null)
+        : existing.expires_at;
 
       try {
         sql.exec(
           `UPDATE users SET
              username = ?, display_name = ?, email = ?, password_hash = ?, role = ?,
-             age = ?, age_group = ?, stars = ?, level = ?, streak = ?,
-             parent_phone = ?, pin_code = ?, status = ?, token_version = ?, updated_at = ?
+             age = ?, age_group = ?, class_name = ?, stars = ?, level = ?, streak = ?,
+             parent_phone = ?, pin_code = ?, status = ?, token_version = ?,
+             must_change_password = ?, max_devices = ?, notes = ?, expires_at = ?, updated_at = ?
            WHERE id = ?`,
           nextUsername,
-          String(payload.displayName || existing.display_name).trim(),
+          String(payload.displayName || existing.display_name).trim().slice(0, 100),
           nextEmail,
           newHash,
           nextRole,
           Number(payload.age ?? existing.age) || 6,
           String(payload.ageGroup || existing.age_group || '3-6'),
+          String(payload.className ?? existing.class_name ?? '').trim().slice(0, 60),
           Number(payload.stars ?? existing.stars) || 0,
           String(payload.level || existing.level || 'L1'),
           Number(payload.streak ?? existing.streak) || 0,
-          String(payload.parentPhone ?? existing.parent_phone ?? ''),
-          String(payload.pinCode || existing.pin_code || '1234'),
+          String(payload.parentPhone ?? existing.parent_phone ?? '').trim().slice(0, 32),
+          nextPin || '',
           nextStatus,
           nextTv,
+          nextMustChange,
+          nextMaxDevices,
+          String(payload.notes ?? existing.notes ?? '').trim().slice(0, 500),
+          nextExpiresAt,
           now,
           existing.id
         );
@@ -1773,52 +2369,345 @@ export class SystemAdminDO extends DurableObject {
         return { ok: false, status: 409, error: 'Username đã tồn tại trên một tài khoản khác' };
       }
 
-      this._recordAudit('USER.UPDATE', 'USER', existing.id, `Cập nhật tài khoản @${payload.username || existing.username} (${nextRole})`, actor);
+      if (shouldInvalidateSessions) {
+        const reason = passwordChanged ? 'admin_password_reset' : (nextStatus !== 'active' ? 'account_suspended' : 'role_changed');
+        sql.exec(
+          'UPDATE user_sessions SET revoked_at = ?, revoked_by = ?, revoke_reason = ? WHERE user_id = ? AND revoked_at IS NULL',
+          now, actor, reason, existing.id
+        );
+        this._closeWebSocketsForUser(existing.id, null, 'Tài khoản vừa được Quản trị viên cập nhật bảo mật. Vui lòng đăng nhập lại.');
+      }
+
+      this._recordAudit('USER.UPDATE', 'USER', existing.id, `Cập nhật tài khoản @${nextUsername} (${nextRole}, ${nextStatus}, max ${nextMaxDevices} thiết bị${passwordChanged ? ', đặt lại mật khẩu' : ''})`, actor);
       this._bumpRevision(actor);
-      return { ok: true, user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', existing.id).one(), true) };
+      const activeCnt = sql.exec('SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?', existing.id, now).one().cnt;
+      return {
+        ok: true,
+        user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', existing.id).one(), true, activeCnt),
+        ...(passwordChanged ? { oneTimeTemporaryPassword: rawNewPass } : {})
+      };
     }
 
     const id = randomId('usr');
-    const username = String(payload.username || `user_${Date.now()}`).trim().toLowerCase();
-    const email = String(payload.email || `${username}@kidsenglish.edu.vn`).trim().toLowerCase();
+    const rawUsername = String(payload.username || '').trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+    const rawEmail = String(payload.email || '').trim().toLowerCase();
+    const username = rawUsername || (rawEmail ? rawEmail.split('@')[0].replace(/[^a-z0-9_.-]/g, '_') : `hv_${Date.now().toString(36)}`);
+    if (username.length < 3) {
+      return { ok: false, status: 400, error: 'Username phải có ít nhất 3 ký tự hợp lệ' };
+    }
+    const email = rawEmail || `${username}@kidsenglish.edu.vn`;
     const emailConflict = sql.exec('SELECT id FROM users WHERE LOWER(email) = ?', email).toArray();
     if (emailConflict.length > 0) {
       return { ok: false, status: 409, error: 'Email đã tồn tại trong hệ thống' };
     }
-    const initialPass = String(payload.password || crypto.randomUUID().slice(0, 12));
+    const suppliedPass = typeof payload.password === 'string' && !payload.autoGeneratePassword ? payload.password : '';
+    if (suppliedPass.length > 0 && suppliedPass.length < minLen) {
+      return { ok: false, status: 400, error: `Mật khẩu phải có ít nhất ${minLen} ký tự` };
+    }
+    const initialPass = suppliedPass.length >= minLen ? suppliedPass : generateTemporaryPassword(10);
     const hash = await hashPasswordPBKDF2(initialPass);
     const defaultLocks = JSON.stringify({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
+    const safeRole = allowedRoles.has(String(payload.role || 'student').toLowerCase()) ? String(payload.role).toLowerCase() : 'student';
+    const maxDevices = payload.maxDevices !== undefined && payload.maxDevices !== ''
+      ? Math.max(1, Math.min(20, Math.round(Number(payload.maxDevices) || 5)))
+      : (cfg.defaultMaxDevices || 5);
+    const mustChangePassword = payload.mustChangePassword !== undefined
+      ? (payload.mustChangePassword ? 1 : 0)
+      : (cfg.requirePasswordChangeFirstLogin !== false ? 1 : 0);
+    const expiresAt = String(payload.expiresAt || '').trim() || null;
 
     try {
       sql.exec(
-        `INSERT INTO users (id, username, display_name, email, password_hash, role, age, age_group, stars, level, streak, parent_phone, pin_code, status, unlocked_levels_json, last_active_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (
+           id, username, display_name, email, password_hash, role, age, age_group, class_name,
+           stars, level, streak, parent_phone, pin_code, status, unlocked_levels_json,
+           must_change_password, max_devices, notes, created_by, expires_at,
+           last_active_at, created_at, updated_at
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         username,
-        String(payload.displayName || username).trim(),
+        String(payload.displayName || username).trim().slice(0, 100),
         email,
         hash,
-        String(payload.role || 'student'),
+        safeRole,
         Number(payload.age) || 6,
         String(payload.ageGroup || '3-6'),
-        Number(payload.stars) || 120,
+        String(payload.className || '').trim().slice(0, 60),
+        Number(payload.stars) || 0,
         String(payload.level || 'L1'),
         Number(payload.streak) || 0,
-        String(payload.parentPhone || ''),
-        String(payload.pinCode || '1234'),
-        String(payload.status || 'active'),
+        String(payload.parentPhone || '').trim().slice(0, 32),
+        String(payload.pinCode || '').trim().slice(0, 16),
+        payload.status === 'suspended' ? 'suspended' : 'active',
         defaultLocks,
-        now,
+        mustChangePassword,
+        maxDevices,
+        String(payload.notes || '').trim().slice(0, 500),
+        String(actor || 'Admin').slice(0, 80),
+        expiresAt,
+        null,
         now,
         now
       );
-    } catch (err) {
+    } catch {
       return { ok: false, status: 409, error: 'Username đã tồn tại trong hệ thống' };
     }
 
-    this._recordAudit('USER.CREATE', 'USER', id, `Tạo mới tài khoản @${username} (${payload.role || 'student'})`, actor);
+    this._recordAudit('USER.CREATE', 'USER', id, `Cấp tài khoản mới @${username} (${safeRole}, tối đa ${maxDevices} thiết bị${mustChangePassword ? ', bắt buộc đổi MK lần đầu' : ''})`, actor);
     this._bumpRevision(actor);
-    return { ok: true, user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', id).one(), true) };
+    return {
+      ok: true,
+      user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', id).one(), true, 0),
+      oneTimeTemporaryPassword: initialPass
+    };
+  }
+
+  async adminResetUserPassword(userId, { password = '', mustChangePassword = true } = {}, actor = 'Admin') {
+    const sql = this.ctx.storage.sql;
+    const cfg = this.getGlobalSettings();
+    const minLen = Math.max(6, Math.min(32, Number(cfg.minPasswordLength) || 6));
+    const existing = sql.exec('SELECT * FROM users WHERE id = ?', userId).toArray()[0];
+    if (!existing) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+    const supplied = typeof password === 'string' ? password.trim() : '';
+    if (supplied.length > 0 && supplied.length < minLen) {
+      return { ok: false, status: 400, error: `Mật khẩu mới phải có ít nhất ${minLen} ký tự` };
+    }
+    const tempPass = supplied.length >= minLen ? supplied : generateTemporaryPassword(10);
+    const hash = await hashPasswordPBKDF2(tempPass);
+    const nextTv = (Number(existing.token_version) || 1) + 1;
+    const now = new Date().toISOString();
+    sql.exec(
+      `UPDATE users SET
+         password_hash = ?, token_version = ?, must_change_password = ?,
+         failed_login_count = 0, locked_until = NULL, updated_at = ?
+       WHERE id = ?`,
+      hash,
+      nextTv,
+      mustChangePassword ? 1 : 0,
+      now,
+      userId
+    );
+    sql.exec(
+      "UPDATE user_sessions SET revoked_at = ?, revoked_by = ?, revoke_reason = 'admin_password_reset' WHERE user_id = ? AND revoked_at IS NULL",
+      now, actor, userId
+    );
+    this._closeWebSocketsForUser(userId, null, 'Quản trị viên đã cấp lại mật khẩu mới. Vui lòng đăng nhập lại.');
+    this._recordLoginHistory({ userId, username: existing.username, displayName: existing.display_name, eventType: 'PASSWORD_RESET', success: true, reason: `Admin ${actor} cấp lại mật khẩu tạm` });
+    this._recordAudit('USER.PASSWORD_RESET', 'USER', userId, `Cấp lại mật khẩu tạm cho @${existing.username} & thu hồi mọi phiên cũ`, actor);
+    this._bumpRevision(actor);
+    return {
+      ok: true,
+      user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', userId).one(), true, 0),
+      oneTimeTemporaryPassword: tempPass
+    };
+  }
+
+  adminUnlockUser(userId, actor = 'Admin') {
+    const sql = this.ctx.storage.sql;
+    const existing = sql.exec('SELECT * FROM users WHERE id = ?', userId).toArray()[0];
+    if (!existing) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+    const now = new Date().toISOString();
+    sql.exec("UPDATE users SET status = 'active', failed_login_count = 0, locked_until = NULL, updated_at = ? WHERE id = ?", now, userId);
+    this._recordAudit('USER.UNLOCK', 'USER', userId, `Mở khóa tài khoản @${existing.username}`, actor);
+    this._bumpRevision(actor);
+    const activeCnt = sql.exec('SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?', userId, now).one().cnt;
+    return { ok: true, user: this._formatUserPublic(sql.exec('SELECT * FROM users WHERE id = ?', userId).one(), true, activeCnt) };
+  }
+
+  async adminBulkCreateUsers(items = [], actor = 'Admin') {
+    const list = Array.isArray(items) ? items.slice(0, 100) : [];
+    const created = [];
+    const failed = [];
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i];
+      if (!item || typeof item !== 'object') continue;
+      const res = await this.saveUser({ ...item, id: undefined }, actor);
+      if (res.ok) {
+        created.push({ user: res.user, oneTimeTemporaryPassword: res.oneTimeTemporaryPassword });
+      } else {
+        failed.push({ row: i + 1, username: item.username || item.email || '', error: res.error || 'Lỗi không xác định' });
+      }
+    }
+    return { ok: true, createdCount: created.length, failedCount: failed.length, created, failed };
+  }
+
+  adminListSessions({ userId = '', status = 'active', search = '', limit = 200 } = {}) {
+    this._pruneExpiredSessions();
+    const sql = this.ctx.storage.sql;
+    const now = new Date().toISOString();
+    const rows = sql.exec(
+      `SELECT s.*, u.username, u.display_name, u.role, u.max_devices
+       FROM user_sessions s
+       LEFT JOIN users u ON u.id = s.user_id
+       ORDER BY s.last_seen_at DESC
+       LIMIT 600`
+    ).toArray();
+    const q = String(search || '').trim().toLowerCase();
+    const filtered = rows.filter((r) => {
+      if (userId && r.user_id !== userId) return false;
+      const isAct = !r.revoked_at && r.expires_at > now;
+      if (status === 'active' && !isAct) return false;
+      if (status === 'revoked' && isAct) return false;
+      if (q) {
+        const hay = `${r.username || ''} ${r.display_name || ''} ${r.device_name || ''} ${r.browser || ''} ${r.os || ''} ${r.ip_address || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).slice(0, Math.max(1, Math.min(500, Number(limit) || 200)));
+    return {
+      ok: true,
+      total: filtered.length,
+      sessions: filtered.map((r) => ({
+        ...this._formatSessionRow(r, { includeFullIp: true }),
+        maxDevices: Math.max(1, Math.min(20, Number(r.max_devices) || 5))
+      }))
+    };
+  }
+
+  adminRevokeSession(sessionId, actor = 'Admin') {
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT * FROM user_sessions WHERE id = ? LIMIT 1', sessionId).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy phiên thiết bị' };
+    const now = new Date().toISOString();
+    sql.exec(
+      "UPDATE user_sessions SET revoked_at = ?, revoked_by = ?, revoke_reason = 'revoked_by_admin' WHERE id = ?",
+      now, actor, sessionId
+    );
+    this._closeWebSocketsForSession(sessionId, 'Phiên đăng nhập này đã bị Quản trị viên thu hồi.');
+    this._recordLoginHistory({ userId: row.user_id, eventType: 'SESSION_REVOKED', success: true, reason: `Admin ${actor} thu hồi thiết bị "${row.device_name}"`, sessionId });
+    this._recordAudit('SESSION.REVOKE', 'SESSION', sessionId, `Thu hồi thiết bị "${row.device_name}" của user ${row.user_id}`, actor);
+    return { ok: true, revoked: true, sessionId };
+  }
+
+  adminRevokeUserSessions(userId, actor = 'Admin') {
+    const sql = this.ctx.storage.sql;
+    const userRow = sql.exec('SELECT * FROM users WHERE id = ?', userId).toArray()[0];
+    if (!userRow) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+    const now = new Date().toISOString();
+    const cnt = sql.exec('SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL', userId).one().cnt;
+    sql.exec(
+      "UPDATE user_sessions SET revoked_at = ?, revoked_by = ?, revoke_reason = 'admin_revoke_all' WHERE user_id = ? AND revoked_at IS NULL",
+      now, actor, userId
+    );
+    sql.exec('UPDATE users SET token_version = COALESCE(token_version, 1) + 1, updated_at = ? WHERE id = ?', now, userId);
+    this._closeWebSocketsForUser(userId, null, 'Quản trị viên đã đăng xuất toàn bộ thiết bị của tài khoản này.');
+    this._recordLoginHistory({ userId, username: userRow.username, displayName: userRow.display_name, eventType: 'SESSION_REVOKED', success: true, reason: `Admin ${actor} thu hồi toàn bộ ${cnt} thiết bị` });
+    this._recordAudit('SESSION.REVOKE_ALL', 'USER', userId, `Thu hồi toàn bộ ${cnt} phiên thiết bị của @${userRow.username}`, actor);
+    return { ok: true, revokedCount: cnt };
+  }
+
+  adminGetLoginHistory({ userId = '', eventType = '', search = '', limit = 300 } = {}) {
+    const sql = this.ctx.storage.sql;
+    const rows = sql.exec('SELECT * FROM login_history ORDER BY created_at DESC LIMIT 2000').toArray();
+    const q = String(search || '').trim().toLowerCase();
+    const filtered = rows.filter((h) => {
+      if (userId && h.user_id !== userId) return false;
+      if (eventType && eventType !== 'ALL' && h.event_type !== eventType) return false;
+      if (q) {
+        const hay = `${h.username || ''} ${h.display_name || ''} ${h.reason || ''} ${h.device_name || ''} ${h.ip_address || ''} ${h.event_type || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).slice(0, Math.max(1, Math.min(2000, Number(limit) || 300)));
+    return {
+      ok: true,
+      total: filtered.length,
+      items: filtered.map((h) => ({
+        id: h.id,
+        userId: h.user_id,
+        username: h.username,
+        displayName: h.display_name,
+        eventType: h.event_type,
+        success: Boolean(h.success),
+        reason: h.reason,
+        sessionId: h.session_id,
+        deviceId: h.device_id,
+        deviceName: h.device_name,
+        browser: h.browser,
+        os: h.os,
+        ipAddress: h.ip_address,
+        country: h.country,
+        createdAt: h.created_at
+      }))
+    };
+  }
+
+  adminGetAuditLogs({ entityType = '', search = '', limit = 500 } = {}) {
+    const sql = this.ctx.storage.sql;
+    const rows = sql.exec('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 2000').toArray();
+    const q = String(search || '').trim().toLowerCase();
+    const filtered = rows.filter((l) => {
+      if (entityType && entityType !== 'ALL' && l.entity_type !== entityType) return false;
+      if (q) {
+        const hay = `${l.action || ''} ${l.entity_type || ''} ${l.summary || ''} ${l.actor || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).slice(0, Math.max(1, Math.min(2000, Number(limit) || 500)));
+    return {
+      ok: true,
+      total: filtered.length,
+      items: filtered.map((l) => ({
+        id: l.id,
+        action: l.action,
+        entityType: l.entity_type,
+        entityId: l.entity_id,
+        summary: l.summary,
+        actor: l.actor,
+        createdAt: l.created_at
+      }))
+    };
+  }
+
+  async adminGetUserDetail(userId) {
+    this._pruneExpiredSessions();
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT * FROM users WHERE id = ?', userId).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+    const now = new Date().toISOString();
+    const sessionRows = sql.exec('SELECT * FROM user_sessions WHERE user_id = ? ORDER BY last_seen_at DESC LIMIT 50', userId).toArray();
+    const activeCnt = sessionRows.filter((s) => !s.revoked_at && s.expires_at > now).length;
+    const vault = await this.getUserVault(userId, 0);
+    const planner = this.getDailyPlan(userId);
+    const srsStats = this.getSrsStats(userId);
+    const loginHistory = this.adminGetLoginHistory({ userId, limit: 50 }).items;
+    return {
+      ok: true,
+      user: this._formatUserPublic(row, true, activeCnt),
+      sessions: sessionRows.map((r) => this._formatSessionRow(r, { includeFullIp: true })),
+      loginHistory,
+      vaultEntries: vault.entries.filter((e) => !e.deleted),
+      plannerItems: planner.items || [],
+      srsStats
+    };
+  }
+
+  async adminUpdateUserVault(userId, changes = [], actor = 'Admin') {
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT id, username FROM users WHERE id = ?', userId).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+    const now = Date.now() + 5000; // Authoritative admin override timestamp
+    const normalized = (Array.isArray(changes) ? changes : []).map((c) => ({
+      key: c.key,
+      value: c.value,
+      deleted: Boolean(c.deleted),
+      updatedAt: now
+    }));
+    const res = await this.syncUserVault(userId, normalized, 'admin_console');
+    this._recordAudit('USER.VAULT_EDIT', 'USER', userId, `Admin chỉnh sửa ${res.applied} khóa dữ liệu Vault của @${row.username}`, actor);
+    return { ok: true, ...res };
+  }
+
+  async adminExportUserData(userId) {
+    const detail = await this.adminGetUserDetail(userId);
+    if (!detail.ok) return detail;
+    return {
+      schemaVersion: 'kids-academy-user-export-v1',
+      exportedAt: new Date().toISOString(),
+      passwordsIncluded: false,
+      data: detail
+    };
   }
 
   updateLearnerLevels(learnerId, { unlockedLevels, overrideAutoProgression }, actor = 'Admin') {
@@ -2201,6 +3090,14 @@ export class SystemAdminDO extends DurableObject {
       trashId, entityType, entityId, displayName, JSON.stringify(row), actor, new Date().toISOString()
     );
     sql.exec(`DELETE FROM ${meta.table} WHERE id = ?`, entityId);
+    if (entityType === 'USER') {
+      const nowIso = new Date().toISOString();
+      sql.exec(
+        "UPDATE user_sessions SET revoked_at = ?, revoked_by = ?, revoke_reason = 'user_deleted' WHERE user_id = ? AND revoked_at IS NULL",
+        nowIso, actor, entityId
+      );
+      this._closeWebSocketsForUser(entityId, null, 'Tài khoản đã bị Quản trị viên gỡ bỏ.');
+    }
 
     const rev = this._bumpRevision(actor);
     this._recordAudit(`${entityType}.DELETE`, entityType, entityId, `Chuyển "${displayName}" vào Thùng Rác`, actor);
@@ -2282,16 +3179,27 @@ export class SystemAdminDO extends DurableObject {
     return { ok: true };
   }
 
-  // FULL BACKUP & RESTORE
+  // FULL BACKUP & RESTORE (SANITIZED — ZERO PASSWORD HASHES, ZERO PLAINTEXT PINS, ZERO HMAC SECRETS)
   exportBackup() {
     const snap = this.getAdminFullSnapshot();
+    const allLogs = this.adminGetAuditLogs({ limit: 2000 }).items;
+    const allLoginHistory = this.adminGetLoginHistory({ limit: 2000 }).items;
+    const vaultRows = this.ctx.storage.sql.exec(
+      'SELECT owner_id, COUNT(*) AS cnt FROM user_vault_state WHERE deleted = 0 GROUP BY owner_id'
+    ).toArray();
     return {
-      schemaVersion: 'kids-academy-v9-sqlite',
+      schemaVersion: 'kids-academy-v20-sqlite',
       exportedAt: new Date().toISOString(),
+      passwordsIncluded: false,
       data: {
         systemConfig: snap.systemConfig,
         globalLevelLocks: snap.globalLevelLocks,
         modules: snap.modules,
+        users: snap.users,
+        activeSessions: snap.activeSessions,
+        loginHistory: allLoginHistory,
+        auditLogs: allLogs,
+        vaultKeyCounts: vaultRows.map((r) => ({ ownerId: r.owner_id, keyCount: Number(r.cnt) || 0 })),
         vocabOverrides: snap.vocabOverrides,
         chineseOverrides: snap.chineseOverrides,
         videoOverrides: snap.videoOverrides,
@@ -2817,6 +3725,36 @@ export class SystemAdminDO extends DurableObject {
     };
   }
 
+  _closeWebSocketsForSession(sessionId, reason = 'Phiên đăng nhập đã bị thu hồi.') {
+    if (!sessionId || typeof this.ctx.getWebSockets !== 'function') return;
+    const sid = String(sessionId);
+    const notice = JSON.stringify({ type: 'session_revoked', sessionId: sid, reason });
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        const att = ws.deserializeAttachment();
+        if (!att || String(att.sessionId || '') !== sid) continue;
+        ws.send(notice);
+        ws.close(4001, 'SESSION_REVOKED');
+      } catch {}
+    }
+  }
+
+  _closeWebSocketsForUser(userId, excludeSessionId = null, reason = 'Phiên đăng nhập đã bị thu hồi.') {
+    if (!userId || typeof this.ctx.getWebSockets !== 'function') return;
+    const uid = String(userId);
+    const excl = excludeSessionId ? String(excludeSessionId) : '';
+    const notice = JSON.stringify({ type: 'session_revoked', reason });
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        const att = ws.deserializeAttachment();
+        if (!att || String(att.userId || '') !== uid) continue;
+        if (excl && String(att.sessionId || '') === excl) continue;
+        ws.send(notice);
+        ws.close(4001, 'SESSION_REVOKED');
+      } catch {}
+    }
+  }
+
   _broadcastVaultDelta(ownerId, entries = [], sourceClientId = '') {
     if (!ownerId || !Array.isArray(entries) || entries.length === 0) return;
     const payload = JSON.stringify({
@@ -2851,10 +3789,17 @@ export class SystemAdminDO extends DurableObject {
     if (!user || !user.id) {
       return new Response('Unauthorized', { status: 401 });
     }
+    if (user.mustChangePassword) {
+      return new Response('Password change required', { status: 403 });
+    }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ userId: String(user.id), clientId });
+    server.serializeAttachment({
+      userId: String(user.id),
+      clientId,
+      sessionId: String(user.currentSessionId || '')
+    });
     try {
       let activePeers = 0;
       for (const peer of this.ctx.getWebSockets()) {

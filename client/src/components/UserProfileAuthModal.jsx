@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   X,
   User,
@@ -13,11 +13,22 @@ import {
   Eye,
   EyeOff,
   UserCheck,
-  Crown
+  Crown,
+  Monitor,
+  Smartphone,
+  Tablet,
+  RefreshCw
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { ConfirmActionModal } from './ConfirmActionModal.jsx';
-import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
+import { extractApiErrorMessage, fetchWithTimeout, getStoredAuthToken } from '../services/apiClient.js';
+import {
+  getDeviceProfile,
+  getDeviceHeaders,
+  isRealJwtToken,
+  setRememberedLogin,
+  evaluatePasswordStrength
+} from '../services/deviceIdentity.js';
 
 export default function UserProfileAuthModal({
   isOpen,
@@ -52,6 +63,40 @@ export default function UserProfileAuthModal({
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [regLevel, setRegLevel] = useState('L1');
   const [regAvatar, setRegAvatar] = useState('🦄');
+
+  // Real Device Sessions & Login History
+  const [sessionsData, setSessionsData] = useState({ sessions: [], loginHistory: [], maxDevices: 5, activeCount: 0 });
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [revokeOthersOnPassChange, setRevokeOthersOnPassChange] = useState(true);
+
+  const loadMySessions = useCallback(async () => {
+    const token = getStoredAuthToken();
+    if (!isRealJwtToken(token)) return;
+    setSessionsLoading(true);
+    try {
+      const res = await fetchWithTimeout('/api/v1/auth/sessions', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}`, ...getDeviceHeaders() }
+      }, 8000);
+      const json = await res.json().catch(() => null);
+      if (res.ok && (json?.ok || json?.success) && json?.data) {
+        setSessionsData({
+          sessions: Array.isArray(json.data.sessions) ? json.data.sessions : [],
+          loginHistory: Array.isArray(json.data.loginHistory) ? json.data.loginHistory : [],
+          maxDevices: Number(json.data.maxDevices) || 5,
+          activeCount: Number(json.data.activeCount) || 0
+        });
+      }
+    } catch {} finally {
+      setSessionsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOpen && viewState === 'profile' && (activeProfileTab === 'security' || activeProfileTab === 'logs')) {
+      loadMySessions();
+    }
+  }, [isOpen, viewState, activeProfileTab, loadMySessions]);
 
   // Forgot Password
   const [forgotEmail, setForgotEmail] = useState('');
@@ -219,44 +264,47 @@ export default function UserProfileAuthModal({
     try {
       localStorage.setItem('kids_family_members', JSON.stringify(updated));
     } catch (e) {}
-    if (mem.role.includes('Phụ Huynh') || mem.role.includes('Admin')) {
-      onSwitchActor?.('bao_nguyen');
-    } else {
-      onSwitchActor?.('minh_anh');
-    }
-    addToast?.(`🔄 Đã chuyển sang hồ sơ "${mem.name}"!`, 'success');
+    addToast?.(`🔄 Đã đánh dấu hồ sơ hiển thị "${mem.name}". Để đổi tài khoản & phân quyền thật, vui lòng đăng xuất và đăng nhập tài khoản khác.`, 'info');
   };
 
-  // Authentication Handlers (V20.0 Real Server Verification + Zero Hardcoded Backdoors)
+  // Authentication Handlers (Strict Server Verification + Device Identity — Zero Hardcoded Backdoors)
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     if (!loginEmail.trim()) {
       addToast?.('⚠️ Vui lòng nhập email hoặc tên đăng nhập!', 'warning');
       return;
     }
-    if (!loginPassword.trim()) {
+    if (!loginPassword) {
       addToast?.('⚠️ Vui lòng nhập mật khẩu!', 'warning');
       return;
     }
 
     try {
+      const profile = getDeviceProfile();
       const res = await fetchWithTimeout('/api/v1/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getDeviceHeaders() },
         body: JSON.stringify({
           email: loginEmail.trim(),
+          username: loginEmail.trim(),
           password: loginPassword,
-          role: loginRole
+          deviceId: profile.deviceId,
+          deviceName: profile.deviceName,
+          browser: profile.browser,
+          os: profile.os,
+          deviceType: profile.deviceType
         })
-      }, 7000);
-      const result = await res.json();
-      if (res.ok && (result.success || result.ok) && result.data?.token) {
-        localStorage.setItem('v5_auth_token', result.data.token);
+      }, 9000);
+      const result = await res.json().catch(() => null);
+      if (res.ok && (result?.success || result?.ok) && result?.data?.token) {
+        setRememberedLogin(loginEmail.trim(), rememberMe);
         if (result.data.user) {
           localStorage.setItem('v5_user_info', JSON.stringify(result.data.user));
         }
-        const userRole = result.data.user?.role;
-        const nextActor = userRole === 'admin' ? 'bao_nguyen' : (userRole === 'parent' ? 'parent_user' : 'minh_anh');
+        localStorage.setItem('kids_authenticated', 'true');
+        localStorage.setItem('v5_auth_token', result.data.token);
+        const nextActor = result.data.user?.username || result.data.user?.id || 'learner';
+        setLoginPassword('');
         onSwitchActor?.(nextActor, result.data.user);
         setViewState('profile');
         addToast?.(`🎉 Đăng nhập hệ thống thành công! Chào mừng ${result.data.user?.displayName || result.data.user?.name || 'bạn'}!`, 'success');
@@ -265,65 +313,6 @@ export default function UserProfileAuthModal({
       }
     } catch {
       addToast?.('❌ Không thể kết nối máy chủ xác thực. Vui lòng kiểm tra kết nối mạng!', 'error');
-    }
-  };
-
-  const handleRegisterSubmit = async (e) => {
-    e.preventDefault();
-    if (!regFullName.trim() || !regEmail.trim() || !regPassword.trim()) {
-      addToast?.('⚠️ Vui lòng điền đầy đủ các thông tin đăng ký!', 'warning');
-      return;
-    }
-    if (regPassword.length < 6) {
-      addToast?.('⚠️ Mật khẩu cần có tối thiểu 6 ký tự!', 'warning');
-      return;
-    }
-    if (regPassword !== regConfirmPassword) {
-      addToast?.('❌ Mật khẩu xác nhận không trùng khớp!', 'error');
-      return;
-    }
-
-    try {
-      const res = await fetchWithTimeout('/api/v1/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: regFullName.trim(),
-          email: regEmail.trim(),
-          password: regPassword,
-          role: 'student',
-          level: regLevel
-        })
-      }, 7000);
-      const result = await res.json().catch(() => null);
-      if (!res.ok || !result || !(result.success || result.ok) || !result.data?.token) {
-        addToast?.(`❌ ${extractApiErrorMessage(result, 'Không thể đăng ký tài khoản trên máy chủ!')}`, 'error');
-        return;
-      }
-
-      localStorage.setItem('v5_auth_token', result.data.token);
-      if (result.data.user) {
-        localStorage.setItem('v5_user_info', JSON.stringify(result.data.user));
-      }
-
-      const newProfile = {
-        ...profileData,
-        fullName: regFullName.trim(),
-        nickname: regFullName.trim().split(' ')[0],
-        email: regEmail.trim(),
-        avatarIcon: regAvatar
-      };
-      setProfileData(newProfile);
-      setEditForm(newProfile);
-      try {
-        localStorage.setItem('kids_user_profile_data', JSON.stringify(newProfile));
-      } catch {}
-
-      onSwitchActor?.('minh_anh', result.data.user || null);
-      setViewState('profile');
-      addToast?.('🎉 Đăng ký tài khoản mới thành công! Chào mừng bé!', 'success');
-    } catch {
-      addToast?.('❌ Không thể kết nối máy chủ đăng ký. Vui lòng kiểm tra mạng và thử lại!', 'error');
     }
   };
 
@@ -337,14 +326,18 @@ export default function UserProfileAuthModal({
       addToast?.('⚠️ Mật khẩu mới phải có tối thiểu 6 ký tự!', 'warning');
       return;
     }
+    if (newPass === currPass) {
+      addToast?.('⚠️ Mật khẩu mới không được trùng mật khẩu hiện tại!', 'warning');
+      return;
+    }
     if (newPass !== confirmNewPass) {
       addToast?.('❌ Mật khẩu mới xác nhận không khớp!', 'error');
       return;
     }
 
-    const token = (() => { try { return localStorage.getItem('v5_auth_token') || ''; } catch { return ''; } })();
-    if (!token || token.startsWith('token_v6_')) {
-      addToast?.('🔒 Phiên hiện tại ở chế độ Offline. Hãy đăng nhập kết nối máy chủ để đổi mật khẩu bảo mật.', 'warning');
+    const token = getStoredAuthToken();
+    if (!isRealJwtToken(token)) {
+      addToast?.('🔒 Yêu cầu phiên đăng nhập máy chủ hợp lệ để đổi mật khẩu.', 'warning');
       return;
     }
 
@@ -353,14 +346,22 @@ export default function UserProfileAuthModal({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
+          ...getDeviceHeaders()
         },
-        body: JSON.stringify({ currentPassword: currPass, newPassword: newPass })
-      }, 7000);
+        body: JSON.stringify({
+          currentPassword: currPass,
+          newPassword: newPass,
+          revokeOtherSessions: revokeOthersOnPassChange
+        })
+      }, 9000);
       const data = await res.json().catch(() => null);
       if (!res.ok || (!data?.success && !data?.ok)) {
         addToast?.(`❌ ${extractApiErrorMessage(data, 'Mật khẩu hiện tại không chính xác!')}`, 'error');
         return;
+      }
+      if (data?.data?.user) {
+        localStorage.setItem('v5_user_info', JSON.stringify(data.data.user));
       }
       if (data?.data?.token) {
         localStorage.setItem('v5_auth_token', data.data.token);
@@ -368,10 +369,49 @@ export default function UserProfileAuthModal({
       setCurrPass('');
       setNewPass('');
       setConfirmNewPass('');
-      addToast?.('🔑 Đổi mật khẩu thành công trên máy chủ & đã làm mới khóa phiên bảo mật!', 'success');
+      loadMySessions();
+      addToast?.('🔑 Đổi mật khẩu thành công trên máy chủ & đã làm mới phiên bảo mật!', 'success');
     } catch {
       addToast?.('❌ Không thể kết nối máy chủ để đổi mật khẩu lúc này.', 'error');
     }
+  };
+
+  const handleRevokeMySession = async (sessionId, isCurrent) => {
+    const token = getStoredAuthToken();
+    if (!isRealJwtToken(token)) return;
+    if (!window.confirm(isCurrent ? 'Đăng xuất khỏi thiết bị hiện tại?' : 'Thu hồi quyền đăng nhập của thiết bị này?')) return;
+    try {
+      const res = await fetchWithTimeout(`/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}`, ...getDeviceHeaders() }
+      }, 8000);
+      if (res.ok) {
+        if (isCurrent) {
+          onClose?.();
+          onLogout?.();
+        } else {
+          addToast?.('🔌 Đã đăng xuất thiết bị khỏi tài khoản của bạn!', 'success');
+          loadMySessions();
+        }
+      }
+    } catch {}
+  };
+
+  const handleRevokeAllOtherSessions = async () => {
+    const token = getStoredAuthToken();
+    if (!isRealJwtToken(token)) return;
+    if (!window.confirm('Đăng xuất tất cả các thiết bị khác (chỉ giữ lại thiết bị hiện tại)?')) return;
+    try {
+      const res = await fetchWithTimeout('/api/v1/auth/sessions/revoke-others', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, ...getDeviceHeaders() }
+      }, 8000);
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        addToast?.(`🔌 Đã thu hồi ${json?.data?.revokedCount ?? 0} thiết bị khác!`, 'success');
+        loadMySessions();
+      }
+    } catch {}
   };
 
   // Fresh state reset for new user (uses branded ConfirmActionModal instead of window.confirm)
@@ -409,20 +449,6 @@ export default function UserProfileAuthModal({
 
   const handleResetFreshUserData = () => {
     setConfirmResetOpen(true);
-  };
-
-  // Quick preset switch (only pre-fills email for Admin, never bypasses password!)
-  const handleQuickPresetLogin = (role, email, _pass, actorId, name) => {
-    setLoginRole(role);
-    setLoginEmail(email);
-    setLoginPassword('');
-    if (role === 'admin') {
-      addToast?.('🔐 Nhập mật khẩu Quản Trị Viên để xác thực máy chủ.', 'info');
-      return;
-    }
-    onSwitchActor?.(actorId);
-    setViewState('profile');
-    addToast?.(`🎉 Đã chuyển nhanh sang hồ sơ: ${name}!`, 'success');
   };
 
   const avatarPresets = ['🦄', '👧', '👨‍💼', '🦁', '🚀', '👑', '🌟', '🐣', '🐱', '🐶', '🍎', '⭐'];
@@ -924,83 +950,176 @@ export default function UserProfileAuthModal({
               </div>
             )}
 
-            {/* TAB 4: ACTIVITY LOGS */}
+            {/* TAB 4: REAL LOGIN & SECURITY ACTIVITY LOGS */}
             {activeProfileTab === 'logs' && (
-              <div className="p-6 rounded-3xl border border-slate-800 bg-slate-950 space-y-4 shadow-xl">
-                <h3 className="text-sm font-black uppercase text-purple-300 tracking-wider flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-purple-400" />
-                  <span>Nhật Ký Đăng Nhập & Lịch Sử Hoạt Động (Audit Logs):</span>
-                </h3>
+              <div className="p-5 sm:p-6 rounded-3xl border border-slate-800 bg-slate-950 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-black uppercase text-purple-300 tracking-wider flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-purple-400" />
+                    <span>Nhật Ký Đăng Nhập Thật (30 gần nhất):</span>
+                  </h3>
+                  <button type="button" onClick={loadMySessions} disabled={sessionsLoading} className="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-cyan-200 flex items-center gap-1 cursor-pointer">
+                    <RefreshCw className={`h-3 w-3 ${sessionsLoading ? 'animate-spin' : ''}`} /> Làm mới
+                  </button>
+                </div>
 
-                <div className="space-y-2 text-xs font-mono-code">
-                  {[
-                    { time: 'Hôm nay, 01:40', action: 'Đăng nhập hệ thống bằng tài khoản Bé Minh Anh', ip: '192.168.1.100' },
-                    { time: 'Hôm nay, 01:25', action: 'Hoàn thành bài tập Flashcard L1 - Màu Sắc (+10 XP)', ip: '192.168.1.100' },
-                    { time: 'Hôm qua, 20:15', action: 'Cập nhật ảnh đại diện & Phương châm học tập', ip: '192.168.1.100' }
-                  ].map((l, idx) => (
-                    <div key={idx} className="p-3 rounded-2xl bg-slate-900 border border-slate-800 flex justify-between items-center">
-                      <div className="space-y-0.5">
-                        <div className="text-slate-200 font-bold">{l.action}</div>
-                        <div className="text-[10px] text-slate-400">{l.time}</div>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full bg-slate-950 text-slate-400 text-[10px] border border-slate-800">
-                        {l.ip}
-                      </span>
+                <div className="space-y-2 text-xs font-mono-code max-h-80 overflow-y-auto custom-scrollbar">
+                  {sessionsData.loginHistory.length === 0 ? (
+                    <div className="text-center py-6 text-slate-400 font-sans">
+                      {sessionsLoading ? '⏳ Đang tải lịch sử từ máy chủ...' : 'Chưa có bản ghi lịch sử đăng nhập nào.'}
                     </div>
-                  ))}
+                  ) : (
+                    sessionsData.loginHistory.map((l) => (
+                      <div key={l.id} className="p-3 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1.5">
+                        <div className="space-y-0.5">
+                          <div className={`font-bold ${l.success ? 'text-emerald-200' : 'text-rose-300'}`}>
+                            [{l.eventType}] {l.reason}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {new Date(l.createdAt).toLocaleString('vi-VN')} • {l.deviceName || 'Thiết bị web'}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-slate-950 text-slate-400 text-[10px] border border-slate-800 shrink-0 self-start sm:self-center">
+                          {l.ipAddress || '—'}{l.country ? ` (${l.country})` : ''}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             )}
 
-            {/* TAB 5: SECURITY & CHANGE PASSWORD */}
+            {/* TAB 5: SECURITY, CHANGE PASSWORD & ACTIVE DEVICES (MAX 5) */}
             {activeProfileTab === 'security' && (
-              <div className="p-6 rounded-3xl border border-slate-800 bg-slate-950 space-y-5 shadow-xl max-w-lg mx-auto">
-                <h3 className="text-sm font-black uppercase text-pink-300 tracking-wider flex items-center gap-2">
-                  <Key className="h-4 w-4 text-pink-400" />
-                  <span>Đổi Mật Khẩu & Cài Đặt Bảo Mật:</span>
-                </h3>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="p-5 rounded-3xl border border-slate-800 bg-slate-950 space-y-4 shadow-xl">
+                  <h3 className="text-sm font-black uppercase text-pink-300 tracking-wider flex items-center gap-2">
+                    <Key className="h-4 w-4 text-pink-400" />
+                    <span>Đổi Mật Khẩu Bảo Mật:</span>
+                  </h3>
 
-                <form onSubmit={handleChangePasswordSubmit} className="space-y-3 text-xs">
-                  <div>
-                    <label className="text-slate-300 font-bold block mb-1">Mật khẩu hiện tại:</label>
-                    <input
-                      type="password"
-                      value={currPass}
-                      onChange={(e) => setCurrPass(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-white font-bold"
-                    />
+                  <form onSubmit={handleChangePasswordSubmit} className="space-y-3 text-xs">
+                    <div>
+                      <label className="text-slate-300 font-bold block mb-1">Mật khẩu hiện tại:</label>
+                      <input
+                        type="password"
+                        autoComplete="current-password"
+                        value={currPass}
+                        onChange={(e) => setCurrPass(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-white font-bold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-slate-300 font-bold block mb-1">Mật khẩu mới:</label>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        value={newPass}
+                        onChange={(e) => setNewPass(e.target.value)}
+                        placeholder="Ít nhất 6 ký tự (nên ≥ 8, có chữ & số)"
+                        className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-white font-bold"
+                      />
+                      {newPass && (() => {
+                        const st = evaluatePasswordStrength(newPass);
+                        return (
+                          <div className={`text-[10.5px] font-bold mt-1 ${st.textColor}`}>
+                            Độ mạnh: {st.label}
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    <div>
+                      <label className="text-slate-300 font-bold block mb-1">Xác nhận mật khẩu mới:</label>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        value={confirmNewPass}
+                        onChange={(e) => setConfirmNewPass(e.target.value)}
+                        placeholder="Nhập lại mật khẩu mới"
+                        className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-white font-bold"
+                      />
+                    </div>
+
+                    <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={revokeOthersOnPassChange}
+                        onChange={(e) => setRevokeOthersOnPassChange(e.target.checked)}
+                        className="accent-pink-500 w-3.5 h-3.5"
+                      />
+                      <span>Đăng xuất tất cả các thiết bị khác sau khi đổi mật khẩu</span>
+                    </label>
+
+                    <button
+                      type="submit"
+                      className="w-full py-3 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 text-white font-black text-xs shadow-lg hover:brightness-110 transition cursor-pointer"
+                    >
+                      🔑 Đổi Mật Khẩu Ngay
+                    </button>
+                  </form>
+                </div>
+
+                <div className="p-5 rounded-3xl border border-cyan-500/30 bg-slate-950 space-y-3.5 shadow-xl">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-black uppercase text-cyan-300 tracking-wider flex items-center gap-1.5">
+                        <Smartphone className="h-4 w-4 text-cyan-400" />
+                        <span>Thiết Bị Đang Đăng Nhập</span>
+                      </h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Đang dùng <strong className="text-cyan-200 font-mono-code">{sessionsData.activeCount}/{sessionsData.maxDevices}</strong> suất thiết bị cho phép.
+                      </p>
+                    </div>
+                    <button type="button" onClick={loadMySessions} disabled={sessionsLoading} className="p-2 rounded-xl bg-slate-900 border border-slate-700 text-cyan-200 cursor-pointer" title="Làm mới">
+                      <RefreshCw className={`h-3.5 w-3.5 ${sessionsLoading ? 'animate-spin' : ''}`} />
+                    </button>
                   </div>
 
-                  <div>
-                    <label className="text-slate-300 font-bold block mb-1">Mật khẩu mới:</label>
-                    <input
-                      type="password"
-                      value={newPass}
-                      onChange={(e) => setNewPass(e.target.value)}
-                      placeholder="Mật khẩu mới ít nhất 6 ký tự"
-                      className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-white font-bold"
-                    />
+                  <div className="space-y-2 max-h-64 overflow-y-auto custom-scrollbar text-xs">
+                    {sessionsData.sessions.length === 0 ? (
+                      <div className="text-center py-6 text-slate-400">
+                        {sessionsLoading ? '⏳ Đang tải danh sách thiết bị...' : 'Không có dữ liệu phiên thiết bị.'}
+                      </div>
+                    ) : (
+                      sessionsData.sessions.map((s) => (
+                        <div key={s.id} className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${s.isCurrent ? 'bg-cyan-950/35 border-cyan-400/50' : 'bg-slate-900 border-slate-800'}`}>
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            {s.deviceType === 'mobile' ? <Smartphone className="h-4 w-4 text-cyan-300 shrink-0 mt-0.5" /> : s.deviceType === 'tablet' ? <Tablet className="h-4 w-4 text-purple-300 shrink-0 mt-0.5" /> : <Monitor className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />}
+                            <div className="min-w-0">
+                              <div className="font-bold text-white flex items-center gap-1.5 flex-wrap">
+                                <span className="truncate">{s.deviceName}</span>
+                                {s.isCurrent && <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-black">Thiết bị này</span>}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono-code">
+                                Hoạt động: {new Date(s.lastSeenAt).toLocaleString('vi-VN')} {s.ipAddress ? `• ${s.ipAddress}` : ''}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRevokeMySession(s.id, s.isCurrent)}
+                            className="px-2.5 py-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 text-[10.5px] font-black cursor-pointer shrink-0"
+                          >
+                            {s.isCurrent ? 'Thoát' : 'Gỡ'}
+                          </button>
+                        </div>
+                      ))
+                    )}
                   </div>
 
-                  <div>
-                    <label className="text-slate-300 font-bold block mb-1">Xác nhận mật khẩu mới:</label>
-                    <input
-                      type="password"
-                      value={confirmNewPass}
-                      onChange={(e) => setConfirmNewPass(e.target.value)}
-                      placeholder="Nhập lại mật khẩu mới"
-                      className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-white font-bold"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full py-3 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 text-white font-black text-xs shadow-lg hover:scale-105 transition cursor-pointer"
-                  >
-                    🔑 Đổi Mật Khẩu Ngay
-                  </button>
-                </form>
+                  {sessionsData.sessions.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleRevokeAllOtherSessions}
+                      className="w-full py-2.5 rounded-2xl bg-slate-900 hover:bg-rose-950/60 border border-rose-500/40 text-rose-200 font-black text-xs cursor-pointer transition"
+                    >
+                      🔌 Đăng xuất tất cả các thiết bị khác
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1013,61 +1132,9 @@ export default function UserProfileAuthModal({
         {viewState === 'login' && (
           <div className="max-w-md mx-auto space-y-5 animate-fadeIn p-4">
             <div className="text-center space-y-1.5">
-              <div className="text-5xl animate-bounce">🦄</div>
-              <h3 className="text-xl font-black font-heading text-white">ĐĂNG NHẬP HỆ THỐNG PHÂN QUYỀN</h3>
-              <p className="text-xs text-slate-300">Chọn tài khoản tác nhân hoặc nhập thông tin đăng nhập!</p>
-            </div>
-
-            {/* QUICK PRESET ACTOR BUTTONS */}
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-black uppercase text-pink-300 tracking-wider text-center">
-                ⚡ Đăng nhập nhanh 1-Click theo Tác nhân:
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleQuickPresetLogin('admin', 'baonguyen@kidsenglish.edu.vn', 'admin123', 'bao_nguyen', 'Ba Bảo Nguyên (Admin)')}
-                  className="p-2.5 rounded-2xl bg-amber-950/80 border border-amber-500/40 hover:bg-amber-900 text-left transition space-y-0.5 cursor-pointer"
-                >
-                  <div className="text-xs font-black text-amber-300 flex items-center gap-1">
-                    <span>👨‍💼</span> Ba Bảo Nguyên
-                  </div>
-                  <div className="text-[10px] text-amber-200/70 font-mono-code">Admin • Full Quyền</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickPresetLogin('student', 'minhanh@kidsenglish.edu.vn', 'minhanh123', 'minh_anh', 'Bé Minh Anh (Học Viên)')}
-                  className="p-2.5 rounded-2xl bg-pink-950/80 border border-pink-500/40 hover:bg-pink-900 text-left transition space-y-0.5 cursor-pointer"
-                >
-                  <div className="text-xs font-black text-pink-300 flex items-center gap-1">
-                    <span>👧</span> Bé Minh Anh
-                  </div>
-                  <div className="text-[10px] text-pink-200/70 font-mono-code">Học Viên • L1</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickPresetLogin('parent', 'parent@kidsenglish.edu.vn', '', 'parent_user', 'Phụ Huynh Học Viên')}
-                  className="p-2.5 rounded-2xl bg-indigo-950/80 border border-indigo-500/40 hover:bg-indigo-900 text-left transition space-y-0.5 cursor-pointer"
-                >
-                  <div className="text-xs font-black text-indigo-300 flex items-center gap-1">
-                    <span>👨‍👩‍👧</span> Phụ Huynh
-                  </div>
-                  <div className="text-[10px] text-indigo-200/70 font-mono-code">Phụ Huynh • Theo Dõi</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleResetFreshUserData}
-                  className="p-2.5 rounded-2xl bg-emerald-950/80 border border-emerald-500/40 hover:bg-emerald-900 text-left transition space-y-0.5 cursor-pointer"
-                >
-                  <div className="text-xs font-black text-emerald-300 flex items-center gap-1">
-                    <span>🐣</span> Học Viên Mới
-                  </div>
-                  <div className="text-[10px] text-emerald-200/70 font-mono-code">Làm Mới Dữ Liệu</div>
-                </button>
-              </div>
+              <div className="text-4xl">🔐</div>
+              <h3 className="text-xl font-black font-heading text-white">ĐĂNG NHẬP TÀI KHOẢN KHÁC</h3>
+              <p className="text-xs text-slate-300">Nhập tài khoản &amp; mật khẩu do Quản trị viên cấp để xác thực máy chủ.</p>
             </div>
 
             <form onSubmit={handleLoginSubmit} className="space-y-3.5 text-xs border-t border-slate-800 pt-4">
@@ -1130,100 +1197,9 @@ export default function UserProfileAuthModal({
               </button>
             </form>
 
-            <div className="text-center text-xs text-slate-400 pt-2 border-t border-slate-800">
-              Chưa có tài khoản học?{' '}
-              <button
-                onClick={() => setViewState('register')}
-                className="text-yellow-300 font-black hover:underline"
-              >
-                Đăng ký ngay tại đây!
-              </button>
+            <div className="text-center text-[11px] text-slate-400 pt-2 border-t border-slate-800">
+              🔒 Hệ thống đã tắt tự đăng ký. Tài khoản học viên được <strong className="text-white">Quản Trị Viên</strong> tạo và cấp phát.
             </div>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* VIEW 3: ĐĂNG KÝ TÀI KHOẢN MỚI (REGISTER VIEW) */}
-        {/* ========================================================================= */}
-        {viewState === 'register' && (
-          <div className="max-w-lg mx-auto space-y-5 animate-fadeIn p-4">
-            <div className="text-center space-y-1">
-              <h3 className="text-2xl font-black font-heading text-white">ĐĂNG KÝ TÀI KHOẢN MỚI</h3>
-              <p className="text-xs text-slate-300">Tạo tài khoản học tiếng Anh cho bé chỉ trong 30 giây!</p>
-            </div>
-
-            <form onSubmit={handleRegisterSubmit} className="space-y-3 text-xs">
-              <div>
-                <label className="text-slate-300 font-bold block mb-1">Họ và Tên Bé:</label>
-                <input
-                  type="text"
-                  value={regFullName}
-                  onChange={(e) => setRegFullName(e.target.value)}
-                  placeholder="VD: Nguyễn Ngọc Minh Anh"
-                  className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-950 text-white font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="text-slate-300 font-bold block mb-1">Email / Tên Đăng Nhập:</label>
-                <input
-                  type="email"
-                  value={regEmail}
-                  onChange={(e) => setRegEmail(e.target.value)}
-                  placeholder="VD: minhanh@gmail.com"
-                  className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-950 text-white font-bold"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-slate-300 font-bold block mb-1">Mật khẩu:</label>
-                  <input
-                    type="password"
-                    value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-950 text-white font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-slate-300 font-bold block mb-1">Xác nhận mật khẩu:</label>
-                  <input
-                    type="password"
-                    value={regConfirmPassword}
-                    onChange={(e) => setRegConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full p-2.5 rounded-xl border border-slate-700 bg-slate-950 text-white font-bold"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-slate-300 font-bold block mb-1">Chọn Avatar Đại Diện:</label>
-                <div className="flex justify-center gap-2 flex-wrap">
-                  {avatarPresets.map((av, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setRegAvatar(av)}
-                      className={`text-2xl p-2 rounded-xl border transition ${
-                        regAvatar === av ? 'border-amber-400 bg-amber-950 scale-110' : 'border-slate-800 bg-slate-950'
-                      }`}
-                    >
-                      {av}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-sm shadow-xl hover:scale-105 transition cursor-pointer"
-              >
-                🎉 Đăng Ký Tài Khoản Ngay
-              </button>
-            </form>
           </div>
         )}
 

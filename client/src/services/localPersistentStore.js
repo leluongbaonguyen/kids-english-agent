@@ -9,85 +9,25 @@ const STORAGE_KEYS = {
 };
 
 // -------------------------------------------------------------
-// 1. REGISTERED USER ACCOUNTS PERSISTENCE
+// 1. REGISTERED USER ACCOUNTS (SERVER-ONLY — LEGACY CLIENT CACHE PURGED)
 // -------------------------------------------------------------
+if (typeof window !== 'undefined') {
+  try {
+    window.localStorage.removeItem(STORAGE_KEYS.USERS);
+    window.localStorage.removeItem('kids_admin_password');
+  } catch {}
+}
+
 export function getRegisteredUsers() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.USERS);
-    return saved ? JSON.parse(saved) : [];
-  } catch (e) {
-    console.warn('Error reading registered users:', e);
-    return [];
-  }
+  return [];
 }
 
-export function registerUserAccount(userObj) {
-  try {
-    const users = getRegisteredUsers();
-    const existingIndex = users.findIndex(
-      (u) => u.email?.toLowerCase() === userObj.email?.toLowerCase() || u.username?.toLowerCase() === userObj.username?.toLowerCase()
-    );
-
-    const newUser = {
-      id: userObj.id || `user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      name: userObj.name || userObj.username || 'Học Viên Nhí',
-      email: userObj.email || `${userObj.username}@kidsenglish.edu.vn`,
-      password: userObj.password || '123456',
-      role: userObj.role || 'student',
-      level: userObj.level || 'L1',
-      stars: userObj.stars || 0,
-      createdAt: userObj.createdAt || new Date().toISOString()
-    };
-
-    if (existingIndex >= 0) {
-      users[existingIndex] = { ...users[existingIndex], ...newUser };
-    } else {
-      users.push(newUser);
-    }
-
-    localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-    return newUser;
-  } catch (e) {
-    console.error('Error saving user account to persistent storage:', e);
-    return userObj;
-  }
+export function registerUserAccount() {
+  throw new Error('Hệ thống đã tắt tự đăng ký. Chỉ Quản Trị Viên mới được tạo và cấp tài khoản học viên.');
 }
 
-export function authenticateLocalUser(emailOrUsername, password, role) {
-  const users = getRegisteredUsers();
-  const lowerInput = emailOrUsername ? emailOrUsername.trim().toLowerCase() : '';
-
-  const matched = users.find(
-    (u) =>
-      (u.email?.toLowerCase() === lowerInput || u.username?.toLowerCase() === lowerInput || u.name?.toLowerCase() === lowerInput) &&
-      (u.password === password || !password)
-  );
-
-  if (matched) return matched;
-
-  // Fallback default role presets if user matches standard demo emails or left empty
-  const defaultProfiles = {
-    student: { id: 'minh_anh', name: 'Bé Minh Anh', role: 'student', email: 'minhanh@kidsenglish.edu.vn', level: 'L1', stars: 120 },
-    parent: { id: 'parent_user', name: 'Phụ Huynh Bé Minh Anh', role: 'parent', email: 'parent@kidsenglish.edu.vn', level: 'L1', stars: 120 },
-    admin: { id: 'bao_nguyen', name: 'Bảo Nguyễn', role: 'admin', email: 'baonguyen@kidsenglish.edu.vn', level: 'L6', stars: 999 }
-  };
-
-  if (
-    lowerInput &&
-    lowerInput !== 'minhanh@kidsenglish.edu.vn' &&
-    lowerInput !== 'parent@kidsenglish.edu.vn' &&
-    lowerInput !== 'baonguyen@kidsenglish.edu.vn'
-  ) {
-    return registerUserAccount({
-      name: emailOrUsername.includes('@') ? emailOrUsername.split('@')[0] : emailOrUsername.trim(),
-      email: emailOrUsername.includes('@') ? lowerInput : `${lowerInput}@kidsenglish.edu.vn`,
-      password: password || '123456',
-      role: role || 'student',
-      stars: 50
-    });
-  }
-
-  return defaultProfiles[role] || defaultProfiles.student;
+export function authenticateLocalUser() {
+  throw new Error('Yêu cầu xác thực trực tuyến qua máy chủ. Không hỗ trợ đăng nhập offline.');
 }
 
 // -------------------------------------------------------------

@@ -17,6 +17,17 @@ import {
   changeUserPassword,
   revokeUserTokens,
   verifyAuthToken,
+  getUserSessions,
+  revokeOwnSession,
+  revokeOtherSessions,
+  adminListUsers,
+  adminSaveUser,
+  adminResetUserPassword,
+  adminUnlockUser,
+  adminDeleteUser,
+  adminListSessions,
+  adminRevokeSession,
+  adminGetLoginHistory,
   processSyncBatch,
   registerPushSubscription,
   updateLearnerLevelLockStatus,
@@ -97,7 +108,7 @@ app.use(cors({
     return callback(null, false);
   },
   credentials: true,
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Auth-Token', 'X-Request-Id']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Auth-Token', 'X-Request-Id', 'X-Device-Id', 'X-Device-Name']
 }));
 
 app.use(express.json({ limit: '10mb' }));
@@ -178,6 +189,7 @@ function sendV1Error(res, code, message, statusCode = 400, details = null) {
 const PUBLIC_PATHS = new Set([
   '/health',
   '/api/health',
+  '/api/ai/health',
   '/api/v1/health/live',
   '/api/v1/health/ready',
   '/api/v1/public/bootstrap',
@@ -186,6 +198,14 @@ const PUBLIC_PATHS = new Set([
   '/api/v1/admin/import-templates/kids-english',
   '/api/v1/telemetry/errors',
   '/api/analytics/events'
+]);
+
+const PASSWORD_CHANGE_ALLOWED_PATHS = new Set([
+  '/api/v1/me',
+  '/api/v1/auth/change-password',
+  '/api/v1/auth/logout',
+  '/api/v1/auth/sessions',
+  '/api/v1/auth/sessions/revoke-others'
 ]);
 
 function authenticateToken(req, res, next) {
@@ -209,6 +229,9 @@ function authenticateToken(req, res, next) {
   }
 
   req.user = payload;
+  if (payload.mustChangePassword && !PASSWORD_CHANGE_ALLOWED_PATHS.has(reqPath) && !reqPath.startsWith('/api/v1/auth/sessions/')) {
+    return sendV1Error(res, 'PASSWORD_CHANGE_REQUIRED', 'Bạn cần đổi mật khẩu mới trong lần đăng nhập đầu tiên trước khi sử dụng hệ thống.', 403);
+  }
   next();
 }
 
@@ -273,6 +296,15 @@ const handleHealthCheck = async (req, res) => {
 
 app.get('/health', handleHealthCheck);
 app.get('/api/health', handleHealthCheck);
+app.get('/api/ai/health', async (_req, res) => {
+  res.status(200).json({
+    ok: true,
+    aiEnabled: true,
+    workersAiConfigured: false,
+    provider: 'express-local',
+    timestamp: new Date().toISOString()
+  });
+});
 app.get('/api/v1/health/live', (_req, res) => {
   res.status(200).json({ ok: true, status: 'live', uptime: Math.floor(process.uptime()), timestamp: new Date().toISOString() });
 });
@@ -310,38 +342,85 @@ app.get('/api/v1/public/bootstrap', async (_req, res) => {
 });
 
 // ----------------------------------------------------
-// V20.0 AUTHENTICATION ENDPOINTS (HARDENED SCRYPT + JWT REVOCATION)
+// V20.0 AUTHENTICATION ENDPOINTS (HARDENED SCRYPT + 5-DEVICE SESSION ENFORCEMENT)
 // ----------------------------------------------------
-app.post('/api/v1/auth/login', authRateLimiter, (req, res) => {
-  const { email, username, password } = req.body || {};
-  const identifier = email || username || '';
-  const result = authenticateUser(identifier, password);
-  if (!result.success) {
-    return sendV1Error(res, 'AUTH_FAILED', result.error, 401);
+function extractExpressReqMeta(req) {
+  let deviceName = '';
+  try {
+    const raw = String(req.headers['x-device-name'] || '');
+    deviceName = raw ? decodeURIComponent(raw).slice(0, 120) : '';
+  } catch {
+    deviceName = String(req.headers['x-device-name'] || '').slice(0, 120);
   }
-  return sendV1Success(res, { token: result.token, user: result.user, expiresIn: 7 * 86400 });
+  return {
+    ip: req.ip || req.socket?.remoteAddress || '',
+    userAgent: String(req.headers['user-agent'] || '').slice(0, 320),
+    deviceId: String(req.headers['x-device-id'] || '').slice(0, 120),
+    deviceName,
+    country: ''
+  };
+}
+
+app.post('/api/v1/auth/login', authRateLimiter, (req, res) => {
+  const body = req.body || {};
+  const identifier = body.email || body.username || '';
+  const result = authenticateUser(identifier, body.password, body, extractExpressReqMeta(req));
+  if (!result.success) {
+    return sendV1Error(res, result.code || 'AUTH_FAILED', result.error, result.status || 401, result.data || null);
+  }
+  return sendV1Success(res, {
+    token: result.token,
+    user: result.user,
+    session: result.session,
+    activeDevicesCount: result.activeDevicesCount,
+    maxDevices: result.maxDevices,
+    expiresIn: 14 * 86400
+  });
 });
 
-app.post('/api/v1/auth/register', authRateLimiter, (req, res) => {
-  const result = registerUser(req.body || {});
-  if (!result.success) {
-    return sendV1Error(res, 'REGISTER_FAILED', result.error, 400);
-  }
-  return sendV1Success(res, { token: result.token, user: result.user, expiresIn: 7 * 86400 }, {}, 201);
+app.post('/api/v1/auth/register', authRateLimiter, (_req, res) => {
+  const result = registerUser();
+  return sendV1Error(res, result.code || 'SELF_REGISTRATION_DISABLED', result.error, result.status || 403);
 });
 
 app.post('/api/v1/auth/change-password', authRateLimiter, (req, res) => {
-  const { currentPassword, newPassword } = req.body || {};
-  const result = changeUserPassword(req.user.id, currentPassword, newPassword);
+  const { currentPassword, newPassword, revokeOtherSessions } = req.body || {};
+  const result = changeUserPassword(req.user.id, currentPassword, newPassword, {
+    currentSessionId: req.user.currentSessionId || null,
+    revokeOtherSessions: revokeOtherSessions !== false
+  });
   if (!result.success) {
-    return sendV1Error(res, 'PASSWORD_CHANGE_FAILED', result.error, 400);
+    return sendV1Error(res, 'PASSWORD_CHANGE_FAILED', result.error, result.status || 400);
   }
-  return sendV1Success(res, { token: result.token, user: result.user, changed: true });
+  return sendV1Success(res, {
+    token: result.token,
+    user: result.user,
+    revokedOthersCount: result.revokedOthersCount || 0,
+    changed: true
+  });
 });
 
 app.post('/api/v1/auth/logout', (req, res) => {
-  revokeUserTokens(req.user.id);
-  return sendV1Success(res, { loggedOut: true, revokedAt: new Date().toISOString() });
+  const allDevices = Boolean(req.body?.allDevices);
+  revokeUserTokens(req.user.id, { sessionId: req.user.currentSessionId || null, allDevices });
+  return sendV1Success(res, { loggedOut: true, allDevices, revokedAt: new Date().toISOString() });
+});
+
+app.get('/api/v1/auth/sessions', (req, res) => {
+  const result = getUserSessions(req.user.id, req.user.currentSessionId || null);
+  if (!result.ok) return sendV1Error(res, 'NOT_FOUND', result.error, result.status || 404);
+  return sendV1Success(res, result);
+});
+
+app.post('/api/v1/auth/sessions/revoke-others', (req, res) => {
+  const result = revokeOtherSessions(req.user.id, req.user.currentSessionId || null);
+  return sendV1Success(res, result);
+});
+
+app.delete('/api/v1/auth/sessions/:sessionId', (req, res) => {
+  const result = revokeOwnSession(req.user.id, req.params.sessionId);
+  if (!result.ok) return sendV1Error(res, 'NOT_FOUND', result.error, result.status || 404);
+  return sendV1Success(res, result);
 });
 
 app.get('/api/v1/me', (req, res) => {
@@ -479,7 +558,9 @@ const SERVER_BLOCKED_VAULT_KEYS = new Set([
   'kids_gemini_api_key_v1',
   'kids_admin_password',
   'kids_registered_users_v1',
-  'kids_child_lock_pin'
+  'kids_child_lock_pin',
+  'kids_device_id_v1',
+  'kids_remembered_login_v1'
 ]);
 
 function resolveVaultUserId(req) {
@@ -1146,6 +1227,71 @@ app.post('/api/vocabulary/restore/:id', requireRole('admin'), async (req, res) =
   } catch (error) {
     res.status(500).json({ ok: false, success: false, error: error.message });
   }
+});
+
+// ADMIN V1 IDENTITY, SESSIONS & VAULT PARITY
+app.get('/api/v1/admin/users', (_req, res) => {
+  const users = adminListUsers();
+  res.json({ ok: true, success: true, total: users.length, users });
+});
+app.post('/api/v1/admin/users', (req, res) => {
+  const actor = req.user?.displayName || req.user?.username || 'Admin';
+  const result = adminSaveUser(req.body || {}, actor);
+  if (!result.ok) return sendV1Error(res, 'ADMIN_USER_ERROR', result.error, result.status || 400);
+  res.status(req.body?.id ? 200 : 201).json({ ok: true, success: true, ...result });
+});
+app.put('/api/v1/admin/users', (req, res) => {
+  const actor = req.user?.displayName || req.user?.username || 'Admin';
+  const result = adminSaveUser(req.body || {}, actor);
+  if (!result.ok) return sendV1Error(res, 'ADMIN_USER_ERROR', result.error, result.status || 400);
+  res.json({ ok: true, success: true, ...result });
+});
+app.post('/api/v1/admin/users/:id/reset-password', (req, res) => {
+  const actor = req.user?.displayName || req.user?.username || 'Admin';
+  const result = adminResetUserPassword(req.params.id, req.body || {}, actor);
+  if (!result.ok) return sendV1Error(res, 'ADMIN_USER_ERROR', result.error, result.status || 400);
+  res.json({ ok: true, success: true, ...result });
+});
+app.post('/api/v1/admin/users/:id/unlock', (req, res) => {
+  const result = adminUnlockUser(req.params.id);
+  if (!result.ok) return sendV1Error(res, 'ADMIN_USER_ERROR', result.error, result.status || 400);
+  res.json({ ok: true, success: true, ...result });
+});
+app.post('/api/v1/admin/users/:id/revoke-sessions', (req, res) => {
+  const ok = revokeUserTokens(req.params.id, { allDevices: true });
+  res.json({ ok, success: ok });
+});
+app.delete('/api/v1/admin/users/:id', (req, res) => {
+  const result = adminDeleteUser(req.params.id);
+  if (!result.ok) return sendV1Error(res, 'ADMIN_USER_ERROR', result.error, result.status || 400);
+  res.json({ ok: true, success: true, ...result });
+});
+app.get('/api/v1/admin/sessions', (req, res) => {
+  const result = adminListSessions({ userId: String(req.query.userId || ''), status: String(req.query.status || 'active') });
+  res.json({ ok: true, success: true, ...result });
+});
+app.delete('/api/v1/admin/sessions/:sessionId', (req, res) => {
+  const actor = req.user?.displayName || req.user?.username || 'Admin';
+  const result = adminRevokeSession(req.params.sessionId, actor);
+  if (!result.ok) return sendV1Error(res, 'NOT_FOUND', result.error, result.status || 404);
+  res.json({ ok: true, success: true, ...result });
+});
+app.get('/api/v1/admin/login-history', (req, res) => {
+  const result = adminGetLoginHistory({ userId: String(req.query.userId || ''), limit: Number(req.query.limit || 300) });
+  res.json({ ok: true, success: true, ...result });
+});
+app.put('/api/v1/admin/users/:id/vault', (req, res) => {
+  const userId = String(req.params.id);
+  let userMap = userVaultMemoryStore.get(userId);
+  if (!userMap) { userMap = new Map(); userVaultMemoryStore.set(userId, userMap); }
+  const now = Date.now() + 5000;
+  let applied = 0;
+  for (const item of (Array.isArray(req.body?.changes) ? req.body.changes : [])) {
+    if (!item?.key || SERVER_BLOCKED_VAULT_KEYS.has(item.key)) continue;
+    userMap.set(item.key, { value: item.deleted ? null : String(item.value ?? ''), deleted: Boolean(item.deleted), updatedAt: now });
+    applied += 1;
+  }
+  res.json({ ok: true, success: true, applied, serverTime: Date.now() });
 });
 
 // ADMIN USERS CRUD

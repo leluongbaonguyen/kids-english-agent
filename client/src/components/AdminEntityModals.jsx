@@ -252,10 +252,11 @@ export function AdminEntityModals({
   }
 
   if (modalType === 'user') {
+    const expiryDateVal = formUser.expiresAt ? String(formUser.expiresAt).slice(0, 10) : '';
     return (
       <ModalFrame
-        title={editingItem ? '✏️ Chỉnh Sửa Tài Khoản Người Dùng (Live)' : '➕ Tạo Tài Khoản Người Dùng Mới'}
-        subtitle="Mật khẩu được băm SHA-256 trên Cloudflare SQLite. Để trống mật khẩu nếu giữ nguyên khi sửa."
+        title={editingItem ? '✏️ Chỉnh Sửa Tài Khoản Người Dùng (Live)' : '➕ Tạo & Cấp Tài Khoản Học Viên Mới'}
+        subtitle="Mật khẩu được mã hóa PBKDF2-SHA256 (100,000 vòng) trên Cloudflare SQLite và ẩn hoàn toàn sau khi cấp."
         accent="border-cyan-500/60"
         onClose={onClose}
         onSubmit={onSubmitUser}
@@ -264,23 +265,32 @@ export function AdminEntityModals({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className={labelCls}>Username *</label>
-            <input type="text" required value={formUser.username} onChange={(e) => setFormUser({ ...formUser, username: e.target.value })} className={inputCls} />
+            <input type="text" required value={formUser.username || ''} onChange={(e) => setFormUser({ ...formUser, username: e.target.value })} placeholder="VD: nguyen_an" className={inputCls} />
           </div>
           <div>
             <label className={labelCls}>Tên Hiển Thị *</label>
-            <input type="text" required value={formUser.displayName} onChange={(e) => setFormUser({ ...formUser, displayName: e.target.value })} className={inputCls} />
+            <input type="text" required value={formUser.displayName || ''} onChange={(e) => setFormUser({ ...formUser, displayName: e.target.value })} placeholder="VD: Nguyễn Minh An" className={inputCls} />
           </div>
           <div>
             <label className={labelCls}>Email Đăng Nhập *</label>
-            <input type="email" required value={formUser.email} onChange={(e) => setFormUser({ ...formUser, email: e.target.value })} className={`${inputCls} font-mono-code`} />
+            <input type="email" required value={formUser.email || ''} onChange={(e) => setFormUser({ ...formUser, email: e.target.value })} placeholder="an@kidsenglish.edu.vn" className={`${inputCls} font-mono-code`} />
           </div>
           <div>
-            <label className={labelCls}>{editingItem ? 'Đặt Lại Mật Khẩu (Để trống = giữ nguyên)' : 'Mật Khẩu Đăng Nhập *'}</label>
-            <input type="password" required={!editingItem} value={formUser.password || ''} onChange={(e) => setFormUser({ ...formUser, password: e.target.value })} placeholder="Tối thiểu 4 ký tự..." className={inputCls} />
+            <label className={labelCls}>
+              {editingItem ? 'Đặt Lại Mật Khẩu (Trống = giữ nguyên)' : 'Mật Khẩu Tạm (Trống = tự sinh 10 ký tự)'}
+            </label>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={formUser.password || ''}
+              onChange={(e) => setFormUser({ ...formUser, password: e.target.value })}
+              placeholder={editingItem ? '•••••••• (trống để giữ nguyên)' : 'Để trống để tự sinh mạnh...'}
+              className={inputCls}
+            />
           </div>
           <div>
             <label className={labelCls}>Vai Trò Hệ Thống (RBAC)</label>
-            <select value={formUser.role} onChange={(e) => setFormUser({ ...formUser, role: e.target.value })} className={inputCls}>
+            <select value={formUser.role || 'student'} onChange={(e) => setFormUser({ ...formUser, role: e.target.value })} className={inputCls}>
               <option value="student">Student (Học Viên)</option>
               <option value="parent">Parent (Phụ Huynh)</option>
               <option value="teacher">Teacher (Giảng Viên)</option>
@@ -289,32 +299,78 @@ export function AdminEntityModals({
           </div>
           <div>
             <label className={labelCls}>Trạng Thái Tài Khoản</label>
-            <select value={formUser.status} onChange={(e) => setFormUser({ ...formUser, status: e.target.value })} className={inputCls}>
+            <select value={formUser.status || 'active'} onChange={(e) => setFormUser({ ...formUser, status: e.target.value })} className={inputCls}>
               <option value="active">✅ Đang Hoạt Động (Active)</option>
               <option value="suspended">⛔ Tạm Khóa (Suspended)</option>
             </select>
           </div>
           <div>
+            <label className={labelCls}>Giới Hạn Thiết Bị Cùng Lúc (1–20)</label>
+            <input
+              type="number"
+              min="1"
+              max="20"
+              value={formUser.maxDevices ?? 5}
+              onChange={(e) => setFormUser({ ...formUser, maxDevices: Math.max(1, Math.min(20, Number(e.target.value) || 5)) })}
+              className={`${inputCls} font-mono-code text-cyan-300`}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Lớp / Nhóm Học</label>
+            <input type="text" value={formUser.className || ''} onChange={(e) => setFormUser({ ...formUser, className: e.target.value })} placeholder="VD: Lớp 3A / HSK 1" className={inputCls} />
+          </div>
+          <div>
             <label className={labelCls}>Cấp Độ (Level)</label>
-            <select value={formUser.level} onChange={(e) => setFormUser({ ...formUser, level: e.target.value })} className={inputCls}>
+            <select value={formUser.level || 'L1'} onChange={(e) => setFormUser({ ...formUser, level: e.target.value })} className={inputCls}>
               {['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].map((l) => <option key={l} value={l}>{l}</option>)}
             </select>
           </div>
           <div>
-            <label className={labelCls}>Mã PIN Khóa Phụ Huynh</label>
-            <input type="text" value={formUser.pinCode} onChange={(e) => setFormUser({ ...formUser, pinCode: e.target.value })} className={`${inputCls} font-mono-code text-rose-300`} />
+            <label className={labelCls}>Mã PIN Khóa Phụ Huynh (Ẩn)</label>
+            <input
+              type="password"
+              autoComplete="off"
+              value={formUser.pinCode || ''}
+              onChange={(e) => setFormUser({ ...formUser, pinCode: e.target.value })}
+              placeholder={editingItem ? '•••• (trống để giữ nguyên)' : 'Tùy chọn...'}
+              className={`${inputCls} font-mono-code text-rose-300`}
+            />
           </div>
           <div>
             <label className={labelCls}>Sao Thưởng ⭐</label>
-            <input type="number" min="0" value={formUser.stars} onChange={(e) => setFormUser({ ...formUser, stars: Number(e.target.value) })} className={`${inputCls} font-mono-code text-amber-300`} />
+            <input type="number" min="0" value={formUser.stars ?? 0} onChange={(e) => setFormUser({ ...formUser, stars: Number(e.target.value) })} className={`${inputCls} font-mono-code text-amber-300`} />
           </div>
           <div>
             <label className={labelCls}>Chuỗi Ngày Học 🔥</label>
-            <input type="number" min="0" value={formUser.streak} onChange={(e) => setFormUser({ ...formUser, streak: Number(e.target.value) })} className={`${inputCls} font-mono-code text-emerald-300`} />
+            <input type="number" min="0" value={formUser.streak ?? 0} onChange={(e) => setFormUser({ ...formUser, streak: Number(e.target.value) })} className={`${inputCls} font-mono-code text-emerald-300`} />
+          </div>
+          <div>
+            <label className={labelCls}>SĐT Phụ Huynh Liên Hệ</label>
+            <input type="text" value={formUser.parentPhone || ''} onChange={(e) => setFormUser({ ...formUser, parentPhone: e.target.value })} placeholder="0901234567" className={`${inputCls} font-mono-code`} />
+          </div>
+          <div>
+            <label className={labelCls}>Ngày Hết Hạn (Tùy chọn)</label>
+            <input
+              type="date"
+              value={expiryDateVal}
+              onChange={(e) => setFormUser({ ...formUser, expiresAt: e.target.value ? `${e.target.value}T23:59:59.000Z` : '' })}
+              className={`${inputCls} font-mono-code`}
+            />
           </div>
           <div className="sm:col-span-2">
-            <label className={labelCls}>SĐT Phụ Huynh Liên Hệ</label>
-            <input type="text" value={formUser.parentPhone} onChange={(e) => setFormUser({ ...formUser, parentPhone: e.target.value })} placeholder="0901234567" className={`${inputCls} font-mono-code`} />
+            <label className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-950/40 border border-amber-400/35 text-xs text-amber-100 font-bold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formUser.mustChangePassword !== undefined ? Boolean(formUser.mustChangePassword) : !editingItem}
+                onChange={(e) => setFormUser({ ...formUser, mustChangePassword: e.target.checked })}
+                className="accent-amber-400 w-4 h-4"
+              />
+              <span>🔐 Bắt buộc học viên đổi mật khẩu ở lần đăng nhập đầu tiên / kế tiếp</span>
+            </label>
+          </div>
+          <div className="sm:col-span-2">
+            <label className={labelCls}>Ghi Chú Quản Trị</label>
+            <textarea rows="2" value={formUser.notes || ''} onChange={(e) => setFormUser({ ...formUser, notes: e.target.value })} placeholder="Ghi chú nội bộ về học viên, học phí, lịch học..." className={inputCls} />
           </div>
         </div>
       </ModalFrame>

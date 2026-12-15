@@ -32,6 +32,19 @@ test('Frontend architecture invariants: boot decoupling, no Dashboard tab-remoun
   assert.ok(appSrc.includes('purgeAuthKeysFromVault'), 'App.jsx handleLogout must purge auth keys from IndexedDB Vault');
   assert.ok(!appSrc.includes("password: 'admin123'"), 'App.jsx must NOT contain hardcoded admin123 password');
 
+  // Strict security invariant: no hardcoded demo passwords or offline token_v6_ fabrication in client auth paths
+  for (const rel of [
+    'client/src/App.jsx',
+    'client/src/components/AuthGateScreen.jsx',
+    'client/src/components/UserProfileAuthModal.jsx',
+    'client/src/components/KidsEnglishDashboard.jsx',
+    'client/src/services/localPersistentStore.js'
+  ]) {
+    const src = await readFile(path.join(rootDir, rel), 'utf8');
+    assert.ok(!/admin123|minhanh123|parent123|giabao123|teacher123|baobaonguyen/.test(src), `${rel} must NOT contain hardcoded demo passwords`);
+    assert.ok(!src.includes('token_v6_session_'), `${rel} must NOT fabricate offline token_v6_session_ tokens`);
+  }
+
   const vaultSrc = await readFile(path.join(rootDir, 'client/src/services/userStateVault.js'), 'utf8');
   assert.ok(vaultSrc.includes('SENSITIVE_VAULT_EXCLUDED_KEYS'), 'Vault must exclude sensitive tokens/secrets from plaintext backups');
   assert.ok(vaultSrc.includes("'v5_auth_token'") && vaultSrc.includes("'kids_gemini_api_key_v1'"));

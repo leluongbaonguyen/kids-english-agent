@@ -4,6 +4,8 @@
  * Bearer auth header injection, and exponential backoff retry on transient network/5xx errors.
  */
 
+import { getDeviceHeaders, isRealJwtToken, emitSessionRevoked } from './deviceIdentity.js';
+
 const DEFAULT_TIMEOUT_MS = 10000;
 
 export function getStoredAuthToken() {
@@ -62,6 +64,7 @@ export async function apiRequest(url, options = {}) {
 
   const headers = {
     Accept: 'application/json',
+    ...getDeviceHeaders(),
     ...(fetchOptions.body && !(fetchOptions.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
     ...customHeaders
   };
@@ -91,7 +94,17 @@ export async function apiRequest(url, options = {}) {
       if (!res.ok || data?.ok === false || data?.success === false) {
         const err = new Error(extractApiErrorMessage(data, `Lỗi máy chủ (HTTP ${res.status})`));
         err.status = res.status;
+        err.code = data?.code || data?.error?.code || '';
         err.payload = data;
+        if (
+          res.status === 401 &&
+          withAuth &&
+          isRealJwtToken(getStoredAuthToken()) &&
+          !String(url).includes('/auth/login') &&
+          !String(url).includes('/auth/change-password')
+        ) {
+          emitSessionRevoked(err.message);
+        }
         if (res.status >= 500 && attempt + 1 < maxAttempts) {
           lastError = err;
           await new Promise((r) => setTimeout(r, 250 * (2 ** attempt)));

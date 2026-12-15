@@ -1,309 +1,306 @@
-import { useState } from 'react';
-import { ShieldCheck, Lock, User, Eye, EyeOff, Sparkles, ArrowRight, Shield } from 'lucide-react';
-import { registerUserAccount, authenticateLocalUser } from '../services/localPersistentStore.js';
-import { extractApiErrorMessage } from '../services/apiClient.js';
+import { useState, useMemo } from 'react';
+import {
+  ShieldCheck,
+  Lock,
+  User,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Shield,
+  Monitor,
+  Smartphone,
+  Tablet,
+  AlertTriangle,
+  Info
+} from 'lucide-react';
+import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
+import {
+  getDeviceProfile,
+  getDeviceHeaders,
+  getRememberedLogin,
+  setRememberedLogin,
+  purgeLegacyPlaintextSecrets
+} from '../services/deviceIdentity.js';
+
+function DeviceIcon({ type }) {
+  if (type === 'mobile') return <Smartphone className="h-4 w-4 text-cyan-300 shrink-0" />;
+  if (type === 'tablet') return <Tablet className="h-4 w-4 text-purple-300 shrink-0" />;
+  return <Monitor className="h-4 w-4 text-amber-300 shrink-0" />;
+}
+
+function formatShortTime(iso) {
+  if (!iso) return 'Vừa xong';
+  try {
+    return new Date(iso).toLocaleString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit'
+    });
+  } catch {
+    return String(iso);
+  }
+}
 
 export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }) {
-  const [role, setRole] = useState('student'); // 'student' | 'admin' | 'parent'
-  const [username, setUsername] = useState('minhanh@kidsenglish.edu.vn');
+  const [username, setUsername] = useState(() => {
+    purgeLegacyPlaintextSecrets();
+    return getRememberedLogin();
+  });
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isRegisterMode, setIsRegisterMode] = useState(false);
-  const [registerName, setRegisterName] = useState('');
+  const [rememberLogin, setRememberLogin] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [deviceLimitInfo, setDeviceLimitInfo] = useState(null);
 
-  // Role Presets Configuration (Security V20.0: never pre-fill Admin credentials in client code)
-  const rolePresets = [
-    {
-      id: 'student',
-      label: 'Học Viên Nhí',
-      icon: '👧',
-      color: 'from-pink-500 to-purple-600',
-      border: 'border-pink-500/40',
-      defaultEmail: 'minhanh@kidsenglish.edu.vn',
-      defaultPassword: ''
-    },
-    {
-      id: 'parent',
-      label: 'Phụ Huynh',
-      icon: '👨‍👩‍👧',
-      color: 'from-cyan-500 to-blue-600',
-      border: 'border-cyan-500/40',
-      defaultEmail: 'parent@kidsenglish.edu.vn',
-      defaultPassword: ''
-    },
-    {
-      id: 'admin',
-      label: 'Quản Trị Viên',
-      icon: '👨‍💼',
-      color: 'from-amber-500 to-orange-600',
-      border: 'border-amber-500/40',
-      defaultEmail: 'baonguyen@kidsenglish.edu.vn',
-      defaultPassword: ''
-    }
-  ];
-
-  const handleRoleSelect = (r) => {
-    setRole(r.id);
-    setUsername(r.defaultEmail);
-    setPassword(r.defaultPassword);
-  };
-
-  const performLoginCall = async (emailToUse, passToUse, roleToUse) => {
-    try {
-      let result = null;
-      let serverResponded = false;
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4500);
-        const endpoint = isRegisterMode ? '/api/v1/auth/register' : '/api/v1/auth/login';
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: registerName || emailToUse,
-            email: emailToUse,
-            password: passToUse,
-            role: roleToUse
-          }),
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-        const ct = (response.headers.get('content-type') || '').toLowerCase();
-        if (ct.includes('application/json')) {
-          serverResponded = true;
-          result = await response.json();
-          if (!response.ok || (!result?.success && !result?.ok)) {
-            addToast?.(`❌ ${extractApiErrorMessage(result, 'Sai thông tin đăng nhập hoặc tài khoản bị khóa')}`, 'error');
-            return;
-          }
-        }
-      } catch (e) {
-        console.warn('Server auth endpoint unavailable or timed out:', e);
-      }
-
-      if (serverResponded && result && (result.success || result.ok) && result.data?.token) {
-        const user = result.data.user || {};
-        localStorage.setItem('v5_auth_token', result.data.token);
-        localStorage.setItem('kids_authenticated', 'true');
-        localStorage.setItem('v5_user_info', JSON.stringify(user));
-
-        const actorId = user.role === 'admin' ? 'bao_nguyen' : (user.role === 'parent' ? 'parent_user' : (user.username || 'minh_anh'));
-        localStorage.setItem('kids_active_actor', actorId);
-
-        addToast?.(`🎉 Xác thực máy chủ thật thành công! Chào mừng ${user.displayName || user.name || 'bạn'}!`, 'success');
-        onLoginSuccess(actorId, user);
-        return;
-      }
-
-      // Security V20.0: Production Admin role MUST be verified by backend server (no offline client-side admin bypass)
-      if (roleToUse === 'admin') {
-        addToast?.('🔒 Tài khoản Quản Trị Viên yêu cầu kết nối xác thực máy chủ. Vui lòng kiểm tra mạng và thử lại!', 'error');
-        return;
-      }
-
-      // Offline Local Account Authentication (Student / Parent learning mode only)
-      const safeOfflineRole = roleToUse === 'parent' ? 'parent' : 'student';
-      let finalUser;
-      if (isRegisterMode) {
-        finalUser = registerUserAccount({
-          name: registerName || emailToUse,
-          email: emailToUse,
-          password: passToUse,
-          role: safeOfflineRole
-        });
-        addToast?.(`🎉 Đã tạo & lưu trữ thành công tài khoản học tập: "${finalUser.name}"!`, 'success');
-      } else {
-        finalUser = authenticateLocalUser(emailToUse, passToUse, safeOfflineRole);
-        addToast?.(`🎉 Đăng nhập chế độ học Offline thành công! Chào mừng ${finalUser.name}!`, 'success');
-      }
-
-      const fakeToken = `token_v6_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-
-      localStorage.setItem('v5_auth_token', fakeToken);
-      localStorage.setItem('kids_authenticated', 'true');
-      localStorage.setItem('v5_user_info', JSON.stringify(finalUser));
-      const actorId = finalUser.role === 'admin' ? 'bao_nguyen' : (finalUser.role === 'parent' ? 'parent_user' : (finalUser.id || 'minh_anh'));
-      localStorage.setItem('kids_active_actor', actorId);
-
-      onLoginSuccess(actorId, finalUser);
-
-    } catch (err) {
-      addToast?.(`❌ Lỗi hệ thống: ${err.message}`, 'error');
-    }
-  };
+  const deviceProfile = useMemo(() => getDeviceProfile(), []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg('');
+    setDeviceLimitInfo(null);
 
-    if (!username.trim()) {
-      addToast?.('⚠️ Vui lòng nhập email hoặc tên tài khoản!', 'warning');
+    const cleanId = username.trim();
+    if (!cleanId) {
+      setErrorMsg('Vui lòng nhập email hoặc tên đăng nhập do Quản trị viên cấp.');
+      return;
+    }
+    if (!password) {
+      setErrorMsg('Vui lòng nhập mật khẩu bảo mật.');
       return;
     }
 
-    if (!isRegisterMode && !password.trim()) {
-      addToast?.('⚠️ Vui lòng nhập mật khẩu bảo mật!', 'warning');
-      return;
-    }
+    setIsSubmitting(true);
+    try {
+      const response = await fetchWithTimeout('/api/v1/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getDeviceHeaders()
+        },
+        body: JSON.stringify({
+          email: cleanId,
+          username: cleanId,
+          password,
+          deviceId: deviceProfile.deviceId,
+          deviceName: deviceProfile.deviceName,
+          browser: deviceProfile.browser,
+          os: deviceProfile.os,
+          deviceType: deviceProfile.deviceType
+        })
+      }, 10000);
 
-    await performLoginCall(username, password, role);
+      const ct = (response.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        setErrorMsg('Không thể kết nối máy chủ xác thực. Vui lòng kiểm tra kết nối mạng và thử lại.');
+        return;
+      }
+
+      const result = await response.json().catch(() => null);
+      const errCode = result?.code || result?.error?.code || '';
+
+      if (response.status === 409 && errCode === 'MAX_DEVICES_REACHED') {
+        const limitData = result?.data || result?.error?.details || {};
+        setDeviceLimitInfo({
+          maxDevices: limitData.maxDevices || 5,
+          activeCount: limitData.activeCount || 5,
+          activeDevices: Array.isArray(limitData.activeDevices) ? limitData.activeDevices : []
+        });
+        const msg = extractApiErrorMessage(result, 'Tài khoản đã đạt giới hạn tối đa 5 thiết bị đăng nhập cùng lúc.');
+        setErrorMsg(msg);
+        addToast?.(`⛔ ${msg}`, 'error');
+        return;
+      }
+
+      if (!response.ok || (!result?.success && !result?.ok) || !result?.data?.token) {
+        const msg = extractApiErrorMessage(result, 'Tài khoản hoặc mật khẩu không chính xác.');
+        setErrorMsg(msg);
+        addToast?.(`❌ ${msg}`, 'error');
+        return;
+      }
+
+      const user = result.data.user || {};
+      setRememberedLogin(cleanId, rememberLogin);
+      // Persist v5_user_info BEFORE v5_auth_token so Vault hook sees mustChangePassword accurately
+      localStorage.setItem('v5_user_info', JSON.stringify(user));
+      localStorage.setItem('kids_authenticated', 'true');
+      localStorage.setItem('v5_auth_token', result.data.token);
+
+      const actorId = user.username || user.id || 'learner';
+      localStorage.setItem('kids_active_actor', actorId);
+      setPassword('');
+
+      if (user.mustChangePassword) {
+        addToast?.('🔐 Đăng nhập thành công! Vui lòng đổi mật khẩu mới trong lần đăng nhập đầu tiên.', 'info');
+      } else {
+        const slotInfo = result.data.maxDevices
+          ? ` (Thiết bị ${result.data.activeDevicesCount || 1}/${result.data.maxDevices})`
+          : '';
+        addToast?.(`🎉 Chào mừng ${user.displayName || user.name || user.username}!${slotInfo}`, 'success');
+      }
+      onLoginSuccess(actorId, user, result.data.token);
+    } catch {
+      setErrorMsg('Không thể kết nối máy chủ xác thực trực tuyến. Vui lòng kiểm tra Internet và thử lại.');
+      addToast?.('❌ Mất kết nối máy chủ xác thực.', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div
       data-viewport-modal="true"
-      className="viewport-modal-backdrop fixed inset-0 z-[999920] flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] animate-fadeIn select-none"
+      className="viewport-modal-backdrop fixed inset-0 z-[999920] flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] animate-fadeIn select-none"
     >
-      <div className="viewport-modal-panel studio-surface relative w-full max-w-lg max-h-[92dvh] overflow-y-auto custom-scrollbar rounded-3xl p-5 sm:p-7 text-white shadow-2xl space-y-5 border-2 border-pink-300/45">
-        
-        {/* LOGO & TITLE — 3D FLOATING KAWAII MASCOT STAGE */}
+      <div className="viewport-modal-panel studio-surface relative w-full max-w-md max-h-[92dvh] overflow-y-auto custom-scrollbar rounded-3xl p-5 sm:p-7 text-white shadow-2xl space-y-5 border-2 border-pink-300/45">
+        {/* LOGO & TITLE */}
         <div className="text-center space-y-2.5 flex flex-col items-center">
-          <div className="relative flex items-center justify-center w-22 h-22">
+          <div className="relative flex items-center justify-center w-20 h-20">
             <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/65 shadow-[0_0_22px_rgba(244,114,182,0.5)]" />
             <div className="holo-3d-ring-alt absolute inset-1 rounded-full border-2 border-cyan-300/55 shadow-[0_0_20px_rgba(56,189,248,0.4)]" />
-            <div className="icon-3d-float relative w-16 h-16 rounded-2xl overflow-hidden shadow-xl border-2 border-white/80">
+            <div className="icon-3d-float relative w-14 h-14 rounded-2xl overflow-hidden shadow-xl border-2 border-white/80">
               <img src="/icons/icon-192.png" alt="Kids Academy 3D" className="w-full h-full object-cover" />
             </div>
           </div>
-          <div className="flex items-center justify-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
-            <span className="px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-black tracking-wide">
-              XÁC THỰC PRODUCTION V10.0 • 3D STUDIO
-            </span>
+          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10.5px] font-black tracking-wide">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>ĐĂNG NHẬP BẢO MẬT • TỐI ĐA 5 THIẾT BỊ</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black font-heading text-white tracking-wide">
             KIDS ACADEMY PRO
           </h1>
-          <p className="text-xs text-slate-300 font-medium">
-            Học Viện Song Ngữ 3D (1,500 Từ Anh • 2,310 Từ Trung HSK 3.0 • 100 Đề Thi)
+          <p className="text-xs text-slate-300 font-medium leading-relaxed">
+            Vui lòng đăng nhập bằng tài khoản do <strong className="text-amber-200">Quản Trị Viên</strong> cấp để vào học và đồng bộ tiến độ trên tối đa 5 thiết bị.
           </p>
         </div>
 
-        {/* ROLE SELECTION TABS */}
-        <div className="space-y-2">
-          <div className="text-xs font-black uppercase text-slate-400 tracking-wider text-center">
-            CHỌN VAI TRÒ ĐĂNG NHẬP (ROLE):
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {rolePresets.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => handleRoleSelect(r)}
-                className={`p-3 rounded-2xl border transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                  role === r.id
-                    ? `bg-slate-800 ${r.border} ring-2 ring-indigo-400 shadow-lg scale-105`
-                    : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
-                }`}
-                title={`Chọn vai trò ${r.label}`}
-              >
-                <span className="text-2xl">{r.icon}</span>
-                <span className={`text-xs font-black ${role === r.id ? 'text-white' : 'text-slate-400'}`}>
-                  {r.label}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* QUICK 1-CLICK INSTANT LOGIN BUTTON */}
-        <button
-          type="button"
-          onClick={() => performLoginCall('minhanh@kidsenglish.edu.vn', 'minhanh123', 'student')}
-          className="btn-3d-kawaii w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-400 to-purple-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer border border-white/80"
-        >
-          <Sparkles className="h-4 w-4 text-slate-950" />
-          <span>⚡ VÀO HỌC NGAY 1-CHẠM (BÉ MINH ANH)</span>
-        </button>
-
-        {/* LOGIN / REGISTER FORM */}
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-          
-          {isRegisterMode && (
-            <div>
-              <label className="text-slate-300 font-bold block mb-1">Họ và Tên Học Viên:</label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={registerName}
-                  onChange={(e) => setRegisterName(e.target.value)}
-                  placeholder="VD: Nguyễn Ngọc Minh Anh"
-                  className="w-full p-3 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold pl-10"
-                />
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              </div>
-            </div>
-          )}
-
+        {/* LOGIN FORM */}
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div>
-            <label className="text-slate-300 font-bold block mb-1">Email / Tên Đăng Nhập:</label>
+            <label className="text-slate-300 font-bold block mb-1">Tên đăng nhập hoặc Email:</label>
             <div className="relative">
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Nhập email hoặc tên tài khoản..."
-                className="w-full p-3 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold pl-10"
+                autoComplete="username"
+                placeholder="Nhập tài khoản được cấp..."
+                className="w-full p-3 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold pl-10 focus:outline-none focus:border-pink-400 select-text"
               />
               <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             </div>
           </div>
 
           <div>
-            <label className="text-slate-300 font-bold block mb-1">Mật Khẩu Bảo Mật:</label>
+            <label className="text-slate-300 font-bold block mb-1">Mật khẩu bảo mật:</label>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
                 placeholder="••••••••"
-                className="w-full p-3 pr-10 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold pl-10"
+                className="w-full p-3 pr-10 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold pl-10 focus:outline-none focus:border-pink-400 select-text"
               />
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu khi nhập'}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="btn-3d-kawaii w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center gap-2 cursor-pointer border border-white/30"
-          >
-            <Shield className="h-4 w-4" />
-            <span>XÁC THỰC & ĐĂNG NHẬP NGAY</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </form>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={rememberLogin}
+                onChange={(e) => setRememberLogin(e.target.checked)}
+                className="accent-pink-500 w-3.5 h-3.5"
+              />
+              <span>Ghi nhớ tên đăng nhập (ẩn mật khẩu)</span>
+            </label>
+          </div>
 
-        {/* FOOTER ACCESSIBILITY — EVENLY CENTERED */}
-        <div className="flex flex-wrap justify-center items-center gap-3 text-xs text-slate-400 border-t border-slate-800 pt-3.5 text-center">
-          {onGoToIntro && (
-            <button
-              type="button"
-              onClick={onGoToIntro}
-              className="text-pink-300 font-bold hover:underline cursor-pointer"
-            >
-              ◀ Xem Trang Giới Thiệu
-            </button>
+          {errorMsg && (
+            <div className="p-3 rounded-2xl bg-rose-950/85 border border-rose-500/55 text-rose-100 text-[11.5px] font-bold flex items-start gap-2 leading-snug">
+              <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {deviceLimitInfo && (
+            <div className="p-3.5 rounded-2xl bg-slate-950/95 border border-amber-400/50 space-y-2.5 text-[11px]">
+              <div className="flex items-center justify-between text-amber-200 font-black">
+                <span>📱 Đã dùng hết suất thiết bị</span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 font-mono-code">
+                  {deviceLimitInfo.activeCount}/{deviceLimitInfo.maxDevices}
+                </span>
+              </div>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto custom-scrollbar">
+                {deviceLimitInfo.activeDevices.map((dev, idx) => (
+                  <div key={dev.id || idx} className="p-2 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <DeviceIcon type={dev.deviceType} />
+                      <div className="min-w-0">
+                        <div className="font-bold text-white truncate">{dev.deviceName}</div>
+                        <div className="text-[10px] text-slate-400">
+                          Hoạt động: {formatShortTime(dev.lastSeenAt)}
+                          {dev.ipAddress ? ` • ${dev.ipAddress}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-300 leading-relaxed">
+                Hãy đăng xuất bớt trên 1 thiết bị ở danh sách trên (trong mục <strong>Hồ sơ → Bảo mật → Thiết bị</strong>) hoặc nhờ Quản trị viên thu hồi phiên từ xa.
+              </p>
+            </div>
           )}
 
           <button
-            type="button"
-            onClick={() => setIsRegisterMode(!isRegisterMode)}
-            className="text-amber-300 font-bold hover:underline cursor-pointer"
+            type="submit"
+            disabled={isSubmitting}
+            className="btn-3d-kawaii w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 disabled:opacity-60 text-white font-black text-sm flex items-center justify-center gap-2 cursor-pointer border border-white/30"
           >
-            {isRegisterMode ? '◀ Về Đăng Nhập' : '✨ Đăng Ký Học Viên Mới'}
+            <Shield className="h-4 w-4" />
+            <span>{isSubmitting ? '⏳ ĐANG XÁC THỰC...' : 'XÁC THỰC & ĐĂNG NHẬP'}</span>
+            {!isSubmitting && <ArrowRight className="h-4 w-4" />}
           </button>
+        </form>
 
-          <div className="text-[11px] text-emerald-400 font-mono-code font-bold">
-            HMAC-SHA256 Live
+        {/* NOTICE: ADMIN-ONLY PROVISIONING & DEVICE INFO */}
+        <div className="p-3 rounded-2xl bg-slate-950/75 border border-cyan-400/25 text-[10.5px] text-slate-300 space-y-1.5 leading-relaxed">
+          <div className="flex items-start gap-2">
+            <Info className="h-3.5 w-3.5 text-cyan-300 shrink-0 mt-0.5" />
+            <span>
+              Hệ thống không hỗ trợ tự đăng ký. Chưa có tài khoản hoặc quên mật khẩu? Vui lòng liên hệ <strong className="text-white">Quản Trị Viên</strong> để được cấp tài khoản / mật khẩu tạm.
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-white/10">
+            <span className="truncate">Thiết bị này: <strong className="text-cyan-200">{deviceProfile.deviceName}</strong></span>
+            <span className="text-emerald-400 font-mono-code font-bold shrink-0 ml-2">PBKDF2 + JWT</span>
           </div>
         </div>
 
+        {/* FOOTER */}
+        {onGoToIntro && (
+          <div className="flex justify-center border-t border-slate-800 pt-3">
+            <button
+              type="button"
+              onClick={onGoToIntro}
+              className="text-xs text-pink-300 font-bold hover:underline cursor-pointer"
+            >
+              ◀ Xem Trang Giới Thiệu
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
