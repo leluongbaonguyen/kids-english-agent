@@ -2513,3 +2513,60 @@ html[data-theme="daylight"] .music-player-dock .music-vol-well {
   background-color: rgba(248, 250, 252, 0.95) !important;
   border-color: rgba(226, 232, 240, 0.95) !important;
 }
+
+/* ============================================================================
+   KAWAII CANDY-GLASS PRO — ULTRA-POLISHED WEB & MOBILE RESPONSIVE LAYER
+   ============================================================================ */
+.kawaii-hero-card {
+  box-shadow: 0 14px 38px -12px rgba(244, 114, 182, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Floating Kawaii Pill Mobile Dock — Daylight Theme Harmony */
+html[data-theme="daylight"] .mobile-bottom-bar > div {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(253, 242, 248, 0.95)) !important;
+  border-color: rgba(244, 114, 182, 0.32) !important;
+  box-shadow: 0 12px 32px -8px rgba(236, 72, 153, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.95) !important;
+}
+
+html[data-theme="daylight"] .mobile-top-header {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.95), rgba(253, 242, 248, 0.95), rgba(240, 249, 255, 0.95)) !important;
+  border-color: rgba(244, 114, 182, 0.28) !important;
+  box-shadow: 0 8px 24px -8px rgba(236, 72, 153, 0.16) !important;
+}
+
+/* Smooth slim scrollbars on desktop */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(244, 114, 182, 0.35);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(244, 114, 182, 0.6);
+  }
+}
+
+/* Prevent iOS Safari involuntary auto-zoom on form inputs & guarantee comfy touch targets */
+@media (max-width: 767px) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* Respect reduced motion accessibility setting for ultra-smooth low-end devices */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

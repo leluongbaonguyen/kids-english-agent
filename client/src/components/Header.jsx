@@ -95,23 +95,23 @@ export function Header({
 
   return (
     <>
-      <header className="mobile-top-header w-full max-w-7xl mx-auto rounded-none sm:rounded-3xl px-3 sm:px-3.5 py-2 border-b sm:border border-white/10 sm:border-pink-300/20 bg-[#0d0a1f]/92 sm:bg-gradient-to-r sm:from-[#16102b]/95 sm:via-[#1a1335]/95 sm:to-[#121836]/95 sm:shadow-[0_8px_24px_rgba(236,72,153,0.14)] backdrop-blur-xl sm:mb-1 select-none">
+      <header className="mobile-top-header w-full max-w-7xl mx-auto rounded-none sm:rounded-[28px] px-3 sm:px-4 py-2 border-b sm:border border-pink-200/15 sm:border-pink-200/25 bg-[#0f0b24]/90 sm:bg-gradient-to-r sm:from-[#191233]/92 sm:via-[#1e153d]/92 sm:to-[#141a3a]/92 sm:shadow-[0_10px_32px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl sm:mb-1.5 select-none transition-all duration-300">
         {/* Tier 1: Ultra-Clean Native Mobile Bar (< md) + Full Desktop Strip (md+) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
           {/* Left: Dynamic Back + Route Title on mobile sub-pages | Brand Emblem on Home & Desktop */}
           <button
             type="button"
             onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
-            className="flex items-center gap-2 cursor-pointer group min-w-0 text-left shrink"
-            title={`Về Trung Tâm Học Tập ${APP_VERSION}`}
+            className="flex items-center gap-2.5 cursor-pointer group min-w-0 text-left shrink"
+            title="Về Trung Tâm Học Tập"
           >
             {!isOnHome && (
-              <span className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.08] border border-white/12 text-slate-100 shrink-0 active:scale-95 transition">
+              <span className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-white/[0.09] border border-pink-200/20 text-pink-100 shrink-0 active:scale-90 transition">
                 <ChevronLeft className="h-4 w-4" />
               </span>
             )}
 
-            <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl overflow-hidden border border-pink-200/70 group-hover:scale-105 transition-transform shadow-md`}>
+            <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl overflow-hidden border-2 border-pink-200/75 group-hover:scale-105 group-hover:rotate-3 transition-all duration-300 shadow-[0_4px_14px_rgba(244,114,182,0.35)]`}>
               <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
             </div>
 
@@ -119,17 +119,14 @@ export function Header({
               <div className="flex items-center gap-1.5 min-w-0">
                 {!isOnHome && (
                   <span className="md:hidden flex items-center gap-1.5 min-w-0">
-                    <span className="text-sm shrink-0 leading-none">{currentRoute.icon}</span>
-                    <span className="text-[13px] font-black text-white truncate font-heading">
+                    <span className="text-base shrink-0 leading-none">{currentRoute.icon}</span>
+                    <span className="text-[14px] font-black text-white truncate font-heading">
                       {currentRoute.path || currentRoute.title}
                     </span>
                   </span>
                 )}
-                <span className={`${!isOnHome ? 'hidden md:inline' : 'inline'} text-[13px] sm:text-sm font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
-                  KIDS ACADEMY
-                </span>
-                <span className="hidden lg:inline-flex px-1.5 py-0.5 rounded-full bg-pink-500/20 text-pink-100 border border-pink-300/40 text-[9px] font-black uppercase">
-                  {APP_VERSION}
+                <span className={`${!isOnHome ? 'hidden md:inline' : 'inline'} text-[14px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
+                  Kids Academy ✨
                 </span>
               </div>
             </div>
@@ -160,7 +157,6 @@ export function Header({
               >
                 <Search className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden lg:inline">Tìm nhanh</span>
-                <kbd className="hidden xl:inline px-1.5 py-0.2 rounded bg-white/10 text-[9px] font-mono text-slate-300 border border-white/10">Ctrl+K</kbd>
               </button>
             )}
 
@@ -287,7 +283,7 @@ export function Header({
         {/* Tier 2: Compact Single-Row Navigation Rail (Tablet/Laptop: smooth horizontal strip | Wide Desktop: balanced 10-col grid) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:flex xl:grid xl:grid-cols-10 items-center gap-1 mt-1.5 pt-1.5 border-t border-white/[0.06] w-full overflow-x-auto no-scrollbar"
+          className="hidden md:flex xl:grid xl:grid-cols-10 items-center gap-1.5 mt-2 pt-2 border-t border-pink-200/[0.08] w-full overflow-x-auto no-scrollbar"
         >
           {PRIMARY_NAV_ITEMS.map((item) => {
             const isActive =
@@ -298,9 +294,9 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => navigateSafe(item.id)}
-                className={`shrink-0 xl:w-full px-2.5 xl:px-1.5 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${isActive
-                  ? 'bg-gradient-to-r from-pink-500/40 via-purple-500/35 to-cyan-500/40 text-white border border-pink-300/75 shadow-sm'
-                  : 'bg-slate-900/55 text-pink-100/80 hover:text-white hover:bg-purple-950/60 border border-transparent hover:border-pink-300/20'
+                className={`shrink-0 xl:w-full px-2.5 xl:px-1.5 py-1.5 rounded-2xl text-[11px] font-extrabold transition-all duration-200 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 ${isActive
+                  ? 'bg-gradient-to-r from-pink-500/45 via-fuchsia-500/35 to-cyan-500/45 text-white border border-pink-200/80 shadow-[0_4px_14px_rgba(244,114,182,0.3)] -translate-y-[1px]'
+                  : 'bg-white/[0.04] text-pink-100/80 hover:text-white hover:bg-pink-400/15 border border-transparent hover:border-pink-200/25'
                   }`}
                 title={item.label}
               >

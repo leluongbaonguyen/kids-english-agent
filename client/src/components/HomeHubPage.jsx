@@ -379,26 +379,28 @@ export default function HomeHubPage({
 
   return (
     <div className="cq-container w-full max-w-7xl mx-auto py-1 sm:py-2 space-y-4 sm:space-y-5 animate-fadeIn font-sans">
-      {/* 1. CLEAN FOCUSED COMMAND HERO (BALANCED ACROSS PHONE, TABLET & DESKTOP) */}
-      <section className="studio-surface rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 relative overflow-hidden">
-        <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-400 opacity-80" />
+      {/* 1. CLEAN FOCUSED COMMAND HERO (KAWAII CANDY-GLASS PRO • PHONE, TABLET & DESKTOP) */}
+      <section className="studio-surface kawaii-hero-card rounded-[26px] sm:rounded-[32px] p-4 sm:p-6 lg:p-7 relative overflow-hidden">
+        <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-400 opacity-90" />
+        <div aria-hidden="true" className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-pink-400/15 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-cyan-400/12 blur-3xl" />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-center">
+        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
           {/* Left: Concise Greeting + Rank + 3 Primary CTAs */}
           <div className="lg:col-span-7 space-y-3.5 text-center lg:text-left flex flex-col items-center lg:items-start min-w-0">
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-              <div className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10.5px] font-black whitespace-nowrap ${rankInfo.badgeCls}`}>
+              <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-black whitespace-nowrap shadow-sm ${rankInfo.badgeCls}`}>
                 <span>{rankInfo.icon}</span>
-                <span>Hạng {rankInfo.rank}: {rankInfo.title}</span>
+                <span>{rankInfo.title}</span>
                 <span className="font-mono-code opacity-85">• {rankInfo.xp.toLocaleString('en-US')} XP</span>
               </div>
               {onOpenUserProfile && (
                 <button
                   type="button"
                   onClick={onOpenUserProfile}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[10.5px] font-bold text-slate-200 cursor-pointer transition"
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/[0.08] hover:bg-pink-400/20 border border-pink-200/25 text-[11px] font-extrabold text-pink-100 cursor-pointer transition active:scale-95"
                 >
-                  <Award className="h-3 w-3 text-amber-300 shrink-0" />
+                  <Award className="h-3.5 w-3.5 text-amber-300 shrink-0" />
                   <span>Hồ sơ &amp; Huy hiệu</span>
                 </button>
               )}
@@ -427,11 +429,11 @@ export default function HomeHubPage({
 
               {rankInfo.nextRank && (
                 <div className="max-w-sm mx-auto lg:mx-0 pt-1 space-y-1">
-                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-400">
+                  <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-300">
                     <span>Tiến độ thăng hạng</span>
                     <span className="font-mono-code text-amber-300">Còn {rankInfo.xpToNext} XP → {rankInfo.nextRank.icon}</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-slate-950/90 border border-white/10 overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-950/85 border border-pink-200/15 overflow-hidden p-[1px]">
                     <div
                       className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
                       style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
@@ -442,11 +444,11 @@ export default function HomeHubPage({
             </div>
 
             {/* 3 Clear Primary Learning Actions */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full max-w-xl pt-0.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full max-w-xl pt-1">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
-                className="px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md hover:brightness-110 active:scale-95 transition cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(56,189,248,0.32)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer"
               >
                 <BookOpen className="h-4 w-4 shrink-0" />
                 <span>Anh Ngữ 3D</span>
@@ -455,7 +457,7 @@ export default function HomeHubPage({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('chinese_dict')}
-                className="px-3 py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md hover:brightness-110 active:scale-95 transition cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(244,114,182,0.34)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer"
               >
                 <span className="shrink-0">🀄</span>
                 <span>Tiếng Trung</span>
@@ -464,7 +466,7 @@ export default function HomeHubPage({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('daily_planner')}
-                className="col-span-2 sm:col-span-1 px-3 py-2.5 rounded-xl sm:rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-pink-400/35 text-pink-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                className="col-span-2 sm:col-span-1 min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/25 via-fuchsia-500/20 to-pink-500/25 hover:from-violet-500/35 hover:to-pink-500/35 border border-pink-300/45 text-pink-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer"
               >
                 <Calendar className="h-4 w-4 text-pink-300 shrink-0" />
                 <span>Kế Hoạch Ngày</span>

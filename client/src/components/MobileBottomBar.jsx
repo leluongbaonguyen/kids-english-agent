@@ -54,9 +54,9 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
   return (
     <nav
       aria-label="Điều hướng di động"
-      className="mobile-bottom-bar no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] bg-[#0b081b]/92 backdrop-blur-xl border-t border-white/12 px-1.5 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+4px)] shadow-[0_-8px_28px_rgba(2,6,23,0.6)] select-none"
+      className="mobile-bottom-bar no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] px-2.5 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] select-none pointer-events-none"
     >
-      <div className="grid grid-cols-5 w-full max-w-lg mx-auto gap-0.5 items-center">
+      <div className="pointer-events-auto grid grid-cols-5 w-full max-w-md mx-auto gap-1 items-center rounded-[26px] bg-[#120d29]/92 backdrop-blur-2xl border border-pink-200/20 px-1.5 py-1 shadow-[0_10px_30px_rgba(2,6,23,0.65),0_0_20px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.12)]">
         {tabs.map((tab) => {
           const MainIcon = tab.mainIcon;
           const isLauncher = tab.id === '__launcher__';
@@ -82,19 +82,19 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
                 setActiveTab?.(tab.id);
                 scrollToTop(true);
               }}
-              className="relative flex flex-col items-center justify-center min-h-[48px] py-1 px-0.5 rounded-2xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 min-w-0"
+              className="relative flex flex-col items-center justify-center min-h-[50px] py-1 px-0.5 rounded-2xl transition-all duration-200 cursor-pointer touch-manipulation active:scale-90 min-w-0"
             >
               {/* Native Top Active Pill Indicator */}
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className={`absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2.5px] rounded-full bg-gradient-to-r ${tab.indicator}`}
+                  className={`absolute top-0.5 left-1/2 -translate-x-1/2 w-7 h-[3px] rounded-full bg-gradient-to-r ${tab.indicator} shadow-[0_0_8px_rgba(244,114,182,0.75)]`}
                 />
               )}
 
               <div
-                className={`relative flex items-center justify-center h-7 w-11 rounded-full transition-colors duration-150 ${
-                  isActive ? tab.activeBg : 'bg-transparent'
+                className={`relative flex items-center justify-center h-7 w-12 rounded-full transition-all duration-200 ${
+                  isActive ? `${tab.activeBg} scale-105` : 'bg-transparent'
                 }`}
               >
                 <MainIcon

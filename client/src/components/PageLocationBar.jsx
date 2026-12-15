@@ -52,7 +52,7 @@ export function PageLocationBar({ activeTab, setActiveTab }) {
   return (
     <nav
       aria-label="Đường dẫn trang hiện tại"
-      className="hidden md:flex w-full max-w-7xl mx-auto rounded-2xl px-3 sm:px-4 py-1.5 border border-pink-300/20 bg-gradient-to-r from-[#140f29]/90 via-[#121631]/90 to-[#140f29]/90 shadow-sm mb-2.5 items-center justify-between gap-2 text-xs"
+      className="hidden lg:flex w-full max-w-7xl mx-auto rounded-full px-3.5 py-1 border border-pink-200/15 bg-[#140f29]/75 backdrop-blur-md shadow-sm mb-2 items-center justify-between gap-2 text-xs"
     >
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         {setActiveTab && (
