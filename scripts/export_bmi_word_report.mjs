@@ -21,10 +21,80 @@ import {
   BorderStyle,
   ShadingType,
   VerticalAlign,
-  PageBreak
+  PageBreak,
+  ImageRun
 } from 'docx';
 
 const OUTPUT_PATH = path.resolve('Bao_Cao_BMI_Calo_Giam_Can_Sieu_Chi_Tiet.docx');
+const BODY_DIR = path.resolve('client/public/body3d');
+
+function imgRun(filename, width, height) {
+  const full = path.join(BODY_DIR, filename);
+  return new ImageRun({
+    data: fs.readFileSync(full),
+    type: 'jpg',
+    transformation: { width, height }
+  });
+}
+
+function makeImgParagraph(filename, width, height, caption = '') {
+  const out = [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 100, after: caption ? 40 : 120 },
+      children: [imgRun(filename, width, height)]
+    })
+  ];
+  if (caption) {
+    out.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 140 },
+        children: [new TextRun({ text: caption, italics: true, size: 17, color: '475569', font: 'Segoe UI' })]
+      })
+    );
+  }
+  return out;
+}
+
+function buildBmiMatrixTable() {
+  const heights = [];
+  for (let h = 145; h <= 185; h += 5) heights.push(h);
+  const weights = [];
+  for (let w = 40; w <= 96; w += 4) weights.push(w);
+
+  const headerRow = new TableRow({
+    tableHeader: true,
+    children: [
+      makeCell('Cao \\ Nặng', { bold: true, color: COLORS.white, fill: COLORS.slateDark, align: AlignmentType.CENTER, size: 15 }),
+      ...weights.map((w) => makeCell(`${w}kg`, { bold: true, color: COLORS.white, fill: COLORS.slateDark, align: AlignmentType.CENTER, size: 15 }))
+    ]
+  });
+
+  const rows = heights.map((h) => {
+    const hm = h / 100;
+    return new TableRow({
+      children: [
+        makeCell(`${h} cm`, { bold: true, color: COLORS.white, fill: COLORS.primaryDark, align: AlignmentType.CENTER, size: 15 }),
+        ...weights.map((w) => {
+          const bmi = Number((w / (hm * hm)).toFixed(1));
+          let fill = 'E0F2FE';
+          let color = '0369A1';
+          if (bmi >= 30) { fill = 'FFE4E6'; color = 'BE123C'; }
+          else if (bmi >= 25) { fill = 'FFEDD5'; color = 'C2410C'; }
+          else if (bmi >= 23) { fill = 'FEF3C7'; color = 'B45309'; }
+          else if (bmi >= 18.5) { fill = 'D1FAE5'; color = '047857'; }
+          return makeCell(bmi.toFixed(1), { bold: bmi >= 18.5 && bmi < 23, color, fill, align: AlignmentType.CENTER, size: 14 });
+        })
+      ]
+    });
+  });
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [headerRow, ...rows]
+  });
+}
 
 const COLORS = {
   primary: 'DB2777',     // Pink 600
@@ -243,9 +313,27 @@ const doc = new Document({
           [24, 26, 24, 26]
         ),
 
-        // SECTION 1: WHO ASIA CLASSIFICATION
-        h1('1. BẢNG PHÂN LOẠI BMI CHUẨN WHO CHÂU Á (IDI & WPRO)'),
-        bodyP('Công thức tính: BMI = Cân nặng (kg) ÷ [Chiều cao (m) × Chiều cao (m)]. Người châu Á (bao gồm Việt Nam) có tỷ lệ mỡ cơ thể cao hơn ở cùng mức BMI so với người phương Tây, vì vậy khuyến nghị dùng chuẩn WHO Châu Á (IDI & WPRO) dưới đây:'),
+        // SECTION 1: WHO ASIA CLASSIFICATION + 3D 5-STAGE BODY FIGURES
+        h1('1. BẢNG PHÂN LOẠI BMI & HÌNH NGƯỜI 3D 5 MỨC THỂ TRẠNG'),
+        bodyP('Công thức tính: BMI = Cân nặng (kg) ÷ [Chiều cao (m) × Chiều cao (m)]. Dưới đây là hình minh họa 3D trực quan 5 mức thể trạng chuẩn WHO Châu Á (IDI & WPRO) cho cả Nữ và Nam:'),
+
+        ...makeImgParagraph('bmi_scale_female.jpg', 640, 360, 'Hình 1A: 5 mức thể trạng BMI 3D chuẩn WHO Châu Á — Dáng Nữ (từ trái sang phải)'),
+        makeStyledTable(
+          ['Thiếu cân\n< 18.5', 'Chuẩn đẹp\n18.5 – 22.9', 'Thừa cân\n23.0 – 24.9', 'Béo phì độ I\n25.0 – 29.9', 'Béo phì độ II\n≥ 30.0'],
+          [[
+            { text: 'Xanh dương • Dáng mảnh, cần tăng cơ', align: AlignmentType.CENTER, fill: 'E0F2FE', color: '0369A1', size: 16 },
+            { text: 'Xanh ngọc • Cân đối, khỏe mạnh nhất', align: AlignmentType.CENTER, fill: 'D1FAE5', color: '047857', bold: true, size: 16 },
+            { text: 'Vàng • Bắt đầu tích mỡ nhẹ', align: AlignmentType.CENTER, fill: 'FEF3C7', color: 'B45309', size: 16 },
+            { text: 'Cam • Tích mỡ rõ, nên giảm 0.5kg/tuần', align: AlignmentType.CENTER, fill: 'FFEDD5', color: 'C2410C', size: 16 },
+            { text: 'Hồng đỏ • Nguy cơ cao, cần lộ trình', align: AlignmentType.CENTER, fill: 'FFE4E6', color: 'BE123C', size: 16 }
+          ]],
+          COLORS.primary,
+          [20, 20, 20, 20, 20]
+        ),
+
+        ...makeImgParagraph('bmi_scale_male.jpg', 640, 360, 'Hình 1B: 5 mức thể trạng BMI 3D chuẩn WHO Châu Á — Dáng Nam (từ trái sang phải)'),
+
+        h2('1.1. Bảng đối chiếu WHO Châu Á vs WHO Quốc Tế & Khuyến nghị'),
         makeStyledTable(
           ['Phân Loại', 'BMI Châu Á', 'BMI Quốc Tế', 'Nguy Cơ Chuyển Hóa', 'Khuyến Nghị Hành Động Chi Tiết'],
           [
@@ -259,9 +347,14 @@ const doc = new Document({
           [18, 12, 12, 18, 40]
         ),
 
-        // SECTION 2: IDEAL WEIGHT LOOKUP TABLE (140 - 190 cm)
+        // SECTION 2: COLOR-CODED BMI MATRIX + IDEAL WEIGHT LOOKUP TABLE
         new Paragraph({ children: [new PageBreak()] }),
-        h1('2. BẢNG TRA CỨU CÂN NẶNG LÝ TƯỞNG THEO CHIỀU CAO (140 – 190 CM)'),
+        h1('2. MA TRẬN TRA CỨU BMI TÔ MÀU & CÂN NẶNG LÝ TƯỞNG'),
+        h2('2.1. Ma trận BMI (Chiều cao 145 – 185 cm × Cân nặng 40 – 96 kg)'),
+        bodyP('Gióng hàng ngang (Chiều cao) và cột dọc (Cân nặng) để xem ngay chỉ số BMI: Xanh dương = Thiếu cân (<18.5) • Xanh ngọc = Chuẩn đẹp (18.5–22.9) • Vàng = Thừa cân (23–24.9) • Cam = Béo phì I (25–29.9) • Hồng đỏ = Béo phì II (≥30).', { size: 18 }),
+        buildBmiMatrixTable(),
+
+        h2('2.2. Bảng tra cứu Cân nặng lý tưởng chi tiết (140 – 190 cm, cách 2 cm)'),
         bodyP('Tra nhanh cân nặng chuẩn theo chiều cao của bạn dựa trên tiêu chuẩn WHO Châu Á (BMI 18.5 – 22.9). Cột cuối cùng là ngưỡng vòng eo an toàn (WHtR < 0.50, tức Vòng eo < 1/2 Chiều cao):'),
         makeStyledTable(
           ['Chiều Cao', 'Thiếu Cân\n(<18.5)', 'Chuẩn Đẹp\n(18.5–22.9)', 'Lý Tưởng\n(BMI 21)', 'Thừa Cân\n(23–24.9)', 'Béo Phì I\n(25–29.9)', 'Béo Phì II\n(≥30)', 'Eo Chuẩn\n(<0.5×H)'],
@@ -322,9 +415,51 @@ const doc = new Document({
           [15, 14, 14, 14, 13, 30]
         ),
 
-        // SECTION 5: 6-ZONE BODY FAT & TARGETED EXERCISES
-        h1('5. PHÂN TÍCH MỠ 6 VÙNG CƠ THỂ & BÀI TẬP MỤC TIÊU'),
+        // SECTION 5: 6-ZONE BODY FAT & TARGETED EXERCISES + 4 ANATOMY 3D RENDERS
+        new Paragraph({ children: [new PageBreak()] }),
+        h1('5. BẢN ĐỒ HÌNH NGƯỜI 3D & PHÂN TÍCH MỠ 6 VÙNG CƠ THỂ'),
         bodyP('Công thức US Navy ước tính % mỡ toàn thân chuẩn xác (khi có số đo Cổ, Eo, Hông): Nam dùng log10(Eo − Cổ); Nữ dùng log10(Eo + Hông − Cổ). Không thể đốt mỡ cục bộ tại 1 điểm duy nhất mà cần thâm hụt calo toàn thân kết hợp tập săn chắc từng vùng:'),
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  borders: cellBorders,
+                  shading: { type: ShadingType.CLEAR, fill: '070B1A' },
+                  children: [
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [imgRun('female_front.jpg', 150, 200)] }),
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Nữ — Mặt Trước', color: 'F9A8D4', bold: true, size: 16, font: 'Segoe UI' })] })
+                  ]
+                }),
+                new TableCell({
+                  borders: cellBorders,
+                  shading: { type: ShadingType.CLEAR, fill: '070B1A' },
+                  children: [
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [imgRun('female_back.jpg', 150, 200)] }),
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Nữ — Mặt Sau', color: 'F9A8D4', bold: true, size: 16, font: 'Segoe UI' })] })
+                  ]
+                }),
+                new TableCell({
+                  borders: cellBorders,
+                  shading: { type: ShadingType.CLEAR, fill: '070B1A' },
+                  children: [
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [imgRun('male_front.jpg', 150, 200)] }),
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Nam — Mặt Trước', color: '7DD3FC', bold: true, size: 16, font: 'Segoe UI' })] })
+                  ]
+                }),
+                new TableCell({
+                  borders: cellBorders,
+                  shading: { type: ShadingType.CLEAR, fill: '070B1A' },
+                  children: [
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [imgRun('male_back.jpg', 150, 200)] }),
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Nam — Mặt Sau', color: '7DD3FC', bold: true, size: 16, font: 'Segoe UI' })] })
+                  ]
+                })
+              ]
+            })
+          ]
+        }),
         makeStyledTable(
           ['Vùng Cơ Thể', 'Tỷ Trọng Mỡ\n(Nam / Nữ)', 'Bài Tập Trọng Tâm (3 Hiệp)', 'Mẹo Dinh Dưỡng & Sinh Hoạt'],
           [

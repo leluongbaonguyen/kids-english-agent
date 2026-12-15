@@ -863,12 +863,13 @@ export default function BmiHealthPlannerPanel({ addToast }) {
           </div>
         </div>
 
-        {/* 4 Clean Sub-Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+        {/* 5 Clean Sub-Tabs */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
           {[
             { id: 'overview', label: 'Tính BMI & Calo', icon: Scale },
+            { id: 'matrix', label: 'Bảng BMI 3D', icon: Target },
             { id: 'diary', label: 'Nhật Ký Ăn & Tập', icon: Utensils },
-            { id: 'charts', label: 'Biểu Đồ & Lộ Trình', icon: TrendingDown },
+            { id: 'charts', label: 'Biểu Đồ Sóng/Cột', icon: TrendingDown },
             { id: 'history', label: `Lịch Sử (${state.checkIns.length})`, icon: History }
           ].map((t) => {
             const Icon = t.icon;
@@ -1231,6 +1232,162 @@ export default function BmiHealthPlannerPanel({ addToast }) {
             addToast?.(`${icon || '🔥'} Đã ghi 15p "${name}" (−${est} kcal) vào Nhật ký hôm nay!`, 'success');
           }}
         />
+      )}
+
+      {/* ================================================================== */}
+      {/* TAB 1B: FULL 3D 5-STAGE BMI CHART & INTERACTIVE MATRIX             */}
+      {/* ================================================================== */}
+      {subTab === 'matrix' && (
+        <div className="space-y-4">
+          {/* 5-Stage 3D Body Lineup Card */}
+          <div className="studio-surface rounded-[28px] p-4 sm:p-5 border border-pink-300/25 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm sm:text-base font-black text-white font-heading">
+                  🧍 Bảng 5 Mức Thể Trạng BMI 3D (WHO Châu Á — {profile.gender === 'male' ? 'Dáng Nam' : 'Dáng Nữ'})
+                </h2>
+                <p className="text-[11px] text-slate-300">
+                  BMI hiện tại của bạn: <strong className={metrics.category.color}>{metrics.bmi}</strong> ({metrics.category.label})
+                </p>
+              </div>
+              <a
+                href="/Bao_Cao_BMI_Calo_Giam_Can_Sieu_Chi_Tiet.docx"
+                download="Bao_Cao_BMI_Calo_Giam_Can_Sieu_Chi_Tiet.docx"
+                className="px-3 py-1.5 rounded-2xl bg-gradient-to-r from-pink-500 to-amber-400 text-white text-xs font-black flex items-center gap-1.5 shadow-md hover:brightness-110 transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Tải File Word Đầy Đủ Hình 3D (.docx)</span>
+              </a>
+            </div>
+
+            <div className="rounded-3xl overflow-hidden border border-white/15 bg-[#070b1a]">
+              <img
+                src={profile.gender === 'male' ? '/body3d/bmi_scale_male.jpg' : '/body3d/bmi_scale_female.jpg'}
+                alt="Bảng 5 mức thể trạng BMI 3D chuẩn WHO Châu Á"
+                className="w-full h-auto block object-cover"
+              />
+              <div className="grid grid-cols-5 border-t border-white/10 text-center">
+                {[
+                  { code: 'underweight', title: 'Thiếu cân', range: '< 18.5', desc: 'Tăng cơ nhẹ', cls: 'text-sky-300', bg: 'bg-sky-500/20 border-sky-400' },
+                  { code: 'normal', title: 'Chuẩn đẹp', range: '18.5–22.9', desc: 'Lý tưởng nhất', cls: 'text-emerald-300', bg: 'bg-emerald-500/20 border-emerald-400' },
+                  { code: 'overweight', title: 'Thừa cân', range: '23.0–24.9', desc: 'Tích mỡ nhẹ', cls: 'text-amber-300', bg: 'bg-amber-500/20 border-amber-400' },
+                  { code: 'obese_1', title: 'Béo phì I', range: '25.0–29.9', desc: 'Giảm 0.5kg/tuần', cls: 'text-orange-300', bg: 'bg-orange-500/20 border-orange-400' },
+                  { code: 'obese_2', title: 'Béo phì II', range: '≥ 30.0', desc: 'Ưu tiên giảm', cls: 'text-rose-300', bg: 'bg-rose-500/20 border-rose-400' }
+                ].map((col) => {
+                  const isMine = metrics.category.code === col.code;
+                  return (
+                    <div
+                      key={col.code}
+                      className={`p-2 sm:p-3 transition-all ${
+                        isMine ? `${col.bg} border-t-4 shadow-inner` : 'bg-slate-950/80 border-r border-white/5 last:border-r-0'
+                      }`}
+                    >
+                      {isMine && (
+                        <div className="text-[9px] font-black uppercase text-white bg-pink-500 rounded-full px-1.5 py-0.5 inline-block mb-1 shadow">
+                          ★ Bạn ở đây
+                        </div>
+                      )}
+                      <div className={`text-[10.5px] sm:text-xs font-black ${col.cls}`}>{col.title}</div>
+                      <div className="text-[10px] sm:text-xs font-mono-code font-black text-white mt-0.5">{col.range}</div>
+                      <div className="hidden sm:block text-[9.5px] text-slate-400 mt-0.5">{col.desc}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Color-Coded BMI Matrix */}
+          <div className="studio-surface rounded-[28px] p-4 sm:p-5 border border-cyan-300/25 space-y-3">
+            <div>
+              <h3 className="text-sm sm:text-base font-black text-white">📋 Ma Trận Tra Cứu BMI Siêu Chi Tiết (Chiều Cao × Cân Nặng)</h3>
+              <p className="text-[11px] text-slate-300">
+                Ô có viền trắng phát sáng là vị trí gần nhất với chiều cao <strong>{profile.heightCm} cm</strong> &amp; cân nặng <strong>{profile.weightKg} kg</strong> của bạn.
+              </p>
+            </div>
+            <div className="overflow-x-auto rounded-2xl border border-white/15">
+              <table className="w-full text-center text-[10px] sm:text-[11px] border-collapse font-mono-code">
+                <thead>
+                  <tr className="bg-slate-900 text-slate-200">
+                    <th className="py-2 px-2 border border-white/10 font-sans font-black sticky left-0 bg-slate-900 z-10">Cao \ Nặng</th>
+                    {Array.from({ length: 15 }, (_, i) => 40 + i * 4).map((w) => (
+                      <th key={w} className="py-2 px-1.5 border border-white/10 font-black">{w}kg</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: 9 }, (_, ri) => 145 + ri * 5).map((h) => {
+                    const hm = h / 100;
+                    const nearestH = Math.abs(h - (Number(profile.heightCm) || 160)) <= 2.5;
+                    return (
+                      <tr key={h}>
+                        <td className="py-2 px-2 border border-white/10 bg-slate-900 text-white font-black sticky left-0 z-10 whitespace-nowrap">{h} cm</td>
+                        {Array.from({ length: 15 }, (_, ci) => 40 + ci * 4).map((w) => {
+                          const val = Number((w / (hm * hm)).toFixed(1));
+                          const nearestW = Math.abs(w - (Number(profile.weightKg) || 58)) <= 2;
+                          const isHere = nearestH && nearestW;
+                          let cellCls = 'bg-sky-500/20 text-sky-200';
+                          if (val >= 30) cellCls = 'bg-rose-500/25 text-rose-200';
+                          else if (val >= 25) cellCls = 'bg-orange-500/25 text-orange-200';
+                          else if (val >= 23) cellCls = 'bg-amber-500/25 text-amber-200';
+                          else if (val >= 18.5) cellCls = 'bg-emerald-500/25 text-emerald-200 font-bold';
+                          return (
+                            <td
+                              key={w}
+                              title={`Cao ${h}cm • Nặng ${w}kg → BMI ${val}`}
+                              className={`py-1.5 px-1 border border-white/10 ${cellCls} ${
+                                isHere ? 'ring-2 ring-inset ring-white bg-pink-500/60 text-white font-black shadow-lg' : ''
+                              }`}
+                            >
+                              {val.toFixed(1)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Ideal Weight Lookup Table (140 - 190 cm) */}
+          <div className="studio-surface rounded-[28px] p-4 sm:p-5 border border-emerald-300/25 space-y-3">
+            <h3 className="text-sm sm:text-base font-black text-white">⚖️ Bảng Cân Nặng Lý Tưởng &amp; Ngưỡng Vòng Eo (140 – 190 cm)</h3>
+            <div className="overflow-x-auto max-h-80 rounded-2xl border border-white/15">
+              <table className="w-full text-center text-[10.5px] sm:text-xs border-collapse font-mono-code">
+                <thead className="sticky top-0 bg-slate-900 text-slate-200 font-sans">
+                  <tr>
+                    <th className="py-2 px-2 border border-white/10">Chiều cao</th>
+                    <th className="py-2 px-2 border border-white/10 text-sky-300">Thiếu cân</th>
+                    <th className="py-2 px-2 border border-white/10 text-emerald-300">Chuẩn đẹp (18.5–22.9)</th>
+                    <th className="py-2 px-2 border border-white/10 text-amber-300">Thừa cân</th>
+                    <th className="py-2 px-2 border border-white/10 text-orange-300">Béo phì I</th>
+                    <th className="py-2 px-2 border border-white/10 text-rose-300">Béo phì II</th>
+                    <th className="py-2 px-2 border border-white/10 text-pink-300">Eo chuẩn</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: 26 }, (_, i) => 140 + i * 2).map((h) => {
+                    const h2 = (h / 100) ** 2;
+                    const isRow = Math.abs(h - (Number(profile.heightCm) || 160)) <= 1;
+                    return (
+                      <tr key={h} className={isRow ? 'bg-pink-500/25 font-black text-white' : 'odd:bg-white/[0.02] text-slate-200'}>
+                        <td className="py-1.5 px-2 border border-white/10 font-black">{h} cm</td>
+                        <td className="py-1.5 px-2 border border-white/10 text-sky-200">&lt; {(18.5 * h2).toFixed(1)}</td>
+                        <td className="py-1.5 px-2 border border-white/10 text-emerald-300 font-black">{(18.5 * h2).toFixed(1)} – {(22.9 * h2).toFixed(1)} kg</td>
+                        <td className="py-1.5 px-2 border border-white/10 text-amber-200">{(23 * h2).toFixed(1)} – {(24.9 * h2).toFixed(1)}</td>
+                        <td className="py-1.5 px-2 border border-white/10 text-orange-200">{(25 * h2).toFixed(1)} – {(29.9 * h2).toFixed(1)}</td>
+                        <td className="py-1.5 px-2 border border-white/10 text-rose-200">≥ {(30 * h2).toFixed(1)}</td>
+                        <td className="py-1.5 px-2 border border-white/10 text-pink-200">&lt; {Math.round(h * 0.5)} cm</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ================================================================== */}
