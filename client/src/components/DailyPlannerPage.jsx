@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import {
   Bell,
   BellOff,
@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   Flame,
   Plus,
+  Scale,
   Smartphone,
   Sparkles,
   Trash2,
@@ -22,6 +23,9 @@ import {
   RotateCcw,
   Check
 } from 'lucide-react';
+import { lazyWithRetry } from '../utils/lazyWithRetry.js';
+
+const BmiHealthPlannerPanel = lazyWithRetry(() => import('./BmiHealthPlannerPanel.jsx'));
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import {
   PLANNER_CATEGORIES,
@@ -93,6 +97,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedDay, setSelectedDay] = useState(() => getTodayDayCode());
   const [notifEnv, setNotifEnv] = useState(() => detectDeviceNotificationEnv());
+  const [plannerSection, setPlannerSection] = useState('schedule'); // 'schedule' | 'bmi'
 
   // Modals
   const [editorOpen, setEditorOpen] = useState(false);
@@ -508,8 +513,42 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
             </div>
           </button>
         </div>
+
+        {/* Mode Switcher: Daily Schedule <-> BMI, Calorie & Weight-Loss */}
+        <div className="relative z-10 mt-3.5 pt-3 border-t border-white/10 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setPlannerSection('schedule')}
+            className={`min-h-[44px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 ${
+              plannerSection === 'schedule'
+                ? 'bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 text-white shadow-[0_6px_18px_rgba(56,189,248,0.32)] border border-white/40'
+                : 'bg-slate-950/65 text-slate-300 hover:text-white border border-white/10 hover:border-cyan-300/35'
+            }`}
+          >
+            <Calendar className="w-4 h-4 shrink-0" />
+            <span className="truncate">Lịch Trình Hằng Ngày</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPlannerSection('bmi')}
+            className={`min-h-[44px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 ${
+              plannerSection === 'bmi'
+                ? 'bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 text-white shadow-[0_6px_18px_rgba(244,114,182,0.35)] border border-white/45'
+                : 'bg-slate-950/65 text-pink-200 hover:text-white border border-pink-300/20 hover:border-pink-300/50'
+            }`}
+          >
+            <Scale className="w-4 h-4 shrink-0" />
+            <span className="truncate">BMI, Calo &amp; Giảm Cân</span>
+          </button>
+        </div>
       </section>
 
+      {plannerSection === 'bmi' ? (
+        <Suspense fallback={<div className="studio-surface rounded-3xl p-8 text-center text-xs font-bold text-pink-200 animate-pulse">Đang mở bảng tính BMI, Calo &amp; Biểu đồ...</div>}>
+          <BmiHealthPlannerPanel addToast={addToast} />
+        </Suspense>
+      ) : (
+        <>
       {/* 2. PRIMARY ACTION TOOLBAR (4 EQUAL BUTTONS) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <button
@@ -1369,6 +1408,8 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
             </div>
           </div>
         </ViewportModalPortal>
+      )}
+        </>
       )}
     </div>
   );
