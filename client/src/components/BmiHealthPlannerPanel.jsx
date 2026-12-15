@@ -559,6 +559,7 @@ export default function BmiHealthPlannerPanel({ addToast }) {
     const payload = {
       exportedAt: new Date().toISOString(),
       metrics,
+      regionalData,
       ...state
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -568,7 +569,111 @@ export default function BmiHealthPlannerPanel({ addToast }) {
     a.download = `bmi-calo-report-${getTodayDateStr()}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    addToast?.('📥 Đã xuất toàn bộ báo cáo BMI, Calo & Lịch sử!', 'success');
+    addToast?.('📥 Đã xuất toàn bộ báo cáo JSON!', 'success');
+  };
+
+  const handleExportWord = () => {
+    const today = getTodayDateStr();
+    const zoneRows = regionalData.zones.map((z) => `
+      <tr>
+        <td><b>${z.icon} ${z.name}</b></td>
+        <td style="text-align:center;color:${z.color};font-weight:bold">${z.fatPct}%</td>
+        <td style="text-align:center">${z.fatKg} kg</td>
+        <td style="text-align:center">${z.measuredCm ? `${z.measuredCm} cm` : '—'}</td>
+        <td style="text-align:center">${z.idealRange}</td>
+        <td>${z.label}</td>
+        <td>${z.exercises[0]}</td>
+      </tr>`).join('');
+    const historyRows = state.checkIns.length > 0
+      ? state.checkIns.map((c) => `
+        <tr>
+          <td style="text-align:center">${c.date}</td>
+          <td style="text-align:center"><b>${c.weightKg} kg</b></td>
+          <td style="text-align:center">${c.bmi}</td>
+          <td style="text-align:center">${c.bodyFatPct}%</td>
+          <td style="text-align:center">${c.waistCm ? `${c.waistCm} cm` : '—'}</td>
+          <td>${c.note || '—'}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="6" style="text-align:center;color:#64748b">Chưa có mốc lịch sử nào được lưu.</td></tr>';
+    const forecastRows = metrics.weeklyForecast.length > 0
+      ? metrics.weeklyForecast.map((w) => `
+        <tr>
+          <td style="text-align:center"><b>${w.week === 0 ? 'Hiện tại' : `Tuần ${w.week}`}</b></td>
+          <td style="text-align:center">${w.dateLabel}</td>
+          <td style="text-align:center"><b>${w.weightKg} kg</b></td>
+          <td style="text-align:center">${w.bmi}</td>
+          <td style="text-align:center">${w.deltaKg > 0 ? `+${w.deltaKg}` : w.deltaKg} kg</td>
+        </tr>`).join('')
+      : '';
+
+    const html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>Báo Cáo BMI & Calo Siêu Chi Tiết</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; line-height: 1.5; }
+  h1 { color: #831843; text-align: center; border-bottom: 3px solid #db2777; padding-bottom: 8px; }
+  h2 { color: #0284c7; border-left: 4px solid #db2777; padding-left: 8px; margin-top: 22px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  th { background: #db2777; color: #ffffff; padding: 7px; border: 1px solid #cbd5e1; }
+  td { padding: 6px 8px; border: 1px solid #cbd5e1; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .note { background: #fdf2f8; border: 1px solid #f9a8d4; padding: 10px; margin-top: 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>BÁO CÁO BMI, CALO &amp; KẾ HOẠCH CƠ THỂ SIÊU CHI TIẾT</h1>
+  <p style="text-align:center;color:#475569">Ngày xuất: ${new Date().toLocaleString('vi-VN')} • Chuẩn WHO Châu Á • Công thức mỡ: ${metrics.bodyFatMethod}</p>
+
+  <h2>1. Tổng Quan Chỉ Số Cá Nhân</h2>
+  <table>
+    <tr><th>Chỉ Số</th><th>Kết Quả</th><th>Chỉ Số</th><th>Kết Quả</th></tr>
+    <tr><td>Giới tính / Tuổi</td><td><b>${profile.gender === 'male' ? 'Nam' : 'Nữ'} • ${profile.age} tuổi</b></td><td>BMI hiện tại</td><td><b>${metrics.bmi}</b> (${metrics.category.label})</td></tr>
+    <tr><td>Chiều cao / Cân nặng</td><td><b>${profile.heightCm} cm • ${profile.weightKg} kg</b></td><td>Cân nặng lý tưởng</td><td><b>${metrics.idealMinKg} – ${metrics.idealMaxKg} kg</b></td></tr>
+    <tr><td>Mục tiêu cân nặng</td><td><b>${profile.targetWeightKg} kg</b> (${metrics.diffKg > 0 ? `+${metrics.diffKg}` : metrics.diffKg} kg)</td><td>Dự kiến đạt mục tiêu</td><td><b>${metrics.etaDateStr || 'Đang giữ cân'}</b> (${metrics.weeksToGoal} tuần)</td></tr>
+    <tr><td>BMR (Trao đổi chất cơ bản)</td><td><b>${metrics.bmr} kcal/ngày</b></td><td>TDEE (Tiêu hao/ngày)</td><td><b>${metrics.tdee} kcal/ngày</b></td></tr>
+    <tr><td>Calo mục tiêu / ngày</td><td><b>${metrics.targetKcal} kcal/ngày</b></td><td>Chế độ</td><td><b>${metrics.goal.label}</b> (${metrics.actualRateKgPerWeek} kg/tuần)</td></tr>
+    <tr><td>% Mỡ cơ thể</td><td><b>${metrics.bodyFatPct}%</b> (Mỡ ${metrics.fatMassKg}kg • Cơ ${metrics.leanMassKg}kg)</td><td>Nước khuyến nghị</td><td><b>${(metrics.waterGoalMl / 1000).toFixed(2)} L/ngày</b> (${metrics.waterGoalMl} ml)</td></tr>
+  </table>
+  <div class="note"><b>Nhận xét &amp; Lời khuyên:</b> ${metrics.category.advice}</div>
+
+  <h2>2. Phân Bổ Macro &amp; Thực Đơn 4 Bữa (${metrics.macros.preset.label})</h2>
+  <table>
+    <tr><th>Dinh Dưỡng</th><th>Tỷ Lệ</th><th>Gram / Ngày</th><th>Kcal / Ngày</th></tr>
+    <tr><td>Đạm (Protein)</td><td style="text-align:center">${metrics.macros.preset.proteinPct}%</td><td style="text-align:center"><b>${metrics.macros.proteinG} g</b></td><td style="text-align:center">${metrics.macros.proteinKcal} kcal</td></tr>
+    <tr><td>Tinh bột tốt (Carb)</td><td style="text-align:center">${metrics.macros.preset.carbPct}%</td><td style="text-align:center"><b>${metrics.macros.carbG} g</b></td><td style="text-align:center">${metrics.macros.carbKcal} kcal</td></tr>
+    <tr><td>Chất béo tốt (Fat)</td><td style="text-align:center">${metrics.macros.preset.fatPct}%</td><td style="text-align:center"><b>${metrics.macros.fatG} g</b></td><td style="text-align:center">${metrics.macros.fatKcal} kcal</td></tr>
+  </table>
+  <table>
+    <tr><th>Bữa Ăn</th><th>Tỷ Lệ</th><th>Kcal</th><th>Gợi Ý Thực Đơn</th></tr>
+    ${metrics.mealPlan.map((mp) => `<tr><td><b>${mp.icon} ${mp.title}</b></td><td style="text-align:center">${mp.pct}%</td><td style="text-align:center"><b>${mp.kcal} kcal</b></td><td>${mp.suggestion}</td></tr>`).join('')}
+  </table>
+
+  <h2>3. Phân Tích Mỡ 6 Vùng Cơ Thể</h2>
+  <table>
+    <tr><th>Vùng Cơ Thể</th><th>% Mỡ</th><th>Kg Mỡ</th><th>Số Đo</th><th>Chuẩn</th><th>Đánh Giá</th><th>Bài Tập Chính</th></tr>
+    ${zoneRows}
+  </table>
+
+  ${forecastRows ? `<h2>4. Lộ Trình Dự Báo Từng Tuần</h2><table><tr><th>Mốc</th><th>Ngày</th><th>Cân Nặng</th><th>BMI</th><th>Thay Đổi</th></tr>${forecastRows}</table>` : ''}
+
+  <h2>5. Toàn Bộ Lịch Sử Cân Nặng &amp; BMI (${state.checkIns.length} mốc)</h2>
+  <table>
+    <tr><th>Ngày</th><th>Cân Nặng</th><th>BMI</th><th>% Mỡ</th><th>Vòng Eo</th><th>Ghi Chú</th></tr>
+    ${historyRows}
+  </table>
+</body>
+</html>`;
+
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Bao_Cao_BMI_Ca_Nhan_${today}.doc`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addToast?.('📄 Đã xuất file Word báo cáo BMI & Calo siêu chi tiết!', 'success');
   };
 
   // Diary calculations for selected date
@@ -739,12 +844,21 @@ export default function BmiHealthPlannerPanel({ addToast }) {
             </button>
             <button
               type="button"
+              onClick={handleExportWord}
+              className="px-2.5 py-1.5 rounded-xl bg-pink-500/25 hover:bg-pink-500/40 border border-pink-300/45 text-pink-100 text-[11px] font-black flex items-center gap-1 cursor-pointer transition active:scale-95"
+              title="Xuất file Word báo cáo BMI, Calo & Lịch sử cá nhân"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Xuất Word</span>
+            </button>
+            <button
+              type="button"
               onClick={handleExportReport}
               className="px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-slate-200 text-[11px] font-black flex items-center gap-1 cursor-pointer transition active:scale-95"
               title="Xuất toàn bộ báo cáo JSON"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Xuất JSON</span>
+              <span className="hidden sm:inline">JSON</span>
             </button>
           </div>
         </div>
@@ -1102,12 +1216,20 @@ export default function BmiHealthPlannerPanel({ addToast }) {
         </div>
       )}
 
-      {/* INTERACTIVE HUMAN BODY FAT MAP (VISIBLE RIGHT IN OVERVIEW) */}
+      {/* INTERACTIVE 3D HUMAN BODY FAT SCANNER (VISIBLE RIGHT IN OVERVIEW) */}
       {subTab === 'overview' && (
         <BodyFatMapSvg
           gender={profile.gender}
+          bmi={metrics.bmi}
+          targetBmi={metrics.targetBmi}
           regionalData={regionalData}
           bodyFatMethod={metrics.bodyFatMethod}
+          onQuickLogExercise={(name, icon) => {
+            const next = addExerciseLog(getTodayDateStr(), { name, minutes: 15, met: 5.5, icon });
+            setState(next);
+            const est = Math.round(5.5 * (Number(profile.weightKg) || 58) * 0.25);
+            addToast?.(`${icon || '🔥'} Đã ghi 15p "${name}" (−${est} kcal) vào Nhật ký hôm nay!`, 'success');
+          }}
         />
       )}
 
