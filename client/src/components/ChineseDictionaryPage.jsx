@@ -70,6 +70,7 @@ import {
 const HskExamSuite = lazyWithRetry(() => import('./HskExamSuite.jsx'));
 const Hsk30CurriculumSuite = lazyWithRetry(() => import('./Hsk30CurriculumSuite.jsx'));
 const HskStudyAbroadPrepSuite = lazyWithRetry(() => import('./HskStudyAbroadPrepSuite.jsx'));
+const Hsk30VocabBankPanel = lazyWithRetry(() => import('./Hsk30VocabBankPanel.jsx'));
 const InlineHanziPracticePanel = lazyWithRetry(() => import('./InlineHanziPracticePanel.jsx'));
 const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
@@ -383,8 +384,10 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         return target;
       }
     } catch {}
-    return 'dictionary'; // 'dictionary' | 'curriculum_30' | 'exams'
+    return 'dictionary'; // 'dictionary' | 'hsk30_11k' | 'curriculum_30' | 'study_abroad_prep' | 'exams'
   });
+  const [vocab30TargetLevel, setVocab30TargetLevel] = useState(1);
+  const [examTargetLevel, setExamTargetLevel] = useState('all');
   const [searchQuery, setSearchQuery] = useState(() => {
     try {
       const q = sessionStorage.getItem('kids_zh_search_query');
@@ -685,13 +688,13 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           type="button"
           onClick={() => setActiveSection('dictionary')}
           className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
-            activeSection === 'dictionary'
+            activeSection === 'dictionary' || activeSection === 'hsk30_11k'
               ? 'bg-gradient-to-r from-rose-600 to-amber-500 text-white shadow-lg'
               : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-amber-400/50'
           }`}
         >
           <span className="shrink-0">🀄</span>
-          <span className="truncate">Từ Điển {CHINESE_DICT_STATS.totalEntries.toLocaleString()}</span>
+          <span className="truncate">Từ Điển &amp; 11k HSK</span>
         </button>
 
         <button
@@ -752,7 +755,10 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
         <button
           type="button"
-          onClick={() => setActiveSection('exams')}
+          onClick={() => {
+            setExamTargetLevel('all');
+            setActiveSection('exams');
+          }}
           className={`w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn ${
             activeSection === 'exams'
               ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg'
@@ -760,7 +766,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           }`}
         >
           <span className="shrink-0">📝</span>
-          <span className="truncate">100 Đề HSK 2–3</span>
+          <span className="truncate">Thi CBT HSK 1–9</span>
         </button>
 
         {onNavigateTab && (
@@ -848,14 +854,100 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         <React.Suspense
           fallback={
             <div className="rounded-3xl border border-slate-800 bg-slate-950 p-10 text-center text-amber-300 font-black">
-              ⏳ Đang nạp Bộ 100 Đề Thi HSK 2–3 Siêu Chi Tiết...
+              ⏳ Đang nạp Hệ Thống Thi Mô Phỏng CBT HSK 1–9 &amp; 100 Đề HSK 2–3...
             </div>
           }
         >
-          <HskExamSuite />
+          <HskExamSuite
+            initialLevel={examTargetLevel}
+            onOpenVocabForLevel={(lv) => {
+              setVocab30TargetLevel(lv);
+              setActiveSection('hsk30_11k');
+              scrollToTop(true);
+            }}
+            addToast={addToast}
+          />
         </React.Suspense>
+      ) : activeSection === 'hsk30_11k' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl border border-pink-400/30 bg-[#141022]">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setActiveSection('dictionary')}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/10 text-xs font-black cursor-pointer"
+              >
+                🧸 Từ Điển 3D Cute ({mergedChineseDb.length.toLocaleString('en-US')} Từ)
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSection('hsk30_11k')}
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-pink-500 text-slate-950 text-xs font-black cursor-pointer shadow"
+              >
+                👑 Kho Đầy Đủ HSK 1–9 (11,000 Từ CTI 11/2025)
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setExamTargetLevel(vocab30TargetLevel);
+                setActiveSection('exams');
+                scrollToTop(true);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500 text-purple-200 hover:text-white border border-purple-400/40 text-xs font-black cursor-pointer"
+            >
+              📝 Vào Phòng Thi CBT HSK 1–9 →
+            </button>
+          </div>
+          <React.Suspense
+            fallback={
+              <div className="rounded-3xl border border-slate-800 bg-slate-950 p-10 text-center text-cyan-300 font-black">
+                ⏳ Đang nạp Kho 11,000 Từ Vựng Chuẩn CTI HSK 1–9...
+              </div>
+            }
+          >
+            <Hsk30VocabBankPanel
+              initialLevel={vocab30TargetLevel}
+              onOpenExamForLevel={(lv) => {
+                setExamTargetLevel(lv);
+                setActiveSection('exams');
+                scrollToTop(true);
+              }}
+              addToast={addToast}
+            />
+          </React.Suspense>
+        </div>
       ) : (
         <>
+      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl border border-cyan-400/30 bg-[#141022]">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setActiveSection('dictionary')}
+            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-amber-500 text-slate-950 text-xs font-black cursor-pointer shadow"
+          >
+            🧸 Từ Điển 3D Cute ({mergedChineseDb.length.toLocaleString('en-US')} Từ)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection('hsk30_11k')}
+            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-cyan-500/20 text-cyan-200 border border-cyan-400/45 text-xs font-black cursor-pointer transition-colors"
+          >
+            👑 Kho Đầy Đủ HSK 1–9 (11,000 Từ CTI 11/2025) →
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setExamTargetLevel('all');
+            setActiveSection('exams');
+            scrollToTop(true);
+          }}
+          className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500 text-purple-200 hover:text-white border border-purple-400/40 text-xs font-black cursor-pointer"
+        >
+          📝 Thi CBT HSK 1–9 →
+        </button>
+      </div>
       {/* 1. CUTE KAWAII CHINESE DICTIONARY COMMAND BAR */}
       <div className="rounded-[26px] p-4 sm:p-5 border border-pink-400/35 bg-gradient-to-r from-[#231432] via-[#1f1328] to-[#141a2e] shadow-lg relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

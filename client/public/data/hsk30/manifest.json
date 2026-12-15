@@ -1,0 +1,242 @@
+{
+  "version": "cti-2025-11",
+  "standard": "《中文水平考试 HSK 考试大纲》 (CTI/CLEC 2025-11, hiệu lực 2026-07)",
+  "builtAt": "2026-12-15T14:58:18.830Z",
+  "totalWords": 11000,
+  "totalChars": 3088,
+  "handwriteChars": 1200,
+  "coverage": {
+    "vi": 11000,
+    "viPct": 100,
+    "hv": 11000,
+    "hvPct": 100,
+    "curated": 1474,
+    "icon3d": 1471,
+    "example": 11000,
+    "viExample": 1434,
+    "strokes": 11000,
+    "sandhi": 449,
+    "handwriteFull": 3021
+  },
+  "changes": {
+    "same": 2363,
+    "new": 6132,
+    "level_up": 2047,
+    "level_down": 458,
+    "other": 0
+  },
+  "topics": [
+    [
+      "daily",
+      2791
+    ],
+    [
+      "society",
+      1903
+    ],
+    [
+      "work",
+      1692
+    ],
+    [
+      "grammar",
+      1668
+    ],
+    [
+      "emotion",
+      1552
+    ],
+    [
+      "school",
+      1350
+    ],
+    [
+      "nature",
+      1005
+    ],
+    [
+      "culture",
+      968
+    ],
+    [
+      "business",
+      880
+    ],
+    [
+      "family",
+      855
+    ],
+    [
+      "health",
+      832
+    ],
+    [
+      "place",
+      720
+    ],
+    [
+      "travel",
+      633
+    ],
+    [
+      "food",
+      614
+    ],
+    [
+      "shopping",
+      581
+    ],
+    [
+      "time",
+      558
+    ],
+    [
+      "sports",
+      471
+    ],
+    [
+      "media",
+      462
+    ],
+    [
+      "science",
+      428
+    ],
+    [
+      "tech",
+      413
+    ],
+    [
+      "weather",
+      396
+    ],
+    [
+      "number",
+      214
+    ]
+  ],
+  "levels": [
+    {
+      "level": 1,
+      "code": "HSK 1",
+      "file": "level-1.json",
+      "stage": "Sơ Đẳng (初等)",
+      "cefr": "A1",
+      "count": 300,
+      "cumulative": 300,
+      "startNo": 1,
+      "endNo": 300,
+      "withVi": 300,
+      "withIcon3d": 232,
+      "handwriteFull": 0,
+      "newIn30": 91,
+      "bytes": 149772
+    },
+    {
+      "level": 2,
+      "code": "HSK 2",
+      "file": "level-2.json",
+      "stage": "Sơ Đẳng (初等)",
+      "cefr": "A2",
+      "count": 200,
+      "cumulative": 500,
+      "startNo": 301,
+      "endNo": 500,
+      "withVi": 200,
+      "withIcon3d": 135,
+      "handwriteFull": 26,
+      "newIn30": 83,
+      "bytes": 97318
+    },
+    {
+      "level": 3,
+      "code": "HSK 3",
+      "file": "level-3.json",
+      "stage": "Sơ Đẳng (初等)",
+      "cefr": "B1-",
+      "count": 500,
+      "cumulative": 1000,
+      "startNo": 501,
+      "endNo": 1000,
+      "withVi": 500,
+      "withIcon3d": 311,
+      "handwriteFull": 181,
+      "newIn30": 186,
+      "bytes": 245182
+    },
+    {
+      "level": 4,
+      "code": "HSK 4",
+      "file": "level-4.json",
+      "stage": "Trung Đẳng (中等)",
+      "cefr": "B1+/B2-",
+      "count": 1000,
+      "cumulative": 2000,
+      "startNo": 1001,
+      "endNo": 2000,
+      "withVi": 1000,
+      "withIcon3d": 378,
+      "handwriteFull": 290,
+      "newIn30": 383,
+      "bytes": 459501
+    },
+    {
+      "level": 5,
+      "code": "HSK 5",
+      "file": "level-5.json",
+      "stage": "Trung Đẳng (中等)",
+      "cefr": "B2",
+      "count": 1600,
+      "cumulative": 3600,
+      "startNo": 2001,
+      "endNo": 3600,
+      "withVi": 1600,
+      "withIcon3d": 163,
+      "handwriteFull": 507,
+      "newIn30": 602,
+      "bytes": 656762
+    },
+    {
+      "level": 6,
+      "code": "HSK 6",
+      "file": "level-6.json",
+      "stage": "Trung Đẳng (中等)",
+      "cefr": "C1-",
+      "count": 1800,
+      "cumulative": 5400,
+      "startNo": 3601,
+      "endNo": 5400,
+      "withVi": 1800,
+      "withIcon3d": 107,
+      "handwriteFull": 469,
+      "newIn30": 852,
+      "bytes": 756910
+    },
+    {
+      "level": 7,
+      "code": "HSK 7–9",
+      "file": "level-7-9.json",
+      "stage": "Cao Đẳng (高等)",
+      "cefr": "C1+→C2+",
+      "count": 5600,
+      "cumulative": 11000,
+      "startNo": 5401,
+      "endNo": 11000,
+      "withVi": 5600,
+      "withIcon3d": 145,
+      "handwriteFull": 1548,
+      "newIn30": 3935,
+      "bytes": 2398077
+    }
+  ],
+  "searchIndexBytes": 982803,
+  "licenses": [
+    "HSK 3.0 2025-11 syllabus word/char lists: factual data (CLEC/CTI)",
+    "itsyujay/hsk3-vocabulary (CC-BY-4.0)",
+    "drkameleon/complete-hsk-vocabulary (MIT)",
+    "CVDICT Chinese-Vietnamese Dictionary by Phong Phan (CC-BY-SA-4.0, based on CC-CEDICT)",
+    "hanviet-pinyin-wordlist by Phong Phan (MIT)",
+    "Unicode Unihan Database (Unicode-3.0)",
+    "Microsoft Fluent Emoji 3D (MIT)"
+  ]
+}

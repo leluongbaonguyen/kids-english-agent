@@ -261,10 +261,10 @@ const CHINESE_ECOSYSTEM_CARDS = [
     id: 'hsk_dict',
     tab: 'chinese_dict',
     icon: '🀄',
-    title: 'Từ Điển HSK 1–6 & 3.0',
-    badge: '2,310 Từ Chuẩn',
+    title: 'Từ Điển 3D & Kho 11,000 Từ HSK 1–9',
+    badge: '2,330 3D + 11k CTI 2025',
     border: 'border-rose-400/50',
-    desc: 'Đủ Giản thể / Phồn thể, Pinyin tô màu 4 thanh điệu, âm Hán-Việt, giải phẫu từng chữ và họ từ.'
+    desc: 'Bộ 2,330 thẻ 3D cute kèm trọn bộ 11,000 từ & 3,088 chữ Hán HSK 1–9 chuẩn 11/2025, Hán–Việt đa âm & SRS.'
   },
   {
     id: 'hsk30_curr',
@@ -279,10 +279,10 @@ const CHINESE_ECOSYSTEM_CARDS = [
     id: 'hsk_exam',
     tab: 'chinese_dict',
     icon: '📝',
-    title: '100 Đề Thi Thử & Du Học CSC',
-    badge: '5 Kỹ Năng + Cẩm Nang',
+    title: 'Phòng Thi CBT HSK 1–9 & 100 Đề HSK',
+    badge: 'Đủ 5 Kỹ Năng + Sổ Câu Sai',
     border: 'border-cyan-400/50',
-    desc: 'Phòng thi thử mô phỏng đồng hồ thật (Nghe – Đọc – Viết – Dịch – Nói) kèm cẩm nang săn học bổng TQ.'
+    desc: 'Phòng thi CBT mô phỏng chuẩn CTI HSK 1 → 9 (Nghe – Đọc – Viết – Dịch Việt/Trung – Khẩu ngữ), Sổ Câu Sai & Du học CSC.'
   },
   {
     id: 'zh_writing',

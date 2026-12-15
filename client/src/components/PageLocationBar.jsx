@@ -8,7 +8,7 @@ export const ROUTE_MAP = {
   'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: `${APP_VERSION} 3D` },
   'daily_planner': { slug: 'ke-hoach-ngay', title: 'Kế Hoạch Hằng Ngày • Việc Làm • Học Tập • Ăn Uống', icon: '📅', path: 'Kế Hoạch Ngày', badge: 'Smart Bell' },
   'flashcards': { slug: 'tu-vung-toan-he-thong', title: 'Kho Từ Vựng Tiếng Anh 3D', icon: '🌟', path: 'Tiếng Anh 3D', badge: '1,500 Từ' },
-  'chinese_dict': { slug: 'tu-dien-tieng-trung', title: 'Từ Điển Tiếng Trung • HSK 3.0 & Du Học TQ', icon: '🀄', path: 'Tiếng Trung', badge: '2,310 Từ • 3.0' },
+  'chinese_dict': { slug: 'tu-dien-tieng-trung', title: 'Từ Điển Tiếng Trung • Kho 11,000 Từ & Thi CBT HSK 1–9', icon: '🀄', path: 'Tiếng Trung', badge: '11k Từ • HSK 1–9' },
   'detailed_path': { slug: 'lo-trinh-6-cap-do', title: 'Lộ Trình 4 Giai Đoạn • 10 Khóa Học', icon: '🗺️', path: 'Lộ trình', badge: '140 Units' },
   'poster': { slug: 'khoa-hoc', title: 'Khóa Học & 18 Poster Minh Họa', icon: '🎨', path: '18 Poster', badge: '50 Từ/Trang' },
   'review_cycles': { slug: 'chu-ky-on-tap', title: 'Ôn Tập Giãn Cách SRS SM-2', icon: '🔁', path: 'Ôn tập SRS', badge: 'D1–D30' },
