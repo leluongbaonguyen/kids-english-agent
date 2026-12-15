@@ -82,7 +82,12 @@ export const DEFAULT_BMI_STATE = {
     heightCm: 160,
     weightKg: 58,
     targetWeightKg: 52,
+    neckCm: 0,
+    chestCm: 0,
     waistCm: 72,
+    hipCm: 0,
+    armCm: 0,
+    thighCm: 0,
     activityId: 'light',
     goalId: 'lose_standard',
     macroPresetId: 'balanced',
@@ -292,22 +297,28 @@ export function subscribeBmiUpdates(callback) {
   if (!hasWindow() || typeof callback !== 'function') return () => {};
   const refresh = () => callback(getBmiState());
   const onVault = (ev) => {
-    const keys = ev?.detail?.keys;
-    if (!keys || (Array.isArray(keys) && keys.includes(BMI_STORAGE_KEY))) {
+    const detail = ev?.detail;
+    if (detail?.kind === 'cloud_delta' && Array.isArray(detail.keys) && detail.keys.includes(BMI_STORAGE_KEY)) {
+      refresh();
+    }
+  };
+  const onPlanner = (ev) => {
+    if (ev?.detail?.source === 'bmi_health') return;
+    if (ev?.detail?.source === 'cloud_sync' && Array.isArray(ev?.detail?.keys) && ev.detail.keys.includes(BMI_STORAGE_KEY)) {
       refresh();
     }
   };
   const onStorage = (e) => {
-    if (!e.key || e.key === BMI_STORAGE_KEY) refresh();
+    if (e.key === BMI_STORAGE_KEY) refresh();
   };
   window.addEventListener(BMI_UPDATED_EVENT, refresh);
-  window.addEventListener('kids-daily-planner-updated', refresh);
+  window.addEventListener('kids-daily-planner-updated', onPlanner);
   window.addEventListener('kids-account-switched', refresh);
   window.addEventListener('kids-vault-updated', onVault);
   window.addEventListener('storage', onStorage);
   return () => {
     window.removeEventListener(BMI_UPDATED_EVENT, refresh);
-    window.removeEventListener('kids-daily-planner-updated', refresh);
+    window.removeEventListener('kids-daily-planner-updated', onPlanner);
     window.removeEventListener('kids-account-switched', refresh);
     window.removeEventListener('kids-vault-updated', onVault);
     window.removeEventListener('storage', onStorage);
@@ -394,9 +405,28 @@ export function computeBmiMetrics(profile) {
   const actualDailyDelta = targetKcal - tdee;
   const actualRateKgPerWeek = Number(((actualDailyDelta * 7) / 7700).toFixed(2));
 
-  // Body fat % (Deurenberg formula)
-  const sexNum = gender === 'male' ? 1 : 0;
-  const bodyFatPct = Math.max(5, Math.min(60, Number((1.2 * bmi + 0.23 * age - 10.8 * sexNum - 5.4).toFixed(1))));
+  // Body fat % (US Navy when neck+waist(+hip for female) available, else Deurenberg)
+  const neckCm = Number(profile.neckCm) || 0;
+  const hipCm = Number(profile.hipCm) || 0;
+  let bodyFatPct = 0;
+  let bodyFatMethod = 'Deurenberg';
+  if (gender === 'male' && waistCm > neckCm + 5 && neckCm >= 25) {
+    const navy = 495 / (1.0324 - 0.19077 * Math.log10(waistCm - neckCm) + 0.15456 * Math.log10(heightCm)) - 450;
+    if (Number.isFinite(navy) && navy >= 3 && navy <= 65) {
+      bodyFatPct = Number(navy.toFixed(1));
+      bodyFatMethod = 'US Navy';
+    }
+  } else if (gender === 'female' && waistCm + hipCm > neckCm + 10 && neckCm >= 22 && hipCm >= 60) {
+    const navy = 495 / (1.29579 - 0.35004 * Math.log10(waistCm + hipCm - neckCm) + 0.22100 * Math.log10(heightCm)) - 450;
+    if (Number.isFinite(navy) && navy >= 8 && navy <= 68) {
+      bodyFatPct = Number(navy.toFixed(1));
+      bodyFatMethod = 'US Navy';
+    }
+  }
+  if (!bodyFatPct) {
+    const sexNum = gender === 'male' ? 1 : 0;
+    bodyFatPct = Math.max(5, Math.min(60, Number((1.2 * bmi + 0.23 * age - 10.8 * sexNum - 5.4).toFixed(1))));
+  }
   const fatMassKg = Number(((weightKg * bodyFatPct) / 100).toFixed(1));
   const leanMassKg = Number((weightKg - fatMassKg).toFixed(1));
 
@@ -511,6 +541,7 @@ export function computeBmiMetrics(profile) {
     actualDailyDelta,
     actualRateKgPerWeek,
     bodyFatPct,
+    bodyFatMethod,
     fatMassKg,
     leanMassKg,
     whtr,
@@ -523,4 +554,134 @@ export function computeBmiMetrics(profile) {
     etaDateStr,
     weeklyForecast
   };
+}
+
+function classifyZoneLevel(fatPct, idealMax) {
+  if (fatPct < idealMax * 0.65) {
+    return { level: 'lean', label: 'Ít mỡ / Săn chắc', color: '#38bdf8', glow: 'rgba(56,189,248,0.65)', badge: 'bg-sky-500/20 text-sky-200 border-sky-400/45' };
+  }
+  if (fatPct <= idealMax) {
+    return { level: 'ideal', label: 'Chuẩn đẹp', color: '#34d399', glow: 'rgba(52,211,153,0.65)', badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45' };
+  }
+  if (fatPct <= idealMax * 1.25) {
+    return { level: 'mild', label: 'Hơi tích mỡ', color: '#fbbf24', glow: 'rgba(251,191,36,0.7)', badge: 'bg-amber-500/20 text-amber-200 border-amber-400/45' };
+  }
+  if (fatPct <= idealMax * 1.55) {
+    return { level: 'moderate', label: 'Tích mỡ rõ', color: '#fb923c', glow: 'rgba(251,146,60,0.75)', badge: 'bg-orange-500/20 text-orange-200 border-orange-400/45' };
+  }
+  return { level: 'high', label: 'Tập trung mỡ cao', color: '#fb7185', glow: 'rgba(251,113,133,0.8)', badge: 'bg-rose-500/20 text-rose-200 border-rose-400/45' };
+}
+
+/**
+ * Estimate 6-zone regional fat distribution based on gender physiology, total body fat %,
+ * and optional tape measurements (neck, chest, waist, hip, arm, thigh).
+ */
+export function computeRegionalBodyFat(profile, metrics) {
+  const isMale = profile.gender === 'male';
+  const h = Math.max(120, Number(profile.heightCm) || 160);
+  const bf = Number(metrics?.bodyFatPct) || 20;
+  const totalFatKg = Number(metrics?.fatMassKg) || 10;
+
+  // Baseline physiological distribution ratios (sum = 1.0)
+  const share = isMale
+    ? { neck: 0.06, chest: 0.16, waist: 0.34, hip: 0.14, arms: 0.11, thighs: 0.19 }
+    : { neck: 0.05, chest: 0.14, waist: 0.24, hip: 0.22, arms: 0.11, thighs: 0.24 };
+
+  // Ideal circumference midpoints proportional to height (cm)
+  const ideal = isMale
+    ? { neck: h * 0.215, chest: h * 0.56, waist: h * 0.45, hip: h * 0.53, arms: h * 0.195, thighs: h * 0.31 }
+    : { neck: h * 0.195, chest: h * 0.53, waist: h * 0.42, hip: h * 0.56, arms: h * 0.165, thighs: h * 0.315 };
+
+  const adjustPct = (baseMultiplier, measured, idealMid, idealMaxPct) => {
+    let pct = bf * baseMultiplier;
+    if (measured > 0 && idealMid > 0) {
+      const ratio = measured / idealMid;
+      pct = pct * 0.55 + (idealMaxPct * ratio) * 0.45;
+    }
+    return Math.max(3, Math.min(62, Number(pct.toFixed(1))));
+  };
+
+  const zones = [
+    {
+      id: 'neck',
+      name: 'Mặt & Cổ',
+      icon: '😊',
+      measuredCm: Number(profile.neckCm) || 0,
+      idealRange: `${Math.round(ideal.neck * 0.92)}–${Math.round(ideal.neck * 1.05)} cm`,
+      idealMaxPct: isMale ? 15 : 21,
+      fatPct: adjustPct(0.72, Number(profile.neckCm), ideal.neck, isMale ? 15 : 21),
+      fatKg: Number((totalFatKg * share.neck).toFixed(2)),
+      exercises: ['Bài tập nâng cằm (Chin Lifts) 15 lần × 3 hiệp', 'Xoay cổ thư giãn & Mewing giữ lưỡi đúng vị trí', 'Cardio nhẹ giảm giữ nước vùng mặt'],
+      tip: 'Giảm muối & đồ ăn mặn buổi tối, uống đủ nước và ngủ đủ 7–8 tiếng giúp gọn mặt cực nhanh.'
+    },
+    {
+      id: 'chest',
+      name: 'Vai, Ngực & Lưng trên',
+      icon: '💪',
+      measuredCm: Number(profile.chestCm) || 0,
+      idealRange: `${Math.round(ideal.chest * 0.94)}–${Math.round(ideal.chest * 1.06)} cm`,
+      idealMaxPct: isMale ? 17 : 24,
+      fatPct: adjustPct(isMale ? 0.95 : 0.88, Number(profile.chestCm), ideal.chest, isMale ? 17 : 24),
+      fatKg: Number((totalFatKg * share.chest).toFixed(2)),
+      exercises: ['Chống đẩy (Push-up) 10–15 lần × 3 hiệp', 'Superman giữ lưng trên 30 giây × 3 hiệp', 'Kéo dây kháng lực mở ngực (Band Pull-Apart)'],
+      tip: 'Giữ thẳng lưng khi ngồi học/làm việc và bổ sung đủ đạm giúp vai ngực & lưng săn chắc rõ rệt.'
+    },
+    {
+      id: 'waist',
+      name: 'Bụng, Eo & Mỡ nội tạng',
+      icon: '🎯',
+      measuredCm: Number(profile.waistCm) || 0,
+      idealRange: `${Math.round(ideal.waist * 0.90)}–${Math.round(ideal.waist * 1.06)} cm`,
+      idealMaxPct: isMale ? 19 : 25,
+      fatPct: adjustPct(isMale ? 1.28 : 1.08, Number(profile.waistCm), ideal.waist, isMale ? 19 : 25),
+      fatKg: Number((totalFatKg * share.waist).toFixed(2)),
+      exercises: ['Plank chuẩn 45–60 giây × 3 hiệp', 'Dead Bug / Đạp xe trên không 20 lần × 3 hiệp', 'Đi bộ nhanh hoặc HIIT 20–30 phút/ngày'],
+      tip: 'Bụng là vùng nhạy cảm nhất với đường & stress. Hạn chế trà sữa/nước ngọt và ưu tiên chất xơ rau xanh.'
+    },
+    {
+      id: 'arms',
+      name: 'Bắp tay & Cánh tay',
+      icon: '✨',
+      measuredCm: Number(profile.armCm) || 0,
+      idealRange: `${Math.round(ideal.arms * 0.92)}–${Math.round(ideal.arms * 1.08)} cm`,
+      idealMaxPct: isMale ? 16 : 24,
+      fatPct: adjustPct(isMale ? 0.82 : 0.96, Number(profile.armCm), ideal.arms, isMale ? 16 : 24),
+      fatKg: Number((totalFatKg * share.arms).toFixed(2)),
+      exercises: ['Tricep Dips với ghế 12 lần × 3 hiệp', 'Xoay tay vòng tròn (Arm Circles) 60 giây', 'Nâng tạ nhẹ / chai nước 15 lần × 3 hiệp'],
+      tip: 'Kết hợp thâm hụt calo toàn thân cùng tập cơ tay sau (triceps) giúp bắp tay thon gọn, không bị chảy xệ.'
+    },
+    {
+      id: 'hip',
+      name: 'Hông, Mông & Eo dưới',
+      icon: '🍑',
+      measuredCm: Number(profile.hipCm) || 0,
+      idealRange: `${Math.round(ideal.hip * 0.94)}–${Math.round(ideal.hip * 1.06)} cm`,
+      idealMaxPct: isMale ? 18 : 28,
+      fatPct: adjustPct(isMale ? 0.92 : 1.22, Number(profile.hipCm), ideal.hip, isMale ? 18 : 28),
+      fatKg: Number((totalFatKg * share.hip).toFixed(2)),
+      exercises: ['Glute Bridge (Nâng hông) 15 lần × 3 hiệp', 'Donkey Kicks 15 lần mỗi chân', 'Squat chuẩn 15 lần × 3 hiệp'],
+      tip: 'Đứng dậy đi lại 3–5 phút mỗi 1 giờ ngồi để tránh tích mỡ hông đùi và tăng tuần hoàn.'
+    },
+    {
+      id: 'thighs',
+      name: 'Đùi & Bắp chân',
+      icon: '🦵',
+      measuredCm: Number(profile.thighCm) || 0,
+      idealRange: `${Math.round(ideal.thighs * 0.92)}–${Math.round(ideal.thighs * 1.06)} cm`,
+      idealMaxPct: isMale ? 17 : 27,
+      fatPct: adjustPct(isMale ? 0.86 : 1.18, Number(profile.thighCm), ideal.thighs, isMale ? 17 : 27),
+      fatKg: Number((totalFatKg * share.thighs).toFixed(2)),
+      exercises: ['Lunges chùng chân 12 lần mỗi bên × 3 hiệp', 'Sumo Squat ép đùi trong 15 lần × 3 hiệp', 'Giãn cơ chân & nâng chân sau khi tập'],
+      tip: 'Uống nhiều nước, đạp xe/đi bộ đều đặn và giãn cơ 5 phút mỗi tối giúp đùi thon gọn, săn chắc.'
+    }
+  ];
+
+  const enriched = zones.map((z) => ({
+    ...z,
+    ...classifyZoneLevel(z.fatPct, z.idealMaxPct),
+    sharePct: Math.round(share[z.id] * 100)
+  }));
+
+  const topFocusZone = [...enriched].sort((a, b) => (b.fatPct / b.idealMaxPct) - (a.fatPct / a.idealMaxPct))[0];
+  return { zones: enriched, topFocusZone };
 }
