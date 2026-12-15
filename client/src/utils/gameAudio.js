@@ -3,8 +3,7 @@
 
 import {
   speakWord as nativeSpeakWord,
-  speakBilingualWord as nativeSpeakBilingualWord,
-  speakFunnyExample as nativeSpeakFunnyExample
+  speakBilingualWord as nativeSpeakBilingualWord
 } from '../services/nativeSpeechEngine.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 
@@ -551,17 +550,6 @@ export function speakWord(text, { slow = false, rate = undefined, delayMs = 0, o
 export function speakBilingualWord(itemOrWord, { slow = false, rate = undefined, delayMs = 0, onEnd = null, onStart = null } = {}) {
   if (!soundSettings.voice) return;
   return nativeSpeakBilingualWord(itemOrWord, {
-    slow: slow || soundSettings.slowMode,
-    rate,
-    delayMs,
-    onStart,
-    onEnd
-  });
-}
-
-export function speakFunnyExample(itemOrPair, { slow = false, rate = undefined, delayMs = undefined, onEnd = null, onStart = null } = {}) {
-  if (!soundSettings.voice) return;
-  return nativeSpeakFunnyExample(itemOrPair, {
     slow: slow || soundSettings.slowMode,
     rate,
     delayMs,

@@ -977,6 +977,15 @@ export class SystemAdminDO extends DurableObject {
   async syncUserVault(ownerId, changes = [], sourceClientId = '') {
     const uid = String(ownerId || '').trim();
     if (!uid) return { applied: 0, conflicts: [], serverTime: Date.now() };
+    const BLOCKED_KEYS = new Set([
+      'v5_auth_token',
+      'v5_user_info',
+      'kids_authenticated',
+      'kids_gemini_api_key_v1',
+      'kids_admin_password',
+      'kids_registered_users_v1',
+      'kids_child_lock_pin'
+    ]);
     const list = Array.isArray(changes) ? changes : [];
     const sql = this.ctx.storage.sql;
     const now = Date.now();
@@ -987,10 +996,11 @@ export class SystemAdminDO extends DurableObject {
     for (const item of list.slice(0, 500)) {
       if (!item || typeof item.key !== 'string') continue;
       const key = item.key.trim();
-      if (!key || key.length > 200) continue;
+      if (!key || key.length > 200 || BLOCKED_KEYS.has(key)) continue;
       const clientUpdatedAt = Math.min(Number(item.updatedAt) || now, now + 60000);
       const deleted = item.deleted ? 1 : 0;
       const value = deleted ? null : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value ?? null));
+      if (value && value.length > 512000) continue;
 
       const existing = sql.exec(
         'SELECT vault_value, deleted, updated_at FROM user_vault_state WHERE owner_id = ? AND vault_key = ? LIMIT 1',
@@ -1008,6 +1018,10 @@ export class SystemAdminDO extends DurableObject {
         continue;
       }
 
+      const effectiveTs = existing.length > 0
+        ? Math.max(clientUpdatedAt, Number(existing[0].updated_at) + 1)
+        : clientUpdatedAt;
+
       sql.exec(
         `INSERT INTO user_vault_state (owner_id, vault_key, vault_value, deleted, updated_at)
          VALUES (?, ?, ?, ?, ?)
@@ -1019,14 +1033,14 @@ export class SystemAdminDO extends DurableObject {
         key,
         value,
         deleted,
-        clientUpdatedAt
+        effectiveTs
       );
       applied += 1;
       appliedEntries.push({
         key,
         value,
         deleted: Boolean(deleted),
-        updatedAt: clientUpdatedAt
+        updatedAt: effectiveTs
       });
     }
 
@@ -2841,6 +2855,22 @@ export class SystemAdminDO extends DurableObject {
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ userId: String(user.id), clientId });
+    try {
+      let activePeers = 0;
+      for (const peer of this.ctx.getWebSockets()) {
+        try {
+          const att = peer.deserializeAttachment();
+          if (att && String(att.userId) === String(user.id)) activePeers += 1;
+        } catch {}
+      }
+      server.send(JSON.stringify({
+        type: 'vault_hello',
+        userId: String(user.id),
+        clientId,
+        activePeers,
+        serverTime: Date.now()
+      }));
+    } catch {}
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -2851,7 +2881,13 @@ export class SystemAdminDO extends DurableObject {
       const data = typeof message === 'string' ? JSON.parse(message) : null;
       if (!data || typeof data !== 'object') return;
       if (data.type === 'ping') {
-        ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+        ws.send(JSON.stringify({ type: 'pong', serverTime: Date.now() }));
+        return;
+      }
+      if (data.type === 'vault_pull') {
+        const since = Number(data.since) || 0;
+        const snapshot = await this.getUserVault(att.userId, since);
+        ws.send(JSON.stringify({ type: 'vault_snapshot', ...snapshot }));
         return;
       }
       if (data.type === 'vault_sync' && Array.isArray(data.changes)) {

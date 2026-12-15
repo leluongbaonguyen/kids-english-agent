@@ -12,6 +12,7 @@
     "dev:workspace": "concurrently \"npm run dev --workspace server\" \"npm run dev --workspace client\"",
     "build": "npm run build --workspace client",
     "deploy:auto": "node scripts/auto-deploy.js",
+    "sync:all": "node scripts/one-click-sync-all.mjs --auto",
     "start": "npm run build && npm run start --workspace server",
     "export:excel": "node scripts/export_super_detailed_excel.mjs",
     "test": "node --test tests/*.test.mjs",

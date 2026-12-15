@@ -646,7 +646,31 @@ export function KidsEnglishDashboard({
       setStars(snap.stars);
       setDailyStreakDays(snap.streakDays || 1);
     });
-    return () => unsubHub();
+    const onCloudVaultDelta = (ev) => {
+      const keys = ev?.detail?.keys;
+      if (!Array.isArray(keys) || keys.length === 0) return;
+      try {
+        if (keys.includes('kids_mastered_words_2000')) {
+          const raw = localStorage.getItem('kids_mastered_words_2000');
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (Array.isArray(parsed)) setMasteredCards(parsed);
+        }
+        if (keys.includes('kids_stars_2000') || keys.includes('kids_earned_stars_2000')) {
+          const nextStars = parseInt(localStorage.getItem('kids_stars_2000') || localStorage.getItem('kids_earned_stars_2000') || '0', 10);
+          if (!Number.isNaN(nextStars)) setStars(nextStars);
+        }
+        if (keys.includes('kids_admin_level_overrides')) {
+          const rawOv = localStorage.getItem('kids_admin_level_overrides');
+          const parsedOv = rawOv ? JSON.parse(rawOv) : null;
+          if (parsedOv && typeof parsedOv === 'object') setAdminLevelOverrides(parsedOv);
+        }
+      } catch {}
+    };
+    window.addEventListener('kids-vault-updated', onCloudVaultDelta);
+    return () => {
+      unsubHub();
+      window.removeEventListener('kids-vault-updated', onCloudVaultDelta);
+    };
   }, []);
 
   // Unified local persistence + authenticated DB sync (debounced, never drops unlockedLevels)

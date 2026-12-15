@@ -178,7 +178,7 @@ export function subscribeLiveSystemConfig(callback) {
   return () => window.removeEventListener(LIVE_CONFIG_EVENT, handler);
 }
 
-function normalizeSearchText(str) {
+export function normalizeSearchText(str) {
   return String(str || '')
     .toLowerCase()
     .normalize('NFD')

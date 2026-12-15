@@ -21,7 +21,9 @@ import {
   buildVaultExportPayload,
   importVaultPayload,
   resetVaultHistoryOnly,
-  recordUserAction
+  recordUserAction,
+  syncCloudVaultNow,
+  getCloudSyncStatus
 } from '../services/userStateVault.js';
 import {
   getCurrentAccountInfo,
@@ -46,6 +48,7 @@ export default function UserVaultStatusModal({
   const [accountInfo, setAccountInfo] = useState(() => getCurrentAccountInfo());
   const [attendance, setAttendance] = useState(() => getAccountAttendanceSummary());
   const [allAccounts, setAllAccounts] = useState(() => getAllAccountsOverview());
+  const [cloudStatus, setCloudStatus] = useState(() => getCloudSyncStatus());
   const [isSyncing, setIsSyncing] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -56,6 +59,7 @@ export default function UserVaultStatusModal({
     setAllAccounts(getAllAccountsOverview());
     setDiag(getVaultDiagnostics());
     setActions(getRecentUserActions(40));
+    setCloudStatus(getCloudSyncStatus());
   };
 
   useEffect(() => {
@@ -99,10 +103,11 @@ export default function UserVaultStatusModal({
     setIsSyncing(true);
     saveCurrentAccountPartition(accountInfo.accountId);
     const { count } = await snapshotAllLocalStorageToVault();
-    recordUserAction('vault_sync', `Đồng bộ thủ công toàn bộ ${count} khóa dữ liệu của ${accountInfo.displayName} vào IndexedDB`, { important: true });
+    const cloudRes = await syncCloudVaultNow(true);
+    recordUserAction('vault_sync', `Đồng bộ toàn diện ${count} khóa cục bộ + Cloud (${cloudRes?.totalEntries ?? 0} mục)`, { important: true });
     refreshData();
     setIsSyncing(false);
-    addToast?.(`💾 Đã sao lưu tức thời ${count} khóa trạng thái của ${accountInfo.displayName} vào IndexedDB Vault!`, 'success');
+    addToast?.(`⚡ Đã đồng bộ tức thời ${count} khóa lên Cloud & toàn bộ thiết bị cùng tài khoản!`, 'success');
   };
 
   const handleExportJson = () => {
@@ -169,6 +174,30 @@ export default function UserVaultStatusModal({
             <Clock className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
             <div>
               <strong>Bảo toàn 100% theo từng tài khoản:</strong> Toàn bộ thao tác quan trọng + điểm danh của <strong>{accountInfo.displayName}</strong> luôn được lưu riêng tự động. Hệ thống chỉ đưa về <strong>Màn hình Giới thiệu</strong> khi bạn <strong>tắt chạy nền hoặc đóng ứng dụng</strong> mở lại.
+            </div>
+          </div>
+
+          {/* Real-Time Cloud Sync (<1s) Banner */}
+          <div className={`rounded-2xl p-3 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            cloudStatus.connected
+              ? 'bg-cyan-500/10 border-cyan-400/40 text-cyan-100'
+              : 'bg-amber-500/10 border-amber-400/35 text-amber-100'
+          }`}>
+            <div className="flex items-center gap-2">
+              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${cloudStatus.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+              <div>
+                <div className="font-black">
+                  {cloudStatus.connected
+                    ? `⚡ Đồng Bộ Thời Gian Thực <1s (WebSocket Live • ${cloudStatus.activePeers} thiết bị đang kết nối)`
+                    : '☁️ Đồng Bộ Cloud Tự Động (HTTP Fallback • Tự kết nối lại WebSocket)'}
+                </div>
+                <div className="text-[11px] opacity-80">
+                  Hàng đợi: <strong>{cloudStatus.pendingCount}</strong> mục
+                  {cloudStatus.lastSyncAt && (
+                    <span> • Lần cuối: {new Date(cloudStatus.lastSyncAt).toLocaleTimeString('vi-VN')}</span>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 

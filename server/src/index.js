@@ -472,14 +472,28 @@ app.post('/api/v1/kids/progress', async (req, res) => {
 
 // Full-Account Cross-Device Vault Sync (V1)
 const userVaultMemoryStore = new Map();
+const SERVER_BLOCKED_VAULT_KEYS = new Set([
+  'v5_auth_token',
+  'v5_user_info',
+  'kids_authenticated',
+  'kids_gemini_api_key_v1',
+  'kids_admin_password',
+  'kids_registered_users_v1',
+  'kids_child_lock_pin'
+]);
+
 function resolveVaultUserId(req) {
+  const u = req.user;
+  if (u && (u.id || u.userId || u.sub)) return String(u.id || u.userId || u.sub);
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) return null;
   try {
-    const verified = authService?.verifyToken ? authService.verifyToken(token) : null;
-    if (verified && verified.id) return String(verified.id);
-  } catch {}
+    const verified = verifyAuthToken(token);
+    if (verified && (verified.id || verified.userId || verified.sub)) {
+      return String(verified.id || verified.userId || verified.sub);
+    }
+  } catch { }
   return null;
 }
 
@@ -512,16 +526,18 @@ const handleExpressVaultSync = (req, res) => {
   for (const item of changes.slice(0, 500)) {
     if (!item || typeof item.key !== 'string') continue;
     const key = item.key.trim();
-    if (!key || key.length > 200) continue;
+    if (!key || key.length > 200 || SERVER_BLOCKED_VAULT_KEYS.has(key)) continue;
     const clientUpdatedAt = Math.min(Number(item.updatedAt) || now, now + 60000);
     const deleted = Boolean(item.deleted);
     const value = deleted ? null : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value ?? null));
+    if (value && value.length > 512000) continue;
     const existing = userMap.get(key);
     if (existing && existing.updatedAt > clientUpdatedAt) {
       conflicts.push({ key, ...existing });
       continue;
     }
-    userMap.set(key, { value, deleted, updatedAt: clientUpdatedAt });
+    const effectiveTs = existing ? Math.max(clientUpdatedAt, existing.updatedAt + 1) : clientUpdatedAt;
+    userMap.set(key, { value, deleted, updatedAt: effectiveTs });
     applied += 1;
   }
   sendV1Success(res, { applied, conflicts, serverTime: Date.now() });

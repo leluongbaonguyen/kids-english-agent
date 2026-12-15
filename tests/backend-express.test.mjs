@@ -239,3 +239,72 @@ test('Regression guards: progress merge preserves unlockedLevels, telemetry resi
   });
   assert.equal(badAudio.status, 400);
 });
+
+test('Cross-device Vault Sync: multi-device merge, conflict protection, account isolation & sensitive key blocking', async () => {
+  const emailA = `vault_a_${Date.now()}@test.local`;
+  const emailB = `vault_b_${Date.now()}@test.local`;
+
+  const regA = await req('/api/v1/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Vault User A', email: emailA, password: 'VaultPassword123!' })
+  });
+  assert.equal(regA.status, 201);
+  const tokenA = regA.body.data?.token || regA.body.token;
+  assert.ok(tokenA);
+  const authA = { Authorization: `Bearer ${tokenA}` };
+
+  const regB = await req('/api/v1/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Vault User B', email: emailB, password: 'VaultPassword123!' })
+  });
+  assert.equal(regB.status, 201);
+  const tokenB = regB.body.data?.token || regB.body.token;
+  assert.ok(tokenB);
+  const authB = { Authorization: `Bearer ${tokenB}` };
+
+  const t1 = Date.now();
+  // Device 1 of Account A pushes normal + sensitive keys
+  const push1 = await req('/api/v1/user/vault/sync', {
+    method: 'POST',
+    headers: authA,
+    body: JSON.stringify({
+      clientId: 'dev_1',
+      changes: [
+        { key: 'kids_stars_2000', value: '350', deleted: false, updatedAt: t1 },
+        { key: 'kids_ui_theme_v20', value: 'daylight', deleted: false, updatedAt: t1 },
+        { key: 'v5_auth_token', value: 'should_be_blocked', deleted: false, updatedAt: t1 },
+        { key: 'kids_admin_password', value: 'secret', deleted: false, updatedAt: t1 }
+      ]
+    })
+  });
+  assert.equal(push1.status, 200);
+  assert.equal(push1.body.data.applied, 2);
+
+  // Device 2 of Account A pulls and gets both allowed keys, never sensitive keys
+  const pullA = await req('/api/v1/user/vault?since=0', { headers: authA });
+  assert.equal(pullA.status, 200);
+  const mapA = new Map(pullA.body.data.entries.map((e) => [e.key, e]));
+  assert.equal(mapA.get('kids_stars_2000')?.value, '350');
+  assert.equal(mapA.get('kids_ui_theme_v20')?.value, 'daylight');
+  assert.equal(mapA.has('v5_auth_token'), false);
+  assert.equal(mapA.has('kids_admin_password'), false);
+
+  // Stale write from offline device returns server conflict instead of overwriting newer value
+  const stalePush = await req('/api/v1/user/vault/sync', {
+    method: 'POST',
+    headers: authA,
+    body: JSON.stringify({
+      clientId: 'dev_stale',
+      changes: [{ key: 'kids_stars_2000', value: '100', deleted: false, updatedAt: t1 - 5000 }]
+    })
+  });
+  assert.equal(stalePush.status, 200);
+  assert.equal(stalePush.body.data.applied, 0);
+  assert.equal(stalePush.body.data.conflicts.length, 1);
+  assert.equal(stalePush.body.data.conflicts[0].value, '350');
+
+  // Account B is 100% isolated from Account A's vault
+  const pullB = await req('/api/v1/user/vault?since=0', { headers: authB });
+  assert.equal(pullB.status, 200);
+  assert.equal(pullB.body.data.entries.length, 0);
+});

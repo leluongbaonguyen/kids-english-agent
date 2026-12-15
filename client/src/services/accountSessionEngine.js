@@ -25,11 +25,14 @@ import {
   PROGRESS_KEYS,
   PROGRESS_UPDATED_EVENT,
   emitProgressUpdated,
-  cancelPendingCloudProgressSync
+  cancelPendingCloudProgressSync,
+  getTodayDateStr as getTodayDateKey
 } from './learningProgressHub.js';
 
+export const AWAY_RETURN_TIMEOUT_MS = 0; // Disabled: ONLY return to Intro on app close / background kill!
 export const ACCOUNT_SWITCHED_EVENT = 'kids-account-switched';
 export const ATTENDANCE_UPDATED_EVENT = 'kids-attendance-updated';
+export const LIFECYCLE_RETURN_EVENT = 'kids-auto-return-intro';
 
 const TAB_SESSION_ALIVE_KEY = 'kids_live_tab_session_v14';
 const CURRENT_ACCOUNT_KEY = 'kids_current_account_id_v14';
@@ -78,13 +81,6 @@ export const ACCOUNT_SCOPED_KEYS = [
 ];
 
 const hasWindow = () => typeof window !== 'undefined';
-
-function getTodayDateKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
 
 function getOffsetDateKey(daysDelta) {
   const d = new Date();
@@ -247,7 +243,7 @@ export function getCurrentAccountInfo() {
   try {
     const raw = window.localStorage.getItem('v5_user_info');
     if (raw) userObj = JSON.parse(raw);
-  } catch {}
+  } catch { }
   return getDefaultAccountMeta(accountId, userObj);
 }
 
@@ -289,7 +285,7 @@ function clearWorkingSetKeys() {
   toRemove.forEach((k) => {
     try {
       window.localStorage.removeItem(k);
-    } catch {}
+    } catch { }
   });
 }
 
@@ -318,13 +314,13 @@ export function saveCurrentAccountPartition(targetAccountId = null, extraMeta = 
   let stars = 0;
   try {
     stars = parseInt(data[PROGRESS_KEYS.STARS] || '0', 10) || 0;
-  } catch {}
+  } catch { }
 
   let actionsCount = 0;
   try {
     const parsedActions = data[VAULT_ACTIONS_KEY] ? JSON.parse(data[VAULT_ACTIONS_KEY]) : [];
     actionsCount = Array.isArray(parsedActions) ? parsedActions.length : 0;
-  } catch {}
+  } catch { }
 
   const rawLastTab = data.kids_last_active_tab || window.localStorage.getItem('kids_last_active_tab') || 'home';
   const lastTab = rawLastTab !== 'intro' && rawLastTab !== 'auth' ? rawLastTab : 'home';
@@ -358,7 +354,7 @@ export function ensureCurrentAccountInitialized(actorId = null, userObj = null) 
 
   try {
     window.localStorage.setItem(CURRENT_ACCOUNT_KEY, resolvedId);
-  } catch {}
+  } catch { }
 
   const meta = getDefaultAccountMeta(resolvedId, userObj);
   updateAccountRegistryEntry(resolvedId, {
@@ -414,7 +410,7 @@ export function activateAccountPartition(nextActorId, userObj = null) {
         if (typeof v === 'string') {
           try {
             window.localStorage.setItem(k, v);
-          } catch {}
+          } catch { }
         }
       }
     } else {
@@ -425,7 +421,7 @@ export function activateAccountPartition(nextActorId, userObj = null) {
         window.localStorage.setItem(PROGRESS_KEYS.EN_MASTERED, '[]');
         window.localStorage.setItem(PROGRESS_KEYS.ZH_MASTERED, '[]');
         window.localStorage.setItem('kids_last_active_tab', 'home');
-      } catch {}
+      } catch { }
     }
   } else if (!savedPartition) {
     saveCurrentAccountPartition(nextAccountId, meta);
@@ -434,7 +430,7 @@ export function activateAccountPartition(nextActorId, userObj = null) {
   // 3. Mark active account ID & sync attendance ledger to PROGRESS_KEYS.STREAK
   try {
     window.localStorage.setItem(CURRENT_ACCOUNT_KEY, nextAccountId);
-  } catch {}
+  } catch { }
 
   migrateLegacyStreakIntoAttendance(nextAccountId, meta.displayName);
   syncAttendanceToLegacyStreakKey(nextAccountId);
@@ -466,7 +462,7 @@ export function activateAccountPartition(nextActorId, userObj = null) {
     window.dispatchEvent(new CustomEvent('kids-daily-planner-updated', {
       detail: { accountId: nextAccountId }
     }));
-  } catch {}
+  } catch { }
 
   const restoredTab = window.localStorage.getItem('kids_last_active_tab') || 'home';
   return {
@@ -654,7 +650,7 @@ export function checkInAccountAttendance(accountId = null, options = {}) {
     window.dispatchEvent(new CustomEvent(ATTENDANCE_UPDATED_EVENT, {
       detail: { accountId: id, summary, isFirstCheckInToday, bonusAwarded }
     }));
-  } catch {}
+  } catch { }
 
   return {
     ...summary,
@@ -775,7 +771,7 @@ export function getAllAccountsOverview() {
         try {
           const parsedActs = part.data[VAULT_ACTIONS_KEY] ? JSON.parse(part.data[VAULT_ACTIONS_KEY]) : [];
           if (Array.isArray(parsedActs)) actionsCount = parsedActs.length;
-        } catch {}
+        } catch { }
         if (part.data.kids_last_active_tab && part.data.kids_last_active_tab !== 'intro' && part.data.kids_last_active_tab !== 'auth') {
           lastTab = part.data.kids_last_active_tab;
         }
@@ -822,12 +818,16 @@ function saveLifecycleState(patch = {}) {
   const next = { ...prev, ...patch };
   try {
     window.localStorage.setItem(LIFECYCLE_STATE_KEY, JSON.stringify(next));
-  } catch {}
+  } catch { }
   return next;
 }
 
 export function clearLastReturnReason() {
   saveLifecycleState({ lastReturnReason: null });
+}
+
+export function getLastReturnReason() {
+  return getLifecycleState().lastReturnReason || null;
 }
 
 export function formatAwayDurationVi(awaySeconds = 0) {
@@ -887,7 +887,7 @@ export function evaluateBootLifecycle() {
   // Stamp live session token for this process / tab (survives F5 reload, wiped on background kill / close!)
   try {
     window.sessionStorage.setItem(TAB_SESSION_ALIVE_KEY, `sess_${now}`);
-  } catch {}
+  } catch { }
 
   if (!authed) {
     saveLifecycleState({ lastVisiblePingAt: now, lastHiddenAt: null });
@@ -931,7 +931,7 @@ export function installAutoReturnIntroLifecycle({
   getActiveTab,
   isAuthenticatedFn
 }) {
-  if (!hasWindow()) return () => {};
+  if (!hasWindow()) return () => { };
   if (lifecycleHooksCleanup) {
     lifecycleHooksCleanup();
     lifecycleHooksCleanup = null;
@@ -944,7 +944,7 @@ export function installAutoReturnIntroLifecycle({
       if (tab && tab !== 'intro' && tab !== 'auth') {
         try {
           window.localStorage.setItem('kids_last_active_tab', tab);
-        } catch {}
+        } catch { }
       }
       saveCurrentAccountPartition();
       snapshotAllLocalStorageToVault();

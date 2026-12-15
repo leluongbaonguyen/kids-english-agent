@@ -4,6 +4,7 @@ import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { normalizeSearchText as normalizeQuery } from '../services/liveSystemConfig.js';
 
 const MODULE_COMMANDS = [
   { id: 'home', icon: '🏠', title: 'Trung Tâm Học Tập', subtitle: 'Bảng điều khiển chính & nhiệm vụ hôm nay', group: 'Phân hệ chính' },
@@ -22,15 +23,6 @@ const MODULE_COMMANDS = [
   { id: 'chinese_theory', icon: '📕', title: 'Lý Thuyết Tiếng Trung HSK 1–9', subtitle: 'Ngữ pháp, chiết tự & ngữ dụng HSK 3.0', group: 'Học liệu & Lý thuyết' },
   { id: 'daily_planner', icon: '📅', title: 'Kế Hoạch Hằng Ngày & Báo Thức', subtitle: 'Lịch trình học, ăn uống & chuông nhắc cute', group: 'Phân hệ chính' }
 ];
-
-function normalizeQuery(str) {
-  return String(str || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .trim();
-}
 
 export default function GlobalCommandPalette({
   isOpen,

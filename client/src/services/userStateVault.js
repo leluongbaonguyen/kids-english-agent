@@ -17,7 +17,7 @@ export const VAULT_WRITING_KEY = 'kids_zh_writing_mastery_v1';
 export const VAULT_AI_HISTORY_KEY = 'kids_ai_copilot_history_v1';
 export const VAULT_META_KEY = 'kids_vault_meta_v1';
 
-const BACKUP_KEY_PREFIXES = ['kids_', 'v5_', 'zh_', 'system_'];
+const BACKUP_KEY_PREFIXES = ['kids_', 'v5_', 'v3_', 'zh_', 'srs_', 'system_'];
 
 // Auth & secret keys MUST NEVER be mirrored into IndexedDB backup or exported/imported in plaintext JSON
 const SENSITIVE_VAULT_EXCLUDED_KEYS = new Set([
@@ -515,26 +515,59 @@ export async function saveAiMessageToVault(messageObj) {
 }
 
 // ============================================================================
-// CLOUD CROSS-DEVICE VAULT SYNC (100% Real-Time Multi-Device Sync)
+// CLOUD CROSS-DEVICE VAULT SYNC (100% Real-Time <1s Multi-Device Sync)
 // ============================================================================
 const CLOUD_SYNC_META_KEY = 'kids_vault_cloud_sync_meta_v1';
 const CLOUD_DIRTY_KEYS_KEY = 'kids_vault_dirty_keys_v1';
+const CLOUD_BROADCAST_CHANNEL = 'kids_vault_sync_v1';
+
+// Device-local, session-only, large regenerable caches, and internal sync keys
 const CLOUD_SYNC_EXCLUDED = new Set([
   CLOUD_SYNC_META_KEY,
   CLOUD_DIRTY_KEYS_KEY,
-  VAULT_META_KEY
+  VAULT_META_KEY,
+  'kids_live_tab_session_v14',
+  'kids_session_lock_guard',
+  'kids_lifecycle_state_v14',
+  'kids_chunk_reload_ts_v1',
+  'kids_hanzi_stroke_cache_v18',
+  'kids_live_bootstrap_cache_v9',
+  'kids_account_registry_v14',
+  'kids_current_account_id_v14',
+  'kids_child_lock_active',
+  'kids_child_lock_target',
+  'kids_child_lock_time'
 ]);
+
+const CLOUD_SYNC_EXCLUDED_PREFIXES = ['kids_acct_partition_v14::'];
 
 let cloudHooksInstalled = false;
 let isApplyingRemoteVault = false;
 let cloudPushTimer = null;
 let cloudPollTimer = null;
 let lastCloudPullAt = 0;
+let lastCloudSyncAt = 0;
 let vaultWs = null;
 let vaultWsReconnectTimer = null;
 let vaultWsPingTimer = null;
-let vaultWsBackoffMs = 1000;
+let vaultWsBackoffMs = 500;
+let vaultActivePeers = 1;
+let clockOffsetMs = 0;
+let activeAuthToken = '';
+let vaultBroadcastChannel = null;
+let hasCompletedInitialReconcile = false;
 const VAULT_CLIENT_ID = `vc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+function getSyncedNow() {
+  return Date.now() + clockOffsetMs;
+}
+
+function updateClockOffset(serverTime) {
+  const srv = Number(serverTime);
+  if (!srv || !Number.isFinite(srv)) return;
+  const sample = srv - Date.now();
+  clockOffsetMs = clockOffsetMs === 0 ? sample : Math.round(clockOffsetMs * 0.7 + sample * 0.3);
+}
 
 function getAuthToken() {
   try {
@@ -545,7 +578,11 @@ function getAuthToken() {
 }
 
 function shouldCloudSyncKey(key) {
-  return shouldBackupKey(key) && !CLOUD_SYNC_EXCLUDED.has(key);
+  if (!shouldBackupKey(key) || CLOUD_SYNC_EXCLUDED.has(key)) return false;
+  for (const p of CLOUD_SYNC_EXCLUDED_PREFIXES) {
+    if (key.startsWith(p)) return false;
+  }
+  return true;
 }
 
 function readCloudMeta() {
@@ -589,9 +626,39 @@ function writeDirtyMap(map) {
   }
 }
 
+function chunkChangesByBytes(changes, maxBytes = 80000, maxItems = 80) {
+  const chunks = [];
+  let current = [];
+  let currentBytes = 0;
+  for (const item of changes) {
+    const approxBytes = (item.key?.length || 0) + (typeof item.value === 'string' ? item.value.length * 2 : 16) + 64;
+    if (approxBytes > 512000) continue; // skip oversized single entries
+    if (current.length > 0 && (currentBytes + approxBytes > maxBytes || current.length >= maxItems)) {
+      chunks.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push(item);
+    currentBytes += approxBytes;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+function broadcastToSameDeviceTabs(entries) {
+  if (!vaultBroadcastChannel || !Array.isArray(entries) || entries.length === 0) return;
+  try {
+    vaultBroadcastChannel.postMessage({
+      type: 'vault_local_delta',
+      clientId: VAULT_CLIENT_ID,
+      entries
+    });
+  } catch {}
+}
+
 function markKeyDirty(key, deleted = false) {
   if (!hasWindow() || isApplyingRemoteVault || !shouldCloudSyncKey(key)) return;
-  const now = Date.now();
+  const now = getSyncedNow();
   const dirty = readDirtyMap();
   dirty[key] = { updatedAt: now, deleted };
   writeDirtyMap(dirty);
@@ -600,10 +667,13 @@ function markKeyDirty(key, deleted = false) {
   meta.keyTimestamps[key] = now;
   writeCloudMeta(meta);
 
+  const val = deleted ? null : window.localStorage.getItem(key);
+  broadcastToSameDeviceTabs([{ key, value: val, deleted: deleted || val === null, updatedAt: now }]);
+
   if (cloudPushTimer) clearTimeout(cloudPushTimer);
   cloudPushTimer = setTimeout(() => {
     pushCloudVaultChanges({ keepalive: false }).catch(() => {});
-  }, 150);
+  }, 50);
 }
 
 export async function pushCloudVaultChanges({ keepalive = false } = {}) {
@@ -617,6 +687,7 @@ export async function pushCloudVaultChanges({ keepalive = false } = {}) {
 
   const changes = [];
   for (const key of keys) {
+    if (!shouldCloudSyncKey(key)) continue;
     const info = dirty[key];
     const deleted = Boolean(info?.deleted);
     const value = deleted ? null : window.localStorage.getItem(key);
@@ -624,13 +695,20 @@ export async function pushCloudVaultChanges({ keepalive = false } = {}) {
       key,
       value,
       deleted: deleted || value === null,
-      updatedAt: Number(info?.updatedAt) || Date.now()
+      updatedAt: Number(info?.updatedAt) || getSyncedNow()
     });
   }
+  if (changes.length === 0) return { pushed: 0 };
+
+  const chunks = chunkChangesByBytes(changes, keepalive ? 50000 : 80000, 80);
+  let totalPushed = 0;
 
   try {
-    if (!keepalive && vaultWs && vaultWs.readyState === WebSocket.OPEN && changes.length <= 100) {
-      vaultWs.send(JSON.stringify({ type: 'vault_sync', changes }));
+    if (!keepalive && vaultWs && vaultWs.readyState === WebSocket.OPEN) {
+      for (const batch of chunks) {
+        vaultWs.send(JSON.stringify({ type: 'vault_sync', changes: batch }));
+        totalPushed += batch.length;
+      }
       const currentDirty = readDirtyMap();
       for (const c of changes) {
         if (currentDirty[c.key] && currentDirty[c.key].updatedAt <= c.updatedAt) {
@@ -638,50 +716,138 @@ export async function pushCloudVaultChanges({ keepalive = false } = {}) {
         }
       }
       writeDirtyMap(currentDirty);
-      return { pushed: changes.length, via: 'ws' };
+      lastCloudSyncAt = Date.now();
+      return { pushed: totalPushed, via: 'ws' };
     }
 
-    const res = await fetch('/api/v1/user/vault/sync', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ changes, clientId: VAULT_CLIENT_ID }),
-      keepalive
-    });
-    if (!res.ok) return { pushed: 0, error: `HTTP ${res.status}` };
-    const json = await res.json();
-    const data = json?.data || {};
+    for (const batch of chunks) {
+      const res = await fetch('/api/v1/user/vault/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ changes: batch, clientId: VAULT_CLIENT_ID }),
+        keepalive
+      });
+      if (!res.ok) return { pushed: totalPushed, error: `HTTP ${res.status}` };
+      const json = await res.json();
+      const data = json?.data || {};
+      totalPushed += data.applied ?? batch.length;
 
-    // Clear pushed keys from dirty map
-    const currentDirty = readDirtyMap();
-    for (const c of changes) {
-      if (currentDirty[c.key] && currentDirty[c.key].updatedAt <= c.updatedAt) {
-        delete currentDirty[c.key];
+      const currentDirty = readDirtyMap();
+      for (const c of batch) {
+        if (currentDirty[c.key] && currentDirty[c.key].updatedAt <= c.updatedAt) {
+          delete currentDirty[c.key];
+        }
+      }
+      writeDirtyMap(currentDirty);
+
+      if (Array.isArray(data.conflicts) && data.conflicts.length > 0) {
+        applyRemoteVaultEntries(data.conflicts);
+      }
+      if (data.serverTime) {
+        updateClockOffset(data.serverTime);
+        const meta = readCloudMeta();
+        meta.lastServerTime = Math.max(meta.lastServerTime, Number(data.serverTime) || 0);
+        writeCloudMeta(meta);
       }
     }
-    writeDirtyMap(currentDirty);
-
-    // Apply any server-newer conflicts locally
-    if (Array.isArray(data.conflicts) && data.conflicts.length > 0) {
-      applyRemoteVaultEntries(data.conflicts);
-    }
-    if (data.serverTime) {
-      const meta = readCloudMeta();
-      meta.lastServerTime = Math.max(meta.lastServerTime, Number(data.serverTime) || 0);
-      writeCloudMeta(meta);
-    }
-    return { pushed: data.applied ?? changes.length };
+    lastCloudSyncAt = Date.now();
+    return { pushed: totalPushed, via: 'http' };
   } catch {
-    return { pushed: 0, offline: true };
+    return { pushed: totalPushed, offline: true };
   }
+}
+
+function notifyUiForRemoteKeys(changedRecords = []) {
+  if (!hasWindow() || changedRecords.length === 0) return;
+
+  let hasProgress = false;
+  let hasPlanner = false;
+  let hasSystemConfig = false;
+  let nextTheme = null;
+  const changedKeys = [];
+
+  for (const rec of changedRecords) {
+    const { key, oldValue, newValue } = rec;
+    changedKeys.push(key);
+
+    // Dispatch synthetic StorageEvent so any standard storage listener reacts immediately
+    try {
+      window.dispatchEvent(new StorageEvent('storage', {
+        key,
+        oldValue: oldValue ?? null,
+        newValue: newValue ?? null,
+        url: window.location.href
+      }));
+    } catch {}
+
+    if (
+      key.includes('star') ||
+      key.includes('mastered') ||
+      key.includes('streak') ||
+      key.includes('hsk') ||
+      key.includes('memory') ||
+      key.includes('zh_flip') ||
+      key.includes('quest') ||
+      key.includes('reward') ||
+      key.includes('writing') ||
+      key.includes('progress') ||
+      key.includes('srs') ||
+      key.includes('video_') ||
+      key.includes('theory_') ||
+      key.includes('china_checklist') ||
+      key.includes('vocab') ||
+      key.includes('profile')
+    ) {
+      hasProgress = true;
+    }
+    if (key.startsWith('kids_daily_planner_')) {
+      hasPlanner = true;
+    }
+    if (key === 'kids_ui_theme_v20' && (newValue === 'daylight' || newValue === 'cosmic')) {
+      nextTheme = newValue;
+    }
+    if (key === 'system_bg_config_v1') {
+      hasSystemConfig = true;
+    }
+  }
+
+  if (nextTheme && typeof document !== 'undefined') {
+    try {
+      document.documentElement.dataset.theme = nextTheme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', nextTheme === 'daylight' ? '#f6f3ff' : '#0b0817');
+      window.dispatchEvent(new CustomEvent('kids-ui-theme-changed', { detail: { theme: nextTheme, remote: true } }));
+    } catch {}
+  }
+
+  if (hasProgress) {
+    try {
+      window.dispatchEvent(new CustomEvent('kids-progress-updated', { detail: { source: 'cloud_sync', keys: changedKeys } }));
+    } catch {}
+  }
+
+  if (hasPlanner) {
+    try {
+      window.dispatchEvent(new CustomEvent('kids-daily-planner-updated', { detail: { source: 'cloud_sync', keys: changedKeys } }));
+    } catch {}
+  }
+
+  if (hasSystemConfig) {
+    try {
+      window.dispatchEvent(new CustomEvent('kids-system-config-updated', { detail: { source: 'cloud_sync', keys: changedKeys } }));
+    } catch {}
+  }
+
+  emitVaultEvent('kids-vault-updated', { kind: 'cloud_delta', count: changedKeys.length, keys: changedKeys });
 }
 
 function applyRemoteVaultEntries(entries = []) {
   if (!hasWindow() || !Array.isArray(entries) || entries.length === 0) return 0;
   const meta = readCloudMeta();
-  let appliedCount = 0;
+  const changedRecords = [];
 
   isApplyingRemoteVault = true;
   try {
@@ -691,27 +857,51 @@ function applyRemoteVaultEntries(entries = []) {
       const remoteTs = Number(entry.updatedAt) || 0;
       if (localTs > remoteTs) continue;
 
+      const prevVal = window.localStorage.getItem(entry.key);
       if (entry.deleted || entry.value === null || entry.value === undefined) {
-        if (window.localStorage.getItem(entry.key) !== null) {
+        if (prevVal !== null) {
           window.localStorage.removeItem(entry.key);
-          appliedCount += 1;
+          changedRecords.push({ key: entry.key, oldValue: prevVal, newValue: null });
         }
-      } else if (window.localStorage.getItem(entry.key) !== entry.value) {
+      } else if (prevVal !== entry.value) {
         window.localStorage.setItem(entry.key, entry.value);
-        appliedCount += 1;
+        changedRecords.push({ key: entry.key, oldValue: prevVal, newValue: entry.value });
       }
-      meta.keyTimestamps[entry.key] = remoteTs;
+      meta.keyTimestamps[entry.key] = Math.max(localTs, remoteTs);
     }
     writeCloudMeta(meta);
   } finally {
     isApplyingRemoteVault = false;
   }
 
-  if (appliedCount > 0) {
+  if (changedRecords.length > 0) {
+    lastCloudSyncAt = Date.now();
     snapshotAllLocalStorageToVault().catch(() => {});
-    emitVaultEvent('kids-vault-updated', { kind: 'cloud_pull', count: appliedCount });
+    notifyUiForRemoteKeys(changedRecords);
   }
-  return appliedCount;
+  return changedRecords.length;
+}
+
+function queueUnsyncedLocalKeysForUpload(remoteKeySet) {
+  if (!hasWindow()) return 0;
+  const dirty = readDirtyMap();
+  const meta = readCloudMeta();
+  const now = getSyncedNow();
+  let queued = 0;
+
+  for (let i = 0; i < window.localStorage.length; i += 1) {
+    const key = window.localStorage.key(i);
+    if (!key || !shouldCloudSyncKey(key)) continue;
+    if (!remoteKeySet.has(key)) {
+      dirty[key] = { updatedAt: Number(meta.keyTimestamps[key]) || now, deleted: false };
+      queued += 1;
+    }
+  }
+  if (queued > 0) {
+    writeDirtyMap(dirty);
+    pushCloudVaultChanges({ keepalive: false }).catch(() => {});
+  }
+  return queued;
 }
 
 export async function pullCloudVault(forceFull = false) {
@@ -730,13 +920,22 @@ export async function pullCloudVault(forceFull = false) {
     const json = await res.json();
     const data = json?.data || {};
     const entries = Array.isArray(data.entries) ? data.entries : [];
+    if (data.serverTime) {
+      updateClockOffset(data.serverTime);
+    }
     const applied = applyRemoteVaultEntries(entries);
     if (data.serverTime) {
       const updatedMeta = readCloudMeta();
       updatedMeta.lastServerTime = Math.max(updatedMeta.lastServerTime, Number(data.serverTime) || 0);
       writeCloudMeta(updatedMeta);
     }
+    if (forceFull || !hasCompletedInitialReconcile) {
+      hasCompletedInitialReconcile = true;
+      const remoteKeys = new Set(entries.map((e) => e.key));
+      queueUnsyncedLocalKeysForUpload(remoteKeys);
+    }
     lastCloudPullAt = Date.now();
+    lastCloudSyncAt = Date.now();
     return { pulled: applied, totalEntries: entries.length };
   } catch {
     return { pulled: 0, offline: true };
@@ -748,28 +947,107 @@ export async function syncCloudVaultNow(forceFull = false) {
   return pullCloudVault(forceFull);
 }
 
+export function getCloudSyncStatus() {
+  const dirty = hasWindow() ? readDirtyMap() : {};
+  const wsOpen = Boolean(vaultWs && vaultWs.readyState === WebSocket.OPEN);
+  return {
+    connected: wsOpen,
+    transport: wsOpen ? 'websocket (<1s)' : 'http-fallback',
+    activePeers: vaultActivePeers,
+    pendingCount: Object.keys(dirty).length,
+    lastSyncAt: lastCloudSyncAt || lastCloudPullAt || null,
+    clockOffsetMs
+  };
+}
+
+function disconnectCloudVaultWebSocket() {
+  if (vaultWsReconnectTimer) {
+    clearTimeout(vaultWsReconnectTimer);
+    vaultWsReconnectTimer = null;
+  }
+  if (vaultWsPingTimer) {
+    clearInterval(vaultWsPingTimer);
+    vaultWsPingTimer = null;
+  }
+  if (vaultWs) {
+    try { vaultWs.close(1000, 'Auth changed'); } catch {}
+    vaultWs = null;
+  }
+}
+
+function handleAuthTokenChange(nextToken) {
+  const normalized = String(nextToken || '').trim();
+  if (normalized === activeAuthToken) return;
+  activeAuthToken = normalized;
+  hasCompletedInitialReconcile = false;
+  disconnectCloudVaultWebSocket();
+
+  if (!normalized) {
+    // Logged out: clear sync tracking state so next account starts clean
+    try {
+      isApplyingRemoteVault = true;
+      window.localStorage.removeItem(CLOUD_SYNC_META_KEY);
+      window.localStorage.removeItem(CLOUD_DIRTY_KEYS_KEY);
+    } catch {} finally {
+      isApplyingRemoteVault = false;
+    }
+    return;
+  }
+
+  // Logged in or switched account: full reconcile + instant <1s WebSocket
+  writeCloudMeta({ lastServerTime: 0, keyTimestamps: {} });
+  connectCloudVaultWebSocket();
+  pullCloudVault(true).catch(() => {});
+}
+
 export function installCloudVaultHooks() {
   if (!hasWindow() || cloudHooksInstalled) return;
   cloudHooksInstalled = true;
+  activeAuthToken = getAuthToken();
 
   const origSetItem = window.Storage.prototype.setItem;
   const origRemoveItem = window.Storage.prototype.removeItem;
 
   window.Storage.prototype.setItem = function patchedSetItem(key, value) {
-    origSetItem.call(this, key, value);
+    const keyStr = String(key);
+    origSetItem.call(this, keyStr, value);
     if (this === window.localStorage) {
-      markKeyDirty(String(key), false);
+      if (keyStr === 'v5_auth_token') {
+        handleAuthTokenChange(value);
+      } else {
+        markKeyDirty(keyStr, false);
+      }
     }
   };
 
   window.Storage.prototype.removeItem = function patchedRemoveItem(key) {
-    origRemoveItem.call(this, key);
+    const keyStr = String(key);
+    origRemoveItem.call(this, keyStr);
     if (this === window.localStorage) {
-      markKeyDirty(String(key), true);
+      if (keyStr === 'v5_auth_token') {
+        handleAuthTokenChange('');
+      } else {
+        markKeyDirty(keyStr, true);
+      }
     }
   };
 
+  // Same-device instant multi-tab sync (<10ms)
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      vaultBroadcastChannel = new BroadcastChannel(CLOUD_BROADCAST_CHANNEL);
+      vaultBroadcastChannel.onmessage = (ev) => {
+        const msg = ev?.data;
+        if (!msg || msg.clientId === VAULT_CLIENT_ID) return;
+        if (msg.type === 'vault_local_delta' && Array.isArray(msg.entries)) {
+          applyRemoteVaultEntries(msg.entries);
+        }
+      };
+    } catch {}
+  }
+
   window.addEventListener('online', () => {
+    connectCloudVaultWebSocket();
     syncCloudVaultNow(false).catch(() => {});
   });
 
@@ -780,21 +1058,30 @@ export function installCloudVaultHooks() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       pushCloudVaultChanges({ keepalive: true }).catch(() => {});
-    } else if (document.visibilityState === 'visible' && Date.now() - lastCloudPullAt > 15000) {
-      syncCloudVaultNow(false).catch(() => {});
+    } else if (document.visibilityState === 'visible') {
+      if (getAuthToken() && (!vaultWs || vaultWs.readyState !== WebSocket.OPEN)) {
+        connectCloudVaultWebSocket();
+      }
+      if (Date.now() - lastCloudPullAt > 10000) {
+        syncCloudVaultNow(false).catch(() => {});
+      }
     }
   });
 
+  // Fallback safety sync every 30s if WebSocket is unavailable
   if (cloudPollTimer) clearInterval(cloudPollTimer);
   cloudPollTimer = setInterval(() => {
     if (document.visibilityState === 'visible' && getAuthToken()) {
-      syncCloudVaultNow(false).catch(() => {});
+      if (!vaultWs || vaultWs.readyState !== WebSocket.OPEN) {
+        connectCloudVaultWebSocket();
+        syncCloudVaultNow(false).catch(() => {});
+      }
     }
-  }, 45000);
+  }, 30000);
 
-  if (getAuthToken()) {
-    pullCloudVault(false).catch(() => {});
+  if (activeAuthToken) {
     connectCloudVaultWebSocket();
+    pullCloudVault(true).catch(() => {});
   }
 }
 
@@ -813,25 +1100,50 @@ function connectCloudVaultWebSocket() {
     vaultWs = ws;
 
     ws.onopen = () => {
-      vaultWsBackoffMs = 1000;
+      vaultWsBackoffMs = 500;
       if (vaultWsPingTimer) clearInterval(vaultWsPingTimer);
       vaultWsPingTimer = setInterval(() => {
         if (ws.readyState === WebSocket.OPEN) {
           try { ws.send(JSON.stringify({ type: 'ping' })); } catch {}
         }
-      }, 25000);
+      }, 20000);
+
+      // Immediately pull missed deltas over WS and push pending local edits
+      const meta = readCloudMeta();
+      try {
+        ws.send(JSON.stringify({ type: 'vault_pull', since: hasCompletedInitialReconcile ? meta.lastServerTime : 0 }));
+      } catch {}
       pushCloudVaultChanges({ keepalive: false }).catch(() => {});
+      emitVaultEvent('kids-vault-updated', { kind: 'ws_connected' });
     };
 
     ws.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
-        if (msg?.type === 'vault_delta' && Array.isArray(msg.entries)) {
+        if (msg?.serverTime) {
+          updateClockOffset(msg.serverTime);
+        }
+        if (msg?.type === 'vault_hello') {
+          vaultActivePeers = Math.max(1, Number(msg.activePeers) || 1);
+          emitVaultEvent('kids-vault-updated', { kind: 'ws_hello', activePeers: vaultActivePeers });
+        } else if (msg?.type === 'vault_delta' && Array.isArray(msg.entries)) {
           applyRemoteVaultEntries(msg.entries);
           if (msg.serverTime) {
             const meta = readCloudMeta();
             meta.lastServerTime = Math.max(meta.lastServerTime, Number(msg.serverTime) || 0);
             writeCloudMeta(meta);
+          }
+        } else if (msg?.type === 'vault_snapshot' && Array.isArray(msg.entries)) {
+          applyRemoteVaultEntries(msg.entries);
+          if (msg.serverTime) {
+            const meta = readCloudMeta();
+            meta.lastServerTime = Math.max(meta.lastServerTime, Number(msg.serverTime) || 0);
+            writeCloudMeta(meta);
+          }
+          if (!hasCompletedInitialReconcile) {
+            hasCompletedInitialReconcile = true;
+            const remoteKeys = new Set(msg.entries.map((e) => e.key));
+            queueUnsyncedLocalKeysForUpload(remoteKeys);
           }
         } else if (msg?.type === 'vault_ack' && Array.isArray(msg.conflicts) && msg.conflicts.length > 0) {
           applyRemoteVaultEntries(msg.conflicts);
@@ -842,10 +1154,11 @@ function connectCloudVaultWebSocket() {
     ws.onclose = () => {
       if (vaultWsPingTimer) clearInterval(vaultWsPingTimer);
       vaultWs = null;
+      emitVaultEvent('kids-vault-updated', { kind: 'ws_disconnected' });
       if (getAuthToken()) {
         if (vaultWsReconnectTimer) clearTimeout(vaultWsReconnectTimer);
         const delay = vaultWsBackoffMs;
-        vaultWsBackoffMs = Math.min(vaultWsBackoffMs * 2, 15000);
+        vaultWsBackoffMs = Math.min(vaultWsBackoffMs * 2, 10000);
         vaultWsReconnectTimer = setTimeout(connectCloudVaultWebSocket, delay);
       }
     };
