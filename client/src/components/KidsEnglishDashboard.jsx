@@ -90,6 +90,7 @@ const EnglishTheoryMasterPage = lazyWithRetry(() => import('./EnglishTheoryMaste
 const ChineseTheoryMasterPage = lazyWithRetry(() => import('./ChineseTheoryMasterPage.jsx'));
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
 const BilingualVideoAcademyPage = lazyWithRetry(() => import('./BilingualVideoAcademyPage.jsx'));
+const VideoTranscriptStudioPage = lazyWithRetry(() => import('./VideoTranscriptStudioPage.jsx'));
 const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
@@ -2924,6 +2925,18 @@ export function KidsEnglishDashboard({
         {activeTab === 'video_academy' && (
           <Suspense fallback={TabSuspenseFallback}>
             <BilingualVideoAcademyPage
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+            />
+          </Suspense>
+        )}
+
+        {/* ============================================================== */}
+        {/* VIEW: PHÒNG SOẠN THẢO VIDEO → VĂN BẢN HỌC TẬP (AI STUDIO)     */}
+        {/* ============================================================== */}
+        {activeTab === 'video_composer' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <VideoTranscriptStudioPage
               addToast={addToast}
               onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
             />

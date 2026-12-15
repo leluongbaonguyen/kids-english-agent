@@ -355,8 +355,15 @@ export default function HomeHubPage({
       id: 'video_academy',
       icon: '🎬',
       title: 'Học Viện Video Anh – Trung HD',
-      subtitle: '16+ bài giảng chi tiết & luyện phát âm',
+      subtitle: '100 bài giảng mới nhất & luyện phát âm',
       accent: 'text-fuchsia-300 border-fuchsia-500/25 hover:border-fuchsia-400/60 bg-fuchsia-950/15'
+    },
+    {
+      id: 'video_composer',
+      icon: '✍️',
+      title: 'Soạn Thảo Video → Văn Bản AI',
+      subtitle: 'Nhập YouTube/file tạo giáo trình, Quiz & xuất Word',
+      accent: 'text-amber-200 border-amber-400/35 hover:border-amber-300/70 bg-amber-950/20'
     },
     {
       id: 'zh_flip_game',

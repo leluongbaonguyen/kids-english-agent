@@ -1009,6 +1009,82 @@ export default {
       }
     }
 
+    // 5.9 Authenticated SSRF-Safe YouTube oEmbed Metadata Lookup (for Video Academy & Study Composer)
+    if (url.pathname === '/api/v1/video/metadata') {
+      if (method !== 'GET') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const rl = checkRateLimit(request, 'video-metadata', 60, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Quá nhiều yêu cầu tra cứu video. Vui lòng thử lại sau ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      if (!token) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để tra cứu thông tin video (401)' }, 401, reqHeaders);
+      }
+      if (env.SYSTEM_ADMIN) {
+        const actor = await getAdminStub().verifyToken(token).catch(() => null);
+        if (!actor) {
+          return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+        }
+        const pwdBlock = passwordChangeBlockedResponse(actor);
+        if (pwdBlock) return pwdBlock;
+      } else {
+        return jsonResponse({ ok: false, error: 'Auth service unavailable' }, 503, reqHeaders);
+      }
+
+      const rawInput = String(url.searchParams.get('id') || url.searchParams.get('url') || '').trim();
+      let ytId = '';
+      if (/^[a-zA-Z0-9_-]{11}$/.test(rawInput)) {
+        ytId = rawInput;
+      } else {
+        const m = rawInput.match(/(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/|\/v\/)([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/i);
+        if (m) ytId = m[1];
+      }
+      if (!ytId || !/^[a-zA-Z0-9_-]{11}$/.test(ytId)) {
+        return jsonResponse({ ok: false, error: 'Mã video hoặc link YouTube không hợp lệ (cần đúng 11 ký tự YouTube ID).' }, 400, reqHeaders);
+      }
+
+      try {
+        const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`;
+        const oRes = await fetch(oembedUrl, {
+          headers: { Accept: 'application/json', 'User-Agent': 'KidsAcademyPro/20.0' },
+          signal: AbortSignal.timeout(4500)
+        });
+        if (oRes.status === 401 || oRes.status === 403) {
+          return jsonResponse({ ok: false, error: 'Chủ kênh YouTube đã tắt quyền nhúng phát trực tiếp cho video này.', code: 'EMBED_DISABLED' }, 422, reqHeaders);
+        }
+        if (oRes.status === 404 || oRes.status === 400) {
+          return jsonResponse({ ok: false, error: 'Không tìm thấy video YouTube này (hoặc video đang ở chế độ riêng tư).', code: 'VIDEO_NOT_FOUND' }, 404, reqHeaders);
+        }
+        if (!oRes.ok) {
+          return jsonResponse({ ok: false, error: `YouTube oEmbed phản hồi lỗi HTTP ${oRes.status}.` }, 502, reqHeaders);
+        }
+        const meta = await oRes.json();
+        return jsonResponse(
+          {
+            ok: true,
+            data: {
+              youtubeId: ytId,
+              title: String(meta?.title || '').slice(0, 300),
+              authorName: String(meta?.author_name || '').slice(0, 160),
+              authorUrl: String(meta?.author_url || '').slice(0, 300),
+              thumbnailUrl: `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
+              width: Number(meta?.width) || 480,
+              height: Number(meta?.height) || 270,
+              embeddable: true,
+              captionsAvailable: false,
+              captionsNote: 'YouTube giới hạn trích xuất phụ đề tự động từ máy chủ. Bạn có thể mở "Hiện bản chép lời" trên YouTube rồi dán vào Studio, tải file .SRT/.VTT, hoặc bật micro thu âm chuyển chữ trực tiếp.'
+            }
+          },
+          200,
+          { ...reqHeaders, 'Cache-Control': 'private, max-age=300' }
+        );
+      } catch (err) {
+        return jsonResponse({ ok: false, error: err?.name === 'TimeoutError' ? 'Quá thời gian chờ YouTube oEmbed.' : 'Không thể kết nối YouTube để lấy thông tin video.' }, 502, reqHeaders);
+      }
+    }
+
     // 6. Cloudflare Workers AI Bilingual Tutor Endpoint (Rate-Limited, Prompt-Safe & Live Context Fixed)
     if (url.pathname === '/api/ai/chat') {
       if (method !== 'POST') {
@@ -1091,8 +1167,10 @@ export default {
         }
 
         const body = await safeReadBody(request, 65536);
+        const requestedMode = String(body?.mode || 'tutor');
+        const isVideoStudyMode = requestedMode === 'video_study';
         // Strip client-supplied 'system' role messages to prevent prompt injection
-        let messages = sanitizeClientAiMessages(body?.messages, 14, 4000);
+        let messages = sanitizeClientAiMessages(body?.messages, 14, isVideoStudyMode ? 12000 : 4000);
         if (messages.length === 0) {
           return jsonResponse({ ok: false, error: 'Missing valid chat messages' }, 400, reqHeaders);
         }
@@ -1103,9 +1181,10 @@ export default {
           grammar_fix: 'Chuyên gia sửa lỗi ngữ pháp Anh/Hoa chi tiết: chỉ rõ lỗi, đưa câu sửa chuẩn và giải thích ngắn gọn.',
           hanzi_decompose: 'Chuyên gia chiết tự chữ Hán (214 Bộ thủ Khang Hy): phân tích cấu tạo bộ thủ, Pinyin, âm Hán Việt, mẹo nhớ và từ ghép.',
           study_plan: 'Cố vấn lộ trình học tập A0–C2 & HSK 1–9: lập kế hoạch theo ngày/tuần thực tế, rõ ràng.',
+          video_study: 'Chuyên gia biên soạn giáo trình từ video học tiếng Anh & tiếng Trung. CHỈ phân tích chính xác nội dung transcript/ghi chú người dùng cung cấp (tuyệt đối không bịa lời thoại không có trong văn bản gốc). TRẢ VỀ DUY NHẤT MỘT OBJECT JSON HỢP LỆ (không kèm văn bản thừa ngoài JSON, không dùng :::system_action) theo schema: {"summary":"string","objectives":["string"],"keyPoints":["string"],"lines":[{"index":0,"phonetic":"IPA hoặc Pinyin","translation":"dịch tiếng Việt tự nhiên","note":"ghi chú ngắn"}],"vocabulary":[{"word":"từ/Hán tự","phonetic":"IPA/Pinyin","pos":"từ loại/Hán-Việt","meaning":"nghĩa tiếng Việt","example":"ví dụ"}],"grammar":[{"pattern":"cấu trúc","meaning":"nghĩa","explanation":"giải thích","example":"ví dụ"}],"quiz":[{"question":"câu hỏi","options":["A","B","C","D"],"answerIndex":0,"explanation":"giải thích"}]}.',
           admin_ops: 'Trợ lý vận hành & chẩn đoán hệ thống Kids Academy V20.0.'
         };
-        const safeMode = modeMap[String(body?.mode || 'tutor')] ? String(body?.mode || 'tutor') : 'tutor';
+        const safeMode = modeMap[requestedMode] ? requestedMode : 'tutor';
         const safeGrounding = typeof body?.groundingContext === 'string'
           ? body.groundingContext.replace(/:::\s*system_action/gi, '[redacted]').trim().slice(0, 3200)
           : '';
@@ -1116,8 +1195,8 @@ export default {
         ].filter(Boolean).join('\n\n');
 
         const systemParts = [baseTutorSystem];
-        if (adminContextPrompt) systemParts.push(adminContextPrompt);
-        if (liveCfg.aiCustomSystemPrompt && String(liveCfg.aiCustomSystemPrompt).trim()) {
+        if (adminContextPrompt && !isVideoStudyMode) systemParts.push(adminContextPrompt);
+        if (!isVideoStudyMode && liveCfg.aiCustomSystemPrompt && String(liveCfg.aiCustomSystemPrompt).trim()) {
           systemParts.push(String(liveCfg.aiCustomSystemPrompt).trim());
         }
         messages = [{ role: 'system', content: systemParts.join('\n\n') }, ...messages];
@@ -1132,8 +1211,9 @@ export default {
           ])
         );
 
-        const defaultMax = adminContextPrompt ? 1400 : Number(liveCfg.aiMaxTokens) || 950;
-        const clampedMaxTokens = Math.max(64, Math.min(1600, Number(body?.maxTokens) || defaultMax));
+        const defaultMax = isVideoStudyMode ? 2200 : (adminContextPrompt ? 1400 : Number(liveCfg.aiMaxTokens) || 950);
+        const maxCeiling = isVideoStudyMode ? 2800 : 1600;
+        const clampedMaxTokens = Math.max(64, Math.min(maxCeiling, Number(body?.maxTokens) || defaultMax));
         const rawTemp = typeof body?.temperature === 'number'
           ? body.temperature
           : (typeof liveCfg.aiTemperature === 'number' ? liveCfg.aiTemperature : 0.45);

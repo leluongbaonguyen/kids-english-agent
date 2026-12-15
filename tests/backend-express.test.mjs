@@ -368,3 +368,14 @@ test('Cross-device Vault Sync: multi-device merge, conflict protection, account 
   const pullB = await req('/api/v1/user/vault?since=0', { headers: authB });
   assert.equal(pullB.body.data.entries.length, 0);
 });
+
+test('GET /api/v1/video/metadata enforces authentication and strict YouTube ID SSRF guard', async () => {
+  const anon = await req('/api/v1/video/metadata?id=Lpig0AEHZ0E');
+  assert.equal(anon.status, 401);
+
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  for (const bad of ['', 'short', 'http://127.0.0.1:8787/admin', 'http://169.254.169.254/latest/meta-data', 'https://evil.example/foo']) {
+    const res = await req(`/api/v1/video/metadata?url=${encodeURIComponent(bad)}`, { headers: auth });
+    assert.equal(res.status, 400, `Expected 400 for invalid input "${bad}", got ${res.status}`);
+  }
+});

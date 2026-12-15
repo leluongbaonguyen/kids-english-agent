@@ -13,6 +13,9 @@ import {
   ExternalLink,
   Trash2,
   GraduationCap,
+  FileEdit,
+  Loader2,
+  ChevronDown,
 } from 'lucide-react';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
@@ -21,43 +24,44 @@ import {
   subscribeLiveSystemConfig,
   applyVideoOverrides
 } from '../services/liveSystemConfig.js';
+import {
+  speakWord,
+  speakChineseWord,
+  speakVietnamese,
+  speakBilingualWord,
+  stopSpeaking,
+} from '../services/nativeSpeechEngine.js';
+import { apiRequest } from '../services/apiClient.js';
+import {
+  extractYouTubeId,
+  setVideoComposerHandoff,
+} from '../services/videoComposerService.js';
 
 const STORAGE_WATCHED_KEY = 'kids_video_watched_v1';
 const STORAGE_BOOKMARK_KEY = 'kids_video_bookmarks_v1';
 const STORAGE_CUSTOM_KEY = 'kids_video_custom_v1';
+const PLAYLIST_PAGE_SIZE = 24;
 
-function extractYouTubeId(input) {
-  if (!input) return '';
-  const trimmed = input.trim();
-  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
-  const match = trimmed.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
-  return match ? match[1] : '';
-}
-
-function speakPhrase(text, lang) {
-  if (typeof window === 'undefined' || !window.speechSynthesis || !text) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = lang === 'zh' ? 'zh-CN' : 'en-US';
-    utter.rate = lang === 'zh' ? 0.85 : 0.92;
-    window.dispatchEvent(new CustomEvent('kids-speaking-state-changed', { detail: { isSpeaking: true } }));
-    utter.onend = () =>
-      window.dispatchEvent(new CustomEvent('kids-speaking-state-changed', { detail: { isSpeaking: false } }));
-    utter.onerror = () =>
-      window.dispatchEvent(new CustomEvent('kids-speaking-state-changed', { detail: { isSpeaking: false } }));
-    window.speechSynthesis.speak(utter);
-  } catch (err) {
-    console.warn('TTS error:', err);
+function speakPhrase(text, lang, meaning = '') {
+  if (!text) return;
+  if (lang === 'zh' || /[\u4e00-\u9fff]/.test(String(text))) {
+    speakChineseWord(text, meaning, { bilingual: Boolean(meaning) });
+  } else if (meaning) {
+    speakBilingualWord({ word: text, meaning });
+  } else {
+    speakWord(text, { repeat: 1 });
   }
 }
 
 export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
   const [langFilter, setLangFilter] = useState('all'); // 'all' | 'en' | 'zh'
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'unwatched' | 'watched' | 'bookmarked'
   const [searchQuery, setSearchQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PLAYLIST_PAGE_SIZE);
   const [activeVideoId, setActiveVideoId] = useState(VIDEO_LESSONS_DATABASE[0].id);
   const [isPlayerMounted, setIsPlayerMounted] = useState(false);
+  const [fetchingCustomMeta, setFetchingCustomMeta] = useState(false);
 
   const [watchedIds, setWatchedIds] = useState(() => {
     try {
@@ -87,6 +91,7 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
   const [customForm, setCustomForm] = useState({
     title: '',
     url: '',
+    channel: '',
     lang: 'en',
     level: 'Tự chọn',
     summary: '',
@@ -105,7 +110,21 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
       onIdle: () => setIsPlayerMounted(false),
       onSleep: () => setIsPlayerMounted(false),
     });
-    return () => cleanup();
+    return () => {
+      cleanup();
+      stopSpeaking();
+    };
+  }, []);
+
+  // Refresh watched/bookmarked/custom when cross-device vault sync completes
+  useEffect(() => {
+    const syncLocal = () => {
+      try { setWatchedIds(JSON.parse(localStorage.getItem(STORAGE_WATCHED_KEY) || '[]')); } catch {}
+      try { setBookmarkedIds(JSON.parse(localStorage.getItem(STORAGE_BOOKMARK_KEY) || '[]')); } catch {}
+      try { setCustomVideos(JSON.parse(localStorage.getItem(STORAGE_CUSTOM_KEY) || '[]')); } catch {}
+    };
+    window.addEventListener('kids-vault-synced', syncLocal);
+    return () => window.removeEventListener('kids-vault-synced', syncLocal);
   }, []);
 
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
@@ -132,15 +151,29 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
     return allVideos.filter((v) => {
       if (langFilter !== 'all' && v.lang !== langFilter) return false;
       if (categoryFilter !== 'all' && v.category !== categoryFilter) return false;
+      if (statusFilter === 'watched' && !watchedIds.includes(v.id)) return false;
+      if (statusFilter === 'unwatched' && watchedIds.includes(v.id)) return false;
+      if (statusFilter === 'bookmarked' && !bookmarkedIds.includes(v.id)) return false;
       if (!q) return true;
       return (
         v.title.toLowerCase().includes(q) ||
+        (v.originalTitle || '').toLowerCase().includes(q) ||
         v.summary.toLowerCase().includes(q) ||
         v.level.toLowerCase().includes(q) ||
-        v.channel.toLowerCase().includes(q)
+        v.channel.toLowerCase().includes(q) ||
+        (v.category || '').toLowerCase().includes(q)
       );
     });
-  }, [allVideos, langFilter, categoryFilter, searchQuery]);
+  }, [allVideos, langFilter, categoryFilter, statusFilter, searchQuery, watchedIds, bookmarkedIds]);
+
+  useEffect(() => {
+    setVisibleCount(PLAYLIST_PAGE_SIZE);
+  }, [langFilter, categoryFilter, statusFilter, searchQuery]);
+
+  const displayedVideos = useMemo(
+    () => filteredVideos.slice(0, visibleCount),
+    [filteredVideos, visibleCount]
+  );
 
   const currentVideo = useMemo(
     () => allVideos.find((v) => v.id === activeVideoId) || filteredVideos[0] || allVideos[0],
@@ -171,6 +204,38 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
     markSubsystemActive('video_academy_player', 18);
   };
 
+  const handleOpenInComposer = (video = null) => {
+    if (video) setVideoComposerHandoff(video);
+    if (onNavigateTab) {
+      onNavigateTab('video_composer');
+    } else {
+      addToast?.('🔒 Đang bật Khóa Bé. Tắt Khóa Bé để mở Studio Soạn Thảo Video.', 'info');
+    }
+  };
+
+  const handleFetchCustomMeta = async () => {
+    const ytId = extractYouTubeId(customForm.url);
+    if (!ytId) {
+      addToast?.('⚠️ Dán link YouTube hợp lệ trước khi tự điền tên.', 'warning');
+      return;
+    }
+    setFetchingCustomMeta(true);
+    try {
+      const res = await apiRequest(`/api/v1/video/metadata?id=${encodeURIComponent(ytId)}`, { timeoutMs: 6500 });
+      const data = res?.data || res;
+      setCustomForm((prev) => ({
+        ...prev,
+        title: data?.title || prev.title,
+        channel: data?.authorName || prev.channel,
+      }));
+      addToast?.('✅ Đã tự động điền tên & kênh video!', 'success');
+    } catch (err) {
+      addToast?.(`⚠️ ${err?.message || 'Không lấy được thông tin video.'}`, 'warning');
+    } finally {
+      setFetchingCustomMeta(false);
+    }
+  };
+
   const handleAddCustomVideo = (e) => {
     e.preventDefault();
     const ytId = extractYouTubeId(customForm.url);
@@ -185,11 +250,12 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
       category: 'Video Cá Nhân',
       youtubeId: ytId,
       title: customForm.title.trim() || 'Video Bài Giảng Tự Thêm',
-      channel: 'Tự sưu tầm',
+      channel: customForm.channel.trim() || 'Tự sưu tầm',
       duration: 'YouTube',
+      year: String(new Date().getFullYear()),
       summary: customForm.summary.trim() || 'Video bài giảng cá nhân được lưu trực tiếp trong Học Viện Video.',
       objectives: ['Xem video kết hợp ghi chú và luyện phát âm'],
-      keyPoints: ['Bạn có thể đánh dấu hoàn thành hoặc lưu yêu thích bài giảng này.'],
+      keyPoints: ['Bạn có thể đánh dấu hoàn thành, lưu yêu thích hoặc mở trong Studio Soạn Thảo để tạo giáo trình.'],
       practicePhrases: [],
       isCustom: true,
     };
@@ -198,7 +264,7 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
     try {
       localStorage.setItem(STORAGE_CUSTOM_KEY, JSON.stringify(next));
     } catch {}
-    setCustomForm({ title: '', url: '', lang: 'en', level: 'Tự chọn', summary: '' });
+    setCustomForm({ title: '', url: '', channel: '', lang: 'en', level: 'Tự chọn', summary: '' });
     setShowAddForm(false);
     setActiveVideoId(newVid.id);
     setIsPlayerMounted(true);
@@ -243,6 +309,14 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
             </div>
             <button
               type="button"
+              onClick={() => handleOpenInComposer(null)}
+              className="child-lock-hide px-4 py-2 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-500 text-white text-xs font-black shadow-lg hover:brightness-110 transition flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <FileEdit className="h-3.5 w-3.5 shrink-0" />
+              <span>✍️ Trang Soạn Thảo Video → Văn Bản</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowAddForm((prev) => !prev)}
               className="px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white text-xs font-black shadow-lg hover:brightness-110 transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
@@ -284,14 +358,25 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
               onChange={(e) => setCustomForm({ ...customForm, title: e.target.value })}
               className="rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
             />
-            <input
-              type="text"
-              required
-              placeholder="Link YouTube (https://youtube.com/watch?v=...)"
-              value={customForm.url}
-              onChange={(e) => setCustomForm({ ...customForm, url: e.target.value })}
-              className="rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
-            />
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                required
+                placeholder="Link YouTube (youtube.com/watch?v=...)"
+                value={customForm.url}
+                onChange={(e) => setCustomForm({ ...customForm, url: e.target.value })}
+                className="flex-1 min-w-0 rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={fetchingCustomMeta}
+                onClick={handleFetchCustomMeta}
+                className="px-2.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/30 text-[11px] font-bold shrink-0 cursor-pointer disabled:opacity-60"
+                title="Tự điền tên & kênh từ YouTube"
+              >
+                {fetchingCustomMeta ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : '🔎'}
+              </button>
+            </div>
             <select
               value={customForm.lang}
               onChange={(e) => setCustomForm({ ...customForm, lang: e.target.value })}
@@ -362,15 +447,28 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
           ))}
         </div>
 
-        <div className="relative w-full max-w-md">
-          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Tìm IPA, 12 thì, Pinyin, HSK..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl bg-slate-950/80 border border-slate-700 pl-8 pr-3 py-2 text-xs text-white text-center placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
-          />
+        <div className="flex flex-wrap items-center justify-center gap-2 w-full">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
+            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Tìm IPA, 12 thì, IELTS, Pinyin, HSK 3.0, Lucy, Grace..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full rounded-xl bg-slate-950/80 border border-slate-700 pl-8 pr-3 py-2 text-xs text-white text-center placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+            />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl bg-slate-950/80 border border-slate-700 px-3 py-2 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none"
+            aria-label="Lọc trạng thái học"
+          >
+            <option value="all">📋 Mọi trạng thái</option>
+            <option value="unwatched">🆕 Chưa xem</option>
+            <option value="watched">✅ Đã xem ({watchedIds.length})</option>
+            <option value="bookmarked">⭐ Yêu thích ({bookmarkedIds.length})</option>
+          </select>
         </div>
       </div>
 
@@ -433,6 +531,11 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
                         {currentVideo.level}
                       </span>
+                      {currentVideo.year && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                          {currentVideo.year}
+                        </span>
+                      )}
                       <span className="text-[11px] text-slate-400 font-semibold">
                         Kênh: {currentVideo.channel}
                       </span>
@@ -440,7 +543,15 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
                     <h2 className="text-lg sm:text-xl font-black text-white">{currentVideo.title}</h2>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenInComposer(currentVideo)}
+                      className="child-lock-hide px-3 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-fuchsia-500 to-indigo-500 text-white hover:brightness-110 flex items-center gap-1.5 cursor-pointer shadow transition"
+                    >
+                      <FileEdit className="h-3.5 w-3.5" />
+                      Soạn văn bản học
+                    </button>
                     <button
                       type="button"
                       onClick={() => toggleWatched(currentVideo.id)}
@@ -536,13 +647,58 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
                             <div className="text-[11px] font-mono-code text-cyan-300">{item.phonetic}</div>
                             <div className="text-xs text-slate-400">{item.meaning}</div>
                           </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => speakPhrase(item.text, currentVideo.lang)}
+                              className="p-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 transition cursor-pointer"
+                              title="Nghe phát âm mẫu"
+                            >
+                              <Volume2 className="h-4 w-4" />
+                            </button>
+                            {item.meaning && (
+                              <button
+                                type="button"
+                                onClick={() => speakVietnamese(item.meaning)}
+                                className="px-2 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 hover:bg-emerald-500 hover:text-slate-950 text-[10px] font-black transition cursor-pointer"
+                                title="Nghe nghĩa tiếng Việt (giọng Hà Nội trầm ấm)"
+                              >
+                                VN
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Từ vựng trọng tâm của video */}
+                {currentVideo.vocabulary && currentVideo.vocabulary.length > 0 && (
+                  <div className="rounded-2xl bg-slate-900/90 border border-fuchsia-500/25 p-4 space-y-2.5">
+                    <h3 className="text-xs font-black text-fuchsia-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <BookOpen className="h-4 w-4 text-fuchsia-300" />
+                      Từ Vựng Trọng Tâm Trong Video ({currentVideo.vocabulary.length} từ)
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {currentVideo.vocabulary.map((vc, idx) => (
+                        <div key={idx} className="rounded-xl bg-slate-950/80 border border-white/5 p-2.5 flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-black text-white">{vc.word}</span>
+                              {vc.pos && <span className="text-[10px] text-amber-300 font-semibold">({vc.pos})</span>}
+                            </div>
+                            <div className="text-[10px] font-mono-code text-cyan-300">{vc.phonetic}</div>
+                            <div className="text-[11px] text-emerald-200">{vc.meaning}</div>
+                            {vc.example && <div className="text-[10px] text-slate-400 italic">{vc.example}</div>}
+                          </div>
                           <button
                             type="button"
-                            onClick={() => speakPhrase(item.text, currentVideo.lang)}
-                            className="p-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 transition shrink-0 cursor-pointer"
-                            title="Nghe phát âm mẫu"
+                            onClick={() => speakPhrase(vc.word, currentVideo.lang, vc.meaning)}
+                            className="p-1.5 rounded-lg bg-fuchsia-500/15 text-fuchsia-200 hover:bg-fuchsia-500 hover:text-slate-950 shrink-0 cursor-pointer"
+                            title="Nghe song ngữ từ vựng"
                           >
-                            <Volume2 className="h-4 w-4" />
+                            <Volume2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       ))}
@@ -563,8 +719,8 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
             <span className="text-[11px] text-slate-400">Bấm để phát</span>
           </div>
 
-          <div className="space-y-2 max-h-[760px] overflow-y-auto custom-scrollbar pr-1">
-            {filteredVideos.map((vid) => {
+          <div className="space-y-2 max-h-[820px] overflow-y-auto custom-scrollbar pr-1">
+            {displayedVideos.map((vid) => {
               const isSelected = currentVideo?.id === vid.id;
               const isWatched = watchedIds.includes(vid.id);
               const isSaved = bookmarkedIds.includes(vid.id);
@@ -613,12 +769,23 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
                     </div>
                     <h4 className="text-xs font-bold text-white line-clamp-2 leading-snug">{vid.title}</h4>
                     <div className="text-[10px] text-slate-400 truncate">
-                      {vid.category} • {vid.channel}
+                      {vid.year ? `${vid.year} • ` : ''}{vid.category} • {vid.channel}
                     </div>
                   </div>
                 </div>
               );
             })}
+
+            {displayedVideos.length < filteredVideos.length && (
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + PLAYLIST_PAGE_SIZE)}
+                className="w-full py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-cyan-400/35 text-cyan-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+              >
+                <ChevronDown className="h-4 w-4" />
+                <span>Xem thêm video ({filteredVideos.length - displayedVideos.length} video còn lại)</span>
+              </button>
+            )}
 
             {filteredVideos.length === 0 && (
               <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 text-center text-xs text-slate-400">

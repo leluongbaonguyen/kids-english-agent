@@ -52,7 +52,8 @@ const FEATURE_GROUPS = [
     items: [
       { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: `Tổng quan tiến độ ${APP_VERSION}` },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch Hằng Ngày', desc: 'Lịch trình, dinh dưỡng & chuông nhắc' },
-      { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '16+ khóa bài giảng chi tiết' },
+      { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '100 khóa bài giảng mới nhất' },
+      { id: 'video_composer', icon: '✍️', label: 'Soạn Thảo Video → Chữ', desc: 'Nhập video tạo giáo trình AI & Word' },
       { id: 'memory_game', icon: '🃏', label: 'Game Lật Thẻ 3D', desc: '10 cấp độ trí nhớ & PvP' },
       { id: 'games', icon: '🎮', label: 'Đấu Trường Phản Xạ', desc: 'Quiz & Mini-Game tốc độ' },
       { id: 'co_study', icon: '👥', label: 'Học 2 Máy (P2P)', desc: 'Học & thi đấu cùng bạn' },

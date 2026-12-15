@@ -427,6 +427,52 @@ app.get('/api/v1/me', (req, res) => {
   return sendV1Success(res, { user: req.user });
 });
 
+// Authenticated SSRF-safe YouTube oEmbed metadata lookup (parity with Worker)
+app.get('/api/v1/video/metadata', async (req, res) => {
+  const rawInput = String(req.query.id || req.query.url || '').trim();
+  let ytId = '';
+  if (/^[a-zA-Z0-9_-]{11}$/.test(rawInput)) {
+    ytId = rawInput;
+  } else {
+    const m = rawInput.match(/(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/|\/v\/)([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/i);
+    if (m) ytId = m[1];
+  }
+  if (!ytId || !/^[a-zA-Z0-9_-]{11}$/.test(ytId)) {
+    return sendV1Error(res, 'INVALID_YOUTUBE_ID', 'Mã video hoặc link YouTube không hợp lệ (cần đúng 11 ký tự YouTube ID).', 400);
+  }
+  try {
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`;
+    const oRes = await fetch(oembedUrl, {
+      headers: { Accept: 'application/json', 'User-Agent': 'KidsAcademyPro/20.0' },
+      signal: AbortSignal.timeout(4500)
+    });
+    if (oRes.status === 401 || oRes.status === 403) {
+      return sendV1Error(res, 'EMBED_DISABLED', 'Chủ kênh YouTube đã tắt quyền nhúng phát trực tiếp cho video này.', 422);
+    }
+    if (oRes.status === 404 || oRes.status === 400) {
+      return sendV1Error(res, 'VIDEO_NOT_FOUND', 'Không tìm thấy video YouTube này.', 404);
+    }
+    if (!oRes.ok) {
+      return sendV1Error(res, 'UPSTREAM_ERROR', `YouTube oEmbed phản hồi lỗi HTTP ${oRes.status}.`, 502);
+    }
+    const meta = await oRes.json();
+    return sendV1Success(res, {
+      youtubeId: ytId,
+      title: String(meta?.title || '').slice(0, 300),
+      authorName: String(meta?.author_name || '').slice(0, 160),
+      authorUrl: String(meta?.author_url || '').slice(0, 300),
+      thumbnailUrl: `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
+      width: Number(meta?.width) || 480,
+      height: Number(meta?.height) || 270,
+      embeddable: true,
+      captionsAvailable: false,
+      captionsNote: 'YouTube giới hạn trích xuất phụ đề tự động từ máy chủ. Bạn có thể mở "Hiện bản chép lời" trên YouTube rồi dán vào Studio, tải file .SRT/.VTT, hoặc bật micro thu âm chuyển chữ trực tiếp.'
+    });
+  } catch (err) {
+    return sendV1Error(res, 'UPSTREAM_ERROR', err?.name === 'TimeoutError' ? 'Quá thời gian chờ YouTube oEmbed.' : 'Không thể kết nối YouTube để lấy thông tin video.', 502);
+  }
+});
+
 // Lightweight analytics ingestion endpoint (parity with Worker)
 app.post('/api/analytics/events', telemetryRateLimiter, (req, res) => {
   return sendV1Success(res, { accepted: true, receivedAt: new Date().toISOString() });

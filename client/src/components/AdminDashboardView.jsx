@@ -211,6 +211,7 @@ export default function AdminDashboardView({
   const [zhPage, setZhPage] = useState(1);
 
   const [videoLangFilter, setVideoLangFilter] = useState('all');
+  const [videoVisibleCount, setVideoVisibleCount] = useState(24);
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [homeworkFilter, setHomeworkFilter] = useState('all');
@@ -1923,7 +1924,7 @@ export default function AdminDashboardView({
                       <button
                         key={f.id}
                         type="button"
-                        onClick={() => setVideoLangFilter(f.id)}
+                        onClick={() => { setVideoLangFilter(f.id); setVideoVisibleCount(24); }}
                         className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer border ${
                           videoLangFilter === f.id ? 'bg-fuchsia-600 text-white border-fuchsia-400' : 'bg-slate-950 text-slate-300 border-slate-800'
                         }`}
@@ -1947,7 +1948,7 @@ export default function AdminDashboardView({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {filteredVideos.map((vid) => (
+                  {filteredVideos.slice(0, videoVisibleCount).map((vid) => (
                     <div key={vid.id} className="rounded-3xl bg-slate-900/90 border border-white/10 overflow-hidden flex flex-col justify-between text-center shadow-lg">
                       <div>
                         <div className="relative aspect-video bg-slate-950 overflow-hidden">
@@ -2002,6 +2003,17 @@ export default function AdminDashboardView({
                     </div>
                   ))}
                 </div>
+                {videoVisibleCount < filteredVideos.length && (
+                  <div className="flex justify-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setVideoVisibleCount((c) => c + 24)}
+                      className="px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-black cursor-pointer"
+                    >
+                      Xem thêm video ({filteredVideos.length - videoVisibleCount} bài còn lại)
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
