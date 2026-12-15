@@ -244,10 +244,14 @@ export default {
 
     if (url.pathname === '/api/ai/health') {
       const cfg = env.SYSTEM_ADMIN ? await getAdminStub().getGlobalSettings() : {};
+      const hasAi = Boolean(env.AI && typeof env.AI.run === 'function');
       return jsonResponse({
         ok: true,
         aiEnabled: cfg.aiEnabled !== false,
-        workersAiConfigured: Boolean(env.AI && typeof env.AI.run === 'function'),
+        workersAiConfigured: hasAi,
+        cloudTtsConfigured: hasAi,
+        cloudTtsVoicesCount: 12,
+        cloudTtsModels: ['@cf/deepgram/aura-2-en', '@cf/deepgram/aura-1'],
         primaryModel: cfg.aiPrimaryModel || '@cf/qwen/qwen3-30b-a3b-fp8',
         fallbackModel: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
         timestamp: new Date().toISOString()
@@ -260,7 +264,14 @@ export default {
         const started = Date.now();
         const data = await getAdminStub().getPublicBootstrap();
         const etag = `"rev-${data.revision || 1}"`;
-        if (request.headers.get('If-None-Match') === etag) {
+        const ifNoneMatch = request.headers.get('If-None-Match') || '';
+        const etagMatched = ifNoneMatch
+          .split(',')
+          .some((tag) => {
+            const trimmed = tag.trim();
+            return trimmed === '*' || trimmed.replace(/^W\//i, '') === etag;
+          });
+        if (etagMatched) {
           return new Response(null, {
             status: 304,
             headers: { ...CORS_HEADERS, ...SECURITY_HEADERS, ...reqHeaders, ETag: etag, 'Cache-Control': 'public, max-age=5, stale-while-revalidate=30' }
@@ -1082,6 +1093,139 @@ export default {
         );
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.name === 'TimeoutError' ? 'Quá thời gian chờ YouTube oEmbed.' : 'Không thể kết nối YouTube để lấy thông tin video.' }, 502, reqHeaders);
+      }
+    }
+
+    // 5.95 Authenticated Cloudflare Workers AI Neural TTS (Deepgram Aura-2 / Aura-1 English Voices, Edge-Cached)
+    if (url.pathname === '/api/v1/tts/speak') {
+      if (method !== 'POST') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const rl = checkRateLimit(request, 'tts-speak', 140, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Bạn đang phát âm AI quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      if (!token || !env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để dùng giọng Neural HD đám mây (401)' }, 401, reqHeaders);
+      }
+      const actor = await getAdminStub().verifyToken(token).catch(() => null);
+      if (!actor) {
+        return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+      }
+      const pwdBlockTts = passwordChangeBlockedResponse(actor);
+      if (pwdBlockTts) return pwdBlockTts;
+
+      if (!env.AI || typeof env.AI.run !== 'function') {
+        return jsonResponse({ ok: false, error: 'Workers AI TTS không khả dụng trong môi trường này.' }, 503, reqHeaders);
+      }
+
+      const ALLOWED_TTS_VOICES = {
+        en_us_thalia: { model: '@cf/deepgram/aura-2-en', speaker: 'thalia' },
+        en_us_luna: { model: '@cf/deepgram/aura-2-en', speaker: 'luna' },
+        en_us_athena: { model: '@cf/deepgram/aura-2-en', speaker: 'athena' },
+        en_us_apollo: { model: '@cf/deepgram/aura-2-en', speaker: 'apollo' },
+        en_us_zeus: { model: '@cf/deepgram/aura-2-en', speaker: 'zeus' },
+        en_gb_pandora: { model: '@cf/deepgram/aura-2-en', speaker: 'pandora' },
+        en_gb_evelyn: { model: '@cf/deepgram/aura-1', speaker: 'athena' },
+        en_gb_draco: { model: '@cf/deepgram/aura-2-en', speaker: 'draco' },
+        en_gb_helios: { model: '@cf/deepgram/aura-1', speaker: 'helios' },
+        en_au_theia: { model: '@cf/deepgram/aura-2-en', speaker: 'theia' },
+        en_au_hyperion: { model: '@cf/deepgram/aura-2-en', speaker: 'hyperion' },
+        en_ie_angus: { model: '@cf/deepgram/aura-1', speaker: 'angus' }
+      };
+
+      try {
+        const body = await safeReadBody(request, 8192);
+        const voiceId = String(body?.voiceId || 'en_us_thalia').trim();
+        const spec = ALLOWED_TTS_VOICES[voiceId];
+        if (!spec) {
+          return jsonResponse({ ok: false, error: 'Mã giọng Cloud Neural không hợp lệ hoặc chưa được hỗ trợ.', code: 'UNSUPPORTED_VOICE' }, 400, reqHeaders);
+        }
+        const safeText = String(body?.text || '')
+          .replace(/[\u0000-\u001F\u007F]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 420);
+        if (!safeText) {
+          return jsonResponse({ ok: false, error: 'Thiếu nội dung văn bản cần đọc.' }, 400, reqHeaders);
+        }
+
+        // SHA-256 keyed edge cache (checked ONLY AFTER JWT auth above succeeds)
+        const digestBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${spec.model}|${spec.speaker}|${safeText}`));
+        const hashHex = Array.from(new Uint8Array(digestBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        const cache = caches.default;
+        const cacheKey = new Request(`https://tts-edge-cache.internal/v1/${encodeURIComponent(voiceId)}/${hashHex}.mp3`, { method: 'GET' });
+        try {
+          const cached = await cache.match(cacheKey);
+          if (cached) {
+            const bytes = await cached.arrayBuffer();
+            return new Response(bytes, {
+              status: 200,
+              headers: {
+                ...CORS_HEADERS,
+                ...SECURITY_HEADERS,
+                ...reqHeaders,
+                'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
+                'Cache-Control': 'private, max-age=3600',
+                'X-TTS-Cache': 'HIT',
+                'X-TTS-Model': spec.model,
+                'X-TTS-Speaker': spec.speaker
+              }
+            });
+          }
+        } catch {}
+
+        const rawRes = await env.AI.run(
+          spec.model,
+          { text: safeText, speaker: spec.speaker, encoding: 'mp3' },
+          { returnRawResponse: true }
+        );
+
+        let audioBytes = null;
+        let contentType = 'audio/mpeg';
+        if (rawRes instanceof Response) {
+          if (!rawRes.ok) {
+            return jsonResponse({ ok: false, error: `Cloud TTS phản hồi HTTP ${rawRes.status}` }, 502, reqHeaders);
+          }
+          contentType = rawRes.headers.get('Content-Type') || 'audio/mpeg';
+          audioBytes = await rawRes.arrayBuffer();
+        } else if (rawRes instanceof ArrayBuffer) {
+          audioBytes = rawRes;
+        } else if (ArrayBuffer.isView(rawRes)) {
+          audioBytes = rawRes.buffer.slice(rawRes.byteOffset, rawRes.byteOffset + rawRes.byteLength);
+        } else if (rawRes && typeof rawRes.getReader === 'function') {
+          audioBytes = await new Response(rawRes).arrayBuffer();
+        }
+
+        if (!audioBytes || audioBytes.byteLength < 64) {
+          return jsonResponse({ ok: false, error: 'Cloud TTS không trả về dữ liệu âm thanh hợp lệ.' }, 502, reqHeaders);
+        }
+
+        const cacheEntry = new Response(audioBytes, {
+          status: 200,
+          headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=604800' }
+        });
+        try {
+          ctx?.waitUntil?.(cache.put(cacheKey, cacheEntry));
+        } catch {}
+
+        return new Response(audioBytes, {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            ...SECURITY_HEADERS,
+            ...reqHeaders,
+            'Content-Type': contentType,
+            'Cache-Control': 'private, max-age=3600',
+            'X-TTS-Cache': 'MISS',
+            'X-TTS-Model': spec.model,
+            'X-TTS-Speaker': spec.speaker
+          }
+        });
+      } catch (err) {
+        const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 502;
+        return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'Lỗi tạo giọng nói Cloud Neural AI' }, status, reqHeaders);
       }
     }
 

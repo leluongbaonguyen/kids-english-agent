@@ -6,7 +6,7 @@ function mkNum({
   exampleZh, examplePinyin, exampleVi, usageNote
 }) {
   return {
-    id, hanzi, traditional: traditional || hanzi, pinyin, tone, hanViet, viPhonetic,
+    id, hanzi, traditional: traditional || String(hanzi || '').replace(/罗/g, '羅').replace(/马/g, '馬').replace(/数/g, '數').replace(/线/g, '線').replace(/个/g, '個').replace(/两/g, '兩').replace(/双/g, '雙').replace(/对/g, '對').replace(/单/g, '單').replace(/独/g, '獨').replace(/万/g, '萬').replace(/亿/g, '億').replace(/无/g, '無').replace(/穷/g, '窮').replace(/点/g, '點').replace(/码/g, '碼').replace(/号/g, '號'), pinyin, tone, hanViet, viPhonetic,
     meaning, pos: 'Số từ / Toán học (数词/数学)', hsk, topic: 'Số Đếm & Toán Học (数字与数学)',
     strokes: Array.from(hanzi).length * 4, radical, measureWord: measureWord || `Số học • ${hanzi}`,
     vocabId, enWord, emoji, exampleZh, examplePinyin, exampleVi, usageNote

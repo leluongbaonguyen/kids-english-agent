@@ -17,7 +17,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   Info,
-  RefreshCw
+  RefreshCw,
+  Cloud,
+  Waves
 } from 'lucide-react';
 import {
   DEFAULT_VOICE_SETTINGS,
@@ -30,42 +32,165 @@ import {
   speakChineseWord,
   speakChineseDetailed,
   speakChineseShadowing,
-  speakChineseDialogue,
   speakVietnamese,
-  getAvailableChineseVoices,
+  speakSpeakerSequence,
+  getLastPlaybackSource,
+  getEnglishVoiceDiagnostics,
+  getChineseVoiceDiagnostics,
   getVietnameseVoiceDiagnostics,
+  getEnglishPersonasByAccent,
+  resolveEnglishPersona,
+  getContrastingEnglishPersona,
+  getContrastingChinesePersona,
+  getContrastingVietnamesePersona,
   SPEED_PRESETS,
-  VOLUME_PRESETS,
   ACCENT_PROFILES,
-  VOICE_PERSONAS,
+  ENGLISH_VOICE_PERSONAS,
+  ENGLISH_READING_MODES,
   SAMPLE_TEST_WORDS,
   CHINESE_REGIONS,
   CHINESE_VOICE_PERSONAS,
   CHINESE_READING_MODES,
   CHINESE_SAMPLE_PHRASES,
+  VIETNAMESE_REGIONS,
   VIETNAMESE_VOICE_PERSONAS,
   VIETNAMESE_READING_MODES,
   VIETNAMESE_SAMPLE_PHRASES
 } from '../services/nativeSpeechEngine.js';
-import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 
-const VI_QUICK_RATES = [0.75, 0.85, 0.9, 1.0, 1.15];
+const QUICK_RATES_VI = [0.75, 0.85, 0.9, 1.0, 1.15];
+const QUICK_RATES_ZH = [0.65, 0.8, 0.9, 1.0, 1.15];
+
+function ProsodyMeters({ meters, accentColor = 'bg-cyan-400' }) {
+  if (!meters) return null;
+  const rows = [
+    { label: 'Sáng', val: meters.brightness ?? 50 },
+    { label: 'Nhịp', val: meters.pace ?? 50 },
+    { label: 'Biểu cảm', val: meters.expressiveness ?? 50 }
+  ];
+  return (
+    <div className="grid grid-cols-3 gap-1.5 pt-2 mt-2 border-t border-white/10">
+      {rows.map((r) => (
+        <div key={r.label} className="space-y-0.5">
+          <div className="flex justify-between text-[8.5px] text-slate-400 font-bold">
+            <span>{r.label}</span>
+            <span className="font-mono-code text-slate-300">{r.val}%</span>
+          </div>
+          <div className="h-1 rounded-full bg-slate-950/90 overflow-hidden">
+            <div className={`h-full rounded-full ${accentColor}`} style={{ width: `${Math.max(8, Math.min(100, r.val))}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DiagnosticsBanner({
+  tier,
+  label,
+  matchedName,
+  badge,
+  effectivePitch,
+  smartPitchDelta,
+  effectiveRate,
+  breathPauseMs,
+  recommendation,
+  voiceCount,
+  selectedURI,
+  voices,
+  autoOptionLabel,
+  onSelectURI,
+  onRescan,
+  focusBorder = 'focus:border-cyan-400'
+}) {
+  const toneCls =
+    tier === 'cloud'
+      ? 'bg-gradient-to-r from-indigo-950/80 via-purple-950/60 to-emerald-950/50 border-emerald-400/55'
+      : tier === 'optimal'
+        ? 'bg-emerald-950/45 border-emerald-400/50'
+        : tier === 'good'
+          ? 'bg-cyan-950/40 border-cyan-400/45'
+          : 'bg-amber-950/45 border-amber-400/55';
+
+  return (
+    <div className={`p-3 sm:p-3.5 rounded-2xl border space-y-2.5 ${toneCls}`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-start gap-2 min-w-0 flex-1">
+          {tier === 'cloud' ? (
+            <Cloud className="h-4 w-4 text-emerald-300 shrink-0 mt-0.5" />
+          ) : tier === 'optimal' ? (
+            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+          ) : tier === 'good' ? (
+            <Info className="h-4 w-4 text-cyan-300 shrink-0 mt-0.5" />
+          ) : (
+            <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
+          )}
+          <div className="min-w-0">
+            <div className="text-xs font-black text-white leading-snug">{label}</div>
+            <div className="text-[10px] text-slate-200/90 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>
+                Nguồn máy: <strong className="text-amber-200">{matchedName || 'Mặc định trình duyệt'}</strong>
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-black/35 border border-white/10 text-[9px] font-black">
+                {badge}
+              </span>
+              <span className="font-mono-code text-cyan-200">
+                Pitch: {effectivePitch.toFixed(2)}
+                {smartPitchDelta !== 0 ? ` (${smartPitchDelta > 0 ? '+' : ''}${smartPitchDelta.toFixed(2)})` : ''}
+              </span>
+              <span className="font-mono-code text-pink-200">Tốc độ: {effectiveRate.toFixed(2)}x</span>
+              <span className="font-mono-code text-slate-300">Nghỉ: {breathPauseMs}ms</span>
+            </div>
+            <p className="text-[10px] text-slate-300/90 mt-1 leading-relaxed">{recommendation}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onRescan}
+          className="px-2.5 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-white/15 text-[10px] font-bold text-slate-200 flex items-center gap-1 cursor-pointer shrink-0"
+          title="Quét lại danh sách giọng trên trình duyệt"
+        >
+          <RefreshCw className="h-3 w-3" />
+          <span>Quét ({voiceCount})</span>
+        </button>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 pt-2 border-t border-white/10">
+        <label className="text-[10px] font-extrabold text-slate-200 shrink-0">Giọng gốc trên máy:</label>
+        <select
+          value={selectedURI || ''}
+          onChange={(e) => onSelectURI(e.target.value)}
+          className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-white/15 text-white text-[11px] font-bold focus:outline-none ${focusBorder} cursor-pointer`}
+        >
+          <option value="">{autoOptionLabel}</option>
+          {(voices || []).map((v) => (
+            <option key={v.voiceURI} value={v.voiceURI}>
+              {v.name} — {v.badge} ({v.lang})
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+}
 
 export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangTab = 'en' }) {
-  const [studioLang, setStudioLang] = useState(initialLangTab); // 'en' | 'zh' | 'vi'
+  const [studioLang, setStudioLang] = useState(initialLangTab || 'en'); // 'en' | 'zh' | 'vi'
   const [settings, setSettings] = useState(getVoiceSettings);
-  const [testInput, setTestInput] = useState('butterfly');
-  const [zhTestInput, setZhTestInput] = useState('你好！很高兴认识你！');
+  const [testInput, setTestInput] = useState(SAMPLE_TEST_WORDS[0].word);
+  const [zhTestInput, setZhTestInput] = useState(CHINESE_SAMPLE_PHRASES[0].zh);
   const [viTestInput, setViTestInput] = useState(VIETNAMESE_SAMPLE_PHRASES[0].text);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speakingWord, setSpeakingWord] = useState(null);
-  const [availableZhVoices, setAvailableZhVoices] = useState([]);
+  const [lastSource, setLastSource] = useState(getLastPlaybackSource);
   const [voicesVersion, setVoicesVersion] = useState(0);
+  const [viRegionFilter, setViRegionFilter] = useState('all'); // 'all' | 'north' | 'central' | 'south'
 
   useEffect(() => {
     if (isOpen) {
       setStudioLang(initialLangTab || 'en');
-      setAvailableZhVoices(getAvailableChineseVoices());
+      setSettings(getVoiceSettings());
+      setLastSource(getLastPlaybackSource());
       setVoicesVersion((v) => v + 1);
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try { window.speechSynthesis.getVoices(); } catch {}
@@ -73,127 +198,128 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     }
   }, [isOpen, initialLangTab]);
 
-  // Refresh available voice diagnostics when browser finishes loading voices asynchronously
   useEffect(() => {
-    if (!isOpen) return;
-    const handleVoicesLoaded = () => {
-      setAvailableZhVoices(getAvailableChineseVoices());
-      setVoicesVersion((v) => v + 1);
+    if (!isOpen) return undefined;
+    const onVoices = () => setVoicesVersion((v) => v + 1);
+    const onSource = (e) => setLastSource(e.detail || null);
+    const onState = (e) => {
+      if (e.detail) {
+        setIsSpeaking(Boolean(e.detail.isSpeaking));
+        setSpeakingWord(e.detail.word || null);
+      }
     };
-    window.addEventListener('kids-voices-loaded', handleVoicesLoaded);
-    const unsubSettings = subscribeVoiceSettings((next) => setSettings(next));
-    return () => {
-      window.removeEventListener('kids-voices-loaded', handleVoicesLoaded);
-      unsubSettings();
-    };
-  }, [isOpen]);
+    const unsub = subscribeVoiceSettings((next) => setSettings(next));
+    window.addEventListener('kids-voices-loaded', onVoices);
+    window.addEventListener('kids-speech-source-used', onSource);
+    window.addEventListener('kids-speaking-state-changed', onState);
 
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+
+    return () => {
+      unsub();
+      window.removeEventListener('kids-voices-loaded', onVoices);
+      window.removeEventListener('kids-speech-source-used', onSource);
+      window.removeEventListener('kids-speaking-state-changed', onState);
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen, onClose]);
+
+  const enDiag = useMemo(
+    () => (isOpen ? getEnglishVoiceDiagnostics(settings) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isOpen, settings, voicesVersion]
+  );
+  const zhDiag = useMemo(
+    () => (isOpen ? getChineseVoiceDiagnostics(settings) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isOpen, settings, voicesVersion]
+  );
   const viDiag = useMemo(
     () => (isOpen ? getVietnameseVoiceDiagnostics(settings) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isOpen, settings, voicesVersion]
   );
 
-  // Load current settings when modal opens & lock body scroll
-  useEffect(() => {
-    if (isOpen) {
-      setSettings(getVoiceSettings());
-      const originalOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-
-      const handleKeyDown = (e) => {
-        if (e.key === 'Escape') {
-          onClose();
-        }
-      };
-      window.addEventListener('keydown', handleKeyDown);
-
-      return () => {
-        document.body.style.overflow = originalOverflow;
-        window.removeEventListener('keydown', handleKeyDown);
-      };
-    }
-  }, [isOpen, onClose]);
-
-  // Subscribe to speaking state
-  useEffect(() => {
-    const handleStateChange = (e) => {
-      if (e.detail) {
-        setIsSpeaking(e.detail.isSpeaking);
-        setSpeakingWord(e.detail.word);
-      }
-    };
-    window.addEventListener('kids-speaking-state-changed', handleStateChange);
-    return () => {
-      window.removeEventListener('kids-speaking-state-changed', handleStateChange);
-    };
-  }, []);
-
   if (!isOpen) return null;
 
-  // Handle immediate update & preview
+  const rescanVoices = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.getVoices(); } catch {}
+    }
+    setVoicesVersion((v) => v + 1);
+  };
+
+  const applyPatch = (patch) => {
+    const merged = saveVoiceSettings({ ...settings, ...patch });
+    setSettings(merged);
+    return merged;
+  };
+
   const updateSetting = (key, val) => {
     const syncBoth = settings.syncGlobalSpeech !== false;
     if (syncBoth && (key === 'rate' || key === 'zhRate')) {
       const merged = updateMasterAudioControls({ rate: val, syncBoth: true });
       setSettings(merged);
-      return;
+      return merged;
     }
     if (syncBoth && (key === 'volume' || key === 'zhVolume' || key === 'viVolume')) {
       const merged = updateMasterAudioControls({ volume: val, lang: key === 'viVolume' ? 'vi' : 'both', syncBoth: true });
       setSettings(merged);
-      return;
+      return merged;
     }
-    const next = { ...settings, [key]: val };
-    setSettings(next);
-    saveVoiceSettings(next);
+    return applyPatch({ [key]: val });
   };
 
-  const applySettingPatch = (patch) => {
-    const next = { ...settings, ...patch };
-    setSettings(next);
-    saveVoiceSettings(next);
-    return next;
-  };
-
-  const handleTestVoice = (wordToSpeak = testInput) => {
-    const target = wordToSpeak || testInput || 'butterfly';
+  // Fresh-state preview helpers (ZERO stale React state bug!)
+  const playEnglishPreview = (text, overrides = null) => {
+    const cfg = overrides || settings;
+    const target = String(text || testInput || SAMPLE_TEST_WORDS[0].word).trim();
     speakWord(target, {
-      ...settings,
-      onStart: () => {
-        setIsSpeaking(true);
-        setSpeakingWord(target);
-      },
-      onEnd: () => {
-        setIsSpeaking(false);
-        setSpeakingWord(null);
-      }
+      lang: 'en',
+      accent: cfg.accent,
+      enPersona: cfg.enPersona,
+      gender: cfg.gender,
+      enMode: cfg.enMode,
+      rate: cfg.rate,
+      pitch: cfg.pitch,
+      enWarmth: cfg.enWarmth,
+      enBreathPauseMs: cfg.enBreathPauseMs,
+      enSmartPitch: cfg.enSmartPitch,
+      enVoiceURI: cfg.enVoiceURI,
+      mode: cfg.mode,
+      expressive: cfg.expressive,
+      volume: cfg.volume,
+      repeat: 1
     });
   };
 
-  const handleTestChineseVoice = (phraseToSpeak = zhTestInput, modeOverride = null) => {
-    const target = String(phraseToSpeak || zhTestInput || '你好！').trim();
-    const effMode = modeOverride || settings.zhMode || 'natural';
+  const playChinesePreview = (text, overrides = null, modeOverride = null) => {
+    const cfg = overrides || settings;
+    const target = String(text || zhTestInput || CHINESE_SAMPLE_PHRASES[0].zh).trim();
+    const effMode = modeOverride || cfg.zhMode || 'natural';
     const opts = {
-      ...settings,
-      zhMode: effMode,
-      onStart: () => {
-        setIsSpeaking(true);
-        setSpeakingWord(target);
-      },
-      onEnd: () => {
-        setIsSpeaking(false);
-        setSpeakingWord(null);
-      }
+      zhRegion: cfg.zhRegion,
+      zhPersona: cfg.zhPersona,
+      rate: cfg.zhRate,
+      pitch: cfg.zhPitch,
+      zhBreathPauseMs: cfg.zhBreathPauseMs,
+      zhSmartPitch: cfg.zhSmartPitch,
+      zhVoiceURI: cfg.zhVoiceURI,
+      zhVolume: cfg.zhVolume ?? cfg.volume ?? 1.0,
+      zhMode: effMode
     };
     if (effMode === 'char_by_char') speakChineseDetailed(target, '', opts);
     else if (effMode === 'shadowing_3x') speakChineseShadowing(target, opts);
     else speakChineseWord(target, '', { ...opts, zhMode: 'natural' });
   };
 
-  const handleTestVietnameseVoice = (phraseToSpeak = viTestInput, overrides = null) => {
-    const target = String(phraseToSpeak || viTestInput || VIETNAMESE_SAMPLE_PHRASES[0].text).trim();
-    const cfg = overrides ? { ...settings, ...overrides } : settings;
+  const playVietnamesePreview = (text, overrides = null) => {
+    const cfg = overrides || settings;
+    const target = String(text || viTestInput || VIETNAMESE_SAMPLE_PHRASES[0].text).trim();
     speakVietnamese(target, {
       viPersona: cfg.viPersona,
       viMode: cfg.viMode,
@@ -203,28 +329,36 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       viVolume: cfg.viVolume ?? cfg.volume ?? 1.0,
       viBreathPauseMs: cfg.viBreathPauseMs,
       viSmartPitch: cfg.viSmartPitch,
-      viVoiceURI: cfg.viVoiceURI,
-      onStart: () => {
-        setIsSpeaking(true);
-        setSpeakingWord(target);
-      },
-      onEnd: () => {
-        setIsSpeaking(false);
-        setSpeakingWord(null);
-      }
+      viVoiceURI: cfg.viVoiceURI
     });
   };
+
+  const activeEnAccent = ACCENT_PROFILES[settings.accent] || ACCENT_PROFILES.US;
+  const activeEnPersona = resolveEnglishPersona({ accent: activeEnAccent.id, enPersona: settings.enPersona }, settings);
+  const enAccentPersonas = getEnglishPersonasByAccent(activeEnAccent.id);
+
+  const activeZhRegion = CHINESE_REGIONS[settings.zhRegion] || CHINESE_REGIONS['zh-CN'];
+  const activeZhPersona = CHINESE_VOICE_PERSONAS[settings.zhPersona] || CHINESE_VOICE_PERSONAS.xiaoxiao;
+  const orderedZhPersonas = [
+    ...Object.values(CHINESE_VOICE_PERSONAS).filter((p) => p.region === activeZhRegion.id),
+    ...Object.values(CHINESE_VOICE_PERSONAS).filter((p) => p.region !== activeZhRegion.id)
+  ];
+
+  const activeViPersona = VIETNAMESE_VOICE_PERSONAS[settings.viPersona] || VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm;
+  const activeViRegion = VIETNAMESE_REGIONS[activeViPersona.regionId] || VIETNAMESE_REGIONS.north;
+  const filteredViPersonas = Object.values(VIETNAMESE_VOICE_PERSONAS).filter(
+    (p) => viRegionFilter === 'all' || p.regionId === viRegionFilter
+  );
 
   const handleSaveAndApply = () => {
     saveVoiceSettings(settings);
     if (addToast) {
-      const viPersonaTitle = (VIETNAMESE_VOICE_PERSONAS[settings.viPersona] || VIETNAMESE_VOICE_PERSONAS.hanoi_male_warm).title;
       addToast(
         studioLang === 'vi'
-          ? `🇻🇳 Đã lưu Giọng Tiếng Việt ${viPersonaTitle} (${Number(settings.viRate ?? 0.9).toFixed(2)}x) và tự động đồng bộ toàn thiết bị!`
+          ? `🇻🇳 Đã lưu giọng ${activeViPersona.title} (${Number(settings.viRate ?? 0.9).toFixed(2)}x) & đồng bộ toàn thiết bị!`
           : studioLang === 'zh'
-            ? `🀄 Đã lưu Giọng Tiếng Trung ${CHINESE_VOICE_PERSONAS[settings.zhPersona]?.title} (${CHINESE_REGIONS[settings.zhRegion]?.id} • ${(settings.zhRate || 0.9).toFixed(2)}x)!`
-            : `🎉 Đã lưu & áp dụng Giọng Chuẩn ${ACCENT_PROFILES[settings.accent]?.name} (${settings.rate}x) cho toàn bộ hệ thống!`,
+            ? `🇨🇳 Đã lưu giọng ${activeZhPersona.title} (${activeZhRegion.shortName} • ${Number(settings.zhRate ?? 0.9).toFixed(2)}x)!`
+            : `🌍 Đã lưu giọng ${activeEnPersona.title} (${activeEnAccent.shortName} • ${Number(settings.rate ?? 0.92).toFixed(2)}x)!`,
         'success'
       );
     }
@@ -232,219 +366,916 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
   };
 
   const handleResetDefaults = () => {
-    const def = { ...DEFAULT_VOICE_SETTINGS };
+    stopSpeaking();
+    const def = saveVoiceSettings({ ...DEFAULT_VOICE_SETTINGS });
     setSettings(def);
-    saveVoiceSettings(def);
-    if (addToast) {
-      addToast('🔄 Đã khôi phục cấu hình giọng đọc Anh, Trung & Việt (Anh Minh — Hà Nội Trầm Ấm)!', 'info');
-    }
+    addToast?.('🔄 Đã khôi phục cấu hình giọng đọc chuẩn (Anh Cloud Neural HD • Trung Xiaoxiao • Việt Anh Minh Hà Nội)!', 'info');
   };
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[999999] flex items-center justify-center p-2 xs:p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md animate-fadeIn select-none overflow-y-auto"
+      className="fixed inset-0 z-[999999] flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fadeIn overflow-y-auto"
       style={{ margin: 0 }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative w-full max-w-2xl max-h-[90dvh] min-h-0 m-auto flex flex-col rounded-3xl bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 border-2 border-indigo-400/50 shadow-[0_0_60px_rgba(99,102,241,0.45)] overflow-hidden"
+        className="relative w-full max-w-3xl max-h-[92dvh] min-h-0 m-auto flex flex-col rounded-3xl bg-gradient-to-b from-slate-900 via-indigo-950/95 to-slate-950 border-2 border-indigo-400/50 shadow-[0_0_65px_rgba(99,102,241,0.45)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        
-        {/* ================= MODAL HEADER ================= */}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 sm:p-5 border-b border-white/10 bg-slate-900/95 shrink-0 sticky top-0 z-20">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className={`p-2 sm:p-2.5 rounded-2xl text-white shadow-lg border border-white/20 ${
-              studioLang === 'vi'
-                ? 'bg-gradient-to-tr from-amber-500 via-orange-500 to-rose-600'
-                : studioLang === 'zh'
-                  ? 'bg-gradient-to-tr from-rose-500 via-red-500 to-amber-500'
-                  : 'bg-gradient-to-tr from-pink-500 via-purple-600 to-indigo-600'
-            }`}>
-              <Volume2 className="h-5 w-5 sm:h-6 sm:w-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black text-white font-heading tracking-tight">
-                  Studio Giọng Đọc Đa Ngữ Siêu Chi Tiết
-                </h2>
-                <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] font-black uppercase">
-                  Neural HD
-                </span>
+        {/* ================= HEADER ================= */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/10 bg-slate-900/95 shrink-0">
+          <div className="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className={`p-2 sm:p-2.5 rounded-2xl text-white shadow-lg border border-white/20 shrink-0 ${
+                studioLang === 'vi'
+                  ? 'bg-gradient-to-tr from-amber-500 via-orange-500 to-rose-600'
+                  : studioLang === 'zh'
+                    ? 'bg-gradient-to-tr from-rose-500 via-red-500 to-amber-500'
+                    : 'bg-gradient-to-tr from-pink-500 via-purple-600 to-cyan-500'
+              }`}>
+                <Volume2 className="h-5 w-5" />
               </div>
-              <p className="text-[10px] sm:text-xs text-indigo-200/80 font-medium">
-                Anh (US/UK/AU) • Trung (HSK 3.0) • Việt (Nam Hà Nội Trầm Ấm • Podcast • Đồng bộ 1s)
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h2 className="text-sm sm:text-base lg:text-lg font-black text-white font-heading tracking-tight truncate">
+                    Studio Giọng Đọc Đa Ngữ Siêu Chi Tiết
+                  </h2>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 text-[9px] font-black uppercase shrink-0">
+                    Neural HD
+                  </span>
+                </div>
+                <p className="text-[10px] sm:text-[11px] text-indigo-200/80 font-medium truncate">
+                  Chuẩn ngữ âm quốc gia • 28 nhân vật có chất giọng &amp; nhịp riêng • Đồng bộ 1s
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="sm:hidden p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white cursor-pointer shrink-0"
+              aria-label="Đóng cửa sổ"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="inline-flex flex-wrap p-1 rounded-xl bg-slate-950 border border-white/10 gap-0.5">
-              <button
-                type="button"
-                onClick={() => setStudioLang('en')}
-                className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-black cursor-pointer transition ${
-                  studioLang === 'en' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                🇺🇸 Anh
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioLang('zh')}
-                className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-black cursor-pointer transition ${
-                  studioLang === 'zh' ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                🇨🇳 Trung
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioLang('vi')}
-                className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-black cursor-pointer transition ${
-                  studioLang === 'vi'
-                    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-slate-950 shadow'
-                    : 'text-amber-200 hover:text-white'
-                }`}
-              >
-                🇻🇳 Việt (Hà Nội)
-              </button>
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+            <div className="inline-flex p-1 rounded-xl bg-slate-950 border border-white/10 gap-0.5 w-full sm:w-auto">
+              {[
+                { id: 'en', label: '🇺🇸 Anh (4 nước)', activeCls: 'bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950' },
+                { id: 'zh', label: '🇨🇳 Trung (4 vùng)', activeCls: 'bg-gradient-to-r from-rose-500 to-amber-500 text-white' },
+                { id: 'vi', label: '🇻🇳 Việt (3 miền)', activeCls: 'bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950' }
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setStudioLang(t.id)}
+                  className={`flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg text-[10.5px] sm:text-[11px] font-black cursor-pointer transition whitespace-nowrap ${
+                    studioLang === t.id ? `${t.activeCls} shadow` : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
-
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 sm:p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition cursor-pointer"
+              className="hidden sm:flex p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition cursor-pointer shrink-0"
               title="Đóng cửa sổ"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* ================= MODAL SCROLLABLE BODY ================= */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-6 space-y-4 sm:space-y-6 text-slate-200 custom-scrollbar overscroll-contain">
+        {/* Live last-played audio source strip */}
+        {(isSpeaking || lastSource) && (
+          <div className="px-4 py-1.5 bg-slate-950/90 border-b border-white/5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Waves className={`h-3.5 w-3.5 shrink-0 ${isSpeaking ? 'text-emerald-400 animate-pulse' : 'text-slate-500'}`} />
+              <span className="text-slate-300 truncate">
+                {isSpeaking ? (
+                  <>Đang đọc: <strong className="text-white">{speakingWord}</strong></>
+                ) : (
+                  <>Vừa phát bằng: <strong className="text-cyan-200">{lastSource?.label}</strong></>
+                )}
+              </span>
+              {lastSource?.cached && (
+                <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[9px]">Cache</span>
+              )}
+            </div>
+            {isSpeaking && (
+              <button
+                type="button"
+                onClick={() => stopSpeaking()}
+                className="px-2 py-0.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white font-black text-[10px] flex items-center gap-1 cursor-pointer"
+              >
+                <Square className="h-2.5 w-2.5 fill-current" />
+                <span>Dừng</span>
+              </button>
+            )}
+          </div>
+        )}
 
-          {studioLang === 'vi' ? (
+        {/* ================= BODY ================= */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-5 text-slate-200 custom-scrollbar overscroll-contain">
+
+          {/* ============================================================== */}
+          {/* TAB 1: ENGLISH (4 COUNTRIES • 13 PERSONAS • CLOUD NEURAL HD)   */}
+          {/* ============================================================== */}
+          {studioLang === 'en' && (
             <div className="space-y-5 animate-fadeIn">
-              {/* Banner chẩn đoán giọng vi-VN thực tế trên trình duyệt */}
-              {viDiag && (
-                <div className={`p-3.5 rounded-2xl border space-y-2.5 ${
-                  viDiag.statusTier === 'optimal'
-                    ? 'bg-emerald-950/50 border-emerald-400/50'
-                    : viDiag.statusTier === 'good'
-                      ? 'bg-cyan-950/45 border-cyan-400/45'
-                      : 'bg-amber-950/45 border-amber-400/55'
-                }`}>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex items-start gap-2 min-w-0">
-                      {viDiag.statusTier === 'optimal' ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-                      ) : viDiag.statusTier === 'good' ? (
-                        <Info className="h-4 w-4 text-cyan-300 shrink-0 mt-0.5" />
-                      ) : (
-                        <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
-                      )}
-                      <div className="min-w-0">
-                        <div className="text-xs font-black text-white leading-snug">
-                          {viDiag.statusLabel}
-                        </div>
-                        <div className="text-[10.5px] text-slate-200/90 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span>
-                            Bộ máy:{' '}
-                            <strong className="text-amber-200">
-                              {viDiag.matchedVoiceName || 'Mặc định trình duyệt (vi-VN)'}
-                            </strong>
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-black/35 border border-white/10 text-[9.5px] font-bold">
-                            {viDiag.badge}
-                          </span>
-                          <span className="font-mono-code text-[10px] text-cyan-200">
-                            Cao độ thực phát: {viDiag.effectivePitch.toFixed(2)}
-                            {viDiag.smartPitchDelta < 0 ? ` (tự hạ ${viDiag.smartPitchDelta.toFixed(2)})` : ' (giọng gốc)'}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-slate-300/90 mt-1 leading-relaxed">
-                          {viDiag.recommendation}
-                        </p>
-                      </div>
-                    </div>
+              {enDiag && (
+                <DiagnosticsBanner
+                  tier={enDiag.statusTier}
+                  label={enDiag.statusLabel}
+                  matchedName={enDiag.matchedVoiceName}
+                  badge={enDiag.badge}
+                  effectivePitch={enDiag.effectivePitch}
+                  smartPitchDelta={enDiag.smartPitchDelta}
+                  effectiveRate={enDiag.effectiveRate}
+                  breathPauseMs={enDiag.breathPauseMs}
+                  recommendation={enDiag.recommendation}
+                  voiceCount={enDiag.availableVoices.length}
+                  selectedURI={settings.enVoiceURI || ''}
+                  voices={enDiag.availableVoices}
+                  autoOptionLabel="✨ Tự động chọn (Ưu tiên Cloud Neural HD Deepgram Aura-2 / Neural máy)"
+                  onSelectURI={(uri) => {
+                    const next = applyPatch({ enVoiceURI: uri, mode: uri ? 'tts' : 'cloud_neural' });
+                    playEnglishPreview(activeEnPersona.signatureLine, next);
+                  }}
+                  onRescan={rescanVoices}
+                  focusBorder="focus:border-cyan-400"
+                />
+              )}
 
+              {/* 1. Chọn Quốc Gia / Phương Ngữ */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                    <Globe className="h-4 w-4 text-cyan-400" />
+                    1. Chọn Quốc Gia &amp; Hệ Thống Ngữ Âm Tiếng Anh:
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sample = 'Can you pass me a bottle of water? It tastes much better today!';
+                      setTestInput(sample);
+                      speakSpeakerSequence([
+                        { label: '🇺🇸 Mỹ (Thalia)', text: sample, options: { lang: 'en', accent: 'US', enPersona: 'en_us_thalia', mode: settings.mode, rate: settings.rate, enVoiceURI: '' } },
+                        { label: '🇬🇧 Anh (Pandora)', text: sample, options: { lang: 'en', accent: 'UK', enPersona: 'en_gb_pandora', mode: settings.mode, rate: settings.rate, enVoiceURI: '' } },
+                        { label: '🇦🇺 Úc (Theia)', text: sample, options: { lang: 'en', accent: 'AU', enPersona: 'en_au_theia', mode: settings.mode, rate: settings.rate, enVoiceURI: '' } }
+                      ]);
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 border border-cyan-400/45 text-[10.5px] font-black cursor-pointer transition"
+                  >
+                    🌍 So Sánh US → UK → AU
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {Object.values(ACCENT_PROFILES).map((acc) => {
+                    const selected = activeEnAccent.id === acc.id;
+                    const count = getEnglishPersonasByAccent(acc.id).length;
+                    return (
+                      <button
+                        key={acc.id}
+                        type="button"
+                        onClick={() => {
+                          const defPersona = ENGLISH_VOICE_PERSONAS[acc.defaultPersonaId];
+                          const next = applyPatch({
+                            accent: acc.id,
+                            enPersona: defPersona.id,
+                            gender: defPersona.roleBucket,
+                            pitch: defPersona.pitch,
+                            enWarmth: defPersona.warmth,
+                            enBreathPauseMs: defPersona.breathPauseMs,
+                            enVoiceURI: ''
+                          });
+                          setTestInput(acc.greetingSample);
+                          playEnglishPreview(acc.greetingSample, next);
+                        }}
+                        className={`p-2.5 rounded-2xl border text-left transition cursor-pointer ${
+                          selected
+                            ? 'bg-gradient-to-br from-cyan-950/90 via-slate-900 to-indigo-950 border-cyan-400 shadow-[0_0_18px_rgba(6,182,212,0.3)]'
+                            : 'bg-slate-900/75 hover:bg-slate-800/90 border-white/10 text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xl">{acc.flag}</span>
+                          <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-black ${selected ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-400'}`}>
+                            {count} người
+                          </span>
+                        </div>
+                        <div className="text-xs font-black text-white mt-1.5 leading-tight">{acc.shortName}</div>
+                        <div className="text-[9.5px] text-slate-400 mt-0.5 leading-snug line-clamp-2">{acc.description}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Phonology fingerprint of selected country */}
+                <div className="rounded-2xl bg-slate-900/75 border border-cyan-500/25 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10.5px]">
+                  <div><strong className="text-cyan-300">Âm /r/:</strong> <span className="text-slate-300">{activeEnAccent.phonology.rhoticity}</span></div>
+                  <div><strong className="text-cyan-300">Âm /t/:</strong> <span className="text-slate-300">{activeEnAccent.phonology.tConsonant}</span></div>
+                  <div><strong className="text-cyan-300">Nguyên âm:</strong> <span className="text-slate-300">{activeEnAccent.phonology.vowelTrait}</span></div>
+                  <div><strong className="text-cyan-300">Ngữ điệu:</strong> <span className="text-slate-300">{activeEnAccent.phonology.intonation}</span></div>
+                  <div className="sm:col-span-2 pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-2 font-mono-code text-[10px]">
+                    <span className="text-amber-200 font-bold">{activeEnAccent.phonology.sampleWords}</span>
+                    <span className="text-emerald-300">{activeEnAccent.phonology.sampleIpa}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Chọn Người Đọc Riêng Biệt */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                    <UserCheck className="h-4 w-4 text-amber-400" />
+                    2. Chọn Người Đọc {activeEnAccent.flag} {activeEnAccent.country} ({enAccentPersonas.length} nhân vật):
+                  </label>
+                  <span className="text-[10px] text-slate-400">Bấm vào từng người để nghe câu đặc trưng riêng</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {enAccentPersonas.map((vp) => {
+                    const active = activeEnPersona.id === vp.id;
+                    return (
+                      <div
+                        key={vp.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          const next = applyPatch({
+                            accent: vp.accent,
+                            enPersona: vp.id,
+                            gender: vp.roleBucket,
+                            pitch: vp.pitch,
+                            enWarmth: vp.warmth,
+                            enBreathPauseMs: vp.breathPauseMs
+                          });
+                          playEnglishPreview(vp.signatureLine, next);
+                        }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
+                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-br from-amber-950/75 via-slate-900 to-indigo-950 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
+                            : 'bg-slate-900/75 hover:bg-slate-800/90 border-white/10 text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <span className="text-2xl shrink-0">{vp.icon}</span>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs sm:text-sm font-black text-white">{vp.title}</span>
+                                <span className={`px-1.5 py-0.5 rounded-full text-[8.5px] font-black border ${
+                                  vp.cloudSpeaker
+                                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                                    : 'bg-slate-800 text-slate-300 border-white/10'
+                                }`}>
+                                  {vp.cloudSpeaker ? '☁️ Cloud HD' : '🖥️ Máy'}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-slate-300 mt-0.5 leading-snug">{vp.desc}</div>
+                              <div className="flex flex-wrap gap-1 mt-1.5">
+                                {(vp.traitTags || []).map((tag) => (
+                                  <span key={tag} className="px-1.5 py-0.5 rounded-md bg-black/35 border border-white/10 text-[9px] text-cyan-200 font-bold">
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                          {active && (
+                            <span className="p-1 rounded-full bg-amber-400 text-slate-950 shrink-0">
+                              <Check className="h-3 w-3 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                        <ProsodyMeters meters={vp.meters} accentColor={vp.gender === 'male' ? 'bg-amber-400' : 'bg-cyan-400'} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Tinh chỉnh âm sắc, tốc độ & nguồn phát */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
+                  <div className="text-[11px] font-black text-cyan-300 uppercase flex items-center gap-1.5">
+                    <Sliders className="h-3.5 w-3.5" />
+                    <span>3. Tinh Chỉnh Âm Sắc &amp; Ngữ Điệu:</span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Cao độ / Độ trầm (Pitch)</span>
+                      <span className="font-mono-code font-black text-amber-200">{Number(settings.pitch ?? 1.03).toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range" min="0.72" max="1.28" step="0.02"
+                      value={settings.pitch ?? 1.03}
+                      onChange={(e) => updateSetting('pitch', parseFloat(e.target.value))}
+                      className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Độ ấm &amp; hạ cuối câu</span>
+                      <span className="font-mono-code font-black text-orange-200">{Math.round((settings.enWarmth ?? 0.65) * 100)}%</span>
+                    </div>
+                    <input
+                      type="range" min="0" max="1" step="0.05"
+                      value={settings.enWarmth ?? 0.65}
+                      onChange={(e) => updateSetting('enWarmth', parseFloat(e.target.value))}
+                      className="w-full accent-orange-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Nghỉ hơi giữa vế câu</span>
+                      <span className="font-mono-code font-black text-cyan-200">{Math.round(settings.enBreathPauseMs ?? 165)} ms</span>
+                    </div>
+                    <input
+                      type="range" min="60" max="360" step="10"
+                      value={settings.enBreathPauseMs ?? 165}
+                      onChange={(e) => updateSetting('enBreathPauseMs', parseInt(e.target.value, 10))}
+                      className="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => updateSetting('expressive', !(settings.expressive !== false))}
+                      className={`p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${
+                        settings.expressive !== false ? 'bg-pink-500/20 border-pink-400/60 text-pink-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
+                      }`}
+                    >
+                      <span>Ngữ điệu Wh- xuống / Yes-No lên</span>
+                      <span className="px-2 py-0.5 rounded-full bg-black/35 text-[9px] font-black">{settings.expressive !== false ? 'BẬT' : 'TẮT'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSetting('enSmartPitch', !(settings.enSmartPitch !== false))}
+                      className={`p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${
+                        settings.enSmartPitch !== false ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
+                      }`}
+                    >
+                      <span>Tự chỉnh tông khi máy thiếu đúng giới tính</span>
+                      <span className="px-2 py-0.5 rounded-full bg-black/35 text-[9px] font-black">{settings.enSmartPitch !== false ? 'BẬT' : 'TẮT'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
+                  <div className="text-[11px] font-black text-pink-300 uppercase flex items-center justify-between gap-1">
+                    <span className="flex items-center gap-1"><Radio className="h-3.5 w-3.5" />4. Tốc Độ, Phong Cách &amp; Nguồn:</span>
+                    <span className="font-mono-code text-white">{Number(settings.rate ?? 0.92).toFixed(2)}x</span>
+                  </div>
+                  <div className="space-y-1">
+                    <input
+                      type="range" min="0.4" max="1.5" step="0.05"
+                      value={settings.rate ?? 0.92}
+                      onChange={(e) => updateSetting('rate', parseFloat(e.target.value))}
+                      className="w-full accent-pink-500 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {SPEED_PRESETS.map((sp) => (
+                        <button
+                          key={sp.value}
+                          type="button"
+                          onClick={() => {
+                            const next = updateSetting('rate', sp.value);
+                            playEnglishPreview(testInput, next);
+                          }}
+                          className={`px-2 py-0.5 rounded-lg text-[9.5px] font-mono-code font-black border cursor-pointer ${
+                            Math.abs((settings.rate ?? 0.92) - sp.value) < 0.03 ? 'bg-pink-500 text-white border-pink-300' : 'bg-slate-950 text-slate-300 border-slate-800'
+                          }`}
+                        >
+                          {sp.value}x
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Âm lượng</span>
+                      <span className="font-mono-code font-black text-emerald-300">{Math.round((settings.volume ?? 1) * 100)}%</span>
+                    </div>
+                    <input
+                      type="range" min="0" max="1" step="0.05"
+                      value={settings.volume ?? 1}
+                      onChange={(e) => updateSetting('volume', parseFloat(e.target.value))}
+                      className="w-full accent-emerald-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {Object.values(ENGLISH_READING_MODES).map((rm) => (
+                      <button
+                        key={rm.id}
+                        type="button"
+                        onClick={() => updateSetting('enMode', rm.id)}
+                        className={`p-2 rounded-xl border text-left cursor-pointer ${
+                          (settings.enMode || 'natural') === rm.id ? 'bg-cyan-500/20 border-cyan-400 text-white' : 'bg-slate-950/60 border-white/5 text-slate-300'
+                        }`}
+                      >
+                        <div className="text-[10px] font-black truncate">{rm.icon} {rm.title}</div>
+                        <div className="text-[8.5px] text-slate-400 line-clamp-1 mt-0.5">{rm.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1 pt-0.5">
+                    {[
+                      { id: 'cloud_neural', label: '☁️ Cloud HD', title: 'Deepgram Aura-2/1 thật (mọi trình duyệt)' },
+                      { id: 'tts', label: '🧠 Máy', title: 'Web Speech API trên trình duyệt' },
+                      { id: 'studio', label: '📖 Từ điển', title: 'MP3 từ điển (chỉ US/UK)' }
+                    ].map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        title={m.title}
+                        onClick={() => {
+                          const next = applyPatch({ mode: m.id, enVoiceURI: m.id === 'cloud_neural' ? '' : settings.enVoiceURI });
+                          playEnglishPreview(activeEnPersona.signatureLine, next);
+                        }}
+                        className={`py-1.5 px-1 rounded-xl border text-[10px] font-black cursor-pointer ${
+                          (settings.mode || 'cloud_neural') === m.id ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100' : 'bg-slate-950 border-white/10 text-slate-400'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. Thử giọng & So sánh 2 người */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-indigo-950/55 to-slate-950 border border-indigo-500/40 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black text-indigo-200 uppercase flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-yellow-300" />
+                    5. Nghe Thử &amp; So Sánh Chất Giọng:
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => updateSetting('repeatCount', n)}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-black border cursor-pointer ${
+                          (settings.repeatCount || 1) === n ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900 text-slate-400 border-white/10'
+                        }`}
+                        title={`Lặp ${n} lần khi bấm đọc từ`}
+                      >
+                        {n}x
+                      </button>
+                    ))}
                     <button
                       type="button"
                       onClick={() => {
-                        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                          try { window.speechSynthesis.getVoices(); } catch {}
-                        }
-                        setVoicesVersion((v) => v + 1);
+                        const other = getContrastingEnglishPersona(activeEnPersona);
+                        const phrase = String(testInput || SAMPLE_TEST_WORDS[0].word).trim();
+                        speakSpeakerSequence([
+                          { label: `${activeEnPersona.icon} ${activeEnPersona.title}`, text: phrase, options: { lang: 'en', accent: activeEnPersona.accent, enPersona: activeEnPersona.id, mode: settings.mode, rate: settings.rate, pitch: activeEnPersona.pitch, enVoiceURI: '' } },
+                          { label: `${other.icon} ${other.title}`, text: phrase, options: { lang: 'en', accent: other.accent, enPersona: other.id, mode: settings.mode, rate: settings.rate, pitch: other.pitch, enVoiceURI: '' } }
+                        ]);
                       }}
-                      className="px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-white/15 text-[10px] font-bold text-slate-200 flex items-center gap-1 cursor-pointer shrink-0"
-                      title="Quét lại danh sách giọng trên thiết bị"
+                      className="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-400 text-amber-200 hover:text-slate-950 border border-amber-400/45 text-[10.5px] font-black cursor-pointer transition"
                     >
-                      <RefreshCw className="h-3 w-3" />
-                      Quét lại ({viDiag.availableViVoices.length})
+                      🎭 So Sánh 2 Người
                     </button>
                   </div>
-
-                  {/* Bộ chọn giọng gốc thủ công */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 pt-1 border-t border-white/10">
-                    <label className="text-[10.5px] font-extrabold text-slate-200 shrink-0">
-                      Nguồn giọng gốc trên máy:
-                    </label>
-                    <select
-                      value={settings.viVoiceURI || ''}
-                      onChange={(e) => {
-                        const uri = e.target.value;
-                        const next = applySettingPatch({ viVoiceURI: uri });
-                        handleTestVietnameseVoice('Xin chào, đây là giọng đọc tiếng Việt đã chọn.', next);
-                      }}
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-amber-400 cursor-pointer"
-                    >
-                      <option value="">
-                        ✨ Tự động chọn giọng tối ưu nhất (Ưu tiên Microsoft NamMinh Neural Hà Nội)
-                      </option>
-                      {viDiag.availableViVoices.map((v) => (
-                        <option key={v.voiceURI} value={v.voiceURI}>
-                          {v.name} — {v.badge} ({v.lang})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
                 </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {SAMPLE_TEST_WORDS.map((w) => (
+                    <button
+                      key={w.word}
+                      type="button"
+                      onClick={() => {
+                        setTestInput(w.word);
+                        playEnglishPreview(w.word);
+                      }}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                        testInput === w.word ? 'bg-pink-600 border-white text-white shadow' : 'bg-slate-900 border-white/10 text-slate-200 hover:border-pink-400/50'
+                      }`}
+                      title={`${w.ipa} — ${w.meaning}`}
+                    >
+                      {w.emoji} {w.meaning}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={2}
+                  value={testInput}
+                  onChange={(e) => setTestInput(e.target.value)}
+                  placeholder="Nhập từ hoặc câu tiếng Anh bất kỳ..."
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs sm:text-sm font-medium focus:outline-none focus:border-cyan-400 resize-none select-text"
+                />
+                <div className="flex justify-end gap-2">
+                  {isSpeaking && (
+                    <button type="button" onClick={() => stopSpeaking()} className="px-3 py-2 rounded-xl bg-rose-600/80 text-white text-xs font-black flex items-center gap-1 cursor-pointer">
+                      <Square className="h-3 w-3 fill-current" /> Dừng
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => playEnglishPreview(testInput)}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 via-indigo-500 to-pink-500 text-white text-xs font-black shadow-lg flex items-center gap-1.5 cursor-pointer hover:brightness-110"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>Nghe {activeEnPersona.shortTitle}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* TAB 2: CHINESE (4 REGIONS • 8 PERSONAS • TONAL-SAFE)           */}
+          {/* ============================================================== */}
+          {studioLang === 'zh' && (
+            <div className="space-y-5 animate-fadeIn">
+              {zhDiag && (
+                <DiagnosticsBanner
+                  tier={zhDiag.statusTier}
+                  label={zhDiag.statusLabel}
+                  matchedName={zhDiag.matchedVoiceName}
+                  badge={zhDiag.badge}
+                  effectivePitch={zhDiag.effectivePitch}
+                  smartPitchDelta={zhDiag.smartPitchDelta}
+                  effectiveRate={zhDiag.effectiveRate}
+                  breathPauseMs={zhDiag.breathPauseMs}
+                  recommendation={zhDiag.recommendation}
+                  voiceCount={zhDiag.availableZhVoices.length}
+                  selectedURI={settings.zhVoiceURI || ''}
+                  voices={zhDiag.availableZhVoices}
+                  autoOptionLabel="✨ Tự động chọn giọng đúng vùng & giới tính (Ưu tiên Neural Edge)"
+                  onSelectURI={(uri) => {
+                    const next = applyPatch({ zhVoiceURI: uri });
+                    playChinesePreview(activeZhPersona.signatureLine, next, 'natural');
+                  }}
+                  onRescan={rescanVoices}
+                  focusBorder="focus:border-rose-400"
+                />
               )}
 
-              {/* 1. Chọn nhân vật giọng Tiếng Việt */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <Mic className="h-4 w-4 text-amber-400" />
-                    1. Chọn Chất Giọng Tiếng Việt (Mặc định: Nam Hà Nội Trầm Ấm):
-                  </label>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {Object.values(VIETNAMESE_VOICE_PERSONAS).map((vp, idx) => {
-                    const active = (settings.viPersona || 'hanoi_male_warm') === vp.id;
-                    const isFeatured = idx === 0;
+              {/* 1. Vùng phát âm */}
+              <div className="space-y-2.5">
+                <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <Globe className="h-4 w-4 text-rose-400" />
+                  1. Vùng Phát Âm Tiếng Trung (Bảo Toàn Thanh Điệu):
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {Object.values(CHINESE_REGIONS).map((reg) => {
+                    const active = activeZhRegion.id === reg.id;
                     return (
                       <button
-                        key={vp.id}
+                        key={reg.id}
                         type="button"
                         onClick={() => {
-                          const next = applySettingPatch({
+                          const defP = CHINESE_VOICE_PERSONAS[reg.defaultPersonaId] || CHINESE_VOICE_PERSONAS.xiaoxiao;
+                          const next = applyPatch({
+                            zhRegion: reg.id,
+                            zhPersona: defP.id,
+                            zhPitch: defP.pitch,
+                            zhBreathPauseMs: defP.breathPauseMs,
+                            zhVoiceURI: ''
+                          });
+                          playChinesePreview(defP.signatureLine, next, 'natural');
+                        }}
+                        className={`p-2.5 rounded-2xl border text-left transition cursor-pointer ${
+                          active ? 'bg-gradient-to-br from-rose-950/90 to-amber-950/50 border-rose-400 shadow-lg' : 'bg-slate-900/80 border-white/10 hover:border-rose-400/50 text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xl">{reg.flag}</span>
+                          {reg.isDistinctDialect && (
+                            <span className="px-1 py-0.5 rounded bg-amber-500/20 text-amber-200 text-[8px] font-black">6 thanh</span>
+                          )}
+                        </div>
+                        <div className="text-xs font-black text-white mt-1.5">{reg.shortName}</div>
+                        <div className="text-[9.5px] text-slate-400 mt-0.5 line-clamp-2 leading-snug">{reg.desc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="rounded-2xl bg-slate-900/75 border border-rose-500/25 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10.5px]">
+                  <div><strong className="text-rose-300">Thanh điệu:</strong> <span className="text-slate-300">{activeZhRegion.phonology.tones}</span></div>
+                  <div><strong className="text-rose-300">Uốn lưỡi:</strong> <span className="text-slate-300">{activeZhRegion.phonology.retroflex}</span></div>
+                  <div><strong className="text-rose-300">Nhi hóa:</strong> <span className="text-slate-300">{activeZhRegion.phonology.erhua}</span></div>
+                  <div><strong className="text-rose-300">Nhịp điệu:</strong> <span className="text-slate-300">{activeZhRegion.phonology.cadence}</span></div>
+                </div>
+              </div>
+
+              {/* 2. 8 nhân vật tiếng Trung */}
+              <div className="space-y-2">
+                <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <UserCheck className="h-4 w-4 text-amber-400" />
+                  2. Chọn Người Đọc ({orderedZhPersonas.length} nhân vật — sắp xếp đúng vùng trước):
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {orderedZhPersonas.map((vp) => {
+                    const active = activeZhPersona.id === vp.id;
+                    return (
+                      <div
+                        key={vp.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          const next = applyPatch({
+                            zhPersona: vp.id,
+                            zhRegion: vp.region,
+                            zhPitch: vp.pitch,
+                            zhBreathPauseMs: vp.breathPauseMs,
+                            zhVoiceURI: ''
+                          });
+                          playChinesePreview(vp.signatureLine, next, 'natural');
+                        }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
+                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                          active ? 'bg-gradient-to-br from-amber-950/80 to-rose-950/60 border-amber-400 shadow-lg' : 'bg-slate-900/80 border-white/10 hover:border-amber-400/50 text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <span className="text-2xl shrink-0">{vp.icon}</span>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs sm:text-sm font-black text-white">{vp.title}</span>
+                                <span className="px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/35 text-[8.5px] font-black">
+                                  {vp.region}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-slate-300 mt-0.5 leading-snug">{vp.desc}</div>
+                              <div className="flex flex-wrap gap-1 mt-1.5">
+                                {(vp.traitTags || []).map((tag) => (
+                                  <span key={tag} className="px-1.5 py-0.5 rounded-md bg-black/35 border border-white/10 text-[9px] text-amber-200 font-bold">
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                          {active && <Check className="h-4 w-4 text-amber-400 stroke-[3] shrink-0" />}
+                        </div>
+                        <ProsodyMeters meters={vp.meters} accentColor={vp.gender === 'male' ? 'bg-amber-400' : 'bg-rose-400'} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Tinh chỉnh tốc độ, pitch & chế độ học */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
+                  <div className="text-[11px] font-black text-amber-300 uppercase flex items-center gap-1.5">
+                    <Sliders className="h-3.5 w-3.5" />
+                    <span>3. Tinh Chỉnh Giọng Tiếng Trung:</span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Tốc độ đọc</span>
+                      <span className="font-mono-code font-black text-rose-300">{Number(settings.zhRate ?? 0.9).toFixed(2)}x</span>
+                    </div>
+                    <input
+                      type="range" min="0.45" max="1.45" step="0.05"
+                      value={settings.zhRate ?? 0.9}
+                      onChange={(e) => updateSetting('zhRate', parseFloat(e.target.value))}
+                      className="w-full accent-rose-500 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {QUICK_RATES_ZH.map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => updateSetting('zhRate', r)}
+                          className={`px-2 py-0.5 rounded-lg text-[9.5px] font-mono-code font-black border cursor-pointer ${
+                            Math.abs((settings.zhRate ?? 0.9) - r) < 0.03 ? 'bg-rose-500 text-white border-rose-300' : 'bg-slate-950 text-slate-300 border-slate-800'
+                          }`}
+                        >
+                          {r.toFixed(2)}x
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Cao độ (Pitch)</span>
+                      <span className="font-mono-code font-black text-amber-200">{Number(settings.zhPitch ?? 1.03).toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range" min="0.72" max="1.26" step="0.02"
+                      value={settings.zhPitch ?? 1.03}
+                      onChange={(e) => updateSetting('zhPitch', parseFloat(e.target.value))}
+                      className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Nghỉ hơi giữa dấu phẩy/chấm</span>
+                      <span className="font-mono-code font-black text-cyan-200">{Math.round(settings.zhBreathPauseMs ?? 155)} ms</span>
+                    </div>
+                    <input
+                      type="range" min="70" max="340" step="10"
+                      value={settings.zhBreathPauseMs ?? 155}
+                      onChange={(e) => updateSetting('zhBreathPauseMs', parseInt(e.target.value, 10))}
+                      className="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updateSetting('zhSmartPitch', !(settings.zhSmartPitch !== false))}
+                    className={`w-full p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${
+                      settings.zhSmartPitch !== false ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
+                    }`}
+                  >
+                    <span>Tự hạ/nâng tông khi máy thiếu đúng giới tính</span>
+                    <span className="px-2 py-0.5 rounded-full bg-black/35 text-[9px] font-black">{settings.zhSmartPitch !== false ? 'BẬT' : 'TẮT'}</span>
+                  </button>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-900/85 border border-white/10 space-y-2">
+                  <div className="text-[11px] font-black text-cyan-300 uppercase flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>4. Chế Độ Đọc &amp; Âm Lượng:</span>
+                  </div>
+                  <div className="space-y-1 pb-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Âm lượng tiếng Trung</span>
+                      <span className="font-mono-code font-black text-emerald-300">{Math.round((settings.zhVolume ?? 1) * 100)}%</span>
+                    </div>
+                    <input
+                      type="range" min="0" max="1" step="0.05"
+                      value={settings.zhVolume ?? 1}
+                      onChange={(e) => updateSetting('zhVolume', parseFloat(e.target.value))}
+                      className="w-full accent-emerald-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  {Object.values(CHINESE_READING_MODES).map((rm) => (
+                    <button
+                      key={rm.id}
+                      type="button"
+                      onClick={() => updateSetting('zhMode', rm.id)}
+                      className={`w-full p-2.5 rounded-xl border text-left flex items-start gap-2 cursor-pointer transition ${
+                        (settings.zhMode || 'natural') === rm.id ? 'bg-rose-500/20 border-rose-400 text-white' : 'bg-slate-950/60 border-white/5 text-slate-300'
+                      }`}
+                    >
+                      <span className="text-base">{rm.icon}</span>
+                      <div>
+                        <div className="text-[11px] font-black">{rm.title}</div>
+                        <div className="text-[9.5px] text-slate-400">{rm.desc}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 5. Thử giọng & So sánh 2 vai */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-rose-950/35 to-slate-950 border border-rose-500/40 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black text-rose-200 uppercase flex items-center gap-1.5">
+                    <Volume2 className="h-4 w-4 text-amber-300" />
+                    5. Nghe Thử &amp; So Sánh 2 Người:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const other = getContrastingChinesePersona(activeZhPersona.id, activeZhRegion.id);
+                      const phrase = String(zhTestInput || CHINESE_SAMPLE_PHRASES[0].zh).trim();
+                      speakSpeakerSequence([
+                        { label: `${activeZhPersona.icon} ${activeZhPersona.title}`, text: phrase, options: { lang: 'zh', zhRegion: activeZhPersona.region, zhPersona: activeZhPersona.id, pitch: activeZhPersona.pitch, zhVoiceURI: '' } },
+                        { label: `${other.icon} ${other.title}`, text: phrase, options: { lang: 'zh', zhRegion: other.region, zhPersona: other.id, pitch: other.pitch, zhVoiceURI: '' } }
+                      ]);
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-400 text-amber-200 hover:text-slate-950 border border-amber-400/45 text-[10.5px] font-black cursor-pointer transition"
+                  >
+                    🎭 So Sánh 2 Người
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CHINESE_SAMPLE_PHRASES.map((sp) => (
+                    <button
+                      key={sp.zh}
+                      type="button"
+                      onClick={() => {
+                        setZhTestInput(sp.zh);
+                        playChinesePreview(sp.zh, null, 'natural');
+                      }}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                        zhTestInput === sp.zh ? 'bg-rose-600 border-white text-white' : 'bg-slate-900 border-white/10 text-slate-200 hover:border-rose-400/50'
+                      }`}
+                      title={`${sp.pinyin} — ${sp.vi}`}
+                    >
+                      {sp.icon} {sp.zh}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={2}
+                  value={zhTestInput}
+                  onChange={(e) => setZhTestInput(e.target.value)}
+                  placeholder="Nhập chữ Hán hoặc câu tiếng Trung..."
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-rose-400 resize-none select-text"
+                />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button type="button" onClick={() => playChinesePreview(zhTestInput, null, 'char_by_char')} className="px-3 py-2 rounded-xl bg-cyan-600/30 hover:bg-cyan-600 text-cyan-200 hover:text-white border border-cyan-400/40 text-xs font-black cursor-pointer">
+                    🧩 Từng Chữ
+                  </button>
+                  <button type="button" onClick={() => playChinesePreview(zhTestInput, null, 'shadowing_3x')} className="px-3 py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-400/40 text-xs font-black cursor-pointer">
+                    🔁 3 Tốc Độ
+                  </button>
+                  <button type="button" onClick={() => playChinesePreview(zhTestInput, null, 'natural')} className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white text-xs font-black shadow flex items-center gap-1.5 cursor-pointer">
+                    <Play className="h-3.5 w-3.5 fill-current" /> Đọc Chuẩn
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* TAB 3: VIETNAMESE (3 REGIONS • 7 PERSONAS • HANOI DEFAULT)     */}
+          {/* ============================================================== */}
+          {studioLang === 'vi' && (
+            <div className="space-y-5 animate-fadeIn">
+              {viDiag && (
+                <DiagnosticsBanner
+                  tier={viDiag.statusTier}
+                  label={viDiag.statusLabel}
+                  matchedName={viDiag.matchedVoiceName}
+                  badge={viDiag.badge}
+                  effectivePitch={viDiag.effectivePitch}
+                  smartPitchDelta={viDiag.smartPitchDelta}
+                  effectiveRate={viDiag.effectiveRate}
+                  breathPauseMs={viDiag.breathPauseMs}
+                  recommendation={viDiag.recommendation}
+                  voiceCount={viDiag.availableViVoices.length}
+                  selectedURI={settings.viVoiceURI || ''}
+                  voices={viDiag.availableViVoices}
+                  autoOptionLabel="✨ Tự động chọn (Ưu tiên Microsoft NamMinh Neural Nam Hà Nội)"
+                  onSelectURI={(uri) => {
+                    const next = applyPatch({ viVoiceURI: uri });
+                    playVietnamesePreview(activeViPersona.signatureLine, next);
+                  }}
+                  onRescan={rescanVoices}
+                  focusBorder="focus:border-amber-400"
+                />
+              )}
+
+              {/* 1. Lọc 3 miền + đặc trưng ngữ âm */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                    <Mic className="h-4 w-4 text-amber-400" />
+                    1. Vùng Miền &amp; 7 Nhân Vật Tiếng Việt:
+                  </label>
+                  <div className="flex gap-1">
+                    {[
+                      { id: 'all', label: 'Tất cả (7)' },
+                      { id: 'north', label: '🏛️ Bắc' },
+                      { id: 'central', label: '🏮 Trung' },
+                      { id: 'south', label: '🌴 Nam' }
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setViRegionFilter(f.id)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                          viRegionFilter === f.id ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900 text-slate-300 border-white/10'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-slate-900/75 border border-amber-500/25 p-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10.5px]">
+                  <div><strong className="text-amber-300">Thanh điệu ({activeViRegion.shortName}):</strong> <span className="text-slate-300">{activeViRegion.phonology.tones}</span></div>
+                  <div><strong className="text-amber-300">Âm đầu/cuối:</strong> <span className="text-slate-300">{activeViRegion.phonology.consonants}</span></div>
+                  <div><strong className="text-amber-300">Nhịp điệu:</strong> <span className="text-slate-300">{activeViRegion.phonology.cadence}</span></div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {filteredViPersonas.map((vp) => {
+                    const active = activeViPersona.id === vp.id;
+                    const isFeatured = vp.id === 'hanoi_male_warm' && viRegionFilter === 'all';
+                    return (
+                      <div
+                        key={vp.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          const next = applyPatch({
                             viPersona: vp.id,
+                            viRegion: vp.regionId,
                             viPitch: vp.pitch,
                             viRate: vp.rate,
                             viWarmth: vp.warmth,
                             viBreathPauseMs: vp.breathPauseMs
                           });
-                          handleTestVietnameseVoice(
-                            vp.gender === 'male'
-                              ? 'Chào bạn, Hà Nội hôm nay thật dễ chịu. Mình cùng học và làm việc thật hiệu quả nhé.'
-                              : 'Xin chào bạn, chúc bạn một ngày thật vui vẻ và tràn đầy năng lượng nhé.',
-                            next
-                          );
+                          playVietnamesePreview(vp.signatureLine, next);
                         }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
                         className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                           isFeatured ? 'sm:col-span-2' : ''
                         } ${
@@ -454,932 +1285,219 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-start gap-2.5 min-w-0">
                             <span className="text-2xl shrink-0">{vp.icon}</span>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="text-xs sm:text-sm font-black text-white">{vp.title}</span>
-                                <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase border ${
-                                  vp.gender === 'male'
-                                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
-                                    : 'bg-pink-500/20 text-pink-200 border-pink-400/40'
+                                <span className={`px-1.5 py-0.5 rounded-full text-[8.5px] font-black border ${
+                                  vp.gender === 'male' ? 'bg-amber-500/20 text-amber-200 border-amber-400/40' : 'bg-pink-500/20 text-pink-200 border-pink-400/40'
                                 }`}>
                                   {vp.region} • {vp.badge}
                                 </span>
                               </div>
-                              <div className="text-[10.5px] text-slate-300/90 mt-0.5 leading-snug">{vp.desc}</div>
+                              <div className="text-[10px] text-slate-300 mt-0.5 leading-snug">{vp.desc}</div>
+                              <div className="flex flex-wrap gap-1 mt-1.5">
+                                {(vp.traitTags || []).map((tag) => (
+                                  <span key={tag} className="px-1.5 py-0.5 rounded-md bg-black/35 border border-white/10 text-[9px] text-amber-200 font-bold">
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
                             </div>
                           </div>
                           {active && (
                             <span className="p-1 rounded-full bg-amber-400 text-slate-950 shrink-0">
-                              <Check className="h-3.5 w-3.5 stroke-[3]" />
+                              <Check className="h-3 w-3 stroke-[3]" />
                             </span>
                           )}
                         </div>
-                      </button>
+                        <ProsodyMeters meters={vp.meters} accentColor={vp.gender === 'male' ? 'bg-amber-400' : 'bg-pink-400'} />
+                      </div>
                     );
                   })}
                 </div>
               </div>
 
-              {/* 2. Tinh chỉnh âm sắc & nhịp điệu siêu chi tiết */}
+              {/* 2. Tinh chỉnh âm sắc & nhịp */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Cột trái: Cao độ, Độ trầm ấm, Ngắt hơi */}
                 <div className="p-3.5 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
-                  <div className="text-[11px] font-black text-amber-300 uppercase tracking-wide flex items-center gap-1.5">
+                  <div className="text-[11px] font-black text-amber-300 uppercase flex items-center gap-1.5">
                     <Sliders className="h-3.5 w-3.5" />
                     <span>2. Tinh Chỉnh Âm Sắc Trầm Ấm:</span>
                   </div>
-
-                  {/* Cao độ gốc (Pitch) */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-slate-200">Độ trầm / Cao độ (Pitch)</span>
-                      <span className="font-mono-code font-black text-amber-200">
-                        {Number(settings.viPitch ?? 0.94).toFixed(2)}
-                      </span>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Độ trầm / Cao độ (Pitch)</span>
+                      <span className="font-mono-code font-black text-amber-200">{Number(settings.viPitch ?? 0.94).toFixed(2)}</span>
                     </div>
-                    <input
-                      type="range"
-                      min="0.68"
-                      max="1.2"
-                      step="0.02"
-                      value={settings.viPitch ?? 0.94}
-                      onChange={(e) => updateSetting('viPitch', parseFloat(e.target.value))}
-                      className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
-                    />
-                    <div className="flex justify-between text-[9px] text-slate-400">
-                      <span>Rất trầm (0.68)</span>
-                      <span>Trầm ấm (0.94)</span>
-                      <span>Sáng (1.20)</span>
-                    </div>
+                    <input type="range" min="0.68" max="1.22" step="0.02" value={settings.viPitch ?? 0.94} onChange={(e) => updateSetting('viPitch', parseFloat(e.target.value))} className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg" />
                   </div>
-
-                  {/* Độ trầm ấm & hạ giọng cuối câu */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-slate-200">Độ trầm ấm &amp; hạ cuối câu</span>
-                      <span className="font-mono-code font-black text-orange-200">
-                        {Math.round((settings.viWarmth ?? 0.85) * 100)}%
-                      </span>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Độ trầm ấm &amp; hạ cuối câu</span>
+                      <span className="font-mono-code font-black text-orange-200">{Math.round((settings.viWarmth ?? 0.85) * 100)}%</span>
                     </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      value={settings.viWarmth ?? 0.85}
-                      onChange={(e) => updateSetting('viWarmth', parseFloat(e.target.value))}
-                      className="w-full accent-orange-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
-                    />
+                    <input type="range" min="0" max="1" step="0.05" value={settings.viWarmth ?? 0.85} onChange={(e) => updateSetting('viWarmth', parseFloat(e.target.value))} className="w-full accent-orange-400 cursor-pointer h-2 bg-slate-800 rounded-lg" />
                   </div>
-
-                  {/* Nhịp ngắt hơi */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-slate-200">Nhịp ngắt hơi giữa vế câu</span>
-                      <span className="font-mono-code font-black text-cyan-200">
-                        {Math.round(settings.viBreathPauseMs ?? 170)} ms
-                      </span>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Nhịp ngắt hơi giữa vế câu</span>
+                      <span className="font-mono-code font-black text-cyan-200">{Math.round(settings.viBreathPauseMs ?? 170)} ms</span>
                     </div>
-                    <input
-                      type="range"
-                      min="60"
-                      max="360"
-                      step="10"
-                      value={settings.viBreathPauseMs ?? 170}
-                      onChange={(e) => updateSetting('viBreathPauseMs', parseInt(e.target.value, 10))}
-                      className="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
-                    />
+                    <input type="range" min="60" max="360" step="10" value={settings.viBreathPauseMs ?? 170} onChange={(e) => updateSetting('viBreathPauseMs', parseInt(e.target.value, 10))} className="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg" />
                   </div>
-
-                  {/* Toggle tự động hạ trầm thông minh */}
                   <button
                     type="button"
                     onClick={() => updateSetting('viSmartPitch', !(settings.viSmartPitch !== false))}
-                    className={`w-full p-2 rounded-xl border text-left flex items-center justify-between gap-2 text-[10.5px] cursor-pointer transition ${
-                      settings.viSmartPitch !== false
-                        ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-bold'
-                        : 'bg-slate-950/60 border-white/10 text-slate-400'
+                    className={`w-full p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${
+                      settings.viSmartPitch !== false ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
                     }`}
                   >
                     <span>Tự hạ tông khi máy chỉ có giọng nữ</span>
-                    <span className="px-2 py-0.5 rounded-full bg-black/35 text-[9.5px] font-black shrink-0">
-                      {settings.viSmartPitch !== false ? 'BẬT' : 'TẮT'}
-                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-black/35 text-[9px] font-black">{settings.viSmartPitch !== false ? 'BẬT' : 'TẮT'}</span>
                   </button>
                 </div>
 
-                {/* Cột phải: Tốc độ, Âm lượng & Chế độ diễn cảm */}
                 <div className="p-3.5 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
-                  <div className="text-[11px] font-black text-cyan-300 uppercase tracking-wide flex items-center gap-1.5">
+                  <div className="text-[11px] font-black text-cyan-300 uppercase flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>3. Tốc Độ, Âm Lượng &amp; Phong Cách:</span>
                   </div>
-
-                  {/* Tốc độ tiếng Việt */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-slate-200">Tốc độ đọc tiếng Việt</span>
-                      <span className="font-mono-code font-black text-pink-300">
-                        {Number(settings.viRate ?? 0.9).toFixed(2)}x
-                      </span>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Tốc độ đọc tiếng Việt</span>
+                      <span className="font-mono-code font-black text-pink-300">{Number(settings.viRate ?? 0.9).toFixed(2)}x</span>
                     </div>
-                    <input
-                      type="range"
-                      min="0.55"
-                      max="1.35"
-                      step="0.05"
-                      value={settings.viRate ?? 0.9}
-                      onChange={(e) => updateSetting('viRate', parseFloat(e.target.value))}
-                      className="w-full accent-pink-500 cursor-pointer h-2 bg-slate-800 rounded-lg"
-                    />
-                    <div className="flex flex-wrap gap-1 pt-0.5">
-                      {VI_QUICK_RATES.map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => updateSetting('viRate', r)}
-                          className={`px-2 py-0.5 rounded-lg text-[9.5px] font-mono-code font-black border cursor-pointer ${
-                            Math.abs((settings.viRate ?? 0.9) - r) < 0.02
-                              ? 'bg-pink-500 text-white border-pink-300'
-                              : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-pink-400/50'
-                          }`}
-                        >
+                    <input type="range" min="0.55" max="1.35" step="0.05" value={settings.viRate ?? 0.9} onChange={(e) => updateSetting('viRate', parseFloat(e.target.value))} className="w-full accent-pink-500 cursor-pointer h-2 bg-slate-800 rounded-lg" />
+                    <div className="flex flex-wrap gap-1">
+                      {QUICK_RATES_VI.map((r) => (
+                        <button key={r} type="button" onClick={() => updateSetting('viRate', r)} className={`px-2 py-0.5 rounded-lg text-[9.5px] font-mono-code font-black border cursor-pointer ${Math.abs((settings.viRate ?? 0.9) - r) < 0.02 ? 'bg-pink-500 text-white border-pink-300' : 'bg-slate-950 text-slate-300 border-slate-800'}`}>
                           {r.toFixed(2)}x
                         </button>
                       ))}
                     </div>
                   </div>
-
-                  {/* Âm lượng tiếng Việt */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-slate-200">Âm lượng</span>
-                      <span className="font-mono-code font-black text-emerald-300">
-                        {Math.round((settings.viVolume ?? settings.volume ?? 1.0) * 100)}%
-                      </span>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Âm lượng</span>
+                      <span className="font-mono-code font-black text-emerald-300">{Math.round((settings.viVolume ?? 1) * 100)}%</span>
                     </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      value={settings.viVolume ?? settings.volume ?? 1.0}
-                      onChange={(e) => updateSetting('viVolume', parseFloat(e.target.value))}
-                      className="w-full accent-emerald-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
-                    />
+                    <input type="range" min="0" max="1" step="0.05" value={settings.viVolume ?? 1} onChange={(e) => updateSetting('viVolume', parseFloat(e.target.value))} className="w-full accent-emerald-400 cursor-pointer h-2 bg-slate-800 rounded-lg" />
                   </div>
-
-                  {/* 4 chế độ diễn cảm */}
-                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                    {Object.values(VIETNAMESE_READING_MODES).map((rm) => {
-                      const active = (settings.viMode || 'natural') === rm.id;
-                      return (
-                        <button
-                          key={rm.id}
-                          type="button"
-                          onClick={() => updateSetting('viMode', rm.id)}
-                          className={`p-2 rounded-xl border text-left cursor-pointer transition ${
-                            active
-                              ? 'bg-amber-500/20 border-amber-400 text-white'
-                              : 'bg-slate-950/60 border-white/5 text-slate-300 hover:text-white'
-                          }`}
-                          title={rm.desc}
-                        >
-                          <div className="text-[10.5px] font-black leading-tight flex items-center gap-1">
-                            <span>{rm.icon}</span>
-                            <span className="truncate">{rm.title}</span>
-                          </div>
-                          <div className="text-[9px] text-slate-400 leading-tight mt-0.5 line-clamp-2">{rm.desc}</div>
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {Object.values(VIETNAMESE_READING_MODES).map((rm) => (
+                      <button
+                        key={rm.id}
+                        type="button"
+                        onClick={() => updateSetting('viMode', rm.id)}
+                        className={`p-2 rounded-xl border text-left cursor-pointer ${
+                          (settings.viMode || 'natural') === rm.id ? 'bg-amber-500/20 border-amber-400 text-white' : 'bg-slate-950/60 border-white/5 text-slate-300'
+                        }`}
+                      >
+                        <div className="text-[10px] font-black truncate">{rm.icon} {rm.title}</div>
+                        <div className="text-[8.5px] text-slate-400 line-clamp-1 mt-0.5">{rm.desc}</div>
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              {/* 4. Bộ thử giọng Tiếng Việt tức thì */}
+              {/* 4. Thử giọng & so sánh */}
               <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-amber-950/35 to-slate-950 border border-amber-500/45 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-xs font-black text-amber-300 uppercase flex items-center gap-1.5">
                     <Volume2 className="h-4 w-4 text-orange-300" />
-                    4. Nghe Thử Giọng Hà Nội Trầm Ấm Ngay Tại Đây:
+                    4. Nghe Thử &amp; So Sánh 2 Người:
                   </span>
-                  {isSpeaking && (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[10px] font-black animate-pulse">
-                      🔊 Đang đọc...
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const other = getContrastingVietnamesePersona(activeViPersona.id);
+                      const phrase = String(viTestInput || VIETNAMESE_SAMPLE_PHRASES[0].text).trim();
+                      speakSpeakerSequence([
+                        { label: `${activeViPersona.icon} ${activeViPersona.shortTitle}`, text: phrase, options: { lang: 'vi-VN', viPersona: activeViPersona.id, viPitch: activeViPersona.pitch, viRate: activeViPersona.rate, viWarmth: activeViPersona.warmth, viBreathPauseMs: activeViPersona.breathPauseMs, viVoiceURI: '' } },
+                        { label: `${other.icon} ${other.shortTitle}`, text: phrase, options: { lang: 'vi-VN', viPersona: other.id, viPitch: other.pitch, viRate: other.rate, viWarmth: other.warmth, viBreathPauseMs: other.breathPauseMs, viVoiceURI: '' } }
+                      ]);
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-400 text-amber-200 hover:text-slate-950 border border-amber-400/45 text-[10.5px] font-black cursor-pointer transition"
+                  >
+                    🎭 So Sánh 2 Người
+                  </button>
                 </div>
-
                 <div className="flex flex-wrap gap-1.5">
-                  {VIETNAMESE_SAMPLE_PHRASES.map((sp) => {
-                    const isPlayingThis = isSpeaking && speakingWord === sp.text;
-                    const isSelected = viTestInput === sp.text;
-                    return (
-                      <button
-                        key={sp.label}
-                        type="button"
-                        onClick={() => {
-                          setViTestInput(sp.text);
-                          handleTestVietnameseVoice(sp.text);
-                        }}
-                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition flex items-center gap-1 ${
-                          isPlayingThis || isSelected
-                            ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-white text-slate-950 shadow font-black'
-                            : 'bg-slate-900 border-white/10 text-slate-200 hover:border-amber-400/50'
-                        }`}
-                        title={sp.text}
-                      >
-                        <span>{sp.icon}</span>
-                        <span>{sp.label}</span>
-                      </button>
-                    );
-                  })}
+                  {VIETNAMESE_SAMPLE_PHRASES.map((sp) => (
+                    <button
+                      key={sp.label}
+                      type="button"
+                      onClick={() => {
+                        setViTestInput(sp.text);
+                        playVietnamesePreview(sp.text);
+                      }}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                        viTestInput === sp.text ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-white text-slate-950 font-black' : 'bg-slate-900 border-white/10 text-slate-200 hover:border-amber-400/50'
+                      }`}
+                    >
+                      {sp.icon} {sp.label}
+                    </button>
+                  ))}
                 </div>
-
                 <textarea
                   rows={2}
                   value={viTestInput}
                   onChange={(e) => setViTestInput(e.target.value)}
-                  placeholder="Nhập bất kỳ câu tiếng Việt nào để nghe thử giọng nam Hà Nội trầm ấm..."
+                  placeholder="Nhập bất kỳ câu tiếng Việt nào..."
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs sm:text-sm font-medium focus:outline-none focus:border-amber-400 resize-none select-text"
                 />
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10px] text-slate-400">
-                    Tự động áp dụng cho nghĩa từ vựng song ngữ, ví dụ hài hước &amp; chuông nhắc lịch hằng ngày.
-                  </span>
-                  <div className="flex items-center gap-2 ml-auto">
-                    {isSpeaking && (
-                      <button
-                        type="button"
-                        onClick={() => stopSpeaking()}
-                        className="px-3 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-white font-black text-xs cursor-pointer flex items-center gap-1"
-                      >
-                        <Square className="h-3 w-3 fill-current" />
-                        Dừng
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleTestVietnameseVoice(viTestInput)}
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:brightness-110 text-slate-950 font-black text-xs cursor-pointer shadow-lg flex items-center gap-1.5 active:scale-95 transition"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>Nghe Thử Giọng Hà Nội</span>
+                <div className="flex justify-end gap-2">
+                  {isSpeaking && (
+                    <button type="button" onClick={() => stopSpeaking()} className="px-3 py-2 rounded-xl bg-rose-600/80 text-white text-xs font-black flex items-center gap-1 cursor-pointer">
+                      <Square className="h-3 w-3 fill-current" /> Dừng
                     </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : studioLang === 'zh' ? (
-            <div className="space-y-5 animate-fadeIn">
-              {/* 1. Vùng giọng Trung Quốc */}
-              <div className="space-y-2">
-                <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <Globe className="h-4 w-4 text-rose-400" />
-                  1. Vùng Phát Âm Tiếng Trung (Bắc Kinh / Đài Loan / Singapore):
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {Object.values(CHINESE_REGIONS).map((reg) => {
-                    const active = (settings.zhRegion || 'zh-CN') === reg.id;
-                    return (
-                      <button
-                        key={reg.id}
-                        type="button"
-                        onClick={() => {
-                          updateSetting('zhRegion', reg.id);
-                          setTimeout(() => speakChineseWord('你好，欢迎来到中文课堂！', '', { ...settings, zhRegion: reg.id }), 30);
-                        }}
-                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                          active
-                            ? 'bg-gradient-to-br from-rose-950/90 to-amber-950/50 border-rose-400 shadow-lg'
-                            : 'bg-slate-900/80 border-white/10 hover:border-rose-400/50 text-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xl">{reg.flag}</span>
-                          {active && (
-                            <span className="px-2 py-0.5 rounded bg-rose-500 text-white text-[9px] font-black">
-                              Đang chọn
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs sm:text-sm font-black text-white mt-1">{reg.name}</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5 leading-snug">{reg.desc}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 2. Nhân vật giọng đọc Trung Hoa */}
-              <div className="space-y-2">
-                <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <UserCheck className="h-4 w-4 text-amber-400" />
-                  2. Nhân Vật Giọng Đọc HSK (Nữ Phát Thanh / Nam Trầm Ấm / Thiếu Nhi):
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {Object.values(CHINESE_VOICE_PERSONAS).map((vp) => {
-                    const active = (settings.zhPersona || 'xiaoxiao') === vp.id;
-                    return (
-                      <button
-                        key={vp.id}
-                        type="button"
-                        onClick={() => {
-                          const next = { ...settings, zhPersona: vp.id, zhPitch: vp.pitch };
-                          setSettings(next);
-                          saveVoiceSettings(next);
-                          speakChineseWord('今天我们一起练习标准普通话！', '', next);
-                        }}
-                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                          active
-                            ? 'bg-gradient-to-br from-amber-950/80 to-rose-950/60 border-amber-400 shadow-lg'
-                            : 'bg-slate-900/80 border-white/10 hover:border-amber-400/50 text-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-2xl">{vp.icon}</span>
-                          {active && <Check className="h-4 w-4 text-amber-400 stroke-[3]" />}
-                        </div>
-                        <div className="text-xs sm:text-sm font-black text-white mt-1">{vp.title}</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5 leading-snug">{vp.desc}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 3. Chế độ đọc siêu chi tiết + Thanh trượt Tốc độ & Âm lượng tiếng Trung */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-3 rounded-2xl bg-slate-900/85 border border-white/10 space-y-2.5">
-                  <div className="text-[11px] font-black text-amber-300 uppercase tracking-wide flex items-center gap-1.5">
-                    <Sliders className="h-3.5 w-3.5" />
-                    <span>Tốc Độ &amp; Âm Lượng Tiếng Trung ({(settings.zhRate || 0.9).toFixed(2)}x • {Math.round((settings.zhVolume ?? 1.0) * 100)}%):</span>
-                  </div>
-                  <GlobalSpeechControlBar langMode="zh" variant="compact" />
-                  <div className="flex flex-wrap gap-1">
-                    {VOLUME_PRESETS.map((vp) => {
-                      const curVol = settings.zhVolume ?? settings.volume ?? 1.0;
-                      const active = Math.abs(curVol - vp.value) < 0.04;
-                      return (
-                        <button
-                          key={vp.value}
-                          type="button"
-                          onClick={() => updateSetting('zhVolume', vp.value)}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
-                            active
-                              ? 'bg-emerald-500 text-slate-950 border-emerald-300'
-                              : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-emerald-400/50'
-                          }`}
-                        >
-                          {vp.icon} {vp.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="text-[10px] text-slate-400">
-                    Giọng thiết bị đang khả dụng:{' '}
-                    <strong className="text-emerald-300">
-                      {availableZhVoices.length > 0
-                        ? `${availableZhVoices[0].name} (${availableZhVoices.length} giọng)`
-                        : 'Đang dùng chế độ chuẩn trình duyệt zh-CN'}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-2xl bg-slate-900/85 border border-white/10 space-y-1.5">
-                  <div className="text-[11px] font-black text-cyan-300 uppercase tracking-wide flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>Chế Độ Đọc Chữ Hán:</span>
-                  </div>
-                  {Object.values(CHINESE_READING_MODES).map((rm) => {
-                    const active = (settings.zhMode || 'natural') === rm.id;
-                    return (
-                      <button
-                        key={rm.id}
-                        type="button"
-                        onClick={() => updateSetting('zhMode', rm.id)}
-                        className={`w-full p-2 rounded-xl border text-left flex items-start gap-2 cursor-pointer transition ${
-                          active
-                            ? 'bg-rose-500/20 border-rose-400 text-white'
-                            : 'bg-slate-950/60 border-white/5 text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        <span className="text-base">{rm.icon}</span>
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-black">{rm.title}</div>
-                          <div className="text-[9.5px] text-slate-400 leading-tight">{rm.desc}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 4. Bộ thử giọng Trung + Hội thoại 2 vai Nam Nữ */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-rose-950/35 to-slate-950 border border-rose-500/40 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-black text-rose-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Volume2 className="h-4 w-4 text-amber-300" />
-                    Thử Giọng Tiếng Trung Siêu Hay &amp; Đối Thoại 2 Vai:
-                  </span>
+                  )}
                   <button
                     type="button"
-                    onClick={() =>
-                      speakChineseDialogue([
-                        { speaker: 'A', gender: 'female', zh: '你好！你今天学习新HSK 3.0了吗？' },
-                        { speaker: 'B', gender: 'male', zh: '学了！我觉得越来越有意思，发音也更标准了！' }
-                      ])
-                    }
-                    className="px-3 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-400/50 text-[11px] font-black cursor-pointer transition"
-                  >
-                    🎭 Nghe Thử Hội Thoại Nữ–Nam
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {CHINESE_SAMPLE_PHRASES.map((sp) => (
-                    <button
-                      key={sp.zh}
-                      type="button"
-                      onClick={() => {
-                        setZhTestInput(sp.zh);
-                        handleTestChineseVoice(sp.zh);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition flex items-center gap-1 ${
-                        zhTestInput === sp.zh
-                          ? 'bg-rose-600 border-white text-white shadow'
-                          : 'bg-slate-900 border-white/10 text-slate-200 hover:border-rose-400/50'
-                      }`}
-                      title={`${sp.pinyin} — ${sp.vi}`}
-                    >
-                      <span>{sp.icon}</span>
-                      <span>{sp.zh}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    value={zhTestInput}
-                    onChange={(e) => setZhTestInput(e.target.value)}
-                    placeholder="Nhập chữ Hán hoặc câu tiếng Trung để nghe đọc..."
-                    className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-rose-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleTestChineseVoice(zhTestInput, 'natural')}
-                    className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-black text-xs cursor-pointer shadow flex items-center gap-1"
+                    onClick={() => playVietnamesePreview(viTestInput)}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 text-xs font-black shadow-lg flex items-center gap-1.5 cursor-pointer hover:brightness-110"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
-                    <span>Đọc Chuẩn</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTestChineseVoice(zhTestInput, 'char_by_char')}
-                    className="px-3 py-2 rounded-xl bg-cyan-600/30 hover:bg-cyan-600 text-cyan-200 hover:text-white border border-cyan-400/40 font-black text-xs cursor-pointer"
-                  >
-                    🧩 Từng Chữ
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTestChineseVoice(zhTestInput, 'shadowing_3x')}
-                    className="px-3 py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-400/40 font-black text-xs cursor-pointer"
-                  >
-                    🔁 3 Tốc Độ
+                    <span>Nghe {activeViPersona.shortTitle}</span>
                   </button>
                 </div>
               </div>
             </div>
-          ) : (
-            <>
-
-          {/* 1. TỐC ĐỘ ĐỌC SIÊU CHI TIẾT (5 PRESETS + FINE TUNER SLIDER) */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Sliders className="h-4 w-4 text-pink-400" />
-                1. Tốc Độ Đọc Siêu Chi Tiết:
-                <span className="text-pink-300 font-mono-code font-extrabold text-sm sm:text-base ml-1">
-                  {settings.rate.toFixed(2)}x
-                </span>
-              </label>
-              <span className="text-[10px] text-slate-400 font-medium">
-                {settings.rate <= 0.6
-                  ? '🐢 Bóc tách từng âm'
-                  : settings.rate <= 0.85
-                  ? '🦥 Chậm rãi cho bé'
-                  : settings.rate <= 1.05
-                  ? '🚶 Chuẩn tự nhiên'
-                  : '🚀 Thần tốc'}
-              </span>
-            </div>
-
-            {/* 5 Quick Speed Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
-              {SPEED_PRESETS.map((p) => {
-                const isSelected = Math.abs(settings.rate - p.value) < 0.04;
-                return (
-                  <button
-                    key={p.value}
-                    type="button"
-                    onClick={() => {
-                      updateSetting('rate', p.value);
-                      handleTestVoice();
-                    }}
-                    className={`p-2 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between ${
-                      isSelected
-                        ? 'bg-gradient-to-b from-pink-500/25 to-purple-600/30 border-pink-400 shadow-[0_0_15px_rgba(236,72,153,0.35)] scale-[1.02]'
-                        : 'bg-slate-900/80 hover:bg-slate-800/80 border-white/10 text-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xl sm:text-2xl">{p.icon}</span>
-                      {isSelected && (
-                        <Check className="h-3.5 w-3.5 text-pink-400 stroke-[3]" />
-                      )}
-                    </div>
-                    <div className="mt-1">
-                      <div className="text-[11px] sm:text-xs font-black text-white font-mono-code">
-                        {p.label}
-                      </div>
-                      <div className="text-[9px] text-slate-400 leading-tight mt-0.5 truncate">
-                        {p.desc}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Fine Tuning Smooth Slider (0.4x -> 1.5x) */}
-            <div className="p-3 rounded-2xl bg-slate-900/60 border border-white/10 flex items-center gap-3">
-              <span className="text-xs font-bold text-slate-400 font-mono-code shrink-0">0.4x</span>
-              <input
-                type="range"
-                min="0.4"
-                max="1.5"
-                step="0.05"
-                value={settings.rate}
-                onChange={(e) => updateSetting('rate', parseFloat(e.target.value))}
-                className="w-full accent-pink-500 cursor-pointer h-2 bg-slate-800 rounded-lg"
-              />
-              <span className="text-xs font-bold text-slate-400 font-mono-code shrink-0">1.5x</span>
-              <span className="px-2 py-0.5 rounded-lg bg-pink-500/20 text-pink-300 font-mono-code text-xs font-black border border-pink-500/30 shrink-0">
-                {settings.rate.toFixed(2)}x
-              </span>
-            </div>
-          </div>
-
-          {/* 1B. ÂM LƯỢNG ĐỌC SIÊU CHI TIẾT (0% -> 100%) */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Volume2 className="h-4 w-4 text-emerald-400" />
-                <span>Âm Lượng Phát Âm Toàn Bộ Từ Vựng:</span>
-                <span className="text-emerald-300 font-mono-code font-extrabold text-sm sm:text-base ml-1">
-                  {Math.round((settings.volume ?? 1.0) * 100)}%
-                </span>
-              </label>
-              <button
-                type="button"
-                onClick={() => updateSetting('syncGlobalSpeech', !(settings.syncGlobalSpeech !== false))}
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border cursor-pointer ${
-                  settings.syncGlobalSpeech !== false
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                    : 'bg-slate-800 text-amber-200 border-amber-400/40'
-                }`}
-              >
-                {settings.syncGlobalSpeech !== false ? '🔗 Đồng bộ Anh + Trung' : '🔓 Đang chỉnh riêng Anh'}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-              {VOLUME_PRESETS.map((vp) => {
-                const curVol = settings.volume ?? 1.0;
-                const active = Math.abs(curVol - vp.value) < 0.04;
-                return (
-                  <button
-                    key={vp.value}
-                    type="button"
-                    onClick={() => updateSetting('volume', vp.value)}
-                    className={`p-2 rounded-xl border text-center cursor-pointer transition ${
-                      active
-                        ? 'bg-emerald-500 text-slate-950 border-emerald-300 font-black shadow'
-                        : 'bg-slate-900/80 hover:bg-slate-800 border-white/10 text-slate-300'
-                    }`}
-                  >
-                    <div className="text-base">{vp.icon}</div>
-                    <div className="text-[11px] font-mono-code font-black">{vp.label}</div>
-                    <div className="text-[9px] opacity-80 truncate">{vp.title}</div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="p-3 rounded-2xl bg-slate-900/60 border border-white/10 flex items-center gap-3">
-              <span className="text-xs font-bold text-slate-400 font-mono-code shrink-0">🔇 0%</span>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={settings.volume ?? 1.0}
-                onChange={(e) => updateSetting('volume', parseFloat(e.target.value))}
-                className="w-full accent-emerald-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
-              />
-              <span className="text-xs font-bold text-slate-400 font-mono-code shrink-0">100%</span>
-              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-mono-code text-xs font-black border border-emerald-500/30 shrink-0">
-                {Math.round((settings.volume ?? 1.0) * 100)}%
-              </span>
-            </div>
-          </div>
-
-          {/* 2. CHỌN CHẤT GIỌNG CHUẨN BẢN NGỮ (US / UK / AU) */}
-          <div className="space-y-2.5">
-            <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
-              <Globe className="h-4 w-4 text-cyan-400" />
-              2. Chất Giọng Chuẩn Bản Ngữ 100%:
-            </label>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {Object.values(ACCENT_PROFILES).map((acc) => {
-                const isSelected = settings.accent === acc.id;
-                return (
-                  <button
-                    key={acc.id}
-                    type="button"
-                    onClick={() => {
-                      updateSetting('accent', acc.id);
-                      handleTestVoice();
-                    }}
-                    className={`p-2.5 sm:p-3 rounded-2xl border text-left transition-all ${
-                      isSelected
-                        ? 'bg-gradient-to-br from-cyan-950/80 via-slate-900 to-indigo-950 border-cyan-400 shadow-[0_0_18px_rgba(6,182,212,0.35)] scale-[1.02]'
-                        : 'bg-slate-900/70 hover:bg-slate-800/90 border-white/10 text-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-2xl">{acc.flag}</span>
-                      {isSelected ? (
-                        <span className="px-1.5 py-0.5 rounded bg-cyan-400 text-slate-950 text-[9px] font-black uppercase">
-                          Đang chọn
-                        </span>
-                      ) : (
-                        <span className="text-xs text-slate-500">○</span>
-                      )}
-                    </div>
-                    <div className="mt-1.5">
-                      <div className="text-xs sm:text-sm font-extrabold text-white">
-                        {acc.name}
-                      </div>
-                      <div className="text-[9.5px] text-slate-400 mt-0.5 leading-snug">
-                        {acc.description}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 3. CHỌN NHÂN VẬT ĐỌC (CÔ GIÁO / THẦY GIÁO / BẠN NHỎ) */}
-          <div className="space-y-2.5">
-            <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
-              <UserCheck className="h-4 w-4 text-amber-400" />
-              3. Nhân Vật Giọng Đọc Thân Thiện Cho Bé:
-            </label>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {Object.values(VOICE_PERSONAS).map((vp) => {
-                const isSelected = settings.gender === vp.id;
-                return (
-                  <button
-                    key={vp.id}
-                    type="button"
-                    onClick={() => {
-                      updateSetting('gender', vp.id);
-                      handleTestVoice();
-                    }}
-                    className={`p-2.5 sm:p-3 rounded-2xl border text-left transition-all ${
-                      isSelected
-                        ? 'bg-gradient-to-br from-amber-950/80 via-slate-900 to-indigo-950 border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.35)] scale-[1.02]'
-                        : 'bg-slate-900/70 hover:bg-slate-800/90 border-white/10 text-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-2xl">{vp.icon}</span>
-                      {isSelected && (
-                        <Check className="h-4 w-4 text-amber-400 stroke-[3]" />
-                      )}
-                    </div>
-                    <div className="mt-1.5">
-                      <div className="text-xs sm:text-sm font-extrabold text-white">
-                        {vp.title}
-                      </div>
-                      <div className="text-[9.5px] text-slate-400 mt-0.5 leading-snug">
-                        {vp.desc}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 4. CHẾ ĐỘ NGUỒN ÂM THANH & LẶP LẠI (DUAL ENGINE & SHADOWING) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            {/* Engine Mode */}
-            <div className="p-3 rounded-2xl bg-slate-900/80 border border-white/10 space-y-2">
-              <div className="text-[11px] font-black text-indigo-300 uppercase tracking-wide flex items-center gap-1.5">
-                <Radio className="h-3.5 w-3.5 text-indigo-400" />
-                Cơ Chế Phát Âm Chuẩn:
-              </div>
-              <div className="space-y-1.5">
-                <label
-                  onClick={() => updateSetting('mode', 'hybrid')}
-                  className={`flex items-center gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
-                    settings.mode === 'hybrid'
-                      ? 'bg-indigo-600/30 border-indigo-400 text-white font-bold'
-                      : 'bg-slate-800/40 border-transparent text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <span className="text-base">🌟</span>
-                  <div className="min-w-0">
-                    <div>Giọng Rõ To Truyền Cảm AI Neural + Studio</div>
-                    <div className="text-[9px] text-slate-400">Ưu tiên Neural diễn cảm cao, tự dự phòng Studio MP3</div>
-                  </div>
-                </label>
-
-                <label
-                  onClick={() => updateSetting('expressive', !(settings.expressive !== false))}
-                  className={`flex items-center justify-between gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
-                    settings.expressive !== false
-                      ? 'bg-pink-600/25 border-pink-400/70 text-pink-100 font-bold'
-                      : 'bg-slate-800/40 border-transparent text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <span className="text-base">✨</span>
-                    <span>Đọc Nhấn Nhá Vui Nhộn</span>
-                  </span>
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-black/30">
-                    {settings.expressive !== false ? 'BẬT' : 'TẮT'}
-                  </span>
-                </label>
-
-                <label
-                  onClick={() => updateSetting('mode', 'tts')}
-                  className={`flex items-center gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
-                    settings.mode === 'tts'
-                      ? 'bg-indigo-600/30 border-indigo-400 text-white font-bold'
-                      : 'bg-slate-800/40 border-transparent text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <span className="text-base">🤖</span>
-                  <div className="min-w-0">
-                    <div>AI Natural Speech (Web Speech API)</div>
-                    <div className="text-[9px] text-slate-400">Giọng đọc tổng hợp trực tiếp trên máy</div>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            {/* Repeat / Shadowing Count */}
-            <div className="p-3 rounded-2xl bg-slate-900/80 border border-white/10 space-y-2">
-              <div className="text-[11px] font-black text-amber-300 uppercase tracking-wide flex items-center gap-1.5">
-                <RotateCcw className="h-3.5 w-3.5 text-amber-400" />
-                Số Lần Phát Âm (Luyện Shadowing):
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[1, 2, 3].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => updateSetting('repeatCount', num)}
-                    className={`py-2 px-1 rounded-xl border text-center transition ${
-                      settings.repeatCount === num
-                        ? 'bg-amber-500/25 border-amber-400 text-amber-200 font-extrabold shadow-sm'
-                        : 'bg-slate-800/50 border-white/5 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <div className="text-sm font-black font-mono-code">{num} Lần</div>
-                    <div className="text-[8.5px] text-slate-400">
-                      {num === 1 ? 'Đơn lẻ' : num === 2 ? 'Lặp lại' : 'Shadowing'}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* 5. KHU VỰC THỬ GIỌNG TỨC THÌ (INTERACTIVE TESTER) */}
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-indigo-950/60 to-slate-950 border border-indigo-500/40 shadow-inner space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-yellow-300" />
-                Thử Giọng Đọc Ngay Tại Đây:
-              </span>
-              {isSpeaking && (
-                <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 text-[10px] font-black animate-pulse border border-pink-500/30">
-                  <Volume2 className="h-3 w-3 animate-bounce" /> Đang phát âm...
-                </span>
-              )}
-            </div>
-
-            {/* Quick Test Word Pills */}
-            <div className="flex flex-wrap gap-1.5">
-              {SAMPLE_TEST_WORDS.map((w) => (
-                <button
-                  key={w.word}
-                  type="button"
-                  onClick={() => {
-                    setTestInput(w.word);
-                    handleTestVoice(w.word);
-                  }}
-                  className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition flex items-center gap-1 ${
-                    testInput === w.word
-                      ? 'bg-pink-600 border-white text-white shadow-md'
-                      : 'bg-slate-800/80 hover:bg-slate-700 border-white/10 text-slate-200'
-                  }`}
-                >
-                  <span>{w.emoji}</span>
-                  <span className="capitalize">{w.word}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Input & Big Play Button */}
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={testInput}
-                onChange={(e) => setTestInput(e.target.value)}
-                placeholder="Nhập từ hoặc câu tiếng Anh cần nghe..."
-                className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs sm:text-sm font-medium focus:outline-none focus:border-pink-400"
-              />
-              <button
-                type="button"
-                onClick={() => handleTestVoice()}
-                className={`px-4 py-2 rounded-xl font-black text-xs sm:text-sm transition flex items-center gap-1.5 cursor-pointer shadow-lg active:scale-95 shrink-0 ${
-                  isSpeaking
-                    ? 'bg-pink-600 text-white animate-pulse'
-                    : 'bg-gradient-to-r from-pink-500 to-indigo-600 hover:from-pink-400 hover:to-indigo-500 text-white'
-                }`}
-              >
-                <Play className="h-4 w-4 fill-current" />
-                <span>{isSpeaking ? 'Đang Đọc...' : 'Nghe Thử'}</span>
-              </button>
-            </div>
-          </div>
-          </>
           )}
-
         </div>
 
-        {/* ================= MODAL FOOTER ================= */}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-5 border-t border-white/10 bg-slate-900/95 shrink-0 sticky bottom-0 z-20">
+        {/* ================= FOOTER ================= */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5 sm:py-4 border-t border-white/10 bg-slate-900/95 shrink-0">
           <button
             type="button"
             onClick={handleResetDefaults}
-            className="px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 cursor-pointer"
-            title="Khôi phục mặc định"
+            className="px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 cursor-pointer"
           >
-            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+            <RotateCcw className="h-3.5 w-3.5" />
             <span>Mặc Định</span>
           </button>
-
           <div className="flex items-center gap-2 ml-auto">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
-            >
+            <button type="button" onClick={onClose} className="px-3 py-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">
               Hủy
             </button>
             <button
               type="button"
               onClick={handleSaveAndApply}
-              className="px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_20px_rgba(16,185,129,0.4)] transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
+              className="px-4 sm:px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-xs sm:text-sm shadow-lg flex items-center gap-1.5 cursor-pointer"
             >
-              <BookmarkCheck className="h-4 w-4 shrink-0" />
-              <span className="sm:hidden">Lưu &amp; Áp Dụng</span>
-              <span className="hidden sm:inline">Lưu &amp; Áp Dụng Toàn Hệ Thống</span>
+              <BookmarkCheck className="h-4 w-4" />
+              <span>Lưu &amp; Áp Dụng Toàn Hệ Thống</span>
             </button>
           </div>
         </div>
-
       </div>
     </div>
   );
 
-  if (typeof document !== 'undefined') {
-    return createPortal(modalContent, document.body);
-  }
+  if (typeof document !== 'undefined') return createPortal(modalContent, document.body);
   return modalContent;
 }
 

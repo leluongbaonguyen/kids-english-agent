@@ -1,6 +1,21 @@
 // Part 4: ALL 70 Encyclopedia 3D Icons (Dinosaurs, Exotic Fruits, Solar System, Super Machines, Landmarks, Smart Home)
 // + 55 Iconic World Vehicles, Music & Wonder Entries with App Emoji Icons (HSK 1–6)
 
+const GV_SIMP_TO_TRAD = {
+  车:'車',轮:'輪',机:'機',舰:'艦',飞:'飛',电:'電',门:'門',气:'氣',垫:'墊',馆:'館',
+  号:'號',马:'馬',鸟:'鳥',鱼:'魚',龙:'龍',风:'風',书:'書',学:'學',语:'語',说:'說',
+  听:'聽',见:'見',爱:'愛',红:'紅',蓝:'藍',绿:'綠',黄:'黃',铁:'鐵',银:'銀',钢:'鋼',
+  镜:'鏡',轨:'軌',单:'單',悬:'懸',搅:'攪',联:'聯',赛:'賽',货:'貨',装:'裝',运:'運',
+  动:'動',辆:'輛',缆:'纜',邮:'郵',护:'護',营:'營',罗:'羅',码:'碼',数:'數',线:'線',
+  专:'專',厢:'廂',轻:'輕',输:'輸',广:'廣',场:'場',游:'遊',贡:'貢',凤:'鳳',长:'長',
+  热:'熱',双:'雙',层:'層',压:'壓',铲:'鏟',钻:'鑽',吊:'吊',农:'農',收:'收',割:'割',
+  无:'無',驾:'駕',驶:'駛',雪:'雪',橇:'橇',摩:'摩',托:'托',轿:'轎',越:'越',野:'野',
+  敞:'敞',篷:'篷',房:'房',扫:'掃',洒:'灑',垃:'垃',圾:'圾',快:'快',递:'遞',餐:'餐',
+  观:'觀',览:'覽',潜:'潛',艇:'艇',战:'戰',斗:'鬥',轰:'轟',炸:'炸',侦:'偵',察:'察',
+  翼:'翼',滑:'滑',翔:'翔',伞:'傘',列:'列',高:'高',磁:'磁',浮:'浮'
+};
+const toGvTrad = (str = '') => Array.from(str).map((c) => GV_SIMP_TO_TRAD[c] || c).join('');
+
 function mkEnc({
   id, hanzi, traditional, pinyin, tone, hanViet, viPhonetic, meaning,
   hsk = 4, pos = 'Danh từ (名词)', topic, radical, measureWord, vocabId, enWord, emoji,
@@ -350,8 +365,8 @@ export const ZH_PART4_ENCYCLOPEDIA = [
     usageNote: '💡 Cũng là từ hỏi "Bạn thuộc cung hoàng đạo nào?": 你是什么星座的?'
   }),
   mkEnc({
-    id: 'zh-cos-16', hanzi: '日食 / 月食', traditional: '日食 / 月食', pinyin: 'rìshí / yuèshí', tone: 'Thanh 4 + Thanh 2',
-    hanViet: 'NHẬT THỰC / NGUYỆT THỰC', viPhonetic: 'Rư-sứ / Uê-sứ', meaning: 'hiện tượng nhật thực / nguyệt thực', hsk: 5,
+    id: 'zh-cos-16', hanzi: '日食', traditional: '日食', pinyin: 'rìshí', tone: 'Thanh 4 + Thanh 2',
+    hanViet: 'NHẬT THỰC / NGUYỆT THỰC', viPhonetic: 'Rư-sứ / Uê-sứ', meaning: 'nhật thực (Mặt Trăng che Mặt Trời)', hsk: 5,
     topic: 'Vũ Trụ & Thiên Văn (宇宙与天文)', radical: '日/月 (Mặt trời/Trăng) + 食 (Bị ăn mất ánh sáng 🍽️)', measureWord: '次 • 千载难逢的日全食与红月亮月全食',
     vocabId: 'vocab-ENC-U06-W19', enWord: 'eclipse', emoji: '🌑',
     exampleZh: '当月球恰好走到地球和太阳中间排成直线时，白天会出现神奇的日全食！',
@@ -774,7 +789,7 @@ export const ZH_PART4_ENCYCLOPEDIA = [
     ['zh-gv-42', '航空母舰', 'hángkōng mǔjiàn', 'Thanh 2 + Thanh 1 + Thanh 3 + Thanh 4', 'HÀNG KHÔNG MẪU HẠM', 'Háng-khung mủ-chen', 'tàu sân bay nổi (aircraft carrier)', 6, '航空 (Hàng không) + 母 (Mẹ đỡ) + 舟 (Chiến hạm 舰)', '艘', 'vocab-ENC-U09-W89', 'aircraft carrier', '🚢', '庞大的航空母舰就像一座会游泳的超级机场，战机直接在甲板跑道上起降！', 'Pángdà de hángkōng mǔjiàn jiù xiàng yí zuò huì yóuyǒng de chāojí jīchǎng!', 'Hàng không mẫu hạm khổng lồ tựa một sân bay biết bơi giúp máy bay cất hạ cánh ngay trên mặt boong!', '💡 Tiếng Việt "HÀNG KHÔNG MẪU HẠM" là âm Hán Việt 100% của 航空母舰!'],
     ['zh-gv-43', '水上飞机', 'shuǐshàng fēijī', 'Thanh 3 + Thanh 4 + Thanh 1 + Thanh 1', 'THỦY THƯỢNG PHI CƠ', 'Suẩy-sang phây-chi', 'thủy phi cơ cất hạ cánh mặt nước (seaplane)', 5, '水 (Nước) + 上 (Trên) + 飞机 (Máy bay)', '架', 'vocab-ENC-U09-W101', 'seaplane', '🛩️', '穿上两只大浮筒“水鞋”的小巧水上飞机可以在美丽的海湾湖面上安全起飞降落！', 'Chuānshàng liǎng zhī dà fútǒng de xiǎoqiǎo shuǐshàng fēijī kěyǐ zài hǎiwān húmiàn shàng ānquán qǐfēi jiàngluò!', 'Chiếc thủy phi cơ mang đôi phao "giày nước" nhỏ xinh có thể cất hạ cánh êm ái ngay trên mặt vịnh và hồ nước!', '💡 Nghĩa đen 4 chữ dễ hiểu: "Máy bay đáp trên mặt nước"!' ],
     ['zh-gv-44', '飞艇', 'fēitǐng', 'Thanh 1 + Thanh 3', 'PHI ĐĨNH', 'Phây-thỉng', 'khí cầu điều khiển bay (blimp)', 6, '飞 (Bay trời) + 艇 (Thân tàu thon dài)', '架 / 艘', 'vocab-ENC-U09-W104', 'blimp', '🎈', '充入安全不燃烧氦气的雪茄形银色飞艇带有方向舵，悠闲飞在体育场上空航拍！', 'Chōngrù ānquán hàiqì de xuějiāxíng yínsè fēitǐng dài yǒu fāngxiàngduò, zài tǐyùchǎng shàngkōng hángpāi!', 'Khí cầu điều khiển hình điếu xì gà bơm khí Heli an toàn có bánh lái bay ghi hình trên sân vận động!', '💡 Phân biệt: 热气球 (Khinh khí cầu tròn trôi theo gió) vs 飞艇 (Khí cầu dài có động cơ lái hướng)!'],
-    ['zh-gv-45', '航天飞机', 'hángtiān fēijī', 'Thanh 2 + Thanh 1 + Thanh 1 + Thanh 1', 'HÀNG THIÊN PHI CƠ', 'Háng-thien phây-chi', 'tàu con thoi không gian (space shuttle)', 5, '航 (Du hành 舟) + 天 (Không gian vũ trụ) + 飞机 (Máy bay)', '架 / 艘', 'vocab-ENC-U09-W105', 'space shuttle', '🚀', '能像火箭一样垂直发射、又能像飞机一样滑翔降落跑道的可重复使用航天飞机太伟大了！', 'Kě chóngfù shǐyòng de hángtiān fēijī néng xiàng huǒjiàn chuízhí fāshè, yòu néng xiàng fēijī huáxiáng jiàngluò!', 'Tàu con thoi tái sử dụng vừa phóng thẳng đứng như tên lửa vừa lượn về hạ cánh đường băng như máy bay thật vĩ đại!', '💡 Háng Việt: 航天 (Du hành không gian) + 飞机 (Máy bay)!' ]
+    ['zh-gv-45', '航天飞机', 'hángtiān fēijī', 'Thanh 2 + Thanh 1 + Thanh 1 + Thanh 1', 'HÀNG THIÊN PHI CƠ', 'Háng-thien phây-chi', 'tàu con thoi không gian (space shuttle)', 5, '航 (Du hành 舟) + 天 (Không gian vũ trụ) + 飞机 (Máy bay)', '架 / 艘', 'vocab-ENC-U09-W105', 'space shuttle', '🚀', '能像火箭一样垂直发射、又能像飞机一样滑翔降落跑道的可重复使用航天飞机太伟大了！', 'Kě chóngfù shǐyòng de hángtiān fēijī néng xiàng huǒjiàn chuízhí fāshè, yòu néng xiàng fēijī huáxiáng jiàngluò!', 'Tàu con thoi tái sử dụng vừa phóng thẳng đứng như tên lửa vừa lượn về hạ cánh đường băng như máy bay thật vĩ đại!', '💡 Hán Việt: 航天 (Du hành không gian) + 飞机 (Máy bay)!' ]
   ].map((row) => {
     if (row.length === 1) return null;
     if (typeof row === 'object' && !Array.isArray(row)) {
@@ -782,7 +797,7 @@ export const ZH_PART4_ENCYCLOPEDIA = [
     }
     const [id, hanzi, pinyin, tone, hanViet, viPhonetic, meaning, hsk, radical, measureWord, vocabId, enWord, emoji, ez, ep, ev, note] = row;
     return mkEnc({
-      id, hanzi, traditional: hanzi, pinyin, tone, hanViet, viPhonetic, meaning, hsk,
+      id, hanzi, traditional: toGvTrad(hanzi), pinyin, tone, hanViet, viPhonetic, meaning, hsk,
       topic: 'Giao Thông Thế Giới (全球交通)', radical, measureWord, vocabId, enWord, emoji,
       exampleZh: ez, examplePinyin: ep, exampleVi: ev, usageNote: note
     });

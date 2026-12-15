@@ -1,11 +1,20 @@
 /**
  * chineseDeepVocabEngine.js
- * Generates 20 contextually accurate, level-graded Chinese examples (Hanzi + Pinyin + Vietnamese phonetic reading + Vietnamese meaning)
- * + comprehensive Chinese grammar structure guides (句型结构 & 语法解析) for 100% of all 2,310+ HSK 1-6 & 3.0 entries
- * with bounded LRU memory caching & auto-sleep lifecycle support.
+ * Generates 20 contextually accurate, level-graded, semantic-aware Chinese examples
+ * (Hanzi + Pinyin + Vietnamese phonetic reading + Vietnamese meaning) + grammar structure guides
+ * for 100% of all 2,320+ HSK 1–6 & 3.0 entries with bounded LRU caching & lifecycle eviction.
+ *
+ * Key linguistic accuracy guarantees:
+ * - Semantic noun subtyping (person, animal, food, clothing, small_object, place, vehicle, nature, body, color, festival, abstract)
+ *   so absurd sentences like "桌子上放着一个爸爸" ("Trên bàn đặt một bố") never occur.
+ * - Idiom polarity classification (positive, cautionary, neutral) so encouraging idioms never get "千万别..." ("đừng...").
+ * - Verb & adjective semantic checks so negative events / sensory states stay natural and accurate.
+ * - Proper Pinyin splitting on separable verbs (离合词: 睡了一次觉 -> shuì le yí cì jiào).
+ * - Exact `一` tone sandhi (yí before Tone 4, yì before Tone 1/2/3/0).
  */
 
-import { convertPinyinSentenceToVi } from './pinyinToVi.js';
+import { convertPinyinSentenceToVi, splitPinyinWordToSyllables } from './pinyinToVi.js';
+import { getYiSandhiPinyin } from './zhToneUtils.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 
 const ZH_DEEP_CACHE = new Map();
@@ -45,22 +54,27 @@ const CLASSIFIER_PINYIN_MAP = {
   台: 'tái', 部: 'bù', 首: 'shǒu', 门: 'mén', 家: 'jiā', 间: 'jiān',
   座: 'zuò', 把: 'bǎ', 根: 'gēn', 次: 'cì', 场: 'chǎng', 棵: 'kē',
   顿: 'dùn', 封: 'fēng', 幅: 'fú', 顶: 'dǐng', 副: 'fù', 群: 'qún',
-  项: 'xiàng', 份: 'fèn', 道: 'dào', 所: 'suǒ', 套: 'tào', 节: 'jié'
+  项: 'xiàng', 份: 'fèn', 道: 'dào', 所: 'suǒ', 套: 'tào', 节: 'jié',
+  架: 'jià', 艘: 'sōu', 列: 'liè', 匹: 'pǐ', 头: 'tóu', 碗: 'wǎn',
+  盘: 'pán', 名: 'míng', 盏: 'zhǎn', 笼: 'lóng', 盒: 'hé', 袋: 'dài',
+  束: 'shù', 篇: 'piān', 滴: 'dī', 粒: 'lì', 锅: 'guō', 班: 'bān',
+  句: 'jù', 段: 'duàn', 层: 'céng', 栋: 'dòng', 枚: 'méi', 枝: 'zhī',
+  口: 'kǒu'
 };
 
 function extractMeasureWord(rawMeasureWord = '') {
   const txt = String(rawMeasureWord || '').trim();
-  const leadingMatch = txt.match(/^([\u4e00-\u9fff]{1,2})\s*(?:\/|•|\||$)/);
+  const leadingMatch = txt.match(/^([\u4e00-\u9fff])\s*(?:\/|•|\||\(|$)/);
   if (leadingMatch && CLASSIFIER_PINYIN_MAP[leadingMatch[1]]) {
     const ch = leadingMatch[1];
-    return { mw: ch, mwPinyin: CLASSIFIER_PINYIN_MAP[ch] };
+    return { mw: ch, mwPinyin: CLASSIFIER_PINYIN_MAP[ch], explicit: true };
   }
-  const oneMatch = txt.match(/一([\u4e00-\u9fff])/);
+  const oneMatch = txt.match(/[一两]([\u4e00-\u9fff])/);
   if (oneMatch && CLASSIFIER_PINYIN_MAP[oneMatch[1]]) {
     const ch = oneMatch[1];
-    return { mw: ch, mwPinyin: CLASSIFIER_PINYIN_MAP[ch] };
+    return { mw: ch, mwPinyin: CLASSIFIER_PINYIN_MAP[ch], explicit: true };
   }
-  return { mw: '个', mwPinyin: 'gè' };
+  return { mw: '个', mwPinyin: 'gè', explicit: false };
 }
 
 function classifyChinesePos(entry) {
@@ -75,7 +89,7 @@ function classifyChinesePos(entry) {
   if (/^数词|số từ/.test(pos)) return 'number';
   if (/^连词|liên từ/.test(pos)) return 'conjunction';
   if (/^介词|giới từ/.test(pos)) return 'preposition';
-  if (/^助词|trợ từ/.test(pos)) return 'particle';
+  if (/^助词|trợ từ|thán từ|ngữ khí/.test(pos)) return 'particle';
   if (/^副词|phó từ/.test(pos) && !/动词/.test(pos)) return 'adverb';
   if (/时间|thời gian/.test(pos)) return 'time_noun';
   if (/方位|phương vị/.test(pos)) return 'location_noun';
@@ -89,14 +103,111 @@ function classifyChinesePos(entry) {
   return 'noun';
 }
 
+function classifyNounSubtype(entry, hz, meanVi, mw) {
+  const topic = `${entry?.topic || ''} ${entry?.rawTopic || ''}`.toLowerCase();
+  const m = meanVi.toLowerCase();
+  if (/màu sắc|sắc màu|đá quý|quang học/.test(topic) || /^màu\s/.test(m) || entry?.hexColor) return 'color';
+  if (mw === '位' || mw === '名' || /gia đình|xưng hô|nghề nghiệp|con người/.test(topic) || /^(bố|mẹ|anh|chị|em|ông|bà|cô|chú|bác|thầy|bạn|học sinh|sinh viên|giáo viên|bác sĩ|đầu bếp|người|con trai|con gái|vợ|chồng|du học sinh|nhà )/.test(m)) return 'person';
+  if (/động vật|sinh vật|khủng long|côn trùng|chim/.test(topic) || mw === '只' || mw === '头' || mw === '匹') {
+    if (!/giày|tất|vớ|tay|mắt|tai|bóng|thuyền|túi|điện thoại/.test(m)) return 'animal';
+  }
+  if (/ẩm thực|đồ uống|trái cây|thực phẩm/.test(topic) || mw === '杯' || mw === '碗' || mw === '瓶' || mw === '顿' || mw === '笼' || mw === '锅') {
+    return /trà|nước|sữa|cà phê|nước ép|bia|rượu|súp|canh|sinh tố|cola/.test(m) ? 'drink' : 'food';
+  }
+  if (/trang phục|thời trang/.test(topic) || mw === '件' && /áo|váy|quần|giày|dép|tất|vớ|mũ|nón|khăn|găng/.test(m) || mw === '顶' || mw === '双') return 'clothing';
+  if (/giao thông|phương tiện/.test(topic) || mw === '辆' || mw === '架' || mw === '艘' || mw === '列') return 'vehicle';
+  if (/lễ hội|sự kiện/.test(topic) || /tết|lễ hội|ngày lễ|sinh nhật|giáng sinh/.test(m)) return 'festival';
+  if (/thời gian/.test(topic) || /ngày|tháng|năm|tuần|giờ|phút|giây|mùa|sáng|trưa|chiều|tối|hôm/.test(m)) return 'time';
+  if (/thời tiết|khí hậu|thiên tai/.test(topic)) return 'weather';
+  if (/vũ trụ|thiên văn|thiên nhiên|địa lý|thực vật|sinh thái|môi trường/.test(topic) || mw === '棵' || mw === '朵' && !/kẹo/.test(m)) return 'nature';
+  if (/du lịch|địa điểm|quốc gia|địa danh/.test(topic) || mw === '座' || mw === '所' || mw === '间' || /trường|bệnh viện|thư viện|công viên|nhà hàng|quán|tiệm|cửa hàng|ngân hàng|sân bay|nhà ga|bảo tàng|thủy cung|phòng|thành phố|đất nước|bãi biển|bờ biển|chợ|siêu thị/.test(m)) return 'place';
+  if (/cơ thể|sức khỏe|y tế/.test(topic)) {
+    return /bệnh|sốt|ho|đau|thuốc|sức khỏe|cảm cúm/.test(m) ? 'abstract' : 'body';
+  }
+  if (mw === '门' || /ngôn ngữ|môn học|tiếng /.test(m)) return 'language';
+  if (/cảm xúc|tính cách|tâm lý|đạo đức|xã hội|kinh tế|tài chính|triết học|văn hóa|lịch sử|tư duy|du học/.test(topic)) return 'abstract';
+  if (/học tập|nhà cửa|đồ dùng|đồ chơi|âm nhạc|nhạc cụ|công nghệ/.test(topic)) {
+    if (/thuật toán|trí tuệ|phần mềm|mạng|hệ thống|dữ liệu|kiến thức|bài học|kỳ thi|học bổng|năng lượng|điện|tốc độ|âm thanh/.test(m)) return 'abstract';
+    if (mw === '本' || mw === '支' || mw === '把' || mw === '张' || mw === '部' || /sách|vở|bút|thước|tẩy|cặp|điện thoại|máy tính|đồng hồ|cốc|ly|chén|bát|đĩa|thìa|đũa|túi|ô|dù|gương|lược|bàn chải|xà phòng|đèn|gối|bóng|đồ chơi|sticker|hình dán|tranh|ảnh|thẻ|chìa khóa|kính|hộ chiếu|visa/.test(m)) {
+      return 'small_object';
+    }
+  }
+  return 'abstract';
+}
+
+const POSITIVE_IDIOMS = new Set([
+  '马到成功', '一石二鸟', '一举两得', '画龙点睛', '雪中送炭', '风和日丽', '胸有成竹',
+  '滴水穿石', '铁杵成针', '愚公移山', '龙飞凤舞', '一路顺风', '恭喜发财', '天天向上',
+  '心想事成', '一帆风顺', '万事如意', '百闻不如一见', '塞翁失马', '鹤立鸡群', '全心全意',
+  '实事求是', '坚持不懈', '助人为乐', '勇往直前', '精益求精', '循序渐进', '博学多才',
+  '举一反三', '温故知新', '名列前茅', '五颜六色', '一心一意', '欢天喜地', '兴高采烈',
+  '鸟语花香', '山清水秀', '应有尽有', '独一无二', '锦上添花', '学以致用', '名副其实',
+  '大显身手', '得心应手', '事半功倍', '持之以恒', '好好学习'
+]);
+
+const CAUTIONARY_IDIOMS = new Set([
+  '画蛇添足', '守株待兔', '井底之蛙', '对牛弹琴', '狐假虎威', '半途而废', '刻舟求剑',
+  '掩耳盗铃', '拔苗助长', '自相矛盾', '盲人摸象', '纸上谈兵', '张冠李戴', '指鹿为马',
+  '草木皆兵', '杞人忧天', '画饼充饥', '坐井观天', '得不偿失', '东施效颦', '急功近利',
+  '弄巧成拙', '虎头蛇尾', '班门弄斧', '自以为是', '雪上加霜'
+]);
+
+function classifyIdiomPolarity(hz) {
+  if (POSITIVE_IDIOMS.has(hz)) return 'positive';
+  if (CAUTIONARY_IDIOMS.has(hz)) return 'cautionary';
+  return 'neutral';
+}
+
+function isNegativeOrInvoluntaryVerb(hz, meanVi) {
+  const m = meanVi.toLowerCase();
+  return /死|病|哭|忘|丢|输|坏|错|痛|疼|怕|摔|倒|破|烂|生病|感冒|发烧|咳嗽|迟到|迷路|后悔|放弃|撒谎|吵架|浪费|污染|失败|死亡|去世/.test(hz) ||
+    /chết|ốm|bệnh|khóc|quên|mất|thua|hỏng|sai|đau|sợ|ngã|vỡ|sốt|ho|muộn|lạc|hối hận|bỏ cuộc|nói dối|cãi nhau|lãng phí|ô nhiễm|thất bại/.test(m);
+}
+
+function classifyAdjectiveSubtype(hz, meanVi) {
+  const m = meanVi.toLowerCase();
+  if (/饿|渴|冷|热|累|困|饱|痛|疼|痒|麻|晕|酸|甜|苦|辣|咸|淡|香|臭|胖|瘦|湿|干|暖|凉/.test(hz) ||
+    /đói|khát|lạnh|nóng|mệt|buồn ngủ|no|đau|chua|ngọt|đắng|cay|mặn|nhạt|thơm|hôi|béo|gầy|ướt|khô|ấm|mát/.test(m)) {
+    return 'sensory';
+  }
+  if (/坏|丑|脏|笨|懒|慢|贵|吵|难|差|旧|破|假|错|危|凶|苦|悲|伤心|难过|生气|害怕|紧张|孤独|寂寞|无聊|讨厌|可怜|糟糕|严格|复杂|麻烦|危险/.test(hz) ||
+    /xấu|bẩn|lười|chậm|đắt|ồn|khó|kém|cũ|rách|giả|sai|nguy|dữ|buồn|giận|sợ|căng thẳng|cô đơn|chán|ghét|tệ|rắc rối/.test(m)) {
+    return 'negative';
+  }
+  return 'positive';
+}
+
+function splitSeparablePinyin(hz, cleanPinyin) {
+  const chars = Array.from(hz);
+  if (chars.length < 2) return null;
+  let syllables = [];
+  const rawParts = cleanPinyin.split(/[\s\-·']+/).filter(Boolean);
+  for (const tok of rawParts) {
+    const sub = splitPinyinWordToSyllables(tok);
+    if (sub && sub.length > 0) syllables.push(...sub);
+    else syllables.push(tok);
+  }
+  if (syllables.length === chars.length) {
+    return {
+      vZh: chars[0],
+      oZh: chars.slice(1).join(''),
+      vPy: syllables[0],
+      oPy: syllables.slice(1).join('')
+    };
+  }
+  return null;
+}
+
 function cleanViMeaning(meaning) {
   return String(meaning || '')
     .replace(/\s*\([^)]*\)/g, '')
-    .split(/[,;]/)[0]
+    .split(/[,;/]/)[0]
     .trim() || 'từ này';
 }
 
 function buildChineseMorphology(entry, role, hz, py, { mw, mwPinyin }) {
+  const cleanPy = String(py || '').split('/')[0].trim();
+  const yiPy = getYiSandhiPinyin(mwPinyin);
   const base = [
     { label: 'Giản thể (简体)', value: hz },
     { label: 'Phồn thể (繁體)', value: entry?.traditional || hz },
@@ -104,21 +215,24 @@ function buildChineseMorphology(entry, role, hz, py, { mw, mwPinyin }) {
     { label: 'Học viết HSK 3.0', value: entry?.hsk30Band === 7 ? 'Bậc 7–9' : `Bậc ${entry?.hsk30Band || entry?.hsk || 1}` }
   ];
   if (role === 'noun' || role === 'noun_adj') {
-    base[3] = { label: 'Lượng từ chuẩn', value: `一${mw}${hz} (yī ${mwPinyin} ${py})` };
-  } else if (role === 'separable_verb' && Array.from(hz).length === 2) {
-    const [c1, c2] = Array.from(hz);
-    base[3] = { label: 'Tách ly hợp', value: `${c1} + 了/一下 + ${c2}` };
+    base[3] = { label: 'Lượng từ chuẩn', value: `一${mw}${hz} (${yiPy} ${mwPinyin} ${cleanPy})` };
+  } else if (role === 'separable_verb' && Array.from(hz).length >= 2) {
+    const chars = Array.from(hz);
+    base[3] = { label: 'Tách ly hợp', value: `${chars[0]} + 了/一下 + ${chars.slice(1).join('')}` };
   }
   return base;
 }
 
 function buildChineseStructures(entry, role, hz, py, meanVi, { mw, mwPinyin }) {
   const cleanPinyin = String(py || '').split('/')[0].trim();
+  const yiPy = getYiSandhiPinyin(mwPinyin);
 
   if (role === 'separable_verb') {
     const chars = Array.from(hz);
     const vPart = chars[0] || hz;
     const oPart = chars.slice(1).join('') || '';
+    const sep = splitSeparablePinyin(hz, cleanPinyin);
+    const splitSamplePy = sep ? `${sep.vPy} le yí cì ${sep.oPy}` : `${cleanPinyin}`;
     return [
       {
         id: 'zh_s1',
@@ -126,47 +240,62 @@ function buildChineseStructures(entry, role, hz, py, meanVi, { mw, mwPinyin }) {
         formula: `${vPart} + 了 / 过 / 一下 / Lượng từ + ${oPart || '宾语'}`,
         usage: 'Dùng khi thêm trạng thái đã làm (了), từng làm (过) hoặc số lượng vào hành động.',
         patternVi: `"${hz}" gồm động từ "${vPart}" + tân ngữ "${oPart}". Phải tách đôi khi thêm từ bổ trợ!`,
-        sampleZh: `我们今天${vPart}了一次${oPart}，觉得非常开心！`,
-        samplePy: `Wǒmen jīntiān ${cleanPinyin} le yí cì, juéde fēicháng kāixīn!`,
-        sampleVi: `Hôm nay chúng mình đã ${meanVi} một lần, cảm thấy vô cùng vui!`,
+        sampleZh: `今天${vPart}了一次${oPart}，印象真深刻！`,
+        samplePy: `Jīntiān ${splitSamplePy}, yìnxiàng zhēn shēnkè!`,
+        sampleVi: `Hôm nay đã ${meanVi} một lần, ấn tượng thật sâu sắc!`,
         pitfall: `KHÔNG nói "${hz}他" (mang tân ngữ trực tiếp) hoặc "${hz}一会儿" sai trật tự — phải đặt tân ngữ/thời lượng ở giữa hoặc dùng giới từ 跟/给.`
       },
       {
         id: 'zh_s2',
         title: '2. Đang thực hiện & Mong muốn (正在 + V • 想 + V)',
-        formula: `主语 + 正在 / 想 + ${hz}`,
+        formula: `主语 + 正在 / 想 / 要 + ${hz}`,
         usage: 'Diễn đạt hành động đang diễn ra hoặc mong muốn thực hiện.',
         patternVi: `Đặt "正在" (đang) hoặc "想" (muốn) ngay trước "${hz}".`,
-        sampleZh: `明英正在认真地${hz}呢。`,
-        samplePy: `Míngyīng zhèngzài rènzhēn de ${cleanPinyin} ne.`,
-        sampleVi: `Minh Anh đang chăm chú ${meanVi} đấy.`,
+        sampleZh: `现在外面正在${hz}呢。`.replace('外面', /下雨|下雪|刮风/.test(hz) ? '外面' : '朋友'),
+        samplePy: /下雨|下雪|刮风/.test(hz)
+          ? `Xiànzài wàimiàn zhèngzài ${cleanPinyin} ne.`
+          : `Xiànzài péngyou zhèngzài ${cleanPinyin} ne.`,
+        sampleVi: /下雨|下雪|刮风/.test(hz)
+          ? `Bây giờ bên ngoài đang ${meanVi} đấy.`
+          : `Bây giờ bạn ấy đang ${meanVi} đấy.`,
         pitfall: 'Nhớ ngữ khí từ "呢" (ne) ở cuối câu với cấu trúc "正在...呢" cho tự nhiên.'
       },
       {
         id: 'zh_s3',
-        title: '3. Hỏi đáp tự nhiên & Rủ bạn cùng làm (一起 + V + 吧)',
-        formula: `我们一起${hz}吧！ / 你喜欢${hz}吗？`,
-        usage: 'Giao tiếp hàng ngày, mời bạn bè hoặc hỏi sở thích.',
-        patternVi: 'Dùng "一起" (cùng nhau) + từ nối đề nghị "吧" (nhé) ở cuối câu.',
-        sampleZh: `下课以后，我们一起${hz}吧！`,
-        samplePy: `Xiàkè yǐhòu, wǒmen yìqǐ ${cleanPinyin} ba!`,
-        sampleVi: `Sau khi tan học, chúng mình cùng nhau ${meanVi} nhé!`,
+        title: '3. Hỏi đáp tự nhiên & Phủ định (吗 / 没 + V)',
+        formula: `你今天${hz}了吗？ / 还没${hz}`,
+        usage: 'Giao tiếp hàng ngày, hỏi xác nhận hoặc nói chưa làm.',
+        patternVi: 'Phủ định hành động đã/chưa xảy ra dùng "没" / "还没" và BỎ chữ "了".',
+        sampleZh: `我们常常在课余时间讨论怎么正确使用“${hz}”。`,
+        samplePy: `Wǒmen chángcháng zài kèyú shíjiān tǎolùn zěnme zhèngquè shǐyòng "${cleanPinyin}".`,
+        sampleVi: `Chúng mình thường trao đổi lúc rảnh cách tách dùng đúng từ ly hợp "${hz}" (${meanVi}).`,
         pitfall: 'Tránh ghép thêm 吗 khi câu đã có 吧 hoặc đại từ nghi vấn.'
       }
     ];
   }
 
-  if (role === 'adjective' || role === 'noun_adj') {
+  if (role === 'adjective') {
+    const adjKind = classifyAdjectiveSubtype(hz, meanVi);
+    const s1 = adjKind === 'sensory'
+      ? { zh: `这时候感觉很${hz}！`, py: `Zhè shíhou gǎnjué hěn ${cleanPinyin}!`, vi: `Lúc này cảm thấy rất ${meanVi}!` }
+      : adjKind === 'negative'
+        ? { zh: `遇到这种情况真的挺${hz}的。`, py: `Yùdào zhè zhǒng qíngkuàng zhēnde tǐng ${cleanPinyin} de.`, vi: `Gặp tình huống thế này thật sự khá ${meanVi}.` }
+        : { zh: `这个设计看起来真的很${hz}！`, py: `Zhège shèjì kànqǐlái zhēnde hěn ${cleanPinyin}!`, vi: `Thiết kế này trông thật sự rất ${meanVi}!` };
+    const s2 = adjKind === 'sensory'
+      ? { zh: `我今天体验到了一种很${hz}的感觉。`, py: `Wǒ jīntiān tǐyàndào le yì zhǒng hěn ${cleanPinyin} de gǎnjué.`, vi: `Hôm nay mình trải nghiệm một cảm giác rất ${meanVi}.` }
+      : adjKind === 'negative'
+        ? { zh: `我们要一起解决这个${hz}的问题。`, py: `Wǒmen yào yìqǐ jiějué zhège ${cleanPinyin} de wèntí.`, vi: `Chúng mình cần cùng nhau giải quyết vấn đề ${meanVi} này.` }
+        : { zh: `大家都很喜欢这个${hz}的小创意。`, py: `Dàjiā dōu hěn xǐhuan zhège ${cleanPinyin} de xiǎo chuàngyì.`, vi: `Mọi người đều rất thích ý tưởng nhỏ ${meanVi} này.` };
     return [
       {
         id: 'zh_s1',
         title: '1. Tính từ làm vị ngữ (主语 + 很 / 非常 + 形容词)',
-        formula: `主语 + 很 / 真 / 非常 + ${hz}`,
+        formula: `主语 + 很 / 真 / 挺 + ${hz}`,
         usage: 'Miêu tả tính chất, cảm xúc hoặc sắc thái của sự vật/người.',
         patternVi: `Trong tiếng Trung dùng "很 / 非常" đứng trước "${hz}", KHÔNG dùng "是".`,
-        sampleZh: `这个新作品真的很${hz}！`,
-        samplePy: `Zhège xīn zuòpǐn zhēnde hěn ${cleanPinyin}!`,
-        sampleVi: `Tác phẩm mới này thật sự rất ${meanVi}!`,
+        sampleZh: s1.zh,
+        samplePy: s1.py,
+        sampleVi: s1.vi,
         pitfall: `Lỗi kinh điển: KHÔNG nói "我是${hz}" hay "它是${hz}" khi chỉ miêu tả — hãy nói "我很${hz}" / "它很${hz}"!`
       },
       {
@@ -175,26 +304,27 @@ function buildChineseStructures(entry, role, hz, py, meanVi, { mw, mwPinyin }) {
         formula: `${hz} + 的 + 名词`,
         usage: 'Đứng trước danh từ để miêu tả đặc điểm cụ thể.',
         patternVi: `Cấu trúc: "${hz}" + trợ từ kết cấu "的 (de)" + danh từ.`,
-        sampleZh: `老师表扬了这个${hz}的回答。`,
-        samplePy: `Lǎoshī biǎoyáng le zhège ${cleanPinyin} de huídá.`,
-        sampleVi: `Cô giáo đã khen câu trả lời ${meanVi} này.`,
+        sampleZh: s2.zh,
+        samplePy: s2.py,
+        sampleVi: s2.vi,
         pitfall: 'Với tính từ 2 âm tiết, thường phải có "的 (de)" ở giữa trước danh từ.'
       },
       {
         id: 'zh_s3',
         title: '3. So sánh & Biến đổi (越来越 + Adj • 比...更 + Adj)',
         formula: `越来越 + ${hz} • A 比 B 更 + ${hz}`,
-        usage: 'Diễn tả sự tiến bộ từng ngày hoặc so sánh hai sự vật.',
+        usage: 'Diễn tả sự thay đổi mức độ hoặc so sánh hai sự vật.',
         patternVi: `Ghép "越来越" (ngày càng...) hoặc "比" (so với...) trước "${hz}".`,
-        sampleZh: `每天坚持练习，我们的表达越来越${hz}了。`,
-        samplePy: `Měitiān jiānchí liànxí, wǒmen de biǎodá yuèláiyuè ${cleanPinyin} le.`,
-        sampleVi: `Kiên trì luyện mỗi ngày, cách diễn đạt của chúng mình ngày càng ${meanVi} hơn rồi.`,
+        sampleZh: `用“越来越${hz}”可以表达程度不断变化。`,
+        samplePy: `Yòng "yuèláiyuè ${cleanPinyin}" kěyǐ biǎodá chéngdù búduàn biànhuà.`,
+        sampleVi: `Dùng cụm "越来越${hz}" (ngày càng ${meanVi}) để diễn tả mức độ thay đổi liên tục.`,
         pitfall: 'Trong câu so sánh dùng 比 (bǐ), KHÔNG đặt 很 trước tính từ (nói "比昨天好", không nói "比昨天很好").'
       }
     ];
   }
 
   if (role === 'verb' || role === 'modal_verb') {
+    const isNeg = isNegativeOrInvoluntaryVerb(hz, meanVi);
     return [
       {
         id: 'zh_s1',
@@ -202,106 +332,170 @@ function buildChineseStructures(entry, role, hz, py, meanVi, { mw, mwPinyin }) {
         formula: `主语 + ${hz} (+ 宾语 / 一下)`,
         usage: 'Cấu trúc SVO chuẩn cho câu trần thuật hành động.',
         patternVi: `Đặt chủ ngữ ở đầu, theo sau là động từ "${hz}" (${meanVi}).`,
-        sampleZh: `我们每天都认真地${hz}。`,
-        samplePy: `Wǒmen měitiān dōu rènzhēn de ${cleanPinyin}.`,
-        sampleVi: `Mỗi ngày chúng mình đều ${meanVi} một cách chăm chỉ.`,
+        sampleZh: isNeg
+          ? `大家平时要注意，尽量避免发生“${hz}”的情况。`
+          : `在句子里，我们可以这样自然地运用“${hz}”：${entry?.exampleZh || `我很喜欢${hz}。`}`.slice(0, 68),
+        samplePy: isNeg
+          ? `Dàjiā píngshí yào zhùyì, jǐnliàng bìmiǎn fāshēng "${cleanPinyin}" de qíngkuàng.`
+          : (entry?.examplePinyin || `Wǒ hěn xǐhuan ${cleanPinyin}.`),
+        sampleVi: isNeg
+          ? `Mọi người bình thường cần chú ý, cố gắng tránh xảy ra tình huống ${meanVi}.`
+          : (entry?.exampleVi || `Mình rất thích ${meanVi}.`),
         pitfall: 'Trạng ngữ chỉ thời gian/địa điểm (今天, 在学校) đặt TRƯỚC động từ trong tiếng Trung!'
       },
       {
         id: 'zh_s2',
-        title: '2. Trạng thái Đang / Đã / Sẽ (正在 • 了 • 想/要)',
-        formula: `正在${hz} • ${hz}了 • 想${hz} • 没${hz}`,
+        title: '2. Trạng thái Đang / Đã / Phủ định (正在 • 了 • 没)',
+        formula: `正在${hz} • ${hz}了 • 没${hz}`,
         usage: 'Biến đổi thì và thể hoàn thành trong giao tiếp tự nhiên.',
-        patternVi: `Phủ định đã làm dùng "没(有)${hz}" (KHÔNG giữ "了"); muốn làm dùng "想/要${hz}".`,
-        sampleZh: `我已经${hz}过了，现在可以休息一下。`,
-        samplePy: `Wǒ yǐjīng ${cleanPinyin} guò le, xiànzài kěyǐ xiūxi yíxià.`,
-        sampleVi: `Mình đã từng ${meanVi} rồi, giờ có thể nghỉ một chút.`,
+        patternVi: `Phủ định việc đã làm dùng "没(有)${hz}" (KHÔNG giữ "了").`,
+        sampleZh: isNeg
+          ? `太好了，这次幸亏没有${hz}！`
+          : `昨天我已经试着${hz}过了，感觉收获很大。`,
+        samplePy: isNeg
+          ? `Tài hǎo le, zhè cì xìngkuī méiyǒu ${cleanPinyin}!`
+          : `Zuótiān wǒ yǐjīng shìzhe ${cleanPinyin} guò le, gǎnjué shōuhuò hěn dà.`,
+        sampleVi: isNeg
+          ? `May quá, lần này thật may là không bị ${meanVi}!`
+          : `Hôm qua mình đã thử ${meanVi} rồi, thấy thu hoạch được rất nhiều.`,
         pitfall: `Khi phủ định việc đã làm dùng "没有${hz}" và BỎ chữ "了" ở sau.`
       },
       {
         id: 'zh_s3',
         title: '3. Câu hỏi & Rủ rê (吗 / 怎么样 / 一起...吧)',
-        formula: `你常${hz}吗？ / 我们一起${hz}吧！`,
-        usage: 'Đặt câu hỏi Yes/No hoặc rủ bạn thực hiện cùng.',
+        formula: `你${hz}吗？ / 一起${hz}吧！`,
+        usage: 'Đặt câu hỏi Yes/No hoặc đề nghị nhẹ nhàng.',
         patternVi: 'Thêm 吗 cuối câu để hỏi, thêm 吧 cuối câu để đề nghị nhẹ nhàng.',
-        sampleZh: `周末我们一起去${hz}，好吗？`,
-        samplePy: `Zhōumò wǒmen yìqǐ qù ${cleanPinyin}, hǎo ma?`,
-        sampleVi: `Cuối tuần chúng mình cùng đi ${meanVi}, được không?`,
+        sampleZh: `如果遇到朋友，你会怎么用“${hz}”来表达“${meanVi}”呢？`,
+        samplePy: `Rúguǒ yùdào péngyou, nǐ huì zěnme yòng "${cleanPinyin}" lái biǎodá ne?`,
+        sampleVi: `Khi trò chuyện với bạn bè, bạn sẽ dùng từ "${hz}" (${meanVi}) trong câu như thế nào?`,
         pitfall: 'Chú ý đặt 好吗 (hǎo ma) sau mệnh đề đề xuất để thể hiện sự lịch sự.'
       }
     ];
   }
 
   if (role === 'idiom') {
+    const polarity = classifyIdiomPolarity(hz);
+    const s1 = polarity === 'positive'
+      ? {
+          zh: `我们要发扬“${hz}”的美好精神，继续加油！`,
+          py: `Wǒmen yào fāyáng "${cleanPinyin}" de měihǎo jīngshén, jìxù jiāyóu!`,
+          vi: `Chúng mình hãy phát huy tinh thần tốt đẹp "${hz}" (${meanVi}), tiếp tục cố gắng nhé!`
+        }
+      : polarity === 'cautionary'
+        ? {
+            zh: `大家一定要吸取经验，千万别“${hz}”。`,
+            py: `Dàjiā yídìng yào xīqǔ jīngyàn, qiānwàn bié "${cleanPinyin}".`,
+            vi: `Mọi người nhất định phải rút kinh nghiệm, đừng bao giờ "${hz}" (${meanVi}).`
+          }
+        : {
+            zh: `用“${hz}”来概括这个现象既生动又准确！`,
+            py: `Yòng "${cleanPinyin}" lái gàikuò zhège xiànxiàng jì shēngdòng yòu zhǔnquè!`,
+            vi: `Dùng "${hz}" (${meanVi}) để khái quát hiện tượng này vừa sinh động vừa chuẩn xác!`
+          };
     return [
       {
         id: 'zh_s1',
-        title: '1. Thành ngữ 4 chữ dùng như vị ngữ / định ngữ (成语)',
-        formula: `主语 + "${hz}" / "${hz}" + 的 + 名词`,
-        usage: 'Nâng tầm bài nói HSK 5–6 và viết văn miêu tả sinh động.',
-        patternVi: `Dùng nguyên khối 4 chữ "${hz}" (${meanVi}) mà không tách rời các chữ.`,
-        sampleZh: `大家一定要吸取经验，千万别${hz}。`,
-        samplePy: `Dàjiā yídìng yào xīqǔ jīngyàn, qiānwàn bié ${cleanPinyin}.`,
-        sampleVi: `Mọi người nhất định phải rút kinh nghiệm, tuyệt đối đừng ${meanVi}.`,
+        title: '1. Thành ngữ dùng đúng sắc thái khen / khuyên / chê (成语)',
+        formula: `主语 + “${hz}” / “${hz}” + 的 + 名词`,
+        usage: 'Nâng tầm bài nói HSK 3–6 và viết văn miêu tả sinh động.',
+        patternVi: `Dùng nguyên khối "${hz}" (${meanVi}), giữ đúng sắc thái ${polarity === 'positive' ? 'tích cực/chúc mừng' : polarity === 'cautionary' ? 'khuyên răn/cảnh tỉnh' : 'miêu tả trung tính'}.`,
+        sampleZh: s1.zh,
+        samplePy: s1.py,
+        sampleVi: s1.vi,
         pitfall: 'Hiểu đúng nghĩa bóng và sắc thái khen/chê của thành ngữ trước khi đặt câu.'
       },
       {
         id: 'zh_s2',
-        title: '2. Kết hợp lời khuyên & giải thích nguyên nhân',
-        formula: `因为...，所以不要 / 应该 + "${hz}"`,
-        usage: 'Dùng trong kể chuyện ngụ ngôn, viết luận và thuyết trình.',
-        patternVi: `Mở đầu bằng bối cảnh rồi chốt lại ý nghĩa bằng thành ngữ "${hz}".`,
-        sampleZh: `用“${hz}”这个成语来形容这种情况再合适不过了。`,
-        samplePy: `Yòng "${cleanPinyin}" zhège chéngyǔ lái xíngróng zhège qíngkuàng zài héshì búguò le.`,
-        sampleVi: `Dùng thành ngữ "${hz}" (${meanVi}) để miêu tả tình huống này thật quá hợp lý.`,
+        title: '2. Đưa vào bối cảnh giao tiếp tự nhiên',
+        formula: `用“${hz}”来形容...`,
+        usage: 'Dùng trong kể chuyện, chúc mừng, viết luận và thuyết trình.',
+        patternVi: `Mở đầu bằng bối cảnh rồi chốt lại ý nghĩa bằng "${hz}".`,
+        sampleZh: `用“${hz}”来形容这种情况再合适不过了。`,
+        samplePy: `Yòng "${cleanPinyin}" lái xíngróng zhè zhǒng qíngkuàng zài héshì búguò le.`,
+        sampleVi: `Dùng "${hz}" (${meanVi}) để miêu tả tình huống này thật quá hợp lý.`,
         pitfall: 'Thành ngữ đã mang nghĩa hàm súc, không cần lặp từ thừa cùng nghĩa ngay sát bên.'
       },
       {
         id: 'zh_s3',
-        title: '3. Khắc sâu điển tích & Hán–Việt (典故与汉越音)',
-        formula: `理解"${hz}"背后的故事 • 学以致用`,
-        usage: 'Liên hệ câu chuyện lịch sử & âm Hán–Việt để nhớ vĩnh viễn.',
-        patternVi: `Tách nghĩa từng chữ trong 4 chữ "${hz}" rồi tổng hợp thành bài học thực tế.`,
+        title: '3. Nhịp đọc 2–2 & Khắc sâu âm Hán–Việt',
+        formula: `理解“${hz}”的典故与汉越音`,
+        usage: 'Liên hệ câu chuyện điển tích & âm Hán–Việt để nhớ vĩnh viễn.',
+        patternVi: `Đọc theo nhịp 2–2 gọn gàng để nhớ nhanh âm Hán–Việt "${entry?.hanViet || hz}".`,
         sampleZh: `听完典故以后，我一下子就记住了“${hz}”。`,
         samplePy: `Tīngwán diǎngù yǐhòu, wǒ yíxiàzi jiù jìzhù le "${cleanPinyin}".`,
         sampleVi: `Sau khi nghe điển tích xong, mình nhớ ngay thành ngữ "${hz}" (${meanVi}).`,
-        pitfall: 'Đọc liền mạch 4 chữ theo nhịp 2–2 giúp khẩu ngữ tự nhiên như người bản xứ.'
+        pitfall: 'Không tự ý đổi thứ tự hay tách rời các chữ trong thành ngữ.'
       }
     ];
   }
 
-  // Default comprehensive structures for Nouns, Numbers, Time, Conjunctions, Adverbs, Greetings
-  const isNoun = role === 'noun' || role === 'time_noun' || role === 'location_noun';
+  const isNoun = role === 'noun' || role === 'noun_adj';
+  const sub = isNoun ? classifyNounSubtype(entry, hz, meanVi, mw) : 'other';
+  const s2 = (() => {
+    if (!isNoun) {
+      return { zh: `在日常汉语会话里，“${hz}”非常实用。`, py: `Zài rìcháng Hànyǔ huìhuà lǐ, "${cleanPinyin}" fēicháng shíyòng.`, vi: `Trong hội thoại tiếng Trung hằng ngày, "${hz}" (${meanVi}) vô cùng thiết thực.` };
+    }
+    const bareColor = meanVi.replace(/^màu\s+/i, '');
+    switch (sub) {
+      case 'person':
+        return { zh: `这${mw}${hz}非常温柔、友善！`, py: `Zhè ${mwPinyin} ${cleanPinyin} fēicháng wēnróu, yǒushàn!`, vi: `${meanVi} này vô cùng dịu dàng và thân thiện!` };
+      case 'animal':
+        return { zh: `画册里有一${mw}非常可爱的${hz}！`, py: `Huàcè lǐ yǒu ${yiPy} ${mwPinyin} fēicháng kě'ài de ${cleanPinyin}!`, vi: `Trong sách tranh có một ${meanVi} vô cùng dễ thương!` };
+      case 'food':
+        return { zh: `这${mw}${hz}闻起来真香，真想尝一口！`, py: `Zhè ${mwPinyin} ${cleanPinyin} wénqǐlái zhēn xiāng, zhēn xiǎng cháng yì kǒu!`, vi: `${meanVi} này thơm quá, thật muốn nếm thử một miếng!` };
+      case 'drink':
+        return { zh: `我点了一${mw}好喝的${hz}。`, py: `Wǒ diǎn le ${yiPy} ${mwPinyin} hǎohē de ${cleanPinyin}.`, vi: `Mình gọi một ly ${meanVi} thật ngon.` };
+      case 'clothing':
+        return { zh: `这${mw}${hz}既好看又舒服！`, py: `Zhè ${mwPinyin} ${cleanPinyin} jì hǎokàn yòu shūfu!`, vi: `${meanVi} này vừa đẹp vừa thoải mái!` };
+      case 'place':
+        return { zh: `我们学校附近有一${mw}干净的${hz}。`, py: `Wǒmen xuéxiào fùjìn yǒu ${yiPy} ${mwPinyin} gānjìng de ${cleanPinyin}.`, vi: `Gần trường mình có một ${meanVi} rất sạch đẹp.` };
+      case 'vehicle':
+        return { zh: `这${mw}${hz}跑得又快又稳！`, py: `Zhè ${mwPinyin} ${cleanPinyin} pǎo de yòu kuài yòu wěn!`, vi: `${meanVi} này chạy vừa nhanh vừa êm!` };
+      case 'nature':
+        return { zh: `大自然里的${hz}真是太迷人了！`, py: `Dàzìrán lǐ de ${cleanPinyin} zhēnshì tài mírén le!`, vi: `${meanVi} trong thiên nhiên thật sự quá tuyệt đẹp!` };
+      case 'color':
+        return { zh: `我最喜欢用${hz}来画画。`, py: `Wǒ zuì xǐhuan yòng ${cleanPinyin} lái huàhuà.`, vi: `Mình thích nhất dùng màu ${bareColor} để vẽ tranh.` };
+      case 'small_object':
+        return { zh: `桌子上放着一${mw}漂亮的${hz}。`, py: `Zhuōzi shàng fàngzhe ${yiPy} ${mwPinyin} piàoliang de ${cleanPinyin}.`, vi: `Trên bàn đang đặt một ${meanVi} thật đẹp.` };
+      case 'festival':
+        return { zh: `大家都很期待热闹的${hz}！`, py: `Dàjiā dōu hěn qīdài rènào de ${cleanPinyin}!`, vi: `Mọi người đều rất mong chờ dịp ${meanVi} rộn ràng!` };
+      default:
+        return { zh: `在生活和学习中，“${hz}”是一个很重要的词。`, py: `Zài shēnghuó hé xuéxí zhōng, "${cleanPinyin}" shì yí gè hěn zhòngyào de cí.`, vi: `Trong cuộc sống và học tập, "${hz}" (${meanVi}) là một từ rất quan trọng.` };
+    }
+  })();
+
+  const countable = ['small_object', 'animal', 'food', 'drink', 'clothing', 'vehicle', 'place', 'person'].includes(sub);
   return [
     {
       id: 'zh_s1',
-      title: isNoun ? `1. Danh từ + Lượng từ chuẩn (一${mw}${hz})` : `1. Mẫu câu ứng dụng chuẩn cho "${hz}"`,
-      formula: isNoun ? `这 / 那 / 一 + ${mw} + ${hz}` : `主语 + ... + ${hz} + ...`,
-      usage: isNoun ? 'Gọi tên sự vật kèm lượng từ chính xác trong HSK.' : 'Vận dụng từ vào lời nói trực tiếp hàng ngày.',
-      patternVi: isNoun
-        ? `Khi đếm hoặc chỉ định (này/kia), đặt lượng từ "${mw}" trước "${hz}".`
+      title: countable ? `1. Danh từ + Lượng từ chuẩn (一${mw}${hz})` : `1. Mẫu câu ứng dụng chuẩn cho “${hz}”`,
+      formula: countable ? `这 / 那 / 一 + ${mw} + ${hz}` : `主语 + ... + ${hz} + ...`,
+      usage: countable ? 'Gọi tên sự vật kèm lượng từ và biến điệu 一 chính xác.' : 'Vận dụng từ vào câu giao tiếp hằng ngày.',
+      patternVi: countable
+        ? `Khi đếm hoặc chỉ định (này/kia), đặt lượng từ "${mw}" trước "${hz}". Chú ý biến điệu: 一${mw} đọc "${yiPy} ${mwPinyin}".`
         : `Giữ đúng vị trí ngữ pháp của từ loại ${entry?.pos || 'cơ bản'} trong câu.`,
-      sampleZh: isNoun ? `请看这${mw}${hz}，这是我们今天学的词。` : `老师教我们正确使用“${hz}”这个词。`,
-      samplePy: isNoun ? `Qǐng kàn zhè ${mwPinyin} ${cleanPinyin}, zhè shì wǒmen jīntiān xué de cí.` : `Lǎoshī jiāo wǒmen zhèngquè shǐyòng "${cleanPinyin}" zhège cí.`,
-      sampleVi: isNoun ? `Mời xem ${meanVi} này, đây là từ chúng mình học hôm nay.` : `Cô giáo dạy chúng mình cách dùng đúng từ "${hz}" (${meanVi}).`,
-      pitfall: isNoun
-        ? `Với số 2 khi đếm đồ vật dùng 两${mw}${hz} (liǎng ${mwPinyin}...), không dùng 二!`
+      sampleZh: entry?.exampleZh || `我们今天学会了“${hz}”。`,
+      samplePy: entry?.examplePinyin || `Wǒmen jīntiān xuéhuì le "${cleanPinyin}".`,
+      sampleVi: entry?.exampleVi || `Hôm nay chúng mình đã học thuộc từ "${hz}" (${meanVi}).`,
+      pitfall: countable
+        ? `Với số 2 khi đếm dùng 两${mw}${hz} (liǎng ${mwPinyin}...), không dùng 二!`
         : (entry?.usageNote || 'Kiểm tra kỹ thanh điệu khi đọc liền trong câu.')
     },
     {
       id: 'zh_s2',
-      title: '2. Câu tồn tại, sở hữu & mô tả (有 • 是 • 在)',
-      formula: isNoun ? `我有一${mw}${hz} • 这儿有${hz}` : `在日常对话中常用"${hz}"`,
-      usage: 'Giới thiệu vật mình có, nơi chốn hoặc câu nhận định rõ ràng.',
-      patternVi: 'Dùng 有 (có), 是 (là), 在 (ở tại) để lập câu giao tiếp 2 chiều.',
-      sampleZh: isNoun ? `桌子上放着一${mw}漂亮的${hz}。` : `在汉语会话里，“${hz}”非常实用。`,
-      samplePy: isNoun ? `Zhuōzi shàng fàngzhe yì ${mwPinyin} piàoliang de ${cleanPinyin}.` : `Zài Hànyǔ huìhuà lǐ, "${cleanPinyin}" fēicháng shíyòng.`,
-      sampleVi: isNoun ? `Trên bàn đang đặt một ${meanVi} thật đẹp.` : `Trong hội thoại Tiếng Trung, từ "${hz}" (${meanVi}) vô cùng thiết thực.`,
+      title: '2. Câu mô tả & tình huống thực tế (有 • 是 • 很)',
+      formula: countable ? `这${mw}${hz} • 一${mw}可爱的${hz}` : `在生活中认识“${hz}”`,
+      usage: 'Đặt từ đúng ngữ cảnh tự nhiên (người, vật, đồ ăn, địa điểm, khái niệm).',
+      patternVi: 'Dùng 有 (có), 是 (là), 在 (ở tại) phù hợp với bản chất của danh từ.',
+      sampleZh: s2.zh,
+      samplePy: s2.py,
+      sampleVi: s2.vi,
       pitfall: 'Nhớ phủ định của 有 (yǒu) là 没有 (méiyǒu), KHÔNG dùng 不有!'
     },
     {
       id: 'zh_s3',
-      title: '3. Câu hỏi HSK & Câu phức nguyên nhân (吗 / 什么 / 因为)',
+      title: '3. Câu hỏi HSK & Câu phức nguyên nhân (吗 / 因为...所以)',
       formula: `你知道“${hz}”怎么读吗？ • 因为...，所以...`,
       usage: 'Phản xạ hỏi đáp nhanh và nối mệnh đề giải thích trong HSK 2–6.',
       patternVi: 'Đặt câu hỏi 吗 cuối câu hoặc ghép cặp Vì... nên... (因为...所以...).',
@@ -328,75 +522,185 @@ function makeZhEx(num, stage, tag, pattern, zh, pinyin, vi) {
 
 function buildChinese20Examples(entry, role, hz, py, meanVi, { mw, mwPinyin }) {
   const cleanPinyin = String(py || '').split('/')[0].trim();
+  const yiPy = getYiSandhiPinyin(mwPinyin);
   const baseZh = entry?.exampleZh || `我们今天一起学习“${hz}”。`;
   const basePy = entry?.examplePinyin || `Wǒmen jīntiān yìqǐ xuéxí "${cleanPinyin}".`;
   const baseVi = entry?.exampleVi || `Hôm nay chúng mình cùng học từ "${hz}" (${meanVi}).`;
 
   const isNounLike = role === 'noun' || role === 'noun_adj';
-  const chars = Array.from(hz);
-  const splitPhrase = role === 'separable_verb' && chars.length === 2
-    ? { zh: `${chars[0]}了一次${chars[1]}`, py: `${cleanPinyin} le yí cì` }
-    : null;
+  const sub = isNounLike ? classifyNounSubtype(entry, hz, meanVi, mw) : 'other';
+  const countable = ['small_object', 'animal', 'food', 'drink', 'clothing', 'vehicle', 'place', 'person'].includes(sub);
+  const bareColor = meanVi.replace(/^màu\s+/i, '');
+  const sep = role === 'separable_verb' ? splitSeparablePinyin(hz, cleanPinyin) : null;
+  const polarity = role === 'idiom' ? classifyIdiomPolarity(hz) : 'neutral';
+  const isNegVerb = (role === 'verb' || role === 'separable_verb') && isNegativeOrInvoluntaryVerb(hz, meanVi);
+  const adjKind = role === 'adjective' ? classifyAdjectiveSubtype(hz, meanVi) : 'positive';
+  const isWeatherVerb = /下雨|下雪|刮风/.test(hz);
+
+  // Context-accurate slot #2 (Identification / Real-life sight)
+  const ex2 = (() => {
+    if (sub === 'animal') return [`看！图片里是一${mw}可爱的${hz}！`, `Kàn! Túpiàn lǐ shì ${yiPy} ${mwPinyin} kě'ài de ${cleanPinyin}!`, `Nhìn kìa! Trong ảnh là một ${meanVi} thật dễ thương!`];
+    if (sub === 'food') return [`今天桌上有香喷喷的${hz}，好开心！`, `Jīntiān zhuō shàng yǒu xiāngpēnpēn de ${cleanPinyin}, hǎo kāixīn!`, `Hôm nay trên bàn có món ${meanVi} thơm phức, vui quá!`];
+    if (sub === 'drink') return [`口渴了，来一${mw}${hz}吧！`, `Kǒukě le, lái ${yiPy} ${mwPinyin} ${cleanPinyin} ba!`, `Khát rồi, làm một ly ${meanVi} nhé!`];
+    if (sub === 'person') return [`这是我最尊敬的${hz}。`, `Zhè shì wǒ zuì zūnjìng de ${cleanPinyin}.`, `Đây là ${meanVi} mà mình quý mến nhất.`];
+    if (sub === 'color') return [`这条丝带是漂亮的${hz}！`, `Zhè tiáo sīdài shì piàoliang de ${cleanPinyin}!`, `Dải ruy-băng này có màu ${bareColor} thật đẹp!`];
+    if (sub === 'place') {
+      const isSeriousPlace = /医院|诊所|警察|派出所|监狱|厕所|洗手间|银行|邮局|车站|机场|海关/.test(hz);
+      return isSeriousPlace
+        ? [`请问，去那${mw}${hz}怎么走？`, `Qǐngwèn, qù nà ${mwPinyin} ${cleanPinyin} zěnme zǒu?`, `Xin hỏi, đến ${meanVi} đó đi đường nào ạ?`]
+        : [`周末我想去那${mw}${hz}逛一逛。`, `Zhōumò wǒ xiǎng qù nà ${mwPinyin} ${cleanPinyin} guàng yi guàng.`, `Cuối tuần mình muốn ghé thăm ${meanVi} đó dạo chơi.`];
+    }
+    if (sub === 'vehicle') return [`街上开过来一${mw}崭新的${hz}！`, `Jiēshàng kāiguòlái ${yiPy} ${mwPinyin} zhǎnxīn de ${cleanPinyin}!`, `Ngoài phố có một chiếc ${meanVi} mới tinh chạy tới!`];
+    if (sub === 'clothing') return [`这${mw}${hz}的颜色真温柔！`, `Zhè ${mwPinyin} ${cleanPinyin} de yánsè zhēn wēnróu!`, `Màu của ${meanVi} này thật dịu dàng!`];
+    if (sub === 'small_object') return [`请看，这是一${mw}新的${hz}。`, `Qǐng kàn, zhè shì ${yiPy} ${mwPinyin} xīn de ${cleanPinyin}.`, `Hãy nhìn xem, đây là một ${meanVi} mới.`];
+    if (sub === 'nature') return [`小朋友们正高兴地欣赏美丽的${hz}。`, `Xiǎopéngyoumen zhèng gāoxìng de xīnshǎng měilì de ${cleanPinyin}.`, `Các bạn nhỏ đang vui vẻ ngắm nhìn ${meanVi} tuyệt đẹp.`];
+    if (sub === 'festival') return [`一到${hz}，大街小巷就热闹极了！`, `Yí dào ${cleanPinyin}, dàjiē-xiǎoxiàng jiù rènào jíle!`, `Hễ đến ${meanVi}, khắp phố phường lại rộn ràng hẳn lên!`];
+    if (role === 'greeting') return [`见到好朋友，要笑着说一声“${hz}”！`, `Jiàndào hǎo péngyou, yào xiào zhe shuō yì shēng "${cleanPinyin}"!`, `Gặp bạn thân, nhớ mỉm cười nói một câu "${hz}" (${meanVi}) nhé!`];
+    if (role === 'idiom') {
+      return polarity === 'positive'
+        ? [`“${hz}”是一句充满正能量的好话！`, `"${cleanPinyin}" shì yí jù chōngmǎn zhèng néngliàng de hǎohuà!`, `"${hz}" (${meanVi}) là một câu nói tràn đầy năng lượng tích cực!`]
+        : polarity === 'cautionary'
+          ? [`“${hz}”提醒我们做事要踏实认真。`, `"${cleanPinyin}" tíxǐng wǒmen zuòshì yào tāshi rènzhēn.`, `"${hz}" (${meanVi}) nhắc nhở chúng ta làm việc phải cẩn thận, thực tế.`]
+          : [`“${hz}”的意思是“${meanVi}”，非常形象！`, `"${cleanPinyin}" de yìsi shì "${meanVi}", fēicháng xíngxiàng!`, `"${hz}" có nghĩa là "${meanVi}", vô cùng giàu hình ảnh!`];
+    }
+    if (role === 'adjective') {
+      return adjKind === 'positive'
+        ? [`哇，这个画面看起来真${hz}！`, `Wa, zhège huàmiàn kànqǐlái zhēn ${cleanPinyin}!`, `Oa, khung cảnh này trông thật ${meanVi}!`]
+        : [`“${hz}”用来形容“${meanVi}”的状态。`, `"${cleanPinyin}" yònglái xíngróng "${meanVi}" de zhuàngtài.`, `"${hz}" được dùng để miêu tả trạng thái "${meanVi}".`];
+    }
+    return [`“${hz}”的意思是“${meanVi}”，很好记！`, `"${cleanPinyin}" de yìsi shì "${meanVi}", hěn hǎo jì!`, `"${hz}" có nghĩa là "${meanVi}", rất dễ nhớ!`];
+  })();
+
+  // Context-accurate slot #6 (Grammar highlight: separable / classifier / tone-safe)
+  const ex6 = (() => {
+    if (sep) {
+      return [
+        `刚刚${isWeatherVerb ? '外面' : '明英'}${sep.vZh}了一次${sep.oZh}。`,
+        `Gānggāng ${isWeatherVerb ? 'wàimiàn' : 'Míngyīng'} ${sep.vPy} le yí cì ${sep.oPy}.`,
+        isWeatherVerb ? `Vừa nãy bên ngoài đã ${meanVi} một trận.` : `Vừa nãy Minh Anh đã ${meanVi} một lần rồi.`
+      ];
+    }
+    if (sub === 'small_object') {
+      return [`书桌上有两${mw}${hz}，左边那${mw}是我的。`, `Shūzhuō shàng yǒu liǎng ${mwPinyin} ${cleanPinyin}, zuǒbian nà ${mwPinyin} shì wǒ de.`, `Trên bàn học có hai ${meanVi}, cái bên trái là của mình.`];
+    }
+    if (sub === 'animal') {
+      return [`草地上有两${mw}活泼的${hz}在一起玩！`, `Cǎodì shàng yǒu liǎng ${mwPinyin} huópō de ${cleanPinyin} zài yìqǐ wán!`, `Trên bãi cỏ có hai ${meanVi} lanh lợi đang chơi cùng nhau!`];
+    }
+    if (sub === 'food' || sub === 'drink') {
+      return [`妈妈给我们买了两${mw}${hz}！`, `Māma gěi wǒmen mǎi le liǎng ${mwPinyin} ${cleanPinyin}!`, `Mẹ đã mua cho chúng mình hai ${meanVi}!`];
+    }
+    if (sub === 'clothing') {
+      return [`衣柜里挂着两${mw}干净的${hz}。`, `Yīguì lǐ guà zhe liǎng ${mwPinyin} gānjìng de ${cleanPinyin}.`, `Trong tủ quần áo có hai ${meanVi} sạch sẽ.`];
+    }
+    if (sub === 'person') {
+      return [`这是大家都很喜欢的这${mw}${hz}。`, `Zhè shì dàjiā dōu hěn xǐhuan de zhè ${mwPinyin} ${cleanPinyin}.`, `Đây là ${meanVi} mà mọi người đều rất yêu quý.`];
+    }
+    if (sub === 'place') {
+      return [`这座城市里有两${mw}很有名的${hz}。`, `Zhè zuò chéngshì lǐ yǒu liǎng ${mwPinyin} hěn yǒumíng de ${cleanPinyin}.`, `Trong thành phố này có hai ${meanVi} rất nổi tiếng.`];
+    }
+    if (sub === 'vehicle') {
+      return [`车站旁边停着两${mw}${hz}。`, `Chēzhàn pángbiān tíng zhe liǎng ${mwPinyin} ${cleanPinyin}.`, `Bên cạnh bến có hai ${meanVi} đang dừng đỗ.`];
+    }
+    if (countable) {
+      return [`这里一共有一${mw}${hz}，旁边还有一${mw}。`, `Zhèlǐ yígòng yǒu ${yiPy} ${mwPinyin} ${cleanPinyin}, pángbiān hái yǒu ${yiPy} ${mwPinyin}.`, `Ở đây có một ${meanVi}, bên cạnh còn một chiếc nữa.`];
+    }
+    return [`在生活里，“${hz}”的用法非常自然又地道。`, `Zài shēnghuó lǐ, "${cleanPinyin}" de yòngfǎ fēicháng zìrán yòu dìdao.`, `Trong đời sống, cách dùng "${hz}" (${meanVi}) rất tự nhiên và chuẩn bản xứ.`];
+  })();
+
+  // Context-accurate slot #7 (In-progress / active)
+  const ex7 = (() => {
+    if (isWeatherVerb) return [`看窗外！现在正在${hz}呢。`, `Kàn chuāngwài! Xiànzài zhèngzài ${cleanPinyin} ne.`, `Nhìn ra ngoài cửa sổ kìa! Bây giờ trời đang ${meanVi} đấy.`];
+    if ((role === 'verb' || role === 'separable_verb') && !isNegVerb && !/是|有|在|姓|叫/.test(hz)) {
+      return [`看！同学们正在认真地${hz}呢。`, `Kàn! Tóngxuémen zhèngzài rènzhēn de ${cleanPinyin} ne.`, `Nhìn kìa! Các bạn đang chăm chú ${meanVi} đấy.`];
+    }
+    if (sub === 'color') return [`我把小星星涂成了闪亮的${hz}！`, `Wǒ bǎ xiǎo xīngxing túchéng le shǎnliàng de ${cleanPinyin}!`, `Mình tô ngôi sao nhỏ thành màu ${bareColor} lấp lánh!`];
+    if (sub === 'food') return [`大家正围坐在一起品尝${hz}。`, `Dàjiā zhèng wéizuò zài yìqǐ pǐncháng ${cleanPinyin}.`, `Mọi người đang quây quần thưởng thức ${meanVi}.`];
+    if (sub === 'drink') return [`姐姐正在慢慢喝着热乎乎的${hz}。`, `Jiějie zhèngzài mànmàn hē zhe rèhūhū de ${cleanPinyin}.`, `Chị gái đang nhâm nhi ${meanVi} ấm nóng.`];
+    return [`我现在正在练习怎么把“${hz}”用在句子里。`, `Wǒ xiànzài zhèngzài liànxí zěnme bǎ "${cleanPinyin}" yòng zài jùzi lǐ.`, `Bây giờ mình đang luyện cách đặt từ "${hz}" (${meanVi}) vào trong câu.`];
+  })();
 
   return [
     makeZhEx(1, 'basic', 'Câu gốc chuẩn HSK', 'Câu mẫu chính của hệ thống', baseZh, basePy, baseVi),
-    makeZhEx(2, 'basic', 'Giới thiệu nhận biết', `这是 / 这${mw}...`, isNounLike ? `请看，这是一${mw}新的“${hz}”。` : `“${hz}”的意思是“${meanVi}”，很好记！`, isNounLike ? `Qǐng kàn, zhè shì yì ${mwPinyin} xīn de "${cleanPinyin}".` : `"${cleanPinyin}" de yìsi shì "${meanVi}", hěn hǎo jì!`, isNounLike ? `Hãy nhìn xem, đây là một ${meanVi} mới.` : `"${hz}" có nghĩa là "${meanVi}", rất dễ nhớ!`),
-    makeZhEx(3, 'basic', 'Đọc rõ cùng gia đình', '爸爸 / 妈妈 + Học từ', `晚上我和妈妈一起读三遍“${hz}”。`, `Wǎnshang wǒ hé māma yìqǐ dú sānbiàn "${cleanPinyin}".`, `Buổi tối mình cùng mẹ đọc to từ "${hz}" (${meanVi}) ba lần.`),
-    makeZhEx(4, 'basic', 'Câu hỏi giao tiếp', '...吗？', `你听过或者用过“${hz}”这个词吗？`, `Nǐ tīngguò huòzhě yòngguò "${cleanPinyin}" zhège cí ma?`, `Bạn đã từng nghe hoặc dùng qua từ "${hz}" (${meanVi}) này chưa?`),
-    makeZhEx(5, 'basic', 'Phủ định & Lưu ý', '别 / 不 + Sai nghĩa', `别把“${hz}”的声调和拼音读错了哦！`, `Bié bǎ "${cleanPinyin}" de shēngdiào hé pīnyīn dú cuò le o!`, `Đừng đọc nhầm thanh điệu và Pinyin của từ "${hz}" nhé!`),
+    makeZhEx(2, 'basic', 'Tình huống trực quan', countable ? `这 / 一${mw}...` : 'Ngữ cảnh đời thực', ex2[0], ex2[1], ex2[2]),
+    makeZhEx(3, 'basic', 'Hỏi đáp cùng gia đình', '和家人自然交流',
+      sub === 'food' || sub === 'drink'
+        ? `妈妈，今天我们可以吃一点${hz}吗？`.replace('吃', sub === 'drink' ? '喝' : '吃')
+        : `晚上我和妈妈一起读三遍“${hz}”。`,
+      sub === 'food'
+        ? `Māma, jīntiān wǒmen kěyǐ chī yìdiǎn ${cleanPinyin} ma?`
+        : sub === 'drink'
+          ? `Māma, jīntiān wǒmen kěyǐ hē yìdiǎn ${cleanPinyin} ma?`
+          : `Wǎnshang wǒ hé māma yìqǐ dú sānbiàn "${cleanPinyin}".`,
+      sub === 'food'
+        ? `Mẹ ơi, hôm nay chúng mình có thể ăn một chút ${meanVi} không ạ?`
+        : sub === 'drink'
+          ? `Mẹ ơi, hôm nay chúng mình có thể uống một chút ${meanVi} không ạ?`
+          : `Buổi tối mình cùng mẹ đọc to từ "${hz}" (${meanVi}) ba lần.`),
+    makeZhEx(4, 'basic', 'Câu hỏi giao tiếp', '...吗？',
+      sub === 'animal' || sub === 'food' || sub === 'drink' || sub === 'color' || sub === 'place'
+        ? `你喜欢${hz}吗？我超级喜欢！`
+        : `你听过或者用过“${hz}”这个词吗？`,
+      sub === 'animal' || sub === 'food' || sub === 'drink' || sub === 'color' || sub === 'place'
+        ? `Nǐ xǐhuan ${cleanPinyin} ma? Wǒ chāojí xǐhuan!`
+        : `Nǐ tīngguò huòzhě yòngguò "${cleanPinyin}" zhège cí ma?`,
+      sub === 'color'
+        ? `Bạn có thích màu ${bareColor} không? Mình siêu thích luôn!`
+        : sub === 'animal' || sub === 'food' || sub === 'drink' || sub === 'place'
+          ? `Bạn có thích ${meanVi} không? Mình siêu thích luôn!`
+          : `Bạn đã từng nghe hoặc dùng qua từ "${hz}" (${meanVi}) này chưa?`),
+    makeZhEx(5, 'basic', 'Lưu ý thanh điệu', '声调提醒',
+      `读“${hz}”的时候要注意：${entry?.tone || '声调'}哦！`,
+      `Dú "${cleanPinyin}" de shíhou yào zhùyì shēngdiào o!`,
+      `Khi đọc "${hz}" (${meanVi}) nhớ chú ý đúng thanh điệu (${entry?.tone || 'tứ thanh'}) nhé!`),
 
-    makeZhEx(6, 'grammar', role === 'separable_verb' ? 'Tách từ ly hợp' : isNounLike ? `Lượng từ chuẩn (${mw})` : 'Nhấn mạnh mức độ', role === 'separable_verb' ? 'V + 了 + 一次 + O' : isNounLike ? `两${mw} / 这${mw} + N` : '很 / 非常 + Từ',
-      splitPhrase
-        ? `刚刚明英开心地${splitPhrase.zh}。`
-        : isNounLike
-          ? `桌子上有两${mw}${hz}，左边那${mw}是我的。`
-          : `在生活里，“${hz}”的用法非常自然又地道。`,
-      splitPhrase
-        ? `Gānggāng Míngyīng kāixīn de ${splitPhrase.py}.`
-        : isNounLike
-          ? `Zhuōzi shàng yǒu liǎng ${mwPinyin} ${cleanPinyin}, zuǒbian nà ${mwPinyin} shì wǒ de.`
-          : `Zài shēnghuó lǐ, "${cleanPinyin}" de yòngfǎ fēicháng zìrán yòu dìdao.`,
-      splitPhrase
-        ? `Vừa nãy Minh Anh đã vui vẻ ${meanVi} một lần rồi.`
-        : isNounLike
-          ? `Trên bàn có hai ${meanVi}, cái bên trái là của mình.`
-          : `Trong đời sống, cách dùng "${hz}" (${meanVi}) rất tự nhiên và chuẩn bản xứ.`),
+    makeZhEx(6, 'grammar', sep ? 'Tách từ ly hợp' : countable ? `Lượng từ chuẩn (${mw})` : 'Ứng dụng tự nhiên',
+      sep ? 'V + 了 + 一次 + O' : countable ? `两${mw} / 这${mw} + N` : 'Câu mẫu chuẩn',
+      ex6[0], ex6[1], ex6[2]),
 
-    makeZhEx(7, 'grammar', 'Trạng thái Hiện tại', '现在 / 正在 + Học',
-      role === 'verb' || role === 'separable_verb'
-        ? `看！朋友们正在一起${hz}呢。`
-        : `我现在正在练习怎么把“${hz}”用在句子里。`,
-      role === 'verb' || role === 'separable_verb'
-        ? `Kàn! Péngyoumen zhèngzài yìqǐ ${cleanPinyin} ne.`
-        : `Wǒ xiànzài zhèngzài liànxí zěnme bǎ "${cleanPinyin}" yòng zài jùzi lǐ.`,
-      role === 'verb' || role === 'separable_verb'
-        ? `Nhìn kìa! Các bạn đang cùng nhau ${meanVi} đấy.`
-        : `Bây giờ mình đang luyện cách đặt từ "${hz}" (${meanVi}) vào trong câu.`),
+    makeZhEx(7, 'grammar', 'Trạng thái Hiện tại', '正在...呢', ex7[0], ex7[1], ex7[2]),
 
     makeZhEx(8, 'grammar', 'Thể Hoàn Thành (了/过)', '已经 + V + 了',
-      `我昨天已经把“${hz}”记在生词本里了。`,
-      `Wǒ zuótiān yǐjīng bǎ "${cleanPinyin}" jì zài shēngcíběn lǐ le.`,
-      `Hôm qua mình đã ghi chép từ "${hz}" (${meanVi}) vào sổ từ vựng rồi.`),
+      sub === 'place'
+        ? `去年暑假我已经去过那${mw}${hz}了！`
+        : `我昨天已经把“${hz}”记在生词本里了。`,
+      sub === 'place'
+        ? `Qùnián shǔjià wǒ yǐjīng qùguò nà ${mwPinyin} ${cleanPinyin} le!`
+        : `Wǒ zuótiān yǐjīng bǎ "${cleanPinyin}" jì zài shēngcíběn lǐ le.`,
+      sub === 'place'
+        ? `Kỳ nghỉ hè năm ngoái mình đã từng đến ${meanVi} đó rồi!`
+        : `Hôm qua mình đã ghi chép từ "${hz}" (${meanVi}) vào sổ từ vựng rồi.`),
 
     makeZhEx(9, 'grammar', 'Dự định Tương lai', '明天 / 想 + V',
-      `明天早上，我想用“${hz}”造三个好句子。`,
-      `Míngtiān zǎoshang, wǒ xiǎng yòng "${cleanPinyin}" zào sān gè hǎo jùzi.`,
-      `Sáng mai, mình muốn dùng từ "${hz}" để đặt ba câu thật hay.`),
+      sub === 'food' || sub === 'drink'
+        ? `下次聚会，我想请好朋友一起分享${hz}！`
+        : `明天早上，我想用“${hz}”造三个好句子。`,
+      sub === 'food' || sub === 'drink'
+        ? `Xiàcì jùhuì, wǒ xiǎng qǐng hǎo péngyou yìqǐ fēnxiǎng ${cleanPinyin}!`
+        : `Míngtiān zǎoshang, wǒ xiǎng yòng "${cleanPinyin}" zào sān gè hǎo jùzi.`,
+      sub === 'food' || sub === 'drink'
+        ? `Lần gặp mặt tới, mình muốn mời bạn thân cùng thưởng thức ${meanVi}!`
+        : `Sáng mai, mình muốn dùng từ "${hz}" để đặt ba câu thật hay.`),
 
     makeZhEx(10, 'grammar', 'Khích lệ / Đề nghị (吧)', '一起...吧！',
       `我们一起来练习读和写“${hz}”吧！`,
       `Wǒmen yìqǐ lái liànxí dú hé xiě "${cleanPinyin}" ba!`,
       `Chúng mình hãy cùng nhau luyện đọc và tập viết chữ "${hz}" nhé!`),
 
-    makeZhEx(11, 'daily', 'Giao tiếp Gia đình', '在家里和家人说话',
-      `在家里，我经常跟爸爸分享新学的“${hz}”。`,
-      `Zài jiālǐ, wǒ jīngcháng gēn bàba fēnxiǎng xīn xué de "${cleanPinyin}".`,
-      `Ở nhà, mình thường xuyên chia sẻ với bố từ mới "${hz}" (${meanVi}) vừa học.`),
+    makeZhEx(11, 'daily', 'Góc nhỏ ở nhà', '在家里分享',
+      sub === 'animal'
+        ? `我想把这${mw}可爱的${hz}画在笔记本封面上。`
+        : `在家里，我经常跟爸爸分享新学的“${hz}”。`,
+      sub === 'animal'
+        ? `Wǒ xiǎng bǎ zhè ${mwPinyin} kě'ài de ${cleanPinyin} huà zài bǐjìběn fēngmiàn shàng.`
+        : `Zài jiālǐ, wǒ jīngcháng gēn bàba fēnxiǎng xīn xué de "${cleanPinyin}".`,
+      sub === 'animal'
+        ? `Mình muốn vẽ ${meanVi} đáng yêu này lên bìa quyển vở.`
+        : `Ở nhà, mình thường xuyên chia sẻ với bố từ mới "${hz}" (${meanVi}) vừa học.`),
 
-    makeZhEx(12, 'daily', 'Trên lớp học', '在课堂上跟老师学',
-      `上中文课时，老师让我们大声念出“${hz}”。`,
-      `Shàng Zhōngwén kè shí, lǎoshī ràng wǒmen dàshēng niànchū "${cleanPinyin}".`,
-      `Trong giờ Tiếng Trung, cô giáo bảo cả lớp đọc thật to từ "${hz}".`),
+    makeZhEx(12, 'daily', 'Trên lớp học', '在课堂上',
+      `上中文课时，老师让我们用“${hz}”说一句话。`,
+      `Shàng Zhōngwén kè shí, lǎoshī ràng wǒmen yòng "${cleanPinyin}" shuō yí jù huà.`,
+      `Trong giờ tiếng Trung, cô giáo mời cả lớp đặt một câu với từ "${hz}" (${meanVi}).`),
 
     makeZhEx(13, 'daily', 'Hội thoại Bạn bè', '跟好朋友聊天',
       `我的好朋友一听就明白了“${hz}”的意思！`,
@@ -404,39 +708,45 @@ function buildChinese20Examples(entry, role, hz, py, meanVi, { mw, mwPinyin }) {
       `Bạn thân của mình vừa nghe một phát đã hiểu ngay nghĩa của "${hz}" (${meanVi})!`),
 
     makeZhEx(14, 'daily', 'Tập viết từng nét', '按笔顺描红',
-      `我按照正确的笔顺一笔一画地写“${hz}”。`,
-      `Wǒ ànzhào zhèngquè de bǐshùn yìbǐ-yíhuà de xiě "${cleanPinyin}".`,
-      `Mình viết từng nét một chữ "${hz}" theo đúng thứ tự bút thuận chuẩn.`),
+      `“${hz}”一共${entry?.strokes || 6}画，我按笔顺一笔一画认真写。`,
+      `"${cleanPinyin}" yígòng ${entry?.strokes || 6} huà, wǒ àn bǐshùn yìbǐ-yíhuà rènzhēn xiě.`,
+      `Chữ "${hz}" có ${entry?.strokes || 6} nét, mình nắn nót viết từng nét theo đúng bút thuận.`),
 
     makeZhEx(15, 'daily', 'Ghi nhớ Âm Hán–Việt', '汉越音联想',
       `记住它的汉越音“${entry?.hanViet || hz}”，学习“${hz}”会更快！`,
       `Jìzhù tā de Hànyuèyīn, xuéxí "${cleanPinyin}" huì gèng kuài!`,
-      `Nhớ âm Hán–Việt "${entry?.hanViet || hz}" sẽ giúp bạn học thuộc "${hz}" (${meanVi}) nhanh hơn nhiều!`),
+      `Nhớ âm Hán–Việt "${entry?.hanViet || hz}" sẽ giúp bạn thuộc "${hz}" (${meanVi}) nhanh hơn nhiều!`),
 
     makeZhEx(16, 'advanced', 'Câu phức Nhân – Quả', '因为...，所以...',
-      `因为我理解了“${hz}”的结构，所以我马上会用了。`,
-      `Yīnwèi wǒ lǐjiě le "${cleanPinyin}" de jiégòu, suǒyǐ wǒ mǎshàng huì yòng le.`,
-      `Vì mình đã hiểu cấu trúc của "${hz}" (${meanVi}), nên mình biết cách dùng ngay lập tức.`),
+      `因为我理解了“${hz}”的意思和用法，所以我马上会用了。`,
+      `Yīnwèi wǒ lǐjiě le "${cleanPinyin}" de yìsi hé yòngfǎ, suǒyǐ wǒ mǎshàng huì yòng le.`,
+      `Vì mình đã hiểu rõ nghĩa và cách dùng của "${hz}" (${meanVi}), nên biết áp dụng ngay lập tức.`),
 
     makeZhEx(17, 'advanced', 'Câu Điều Kiện', '如果...，就...',
-      `如果你能用好“${hz}”，你的中文水平就会提高很多。`,
-      `Rúguǒ nǐ néng yòng hǎo "${cleanPinyin}", nǐ de Zhōngwén shuǐpíng jiù huì tígāo hěn duō.`,
-      `Nếu bạn dùng thành thạo từ "${hz}", trình độ Tiếng Trung của bạn sẽ tiến bộ vượt bậc.`),
+      `如果你能自然地用好“${hz}”，你的中文表达会更地道。`,
+      `Rúguǒ nǐ néng zìrán de yònghǎo "${cleanPinyin}", nǐ de Zhōngwén biǎodá huì gèng dìdao.`,
+      `Nếu bạn dùng thành thạo từ "${hz}", cách diễn đạt tiếng Trung của bạn sẽ tự nhiên chuẩn bản xứ hơn.`),
 
     makeZhEx(18, 'advanced', 'Chiết tự & Bộ thủ', '偏旁部首分析',
-      `观察“${hz}”的偏旁和结构，汉字一点也不难写。`,
-      `Guānchá "${cleanPinyin}" de piānpáng hé jiégòu, Hànzì yìdiǎn yě bù nán xiě.`,
-      `Quan sát kỹ bộ thủ (${entry?.radical || 'bộ chữ'}) và kết cấu của "${hz}", viết chữ Hán chẳng khó chút nào.`),
+      `观察“${hz}”的偏旁和结构，汉字一点也不难记。`,
+      `Guānchá "${cleanPinyin}" de piānpáng hé jiégòu, Hànzì yìdiǎn yě bù nán jì.`,
+      `Quan sát kỹ bộ thủ (${entry?.radical || 'bộ chữ'}) và kết cấu của "${hz}", nhớ chữ Hán chẳng khó chút nào.`),
 
-    makeZhEx(19, 'advanced', 'Đánh giá & Cảm nhận', '我觉得 / 对...来说',
-      `对我来说，掌握“${hz}”对日常交流和考HSK都很有帮助。`,
-      `Duì wǒ láishuō, zhǎngwò "${cleanPinyin}" duì rìcháng jiāoliú hé kǎo HSK dōu hěn yǒu bāngzhù.`,
-      `Đối với mình, nắm chắc "${hz}" (${meanVi}) giúp ích rất lớn cho cả giao tiếp lẫn thi HSK.`),
+    makeZhEx(19, 'advanced', 'So sánh song ngữ', '中越英对照',
+      entry?.enWord
+        ? `“${hz}”在越南语里是“${meanVi}”，英语是“${entry.enWord}”。`
+        : `对我来说，掌握“${hz}”对日常交流和考HSK都很有帮助。`,
+      entry?.enWord
+        ? `"${cleanPinyin}" zài Yuènányǔ lǐ shì "${meanVi}".`
+        : `Duì wǒ láishuō, zhǎngwò "${cleanPinyin}" duì rìcháng jiāoliú hé kǎo HSK dōu hěn yǒu bāngzhù.`,
+      entry?.enWord
+        ? `"${hz}" trong tiếng Việt nghĩa là "${meanVi}", còn tiếng Anh là "${entry.enWord}".`
+        : `Đối với mình, nắm chắc "${hz}" (${meanVi}) giúp ích rất lớn cho cả giao tiếp lẫn thi HSK.`),
 
     makeZhEx(20, 'advanced', 'Tiến bộ mỗi ngày', '越来越好',
-      `每天多复习几遍“${hz}”，我们的语感会越来越棒！`,
-      `Měitiān duō fùxí jǐ biàn "${cleanPinyin}", wǒmen de yǔgǎn huì yuèláiyuè bàng!`,
-      `Mỗi ngày ôn lại vài lượt từ "${hz}" (${meanVi}), cảm giác ngôn ngữ của chúng mình sẽ ngày càng đỉnh!`)
+      `每天在对话里多用几遍“${hz}”，我们的语感会越来越棒！`,
+      `Měitiān zài duìhuà lǐ duō yòng jǐ biàn "${cleanPinyin}", wǒmen de yǔgǎn huì yuèláiyuè bàng!`,
+      `Mỗi ngày dùng lại vài lượt từ "${hz}" (${meanVi}) trong hội thoại, cảm giác ngôn ngữ sẽ ngày càng đỉnh!`)
   ];
 }
 
@@ -458,6 +768,7 @@ export function getChineseDeepVocabBundle(entry) {
   const role = classifyChinesePos(entry);
   const meanVi = cleanViMeaning(entry.meaning);
   const mwInfo = extractMeasureWord(entry.measureWord);
+  const yiPy = getYiSandhiPinyin(mwInfo.mwPinyin);
 
   const morphology = buildChineseMorphology(entry, role, hz, py, mwInfo);
   const structures = buildChineseStructures(entry, role, hz, py, meanVi, mwInfo);
@@ -467,14 +778,19 @@ export function getChineseDeepVocabBundle(entry) {
     const cleanPinyin = py.split('/')[0].trim();
     if (role === 'noun' || role === 'noun_adj') {
       return [
-        `一${mwInfo.mw}${hz} (yī ${mwInfo.mwPinyin} ${cleanPinyin})`,
+        `一${mwInfo.mw}${hz} (${yiPy} ${mwInfo.mwPinyin} ${cleanPinyin})`,
         `这${mwInfo.mw}${hz} (zhè ${mwInfo.mwPinyin} ${cleanPinyin})`,
-        `好${hz} / 新${hz}`,
+        `两${mwInfo.mw}${hz} (liǎng ${mwInfo.mwPinyin} ${cleanPinyin})`,
         `有${hz} (có ${meanVi})`
       ];
     }
-    if (role === 'verb' || role === 'separable_verb') {
-      return [`正在${hz}`, `想${hz} / 要${hz}`, `${hz}了 / 没${hz}`, `一起${hz}吧`];
+    if (role === 'separable_verb') {
+      const chars = Array.from(hz);
+      const splitEx = chars.length >= 2 ? `${chars[0]}了一下${chars.slice(1).join('')}` : `${hz}一下`;
+      return [`正在${hz}`, splitEx, `没${hz}`, `想${hz}`];
+    }
+    if (role === 'verb' || role === 'modal_verb') {
+      return [`正在${hz}`, `想${hz} / 要${hz}`, `${hz}了 / 没${hz}`, `${hz}一下`];
     }
     if (role === 'adjective') {
       return [`很${hz}`, `非常${hz}`, `${hz}的...`, `越来越${hz}`];

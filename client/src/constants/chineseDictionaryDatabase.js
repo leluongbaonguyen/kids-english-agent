@@ -24,6 +24,10 @@ import { ZH_PART12_HSK_COMPLETE } from './chineseDict/zhPart12HskComplete.js';
 import { ZH_PART13_HSK4_EVERYDAY } from './chineseDict/zhPart13Hsk4Everyday.js';
 import { ZH_PART14_REMAINING_EVERYDAY } from './chineseDict/zhPart14RemainingEveryday.js';
 import { ZH_PART15_STUDY_IN_CHINA_HSK30 } from './chineseDict/zhPart15StudyInChinaHsk30.js';
+import { ZH_PART16_CUTE_ESSENTIALS } from './chineseDict/zhPart16CuteEssentials.js';
+import { computeExactHanziStrokes } from '../data/hanziStrokeCounts.js';
+import { getFluent3DEmojiUrl } from '../data/fluent3dEmojiMap.js';
+import { buildToneProfile } from '../utils/zhToneUtils.js';
 
 export const HSK_LEVELS = [
   {
@@ -151,8 +155,158 @@ const RAW_ENTRIES = [
   ...ZH_PART12_HSK_COMPLETE,
   ...ZH_PART13_HSK4_EVERYDAY,
   ...ZH_PART14_REMAINING_EVERYDAY,
-  ...ZH_PART15_STUDY_IN_CHINA_HSK30
+  ...ZH_PART15_STUDY_IN_CHINA_HSK30,
+  ...ZH_PART16_CUTE_ESSENTIALS
 ];
+
+// Preserves previously saved user masteredIds after removing the 52 redundant duplicate entries
+export const ZH_DEPRECATED_ID_ALIASES = {
+  'zh-part6-011': 'zh-core-06',
+  'zh-part6-015': 'zh-h1-06',
+  'zh-part6-021': 'zh-gv-06',
+  'zh-part6-022': 'zh-gv-07',
+  'zh-part6-028': 'zh-h1-23',
+  'zh-part6-034': 'zh-h1-14',
+  'zh-part6-035': 'zh-h1-16',
+  'zh-part6-040': 'zh-h1-17',
+  'zh-part6-053': 'zh-h1-01',
+  'zh-part6-054': 'zh-h1-02',
+  'zh-part6-055': 'zh-h1-03',
+  'zh-part6-063': 'zh-ac01',
+  'zh-part6-091': 'zh-h1-21',
+  'zh-part6-105': 'zh-ac07',
+  'zh-part6-194': 'zh-mt-solitary',
+  'zh-part7-023': 'zh-h6-02',
+  'zh-part7-046': 'zh-h6-03',
+  'zh-part7-058': 'zh-part7-049',
+  'zh-part7-128': 'zh-h6-04',
+  'zh-part7-132': 'zh-part6-185',
+  'zh-part7-138': 'zh-l3-09',
+  'zh-part7-146': 'zh-h6-06',
+  'zh-part7-163': 'zh-part7-121',
+  'zh-part7-185': 'zh-h1-07',
+  'zh-part7-194': 'zh-part6-219',
+  'zh-part7-229': 'zh-part6-133',
+  'zh-part8-003': 'zh-part6-118',
+  'zh-part8-006': 'zh-part7-192',
+  'zh-part8-014': 'zh-l3-18',
+  'zh-part8-022': 'zh-part6-146',
+  'zh-part8-025': 'zh-part6-150',
+  'zh-part8-039': 'zh-cy-03',
+  'zh-part8-050': 'zh-h1-18',
+  'zh-part8-093': 'zh-cy-15',
+  'zh-part8-116': 'zh-h1-19',
+  'zh-part8-136': 'zh-part7-177',
+  'zh-part8-149': 'zh-bg02',
+  'zh-part8-153': 'zh-bg06',
+  'zh-part8-254': 'zh-gv-16',
+  'zh-part9-156': 'zh-f04',
+  'zh-part9-157': 'zh-f03',
+  'zh-part9-160': 'zh-f06',
+  'zh-part9-161': 'zh-f05',
+  'zh-part10-026': 'zh-h1-11',
+  'zh-part10-034': 'zh-h1-12',
+  'zh-part12-002': 'zh-sc01',
+  'zh-part12-025': 'zh-num-00',
+  'zh-part12-048': 'zh-gv-02',
+  'zh-part12-082': 'zh-hm-01',
+  'zh-part12-166': 'zh-l3-15',
+  'zh-part13-005': 'zh-l3-08',
+  'zh-part13-006': 'zh-gv-05'
+};
+
+// Dedicated bespoke 3D chibi WebP icons generated specifically for Chinese concepts
+const ZH_DIRECT_3D_ICONS = {
+  'zh-h1-01': 'zh_today.webp',
+  'zh-h1-02': 'zh_tomorrow.webp',
+  'zh-h1-03': 'zh_yesterday.webp',
+  'zh-h1-04': 'zh_time.webp',
+  'zh-part9-006': 'family.webp',
+  'zh-part13-117': 'family.webp',
+  'zh-part9-057': 'one.webp',
+  'zh-part12-078': 'one.webp'
+};
+
+// Fluent 3D fallback for multi-person ZWJ emojis missing a single un-toned PNG in fluentui-emoji
+const ZH_EMOJI_FLUENT_ALIAS = {
+  '👫': '🫂',
+  '🧑‍🤝‍🧑': '🤝'
+};
+
+function getAssetBase() {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) ? import.meta.env.BASE_URL : '/';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
+// Collapse 255 fragmented topic labels into clean, cute canonical categories while keeping rawTopic in searchIndex
+function normalizeChineseTopic(raw = '') {
+  const s = String(raw || '').trim();
+  const l = s.toLowerCase();
+  if (/thành ngữ|成语/.test(l)) return 'Thành Ngữ & Tục Ngữ (成语)';
+  if (/du học|học bổng|ký túc|thanh toán số|giảng đường|thuê nhà tq/.test(l)) return 'Du Học & Đời Sống TQ (留学生活)';
+  if (/sắc màu|màu sắc|đá quý|quang học/.test(l)) return 'Sắc Màu & Đá Quý (色彩与宝石)';
+  if (/số đếm|toán học|hình học|đo lường/.test(l)) return 'Số Đếm & Toán Học (数字与数学)';
+  if (/lượng từ/.test(l)) return 'Lượng Từ Chuẩn (量词)';
+  if (/đại từ|nghi vấn/.test(l)) return 'Đại Từ & Nghi Vấn (代词)';
+  if (/trợ từ|phó từ|hư từ|giới từ|liên từ|ngữ pháp/.test(l)) return 'Hư Từ & Ngữ Pháp (副/介/连词)';
+  if (/phương hướng|vị trí|phương vị/.test(l)) return 'Phương Hướng & Vị Trí (方位)';
+  if (/gia đình|xưng hô/.test(l)) return 'Gia Đình & Xưng Hô (家庭)';
+  if (/giao tiếp|khẩu ngữ/.test(l)) return 'Giao Tiếp & Chào Hỏi (日常交际)';
+  if (/ẩm thực|trái cây|đồ uống|thực phẩm|nhà bếp/.test(l)) return 'Ẩm Thực & Đồ Uống (饮食)';
+  if (/động vật|động thực vật|chim|côn trùng|sinh vật biển|khủng long|tiền sử/.test(l)) return 'Động Vật & Sinh Vật (动物)';
+  if (/thực vật|sinh thái|môi trường/.test(l)) return 'Thực Vật & Sinh Thái (植物生态)';
+  if (/vũ trụ|thiên văn/.test(l)) return 'Vũ Trụ & Thiên Văn (宇宙天文)';
+  if (/thời tiết|khí hậu|thiên tai/.test(l)) return 'Thời Tiết & Khí Hậu (天气气候)';
+  if (/thời gian/.test(l)) return 'Thời Gian & Lịch (时间)';
+  if (/thiên nhiên|địa lý|kỳ quan/.test(l)) return 'Thiên Nhiên & Địa Lý (自然地理)';
+  if (/giao thông|phương tiện/.test(l)) return 'Giao Thông & Phương Tiện (交通出行)';
+  if (/cơ thể|sức khỏe|y tế/.test(l)) return 'Cơ Thể & Sức Khỏe (身体与健康)';
+  if (/trang phục|thời trang/.test(l)) return 'Trang Phục & Thời Trang (服饰)';
+  if (/nhà cửa|nội thất|đồ dùng|kiến trúc|vật liệu/.test(l)) return 'Nhà Cửa & Đồ Dùng (家居用品)';
+  if (/trường học|học tập|môn học|ngôn ngữ|giáo dục|văn học/.test(l)) return 'Học Tập & Ngôn Ngữ (学校教育)';
+  if (/nghề nghiệp|con người/.test(l)) return 'Nghề Nghiệp & Con Người (职业人物)';
+  if (/công việc|tài chính|thương mại|kinh tế/.test(l)) return 'Công Việc & Kinh Tế (工作经济)';
+  if (/công nghệ|khoa học|vật lý|sinh học|truyền thông|số hóa/.test(l)) return 'Khoa Học & Công Nghệ (科技)';
+  if (/cảm xúc|tính cách|tâm lý|đạo đức|phẩm chất/.test(l)) return 'Cảm Xúc & Tính Cách (情感品质)';
+  if (/âm nhạc|nghệ thuật|nhạc cụ/.test(l)) return 'Âm Nhạc & Nghệ Thuật (音乐艺术)';
+  if (/thể thao|đồ chơi|giải trí|sở thích/.test(l)) return 'Thể Thao & Giải Trí (运动娱乐)';
+  if (/du lịch|địa điểm|quốc gia|địa danh/.test(l)) return 'Du Lịch & Địa Điểm (旅游地点)';
+  if (/lễ hội|sự kiện|văn hóa|lịch sử|triết học/.test(l)) return 'Văn Hóa & Lễ Hội (文化节日)';
+  if (/động từ|hành động/.test(l)) return 'Động Từ Thông Dụng (常用动词)';
+  if (/tính từ|tính chất|hình dáng|tốc độ/.test(l)) return 'Tính Từ & Mô Tả (常用形容词)';
+  if (/sinh hoạt|đời sống/.test(l)) return 'Sinh Hoạt Hằng Ngày (日常生活)';
+  return 'Xã Hội & Khái Niệm (社会生活)';
+}
+
+function resolveToneLabel(rawTone, toneProfile, hanziClean) {
+  const cjkLen = Array.from(String(hanziClean || '')).filter((c) => /[\u4e00-\u9fff]/.test(c)).length;
+  const txt = String(rawTone || '').trim();
+  if (!txt || /^\d+(-\d+)+$/.test(txt)) return toneProfile.label;
+  if (txt.includes('→') || txt.toLowerCase().includes('biến điệu')) return txt;
+  const countInRaw = (txt.match(/Thanh\s*[1-4]|nhẹ|khinh/gi) || []).length;
+  if (cjkLen >= 1 && countInRaw < cjkLen) return toneProfile.label;
+  return txt;
+}
+
+function enrichUsageNote(entry, toneProfile) {
+  const raw = String(entry.usageNote || '').trim();
+  if (raw.length >= 42) return raw;
+  const parts = [];
+  if (raw) parts.push(raw.endsWith('.') || raw.endsWith('!') || raw.endsWith('?') ? raw : `${raw}.`);
+  const isSep = /ly hợp|离合/i.test(String(entry.pos || '')) || /ly hợp/i.test(raw);
+  const chars = Array.from(String(entry.hanzi || '').split('/')[0].trim()).filter((c) => /[\u4e00-\u9fff]/.test(c));
+  if (isSep && chars.length === 2 && !raw.includes(chars[0])) {
+    parts.push(`Khi thêm 了/一下/thời lượng, tách đôi thành ${chars[0]}…${chars[1]}.`);
+  } else if (entry.hanViet && !raw.toLowerCase().includes(entry.hanViet.toLowerCase())) {
+    parts.push(`Âm Hán–Việt: ${entry.hanViet}.`);
+  }
+  if (toneProfile.hasSandhi && !raw.toLowerCase().includes('biến điệu')) {
+    parts.push(`Chú ý đọc biến điệu: ${toneProfile.label}.`);
+  } else if (entry.radical && parts.join(' ').length < 52) {
+    parts.push(`Bộ thủ chính: ${entry.radical}.`);
+  }
+  return parts.join(' ').trim() || `💡 Hán–Việt: ${entry.hanViet || entry.hanzi}.`;
+}
 
 // Strip Pinyin tone marks & Vietnamese accents for effortless fuzzy search
 export function normalizeForSearch(str = '') {
@@ -258,23 +412,49 @@ export const RADICAL_FILTER_MAP = Object.fromEntries(RADICAL_FILTER_GROUPS.map((
 
 export { PINYIN_TO_VI_RULES_GUIDE, getCharacterReadingBreakdown };
 
-export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.map((entry) => {
+const SEEN_HANZI_CLEAN = new Set();
+
+export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
+  const hanziClean = String(entry.hanzi || '').split('/')[0].trim();
+  if (!hanziClean || SEEN_HANZI_CLEAN.has(hanziClean)) return acc;
+  SEEN_HANZI_CLEAN.add(hanziClean);
+
+  const allowAutoEnglishMatch = entry.vocabId !== null;
   const matchedVocab =
     (entry.vocabId && VOCAB_BY_ID.get(entry.vocabId)) ||
-    (entry.enWord && VOCAB_BY_WORD_LOWER.get(entry.enWord.trim().toLowerCase())) ||
+    (allowAutoEnglishMatch && entry.enWord && VOCAB_BY_WORD_LOWER.get(entry.enWord.trim().toLowerCase())) ||
     null;
 
-  const resolvedVocabId = matchedVocab?.id || entry.vocabId || null;
-  const resolvedEnWord = matchedVocab?.word || entry.enWord || '';
-  const resolvedEmoji = entry.emoji || matchedVocab?.image || '🀄';
-  const icon3dUrl = getVocabIconUrl(matchedVocab || { id: resolvedVocabId, word: resolvedEnWord }, resolvedEnWord);
+  const resolvedVocabId = entry.vocabId === null ? null : (matchedVocab?.id || entry.vocabId || null);
+  const resolvedEnWord = entry.enWord || matchedVocab?.word || '';
+  const resolvedEmoji = entry.emoji || matchedVocab?.image || '🏮';
+
+  // Priority: 1. Dedicated bespoke Chinese 3D WebP -> 2. Exact English Pixar 3D WebP -> 3. Local MIT Fluent 3D Emoji WebP -> 4. Emoji
+  const directFile = ZH_DIRECT_3D_ICONS[entry.id];
+  const direct3dUrl = directFile ? `${getAssetBase()}images/vocab_3d/${directFile}` : null;
+  const pixar3dUrl =
+    !direct3dUrl && allowAutoEnglishMatch
+      ? getVocabIconUrl(matchedVocab || { id: resolvedVocabId, word: resolvedEnWord }, resolvedEnWord)
+      : null;
+  const fluent3dUrl = !direct3dUrl && !pixar3dUrl
+    ? (getFluent3DEmojiUrl(resolvedEmoji) || getFluent3DEmojiUrl(ZH_EMOJI_FLUENT_ALIAS[resolvedEmoji] || ''))
+    : null;
+  const icon3dUrl = direct3dUrl || pixar3dUrl || fluent3dUrl || null;
+  const icon3dSource = direct3dUrl ? 'custom_3d' : pixar3dUrl ? 'pixar_3d' : fluent3dUrl ? 'fluent_3d' : 'emoji';
+
   const exampleViPhonetic = convertPinyinSentenceToVi(entry.examplePinyin);
   const wordBreakdown = getCharacterReadingBreakdown(entry.hanzi, entry.pinyin);
   const fullWordViPhonetic =
     entry.viPhonetic ||
     convertPinyinSentenceToVi(entry.pinyin);
 
-  const hanziClean = String(entry.hanzi || '').split('/')[0].trim();
+  const toneProfile = buildToneProfile(entry.hanzi, entry.pinyin, wordBreakdown);
+  const resolvedTone = resolveToneLabel(entry.tone, toneProfile, hanziClean);
+  const exactStrokes = computeExactHanziStrokes(hanziClean, entry.strokes);
+  const rawTopic = entry.topic || '';
+  const canonicalTopic = normalizeChineseTopic(rawTopic);
+  const resolvedUsageNote = enrichUsageNote(entry, toneProfile);
+
   const tradClean = String(entry.traditional || entry.hanzi || '').split('/')[0].trim();
   const pinyinNorm = normalizeForSearch(entry.pinyin);
   const pinyinNoSpace = pinyinNorm.replace(/[\s,;!?·-]+/g, '');
@@ -307,15 +487,23 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.map((entry) => {
     resolvedVocabId,
     entry.radical,
     radicalNorm,
-    entry.topic,
+    canonicalTopic,
+    rawTopic,
     entry.studyAbroadTag
   ]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
 
-  return {
+  acc.push({
     ...entry,
+    topic: canonicalTopic,
+    rawTopic,
+    tone: resolvedTone,
+    toneList: toneProfile.items,
+    hasToneSandhi: toneProfile.hasSandhi,
+    strokes: exactStrokes,
+    usageNote: resolvedUsageNote,
     hanziClean,
     tradClean,
     hsk30Band,
@@ -336,12 +524,22 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.map((entry) => {
     enWord: resolvedEnWord,
     emoji: resolvedEmoji,
     enMeaning: matchedVocab?.meaning || '',
+    hexColor: matchedVocab?.hex || null,
     icon3dUrl,
+    icon3dSource,
     has3DIcon: Boolean(icon3dUrl),
-    vocabItem: matchedVocab || { id: resolvedVocabId, word: resolvedEnWord, image: resolvedEmoji },
+    hasPixar3DIcon: icon3dSource === 'custom_3d' || icon3dSource === 'pixar_3d',
+    vocabItem: {
+      id: resolvedVocabId,
+      word: resolvedEnWord,
+      image: resolvedEmoji,
+      icon3dUrl,
+      hex: matchedVocab?.hex
+    },
     searchIndex
-  };
-});
+  });
+  return acc;
+}, []);
 
 // Fast Hanzi lookups for O(1) Sentence Segmentation & Character Word Family extraction
 const HANZI_EXACT_MAP = new Map();

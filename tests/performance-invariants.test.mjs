@@ -1,0 +1,157 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+const read = (rel) => readFile(path.join(rootDir, rel), 'utf8');
+
+test('userStateVault eliminates idle localStorage/IDB/scroll storms while keeping instant WS sync', async () => {
+  const src = await read('client/src/services/userStateVault.js');
+
+  const excludedBlock = src.match(/const CLOUD_SYNC_EXCLUDED = new Set\(\[([\s\S]*?)\]\);/);
+  assert.ok(excludedBlock, 'CLOUD_SYNC_EXCLUDED set must exist');
+  assert.ok(
+    excludedBlock[1].includes("'kids_vault_scroll_map_v1'"),
+    'kids_vault_scroll_map_v1 must be excluded from cloud sync to prevent scroll sync storms'
+  );
+
+  assert.ok(
+    src.includes('idbDirtyKeys') && src.includes('idbDeletedKeys'),
+    'snapshotAllLocalStorageToVault must track dirty/deleted keys for incremental IDB snapshots'
+  );
+  assert.ok(
+    src.includes('if (!forceAll && idbDirtyKeys.size === 0 && idbDeletedKeys.size === 0)'),
+    'snapshotAllLocalStorageToVault must short-circuit when no keys changed'
+  );
+  assert.ok(
+    src.includes('lastSnapshotCache.has(keyStr) &&') && src.includes('lastSnapshotCache.get(keyStr) === valueStr'),
+    'patchedSetItem must skip identical localStorage writes for tracked cloud keys'
+  );
+  assert.ok(
+    src.includes('cachedCloudMeta') && src.includes('cachedDirtyMap') && src.includes('cachedMustChangePassword'),
+    'Cloud metadata, dirty map, and password-change flag must be cached in memory'
+  );
+  assert.ok(
+    src.includes('if (syncTickCount % 15 === 0)'),
+    'Full localStorage diff scan must run as a periodic 15s safety net, not every 1s'
+  );
+  assert.ok(
+    src.includes('if (hasEntries || !hasCompletedInitialReconcile)'),
+    'Empty vault_snapshot responses must not write cloud meta back to localStorage'
+  );
+  assert.ok(
+    src.includes('if (!vaultWsReconnectTimer)'),
+    'cloudPollTimer must respect WebSocket reconnect backoff timer'
+  );
+  assert.ok(
+    src.includes("type === 'vault_delta'"),
+    'Real-time cross-device vault_delta push handler must remain intact'
+  );
+});
+
+test('Dynamic3DBackground and devicePerformanceEngine prevent GPU/rAF saturation and idle broadcasts', async () => {
+  const bgSrc = await read('client/src/components/Dynamic3DBackground.jsx');
+  const perfSrc = await read('client/src/services/devicePerformanceEngine.js');
+
+  const scrollPauseBlock = bgSrc.match(/const onScrollPause = \(\) => \{([\s\S]*?)\n    \};/);
+  assert.ok(scrollPauseBlock, 'onScrollPause handler must exist');
+  assert.ok(
+    scrollPauseBlock[1].includes('stopLoop()') && scrollPauseBlock[1].includes('scheduleNext()'),
+    'onScrollPause must call stopLoop() during scroll and scheduleNext() on resume instead of busy-spinning rAF'
+  );
+  assert.ok(
+    bgSrc.includes('POLY_VERTS_SCRATCH') && bgSrc.includes('POLY_FACES_SCRATCH'),
+    'draw3DPolyhedron must reuse scratch arrays to avoid per-frame allocations'
+  );
+  assert.ok(
+    bgSrc.includes("contain: 'strict'"),
+    'Dynamic3DBackground wrapper must declare CSS containment'
+  );
+  assert.ok(
+    bgSrc.includes('export const Dynamic3DBackground = memo('),
+    'Dynamic3DBackground must be wrapped in React.memo'
+  );
+
+  assert.ok(
+    perfSrc.includes('setAttrIfChanged'),
+    'applyDocumentAttributes must avoid redundant setAttribute DOM writes'
+  );
+  assert.ok(
+    perfSrc.includes('cores >= 12'),
+    'Auto ultra tier must require high-core desktop hardware so 4-8 core laptops default to balanced'
+  );
+  const probeBlock = perfSrc.match(/function runShortFpsProbe\(\) \{([\s\S]*?)\n\}/);
+  assert.ok(probeBlock, 'runShortFpsProbe must exist');
+  assert.equal(
+    (probeBlock[1].match(/notifySubscribers\(\)/g) || []).length,
+    2,
+    'runShortFpsProbe should only call notifySubscribers on actual tier downgrade/recovery transitions'
+  );
+});
+
+test('liveSystemConfig uses conditional ETag / 304 and skips unchanged revision broadcasts', async () => {
+  const src = await read('client/src/services/liveSystemConfig.js');
+  assert.ok(src.includes("'If-None-Match'"), 'Bootstrap fetch must send If-None-Match header');
+  assert.ok(src.includes('res.status === 304'), 'Bootstrap fetch must handle HTTP 304 without rewriting storage');
+  assert.ok(
+    src.includes("cache: 'no-cache'") && !src.includes("cache: 'no-store'"),
+    'Bootstrap fetch should use no-cache (not no-store) so conditional ETag revalidation works'
+  );
+  assert.ok(
+    src.includes('nextRev === Number(currentSnapshot.revision || 0)'),
+    'Bootstrap fetch must skip redundant broadcast when revision is unchanged'
+  );
+  const workerSrc = await read('worker/index.js');
+  assert.ok(
+    workerSrc.includes("replace(/^W\\//i, '') === etag"),
+    'Worker bootstrap route must perform weak ETag comparison so Cloudflare W/"rev-N" headers return 304'
+  );
+});
+
+test('DailyPlannerPage, BmiHealthPlannerPanel, and video pages avoid spurious full re-renders and dead event names', async () => {
+  const plannerSrc = await read('client/src/components/DailyPlannerPage.jsx');
+  assert.ok(
+    plannerSrc.includes('const LivePlannerClock = memo('),
+    'DailyPlannerPage must isolate the 1s digital clock into LivePlannerClock'
+  );
+  assert.ok(
+    !plannerSrc.includes('setNowClock(new Date())'),
+    'DailyPlannerPage root must NOT tick state every 1000ms'
+  );
+
+  const bmiSrc = await read('client/src/components/BmiHealthPlannerPanel.jsx');
+  assert.ok(
+    bmiSrc.includes('const BmiHealthPlannerPanel = memo('),
+    'BmiHealthPlannerPanel must be wrapped in React.memo'
+  );
+  assert.ok(
+    bmiSrc.includes('isSameBmiSyncStatus'),
+    'BmiHealthPlannerPanel must shallow-compare cloud sync status before updating state'
+  );
+
+  const academySrc = await read('client/src/components/BilingualVideoAcademyPage.jsx');
+  const studioSrc = await read('client/src/components/VideoTranscriptStudioPage.jsx');
+  assert.ok(!academySrc.includes('kids-vault-synced'), 'BilingualVideoAcademyPage must not listen to unused kids-vault-synced event');
+  assert.ok(!studioSrc.includes('kids-vault-synced'), 'VideoTranscriptStudioPage must not listen to unused kids-vault-synced event');
+  assert.ok(academySrc.includes('kids-vault-updated') && studioSrc.includes('kids-vault-updated'));
+});
+
+test('index.css caps backdrop-blur on balanced/ultra and disables 4D icon loops on lite tier', async () => {
+  const css = await read('client/src/index.css');
+  assert.ok(
+    css.includes('[data-perf-tier="balanced"] .backdrop-blur-md'),
+    'balanced tier must cap backdrop-blur-md'
+  );
+  assert.ok(
+    css.includes('[data-perf-tier="ultra"] .backdrop-blur-2xl'),
+    'ultra tier must cap backdrop-blur-2xl'
+  );
+  assert.ok(
+    css.includes('[data-perf-tier="lite"] .vocab-smart-icon .icon-4d-body') &&
+      css.includes('[data-perf-tier="lite"] .vocab-smart-icon .icon-4d-orbit'),
+    'lite tier must stop infinite 4D icon body and orbit animations'
+  );
+});

@@ -19,7 +19,10 @@ function VocabSmartIcon({
   const fallbackImage = item?.image || image;
   const hexColor = item?.hex;
 
-  const icon3dUrl = useMemo(() => getVocabIconUrl(item, targetWord), [item, targetWord]);
+  const icon3dUrl = useMemo(
+    () => item?.icon3dUrl || getVocabIconUrl(item, targetWord),
+    [item, targetWord]
+  );
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {

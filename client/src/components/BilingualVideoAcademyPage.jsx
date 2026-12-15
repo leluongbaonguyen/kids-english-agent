@@ -116,15 +116,32 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
     };
   }, []);
 
-  // Refresh watched/bookmarked/custom when cross-device vault sync completes
+  // Refresh watched/bookmarked/custom when cross-device vault sync delivers matching keys
   useEffect(() => {
-    const syncLocal = () => {
+    const syncLocal = (ev) => {
+      if (ev?.type === 'kids-vault-updated') {
+        const kind = ev?.detail?.kind;
+        if (kind !== 'cloud_delta' && kind !== 'hydrated') return;
+        const keys = ev?.detail?.keys;
+        if (
+          Array.isArray(keys) &&
+          !keys.some(
+            (k) => k === STORAGE_WATCHED_KEY || k === STORAGE_BOOKMARK_KEY || k === STORAGE_CUSTOM_KEY
+          )
+        ) {
+          return;
+        }
+      }
       try { setWatchedIds(JSON.parse(localStorage.getItem(STORAGE_WATCHED_KEY) || '[]')); } catch {}
       try { setBookmarkedIds(JSON.parse(localStorage.getItem(STORAGE_BOOKMARK_KEY) || '[]')); } catch {}
       try { setCustomVideos(JSON.parse(localStorage.getItem(STORAGE_CUSTOM_KEY) || '[]')); } catch {}
     };
-    window.addEventListener('kids-vault-synced', syncLocal);
-    return () => window.removeEventListener('kids-vault-synced', syncLocal);
+    window.addEventListener('kids-vault-updated', syncLocal);
+    window.addEventListener('kids-vault-restored', syncLocal);
+    return () => {
+      window.removeEventListener('kids-vault-updated', syncLocal);
+      window.removeEventListener('kids-vault-restored', syncLocal);
+    };
   }, []);
 
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());

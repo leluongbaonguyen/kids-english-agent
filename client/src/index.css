@@ -2248,15 +2248,45 @@ body {
   }
 }
 
-/* 6. BALANCED Tier (Mid-range Phones & Laptops): cap expensive backdrop blur radius -> 3x faster GPU */
+/* 6. ULTRA & BALANCED Tiers: cap expensive backdrop blur radius -> much lower GPU fill-rate */
+[data-perf-tier="ultra"] .backdrop-blur-xl,
+[data-perf-tier="ultra"] .backdrop-blur-2xl {
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+[data-perf-tier="balanced"] .backdrop-blur-sm,
+[data-perf-tier="balanced"] .backdrop-blur {
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+}
+
+[data-perf-tier="balanced"] .backdrop-blur-md,
+[data-perf-tier="balanced"] .backdrop-blur-lg,
 [data-perf-tier="balanced"] .backdrop-blur-xl,
 [data-perf-tier="balanced"] .backdrop-blur-2xl {
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
 }
 
 [data-perf-tier="balanced"] .studio-surface {
   box-shadow: 0 12px 28px -10px rgba(168, 85, 247, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* On balanced tier, keep the visual orbit ring/floor/glint intact, but only spin/sweep on hover */
+[data-perf-tier="balanced"] .vocab-smart-icon .icon-4d-orbit,
+[data-perf-tier="balanced"] .vocab-smart-icon .icon-4d-floor,
+[data-perf-tier="balanced"] .vocab-smart-icon .icon-4d-glint::after {
+  animation-play-state: paused;
+}
+
+[data-perf-tier="balanced"] .vocab-smart-icon:hover .icon-4d-orbit,
+[data-perf-tier="balanced"] .vocab-smart-icon:hover .icon-4d-floor,
+[data-perf-tier="balanced"] .vocab-smart-icon:hover .icon-4d-glint::after,
+[data-perf-tier="balanced"] .group:hover .vocab-smart-icon .icon-4d-orbit,
+[data-perf-tier="balanced"] .group:hover .vocab-smart-icon .icon-4d-floor,
+[data-perf-tier="balanced"] .group:hover .vocab-smart-icon .icon-4d-glint::after {
+  animation-play-state: running;
 }
 
 /* 7. LITE Tier (Weak/Older Phones, Save-Data, Low Battery, or FPS-Governor Auto-Stepdown):
@@ -2287,7 +2317,8 @@ body {
   display: none !important;
 }
 
-[data-perf-tier="lite"] .vocab-smart-icon img {
+[data-perf-tier="lite"] .vocab-smart-icon img,
+[data-perf-tier="lite"] .vocab-smart-icon .icon-4d-body {
   filter: none !important;
 }
 
@@ -2299,7 +2330,12 @@ body {
 [data-perf-tier="lite"] .depth-bob-2,
 [data-perf-tier="lite"] .depth-bob-3,
 [data-perf-tier="lite"] .animate-float,
-[data-perf-tier="lite"] .animate-float-reverse {
+[data-perf-tier="lite"] .animate-float-reverse,
+[data-perf-tier="lite"] .vocab-smart-icon .icon-4d-body,
+[data-perf-tier="lite"] .vocab-smart-icon .icon-4d-orbit,
+[data-perf-tier="lite"] .vocab-smart-icon .icon-4d-floor,
+[data-perf-tier="lite"] .vocab-smart-icon .icon-4d-glint::after,
+[data-perf-tier="lite"] .icon-4d-nav-active {
   animation: none !important;
 }
 

@@ -20,6 +20,7 @@ import {
   CHINESE_DICTIONARY_DATABASE,
   CHINESE_TOPICS,
   CHINESE_DICT_STATS,
+  ZH_DEPRECATED_ID_ALIASES,
   PINYIN_TO_VI_RULES_GUIDE,
   RADICAL_FILTER_GROUPS,
   RADICAL_FILTER_MAP,
@@ -27,7 +28,13 @@ import {
   segmentChineseSentence,
   getWordFamilyForEntry
 } from '../constants/chineseDictionaryDatabase.js';
-import VocabSmartIcon from './VocabSmartIcon.jsx';
+import KawaiiZhStickerStage, {
+  ToneColoredHanzi,
+  ToneColoredPinyin,
+  ToneMelodyMini,
+  HighlightedZhExample
+} from './KawaiiZhStickerStage.jsx';
+import { getKawaiiThemeForEntry, TONE_COLOR_CLASSES, detectSyllableTone } from '../utils/zhToneUtils.js';
 import {
   speakChineseWord,
   speakChineseDetailed,
@@ -105,46 +112,82 @@ const POS_FILTERS = [
 
 const POS_REGEX_MAP = Object.fromEntries(POS_FILTERS.filter((p) => p.re).map((p) => [p.id, p.re]));
 
-// Memoized Dictionary Card (Zero heavy blur/infinite animation for 60fps scrolling)
+function normalizeMasteredSet(rawIds = []) {
+  const out = new Set();
+  for (const id of rawIds || []) {
+    if (!id) continue;
+    out.add(ZH_DEPRECATED_ID_ALIASES[id] || id);
+  }
+  return out;
+}
+
+function splitMeaningNuance(meaning = '') {
+  const txt = String(meaning || '').trim();
+  const idx = txt.indexOf('(');
+  if (idx > 2 && txt.endsWith(')')) {
+    return { main: txt.slice(0, idx).trim(), note: txt.slice(idx).trim() };
+  }
+  return { main: txt, note: '' };
+}
+
+// Memoized Cute Kawaii Dictionary Card (Zero heavy blur/infinite animation for 60fps scrolling)
 const ChineseDictCard = memo(function ChineseDictCard({
   entry,
   matchReasons,
   isMastered,
   showTraditional,
+  showToneColors = true,
   onToggleMastered,
   onOpenDetail,
   onSpeakZh
 }) {
   const lvlMeta = HSK_META_BY_LEVEL[entry.hsk] || HSK_LEVELS[0];
-  const displayChar = showTraditional && entry.traditional ? entry.traditional : entry.hanzi;
+  const theme = getKawaiiThemeForEntry(entry);
+  const displayChar = showTraditional && entry.traditional ? entry.traditional : entry.hanziClean || entry.hanzi;
   const altChar = showTraditional
-    ? (entry.hanzi !== entry.traditional ? `Giản: ${entry.hanzi}` : null)
-    : (entry.traditional && entry.traditional !== entry.hanzi ? `Phồn: ${entry.traditional}` : null);
+    ? (entry.hanziClean !== entry.tradClean ? `Giản: ${entry.hanziClean}` : null)
+    : (entry.tradClean && entry.tradClean !== entry.hanziClean ? `Phồn: ${entry.tradClean}` : null);
+  const posShort = String(entry.pos || '').split('(')[0].trim();
+  const isSeparable = /离合|ly hợp/i.test(String(entry.pos || ''));
+  const isIdiom = /成语|熟语|thành ngữ/i.test(String(entry.pos || ''));
+  const { main: mainMeaning, note: meaningNote } = splitMeaningNuance(entry.meaning);
 
   return (
     <div
       onClick={() => onOpenDetail(entry)}
-      className={`group rounded-3xl border bg-slate-900/95 p-4 flex flex-col justify-between gap-3 cursor-pointer transition-colors hover:border-amber-400/70 shadow-lg vocab-card-perf ${
-        isMastered ? 'border-emerald-500/50 bg-emerald-950/15' : 'border-slate-800'
+      className={`group rounded-[26px] border p-4 flex flex-col justify-between gap-3 cursor-pointer transition-colors shadow-lg vocab-card-perf ${
+        isMastered
+          ? 'border-emerald-400/60 bg-gradient-to-br from-emerald-950/55 via-[#131d24] to-[#101521]'
+          : `${theme.cardBg} ${theme.cardBorder}`
       }`}
     >
       {/* Card Top Meta */}
-      <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-800/80">
+      <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-          <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border shrink-0 ${lvlMeta.badgeClass}`}>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border shrink-0 ${lvlMeta.badgeClass}`}>
             {lvlMeta.icon} HSK {entry.hsk}
           </span>
-          <span className="px-1.5 py-0.5 rounded-md text-[9px] font-mono-code font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
-            {entry.hsk30Band === 7 ? '3.0:7–9' : `3.0:B${entry.hsk30Band}`} • {entry.strokes}n
+          <span
+            className={`px-2 py-0.5 rounded-full text-[9.5px] font-black border shrink-0 ${
+              isIdiom
+                ? 'bg-amber-400/15 text-amber-200 border-amber-300/40'
+                : isSeparable
+                  ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/40'
+                  : 'bg-white/[0.06] text-slate-200 border-white/10'
+            }`}
+            title={entry.pos}
+          >
+            {isIdiom ? '🏮 Thành ngữ' : isSeparable ? '↔ Ly hợp' : posShort}
+          </span>
+          <span
+            className="px-1.5 py-0.5 rounded-full text-[9px] font-mono-code font-bold bg-slate-950/60 text-slate-300 border border-white/10 shrink-0"
+            title={`HSK 3.0 Bậc ${entry.hsk30Band === 7 ? '7–9' : entry.hsk30Band} • ${entry.strokes} nét viết`}
+          >
+            {entry.strokes} nét
           </span>
           {entry.studyAbroadTag && (
-            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 shrink-0">
-              ✈️ Du học TQ
-            </span>
-          )}
-          {entry.has3DIcon && (
-            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 shrink-0">
-              3D Icon
+            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 shrink-0">
+              ✈️ Du học
             </span>
           )}
         </div>
@@ -156,10 +199,10 @@ const ChineseDictCard = memo(function ChineseDictCard({
               e.stopPropagation();
               onToggleMastered(entry.id);
             }}
-            className={`p-1.5 rounded-xl transition cursor-pointer ${
+            className={`p-1.5 rounded-full transition-colors cursor-pointer ${
               isMastered
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                : 'bg-slate-800 text-slate-500 hover:text-amber-300'
+                ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50'
+                : 'bg-white/[0.06] text-slate-400 hover:text-amber-300 border border-white/10'
             }`}
             title={isMastered ? 'Đã thuộc từ này' : 'Đánh dấu đã thuộc'}
           >
@@ -174,7 +217,7 @@ const ChineseDictCard = memo(function ChineseDictCard({
           {matchReasons.map((r, i) => (
             <span
               key={i}
-              className="px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[9px] font-black text-amber-200"
+              className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[9px] font-black text-amber-200"
             >
               {r}
             </span>
@@ -182,80 +225,95 @@ const ChineseDictCard = memo(function ChineseDictCard({
         </div>
       )}
 
-      {/* Main Visual Stage: Icon Example + Hanzi / Pinyin / Han-Viet */}
-      <div className="flex items-center gap-3.5">
-        <div className="shrink-0 w-20 h-20 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center p-1.5 relative shadow-inner">
-          <VocabSmartIcon
-            item={entry.vocabItem}
-            className="w-14 h-14 text-4xl"
-          />
-          {entry.enWord && (
-            <span className="text-[9px] font-bold text-slate-400 truncate max-w-full leading-none mt-0.5">
-              {entry.enWord}
-            </span>
-          )}
-        </div>
+      {/* Main Visual Stage: Cute Pastel 3D Sticker + Tone-Colored Hanzi / Pinyin / Meaning */}
+      <div className="flex items-start gap-3.5">
+        <KawaiiZhStickerStage entry={entry} size="card" showEnCaption />
 
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <h3 className="text-2xl sm:text-3xl font-black text-white leading-none tracking-tight group-hover:text-amber-300 transition-colors">
-              {displayChar}
+        <div className="min-w-0 flex-1 space-y-1.5 pt-0.5">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <h3
+              className={`font-black leading-tight tracking-tight text-white ${
+                Array.from(displayChar).length >= 5
+                  ? 'text-xl sm:text-2xl'
+                  : Array.from(displayChar).length >= 4
+                    ? 'text-2xl'
+                    : 'text-[26px] sm:text-3xl'
+              }`}
+            >
+              <ToneColoredHanzi text={displayChar} toneList={entry.toneList} enabled={showToneColors} />
             </h3>
             {altChar && (
-              <span className="text-[10px] font-bold text-slate-400 bg-slate-800/80 px-1.5 py-0.5 rounded">
+              <span className="text-[9.5px] font-bold text-slate-300 bg-white/[0.07] px-1.5 py-0.5 rounded-lg border border-white/10">
                 {altChar}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs sm:text-sm font-mono-code font-black text-cyan-300 bg-cyan-950/70 px-2 py-0.5 rounded-lg border border-cyan-500/30">
-              {entry.pinyin}
+            <span className="inline-flex items-center gap-1.5 text-xs font-mono-code font-black bg-slate-950/75 px-2.5 py-0.5 rounded-full border border-white/15">
+              <ToneColoredPinyin pinyin={entry.pinyin} toneList={entry.toneList} enabled={showToneColors} />
+              <ToneMelodyMini toneList={entry.toneList} compact />
             </span>
             {entry.hanViet && (
-              <span className="text-[10px] font-black text-amber-300 bg-amber-950/60 px-2 py-0.5 rounded-lg border border-amber-500/30">
+              <span className="text-[10px] font-black text-amber-200 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-400/30">
                 {entry.hanViet}
               </span>
             )}
           </div>
 
-          <div className="text-sm font-extrabold text-pink-200 line-clamp-2 leading-snug">
-            {entry.meaning}
+          <div className="leading-snug">
+            <span className={`text-sm font-extrabold ${theme.meaningText}`}>{mainMeaning}</span>
+            {meaningNote && (
+              <span className="text-[11px] font-semibold text-slate-300/80 ml-1">{meaningNote}</span>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Pedagogical Micro Badges: Phonetic + Radical + Measure Word */}
-      <div className="space-y-1.5 pt-1 text-[11px]">
-        <div className="flex items-center justify-between gap-2 text-slate-200 bg-gradient-to-r from-pink-950/50 to-rose-950/30 px-2.5 py-1.5 rounded-xl border border-pink-500/30">
-          <span className="truncate text-slate-300 flex items-center gap-1.5">
-            <span className="text-pink-400 font-bold shrink-0">🗣️ Đọc:</span>
-            <strong className="text-pink-200 font-black tracking-wide text-xs">
+      {/* Pedagogical Micro Badges: Phonetic + Radical/Tip + Highlighted Example */}
+      <div className="space-y-1.5 text-[11px]">
+        <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-pink-500/15 via-rose-500/10 to-purple-500/10 px-2.5 py-1.5 rounded-2xl border border-pink-300/25">
+          <span className="truncate text-slate-200 flex items-center gap-1.5 min-w-0">
+            <span className="text-pink-300 font-bold shrink-0">🗣️ Đọc:</span>
+            <strong className="text-pink-100 font-black tracking-wide text-xs truncate">
               {entry.viPhonetic}
             </strong>
           </span>
-          <span className="text-[10px] text-slate-400 shrink-0 font-medium">{entry.pos.split('(')[0].trim()}</span>
+          {entry.hasToneSandhi ? (
+            <span
+              className="text-[9px] font-black text-amber-200 bg-amber-400/15 border border-amber-300/35 px-1.5 py-0.5 rounded-full shrink-0"
+              title={entry.tone}
+            >
+              🎵 Biến điệu
+            </span>
+          ) : (
+            <span className="text-[9.5px] text-slate-400 shrink-0 font-mono-code">
+              3.0:B{entry.hsk30Band === 7 ? '7–9' : entry.hsk30Band}
+            </span>
+          )}
         </div>
 
-        <div className="text-[10px] text-slate-400 line-clamp-1 px-1">
-          ✍️ Chiết tự: <span className="text-slate-300">{entry.radical}</span>
+        <div className="text-[10px] text-slate-300/90 line-clamp-1 px-1" title={entry.radical}>
+          ✍️ <span className="text-amber-200/90 font-bold">Bộ thủ:</span> {entry.radical}
         </div>
 
-        <div className="p-2 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-0.5">
-          <div className="text-xs font-bold text-slate-100 line-clamp-1">{entry.exampleZh}</div>
+        <div className="p-2.5 rounded-2xl bg-slate-950/65 border border-white/[0.08] space-y-0.5">
+          <div className="text-xs font-bold text-slate-100 line-clamp-1">
+            <HighlightedZhExample exampleZh={entry.exampleZh} hanzi={entry.hanzi} />
+          </div>
           <div className="text-[10px] text-cyan-300/90 font-mono-code line-clamp-1">{entry.examplePinyin}</div>
           {entry.exampleViPhonetic && (
-            <div className="text-[10px] text-pink-300 font-black line-clamp-1">
-              🗣️ Đọc: {entry.exampleViPhonetic}
+            <div className="text-[9.5px] text-pink-300/90 font-bold line-clamp-1">
+              🗣️ {entry.exampleViPhonetic}
             </div>
           )}
-          <div className="text-[10px] text-amber-200/90 italic line-clamp-1">👉 {entry.exampleVi}</div>
+          <div className="text-[10.5px] text-amber-100/90 italic line-clamp-1">👉 {entry.exampleVi}</div>
         </div>
       </div>
 
-      {/* Action Footer */}
-      <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1.5">
-        <span className="text-[10px] text-slate-400 truncate max-w-[110px]" title={entry.topic}>
+      {/* Joyful Rounded Action Footer */}
+      <div className="pt-2 border-t border-white/[0.07] flex items-center justify-between gap-1.5">
+        <span className="text-[10px] text-slate-300/80 font-semibold truncate max-w-[112px]" title={entry.topic}>
           {entry.topic.split('(')[0].trim()}
         </span>
 
@@ -266,10 +324,10 @@ const ChineseDictCard = memo(function ChineseDictCard({
               e.stopPropagation();
               onSpeakZh(entry, false);
             }}
-            className="px-2 py-1 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/40 text-[10px] font-black flex items-center gap-1 transition cursor-pointer"
+            className="px-2.5 py-1 rounded-full bg-gradient-to-r from-rose-500/80 to-pink-500/80 hover:from-rose-500 hover:to-pink-500 text-white text-[10px] font-black flex items-center gap-1 transition-colors cursor-pointer shadow-sm"
             title="Phát âm tiếng Trung chuẩn (1.0x)"
           >
-            <Volume2 className="h-3.5 w-3.5" />
+            <Volume2 className="h-3 w-3" />
             <span>Đọc</span>
           </button>
 
@@ -279,7 +337,7 @@ const ChineseDictCard = memo(function ChineseDictCard({
               e.stopPropagation();
               onSpeakZh(entry, true);
             }}
-            className="px-1.5 py-1 rounded-lg bg-amber-600/25 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-500/40 text-[10px] font-black transition cursor-pointer"
+            className="px-2 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-400/40 text-[10px] font-black transition-colors cursor-pointer"
             title="Nghe chậm luyện thanh điệu (0.65x)"
           >
             🐢
@@ -292,7 +350,7 @@ const ChineseDictCard = memo(function ChineseDictCard({
               const cleanHanzi = String(entry.hanzi || '').split('/')[0].trim();
               openInChineseWritingStudio(cleanHanzi);
             }}
-            className="px-2 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-500/40 text-[10px] font-black flex items-center gap-0.5 transition cursor-pointer"
+            className="px-2 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 text-[10px] font-black flex items-center gap-0.5 transition-colors cursor-pointer"
             title={`Tập viết từng nét Hán tự "${entry.hanzi}"`}
           >
             <PenTool className="h-3 w-3" />
@@ -305,8 +363,8 @@ const ChineseDictCard = memo(function ChineseDictCard({
               e.stopPropagation();
               onOpenDetail(entry);
             }}
-            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white text-[10px] font-black transition cursor-pointer"
-            title="Xem giải thích siêu chi tiết"
+            className="px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 border border-white/15 text-[10px] font-black transition-colors cursor-pointer"
+            title="Xem giải thích siêu chi tiết & 20 ví dụ"
           >
             Chi Tiết
           </button>
@@ -356,6 +414,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   const [showAdvFilters, setShowAdvFilters] = useState(false);
   const [iconFilter, setIconFilter] = useState('all'); // 'all' | '3d' | 'emoji'
   const [showTraditional, setShowTraditional] = useState(false);
+  const [showToneColors, setShowToneColors] = useState(true);
   const [showToneGuide, setShowToneGuide] = useState(false);
   const [toneGuideTab, setToneGuideTab] = useState('tones'); // 'tones' | 'rules'
   const [currentPage, setCurrentPage] = useState(1);
@@ -413,12 +472,12 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
     };
   }, []);
 
-  const [masteredIds, setMasteredIds] = useState(() => new Set(getZhMasteredIds()));
+  const [masteredIds, setMasteredIds] = useState(() => normalizeMasteredSet(getZhMasteredIds()));
   const [liveConfigSnap, setLiveConfigSnap] = useState(() => getLiveSystemSnapshot());
 
   useEffect(() => {
     const unsubProg = subscribeLearningProgress((snap) => {
-      setMasteredIds(new Set(snap.zhMasteredIds || []));
+      setMasteredIds(normalizeMasteredSet(snap.zhMasteredIds || []));
     });
     const unsubLive = subscribeLiveSystemConfig(setLiveConfigSnap);
     const onDailyReviewChange = () => setDailyReviewState(loadHskDailyReviewState());
@@ -447,7 +506,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
   const handleToggleMastered = useCallback((id) => {
     const res = toggleZhMasteredId(id, true);
-    setMasteredIds(new Set(res.ids));
+    setMasteredIds(normalizeMasteredSet(res.ids));
     if (res.mastered && addToast) {
       addToast(`⭐ Đã thuộc thêm 1 từ HSK (+${res.starsAdded} Sao)!`, 'success');
     }
@@ -797,34 +856,55 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         </React.Suspense>
       ) : (
         <>
-      {/* 1. COMPACT CHINESE DICTIONARY COMMAND BAR */}
-      <div className="rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-rose-500/35 bg-gradient-to-r from-slate-950/95 via-rose-950/30 to-slate-950/95 shadow-lg relative overflow-hidden">
+      {/* 1. CUTE KAWAII CHINESE DICTIONARY COMMAND BAR */}
+      <div className="rounded-[26px] p-4 sm:p-5 border border-pink-400/35 bg-gradient-to-r from-[#231432] via-[#1f1328] to-[#141a2e] shadow-lg relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="min-w-0 text-center md:text-left">
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
               <h2 className="text-lg sm:text-xl md:text-2xl font-black text-white font-heading leading-tight">
-                🀄 Từ Điển Tiếng Trung HSK 1–6
+                🐼 Từ Điển Tiếng Trung 3D Cute HSK 1–6
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[10.5px] font-black font-mono-code">
-                {mergedChineseDb.length.toLocaleString('en-US')} từ
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10.5px] font-black font-mono-code">
+                {mergedChineseDb.length.toLocaleString('en-US')} từ chuẩn
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10.5px] font-black font-mono-code">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400/15 border border-emerald-300/40 text-emerald-200 text-[10.5px] font-black font-mono-code">
                 ⭐ {masteredIds.size} thuộc
               </span>
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 hidden sm:block">
-              Giản/Phồn thể • Pinyin 5 thanh điệu • Âm Hán–Việt • Chiết tự Bộ thủ &amp; giọng Bắc Kinh (zh-CN).
+            <p className="text-[11px] sm:text-xs text-pink-100/80 mt-0.5 hidden sm:block">
+              Sticker 3D chuẩn nghĩa • Chữ Hán &amp; Pinyin tô màu 5 thanh điệu • Sóng thanh điệu • Hán–Việt &amp; giọng Bắc Kinh.
             </p>
+            {showToneColors && (
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-1.5 mt-2 text-[10px] font-black">
+                <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30">1 ˉ Ngang</span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">2 ˊ Lên</span>
+                <span className="px-2 py-0.5 rounded-full bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-400/30">3 ˇ Trầm bổng</span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">4 ˋ Rơi mạnh</span>
+                <span className="px-2 py-0.5 rounded-full bg-slate-700/50 text-slate-300 border border-slate-500/35">· Nhẹ</span>
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center justify-center md:justify-end gap-2 shrink-0">
+          <div className="flex items-center justify-center md:justify-end gap-2 shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowToneColors((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center gap-1.5 ${
+                showToneColors
+                  ? 'bg-pink-500/25 text-pink-100 border-pink-300/55'
+                  : 'bg-white/[0.06] text-slate-300 border-white/15'
+              }`}
+              title="Bật/tắt tô màu chữ Hán & Pinyin theo 5 thanh điệu"
+            >
+              <span>🎨 Màu Thanh</span>
+            </button>
             <button
               type="button"
               onClick={() => setShowToneGuide((prev) => !prev)}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-black cursor-pointer transition flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center gap-1.5 ${
                 showToneGuide
                   ? 'bg-amber-400 text-slate-950 border-amber-200'
-                  : 'bg-rose-500/15 hover:bg-rose-500/30 border-amber-400/40 text-amber-200'
+                  : 'bg-rose-500/20 hover:bg-rose-500/35 border-amber-400/40 text-amber-200'
               }`}
             >
               <span>🎵 5 Thanh Điệu &amp; Pinyin</span>
@@ -1535,6 +1615,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
               matchReasons={matchReasonsById.get(entry.id)}
               isMastered={masteredIds.has(entry.id)}
               showTraditional={showTraditional}
+              showToneColors={showToneColors}
               onToggleMastered={handleToggleMastered}
               onOpenDetail={setSelectedEntry}
               onSpeakZh={handleSpeakZh}
@@ -1632,41 +1713,42 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
               {/* Modal Scroll Body */}
               <div className="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-5">
-                {/* Visual Icon Example + Big Characters */}
-                <div className="flex flex-col sm:flex-row items-center gap-5 bg-slate-900/90 rounded-3xl p-4 sm:p-5 border border-white/10">
-                  <div className="shrink-0 flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-slate-950 border border-cyan-500/30 shadow-inner">
-                    <VocabSmartIcon
-                      item={selectedEntry.vocabItem}
-                      className="w-24 h-24 sm:w-28 sm:h-28 text-6xl"
-                    />
-                    <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
-                      {selectedEntry.has3DIcon ? '🎨 Icon 3D Ví Dụ' : '✨ Biểu Tượng Ví Dụ'}
+                {/* Visual Cute 3D Sticker + Big Tone-Colored Characters */}
+                <div className="flex flex-col sm:flex-row items-center gap-5 bg-gradient-to-br from-[#231530] via-[#171226] to-[#13182a] rounded-[28px] p-4 sm:p-5 border border-pink-300/25 shadow-inner">
+                  <div className="shrink-0 flex flex-col items-center gap-1">
+                    <KawaiiZhStickerStage entry={selectedEntry} size="modal" showEnCaption />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-pink-200/90 mt-0.5">
+                      {selectedEntry.has3DIcon ? '🎨 Sticker 3D Chuẩn Nghĩa' : '✨ Biểu Tượng Chuẩn'}
                     </span>
-                    {selectedEntry.enWord && (
-                      <span className="text-xs font-bold text-slate-300">
-                        EN: <strong className="text-white">{selectedEntry.enWord}</strong>
-                      </span>
-                    )}
                   </div>
 
                   <div className="flex-1 text-center sm:text-left space-y-2 min-w-0">
                     <div className="flex flex-wrap items-baseline justify-center sm:justify-start gap-3">
                       <span className="text-4xl sm:text-5xl font-black text-white tracking-wide">
-                        {selectedEntry.hanzi}
+                        <ToneColoredHanzi
+                          text={selectedEntry.hanzi}
+                          toneList={selectedEntry.toneList}
+                          enabled={showToneColors}
+                        />
                       </span>
                       {selectedEntry.traditional && selectedEntry.traditional !== selectedEntry.hanzi && (
-                        <span className="text-base sm:text-lg font-bold text-slate-300 bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-700">
+                        <span className="text-base sm:text-lg font-bold text-slate-200 bg-white/[0.08] px-2.5 py-1 rounded-2xl border border-white/15">
                           Phồn thể: <strong className="text-amber-300">{selectedEntry.traditional}</strong>
                         </span>
                       )}
                     </div>
 
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <span className="text-base sm:text-lg font-mono-code font-black text-cyan-300 bg-cyan-950/80 px-3 py-1 rounded-xl border border-cyan-500/40">
-                        {selectedEntry.pinyin}
+                      <span className="inline-flex items-center gap-2 text-base sm:text-lg font-mono-code font-black bg-slate-950/80 px-3.5 py-1 rounded-full border border-white/15">
+                        <ToneColoredPinyin
+                          pinyin={selectedEntry.pinyin}
+                          toneList={selectedEntry.toneList}
+                          enabled={showToneColors}
+                        />
+                        <ToneMelodyMini toneList={selectedEntry.toneList} compact={false} />
                       </span>
                       {selectedEntry.hanViet && (
-                        <span className="text-xs sm:text-sm font-black text-amber-300 bg-amber-950/70 px-3 py-1 rounded-xl border border-amber-500/40">
+                        <span className="text-xs sm:text-sm font-black text-amber-200 bg-amber-500/15 px-3 py-1 rounded-full border border-amber-400/35">
                           Hán–Việt: {selectedEntry.hanViet}
                         </span>
                       )}
@@ -1745,10 +1827,10 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                               className="w-full px-3 pt-2 pb-1.5 flex flex-col items-center cursor-pointer group"
                               title={`Bấm để nghe phát âm chữ "${b.char}"`}
                             >
-                              <span className={`text-2xl font-black transition-colors ${isGlowing ? 'text-amber-300' : 'text-white group-hover:text-amber-300'}`}>
+                              <span className={`text-2xl font-black transition-colors ${isGlowing ? 'text-amber-300' : (showToneColors ? (TONE_COLOR_CLASSES[detectSyllableTone(b.pinyin)] || 'text-white') : 'text-white')}`}>
                                 {b.char}
                               </span>
-                              <span className="text-xs font-mono-code font-black text-cyan-300">
+                              <span className={`text-xs font-mono-code font-black ${showToneColors ? (TONE_COLOR_CLASSES[detectSyllableTone(b.pinyin)] || 'text-cyan-300') : 'text-cyan-300'}`}>
                                 {b.pinyin}
                               </span>
                               <span className="text-[11px] font-black text-pink-300 bg-pink-950/60 px-2 py-0.5 rounded-lg border border-pink-500/30 mt-1">
@@ -1810,7 +1892,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     <div className="text-[10px] font-black uppercase text-amber-300">2. Chiết Tự Bộ Thủ &amp; Nét Chữ</div>
                     <div className="font-bold text-white">✍️ {selectedEntry.radical}</div>
                     <div className="text-slate-400">
-                      Khoảng <strong className="text-amber-300">{selectedEntry.strokes} nét</strong> • Từ loại: <strong className="text-slate-200">{selectedEntry.pos}</strong>
+                      Tổng <strong className="text-amber-300">{selectedEntry.strokes} nét</strong> • Từ loại: <strong className="text-slate-200">{selectedEntry.pos}</strong>
                     </div>
                   </div>
 
@@ -1837,7 +1919,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                   </div>
 
                   <div className="text-base sm:text-lg font-black text-white leading-relaxed">
-                    {selectedEntry.exampleZh}
+                    <HighlightedZhExample exampleZh={selectedEntry.exampleZh} hanzi={selectedEntry.hanzi} />
                   </div>
                   <div className="text-xs sm:text-sm font-mono-code text-cyan-300">
                     {selectedEntry.examplePinyin}

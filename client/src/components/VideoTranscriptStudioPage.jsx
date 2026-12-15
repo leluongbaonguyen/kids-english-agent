@@ -230,11 +230,22 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     const onStorage = (e) => {
       if (!e || e.key === VIDEO_DOCS_STORAGE_KEY || e.key === null) refreshFromStorage();
     };
+    const onVaultUpdated = (ev) => {
+      if (ev?.type === 'kids-vault-updated') {
+        const kind = ev?.detail?.kind;
+        if (kind !== 'cloud_delta' && kind !== 'hydrated') return;
+        const keys = ev?.detail?.keys;
+        if (Array.isArray(keys) && !keys.includes(VIDEO_DOCS_STORAGE_KEY)) return;
+      }
+      refreshFromStorage();
+    };
     window.addEventListener('storage', onStorage);
-    window.addEventListener('kids-vault-synced', refreshFromStorage);
+    window.addEventListener('kids-vault-updated', onVaultUpdated);
+    window.addEventListener('kids-vault-restored', onVaultUpdated);
     return () => {
       window.removeEventListener('storage', onStorage);
-      window.removeEventListener('kids-vault-synced', refreshFromStorage);
+      window.removeEventListener('kids-vault-updated', onVaultUpdated);
+      window.removeEventListener('kids-vault-restored', onVaultUpdated);
     };
   }, []);
 

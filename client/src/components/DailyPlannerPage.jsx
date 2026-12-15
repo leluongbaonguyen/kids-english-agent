@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense, memo } from 'react';
 import {
   Bell,
   BellOff,
@@ -89,11 +89,43 @@ function toMinutes(hhmm) {
   return h * 60 + m;
 }
 
+const LivePlannerClock = memo(function LivePlannerClock() {
+  const [clockStr, setClockStr] = useState(() =>
+    new Date().toLocaleTimeString('vi-VN', { hour12: false })
+  );
+
+  useEffect(() => {
+    const update = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const next = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      setClockStr((prev) => (prev === next ? prev : next));
+    };
+    const id = setInterval(update, 1000);
+    const onVis = () => {
+      if (!document.hidden) update();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+
+  return (
+    <div className="px-4 py-1.5 sm:py-2 rounded-2xl bg-slate-950/85 border border-cyan-400/35 shadow-inner flex items-center gap-2.5">
+      <Clock className="w-4 h-4 text-cyan-300 shrink-0" />
+      <span className="font-mono-code text-xl sm:text-2xl font-black bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
+        {clockStr}
+      </span>
+    </div>
+  );
+});
+
 export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   const [items, setItems] = useState(() => getLocalPlanItems());
   const [settings, setSettings] = useState(() => getPlannerSettings());
   const [waterMl, setWaterMl] = useState(() => getTodayWaterMl());
-  const [nowClock, setNowClock] = useState(() => new Date());
+  const [nowMinuteKey, setNowMinuteKey] = useState(() => Math.floor(Date.now() / 60000));
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedDay, setSelectedDay] = useState(() => getTodayDayCode());
   const [notifEnv, setNotifEnv] = useState(() => detectDeviceNotificationEnv());
@@ -125,10 +157,15 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     };
     window.addEventListener(PLANNER_UPDATED_EVENT, onUpdated);
 
-    const clockTick = setInterval(() => setNowClock(new Date()), 1000);
+    // Root only refreshes on minute boundary (60x fewer full-page/BMI re-renders); seconds tick inside LivePlannerClock
+    const minuteTick = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const nextMin = Math.floor(Date.now() / 60000);
+      setNowMinuteKey((prev) => (prev === nextMin ? prev : nextMin));
+    }, 15000);
     return () => {
       window.removeEventListener(PLANNER_UPDATED_EVENT, onUpdated);
-      clearInterval(clockTick);
+      clearInterval(minuteTick);
     };
   }, []);
 
@@ -155,7 +192,8 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   }, [dayItems, todayStr]);
 
   const nextUpcoming = useMemo(() => {
-    const curMin = nowClock.getHours() * 60 + nowClock.getMinutes();
+    const now = new Date(nowMinuteKey * 60000);
+    const curMin = now.getHours() * 60 + now.getMinutes();
     const todayItems = items
       .filter((it) => isItemActiveOnDay(it, getTodayDayCode()))
       .filter((it) => !(Array.isArray(it.completedDates) && it.completedDates.includes(todayStr)))
@@ -165,7 +203,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     if (!upcoming) return null;
     const diffMin = toMinutes(upcoming.startTime) - curMin;
     return { item: upcoming, diffMin };
-  }, [items, nowClock, todayStr]);
+  }, [items, nowMinuteKey, todayStr]);
 
   const groupedSections = useMemo(() => {
     const morning = [];
@@ -365,13 +403,16 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     });
   };
 
-  const clockStr = nowClock.toLocaleTimeString('vi-VN', { hour12: false });
-  const dateLabel = nowClock.toLocaleDateString('vi-VN', {
-    weekday: 'long',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  });
+  const dateLabel = useMemo(
+    () =>
+      new Date(nowMinuteKey * 60000).toLocaleDateString('vi-VN', {
+        weekday: 'long',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      }),
+    [nowMinuteKey]
+  );
   const waterPct = Math.min(100, Math.round((waterMl / (settings.dailyWaterGoalMl || 2000)) * 100));
 
   return (
@@ -406,12 +447,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
 
           {/* Live Digital Clock + Next Countdown */}
           <div className="w-full lg:w-auto flex flex-col sm:flex-row lg:flex-col items-center lg:items-end justify-between gap-2">
-            <div className="px-4 py-1.5 sm:py-2 rounded-2xl bg-slate-950/85 border border-cyan-400/35 shadow-inner flex items-center gap-2.5">
-              <Clock className="w-4 h-4 text-cyan-300 shrink-0" />
-              <span className="font-mono-code text-xl sm:text-2xl font-black bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
-                {clockStr}
-              </span>
-            </div>
+            <LivePlannerClock />
 
             {nextUpcoming ? (
               <div className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200 max-w-full sm:max-w-xs truncate">

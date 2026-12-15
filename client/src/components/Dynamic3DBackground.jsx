@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, memo } from 'react';
 import {
   registerSubsystem,
   getEcoMode,
@@ -32,28 +32,6 @@ const CUBE_FACES = [
   [0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4],
   [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]
 ];
-
-function rotatePoint3D(x, y, z, rx, ry, rz) {
-  // Rotate X
-  const cosX = Math.cos(rx);
-  const sinX = Math.sin(rx);
-  const y1 = y * cosX - z * sinX;
-  const z1 = y * sinX + z * cosX;
-
-  // Rotate Y
-  const cosY = Math.cos(ry);
-  const sinY = Math.sin(ry);
-  const x2 = x * cosY + z1 * sinY;
-  const z2 = -x * sinY + z1 * cosY;
-
-  // Rotate Z
-  const cosZ = Math.cos(rz);
-  const sinZ = Math.sin(rz);
-  const x3 = x2 * cosZ - y1 * sinZ;
-  const y3 = x2 * sinZ + y1 * cosZ;
-
-  return [x3, y3, z2];
-}
 
 // Offscreen sprite factory (pre-renders radial gradients ONCE -> 5x faster GPU drawImage)
 function createNebulaSprite(innerColor, midColor) {
@@ -173,57 +151,104 @@ function draw3DKawaiiPlanet(ctx, px, py, radius, tiltAngle, colors, alpha, spher
   ctx.restore();
 }
 
+// Reusable scratch buffers so draw3DPolyhedron allocates zero objects/arrays per frame
+const POLY_VERTS_SCRATCH = Array.from({ length: 8 }, () => ({
+  wx: 0,
+  wy: 0,
+  wz: 0,
+  sx: 0,
+  sy: 0
+}));
+const POLY_FACES_SCRATCH = Array.from({ length: 8 }, () => ({
+  f: null,
+  avgZ: 0,
+  lightDot: 0
+}));
+
 function draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY, yOffset = 0) {
   const verts = obj.shape === 'cube' ? CUBE_VERTS : OCTAHEDRON_VERTS;
   const faces = obj.shape === 'cube' ? CUBE_FACES : OCTAHEDRON_FACES;
+  const vCount = verts.length;
+  const fCount = faces.length;
   const baseY = obj.y + yOffset;
-  const transformed = verts.map(([vx, vy, vz]) => {
-    const [rx, ry, rz] = rotatePoint3D(
-      vx * obj.size,
-      vy * obj.size,
-      vz * obj.size,
-      obj.rx,
-      obj.ry,
-      obj.rz
-    );
-    const wx = rx + obj.x - camX * obj.parallax;
-    const wy = ry + baseY - camY * obj.parallax;
-    const wz = rz + obj.z;
+  const cosX = Math.cos(obj.rx);
+  const sinX = Math.sin(obj.rx);
+  const cosY = Math.cos(obj.ry);
+  const sinY = Math.sin(obj.ry);
+  const cosZ = Math.cos(obj.rz);
+  const sinZ = Math.sin(obj.rz);
+  const sz = obj.size;
+  const offX = obj.x - camX * obj.parallax;
+  const offY = baseY - camY * obj.parallax;
+  const offZ = obj.z;
+
+  for (let i = 0; i < vCount; i++) {
+    const v = verts[i];
+    const x = v[0] * sz;
+    const y = v[1] * sz;
+    const z = v[2] * sz;
+    const y1 = y * cosX - z * sinX;
+    const z1 = y * sinX + z * cosX;
+    const x2 = x * cosY + z1 * sinY;
+    const z2 = -x * sinY + z1 * cosY;
+    const x3 = x2 * cosZ - y1 * sinZ;
+    const y3 = x2 * sinZ + y1 * cosZ;
+    const wx = x3 + offX;
+    const wy = y3 + offY;
+    const wz = z2 + offZ;
     const s = focal / Math.max(80, focal + wz);
-    return { wx, wy, wz, sx: cx + wx * s, sy: cy + wy * s, s };
-  });
+    const out = POLY_VERTS_SCRATCH[i];
+    out.wx = wx;
+    out.wy = wy;
+    out.wz = wz;
+    out.sx = cx + wx * s;
+    out.sy = cy + wy * s;
+  }
 
-  // Painter's algorithm: sort faces back-to-front by average Z
-  const sortedFaces = faces
-    .map((f) => {
-      const avgZ = f.reduce((acc, idx) => acc + transformed[idx].wz, 0) / f.length;
-      const p0 = transformed[f[0]];
-      const p1 = transformed[f[1]];
-      const p2 = transformed[f[2]];
-      // Face normal for real 3D directional specular lighting
-      const ux = p1.wx - p0.wx;
-      const uy = p1.wy - p0.wy;
-      const uz = p1.wz - p0.wz;
-      const vx = p2.wx - p0.wx;
-      const vy = p2.wy - p0.wy;
-      const vz = p2.wz - p0.wz;
-      const nx = uy * vz - uz * vy;
-      const ny = uz * vx - ux * vz;
-      const nz = ux * vy - uy * vx;
-      const nLen = Math.hypot(nx, ny, nz) || 1;
-      const lightDot = Math.abs((nx * -0.4 + ny * -0.6 + nz * -0.7) / nLen);
-      return { f, avgZ, lightDot };
-    })
-    .sort((a, b) => b.avgZ - a.avgZ);
+  // Painter's algorithm: compute face Z + lighting into scratch buffer, then insertion-sort
+  for (let i = 0; i < fCount; i++) {
+    const f = faces[i];
+    let zSum = 0;
+    for (let j = 0; j < f.length; j++) zSum += POLY_VERTS_SCRATCH[f[j]].wz;
+    const p0 = POLY_VERTS_SCRATCH[f[0]];
+    const p1 = POLY_VERTS_SCRATCH[f[1]];
+    const p2 = POLY_VERTS_SCRATCH[f[2]];
+    const ux = p1.wx - p0.wx;
+    const uy = p1.wy - p0.wy;
+    const uz = p1.wz - p0.wz;
+    const vx = p2.wx - p0.wx;
+    const vy = p2.wy - p0.wy;
+    const vz = p2.wz - p0.wz;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    const slot = POLY_FACES_SCRATCH[i];
+    slot.f = f;
+    slot.avgZ = zSum / f.length;
+    slot.lightDot = Math.abs((nx * -0.4 + ny * -0.6 + nz * -0.7) / nLen);
+  }
 
-  ctx.save();
-  for (const { f, lightDot } of sortedFaces) {
+  for (let i = 1; i < fCount; i++) {
+    const key = POLY_FACES_SCRATCH[i];
+    const keyZ = key.avgZ;
+    let j = i - 1;
+    while (j >= 0 && POLY_FACES_SCRATCH[j].avgZ < keyZ) {
+      POLY_FACES_SCRATCH[j + 1] = POLY_FACES_SCRATCH[j];
+      j -= 1;
+    }
+    POLY_FACES_SCRATCH[j + 1] = key;
+  }
+
+  ctx.lineWidth = 1.15;
+  for (let i = 0; i < fCount; i++) {
+    const { f, lightDot } = POLY_FACES_SCRATCH[i];
     ctx.beginPath();
-    f.forEach((vIdx, i) => {
-      const pt = transformed[vIdx];
-      if (i === 0) ctx.moveTo(pt.sx, pt.sy);
+    for (let j = 0; j < f.length; j++) {
+      const pt = POLY_VERTS_SCRATCH[f[j]];
+      if (j === 0) ctx.moveTo(pt.sx, pt.sy);
       else ctx.lineTo(pt.sx, pt.sy);
-    });
+    }
     ctx.closePath();
 
     const fillAlpha = Math.min(0.42, (0.08 + lightDot * 0.28) * obj.alpha);
@@ -231,10 +256,8 @@ function draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY, yOffset = 0) {
     ctx.fill();
 
     ctx.strokeStyle = `${obj.strokePrefix}${(0.28 + lightDot * 0.45).toFixed(3)})`;
-    ctx.lineWidth = 1.15;
     ctx.stroke();
   }
-  ctx.restore();
 }
 
 function draw3DSoapBubble(ctx, b, cx, cy, focal, camX, camY, time) {
@@ -251,7 +274,7 @@ function draw3DSoapBubble(ctx, b, cx, cy, focal, camX, camY, time) {
   }
 }
 
-export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 'ultra' }) {
+export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 'ultra' }) {
   const canvasRef = useRef(null);
   const [ecoMode, setEcoMode] = useState(() => getEcoMode());
   const [perfSnap, setPerfSnap] = useState(() => getDevicePerfSnapshot());
@@ -259,12 +282,19 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
 
   useEffect(() => {
     const unsubEco = subscribeLifecycle((snap) => {
-      setEcoMode(snap.ecoMode);
+      setEcoMode((prev) => (prev === snap.ecoMode ? prev : snap.ecoMode));
     });
     const unsubPerf = subscribeDevicePerf((pSnap) => {
-      setPerfSnap(pSnap);
+      setPerfSnap((prev) =>
+        prev.effectiveTier === pSnap.effectiveTier &&
+        prev.canvasScale === pSnap.canvasScale &&
+        prev.canvasFpsTarget === pSnap.canvasFpsTarget &&
+        prev.disableCanvasBackdrop === pSnap.disableCanvasBackdrop
+          ? prev
+          : pSnap
+      );
     });
-    const unsubTheme = subscribeUiTheme((t) => setUiTheme(t));
+    const unsubTheme = subscribeUiTheme((t) => setUiTheme((prev) => (prev === t ? prev : t)));
     return () => {
       unsubEco();
       unsubPerf();
@@ -332,18 +362,21 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     let animationFrameId = null;
     let isSleeping = document.hidden;
     let isScrollPaused = false;
+    let isModalPaused = false;
+    let hasRenderedInitialFrame = false;
     let scrollResumeTimer = null;
     let resizeDebounceTimer = null;
     const isMobile = window.innerWidth < 768;
     const isLiteTier = perfSnap.effectiveTier === 'lite';
     const isBalancedTier = perfSnap.effectiveTier === 'balanced';
-    // Adaptive canvas scale & FPS: ultra-smooth on weak phones, lush on desktops
-    const DPR = perfSnap.canvasScale || (isLiteTier ? 0.65 : isBalancedTier ? 0.85 : 1);
+    // Adaptive canvas scale & FPS: avoids full-viewport fill-rate collision with backdrop-blur layers
+    const DPR = perfSnap.canvasScale || (isLiteTier ? 0.55 : isBalancedTier ? 0.72 : 0.85);
+    const tierFps = perfSnap.canvasFpsTarget || (isLiteTier ? 12 : isBalancedTier ? 20 : 26);
     const TARGET_FPS = isLiteTier
-      ? 15
+      ? Math.min(tierFps, 12)
       : isMobile || motion3dMode === 'balanced' || isBalancedTier
-        ? 24
-        : 32;
+        ? Math.min(tierFps, 20)
+        : Math.min(tierFps, 26);
     const FRAME_INTERVAL = 1000 / TARGET_FPS;
 
     let width = Math.max(320, window.innerWidth);
@@ -373,7 +406,12 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     let camX = 0;
     let camY = 0;
 
+    let lastPointerAt = 0;
     const handlePointerMove = (e) => {
+      if (isScrollPaused || isModalPaused || isSleeping) return;
+      const now = performance.now();
+      if (now - lastPointerAt < 32) return;
+      lastPointerAt = now;
       const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
       const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
       targetCamX = nx * 24;
@@ -482,8 +520,20 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     };
 
     const scheduleNext = () => {
-      if (!isSleeping && !document.hidden && animationFrameId === null) {
+      if (!isSleeping && !isScrollPaused && !isModalPaused && !document.hidden && animationFrameId === null) {
         animationFrameId = requestAnimationFrame(render);
+      }
+    };
+
+    const syncModalPauseState = () => {
+      const locked = Boolean(document.body && document.body.style.overflow === 'hidden');
+      if (locked === isModalPaused) return;
+      isModalPaused = locked;
+      if (locked) {
+        if (hasRenderedInitialFrame) stopLoop();
+      } else {
+        lastFrameTime = 0;
+        scheduleNext();
       }
     };
 
@@ -506,11 +556,13 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
 
     const render = (timestamp) => {
       animationFrameId = null;
-      if (isSleeping || document.hidden) return;
-      if (isScrollPaused || timestamp - lastFrameTime < FRAME_INTERVAL) {
+      if (isSleeping || document.hidden || isScrollPaused) return;
+      if (isModalPaused && hasRenderedInitialFrame) return;
+      if (timestamp - lastFrameTime < FRAME_INTERVAL) {
         scheduleNext();
         return;
       }
+      hasRenderedInitialFrame = true;
       lastFrameTime = timestamp;
       waveTime += 0.024 * speedMult;
 
@@ -628,7 +680,9 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
         }
       } else if (effectiveTheme === 'kawaii_candy3d') {
         // Twinkling pastel starlight
-        for (const st of stars.slice(0, isMobile ? 30 : 54)) {
+        const candyStarLen = Math.min(stars.length, isMobile ? 30 : 54);
+        for (let i = 0; i < candyStarLen; i++) {
+          const st = stars[i];
           const k = focal / st.z;
           const sx = cx + (st.x - camX * 1.5) * k;
           const sy = cy + (st.y - camY * 1.5) * k;
@@ -646,7 +700,9 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
         }
         ctx.globalAlpha = 1;
         // Soft Floating 3D Pastel Gems
-        for (const obj of polyhedra.slice(0, isMobile ? 4 : 6)) {
+        const candyPolyLen = Math.min(polyhedra.length, isMobile ? 4 : 6);
+        for (let i = 0; i < candyPolyLen; i++) {
+          const obj = polyhedra[i];
           obj.rx += obj.vrx * 0.85 * speedMult;
           obj.ry += obj.vry * 0.85 * speedMult;
           draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY, Math.sin(waveTime + obj.bobPhase) * 22);
@@ -660,7 +716,9 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
           if (obj.y < -height * 0.65) obj.y = height * 0.65;
           draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY);
         }
-        for (const st of stars.slice(0, 42)) {
+        const crystalStarLen = Math.min(stars.length, 42);
+        for (let i = 0; i < crystalStarLen; i++) {
+          const st = stars[i];
           const k = focal / st.z;
           const sx = cx + (st.x - camX * 1.4) * k;
           const sy = cy + (st.y - camY * 1.4) * k;
@@ -694,7 +752,9 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
           }
           ctx.stroke();
         }
-        for (const obj of polyhedra.slice(0, 4)) {
+        const neonPolyLen = Math.min(polyhedra.length, 4);
+        for (let i = 0; i < neonPolyLen; i++) {
+          const obj = polyhedra[i];
           obj.rx += obj.vrx * speedMult;
           obj.ry += obj.vry * speedMult;
           draw3DPolyhedron(ctx, obj, cx, cy, focal, camX, camY);
@@ -723,7 +783,9 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
           ctx.fillStyle = col;
           ctx.fill();
         });
-        for (const st of stars.slice(0, 45)) {
+        const auroraStarLen = Math.min(stars.length, 45);
+        for (let i = 0; i < auroraStarLen; i++) {
+          const st = stars[i];
           const k = focal / st.z;
           const sx = cx + (st.x - camX * 1.2) * k;
           const sy = cy + (st.y - camY * 1.2) * k;
@@ -755,7 +817,9 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
         }
         ctx.restore();
 
-        for (const obj of polyhedra.slice(0, 6)) {
+        const cyberPolyLen = Math.min(polyhedra.length, 6);
+        for (let i = 0; i < cyberPolyLen; i++) {
+          const obj = polyhedra[i];
           obj.shape = 'cube';
           obj.rx += obj.vrx * speedMult;
           obj.ry += obj.vry * speedMult;
@@ -791,21 +855,40 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     });
 
     const onScrollPause = () => {
-      isScrollPaused = true;
+      if (!isScrollPaused) {
+        isScrollPaused = true;
+        stopLoop();
+      }
       if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
       scrollResumeTimer = setTimeout(() => {
+        scrollResumeTimer = null;
         isScrollPaused = false;
-      }, 140);
+        scheduleNext();
+      }, 180);
     };
+
+    isModalPaused = Boolean(document.body && document.body.style.overflow === 'hidden');
+    let bodyStyleObserver = null;
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      bodyStyleObserver = new MutationObserver(syncModalPauseState);
+      bodyStyleObserver.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+    }
 
     window.addEventListener('resize', handleDebouncedResize, { passive: true });
     window.addEventListener('scroll', onScrollPause, { passive: true, capture: true });
     if (!isMobile && !isLiteTier) window.addEventListener('pointermove', handlePointerMove, { passive: true });
     document.addEventListener('visibilitychange', onVisChange);
-    if (!isSleeping) scheduleNext();
+    if (!isSleeping && !document.hidden) {
+      if (isModalPaused) {
+        animationFrameId = requestAnimationFrame(render);
+      } else {
+        scheduleNext();
+      }
+    }
 
     return () => {
       unregister();
+      if (bodyStyleObserver) bodyStyleObserver.disconnect();
       if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
       if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
       window.removeEventListener('resize', handleDebouncedResize);
@@ -836,6 +919,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
             ? 'bg-gradient-to-br from-[#070b16] via-[#0c1224] to-[#080d1a]'
             : 'bg-gradient-to-b from-[#0b081b] via-[#10102a] to-[#070a16]'
         }`}
+        style={{ contain: 'strict' }}
         aria-hidden="true"
       />
     );
@@ -845,6 +929,7 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
     <div
       className="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       style={{
+        contain: 'strict',
         opacity: config.opacity !== undefined ? config.opacity : 0.88,
         filter: config.blur ? `blur(${config.blur}px)` : 'none'
       }}
@@ -878,4 +963,4 @@ export function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 
       )}
     </div>
   );
-}
+});

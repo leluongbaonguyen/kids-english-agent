@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, Loader2, X } from 'lucide-react';
-import { putSubsystemToSleep } from '../services/resourceLifecycleManager.js';
+import { getEcoMode, putSubsystemToSleep } from '../services/resourceLifecycleManager.js';
+import { getEffectivePerfTier } from '../services/devicePerformanceEngine.js';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { playEmotePopSound } from '../utils/gameAudio.js';
 
@@ -46,14 +47,31 @@ export default function GlobalAiCopilotWidget({
     return () => clearTimeout(tid);
   }, []);
 
-  // Mascot Blinking micro-loop (every 3.6s, blinks for 160ms)
+  const blinkTimeoutRef = useRef(null);
+
+  // Mascot Blinking micro-loop (every 3.6s, blinks for 160ms; paused when hidden/open/eco/lite)
   useEffect(() => {
+    if (isOpen) {
+      setIsBlinking(false);
+      return undefined;
+    }
     const interval = setInterval(() => {
+      if (document.hidden || getEcoMode() === 'eco' || getEffectivePerfTier() === 'lite') return;
       setIsBlinking(true);
-      setTimeout(() => setIsBlinking(false), 160);
+      if (blinkTimeoutRef.current) clearTimeout(blinkTimeoutRef.current);
+      blinkTimeoutRef.current = setTimeout(() => {
+        blinkTimeoutRef.current = null;
+        setIsBlinking(false);
+      }, 160);
     }, 3600);
-    return () => clearInterval(interval);
-  }, []);
+    return () => {
+      clearInterval(interval);
+      if (blinkTimeoutRef.current) {
+        clearTimeout(blinkTimeoutRef.current);
+        blinkTimeoutRef.current = null;
+      }
+    };
+  }, [isOpen]);
 
   // Listen to cross-system prompt trigger
   useEffect(() => {

@@ -379,3 +379,15 @@ test('GET /api/v1/video/metadata enforces authentication and strict YouTube ID S
     assert.equal(res.status, 400, `Expected 400 for invalid input "${bad}", got ${res.status}`);
   }
 });
+
+test('POST /api/v1/tts/speak enforces auth, validates text, and signals 501 on local Express', async () => {
+  const anon = await req('/api/v1/tts/speak', { method: 'POST', body: JSON.stringify({ voiceId: 'en_us_thalia', text: 'Hello' }) });
+  assert.equal(anon.status, 401);
+
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  const empty = await req('/api/v1/tts/speak', { method: 'POST', headers: auth, body: JSON.stringify({ voiceId: 'en_us_thalia', text: '   ' }) });
+  assert.equal(empty.status, 400);
+
+  const localStub = await req('/api/v1/tts/speak', { method: 'POST', headers: auth, body: JSON.stringify({ voiceId: 'en_us_thalia', text: 'Hello' }) });
+  assert.equal(localStub.status, 501);
+});

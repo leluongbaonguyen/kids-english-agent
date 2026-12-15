@@ -303,17 +303,25 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     }
 
     const unsubLive = subscribeLiveSystemConfig((snap) => {
-      setLiveConfig(snap);
+      setLiveConfig((prev) =>
+        prev?.revision === snap?.revision && prev?.connected === snap?.connected ? prev : snap
+      );
       // Respect user's explicit local 3D background customization; only apply server default if user has none saved
       if (snap?.systemConfig?.theme3D) {
         let hasLocalBg = false;
         try { hasLocalBg = Boolean(localStorage.getItem('system_bg_config_v1')); } catch { }
         if (!hasLocalBg) {
-          setBgConfig((prev) => ({
-            ...prev,
-            theme: snap.systemConfig.theme3D || prev.theme,
-            opacity: typeof snap.systemConfig.bgOpacity === 'number' ? snap.systemConfig.bgOpacity : prev.opacity
-          }));
+          setBgConfig((prev) => {
+            const nextTheme = snap.systemConfig.theme3D || prev.theme;
+            const nextOpacity =
+              typeof snap.systemConfig.bgOpacity === 'number' ? snap.systemConfig.bgOpacity : prev.opacity;
+            if (prev.theme === nextTheme && prev.opacity === nextOpacity) return prev;
+            return {
+              ...prev,
+              theme: nextTheme,
+              opacity: nextOpacity
+            };
+          });
         }
       }
     });

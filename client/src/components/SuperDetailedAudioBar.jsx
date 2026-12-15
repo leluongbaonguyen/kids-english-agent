@@ -461,7 +461,7 @@ export default function SuperDetailedAudioBar({
             <span className="text-[11px] font-bold text-slate-300">
               1. Giọng Đọc Chuẩn Quốc Tế:
             </span>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {Object.values(ACCENT_PROFILES).map((acc) => {
                 const isSelected = (settings.accent || 'US') === acc.id;
                 return (

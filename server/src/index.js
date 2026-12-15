@@ -473,6 +473,13 @@ app.get('/api/v1/video/metadata', async (req, res) => {
   }
 });
 
+// Authenticated Cloud Neural TTS stub (local Express uses browser Web Speech API; Worker uses Deepgram Aura-2)
+app.post('/api/v1/tts/speak', (req, res) => {
+  const text = String(req.body?.text || '').trim();
+  if (!text) return sendV1Error(res, 'INVALID_INPUT', 'Thiếu nội dung văn bản cần đọc.', 400);
+  return sendV1Error(res, 'CLOUD_TTS_UNAVAILABLE', 'Cloud Neural TTS chỉ chạy trên Cloudflare Workers AI. Trình duyệt sẽ tự dùng giọng Web Speech API.', 501);
+});
+
 // Lightweight analytics ingestion endpoint (parity with Worker)
 app.post('/api/analytics/events', telemetryRateLimiter, (req, res) => {
   return sendV1Success(res, { accepted: true, receivedAt: new Date().toISOString() });

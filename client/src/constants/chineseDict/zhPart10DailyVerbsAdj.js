@@ -501,26 +501,6 @@ export const ZH_PART10_VERBS_ADJ = [
     usageNote: '💡 Hỏi đường = 问路; lịch sự = 请问.'
   },
   {
-    id: 'zh-part10-026',
-    hanzi: '说',
-    traditional: '說',
-    pinyin: 'shuō',
-    tone: 'Thanh 1',
-    hanViet: 'THUYẾT',
-    meaning: 'nói, kể',
-    pos: 'Động từ (动词)',
-    hsk: 1,
-    topic: 'Động Từ Thông Dụng (常用动词)',
-    strokes: 9,
-    radical: '讠 (Ngôn)',
-    measureWord: '说话 / 说汉语',
-    emoji: '🗣️',
-    exampleZh: '他的中文说得像中国人一样标准。',
-    examplePinyin: 'Tā de Zhōngwén shuō de xiàng Zhōngguórén yíyàng biāozhǔn.',
-    exampleVi: 'Tiếng Trung của anh ấy nói chuẩn như người Trung Quốc.',
-    usageNote: '💡 Nói chuyện = 说话.'
-  },
-  {
     id: 'zh-part10-027',
     hanzi: '讲',
     traditional: '講',
@@ -659,26 +639,6 @@ export const ZH_PART10_VERBS_ADJ = [
     examplePinyin: 'Qǐng gēnzhe lùyīn dàshēng de dúchūlái.',
     exampleVi: 'Xin hãy đọc to theo băng ghi âm.',
     usageNote: '💡 读书 vừa là \'đọc sách\', vừa nghĩa là \'đi học\'.'
-  },
-  {
-    id: 'zh-part10-034',
-    hanzi: '写',
-    traditional: '寫',
-    pinyin: 'xiě',
-    tone: 'Thanh 3',
-    hanViet: 'TẢ',
-    meaning: 'viết',
-    pos: 'Động từ (动词)',
-    hsk: 1,
-    topic: 'Động Từ Thông Dụng (常用动词)',
-    strokes: 5,
-    radical: '冖 (Mịch)',
-    measureWord: '写字 / 写作业',
-    emoji: '✍️',
-    exampleZh: '这个汉字的笔画真漂亮，你会写吗？',
-    examplePinyin: 'Zhège Hànzì de bǐhuà zhēn piàoliang, nǐ huì xiě ma?',
-    exampleVi: 'Nét chữ Hán này đẹp thật, bạn biết viết không?',
-    usageNote: '💡 Viết chữ Hán = 写汉字.'
   },
   {
     id: 'zh-part10-035',

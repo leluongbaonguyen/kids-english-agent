@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, memo } from 'react';
 import {
   Scale,
   Flame,
@@ -63,10 +63,24 @@ function shortDateLabel(isoDate) {
   return `${isoDate.slice(8, 10)}/${isoDate.slice(5, 7)}`;
 }
 
+function isSameBmiSyncStatus(prev, next) {
+  if (prev === next) return true;
+  if (!prev || !next) return false;
+  return (
+    prev.connected === next.connected &&
+    prev.wsConnected === next.wsConnected &&
+    prev.authMode === next.authMode &&
+    prev.activePeers === next.activePeers &&
+    prev.pendingCount === next.pendingCount &&
+    prev.transport === next.transport &&
+    prev.lastError === next.lastError
+  );
+}
+
 // ============================================================================
 // MAIN PANEL COMPONENT
 // ============================================================================
-export default function BmiHealthPlannerPanel({ addToast }) {
+const BmiHealthPlannerPanel = memo(function BmiHealthPlannerPanel({ addToast }) {
   const [state, setState] = useState(() => getBmiState());
   const [subTab, setSubTab] = useState('overview'); // overview | diary | charts | history
   const [syncStatus, setSyncStatus] = useState(() => getCloudSyncStatus());
@@ -127,7 +141,11 @@ export default function BmiHealthPlannerPanel({ addToast }) {
       syncDraftsFromProfile(next.profile);
       setSyncStatus(getCloudSyncStatus());
     });
-    const timer = setInterval(() => setSyncStatus(getCloudSyncStatus()), 3000);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const next = getCloudSyncStatus();
+      setSyncStatus((prev) => (isSameBmiSyncStatus(prev, next) ? prev : next));
+    }, 6000);
     return () => {
       unsub();
       clearInterval(timer);
@@ -1465,4 +1483,6 @@ export default function BmiHealthPlannerPanel({ addToast }) {
       )}
     </div>
   );
-}
+});
+
+export default BmiHealthPlannerPanel;

@@ -251,7 +251,7 @@ function normalizeKey(str) {
  * Deterministically assigns EVERY entry in CHINESE_DICTIONARY_DATABASE to one of the 18 Master Themes.
  */
 export function classifyVocabEntryThemeId(entry) {
-  const rawTopic = normalizeKey(entry?.topic || '');
+  const rawTopic = normalizeKey(entry?.rawTopic || entry?.topic || '');
   const studyTag = normalizeKey(entry?.studyAbroadTag || '');
   const combined = `${rawTopic} ${studyTag}`;
 

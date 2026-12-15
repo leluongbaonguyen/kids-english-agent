@@ -71,6 +71,7 @@ function readCachedSnapshot() {
 }
 
 let currentSnapshot = readCachedSnapshot();
+let lastBootstrapEtag = currentSnapshot.revision > 0 ? `"rev-${currentSnapshot.revision}"` : '';
 let inflightPromise = null;
 let inflightSeq = 0;
 let autoRefreshInstalled = false;
@@ -93,21 +94,43 @@ export async function refreshLiveSystemSnapshot(force = false) {
   const seq = ++inflightSeq;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 7000);
+  const headers = { Accept: 'application/json' };
+  const candidateEtag =
+    lastBootstrapEtag || (currentSnapshot.revision > 0 ? `"rev-${currentSnapshot.revision}"` : '');
+  if (!force && candidateEtag) {
+    headers['If-None-Match'] = candidateEtag;
+  }
 
   const reqPromise = (async () => {
     try {
       const res = await fetch('/api/v1/public/bootstrap', {
         method: 'GET',
-        cache: 'no-store',
+        cache: 'no-cache',
         signal: controller.signal,
-        headers: { Accept: 'application/json' }
+        headers
       });
+      if (res.status === 304) {
+        if (seq === inflightSeq && !currentSnapshot.connected) {
+          currentSnapshot = { ...currentSnapshot, connected: true };
+          broadcastSnapshot();
+        }
+        return currentSnapshot;
+      }
       const ct = (res.headers.get('content-type') || '').toLowerCase();
       if (!res.ok || !ct.includes('application/json')) {
         return currentSnapshot;
       }
+      const nextEtag = res.headers.get('etag');
+      if (nextEtag) lastBootstrapEtag = nextEtag;
       const data = await res.json();
       if (seq === inflightSeq && data && (data.ok || data.success)) {
+        const nextRev = Number(data.revision) || 0;
+        if (nextRev > 0 && !nextEtag) {
+          lastBootstrapEtag = `"rev-${nextRev}"`;
+        }
+        if (!force && currentSnapshot.connected && nextRev === Number(currentSnapshot.revision || 0)) {
+          return currentSnapshot;
+        }
         currentSnapshot = {
           ...DEFAULT_SNAPSHOT,
           ...data,
@@ -120,7 +143,10 @@ export async function refreshLiveSystemSnapshot(force = false) {
         try {
           localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(currentSnapshot));
           if (currentSnapshot.levelOverrides) {
-            localStorage.setItem('kids_admin_level_overrides', JSON.stringify(currentSnapshot.levelOverrides));
+            const nextOverridesStr = JSON.stringify(currentSnapshot.levelOverrides);
+            if (localStorage.getItem('kids_admin_level_overrides') !== nextOverridesStr) {
+              localStorage.setItem('kids_admin_level_overrides', nextOverridesStr);
+            }
           }
         } catch { }
         broadcastSnapshot();

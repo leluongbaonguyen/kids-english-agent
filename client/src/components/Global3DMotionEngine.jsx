@@ -163,7 +163,16 @@ export function Global3DMotionEngine({ enabled = true }) {
     };
 
     const onPointerMove = (e) => {
-      if (!isFinePointer || isScrolling) return;
+      if (
+        !isFinePointer ||
+        isScrolling ||
+        prefersReduced ||
+        document.hidden ||
+        getEffectivePerfTier() === 'lite' ||
+        getEcoMode() === 'eco'
+      ) {
+        return;
+      }
       pendingEvent = { target: e.target, clientX: e.clientX, clientY: e.clientY };
       if (rafId === null) {
         rafId = requestAnimationFrame(applyTilt);

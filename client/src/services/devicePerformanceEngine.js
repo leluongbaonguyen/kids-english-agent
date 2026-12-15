@@ -24,13 +24,13 @@ export const PERF_TIER_OPTIONS = [
     id: 'ultra',
     label: '🚀 Siêu Đẹp (Máy Mạnh)',
     shortLabel: 'Ultra',
-    desc: 'Đầy đủ nền 3D 36fps, hiệu ứng kính mờ, nghiêng 3D & hạt lấp lánh tối đa.'
+    desc: 'Đầy đủ nền 3D 26fps, hiệu ứng kính mờ, nghiêng 3D & hạt lấp lánh tối đa.'
   },
   {
     id: 'balanced',
     label: '⚖️ Cân Bằng Mượt Mà',
     shortLabel: 'Cân Bằng',
-    desc: 'Tối ưu 60fps cuộn trang + nền 3D 24fps nhẹ GPU — lý tưởng cho đa số điện thoại & laptop.'
+    desc: 'Tối ưu 60fps cuộn trang + nền 3D 20fps nhẹ GPU — lý tưởng cho đa số điện thoại & laptop.'
   },
   {
     id: 'lite',
@@ -138,10 +138,19 @@ function probeHardwareCapabilities() {
   if (saveData || slowNetwork) score -= 25;
   if (prefersReducedMotion) score -= 30;
 
+  // Standard 4-8 core laptops (often integrated GPU) & touch devices default cleanly to 'balanced'
+  // (keeps 100% of visuals while preventing full-screen canvas + backdrop-blur GPU saturation).
+  // Users can still manually select 'ultra' or 'lite' anytime. Note: Chromium caps deviceMemory at 8.
   let detectedTier = 'balanced';
   if (score <= 28) detectedTier = 'lite';
-  else if (score >= 66 && !screenInfo.isTouch) detectedTier = 'ultra';
-  else if (score >= 76) detectedTier = 'ultra';
+  else if (
+    score >= 88 &&
+    !screenInfo.isTouch &&
+    cores >= 12 &&
+    (memoryGB === null || memoryGB >= 8)
+  ) {
+    detectedTier = 'ultra';
+  }
 
   const ultraWeakDevice =
     prefersReducedMotion ||
@@ -200,12 +209,18 @@ export function getDevicePerfSnapshot() {
     dynamicGovernorActive: Boolean(userOverride === 'auto' && dynamicGovernorTier),
     liveFps: Math.round(liveFps),
     canvasFpsTarget:
-      effectiveTier === 'lite' ? 15 : effectiveTier === 'balanced' ? 24 : 36,
+      effectiveTier === 'lite' ? 12 : effectiveTier === 'balanced' ? 20 : 26,
     canvasScale:
-      effectiveTier === 'lite' ? 0.65 : effectiveTier === 'balanced' ? 0.85 : 1.0,
+      effectiveTier === 'lite' ? 0.55 : effectiveTier === 'balanced' ? 0.72 : 0.85,
     disableCanvasBackdrop:
       effectiveTier === 'lite' && (hardwareProfile.ultraWeakDevice || hardwareProfile.lowBattery)
   };
+}
+
+function setAttrIfChanged(el, name, value) {
+  if (el.getAttribute(name) !== value) {
+    el.setAttribute(name, value);
+  }
 }
 
 function applyDocumentAttributes() {
@@ -213,11 +228,11 @@ function applyDocumentAttributes() {
   const snap = getDevicePerfSnapshot();
   const root = document.documentElement;
   try {
-    root.setAttribute('data-perf-tier', snap.effectiveTier);
-    root.setAttribute('data-device-class', snap.deviceClass);
-    root.setAttribute('data-input-mode', snap.isTouch ? 'touch' : 'pointer');
-    root.setAttribute('data-save-data', snap.saveData ? 'true' : 'false');
-    root.setAttribute('data-reduce-motion', snap.prefersReducedMotion ? 'true' : 'false');
+    setAttrIfChanged(root, 'data-perf-tier', snap.effectiveTier);
+    setAttrIfChanged(root, 'data-device-class', snap.deviceClass);
+    setAttrIfChanged(root, 'data-input-mode', snap.isTouch ? 'touch' : 'pointer');
+    setAttrIfChanged(root, 'data-save-data', snap.saveData ? 'true' : 'false');
+    setAttrIfChanged(root, 'data-reduce-motion', snap.prefersReducedMotion ? 'true' : 'false');
   } catch {}
 }
 
@@ -304,7 +319,8 @@ function runShortFpsProbe() {
         lowFpsStreak = Math.max(0, lowFpsStreak - 1);
       }
     }
-    notifySubscribers();
+    // Only notify subscribers when effectiveTier actually transitions above;
+    // avoids redundant React re-renders & DOM attribute churn every 18s while idle/stable.
   };
 
   fpsRafId = window.requestAnimationFrame(tick);
