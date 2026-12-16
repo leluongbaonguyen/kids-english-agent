@@ -71,6 +71,7 @@ const BackgroundMusicPlayer = lazyWithRetry(() =>
   import('./components/BackgroundMusicPlayer.jsx').then((m) => ({ default: m.BackgroundMusicPlayer }))
 );
 const AuthGateScreen = lazyWithRetry(() => import('./components/AuthGateScreen.jsx'));
+const AdminLoginPage = lazyWithRetry(() => import('./components/AdminLoginPage.jsx'));
 const FirstLoginPasswordGate = lazyWithRetry(() => import('./components/FirstLoginPasswordGate.jsx'));
 const ParentalUnlockModal = lazyWithRetry(() => import('./components/ParentalUnlockModal.jsx'));
 const KioskExitOverlay = lazyWithRetry(() => import('./components/KioskExitOverlay.jsx'));
@@ -116,13 +117,26 @@ const isLocalAuthActive = () => {
   }
 };
 
+const ADMIN_LOGIN_SLUGS = new Set(['admin', 'admin-login', 'dang-nhap-admin', 'admin_login']);
+
+const isExplicitAdminLoginRoute = (hashValue = '', pathnameValue = '') => {
+  const cleanHash = String(hashValue || '').replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
+  const cleanPath = String(pathnameValue || '').replace(/^\/+|\/+$/g, '').trim().toLowerCase();
+  return ADMIN_LOGIN_SLUGS.has(cleanHash) || ADMIN_LOGIN_SLUGS.has(cleanPath);
+};
+
 const getTabFromHash = (respectBootIntroReturn = false) => {
   try {
+    const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+    const hash = rawHash.split('?')[0].trim();
+    const rawPath = window.location.pathname || '';
+    // Standalone Admin Login URL (/admin, /admin-login, #/admin, #/admin-login) bypasses cold-start intro redirect
+    if (isExplicitAdminLoginRoute(hash, rawPath)) {
+      return 'admin_login';
+    }
     if (respectBootIntroReturn && INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
       return 'intro';
     }
-    const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
-    const hash = rawHash.split('?')[0].trim();
     const authed = isLocalAuthActive();
     const guardOn = isSessionGuardActive();
 
@@ -130,7 +144,7 @@ const getTabFromHash = (respectBootIntroReturn = false) => {
       // During an active live tab reload (F5 < 3 min), restore last learning tab if Session Guard is ON
       if (authed && guardOn && !INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
         const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth') return lastTab;
+        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') return lastTab;
         return 'home';
       }
       return 'intro';
@@ -138,7 +152,7 @@ const getTabFromHash = (respectBootIntroReturn = false) => {
     if (hash === 'auth' || hash === 'dang-nhap') {
       if (authed && guardOn && !INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
         const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth') return lastTab;
+        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') return lastTab;
         return 'home';
       }
       return 'auth';
@@ -494,16 +508,22 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       );
     }
 
+    if (userObj?.role === 'admin') {
+      setStudentPreviewMode(false);
+    }
+
     const destTab =
-      pendingTargetTab && pendingTargetTab !== 'intro' && pendingTargetTab !== 'auth'
-        ? pendingTargetTab
-        : (swapped.lastTab && swapped.lastTab !== 'intro' && swapped.lastTab !== 'auth'
-          ? swapped.lastTab
-          : (activeTab !== 'intro' && activeTab !== 'auth' ? activeTab : 'home'));
+      userObj?.role === 'admin'
+        ? 'home'
+        : pendingTargetTab && pendingTargetTab !== 'intro' && pendingTargetTab !== 'auth' && pendingTargetTab !== 'admin_login'
+          ? pendingTargetTab
+          : (swapped.lastTab && swapped.lastTab !== 'intro' && swapped.lastTab !== 'auth' && swapped.lastTab !== 'admin_login'
+            ? swapped.lastTab
+            : (activeTab !== 'intro' && activeTab !== 'auth' && activeTab !== 'admin_login' ? activeTab : 'home'));
     setPendingTargetTab(null);
     setActiveTab(destTab);
     try {
-      const slug = ROUTE_MAP[destTab]?.slug || destTab;
+      const slug = userObj?.role === 'admin' ? 'admin' : (ROUTE_MAP[destTab]?.slug || destTab);
       window.location.hash = `#/${slug}`;
     } catch (e) { }
   };
@@ -666,7 +686,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   // Persist last active learning tab & synchronize activeTab with URL hash
   useEffect(() => {
-    if (isAuthenticated && activeTab && activeTab !== 'intro' && activeTab !== 'auth') {
+    if (isAuthenticated && activeTab && activeTab !== 'intro' && activeTab !== 'auth' && activeTab !== 'admin_login') {
       try {
         localStorage.setItem(STORAGE_KEY_LAST_TAB, activeTab);
       } catch { }
@@ -674,7 +694,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       recordUserAction('navigate', `Mở trang: ${routeTitle}`, { tab: activeTab });
       snapshotAllLocalStorageToVault();
     }
-    const currentSlug = ROUTE_MAP[activeTab]?.slug || activeTab;
+    const currentSlug = isAuthenticated && currentUser?.role === 'admin' && !studentPreviewMode && !isChildLocked
+      ? 'admin'
+      : (ROUTE_MAP[activeTab]?.slug || activeTab);
     const existingQuery = window.location.hash.includes('?')
       ? `?${window.location.hash.split('?')[1]}`
       : '';
@@ -798,7 +820,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               'info'
             );
           }}
-          onConfirmLogout={() => handleLogout('auth')}
+          onConfirmLogout={() => handleLogout(currentUser?.role === 'admin' ? 'admin_login' : 'auth')}
           addToast={addToast}
         />
       </Suspense>
@@ -897,6 +919,44 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     );
   }
 
+  // 1.5 STANDALONE ADMIN LOGIN PORTAL (#/admin | /admin | /admin-login)
+  if (
+    activeTab === 'admin_login' &&
+    (!isAuthenticated || currentUser?.role !== 'admin' || studentPreviewMode)
+  ) {
+    const adminAuthMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
+    return (
+      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
+        <Dynamic3DBackground activeTab="admin" customBgConfig={bgConfig} motion3dMode={adminAuthMotionMode} />
+        <Global3DMotionEngine enabled={adminAuthMotionMode !== 'eco'} />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        {renderChildLockOverlays()}
+        <Suspense fallback={<AppShellSkeleton />}>
+          <AdminLoginPage
+            isAuthenticated={isAuthenticated}
+            currentUser={currentUser}
+            onLoginSuccess={handleLoginSuccess}
+            onEnterAdminDashboard={() => {
+              setStudentPreviewMode(false);
+              setActiveTab('home');
+            }}
+            onGoToStudentAuth={() => {
+              allowIntroPeekRef.current = true;
+              setActiveTab('auth');
+              scrollToTop(true);
+            }}
+            onGoToIntro={() => {
+              allowIntroPeekRef.current = true;
+              setActiveTab('intro');
+              scrollToTop(true);
+            }}
+            addToast={addToast}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
   // 2. MANDATORY AUTHENTICATION GATE (Now Powered by Full 3D Ultra Studio Background & Motion Engine)
   if (!isAuthenticated || activeTab === 'auth') {
     const authMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
@@ -911,6 +971,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           onGoToIntro={() => {
             allowIntroPeekRef.current = true;
             setActiveTab('intro');
+            scrollToTop(true);
+          }}
+          onOpenAdminLogin={() => {
+            allowIntroPeekRef.current = true;
+            setActiveTab('admin_login');
             scrollToTop(true);
           }}
           addToast={addToast}
@@ -978,7 +1043,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </button>
             <button
               type="button"
-              onClick={() => handleLogout('auth')}
+              onClick={() => handleLogout('admin_login')}
               className="w-full py-2.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-amber-300 font-black text-xs transition cursor-pointer"
             >
               🔑 Đăng Nhập Admin
