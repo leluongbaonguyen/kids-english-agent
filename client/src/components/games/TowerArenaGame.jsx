@@ -249,7 +249,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
   };
 
   return (
-    <div className="arena-shell space-y-4 text-white">
+    <div className="arena-shell arena-stage-3d-enter space-y-4 text-white">
       <GameTopBar
         badge="RPG CHIẾN THUẬT • 10 TẦNG"
         badgeCls="bg-amber-500/20 text-amber-200 border-amber-400/40"
@@ -287,7 +287,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                 key={g.floor}
                 className={`h-7 rounded-lg border flex items-center justify-center text-[10px] font-black ${
                   cleared ? 'bg-emerald-500/30 border-emerald-400 text-emerald-100' :
-                  active ? `bg-gradient-to-br ${g.color} border-white text-white shadow` :
+                  active ? `arena-tile-3d bg-gradient-to-br ${g.color} border-white text-white shadow` :
                   'bg-slate-950/70 border-white/10 text-slate-500'
                 }`}
               >
@@ -365,7 +365,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                   {/* HERO */}
                   <div
                     key={lastFx?.target === 'hero' ? `h_${lastFx.id}` : 'hero_idle'}
-                    className={`sm:col-span-5 rounded-2xl bg-slate-950/85 border border-cyan-400/40 p-3 sm:p-3.5 flex flex-col justify-between gap-2 ${lastFx?.target === 'hero' ? 'arena-shake-once' : ''}`}
+                    className={`sm:col-span-5 arena-card-3d rounded-2xl bg-slate-950/85 border border-cyan-400/40 p-3 sm:p-3.5 flex flex-col justify-between gap-2 ${lastFx?.target === 'hero' ? 'arena-shake-once' : ''}`}
                   >
                     <div className="flex items-center justify-between text-[9.5px] sm:text-[10px] font-black gap-1">
                       <span className="text-cyan-300 uppercase truncate">CHIẾN BINH</span>
@@ -379,6 +379,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                         size={64}
                         reactKey={heroReactKey}
                       />
+                      <div className="arena-pedestal-3d w-16 h-3 bg-gradient-to-r from-cyan-400/75 via-sky-300/80 to-indigo-400/75 -mt-1 mb-0.5" aria-hidden="true" />
                       <div className="text-xs sm:text-sm font-black text-white mt-0.5 truncate max-w-full">{arenaState?.pet?.name || 'Bông Sao'}</div>
                     </div>
                     <SegmentedBar
@@ -408,7 +409,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                   {/* GUARDIAN */}
                   <div
                     key={lastFx?.target === 'enemy' ? `e_${lastFx.id}` : 'enemy_idle'}
-                    className={`sm:col-span-5 rounded-2xl bg-gradient-to-br ${guardian.color} p-[1.5px] shadow-xl ${lastFx?.target === 'enemy' ? 'arena-shake-once' : ''}`}
+                    className={`sm:col-span-5 arena-card-3d rounded-2xl bg-gradient-to-br ${guardian.color} p-[1.5px] shadow-xl ${lastFx?.target === 'enemy' ? 'arena-shake-once' : ''}`}
                   >
                     <div className="h-full rounded-[15px] bg-slate-950/92 p-3 sm:p-3.5 flex flex-col justify-between gap-2">
                       <div className="flex items-center justify-between text-[9.5px] sm:text-[10px] font-black gap-1">
@@ -417,6 +418,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                       </div>
                       <div className="text-center py-0.5">
                         <div className="text-4xl sm:text-5xl select-none">{guardian.emoji}</div>
+                        <div className="arena-pedestal-3d w-16 h-3 bg-gradient-to-r from-rose-500/75 via-amber-400/80 to-pink-500/75 mx-auto mt-0.5 mb-0.5" aria-hidden="true" />
                         <div className="text-xs sm:text-sm font-black text-white mt-1 truncate">{guardian.name}</div>
                         <p className="text-[10px] italic text-amber-200/85 mt-0.5 line-clamp-2 hidden sm:block">“{guardian.quote}”</p>
                       </div>
@@ -441,7 +443,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                   type="button"
                   disabled={items.potion <= 0 || heroHp >= MAX_HERO_HP}
                   onClick={handleUsePotion}
-                  className="arena-tactile-btn min-h-[44px] rounded-2xl px-2 py-2 border border-emerald-400/45 bg-emerald-950/65 flex flex-col items-center justify-center disabled:opacity-35 cursor-pointer"
+                  className="arena-tactile-btn arena-tile-3d min-h-[44px] rounded-2xl px-2 py-2 border border-emerald-400/45 bg-emerald-950/65 flex flex-col items-center justify-center disabled:opacity-35 cursor-pointer"
                 >
                   <span className="text-xs font-black text-emerald-100">🧪 Máu ×{items.potion}</span>
                   <span className="text-[9px] text-emerald-300">+1 ❤️</span>
@@ -450,7 +452,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                   type="button"
                   disabled={items.shield <= 0 || shieldActive}
                   onClick={handleUseShield}
-                  className="arena-tactile-btn min-h-[44px] rounded-2xl px-2 py-2 border border-cyan-400/45 bg-cyan-950/65 flex flex-col items-center justify-center disabled:opacity-35 cursor-pointer"
+                  className="arena-tactile-btn arena-tile-3d min-h-[44px] rounded-2xl px-2 py-2 border border-cyan-400/45 bg-cyan-950/65 flex flex-col items-center justify-center disabled:opacity-35 cursor-pointer"
                 >
                   <span className="text-xs font-black text-cyan-100">🛡️ Khiên ×{items.shield}</span>
                   <span className="text-[9px] text-cyan-300">{shieldActive ? 'Đang bật!' : 'Chặn 1 sai'}</span>
@@ -459,7 +461,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                   type="button"
                   disabled={items.lightning <= 0}
                   onClick={handleUseLightning}
-                  className="arena-tactile-btn min-h-[44px] rounded-2xl px-2 py-2 border border-amber-400/45 bg-amber-950/65 flex flex-col items-center justify-center disabled:opacity-35 cursor-pointer"
+                  className="arena-tactile-btn arena-tile-3d min-h-[44px] rounded-2xl px-2 py-2 border border-amber-400/45 bg-amber-950/65 flex flex-col items-center justify-center disabled:opacity-35 cursor-pointer"
                 >
                   <span className="text-xs font-black text-amber-100">⚡ Sét ×{items.lightning}</span>
                   <span className="text-[9px] text-amber-300">-1 HP quái</span>
@@ -491,7 +493,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                 <div className="rounded-xl bg-white/10 p-2.5"><div className="text-[10px] text-slate-300">Xu nhặt</div><div className="text-base font-black text-yellow-300">+{coinsLooted}</div></div>
               </div>
               <div className="flex flex-wrap justify-center gap-3 pt-2">
-                <button type="button" onClick={restartTower} className="arena-tactile-btn px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 font-black text-sm cursor-pointer">
+                <button type="button" data-sparkle-click="true" onClick={restartTower} className="arena-tactile-btn arena-btn-3d px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 font-black text-sm cursor-pointer">
                   ▶ Leo Tháp Mới (Đề Khác)
                 </button>
                 <button type="button" onClick={onClose} className="px-6 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-sm cursor-pointer">
@@ -511,8 +513,9 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
             <button
               type="button"
               disabled={status !== 'playing' || items.potion <= 0 || heroHp >= MAX_HERO_HP}
+              data-sparkle-click="true"
               onClick={handleUsePotion}
-              className="arena-tactile-btn w-full rounded-2xl p-3 border border-emerald-400/40 bg-emerald-950/50 text-left flex items-center justify-between disabled:opacity-35 cursor-pointer"
+              className="arena-tactile-btn arena-btn-3d w-full rounded-2xl p-3 border border-emerald-400/40 bg-emerald-950/50 text-left flex items-center justify-between disabled:opacity-35 cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
                 <Heart className="w-4 h-4 text-emerald-300" />
@@ -527,8 +530,9 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
             <button
               type="button"
               disabled={status !== 'playing' || items.shield <= 0 || shieldActive}
+              data-sparkle-click="true"
               onClick={handleUseShield}
-              className="arena-tactile-btn w-full rounded-2xl p-3 border border-cyan-400/40 bg-cyan-950/50 text-left flex items-center justify-between disabled:opacity-35 cursor-pointer"
+              className="arena-tactile-btn arena-btn-3d w-full rounded-2xl p-3 border border-cyan-400/40 bg-cyan-950/50 text-left flex items-center justify-between disabled:opacity-35 cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
                 <Shield className="w-4 h-4 text-cyan-300" />
@@ -543,8 +547,9 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
             <button
               type="button"
               disabled={status !== 'playing' || items.lightning <= 0}
+              data-sparkle-click="true"
               onClick={handleUseLightning}
-              className="arena-tactile-btn w-full rounded-2xl p-3 border border-amber-400/40 bg-amber-950/50 text-left flex items-center justify-between disabled:opacity-35 cursor-pointer"
+              className="arena-tactile-btn arena-btn-3d w-full rounded-2xl p-3 border border-amber-400/40 bg-amber-950/50 text-left flex items-center justify-between disabled:opacity-35 cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
                 <Zap className="w-4 h-4 text-amber-300" />

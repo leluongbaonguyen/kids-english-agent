@@ -108,7 +108,12 @@ export function createDefaultArenaState() {
       mazesEscaped: 0,
       treasuresFound: 0,
       sprintBestScore: 0,
-      sprintBestGrade: ''
+      sprintBestGrade: '',
+      monopolyWins: 0,
+      monopolyBestWealth: 0,
+      monopolyLaps: 0,
+      monopolyLandmarks: 0,
+      monopolySolved: 0
     },
     updatedAt: 0
   };
@@ -565,7 +570,11 @@ export function recordArenaSessionResult({
   treasureFound = false,
   sprintScore = 0,
   gardenPlotIndex = null,
-  bonusCoins = 0
+  bonusCoins = 0,
+  monopolyWon = false,
+  monopolyWealth = 0,
+  monopolyLaps = 0,
+  monopolyLandmarks = 0
 } = {}) {
   const cur = getSuperArenaState();
   const tierMeta = ARENA_TIERS.find((t) => t.tier === tier) || ARENA_TIERS[0];
@@ -613,12 +622,13 @@ export function recordArenaSessionResult({
     starsGain += 50;
   }
 
-  // Merge non-repeating seen IDs per mode cleanly (ring-buffered)
+  // Merge non-repeating seen IDs per mode cleanly (ring-buffered; 3,000 cap for dedicated Monopoly bank)
   const seenByMode = { ...cur.seenByMode };
   if (Array.isArray(exerciseIds) && exerciseIds.length > 0) {
     const bucketKey = mode || 'mixed';
+    const cap = bucketKey === 'monopoly' ? 3000 : MAX_SEEN_PER_MODE;
     const existing = Array.isArray(seenByMode[bucketKey]) ? seenByMode[bucketKey] : [];
-    const dedup = Array.from(new Set([...existing, ...exerciseIds])).slice(-MAX_SEEN_PER_MODE);
+    const dedup = Array.from(new Set([...existing, ...exerciseIds])).slice(-cap);
     seenByMode[bucketKey] = dedup;
   }
 
@@ -660,7 +670,12 @@ export function recordArenaSessionResult({
     towerClears: (cur.games?.towerClears || 0) + (gameId === 'tower' && towerFloor >= 10 ? 1 : 0),
     mazesEscaped: (cur.games?.mazesEscaped || 0) + (mazeEscaped ? 1 : 0),
     treasuresFound: (cur.games?.treasuresFound || 0) + (treasureFound ? 1 : 0),
-    sprintBestScore: Math.max(cur.games?.sprintBestScore || 0, Number(sprintScore) || 0)
+    sprintBestScore: Math.max(cur.games?.sprintBestScore || 0, Number(sprintScore) || 0),
+    monopolyWins: (cur.games?.monopolyWins || 0) + (monopolyWon ? 1 : 0),
+    monopolyBestWealth: Math.max(cur.games?.monopolyBestWealth || 0, Number(monopolyWealth) || 0),
+    monopolyLaps: (cur.games?.monopolyLaps || 0) + Math.max(0, Number(monopolyLaps) || 0),
+    monopolyLandmarks: (cur.games?.monopolyLandmarks || 0) + Math.max(0, Number(monopolyLandmarks) || 0),
+    monopolySolved: (cur.games?.monopolySolved || 0) + (gameId === 'monopoly' ? safeSolved : 0)
   };
 
   if (mazeEscaped) {
@@ -670,6 +685,10 @@ export function recordArenaSessionResult({
   if (treasureFound) {
     xpGain += 150;
     starsGain += 25;
+  }
+  if (monopolyWon) {
+    xpGain += 200;
+    starsGain += 35;
   }
 
   try {

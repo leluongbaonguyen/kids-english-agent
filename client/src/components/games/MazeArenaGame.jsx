@@ -30,6 +30,7 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
   const [openedGates, setOpenedGates] = useState(() => new Set());
   const [collectedGems, setCollectedGems] = useState(() => new Set());
   const [fogEnabled, setFogEnabled] = useState(true);
+  const [is3DMaze, setIs3DMaze] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 900 : true));
   const [flareActive, setFlareActive] = useState(false);
   const [hintOrderMap, setHintOrderMap] = useState({}); // { 'r,c': 1..4 }
   const [items, setItems] = useState({ torch: 2, compass: 2, key: 1 });
@@ -204,7 +205,7 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
   };
 
   return (
-    <div className="arena-shell space-y-4 text-white">
+    <div className="arena-shell arena-stage-3d-enter space-y-4 text-white">
       <GameTopBar
         badge={`PHIÊU LƯU BFS • ${maze.size}×${maze.size}`}
         badgeCls="bg-cyan-500/20 text-cyan-200 border-cyan-400/40"
@@ -226,16 +227,28 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
         ]}
         onClose={onClose}
         rightExtra={
-          <button
-            type="button"
-            onClick={() => setFogEnabled((f) => !f)}
-            className={`arena-tactile-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border cursor-pointer ${
-              fogEnabled ? 'bg-purple-600/30 border-purple-400 text-purple-100' : 'bg-white/10 border-white/15 text-slate-300'
-            }`}
-          >
-            {fogEnabled ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            <span>{fogEnabled ? 'Sương Mù: ON' : 'Sương Mù: OFF'}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => { playClickSound(); setIs3DMaze((v) => !v); }}
+              className={`arena-tactile-btn arena-btn-3d inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-black border cursor-pointer ${
+                is3DMaze ? 'bg-cyan-500/30 border-cyan-300 text-cyan-100' : 'bg-white/10 border-white/15 text-slate-300'
+              }`}
+              title="Chuyển góc nhìn bàn mê cung 3D nghiêng / 2D phẳng"
+            >
+              <span>{is3DMaze ? '🧊 3D' : '🗺️ 2D'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFogEnabled((f) => !f)}
+              className={`arena-tactile-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border cursor-pointer ${
+                fogEnabled ? 'bg-purple-600/30 border-purple-400 text-purple-100' : 'bg-white/10 border-white/15 text-slate-300'
+              }`}
+            >
+              {fogEnabled ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              <span>{fogEnabled ? 'Sương Mù: ON' : 'Sương Mù: OFF'}</span>
+            </button>
+          </div>
         }
       />
 
@@ -245,8 +258,9 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
             <div className="flex justify-end">
               <button
                 type="button"
+                data-sparkle-click="true"
                 onClick={useSkeletonKeyOnGate}
-                className="arena-tactile-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-xs cursor-pointer"
+                className="arena-tactile-btn arena-btn-3d inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-xs cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 <span>Dùng Chìa Vạn Năng mở Cổng {activeGate.coord} (×{items.key})</span>
@@ -273,7 +287,7 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
             <div className="rounded-xl bg-white/10 p-2.5"><div className="text-[10px] text-slate-300">Đá quý</div><div className="text-base font-black text-amber-300">💎 {collectedGems.size}</div></div>
           </div>
           <div className="flex justify-center gap-3 pt-2">
-            <button type="button" onClick={() => setSalt(Date.now())} className="arena-tactile-btn px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 font-black text-sm cursor-pointer">
+            <button type="button" data-sparkle-click="true" onClick={() => setSalt(Date.now())} className="arena-tactile-btn arena-btn-3d px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 font-black text-sm cursor-pointer">
               ▶ Sinh Mê Cung Mới
             </button>
             <button type="button" onClick={onClose} className="px-6 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-sm cursor-pointer">
@@ -308,7 +322,9 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
               <span className="sm:hidden text-pink-200">👆 Chạm ô kề hoặc vuốt</span>
               <span className="hidden sm:inline text-slate-400">Chạm ô kề hoặc dùng phím WASD / mũi tên</span>
             </div>
-            <div className="inline-block max-w-full overflow-x-auto">
+            <div className="max-w-full overflow-x-auto px-1">
+              <div className={`arena-board-3d-scene inline-block ${is3DMaze ? 'pt-1 pb-6 sm:pb-9 px-2' : 'p-0.5'}`}>
+                <div className={`arena-board-3d-plane rounded-2xl p-2 bg-slate-950/60 border border-cyan-400/20 ${is3DMaze ? 'arena-board-3d-tilted' : ''}`}>
               {/* Column Headers A..I */}
               <div className="grid gap-[3px] sm:gap-1 mb-1 pl-5 sm:pl-6" style={{ gridTemplateColumns: `repeat(${maze.size}, ${cellPxStyle})` }}>
                 {Array.from({ length: maze.size }, (_, c) => (
@@ -342,20 +358,20 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
                       let bg = visited.has(key) ? 'bg-cyan-500/15 border-cyan-400/30' : 'bg-slate-800/85 border-white/10';
                       let content = visited.has(key) && !isPlayer && cell === '.' ? <span className="w-1.5 h-1.5 rounded-full bg-cyan-300/70" /> : null;
                       if (cell === 'W') {
-                        bg = 'bg-gradient-to-br from-indigo-950 to-slate-950 border-indigo-400/35 shadow-inner';
+                        bg = 'arena-tile-3d bg-gradient-to-br from-indigo-900 to-slate-950 border-indigo-400/40';
                         content = null;
                       } else if (isPlayer) {
                         bg = 'bg-gradient-to-br from-pink-500 to-cyan-500 border-white shadow-lg';
-                        content = <span className="text-sm sm:text-xl leading-none">{petEvo.emoji}</span>;
+                        content = <span className="arena-pawn-3d inline-block text-sm sm:text-xl leading-none">{petEvo.emoji}</span>;
                       } else if (cell === 'E') {
                         bg = 'bg-emerald-500/35 border-emerald-300';
-                        content = <span className="text-sm sm:text-xl leading-none">🏁</span>;
+                        content = <span className="arena-pawn-3d inline-block text-sm sm:text-xl leading-none">🏁</span>;
                       } else if (isGateLocked) {
                         bg = 'bg-amber-500/30 border-amber-400';
-                        content = <span className="text-xs sm:text-lg leading-none">🔒</span>;
+                        content = <span className="arena-pawn-3d inline-block text-xs sm:text-lg leading-none">🔒</span>;
                       } else if (isGem) {
                         bg = 'bg-sky-500/25 border-sky-300';
-                        content = <span className="text-xs sm:text-lg leading-none">💎</span>;
+                        content = <span className="arena-pawn-3d inline-block text-xs sm:text-lg leading-none">💎</span>;
                       } else if (hintStep) {
                         bg = 'bg-yellow-400/30 border-yellow-300';
                         content = <span className="text-[11px] sm:text-xs font-black text-yellow-100">{hintStep}</span>;
@@ -368,7 +384,7 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
                           style={{ width: cellPxStyle, height: cellPxStyle }}
                           onClick={() => isAdjacent && tryMove(r - pos.r, c - pos.c)}
                           className={`rounded-lg border flex items-center justify-center transition-colors shrink-0 touch-manipulation ${bg} ${
-                            isAdjacent && cell !== 'W' ? 'cursor-pointer ring-1 ring-cyan-300/80 hover:brightness-125' : 'cursor-default'
+                            isAdjacent && cell !== 'W' ? 'arena-tile-3d cursor-pointer ring-1 ring-cyan-300/80 hover:brightness-125' : 'cursor-default'
                           }`}
                         >
                           {content}
@@ -377,6 +393,8 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
                     })}
                   </div>
                 ))}
+              </div>
+                </div>
               </div>
             </div>
           </div>
@@ -409,7 +427,7 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
                 type="button"
                 disabled={items.torch <= 0 || flareActive || !fogEnabled}
                 onClick={useTorchFlare}
-                className="arena-tactile-btn w-full py-2 px-3 rounded-xl bg-amber-500/20 border border-amber-400/40 text-xs font-black text-amber-100 flex items-center justify-between disabled:opacity-35 cursor-pointer"
+                className="arena-tactile-btn arena-btn-3d w-full py-2 px-3 rounded-xl bg-amber-500/20 border border-amber-400/40 text-xs font-black text-amber-100 flex items-center justify-between disabled:opacity-35 cursor-pointer"
               >
                 <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5" /> Soi Sáng (4.5s)</span>
                 <span className="inline-flex items-center gap-1.5"><kbd className="arena-kbd">1</kbd>×{items.torch}</span>
@@ -418,7 +436,7 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
                 type="button"
                 disabled={items.compass <= 0}
                 onClick={useCompassHint}
-                className="arena-tactile-btn w-full py-2 px-3 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-xs font-black text-cyan-100 flex items-center justify-between disabled:opacity-35 cursor-pointer"
+                className="arena-tactile-btn arena-btn-3d w-full py-2 px-3 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-xs font-black text-cyan-100 flex items-center justify-between disabled:opacity-35 cursor-pointer"
               >
                 <span className="inline-flex items-center gap-1.5"><Compass className="w-3.5 h-3.5" /> Đường BFS (4 ô)</span>
                 <span className="inline-flex items-center gap-1.5"><kbd className="arena-kbd">2</kbd>×{items.compass}</span>
@@ -431,11 +449,11 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
             <div className="arena-panel rounded-3xl p-4 flex flex-col items-center gap-2">
               <div className="grid grid-cols-3 gap-2">
                 <div />
-                <button type="button" onClick={() => tryMove(-1, 0)} className="arena-tactile-btn w-12 h-12 rounded-2xl bg-indigo-600 border border-indigo-300/40 font-black text-lg cursor-pointer">▲</button>
+                <button type="button" onClick={() => tryMove(-1, 0)} className="arena-tactile-btn arena-btn-3d w-12 h-12 rounded-2xl bg-indigo-600 border border-indigo-300/40 font-black text-lg cursor-pointer">▲</button>
                 <div />
-                <button type="button" onClick={() => tryMove(0, -1)} className="arena-tactile-btn w-12 h-12 rounded-2xl bg-indigo-600 border border-indigo-300/40 font-black text-lg cursor-pointer">◀</button>
-                <button type="button" onClick={() => tryMove(1, 0)} className="arena-tactile-btn w-12 h-12 rounded-2xl bg-indigo-600 border border-indigo-300/40 font-black text-lg cursor-pointer">▼</button>
-                <button type="button" onClick={() => tryMove(0, 1)} className="arena-tactile-btn w-12 h-12 rounded-2xl bg-indigo-600 border border-indigo-300/40 font-black text-lg cursor-pointer">▶</button>
+                <button type="button" onClick={() => tryMove(0, -1)} className="arena-tactile-btn arena-btn-3d w-12 h-12 rounded-2xl bg-indigo-600 border border-indigo-300/40 font-black text-lg cursor-pointer">◀</button>
+                <button type="button" onClick={() => tryMove(1, 0)} className="arena-tactile-btn arena-btn-3d w-12 h-12 rounded-2xl bg-indigo-600 border border-indigo-300/40 font-black text-lg cursor-pointer">▼</button>
+                <button type="button" onClick={() => tryMove(0, 1)} className="arena-tactile-btn arena-btn-3d w-12 h-12 rounded-2xl bg-indigo-600 border border-indigo-300/40 font-black text-lg cursor-pointer">▶</button>
               </div>
             </div>
           </div>

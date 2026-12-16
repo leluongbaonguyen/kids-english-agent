@@ -1,4 +1,4 @@
-/* superArenaHud.css — V4.0 Kawaii Tactical Game Studio UI (60 FPS, zero GPU blur, zero infinite loops) */
+/* superArenaHud.css — V5.0 Kawaii Tactical & 3D Game Studio UI (60 FPS, zero GPU blur, zero infinite loops) */
 
 .arena-shell {
   font-variant-numeric: tabular-nums;
@@ -270,4 +270,287 @@
 .arena-kawaii-topstripe {
   height: 3px;
   background: linear-gradient(90deg, #f472b6 0%, #fbbf24 35%, #34d399 68%, #22d3ee 100%);
+}
+
+/* ============================================================================
+   V5.0 TRUE 3D KAWAII STUDIO ENGINE (GPU-ONLY, ZERO BLUR, ZERO ENDLESS LOOPS)
+   ============================================================================ */
+
+/* 1. Interactive 3D Pointer-Tilt Card (driven by Global3DMotionEngine via data-3d-tilt) */
+.arena-card-3d {
+  position: relative;
+  --rx: 0deg;
+  --ry: 0deg;
+  --gx: 50%;
+  --gy: 50%;
+  --go: 0;
+  transform-style: preserve-3d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 6px 0 rgba(8, 6, 22, 0.85),
+    0 16px 32px -12px rgba(0, 0, 0, 0.78);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 200ms ease;
+}
+
+.arena-card-3d::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--go);
+  background: radial-gradient(
+    280px circle at var(--gx) var(--gy),
+    rgba(255, 255, 255, 0.18),
+    rgba(244, 114, 182, 0.08) 38%,
+    transparent 72%
+  );
+  transition: opacity 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arena-card-3d:hover {
+    border-color: rgba(249, 168, 212, 0.58);
+  }
+  .arena-card-3d[data-3d-active="true"] {
+    transform: perspective(1050px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-3px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 10px 0 rgba(8, 6, 22, 0.85),
+      0 24px 44px -14px rgba(236, 72, 153, 0.28);
+  }
+}
+
+/* 2. Extruded 3D Tactile Push-Button (real physical toy-key depression) */
+.arena-btn-3d {
+  position: relative;
+  touch-action: manipulation;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.22),
+    0 4px 0 rgba(9, 7, 24, 0.82),
+    0 8px 18px -6px rgba(0, 0, 0, 0.6);
+  transition: transform 100ms ease, box-shadow 100ms ease, filter 130ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arena-btn-3d:hover:not(:disabled) {
+    filter: brightness(1.09);
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.4),
+      inset 0 -1.5px 0 rgba(0, 0, 0, 0.22),
+      0 6px 0 rgba(9, 7, 24, 0.82),
+      0 12px 24px -6px rgba(0, 0, 0, 0.68);
+  }
+}
+
+.arena-btn-3d:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 0 rgba(9, 7, 24, 0.82),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* 3. Extruded 3D Push-Block Tile (stages, maze walls, treasure cells, garden beds, word tiles) */
+.arena-tile-3d {
+  touch-action: manipulation;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 4px 0 rgba(5, 4, 16, 0.82),
+    0 6px 14px -6px rgba(0, 0, 0, 0.65);
+  transition: transform 110ms ease, box-shadow 110ms ease, filter 130ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arena-tile-3d:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      0 6px 0 rgba(5, 4, 16, 0.84),
+      0 10px 18px -6px rgba(0, 0, 0, 0.72);
+  }
+}
+
+.arena-tile-3d:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 1px 0 rgba(5, 4, 16, 0.82);
+}
+
+.arena-tile-soil-3d {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 5px 0 #1f140d,
+    0 8px 16px -6px rgba(0, 0, 0, 0.7);
+}
+
+/* 4. One-shot 3D Perspective Stage Entrance & Flip Reveal */
+@keyframes arenaStage3DEnter {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) rotateX(6deg) translateY(12px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) rotateX(0deg) translateY(0) scale(1);
+  }
+}
+
+.arena-stage-3d-enter {
+  transform-origin: center top;
+  animation: arenaStage3DEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes arenaFlipRevealOnce {
+  0% {
+    opacity: 0.4;
+    transform: perspective(700px) rotateY(-90deg) scale(0.92);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(700px) rotateY(8deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(700px) rotateY(0deg) scale(1);
+  }
+}
+
+.arena-flip-reveal-once {
+  animation: arenaFlipRevealOnce 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 5. True 3D Glowing Floating Pedestal Disc for Mascots & Guardians */
+.arena-pedestal-3d {
+  position: relative;
+  border-radius: 9999px;
+  transform: perspective(400px) rotateX(62deg);
+  box-shadow:
+    inset 0 2px 6px rgba(255, 255, 255, 0.45),
+    0 8px 0 rgba(15, 10, 40, 0.85),
+    0 16px 26px rgba(236, 72, 153, 0.35);
+}
+
+/* 6. Isometric 3D Tabletop Board (Monopoly, Maze, Treasure) */
+.arena-board-3d-scene {
+  perspective: 1400px;
+  perspective-origin: 50% 42%;
+}
+
+.arena-board-3d-plane {
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 420ms ease;
+}
+
+.arena-board-3d-tilted {
+  transform: rotateX(20deg) scale(0.985);
+  box-shadow:
+    0 14px 0 #181136,
+    0 22px 0 rgba(7, 5, 18, 0.92),
+    0 34px 54px -12px rgba(0, 0, 0, 0.85);
+}
+
+.arena-board-3d-tilted .arena-pawn-3d {
+  transform: translateY(-6px) rotateX(-20deg) scale(1.1);
+}
+
+.arena-pawn-3d {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center bottom;
+}
+
+/* 7. True 6-Faced CSS 3D Glossy Dice Cube (one-shot tumble) */
+.arena-dice-scene {
+  perspective: 360px;
+}
+
+.arena-dice-cube {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 560ms cubic-bezier(0.18, 0.89, 0.32, 1.18);
+}
+
+@keyframes arenaDiceTumbleOnce {
+  0% {
+    transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.92);
+  }
+  45% {
+    transform: rotateX(420deg) rotateY(300deg) rotateZ(120deg) scale(1.14);
+  }
+  100% {
+    transform: var(--dice-end, rotateX(0deg) rotateY(0deg)) scale(1);
+  }
+}
+
+.arena-dice-rolling {
+  animation: arenaDiceTumbleOnce 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.arena-dice-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 65%, #e2e8f0 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.7);
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.95), inset 0 -2px 5px rgba(15, 23, 42, 0.16);
+  backface-visibility: hidden;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 6px;
+  gap: 2px;
+  align-items: center;
+  justify-items: center;
+}
+
+.arena-dice-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #334155, #0f172a);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.arena-dice-pip-red {
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle at 35% 35%, #fb7185, #e11d48);
+}
+
+/* Lite performance tier & reduced motion gracefully flatten heavy 3D tilts */
+[data-perf-tier="lite"] .arena-card-3d,
+[data-perf-tier="lite"] .arena-card-3d[data-3d-active="true"],
+[data-perf-tier="lite"] .arena-board-3d-tilted,
+[data-eco-mode="eco"] .arena-card-3d[data-3d-active="true"] {
+  transform: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px rgba(0, 0, 0, 0.48) !important;
+}
+
+[data-perf-tier="lite"] .arena-card-3d::after {
+  display: none !important;
+}
+
+@media (max-width: 639px) {
+  .arena-board-3d-tilted {
+    transform: rotateX(12deg) scale(0.99);
+    box-shadow: 0 8px 0 #181136, 0 16px 28px -10px rgba(0, 0, 0, 0.78);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-stage-3d-enter,
+  .arena-flip-reveal-once,
+  .arena-dice-rolling {
+    animation: none !important;
+  }
+  .arena-card-3d[data-3d-active="true"],
+  .arena-board-3d-tilted,
+  .arena-board-3d-tilted .arena-pawn-3d {
+    transform: none !important;
+  }
 }

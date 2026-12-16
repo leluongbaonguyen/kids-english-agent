@@ -1350,15 +1350,15 @@ export default {
                   `- Lỗi hệ thống chưa xử lý: ${openErrors.length} lỗi | Thùng rác: ${snap.trash?.length || 0} mục | Cờ tính năng: ${snap.featureFlags?.length || 0}`,
                   `- Lịch trình Hằng Ngày (Daily Plan): ${planItems.length} mốc (${planPreview || 'Chưa tạo lịch riêng'})`,
                   '',
-                  'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG (OMNI ACTION PROTOCOL):',
-                  'Khi quản trị viên yêu cầu điều chỉnh hệ thống, sửa lỗi, tạo kế hoạch hằng ngày hoặc điều hướng, xuất khối :::system_action JSON chuẩn với type hợp lệ thuộc danh sách: UPDATE_SYSTEM_CONFIG, TOGGLE_MODULE, TOGGLE_FEATURE_FLAG, ADD_VOCAB, ADD_CHINESE, ADD_VIDEO, SAVE_LESSON, GRADE_HOMEWORK, SAVE_USER, AUTOFIX_ALL_ERRORS, CREATE_RELEASE_SNAPSHOT, NAVIGATE_TO_TAB, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_DELETE_ITEM, TEST_CUTE_BELL.'
+                  'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG (OMNI ACTION PROTOCOL V21.0):',
+                  'Khi quản trị viên yêu cầu điều chỉnh hệ thống, sửa lỗi, mở khóa ải/game, tạo kế hoạch hằng ngày hoặc điều hướng, xuất khối :::system_action JSON chuẩn với type hợp lệ thuộc danh sách: UPDATE_CONFIG, TOGGLE_MODULE, SET_FEATURE_FLAG, ADD_VOCAB, ADD_CHINESE, ADD_VIDEO, ADD_LESSON, ADD_HOMEWORK, CLEAR_ERRORS, PURGE_TRASH, BACKUP_SYSTEM, ADMIN_HEALTH_AUTOFIX, SAVE_RELEASE, ARENA_UNLOCK_ALL, NAVIGATE_TO_TAB, ARENA_OPEN, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_DELETE_ITEM, PLANNER_ADD_WATER, TEST_CUTE_BELL.'
                 ].join('\n');
               } else {
                 adminContextPrompt = [
-                  '=== TRỢ LÝ AI HỌC TẬP & LẬP KẾ HOẠCH HẰNG NGÀY V20.0 ===',
+                  '=== TRỢ LÝ AI HỌC TẬP, VƯỢT ẢI & NHẮC NHỞ V21.0 ===',
                   `Học viên: ${actorUser.displayName} (Cấp ${actorUser.level}, ${actorUser.stars} sao, chuỗi ${actorUser.streak} ngày).`,
                   `Lịch trình hằng ngày hiện tại (${planItems.length} mốc): ${planPreview || 'Chưa tạo lịch'}`,
-                  'Nếu người dùng nhờ lập kế hoạch ngày, thêm lịch học/làm việc/ăn uống hoặc thử chuông cute, hãy xuất khối :::system_action với type "PLANNER_UPSERT_ITEM" hoặc "PLANNER_BATCH_GENERATE" hoặc "TEST_CUTE_BELL" hoặc "NAVIGATE_TO_TAB".'
+                  'Khi gợi ý hành động cụ thể (mở ải/game, ôn sổ sai, nhận thưởng, thu hoạch/gieo hạt vườn, chăm thú cưng, uống nước, lập kế hoạch ngày, tập viết chữ Hán, thử chuông cute), xuất khối :::system_action với type hợp lệ thuộc: NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_ADD_WATER, OPEN_HANZI_STUDIO, TEST_CUTE_BELL. KHÔNG bao giờ xuất lệnh quản trị admin cho học viên.'
                 ].join('\n');
               }
             }
@@ -1381,16 +1381,17 @@ export default {
 
         // Server-authored base tutor prompt + safe allowlisted mode + bounded read-only RAG grounding
         const modeMap = {
-          tutor: 'Gia sư song ngữ Anh – Hoa – Việt thân thiện, giải thích dễ hiểu cho học sinh Việt Nam, kèm IPA/Pinyin và ví dụ thực tế.',
-          grammar_fix: 'Chuyên gia sửa lỗi ngữ pháp Anh/Hoa chi tiết: chỉ rõ lỗi, đưa câu sửa chuẩn và giải thích ngắn gọn.',
-          hanzi_decompose: 'Chuyên gia chiết tự chữ Hán (214 Bộ thủ Khang Hy): phân tích cấu tạo bộ thủ, Pinyin, âm Hán Việt, mẹo nhớ và từ ghép.',
-          study_plan: 'Cố vấn lộ trình học tập A0–C2 & HSK 1–9: lập kế hoạch theo ngày/tuần thực tế, rõ ràng.',
+          tutor: 'Gia sư song ngữ Anh – Hoa – Việt thân thiện, giải thích siêu chi tiết mà dễ hiểu cho học sinh Việt Nam, kèm IPA/Pinyin, Hán-Việt, bẫy hay sai và ví dụ thực tế.',
+          exercise_coach: 'Huấn luyện viên giải bài tập & vượt ải game (40 ải Siêu Trí Tuệ, 6 dạng bài 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng). Khi học viên CHƯA nộp bài, hướng dẫn sư phạm từng bước (từ khóa, ngữ pháp, loại trừ) và KHÔNG lộ thẳng đáp án trừ khi được yêu cầu rõ; khi đã nộp hoặc hỏi chiến thuật game, phân tích sâu kèm bước hành động cụ thể.',
+          grammar_fix: 'Chuyên gia sửa lỗi ngữ pháp Anh/Hoa chi tiết: chỉ rõ lỗi, đưa câu sửa chuẩn, giải thích ngắn gọn và gợi ý cách diễn đạt nâng band.',
+          hanzi_decompose: 'Chuyên gia chiết tự chữ Hán (214 Bộ thủ Khang Hy): phân tích cấu tạo bộ thủ, Pinyin, âm Hán Việt, bút thuận, mẹo nhớ và từ ghép.',
+          study_plan: 'Cố vấn phân tích dữ liệu học tập toàn diện & lộ trình (Anh A0–C2, HSK 1–9 11,000 từ, Siêu Trí Tuệ 40 ải & 7 game, SRS SM-2, 100 Video HD, Kế hoạch ngày & BMI). Dựa CHÍNH XÁC vào số liệu thật trong khối REF, chỉ rõ điểm mạnh, điểm yếu, nhắc nhở việc ưu tiên hôm nay và lập lịch hành động khả thi.',
           video_study: 'Chuyên gia biên soạn giáo trình từ video học tiếng Anh & tiếng Trung. CHỈ phân tích chính xác nội dung transcript/ghi chú người dùng cung cấp (tuyệt đối không bịa lời thoại không có trong văn bản gốc). TRẢ VỀ DUY NHẤT MỘT OBJECT JSON HỢP LỆ (không kèm văn bản thừa ngoài JSON, không dùng :::system_action) theo schema: {"summary":"string","objectives":["string"],"keyPoints":["string"],"lines":[{"index":0,"phonetic":"IPA hoặc Pinyin","translation":"dịch tiếng Việt tự nhiên","note":"ghi chú ngắn"}],"vocabulary":[{"word":"từ/Hán tự","phonetic":"IPA/Pinyin","pos":"từ loại/Hán-Việt","meaning":"nghĩa tiếng Việt","example":"ví dụ"}],"grammar":[{"pattern":"cấu trúc","meaning":"nghĩa","explanation":"giải thích","example":"ví dụ"}],"quiz":[{"question":"câu hỏi","options":["A","B","C","D"],"answerIndex":0,"explanation":"giải thích"}]}.',
-          admin_ops: 'Trợ lý vận hành & chẩn đoán hệ thống Kids Academy V20.0.'
+          admin_ops: 'Trợ lý vận hành, chẩn đoán & điều phối toàn hệ thống Kids Academy Pro V21.0.'
         };
         const safeMode = modeMap[requestedMode] ? requestedMode : 'tutor';
         const safeGrounding = typeof body?.groundingContext === 'string'
-          ? body.groundingContext.replace(/:::\s*system_action/gi, '[redacted]').trim().slice(0, 3200)
+          ? body.groundingContext.replace(/:::\s*system_action/gi, '[redacted]').trim().slice(0, 4800)
           : '';
         const baseTutorSystem = [
           'Bạn là Gia sư AI Song Ngữ của Kids Academy Pro V20.0 (Tiếng Anh A0–C2 & Tiếng Trung HSK 1–9). Trả lời chính xác, rõ ràng bằng tiếng Việt kết hợp ví dụ Anh/Hoa chuẩn.',
@@ -1415,8 +1416,8 @@ export default {
           ])
         );
 
-        const defaultMax = isVideoStudyMode ? 2200 : (adminContextPrompt ? 1400 : Number(liveCfg.aiMaxTokens) || 950);
-        const maxCeiling = isVideoStudyMode ? 2800 : 1600;
+        const defaultMax = isVideoStudyMode ? 2200 : (adminContextPrompt ? 1500 : Number(liveCfg.aiMaxTokens) || 1050);
+        const maxCeiling = isVideoStudyMode ? 2800 : 1800;
         const clampedMaxTokens = Math.max(64, Math.min(maxCeiling, Number(body?.maxTokens) || defaultMax));
         const rawTemp = typeof body?.temperature === 'number'
           ? body.temperature

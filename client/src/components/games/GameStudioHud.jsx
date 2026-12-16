@@ -1,5 +1,6 @@
-import React, { useState, useId } from 'react';
-import { ArrowLeft, BookOpen, X, Shield, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useId } from 'react';
+import { ArrowLeft, BookOpen, X, Shield, Sparkles, Bot } from 'lucide-react';
+import { setAiLiveContext, clearAiLiveContext, openAiCopilot, inferGameIdFromText } from '../../services/aiCoachHub.js';
 
 /**
  * Unified AAA Studio Top HUD Bar with telemetry pills, mission objective strip,
@@ -11,6 +12,7 @@ export function GameTopBar({
   title = '',
   subtitle = '',
   objective = '',
+  gameId = '',
   accentGrad = 'from-indigo-950 via-slate-900 to-purple-950',
   stats = [], // [{ label, value, tone }]
   rules = [], // [{ title, detail }]
@@ -19,6 +21,20 @@ export function GameTopBar({
   rightExtra = null
 }) {
   const [showRules, setShowRules] = useState(false);
+  const resolvedGameId = gameId || inferGameIdFromText(title, badge);
+
+  useEffect(() => {
+    if (!title) return undefined;
+    setAiLiveContext({
+      sourceId: 'game_topbar',
+      kind: 'game',
+      gameId: resolvedGameId,
+      title,
+      badge,
+      objective
+    });
+    return () => clearAiLiveContext('game_topbar');
+  }, [resolvedGameId, title, badge, objective]);
 
   const statsGridCls =
     stats.length === 4
@@ -57,6 +73,18 @@ export function GameTopBar({
                   <span>{showRules ? 'Ẩn Luật' : 'Luật & Logic'}</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  setAiLiveContext({ sourceId: 'game_topbar', kind: 'game', gameId: resolvedGameId, title, badge, objective });
+                  openAiCopilot({ mode: 'exercise_coach', view: 'coach' });
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-300/45 text-[9.5px] sm:text-[10px] font-black text-fuchsia-100 cursor-pointer"
+                title="Mở Gia Sư AI xem chiến thuật & mẹo thắng game này"
+              >
+                <Bot className="w-3 h-3 text-cyan-300" />
+                <span>Gia Sư AI</span>
+              </button>
             </div>
             <h2 className="text-[15px] sm:text-xl font-black text-white truncate mt-0.5 leading-tight">{title}</h2>
             {subtitle && <p className="text-[10.5px] sm:text-xs text-slate-300 truncate mt-0.5">{subtitle}</p>}
@@ -791,7 +819,108 @@ export function GameBannerArt({ gameId }) {
         <polygon points="252,28 272,42 264,66 240,66 232,42" fill="rgba(244,114,182,0.4)" stroke="#f472b6" strokeWidth="1.5" />
         <circle cx="252" cy="48" r="5" fill="#fde047" />
       </svg>
+    ),
+    monopoly: (
+      <svg viewBox="0 0 320 96" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id={`${uid}_mn`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#451a03" />
+            <stop offset="45%" stopColor="#831843" />
+            <stop offset="100%" stopColor="#1e1b4b" />
+          </linearGradient>
+        </defs>
+        <rect width="320" height="96" fill={`url(#${uid}_mn)`} />
+        {/* Stylized 3D isometric board & golden city skyline */}
+        <polygon points="150,74 236,36 318,68 232,96" fill="rgba(15,23,42,0.72)" stroke="#fbbf24" strokeWidth="2" />
+        <rect x="202" y="28" width="18" height="36" rx="3" fill="#38bdf8" stroke="#bae6fd" strokeWidth="1.4" />
+        <rect x="226" y="16" width="22" height="48" rx="3" fill="#f472b6" stroke="#fbcfe8" strokeWidth="1.4" />
+        <rect x="254" y="34" width="18" height="30" rx="3" fill="#34d399" stroke="#a7f3d0" strokeWidth="1.4" />
+        {/* Cute 3D die accent */}
+        <g transform="translate(278 16) rotate(14)">
+          <rect width="26" height="26" rx="6" fill="#ffffff" stroke="#fbbf24" strokeWidth="2" />
+          <circle cx="8" cy="8" r="2.2" fill="#0f172a" />
+          <circle cx="18" cy="8" r="2.2" fill="#0f172a" />
+          <circle cx="13" cy="13" r="2.4" fill="#e11d48" />
+          <circle cx="8" cy="18" r="2.2" fill="#0f172a" />
+          <circle cx="18" cy="18" r="2.2" fill="#0f172a" />
+        </g>
+        <text x="176" y="30" fontSize="12" fill="#fde047">✦</text>
+        <text x="192" y="54" fontSize="10" fill="#67e8f9">★</text>
+      </svg>
     )
   };
   return artMap[gameId] || artMap.tower;
+}
+
+const DICE_PIP_POSITIONS = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8]
+};
+
+const DICE_FACE_ROTATIONS = {
+  1: 'rotateX(0deg) rotateY(0deg)',
+  2: 'rotateX(0deg) rotateY(180deg)',
+  3: 'rotateX(0deg) rotateY(-90deg)',
+  4: 'rotateX(0deg) rotateY(90deg)',
+  5: 'rotateX(-90deg) rotateY(0deg)',
+  6: 'rotateX(90deg) rotateY(0deg)'
+};
+
+/**
+ * True 6-Faced Glossy CSS 3D Die with one-shot tumble animation landing on `value` (1..6).
+ */
+export function DiceCube3D({ value = 1, rollKey = 0, size = 48, className = '' }) {
+  const safeVal = Math.max(1, Math.min(6, Number(value) || 1));
+  const half = size / 2;
+  const endTransform = DICE_FACE_ROTATIONS[safeVal];
+
+  const renderFace = (num, transform) => {
+    const active = new Set(DICE_PIP_POSITIONS[num]);
+    return (
+      <div
+        key={num}
+        className="arena-dice-face"
+        style={{ transform }}
+      >
+        {Array.from({ length: 9 }, (_, i) =>
+          active.has(i) ? (
+            <span
+              key={i}
+              className={`arena-dice-pip ${num === 1 || (num === 5 && i === 4) ? 'arena-dice-pip-red' : ''}`}
+            />
+          ) : (
+            <span key={i} />
+          )
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className={`arena-dice-scene inline-block select-none ${className}`}
+      style={{ width: size, height: size }}
+      aria-label={`Xúc xắc ${safeVal}`}
+    >
+      <div
+        key={rollKey > 0 ? `roll_${rollKey}_${safeVal}` : `idle_${safeVal}`}
+        className={`arena-dice-cube ${rollKey > 0 ? 'arena-dice-rolling' : ''}`}
+        style={{
+          transform: endTransform,
+          '--dice-end': endTransform
+        }}
+      >
+        {renderFace(1, `translateZ(${half}px)`)}
+        {renderFace(2, `rotateY(180deg) translateZ(${half}px)`)}
+        {renderFace(3, `rotateY(90deg) translateZ(${half}px)`)}
+        {renderFace(4, `rotateY(-90deg) translateZ(${half}px)`)}
+        {renderFace(5, `rotateX(90deg) translateZ(${half}px)`)}
+        {renderFace(6, `rotateX(-90deg) translateZ(${half}px)`)}
+      </div>
+    </div>
+  );
 }

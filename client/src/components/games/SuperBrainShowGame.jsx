@@ -81,7 +81,7 @@ function FlashMemoryStage({ pairs, onDone }) {
 
   if (phase === 'memorize') {
     return (
-      <div className="arena-panel-accent arena-grid-bg arena-reticle rounded-3xl p-6 text-center space-y-5 text-white">
+      <div className="arena-panel-accent arena-grid-bg arena-reticle arena-stage-3d-enter rounded-3xl p-6 text-center space-y-5 text-white">
         <div className="flex flex-col items-center gap-2">
           <RadialGauge value={countdown} max={6} size={78} stroke={7} color={countdown <= 2 ? '#f43f5e' : '#e879f9'} centerText={`${countdown}s`} />
           <div className="text-sm font-black text-fuchsia-200 inline-flex items-center gap-1.5">
@@ -90,7 +90,7 @@ function FlashMemoryStage({ pairs, onDone }) {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 max-w-2xl mx-auto">
           {pairs.map((p, i) => (
-            <div key={p.uid} className="rounded-2xl border border-cyan-400/40 bg-slate-950/90 p-3.5 sm:p-4 flex items-center justify-between gap-2.5">
+            <div key={p.uid} data-3d-tilt="true" className="arena-card-3d rounded-2xl border border-cyan-400/40 bg-slate-950/90 p-3.5 sm:p-4 flex items-center justify-between gap-2.5">
               <div className="text-left min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-black text-amber-300">#{i + 1} • {p.lang === 'zh' ? '🇨🇳 ZH' : '🇬🇧 EN'}</span>
@@ -105,7 +105,7 @@ function FlashMemoryStage({ pairs, onDone }) {
             </div>
           ))}
         </div>
-        <button type="button" onClick={() => setPhase('match')} className="arena-tactile-btn px-5 py-2 rounded-xl bg-fuchsia-600/40 border border-fuchsia-300/50 text-xs font-black cursor-pointer">
+        <button type="button" data-sparkle-click="true" onClick={() => setPhase('match')} className="arena-tactile-btn arena-btn-3d px-5 py-2 rounded-xl bg-fuchsia-600/40 border border-fuchsia-300/50 text-xs font-black cursor-pointer">
           ⚡ Đã nhớ xong — Chuyển sang ghép ngay!
         </button>
       </div>
@@ -113,7 +113,7 @@ function FlashMemoryStage({ pairs, onDone }) {
   }
 
   return (
-    <div className="arena-panel rounded-3xl p-5 sm:p-6 space-y-4 text-white">
+    <div className="arena-panel arena-stage-3d-enter rounded-3xl p-5 sm:p-6 space-y-4 text-white">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
         <div className="font-black text-sm sm:text-base text-cyan-200">
           Ghép lại {pairs.length} cặp từ (chọn cột trái → chọn nghĩa cột phải)
@@ -134,7 +134,7 @@ function FlashMemoryStage({ pairs, onDone }) {
                 type="button"
                 disabled={done}
                 onClick={() => { playClickSound(); setSelectedLeft(p); speakTerm(p); }}
-                className={`arena-tactile-btn w-full min-h-[70px] rounded-2xl border-2 p-3 text-left flex flex-col justify-center cursor-pointer ${
+                className={`arena-tactile-btn ${!done ? 'arena-tile-3d' : ''} w-full min-h-[70px] rounded-2xl border-2 p-3 text-left flex flex-col justify-center cursor-pointer ${
                   done ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 opacity-60' :
                   active ? 'bg-pink-500/30 border-pink-300 text-white' :
                   'bg-slate-900 border-white/15 hover:border-cyan-400/50'
@@ -157,7 +157,7 @@ function FlashMemoryStage({ pairs, onDone }) {
                 type="button"
                 disabled={done || !selectedLeft}
                 onClick={() => handlePickRight(p)}
-                className={`arena-tactile-btn w-full min-h-[70px] rounded-2xl border-2 p-3 text-left flex items-center cursor-pointer ${
+                className={`arena-tactile-btn ${!done ? 'arena-tile-3d' : ''} w-full min-h-[70px] rounded-2xl border-2 p-3 text-left flex items-center cursor-pointer ${
                   done ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 opacity-60' :
                   isWrong ? 'bg-rose-500/35 border-rose-300 text-rose-100 arena-shake-once' :
                   selectedLeft ? 'bg-slate-900 hover:bg-cyan-700/50 border-cyan-400/55' :
@@ -244,7 +244,7 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
     const axes = ROUNDS.map((r) => ({ label: r.short, value: radarScores[r.key] }));
 
     return (
-      <div className="relative arena-shell arena-panel-accent arena-grid-bg rounded-3xl p-5 sm:p-8 text-white space-y-6 overflow-hidden">
+      <div className="relative arena-shell arena-panel-accent arena-grid-bg arena-stage-3d-enter rounded-3xl p-5 sm:p-8 text-white space-y-6 overflow-hidden">
         <CelebrationBurst burstKey={score + 777} />
         <div className="text-center space-y-2 relative z-10">
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-300 via-pink-500 to-cyan-400 text-slate-950 text-3xl font-black shadow-2xl arena-hop-once">
@@ -300,7 +300,8 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
               setTotals({ solved: 0, correct: 0, bestStreak: 0, ids: [] });
               setSalt(Date.now()); setFinished(false);
             }}
-            className="arena-tactile-btn px-6 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-amber-500 font-black text-sm cursor-pointer"
+            data-sparkle-click="true"
+            className="arena-tactile-btn arena-btn-3d px-6 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-amber-500 font-black text-sm cursor-pointer"
           >
             ▶ Thi Đấu Mùa Mới
           </button>
@@ -313,7 +314,7 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
   }
 
   return (
-    <div className="arena-shell space-y-4 text-white">
+    <div className="arena-shell arena-stage-3d-enter space-y-4 text-white">
       <GameTopBar
         badge="GAMESHOW IQ • 5 VÒNG"
         badgeCls="bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/40"
@@ -332,8 +333,9 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
           <button
             type="button"
             disabled={hopeStarUsed || hopeStarActive}
+            data-sparkle-click="true"
             onClick={() => { playHintSound(); setHopeStarUsed(true); setHopeStarActive(true); }}
-            className={`arena-tactile-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border cursor-pointer disabled:opacity-40 ${
+            className={`arena-tactile-btn arena-btn-3d inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border cursor-pointer disabled:opacity-40 ${
               hopeStarActive ? 'bg-yellow-400 text-slate-950 border-white' : 'bg-yellow-500/25 border-yellow-400/45 text-yellow-100'
             }`}
           >
@@ -365,7 +367,7 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
 
       {/* Round Briefing Gate (player clicks Start when ready!) */}
       {!readyToPlayRound ? (
-        <div className="arena-panel-accent arena-grid-bg arena-reticle rounded-3xl p-8 text-center space-y-4">
+        <div key={`brief_${roundIdx}`} className="arena-panel-accent arena-grid-bg arena-reticle arena-stage-3d-enter rounded-3xl p-8 text-center space-y-4">
           <div className="inline-flex px-3 py-1 rounded-full bg-fuchsia-500/25 border border-fuchsia-300/45 text-xs font-black text-fuchsia-100">
             CHUẨN BỊ • HỆ SỐ ×{currentRound.mult * (hopeStarActive ? 2 : 1)}
           </div>
@@ -380,8 +382,9 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
           <div className="pt-2">
             <button
               type="button"
+              data-sparkle-click="true"
               onClick={() => { playClickSound(); setReadyToPlayRound(true); }}
-              className="arena-tactile-btn inline-flex items-center gap-2 px-8 py-3 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white font-black text-sm shadow-xl cursor-pointer"
+              className="arena-tactile-btn arena-btn-3d inline-flex items-center gap-2 px-8 py-3 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white font-black text-sm shadow-xl cursor-pointer"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>BẮT ĐẦU VÒNG {currentRound.num}</span>

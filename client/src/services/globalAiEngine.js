@@ -10,16 +10,71 @@ import { safeLocalGet, safeLocalSet, getWritingMasteryMap } from './userStateVau
 import { getUnifiedProgressSnapshot } from './learningProgressHub.js';
 import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManager.js';
 import { getLocalPlanItems, getTodayDateStr, getTodayWaterMl } from './dailyPlannerService.js';
+import {
+  EN_VOCAB_TOTAL,
+  ZH_DICT_TOTAL,
+  VIDEO_TOTAL,
+  collectSystemAnalyticsSnapshot,
+  evaluateSmartReminders,
+  getAiCoachPrefs,
+  getAiLiveContext,
+  formatAnalyticsGroundingBlock,
+  buildLiveExerciseHint,
+  buildGameStrategyGuide,
+  inferGameIdFromText
+} from './aiCoachHub.js';
 
 export const GEMINI_KEY_STORAGE = 'kids_gemini_api_key_v1';
 
+// Exact 6 symmetric modes -> balanced 3×2 on mobile & desktop (zero orphan row)
 export const AI_MODES = [
-  { id: 'tutor', label: '🧠 Gia Sư Song Ngữ', desc: 'Giải thích mọi câu hỏi Anh – Trung – Lý thuyết' },
-  { id: 'grammar_fix', label: '✍️ Sửa Câu & Nâng Band', desc: 'Sửa lỗi ngữ pháp, gợi ý viết IELTS 8.0 / HSK 6' },
-  { id: 'hanzi_decompose', label: '🀄 Chiết Tự Chữ Hán', desc: 'Tách bộ thủ 214, âm Hán-Việt, bút thuận & mẹo nhớ' },
-  { id: 'study_plan', label: '🗺️ Cố Vấn Lộ Trình', desc: 'Phân tích tiến độ thật của bạn & lập lịch học' },
-  { id: 'admin_ops', label: '⚡ Siêu AI Quản Trị', desc: 'Vận hành, chẩn đoán, cấu hình & tự động thực thi tác vụ trên hệ sinh thái thực' }
+  { id: 'tutor', label: '🧠 Gia Sư', desc: 'Giải thích mọi câu hỏi Anh – Trung – Lý thuyết' },
+  { id: 'exercise_coach', label: '🎯 Giải Bài & Ải', desc: 'Gợi ý từng bước bài tập, vượt 40 ải & mẹo 7 siêu game' },
+  { id: 'grammar_fix', label: '✍️ Sửa Câu', desc: 'Sửa lỗi ngữ pháp, gợi ý viết IELTS 8.0 / HSK 6' },
+  { id: 'hanzi_decompose', label: '🀄 Chiết Tự', desc: 'Tách bộ thủ 214, âm Hán-Việt, bút thuận & mẹo nhớ' },
+  { id: 'study_plan', label: '📊 Phân Tích', desc: 'Phân tích dữ liệu thật toàn web, nhắc nhở & lập lịch' },
+  { id: 'admin_ops', label: '⚡ Quản Trị', desc: 'Vận hành, chẩn đoán, cấu hình & thực thi tác vụ (Admin)' }
 ];
+
+/**
+ * Extracts a safe English or Chinese snippet for TTS (never feeds Vietnamese prose into EN TTS).
+ */
+export function extractSpeakableSnippet(rawContent = '') {
+  const cleaned = String(rawContent || '')
+    .replace(/:::system_action[\s\S]*?:::/gi, ' ')
+    .replace(/[*`#_>]/g, ' ')
+    .trim();
+  if (!cleaned) return null;
+
+  const zhMatches = cleaned.match(/[\u4e00-\u9fff，。！？、]+/g);
+  if (zhMatches && zhMatches.join('').replace(/[，。！？、]/g, '').length >= 1) {
+    return { lang: 'zh', text: zhMatches.join(' ').slice(0, 220) };
+  }
+
+  // Extract pure ASCII English runs bounded away from Vietnamese diacritic letters
+  const viDiacritic = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i;
+  const words = cleaned.split(/\s+/);
+  const runs = [];
+  let cur = [];
+  for (const rawWord of words) {
+    const token = rawWord.replace(/^[^A-Za-zÀ-ỹ]+|[^A-Za-zÀ-ỹ0-9'-]+$/g, '');
+    if (token && /^[A-Za-z][A-Za-z0-9'-]*$/.test(token) && !viDiacritic.test(rawWord)) {
+      cur.push(token);
+    } else {
+      if (cur.length >= 2) runs.push(cur.join(' '));
+      cur = [];
+    }
+  }
+  if (cur.length >= 2) runs.push(cur.join(' '));
+
+  const viStopNoise = new Set(['ban', 'cua', 'cho', 'voi', 'trong', 'nhung', 'khong', 'hay', 'de', 'va', 'la', 'co', 'mot', 'cac', 'nay', 'khi', 'sau', 'ngay', 'theo', 'ai', 'v21', 'v20']);
+  const filtered = runs.filter((r) => {
+    const parts = r.toLowerCase().split(' ');
+    return parts.some((p) => p.length >= 3 && !viStopNoise.has(p));
+  });
+  if (filtered.length === 0) return null;
+  return { lang: 'en', text: filtered.slice(0, 4).join('. ').slice(0, 220) };
+}
 
 // Ephemeral on-demand cache — automatically cleared on Idle / Sleep / Eco Mode
 let ragCache = null;
@@ -100,38 +155,77 @@ async function loadRagKnowledgeModules(needs = { en: true, zh: true, radicals: t
   return ragCache || {};
 }
 
-export function getContextPresetPrompts(activeTab, mode = 'tutor') {
-  if (mode === 'admin_ops' || activeTab === 'admin' || activeTab === '__admin_crud__' || activeTab === 'daily_planner') {
+export function getContextPresetPrompts(activeTab, mode = 'tutor', liveCtx = null, snapshot = null) {
+  if (mode === 'exercise_coach') {
+    if (liveCtx?.kind === 'exercise') {
+      return [
+        'Gợi ý từng bước cho câu bài tập đang mở (chưa lộ đáp án)',
+        'Phân tích từ khóa & cấu trúc ngữ pháp của câu hiện tại',
+        'Giải thích đầy đủ đáp án & bẫy hay sai của câu này',
+        'Cho mình 2 câu ví dụ tương tự để nhớ chắc mẫu này'
+      ];
+    }
+    const ns = snapshot?.arena?.nextStage || { tier: 1, stage: 1 };
     return [
-      '⚡ Tự động quét lỗi, tối ưu hóa & chữa lành toàn hệ thống (Omni Auto-Fix)',
-      '📅 Thiết kế trọn bộ Kế Hoạch Hằng Ngày (Việc làm + Học tập + Thực đơn 3 bữa) & nạp 1 chạm',
-      '🍱 Gợi ý thực đơn Eat Clean sáng–trưa–tối đủ dinh dưỡng & nạp vào Kế Hoạch Ngày',
-      '🔔 Reng thử chuông báo siêu cute & mở trang cài đặt thông báo iPhone',
-      '🔍 Chẩn đoán toàn diện sức khỏe hệ thống & cơ sở dữ liệu Cloudflare SQLite',
-      '📦 Xuất bản sao lưu dự phòng toàn hệ sinh thái ngay bây giờ'
+      `Hướng dẫn vượt ải kế tiếp Cấp ${ns.tier} – Ải ${ns.stage} đạt 3 sao`,
+      'Chiến thuật thắng Cờ Tỉ Phú Vũ Trụ 3D (gom quận & vượt chướng ngại)',
+      'Mẹo leo Tháp 10 Tầng, Mê Cung BFS & Săn Kho Báu 6×5',
+      'Phân tích Top lỗi sai trong Sổ Lỗi Sai & cách khắc phục'
+    ];
+  }
+  if (mode === 'admin_ops' || activeTab === 'admin' || activeTab === '__admin_crud__') {
+    return [
+      '⚡ Quét lỗi, tối ưu hóa & chữa lành toàn hệ thống (Omni Auto-Fix)',
+      '🔓 Mở khóa toàn bộ 40 ải Arena & 7 Siêu Game (Global)',
+      '🔍 Chẩn đoán sức khỏe Cloudflare SQLite, module & lỗi mở',
+      '📅 Thiết kế trọn bộ Kế Hoạch Hằng Ngày & nạp 1 chạm',
+      '📦 Xuất bản sao lưu dự phòng toàn hệ sinh thái JSON'
+    ];
+  }
+  if (mode === 'study_plan' || activeTab === 'daily_planner') {
+    return [
+      '📊 Phân tích siêu chi tiết tiến độ toàn hệ thống & điểm yếu hôm nay',
+      '🔔 Hôm nay mình còn nhiệm vụ, nhắc nhở & hoạt động nào cần làm?',
+      '📅 Thiết kế Kế Hoạch Hằng Ngày (Việc làm + Học + 3 bữa) & nạp 1 chạm',
+      '🍱 Gợi ý thực đơn Eat Clean sáng–trưa–tối đủ dinh dưỡng'
+    ];
+  }
+  if (activeTab === 'super_arena') {
+    return [
+      'Chiến thuật thắng Cờ Tỉ Phú Vũ Trụ 3D & gom 3 Kỳ Quan Lv3',
+      'Hướng dẫn vượt ải kế tiếp trong 40 Ải Siêu Trí Tuệ',
+      'Phân tích Sổ Lỗi Sai & dạng bài mình yếu nhất',
+      'Mẹo bật Ngôi Sao Hy Vọng ×2 trong Gameshow 5 vòng'
     ];
   }
   if (activeTab === 'chinese_writing' || activeTab === 'chinese_theory' || activeTab === 'chinese_dict') {
     return [
       'Chiết tự chữ "好" và "爱" theo 214 bộ thủ & mẹo nhớ nhanh',
       'Phân biệt câu chữ 把 (bǎ) và câu chữ 被 (bèi) kèm ví dụ HSK',
-      'Khi nào dùng 了 (le), 过 (guo), 着 (zhe) trong tiếng Trung?',
-      'Biến điệu thanh 3 và quy tắc viết 7 nét bút thuận chuẩn là gì?'
+      'Lập kế hoạch ôn từ HSK 3.0 đến hạn & thi mô phỏng CBT',
+      'Biến điệu thanh 3 và 7 quy tắc bút thuận chuẩn là gì?'
     ];
   }
   if (activeTab === 'english_theory' || activeTab === 'flashcards') {
     return [
       'Phân biệt Present Perfect vs Past Simple kèm 3 bẫy hay sai nhất',
-      'Cách dùng Đảo ngữ (Inversion) & Câu điều kiện hỗn hợp đạt IELTS 8.0+',
+      'Cách dùng Đảo ngữ (Inversion) & Câu điều kiện hỗn hợp IELTS 8.0+',
       'So sánh make / do / take với collocation hay gặp nhất',
       'Sửa giúp mình câu: "Despite he studied hard, he didn\'t passed."'
     ];
   }
+  if (activeTab === 'video_academy' || activeTab === 'video_composer') {
+    return [
+      'Gợi ý cách học 1 video 10 phút theo phương pháp Shadowing hiệu quả',
+      'Tóm tắt lộ trình kết hợp Video HD + Ôn SRS SM-2 để không quên từ',
+      'Cách biến transcript video thành bài tập điền khuyết Cloze'
+    ];
+  }
   return [
-    'Phân tích tiến độ học hiện tại của mình và gợi ý bài cần học hôm nay',
-    'Chiết tự chữ Hán "学习" và dạy mình cách phát âm chuẩn',
-    'Giải thích 12 thì Tiếng Anh bằng công thức ngắn gọn dễ nhớ nhất',
-    'Cách nhớ nhanh 214 bộ thủ Tiếng Trung thông dụng nhất'
+    'Phân tích toàn bộ tiến độ hiện tại & nhắc việc cần làm hôm nay',
+    'Chiến thuật chơi Cờ Tỉ Phú 3D & vượt ải Siêu Trí Tuệ',
+    'Chiết tự chữ Hán "学习" và dạy cách phát âm chuẩn',
+    'Giải thích 12 thì Tiếng Anh bằng công thức ngắn gọn dễ nhớ'
   ];
 }
 
@@ -139,19 +233,33 @@ function extractHanziChars(text) {
   return Array.from(String(text || '')).filter((ch) => /[\u4e00-\u9fff\u2f00-\u2fdf]/.test(ch));
 }
 
-export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor') {
-  const cleanQ = String(query || '').trim();
-  const qLower = cleanQ.toLowerCase();
-  const tokens = qLower.split(/[\s,.;:!?'"“”()\[\]{}]+/).filter((t) => t.length >= 2);
-  const hanziChars = extractHanziChars(cleanQ);
+export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', options = {}) {
+  const snapshot = options?.snapshot || collectSystemAnalyticsSnapshot();
+  const liveCtx = options?.liveCtx !== undefined ? options.liveCtx : getAiLiveContext();
+  const reminders = evaluateSmartReminders(snapshot, getAiCoachPrefs());
 
-  const hasAsciiWords = /[a-z]{2,}/i.test(cleanQ);
-  const mods = await loadRagKnowledgeModules({
-    en: hasAsciiWords,
-    zh: hanziChars.length > 0 || /hsk|pinyin|bộ|trung|lượng từ|thành ngữ|hán/i.test(cleanQ),
-    radicals: hanziChars.length > 0 || /bộ thủ|chiết tự|khang hy|radical/i.test(cleanQ),
-    theory: true
-  });
+  const cleanQ = String(query || '').trim();
+  const ctxSearchSeed = mode === 'exercise_coach' && liveCtx?.kind === 'exercise' && liveCtx.feedback
+    ? ` ${liveCtx.term || ''} ${liveCtx.prompt || ''}`
+    : (mode === 'exercise_coach' && liveCtx?.kind === 'exercise' ? ` ${liveCtx.prompt || ''}` : '');
+  const searchSource = `${cleanQ}${ctxSearchSeed}`.trim();
+  const qLower = cleanQ.toLowerCase();
+  const tokens = searchSource.toLowerCase().split(/[\s,.;:!?'"“”()\[\]{}]+/).filter((t) => t.length >= 2);
+  const hanziChars = extractHanziChars(searchSource);
+
+  const isPureOpsOrPlan =
+    (mode === 'admin_ops' || mode === 'study_plan') &&
+    hanziChars.length === 0 &&
+    !/ngữ pháp|grammar|thì |tense|phân biệt|sửa câu|chiết tự|bộ thủ|hán tự|ipa|pinyin|collocation/i.test(cleanQ);
+  const hasAsciiWords = !isPureOpsOrPlan && /[a-z]{2,}/i.test(searchSource);
+  const mods = isPureOpsOrPlan
+    ? {}
+    : await loadRagKnowledgeModules({
+        en: hasAsciiWords,
+        zh: hanziChars.length > 0 || /hsk|pinyin|bộ|trung|lượng từ|thành ngữ|hán/i.test(searchSource),
+        radicals: hanziChars.length > 0 || /bộ thủ|chiết tự|khang hy|radical/i.test(searchSource),
+        theory: mode === 'tutor' || mode === 'grammar_fix' || mode === 'exercise_coach' || /ngữ pháp|thì |công thức|câu điều kiện|đảo ngữ|phân biệt|把|被|了/i.test(searchSource)
+      });
 
   const radicals = mods.radicals || [];
   const zhDb = mods.zhDb || [];
@@ -361,9 +469,19 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor') {
     );
   }
 
+  const analyticsBlock = formatAnalyticsGroundingBlock(snapshot, liveCtx, reminders);
+  if (analyticsBlock) {
+    lines.unshift(analyticsBlock);
+  }
+
+  const groundingText = lines.join('\n\n');
   return {
     hanziChars,
-    groundingText: lines.join('\n\n'),
+    groundingText,
+    contextBlock: groundingText,
+    snapshot,
+    liveCtx,
+    reminders,
     matches: {
       radicals: matchedRadicals,
       zhWords: matchedZh,
@@ -380,14 +498,26 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
   const writingCount = Object.keys(getWritingMasteryMap()).length;
   const qLower = (query || '').toLowerCase();
 
+  const snapshot = rag?.snapshot || collectSystemAnalyticsSnapshot();
+  const liveCtx = rag?.liveCtx !== undefined ? rag.liveCtx : getAiLiveContext();
+  const reminders = rag?.reminders || evaluateSmartReminders(snapshot, getAiCoachPrefs());
+
   if (
     mode === 'admin_ops' ||
-    /chẩn đoán|sức khỏe|hệ thống|quản trị|kế hoạch|lập lịch|thực đơn|ăn uống|chuông|autofix|tối ưu|chữa lành/i.test(qLower)
+    /chẩn đoán|sức khỏe hệ thống|quản trị|kế hoạch|lập lịch|thực đơn|ăn uống|chuông|autofix|tối ưu|chữa lành|mở khóa tất cả|mở full/i.test(qLower)
   ) {
+    if (qLower.includes('mở khóa tất cả') || qLower.includes('mở full')) {
+      sections.push(`👑 **Mở Khóa Toàn Bộ 40 Ải Arena, 10 Cấp Lật Thẻ & 7 Siêu Game (Global):**`);
+      sections.push(`Chỉ tài khoản **Quản trị viên (Admin)** mới thực thi được lệnh này vào Cloudflare SQLite.`);
+      sections.push(
+        `:::system_action\n{\n  "type": "ARENA_UNLOCK_ALL",\n  "label": "🔓 Mở Full 40 Ải & 7 Siêu Game",\n  "summary": "Mở khóa toàn bộ L1–L6, 40/40 ải Siêu Trí Tuệ, 10 cấp Lật Thẻ 3D & 7 Siêu Game",\n  "payload": { "targetId": "global", "unlock": true, "includeLevelsL1L6": true, "includeArena40": true, "includeMemory10": true }\n}\n:::`
+      );
+      return sections.join('\n\n');
+    }
     if (qLower.includes('chuông') || qLower.includes('bell') || qLower.includes('iphone')) {
       sections.push(`🔔 **Kiểm Tra Chuông Báo Siêu Cute & Thông Báo iPhone:**`);
       sections.push(
-        `Hệ thống đã tích hợp **6 giai điệu Chuông Siêu Cute** cùng **3 lớp thông báo iPhone không bị chặn** (PWA Standalone + Apple Calendar .ics lặp hằng ngày + Chuông giọng nói Tiếng Việt).`
+        `Hệ thống đã tích hợp **6 giai điệu Chuông Siêu Cute (WebAudio)** cùng **3 lớp thông báo iPhone không bị chặn** (PWA Standalone + Apple Calendar .ics lặp hằng ngày + Web Push nền).`
       );
       sections.push(
         `:::system_action\n{\n  "type": "TEST_CUTE_BELL",\n  "label": "🔔 Reng Thử Chuông Siêu Cute Ngay",\n  "summary": "Kích hoạt chuông Mèo Con Leng Keng & hiển thị hộp thoại báo thức 3D",\n  "payload": { "toneId": "kitty_bell" }\n}\n:::`
@@ -428,7 +558,7 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
       return sections.join('\n\n');
     }
 
-    sections.push(`⚡ **BÁO CÁO CHẨN ĐOÁN HỆ THỐNG TOÀN DIỆN (OMNI-GOVERNOR AI V12.0):**`);
+    sections.push(`⚡ **BÁO CÁO CHẨN ĐOÁN HỆ THỐNG TOÀN DIỆN (OMNI-GOVERNOR AI V21.0):**`);
     sections.push(
       `• **Trạng thái Edge Backend**: Cloudflare Workers + Durable Object SQLite (Ready 🟢)\n` +
       `• **Kế Hoạch Hằng Ngày & Chuông iPhone**: Đang theo dõi **${getLocalPlanItems().length} mốc** (Đã uống **${getTodayWaterMl()}ml** nước hôm nay).\n` +
@@ -477,14 +607,100 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
     return sections.join('\n\n');
   }
 
-  if (mode === 'study_plan' || query.toLowerCase().includes('lộ trình') || query.toLowerCase().includes('tiến độ')) {
-    sections.push(`🎯 **Phân Tích Tiến Độ Thực Tế Của Bạn (Local AI Coach):**`);
+  if (
+    mode === 'exercise_coach' ||
+    /gợi ý|giải bài|vượt ải|chiến thuật|cờ tỉ phú|tỉ phú|mê cung|kho báu|tháp|thú cưng|khu vườn|gameshow|sổ lỗi sai|lỗi sai/i.test(qLower)
+  ) {
+    if (liveCtx?.kind === 'exercise') {
+      const wantReveal = Boolean(liveCtx.feedback) || /đáp án|giải thích đầy đủ|lộ đáp án|cho biết đáp án/i.test(qLower);
+      const hint = buildLiveExerciseHint(liveCtx, wantReveal ? 3 : 2, { reveal: wantReveal });
+      sections.push(`🎯 **Hướng Dẫn Từng Bước Bài Tập Đang Mở:**\n*Đề:* "${liveCtx.prompt || 'Câu hiện tại'}"`);
+      if (hint) {
+        hint.steps.forEach((st) => {
+          if (st.level <= 2 || wantReveal) {
+            sections.push(`• **${st.title}:** ${st.text}`);
+          }
+        });
+        if (!wantReveal) {
+          sections.push(`💡 *Đáp án đang ẩn để bạn tự rèn trí nhớ. Gõ **"giải thích đầy đủ đáp án"** hoặc mở tab **🎯 Giải Bài & Ải** để xem Bước 3.*`);
+        }
+      }
+      return sections.join('\n\n');
+    }
+
+    if (/sổ lỗi sai|lỗi sai/.test(qLower)) {
+      const top = snapshot.arena.wrongBookTop || [];
+      sections.push(`📓 **Phân Tích Sổ Lỗi Sai (${snapshot.arena.wrongBookCount} Arena + ${snapshot.hskWrongCount} HSK):**`);
+      if (top.length > 0) {
+        sections.push(top.map((w) => `• **${w.term}** ${w.phonetic ? `\`${w.phonetic}\`` : ''} — ${w.meaning} *(sai ${w.count} lần • ${w.mode})*`).join('\n'));
+      } else {
+        sections.push('🎉 Sổ lỗi sai đang trống — bạn đang làm chủ rất tốt!');
+      }
+      sections.push(
+        `:::system_action\n{\n  "type": "ARENA_OPEN",\n  "label": "📓 Mở Sổ Lỗi Sai Ôn Ngay",\n  "summary": "Mở danh sách câu sai và luyện ngay để tự động gạch khỏi sổ",\n  "payload": { "openWrongBook": true }\n}\n:::`
+      );
+      return sections.join('\n\n');
+    }
+
+    const detectedGame = inferGameIdFromText(qLower) || (liveCtx?.kind === 'game' ? liveCtx.gameId : '');
+    if (detectedGame) {
+      const guide = buildGameStrategyGuide(detectedGame, snapshot);
+      sections.push(`${guide.title}\n*Thành tích của bạn:* ${guide.statLine}`);
+      sections.push(guide.tips.map((t, i) => `${i + 1}. ${t}`).join('\n'));
+      sections.push(
+        `:::system_action\n${JSON.stringify({
+          type: guide.action.type,
+          label: guide.action.label,
+          summary: `Mở ngay ${guide.title}`,
+          payload: guide.action.payload
+        }, null, 2)}\n:::`
+      );
+      return sections.join('\n\n');
+    }
+
+    const ns = snapshot.arena.nextStage;
+    sections.push(`⚔️ **Lộ Trình Vượt Ải & Dạng Bài Cần Củng Cố:**`);
     sections.push(
-      `• Sao tích lũy: **${prog.stars} ⭐** • Chuỗi học: **${prog.streakDays} ngày**\n• Từ Tiếng Anh đã thuộc: **${prog.enMasteredCount ?? prog.masteredCount ?? 0} / 1,500 từ**\n• Từ Tiếng Trung HSK đã thuộc: **${prog.zhMasteredCount || 0} / 2,310 từ**\n• Chữ Hán & Bộ Thủ đã luyện viết nét: **${writingCount} chữ**`
+      `• Tiến độ: **${snapshot.arena.stagesCleared}/40 ải** (Cấp **${snapshot.arena.highestTier}/8**) • Độ chính xác: **${snapshot.arena.accuracyPct}%**\n` +
+      `• Mục tiêu kế tiếp: **Cấp ${ns.tier} – Ải ${ns.stage}${ns.isBoss ? ' (BOSS ≥ 80%, 3 tim, 25s/câu)' : ' (≥ 75%)'}**\n` +
+      `• Dạng bài nên luyện thêm: **${snapshot.arena.weakestMode?.label}** (mới đúng ${snapshot.arena.weakestMode?.solved || 0} câu)`
     );
     sections.push(
-      `📌 **Kế Hoạch Vàng 20 Phút Hôm Nay:**\n1. **5 phút Khởi động**: Vào *Ôn Tập SRS SM-2* trả thẻ đến hạn để khóa trí nhớ dài hạn.\n2. **8 phút Lý thuyết Lật Sách**: Đọc 2 trang tiếp theo trong *Lý Thuyết Anh A0–C2* hoặc *Lý Thuyết Trung HSK 1–9*.\n3. **7 phút Thực hành Viết & Phản xạ**: Chọn 3 bộ thủ mới ở *Studio Luyện Viết Chữ Hán*, tô đúng thứ tự nét để nhận thêm ⭐.`
+      `:::system_action\n{\n  "type": "ARENA_OPEN",\n  "label": "⚔️ Vào Ải C${ns.tier} – Ải ${ns.stage}",\n  "summary": "Chuyển thẳng vào Siêu Trí Tuệ và khởi động ải kế tiếp",\n  "payload": { "subTab": "campaign", "launchNextStage": true }\n}\n:::`
     );
+    return sections.join('\n\n');
+  }
+
+  if (mode === 'study_plan' || /lộ trình|tiến độ|phân tích|thống kê|nhắc nhở|hoạt động|hôm nay làm gì/.test(qLower)) {
+    const { arena, planner } = snapshot;
+    sections.push(`📊 **Báo Cáo Phân Tích Toàn Hệ Thống (Điểm sẵn sàng: ${snapshot.readinessScore}/100):**`);
+    sections.push(
+      `• Hạng: **${snapshot.rankInfo.icon} ${snapshot.rankInfo.title}** • **${prog.stars} ⭐** • Chuỗi: **${prog.streakDays} ngày**\n` +
+      `• 5 Trục năng lực: ${snapshot.radarAxes.map((a) => `**${a.label}** ${a.value}%`).join(' • ')}\n` +
+      `• Từ vựng: Anh 3D **${snapshot.enMastered}/${EN_VOCAB_TOTAL.toLocaleString()}** • Trung dict **${snapshot.zhMastered}/${ZH_DICT_TOTAL.toLocaleString()}** • HSK 3.0 **${snapshot.hsk30MasteredTotal.toLocaleString()}/11,000** (${snapshot.hsk30DueCount} ôn SRS)\n` +
+      `• Siêu Trí Tuệ V5.0: **${arena.stagesCleared}/40 ải** (${arena.accuracyPct}% đúng) • Sổ sai: **${arena.wrongBookCount}** • Cờ Tỉ Phú 3D: **${arena.games.monopolyWins} thắng** (${arena.games.monopolySeen}/3,000 bài)\n` +
+      `• Viết & Video: **${writingCount} chữ Hán** • **${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD**\n` +
+      `• Kế hoạch hôm nay: **${planner.doneToday}/${planner.totalToday}** (${planner.planPct}%) • Nước: **${planner.waterMl}/${planner.waterGoalMl}ml**${planner.bmi ? ` • BMI: **${planner.bmi.bmi}**` : ''}`
+    );
+    const topRem = (reminders.items || []).slice(0, 3);
+    if (topRem.length > 0) {
+      sections.push(
+        `🔔 **Top ${topRem.length} Việc Ưu Tiên Ngay Lúc Này:**\n` +
+        topRem.map((r, i) => `${i + 1}. ${r.icon} **${r.title}** — ${r.detail}`).join('\n')
+      );
+      topRem.slice(0, 2).forEach((r) => {
+        if (r.action) {
+          sections.push(
+            `:::system_action\n${JSON.stringify({
+              type: r.action.type,
+              label: `${r.icon} ${r.cta}`,
+              summary: r.title,
+              payload: r.action.payload || {}
+            }, null, 2)}\n:::`
+          );
+        }
+      });
+    }
     return sections.join('\n\n');
   }
 
@@ -581,22 +797,27 @@ export async function askGlobalAiTutor({
   mode = 'tutor',
   history = [],
   activeTab = 'home',
-  userProfile = null
+  userProfile = null,
+  liveContext = undefined,
+  snapshot = null
 }) {
-  const rag = await retrieveAppKnowledgeGrounding(query, mode);
+  const rag = await retrieveAppKnowledgeGrounding(query, mode, { snapshot, liveCtx: liveContext });
   const progress = getUnifiedProgressSnapshot();
   const writingCount = Object.keys(getWritingMasteryMap()).length;
   const modeMeta = AI_MODES.find((m) => m.id === mode) || AI_MODES[0];
 
-  let promptIntro = 'Bạn là Siêu Trí Tuệ Omni-Governor AI Song Ngữ Anh – Trung – Việt & Quản Trị Hệ Thống của KIDS ACADEMY V12.0.';
+  let promptIntro = [
+    'Bạn là Siêu Gia Sư & Cố Vấn Toàn Hệ Thống AI V21.0 (Anh – Trung – Việt) của KIDS ACADEMY PRO.',
+    'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, Ôn SRS SM-2, 100 Video HD + Soạn thảo Video, Kế Hoạch Ngày + BMI + Chuông 6 giai điệu, Siêu Trí Tuệ V5.0 (40 ải khóa, 6 bài tập × 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D/TQ và Học 2 Máy P2P.',
+    'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, ôn sổ sai, nhận thưởng, thu hoạch vườn, uống nước, thêm lịch, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_ADD_WATER, PLANNER_TOGGLE_DONE, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, OPEN_HANZI_STUDIO, TEST_CUTE_BELL.'
+  ].join('\n');
   if (mode === 'admin_ops') {
     promptIntro = [
-      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V12.0 (QUẢN TRỊ TOÀN BỘ HỆ THỐNG & LẬP KẾ HOẠCH HẰNG NGÀY).',
-      'Bạn kiểm soát toàn diện Cloudflare Workers SQLite, 16 phân hệ, kho từ vựng, sức khỏe hệ thống, Kế Hoạch Hằng Ngày (việc làm, học tập, ăn uống) và Chuông iPhone Cute.',
-      'Khi trả lời yêu cầu quản trị hoặc lập lịch, hãy phân tích tiếng Việt siêu chi tiết VÀ XUẤT KÈM KHỐI HÀNH ĐỘNG:',
+      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V21.0 (QUẢN TRỊ TOÀN BỘ HỆ THỐNG & LẬP KẾ HOẠCH HẰNG NGÀY).',
+      'Khi trả lời yêu cầu quản trị hoặc lập lịch, hãy phân tích tiếng Việt siêu chi tiết VÀ XUẤT KÈM KHỐI HÀNH ĐỘNG chuẩn:',
       ':::system_action',
       '{',
-      '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_LESSON" | "ADD_HOMEWORK" | "SET_FEATURE_FLAG" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "PLANNER_UPSERT_ITEM" | "PLANNER_BATCH_GENERATE" | "TEST_CUTE_BELL" | "NAVIGATE_TO_TAB",',
+      '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "PLANNER_UPSERT_ITEM" | "PLANNER_BATCH_GENERATE" | "PLANNER_TOGGLE_DONE" | "PLANNER_DELETE_ITEM" | "PLANNER_ADD_WATER" | "TEST_CUTE_BELL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",',
       '  "label": "Tiêu đề hành động",',
       '  "summary": "Tóm tắt tác vụ ghi vào hệ thống thật",',
       '  "payload": { ... }',
@@ -658,12 +879,12 @@ export async function askGlobalAiTutor({
       signal: controller.signal,
       body: JSON.stringify({
         mode: mode || 'tutor',
-        groundingContext: String(rag?.contextBlock || '').slice(0, 3200),
+        groundingContext: String(rag?.groundingText || '').slice(0, 4800),
         messages: [
           ...trimmedHistory,
           { role: 'user', content: query }
         ],
-        maxTokens: mode === 'admin_ops' ? 1400 : 950,
+        maxTokens: ['admin_ops', 'study_plan', 'exercise_coach'].includes(mode) ? 1500 : 1050,
         temperature: 0.4
       })
     });

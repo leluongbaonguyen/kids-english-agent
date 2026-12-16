@@ -1,10 +1,20 @@
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, Loader2, X } from 'lucide-react';
+import { Bell, Loader2, X, Clock } from 'lucide-react';
 import { getEcoMode, putSubsystemToSleep } from '../services/resourceLifecycleManager.js';
 import { getEffectivePerfTier } from '../services/devicePerformanceEngine.js';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
-import { playEmotePopSound } from '../utils/gameAudio.js';
+import { playEmotePopSound, playClickSound } from '../utils/gameAudio.js';
+import {
+  AI_OPEN_COPILOT_EVENT,
+  AI_REMINDER_COUNT_EVENT,
+  AI_LIVE_CONTEXT_EVENT,
+  collectSystemAnalyticsSnapshot,
+  evaluateSmartReminders,
+  getAiCoachPrefs,
+  snoozeReminder,
+  getAiLiveContext
+} from '../services/aiCoachHub.js';
 
 // True On-Demand Lazy Drawer with stale-chunk auto-recovery
 const GlobalAiCopilotDrawer = lazyWithRetry(() => import('./GlobalAiCopilotDrawer.jsx'));
@@ -18,8 +28,16 @@ export default function GlobalAiCopilotWidget({
   addToast
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [launchState, setLaunchState] = useState({ prompt: '', mode: 'tutor', token: 0 });
-  const [showGreeting, setShowGreeting] = useState(false);
+  const [launchState, setLaunchState] = useState({
+    prompt: '',
+    mode: 'tutor',
+    view: 'chat',
+    autoSend: false,
+    seq: 0
+  });
+  const [activeNudge, setActiveNudge] = useState(null);
+  const [urgentCount, setUrgentCount] = useState(0);
+  const [hasLiveContext, setHasLiveContext] = useState(false);
   const [isBlinking, setIsBlinking] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
@@ -40,16 +58,117 @@ export default function GlobalAiCopilotWidget({
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef({ startX: 0, startY: 0, initialX: 0, initialY: 0, hasMoved: false });
   const bubbleRef = useRef(null);
+  const blinkTimeoutRef = useRef(null);
+  const nudgeTimerRef = useRef(null);
+  const evalDebounceRef = useRef(null);
+  const shownNudgeIdsRef = useRef(new Set());
+  const lastBroadcastUrgentRef = useRef(-1);
 
-  // Auto-hide greeting bubble after 6s to keep viewport clean
-  useEffect(() => {
-    const tid = setTimeout(() => setShowGreeting(false), 6000);
-    return () => clearTimeout(tid);
+  const openWith = useCallback(({ prompt = '', mode = 'tutor', view = 'chat', autoSend = false } = {}) => {
+    setLaunchState((prev) => ({
+      prompt,
+      mode,
+      view,
+      autoSend: Boolean(autoSend),
+      seq: prev.seq + 1
+    }));
+    setActiveNudge(null);
+    setIsOpen(true);
+    try { playEmotePopSound(); } catch {}
   }, []);
 
-  const blinkTimeoutRef = useRef(null);
+  // Lightweight deterministic reminder evaluation (zero heavy imports, debounced)
+  const evaluateRemindersNow = useCallback((allowNudgePopup = false) => {
+    try {
+      const prefs = getAiCoachPrefs();
+      if (!prefs.enabled) {
+        setUrgentCount(0);
+        setActiveNudge(null);
+        if (lastBroadcastUrgentRef.current !== 0) {
+          lastBroadcastUrgentRef.current = 0;
+          window.dispatchEvent(new CustomEvent(AI_REMINDER_COUNT_EVENT, { detail: { urgentCount: 0, totalCount: 0 } }));
+        }
+        return;
+      }
+      const snap = collectSystemAnalyticsSnapshot();
+      const res = evaluateSmartReminders(snap, prefs);
+      setUrgentCount(res.urgentCount);
+      if (lastBroadcastUrgentRef.current !== res.urgentCount) {
+        lastBroadcastUrgentRef.current = res.urgentCount;
+        window.dispatchEvent(
+          new CustomEvent(AI_REMINDER_COUNT_EVENT, {
+            detail: { urgentCount: res.urgentCount, totalCount: res.totalCount }
+          })
+        );
+      }
 
-  // Mascot Blinking micro-loop (every 3.6s, blinks for 160ms; paused when hidden/open/eco/lite)
+      if (
+        allowNudgePopup &&
+        !isOpen &&
+        prefs.proactiveBubble &&
+        !res.suppressedByQuiet &&
+        !document.hidden &&
+        typeof window !== 'undefined' &&
+        window.innerWidth >= 768
+      ) {
+        const candidate = res.items.find(
+          (r) => (r.priority === 'critical' || r.priority === 'high') && !shownNudgeIdsRef.current.has(r.id)
+        );
+        if (candidate) {
+          shownNudgeIdsRef.current.add(candidate.id);
+          setActiveNudge(candidate);
+          if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
+          nudgeTimerRef.current = setTimeout(() => {
+            nudgeTimerRef.current = null;
+            setActiveNudge(null);
+          }, 11000);
+        }
+      }
+    } catch {}
+  }, [isOpen]);
+
+  // Initial delayed scan (3s after boot) + gentle 5-minute background sweep
+  useEffect(() => {
+    const bootTid = setTimeout(() => evaluateRemindersNow(true), 3200);
+    const sweepInterval = setInterval(() => {
+      if (document.hidden || getEcoMode() === 'eco' || isOpen) return;
+      evaluateRemindersNow(true);
+    }, 5 * 60 * 1000);
+    return () => {
+      clearTimeout(bootTid);
+      clearInterval(sweepInterval);
+      if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
+    };
+  }, [evaluateRemindersNow, isOpen]);
+
+  // Debounced refresh on meaningful learning/planner/arena updates
+  useEffect(() => {
+    const scheduleEval = () => {
+      if (evalDebounceRef.current) clearTimeout(evalDebounceRef.current);
+      evalDebounceRef.current = setTimeout(() => {
+        evalDebounceRef.current = null;
+        evaluateRemindersNow(false);
+      }, 1800);
+    };
+    const onLiveCtx = () => setHasLiveContext(Boolean(getAiLiveContext()));
+    const events = [
+      'kids-progress-updated',
+      'kids-super-arena-updated',
+      'kids-daily-planner-updated',
+      'kids-vault-updated',
+      'kids-hsk30-vocab-progress-updated'
+    ];
+    events.forEach((ev) => window.addEventListener(ev, scheduleEval));
+    window.addEventListener(AI_LIVE_CONTEXT_EVENT, onLiveCtx);
+    scheduleEval();
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, scheduleEval));
+      window.removeEventListener(AI_LIVE_CONTEXT_EVENT, onLiveCtx);
+      if (evalDebounceRef.current) clearTimeout(evalDebounceRef.current);
+    };
+  }, [activeTab, evaluateRemindersNow]);
+
+  // Mascot blinking micro-loop (every 3.8s, paused when hidden/open/eco/lite)
   useEffect(() => {
     if (isOpen) {
       setIsBlinking(false);
@@ -63,7 +182,7 @@ export default function GlobalAiCopilotWidget({
         blinkTimeoutRef.current = null;
         setIsBlinking(false);
       }, 160);
-    }, 3600);
+    }, 3800);
     return () => {
       clearInterval(interval);
       if (blinkTimeoutRef.current) {
@@ -76,23 +195,18 @@ export default function GlobalAiCopilotWidget({
   // Listen to cross-system prompt trigger
   useEffect(() => {
     const handler = (e) => {
-      const prompt = e?.detail?.prompt || '';
-      const mode = e?.detail?.mode || 'tutor';
-      const autoSend = Boolean(e?.detail?.autoSend);
-      setLaunchState((prev) => ({
-        prompt,
-        mode,
-        token: autoSend ? prev.token + 1 : prev.token
-      }));
-      setIsOpen(true);
-      setShowGreeting(false);
-      try { playEmotePopSound(); } catch {}
+      openWith({
+        prompt: e?.detail?.prompt || '',
+        mode: e?.detail?.mode || 'tutor',
+        view: e?.detail?.view || 'chat',
+        autoSend: Boolean(e?.detail?.autoSend)
+      });
     };
-    window.addEventListener('kids-open-ai-copilot', handler);
-    return () => window.removeEventListener('kids-open-ai-copilot', handler);
-  }, []);
+    window.addEventListener(AI_OPEN_COPILOT_EVENT, handler);
+    return () => window.removeEventListener(AI_OPEN_COPILOT_EVENT, handler);
+  }, [openWith]);
 
-  // Automatically hibernate AI RAG cache 20s after closing AI Drawer to keep RAM near 0
+  // Automatically hibernate AI RAG cache 20s after closing AI Drawer
   useEffect(() => {
     if (isOpen) return undefined;
     const tid = setTimeout(() => {
@@ -101,12 +215,11 @@ export default function GlobalAiCopilotWidget({
     return () => clearTimeout(tid);
   }, [isOpen]);
 
-  // Pointer drag event handlers for zero-collision freedom
+  // Pointer drag handlers
   const handlePointerDown = (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const elem = bubbleRef.current;
     if (!elem) return;
-
     const rect = elem.getBoundingClientRect();
     dragRef.current = {
       startX: e.clientX,
@@ -123,49 +236,31 @@ export default function GlobalAiCopilotWidget({
     if (!isDragging) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
-    if (Math.hypot(dx, dy) > 5) {
-      dragRef.current.hasMoved = true;
-    }
+    if (Math.hypot(dx, dy) > 5) dragRef.current.hasMoved = true;
 
     const bubbleW = bubbleRef.current?.offsetWidth || 60;
     const bubbleH = bubbleRef.current?.offsetHeight || 60;
-    const winW = window.innerWidth;
-    const winH = window.innerHeight;
-
-    // Viewport bounds with safe margins
-    const newX = Math.max(10, Math.min(winW - bubbleW - 10, dragRef.current.initialX + dx));
-    const newY = Math.max(50, Math.min(winH - bubbleH - 74, dragRef.current.initialY + dy));
-
+    const newX = Math.max(10, Math.min(window.innerWidth - bubbleW - 10, dragRef.current.initialX + dx));
+    const newY = Math.max(50, Math.min(window.innerHeight - bubbleH - 74, dragRef.current.initialY + dy));
     setCustomPos({ x: newX, y: newY });
   };
 
   const handlePointerUp = (e) => {
     if (!isDragging) return;
     setIsDragging(false);
-    try {
-      bubbleRef.current?.releasePointerCapture(e.pointerId);
-    } catch {}
-
+    try { bubbleRef.current?.releasePointerCapture(e.pointerId); } catch {}
     if (dragRef.current.hasMoved) {
-      // Snap slightly towards closest screen edge (optional gentle magnetism)
       if (customPos) {
-        try {
-          sessionStorage.setItem(BUBBLE_STORAGE_KEY, JSON.stringify(customPos));
-        } catch {}
+        try { sessionStorage.setItem(BUBBLE_STORAGE_KEY, JSON.stringify(customPos)); } catch {}
       }
     } else {
-      // Tap without drag -> Open Drawer!
-      setShowGreeting(false);
-      try { playEmotePopSound(); } catch {}
-      setIsOpen(true);
+      openWith({ view: hasLiveContext ? 'coach' : 'chat', mode: hasLiveContext ? 'exercise_coach' : 'tutor' });
     }
   };
 
   const handleOpenClick = () => {
     if (dragRef.current.hasMoved) return;
-    setShowGreeting(false);
-    try { playEmotePopSound(); } catch {}
-    setIsOpen(true);
+    openWith({ view: hasLiveContext ? 'coach' : 'chat', mode: hasLiveContext ? 'exercise_coach' : 'tutor' });
   };
 
   const ui = (
@@ -191,60 +286,88 @@ export default function GlobalAiCopilotWidget({
               : undefined
           }
           className={`no-print select-none touch-none hidden md:block ${
-            customPos
-              ? ''
-              : 'fixed md:bottom-5 md:right-5 z-[47]'
+            customPos ? '' : 'fixed md:bottom-5 md:right-5 z-[47]'
           }`}
         >
-          {/* Adorable Floating Greeting Speech Bubble (Auto-fades or closeable) */}
-          {showGreeting && (
+          {/* Proactive Smart Reminder Nudge Bubble (desktop, session-deduplicated) */}
+          {activeNudge && (
             <div
-              className="absolute -top-14 right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 w-44 sm:w-48 p-2 rounded-2xl bg-gradient-to-r from-slate-950/95 via-indigo-950/95 to-purple-950/95 border-2 border-fuchsia-400/80 shadow-[0_8px_24px_rgba(168,85,247,0.45)] backdrop-blur-xl animate-fadeIn flex items-center justify-between gap-1.5 cursor-pointer"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenClick();
-              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute bottom-14 right-0 w-72 p-3 rounded-2xl bg-[#100d24] border-2 border-fuchsia-400/75 shadow-[0_12px_34px_rgba(0,0,0,0.78)] space-y-2 animate-fadeIn"
             >
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 animate-wiggle" />
-                <div className="min-w-0 text-left">
-                  <div className="text-[11px] font-black text-white truncate">Hỏi Siêu Gia Sư AI ✨</div>
-                  <div className="text-[9px] font-bold text-fuchsia-300 truncate">Song ngữ Anh – Trung V10</div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2 min-w-0">
+                  <span className="text-lg leading-none shrink-0 mt-0.5">{activeNudge.icon}</span>
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1">
+                      <Bell className="w-2.5 h-2.5" />
+                      <span>Gia Sư AI nhắc • {activeNudge.category}</span>
+                    </div>
+                    <div className="text-xs font-black text-white leading-snug mt-0.5 line-clamp-2">
+                      {activeNudge.title}
+                    </div>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveNudge(null);
+                  }}
+                  className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer shrink-0"
+                  aria-label="Đóng nhắc nhở"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowGreeting(false);
-                }}
-                className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer shrink-0"
-                title="Đóng bong bóng chào"
-              >
-                <X className="w-3 h-3" />
-              </button>
-
-              {/* Speech bubble pointer notch */}
-              <div className="absolute -bottom-1.5 right-6 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 w-3 h-3 bg-indigo-950 border-r-2 border-b-2 border-fuchsia-400/80 rotate-45" />
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openWith({ view: 'reminders' });
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-cyan-500 text-white text-[11px] font-black cursor-pointer hover:brightness-110"
+                >
+                  Mở &amp; Xem ({urgentCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playClickSound();
+                    snoozeReminder(activeNudge.id, 30);
+                    setActiveNudge(null);
+                    evaluateRemindersNow(false);
+                  }}
+                  className="inline-flex items-center gap-1 py-1.5 px-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[10.5px] font-bold text-slate-200 cursor-pointer"
+                  title="Hoãn nhắc lại sau 30 phút"
+                >
+                  <Clock className="w-3 h-3" /> 30p
+                </button>
+              </div>
+              <div className="absolute -bottom-1.5 right-5 w-3 h-3 bg-[#100d24] border-r-2 border-b-2 border-fuchsia-400/75 rotate-45" />
             </div>
           )}
 
-          {/* Compact Floating AI Copilot Trigger (Unobtrusive & Balanced Across All Screens) */}
+          {/* Compact 3D Floating AI Copilot Trigger */}
           <button
             type="button"
             onClick={handleOpenClick}
-            className={`group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full p-0.5 border border-white/55 shadow-[0_8px_22px_rgba(168,85,247,0.4)] cursor-pointer opacity-90 hover:opacity-100 transition-all duration-200 ${
-              isDragging ? 'scale-105 cursor-grabbing opacity-100' : 'hover:scale-105 active:scale-95'
+            className={`group relative flex items-center justify-center w-12 h-12 rounded-full p-0.5 border border-white/60 shadow-[0_5px_0_rgba(15,10,40,0.85),0_12px_26px_rgba(168,85,247,0.45)] cursor-pointer opacity-95 hover:opacity-100 transition-transform duration-150 ${
+              isDragging ? 'scale-105 cursor-grabbing opacity-100' : 'hover:-translate-y-0.5 active:translate-y-0.5'
             }`}
             style={{
-              background: 'linear-gradient(135deg, #a855f7 0%, #6366f1 45%, #06b6d4 100%)'
+              background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 48%, #06b6d4 100%)'
             }}
-            title="Hỏi Gia Sư AI Song Ngữ (Bấm để mở, kéo để di chuyển)"
-            aria-label="Mở Gia Sư AI Song Ngữ"
+            title={
+              urgentCount > 0
+                ? `Gia Sư AI V21.0 — ${urgentCount} nhắc nhở ưu tiên (Bấm mở, kéo để di chuyển)`
+                : 'Gia Sư AI Toàn Diện V21.0 (Bấm mở, kéo để di chuyển)'
+            }
+            aria-label="Mở Gia Sư AI Toàn Diện"
           >
-            {/* Kawaii Mascot Face Screen */}
-            <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-950/90 border border-white/20 shadow-inner flex flex-col items-center justify-center overflow-hidden">
-              {/* Kawaii Expressive Eyes */}
+            <div className="relative w-10 h-10 rounded-full bg-slate-950/92 border border-white/20 shadow-inner flex flex-col items-center justify-center overflow-hidden">
               <div className="flex items-center gap-1.5 mt-0.5 transition-all duration-150">
                 {isHovered ? (
                   <>
@@ -258,17 +381,15 @@ export default function GlobalAiCopilotWidget({
                   </>
                 ) : (
                   <>
-                    <div className="relative w-2 h-2 rounded-full bg-cyan-400 flex items-center justify-center">
+                    <div className="relative w-2 h-2 rounded-full bg-cyan-400">
                       <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0.5 left-0.5" />
                     </div>
-                    <div className="relative w-2 h-2 rounded-full bg-cyan-400 flex items-center justify-center">
+                    <div className="relative w-2 h-2 rounded-full bg-cyan-400">
                       <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0.5 left-0.5" />
                     </div>
                   </>
                 )}
               </div>
-
-              {/* Rosy Cheeks & Smile */}
               <div className="flex items-center justify-between w-6 px-0.5 mt-0.5">
                 <div className="w-1 h-0.5 rounded-full bg-pink-400/80" />
                 <div className="w-2 h-1 border-b border-white/85 rounded-full" />
@@ -276,9 +397,16 @@ export default function GlobalAiCopilotWidget({
               </div>
             </div>
 
-            {/* Compact AI Tag */}
-            <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 font-black text-[8.5px] shadow border border-white">
-              AI
+            <span
+              className={`absolute -top-1 -right-1 min-w-[18px] px-1 py-[1px] rounded-full font-black text-[8.5px] leading-tight text-center shadow border border-white ${
+                urgentCount > 0
+                  ? 'bg-rose-500 text-white'
+                  : hasLiveContext
+                    ? 'bg-emerald-400 text-slate-950'
+                    : 'bg-amber-400 text-slate-950'
+              }`}
+            >
+              {urgentCount > 0 ? (urgentCount > 9 ? '9+' : urgentCount) : hasLiveContext ? '🎯' : 'AI'}
             </span>
           </button>
         </div>
@@ -287,9 +415,9 @@ export default function GlobalAiCopilotWidget({
       {isOpen && (
         <Suspense
           fallback={
-            <div className="no-print fixed bottom-24 right-4 z-[99995] px-4 py-3 rounded-2xl bg-slate-950/95 border border-fuchsia-400/50 text-xs text-white font-black flex items-center gap-2 shadow-2xl">
+            <div className="no-print fixed bottom-24 right-4 z-[99995] px-4 py-3 rounded-2xl bg-slate-950 border border-fuchsia-400/50 text-xs text-white font-black flex items-center gap-2 shadow-2xl">
               <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
-              Đang mở Bong Bóng Chat Siêu Gia Sư AI...
+              Đang mở Gia Sư AI V21.0...
             </div>
           }
         >
@@ -298,9 +426,8 @@ export default function GlobalAiCopilotWidget({
             currentUser={currentUser}
             onNavigateTab={onNavigateTab}
             addToast={addToast}
-            initialPrompt={launchState.prompt}
-            initialMode={launchState.mode}
-            autoSendToken={launchState.token}
+            launchState={launchState}
+            onRemindersChanged={() => evaluateRemindersNow(false)}
             onClose={() => setIsOpen(false)}
           />
         </Suspense>

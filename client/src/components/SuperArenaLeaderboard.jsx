@@ -346,12 +346,12 @@ export default function SuperArenaLeaderboard({ arenaState }) {
         )}
       </div>
 
-      {/* 16 Achievements Showcase */}
+      {/* Achievements Showcase */}
       <div className="rounded-3xl border border-white/15 bg-slate-900/95 p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div>
             <h4 className="text-base sm:text-lg font-black text-white">
-              🏅 Bộ Sưu Tập 16 Thành Tích Siêu Trí Tuệ ({unlockedCount}/{achievements.length})
+              🏅 Bộ Sưu Tập {achievements.length} Thành Tích Siêu Trí Tuệ ({unlockedCount}/{achievements.length})
             </h4>
             <p className="text-xs text-slate-400">
               Hoàn thành các thử thách để mở khóa huy hiệu vĩnh viễn và tăng thứ hạng!

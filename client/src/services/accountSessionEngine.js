@@ -71,6 +71,7 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_vault_scroll_map_v1',
   'kids_zh_writing_mastery_v1',
   'kids_ai_copilot_history_v1',
+  'kids_ai_coach_prefs_v1',
   'kids_user_profile_data',
   'kids_user_custom_fields',
   'kids_daily_planner_items_v12',

@@ -20,6 +20,7 @@ import {
 import { recordWrongExercises, getSuperArenaState } from '../services/superArenaStorage.js';
 import HanziScratchPad from './HanziScratchPad.jsx';
 import { RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './games/GameStudioHud.jsx';
+import { setAiLiveContext, clearAiLiveContext, openAiCopilot } from '../services/aiCoachHub.js';
 
 const AUTO_AUDIO_KEY = 'kids_arena_auto_audio_v1';
 
@@ -164,7 +165,44 @@ export default function SuperExerciseRunner({
 
   useEffect(() => () => {
     if (singleTimerRef.current) clearTimeout(singleTimerRef.current);
+    clearAiLiveContext('exercise_runner');
   }, []);
+
+  // Publish active exercise to AI Tutor Coach (for instant 3-step progressive hints)
+  useEffect(() => {
+    if (finished || !current) {
+      clearAiLiveContext('exercise_runner');
+      return;
+    }
+    setAiLiveContext({
+      sourceId: 'exercise_runner',
+      kind: 'exercise',
+      title,
+      mode: current.mode,
+      tier,
+      stage,
+      lang: current.lang,
+      prompt: current.prompt,
+      promptSub: current.promptSub,
+      topic: current.topic,
+      pos: current.pos,
+      term: current.term,
+      meaning: current.meaning,
+      phonetic: current.phonetic,
+      hanViet: current.hanViet,
+      radical: current.radical,
+      strokes: current.strokes,
+      charCount: current.charCount,
+      letterHint: current.letterHint,
+      structureTip: current.structureTip,
+      sentence: current.sentence,
+      sentenceVi: current.sentenceVi,
+      answerDisplay: current.answerDisplay,
+      options: current.options,
+      targetTokens: current.targetTokens,
+      feedback: feedback ? { isCorrect: Boolean(feedback.isCorrect) } : null
+    });
+  }, [finished, current, title, tier, stage, feedback]);
 
   const speakAudio = useCallback((text, lang, slow = false, silentClick = false) => {
     if (!text) return;
@@ -441,17 +479,20 @@ export default function SuperExerciseRunner({
       history;
 
     return (
-      <div className="relative rounded-3xl border border-indigo-400/35 bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 p-4 sm:p-8 text-white shadow-2xl space-y-5 sm:space-y-6 overflow-hidden">
+      <div className="relative arena-stage-3d-enter rounded-3xl border border-indigo-400/35 bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 p-4 sm:p-8 text-white shadow-2xl space-y-5 sm:space-y-6 overflow-hidden">
         {passed && <CelebrationBurst burstKey={solvedCount + 1000} />}
         <div className="text-center relative z-10">
           <div className="flex items-center justify-center gap-3 mb-2">
-            <KawaiiPetAvatar
-              stage={companion.stage}
-              accessory={companion.accessory}
-              mood={passed ? 'proud' : 'thinking'}
-              size={76}
-              reactKey={1}
-            />
+            <div className="flex flex-col items-center">
+              <KawaiiPetAvatar
+                stage={companion.stage}
+                accessory={companion.accessory}
+                mood={passed ? 'proud' : 'thinking'}
+                size={76}
+                reactKey={1}
+              />
+              <div className="arena-pedestal-3d w-16 h-3 bg-gradient-to-r from-amber-300/75 via-pink-400/75 to-cyan-300/75 -mt-1.5" aria-hidden="true" />
+            </div>
             <div className="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-amber-400 via-pink-500 to-cyan-400 text-slate-950 text-2xl sm:text-3xl font-black shadow-xl">
               {grade}
             </div>
@@ -501,8 +542,9 @@ export default function SuperExerciseRunner({
             {missedCount > 0 && onReviewMissed && (
               <button
                 type="button"
+                data-sparkle-click="true"
                 onClick={() => onReviewMissed(missedItems.map((h) => h.exercise))}
-                className="arena-tactile-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
+                className="arena-tactile-btn arena-btn-3d min-h-[44px] px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
               >
                 🎯 Ôn Ngay {missedCount} Câu Sai Vừa Rồi
               </button>
@@ -510,8 +552,9 @@ export default function SuperExerciseRunner({
             {onReplayNew && (
               <button
                 type="button"
+                data-sparkle-click="true"
                 onClick={onReplayNew}
-                className="arena-tactile-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-pink-500 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
+                className="arena-tactile-btn arena-btn-3d min-h-[44px] px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-pink-500 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
               >
                 🔄 Làm Bộ Đề Mới (Không Trùng Lặp)
               </button>
@@ -519,8 +562,9 @@ export default function SuperExerciseRunner({
             {onCancel && (
               <button
                 type="button"
+                data-sparkle-click="true"
                 onClick={onCancel}
-                className="arena-tactile-btn min-h-[44px] px-6 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
+                className="arena-tactile-btn arena-btn-3d min-h-[44px] px-6 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
               >
                 ✨ Quay Về Đấu Trường
               </button>
@@ -605,7 +649,7 @@ export default function SuperExerciseRunner({
   const isChoiceMode = current.interaction === 'choice' || current.interaction === 'image_choice';
 
   return (
-    <div className={`arena-shell arena-panel arena-reticle rounded-3xl border-2 ${theme.border} p-3.5 sm:p-6 text-white shadow-2xl overflow-hidden ${feedback && !feedback.isCorrect ? 'arena-shake-once' : ''}`}>
+    <div className={`relative arena-shell arena-panel arena-reticle rounded-3xl border-2 ${theme.border} p-3.5 sm:p-6 text-white shadow-2xl overflow-hidden ${feedback && !feedback.isCorrect ? 'arena-shake-once' : ''}`}>
       {/* Top Runner Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-white/10">
         <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
@@ -703,8 +747,8 @@ export default function SuperExerciseRunner({
       </div>
 
       {/* Mode-Themed Question Arena Card */}
-      <div className={`relative rounded-2xl border ${theme.border} bg-gradient-to-br ${theme.bg} p-3.5 sm:p-6`}>
-        <CelebrationBurst burstKey={burstKey} />
+      <CelebrationBurst burstKey={burstKey} />
+      <div key={`${idx}_${current.exerciseId || ''}_${current._retryIdx || 0}`} className={`relative arena-stage-3d-enter rounded-2xl border ${theme.border} bg-gradient-to-br ${theme.bg} p-3.5 sm:p-6`}>
 
         {/* Mode Identity Strip + Audio & Lifelines */}
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 mb-3">
@@ -779,6 +823,14 @@ export default function SuperExerciseRunner({
             >
               💡 Gợi ý {hintLevel > 0 ? `(${hintLevel}/3)` : ''}
             </button>
+            <button
+              type="button"
+              onClick={() => openAiCopilot({ mode: 'exercise_coach', view: 'coach' })}
+              className="px-2.5 py-1.5 rounded-xl bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-300/45 text-xs font-black text-fuchsia-100 cursor-pointer"
+              title="Mở Gia Sư AI gợi ý từng bước câu bài tập này"
+            >
+              🤖 Hỏi AI
+            </button>
           </div>
         </div>
 
@@ -833,7 +885,7 @@ export default function SuperExerciseRunner({
         {/* IMAGE_GUESS: 3D Museum Pedestal Showcase */}
         {current.interaction === 'image_choice' && (
           <div className="flex flex-col items-center justify-center my-4">
-            <div className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-br from-pink-500/25 via-indigo-500/30 to-amber-500/25 border-2 border-pink-300/45 flex items-center justify-center shadow-2xl overflow-hidden">
+            <div data-3d-tilt="true" className="arena-card-3d relative w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-br from-pink-500/25 via-indigo-500/30 to-amber-500/25 border-2 border-pink-300/45 flex items-center justify-center shadow-2xl overflow-hidden">
               {current.icon3dUrl ? (
                 <img src={current.icon3dUrl} alt={current.meaning} className="w-full h-full object-contain p-3" loading="lazy" />
               ) : (
@@ -843,6 +895,7 @@ export default function SuperExerciseRunner({
                 3D • {current.lang === 'zh' ? 'TQ' : 'EN'}
               </span>
             </div>
+            <div className="arena-pedestal-3d w-28 h-3.5 bg-gradient-to-r from-pink-400/75 via-amber-300/80 to-indigo-400/75 mt-2" aria-hidden="true" />
           </div>
         )}
 
@@ -892,7 +945,7 @@ export default function SuperExerciseRunner({
                   type="button"
                   disabled={Boolean(feedback) || isEliminated}
                   onClick={() => handleSelectChoice(opt)}
-                  className={`arena-tactile-btn text-left min-h-[54px] rounded-2xl border-2 p-3 sm:p-4 transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                  className={`arena-tactile-btn ${!feedback && !isEliminated ? 'arena-tile-3d' : ''} text-left min-h-[54px] rounded-2xl border-2 p-3 sm:p-4 transition-all cursor-pointer disabled:cursor-default ${cls}`}
                 >
                   <div className="flex items-start gap-3">
                     <span className="w-7 h-7 shrink-0 rounded-xl bg-white/15 flex items-center justify-center text-xs font-black">
@@ -931,7 +984,7 @@ export default function SuperExerciseRunner({
                     type="button"
                     disabled={Boolean(feedback)}
                     onClick={() => handleRemovePickedAt(pIdx)}
-                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-bold text-sm sm:text-base shadow cursor-pointer flex items-center gap-1.5"
+                    className="arena-tile-3d px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-bold text-sm sm:text-base shadow cursor-pointer flex items-center gap-1.5"
                   >
                     <span className="w-4 h-4 rounded-full bg-black/30 text-[10px] flex items-center justify-center">
                       {pIdx + 1}
@@ -952,7 +1005,7 @@ export default function SuperExerciseRunner({
                     type="button"
                     disabled={Boolean(feedback) || used}
                     onClick={() => handleToggleTile(tile)}
-                    className={`arena-tactile-btn min-h-[42px] px-3 sm:px-3.5 py-2 rounded-xl border font-bold text-sm sm:text-base transition-all cursor-pointer ${
+                    className={`arena-tactile-btn ${!feedback && !used ? 'arena-tile-3d' : ''} min-h-[42px] px-3 sm:px-3.5 py-2 rounded-xl border font-bold text-sm sm:text-base transition-all cursor-pointer ${
                       showDecoyMark
                         ? 'bg-rose-500/20 border-rose-400/50 text-rose-200 line-through'
                         : used
@@ -978,9 +1031,10 @@ export default function SuperExerciseRunner({
                 </button>
                 <button
                   type="button"
+                  data-sparkle-click="true"
                   onClick={handleCheckTiles}
                   disabled={pickedTiles.length === 0}
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-sm shadow-lg disabled:opacity-40 cursor-pointer"
+                  className="arena-tactile-btn arena-btn-3d px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-sm shadow-lg disabled:opacity-40 cursor-pointer"
                 >
                   ✅ Kiểm Tra Câu
                 </button>
@@ -1032,7 +1086,7 @@ export default function SuperExerciseRunner({
                       type="button"
                       disabled={Boolean(feedback)}
                       onClick={() => handleRemovePickedAt(pIdx)}
-                      className="min-w-[42px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-black text-xl shadow cursor-pointer"
+                      className="arena-tile-3d min-w-[42px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-black text-xl shadow cursor-pointer"
                     >
                       {tile.text}
                     </button>
@@ -1056,8 +1110,9 @@ export default function SuperExerciseRunner({
                 {!feedback && (
                   <button
                     type="submit"
+                    data-sparkle-click="true"
                     disabled={!typedInput.trim() && pickedTiles.length === 0}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-pink-500 hover:brightness-110 text-white font-black text-sm shadow-lg disabled:opacity-40 cursor-pointer"
+                    className="arena-tactile-btn arena-btn-3d px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-pink-500 hover:brightness-110 text-white font-black text-sm shadow-lg disabled:opacity-40 cursor-pointer"
                   >
                     ✅ Xác Nhận
                   </button>
@@ -1073,7 +1128,7 @@ export default function SuperExerciseRunner({
                       type="button"
                       disabled={Boolean(feedback) || used}
                       onClick={() => handleToggleTile(tile)}
-                      className={`min-w-[44px] px-3.5 py-2 rounded-xl border font-black text-lg transition-all cursor-pointer ${
+                      className={`arena-tactile-btn ${!feedback && !used ? 'arena-tile-3d' : ''} min-w-[44px] px-3.5 py-2 rounded-xl border font-black text-lg transition-all cursor-pointer ${
                         used
                           ? 'bg-white/5 border-white/10 text-slate-500 opacity-35 cursor-default'
                           : 'bg-slate-800 hover:bg-amber-600/80 border-white/20 text-white shadow'
@@ -1115,8 +1170,9 @@ export default function SuperExerciseRunner({
               {!singleQuestionMode && (
                 <button
                   type="button"
+                  data-sparkle-click="true"
                   onClick={handleNext}
-                  className="arena-tactile-btn w-full sm:w-auto min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-sm shadow cursor-pointer"
+                  className="arena-tactile-btn arena-btn-3d w-full sm:w-auto min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-sm shadow cursor-pointer"
                 >
                   {feedback.outOfHearts ? 'Xem Kết Quả →' : idx + 1 >= total ? 'Hoàn Thành 🏆' : 'Câu Tiếp Theo (Enter) →'}
                 </button>

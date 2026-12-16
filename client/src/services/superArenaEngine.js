@@ -246,6 +246,15 @@ export const BRAIN_GAMES = [
     desc: 'Đấu trường tổng lực xoay vòng đủ 6 dạng bài tập & nhân điểm chuỗi thắng',
     gradient: 'from-violet-500 via-pink-500 to-cyan-400',
     bankSize: BANK_TARGET_PER_MODE
+  },
+  {
+    id: 'monopoly',
+    name: 'Cờ Tỉ Phú Vũ Trụ 3D',
+    shortName: 'Cờ Tỉ Phú 3D',
+    emoji: '🎲',
+    desc: 'Bàn cờ 3D 28 ô • 8 quận kỳ quan • 4 chướng ngại & 3,000 bài tập song ngữ',
+    gradient: 'from-amber-400 via-pink-500 to-indigo-500',
+    bankSize: BANK_TARGET_PER_MODE
   }
 ];
 
@@ -273,7 +282,9 @@ export const ARENA_ACHIEVEMENTS = [
   { id: 'treasure_3', emoji: '🏴‍☠️', title: 'Thợ Săn Kho Báu', desc: 'Mở được 3 Rương Kho Báu Vũ Trụ', check: (s) => (s.games?.treasuresFound || 0) >= 3 },
   { id: 'pet_evolve', emoji: '🦄', title: 'Tri Kỷ Kỳ Lân', desc: 'Nuôi thú cưng tiến hóa từ cấp 3 trở lên', check: (s) => getPetEvolution(s.pet?.xp || 0).stage >= 3 },
   { id: 'garden_3', emoji: '🌳', title: 'Khu Vườn Tri Thức', desc: 'Trồng lớn thành công 3 Cây Tri Thức Vàng', check: (s) => (s.garden?.harvestedTrees || 0) >= 3 },
-  { id: 'hanzi_master', emoji: '✍️', title: 'Thư Pháp Hán Tự', desc: 'Giải đúng 30 bài Viết Hán Tự & Đánh Vần', check: (s) => (s.modeSolved?.write_hanzi || 0) >= 30 }
+  { id: 'hanzi_master', emoji: '✍️', title: 'Thư Pháp Hán Tự', desc: 'Giải đúng 30 bài Viết Hán Tự & Đánh Vần', check: (s) => (s.modeSolved?.write_hanzi || 0) >= 30 },
+  { id: 'monopoly_win', emoji: '🎲', title: 'Tỉ Phú Song Ngữ 3D', desc: 'Chiến thắng 1 ván Cờ Tỉ Phú Vũ Trụ 3D', check: (s) => (s.games?.monopolyWins || 0) >= 1 },
+  { id: 'monopoly_landmark', emoji: '🏰', title: 'Kiến Trúc Sư Kỳ Quan', desc: 'Xây dựng tổng cộng 3 Kỳ Quan Lv3 trong Cờ Tỉ Phú', check: (s) => (s.games?.monopolyLandmarks || 0) >= 3 }
 ];
 
 export function getPetEvolution(xp = 0) {
@@ -1547,4 +1558,165 @@ export function buildWrongBookBatch(wrongBook = [], maxCount = 10, seedEntropy =
     } catch {}
   }
   return out;
+}
+
+// ============================================================================
+// CỜ TỈ PHÚ VŨ TRỤ SONG NGỮ 3D — 28-TILE BOARD, OBSTACLES, CARDS & 3,000 BANK
+// ============================================================================
+
+export const MONOPOLY_DISTRICTS = {
+  rose: { id: 'rose', name: 'Mây Hồng', bar: 'from-pink-400 to-rose-500', border: 'border-pink-400/55', text: 'text-pink-200', tiles: [1, 3] },
+  cyan: { id: 'cyan', name: 'Ngọc Lam', bar: 'from-cyan-400 to-sky-500', border: 'border-cyan-400/55', text: 'text-cyan-200', tiles: [5, 6] },
+  mint: { id: 'mint', name: 'Bạc Hà', bar: 'from-emerald-400 to-teal-500', border: 'border-emerald-400/55', text: 'text-emerald-200', tiles: [9, 10] },
+  sun: { id: 'sun', name: 'Vàng Nắng', bar: 'from-amber-300 to-orange-500', border: 'border-amber-400/55', text: 'text-amber-200', tiles: [12, 13] },
+  violet: { id: 'violet', name: 'Tím Mộng', bar: 'from-violet-400 to-purple-600', border: 'border-violet-400/55', text: 'text-violet-200', tiles: [16, 17] },
+  coral: { id: 'coral', name: 'San Hô', bar: 'from-orange-400 to-red-500', border: 'border-orange-400/55', text: 'text-orange-200', tiles: [19, 20] },
+  ocean: { id: 'ocean', name: 'Đại Dương', bar: 'from-blue-400 to-indigo-600', border: 'border-blue-400/55', text: 'text-blue-200', tiles: [23, 24] },
+  gold: { id: 'gold', name: 'Hoàng Kim', bar: 'from-yellow-300 via-amber-400 to-pink-500', border: 'border-yellow-300/70', text: 'text-yellow-200', tiles: [26, 27] }
+};
+
+export const MONOPOLY_RIVALS = [
+  { id: 'mochi', name: 'Mèo Mochi', emoji: '🐱', level: 'Dễ', targetWealth: 3000, maxTurns: 16, buyChance: 0.62, upgradeChance: 0.4, solveChance: 0.65, grad: 'from-pink-400 to-rose-500', desc: 'Dễ thương, hiền lành • Hợp khởi động & săn kỳ quan' },
+  { id: 'fox', name: 'Cáo Bạch Kim', emoji: '🦊', level: 'Vừa', targetWealth: 4200, maxTurns: 20, buyChance: 0.8, upgradeChance: 0.62, solveChance: 0.78, grad: 'from-cyan-400 to-indigo-500', desc: 'Nhanh trí, biết gom quận độc quyền & nâng nhà' },
+  { id: 'dragon', name: 'Rồng Tỉ Phú', emoji: '🐉', level: 'Khó', targetWealth: 5600, maxTurns: 24, buyChance: 0.92, upgradeChance: 0.8, solveChance: 0.88, grad: 'from-amber-400 to-rose-600', desc: 'Cao thủ chiến thuật • Thưởng XP & Xu cực lớn!' }
+];
+
+// Exact 28-tile clockwise perimeter around an 8×8 board (0..7)
+export const MONOPOLY_BOARD_TILES = [
+  { id: 0, r: 0, c: 0, type: 'go', emoji: '🏁', name: 'Xuất Phát', short: 'GO +$200', desc: 'Đi qua nhận +$200 • Dừng đúng ô nhận +$300 & +1 🛡️ Khiên!' },
+  { id: 1, r: 0, c: 1, type: 'property', district: 'rose', emoji: '🎡', name: 'Phố Apple', short: 'Apple', city: 'London', price: 160, baseRent: 45, buildCost: 90, mode: 'mcq', langHint: 'en' },
+  { id: 2, r: 0, c: 2, type: 'chance', emoji: '🃏', name: 'Thẻ Cơ Hội', short: 'Cơ Hội', desc: 'Rút 1 lá bài phép thuật Cơ Hội bất ngờ!' },
+  { id: 3, r: 0, c: 3, type: 'property', district: 'rose', emoji: '🚌', name: 'Tháp Big Ben', short: 'Big Ben', city: 'London', price: 190, baseRent: 55, buildCost: 100, mode: 'mcq', langHint: 'en' },
+  { id: 4, r: 0, c: 4, type: 'obstacle', emoji: '🌩️', name: 'Bão Sấm Từ Vựng', short: 'Bão Sấm', mode: 'mcq', penalty: 90, reward: 80, moveWin: 2, moveLose: -2, desc: 'Đúng: +$80 & tiến +2 ô • Sai: -$90 & lùi 2 ô!' },
+  { id: 5, r: 0, c: 5, type: 'property', district: 'cyan', emoji: '🏮', name: 'Hồ Hậu Hải', short: 'Hậu Hải', city: 'Bắc Kinh', price: 220, baseRent: 65, buildCost: 110, mode: 'write_hanzi', langHint: 'zh' },
+  { id: 6, r: 0, c: 6, type: 'property', district: 'cyan', emoji: '🏯', name: 'Tử Cấm Thành', short: 'Tử Cấm', city: 'Bắc Kinh', price: 250, baseRent: 75, buildCost: 120, mode: 'write_hanzi', langHint: 'zh' },
+  { id: 7, r: 0, c: 7, type: 'island', emoji: '🌀', name: 'Đảo Đọc Sách', short: 'Đảo Đọc', desc: 'Đi qua: Tham quan miễn phí • Bị phạt: Giải 1 câu đúng, dùng 🎫 hoặc trả $100 để thoát!' },
+
+  { id: 8, r: 1, c: 7, type: 'chest', emoji: '🎁', name: 'Rương Khí Vận', short: 'Khí Vận', desc: 'Mở rương báu vật nhận xu, khiên hoặc học bổng!' },
+  { id: 9, r: 2, c: 7, type: 'property', district: 'mint', emoji: '🗽', name: 'Công Viên Xanh', short: 'NY Park', city: 'New York', price: 270, baseRent: 80, buildCost: 130, mode: 'scramble', langHint: 'en' },
+  { id: 10, r: 3, c: 7, type: 'property', district: 'mint', emoji: '🌉', name: 'Cầu Brooklyn', short: 'Brooklyn', city: 'New York', price: 300, baseRent: 90, buildCost: 140, mode: 'scramble', langHint: 'en' },
+  { id: 11, r: 4, c: 7, type: 'obstacle', emoji: '🕸️', name: 'Đầm Lầy Ngữ Pháp', short: 'Đầm Lầy', mode: 'scramble', penalty: 100, reward: 95, skipOnLose: true, desc: 'Đúng: +$95 thoát lầy • Sai: -$100 & kẹt 1 lượt (hoặc dùng 🛡️)!' },
+  { id: 12, r: 5, c: 7, type: 'property', district: 'sun', emoji: '🐼', name: 'Thung Lũng Panda', short: 'Panda', city: 'Thành Đô', price: 330, baseRent: 100, buildCost: 150, mode: 'image_guess', langHint: 'zh' },
+  { id: 13, r: 6, c: 7, type: 'property', district: 'sun', emoji: '🗼', name: 'Tháp Đông Phương', short: 'Thượng Hải', price: 360, baseRent: 110, buildCost: 160, mode: 'image_guess', langHint: 'zh' },
+  { id: 14, r: 7, c: 7, type: 'park', emoji: '🎡', name: 'Công Viên Báu Vật', short: 'Jackpot', desc: 'Nhận toàn bộ Quỹ Thuế Kho Báu tích lũy từ đầu ván!' },
+
+  { id: 15, r: 7, c: 6, type: 'chance', emoji: '🃏', name: 'Thẻ Cơ Hội', short: 'Cơ Hội', desc: 'Rút 1 lá bài phép thuật Cơ Hội bất ngờ!' },
+  { id: 16, r: 7, c: 5, type: 'property', district: 'violet', emoji: '🐨', name: 'Vịnh Koala', short: 'Koala', city: 'Sydney', price: 390, baseRent: 120, buildCost: 170, mode: 'translate', langHint: 'en' },
+  { id: 17, r: 7, c: 4, type: 'property', district: 'violet', emoji: '🎭', name: 'Nhà Hát Sò Biển', short: 'Sydney', city: 'Sydney', price: 420, baseRent: 130, buildCost: 180, mode: 'translate', langHint: 'en' },
+  { id: 18, r: 7, c: 3, type: 'obstacle', emoji: '🐉', name: 'Rồng Gác Hán Tự', short: 'Rồng Gác', mode: 'write_hanzi', penalty: 130, reward: 120, freeUpgradeOnWin: true, desc: 'Đúng: Nâng cấp miễn phí +1 cấp nhà (hoặc +$120) • Sai: -$130!' },
+  { id: 19, r: 7, c: 2, type: 'property', district: 'coral', emoji: '⛰️', name: 'Sông Ly Quế Lâm', short: 'Quế Lâm', city: 'Quế Lâm', price: 450, baseRent: 140, buildCost: 190, mode: 'vi_to_build', langHint: 'zh' },
+  { id: 20, r: 7, c: 1, type: 'property', district: 'coral', emoji: '🧱', name: 'Trường Thành Cổ', short: 'Vạn Lý', city: 'Bắc Kinh', price: 480, baseRent: 155, buildCost: 200, mode: 'vi_to_build', langHint: 'zh' },
+  { id: 21, r: 7, c: 0, type: 'portal', emoji: '🚀', name: 'Cổng Thiên Thạch', short: 'Dịch Chuyển', mode: 'vi_to_build', desc: 'Đúng: +$120 & dịch chuyển tới Công Viên Báu Vật (ô 14) • Sai: Về Đảo Đọc Sách (ô 7)!' },
+
+  { id: 22, r: 6, c: 0, type: 'chest', emoji: '🎁', name: 'Rương Khí Vận', short: 'Khí Vận', desc: 'Mở rương báu vật nhận xu, khiên hoặc học bổng!' },
+  { id: 23, r: 5, c: 0, type: 'property', district: 'ocean', emoji: '📚', name: 'Thư Viện Sao', short: 'Thư Viện', city: 'Cambridge', price: 520, baseRent: 170, buildCost: 220, mode: 'mcq', langHint: 'both' },
+  { id: 24, r: 4, c: 0, type: 'property', district: 'ocean', emoji: '🔬', name: 'Viện Khoa Học', short: 'Khoa Học', city: 'Oxford', price: 560, baseRent: 185, buildCost: 230, mode: 'translate', langHint: 'both' },
+  { id: 25, r: 3, c: 0, type: 'obstacle', emoji: '☄️', name: 'Mưa Thiên Thạch', short: 'Thiên Thạch', mode: 'translate', penalty: 160, reward: 160, shieldOnWin: true, desc: 'Đúng: +$160 & +1 🛡️ Khiên • Sai: -$160 vào Quỹ Kho Báu!' },
+  { id: 26, r: 2, c: 0, type: 'property', district: 'gold', emoji: '🌙', name: 'Thành Phố Trăng', short: 'Mặt Trăng', city: 'Vũ Trụ', price: 620, baseRent: 215, buildCost: 260, mode: 'vi_to_build', langHint: 'both' },
+  { id: 27, r: 1, c: 0, type: 'property', district: 'gold', emoji: '👑', name: 'Cung Điện Ngân Hà', short: 'Ngân Hà', city: 'Vũ Trụ', price: 700, baseRent: 250, buildCost: 300, mode: 'vi_to_build', langHint: 'both' }
+];
+
+export const MONOPOLY_CARDS = [
+  // 6 Chance cards
+  { id: 'c_rocket', deck: 'chance', emoji: '🚀', title: 'Đôi Cánh Tên Lửa', text: 'Nhận ngay +$150 & tặng thêm 1 🎲 Xúc Xắc Ma Thuật!', effect: 'cash_and_dice', cash: 150 },
+  { id: 'c_rain', deck: 'chance', emoji: '🌠', title: 'Cơn Mưa Sao Băng', text: 'Nhặt được kho báu rơi từ vũ trụ: +$180!', effect: 'cash', cash: 180 },
+  { id: 'c_tax', deck: 'chance', emoji: '💸', title: 'Thuế Thiên Hà', text: 'Đóng góp -$110 vào Quỹ Công Viên Báu Vật.', effect: 'tax', cash: -110 },
+  { id: 'c_jump_go', deck: 'chance', emoji: '🏁', title: 'Tàu Tốc Hành Về GO', text: 'Bay thẳng tới ô Xuất Phát (GO) và nhận +$250!', effect: 'goto_go', cash: 250 },
+  { id: 'c_shield', deck: 'chance', emoji: '🛡️', title: 'Áo Giáp Ánh Sáng', text: 'Nhận 1 🛡️ Khiên Miễn Thuê (chặn tiền thuê hoặc bẫy)!', effect: 'shield', cash: 40 },
+  { id: 'c_push_rival', deck: 'chance', emoji: '🌪️', title: 'Cơn Lốc Gió Ngược', text: 'Thổi đối thủ lùi lại 3 ô & thưởng +$70!', effect: 'push_rival', cash: 70 },
+  // 6 Chest cards
+  { id: 'k_scholar', deck: 'chest', emoji: '🎓', title: 'Học Bổng Song Ngữ', text: 'Xuất sắc Anh–Trung! Học viện trao +$220!', effect: 'cash', cash: 220 },
+  { id: 'k_duel_fee', deck: 'chest', emoji: '🤝', title: 'Phí Bản Quyền Từ Điển', text: 'Đối thủ trả bạn +$120 tiền bản quyền tri thức!', effect: 'steal', cash: 120 },
+  { id: 'k_pass', deck: 'chest', emoji: '🎫', title: 'Thẻ VIP Miễn Phạt', text: 'Nhận 1 🎫 Thẻ Thoát Đảo & +$60!', effect: 'pass', cash: 60 },
+  { id: 'k_festival', deck: 'chest', emoji: '🎉', title: 'Lễ Hội Du Lịch', text: 'Mỗi ô đất bạn đang sở hữu sinh lời +$55!', effect: 'per_property', cash: 55 },
+  { id: 'k_upgrade', deck: 'chest', emoji: '🏗️', title: 'Quỹ Xây Dựng Kỳ Quan', text: 'Tự động nâng cấp miễn phí +1 cấp cho 1 ô đất (hoặc +$130)!', effect: 'free_upgrade', cash: 130 },
+  { id: 'k_repair', deck: 'chest', emoji: '🔧', title: 'Bảo Trì Công Trình', text: 'Đóng -$30 cho mỗi cấp nhà đã xây vào Quỹ Kho Báu.', effect: 'repair', cash: -30 }
+];
+
+export function hasMonopolyDistrict(ownership, ownerId, districtId) {
+  const dist = MONOPOLY_DISTRICTS[districtId];
+  if (!dist || !ownership) return false;
+  return dist.tiles.every((tId) => ownership[tId]?.owner === ownerId);
+}
+
+export function computeMonopolyRent(tile, level = 0, hasDistrict = false) {
+  if (!tile || tile.type !== 'property') return 0;
+  const mults = [1, 2, 3.8, 6.5];
+  const lvMult = mults[Math.max(0, Math.min(3, Number(level) || 0))];
+  const base = Math.round((tile.baseRent || 50) * lvMult);
+  return hasDistrict ? base * 2 : base;
+}
+
+export function computeMonopolyNetWorth(cash = 0, ownership = {}, ownerId = 'player') {
+  let assetVal = 0;
+  for (const tile of MONOPOLY_BOARD_TILES) {
+    if (tile.type !== 'property') continue;
+    const own = ownership?.[tile.id];
+    if (own?.owner === ownerId) {
+      assetVal += (tile.price || 0) + (Number(own.level) || 0) * (tile.buildCost || 0);
+    }
+  }
+  return Math.round((Number(cash) || 0) + assetVal);
+}
+
+const MONOPOLY_CATALOG_CACHE = new Map();
+
+/**
+ * Builds an exact 3,000-slot unique bilingual catalog dedicated to Cờ Tỉ Phú 3D
+ * (500 unique slots from each of the 6 verified exercise modes).
+ */
+export function buildMonopolyCatalog(langFilter = 'both') {
+  const safeLang = ['both', 'en', 'zh'].includes(langFilter) ? langFilter : 'both';
+  if (MONOPOLY_CATALOG_CACHE.has(safeLang)) return MONOPOLY_CATALOG_CACHE.get(safeLang);
+  const perMode = Math.floor(BANK_TARGET_PER_MODE / EXERCISE_MODES.length); // 500
+  const entries = [];
+  let seq = 0;
+  for (const m of EXERCISE_MODES) {
+    const cat = buildModeCatalog(m.id, safeLang);
+    for (let i = 0; i < perMode && i < cat.length; i += 1) {
+      const slot = cat[i];
+      entries.push({
+        monopolyIdx: seq,
+        mode: m.id,
+        key: `monopoly:${m.id}:${slot.item.lang}:${slot.bankIdx}:v${slot.variant}`,
+        slot
+      });
+      seq += 1;
+    }
+  }
+  MONOPOLY_CATALOG_CACHE.set(safeLang, entries);
+  return entries;
+}
+
+/**
+ * Draws one unseen exercise from the dedicated 3,000-slot Monopoly bank, preferring
+ * the tile's thematic mode & matching player tier before smoothly expanding.
+ */
+export function getNextMonopolyExercise({
+  preferredMode = 'mcq',
+  langFilter = 'both',
+  tier = 1,
+  seenIds = [],
+  sessionSalt = Date.now()
+} = {}) {
+  const catalog = buildMonopolyCatalog(langFilter);
+  const seenSet = new Set(Array.isArray(seenIds) ? seenIds : []);
+  const rng = mulberry32(hashStr(`mono:${preferredMode}:${langFilter}:${tier}:${sessionSalt}`));
+  const isValidMode = EXERCISE_MODES.some((m) => m.id === preferredMode);
+
+  const unseen = catalog.filter((e) => !seenSet.has(e.key));
+  const pool = unseen.length > 0 ? unseen : catalog;
+  const modeTier = isValidMode
+    ? pool.filter((e) => e.mode === preferredMode && Math.abs((e.slot.item.tier || 1) - tier) <= 1)
+    : [];
+  const modeOnly = isValidMode ? pool.filter((e) => e.mode === preferredMode) : [];
+  const tierOnly = pool.filter((e) => Math.abs((e.slot.item.tier || 1) - tier) <= 1);
+  const chosenPool = modeTier.length > 0 ? modeTier : modeOnly.length > 0 ? modeOnly : tierOnly.length > 0 ? tierOnly : pool;
+  const pick = chosenPool[Math.floor(rng() * chosenPool.length)] || catalog[0];
+  const built = buildExerciseFromSlot(pick.slot, pick.mode, sessionSalt + pick.monopolyIdx * 17);
+  return {
+    ...built,
+    exerciseId: pick.key,
+    bankIdx: pick.monopolyIdx
+  };
 }

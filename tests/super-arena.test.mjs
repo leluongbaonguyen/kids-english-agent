@@ -59,7 +59,16 @@ const {
   PET_MOOD_CHEERS,
   getComboMultiplierInfo,
   computeIqTitle,
-  buildWrongBookBatch
+  buildWrongBookBatch,
+  MONOPOLY_DISTRICTS,
+  MONOPOLY_RIVALS,
+  MONOPOLY_BOARD_TILES,
+  MONOPOLY_CARDS,
+  hasMonopolyDistrict,
+  computeMonopolyRent,
+  computeMonopolyNetWorth,
+  buildMonopolyCatalog,
+  getNextMonopolyExercise
 } = await import('../client/src/services/superArenaEngine.js');
 
 const { SystemAdminDO } = await import('../worker/systemAdminDO.js');
@@ -103,7 +112,7 @@ test('SuperArenaEngine: bilingual pool and exact 3,000 unique exercises per mode
   assert.equal(BANK_TARGET_PER_MODE, 3000);
   assert.equal(ARENA_TIERS.length, 8);
   assert.equal(EXERCISE_MODES.length, 6);
-  assert.equal(BRAIN_GAMES.length, 6);
+  assert.equal(BRAIN_GAMES.length, 7);
   assert.equal(PET_EVOLUTIONS.length, 5);
   assert.equal(TOTAL_STAGES, 40);
 
@@ -201,7 +210,7 @@ test('SuperArenaEngine: non-repeating sessions across consecutive rounds & stric
   assert.equal(computeHighestUnlockedTier(afterT1Boss.clearedStages), 2);
 });
 
-test('SuperArenaEngine: playable 2D maze generator, pet evolution & 16 achievements', () => {
+test('SuperArenaEngine: playable 2D maze generator, pet evolution & 18 achievements', () => {
   for (const tier of [1, 4, 8]) {
     const maze = generatePlayableMaze(tier, 1, 777 + tier);
     assert.ok(maze.size >= 5 && maze.size % 2 === 1);
@@ -254,7 +263,8 @@ test('SuperArena sync key, zero Vietnamese TTS, and SystemAdminDO multi-account 
     'client/src/components/games/TreasureArenaGame.jsx',
     'client/src/components/games/PetSanctuaryGame.jsx',
     'client/src/components/games/KnowledgeGardenGame.jsx',
-    'client/src/components/games/SuperBrainShowGame.jsx'
+    'client/src/components/games/SuperBrainShowGame.jsx',
+    'client/src/components/games/MonopolyArenaGame.jsx'
   ];
   for (const rel of arenaFiles) {
     const src = fs.readFileSync(path.resolve(rel), 'utf8');
@@ -414,7 +424,7 @@ test('SuperArena regression: ZERO [object Object], blank tiles, undefined, or dr
   }
 });
 
-test('SuperArena V3 Studio HUD invariants: all 6 games expose GameTopBar + rules, CSS has zero heavy blur or infinite loops', () => {
+test('SuperArena V3 Studio HUD invariants: all 7 games expose GameTopBar + rules, CSS has zero heavy blur or infinite loops', () => {
   const hudCss = fs
     .readFileSync(path.resolve('client/src/styles/superArenaHud.css'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -427,7 +437,8 @@ test('SuperArena V3 Studio HUD invariants: all 6 games expose GameTopBar + rules
     'client/src/components/games/TreasureArenaGame.jsx',
     'client/src/components/games/PetSanctuaryGame.jsx',
     'client/src/components/games/KnowledgeGardenGame.jsx',
-    'client/src/components/games/SuperBrainShowGame.jsx'
+    'client/src/components/games/SuperBrainShowGame.jsx',
+    'client/src/components/games/MonopolyArenaGame.jsx'
   ];
   for (const rel of gameFiles) {
     const src = fs.readFileSync(path.resolve(rel), 'utf8');
@@ -621,4 +632,154 @@ test('SuperArena V4.0 Kawaii Studio & Mobile Pro: wrong-book builder, daily miss
     arenaPageSrc.indexOf('const safeGameTier =') < arenaPageSrc.indexOf('const launchMissedSubset ='),
     'safeGameTier must be declared before launchMissedSubset useCallback'
   );
+});
+
+test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 bank, rent/net-worth, storage, admin & CSS', async () => {
+  // 1. 28-tile 8x8 perimeter board geometry & exact composition
+  assert.equal(MONOPOLY_BOARD_TILES.length, 28);
+  assert.equal(Object.keys(MONOPOLY_DISTRICTS).length, 8);
+  assert.equal(MONOPOLY_RIVALS.length, 3);
+  assert.equal(MONOPOLY_CARDS.length, 12);
+  assert.equal(MONOPOLY_CARDS.filter((c) => c.deck === 'chance').length, 6);
+  assert.equal(MONOPOLY_CARDS.filter((c) => c.deck === 'chest').length, 6);
+  assert.equal(ARENA_ACHIEVEMENTS.length, 18);
+
+  const coords = new Set();
+  for (const t of MONOPOLY_BOARD_TILES) {
+    assert.ok(t.r >= 0 && t.r <= 7 && t.c >= 0 && t.c <= 7, `Tile ${t.id} out of 8x8 bounds`);
+    assert.ok(t.r === 0 || t.r === 7 || t.c === 0 || t.c === 7, `Tile ${t.id} must lie on 8x8 perimeter`);
+    const ck = `${t.r},${t.c}`;
+    assert.ok(!coords.has(ck), `Duplicate tile coordinate ${ck}`);
+    coords.add(ck);
+  }
+  assert.equal(coords.size, 28);
+  assert.equal(MONOPOLY_BOARD_TILES.filter((t) => ['go', 'island', 'park', 'portal'].includes(t.type)).length, 4);
+  assert.equal(MONOPOLY_BOARD_TILES.filter((t) => t.type === 'property').length, 16);
+  assert.equal(MONOPOLY_BOARD_TILES.filter((t) => t.type === 'obstacle').length, 4);
+  assert.equal(MONOPOLY_BOARD_TILES.filter((t) => t.type === 'chance').length, 2);
+  assert.equal(MONOPOLY_BOARD_TILES.filter((t) => t.type === 'chest').length, 2);
+
+  // 2. Rent, district monopoly x2 & net worth math
+  const tile1 = MONOPOLY_BOARD_TILES[1]; // rose, price 160, baseRent 45, buildCost 90
+  const tile3 = MONOPOLY_BOARD_TILES[3]; // rose, price 190, baseRent 55, buildCost 100
+  const partialOwn = { 1: { owner: 'player', level: 1 } };
+  const fullOwn = { 1: { owner: 'player', level: 2 }, 3: { owner: 'player', level: 0 } };
+  assert.equal(hasMonopolyDistrict(partialOwn, 'player', 'rose'), false);
+  assert.equal(hasMonopolyDistrict(fullOwn, 'player', 'rose'), true);
+  assert.equal(computeMonopolyRent(tile1, 0, false), tile1.baseRent);
+  assert.equal(computeMonopolyRent(tile1, 2, false), Math.round(tile1.baseRent * 3.8));
+  assert.equal(computeMonopolyRent(tile1, 2, true), Math.round(tile1.baseRent * 3.8) * 2);
+  assert.equal(computeMonopolyRent(MONOPOLY_BOARD_TILES[0], 0, false), 0);
+  assert.equal(
+    computeMonopolyNetWorth(500, fullOwn, 'player'),
+    500 + tile1.price + 2 * tile1.buildCost + tile3.price
+  );
+
+  // 3. Dedicated 3,000-slot unique bilingual Monopoly catalog (500 x 6 modes) across both/en/zh
+  for (const langFilter of ['both', 'en', 'zh']) {
+    const cat = buildMonopolyCatalog(langFilter);
+    assert.equal(cat.length, 3000, `Monopoly catalog (${langFilter}) must be exact 3,000`);
+    const keys = new Set();
+    const byMode = {};
+    for (const entry of cat) {
+      assert.ok(!keys.has(entry.key), `Duplicate Monopoly key ${entry.key}`);
+      keys.add(entry.key);
+      byMode[entry.mode] = (byMode[entry.mode] || 0) + 1;
+    }
+    assert.equal(keys.size, 3000);
+    for (const m of EXERCISE_MODES) {
+      assert.equal(byMode[m.id], 500, `Expected 500 ${m.id} slots in Monopoly (${langFilter}), got ${byMode[m.id]}`);
+    }
+  }
+
+  // 4. getNextMonopolyExercise avoids seenIds & never emits [object Object]
+  const seen = [];
+  for (let i = 0; i < 12; i += 1) {
+    const mode = EXERCISE_MODES[i % EXERCISE_MODES.length].id;
+    const ex = getNextMonopolyExercise({ preferredMode: mode, langFilter: 'both', tier: (i % 4) + 1, seenIds: seen, sessionSalt: 5000 + i });
+    assert.ok(ex && ex.exerciseId && !seen.includes(ex.exerciseId), `Repeated Monopoly exercise ${ex?.exerciseId}`);
+    assert.ok(ex.prompt && !String(ex.prompt).includes('[object Object]'));
+    assert.ok(ex.answerDisplay && !String(ex.answerDisplay).includes('[object Object]'));
+    seen.push(ex.exerciseId);
+  }
+
+  // 5. Monopoly achievements unlock (win >= 1, landmarks >= 3 boundary)
+  const belowLmIds = new Set(
+    computeUnlockedAchievements({ games: { monopolyWins: 1, monopolyLandmarks: 2 } })
+      .filter((a) => a.unlocked)
+      .map((a) => a.id)
+  );
+  assert.ok(belowLmIds.has('monopoly_win'), 'monopoly_win achievement must unlock at 1 win');
+  assert.ok(!belowLmIds.has('monopoly_landmark'), 'monopoly_landmark must stay locked below 3 landmarks');
+  const unlockedIds = new Set(
+    computeUnlockedAchievements({ games: { monopolyWins: 1, monopolyLandmarks: 3 } })
+      .filter((a) => a.unlocked)
+      .map((a) => a.id)
+  );
+  assert.ok(unlockedIds.has('monopoly_landmark'), 'monopoly_landmark achievement must unlock at 3 landmarks');
+
+  // 6. Storage persistence & 3,000-slot cap for seenByMode.monopoly
+  const store = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+  try {
+    const storage = await import('../client/src/services/superArenaStorage.js');
+    const manyIds = Array.from({ length: 3050 }, (_, i) => `monopoly:mcq:en:${i}:v0`);
+    const saved = storage.recordArenaSessionResult({
+      mode: 'monopoly',
+      gameId: 'monopoly',
+      tier: 2,
+      solved: 8,
+      correct: 7,
+      sessionBestStreak: 5,
+      exerciseIds: manyIds,
+      monopolyWon: true,
+      monopolyWealth: 4320,
+      monopolyLaps: 3,
+      monopolyLandmarks: 2
+    });
+    assert.equal(saved.state.games.monopolyWins, 1);
+    assert.equal(saved.state.games.monopolyBestWealth, 4320);
+    assert.equal(saved.state.games.monopolyLaps, 3);
+    assert.equal(saved.state.games.monopolyLandmarks, 2);
+    assert.equal(saved.state.games.monopolySolved, 8);
+    assert.equal(saved.state.seenByMode.monopoly.length, 3000);
+    assert.equal(saved.state.seenByMode.monopoly[0], 'monopoly:mcq:en:50:v0');
+    assert.equal(saved.state.seenByMode.monopoly[2999], 'monopoly:mcq:en:3049:v0');
+  } finally {
+    if (prevLS === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLS;
+  }
+
+  // 7. Backend & store defaults include enabledGames.monopoly === true (and admin toggle persists)
+  const { doInstance, ready } = createMockDO('ArenaAdmin!2026#88');
+  await ready();
+  assert.equal(doInstance.getPublicBootstrap().arenaConfig.enabledGames.monopoly, true);
+  doInstance.updateArenaAdminConfig({ enabledGames: { ...doInstance.getPublicBootstrap().arenaConfig.enabledGames, monopoly: false } }, 'Super Admin');
+  assert.equal(doInstance.getPublicBootstrap().arenaConfig.enabledGames.monopoly, false);
+  await doInstance.adminUnlockAllContent({ targetId: 'global', unlock: true }, 'Super Admin');
+  assert.equal(doInstance.getPublicBootstrap().arenaConfig.enabledGames.monopoly, true);
+
+  const storeSrc = fs.readFileSync(path.resolve('server/src/store.js'), 'utf8');
+  assert.match(storeSrc, /enabledGames:\s*\{[^}]*monopoly:\s*true/);
+
+  // 8. superArenaHud.css V5.0 3D classes, reduced-motion guard & balanced braces
+  const hudRaw = fs.readFileSync(path.resolve('client/src/styles/superArenaHud.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(hudRaw.includes('.arena-dice-cube'));
+  assert.ok(hudRaw.includes('.arena-board-3d-tilted'));
+  assert.ok(hudRaw.includes('.arena-card-3d'));
+  assert.ok(hudRaw.includes('.arena-pedestal-3d'));
+  assert.ok(hudRaw.includes('prefers-reduced-motion'));
+  let depth = 0;
+  let minDepth = 0;
+  for (const ch of hudRaw) {
+    if (ch === '{') depth += 1;
+    else if (ch === '}') { depth -= 1; if (depth < minDepth) minDepth = depth; }
+  }
+  assert.equal(minDepth, 0, 'superArenaHud.css must not have unmatched closing brace');
+  assert.equal(depth, 0, `superArenaHud.css must have balanced braces (net depth=${depth})`);
 });

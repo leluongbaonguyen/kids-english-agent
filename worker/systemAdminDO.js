@@ -4137,7 +4137,8 @@ export class SystemAdminDO extends DurableObject {
         treasure: true,
         pet: true,
         garden: true,
-        brain_sprint: true
+        brain_sprint: true,
+        monopoly: true
       },
       enabledModes: {
         mcq: true,
@@ -4321,7 +4322,7 @@ export class SystemAdminDO extends DurableObject {
           ...(includeMemory ? { unlockAllMemoryStages: unlock } : {}),
           ...(unlock
             ? {
-                enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true },
+                enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true, monopoly: true },
                 enabledModes: { mcq: true, scramble: true, translate: true, write_hanzi: true, vi_to_build: true, image_guess: true }
               }
             : {})

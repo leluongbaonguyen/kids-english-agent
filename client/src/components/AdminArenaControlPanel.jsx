@@ -24,7 +24,7 @@ const DEFAULT_CFG = {
   unlockedMaxTier: 1,
   unlockedStages: [],
   lockedStages: [],
-  enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true },
+  enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true, monopoly: true },
   enabledModes: { mcq: true, scramble: true, translate: true, write_hanzi: true, vi_to_build: true, image_guess: true },
   stagePassPct: 75,
   bossPassPct: 80,
@@ -41,7 +41,12 @@ export default function AdminArenaControlPanel({
   isSaving = false,
   runLiveMutation
 }) {
-  const [draft, setDraft] = useState(() => ({ ...DEFAULT_CFG, ...(arenaConfig || {}) }));
+  const [draft, setDraft] = useState(() => ({
+    ...DEFAULT_CFG,
+    ...(arenaConfig || {}),
+    enabledGames: { ...DEFAULT_CFG.enabledGames, ...(arenaConfig?.enabledGames || {}) },
+    enabledModes: { ...DEFAULT_CFG.enabledModes, ...(arenaConfig?.enabledModes || {}) }
+  }));
   const [scopeId, setScopeId] = useState('global');
   const [subSection, setSubSection] = useState('matrix'); // matrix | rules | users
   const [editUserId, setEditUserId] = useState(() => usersList[0]?.id || '');
@@ -137,7 +142,7 @@ export default function AdminArenaControlPanel({
           includeMemory10: true
         }),
       unlock
-        ? `🔓 Đã MỞ TẤT CẢ (L1–L6 + 40/40 ải Arena + 10 cấp Lật Thẻ + 6 Game) cho ${label}!`
+        ? `🔓 Đã MỞ TẤT CẢ (L1–L6 + 40/40 ải Arena + 10 cấp Lật Thẻ + ${BRAIN_GAMES.length} Game) cho ${label}!`
         : `🔒 Đã KHÓA LẠI theo lộ trình mặc định cho ${label}!`
     );
   };
@@ -174,8 +179,8 @@ export default function AdminArenaControlPanel({
     );
   };
 
-  const enabledGamesCount = Object.values(draft.enabledGames || {}).filter(Boolean).length;
-  const enabledModesCount = Object.values(draft.enabledModes || {}).filter(Boolean).length;
+  const enabledGamesCount = BRAIN_GAMES.filter((g) => draft.enabledGames?.[g.id] !== false).length;
+  const enabledModesCount = EXERCISE_MODES.filter((m) => draft.enabledModes?.[m.id] !== false).length;
 
   return (
     <div className="space-y-4 text-white">
@@ -190,7 +195,7 @@ export default function AdminArenaControlPanel({
               🎮 Quản Lý, Chỉnh Sửa & Mở Khóa Toàn Bộ Game & Bài Tập
             </h2>
             <p className="text-xs text-slate-300">
-              Điều khiển 1 chạm toàn bộ <strong>L1–L6</strong>, <strong>40 Ải Siêu Trí Tuệ (8 Cấp)</strong>, <strong>10 Cấp Lật Thẻ 3D</strong>, 6 Game & 6 Dạng Bài Tập!
+              Điều khiển 1 chạm toàn bộ <strong>L1–L6</strong>, <strong>40 Ải Siêu Trí Tuệ (8 Cấp)</strong>, <strong>10 Cấp Lật Thẻ 3D</strong>, {BRAIN_GAMES.length} Game & {EXERCISE_MODES.length} Dạng Bài Tập!
             </p>
           </div>
           <button
@@ -218,8 +223,8 @@ export default function AdminArenaControlPanel({
             </div>
           </div>
           <div className="rounded-2xl bg-slate-950/70 border border-white/10 p-3">
-            <div className="text-[10px] text-slate-400">6 Siêu Game / 6 Bài Tập</div>
-            <div className="text-sm font-black mt-0.5 text-cyan-300">{enabledGamesCount}/6 Game • {enabledModesCount}/6 Bài</div>
+            <div className="text-[10px] text-slate-400">{BRAIN_GAMES.length} Siêu Game / {EXERCISE_MODES.length} Bài Tập</div>
+            <div className="text-sm font-black mt-0.5 text-cyan-300">{enabledGamesCount}/{BRAIN_GAMES.length} Game • {enabledModesCount}/{EXERCISE_MODES.length} Bài</div>
           </div>
           <div className="rounded-2xl bg-slate-950/70 border border-white/10 p-3">
             <div className="text-[10px] text-slate-400">Luật đậu / Hệ số thưởng</div>
@@ -267,7 +272,7 @@ export default function AdminArenaControlPanel({
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'matrix', icon: ShieldCheck, label: 'Ma Trận 8 Cấp × 5 Ải (40 Ải)' },
-            { id: 'rules', icon: Sliders, label: '6 Game, 6 Bài Tập & Luật Chơi' },
+            { id: 'rules', icon: Sliders, label: `${BRAIN_GAMES.length} Game, ${EXERCISE_MODES.length} Bài Tập & Luật Chơi` },
             { id: 'users', icon: Users, label: 'Chỉnh Sửa Từng Học Viên' }
           ].map((t) => {
             const Icon = t.icon;
@@ -437,11 +442,11 @@ export default function AdminArenaControlPanel({
         </div>
       )}
 
-      {/* SECTION B: 6 GAMES, 6 MODES & DYNAMIC SCORING RULES */}
+      {/* SECTION B: 7 GAMES, 6 MODES & DYNAMIC SCORING RULES */}
       {subSection === 'rules' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="rounded-3xl border border-white/15 bg-slate-900 p-4 sm:p-5 space-y-3">
-            <h3 className="text-sm font-black text-cyan-300 uppercase">🎮 Bật / Tắt 6 Siêu Game Vũ Trụ</h3>
+            <h3 className="text-sm font-black text-cyan-300 uppercase">🎮 Bật / Tắt {BRAIN_GAMES.length} Siêu Game Vũ Trụ</h3>
             {BRAIN_GAMES.map((g) => {
               const on = draft.enabledGames?.[g.id] !== false;
               return (

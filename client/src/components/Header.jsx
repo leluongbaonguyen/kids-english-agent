@@ -48,6 +48,12 @@ export function Header({
   const [isQuickAudioOpen, setIsQuickAudioOpen] = useState(false);
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [aiReminderCount, setAiReminderCount] = useState(0);
+  useEffect(() => {
+    const onCount = (e) => setAiReminderCount(Math.max(0, Number(e?.detail?.urgentCount) || 0));
+    window.addEventListener('kids-ai-reminder-count', onCount);
+    return () => window.removeEventListener('kids-ai-reminder-count', onCount);
+  }, []);
   const [updateState, setUpdateState] = useState(getAppUpdateState);
   const [voiceSettings, setVoiceSettings] = useState(getVoiceSettings);
   const [progressSnap, setProgressSnap] = useState(getUnifiedProgressSnapshot);
@@ -147,13 +153,18 @@ export function Header({
             {/* Mobile-only 1-Tap AI Copilot Button (replaces obstructing floating AI bubble on phones) */}
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { mode: 'tutor' } }))}
-              className="md:hidden inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black bg-gradient-to-r from-violet-500/35 via-fuchsia-500/28 to-cyan-500/28 border border-fuchsia-300/45 text-white items-center justify-center gap-1 cursor-pointer active:scale-95 transition shrink-0 touch-manipulation"
-              title="Mở Gia Sư AI Song Ngữ"
+              onClick={() => window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { mode: 'tutor', view: aiReminderCount > 0 ? 'reminders' : 'chat' } }))}
+              className="relative md:hidden inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black bg-gradient-to-r from-violet-500/35 via-fuchsia-500/28 to-cyan-500/28 border border-fuchsia-300/45 text-white items-center justify-center gap-1 cursor-pointer active:scale-95 transition shrink-0 touch-manipulation"
+              title={aiReminderCount > 0 ? `Mở Gia Sư AI (${aiReminderCount} nhắc nhở ưu tiên)` : 'Mở Gia Sư AI Song Ngữ'}
               aria-label="Mở Gia Sư AI"
             >
               <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
               <span>AI</span>
+              {aiReminderCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full bg-rose-500 text-white text-[8.5px] font-black leading-none text-center border border-white">
+                  {aiReminderCount > 9 ? '9+' : aiReminderCount}
+                </span>
+              )}
             </button>
 
             {/* Global Command Palette (Ctrl+K) */}
@@ -245,11 +256,10 @@ export function Header({
             <button
               type="button"
               onClick={() => setIsUpdateModalOpen(true)}
-              className={`relative h-9 items-center justify-center gap-1 px-2.5 rounded-2xl text-[11px] font-black transition cursor-pointer active:scale-95 border whitespace-nowrap shrink-0 touch-manipulation ${
-                updateState.hasUpdate
-                  ? 'inline-flex bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.4)]'
-                  : 'hidden sm:inline-flex bg-slate-900/90 border-cyan-400/25 text-cyan-200 hover:text-white hover:border-cyan-400/60'
-              }`}
+              className={`relative h-9 items-center justify-center gap-1 px-2.5 rounded-2xl text-[11px] font-black transition cursor-pointer active:scale-95 border whitespace-nowrap shrink-0 touch-manipulation ${updateState.hasUpdate
+                ? 'inline-flex bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.4)]'
+                : 'hidden sm:inline-flex bg-slate-900/90 border-cyan-400/25 text-cyan-200 hover:text-white hover:border-cyan-400/60'
+                }`}
               title={
                 updateState.hasUpdate
                   ? '🚀 Đã có phiên bản mới! Bấm để cập nhật an toàn ngay'

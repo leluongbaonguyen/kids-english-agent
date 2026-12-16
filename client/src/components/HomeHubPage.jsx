@@ -348,7 +348,7 @@ export default function HomeHubPage({
       id: 'super_arena',
       icon: '🧠',
       title: 'Siêu Game & Bài Tập 3,000+',
-      subtitle: '6 Game Vượt Ải, 40 Ải & BXH',
+      subtitle: '7 Game 3D (Cờ Tỉ Phú), 40 Ải & BXH',
       accent: 'text-pink-200 border-pink-400/55 hover:border-amber-300 bg-gradient-to-r from-pink-950/35 to-indigo-950/35'
     },
     {

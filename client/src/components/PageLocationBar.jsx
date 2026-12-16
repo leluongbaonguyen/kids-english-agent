@@ -14,7 +14,7 @@ export const ROUTE_MAP = {
   'review_cycles': { slug: 'chu-ky-on-tap', title: 'Ôn Tập Giãn Cách SRS SM-2', icon: '🔁', path: 'Ôn tập SRS', badge: 'D1–D30' },
   'quiz': { slug: 'bai-tap-game', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena' },
   'games': { slug: 'games', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena' },
-  'super_arena': { slug: 'sieu-tri-tue', title: 'Siêu Bài Tập (3,000/Dạng) & 6 Siêu Game Trí Tuệ Anh – Trung', icon: '🧠', path: 'Siêu Trí Tuệ', badge: '18,000+ Bài' },
+  'super_arena': { slug: 'sieu-tri-tue', title: 'Siêu Bài Tập (3,000/Dạng) & 7 Siêu Game Trí Tuệ 3D Anh – Trung', icon: '🧠', path: 'Siêu Trí Tuệ', badge: '21,000+ Bài' },
   'memory_game': { slug: 'game-lat-the', title: 'Siêu Game Lật Thẻ Trí Nhớ 3D', icon: '🃏', path: 'Lật Thẻ 3D', badge: '10 Cấp' },
   'zh_flip_game': { slug: 'game-lat-the-tieng-trung', title: 'Game Lật Thẻ Tiếng Trung HSK 1–6', icon: '🀄', path: 'Lật Thẻ TQ', badge: 'HSK 1–6' },
   'phonetics': { slug: 'bang-phien-am', title: '2 Bảng Phiên Âm Anh (44 IPA) & Trung (Pinyin)', icon: '🗣️', path: 'Bảng Phiên Âm', badge: 'IPA + Pinyin' },

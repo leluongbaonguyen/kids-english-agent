@@ -149,11 +149,11 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
   const emptyCount = plots.filter((p) => p.growth === 0).length;
   const skyGrad =
     weather.id === 'rainbow' ? 'from-pink-950/60 via-indigo-950/75 to-emerald-950/80' :
-    weather.id === 'rain' ? 'from-sky-950/75 via-slate-900/90 to-teal-950/80' :
-    'from-amber-950/50 via-emerald-950/75 to-slate-950/90';
+      weather.id === 'rain' ? 'from-sky-950/75 via-slate-900/90 to-teal-950/80' :
+        'from-amber-950/50 via-emerald-950/75 to-slate-950/90';
 
   return (
-    <div className="arena-shell space-y-4 text-white">
+    <div className="arena-shell arena-stage-3d-enter space-y-4 text-white">
       <GameTopBar
         badge="QUẢN LÝ NÔNG TRẠI • 12 LUỐNG"
         badgeCls="bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
@@ -180,11 +180,10 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           {GARDEN_WEATHERS.map((w) => (
             <div
               key={w.id}
-              className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold ${
-                w.id === weather.id
-                  ? 'bg-emerald-500/25 border-emerald-300 text-white'
-                  : 'bg-slate-950/60 border-white/10 text-slate-400 opacity-65'
-              }`}
+              className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold ${w.id === weather.id
+                ? 'bg-emerald-500/25 border-emerald-300 text-white'
+                : 'bg-slate-950/60 border-white/10 text-slate-400 opacity-65'
+                }`}
             >
               {w.emoji} {w.label} <span className="text-[10px] text-amber-200">(XP×{w.xpMult} ⭐×{w.starMult})</span>
             </div>
@@ -195,8 +194,9 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           <button
             type="button"
             disabled={waterDrops <= 0}
+            data-sparkle-click="true"
             onClick={() => { setWaterMode((m) => !m); setFertMode(false); }}
-            className={`arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer disabled:opacity-35 ${
+            className={`arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer disabled:opacity-35 ${
               waterMode ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-cyan-500/25 border-cyan-400/45 text-cyan-100'
             }`}
           >
@@ -206,8 +206,9 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           <button
             type="button"
             disabled={fertilizers <= 0}
+            data-sparkle-click="true"
             onClick={() => { setFertMode((m) => !m); setWaterMode(false); }}
-            className={`arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer disabled:opacity-35 ${
+            className={`arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer disabled:opacity-35 ${
               fertMode ? 'bg-amber-400 text-slate-950 border-white' : 'bg-amber-500/25 border-amber-400/45 text-amber-100'
             }`}
           >
@@ -216,24 +217,26 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           </button>
           <button
             type="button"
+            data-sparkle-click="true"
             onClick={() => {
               const r = buyGardenFertilizer();
               if (r.ok) { playMatchSound(); onStateUpdated?.({ state: r.state }); notify('✨ Đã mua +1 Phân Bón Ánh Sao!'); }
               else notify(`⚠️ ${r.error}`);
             }}
-            className="arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-[11px] sm:text-xs font-black cursor-pointer"
+            className="arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-[11px] sm:text-xs font-black cursor-pointer"
           >
             <ShoppingBag className="w-3.5 h-3.5" /> +1 Phân (60🪙)
           </button>
           {emptyCount > 0 && (
             <button
               type="button"
+              data-sparkle-click="true"
               onClick={() => {
                 playMatchSound();
                 const r = plantAllEmptyGardenPlots(activeSeedObj.id, activeSeedObj.shortName);
                 if (r.planted > 0) { onStateUpdated?.({ state: r.state }); notify(`🌱 Đã gieo nhanh ${r.planted} ô ${activeSeedObj.name}!`); }
               }}
-              className="arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/45 text-emerald-100 text-[11px] sm:text-xs font-black cursor-pointer"
+              className="arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/45 text-emerald-100 text-[11px] sm:text-xs font-black cursor-pointer"
             >
               🌱 Gieo {emptyCount} Ô
             </button>
@@ -241,6 +244,7 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           {readyCount >= 2 && (
             <button
               type="button"
+              data-sparkle-click="true"
               onClick={() => {
                 playVictorySound();
                 const r = harvestAllReadyGardenPlots({ xpMult: weather.xpMult, starMult: weather.starMult });
@@ -250,7 +254,7 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
                   notify(`🎉 Thu hoạch nhanh ${r.count} cây: +${r.bonusXp} XP • +${r.bonusStars} ⭐ • +${r.bonusCoins} 🪙!`);
                 }
               }}
-              className="col-span-2 sm:col-span-1 arena-tactile-btn inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer"
+              className="col-span-2 sm:col-span-1 arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer"
             >
               ✨ Thu Hoạch Tất Cả ({readyCount})
             </button>
@@ -264,8 +268,9 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           <button
             key={sp.id}
             type="button"
+            data-3d-tilt="true"
             onClick={() => setSelectedSeed(sp.id)}
-            className={`arena-tactile-btn rounded-xl border p-2.5 text-left cursor-pointer ${
+            className={`arena-tactile-btn arena-card-3d rounded-xl border p-2.5 text-left cursor-pointer ${
               selectedSeed === sp.id ? 'bg-emerald-500/25 border-emerald-300 text-white' : 'bg-slate-950/70 border-white/10 text-slate-300'
             }`}
           >
@@ -299,18 +304,18 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
               key={plot.id || idx}
               type="button"
               onClick={() => handlePlotClick(plot, idx)}
-              className={`relative arena-tactile-btn rounded-2xl border-2 p-3.5 flex flex-col items-center justify-between gap-2 cursor-pointer ${
+              className={`relative arena-tactile-btn arena-tile-3d arena-tile-soil-3d rounded-2xl border-2 p-3.5 flex flex-col items-center justify-between gap-2 cursor-pointer ${
                 hasBug ? 'bg-rose-950/75 border-rose-400 text-white' :
                 isReady ? 'bg-gradient-to-br from-amber-500/30 to-emerald-500/30 border-amber-300 text-white' :
-                plot.growth > 0 ? 'bg-emerald-950/65 border-emerald-400/40 text-white' :
-                'bg-slate-900/80 border-white/15 text-slate-300'
-              }`}
+                  plot.growth > 0 ? 'bg-emerald-950/65 border-emerald-400/40 text-white' :
+                    'bg-slate-900/80 border-white/15 text-slate-300'
+                }`}
             >
               <div className="w-full flex items-center justify-between text-[10px] font-black">
                 <span className="text-slate-400">LUỐNG {plotCode(idx)}</span>
                 {hasBug ? <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white">🐛 SÂU!</span> :
-                 isReady ? <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">CHÍN RỘ</span> :
-                 <span className="text-emerald-300">{plot.growth}/4</span>}
+                  isReady ? <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">CHÍN RỘ</span> :
+                    <span className="text-emerald-300">{plot.growth}/4</span>}
               </div>
 
               <span className="text-4xl py-0.5">{icon}</span>
@@ -347,7 +352,7 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           {speciesList.map((sp) => {
             const count = harvestBySpecies[sp.id] || 0;
             return (
-              <div key={sp.id} className={`rounded-xl border p-2.5 text-center ${count > 0 ? 'bg-emerald-500/15 border-emerald-400/40' : 'bg-slate-950/70 border-white/10 opacity-50'}`}>
+              <div key={sp.id} data-3d-tilt="true" className={`arena-card-3d rounded-xl border p-2.5 text-center ${count > 0 ? 'bg-emerald-500/15 border-emerald-400/40' : 'bg-slate-950/70 border-white/10 opacity-50'}`}>
                 <div className="text-2xl">{count > 0 ? sp.stages[3] : '❓'}</div>
                 <div className="font-black text-[11px] truncate mt-0.5">{count > 0 ? sp.shortName : 'Chưa thu hoạch'}</div>
                 <div className="text-[10px] text-amber-300 font-bold">×{count} cây</div>

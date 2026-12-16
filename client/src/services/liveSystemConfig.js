@@ -52,7 +52,7 @@ const DEFAULT_SNAPSHOT = {
     unlockedMaxTier: 1,
     unlockedStages: [],
     lockedStages: [],
-    enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true },
+    enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true, monopoly: true },
     enabledModes: { mcq: true, scramble: true, translate: true, write_hanzi: true, vi_to_build: true, image_guess: true },
     stagePassPct: 75,
     bossPassPct: 80,

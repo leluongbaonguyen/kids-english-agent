@@ -48,6 +48,7 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
   const [scanned, setScanned] = useState(() => new Set());
   const [flagged, setFlagged] = useState(() => new Set());
   const [flagMode, setFlagMode] = useState(false);
+  const [is3DIsland, setIs3DIsland] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 900 : true));
   const [burstKey, setBurstKey] = useState(0);
   const [shovels, setShovels] = useState(18);
   const [radars, setRadars] = useState(2);
@@ -211,7 +212,7 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
   };
 
   return (
-    <div className="arena-shell space-y-4 text-white">
+    <div className="arena-shell arena-stage-3d-enter space-y-4 text-white">
       <GameTopBar
         badge="SUY LUẬN RADAR • HẢI ĐỒ 6×5"
         badgeCls="bg-amber-500/20 text-amber-200 border-amber-400/40"
@@ -227,6 +228,18 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
         ]}
         rules={TREASURE_RULES}
         onClose={onClose}
+        rightExtra={
+          <button
+            type="button"
+            onClick={() => { playClickSound(); setIs3DIsland((v) => !v); }}
+            className={`arena-tactile-btn arena-btn-3d inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-black border cursor-pointer ${
+              is3DIsland ? 'bg-amber-500/30 border-amber-300 text-amber-100' : 'bg-white/10 border-white/15 text-slate-300'
+            }`}
+            title="Chuyển góc nhìn hải đồ 3D nghiêng / 2D phẳng"
+          >
+            <span>{is3DIsland ? '🧊 3D' : '🗺️ 2D'}</span>
+          </button>
+        }
       />
 
       {activeEvent ? (
@@ -251,7 +264,7 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
           </h3>
           <p className="text-sm text-slate-300">Chìa khóa: <strong>{keysFound}/3</strong> • Chiến lợi phẩm: <strong>{lootCoins} xu</strong></p>
           <div className="flex justify-center gap-3 pt-2">
-            <button type="button" onClick={resetIsland} className="arena-tactile-btn px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black text-sm cursor-pointer">
+            <button type="button" data-sparkle-click="true" onClick={resetIsland} className="arena-tactile-btn arena-btn-3d px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black text-sm cursor-pointer">
               ▶ Ra Khơi Hải Đồ Mới
             </button>
             <button type="button" onClick={onClose} className="px-6 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-sm cursor-pointer">
@@ -285,7 +298,7 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
                 <button
                   type="button"
                   onClick={() => { setFlagMode((f) => !f); setRadarMode(false); }}
-                  className={`arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer ${
+                  className={`arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer ${
                     flagMode ? 'bg-rose-400 text-slate-950 border-white' : 'bg-rose-500/20 border-rose-400/40 text-rose-100'
                   }`}
                 >
@@ -296,7 +309,7 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
                   type="button"
                   disabled={radars <= 0}
                   onClick={() => { setRadarMode((m) => !m); setFlagMode(false); }}
-                  className={`arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer disabled:opacity-35 ${
+                  className={`arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer disabled:opacity-35 ${
                     radarMode ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-cyan-500/20 border-cyan-400/45 text-cyan-100'
                   }`}
                 >
@@ -307,6 +320,8 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
             </div>
 
             {/* Column Headers A-F */}
+            <div className={`arena-board-3d-scene ${is3DIsland ? 'pt-1 pb-6 sm:pb-9 px-1' : ''}`}>
+            <div className={`arena-board-3d-plane space-y-1.5 sm:space-y-2 rounded-2xl ${is3DIsland ? 'arena-board-3d-tilted p-2 sm:p-2.5 bg-slate-950/55 border border-amber-400/20' : ''}`}>
             <div className="grid grid-cols-6 gap-1 sm:gap-2 pl-4 sm:pl-6">
               {['A', 'B', 'C', 'D', 'E', 'F'].map((col) => (
                 <div key={col} className="arena-map-coord text-center">{col}</div>
@@ -349,14 +364,14 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
 
                       return (
                         <button
-                          key={cell.index}
+                          key={isOpen ? `open_${cell.index}` : `closed_${cell.index}`}
                           type="button"
                           onClick={() => handleCellClick(cell)}
                           onContextMenu={(e) => toggleFlagCell(cell, e)}
-                          className={`relative min-h-[54px] sm:min-h-[68px] rounded-xl border px-0.5 py-1.5 sm:p-2.5 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer touch-manipulation ${cls}`}
+                          className={`relative min-h-[54px] sm:min-h-[68px] rounded-xl border px-0.5 py-1.5 sm:p-2.5 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer touch-manipulation ${isOpen ? 'arena-flip-reveal-once' : 'arena-tile-3d'} ${cls}`}
                         >
                           <span className="hidden sm:inline absolute top-0.5 left-1 text-[8px] font-bold opacity-45">{coordOf(cell)}</span>
-                          <span className="text-base sm:text-2xl leading-none">{face}</span>
+                          <span className="arena-pawn-3d inline-block text-base sm:text-2xl leading-none">{face}</span>
                           <span className="text-[7.5px] sm:text-[10px] font-black text-center leading-tight truncate max-w-full px-0.5">{label}</span>
                         </button>
                       );
@@ -364,6 +379,8 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
                   </div>
                 </div>
               ))}
+            </div>
+            </div>
             </div>
           </div>
 

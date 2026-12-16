@@ -130,7 +130,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
   }
 
   return (
-    <div className="arena-shell space-y-4 text-white">
+    <div className="arena-shell arena-stage-3d-enter space-y-4 text-white">
       <GameTopBar
         badge={`MÔ PHỎNG NUÔI DƯỠNG • CẤP ${evo.stage}/5`}
         badgeCls="bg-pink-500/20 text-pink-200 border-pink-400/40"
@@ -217,7 +217,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
                 />
               </div>
             </button>
-            <div className={`w-36 h-3 rounded-full border -mt-1.5 ${habitat.pedestalCls}`} />
+            <div className={`arena-pedestal-3d w-36 h-3.5 border -mt-1.5 ${habitat.pedestalCls}`} aria-hidden="true" />
             <div className="mt-2.5 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-amber-200">
               <Sparkles className="w-3 h-3 shrink-0" />
               <span className="truncate">Bonus: {equippedObj.emoji} {equippedObj.bonus}</span>
@@ -249,12 +249,12 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
           </div>
 
           <div className="flex gap-2">
-            <button type="button" onClick={() => handleInteract('play')} className="arena-tactile-btn flex-1 py-2 rounded-xl bg-pink-600/30 border border-pink-400/45 text-xs font-black cursor-pointer">🫧 Vuốt Ve</button>
-            <button type="button" onClick={() => handleInteract('rest')} className="arena-tactile-btn flex-1 py-2 rounded-xl bg-indigo-600/30 border border-indigo-400/45 text-xs font-black cursor-pointer">💤 Nghỉ Ngơi</button>
+            <button type="button" data-sparkle-click="true" onClick={() => handleInteract('play')} className="arena-tactile-btn arena-btn-3d flex-1 py-2 rounded-xl bg-pink-600/30 border border-pink-400/45 text-xs font-black cursor-pointer">🫧 Vuốt Ve</button>
+            <button type="button" data-sparkle-click="true" onClick={() => handleInteract('rest')} className="arena-tactile-btn arena-btn-3d flex-1 py-2 rounded-xl bg-indigo-600/30 border border-indigo-400/45 text-xs font-black cursor-pointer">💤 Nghỉ Ngơi</button>
           </div>
           <form onSubmit={handleRename} className="flex gap-2">
             <input type="text" value={nameInput} maxLength={24} onChange={(e) => setNameInput(e.target.value)} className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-white/20 text-xs font-bold text-white" />
-            <button type="submit" className="arena-tactile-btn px-3.5 py-1.5 rounded-xl bg-pink-500 text-xs font-black cursor-pointer">Đổi tên</button>
+            <button type="submit" data-sparkle-click="true" className="arena-tactile-btn arena-btn-3d px-3.5 py-1.5 rounded-xl bg-pink-500 text-xs font-black cursor-pointer">Đổi tên</button>
           </form>
         </div>
 
@@ -295,8 +295,9 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
                 <button
                   key={c.mode}
                   type="button"
+                  data-3d-tilt="true"
                   onClick={() => startTrain(c.mode, c.title)}
-                  className="arena-tactile-btn rounded-2xl border border-white/15 bg-slate-950/75 hover:border-pink-300/60 p-4 text-left space-y-2 cursor-pointer"
+                  className="arena-tactile-btn arena-card-3d rounded-2xl border border-white/15 bg-slate-950/75 hover:border-pink-300/60 p-4 text-left space-y-2 cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
                     <span className={`w-11 h-11 rounded-xl bg-gradient-to-br ${c.grad} flex items-center justify-center text-2xl shadow`}>{c.emoji}</span>
@@ -315,8 +316,9 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
                 <button
                   key={f.id}
                   type="button"
+                  data-3d-tilt="true"
                   onClick={() => handleFeed(f)}
-                  className="arena-tactile-btn rounded-2xl border border-white/15 bg-slate-950/80 hover:border-amber-400/60 p-3.5 text-center space-y-1.5 cursor-pointer"
+                  className="arena-tactile-btn arena-card-3d rounded-2xl border border-white/15 bg-slate-950/80 hover:border-amber-400/60 p-3.5 text-center space-y-1.5 cursor-pointer"
                 >
                   <div className="text-4xl">{f.emoji}</div>
                   <div className="font-black text-xs text-white">{f.name}</div>
@@ -336,8 +338,9 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
                   <button
                     key={acc.id}
                     type="button"
+                    data-3d-tilt="true"
                     onClick={() => handleAccessory(acc)}
-                    className={`arena-tactile-btn rounded-2xl border-2 p-3.5 text-center space-y-1.5 cursor-pointer ${
+                    className={`arena-tactile-btn arena-card-3d rounded-2xl border-2 p-3.5 text-center space-y-1.5 cursor-pointer ${
                       equipped ? 'bg-pink-500/25 border-pink-300 text-white' : owned ? 'bg-slate-950/80 border-emerald-400/45' : 'bg-slate-950/80 border-white/15 hover:border-amber-400/55'
                     }`}
                   >
