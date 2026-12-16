@@ -1466,6 +1466,15 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
     () => Array.from({ length: 6 }, (_, i) => ({ offset: i, tile: boardTiles[(playerPos + i) % boardLen] })),
     [playerPos, boardTiles, boardLen]
   );
+  const currentRealm = isGrand300 ? (MONOPOLY_GRAND_REALMS[activeRealmIdx] || MONOPOLY_GRAND_REALMS[0]) : null;
+  const visibleBoardTiles = useMemo(
+    () => (isGrand300 ? boardTiles.slice(activeRealmIdx * REALM_SIZE, activeRealmIdx * REALM_SIZE + REALM_SIZE) : boardTiles),
+    [isGrand300, boardTiles, activeRealmIdx]
+  );
+  const visibleDistrictList = useMemo(
+    () => (isGrand300 && currentRealm ? currentRealm.districtIds.map((id) => boardDistricts[id]).filter(Boolean) : Object.values(boardDistricts)),
+    [isGrand300, currentRealm, boardDistricts]
+  );
 
   // ============================================================================
   // SETUP SCREEN — CHOOSE AI RIVAL TYCOON
@@ -1690,15 +1699,6 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
   const magicTargetTile = magicTargetTileId !== null ? boardTiles[magicTargetTileId] : null;
   const latestLog = logs[0]?.text || '';
   const deckCards = deckPreview ? boardCards.filter((c) => c.deck === deckPreview) : [];
-  const currentRealm = isGrand300 ? (MONOPOLY_GRAND_REALMS[activeRealmIdx] || MONOPOLY_GRAND_REALMS[0]) : null;
-  const visibleBoardTiles = useMemo(
-    () => (isGrand300 ? boardTiles.slice(activeRealmIdx * REALM_SIZE, activeRealmIdx * REALM_SIZE + REALM_SIZE) : boardTiles),
-    [isGrand300, boardTiles, activeRealmIdx]
-  );
-  const visibleDistrictList = useMemo(
-    () => (isGrand300 && currentRealm ? currentRealm.districtIds.map((id) => boardDistricts[id]).filter(Boolean) : Object.values(boardDistricts)),
-    [isGrand300, currentRealm, boardDistricts]
-  );
 
   // Portaled overlay rendered directly into document.body (z-[99980]: above Header, below GlobalAiCopilotDrawer z-[99995])
   const eventPortal =

@@ -798,6 +798,13 @@ test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 ban
   assert.ok(monoSrc.includes('z-[99980]'), 'MonopolyArenaGame modal must sit above Header and below GlobalAiCopilotDrawer (z-[99995])');
   assert.ok(!monoSrc.includes('backdrop-blur'), 'MonopolyArenaGame must stay free of backdrop-blur');
   assert.ok(!monoSrc.includes('speakVietnamese') && !monoSrc.includes("'vi-VN'"), 'MonopolyArenaGame must contain zero Vietnamese TTS');
+  const setupIdx = monoSrc.indexOf("if (phase === 'setup')");
+  assert.ok(setupIdx > 0, 'MonopolyArenaGame setup branch missing');
+  const afterSetup = monoSrc.slice(setupIdx);
+  assert.ok(
+    !/\buse(State|Memo|Callback|Effect|Ref)\s*\(/.test(afterSetup),
+    'MonopolyArenaGame must keep all React hooks strictly before any conditional return (prevent React #310)'
+  );
 
   // 10. Grand 300-Tile World Board (10 Realms × 30 Tiles = 300 unique tiles) & Atlas View
   const grandMod = await import('../client/src/constants/monopolyGrand300Board.js');
