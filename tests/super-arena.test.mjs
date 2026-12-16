@@ -767,13 +767,18 @@ test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 ban
   const storeSrc = fs.readFileSync(path.resolve('server/src/store.js'), 'utf8');
   assert.match(storeSrc, /enabledGames:\s*\{[^}]*monopoly:\s*true/);
 
-  // 8. superArenaHud.css V5.0 3D classes, reduced-motion guard & balanced braces
+  // 8. superArenaHud.css V5.0 3D classes, flat board hit-test safety, reduced-motion guard & balanced braces
   const hudRaw = fs.readFileSync(path.resolve('client/src/styles/superArenaHud.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(hudRaw.includes('.arena-dice-cube'));
   assert.ok(hudRaw.includes('.arena-board-3d-tilted'));
   assert.ok(hudRaw.includes('.arena-card-3d'));
   assert.ok(hudRaw.includes('.arena-pedestal-3d'));
+  assert.ok(hudRaw.includes('.monopoly-board-frame'));
+  assert.ok(hudRaw.includes('.monopoly-board-tilted'));
+  assert.ok(hudRaw.includes('.monopoly-dice-tray'));
   assert.ok(hudRaw.includes('prefers-reduced-motion'));
+  const boardPlaneBlock = hudRaw.match(/\.arena-board-3d-plane\s*\{[^}]*\}/)?.[0] || '';
+  assert.ok(!boardPlaneBlock.includes('preserve-3d'), '.arena-board-3d-plane must use flat transform-style to avoid Chromium hit-test drops');
   let depth = 0;
   let minDepth = 0;
   for (const ch of hudRaw) {
@@ -782,4 +787,15 @@ test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 ban
   }
   assert.equal(minDepth, 0, 'superArenaHud.css must not have unmatched closing brace');
   assert.equal(depth, 0, `superArenaHud.css must have balanced braces (net depth=${depth})`);
+
+  // 9. MonopolyArenaGame playability & modal-portal regression guards
+  const monoSrc = fs.readFileSync(path.resolve('client/src/components/games/MonopolyArenaGame.jsx'), 'utf8');
+  assert.ok(monoSrc.includes('createPortal'), 'MonopolyArenaGame must portal event modals to document.body');
+  assert.ok(monoSrc.includes('turnPhaseRef'), 'MonopolyArenaGame must hold a synchronous turn/roll lock ref');
+  assert.ok(monoSrc.includes('setIsRolling(true)'), 'MonopolyArenaGame must lock rolling state immediately before dice tumble');
+  assert.ok(monoSrc.includes('activeExercises'), 'MonopolyArenaGame must memoize single-exercise array so parent re-renders never reset SuperExerciseRunner');
+  assert.ok(!monoSrc.includes('exercises={['), 'MonopolyArenaGame must not pass a fresh inline exercises array literal');
+  assert.ok(monoSrc.includes('z-[99980]'), 'MonopolyArenaGame modal must sit above Header and below GlobalAiCopilotDrawer (z-[99995])');
+  assert.ok(!monoSrc.includes('backdrop-blur'), 'MonopolyArenaGame must stay free of backdrop-blur');
+  assert.ok(!monoSrc.includes('speakVietnamese') && !monoSrc.includes("'vi-VN'"), 'MonopolyArenaGame must contain zero Vietnamese TTS');
 });

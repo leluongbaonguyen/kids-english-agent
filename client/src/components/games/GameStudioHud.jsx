@@ -18,7 +18,8 @@ export function GameTopBar({
   rules = [], // [{ title, detail }]
   shortcuts = [], // [{ key, label }]
   onClose,
-  rightExtra = null
+  rightExtra = null,
+  compact = false
 }) {
   const [showRules, setShowRules] = useState(false);
   const resolvedGameId = gameId || inferGameIdFromText(title, badge);
@@ -46,7 +47,7 @@ export function GameTopBar({
   return (
     <div className={`arena-panel arena-reticle rounded-3xl overflow-hidden bg-gradient-to-r ${accentGrad} text-white`}>
       <div className="arena-kawaii-topstripe" aria-hidden="true" />
-      <div className="arena-scanline-header px-3.5 py-3 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div className={`arena-scanline-header ${compact ? 'px-3 py-2 sm:px-4 sm:py-2.5 gap-2' : 'px-3.5 py-3 sm:px-5 sm:py-4 gap-3'} flex flex-col lg:flex-row lg:items-center lg:justify-between`}>
         <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
           <button
             type="button"
@@ -86,8 +87,8 @@ export function GameTopBar({
                 <span>Gia Sư AI</span>
               </button>
             </div>
-            <h2 className="text-[15px] sm:text-xl font-black text-white truncate mt-0.5 leading-tight">{title}</h2>
-            {subtitle && <p className="text-[10.5px] sm:text-xs text-slate-300 truncate mt-0.5">{subtitle}</p>}
+            <h2 className={`${compact ? 'text-sm sm:text-base' : 'text-[15px] sm:text-xl'} font-black text-white truncate mt-0.5 leading-tight`}>{title}</h2>
+            {subtitle && <p className={`${compact ? 'text-[10px] sm:text-[11px]' : 'text-[10.5px] sm:text-xs'} text-slate-300 truncate mt-0.5`}>{subtitle}</p>}
           </div>
         </div>
 
@@ -115,7 +116,7 @@ export function GameTopBar({
 
       {/* Mission Objective Strip */}
       {objective && (
-        <div className="px-3.5 py-2 sm:px-5 bg-slate-950/75 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[10.5px] sm:text-[11px]">
+        <div className={`${compact ? 'px-3 py-1.5 sm:px-4 text-[10px] sm:text-[10.5px]' : 'px-3.5 py-2 sm:px-5 text-[10.5px] sm:text-[11px]'} bg-slate-950/75 border-t border-white/10 flex flex-wrap items-center justify-between gap-2`}>
           <div className="flex items-start sm:items-center gap-1.5 text-cyan-200 font-bold leading-snug">
             <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5 sm:mt-0" />
             <span>{objective}</span>
@@ -876,6 +877,10 @@ const DICE_FACE_ROTATIONS = {
 export function DiceCube3D({ value = 1, rollKey = 0, size = 48, className = '' }) {
   const safeVal = Math.max(1, Math.min(6, Number(value) || 1));
   const half = size / 2;
+  const pipPx = Math.max(5, Math.round(size * 0.145));
+  const redPipPx = Math.max(6, Math.round(size * 0.185));
+  const padPx = Math.max(4, Math.round(size * 0.12));
+  const radiusPx = Math.max(7, Math.round(size * 0.2));
   const endTransform = DICE_FACE_ROTATIONS[safeVal];
 
   const renderFace = (num, transform) => {
@@ -883,14 +888,18 @@ export function DiceCube3D({ value = 1, rollKey = 0, size = 48, className = '' }
     return (
       <div
         key={num}
-        className="arena-dice-face"
-        style={{ transform }}
+        className="arena-dice-face pointer-events-none"
+        style={{ transform, padding: `${padPx}px`, borderRadius: `${radiusPx}px` }}
       >
         {Array.from({ length: 9 }, (_, i) =>
           active.has(i) ? (
             <span
               key={i}
               className={`arena-dice-pip ${num === 1 || (num === 5 && i === 4) ? 'arena-dice-pip-red' : ''}`}
+              style={{
+                width: `${num === 1 || (num === 5 && i === 4) ? redPipPx : pipPx}px`,
+                height: `${num === 1 || (num === 5 && i === 4) ? redPipPx : pipPx}px`
+              }}
             />
           ) : (
             <span key={i} />
@@ -902,7 +911,7 @@ export function DiceCube3D({ value = 1, rollKey = 0, size = 48, className = '' }
 
   return (
     <div
-      className={`arena-dice-scene inline-block select-none ${className}`}
+      className={`arena-dice-scene pointer-events-none inline-block select-none ${className}`}
       style={{ width: size, height: size }}
       aria-label={`Xúc xắc ${safeVal}`}
     >

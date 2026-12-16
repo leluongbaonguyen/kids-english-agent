@@ -142,9 +142,12 @@ export default function SuperArenaPage() {
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       if (snap?.arenaConfig) setArenaPolicy((prev) => ({ ...(prev || {}), ...snap.arenaConfig }));
     });
-    const timer = setInterval(() => setSyncBadge(getCloudSyncStatus()), 3000);
+    const timer = setInterval(() => {
+      const next = getCloudSyncStatus();
+      setSyncBadge((prev) => (prev?.connected === next?.connected ? prev : next));
+    }, 3000);
     loadPolicy();
-    reportArenaStatsToServer(getSuperArenaState()).catch(() => {});
+    reportArenaStatsToServer(getSuperArenaState()).catch(() => { });
     return () => {
       unsub();
       unsubLive();
@@ -186,7 +189,7 @@ export default function SuperArenaPage() {
       setSyncBadge(getCloudSyncStatus());
       setBannerMsg('✅ Đã đồng bộ toàn bộ bài tập, thú cưng, khu vườn, sổ lỗi sai và thứ hạng lên đám mây!');
       setTimeout(() => setBannerMsg(''), 4000);
-    } catch {}
+    } catch { }
   };
 
   const handleAdminQuickToggleUnlockAll = async () => {
@@ -285,6 +288,7 @@ export default function SuperArenaPage() {
     playClickSound();
     setActiveRunner(null);
     setActiveGame(gameId);
+    if (typeof window !== 'undefined') window.scrollTo?.({ top: 0, behavior: 'smooth' });
   };
 
   const safeGameTier = Math.min(highestTier, Math.max(1, selectedTier));
@@ -488,165 +492,222 @@ export default function SuperArenaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nextRecommendedStage]);
 
+  const activeGameMeta = activeGame ? BRAIN_GAMES.find((g) => g.id === activeGame) : null;
+
   return (
-    <div className="arena-shell w-full mx-auto space-y-4 sm:space-y-5 pb-10 sm:pb-12 text-white">
-      {/* Studio Tactical Command Deck Header */}
+    <div className={`arena-shell w-full mx-auto ${activeGame ? 'space-y-2.5 pb-6 sm:pb-8' : 'space-y-4 sm:space-y-5 pb-10 sm:pb-12'} text-white`}>
+      {/* Studio Tactical Command Deck Header — slim 1-row bar while inside a game so boards fit 1 viewport */}
+      {activeGame ? (
+        <div className="arena-panel rounded-2xl overflow-hidden border border-pink-300/30">
+          <div className="arena-kawaii-topstripe" aria-hidden="true" />
+          <div className="px-2.5 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => { playClickSound(); setActiveGame(null); setActiveRunner(null); }}
+                className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-black text-cyan-200 cursor-pointer shrink-0"
+              >
+                ← Sảnh Arena
+              </button>
+              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-pink-500/20 border border-pink-300/35 text-[10.5px] font-black text-pink-100 truncate">
+                {activeGameMeta?.emoji || '🎮'} {activeGameMeta?.title || 'Siêu Game 3D'}
+              </span>
+              <div className="flex items-center gap-2 text-[11px] font-black">
+                <span className="text-amber-300">⚡ {(arenaState.xp || 0).toLocaleString()}</span>
+                <span className="text-yellow-300">⭐ {(arenaState.starsEarned || 0).toLocaleString()}</span>
+                <span className="text-amber-200 hidden sm:inline">🪙 {(arenaState.coins || 0).toLocaleString()}</span>
+                <span className="hidden md:inline text-[10px] text-cyan-300">
+                  {syncBadge?.connected ? '☁️ Sync' : '💾 Local'}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="hidden sm:flex items-center gap-1">
+                {LANG_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleLangChange(opt.id)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                      langFilter === opt.id
+                        ? 'bg-cyan-400 text-slate-950 border-cyan-200'
+                        : 'bg-slate-900/80 text-slate-300 border-white/15 hover:bg-white/15'
+                    }`}
+                  >
+                    {opt.short}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={handleManualSync}
+                className="px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-[10.5px] font-black text-cyan-100 cursor-pointer"
+              >
+                ☁️ Sync
+              </button>
+            </div>
+          </div>
+          {bannerMsg && (
+            <div className="px-3 py-1.5 bg-emerald-500/20 border-t border-emerald-400/35 text-[11px] font-bold text-emerald-100">
+              {bannerMsg}
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="relative arena-panel-accent arena-grid-bg arena-reticle rounded-3xl overflow-hidden">
         <div className="arena-kawaii-topstripe" aria-hidden="true" />
         <CelebrationBurst burstKey={arenaBurstKey} />
         <div className="p-4 sm:p-6">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
-            <button
-              type="button"
-              onClick={() => launchBrainGame('pet')}
-              title={`Thăm ${arenaState.pet?.name || 'Bông Sao'} trong Đền Thú Cưng`}
-              className={`shrink-0 w-16 h-16 sm:w-[76px] sm:h-[76px] rounded-2xl bg-gradient-to-br ${petEvo.aura} p-[2px] shadow-xl cursor-pointer active:scale-95 transition-transform`}
-            >
-              <div className="w-full h-full rounded-[14px] bg-[#130e2b] flex items-center justify-center">
-                <KawaiiPetAvatar
-                  stage={petEvo.stage}
-                  accessory={arenaState.pet?.equippedAccessory || 'none'}
-                  mood={arenaBurstKey > 0 ? 'excited' : 'happy'}
-                  size={60}
-                  reactKey={arenaBurstKey}
-                />
-              </div>
-            </button>
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
+              <button
+                type="button"
+                onClick={() => launchBrainGame('pet')}
+                title={`Thăm ${arenaState.pet?.name || 'Bông Sao'} trong Đền Thú Cưng`}
+                className={`shrink-0 w-16 h-16 sm:w-[76px] sm:h-[76px] rounded-2xl bg-gradient-to-br ${petEvo.aura} p-[2px] shadow-xl cursor-pointer active:scale-95 transition-transform`}
+              >
+                <div className="w-full h-full rounded-[14px] bg-[#130e2b] flex items-center justify-center">
+                  <KawaiiPetAvatar
+                    stage={petEvo.stage}
+                    accessory={arenaState.pet?.equippedAccessory || 'none'}
+                    mood={arenaBurstKey > 0 ? 'excited' : 'happy'}
+                    size={60}
+                    reactKey={arenaBurstKey}
+                  />
+                </div>
+              </button>
 
-            <div className="space-y-1 min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-amber-500 text-[9.5px] sm:text-[10.5px] font-black tracking-wider uppercase text-white shadow">
-                  ARENA V5.0 • 3D ANH–TRUNG
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[9.5px] sm:text-[10.5px] font-black text-emerald-200">
-                  ⚡ {totalUniqueBankCount.toLocaleString()} + 3,000 Cờ Tỉ Phú
-                </span>
-                <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/35 text-[10.5px] font-black text-cyan-200">
-                  {syncBadge?.connected ? '☁️ Sync <1s Online' : '💾 Auto-Sync'}
-                </span>
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-amber-500 text-[9.5px] sm:text-[10.5px] font-black tracking-wider uppercase text-white shadow">
+                    ARENA V5.0 • 3D ANH–TRUNG
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[9.5px] sm:text-[10.5px] font-black text-emerald-200">
+                    ⚡ {totalUniqueBankCount.toLocaleString()} + 3,000 Cờ Tỉ Phú
+                  </span>
+                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/35 text-[10.5px] font-black text-cyan-200">
+                    {syncBadge?.connected ? '☁️ Sync <1s Online' : '💾 Auto-Sync'}
+                  </span>
+                </div>
+                <h1 className="text-lg sm:text-2xl xl:text-3xl font-black leading-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent">
+                  Siêu Bài Tập 3,000+ & 7 Siêu Game Vũ Trụ 3D
+                </h1>
+                <p className="text-[11px] sm:text-sm text-slate-300 leading-snug">
+                  <strong className="text-amber-300">{rankTitle}</strong> •{' '}
+                  <strong className="text-pink-200">{arenaState.pet?.name} (C{petEvo.stage}/5)</strong> •{' '}
+                  <strong className="text-cyan-200">{(arenaState.totalSolved || 0).toLocaleString()} câu</strong>
+                </p>
               </div>
-              <h1 className="text-lg sm:text-2xl xl:text-3xl font-black leading-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent">
-                Siêu Bài Tập 3,000+ & 7 Siêu Game Vũ Trụ 3D
-              </h1>
-              <p className="text-[11px] sm:text-sm text-slate-300 leading-snug">
-                <strong className="text-amber-300">{rankTitle}</strong> •{' '}
-                <strong className="text-pink-200">{arenaState.pet?.name} (C{petEvo.stage}/5)</strong> •{' '}
-                <strong className="text-cyan-200">{(arenaState.totalSolved || 0).toLocaleString()} câu</strong>
-              </p>
             </div>
-          </div>
 
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-4">
-            <div className="hidden sm:flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-slate-950/75 border border-white/10">
-              <RadialGauge value={campaignPct} max={100} size={48} stroke={4.5} color="#34d399" centerText={`${campaignPct}%`} subText="40 Ải" />
-              <RadialGauge value={globalAccPct} max={100} size={48} stroke={4.5} color="#22d3ee" centerText={`${globalAccPct}%`} subText="Chính xác" />
-            </div>
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-              {isAdminUser && (
-                <button
-                  type="button"
-                  onClick={handleAdminQuickToggleUnlockAll}
-                  className={`col-span-2 sm:col-span-1 arena-tactile-btn min-h-[38px] px-3 py-2 rounded-xl border text-[11px] sm:text-xs font-black cursor-pointer ${
-                    arenaPolicy?.unlockAllArenaStages
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-4">
+              <div className="hidden sm:flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-slate-950/75 border border-white/10">
+                <RadialGauge value={campaignPct} max={100} size={48} stroke={4.5} color="#34d399" centerText={`${campaignPct}%`} subText="40 Ải" />
+                <RadialGauge value={globalAccPct} max={100} size={48} stroke={4.5} color="#22d3ee" centerText={`${globalAccPct}%`} subText="Chính xác" />
+              </div>
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                {isAdminUser && (
+                  <button
+                    type="button"
+                    onClick={handleAdminQuickToggleUnlockAll}
+                    className={`col-span-2 sm:col-span-1 arena-tactile-btn min-h-[38px] px-3 py-2 rounded-xl border text-[11px] sm:text-xs font-black cursor-pointer ${arenaPolicy?.unlockAllArenaStages
                       ? 'bg-emerald-500/30 border-emerald-300 text-emerald-100'
                       : 'bg-amber-500/25 border-amber-300 text-amber-100'
-                  }`}
+                      }`}
+                  >
+                    {arenaPolicy?.unlockAllArenaStages ? '👑 Admin: Đang Mở Full 40 Ải (Tắt)' : '👑 Admin: Mở Full Tất Cả Cấp'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowWrongBook((s) => !s)}
+                  className="arena-tactile-btn min-h-[38px] px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-400/40 text-[11px] sm:text-xs font-black text-rose-100 cursor-pointer"
                 >
-                  {arenaPolicy?.unlockAllArenaStages ? '👑 Admin: Đang Mở Full 40 Ải (Tắt)' : '👑 Admin: Mở Full Tất Cả Cấp'}
+                  📓 Sổ Sai ({wrongBook.length})
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowWrongBook((s) => !s)}
-                className="arena-tactile-btn min-h-[38px] px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-400/40 text-[11px] sm:text-xs font-black text-rose-100 cursor-pointer"
-              >
-                📓 Sổ Sai ({wrongBook.length})
-              </button>
-              <button
-                type="button"
-                onClick={handleManualSync}
-                className="arena-tactile-btn min-h-[38px] px-3 py-2 rounded-xl bg-cyan-500/25 border border-cyan-400/40 text-[11px] sm:text-xs font-black text-cyan-100 cursor-pointer"
-              >
-                ☁️ Đồng Bộ
-              </button>
+                <button
+                  type="button"
+                  onClick={handleManualSync}
+                  className="arena-tactile-btn min-h-[38px] px-3 py-2 rounded-xl bg-cyan-500/25 border border-cyan-400/40 text-[11px] sm:text-xs font-black text-cyan-100 cursor-pointer"
+                >
+                  ☁️ Đồng Bộ
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* 8-Stat Perfectly Symmetric Live KPI Strip (2×4 mobile / 4×2 tablet / 8×1 desktop) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mt-4">
-          {[
-            { label: '⚡ Điểm XP', val: (arenaState.xp || 0).toLocaleString(), cls: 'text-amber-300' },
-            { label: '⭐ Sao', val: (arenaState.starsEarned || 0).toLocaleString(), cls: 'text-yellow-300' },
-            { label: '🪙 Xu Đấu Trường', val: (arenaState.coins || 0).toLocaleString(), cls: 'text-amber-200' },
-            { label: '🎯 Chính Xác', val: `${globalAccPct}%`, cls: 'text-sky-300' },
-            { label: '🗺️ Tiến Độ Ải', val: `${stagesClearedCount}/${TOTAL_STAGES}`, cls: 'text-emerald-300' },
-            { label: '🚀 Cấp Mở', val: `Cấp ${highestTier}/8`, cls: 'text-pink-300' },
-            { label: '🔥 Chuỗi Max', val: String(arenaState.bestStreak || 0), cls: 'text-orange-300' },
-            { label: '🏅 Huy Hiệu', val: `${unlockedAchCount}/${ARENA_ACHIEVEMENTS.length}`, cls: 'text-cyan-300' }
-          ].map((k) => (
-            <div key={k.label} className="rounded-2xl bg-slate-950/60 border border-white/10 px-3 py-2 flex flex-col justify-center">
-              <div className="text-[10px] text-slate-300 truncate">{k.label}</div>
-              <div className={`text-[15px] sm:text-base font-black leading-tight mt-0.5 truncate ${k.cls}`}>{k.val}</div>
-            </div>
-          ))}
-        </div>
+          {/* 8-Stat Perfectly Symmetric Live KPI Strip (2×4 mobile / 4×2 tablet / 8×1 desktop) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mt-4">
+            {[
+              { label: '⚡ Điểm XP', val: (arenaState.xp || 0).toLocaleString(), cls: 'text-amber-300' },
+              { label: '⭐ Sao', val: (arenaState.starsEarned || 0).toLocaleString(), cls: 'text-yellow-300' },
+              { label: '🪙 Xu Đấu Trường', val: (arenaState.coins || 0).toLocaleString(), cls: 'text-amber-200' },
+              { label: '🎯 Chính Xác', val: `${globalAccPct}%`, cls: 'text-sky-300' },
+              { label: '🗺️ Tiến Độ Ải', val: `${stagesClearedCount}/${TOTAL_STAGES}`, cls: 'text-emerald-300' },
+              { label: '🚀 Cấp Mở', val: `Cấp ${highestTier}/8`, cls: 'text-pink-300' },
+              { label: '🔥 Chuỗi Max', val: String(arenaState.bestStreak || 0), cls: 'text-orange-300' },
+              { label: '🏅 Huy Hiệu', val: `${unlockedAchCount}/${ARENA_ACHIEVEMENTS.length}`, cls: 'text-cyan-300' }
+            ].map((k) => (
+              <div key={k.label} className="rounded-2xl bg-slate-950/60 border border-white/10 px-3 py-2 flex flex-col justify-center">
+                <div className="text-[10px] text-slate-300 truncate">{k.label}</div>
+                <div className={`text-[15px] sm:text-base font-black leading-tight mt-0.5 truncate ${k.cls}`}>{k.val}</div>
+              </div>
+            ))}
+          </div>
 
-        {/* Main Sub-Tabs (2×2 symmetric on mobile) & Language Switcher (3-col symmetric on mobile) */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-3 mt-4 pt-3.5 border-t border-white/10">
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-            {SUB_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  playClickSound();
-                  setActiveRunner(null);
-                  setActiveGame(null);
-                  setShowWrongBook(false);
-                  setSubTab(t.id);
-                }}
-                className={`arena-tactile-btn min-h-[42px] px-3 sm:px-3.5 py-2 rounded-2xl text-xs sm:text-[13px] font-black border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  subTab === t.id && !activeRunner && !activeGame
+          {/* Main Sub-Tabs (2×2 symmetric on mobile) & Language Switcher (3-col symmetric on mobile) */}
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-3 mt-4 pt-3.5 border-t border-white/10">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+              {SUB_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    playClickSound();
+                    setActiveRunner(null);
+                    setActiveGame(null);
+                    setShowWrongBook(false);
+                    setSubTab(t.id);
+                  }}
+                  className={`arena-tactile-btn min-h-[42px] px-3 sm:px-3.5 py-2 rounded-2xl text-xs sm:text-[13px] font-black border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${subTab === t.id && !activeRunner && !activeGame
                     ? 'bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-600 text-white border-pink-300 shadow-lg'
                     : 'bg-white/10 hover:bg-white/15 text-slate-200 border-white/15'
-                }`}
-              >
-                <span className="shrink-0">{t.icon}</span>
-                <span className="sm:hidden truncate">{t.short}</span>
-                <span className="hidden sm:inline whitespace-nowrap">{t.label}</span>
-              </button>
-            ))}
-          </div>
+                    }`}
+                >
+                  <span className="shrink-0">{t.icon}</span>
+                  <span className="sm:hidden truncate">{t.short}</span>
+                  <span className="hidden sm:inline whitespace-nowrap">{t.label}</span>
+                </button>
+              ))}
+            </div>
 
-          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5">
-            {LANG_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleLangChange(opt.id)}
-                className={`min-h-[36px] px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition-all cursor-pointer flex items-center justify-center ${
-                  langFilter === opt.id
+            <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5">
+              {LANG_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleLangChange(opt.id)}
+                  className={`min-h-[36px] px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition-all cursor-pointer flex items-center justify-center ${langFilter === opt.id
                     ? 'bg-cyan-400 text-slate-950 border-cyan-200 font-black'
                     : 'bg-slate-900/75 text-slate-200 border-white/15 hover:bg-white/15'
-                }`}
-                title={opt.desc}
-              >
-                <span className="sm:hidden truncate">{opt.short}</span>
-                <span className="hidden sm:inline whitespace-nowrap">{opt.label}</span>
-              </button>
-            ))}
+                    }`}
+                  title={opt.desc}
+                >
+                  <span className="sm:hidden truncate">{opt.short}</span>
+                  <span className="hidden sm:inline whitespace-nowrap">{opt.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        {bannerMsg && (
-          <div className="arena-pop-once mt-3 px-3.5 py-2.5 rounded-2xl bg-emerald-500/20 border border-emerald-400/45 text-xs sm:text-sm font-bold text-emerald-100">
-            {bannerMsg}
-          </div>
-        )}
+          {bannerMsg && (
+            <div className="arena-pop-once mt-3 px-3.5 py-2.5 rounded-2xl bg-emerald-500/20 border border-emerald-400/45 text-xs sm:text-sm font-bold text-emerald-100">
+              {bannerMsg}
+            </div>
+          )}
         </div>
       </div>
+      )}
 
       {/* Daily Arena Missions & Mystery Chest Strip (4-card symmetric grid, synced <1s) */}
       {!activeRunner && !activeGame && (
@@ -717,13 +778,12 @@ export default function SuperArenaPage() {
                   type="button"
                   disabled={!chestReady}
                   onClick={handleClaimDailyChest}
-                  className={`arena-tactile-btn w-full py-1.5 rounded-xl text-[11px] font-black ${
-                    dailyArena.chestClaimed
-                      ? 'bg-emerald-500/20 text-emerald-200 cursor-default'
-                      : chestReady
-                        ? 'bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300 text-slate-950 cursor-pointer'
-                        : 'bg-white/10 text-slate-400 cursor-not-allowed'
-                  }`}
+                  className={`arena-tactile-btn w-full py-1.5 rounded-xl text-[11px] font-black ${dailyArena.chestClaimed
+                    ? 'bg-emerald-500/20 text-emerald-200 cursor-default'
+                    : chestReady
+                      ? 'bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300 text-slate-950 cursor-pointer'
+                      : 'bg-white/10 text-slate-400 cursor-not-allowed'
+                    }`}
                 >
                   {dailyArena.chestClaimed ? '✓ Đã mở hôm nay' : chestReady ? '🎉 Mở Rương Kho Báu!' : `Nhận đủ ${DAILY_ARENA_MISSIONS.length} nhiệm vụ`}
                 </button>
@@ -871,9 +931,8 @@ export default function SuperArenaPage() {
                   return (
                     <div
                       key={t.tier}
-                      className={`rounded-3xl border p-4 sm:p-5 transition-all ${
-                        tierUnlocked ? 'bg-slate-900 border-white/20 shadow-xl' : 'bg-slate-950/85 border-white/10 opacity-75'
-                      }`}
+                      className={`rounded-3xl border p-4 sm:p-5 transition-all ${tierUnlocked ? 'bg-slate-900 border-white/20 shadow-xl' : 'bg-slate-950/85 border-white/10 opacity-75'
+                        }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                         <div className="flex items-center gap-3">
@@ -919,15 +978,14 @@ export default function SuperArenaPage() {
                               type="button"
                               disabled={!unlocked}
                               onClick={() => launchStage(t.tier, stageNum)}
-                              className={`relative z-10 arena-tactile-btn ${unlocked ? 'arena-tile-3d' : ''} min-h-[70px] sm:min-h-[82px] rounded-2xl border-2 px-1 py-2 sm:p-2.5 flex flex-col items-center justify-center gap-0.5 text-center ${
-                                record?.passed
-                                  ? 'bg-[#0b2922] border-emerald-400/75 text-white cursor-pointer'
-                                  : unlocked
+                              className={`relative z-10 arena-tactile-btn ${unlocked ? 'arena-tile-3d' : ''} min-h-[70px] sm:min-h-[82px] rounded-2xl border-2 px-1 py-2 sm:p-2.5 flex flex-col items-center justify-center gap-0.5 text-center ${record?.passed
+                                ? 'bg-[#0b2922] border-emerald-400/75 text-white cursor-pointer'
+                                : unlocked
                                   ? isBoss
                                     ? 'bg-gradient-to-b from-amber-900/90 to-rose-950/95 border-amber-300 text-white cursor-pointer shadow'
                                     : 'bg-[#171d4d] border-cyan-400/80 text-white cursor-pointer'
                                   : 'bg-[#090817] border-dashed border-white/15 text-slate-500 cursor-not-allowed'
-                              }`}
+                                }`}
                             >
                               <span className="text-base sm:text-lg leading-none">{!unlocked ? '🔒' : record?.passed ? '✅' : isBoss ? '👑' : '⚔️'}</span>
                               <span className="text-[11px] sm:text-xs font-black mt-0.5">Ải {stageNum}</span>
@@ -962,13 +1020,12 @@ export default function SuperArenaPage() {
                             type="button"
                             disabled={locked}
                             onClick={() => { playClickSound(); setSelectedTier(t.tier); }}
-                            className={`min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-bold border ${
-                              locked
-                                ? 'bg-slate-950/70 border-white/10 text-slate-500 cursor-not-allowed'
-                                : selectedTier === t.tier
+                            className={`min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-bold border ${locked
+                              ? 'bg-slate-950/70 border-white/10 text-slate-500 cursor-not-allowed'
+                              : selectedTier === t.tier
                                 ? `bg-gradient-to-r ${t.gradient} text-white border-white/40 cursor-pointer`
                                 : 'bg-white/10 hover:bg-white/20 text-slate-200 border-white/15 cursor-pointer'
-                            }`}
+                              }`}
                           >
                             {locked ? `🔒 C${t.tier}` : `${t.emoji} C${t.tier}`}
                           </button>
@@ -986,9 +1043,8 @@ export default function SuperArenaPage() {
                             key={n}
                             type="button"
                             onClick={() => setQuestionCount(n)}
-                            className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-black border cursor-pointer ${
-                              questionCount === n ? 'bg-amber-400 text-slate-950 border-amber-200' : 'bg-white/10 text-slate-200 border-white/15'
-                            }`}
+                            className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-black border cursor-pointer ${questionCount === n ? 'bg-amber-400 text-slate-950 border-amber-200' : 'bg-white/10 text-slate-200 border-white/15'
+                              }`}
                           >
                             {n}
                           </button>
@@ -1002,9 +1058,8 @@ export default function SuperArenaPage() {
                           key={p.id}
                           type="button"
                           onClick={() => setPaceId(p.id)}
-                          className={`min-h-[34px] px-2 py-1 rounded-lg text-[10.5px] sm:text-xs font-bold border cursor-pointer truncate ${
-                            paceId === p.id ? 'bg-pink-500 text-white border-pink-300' : 'bg-white/10 text-slate-200 border-white/15'
-                          }`}
+                          className={`min-h-[34px] px-2 py-1 rounded-lg text-[10.5px] sm:text-xs font-bold border cursor-pointer truncate ${paceId === p.id ? 'bg-pink-500 text-white border-pink-300' : 'bg-white/10 text-slate-200 border-white/15'
+                            }`}
                         >
                           {p.label}
                         </button>
@@ -1100,11 +1155,10 @@ export default function SuperArenaPage() {
                           disabled={modeDisabled && !isAdminUser}
                           data-sparkle-click={!(modeDisabled && !isAdminUser) ? 'true' : undefined}
                           onClick={() => launchExerciseMode(m)}
-                          className={`arena-tactile-btn w-full min-h-[42px] py-2.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg transition ${
-                            modeDisabled && !isAdminUser
-                              ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                              : `arena-btn-3d bg-gradient-to-r ${m.gradient} text-white hover:brightness-110 cursor-pointer`
-                          }`}
+                          className={`arena-tactile-btn w-full min-h-[42px] py-2.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg transition ${modeDisabled && !isAdminUser
+                            ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
+                            : `arena-btn-3d bg-gradient-to-r ${m.gradient} text-white hover:brightness-110 cursor-pointer`
+                            }`}
                         >
                           {modeDisabled ? (isAdminUser ? '👑 Tạm ẩn (Admin vẫn test được)' : '🔒 Tạm khóa bởi Admin') : `🚀 Luyện ${questionCount} Câu Mới (Cấp ${safeGameTier})`}
                         </button>
@@ -1132,13 +1186,12 @@ export default function SuperArenaPage() {
                         type="button"
                         disabled={locked}
                         onClick={() => { playClickSound(); setSelectedTier(t.tier); }}
-                        className={`px-2.5 py-1 rounded-xl text-xs font-bold border ${
-                          locked
-                            ? 'bg-slate-950/70 border-white/10 text-slate-500 cursor-not-allowed'
-                            : selectedTier === t.tier
+                        className={`px-2.5 py-1 rounded-xl text-xs font-bold border ${locked
+                          ? 'bg-slate-950/70 border-white/10 text-slate-500 cursor-not-allowed'
+                          : selectedTier === t.tier
                             ? `bg-gradient-to-r ${t.gradient} text-white border-white/40 cursor-pointer`
                             : 'bg-white/10 hover:bg-white/20 text-slate-200 border-white/15 cursor-pointer'
-                        }`}
+                          }`}
                       >
                         {locked ? `🔒 C${t.tier}` : `${t.emoji} C${t.tier}`}
                       </button>
@@ -1211,11 +1264,10 @@ export default function SuperArenaPage() {
                             disabled={gameDisabled && !isAdminUser}
                             data-sparkle-click={!(gameDisabled && !isAdminUser) ? 'true' : undefined}
                             onClick={() => launchBrainGame('monopoly')}
-                            className={`arena-tactile-btn sm:min-w-[220px] px-5 py-2.5 rounded-2xl font-black text-sm ${
-                              gameDisabled && !isAdminUser
-                                ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                                : `arena-btn-3d bg-gradient-to-r ${monopolyGame.gradient} text-white cursor-pointer`
-                            }`}
+                            className={`arena-tactile-btn sm:min-w-[220px] px-5 py-2.5 rounded-2xl font-black text-sm ${gameDisabled && !isAdminUser
+                              ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
+                              : `arena-btn-3d bg-gradient-to-r ${monopolyGame.gradient} text-white cursor-pointer`
+                              }`}
                           >
                             {gameDisabled ? (isAdminUser ? '👑 Tạm ẩn (Admin test)' : '🔒 Tạm khóa bởi Admin') : `🎲 ${meta.cta}`}
                           </button>
@@ -1230,11 +1282,11 @@ export default function SuperArenaPage() {
                   const gameDisabled = arenaPolicy?.enabledGames && arenaPolicy.enabledGames[g.id] === false;
                   const statBadge =
                     g.id === 'tower' ? `Kỷ lục: Tầng ${arenaState.games?.towerBestFloor || 0}/10 • ${arenaState.games?.towerClears || 0} lần thắng` :
-                    g.id === 'maze' ? `Đã thoát: ${arenaState.games?.mazesEscaped || 0} mê cung` :
-                    g.id === 'treasure' ? `Đã săn: ${arenaState.games?.treasuresFound || 0} rương thần` :
-                    g.id === 'pet' ? `${petEvo.emoji} ${arenaState.pet?.name} (C${petEvo.stage}/5 • ${arenaState.pet?.intellect || 10} IQ)` :
-                    g.id === 'garden' ? `Thu hoạch: ${arenaState.garden?.harvestedTrees || 0} cây • ✨ ${arenaState.garden?.fertilizers || 0} phân bón` :
-                    `Kỷ lục: ${(arenaState.games?.sprintBestScore || 0).toLocaleString()} điểm`;
+                      g.id === 'maze' ? `Đã thoát: ${arenaState.games?.mazesEscaped || 0} mê cung` :
+                        g.id === 'treasure' ? `Đã săn: ${arenaState.games?.treasuresFound || 0} rương thần` :
+                          g.id === 'pet' ? `${petEvo.emoji} ${arenaState.pet?.name} (C${petEvo.stage}/5 • ${arenaState.pet?.intellect || 10} IQ)` :
+                            g.id === 'garden' ? `Thu hoạch: ${arenaState.garden?.harvestedTrees || 0} cây • ✨ ${arenaState.garden?.fertilizers || 0} phân bón` :
+                              `Kỷ lục: ${(arenaState.games?.sprintBestScore || 0).toLocaleString()} điểm`;
 
                   return (
                     <div key={g.id} data-3d-tilt="true" className="arena-panel arena-cute-card arena-card-3d rounded-3xl overflow-hidden flex flex-col justify-between shadow-2xl">
@@ -1283,11 +1335,10 @@ export default function SuperArenaPage() {
                           disabled={gameDisabled && !isAdminUser}
                           data-sparkle-click={!(gameDisabled && !isAdminUser) ? 'true' : undefined}
                           onClick={() => launchBrainGame(g.id)}
-                          className={`arena-tactile-btn w-full py-2.5 rounded-2xl font-black text-sm ${
-                            gameDisabled && !isAdminUser
-                              ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                              : `arena-btn-3d bg-gradient-to-r ${g.gradient} text-white cursor-pointer`
-                          }`}
+                          className={`arena-tactile-btn w-full py-2.5 rounded-2xl font-black text-sm ${gameDisabled && !isAdminUser
+                            ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
+                            : `arena-btn-3d bg-gradient-to-r ${g.gradient} text-white cursor-pointer`
+                            }`}
                         >
                           {gameDisabled ? (isAdminUser ? '👑 Tạm ẩn (Admin test)' : '🔒 Tạm khóa bởi Admin') : `▶ ${meta.cta}`}
                         </button>

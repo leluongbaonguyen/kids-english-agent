@@ -35,23 +35,27 @@ registerSubsystem({
 
 function getAudioContext() {
   if (typeof window === 'undefined') return null;
-  if (!audioCtx || audioCtx.state === 'closed') {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (AudioContextClass) {
-      audioCtx = new AudioContextClass();
+  try {
+    if (!audioCtx || audioCtx.state === 'closed') {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
     }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    if (audioCtx) {
+      markSubsystemActive('sfx_audio_engine', 1.8);
+      if (audioIdleTimer) clearTimeout(audioIdleTimer);
+      audioIdleTimer = setTimeout(() => {
+        suspendOrReleaseSfxAudio(false);
+      }, 15000);
+    }
+    return audioCtx;
+  } catch {
+    return null;
   }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
-  }
-  if (audioCtx) {
-    markSubsystemActive('sfx_audio_engine', 1.8);
-    if (audioIdleTimer) clearTimeout(audioIdleTimer);
-    audioIdleTimer = setTimeout(() => {
-      suspendOrReleaseSfxAudio(false);
-    }, 15000);
-  }
-  return audioCtx;
 }
 
 // Sound Settings Store

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Dices,
   Shield,
@@ -10,7 +11,11 @@ import {
   ScrollText,
   Trophy,
   Building2,
-  AlertTriangle
+  AlertTriangle,
+  Zap,
+  FastForward,
+  Layers,
+  X
 } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import {
@@ -45,6 +50,7 @@ const START_CASH = 1500;
 const BOARD_LEN = MONOPOLY_BOARD_TILES.length; // 28
 const LEVEL_LABELS = ['Đất trống', '🏠 Nhà Cute', '🏨 Biệt Thự', '🏰 Kỳ Quan 3D'];
 const LEVEL_ICONS = ['', '🏠', '🏨', '🏰'];
+const DISTRICT_LIST = Object.values(MONOPOLY_DISTRICTS);
 
 const MODE_LABELS = {
   mcq: '🎯 Trắc Nghiệm',
@@ -61,14 +67,22 @@ const MONOPOLY_RULES = [
     detail: 'Mỗi ô đất, chướng ngại, cổng dịch chuyển & đảo đọc sách rút 1 câu riêng biệt từ kho 3,000 bài song ngữ (500 câu × 6 dạng).'
   },
   {
-    title: '4 Chướng ngại & 2 bộ thẻ',
-    detail: '🌩️ Bão Sấm (ô 4), 🕸️ Đầm Lầy (ô 11), 🐉 Rồng Gác (ô 18), ☄️ Thiên Thạch (ô 25). Giải đúng nhận thưởng lớn; sai nộp phạt vào Quỹ Jackpot 🎡!'
+    title: 'Mua ưu đãi -10% & 4 Chướng ngại',
+    detail: 'Giải đúng 1 câu khi mua đất trống được giảm ngay 10% (hoặc chọn Mua nhanh nguyên giá). 🌩️ Bão Sấm, 🕸️ Đầm Lầy, 🐉 Rồng Gác, ☄️ Thiên Thạch: đúng nhận thưởng lớn, sai nộp phạt vào Quỹ Jackpot 🎡!'
   },
   {
     title: 'Điều kiện chiến thắng',
-    detail: 'Đạt mục tiêu Tổng Tài Sản, sở hữu 2 Quận Độc Quyền (đủ 2 ô cùng màu ×2 tiền thuê), xây 3 🏰 Kỳ Quan Lv3, làm đối thủ phá sản hoặc giàu nhất khi hết lượt!'
+    detail: 'Chạm mốc Tổng Tài Sản, gom đủ 2 Quận Độc Quyền (đủ 2 ô cùng màu ×2 tiền thuê), xây 3 🏰 Kỳ Quan Lv3, làm đối thủ phá sản hoặc giàu nhất khi hết lượt!'
   }
 ];
+
+function safeSfx(fn) {
+  try {
+    fn?.();
+  } catch {
+    // Ignore blocked WebAudio contexts so gameplay can never stall
+  }
+}
 
 function countDistricts(ownership, ownerId) {
   return Object.keys(MONOPOLY_DISTRICTS).filter((dId) => hasMonopolyDistrict(ownership, ownerId, dId)).length;
@@ -82,52 +96,106 @@ function countOwnedProps(ownership, ownerId) {
   return Object.values(ownership).filter((o) => o?.owner === ownerId).length;
 }
 
+function getCornerBadge(tile, jackpotPool) {
+  if (tile.type === 'go') return { top: '→', sub: '+$200', cls: 'from-emerald-900 via-teal-950 to-slate-950 border-emerald-300/75 text-emerald-200' };
+  if (tile.type === 'island') return { top: '↓', sub: 'Đảo Đọc', cls: 'from-sky-900 via-indigo-950 to-slate-950 border-sky-300/70 text-sky-200' };
+  if (tile.type === 'park') return { top: '←', sub: `$${jackpotPool}`, cls: 'from-amber-800 via-pink-950 to-slate-950 border-amber-300/80 text-amber-200' };
+  if (tile.type === 'portal') return { top: '↑', sub: 'Dịch Chuyển', cls: 'from-violet-900 via-fuchsia-950 to-slate-950 border-fuchsia-300/75 text-fuchsia-200' };
+  return null;
+}
+
+function getChallengeStakes(challenge, rivalName) {
+  if (!challenge) return '';
+  const { kind, tile, meta } = challenge;
+  if (kind === 'buy') {
+    const disc = tile.price - Math.round(tile.price * 0.1);
+    return `Đúng: Mua ${tile.name} giá ưu đãi $${disc} (-10%) • Sai: Chưa mua được (giữ nguyên tiền)`;
+  }
+  if (kind === 'upgrade') {
+    return `Đúng: Xây lên cấp mới (-$${tile.buildCost}) • Sai: Chưa nâng cấp (giữ nguyên tiền)`;
+  }
+  if (kind === 'takeover') {
+    return `Đúng: Thâu tóm ${tile.name} từ ${rivalName} (-$${meta?.takeoverPrice || tile.price}) • Sai: Trả thuê -$${meta?.rent || tile.baseRent}`;
+  }
+  if (kind === 'island_escape') {
+    return 'Đúng: Thoát Đảo Đọc Sách miễn phí & được tung ngay • Sai: Thử lại ở lượt sau';
+  }
+  if (kind === 'portal') {
+    return 'Đúng: +$120 & bay thẳng tới Công Viên Báu Vật (ô 14) • Sai: Bị hút về Đảo Đọc Sách (ô 7)';
+  }
+  return tile.desc || 'Trả lời đúng để vượt chướng ngại và nhận thưởng!';
+}
+
 export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
   const pet = arenaState?.pet || { name: 'Bông Sao', xp: 0, equippedAccessory: 'none' };
   const petEvo = getPetEvolution(pet.xp || 0);
-  const persistedSeen = arenaState?.seenByMode?.monopoly || [];
+  const persistedSeen = useMemo(() => arenaState?.seenByMode?.monopoly || [], [arenaState?.seenByMode?.monopoly]);
 
   const [phase, setPhase] = useState('setup'); // 'setup' | 'playing' | 'finished'
   const [rival, setRival] = useState(MONOPOLY_RIVALS[0]);
-  const [is3DBoard, setIs3DBoard] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 900 : true));
+  const [is3DBoard, setIs3DBoard] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
+  const [fastMode, setFastMode] = useState(false);
+
   const [turnOwner, setTurnOwner] = useState('player'); // 'player' | 'ai'
   const [turnNum, setTurnNum] = useState(1);
   const [doublesChain, setDoublesChain] = useState(0);
 
   const [playerPos, setPlayerPos] = useState(0);
   const [aiPos, setAiPos] = useState(0);
+  const [playerHopKey, setPlayerHopKey] = useState(0);
+  const [aiHopKey, setAiHopKey] = useState(0);
+
   const [playerCash, setPlayerCash] = useState(START_CASH);
   const [aiCash, setAiCash] = useState(START_CASH);
+  const [playerDelta, setPlayerDelta] = useState(null); // { key, amount }
+  const [aiDelta, setAiDelta] = useState(null); // { key, amount }
   const [playerLaps, setPlayerLaps] = useState(0);
-  const [playerSkip, setPlayerSkip] = useState(0); // 0=normal, >0 jailed/stuck
+  const [playerSkip, setPlayerSkip] = useState(0);
   const [playerInIsland, setPlayerInIsland] = useState(false);
   const [aiSkip, setAiSkip] = useState(0);
 
   const [items, setItems] = useState({ shield: 1, magicDice: 1, freePass: 1 });
   const [magicDiceOpen, setMagicDiceOpen] = useState(false);
+  const [hoverMagicStep, setHoverMagicStep] = useState(null);
   const [ownership, setOwnership] = useState({}); // { [tileId]: { owner: 'player'|'ai', level: 0..3 } }
   const [jackpotPool, setJackpotPool] = useState(250);
 
   const [dice, setDice] = useState([3, 5]);
   const [diceRollKey, setDiceRollKey] = useState(0);
+  const [isRolling, setIsRolling] = useState(false);
   const [isMoving, setIsMoving] = useState(false);
-  const [selectedTileId, setSelectedTileId] = useState(1);
+  const [lastRollMeta, setLastRollMeta] = useState(null); // { who, d1, d2, wasDouble, magic }
 
-  const [activeChallenge, setActiveChallenge] = useState(null); // { kind, tile, exercise, meta }
-  const [decision, setDecision] = useState(null); // { kind, tile, rent, price, canAfford, ... }
-  const [drawnCard, setDrawnCard] = useState(null); // { card, forWho }
+  const [selectedTileId, setSelectedTileId] = useState(1);
+  const [deckPreview, setDeckPreview] = useState(null); // null | 'chance' | 'chest'
+
+  const [activeChallenge, setActiveChallenge] = useState(null); // { token, kind, tile, exercise, wasDouble, meta }
+  const [decision, setDecision] = useState(null); // { kind, tile, ... }
+  const [drawnCard, setDrawnCard] = useState(null); // { card, forWho, wasDouble }
 
   const [sessionSeenIds, setSessionSeenIds] = useState([]);
   const [solvedCount, setSolvedCount] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
-  const [salt, setSalt] = useState(() => Date.now());
   const [burstKey, setBurstKey] = useState(0);
   const [petMood, setPetMood] = useState('happy');
   const [winInfo, setWinInfo] = useState(null);
   const [reported, setReported] = useState(false);
   const [logs, setLogs] = useState([]);
 
+  // Synchronous phase lock & timers so clicks/Space/AI turns can never overlap or stall
+  const turnPhaseRef = useRef('setup'); // 'setup' | 'idle' | 'rolling' | 'moving' | 'modal' | 'ai' | 'finished'
+  const aiTurnActiveRef = useRef(false);
+  const aiTurnTokenRef = useRef(0);
+  const challengeTokenRef = useRef(0);
+  const resolvedChallengeTokenRef = useRef(0);
+  const activeChallengeRef = useRef(null);
+  const drawnCardRef = useRef(null);
+  const decisionRef = useRef(null);
+  const sessionSeenRef = useRef([]);
+  const saltRef = useRef(Date.now());
+  const deltaSeqRef = useRef(0);
   const timersRef = useRef(new Set());
+
   const schedule = useCallback((fn, ms) => {
     const id = setTimeout(() => {
       timersRef.current.delete(id);
@@ -144,17 +212,72 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
 
   useEffect(() => () => clearAllTimers(), [clearAllTimers]);
 
-  // Refs for fresh values inside async AI / hop callbacks
+  const consumeDecision = useCallback(() => {
+    const d = decisionRef.current;
+    if (!d) return null;
+    decisionRef.current = null;
+    setDecision(null);
+    return d;
+  }, []);
+
+  // Lock body scroll cleanly while any portaled event modal is active
+  const hasOpenModal = Boolean(activeChallenge || drawnCard || decision);
+  useEffect(() => {
+    if (!hasOpenModal || typeof document === 'undefined' || typeof window === 'undefined') return undefined;
+    const prevCount = Number(window.__kidsViewportModalCount || 0);
+    window.__kidsViewportModalCount = prevCount + 1;
+    if (prevCount === 0) {
+      window.__kidsPrevBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    return () => {
+      const next = Math.max(0, Number(window.__kidsViewportModalCount || 1) - 1);
+      window.__kidsViewportModalCount = next;
+      if (next === 0) {
+        document.body.style.overflow = window.__kidsPrevBodyOverflow || '';
+      }
+    };
+  }, [hasOpenModal]);
+
+  // Synchronous ref snapshot always updated via commitPatch + render
   const stateRef = useRef({});
   stateRef.current = {
-    phase, rival, turnOwner, turnNum, doublesChain,
+    phase, rival, fastMode, turnOwner, turnNum, doublesChain,
     playerPos, aiPos, playerCash, aiCash, playerLaps,
     playerSkip, playerInIsland, aiSkip, items, ownership,
-    jackpotPool, sessionSeenIds, solvedCount, correctCount, salt, reported
+    jackpotPool, sessionSeenIds, solvedCount, correctCount, reported
   };
 
+  const triggerCashDelta = useCallback((who, amount) => {
+    const delta = Math.round(Number(amount) || 0);
+    if (!delta) return;
+    deltaSeqRef.current += 1;
+    const payload = { key: deltaSeqRef.current, amount: delta };
+    if (who === 'player') setPlayerDelta(payload);
+    else setAiDelta(payload);
+  }, []);
+
+  const commitCash = useCallback(
+    (nextPCash, nextACash) => {
+      const prevP = stateRef.current.playerCash;
+      const prevA = stateRef.current.aiCash;
+      if (typeof nextPCash === 'number' && nextPCash !== prevP) {
+        stateRef.current.playerCash = nextPCash;
+        setPlayerCash(nextPCash);
+        triggerCashDelta('player', nextPCash - prevP);
+      }
+      if (typeof nextACash === 'number' && nextACash !== prevA) {
+        stateRef.current.aiCash = nextACash;
+        setAiCash(nextACash);
+        triggerCashDelta('ai', nextACash - prevA);
+      }
+    },
+    [triggerCashDelta]
+  );
+
   const pushLog = useCallback((text, tone = 'info') => {
-    setLogs((prev) => [{ id: Date.now() + Math.random(), text, tone }, ...prev].slice(0, 12));
+    const tNum = stateRef.current.turnNum || 1;
+    setLogs((prev) => [{ id: `${Date.now()}_${Math.random()}`, turn: tNum, text, tone }, ...prev].slice(0, 18));
   }, []);
 
   const playerWealth = useMemo(() => computeMonopolyNetWorth(playerCash, ownership, 'player'), [playerCash, ownership]);
@@ -167,21 +290,35 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
     [persistedSeen, sessionSeenIds]
   );
 
+  // Memoize single-exercise array so parent re-renders NEVER reset SuperExerciseRunner state/timer
+  const activeExercises = useMemo(
+    () => (activeChallenge?.exercise ? [activeChallenge.exercise] : []),
+    [activeChallenge]
+  );
+
   const drawExerciseForTile = useCallback(
     (preferredMode, extraTier = 0) => {
-      const s = stateRef.current;
-      const effTier = Math.min(8, Math.max(1, tier + extraTier));
-      const nextSalt = s.salt + 43;
-      setSalt(nextSalt);
-      const ex = getNextMonopolyExercise({
-        preferredMode: preferredMode || 'mcq',
-        langFilter,
-        tier: effTier,
-        seenIds: [...persistedSeen, ...s.sessionSeenIds],
-        sessionSalt: nextSalt
-      });
-      setSessionSeenIds((prev) => (prev.includes(ex.exerciseId) ? prev : [...prev, ex.exerciseId]));
-      return ex;
+      try {
+        const effTier = Math.min(8, Math.max(1, tier + extraTier));
+        const nextSalt = saltRef.current + 43;
+        saltRef.current = nextSalt;
+        const ex = getNextMonopolyExercise({
+          preferredMode: preferredMode || 'mcq',
+          langFilter,
+          tier: effTier,
+          seenIds: [...persistedSeen, ...sessionSeenRef.current],
+          sessionSalt: nextSalt
+        });
+        if (!ex || !ex.exerciseId) return null;
+        if (!sessionSeenRef.current.includes(ex.exerciseId)) {
+          sessionSeenRef.current = [...sessionSeenRef.current, ex.exerciseId];
+          setSessionSeenIds(sessionSeenRef.current);
+        }
+        return ex;
+      } catch (err) {
+        console.warn('Monopoly exercise draw failed:', err);
+        return null;
+      }
     },
     [tier, langFilter, persistedSeen]
   );
@@ -189,10 +326,22 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
   const finalizeMatch = useCallback(
     (won, reason, overridePlayerCash, overrideAiCash, overrideOwn) => {
       const s = stateRef.current;
-      if (s.reported || s.phase === 'finished') return;
+      if (s.reported || s.phase === 'finished' || turnPhaseRef.current === 'finished') return;
+      turnPhaseRef.current = 'finished';
+      aiTurnActiveRef.current = false;
+      aiTurnTokenRef.current += 1;
       clearAllTimers();
+
+      stateRef.current.reported = true;
+      stateRef.current.phase = 'finished';
       setReported(true);
+      setIsRolling(false);
       setIsMoving(false);
+      setMagicDiceOpen(false);
+      setHoverMagicStep(null);
+      activeChallengeRef.current = null;
+      drawnCardRef.current = null;
+      decisionRef.current = null;
       setActiveChallenge(null);
       setDecision(null);
       setDrawnCard(null);
@@ -208,29 +357,34 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
       const bonusCoins = Math.round(Math.max(0, pW) / 45) + (won ? rivalBonus : 25);
 
       if (won) {
-        playVictorySound();
+        safeSfx(playVictorySound);
         setBurstKey((k) => k + 1);
         setPetMood('proud');
       } else {
-        playMismatchSound();
+        safeSfx(playMismatchSound);
         setPetMood('thinking');
       }
 
-      const saved = recordArenaSessionResult({
-        mode: 'monopoly',
-        gameId: 'monopoly',
-        tier,
-        solved: s.solvedCount,
-        correct: s.correctCount,
-        sessionBestStreak: Math.min(s.correctCount, 12),
-        exerciseIds: s.sessionSeenIds,
-        bonusCoins,
-        monopolyWon: won,
-        monopolyWealth: pW,
-        monopolyLaps: s.playerLaps,
-        monopolyLandmarks: pLm
-      });
-      onStateUpdated?.(saved);
+      let saved = null;
+      try {
+        saved = recordArenaSessionResult({
+          mode: 'monopoly',
+          gameId: 'monopoly',
+          tier,
+          solved: s.solvedCount,
+          correct: s.correctCount,
+          sessionBestStreak: Math.min(s.correctCount, 12),
+          exerciseIds: sessionSeenRef.current,
+          bonusCoins,
+          monopolyWon: won,
+          monopolyWealth: pW,
+          monopolyLaps: s.playerLaps,
+          monopolyLandmarks: pLm
+        });
+        onStateUpdated?.(saved);
+      } catch (err) {
+        console.warn('Monopoly result save error:', err);
+      }
       setWinInfo({ won, reason, pW, aW, pLm, saved, bonusCoins });
     },
     [clearAllTimers, tier, onStateUpdated]
@@ -259,30 +413,58 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
   );
 
   const endCurrentTurn = useCallback(
-    (grantExtraPlayerTurn = false) => {
+    (grantExtraPlayerTurn = false, snap = null) => {
       const s = stateRef.current;
-      if (s.phase !== 'playing') return;
-      if (checkWinOrBankrupt(s.playerCash, s.aiCash, s.ownership)) return;
+      if (s.phase !== 'playing' || turnPhaseRef.current === 'finished') return;
+      const pCash = snap?.playerCash ?? s.playerCash;
+      const aCash = snap?.aiCash ?? s.aiCash;
+      const own = snap?.ownership ?? s.ownership;
+      if (checkWinOrBankrupt(pCash, aCash, own)) return;
+
+      aiTurnActiveRef.current = false;
+      setIsRolling(false);
+      setIsMoving(false);
 
       if (s.turnOwner === 'player' && grantExtraPlayerTurn && s.doublesChain < 2) {
-        setDoublesChain((c) => c + 1);
-        pushLog('⚡ Tung đôi! Bạn được thưởng thêm 1 lượt tung!', 'gold');
+        const nextChain = s.doublesChain + 1;
+        stateRef.current.doublesChain = nextChain;
+        setDoublesChain(nextChain);
+        turnPhaseRef.current = 'idle';
+        stateRef.current.turnOwner = 'player';
         setTurnOwner('player');
+        pushLog('⚡ Tung đôi! Bạn được thưởng thêm 1 lượt tung!', 'gold');
         return;
       }
 
       if (s.turnOwner === 'player') {
+        stateRef.current.doublesChain = 0;
         setDoublesChain(0);
+        turnPhaseRef.current = 'ai';
+        stateRef.current.turnOwner = 'ai';
         setTurnOwner('ai');
       } else {
         const nextT = s.turnNum + 1;
-        if (checkWinOrBankrupt(s.playerCash, s.aiCash, s.ownership, nextT)) return;
+        if (checkWinOrBankrupt(pCash, aCash, own, nextT)) return;
+        stateRef.current.turnNum = nextT;
         setTurnNum(nextT);
-        setTurnOwner('player');
         if (s.playerSkip > 0) {
-          setPlayerSkip((k) => Math.max(0, k - 1));
+          const nextSkip = Math.max(0, s.playerSkip - 1);
+          stateRef.current.playerSkip = nextSkip;
+          setPlayerSkip(nextSkip);
+          turnPhaseRef.current = 'moving';
+          stateRef.current.turnOwner = 'player';
+          setTurnOwner('player');
           pushLog('🕸️ Bạn đang gỡ bẫy Đầm Lầy — bỏ qua lượt này!', 'dmg');
-          schedule(() => setTurnOwner('ai'), 900);
+          schedule(() => {
+            if (stateRef.current.phase !== 'playing') return;
+            turnPhaseRef.current = 'ai';
+            stateRef.current.turnOwner = 'ai';
+            setTurnOwner('ai');
+          }, s.fastMode ? 450 : 800);
+        } else {
+          turnPhaseRef.current = 'idle';
+          stateRef.current.turnOwner = 'player';
+          setTurnOwner('player');
         }
       }
     },
@@ -291,6 +473,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
 
   const animateSteps = useCallback(
     (who, fromPos, stepCount, onArrived) => {
+      turnPhaseRef.current = who === 'player' ? 'moving' : 'ai';
       setIsMoving(true);
       const dir = stepCount >= 0 ? 1 : -1;
       const total = Math.abs(stepCount);
@@ -299,35 +482,72 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         onArrived(fromPos, false);
         return;
       }
+      const stepMs = stateRef.current.fastMode ? 55 : 95;
       let cur = fromPos;
       let crossedGo = false;
       for (let i = 1; i <= total; i += 1) {
         schedule(() => {
+          if (stateRef.current.phase !== 'playing') return;
           cur = (cur + dir + BOARD_LEN) % BOARD_LEN;
           if (dir > 0 && cur === 0) crossedGo = true;
-          playClickSound();
+          safeSfx(playClickSound);
           if (who === 'player') {
+            stateRef.current.playerPos = cur;
             setPlayerPos(cur);
+            setPlayerHopKey((k) => k + 1);
             setSelectedTileId(cur);
+            setDeckPreview(null);
           } else {
+            stateRef.current.aiPos = cur;
             setAiPos(cur);
+            setAiHopKey((k) => k + 1);
           }
           if (i === total) {
             setIsMoving(false);
             onArrived(cur, crossedGo);
           }
-        }, i * 125);
+        }, i * stepMs);
       }
     },
     [schedule]
   );
 
+  const openChallenge = useCallback(
+    ({ kind, tile, preferredMode, extraTier = 0, wasDouble = false, meta = null, onUnavailable }) => {
+      const ex = drawExerciseForTile(preferredMode || tile?.mode || 'mcq', extraTier);
+      if (!ex) {
+        pushLog('⚠️ Không nạp được câu hỏi lúc này — tự động bỏ qua để không gián đoạn ván!', 'dmg');
+        onUnavailable?.();
+        return false;
+      }
+      challengeTokenRef.current += 1;
+      turnPhaseRef.current = 'modal';
+      const nextChallenge = {
+        token: challengeTokenRef.current,
+        kind,
+        tile,
+        exercise: ex,
+        wasDouble,
+        meta
+      };
+      activeChallengeRef.current = nextChallenge;
+      setActiveChallenge(nextChallenge);
+      return true;
+    },
+    [drawExerciseForTile, pushLog]
+  );
+
   const applyCardEffect = useCallback(
     (card, forWho, wasDouble) => {
       const s = stateRef.current;
+      if (s.phase !== 'playing' || !card) return;
+      if (forWho === 'player') {
+        if (!drawnCardRef.current) return;
+        drawnCardRef.current = null;
+      }
       let pCash = s.playerCash;
       let aCash = s.aiCash;
-      let own = { ...s.ownership };
+      const own = { ...s.ownership };
       let pool = s.jackpotPool;
       const isP = forWho === 'player';
       const actorName = isP ? 'Bạn' : s.rival.name;
@@ -342,8 +562,18 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         if (isP) pCash -= amt; else aCash -= amt;
         pool += amt;
       } else if (card.effect === 'goto_go') {
-        if (isP) { setPlayerPos(0); setPlayerLaps((l) => l + 1); pCash += card.cash; }
-        else { setAiPos(0); aCash += card.cash; }
+        if (isP) {
+          stateRef.current.playerPos = 0;
+          setPlayerPos(0);
+          setSelectedTileId(0);
+          stateRef.current.playerLaps += 1;
+          setPlayerLaps((l) => l + 1);
+          pCash += card.cash;
+        } else {
+          stateRef.current.aiPos = 0;
+          setAiPos(0);
+          aCash += card.cash;
+        }
       } else if (card.effect === 'shield') {
         if (isP) { pCash += card.cash; setItems((it) => ({ ...it, shield: it.shield + 1 })); }
         else aCash += card.cash;
@@ -353,10 +583,14 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
       } else if (card.effect === 'push_rival') {
         if (isP) {
           pCash += card.cash;
-          setAiPos((p) => (p - 3 + BOARD_LEN) % BOARD_LEN);
+          const nextAi = (s.aiPos - 3 + BOARD_LEN) % BOARD_LEN;
+          stateRef.current.aiPos = nextAi;
+          setAiPos(nextAi);
         } else {
           aCash += card.cash;
-          setPlayerPos((p) => (p - 3 + BOARD_LEN) % BOARD_LEN);
+          const nextP = (s.playerPos - 3 + BOARD_LEN) % BOARD_LEN;
+          stateRef.current.playerPos = nextP;
+          setPlayerPos(nextP);
         }
       } else if (card.effect === 'steal') {
         if (isP) { pCash += card.cash; aCash -= card.cash; }
@@ -371,124 +605,163 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         if (targetId) {
           own[targetId] = { ...own[targetId], level: (own[targetId].level || 0) + 1 };
           pushLog(`🏗️ ${actorName} nâng miễn phí ${MONOPOLY_BOARD_TILES[targetId]?.name}!`, 'gold');
+        } else if (isP) {
+          pCash += card.cash;
         } else {
-          if (isP) pCash += card.cash; else aCash += card.cash;
+          aCash += card.cash;
         }
       } else if (card.effect === 'repair') {
-        const levels = Object.values(own).filter((o) => o?.owner === (isP ? 'player' : 'ai')).reduce((sum, o) => sum + (o.level || 0), 0);
+        const levels = Object.values(own)
+          .filter((o) => o?.owner === (isP ? 'player' : 'ai'))
+          .reduce((sum, o) => sum + (o.level || 0), 0);
         const cost = levels * Math.abs(card.cash);
         if (isP) pCash -= cost; else aCash -= cost;
         pool += cost;
       }
 
-      setPlayerCash(pCash);
-      setAiCash(aCash);
+      commitCash(pCash, aCash);
+      stateRef.current.ownership = own;
       setOwnership(own);
+      stateRef.current.jackpotPool = pool;
       setJackpotPool(pool);
       setDrawnCard(null);
-      if (isP && (card.cash || 0) >= 120) {
-        playMatchSound();
+      turnPhaseRef.current = isP ? 'moving' : 'ai';
+
+      if (isP && (card.cash || 0) >= 100) {
+        safeSfx(playMatchSound);
         setBurstKey((k) => k + 1);
+      } else if (isP && (card.cash || 0) < 0) {
+        safeSfx(playMismatchSound);
+      } else {
+        safeSfx(playClickSound);
       }
+
       pushLog(`${card.emoji} ${actorName} rút "${card.title}": ${card.text}`, (card.cash || 0) < 0 ? 'dmg' : 'gold');
       if (!checkWinOrBankrupt(pCash, aCash, own)) {
-        schedule(() => endCurrentTurn(Boolean(isP && wasDouble)), 250);
+        schedule(() => endCurrentTurn(Boolean(isP && wasDouble), { playerCash: pCash, aiCash: aCash, ownership: own }), 220);
       }
     },
-    [checkWinOrBankrupt, endCurrentTurn, pushLog, schedule]
+    [checkWinOrBankrupt, commitCash, endCurrentTurn, pushLog, schedule]
   );
 
   const resolvePlayerLanding = useCallback(
     (tileId, crossedGo, wasDouble) => {
       const s = stateRef.current;
       const tile = MONOPOLY_BOARD_TILES[tileId];
-      if (!tile) return;
+      if (!tile || s.phase !== 'playing') {
+        endCurrentTurn(false);
+        return;
+      }
 
       let pCash = s.playerCash;
       if (crossedGo) {
         pCash += 200;
-        setPlayerCash(pCash);
+        commitCash(pCash, s.aiCash);
+        stateRef.current.playerLaps += 1;
         setPlayerLaps((l) => l + 1);
-        playMatchSound();
+        safeSfx(playMatchSound);
         setBurstKey((k) => k + 1);
         pushLog('🏁 Bạn đi qua Xuất Phát (GO): +$200!', 'gold');
       }
 
       if (tile.type === 'go') {
         const nextCash = pCash + 100;
-        setPlayerCash(nextCash);
+        commitCash(nextCash, s.aiCash);
         setItems((it) => ({ ...it, shield: it.shield + 1 }));
-        playVictorySound();
+        safeSfx(playVictorySound);
         setBurstKey((k) => k + 1);
         setPetMood('excited');
         pushLog('🏁 Dừng chính xác tại GO! Thưởng thêm +$100 & +1 🛡️ Khiên!', 'gold');
-        schedule(() => endCurrentTurn(wasDouble), 400);
+        schedule(() => endCurrentTurn(wasDouble, { playerCash: nextCash }), 320);
         return;
       }
 
       if (tile.type === 'island') {
         pushLog('🌀 Bạn ghé thăm Đảo Đọc Sách miễn phí!', 'info');
-        schedule(() => endCurrentTurn(wasDouble), 350);
+        schedule(() => endCurrentTurn(wasDouble, { playerCash: pCash }), 280);
         return;
       }
 
       if (tile.type === 'park') {
         const winAmt = Math.max(150, s.jackpotPool);
-        setPlayerCash(pCash + winAmt);
+        const nextCash = pCash + winAmt;
+        commitCash(nextCash, s.aiCash);
+        stateRef.current.jackpotPool = 200;
         setJackpotPool(200);
-        playVictorySound();
+        safeSfx(playVictorySound);
         setBurstKey((k) => k + 1);
         setPetMood('excited');
         pushLog(`🎡 JACKPOT! Bạn ôm trọn Quỹ Kho Báu +$${winAmt.toLocaleString()}!`, 'gold');
-        schedule(() => endCurrentTurn(wasDouble), 450);
+        schedule(() => endCurrentTurn(wasDouble, { playerCash: nextCash }), 360);
         return;
       }
 
       if (tile.type === 'chance' || tile.type === 'chest') {
         const deckCards = MONOPOLY_CARDS.filter((c) => c.deck === tile.type);
         const card = deckCards[Math.floor(Math.random() * deckCards.length)];
-        playHintSound();
-        setDrawnCard({ card, forWho: 'player', wasDouble });
+        safeSfx(playHintSound);
+        turnPhaseRef.current = 'modal';
+        const nextCard = { card, forWho: 'player', wasDouble };
+        drawnCardRef.current = nextCard;
+        setDrawnCard(nextCard);
         return;
       }
 
       if (tile.type === 'obstacle' || tile.type === 'portal') {
-        playHintSound();
-        const ex = drawExerciseForTile(tile.mode, tile.type === 'portal' ? 1 : 0);
-        setActiveChallenge({ kind: tile.type, tile, exercise: ex, wasDouble });
+        safeSfx(playHintSound);
+        openChallenge({
+          kind: tile.type,
+          tile,
+          preferredMode: tile.mode,
+          extraTier: tile.type === 'portal' ? 1 : 0,
+          wasDouble,
+          onUnavailable: () => schedule(() => endCurrentTurn(wasDouble, { playerCash: pCash }), 200)
+        });
         return;
       }
 
       if (tile.type === 'property') {
         const own = s.ownership[tile.id];
         if (!own) {
-          setDecision({
+          const discountedPrice = tile.price - Math.round(tile.price * 0.1);
+          turnPhaseRef.current = 'modal';
+          const nextDec = {
             kind: 'buy',
             tile,
             price: tile.price,
-            canAfford: pCash >= tile.price,
+            discountedPrice,
+            canAffordFull: pCash >= tile.price,
+            canAffordDiscount: pCash >= discountedPrice,
             wasDouble
-          });
+          };
+          decisionRef.current = nextDec;
+          setDecision(nextDec);
         } else if (own.owner === 'player') {
           if ((own.level || 0) < 3) {
-            setDecision({
+            turnPhaseRef.current = 'modal';
+            const nextDec = {
               kind: 'upgrade',
               tile,
               level: own.level || 0,
               cost: tile.buildCost,
               canAfford: pCash >= tile.buildCost,
+              isMono: hasMonopolyDistrict(s.ownership, 'player', tile.district),
               wasDouble
-            });
+            };
+            decisionRef.current = nextDec;
+            setDecision(nextDec);
           } else {
+            const nextCash = pCash + 40;
+            commitCash(nextCash, s.aiCash);
             pushLog(`🏰 Nghỉ dưỡng tại Kỳ Quan 3D ${tile.name} của bạn (+$40)!`, 'gold');
-            setPlayerCash(pCash + 40);
-            schedule(() => endCurrentTurn(wasDouble), 350);
+            schedule(() => endCurrentTurn(wasDouble, { playerCash: nextCash }), 280);
           }
         } else {
           const isMono = hasMonopolyDistrict(s.ownership, 'ai', tile.district);
           const rent = computeMonopolyRent(tile, own.level || 0, isMono);
           const takeoverPrice = Math.round((tile.price + (own.level || 0) * tile.buildCost) * 1.45);
-          setDecision({
+          turnPhaseRef.current = 'modal';
+          const nextDec = {
             kind: 'rent',
             tile,
             level: own.level || 0,
@@ -497,105 +770,187 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
             takeoverPrice,
             canTakeover: (own.level || 0) < 3 && pCash >= takeoverPrice,
             wasDouble
-          });
+          };
+          decisionRef.current = nextDec;
+          setDecision(nextDec);
         }
+        return;
       }
+
+      schedule(() => endCurrentTurn(wasDouble, { playerCash: pCash }), 200);
     },
-    [drawExerciseForTile, endCurrentTurn, pushLog, schedule]
+    [commitCash, endCurrentTurn, openChallenge, pushLog, schedule]
   );
 
   const handleRollDice = useCallback(
     (forcedTotal = null) => {
       const s = stateRef.current;
-      if (s.phase !== 'playing' || s.turnOwner !== 'player' || isMoving || activeChallenge || decision || drawnCard) return;
+      if (
+        s.phase !== 'playing' ||
+        s.turnOwner !== 'player' ||
+        turnPhaseRef.current !== 'idle' ||
+        isRolling ||
+        isMoving ||
+        activeChallenge ||
+        decision ||
+        drawnCard
+      ) {
+        return;
+      }
 
       if (s.playerInIsland) {
-        setDecision({ kind: 'island_escape', tile: MONOPOLY_BOARD_TILES[7] });
+        safeSfx(playHintSound);
+        turnPhaseRef.current = 'modal';
+        setMagicDiceOpen(false);
+        setHoverMagicStep(null);
+        const nextDec = { kind: 'island_escape', tile: MONOPOLY_BOARD_TILES[7] };
+        decisionRef.current = nextDec;
+        setDecision(nextDec);
         return;
       }
 
       let d1;
       let d2;
-      if (forcedTotal !== null) {
+      const isMagic = forcedTotal !== null;
+      if (isMagic) {
         if (s.items.magicDice <= 0) return;
         const clamped = Math.max(2, Math.min(12, forcedTotal));
         d1 = Math.min(6, Math.max(1, Math.floor(clamped / 2)));
         d2 = clamped - d1;
-        setItems((it) => ({ ...it, magicDice: it.magicDice - 1 }));
+        setItems((it) => ({ ...it, magicDice: Math.max(0, it.magicDice - 1) }));
         setMagicDiceOpen(false);
-        playHintSound();
+        setHoverMagicStep(null);
       } else {
         d1 = 1 + Math.floor(Math.random() * 6);
         d2 = 1 + Math.floor(Math.random() * 6);
-        playEmotePopSound();
       }
 
-      const wasDouble = forcedTotal === null && d1 === d2;
+      // Lock immediately BEFORE dice tumble so double-click / held Space can never overlap
+      turnPhaseRef.current = 'rolling';
+      setIsRolling(true);
+      setMagicDiceOpen(false);
+      setHoverMagicStep(null);
+      setDeckPreview(null);
+
+      safeSfx(isMagic ? playHintSound : playEmotePopSound);
+
+      const wasDouble = !isMagic && d1 === d2;
+      const startPos = s.playerPos;
       setDice([d1, d2]);
       setDiceRollKey((k) => k + 1);
+      setLastRollMeta({ who: 'player', d1, d2, wasDouble, magic: isMagic });
       setPetMood('happy');
-      pushLog(`🎲 Bạn tung được ${d1} + ${d2} = ${d1 + d2}${wasDouble ? ' (ĐÔI!)' : ''}!`, 'info');
+      pushLog(
+        `🎲 Bạn ${isMagic ? 'dùng Ma Thuật chọn' : 'tung được'} ${d1} + ${d2} = ${d1 + d2}${wasDouble ? ' (ĐÔI!)' : ''}!`,
+        wasDouble ? 'gold' : 'info'
+      );
 
       schedule(() => {
-        animateSteps('player', s.playerPos, d1 + d2, (dest, crossedGo) => {
+        if (stateRef.current.phase !== 'playing') return;
+        setIsRolling(false);
+        animateSteps('player', startPos, d1 + d2, (dest, crossedGo) => {
           resolvePlayerLanding(dest, crossedGo, wasDouble);
         });
-      }, 640);
+      }, s.fastMode ? 320 : 540);
     },
-    [isMoving, activeChallenge, decision, drawnCard, pushLog, schedule, animateSteps, resolvePlayerLanding]
+    [isRolling, isMoving, activeChallenge, decision, drawnCard, pushLog, schedule, animateSteps, resolvePlayerLanding]
   );
 
-  // Spacebar shortcut to roll, '3' to toggle 3D camera
+  // Keyboard shortcuts: Space (roll), Enter/Space (apply card), 3 (toggle 3D/2D), Esc (close picker)
   useEffect(() => {
     const onKey = (e) => {
       if (phase !== 'playing') return;
       const tag = (e.target?.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea') return;
-      if (e.key === '3') setIs3DBoard((v) => !v);
-      if (e.key === ' ' && turnOwner === 'player' && !activeChallenge && !decision && !drawnCard && !isMoving) {
+      if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+
+      if (e.key === 'Escape') {
+        if (magicDiceOpen) {
+          setMagicDiceOpen(false);
+          setHoverMagicStep(null);
+        }
+        if (deckPreview) setDeckPreview(null);
+        return;
+      }
+      if (e.key === '3' && !activeChallenge) {
+        setIs3DBoard((v) => !v);
+        return;
+      }
+      if (drawnCard && !activeChallenge && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        applyCardEffect(drawnCard.card, 'player', drawnCard.wasDouble);
+        return;
+      }
+      if (e.key === ' ' && !activeChallenge && !decision && !drawnCard) {
         e.preventDefault();
         handleRollDice(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, turnOwner, activeChallenge, decision, drawnCard, isMoving, handleRollDice]);
+  }, [phase, magicDiceOpen, deckPreview, activeChallenge, decision, drawnCard, applyCardEffect, handleRollDice]);
 
-  // AI Rival Turn Controller
+  // AI Rival Turn Controller (idempotent token guard + 12s anti-stall watchdog)
   useEffect(() => {
     if (phase !== 'playing' || turnOwner !== 'ai') return undefined;
+    if (aiTurnActiveRef.current) return undefined;
+
+    aiTurnActiveRef.current = true;
+    turnPhaseRef.current = 'ai';
+    const token = ++aiTurnTokenRef.current;
     const s = stateRef.current;
+    const thinkMs = s.fastMode ? 220 : 440;
+    const tumbleMs = s.fastMode ? 300 : 520;
+
+    // Watchdog guarantees AI can never hang even under aggressive browser tab throttling
+    schedule(() => {
+      if (aiTurnTokenRef.current === token && stateRef.current.phase === 'playing' && stateRef.current.turnOwner === 'ai') {
+        aiTurnActiveRef.current = false;
+        pushLog(`⏱️ ${stateRef.current.rival.name} hết thời gian suy nghĩ — chuyển lượt cho bạn!`, 'info');
+        endCurrentTurn(false);
+      }
+    }, 12000);
+
     if (s.aiSkip > 0) {
-      setAiSkip((k) => Math.max(0, k - 1));
+      const nextAiSkip = Math.max(0, s.aiSkip - 1);
+      stateRef.current.aiSkip = nextAiSkip;
+      setAiSkip(nextAiSkip);
       pushLog(`🕸️ ${s.rival.name} đang nghỉ 1 lượt!`, 'info');
-      schedule(() => endCurrentTurn(false), 850);
+      schedule(() => {
+        if (aiTurnTokenRef.current !== token) return;
+        endCurrentTurn(false);
+      }, s.fastMode ? 360 : 680);
       return undefined;
     }
 
     schedule(() => {
       const cur = stateRef.current;
-      if (cur.phase !== 'playing' || cur.turnOwner !== 'ai') return;
+      if (aiTurnTokenRef.current !== token || cur.phase !== 'playing' || cur.turnOwner !== 'ai') return;
       const d1 = 1 + Math.floor(Math.random() * 6);
       const d2 = 1 + Math.floor(Math.random() * 6);
+      setIsRolling(true);
       setDice([d1, d2]);
       setDiceRollKey((k) => k + 1);
+      setLastRollMeta({ who: 'ai', d1, d2, wasDouble: false, magic: false });
       pushLog(`${cur.rival.emoji} ${cur.rival.name} tung ${d1} + ${d2} = ${d1 + d2}.`, 'ai');
 
       schedule(() => {
-        animateSteps('ai', cur.aiPos, d1 + d2, (dest, crossedGo) => {
+        if (aiTurnTokenRef.current !== token || stateRef.current.phase !== 'playing') return;
+        setIsRolling(false);
+        animateSteps('ai', stateRef.current.aiPos, d1 + d2, (dest, crossedGo) => {
+          if (aiTurnTokenRef.current !== token || stateRef.current.phase !== 'playing') return;
           const st = stateRef.current;
           const tile = MONOPOLY_BOARD_TILES[dest];
           let aCash = st.aiCash + (crossedGo ? 200 : 0);
           let pCash = st.playerCash;
-          let own = { ...st.ownership };
+          const own = { ...st.ownership };
           let pool = st.jackpotPool;
           if (crossedGo) pushLog(`${st.rival.emoji} ${st.rival.name} qua GO (+$200).`, 'ai');
 
-          if (tile.type === 'park') {
+          if (tile?.type === 'park') {
             aCash += pool;
             pushLog(`🎡 ${st.rival.name} nhặt Quỹ Kho Báu +$${pool}!`, 'dmg');
             pool = 200;
-          } else if (tile.type === 'obstacle') {
+          } else if (tile?.type === 'obstacle') {
             const ok = Math.random() < st.rival.solveChance;
             if (ok) {
               aCash += tile.reward;
@@ -603,32 +958,46 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
             } else {
               aCash -= tile.penalty;
               pool += tile.penalty;
-              if (tile.skipOnLose) setAiSkip(1);
+              if (tile.skipOnLose) {
+                stateRef.current.aiSkip = 1;
+                setAiSkip(1);
+              }
               pushLog(`${tile.emoji} ${st.rival.name} trượt ${tile.name} (-$${tile.penalty} vào Quỹ)!`, 'gold');
             }
-          } else if (tile.type === 'portal') {
+          } else if (tile?.type === 'portal') {
             if (Math.random() < st.rival.solveChance) {
+              stateRef.current.aiPos = 14;
               setAiPos(14);
               aCash += 100;
               pushLog(`🚀 ${st.rival.name} qua Cổng Thiên Thạch (+$100).`, 'ai');
             } else {
+              stateRef.current.aiPos = 7;
               setAiPos(7);
+              stateRef.current.aiSkip = 1;
               setAiSkip(1);
               pushLog(`🌀 ${st.rival.name} bị đưa về Đảo Đọc Sách!`, 'gold');
             }
-          } else if (tile.type === 'chance' || tile.type === 'chest') {
+          } else if (tile?.type === 'chance' || tile?.type === 'chest') {
             const deck = MONOPOLY_CARDS.filter((c) => c.deck === tile.type);
             const card = deck[Math.floor(Math.random() * deck.length)];
-            setAiCash(aCash);
-            schedule(() => applyCardEffect(card, 'ai', false), 320);
+            commitCash(pCash, aCash);
+            schedule(() => {
+              if (aiTurnTokenRef.current !== token) return;
+              applyCardEffect(card, 'ai', false);
+            }, 240);
             return;
-          } else if (tile.type === 'property') {
+          } else if (tile?.type === 'property') {
             const o = own[tile.id];
             if (!o && aCash >= tile.price && Math.random() < st.rival.buyChance) {
               aCash -= tile.price;
               own[tile.id] = { owner: 'ai', level: 0 };
               pushLog(`${st.rival.emoji} ${st.rival.name} mua ${tile.name} (-$${tile.price}).`, 'ai');
-            } else if (o?.owner === 'ai' && (o.level || 0) < 3 && aCash >= tile.buildCost + 180 && Math.random() < st.rival.upgradeChance) {
+            } else if (
+              o?.owner === 'ai' &&
+              (o.level || 0) < 3 &&
+              aCash >= tile.buildCost + 180 &&
+              Math.random() < st.rival.upgradeChance
+            ) {
               aCash -= tile.buildCost;
               own[tile.id] = { owner: 'ai', level: (o.level || 0) + 1 };
               pushLog(`${st.rival.emoji} ${st.rival.name} nâng cấp ${tile.name} → Lv${own[tile.id].level}!`, 'ai');
@@ -637,172 +1006,253 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
               const rent = computeMonopolyRent(tile, o.level || 0, isMono);
               aCash -= rent;
               pCash += rent;
-              playMatchSound();
+              safeSfx(playMatchSound);
               setBurstKey((k) => k + 1);
-              pushLog(`💰 ${st.rival.name} trả bạn +$${rent} tiền thuê tại ${tile.name}${isMono ? ' (ĐỘC QUYỀN ×2!)' : ''}!`, 'gold');
+              pushLog(
+                `💰 ${st.rival.name} trả bạn +$${rent} tiền thuê tại ${tile.name}${isMono ? ' (ĐỘC QUYỀN ×2!)' : ''}!`,
+                'gold'
+              );
             }
           }
 
-          setPlayerCash(pCash);
-          setAiCash(aCash);
+          commitCash(pCash, aCash);
+          stateRef.current.ownership = own;
           setOwnership(own);
+          stateRef.current.jackpotPool = pool;
           setJackpotPool(pool);
           if (!checkWinOrBankrupt(pCash, aCash, own)) {
-            schedule(() => endCurrentTurn(false), 550);
+            schedule(() => {
+              if (aiTurnTokenRef.current !== token) return;
+              endCurrentTurn(false, { playerCash: pCash, aiCash: aCash, ownership: own });
+            }, st.fastMode ? 240 : 440);
           }
         });
-      }, 640);
-    }, 550);
+      }, tumbleMs);
+    }, thinkMs);
 
     return undefined;
-  }, [phase, turnOwner, pushLog, schedule, animateSteps, applyCardEffect, checkWinOrBankrupt, endCurrentTurn]);
+  }, [phase, turnOwner, pushLog, schedule, animateSteps, applyCardEffect, checkWinOrBankrupt, commitCash, endCurrentTurn]);
 
-  const handleChallengeComplete = (res) => {
-    if (!activeChallenge) return;
-    const { kind, tile, wasDouble, meta } = activeChallenge;
-    const ok = res.correct > 0;
-    setSolvedCount((n) => n + 1);
-    if (ok) {
-      setCorrectCount((n) => n + 1);
-      setPetMood('excited');
-      setBurstKey((k) => k + 1);
-    } else {
-      setPetMood('oops');
-    }
+  const handleChallengeComplete = useCallback(
+    (res) => {
+      const current = activeChallengeRef.current;
+      if (!current) return;
+      if (resolvedChallengeTokenRef.current === current.token) return;
+      resolvedChallengeTokenRef.current = current.token;
+      activeChallengeRef.current = null;
+      setActiveChallenge(null);
 
-    const s = stateRef.current;
-    let pCash = s.playerCash;
-    let aCash = s.aiCash;
-    let own = { ...s.ownership };
-    let pool = s.jackpotPool;
-    setActiveChallenge(null);
-
-    if (kind === 'buy') {
-      if (ok && pCash >= tile.price) {
-        const discount = Math.round(tile.price * 0.1);
-        const paid = tile.price - discount;
-        pCash -= paid;
-        own[tile.id] = { owner: 'player', level: 0 };
-        setPlayerCash(pCash);
-        setOwnership(own);
-        playMatchSound();
-        pushLog(`🎉 Đúng! Mua ${tile.name} giá ưu đãi -$${paid} (giảm 10%)!`, 'gold');
-      } else {
-        pushLog(`💡 Chưa mua được ${tile.name} — hẹn lượt sau!`, 'dmg');
-      }
-      schedule(() => endCurrentTurn(wasDouble), 350);
-      return;
-    }
-
-    if (kind === 'upgrade') {
-      if (ok && pCash >= tile.buildCost) {
-        const curLv = own[tile.id]?.level || 0;
-        const nextLv = Math.min(3, curLv + 1);
-        pCash -= tile.buildCost;
-        own[tile.id] = { owner: 'player', level: nextLv };
-        setPlayerCash(pCash);
-        setOwnership(own);
-        if (nextLv === 3) playVictorySound();
-        else playMatchSound();
-        pushLog(`🏗️ Nâng cấp ${tile.name} lên ${LEVEL_LABELS[nextLv]} (-$${tile.buildCost})!`, 'gold');
-      } else {
-        pushLog(`💡 Chưa hoàn thành nâng cấp ${tile.name}.`, 'dmg');
-      }
-      schedule(() => endCurrentTurn(wasDouble), 350);
-      return;
-    }
-
-    if (kind === 'takeover') {
-      const price = meta?.takeoverPrice || tile.price;
-      const rent = meta?.rent || tile.baseRent;
-      if (ok && pCash >= price) {
-        pCash -= price;
-        aCash += price;
-        own[tile.id] = { owner: 'player', level: own[tile.id]?.level || 0 };
-        setPlayerCash(pCash);
-        setAiCash(aCash);
-        setOwnership(own);
-        playVictorySound();
-        pushLog(`⚔️ THÂU TÓM! Bạn mua lại ${tile.name} từ ${s.rival.name} (-$${price})!`, 'gold');
-      } else {
-        pCash -= rent;
-        aCash += rent;
-        setPlayerCash(pCash);
-        setAiCash(aCash);
-        pushLog(`💸 Thách đấu chưa thành — trả thuê -$${rent} tại ${tile.name}.`, 'dmg');
-      }
-      schedule(() => endCurrentTurn(wasDouble), 350);
-      return;
-    }
-
-    if (kind === 'island_escape') {
+      const { kind, tile, wasDouble, meta } = current;
+      const ok = (res?.correct || 0) > 0;
+      stateRef.current.solvedCount += 1;
+      setSolvedCount(stateRef.current.solvedCount);
       if (ok) {
-        setPlayerInIsland(false);
-        pushLog('🌀 Giải đúng! Bạn thoát Đảo Đọc Sách miễn phí!', 'gold');
+        stateRef.current.correctCount += 1;
+        setCorrectCount(stateRef.current.correctCount);
+        setPetMood('excited');
+        setBurstKey((k) => k + 1);
       } else {
-        pushLog('🌀 Chưa thoát được — thử lại ở lượt sau hoặc dùng 🎫 / $100!', 'dmg');
-        schedule(() => endCurrentTurn(false), 350);
+        setPetMood('oops');
       }
-      return;
-    }
 
-    if (kind === 'portal') {
-      if (ok) {
-        pCash += 120;
-        setPlayerCash(pCash);
-        setPlayerPos(14);
-        setSelectedTileId(14);
-        pushLog('🚀 Vượt Cổng Thiên Thạch! +$120 & dịch chuyển tới Công Viên Báu Vật!', 'gold');
-      } else {
-        setPlayerPos(7);
-        setSelectedTileId(7);
-        setPlayerInIsland(true);
-        pushLog('🌀 Bị hút về Đảo Đọc Sách! Giải 1 câu đúng để thoát ở lượt sau.', 'dmg');
+      const s = stateRef.current;
+      let pCash = s.playerCash;
+      let aCash = s.aiCash;
+      const own = { ...s.ownership };
+      let pool = s.jackpotPool;
+      turnPhaseRef.current = 'moving';
+
+      if (kind === 'buy') {
+        const paid = tile.price - Math.round(tile.price * 0.1);
+        if (ok && pCash >= paid) {
+          pCash -= paid;
+          own[tile.id] = { owner: 'player', level: 0 };
+          commitCash(pCash, aCash);
+          stateRef.current.ownership = own;
+          setOwnership(own);
+          safeSfx(playMatchSound);
+          pushLog(`🎉 Đúng! Mua ${tile.name} giá ưu đãi -$${paid} (giảm 10%)!`, 'gold');
+        } else {
+          pushLog(`💡 Chưa mua được ${tile.name} — hẹn lượt sau!`, 'dmg');
+        }
+        schedule(() => endCurrentTurn(wasDouble, { playerCash: pCash, ownership: own }), 260);
+        return;
       }
-      schedule(() => endCurrentTurn(false), 450);
-      return;
-    }
 
-    if (kind === 'obstacle') {
-      if (ok) {
-        pCash += tile.reward;
-        if (tile.shieldOnWin) setItems((it) => ({ ...it, shield: it.shield + 1 }));
-        if (tile.freeUpgradeOnWin) {
-          const targetId = Object.keys(own).find((id) => own[id]?.owner === 'player' && (own[id].level || 0) < 3);
-          if (targetId) {
-            own[targetId] = { owner: 'player', level: (own[targetId].level || 0) + 1 };
-            setOwnership(own);
-            pushLog(`🐉 Rồng Gác tặng nâng cấp miễn phí ${MONOPOLY_BOARD_TILES[targetId]?.name}!`, 'gold');
+      if (kind === 'upgrade') {
+        if (ok && pCash >= tile.buildCost) {
+          const curLv = own[tile.id]?.level || 0;
+          const nextLv = Math.min(3, curLv + 1);
+          pCash -= tile.buildCost;
+          own[tile.id] = { owner: 'player', level: nextLv };
+          commitCash(pCash, aCash);
+          stateRef.current.ownership = own;
+          setOwnership(own);
+          safeSfx(nextLv === 3 ? playVictorySound : playMatchSound);
+          pushLog(`🏗️ Nâng cấp ${tile.name} lên ${LEVEL_LABELS[nextLv]} (-$${tile.buildCost})!`, 'gold');
+        } else {
+          pushLog(`💡 Chưa hoàn thành nâng cấp ${tile.name}.`, 'dmg');
+        }
+        schedule(() => endCurrentTurn(wasDouble, { playerCash: pCash, ownership: own }), 260);
+        return;
+      }
+
+      if (kind === 'takeover') {
+        const price = meta?.takeoverPrice || tile.price;
+        const rent = meta?.rent || tile.baseRent;
+        if (ok && pCash >= price) {
+          pCash -= price;
+          aCash += price;
+          own[tile.id] = { owner: 'player', level: own[tile.id]?.level || 0 };
+          commitCash(pCash, aCash);
+          stateRef.current.ownership = own;
+          setOwnership(own);
+          safeSfx(playVictorySound);
+          pushLog(`⚔️ THÂU TÓM! Bạn mua lại ${tile.name} từ ${s.rival.name} (-$${price})!`, 'gold');
+        } else {
+          pCash -= rent;
+          aCash += rent;
+          commitCash(pCash, aCash);
+          safeSfx(playMismatchSound);
+          pushLog(`💸 Thách đấu chưa thành — trả thuê -$${rent} tại ${tile.name}.`, 'dmg');
+        }
+        schedule(() => endCurrentTurn(wasDouble, { playerCash: pCash, aiCash: aCash, ownership: own }), 260);
+        return;
+      }
+
+      if (kind === 'island_escape') {
+        if (ok) {
+          stateRef.current.playerInIsland = false;
+          setPlayerInIsland(false);
+          turnPhaseRef.current = 'idle';
+          safeSfx(playMatchSound);
+          pushLog('🌀 Giải đúng! Bạn thoát Đảo Đọc Sách miễn phí — tung xúc xắc ngay!', 'gold');
+        } else {
+          pushLog('🌀 Chưa thoát được — thử lại ở lượt sau hoặc dùng 🎫 / $100!', 'dmg');
+          schedule(() => endCurrentTurn(false), 260);
+        }
+        return;
+      }
+
+      if (kind === 'portal') {
+        if (ok) {
+          pCash += 120;
+          commitCash(pCash, aCash);
+          stateRef.current.playerPos = 14;
+          setPlayerPos(14);
+          setSelectedTileId(14);
+          safeSfx(playVictorySound);
+          pushLog('🚀 Vượt Cổng Thiên Thạch! +$120 & dịch chuyển tới Công Viên Báu Vật!', 'gold');
+        } else {
+          stateRef.current.playerPos = 7;
+          setPlayerPos(7);
+          setSelectedTileId(7);
+          stateRef.current.playerInIsland = true;
+          setPlayerInIsland(true);
+          safeSfx(playMismatchSound);
+          pushLog('🌀 Bị hút về Đảo Đọc Sách! Giải 1 câu đúng để thoát ở lượt sau.', 'dmg');
+        }
+        schedule(() => endCurrentTurn(false, { playerCash: pCash }), 320);
+        return;
+      }
+
+      if (kind === 'obstacle') {
+        if (ok) {
+          pCash += tile.reward;
+          if (tile.shieldOnWin) setItems((it) => ({ ...it, shield: it.shield + 1 }));
+          if (tile.freeUpgradeOnWin) {
+            const targetId = Object.keys(own).find((id) => own[id]?.owner === 'player' && (own[id].level || 0) < 3);
+            if (targetId) {
+              own[targetId] = { owner: 'player', level: (own[targetId].level || 0) + 1 };
+              stateRef.current.ownership = own;
+              setOwnership(own);
+              pushLog(`🐉 Rồng Gác tặng nâng cấp miễn phí ${MONOPOLY_BOARD_TILES[targetId]?.name}!`, 'gold');
+            }
+          }
+          commitCash(pCash, aCash);
+          safeSfx(playMatchSound);
+          pushLog(`${tile.emoji} Vượt chướng ngại ${tile.name}! +$${tile.reward}${tile.shieldOnWin ? ' & +1 🛡️' : ''}!`, 'gold');
+          if (tile.moveWin) {
+            schedule(() => {
+              animateSteps('player', tile.id, tile.moveWin, (dest) => {
+                pushLog(`⚡ Gió thuận đẩy bạn tới ô #${dest} (${MONOPOLY_BOARD_TILES[dest]?.short || ''})!`, 'gold');
+                endCurrentTurn(wasDouble, { playerCash: pCash, ownership: own });
+              });
+            }, 160);
+            return;
+          }
+        } else if (s.items.shield > 0) {
+          setItems((it) => ({ ...it, shield: Math.max(0, it.shield - 1) }));
+          safeSfx(playMatchSound);
+          pushLog(`🛡️ Khiên tự động đỡ đòn chướng ngại ${tile.name}! (0 phạt)`, 'info');
+        } else {
+          pCash -= tile.penalty;
+          pool += tile.penalty;
+          commitCash(pCash, aCash);
+          stateRef.current.jackpotPool = pool;
+          setJackpotPool(pool);
+          safeSfx(playMismatchSound);
+          if (tile.skipOnLose) {
+            stateRef.current.playerSkip = 1;
+            setPlayerSkip(1);
+          }
+          pushLog(
+            `${tile.emoji} Dính ${tile.name}: -$${tile.penalty} (vào Quỹ Jackpot)${tile.skipOnLose ? ' & kẹt 1 lượt' : ''}!`,
+            'dmg'
+          );
+          if (tile.moveLose) {
+            schedule(() => {
+              animateSteps('player', tile.id, tile.moveLose, (dest) => {
+                pushLog(`🌩️ Bão thổi lùi bạn về ô #${dest}!`, 'dmg');
+                endCurrentTurn(false, { playerCash: pCash, ownership: own });
+              });
+            }, 160);
+            return;
           }
         }
-        setPlayerCash(pCash);
-        pushLog(`${tile.emoji} Vượt chướng ngại ${tile.name}! +$${tile.reward}${tile.shieldOnWin ? ' & +1 🛡️' : ''}!`, 'gold');
-        if (tile.moveWin) {
-          animateSteps('player', tile.id, tile.moveWin, () => endCurrentTurn(wasDouble));
-          return;
-        }
-      } else if (s.items.shield > 0) {
-        setItems((it) => ({ ...it, shield: it.shield - 1 }));
-        pushLog(`🛡️ Khiên tự động đỡ đòn chướng ngại ${tile.name}! (0 phạt)`, 'info');
-      } else {
-        pCash -= tile.penalty;
-        pool += tile.penalty;
-        setPlayerCash(pCash);
-        setJackpotPool(pool);
-        if (tile.skipOnLose) setPlayerSkip(1);
-        pushLog(`${tile.emoji} Dính ${tile.name}: -$${tile.penalty} (vào Quỹ Jackpot)${tile.skipOnLose ? ' & kẹt 1 lượt' : ''}!`, 'dmg');
-        if (tile.moveLose) {
-          animateSteps('player', tile.id, tile.moveLose, () => endCurrentTurn(false));
-          return;
-        }
+        schedule(() => endCurrentTurn(ok && wasDouble, { playerCash: pCash, ownership: own }), 260);
       }
-      schedule(() => endCurrentTurn(ok && wasDouble), 350);
-    }
-  };
+    },
+    [animateSteps, commitCash, endCurrentTurn, pushLog, schedule]
+  );
 
   const startNewGame = (chosenRival = rival) => {
     clearAllTimers();
-    playClickSound();
+    safeSfx(playClickSound);
+    turnPhaseRef.current = 'idle';
+    aiTurnActiveRef.current = false;
+    aiTurnTokenRef.current += 1;
+    resolvedChallengeTokenRef.current = 0;
+    activeChallengeRef.current = null;
+    drawnCardRef.current = null;
+    decisionRef.current = null;
+    sessionSeenRef.current = [];
+    saltRef.current = Date.now();
+
+    stateRef.current = {
+      phase: 'playing',
+      rival: chosenRival,
+      fastMode,
+      turnOwner: 'player',
+      turnNum: 1,
+      doublesChain: 0,
+      playerPos: 0,
+      aiPos: 0,
+      playerCash: START_CASH,
+      aiCash: START_CASH,
+      playerLaps: 0,
+      playerSkip: 0,
+      playerInIsland: false,
+      aiSkip: 0,
+      items: { shield: 1, magicDice: 1, freePass: 1 },
+      ownership: {},
+      jackpotPool: 250,
+      sessionSeenIds: [],
+      solvedCount: 0,
+      correctCount: 0,
+      reported: false
+    };
+
     setRival(chosenRival);
     setPhase('playing');
     setTurnOwner('player');
@@ -810,20 +1260,28 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
     setDoublesChain(0);
     setPlayerPos(0);
     setAiPos(0);
+    setPlayerHopKey(0);
+    setAiHopKey(0);
     setPlayerCash(START_CASH);
     setAiCash(START_CASH);
+    setPlayerDelta(null);
+    setAiDelta(null);
     setPlayerLaps(0);
     setPlayerSkip(0);
     setPlayerInIsland(false);
     setAiSkip(0);
     setItems({ shield: 1, magicDice: 1, freePass: 1 });
     setMagicDiceOpen(false);
+    setHoverMagicStep(null);
     setOwnership({});
     setJackpotPool(250);
     setDice([3, 5]);
     setDiceRollKey(0);
+    setIsRolling(false);
     setIsMoving(false);
+    setLastRollMeta(null);
     setSelectedTileId(1);
+    setDeckPreview(null);
     setActiveChallenge(null);
     setDecision(null);
     setDrawnCard(null);
@@ -833,28 +1291,37 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
     setWinInfo(null);
     setReported(false);
     setPetMood('happy');
-    setSalt(Date.now());
     setLogs([
-      { id: 1, tone: 'gold', text: `🎲 Khai cuộc gặp ${chosenRival.emoji} ${chosenRival.name}! Mục tiêu: $${chosenRival.targetWealth.toLocaleString()} hoặc 2 Quận Độc Quyền.` }
+      {
+        id: 'init_1',
+        turn: 1,
+        tone: 'gold',
+        text: `🎲 Khai cuộc gặp ${chosenRival.emoji} ${chosenRival.name}! Mục tiêu: $${chosenRival.targetWealth.toLocaleString()} hoặc 2 Quận Độc Quyền.`
+      }
     ]);
+    if (typeof window !== 'undefined') window.scrollTo?.({ top: 0, behavior: 'smooth' });
   };
 
   const handleSafeExit = () => {
     clearAllTimers();
+    aiTurnActiveRef.current = false;
+    aiTurnTokenRef.current += 1;
     const s = stateRef.current;
-    if (!s.reported && s.sessionSeenIds.length > 0 && s.solvedCount > 0) {
-      const saved = recordArenaSessionResult({
-        mode: 'monopoly',
-        gameId: 'monopoly',
-        tier,
-        solved: s.solvedCount,
-        correct: s.correctCount,
-        exerciseIds: s.sessionSeenIds,
-        monopolyWealth: computeMonopolyNetWorth(s.playerCash, s.ownership, 'player'),
-        monopolyLaps: s.playerLaps,
-        monopolyLandmarks: countLandmarks(s.ownership, 'player')
-      });
-      onStateUpdated?.(saved);
+    if (!s.reported && sessionSeenRef.current.length > 0 && s.solvedCount > 0) {
+      try {
+        const saved = recordArenaSessionResult({
+          mode: 'monopoly',
+          gameId: 'monopoly',
+          tier,
+          solved: s.solvedCount,
+          correct: s.correctCount,
+          exerciseIds: sessionSeenRef.current,
+          monopolyWealth: computeMonopolyNetWorth(s.playerCash, s.ownership, 'player'),
+          monopolyLaps: s.playerLaps,
+          monopolyLandmarks: countLandmarks(s.ownership, 'player')
+        });
+        onStateUpdated?.(saved);
+      } catch {}
     }
     onClose?.();
   };
@@ -862,6 +1329,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
   const inspectedTile = MONOPOLY_BOARD_TILES[selectedTileId] || MONOPOLY_BOARD_TILES[0];
   const inspectedOwn = ownership[inspectedTile.id];
   const inspectedDist = inspectedTile.district ? MONOPOLY_DISTRICTS[inspectedTile.district] : null;
+  const inspectedIsMono = Boolean(inspectedOwn && inspectedTile.district && hasMonopolyDistrict(ownership, inspectedOwn.owner, inspectedTile.district));
   const upcomingTiles = useMemo(
     () => Array.from({ length: 6 }, (_, i) => ({ offset: i, tile: MONOPOLY_BOARD_TILES[(playerPos + i) % BOARD_LEN] })),
     [playerPos]
@@ -872,8 +1340,9 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
   // ============================================================================
   if (phase === 'setup') {
     return (
-      <div className="arena-shell arena-stage-3d-enter space-y-4 text-white">
+      <div className="arena-shell arena-stage-3d-enter space-y-3 text-white">
         <GameTopBar
+          compact
           badge="CỜ TỈ PHÚ 3D • 28 Ô • 3,000 BÀI"
           badgeCls="bg-amber-500/20 text-amber-200 border-amber-400/45"
           title="Cờ Tỉ Phú Vũ Trụ Song Ngữ 3D"
@@ -883,7 +1352,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
           stats={[
             { label: 'Bàn cờ', value: '28 Ô • 3D', tone: 'border-amber-400/40 text-amber-200' },
             { label: 'Kho bài', value: `${totalUniqueSeen}/3,000`, tone: 'border-cyan-400/40 text-cyan-200' },
-            { label: 'Chướng ngại', value: '4 Ải + 12 Thẻ', tone: 'border-rose-400/40 text-rose-200' },
+            { label: 'Thử thách', value: '4 Ải + 12 Thẻ', tone: 'border-rose-400/40 text-rose-200' },
             { label: 'Thắng', value: `${arenaState?.games?.monopolyWins || 0} 🏆`, tone: 'border-emerald-400/40 text-emerald-200' }
           ]}
           rules={MONOPOLY_RULES}
@@ -893,21 +1362,19 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         <div className="arena-panel-accent arena-grid-bg arena-reticle rounded-3xl p-4 sm:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-center sm:text-left">
             <div className="relative flex flex-col items-center">
-              <KawaiiPetAvatar stage={petEvo.stage} accessory={pet.equippedAccessory} mood="excited" size={96} reactKey={1} />
-              <div className="arena-pedestal-3d w-24 h-4 bg-gradient-to-r from-amber-400/40 via-pink-400/45 to-cyan-400/40 -mt-2" />
+              <KawaiiPetAvatar stage={petEvo.stage} accessory={pet.equippedAccessory} mood="excited" size={92} reactKey={1} />
+              <div className="arena-pedestal-3d w-24 h-4 bg-gradient-to-r from-amber-400/45 via-pink-400/50 to-cyan-400/45 -mt-2" />
             </div>
             <div className="space-y-1.5 max-w-xl">
-              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-[11px] font-black text-amber-200">
-                <Sparkles className="w-3.5 h-3.5" /> Tặng sẵn khởi đầu: $1,500 • 🛡️ ×1 • 🎲 Ma Thuật ×1 • 🎫 Thoát Đảo ×1
+              <div className="inline-flex flex-wrap items-center justify-center sm:justify-start gap-1.5 px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-[11px] font-black text-amber-200">
+                <Sparkles className="w-3.5 h-3.5" /> Khởi đầu: $1,500 • 🛡️ ×1 • 🎲 Ma Thuật ×1 • 🎫 Thoát Đảo ×1
               </div>
-              <h3 className="text-xl sm:text-2xl font-black text-white">
-                Chọn Đối Thủ Tỉ Phú AI
-              </h3>
+              <h3 className="text-xl sm:text-2xl font-black text-white">Chọn Đối Thủ Tỉ Phú AI</h3>
               <p className="text-xs sm:text-sm text-slate-300">
-                Giải đúng câu hỏi tại ô đất được <strong className="text-emerald-300">giảm ngay 10% giá mua</strong>. Gom đủ 2 ô cùng màu để mở <strong className="text-amber-300">Độc Quyền ×2 tiền thuê</strong>!
+                Giải đúng 1 câu khi mua đất được <strong className="text-emerald-300">giảm ngay 10% giá mua</strong> (hoặc mua nhanh nguyên giá). Gom đủ 2 ô cùng màu mở <strong className="text-amber-300">Độc Quyền ×2 tiền thuê</strong>!
               </p>
             </div>
-            <div className="hidden md:flex items-center gap-3 pl-2">
+            <div className="hidden md:flex items-center gap-3 pl-2 monopoly-dice-tray rounded-2xl px-4 py-3">
               <DiceCube3D value={6} rollKey={1} size={46} />
               <DiceCube3D value={5} rollKey={2} size={46} />
             </div>
@@ -921,13 +1388,15 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
                   key={rv.id}
                   type="button"
                   data-3d-tilt
-                  onClick={() => { playClickSound(); setRival(rv); }}
+                  onClick={() => { safeSfx(playClickSound); setRival(rv); }}
                   className={`arena-card-3d rounded-3xl border-2 p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer ${
-                    active ? 'bg-gradient-to-br from-amber-500/25 via-pink-950/70 to-indigo-950/90 border-amber-300' : 'bg-slate-950/80 border-white/15'
+                    active
+                      ? 'bg-gradient-to-br from-amber-500/25 via-pink-950/75 to-indigo-950/95 border-amber-300'
+                      : 'bg-slate-950/85 border-white/15'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${rv.grad} flex items-center justify-center text-3xl shadow-lg`}>
+                    <span className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${rv.grad} flex items-center justify-center text-3xl shadow-lg border border-white/25`}>
                       {rv.emoji}
                     </span>
                     <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${active ? 'bg-amber-400 text-slate-950 border-white' : 'bg-white/10 text-slate-200 border-white/15'}`}>
@@ -939,20 +1408,36 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
                     <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{rv.desc}</p>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
-                    <div className="rounded-xl bg-black/35 px-2.5 py-1.5 text-amber-200">🎯 ${rv.targetWealth.toLocaleString()}</div>
-                    <div className="rounded-xl bg-black/35 px-2.5 py-1.5 text-cyan-200">⏱ {rv.maxTurns} lượt</div>
+                    <div className="rounded-xl bg-black/40 px-2.5 py-1.5 text-amber-200 border border-amber-400/20">🎯 ${rv.targetWealth.toLocaleString()}</div>
+                    <div className="rounded-xl bg-black/40 px-2.5 py-1.5 text-cyan-200 border border-cyan-400/20">⏱ {rv.maxTurns} lượt</div>
                   </div>
                 </button>
               );
             })}
           </div>
 
-          <div className="flex justify-center pt-1">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+            <div className="inline-flex items-center rounded-2xl bg-slate-950/80 border border-white/15 p-1">
+              <button
+                type="button"
+                onClick={() => { safeSfx(playClickSound); setIs3DBoard(true); }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer ${is3DBoard ? 'bg-cyan-400 text-slate-950' : 'text-slate-300 hover:text-white'}`}
+              >
+                🎲 Bàn 3D Nghiêng
+              </button>
+              <button
+                type="button"
+                onClick={() => { safeSfx(playClickSound); setIs3DBoard(false); }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer ${!is3DBoard ? 'bg-cyan-400 text-slate-950' : 'text-slate-300 hover:text-white'}`}
+              >
+                🗺️ Bàn 2D Phẳng
+              </button>
+            </div>
             <button
               type="button"
               data-sparkle-click
               onClick={() => startNewGame(rival)}
-              className="arena-btn-3d inline-flex items-center justify-center gap-2 min-h-[48px] px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-indigo-500 text-white font-black text-sm sm:text-base cursor-pointer"
+              className="monopoly-roll-btn inline-flex items-center justify-center gap-2 min-h-[48px] px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-indigo-500 text-white font-black text-sm sm:text-base cursor-pointer"
             >
               <Dices className="w-5 h-5" />
               <span>BẮT ĐẦU VÁN CỜ TỈ PHÚ 3D!</span>
@@ -1008,10 +1493,10 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-          <button type="button" data-sparkle-click onClick={() => startNewGame(rival)} className="arena-btn-3d px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 font-black text-sm cursor-pointer">
+          <button type="button" data-sparkle-click onClick={() => startNewGame(rival)} className="monopoly-roll-btn px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 font-black text-sm cursor-pointer">
             🎲 Chơi Ván Mới (Đề Khác)
           </button>
-          <button type="button" onClick={() => setPhase('setup')} className="arena-btn-3d px-5 py-2.5 rounded-2xl bg-indigo-600/80 text-white font-black text-sm cursor-pointer">
+          <button type="button" onClick={() => { turnPhaseRef.current = 'setup'; setPhase('setup'); }} className="arena-btn-3d px-5 py-2.5 rounded-2xl bg-indigo-600/85 text-white font-black text-sm cursor-pointer">
             Đổi Đối Thủ
           </button>
           <button type="button" onClick={onClose} className="px-5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-sm cursor-pointer">
@@ -1023,267 +1508,498 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
   }
 
   // ============================================================================
-  // PLAYING SCREEN — 3D 28-TILE BOARD + DUEL CONSOLE
+  // PLAYING SCREEN — VIEWPORT-FITTED DELUXE 3D BOARD + FLAT 2D DUEL CONSOLE
   // ============================================================================
-  const canRoll = turnOwner === 'player' && !isMoving && !activeChallenge && !decision && !drawnCard;
+  const canRoll = turnOwner === 'player' && !isRolling && !isMoving && !activeChallenge && !decision && !drawnCard && playerSkip <= 0;
+  const rollLabel = isRolling
+    ? 'Đang tung...'
+    : isMoving
+      ? 'Đang di chuyển...'
+      : hasOpenModal
+        ? 'Đang mở sự kiện...'
+        : playerInIsland
+          ? 'Thoát Đảo Đọc Sách!'
+          : turnOwner === 'ai'
+            ? `${rival.emoji} ${rival.name}...`
+            : playerSkip > 0
+              ? 'Đang gỡ bẫy...'
+              : 'TUNG XÚC XẮC';
+
+  const magicTargetTileId = magicDiceOpen && hoverMagicStep ? (playerPos + hoverMagicStep) % BOARD_LEN : null;
+  const magicTargetTile = magicTargetTileId !== null ? MONOPOLY_BOARD_TILES[magicTargetTileId] : null;
+  const latestLog = logs[0]?.text || '';
+  const deckCards = deckPreview ? MONOPOLY_CARDS.filter((c) => c.deck === deckPreview) : [];
+
+  // Portaled overlay rendered directly into document.body (z-[99980]: above Header, below GlobalAiCopilotDrawer z-[99995])
+  const eventPortal =
+    hasOpenModal && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Sự kiện Cờ Tỉ Phú Vũ Trụ"
+            className="fixed inset-0 z-[99980] bg-slate-950/85 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto text-white"
+          >
+            {/* 1. ACTIVE EXERCISE CHALLENGE */}
+            {activeChallenge && (
+              <div className="arena-pop-once w-full max-w-3xl max-h-[92dvh] overflow-y-auto rounded-3xl bg-[#110c2a] border-2 border-amber-300/75 shadow-2xl p-2.5 sm:p-4 space-y-2.5 my-auto">
+                <div className="rounded-2xl bg-gradient-to-r from-indigo-950 via-purple-950 to-pink-950 border border-white/15 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-2xl sm:text-3xl shrink-0">{activeChallenge.tile?.emoji || '🎯'}</span>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                        Cờ Tỉ Phú • Câu #{(activeChallenge.exercise?.bankIdx || 0) + 1} / 3,000
+                      </div>
+                      <div className="text-xs sm:text-sm font-black text-white leading-snug">
+                        {getChallengeStakes(activeChallenge, rival.name)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <SuperExerciseRunner
+                  key={`${activeChallenge.token}_${activeChallenge.exercise.exerciseId}`}
+                  exercises={activeExercises}
+                  title={
+                    activeChallenge.kind === 'buy' ? `🏡 Mua ${activeChallenge.tile.name} (Giảm 10% nếu đúng!)` :
+                    activeChallenge.kind === 'upgrade' ? `🏗️ Nâng Cấp ${activeChallenge.tile.name}` :
+                    activeChallenge.kind === 'takeover' ? `⚔️ Thách Đấu Thâu Tóm ${activeChallenge.tile.name}` :
+                    activeChallenge.kind === 'island_escape' ? '🌀 Giải Đố Thoát Đảo Đọc Sách' :
+                    activeChallenge.kind === 'portal' ? '🚀 Boss Cổng Thiên Thạch' :
+                    `${activeChallenge.tile.emoji} Vượt Chướng Ngại: ${activeChallenge.tile.name}`
+                  }
+                  subtitle={`${MODE_LABELS[activeChallenge.exercise?.mode || activeChallenge.tile?.mode] || 'Bài tập song ngữ'} • ${activeChallenge.tile?.desc || 'Trả lời đúng để giành lợi thế!'}`}
+                  tier={tier}
+                  singleQuestionMode
+                  petStage={petEvo.stage}
+                  petAccessory={pet.equippedAccessory}
+                  petName={pet.name}
+                  onComplete={handleChallengeComplete}
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-0.5 text-[11px] text-slate-300">
+                  <span>💡 Mẹo: Bấm nút <strong className="text-fuchsia-300">🤖 Hỏi AI</strong> ngay trên bài tập để được Gia Sư AI gợi ý!</span>
+                  <button
+                    type="button"
+                    onClick={() => handleChallengeComplete({ solved: 1, correct: 0 })}
+                    className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 text-[11px] font-bold text-slate-200 cursor-pointer"
+                  >
+                    Bỏ qua câu này (tính sai)
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 2. DRAWN CHANCE / CHEST 3D CARD */}
+            {drawnCard && !activeChallenge && (
+              <div className={`arena-flip-reveal-once w-full max-w-md rounded-3xl p-5 sm:p-6 text-center space-y-4 border-2 shadow-2xl ${
+                drawnCard.card.deck === 'chance'
+                  ? 'bg-gradient-to-b from-fuchsia-950 via-[#1a103b] to-slate-950 border-fuchsia-300'
+                  : 'bg-gradient-to-b from-amber-950 via-[#211428] to-slate-950 border-amber-300'
+              }`}>
+                <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider border ${
+                  drawnCard.card.deck === 'chance'
+                    ? 'bg-fuchsia-500/25 border-fuchsia-300/60 text-fuchsia-200'
+                    : 'bg-amber-500/25 border-amber-300/60 text-amber-200'
+                }`}>
+                  {drawnCard.card.deck === 'chance' ? '🃏 THẺ CƠ HỘI PHÉP THUẬT' : '🎁 RƯƠNG KHÍ VẬN BÁU VẬT'}
+                </div>
+
+                <div className="mx-auto w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-300 via-pink-500 to-indigo-500 flex items-center justify-center text-5xl shadow-xl border-2 border-white/40">
+                  {drawnCard.card.emoji}
+                </div>
+
+                <div className="space-y-1.5">
+                  <h3 className="text-xl sm:text-2xl font-black text-white">{drawnCard.card.title}</h3>
+                  <p className="text-sm text-slate-200 leading-relaxed">{drawnCard.card.text}</p>
+                </div>
+
+                <button
+                  type="button"
+                  autoFocus
+                  data-sparkle-click
+                  onClick={() => applyCardEffect(drawnCard.card, 'player', drawnCard.wasDouble)}
+                  className="monopoly-roll-btn w-full min-h-[46px] px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 text-slate-950 font-black text-sm sm:text-base cursor-pointer"
+                >
+                  ✨ Áp Dụng Ngay (Enter)
+                </button>
+              </div>
+            )}
+
+            {/* 3. PROPERTY / UPGRADE / RENT / ISLAND DECISION */}
+            {decision && !activeChallenge && !drawnCard && (() => {
+              const dTile = decision.tile;
+              const dDist = dTile?.district ? MONOPOLY_DISTRICTS[dTile.district] : null;
+              const partnerId = dDist ? dDist.tiles.find((id) => id !== dTile.id) : null;
+              const completesMono = Boolean(
+                decision.kind === 'buy' && partnerId !== undefined && ownership[partnerId]?.owner === 'player'
+              );
+              const rivalOwnsPartner = Boolean(
+                decision.kind === 'buy' && partnerId !== undefined && ownership[partnerId]?.owner === 'ai'
+              );
+
+              return (
+                <div className="arena-flip-reveal-once w-full max-w-lg rounded-3xl overflow-hidden bg-[#120d2e] border-2 border-cyan-300 shadow-2xl">
+                  {dDist ? (
+                    <div className={`h-3 w-full bg-gradient-to-r ${dDist.bar}`} />
+                  ) : (
+                    <div className="arena-kawaii-topstripe" />
+                  )}
+
+                  <div className="p-4 sm:p-6 space-y-4">
+                    <div className="flex items-start gap-3.5">
+                      <span className="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-3xl shrink-0">
+                        {dTile.emoji}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wider text-cyan-300">
+                          <span>
+                            {decision.kind === 'buy' ? '🏡 ĐẤT TRỐNG — CƠ HỘI ĐẦU TƯ' :
+                             decision.kind === 'upgrade' ? `🏗️ NÂNG CẤP — ${LEVEL_LABELS[decision.level]}` :
+                             decision.kind === 'rent' ? `💰 ĐẤT CỦA ${rival.name.toUpperCase()}` :
+                             '🌀 ĐANG Ở ĐẢO ĐỌC SÁCH'}
+                          </span>
+                          {dDist && <span className={`px-1.5 py-0.5 rounded bg-white/10 ${dDist.text}`}>Quận {dDist.name}</span>}
+                        </div>
+                        <h3 className="text-lg sm:text-xl font-black text-white mt-0.5">
+                          {dTile.name} {dTile.city ? <span className="text-xs font-bold text-slate-400">• {dTile.city}</span> : null}
+                        </h3>
+                        <p className="text-xs text-slate-300 mt-1">
+                          Tiền mặt hiện tại: <strong className="text-emerald-300">${playerCash.toLocaleString()}</strong>
+                        </p>
+                      </div>
+                    </div>
+
+                    {completesMono && (
+                      <div className="rounded-xl bg-amber-400/20 border border-amber-300/70 px-3 py-2 text-xs font-black text-amber-200">
+                        👑 Chỉ cần mua ô này là bạn hoàn thành ĐỘC QUYỀN Quận {dDist?.name} (×2 tiền thuê)!
+                      </div>
+                    )}
+                    {rivalOwnsPartner && (
+                      <div className="rounded-xl bg-rose-500/20 border border-rose-300/55 px-3 py-2 text-xs font-bold text-rose-200">
+                        🛡️ {rival.name} đang giữ ô kia của Quận {dDist?.name} — mua ngay để chặn độc quyền!
+                      </div>
+                    )}
+
+                    {dTile.type === 'property' && (
+                      <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+                        {[0, 1, 2, 3].map((lv) => {
+                          const highlight =
+                            (decision.kind === 'upgrade' && lv === decision.level + 1) ||
+                            (decision.kind === 'rent' && lv === decision.level) ||
+                            (decision.kind === 'buy' && lv === 0);
+                          return (
+                            <div
+                              key={lv}
+                              className={`rounded-xl py-1.5 px-1 border ${
+                                highlight ? 'bg-amber-400/25 border-amber-300 text-amber-100 font-black' : 'bg-white/5 border-white/10 text-slate-300'
+                              }`}
+                            >
+                              <div>{lv === 0 ? 'Đất' : LEVEL_ICONS[lv]}</div>
+                              <div className="text-xs font-black mt-0.5">
+                                ${computeMonopolyRent(dTile, lv, Boolean(decision.isMono))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                      {decision.kind === 'buy' && (
+                        <>Giải đúng 1 câu <strong className="text-cyan-200">{MODE_LABELS[dTile.mode]}</strong> để mua ưu đãi chỉ <strong className="text-emerald-300">${decision.discountedPrice} (-10%)</strong>, hoặc mua nhanh nguyên giá <strong className="text-amber-300">${decision.price}</strong>.</>
+                      )}
+                      {decision.kind === 'upgrade' && (
+                        <>Giải đúng 1 câu để xây lên <strong className="text-amber-300">{LEVEL_LABELS[decision.level + 1]}</strong> (phí <strong className="text-white">${decision.cost}</strong>), tăng tiền thuê từ <strong className="text-slate-300">${computeMonopolyRent(dTile, decision.level, decision.isMono)}</strong> → <strong className="text-emerald-300">${computeMonopolyRent(dTile, decision.level + 1, decision.isMono)}</strong>!</>
+                      )}
+                      {decision.kind === 'rent' && (
+                        <>Bạn phải trả <strong className="text-rose-300">${decision.rent}</strong> tiền thuê{decision.isMono ? ' (×2 ĐỘC QUYỀN!)' : ''}. Có thể bật <strong className="text-cyan-300">🛡️ Khiên</strong> miễn phí hoặc thách đấu mua lại!</>
+                      )}
+                      {decision.kind === 'island_escape' && 'Chọn 1 trong 3 cách dưới đây để rời Đảo Đọc Sách và tiếp tục cuộc đua tỉ phú!'}
+                    </p>
+
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 pt-1">
+                      {decision.kind === 'buy' && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={!decision.canAffordDiscount}
+                            onClick={() => {
+                              const d = consumeDecision();
+                              if (!d) return;
+                              openChallenge({
+                                kind: 'buy',
+                                tile: d.tile,
+                                preferredMode: d.tile.mode,
+                                wasDouble: d.wasDouble,
+                                onUnavailable: () => endCurrentTurn(d.wasDouble)
+                              });
+                            }}
+                            className="monopoly-roll-btn flex-1 min-h-[44px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-xs sm:text-sm cursor-pointer disabled:opacity-35"
+                          >
+                            ✅ Giải 1 Câu & Mua (-${decision.discountedPrice})
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!decision.canAffordFull}
+                            onClick={() => {
+                              const d = consumeDecision();
+                              if (!d) return;
+                              const nextCash = stateRef.current.playerCash - d.price;
+                              const nextOwn = { ...stateRef.current.ownership, [d.tile.id]: { owner: 'player', level: 0 } };
+                              commitCash(nextCash, stateRef.current.aiCash);
+                              stateRef.current.ownership = nextOwn;
+                              setOwnership(nextOwn);
+                              safeSfx(playMatchSound);
+                              setBurstKey((k) => k + 1);
+                              pushLog(`⚡ Mua nhanh ${d.tile.name} nguyên giá (-$${d.price})!`, 'gold');
+                              turnPhaseRef.current = 'moving';
+                              schedule(() => endCurrentTurn(d.wasDouble, { playerCash: nextCash, ownership: nextOwn }), 220);
+                            }}
+                            className="arena-btn-3d min-h-[44px] px-4 py-2.5 rounded-2xl bg-amber-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer disabled:opacity-35"
+                          >
+                            ⚡ Mua Nhanh (-${decision.price})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const d = consumeDecision();
+                              if (!d) return;
+                              turnPhaseRef.current = 'moving';
+                              endCurrentTurn(d.wasDouble);
+                            }}
+                            className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold cursor-pointer"
+                          >
+                            Bỏ qua
+                          </button>
+                        </>
+                      )}
+
+                      {decision.kind === 'upgrade' && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={!decision.canAfford}
+                            onClick={() => {
+                              const d = consumeDecision();
+                              if (!d) return;
+                              openChallenge({
+                                kind: 'upgrade',
+                                tile: d.tile,
+                                preferredMode: d.tile.mode,
+                                wasDouble: d.wasDouble,
+                                onUnavailable: () => endCurrentTurn(d.wasDouble)
+                              });
+                            }}
+                            className="monopoly-roll-btn flex-1 min-h-[44px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 font-black text-xs sm:text-sm cursor-pointer disabled:opacity-35"
+                          >
+                            🏗️ Giải 1 Câu & Nâng Cấp (-${decision.cost})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const d = consumeDecision();
+                              if (!d) return;
+                              turnPhaseRef.current = 'moving';
+                              endCurrentTurn(d.wasDouble);
+                            }}
+                            className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold cursor-pointer"
+                          >
+                            Để sau
+                          </button>
+                        </>
+                      )}
+
+                      {decision.kind === 'rent' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const d = consumeDecision();
+                              if (!d) return;
+                              const nextP = stateRef.current.playerCash - d.rent;
+                              const nextA = stateRef.current.aiCash + d.rent;
+                              commitCash(nextP, nextA);
+                              safeSfx(playMismatchSound);
+                              pushLog(`💸 Trả tiền thuê -$${d.rent} cho ${rival.name} tại ${d.tile.name}.`, 'dmg');
+                              turnPhaseRef.current = 'moving';
+                              schedule(() => endCurrentTurn(d.wasDouble, { playerCash: nextP, aiCash: nextA }), 220);
+                            }}
+                            className="arena-btn-3d flex-1 min-h-[44px] px-4 py-2.5 rounded-2xl bg-rose-500 text-white font-black text-xs sm:text-sm cursor-pointer"
+                          >
+                            💸 Trả thuê (-${decision.rent})
+                          </button>
+                          {items.shield > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const d = consumeDecision();
+                                if (!d) return;
+                                setItems((it) => ({ ...it, shield: Math.max(0, it.shield - 1) }));
+                                safeSfx(playMatchSound);
+                                setBurstKey((k) => k + 1);
+                                pushLog(`🛡️ Dùng Khiên chặn 100% tiền thuê $${d.rent}!`, 'gold');
+                                turnPhaseRef.current = 'moving';
+                                schedule(() => endCurrentTurn(d.wasDouble), 220);
+                              }}
+                              className="arena-btn-3d min-h-[44px] px-4 py-2.5 rounded-2xl bg-cyan-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
+                            >
+                              🛡️ Dùng Khiên (×{items.shield})
+                            </button>
+                          )}
+                          {decision.canTakeover && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const d = consumeDecision();
+                                if (!d) return;
+                                openChallenge({
+                                  kind: 'takeover',
+                                  tile: d.tile,
+                                  preferredMode: d.tile.mode,
+                                  extraTier: 1,
+                                  wasDouble: d.wasDouble,
+                                  meta: { takeoverPrice: d.takeoverPrice, rent: d.rent },
+                                  onUnavailable: () => endCurrentTurn(d.wasDouble)
+                                });
+                              }}
+                              className="arena-btn-3d min-h-[44px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
+                            >
+                              ⚔️ Thâu Tóm (-${decision.takeoverPrice})
+                            </button>
+                          )}
+                        </>
+                      )}
+
+                      {decision.kind === 'island_escape' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!consumeDecision()) return;
+                              openChallenge({
+                                kind: 'island_escape',
+                                tile: MONOPOLY_BOARD_TILES[7],
+                                preferredMode: 'write_hanzi',
+                                onUnavailable: () => {
+                                  stateRef.current.playerInIsland = false;
+                                  setPlayerInIsland(false);
+                                  turnPhaseRef.current = 'idle';
+                                }
+                              });
+                            }}
+                            className="monopoly-roll-btn flex-1 min-h-[44px] px-4 py-2.5 rounded-2xl bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
+                          >
+                            ✍️ Giải 1 Câu (Miễn Phí)
+                          </button>
+                          {items.freePass > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!consumeDecision()) return;
+                                setItems((it) => ({ ...it, freePass: Math.max(0, it.freePass - 1) }));
+                                stateRef.current.playerInIsland = false;
+                                setPlayerInIsland(false);
+                                turnPhaseRef.current = 'idle';
+                                safeSfx(playMatchSound);
+                                pushLog('🎫 Dùng Thẻ VIP thoát Đảo Đọc Sách — tung ngay!', 'gold');
+                              }}
+                              className="arena-btn-3d min-h-[44px] px-4 py-2.5 rounded-2xl bg-amber-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
+                            >
+                              🎫 Dùng Thẻ VIP (×{items.freePass})
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={playerCash < 100}
+                            onClick={() => {
+                              if (!consumeDecision()) return;
+                              const nextP = stateRef.current.playerCash - 100;
+                              const nextPool = stateRef.current.jackpotPool + 100;
+                              commitCash(nextP, stateRef.current.aiCash);
+                              stateRef.current.jackpotPool = nextPool;
+                              setJackpotPool(nextPool);
+                              stateRef.current.playerInIsland = false;
+                              setPlayerInIsland(false);
+                              turnPhaseRef.current = 'idle';
+                              safeSfx(playClickSound);
+                              pushLog('💸 Trả $100 rời Đảo Đọc Sách — tung ngay!', 'info');
+                            }}
+                            className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-35"
+                          >
+                            Trả $100
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
-    <div className="arena-shell arena-stage-3d-enter space-y-3.5 sm:space-y-4 text-white">
+    <div className="arena-shell space-y-2.5 text-white">
+      {eventPortal}
+
       <GameTopBar
+        compact
         badge={`CỜ TỈ PHÚ 3D • VS ${rival.name}`}
         badgeCls="bg-amber-500/20 text-amber-200 border-amber-400/45"
         title="Cờ Tỉ Phú Vũ Trụ Song Ngữ"
-        subtitle={`Mục tiêu: $${rival.targetWealth.toLocaleString()} hoặc 2 Quận Độc Quyền • Kho: ${totalUniqueSeen.toLocaleString()}/${BANK_TARGET_PER_MODE.toLocaleString()}`}
-        objective={turnOwner === 'player' ? (playerInIsland ? '🌀 Bạn đang ở Đảo Đọc Sách — bấm nút Tung để giải thoát!' : 'Lượt của BẠN! Tung 2 xúc xắc 3D hoặc dùng 🎲 Ma Thuật.') : `${rival.emoji} ${rival.name} đang suy nghĩ lượt đi...`}
+        subtitle={`Mục tiêu: $${rival.targetWealth.toLocaleString()} • 2 Quận Độc Quyền • 3 🏰 • Kho: ${totalUniqueSeen.toLocaleString()}/${BANK_TARGET_PER_MODE.toLocaleString()}`}
+        objective={
+          turnOwner === 'player'
+            ? playerInIsland
+              ? '🌀 Bạn đang ở Đảo Đọc Sách — bấm nút Tung để giải thoát!'
+              : latestLog || 'Lượt của BẠN! Bấm TUNG XÚC XẮC hoặc nhấn Space.'
+            : `${rival.emoji} ${rival.name} đang đi lượt...`
+        }
         accentGrad="from-amber-950 via-pink-950 to-indigo-950"
         stats={[
           { label: 'Lượt', value: `${turnNum}/${rival.maxTurns}`, tone: 'border-indigo-400/40 text-indigo-200' },
-          { label: 'Tài sản bạn', value: `$${playerWealth.toLocaleString()}`, tone: 'border-cyan-400/40 text-cyan-200' },
+          { label: 'Bạn', value: `$${playerWealth.toLocaleString()}`, tone: 'border-cyan-400/40 text-cyan-200' },
           { label: rival.name, value: `$${aiWealth.toLocaleString()}`, tone: 'border-rose-400/40 text-rose-200' },
-          { label: 'Jackpot 🎡', value: `$${jackpotPool.toLocaleString()}`, tone: 'border-amber-400/40 text-amber-300' }
+          { label: 'Jackpot', value: `$${jackpotPool.toLocaleString()}`, tone: 'border-amber-400/40 text-amber-300' }
         ]}
         rules={MONOPOLY_RULES}
         shortcuts={[
-          { key: 'Space', label: 'Tung xúc xắc' },
-          { key: '3', label: 'Góc 3D / 2D' }
+          { key: 'Space', label: 'Tung' },
+          { key: '3', label: '3D/2D' }
         ]}
         onClose={handleSafeExit}
         rightExtra={
-          <button
-            type="button"
-            onClick={() => { playClickSound(); setIs3DBoard((v) => !v); }}
-            className={`arena-btn-3d inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border cursor-pointer ${
-              is3DBoard ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-white/10 text-slate-200 border-white/15'
-            }`}
-          >
-            <Box className="w-3.5 h-3.5" />
-            <span>{is3DBoard ? 'Góc 3D: BẬT' : 'Góc 2D: PHẲNG'}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => { safeSfx(playClickSound); setFastMode((v) => !v); }}
+              className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-black border cursor-pointer ${
+                fastMode ? 'bg-amber-400 text-slate-950 border-white' : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
+              }`}
+              title="Bật/tắt tốc độ đi nhanh ×2"
+            >
+              <FastForward className="w-3.5 h-3.5" />
+              <span>{fastMode ? '×2' : '×1'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { safeSfx(playClickSound); setIs3DBoard((v) => !v); }}
+              className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-black border cursor-pointer ${
+                is3DBoard ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
+              }`}
+            >
+              <Box className="w-3.5 h-3.5" />
+              <span>{is3DBoard ? '3D' : '2D'}</span>
+            </button>
+          </div>
         }
       />
 
-      {/* ACTIVE EXERCISE CHALLENGE (FROM 3,000 BANK) */}
-      {activeChallenge && (
-        <div className="space-y-2 arena-stage-3d-enter">
-          <SuperExerciseRunner
-            key={activeChallenge.exercise.exerciseId}
-            exercises={[activeChallenge.exercise]}
-            title={
-              activeChallenge.kind === 'buy' ? `🏡 Mua ${activeChallenge.tile.name} (Giảm 10% nếu đúng!)` :
-              activeChallenge.kind === 'upgrade' ? `🏗️ Nâng Cấp ${activeChallenge.tile.name}` :
-              activeChallenge.kind === 'takeover' ? `⚔️ Thách Đấu Thâu Tóm ${activeChallenge.tile.name}` :
-              activeChallenge.kind === 'island_escape' ? '🌀 Giải Đố Thoát Đảo Đọc Sách' :
-              activeChallenge.kind === 'portal' ? '🚀 Boss Cổng Thiên Thạch' :
-              `${activeChallenge.tile.emoji} Vượt Chướng Ngại: ${activeChallenge.tile.name}`
-            }
-            subtitle={`Câu #${(activeChallenge.exercise.bankIdx || 0) + 1} / 3,000 kho Cờ Tỉ Phú • ${activeChallenge.tile.desc || 'Trả lời đúng để giành lợi thế!'}`}
-            tier={tier}
-            singleQuestionMode
-            petStage={petEvo.stage}
-            petAccessory={pet.equippedAccessory}
-            petName={pet.name}
-            onComplete={handleChallengeComplete}
-          />
-        </div>
-      )}
-
-      {/* DRAWN CHANCE / CHEST 3D CARD MODAL STRIP */}
-      {drawnCard && !activeChallenge && (
-        <div className="arena-flip-reveal-once arena-panel-accent rounded-3xl p-4 sm:p-5 border-2 border-amber-300 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 text-center sm:text-left">
-            <span className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-pink-500 flex items-center justify-center text-3xl shadow-xl shrink-0">
-              {drawnCard.card.emoji}
-            </span>
-            <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                {drawnCard.card.deck === 'chance' ? '🃏 THẺ CƠ HỘI' : '🎁 RƯƠNG KHÍ VẬN'}
-              </span>
-              <h3 className="text-base sm:text-lg font-black text-white">{drawnCard.card.title}</h3>
-              <p className="text-xs sm:text-sm text-slate-200">{drawnCard.card.text}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            data-sparkle-click
-            onClick={() => applyCardEffect(drawnCard.card, 'player', drawnCard.wasDouble)}
-            className="arena-btn-3d w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shrink-0"
-          >
-            ✨ Áp Dụng Ngay
-          </button>
-        </div>
-      )}
-
-      {/* INTERACTIVE PROPERTY / RENT / ISLAND DECISION STRIP */}
-      {decision && !activeChallenge && (
-        <div className="arena-flip-reveal-once arena-panel-accent rounded-3xl p-4 sm:p-5 border-2 border-cyan-300 space-y-3">
-          <div className="flex items-start gap-3">
-            <span className="text-3xl shrink-0">{decision.tile.emoji}</span>
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-black uppercase text-cyan-300">
-                {decision.kind === 'buy' ? '🏡 ĐẤT TRỐNG — QUYẾT ĐỊNH MUA' :
-                 decision.kind === 'upgrade' ? `🏗️ ĐẤT CỦA BẠN — ${LEVEL_LABELS[decision.level]}` :
-                 decision.kind === 'rent' ? `💰 ĐẤT CỦA ${rival.name.toUpperCase()}` :
-                 '🌀 ĐANG Ở ĐẢO ĐỌC SÁCH'}
-              </div>
-              <h3 className="text-base sm:text-lg font-black text-white">{decision.tile.name}</h3>
-              <p className="text-xs text-slate-300 mt-0.5">
-                {decision.kind === 'buy' && `Giá gốc: $${decision.price} • Giải đúng 1 câu ${MODE_LABELS[decision.tile.mode]} để mua chỉ $${decision.price - Math.round(decision.price * 0.1)} (-10%)!`}
-                {decision.kind === 'upgrade' && `Phí xây lên ${LEVEL_LABELS[decision.level + 1]}: $${decision.cost} • Giải đúng 1 câu để xây & tăng tiền thuê!`}
-                {decision.kind === 'rent' && `Tiền thuê: $${decision.rent}${decision.isMono ? ' (×2 ĐỘC QUYỀN!)' : ''}. Bạn có thể trả thuê, bật 🛡️ Khiên miễn phí hoặc thách đấu mua lại!`}
-                {decision.kind === 'island_escape' && 'Chọn 1 trong 3 cách để rời Đảo Đọc Sách và tiếp tục hành trình!'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {decision.kind === 'buy' && (
-              <>
-                <button
-                  type="button"
-                  disabled={!decision.canAfford}
-                  onClick={() => {
-                    const ex = drawExerciseForTile(decision.tile.mode);
-                    setActiveChallenge({ kind: 'buy', tile: decision.tile, exercise: ex, wasDouble: decision.wasDouble });
-                    setDecision(null);
-                  }}
-                  className="arena-btn-3d px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-xs cursor-pointer disabled:opacity-35"
-                >
-                  ✅ Giải 1 Câu & Mua (-${decision.price - Math.round(decision.price * 0.1)})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setDecision(null); endCurrentTurn(decision.wasDouble); }}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer"
-                >
-                  Bỏ qua
-                </button>
-              </>
-            )}
-
-            {decision.kind === 'upgrade' && (
-              <>
-                <button
-                  type="button"
-                  disabled={!decision.canAfford}
-                  onClick={() => {
-                    const ex = drawExerciseForTile(decision.tile.mode);
-                    setActiveChallenge({ kind: 'upgrade', tile: decision.tile, exercise: ex, wasDouble: decision.wasDouble });
-                    setDecision(null);
-                  }}
-                  className="arena-btn-3d px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 font-black text-xs cursor-pointer disabled:opacity-35"
-                >
-                  🏗️ Giải 1 Câu & Nâng Cấp (-${decision.cost})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setDecision(null); endCurrentTurn(decision.wasDouble); }}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer"
-                >
-                  Để sau
-                </button>
-              </>
-            )}
-
-            {decision.kind === 'rent' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const d = decision;
-                    setDecision(null);
-                    setPlayerCash((c) => c - d.rent);
-                    setAiCash((c) => c + d.rent);
-                    playMismatchSound();
-                    pushLog(`💸 Trả tiền thuê -$${d.rent} cho ${rival.name} tại ${d.tile.name}.`, 'dmg');
-                    schedule(() => endCurrentTurn(d.wasDouble), 250);
-                  }}
-                  className="arena-btn-3d px-4 py-2 rounded-xl bg-rose-500 text-white font-black text-xs cursor-pointer"
-                >
-                  💸 Trả thuê (-${decision.rent})
-                </button>
-                {items.shield > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const d = decision;
-                      setDecision(null);
-                      setItems((it) => ({ ...it, shield: it.shield - 1 }));
-                      playMatchSound();
-                      pushLog(`🛡️ Dùng Khiên chặn 100% tiền thuê $${d.rent}!`, 'gold');
-                      schedule(() => endCurrentTurn(d.wasDouble), 250);
-                    }}
-                    className="arena-btn-3d px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer"
-                  >
-                    🛡️ Dùng Khiên Miễn Phí (×{items.shield})
-                  </button>
-                )}
-                {decision.canTakeover && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const d = decision;
-                      const ex = drawExerciseForTile(d.tile.mode, 1);
-                      setDecision(null);
-                      setActiveChallenge({ kind: 'takeover', tile: d.tile, exercise: ex, wasDouble: d.wasDouble, meta: { takeoverPrice: d.takeoverPrice, rent: d.rent } });
-                    }}
-                    className="arena-btn-3d px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black text-xs cursor-pointer"
-                  >
-                    ⚔️ Thâu Tóm (-${decision.takeoverPrice})
-                  </button>
-                )}
-              </>
-            )}
-
-            {decision.kind === 'island_escape' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ex = drawExerciseForTile('write_hanzi');
-                    setDecision(null);
-                    setActiveChallenge({ kind: 'island_escape', tile: MONOPOLY_BOARD_TILES[7], exercise: ex });
-                  }}
-                  className="arena-btn-3d px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer"
-                >
-                  ✍️ Giải 1 Câu (Miễn Phí)
-                </button>
-                {items.freePass > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setItems((it) => ({ ...it, freePass: it.freePass - 1 }));
-                      setPlayerInIsland(false);
-                      setDecision(null);
-                      playMatchSound();
-                      pushLog('🎫 Dùng Thẻ VIP thoát Đảo Đọc Sách!', 'gold');
-                    }}
-                    className="arena-btn-3d px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
-                  >
-                    🎫 Dùng Thẻ VIP (×{items.freePass})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={playerCash < 100}
-                  onClick={() => {
-                    setPlayerCash((c) => c - 100);
-                    setJackpotPool((p) => p + 100);
-                    setPlayerInIsland(false);
-                    setDecision(null);
-                    pushLog('💸 Trả $100 rời Đảo Đọc Sách.', 'info');
-                  }}
-                  className="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold cursor-pointer disabled:opacity-35"
-                >
-                  Trả $100
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Mobile-only Upcoming 6-Tile Glance Ribbon */}
-      <div className="md:hidden mobile-scroll-strip gap-1.5 pb-1">
+      <div className="md:hidden mobile-scroll-strip gap-1.5 pb-0.5">
         {upcomingTiles.map(({ offset, tile }) => {
           const own = ownership[tile.id];
           const isObs = tile.type === 'obstacle' || tile.type === 'portal';
@@ -1291,13 +2007,13 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
             <button
               key={tile.id}
               type="button"
-              onClick={() => setSelectedTileId(tile.id)}
-              className={`shrink-0 w-[92px] rounded-2xl border p-2 text-left cursor-pointer ${
+              onClick={() => { setSelectedTileId(tile.id); setDeckPreview(null); }}
+              className={`shrink-0 w-[90px] rounded-2xl border p-1.5 text-left cursor-pointer ${
                 offset === 0 ? 'bg-cyan-500/25 border-cyan-300' :
-                isObs ? 'bg-rose-950/75 border-rose-400/50' :
-                own?.owner === 'player' ? 'bg-emerald-950/70 border-emerald-400/50' :
-                own?.owner === 'ai' ? 'bg-pink-950/70 border-pink-400/50' :
-                'bg-slate-900/90 border-white/15'
+                isObs ? 'bg-rose-950/80 border-rose-400/55' :
+                own?.owner === 'player' ? 'bg-emerald-950/75 border-emerald-400/55' :
+                own?.owner === 'ai' ? 'bg-pink-950/75 border-pink-400/55' :
+                'bg-slate-900/95 border-white/15'
               }`}
             >
               <div className="flex items-center justify-between text-[9px] font-black">
@@ -1313,12 +2029,13 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* 3D 28-TILE MONOPOLY BOARD */}
-        <div className="lg:col-span-8 arena-board-3d-scene py-1 sm:py-3">
+      {/* Main Split Arena: Deluxe 3D Tabletop (left) + Rock-Solid Flat 2D Console (right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+        {/* LEFT: DELUXE 3D 28-TILE BOARD (viewport-fitted so entire board stays visible without cropping) */}
+        <div className={`lg:col-span-7 xl:col-span-7 2xl:col-span-8 monopoly-board-scene flex justify-center ${is3DBoard ? 'pt-0.5 pb-4 sm:pb-5' : 'py-0.5'}`}>
           <div
-            className={`relative arena-board-3d-plane arena-panel-accent arena-grid-bg rounded-3xl p-1.5 sm:p-2.5 grid grid-cols-8 grid-rows-8 gap-[2px] sm:gap-1 aspect-square w-full max-w-[680px] mx-auto ${
-              is3DBoard ? 'arena-board-3d-tilted' : ''
+            className={`relative monopoly-board-frame rounded-[22px] sm:rounded-[28px] p-1 sm:p-2 grid grid-cols-8 grid-rows-8 gap-[2px] sm:gap-[4px] aspect-square w-full max-w-[min(575px,calc(100dvh-215px))] sm:min-w-[340px] ${
+              is3DBoard ? 'monopoly-board-tilted' : ''
             }`}
           >
             <CelebrationBurst burstKey={burstKey} />
@@ -1328,49 +2045,115 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
               const own = ownership[tile.id];
               const dist = tile.district ? MONOPOLY_DISTRICTS[tile.district] : null;
               const isCorner = tile.id % 7 === 0;
+              const cornerMeta = isCorner ? getCornerBadge(tile, jackpotPool) : null;
               const isObs = tile.type === 'obstacle';
-              const isSelected = selectedTileId === tile.id;
+              const isSelected = selectedTileId === tile.id && !deckPreview;
+              const isMagicTarget = magicTargetTileId === tile.id;
+              const isMono = Boolean(own && tile.district && hasMonopolyDistrict(ownership, own.owner, tile.district));
               const hasP = playerPos === tile.id;
               const hasA = aiPos === tile.id;
 
-              let tileBg = 'bg-slate-900/95 border-white/15';
-              if (isCorner) tileBg = 'bg-gradient-to-br from-indigo-950 via-purple-950 to-slate-950 border-amber-300/55';
-              else if (isObs) tileBg = 'bg-gradient-to-br from-rose-950/95 to-orange-950/95 border-rose-400/55';
-              else if (tile.type === 'chance') tileBg = 'bg-gradient-to-br from-fuchsia-950/90 to-slate-900 border-fuchsia-400/45';
-              else if (tile.type === 'chest') tileBg = 'bg-gradient-to-br from-amber-950/90 to-slate-900 border-amber-400/45';
-              else if (own?.owner === 'player') tileBg = 'bg-cyan-950/90 border-cyan-300 ring-1 ring-cyan-300/70';
-              else if (own?.owner === 'ai') tileBg = 'bg-rose-950/90 border-rose-400 ring-1 ring-rose-400/70';
+              let tileBg = 'bg-slate-900/95 border-indigo-200/20';
+              if (cornerMeta) tileBg = `bg-gradient-to-br ${cornerMeta.cls} monopoly-tile-corner`;
+              else if (isObs) tileBg = 'bg-gradient-to-br from-rose-950 via-red-950/90 to-orange-950 border-rose-400/65';
+              else if (tile.type === 'chance') tileBg = 'bg-gradient-to-br from-fuchsia-950 via-purple-950 to-slate-900 border-fuchsia-400/60';
+              else if (tile.type === 'chest') tileBg = 'bg-gradient-to-br from-amber-950 via-orange-950 to-slate-900 border-amber-400/60';
+              else if (own?.owner === 'player') tileBg = 'bg-gradient-to-b from-cyan-900/95 to-slate-950 border-cyan-300';
+              else if (own?.owner === 'ai') tileBg = 'bg-gradient-to-b from-rose-900/95 to-slate-950 border-rose-400';
 
               return (
                 <button
                   key={tile.id}
                   type="button"
-                  onClick={() => setSelectedTileId(tile.id)}
+                  onClick={() => { setSelectedTileId(tile.id); setDeckPreview(null); }}
                   style={{ gridRow: tile.r + 1, gridColumn: tile.c + 1 }}
-                  className={`relative rounded-lg sm:rounded-xl border overflow-hidden flex flex-col items-center justify-between p-[2px] sm:p-1 text-center cursor-pointer transition-colors touch-manipulation ${tileBg} ${
-                    isSelected ? 'ring-2 ring-amber-300 z-10' : ''
+                  className={`monopoly-tile relative rounded-lg sm:rounded-xl border overflow-visible flex flex-col items-center justify-between p-[2px] sm:p-[3px] text-center cursor-pointer ${tileBg} ${
+                    isMagicTarget
+                      ? 'ring-2 ring-cyan-300 border-white z-20'
+                      : isSelected
+                        ? 'ring-2 ring-amber-300 z-10'
+                        : ''
                   }`}
                   title={`${tile.name} (Ô #${tile.id})`}
                 >
-                  {dist && <div className={`w-full h-[3px] sm:h-1.5 rounded-sm bg-gradient-to-r ${dist.bar} shrink-0`} />}
-                  <span className="text-[11px] sm:text-base leading-none mt-auto">{tile.emoji}</span>
-                  <span className="hidden sm:block text-[8px] font-black text-white/95 leading-none truncate w-full px-0.5">
-                    {tile.short}
-                  </span>
-                  <span className="text-[6.5px] sm:text-[7.5px] font-extrabold leading-none text-amber-200 mb-auto">
-                    {tile.type === 'property' ? (own?.level > 0 ? LEVEL_ICONS[own.level] : `$${tile.price}`) : isObs ? '⚠️' : ''}
+                  {/* District color header ribbon */}
+                  {dist && (
+                    <div className={`w-full h-[4px] sm:h-[6px] rounded-[3px] bg-gradient-to-r ${dist.bar} shrink-0 relative`}>
+                      {own && (
+                        <span
+                          className={`absolute -top-[1px] right-0.5 w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full border border-white ${
+                            own.owner === 'player' ? 'bg-cyan-300' : 'bg-rose-400'
+                          }`}
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {/* Corner directional arrow */}
+                  {cornerMeta && (
+                    <span className="hidden sm:block absolute top-0.5 right-1 text-[8px] font-black opacity-75 leading-none pointer-events-none">
+                      {cornerMeta.top}
+                    </span>
+                  )}
+
+                  {/* Monopoly ×2 crown micro-badge */}
+                  {isMono && (
+                    <span className="pointer-events-none absolute -top-1.5 -left-1 px-1 rounded bg-amber-400 text-slate-950 text-[6.5px] sm:text-[7.5px] font-black leading-tight border border-white shadow">
+                      ×2
+                    </span>
+                  )}
+
+                  {/* Magic dice target pin */}
+                  {isMagicTarget && (
+                    <span className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 px-1 rounded-full bg-cyan-300 text-slate-950 text-[8px] font-black border border-white shadow z-30">
+                      +{hoverMagicStep}
+                    </span>
+                  )}
+
+                  <span className={`${isCorner ? 'text-xs sm:text-lg' : 'text-[11px] sm:text-[15px]'} leading-none mt-auto select-none`}>
+                    {tile.emoji}
                   </span>
 
-                  {/* 3D Upright Pawn Tokens */}
+                  <span className="hidden sm:block text-[7.5px] xl:text-[8px] font-black text-white leading-tight truncate w-full px-0.5">
+                    {isCorner ? tile.name.split(' ')[0] : tile.short}
+                  </span>
+
+                  <span className="text-[6px] sm:text-[7.5px] font-extrabold leading-none text-amber-200 mb-auto truncate max-w-full">
+                    {cornerMeta
+                      ? cornerMeta.sub
+                      : tile.type === 'property'
+                        ? own?.level > 0
+                          ? LEVEL_ICONS[own.level]
+                          : own
+                            ? own.owner === 'player' ? '★ Bạn' : rival.emoji
+                            : `$${tile.price}`
+                        : isObs
+                          ? '⚠️ ẢI'
+                          : tile.type === 'chance'
+                            ? '6 lá'
+                            : '6 rương'}
+                  </span>
+
+                  {/* 3D Upright Pawn Tokens (overflow-visible so tokens pop cleanly above the tile) */}
                   {(hasP || hasA) && (
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-0.5 z-20">
                       {hasP && (
-                        <span className="arena-pawn-3d w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-cyan-300 to-indigo-600 border-2 border-white shadow-lg flex items-center justify-center text-[9px] sm:text-xs">
+                        <span
+                          key={`p_${playerHopKey}`}
+                          className={`monopoly-pawn-token ${playerHopKey > 0 ? 'monopoly-pawn-hop' : ''} w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-cyan-300 via-sky-400 to-indigo-600 border-2 border-white flex items-center justify-center text-[9px] sm:text-xs ${
+                            hasA ? '-translate-x-0.5 -translate-y-0.5' : ''
+                          }`}
+                        >
                           {petEvo.emoji}
                         </span>
                       )}
                       {hasA && (
-                        <span className="arena-pawn-3d w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-rose-400 to-amber-500 border-2 border-white shadow-lg flex items-center justify-center text-[9px] sm:text-xs">
+                        <span
+                          key={`a_${aiHopKey}`}
+                          className={`monopoly-pawn-token ${aiHopKey > 0 ? 'monopoly-pawn-hop' : ''} w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-rose-300 via-pink-500 to-amber-500 border-2 border-white flex items-center justify-center text-[9px] sm:text-xs ${
+                            hasP ? 'translate-x-0.5 translate-y-0.5' : ''
+                          }`}
+                        >
                           {rival.emoji}
                         </span>
                       )}
@@ -1380,193 +2163,507 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
               );
             })}
 
-            {/* Spacious 6×6 Inner Courtyard — Dual 3D Dice & Action Hub */}
+            {/* DELUXE 6×6 INNER COURTYARD — ILLUSTRATED COSMIC BOARDGAME CENTER */}
             <div
               style={{ gridRow: '2 / 8', gridColumn: '2 / 8' }}
-              className="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#171133]/95 via-[#0e0b22]/98 to-[#121936]/95 border border-pink-300/25 p-2 sm:p-4 flex flex-col items-center justify-center gap-2 sm:gap-3 text-center overflow-hidden"
+              className="monopoly-courtyard relative rounded-2xl sm:rounded-3xl p-1.5 sm:p-3 flex flex-col items-center justify-between text-center overflow-hidden"
             >
-              <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/45 text-[9px] sm:text-[11px] font-black text-amber-200">
-                <Crown className="w-3 h-3" /> JACKPOT: ${jackpotPool.toLocaleString()}
-              </div>
-
-              <div className="hidden sm:block">
-                <div className="text-lg font-black bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent">
-                  Cờ Tỉ Phú Vũ Trụ 3D
-                </div>
-                <div className="text-[10.5px] text-slate-300">
-                  {turnOwner === 'player' ? '✨ Lượt của BẠN' : `${rival.emoji} Lượt ${rival.name}`} • Vòng {playerLaps + 1}
-                </div>
-              </div>
-
-              {/* Dual True 6-Faced 3D Dice */}
-              <div className="flex items-center justify-center gap-3 sm:gap-5 py-1 sm:py-2">
-                <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={42} className="sm:hidden" />
-                <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={42} className="sm:hidden" />
-                <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={56} className="hidden sm:inline-block" />
-                <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={56} className="hidden sm:inline-block" />
-              </div>
-
-              <button
-                type="button"
-                data-sparkle-click
-                disabled={!canRoll}
-                onClick={() => handleRollDice(null)}
-                className="arena-btn-3d inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-6 py-2 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 text-slate-950 font-black text-[11px] sm:text-sm cursor-pointer disabled:opacity-40"
+              {/* Decorative inline SVG cosmic compass rose & orbital rings */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 240 240"
+                className="pointer-events-none absolute inset-0 w-full h-full opacity-25"
               >
-                <Dices className="w-4 h-4" />
-                <span>{isMoving ? 'Đang đi...' : playerInIsland ? 'Thoát Đảo!' : turnOwner === 'ai' ? `${rival.name}...` : 'TUNG XÚC XẮC'}</span>
-              </button>
+                <circle cx="120" cy="120" r="98" fill="none" stroke="#f9a8d4" strokeWidth="1" strokeDasharray="4 6" />
+                <circle cx="120" cy="120" r="72" fill="none" stroke="#38bdf8" strokeWidth="1" strokeDasharray="2 5" />
+                <circle cx="120" cy="120" r="46" fill="none" stroke="#fbbf24" strokeWidth="0.9" />
+                <polygon points="120,18 126,114 222,120 126,126 120,222 114,126 18,120 114,114" fill="none" stroke="#fde68a" strokeWidth="0.8" />
+                <text x="120" y="13" textAnchor="middle" fill="#67e8f9" fontSize="9" fontWeight="900">✦</text>
+                <text x="228" y="123" textAnchor="middle" fill="#f9a8d4" fontSize="9" fontWeight="900">✦</text>
+                <text x="120" y="235" textAnchor="middle" fill="#fde047" fontSize="9" fontWeight="900">✦</text>
+                <text x="12" y="123" textAnchor="middle" fill="#6ee7b7" fontSize="9" fontWeight="900">✦</text>
+              </svg>
 
-              {/* Magic Dice Exact-Step Picker */}
-              {magicDiceOpen && canRoll && !playerInIsland && (
-                <div className="arena-pop-once flex flex-wrap items-center justify-center gap-1 max-w-[260px]">
-                  {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => handleRollDice(n)}
-                      className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-cyan-400 text-slate-950 text-[10px] sm:text-xs font-black cursor-pointer"
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Quick 3-Item Bag Strip */}
-              <div className="flex items-center justify-center gap-1 sm:gap-2 text-[9px] sm:text-[10.5px] font-black">
+              {/* Top Row: Angled Chance Deck Stack + Golden Jackpot Vault + Goal Chip */}
+              <div className="relative z-10 w-full flex items-start justify-between gap-1 px-0.5 sm:px-1">
                 <button
                   type="button"
-                  disabled={!canRoll || items.magicDice <= 0 || playerInIsland}
-                  onClick={() => setMagicDiceOpen((v) => !v)}
-                  className={`px-2 py-1 rounded-lg border inline-flex items-center gap-1 cursor-pointer disabled:opacity-35 ${
-                    magicDiceOpen ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200'
-                  }`}
-                  title="Chọn chính xác 2–12 bước"
+                  onClick={() => { safeSfx(playClickSound); setDeckPreview((p) => (p === 'chance' ? null : 'chance')); }}
+                  className="monopoly-deck-chance hidden sm:flex flex-col items-center justify-center w-14 h-16 rounded-xl px-1 cursor-pointer shrink-0"
+                  title="Xem 6 lá bài Cơ Hội"
                 >
-                  <Dices className="w-3 h-3" /> ×{items.magicDice}
+                  <span className="text-lg leading-none">🃏</span>
+                  <span className="text-[7px] font-black text-amber-200 uppercase tracking-wider mt-0.5 leading-none">Cơ Hội</span>
+                  <span className="text-[6.5px] font-bold text-white/80">6 lá</span>
                 </button>
-                <span className="px-2 py-1 rounded-lg border bg-emerald-500/20 border-emerald-400/40 text-emerald-200 inline-flex items-center gap-1" title="Khiên chặn tiền thuê / chướng ngại">
-                  <Shield className="w-3 h-3" /> ×{items.shield}
-                </span>
-                <span className="px-2 py-1 rounded-lg border bg-amber-500/20 border-amber-400/40 text-amber-200 inline-flex items-center gap-1" title="Thẻ thoát Đảo Đọc Sách">
-                  <Ticket className="w-3 h-3" /> ×{items.freePass}
-                </span>
+
+                <div className="mx-auto flex flex-col items-center gap-0.5">
+                  <div className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-gradient-to-r from-amber-500/30 via-yellow-400/25 to-pink-500/30 border border-amber-300/65 text-[8.5px] sm:text-[11px] font-black text-amber-200 shadow">
+                    <Crown className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-amber-300" />
+                    <span>QUỸ: ${jackpotPool.toLocaleString()}</span>
+                  </div>
+                  <div className="hidden sm:block text-[10px] font-black bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent tracking-wide">
+                    CỜ TỈ PHÚ VŨ TRỤ 3D
+                  </div>
+                </div>
+
+                <div className="hidden sm:flex flex-col items-end text-[8.5px] font-black text-slate-300 leading-tight w-14 shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-slate-950/75 border border-cyan-400/30 text-cyan-200">
+                    Vòng {playerLaps + 1}
+                  </span>
+                  <span className="mt-1 text-[8px] text-amber-200/90">
+                    {correctCount}/{solvedCount} ✓
+                  </span>
+                </div>
+              </div>
+
+              {/* Centerpiece: Cushioned Velvet 3D Dice Tray + Lifted Roll Button */}
+              <div className="relative z-10 flex flex-col items-center justify-center gap-1.5 sm:gap-2 my-auto">
+                <button
+                  type="button"
+                  disabled={!canRoll}
+                  onClick={() => handleRollDice(null)}
+                  className="monopoly-dice-tray monopoly-dice-tray-interactive rounded-2xl sm:rounded-3xl px-3.5 py-2 sm:px-6 sm:py-3.5 flex flex-col items-center gap-1 cursor-pointer disabled:cursor-default"
+                  aria-label="Bấm vào khay xúc xắc để tung"
+                >
+                  <div className="flex items-center justify-center gap-2.5 sm:gap-5 pointer-events-none">
+                    <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={36} className="sm:hidden" />
+                    <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={36} className="sm:hidden" />
+                    <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={52} className="hidden sm:inline-block" />
+                    <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={52} className="hidden sm:inline-block" />
+                  </div>
+                  <div className="text-[8.5px] sm:text-[10.5px] font-black text-amber-200/95 tracking-wide pointer-events-none">
+                    {isRolling
+                      ? '✨ Đang lắc xúc xắc...'
+                      : lastRollMeta
+                        ? `${lastRollMeta.who === 'player' ? 'Bạn' : rival.emoji}: ${lastRollMeta.d1} + ${lastRollMeta.d2} = ${lastRollMeta.d1 + lastRollMeta.d2}${lastRollMeta.wasDouble ? ' ⚡ĐÔI!' : ''}`
+                        : `Tổng mẫu: ${dice[0] + dice[1]} • Bấm tung!`}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  data-sparkle-click
+                  disabled={!canRoll}
+                  onClick={() => handleRollDice(null)}
+                  className="monopoly-roll-btn inline-flex items-center justify-center gap-1.5 px-3 sm:px-6 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-300 via-pink-500 to-cyan-400 text-slate-950 font-black text-[10px] sm:text-xs xl:text-sm cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <Dices className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span>{rollLabel}</span>
+                </button>
+              </div>
+
+              {/* Bottom Row: Turn Pill + Angled Chest Deck Stack */}
+              <div className="relative z-10 w-full flex items-end justify-between gap-1 px-0.5 sm:px-1">
+                <div className="hidden sm:flex flex-col items-start text-[8px] font-bold text-slate-300 w-14 shrink-0 leading-tight">
+                  <span className="text-emerald-300 font-black">GO →</span>
+                  <span className="text-slate-400">28 ô tròn</span>
+                </div>
+
+                <div className={`mx-auto px-2 sm:px-3 py-0.5 sm:py-1 rounded-full border text-[8px] sm:text-[10px] font-black truncate max-w-[85%] sm:max-w-[64%] ${
+                  turnOwner === 'player'
+                    ? 'bg-cyan-500/20 border-cyan-300/55 text-cyan-100'
+                    : 'bg-rose-500/20 border-rose-300/55 text-rose-100'
+                }`}>
+                  {turnOwner === 'player' ? `✨ Lượt ${pet.name} (Bạn)` : `${rival.emoji} Lượt ${rival.name}`}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => { safeSfx(playClickSound); setDeckPreview((p) => (p === 'chest' ? null : 'chest')); }}
+                  className="monopoly-deck-chest hidden sm:flex flex-col items-center justify-center w-14 h-16 rounded-xl px-1 cursor-pointer shrink-0"
+                  title="Xem 6 rương Khí Vận"
+                >
+                  <span className="text-lg leading-none">🎁</span>
+                  <span className="text-[7px] font-black text-slate-950 uppercase tracking-wider mt-0.5 leading-none">Khí Vận</span>
+                  <span className="text-[6.5px] font-black text-slate-900/80">6 rương</span>
+                </button>
               </div>
             </div>
           </div>
         </div>
 
-        {/* RIGHT CONSOLE — WEALTH CARDS, TILE INSPECTOR & LOG */}
-        <div className="lg:col-span-4 space-y-3.5">
-          {/* Player vs AI Wealth Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-1 gap-2.5">
-            <div className={`arena-panel rounded-2xl p-3 border ${turnOwner === 'player' ? 'border-cyan-300 ring-1 ring-cyan-300/60' : 'border-cyan-400/25'} space-y-2`}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <KawaiiPetAvatar stage={petEvo.stage} accessory={pet.equippedAccessory} mood={petMood} size={36} className="shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-black text-white truncate">{pet.name} (Bạn)</div>
-                    <div className="text-[10px] text-emerald-300 font-bold">Tiền mặt: ${playerCash.toLocaleString()}</div>
+        {/* RIGHT: ROCK-SOLID FLAT 2D CONTROL CONSOLE (never inside any 3D transform!) */}
+        <div className="lg:col-span-5 xl:col-span-5 2xl:col-span-4 space-y-2.5">
+          {/* 1. Side-by-Side Player & AI Wealth Duel Cards */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className={`relative arena-panel rounded-2xl p-2.5 border ${
+              turnOwner === 'player' ? 'border-cyan-300 ring-1 ring-cyan-300/65' : 'border-cyan-400/25'
+            } space-y-1.5`}>
+              {playerDelta && (
+                <span
+                  key={playerDelta.key}
+                  className={`monopoly-delta-pop pointer-events-none absolute -top-2.5 right-2 px-2 py-0.5 rounded-full text-[10px] font-black border shadow z-20 ${
+                    playerDelta.amount >= 0
+                      ? 'bg-emerald-400 text-slate-950 border-white'
+                      : 'bg-rose-500 text-white border-rose-200'
+                  }`}
+                >
+                  {playerDelta.amount >= 0 ? `+$${playerDelta.amount}` : `-$${Math.abs(playerDelta.amount)}`}
+                </span>
+              )}
+              <div className="flex items-center gap-2 min-w-0">
+                <KawaiiPetAvatar stage={petEvo.stage} accessory={pet.equippedAccessory} mood={petMood} size={34} className="shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] font-black text-white truncate">{pet.name}</span>
+                    {turnOwner === 'player' && <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 shrink-0" />}
                   </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-xs sm:text-sm font-black text-cyan-300">${playerWealth.toLocaleString()}</div>
-                  <div className="text-[9px] text-slate-400">{playerDistricts}/2 quận • {playerLandmarks}/3🏰</div>
+                  <div className="text-[10px] text-emerald-300 font-bold truncate">Mặt: ${playerCash.toLocaleString()}</div>
                 </div>
               </div>
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-sm font-black text-cyan-300">${playerWealth.toLocaleString()}</span>
+                <span className="text-[9px] text-slate-400 font-bold">{playerDistricts}/2 quận • {playerLandmarks}/3🏰</span>
+              </div>
               <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all" style={{ width: `${Math.min(100, Math.round((playerWealth / rival.targetWealth) * 100))}%` }} />
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all"
+                  style={{ width: `${Math.min(100, Math.max(2, Math.round((playerWealth / rival.targetWealth) * 100)))}%` }}
+                />
               </div>
             </div>
 
-            <div className={`arena-panel rounded-2xl p-3 border ${turnOwner === 'ai' ? 'border-rose-300 ring-1 ring-rose-300/60' : 'border-rose-400/25'} space-y-2`}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`w-9 h-9 rounded-xl bg-gradient-to-br ${rival.grad} flex items-center justify-center text-xl shrink-0`}>{rival.emoji}</span>
-                  <div className="min-w-0">
-                    <div className="text-xs font-black text-white truncate">{rival.name}</div>
-                    <div className="text-[10px] text-amber-200 font-bold">Tiền mặt: ${aiCash.toLocaleString()}</div>
+            <div className={`relative arena-panel rounded-2xl p-2.5 border ${
+              turnOwner === 'ai' ? 'border-rose-300 ring-1 ring-rose-300/65' : 'border-rose-400/25'
+            } space-y-1.5`}>
+              {aiDelta && (
+                <span
+                  key={aiDelta.key}
+                  className={`monopoly-delta-pop pointer-events-none absolute -top-2.5 right-2 px-2 py-0.5 rounded-full text-[10px] font-black border shadow z-20 ${
+                    aiDelta.amount >= 0
+                      ? 'bg-emerald-400 text-slate-950 border-white'
+                      : 'bg-rose-500 text-white border-rose-200'
+                  }`}
+                >
+                  {aiDelta.amount >= 0 ? `+$${aiDelta.amount}` : `-$${Math.abs(aiDelta.amount)}`}
+                </span>
+              )}
+              <div className="flex items-center gap-2 min-w-0">
+                <span className={`w-8 h-8 rounded-xl bg-gradient-to-br ${rival.grad} flex items-center justify-center text-lg shrink-0 border border-white/25`}>
+                  {rival.emoji}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] font-black text-white truncate">{rival.name}</span>
+                    {turnOwner === 'ai' && <span className="w-1.5 h-1.5 rounded-full bg-rose-300 shrink-0" />}
                   </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-xs sm:text-sm font-black text-rose-300">${aiWealth.toLocaleString()}</div>
-                  <div className="text-[9px] text-slate-400">{aiDistricts}/2 quận • {countOwnedProps(ownership, 'ai')} ô</div>
+                  <div className="text-[10px] text-amber-200 font-bold truncate">Mặt: ${aiCash.toLocaleString()}</div>
                 </div>
               </div>
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-sm font-black text-rose-300">${aiWealth.toLocaleString()}</span>
+                <span className="text-[9px] text-slate-400 font-bold">{aiDistricts}/2 quận • {countOwnedProps(ownership, 'ai')} ô</span>
+              </div>
               <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                <div className="h-full rounded-full bg-gradient-to-r from-rose-400 to-amber-400 transition-all" style={{ width: `${Math.min(100, Math.round((aiWealth / rival.targetWealth) * 100))}%` }} />
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-rose-400 to-amber-400 transition-all"
+                  style={{ width: `${Math.min(100, Math.max(2, Math.round((aiWealth / rival.targetWealth) * 100)))}%` }}
+                />
               </div>
             </div>
           </div>
 
-          {/* Clickable 3D Tile Inspector */}
-          <div className="arena-panel rounded-2xl overflow-hidden border border-white/15">
-            {inspectedDist && <div className={`h-2 w-full bg-gradient-to-r ${inspectedDist.bar}`} />}
-            <div className="p-3.5 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-2xl shrink-0">{inspectedTile.emoji}</span>
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-black text-slate-400 flex items-center gap-1">
-                      <MapPin className="w-3 h-3" /> Ô #{inspectedTile.id} {inspectedDist ? `• Quận ${inspectedDist.name}` : ''}
-                    </div>
-                    <div className="text-sm font-black text-white truncate">{inspectedTile.name}</div>
-                  </div>
+          {/* 2. Primary Flat-2D Action & Tactical Item Deck (ALWAYS clickable!) */}
+          <div className="arena-panel-accent rounded-2xl p-2.5 sm:p-3 space-y-2">
+            <button
+              type="button"
+              data-sparkle-click
+              disabled={!canRoll}
+              onClick={() => handleRollDice(null)}
+              className="monopoly-roll-btn w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-300 via-pink-500 to-cyan-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <Dices className="w-5 h-5 shrink-0" />
+              <span>{rollLabel}</span>
+              {canRoll && <kbd className="hidden sm:inline-flex arena-kbd ml-1">Space</kbd>}
+            </button>
+
+            <div className="grid grid-cols-3 gap-1.5 text-[10.5px] font-black">
+              <button
+                type="button"
+                disabled={!canRoll || items.magicDice <= 0 || playerInIsland}
+                onClick={() => {
+                  safeSfx(playClickSound);
+                  setMagicDiceOpen((v) => !v);
+                  setHoverMagicStep(null);
+                }}
+                className={`px-2 py-1.5 rounded-xl border flex items-center justify-center gap-1 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                  magicDiceOpen
+                    ? 'bg-cyan-400 text-slate-950 border-white'
+                    : 'bg-cyan-500/20 hover:bg-cyan-500/30 border-cyan-400/45 text-cyan-100'
+                }`}
+                title="Chọn chính xác 2–12 bước đi"
+              >
+                <Zap className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Ma Thuật ×{items.magicDice}</span>
+              </button>
+              <div
+                className="px-2 py-1.5 rounded-xl border bg-emerald-500/15 border-emerald-400/40 text-emerald-200 flex items-center justify-center gap-1"
+                title="Khiên: tự đỡ phạt chướng ngại hoặc bấm chặn 100% tiền thuê"
+              >
+                <Shield className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Khiên ×{items.shield}</span>
+              </div>
+              <div
+                className="px-2 py-1.5 rounded-xl border bg-amber-500/15 border-amber-400/40 text-amber-200 flex items-center justify-center gap-1"
+                title="Thẻ VIP: thoát Đảo Đọc Sách miễn phí"
+              >
+                <Ticket className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">VIP ×{items.freePass}</span>
+              </div>
+            </div>
+
+            {/* Flat-2D Magic Dice Exact-Step Picker with Live Board Preview */}
+            {magicDiceOpen && canRoll && !playerInIsland && (
+              <div className="arena-pop-once rounded-xl bg-slate-950/90 border border-cyan-300/60 p-2 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-black text-cyan-200">
+                  <span>🎯 Chọn chính xác số bước (2–12):</span>
+                  <button
+                    type="button"
+                    onClick={() => { setMagicDiceOpen(false); setHoverMagicStep(null); }}
+                    className="text-slate-400 hover:text-white cursor-pointer"
+                    aria-label="Đóng chọn bước"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                {inspectedTile.mode && (
-                  <span className="px-2 py-0.5 rounded-md bg-white/10 text-[9.5px] font-black text-cyan-200 shrink-0">
-                    {MODE_LABELS[inspectedTile.mode]}
-                  </span>
+                <div className="grid grid-cols-6 gap-1">
+                  {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onMouseEnter={() => setHoverMagicStep(n)}
+                      onFocus={() => setHoverMagicStep(n)}
+                      onMouseLeave={() => setHoverMagicStep(null)}
+                      onClick={() => handleRollDice(n)}
+                      className="min-h-[30px] rounded-lg bg-cyan-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer"
+                    >
+                      +{n}
+                    </button>
+                  ))}
+                </div>
+                {magicTargetTile && (
+                  <div className="text-[10.5px] font-bold text-amber-200 bg-white/5 rounded-lg px-2 py-1 truncate">
+                    Đích đến: {magicTargetTile.emoji} <strong className="text-white">{magicTargetTile.name}</strong> (Ô #{magicTargetTile.id})
+                    {magicTargetTile.type === 'property' ? ` • $${magicTargetTile.price}` : ''}
+                  </div>
                 )}
               </div>
+            )}
+          </div>
 
-              {inspectedTile.type === 'property' ? (
-                <div className="space-y-2 text-[11px]">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-300 inline-flex items-center gap-1"><Building2 className="w-3.5 h-3.5" /> Giá mua: <strong className="text-amber-300">${inspectedTile.price}</strong></span>
-                    <span className="font-black text-cyan-200">
-                      {inspectedOwn ? (inspectedOwn.owner === 'player' ? `Bạn • Lv${inspectedOwn.level}` : `${rival.emoji} • Lv${inspectedOwn.level}`) : 'Chưa có chủ'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-1 text-center text-[9.5px]">
-                    {[0, 1, 2, 3].map((lv) => (
-                      <div key={lv} className={`rounded-lg py-1 border ${inspectedOwn?.level === lv ? 'bg-amber-400/25 border-amber-300 text-amber-100 font-black' : 'bg-white/5 border-white/10 text-slate-300'}`}>
-                        <div>{lv === 0 ? 'Đất' : LEVEL_ICONS[lv]}</div>
-                        <div className="font-black">${computeMonopolyRent(inspectedTile, lv, false)}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="text-[10px] text-slate-400">
-                    Xây dựng: <strong className="text-white">${inspectedTile.buildCost}/cấp</strong> • Đủ quận 2 ô: <strong className="text-amber-300">×2 tiền thuê</strong>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-[11px] text-slate-200 leading-relaxed flex items-start gap-1.5">
-                  {inspectedTile.type === 'obstacle' && <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />}
-                  <span>{inspectedTile.desc}</span>
-                </div>
-              )}
+          {/* 3. 8-District Monopoly Mini-Map Tracker */}
+          <div className="arena-panel rounded-2xl p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-300">
+              <span>Bản Đồ 8 Quận Độc Quyền (×2)</span>
+              <span className="text-[9.5px] text-cyan-300">● Bạn &nbsp; <span className="text-rose-400">● {rival.name.split(' ')[0]}</span></span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {DISTRICT_LIST.map((dist) => {
+                const pMono = hasMonopolyDistrict(ownership, 'player', dist.id);
+                const aMono = hasMonopolyDistrict(ownership, 'ai', dist.id);
+                return (
+                  <button
+                    key={dist.id}
+                    type="button"
+                    onClick={() => { setSelectedTileId(dist.tiles[0]); setDeckPreview(null); }}
+                    className={`rounded-xl border overflow-hidden text-left p-1.5 bg-slate-950/80 hover:bg-white/10 cursor-pointer ${
+                      pMono ? 'border-cyan-300' : aMono ? 'border-rose-400' : 'border-white/10'
+                    }`}
+                    title={`Quận ${dist.name}: ${dist.tiles.map((id) => MONOPOLY_BOARD_TILES[id]?.name).join(' + ')}`}
+                  >
+                    <div className={`h-1.5 w-full rounded-sm bg-gradient-to-r ${dist.bar}`} />
+                    <div className="flex items-center justify-between gap-1 mt-1">
+                      <span className="text-[8.5px] font-black text-slate-200 truncate">{dist.name}</span>
+                      {(pMono || aMono) && <span className="text-[7.5px] font-black text-amber-300 shrink-0">×2</span>}
+                    </div>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      {dist.tiles.map((tId) => {
+                        const o = ownership[tId];
+                        return (
+                          <span
+                            key={tId}
+                            className={`w-2.5 h-2.5 rounded-full border ${
+                              o?.owner === 'player'
+                                ? 'bg-cyan-300 border-white'
+                                : o?.owner === 'ai'
+                                  ? 'bg-rose-400 border-white'
+                                  : 'bg-white/10 border-white/25'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Match Chronicle Log */}
-          <div className="arena-panel rounded-2xl p-3.5 space-y-2">
-            <div className="text-[11px] font-black tracking-wider text-amber-300 uppercase flex items-center gap-1.5 pb-1.5 border-b border-white/10">
-              <ScrollText className="w-3.5 h-3.5" />
-              <span>Nhật Ký Tỉ Phú ({correctCount}/{solvedCount} đúng)</span>
+          {/* 4. Tile Inspector OR Card Deck Preview */}
+          <div className="arena-panel rounded-2xl overflow-hidden border border-white/15">
+            {deckPreview ? (
+              <div className="p-3 space-y-2">
+                <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                  <div className="text-xs font-black text-amber-300 flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>{deckPreview === 'chance' ? '🃏 6 Lá Thẻ Cơ Hội' : '🎁 6 Rương Khí Vận'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDeckPreview(null)}
+                    className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-1 max-h-[125px] overflow-y-auto pr-1 text-[10.5px]">
+                  {deckCards.map((c) => (
+                    <div key={c.id} className="rounded-lg bg-white/5 border border-white/10 px-2 py-1 flex items-start gap-1.5">
+                      <span className="shrink-0">{c.emoji}</span>
+                      <div className="min-w-0">
+                        <span className="font-black text-white">{c.title}: </span>
+                        <span className="text-slate-300">{c.text}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                {inspectedDist && <div className={`h-1.5 w-full bg-gradient-to-r ${inspectedDist.bar}`} />}
+                <div className="p-2.5 sm:p-3 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xl shrink-0">{inspectedTile.emoji}</span>
+                      <div className="min-w-0">
+                        <div className="text-[9.5px] font-black text-slate-400 flex items-center gap-1">
+                          <MapPin className="w-3 h-3" /> Ô #{inspectedTile.id} {inspectedDist ? `• Quận ${inspectedDist.name}` : ''}
+                        </div>
+                        <div className="text-xs sm:text-sm font-black text-white truncate">
+                          {inspectedTile.name}
+                          {inspectedTile.city ? <span className="text-[10px] font-bold text-slate-400"> • {inspectedTile.city}</span> : null}
+                        </div>
+                      </div>
+                    </div>
+                    {inspectedTile.mode && (
+                      <span className="px-2 py-0.5 rounded-md bg-white/10 text-[9px] font-black text-cyan-200 shrink-0">
+                        {MODE_LABELS[inspectedTile.mode]}
+                      </span>
+                    )}
+                  </div>
+
+                  {inspectedTile.type === 'property' ? (
+                    <div className="space-y-1.5 text-[10.5px]">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-300 inline-flex items-center gap-1">
+                          <Building2 className="w-3 h-3" /> Giá: <strong className="text-amber-300">${inspectedTile.price}</strong>
+                          <span className="text-slate-400">• Xây: ${inspectedTile.buildCost}</span>
+                        </span>
+                        <span className={`font-black ${inspectedOwn?.owner === 'ai' ? 'text-rose-300' : 'text-cyan-200'}`}>
+                          {inspectedOwn
+                            ? `${inspectedOwn.owner === 'player' ? 'Bạn' : rival.emoji} • Lv${inspectedOwn.level}${inspectedIsMono ? ' ×2' : ''}`
+                            : 'Chưa có chủ'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1 text-center text-[9.5px]">
+                        {[0, 1, 2, 3].map((lv) => (
+                          <div
+                            key={lv}
+                            className={`rounded-lg py-1 border ${
+                              inspectedOwn?.level === lv
+                                ? 'bg-amber-400/25 border-amber-300 text-amber-100 font-black'
+                                : 'bg-white/5 border-white/10 text-slate-300'
+                            }`}
+                          >
+                            <div>{lv === 0 ? 'Đất' : LEVEL_ICONS[lv]}</div>
+                            <div className="font-black">${computeMonopolyRent(inspectedTile, lv, inspectedIsMono)}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[10.5px] text-slate-200 leading-relaxed flex items-start gap-1.5">
+                      {inspectedTile.type === 'obstacle' && <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />}
+                      <span>{inspectedTile.desc}</span>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* 5. Compact Live Chronicle Log */}
+          <div className="arena-panel rounded-2xl p-2.5 sm:p-3 space-y-1.5">
+            <div className="text-[10px] font-black tracking-wider text-amber-300 uppercase flex items-center justify-between pb-1 border-b border-white/10">
+              <span className="inline-flex items-center gap-1.5">
+                <ScrollText className="w-3.5 h-3.5" />
+                Nhật Ký Tỉ Phú ({correctCount}/{solvedCount} đúng)
+              </span>
+              <span className="text-[9px] text-slate-400">Vòng {playerLaps + 1}</span>
             </div>
-            <div className="space-y-1.5 max-h-[190px] overflow-y-auto pr-1 text-[11px]">
+            <div className="space-y-1 max-h-[115px] overflow-y-auto pr-1 text-[10.5px]">
               {logs.map((l) => {
                 const cls =
                   l.tone === 'gold' ? 'bg-amber-500/15 border-amber-400/35 text-amber-100' :
                   l.tone === 'dmg' ? 'bg-rose-500/15 border-rose-400/35 text-rose-100' :
                   l.tone === 'ai' ? 'bg-fuchsia-500/10 border-fuchsia-400/30 text-fuchsia-100' :
                   'bg-white/5 border-white/10 text-slate-200';
-                return <div key={l.id} className={`rounded-lg border px-2.5 py-1.5 leading-snug ${cls}`}>{l.text}</div>;
+                return (
+                  <div key={l.id} className={`rounded-lg border px-2 py-1 leading-snug ${cls}`}>
+                    <span className="text-[9px] font-black opacity-65 mr-1">L{l.turn}</span>
+                    {l.text}
+                  </div>
+                );
               })}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Mobile Sticky 1-Thumb Roll Bar */}
+      <div className="lg:hidden sticky bottom-2 z-30 space-y-1.5">
+        {magicDiceOpen && canRoll && !playerInIsland && (
+          <div className="arena-pop-once arena-panel-accent rounded-2xl p-2 border border-cyan-300/70 shadow-2xl space-y-1">
+            <div className="text-[10px] font-black text-cyan-200 px-0.5">🎯 Chọn chính xác 2–12 bước:</div>
+            <div className="grid grid-cols-6 gap-1">
+              {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => handleRollDice(n)}
+                  className="min-h-[30px] rounded-lg bg-cyan-400 active:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer"
+                >
+                  +{n}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="arena-panel-accent rounded-2xl p-2 flex items-center gap-2 border border-amber-300/60 shadow-2xl">
+          <button
+            type="button"
+            disabled={!canRoll || items.magicDice <= 0 || playerInIsland}
+            onClick={() => {
+              safeSfx(playClickSound);
+              setMagicDiceOpen((v) => !v);
+            }}
+            className={`min-h-[42px] px-3 rounded-xl border text-xs font-black cursor-pointer disabled:opacity-35 shrink-0 ${
+              magicDiceOpen ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-cyan-500/20 border-cyan-400/50 text-cyan-100'
+            }`}
+          >
+            ⚡ ×{items.magicDice}
+          </button>
+          <button
+            type="button"
+            data-sparkle-click
+            disabled={!canRoll}
+            onClick={() => handleRollDice(null)}
+            className="monopoly-roll-btn flex-1 min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-amber-300 via-pink-500 to-cyan-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+          >
+            <Dices className="w-4 h-4 shrink-0" />
+            <span>{rollLabel}</span>
+          </button>
         </div>
       </div>
     </div>
