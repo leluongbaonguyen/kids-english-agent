@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Play, Star, Trophy, Eye } from 'lucide-react';
+import { Play, Star, Trophy, Eye, Volume2 } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
-import { GameTopBar, RadialGauge, RadarPentagonSvg } from './GameStudioHud.jsx';
+import { GameTopBar, RadialGauge, RadarPentagonSvg, CelebrationBurst } from './GameStudioHud.jsx';
 import {
   getNextUniqueExerciseBatch,
-  buildFlashMemoryRound
+  buildFlashMemoryRound,
+  computeIqTitle
 } from '../../services/superArenaEngine.js';
+import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
 import { playClickSound, playMatchSound, playMismatchSound, playVictorySound, playHintSound } from '../../utils/gameAudio.js';
 
@@ -29,6 +31,16 @@ function FlashMemoryStage({ pairs, onDone }) {
   const [selectedLeft, setSelectedLeft] = useState(null);
   const [matchedUids, setMatchedUids] = useState(() => new Set());
   const [mistakes, setMistakes] = useState(0);
+  const [wrongFlashUid, setWrongFlashUid] = useState(null);
+
+  const speakTerm = (p, e) => {
+    if (e) e.stopPropagation();
+    if (!p?.term) return;
+    try {
+      if (p.lang === 'zh') speakChineseWord(p.term, '', { rate: 0.94 });
+      else speakWord(p.term, { rate: 0.94 });
+    } catch {}
+  };
 
   const rightList = useMemo(() => {
     const arr = [...pairs];
@@ -61,6 +73,8 @@ function FlashMemoryStage({ pairs, onDone }) {
     } else {
       playMismatchSound();
       setMistakes((m) => m + 1);
+      setWrongFlashUid(item.uid);
+      setTimeout(() => setWrongFlashUid(null), 420);
       setSelectedLeft(null);
     }
   };
@@ -74,15 +88,20 @@ function FlashMemoryStage({ pairs, onDone }) {
             <Eye className="w-4 h-4" /> GHI NHỚ NHANH 4 CẶP TỪ SONG NGỮ!
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 max-w-2xl mx-auto">
           {pairs.map((p, i) => (
-            <div key={p.uid} className="rounded-2xl border border-cyan-400/40 bg-slate-950/90 p-4 flex items-center justify-between gap-3">
-              <div className="text-left">
-                <span className="text-[10px] font-black text-amber-300">CẶP #{i + 1} • {p.lang === 'zh' ? '🇨🇳 ZH' : '🇬🇧 EN'}</span>
-                <div className="text-xl font-black text-white">{p.term}</div>
-                <div className="text-xs text-cyan-300">{p.phonetic}</div>
+            <div key={p.uid} className="rounded-2xl border border-cyan-400/40 bg-slate-950/90 p-3.5 sm:p-4 flex items-center justify-between gap-2.5">
+              <div className="text-left min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-black text-amber-300">#{i + 1} • {p.lang === 'zh' ? '🇨🇳 ZH' : '🇬🇧 EN'}</span>
+                  <button type="button" onClick={(e) => speakTerm(p, e)} className="p-1 rounded-md bg-cyan-500/20 text-cyan-200 cursor-pointer" title="Nghe phát âm">
+                    <Volume2 className="w-3 h-3" />
+                  </button>
+                </div>
+                <div className="text-lg sm:text-xl font-black text-white truncate">{p.term}</div>
+                <div className="text-[11px] sm:text-xs text-cyan-300 truncate">{p.phonetic}</div>
               </div>
-              <div className="text-right font-black text-sm text-emerald-300 max-w-[150px]">{p.meaning}</div>
+              <div className="text-right font-black text-xs sm:text-sm text-emerald-300 max-w-[140px]">{p.meaning}</div>
             </div>
           ))}
         </div>
@@ -104,7 +123,7 @@ function FlashMemoryStage({ pairs, onDone }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 items-stretch">
         <div className="space-y-2.5">
           {pairs.map((p) => {
             const done = matchedUids.has(p.uid);
@@ -114,15 +133,15 @@ function FlashMemoryStage({ pairs, onDone }) {
                 key={p.uid}
                 type="button"
                 disabled={done}
-                onClick={() => { playClickSound(); setSelectedLeft(p); }}
-                className={`arena-tactile-btn w-full rounded-2xl border-2 p-3 text-left cursor-pointer ${
+                onClick={() => { playClickSound(); setSelectedLeft(p); speakTerm(p); }}
+                className={`arena-tactile-btn w-full min-h-[70px] rounded-2xl border-2 p-3 text-left flex flex-col justify-center cursor-pointer ${
                   done ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 opacity-60' :
                   active ? 'bg-pink-500/30 border-pink-300 text-white' :
                   'bg-slate-900 border-white/15 hover:border-cyan-400/50'
                 }`}
               >
-                <div className="font-black text-base">{p.term}</div>
-                <div className="text-[10px] text-cyan-300">{p.lang === 'zh' ? '🇨🇳 Trung' : '🇬🇧 Anh'}</div>
+                <div className="font-black text-sm sm:text-base truncate">{p.term}</div>
+                <div className="text-[10px] text-cyan-300">{p.lang === 'zh' ? '🇨🇳 Trung' : '🇬🇧 Anh'} • 🔊</div>
               </button>
             );
           })}
@@ -131,19 +150,21 @@ function FlashMemoryStage({ pairs, onDone }) {
         <div className="space-y-2.5">
           {rightList.map((p) => {
             const done = matchedUids.has(p.uid);
+            const isWrong = wrongFlashUid === p.uid;
             return (
               <button
                 key={p.uid}
                 type="button"
                 disabled={done || !selectedLeft}
                 onClick={() => handlePickRight(p)}
-                className={`arena-tactile-btn w-full rounded-2xl border-2 p-3 text-left cursor-pointer ${
+                className={`arena-tactile-btn w-full min-h-[70px] rounded-2xl border-2 p-3 text-left flex items-center cursor-pointer ${
                   done ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 opacity-60' :
+                  isWrong ? 'bg-rose-500/35 border-rose-300 text-rose-100 arena-shake-once' :
                   selectedLeft ? 'bg-slate-900 hover:bg-cyan-700/50 border-cyan-400/55' :
                   'bg-slate-950/60 border-white/10 text-slate-400 cursor-default'
                 }`}
               >
-                <div className="font-bold text-sm">{p.meaning}</div>
+                <div className="font-bold text-xs sm:text-sm leading-snug line-clamp-2">{p.meaning}</div>
               </button>
             );
           })}
@@ -217,18 +238,32 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
     const avgPct = Math.round(Object.values(radarScores).reduce((a, b) => a + b, 0) / 5);
     const iqScore = 85 + Math.round(avgPct * 0.75);
     const grade = avgPct >= 92 ? 'S+' : avgPct >= 82 ? 'S' : avgPct >= 70 ? 'A' : avgPct >= 55 ? 'B' : 'C';
+    const iqMeta = computeIqTitle(avgPct);
+    const prevBest = Number(arenaState?.games?.sprintBestScore) || 0;
+    const isNewRecord = score > 0 && score >= prevBest;
     const axes = ROUNDS.map((r) => ({ label: r.short, value: radarScores[r.key] }));
 
     return (
-      <div className="arena-shell arena-panel-accent arena-grid-bg rounded-3xl p-6 sm:p-8 text-white space-y-6">
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-300 via-pink-500 to-cyan-400 text-slate-950 text-3xl font-black shadow-2xl">
+      <div className="relative arena-shell arena-panel-accent arena-grid-bg rounded-3xl p-5 sm:p-8 text-white space-y-6 overflow-hidden">
+        <CelebrationBurst burstKey={score + 777} />
+        <div className="text-center space-y-2 relative z-10">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-300 via-pink-500 to-cyan-400 text-slate-950 text-3xl font-black shadow-2xl arena-hop-once">
             {grade}
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-amber-300 inline-flex items-center justify-center gap-2 w-full">
-            <Trophy className="w-7 h-7" /> TỔNG KẾT SIÊU TRÍ TUỆ VŨ TRỤ
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className={`px-3 py-1 rounded-full border text-xs font-black ${iqMeta.badgeCls}`}>
+              {iqMeta.emoji} {iqMeta.title}
+            </span>
+            {isNewRecord && (
+              <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
+                🔥 KỶ LỤC MỚI!
+              </span>
+            )}
+          </div>
+          <h2 className="text-xl sm:text-3xl font-black text-amber-300 inline-flex items-center justify-center gap-2 w-full">
+            <Trophy className="w-6 h-6 sm:w-7 sm:h-7" /> TỔNG KẾT SIÊU TRÍ TUỆ VŨ TRỤ
           </h2>
-          <p className="text-sm text-slate-300">
+          <p className="text-xs sm:text-sm text-slate-300">
             Tổng điểm: <strong className="text-cyan-300">{score.toLocaleString()}</strong> • Đúng {totals.correct}/{totals.solved} • Chỉ số IQ Ngôn Ngữ: <strong className="text-pink-300">{iqScore}</strong>
           </p>
         </div>

@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Compass, Flame, KeyRound, Eye, EyeOff } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
-import { GameTopBar, CompassDialSvg } from './GameStudioHud.jsx';
+import { GameTopBar, CompassDialSvg, CelebrationBurst } from './GameStudioHud.jsx';
 import {
   generatePlayableMaze,
   findShortestMazePath,
@@ -38,10 +38,19 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
   const [solved, setSolved] = useState(0);
   const [correct, setCorrect] = useState(0);
   const [escaped, setEscaped] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
+  const flareTimerRef = useRef(null);
+  const touchStartRef = useRef(null);
 
   const petEvo = getPetEvolution(arenaState?.pet?.xp || 0);
   const optimalSteps = Math.max(1, maze.pathLength - 1);
   const liveStars = steps <= optimalSteps + 3 ? 3 : steps <= optimalSteps + 8 ? 2 : 1;
+  const openTileCount = useMemo(
+    () => maze.grid.flat().filter((c) => c !== 'W').length,
+    [maze.grid]
+  );
+  const exploredPct = Math.min(100, Math.round((visited.size / Math.max(1, openTileCount)) * 100));
+  const cellPxStyle = `clamp(25px, ${maze.size >= 9 ? '8.4vw' : maze.size >= 7 ? '10.6vw' : '13.5vw'}, 46px)`;
 
   useEffect(() => {
     setPos({ ...maze.start });
@@ -54,7 +63,16 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
     setActiveGate(null);
     setSteps(0);
     setEscaped(false);
+    setBurstKey(0);
+    if (flareTimerRef.current) {
+      clearTimeout(flareTimerRef.current);
+      flareTimerRef.current = null;
+    }
   }, [maze]);
+
+  useEffect(() => () => {
+    if (flareTimerRef.current) clearTimeout(flareTimerRef.current);
+  }, []);
 
   const tryMove = useCallback(
     (dr, dc) => {
@@ -99,11 +117,13 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
 
       if (cell === 'B' && !collectedGems.has(key)) {
         playMatchSound();
+        setBurstKey((k) => k + 1);
         setCollectedGems((prev) => new Set([...prev, key]));
       }
 
       if (cell === 'E') {
         setEscaped(true);
+        setBurstKey((k) => k + 1);
         playVictorySound();
         const saved = recordArenaSessionResult({
           mode: 'mixed',
@@ -112,7 +132,8 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
           solved: Math.max(1, solved),
           correct: Math.max(1, correct + collectedGems.size),
           sessionBestStreak: Math.max(2, correct),
-          mazeEscaped: true
+          mazeEscaped: true,
+          bonusCoins: collectedGems.size * 20
         });
         onStateUpdated?.(saved);
       }
@@ -125,7 +146,11 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
     playHintSound();
     setItems((it) => ({ ...it, torch: it.torch - 1 }));
     setFlareActive(true);
-    setTimeout(() => setFlareActive(false), 4500);
+    if (flareTimerRef.current) clearTimeout(flareTimerRef.current);
+    flareTimerRef.current = setTimeout(() => {
+      setFlareActive(false);
+      flareTimerRef.current = null;
+    }, 4500);
   }, [items.torch, flareActive, fogEnabled]);
 
   const useCompassHint = useCallback(() => {
@@ -258,21 +283,44 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* LEFT: Tactical Coordinate Grid */}
-          <div className="lg:col-span-8 arena-panel arena-grid-bg arena-reticle rounded-3xl p-4 sm:p-6 flex flex-col items-center justify-center overflow-x-auto">
-            <div className="inline-block">
+          {/* LEFT: Tactical Coordinate Grid (supports direct tap & touch swipe!) */}
+          <div
+            className="relative lg:col-span-8 arena-panel arena-grid-bg arena-reticle rounded-3xl p-3 sm:p-6 flex flex-col items-center justify-center overflow-hidden touch-pan-y"
+            onTouchStart={(e) => {
+              const t = e.touches?.[0];
+              if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+            }}
+            onTouchEnd={(e) => {
+              const start = touchStartRef.current;
+              touchStartRef.current = null;
+              const t = e.changedTouches?.[0];
+              if (!start || !t) return;
+              const dx = t.clientX - start.x;
+              const dy = t.clientY - start.y;
+              if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+              if (Math.abs(dx) > Math.abs(dy)) tryMove(0, dx > 0 ? 1 : -1);
+              else tryMove(dy > 0 ? 1 : -1, 0);
+            }}
+          >
+            <CelebrationBurst burstKey={burstKey} />
+            <div className="w-full flex items-center justify-between text-[10px] font-bold text-slate-300 mb-2.5 px-1">
+              <span>🗺️ Đã khám phá: <strong className="text-cyan-300">{exploredPct}%</strong></span>
+              <span className="sm:hidden text-pink-200">👆 Chạm ô kề hoặc vuốt</span>
+              <span className="hidden sm:inline text-slate-400">Chạm ô kề hoặc dùng phím WASD / mũi tên</span>
+            </div>
+            <div className="inline-block max-w-full overflow-x-auto">
               {/* Column Headers A..I */}
-              <div className="grid gap-1 mb-1 pl-6" style={{ gridTemplateColumns: `repeat(${maze.size}, minmax(0, 1fr))` }}>
+              <div className="grid gap-[3px] sm:gap-1 mb-1 pl-5 sm:pl-6" style={{ gridTemplateColumns: `repeat(${maze.size}, ${cellPxStyle})` }}>
                 {Array.from({ length: maze.size }, (_, c) => (
-                  <div key={c} className="arena-map-coord text-center w-8 sm:w-11">
+                  <div key={c} className="arena-map-coord text-center">
                     {String.fromCharCode(65 + c)}
                   </div>
                 ))}
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-[3px] sm:gap-1">
                 {maze.grid.map((row, r) => (
-                  <div key={r} className="flex items-center gap-1">
-                    <div className="arena-map-coord w-5 text-right pr-1">{r + 1}</div>
+                  <div key={r} className="flex items-center gap-[3px] sm:gap-1">
+                    <div className="arena-map-coord w-4 sm:w-5 text-right pr-1 shrink-0">{r + 1}</div>
                     {row.map((cell, c) => {
                       const key = `${r},${c}`;
                       const isPlayer = pos.r === r && pos.c === c;
@@ -285,7 +333,7 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
 
                       if (!isVisible) {
                         return (
-                          <div key={key} className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg bg-[#05040d] border border-white/[0.04] flex items-center justify-center text-[10px] text-slate-800">
+                          <div key={key} style={{ width: cellPxStyle, height: cellPxStyle }} className="rounded-lg bg-[#05040d] border border-white/[0.04] flex items-center justify-center text-[10px] text-slate-800 shrink-0">
                             ·
                           </div>
                         );
@@ -298,27 +346,28 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
                         content = null;
                       } else if (isPlayer) {
                         bg = 'bg-gradient-to-br from-pink-500 to-cyan-500 border-white shadow-lg';
-                        content = <span className="text-base sm:text-xl">{petEvo.emoji}</span>;
+                        content = <span className="text-sm sm:text-xl leading-none">{petEvo.emoji}</span>;
                       } else if (cell === 'E') {
                         bg = 'bg-emerald-500/35 border-emerald-300';
-                        content = <span className="text-base sm:text-xl">🏁</span>;
+                        content = <span className="text-sm sm:text-xl leading-none">🏁</span>;
                       } else if (isGateLocked) {
                         bg = 'bg-amber-500/30 border-amber-400';
-                        content = <span className="text-sm sm:text-lg">🔒</span>;
+                        content = <span className="text-xs sm:text-lg leading-none">🔒</span>;
                       } else if (isGem) {
                         bg = 'bg-sky-500/25 border-sky-300';
-                        content = <span className="text-sm sm:text-lg">💎</span>;
+                        content = <span className="text-xs sm:text-lg leading-none">💎</span>;
                       } else if (hintStep) {
                         bg = 'bg-yellow-400/30 border-yellow-300';
-                        content = <span className="text-xs font-black text-yellow-100">{hintStep}</span>;
+                        content = <span className="text-[11px] sm:text-xs font-black text-yellow-100">{hintStep}</span>;
                       }
 
                       return (
                         <button
                           key={key}
                           type="button"
+                          style={{ width: cellPxStyle, height: cellPxStyle }}
                           onClick={() => isAdjacent && tryMove(r - pos.r, c - pos.c)}
-                          className={`w-8 h-8 sm:w-11 sm:h-11 rounded-lg border flex items-center justify-center transition-colors ${bg} ${
+                          className={`rounded-lg border flex items-center justify-center transition-colors shrink-0 touch-manipulation ${bg} ${
                             isAdjacent && cell !== 'W' ? 'cursor-pointer ring-1 ring-cyan-300/80 hover:brightness-125' : 'cursor-default'
                           }`}
                         >

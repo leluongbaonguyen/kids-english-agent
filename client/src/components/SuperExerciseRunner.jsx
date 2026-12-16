@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
 import {
   playClickSound,
@@ -12,11 +12,16 @@ import {
   ARENA_TIERS,
   STAGE_PASS_PCT,
   BOSS_PASS_PCT,
-  STAGES_PER_TIER
+  STAGES_PER_TIER,
+  PET_MOOD_CHEERS,
+  getComboMultiplierInfo,
+  getPetEvolution
 } from '../services/superArenaEngine.js';
-import { recordWrongExercises } from '../services/superArenaStorage.js';
+import { recordWrongExercises, getSuperArenaState } from '../services/superArenaStorage.js';
 import HanziScratchPad from './HanziScratchPad.jsx';
-import { RadialGauge } from './games/GameStudioHud.jsx';
+import { RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './games/GameStudioHud.jsx';
+
+const AUTO_AUDIO_KEY = 'kids_arena_auto_audio_v1';
 
 function normalizeAnswerText(val, lang) {
   const s = String(val || '').trim();
@@ -78,9 +83,13 @@ export default function SuperExerciseRunner({
   maxHearts = 0,
   secondsPerQuestion = 0,
   singleQuestionMode = false,
+  petStage,
+  petAccessory,
+  petName,
   onComplete,
   onCancel,
-  onReplayNew
+  onReplayNew,
+  onReviewMissed
 }) {
   const [idx, setIdx] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -98,11 +107,45 @@ export default function SuperExerciseRunner({
   const [timeLeft, setTimeLeft] = useState(secondsPerQuestion || 0);
   const [history, setHistory] = useState([]); // Detailed review log
   const [finished, setFinished] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'wrong' | 'correct'
+  const [burstKey, setBurstKey] = useState(0);
+  const [petReactKey, setPetReactKey] = useState(0);
+  const [autoAudio, setAutoAudio] = useState(() => {
+    try { return localStorage.getItem(AUTO_AUDIO_KEY) === '1'; } catch { return false; }
+  });
+  const questionStartRef = useRef(Date.now());
+  const singleTimerRef = useRef(null);
+
+  const companion = useMemo(() => {
+    if (petStage) {
+      return { stage: petStage, accessory: petAccessory || 'none', name: petName || 'Bông Sao' };
+    }
+    const st = getSuperArenaState();
+    const evo = getPetEvolution(st?.pet?.xp || 0);
+    return {
+      stage: evo.stage,
+      accessory: st?.pet?.equippedAccessory || 'none',
+      name: st?.pet?.name || 'Bông Sao'
+    };
+  }, [petStage, petAccessory, petName]);
 
   const current = exercises[idx] || null;
   const total = exercises.length;
   const tierMeta = useMemo(() => ARENA_TIERS.find((t) => t.tier === tier) || ARENA_TIERS[0], [tier]);
   const theme = MODE_THEMES[current?.mode] || MODE_THEMES.mcq;
+  const comboInfo = getComboMultiplierInfo(streak);
+
+  const petMood = feedback
+    ? feedback.isCorrect
+      ? streak >= 3 ? 'excited' : 'happy'
+      : 'oops'
+    : 'thinking';
+  const cheerPool = feedback
+    ? feedback.isCorrect
+      ? streak >= 3 ? PET_MOOD_CHEERS.combo : PET_MOOD_CHEERS.correct
+      : PET_MOOD_CHEERS.oops
+    : PET_MOOD_CHEERS.thinking;
+  const activeCheer = cheerPool[(idx + streak + solvedCount) % cheerPool.length] || PET_MOOD_CHEERS.thinking[0];
 
   useEffect(() => {
     setFeedback(null);
@@ -112,17 +155,42 @@ export default function SuperExerciseRunner({
     setHintLevel(0);
     setEliminatedIds([]);
     setTimeLeft(secondsPerQuestion || 0);
+    questionStartRef.current = Date.now();
+    if (singleTimerRef.current) {
+      clearTimeout(singleTimerRef.current);
+      singleTimerRef.current = null;
+    }
   }, [idx, exercises, secondsPerQuestion]);
 
-  const speakAudio = useCallback((text, lang, slow = false) => {
+  useEffect(() => () => {
+    if (singleTimerRef.current) clearTimeout(singleTimerRef.current);
+  }, []);
+
+  const speakAudio = useCallback((text, lang, slow = false, silentClick = false) => {
     if (!text) return;
-    playClickSound();
+    if (!silentClick) playClickSound();
     try {
       const rate = slow ? 0.68 : 0.94;
       if (lang === 'zh') speakChineseWord(text, '', { rate });
       else speakWord(text, { rate });
     } catch {}
   }, []);
+
+  useEffect(() => {
+    if (!autoAudio || finished || feedback || !current?.audioText) return;
+    const t = setTimeout(() => {
+      speakAudio(current.audioText, current.lang, false, true);
+    }, 180);
+    return () => clearTimeout(t);
+  }, [autoAudio, finished, feedback, current, speakAudio]);
+
+  const toggleAutoAudio = () => {
+    setAutoAudio((prev) => {
+      const next = !prev;
+      try { localStorage.setItem(AUTO_AUDIO_KEY, next ? '1' : '0'); } catch {}
+      return next;
+    });
+  };
 
   const finalizeSession = useCallback(
     (finalSolved, finalCorrect, finalBestStreak, finalHistory, failedByHearts = false) => {
@@ -135,12 +203,17 @@ export default function SuperExerciseRunner({
         playVictorySound();
       }
       if (typeof onComplete === 'function') {
+        const wrongBookClearedKeys = (finalHistory || [])
+          .filter((h) => h.isCorrect && h.exercise?._wrongBookKey)
+          .map((h) => h.exercise._wrongBookKey);
         onComplete({
           solved: finalSolved,
           correct: finalCorrect,
           bestStreak: finalBestStreak,
           failedByHearts,
           missedCount: missed.length,
+          missedExercises: missed,
+          wrongBookClearedKeys,
           timeLeft,
           exerciseIds: exercises.slice(0, finalSolved).map((e) => e.exerciseId)
         });
@@ -157,9 +230,11 @@ export default function SuperExerciseRunner({
       const nextStreak = isCorrect ? streak + 1 : 0;
       const nextBestStreak = Math.max(bestStreak, nextStreak);
       const nextHearts = maxHearts > 0 && !isCorrect ? Math.max(0, hearts - 1) : hearts;
+      const elapsedSec = Math.max(0.2, Math.round(((Date.now() - (questionStartRef.current || Date.now())) / 100)) / 10);
       const entry = {
         exercise: current,
         isCorrect,
+        elapsedSec,
         chosenLabel: chosenLabel || '(Hết giờ / Bỏ trống)'
       };
       const nextHistory = [...history, entry];
@@ -170,8 +245,10 @@ export default function SuperExerciseRunner({
       setBestStreak(nextBestStreak);
       setHistory(nextHistory);
       if (maxHearts > 0) setHearts(nextHearts);
+      setPetReactKey((k) => k + 1);
 
       if (isCorrect) {
+        setBurstKey((k) => k + 1);
         if (nextStreak >= 3) playComboSound(nextStreak);
         else playMatchSound();
       } else {
@@ -180,13 +257,14 @@ export default function SuperExerciseRunner({
 
       setFeedback({
         isCorrect,
+        elapsedSec,
         chosenLabel: entry.chosenLabel,
         expectedDisplay: current.answerDisplay || current.term,
         outOfHearts: maxHearts > 0 && nextHearts <= 0
       });
 
       if (singleQuestionMode) {
-        setTimeout(() => {
+        singleTimerRef.current = setTimeout(() => {
           finalizeSession(nextSolved, nextCorrect, nextBestStreak, nextHistory, maxHearts > 0 && nextHearts <= 0);
         }, 900);
       }
@@ -237,10 +315,13 @@ export default function SuperExerciseRunner({
 
   const useFiftyFifty = () => {
     if (!current || feedback || lifelines.fifty <= 0 || eliminatedIds.length > 0) return;
-    const wrongs = (current.options || []).filter((o) => !o.isCorrect).slice(0, 2);
+    const wrongs = (current.options || []).filter((o) => !o.isCorrect);
     if (wrongs.length < 2) return;
+    // Deterministic rotate so 50:50 doesn't always remove the first two positions
+    const seed = (Number(current.bankIdx) || 0) + idx * 3;
+    const rotated = wrongs.map((_, i) => wrongs[(i + seed) % wrongs.length]).slice(0, 2);
     playHintSound();
-    setEliminatedIds(wrongs.map((w) => w.id));
+    setEliminatedIds(rotated.map((w) => w.id));
     setLifelines((l) => ({ ...l, fifty: l.fifty - 1 }));
   };
 
@@ -248,17 +329,21 @@ export default function SuperExerciseRunner({
     if (!current || feedback || lifelines.step <= 0) return;
     const targets = current.targetTokens || [];
     if (!targets.length) return;
-    // Place the next correct token that hasn't been matched from index 0
-    const nextPos = pickedTiles.length;
-    if (nextPos >= targets.length) return;
-    const expectedText = targets[nextPos];
-    const usedSet = new Set(pickedTiles.map((t) => t.id));
+    // Keep only the correct prefix up to the first mismatch, then place the true next token
+    let prefixLen = 0;
+    while (prefixLen < pickedTiles.length && prefixLen < targets.length && pickedTiles[prefixLen]?.text === targets[prefixLen]) {
+      prefixLen += 1;
+    }
+    if (prefixLen >= targets.length) return;
+    const kept = pickedTiles.slice(0, prefixLen);
+    const expectedText = targets[prefixLen];
+    const usedSet = new Set(kept.map((t) => t.id));
     const matchTile = (current.shuffledTiles || []).find(
       (t) => !usedSet.has(t.id) && t.text === expectedText
     );
     if (!matchTile) return;
     playHintSound();
-    setPickedTiles((prev) => [...prev, matchTile]);
+    setPickedTiles([...kept, matchTile]);
     setLifelines((l) => ({ ...l, step: l.step - 1 }));
   };
 
@@ -345,15 +430,33 @@ export default function SuperExerciseRunner({
     const passed = stage ? pct >= reqPct && solvedCount >= 3 && !(maxHearts > 0 && hearts <= 0) : pct >= 70;
     const earnedStars = pct >= 95 ? 3 : pct >= 85 ? 2 : passed ? 1 : 0;
     const grade = pct >= 98 ? 'S+' : pct >= 90 ? 'S' : pct >= 80 ? 'A' : pct >= 65 ? 'B' : 'C';
-    const missedCount = history.filter((h) => !h.isCorrect).length;
+    const missedItems = history.filter((h) => !h.isCorrect);
+    const missedCount = missedItems.length;
+    const avgSec = history.length > 0
+      ? (history.reduce((sum, h) => sum + (Number(h.elapsedSec) || 0), 0) / history.length).toFixed(1)
+      : '0.0';
+    const filteredHistory =
+      reviewFilter === 'wrong' ? missedItems :
+      reviewFilter === 'correct' ? history.filter((h) => h.isCorrect) :
+      history;
 
     return (
-      <div className="rounded-3xl border border-indigo-400/35 bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 p-5 sm:p-8 text-white shadow-2xl space-y-6">
-        <div className="text-center">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-400 via-pink-500 to-cyan-400 text-slate-950 text-3xl font-black shadow-xl mb-3">
-            {grade}
+      <div className="relative rounded-3xl border border-indigo-400/35 bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 p-4 sm:p-8 text-white shadow-2xl space-y-5 sm:space-y-6 overflow-hidden">
+        {passed && <CelebrationBurst burstKey={solvedCount + 1000} />}
+        <div className="text-center relative z-10">
+          <div className="flex items-center justify-center gap-3 mb-2">
+            <KawaiiPetAvatar
+              stage={companion.stage}
+              accessory={companion.accessory}
+              mood={passed ? 'proud' : 'thinking'}
+              size={76}
+              reactKey={1}
+            />
+            <div className="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-amber-400 via-pink-500 to-cyan-400 text-slate-950 text-2xl sm:text-3xl font-black shadow-xl">
+              {grade}
+            </div>
           </div>
-          <h3 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300 bg-clip-text text-transparent">
+          <h3 className="text-xl sm:text-3xl font-black bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300 bg-clip-text text-transparent">
             {passed
               ? stage
                 ? `Vượt Ải ${tierMeta.emoji} Cấp ${tier} – Ải ${stage} Thành Công!`
@@ -364,42 +467,51 @@ export default function SuperExerciseRunner({
             {stage
               ? `Điều kiện mở khóa ải kế tiếp: ≥ ${reqPct}% đúng (${stage === STAGES_PER_TIER ? 'Ải Boss Thăng Cấp' : 'Ải Chuẩn'})`
               : 'Đã tự động cộng XP, Sao, Xu Đấu Trường & đồng bộ lên Bảng Xếp Hạng!'}
-            {missedCount > 0 && ` • Đã lưu ${missedCount} câu sai vào 📓 Sổ Lỗi Sai để ôn lại!`}
+            {missedCount > 0 && ` • Đã lưu ${missedCount} câu sai vào 📓 Sổ Lỗi Sai!`}
           </p>
 
           {earnedStars > 0 && (
-            <div className="flex items-center justify-center gap-2 mt-3 text-3xl">
+            <div className="flex items-center justify-center gap-2 mt-2.5 text-3xl">
               {[1, 2, 3].map((s) => (
-                <span key={s} className={s <= earnedStars ? 'opacity-100' : 'opacity-20'}>⭐</span>
+                <span key={s} className={s <= earnedStars ? 'opacity-100 arena-hop-once' : 'opacity-20'}>⭐</span>
               ))}
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mt-4">
             <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
-              <div className="text-xs text-slate-300">Đúng / Tổng</div>
-              <div className="text-xl font-black text-emerald-300">{correctCount}/{solvedCount}</div>
+              <div className="text-[11px] text-slate-300">Đúng / Tổng</div>
+              <div className="text-lg sm:text-xl font-black text-emerald-300">{correctCount}/{solvedCount}</div>
             </div>
             <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
-              <div className="text-xs text-slate-300">Độ chính xác</div>
-              <div className="text-xl font-black text-cyan-300">{pct}%</div>
+              <div className="text-[11px] text-slate-300">Độ chính xác</div>
+              <div className="text-lg sm:text-xl font-black text-cyan-300">{pct}%</div>
             </div>
             <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
-              <div className="text-xs text-slate-300">Chuỗi dài nhất</div>
-              <div className="text-xl font-black text-amber-300">🔥 {bestStreak}</div>
+              <div className="text-[11px] text-slate-300">Chuỗi dài nhất</div>
+              <div className="text-lg sm:text-xl font-black text-amber-300">🔥 {bestStreak}</div>
             </div>
             <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
-              <div className="text-xs text-slate-300">Xếp loại</div>
-              <div className="text-xl font-black text-pink-300">Hạng {grade} • {tierMeta.emoji} C{tier}</div>
+              <div className="text-[11px] text-slate-300">Tốc độ TB</div>
+              <div className="text-lg sm:text-xl font-black text-pink-300">⚡ {avgSec}s/câu</div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center justify-center gap-2 sm:gap-3 mt-5">
+            {missedCount > 0 && onReviewMissed && (
+              <button
+                type="button"
+                onClick={() => onReviewMissed(missedItems.map((h) => h.exercise))}
+                className="arena-tactile-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
+              >
+                🎯 Ôn Ngay {missedCount} Câu Sai Vừa Rồi
+              </button>
+            )}
             {onReplayNew && (
               <button
                 type="button"
                 onClick={onReplayNew}
-                className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-pink-500 hover:brightness-110 text-white font-black text-sm shadow-lg cursor-pointer"
+                className="arena-tactile-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-pink-500 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
               >
                 🔄 Làm Bộ Đề Mới (Không Trùng Lặp)
               </button>
@@ -408,7 +520,7 @@ export default function SuperExerciseRunner({
               <button
                 type="button"
                 onClick={onCancel}
-                className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:brightness-110 text-white font-black text-sm shadow-lg cursor-pointer"
+                className="arena-tactile-btn min-h-[44px] px-6 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
               >
                 ✨ Quay Về Đấu Trường
               </button>
@@ -416,43 +528,68 @@ export default function SuperExerciseRunner({
           </div>
         </div>
 
-        {/* Detailed Per-Question Review Table */}
-        <div className="rounded-2xl border border-white/15 bg-slate-950/70 p-4">
-          <h4 className="text-sm font-black text-amber-300 mb-3">
-            📋 Xem Lại Chi Tiết Từng Câu ({history.length} câu đã giải)
-          </h4>
+        {/* Detailed Per-Question Review Table with Filter Tabs */}
+        <div className="rounded-2xl border border-white/15 bg-slate-950/75 p-3.5 sm:p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <h4 className="text-xs sm:text-sm font-black text-amber-300">
+              📋 Xem Lại Chi Tiết Từng Câu ({history.length} câu)
+            </h4>
+            <div className="grid grid-cols-3 sm:flex gap-1.5">
+              {[
+                { id: 'all', label: `Tất cả (${history.length})` },
+                { id: 'wrong', label: `Sai (${missedCount})` },
+                { id: 'correct', label: `Đúng (${history.length - missedCount})` }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setReviewFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${
+                    reviewFilter === tab.id
+                      ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                      : 'bg-white/5 text-slate-300 border-white/10'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
-            {history.map((h, i) => (
+            {filteredHistory.length === 0 ? (
+              <div className="text-center text-xs text-slate-400 py-5">🎉 Không có câu nào trong mục này!</div>
+            ) : filteredHistory.map((h, i) => (
               <div
                 key={`${h.exercise.exerciseId}_${i}`}
-                className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                className={`rounded-xl border p-3 flex items-start sm:items-center justify-between gap-2 text-xs ${
                   h.isCorrect
                     ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-100'
                     : 'bg-rose-500/10 border-rose-400/35 text-rose-100'
                 }`}
               >
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="font-black">
-                    {h.isCorrect ? '✅' : '❌'} Câu {i + 1}: <span className="text-white">{h.exercise.term}</span>{' '}
-                    {h.exercise.phonetic && <span className="text-cyan-300">({h.exercise.phonetic})</span>}
+                  <div className="font-black break-words">
+                    {h.isCorrect ? '✅' : '❌'} <span className="text-white">{h.exercise.term}</span>{' '}
+                    {h.exercise.phonetic && <span className="text-cyan-300 font-semibold">({h.exercise.phonetic})</span>}
                     {' — '}
                     <span className="text-amber-200">{h.exercise.meaning}</span>
+                    {h.elapsedSec > 0 && <span className="ml-1.5 text-[10px] text-slate-400 font-bold">⚡{h.elapsedSec}s</span>}
                   </div>
                   {!h.isCorrect && (
                     <div className="text-[11px] text-rose-200">
                       Bạn chọn: <em>{h.chosenLabel}</em> • Chuẩn: <strong className="text-emerald-300">{h.exercise.answerDisplay}</strong>
                     </div>
                   )}
-                  <div className="text-[11px] text-slate-300 truncate">
+                  <div className="text-[11px] text-slate-300 line-clamp-2">
                     {h.exercise.sentence} → {h.exercise.sentenceVi}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => speakAudio(h.exercise.audioText || h.exercise.term, h.exercise.lang, false)}
-                  className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-100 font-bold shrink-0 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-100 font-bold shrink-0 cursor-pointer touch-manipulation"
                 >
-                  🔊 Nghe
+                  🔊
                 </button>
               </div>
             ))}
@@ -468,46 +605,74 @@ export default function SuperExerciseRunner({
   const isChoiceMode = current.interaction === 'choice' || current.interaction === 'image_choice';
 
   return (
-    <div className={`arena-shell arena-panel arena-reticle rounded-3xl border-2 ${theme.border} p-4 sm:p-6 text-white shadow-2xl`}>
+    <div className={`arena-shell arena-panel arena-reticle rounded-3xl border-2 ${theme.border} p-3.5 sm:p-6 text-white shadow-2xl overflow-hidden ${feedback && !feedback.isCorrect ? 'arena-shake-once' : ''}`}>
       {/* Top Runner Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className={`px-2.5 py-1 rounded-xl text-xs font-black bg-gradient-to-r ${tierMeta.gradient} text-white shrink-0`}>
-            {tierMeta.emoji} C{tier}{stage ? `•Ải ${stage}` : ''}
-          </span>
-          <div className="truncate">
-            <div className="text-sm sm:text-base font-black text-white truncate">{title}</div>
-            {subtitle && <div className="text-xs text-slate-400 truncate">{subtitle}</div>}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {secondsPerQuestion > 0 && (
-            <RadialGauge
-              value={timeLeft}
-              max={Math.max(secondsPerQuestion, timeLeft)}
-              size={40}
-              stroke={4}
-              color={timeLeft <= 5 ? '#f43f5e' : '#22d3ee'}
-              centerText={`${timeLeft}s`}
-            />
-          )}
-          {maxHearts > 0 && (
-            <span className="px-2.5 py-1 rounded-xl bg-rose-500/20 border border-rose-400/30 text-xs font-bold text-rose-200">
-              {'❤️'.repeat(Math.max(0, hearts))}{'🖤'.repeat(Math.max(0, maxHearts - hearts))}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-white/10">
+        <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`px-2 py-1 rounded-xl text-[11px] font-black bg-gradient-to-r ${tierMeta.gradient} text-white shrink-0`}>
+              {tierMeta.emoji} C{tier}{stage ? `•Ải ${stage}` : ''}
             </span>
-          )}
-          <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/30 text-xs font-bold text-amber-200">
-            🔥 {streak}
-          </span>
-          <span className="px-2.5 py-1 rounded-xl bg-white/10 text-xs font-bold text-cyan-200">
-            {idx + 1}/{total}
-          </span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-base font-black text-white truncate">{title}</div>
+              {subtitle && <div className="text-[10.5px] sm:text-xs text-slate-400 truncate">{subtitle}</div>}
+            </div>
+          </div>
           {onCancel && (
-            <button type="button" onClick={onCancel} className="arena-tactile-btn px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 cursor-pointer">
+            <button type="button" onClick={onCancel} className="sm:hidden arena-tactile-btn shrink-0 px-2.5 py-1.5 rounded-xl bg-white/10 text-[11px] font-bold text-slate-200 cursor-pointer">
               ✕ Thoát
             </button>
           )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {secondsPerQuestion > 0 && (
+              <RadialGauge
+                value={timeLeft}
+                max={Math.max(secondsPerQuestion, timeLeft)}
+                size={38}
+                stroke={4}
+                color={timeLeft <= 5 ? '#f43f5e' : '#22d3ee'}
+                centerText={`${timeLeft}s`}
+              />
+            )}
+            {maxHearts > 0 && (
+              <span className="px-2 py-1 rounded-xl bg-rose-500/20 border border-rose-400/30 text-[11px] font-bold text-rose-200">
+                {'❤️'.repeat(Math.max(0, hearts))}{'🖤'.repeat(Math.max(0, maxHearts - hearts))}
+              </span>
+            )}
+            <span className="px-2 py-1 rounded-xl bg-amber-500/20 border border-amber-400/30 text-[11px] font-black text-amber-200">
+              🔥 {streak}
+            </span>
+            {comboInfo.mult > 1 && (
+              <span className={`arena-pop-once px-2 py-1 rounded-xl border text-[10.5px] font-black ${comboInfo.cls}`}>
+                {comboInfo.label}
+              </span>
+            )}
+            <span className="px-2 py-1 rounded-xl bg-white/10 text-[11px] font-black text-cyan-200">
+              {idx + 1}/{total}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleAutoAudio}
+              className={`px-2 py-1 rounded-xl border text-[10.5px] font-black cursor-pointer touch-manipulation ${
+                autoAudio
+                  ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-100'
+                  : 'bg-white/5 border-white/15 text-slate-400'
+              }`}
+              title="Tự động phát âm Anh/Trung khi sang câu mới"
+            >
+              {autoAudio ? '🔊 Tự đọc' : '🔇 Tắt tự đọc'}
+            </button>
+            {onCancel && (
+              <button type="button" onClick={onCancel} className="hidden sm:inline-flex arena-tactile-btn px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 cursor-pointer">
+                ✕ Thoát
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -538,14 +703,16 @@ export default function SuperExerciseRunner({
       </div>
 
       {/* Mode-Themed Question Arena Card */}
-      <div className={`rounded-2xl border ${theme.border} bg-gradient-to-br ${theme.bg} p-4 sm:p-6`}>
+      <div className={`relative rounded-2xl border ${theme.border} bg-gradient-to-br ${theme.bg} p-3.5 sm:p-6`}>
+        <CelebrationBurst burstKey={burstKey} />
+
         {/* Mode Identity Strip + Audio & Lifelines */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 mb-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className={`px-2.5 py-1 rounded-full border text-[11px] font-black ${theme.pill}`}>
+            <span className={`px-2.5 py-1 rounded-full border text-[10.5px] sm:text-[11px] font-black ${theme.pill}`}>
               {theme.arenaTag}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-white/10 text-[11px] font-bold text-slate-200">
+            <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] sm:text-[11px] font-bold text-slate-200">
               {current.lang === 'zh' ? '🇨🇳 Trung' : '🇬🇧 Anh'} • #{current.bankIdx + 1}/3,000
             </span>
           </div>
@@ -614,6 +781,33 @@ export default function SuperExerciseRunner({
             </button>
           </div>
         </div>
+
+        {/* Compact Cute Mascot Cheer Buddy (hidden in tight single-question mini-mode) */}
+        {!singleQuestionMode && (
+          <div className="mb-3 rounded-2xl bg-slate-950/60 border border-pink-300/20 px-3 py-1.5 flex items-center gap-2.5">
+            <KawaiiPetAvatar
+              stage={companion.stage}
+              accessory={companion.accessory}
+              mood={petMood}
+              size={38}
+              reactKey={petReactKey}
+              className="shrink-0"
+            />
+            <div className="min-w-0 flex-1 text-[11px] leading-snug">
+              <span className="font-black text-pink-200">{companion.name}: </span>
+              <span className="font-bold text-cyan-200">{current.lang === 'zh' ? activeCheer.zh : activeCheer.en}</span>
+              <span className="text-slate-300"> — {activeCheer.vi}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => speakAudio(current.lang === 'zh' ? activeCheer.zh : activeCheer.en, current.lang, false)}
+              className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-cyan-200 shrink-0 cursor-pointer"
+              title="Nghe lời cổ vũ"
+            >
+              🔊
+            </button>
+          </div>
+        )}
 
         {/* Progressive 3-Tier Hint Strip */}
         {hintLevel > 0 && (
@@ -698,7 +892,7 @@ export default function SuperExerciseRunner({
                   type="button"
                   disabled={Boolean(feedback) || isEliminated}
                   onClick={() => handleSelectChoice(opt)}
-                  className={`text-left rounded-2xl border-2 p-3.5 sm:p-4 transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                  className={`arena-tactile-btn text-left min-h-[54px] rounded-2xl border-2 p-3 sm:p-4 transition-all cursor-pointer disabled:cursor-default ${cls}`}
                 >
                   <div className="flex items-start gap-3">
                     <span className="w-7 h-7 shrink-0 rounded-xl bg-white/15 flex items-center justify-center text-xs font-black">
@@ -758,7 +952,7 @@ export default function SuperExerciseRunner({
                     type="button"
                     disabled={Boolean(feedback) || used}
                     onClick={() => handleToggleTile(tile)}
-                    className={`px-3.5 py-2 rounded-xl border font-bold text-sm sm:text-base transition-all cursor-pointer ${
+                    className={`arena-tactile-btn min-h-[42px] px-3 sm:px-3.5 py-2 rounded-xl border font-bold text-sm sm:text-base transition-all cursor-pointer ${
                       showDecoyMark
                         ? 'bg-rose-500/20 border-rose-400/50 text-rose-200 line-through'
                         : used
@@ -910,14 +1104,19 @@ export default function SuperExerciseRunner({
               : 'bg-rose-500/15 border-rose-400/45 text-rose-100'
           }`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="font-black text-base">
-                {feedback.isCorrect ? '🎉 Chuẩn Siêu Trí Tuệ! +XP & +Xu!' : '💡 Chưa Chính Xác — Đã Ghi Nhớ Vào Sổ Lỗi Sai!'}
+              <div className="font-black text-sm sm:text-base flex flex-wrap items-center gap-2">
+                <span>{feedback.isCorrect ? '🎉 Chuẩn Siêu Trí Tuệ! +XP & +Xu!' : '💡 Chưa Chính Xác — Đã Lưu Sổ Lỗi Sai!'}</span>
+                {feedback.elapsedSec > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-black/30 text-[10.5px] font-black text-cyan-200">
+                    ⚡ {feedback.elapsedSec}s
+                  </span>
+                )}
               </div>
               {!singleQuestionMode && (
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:brightness-110 text-white font-black text-sm shadow cursor-pointer"
+                  className="arena-tactile-btn w-full sm:w-auto min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-sm shadow cursor-pointer"
                 >
                   {feedback.outOfHearts ? 'Xem Kết Quả →' : idx + 1 >= total ? 'Hoàn Thành 🏆' : 'Câu Tiếp Theo (Enter) →'}
                 </button>
@@ -941,10 +1140,30 @@ export default function SuperExerciseRunner({
                 <div className="text-xs text-indigo-200/95">🧠 {current.structureTip}</div>
               )}
               {current.sentence && (
-                <div className="text-xs sm:text-sm text-slate-200 bg-black/30 rounded-xl px-3 py-2 mt-2">
-                  <div>📌 <strong>{current.sentence}</strong></div>
-                  {current.sentencePhonetic && <div className="text-cyan-300">{current.sentencePhonetic}</div>}
-                  <div className="text-amber-200/95">👉 {current.sentenceVi}</div>
+                <div className="text-xs sm:text-sm text-slate-200 bg-black/30 rounded-xl px-3 py-2 mt-2 flex items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="break-words">📌 <strong>{current.sentence}</strong></div>
+                    {current.sentencePhonetic && <div className="text-cyan-300 text-xs">{current.sentencePhonetic}</div>}
+                    <div className="text-amber-200/95">👉 {current.sentenceVi}</div>
+                  </div>
+                  <div className="flex flex-col gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => speakAudio(current.sentence, current.lang, false)}
+                      className="px-2 py-1 rounded-lg bg-cyan-500/25 text-cyan-100 text-[11px] font-bold cursor-pointer"
+                      title="Nghe cả câu"
+                    >
+                      🔊
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => speakAudio(current.sentence, current.lang, true)}
+                      className="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-100 text-[11px] font-bold cursor-pointer"
+                      title="Nghe chậm 0.7x"
+                    >
+                      🐢
+                    </button>
+                  </div>
                 </div>
               )}
               {Array.isArray(current.keywordChips) && current.keywordChips.length > 1 && (

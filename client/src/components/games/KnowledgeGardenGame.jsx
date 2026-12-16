@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
-import { Sparkles, ShoppingBag, CloudSun } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Sparkles, ShoppingBag, CloudSun, Droplets } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
-import { GameTopBar, SegmentedBar } from './GameStudioHud.jsx';
+import { GameTopBar, SegmentedBar, CelebrationBurst } from './GameStudioHud.jsx';
 import {
   GARDEN_SPECIES,
   GARDEN_WEATHERS,
@@ -9,8 +9,11 @@ import {
 } from '../../services/superArenaEngine.js';
 import {
   plantGardenSeed,
+  plantAllEmptyGardenPlots,
   harvestGardenPlot,
+  harvestAllReadyGardenPlots,
   useGardenFertilizer,
+  useGardenWaterDrop,
   buyGardenFertilizer,
   recordArenaSessionResult
 } from '../../services/superArenaStorage.js';
@@ -32,15 +35,26 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
   const plots = arenaState?.garden?.plots || [];
   const harvestBySpecies = arenaState?.garden?.harvestBySpecies || {};
   const fertilizers = arenaState?.garden?.fertilizers || 0;
+  const waterDrops = arenaState?.garden?.waterDrops || 0;
   const coins = arenaState?.coins || 0;
 
-  const weather = useMemo(() => {
-    const idx = Math.floor(Date.now() / (1000 * 60 * 30)) % GARDEN_WEATHERS.length;
-    return GARDEN_WEATHERS[idx];
+  const [nowMinuteTick, setNowMinuteTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMinuteTick(Date.now()), 30000);
+    return () => clearInterval(id);
   }, []);
+
+  const cycleMs = 1000 * 60 * 30;
+  const weather = useMemo(() => {
+    const idx = Math.floor(nowMinuteTick / cycleMs) % GARDEN_WEATHERS.length;
+    return GARDEN_WEATHERS[idx];
+  }, [nowMinuteTick, cycleMs]);
+  const minsLeftWeather = Math.max(1, Math.ceil((cycleMs - (nowMinuteTick % cycleMs)) / 60000));
 
   const [selectedSeed, setSelectedSeed] = useState('mcq');
   const [fertMode, setFertMode] = useState(false);
+  const [waterMode, setWaterMode] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
   const [bugPlotIdx, setBugPlotIdx] = useState(() => plots.findIndex((p) => p.growth >= 1 && p.growth <= 3));
   const [activeDrill, setActiveDrill] = useState(null);
   const [toast, setToast] = useState('');
@@ -61,10 +75,18 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
       return;
     }
 
+    if (waterMode && plot.growth > 0 && plot.growth < 4) {
+      const res = useGardenWaterDrop(idx);
+      setWaterMode(false);
+      if (res.ok) { playMatchSound(); setBurstKey((k) => k + 1); onStateUpdated?.({ state: res.state }); notify(`💧 Tưới Giọt Sương vào ô ${plotCode(idx)}! Cây lớn ngay +1 đốt!`); }
+      else notify(`⚠️ ${res.error}`);
+      return;
+    }
+
     if (fertMode && plot.growth > 0 && plot.growth < 4) {
       const res = useGardenFertilizer(idx);
       setFertMode(false);
-      if (res.ok) { playMatchSound(); onStateUpdated?.({ state: res.state }); notify(`✨ Rắc Phân Bón vào ô ${plotCode(idx)}! Cây tăng vọt +2 đốt!`); }
+      if (res.ok) { playMatchSound(); setBurstKey((k) => k + 1); onStateUpdated?.({ state: res.state }); notify(`✨ Rắc Phân Bón vào ô ${plotCode(idx)}! Cây tăng vọt +2 đốt!`); }
       else notify(`⚠️ ${res.error}`);
       return;
     }
@@ -80,6 +102,7 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
       playVictorySound();
       const res = harvestGardenPlot(idx, { xpMult: weather.xpMult, starMult: weather.starMult });
       if (res.harvested) {
+        setBurstKey((k) => k + 1);
         onStateUpdated?.({ state: res.state });
         notify(`🎉 Thu hoạch ${res.species.name} (${plotCode(idx)}): +${res.bonusXp} XP, +${res.bonusStars} ⭐, +${res.bonusCoins} 🪙!`);
       }
@@ -103,11 +126,13 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
         tier={tier}
         singleQuestionMode={activeDrill.isBug}
         onComplete={(res) => {
-          if (activeDrill.isBug && res.correct > 0) { setBugPlotIdx(-1); notify('✓ Đã đuổi sạch Sâu Lười!'); }
+          const squashedBug = activeDrill.isBug && res.correct > 0;
+          if (squashedBug) { setBugPlotIdx(-1); setBurstKey((k) => k + 1); notify('✓ Đã đuổi sạch Sâu Lười! (+25 🪙 thưởng)'); }
           const saved = recordArenaSessionResult({
             mode: activeDrill.mode, gameId: 'garden', tier,
             solved: res.solved, correct: res.correct, sessionBestStreak: res.bestStreak,
-            exerciseIds: res.exerciseIds, gardenPlotIndex: activeDrill.isBug ? null : activeDrill.plotIndex
+            exerciseIds: res.exerciseIds, gardenPlotIndex: activeDrill.isBug ? null : activeDrill.plotIndex,
+            bonusCoins: squashedBug ? 25 : 0
           });
           onStateUpdated?.(saved);
           if (activeDrill.isBug) setActiveDrill(null);
@@ -121,6 +146,11 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
   const discoveredCount = speciesList.filter((s) => (harvestBySpecies[s.id] || 0) > 0).length;
   const activeSeedObj = GARDEN_SPECIES[selectedSeed] || GARDEN_SPECIES.mcq;
   const readyCount = plots.filter((p) => p.growth >= 4).length;
+  const emptyCount = plots.filter((p) => p.growth === 0).length;
+  const skyGrad =
+    weather.id === 'rainbow' ? 'from-pink-950/60 via-indigo-950/75 to-emerald-950/80' :
+    weather.id === 'rain' ? 'from-sky-950/75 via-slate-900/90 to-teal-950/80' :
+    'from-amber-950/50 via-emerald-950/75 to-slate-950/90';
 
   return (
     <div className="arena-shell space-y-4 text-white">
@@ -143,9 +173,9 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
 
       {/* Weather Telemetry + Fertilizer Toolbar */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <div className="lg:col-span-7 arena-panel rounded-2xl p-3 flex flex-wrap items-center gap-2">
+        <div className="lg:col-span-6 arena-panel rounded-2xl p-3 flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-black text-emerald-300 inline-flex items-center gap-1 mr-1">
-            <CloudSun className="w-4 h-4" /> TRẠM THỜI TIẾT:
+            <CloudSun className="w-4 h-4" /> THỜI TIẾT (đổi sau ~{minsLeftWeather}p):
           </span>
           {GARDEN_WEATHERS.map((w) => (
             <div
@@ -161,17 +191,28 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           ))}
         </div>
 
-        <div className="lg:col-span-5 arena-panel rounded-2xl p-3 flex flex-wrap items-center justify-end gap-2">
+        <div className="lg:col-span-6 arena-panel rounded-2xl p-3 grid grid-cols-2 sm:flex sm:flex-wrap items-center sm:justify-end gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            disabled={waterDrops <= 0}
+            onClick={() => { setWaterMode((m) => !m); setFertMode(false); }}
+            className={`arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer disabled:opacity-35 ${
+              waterMode ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-cyan-500/25 border-cyan-400/45 text-cyan-100'
+            }`}
+          >
+            <Droplets className="w-3.5 h-3.5" />
+            <span>{waterMode ? 'Chọn cây tưới...' : `Sương +1 (×${waterDrops})`}</span>
+          </button>
           <button
             type="button"
             disabled={fertilizers <= 0}
-            onClick={() => setFertMode((m) => !m)}
-            className={`arena-tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer disabled:opacity-35 ${
+            onClick={() => { setFertMode((m) => !m); setWaterMode(false); }}
+            className={`arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer disabled:opacity-35 ${
               fertMode ? 'bg-amber-400 text-slate-950 border-white' : 'bg-amber-500/25 border-amber-400/45 text-amber-100'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>{fertMode ? 'Đang chọn cây bón...' : `Dùng Phân Bón +2 (×${fertilizers})`}</span>
+            <span>{fertMode ? 'Chọn cây bón...' : `Phân Bón +2 (×${fertilizers})`}</span>
           </button>
           <button
             type="button"
@@ -180,10 +221,40 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
               if (r.ok) { playMatchSound(); onStateUpdated?.({ state: r.state }); notify('✨ Đã mua +1 Phân Bón Ánh Sao!'); }
               else notify(`⚠️ ${r.error}`);
             }}
-            className="arena-tactile-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-black cursor-pointer"
+            className="arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-[11px] sm:text-xs font-black cursor-pointer"
           >
-            <ShoppingBag className="w-3.5 h-3.5" /> +1 (60🪙)
+            <ShoppingBag className="w-3.5 h-3.5" /> +1 Phân (60🪙)
           </button>
+          {emptyCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                playMatchSound();
+                const r = plantAllEmptyGardenPlots(activeSeedObj.id, activeSeedObj.shortName);
+                if (r.planted > 0) { onStateUpdated?.({ state: r.state }); notify(`🌱 Đã gieo nhanh ${r.planted} ô ${activeSeedObj.name}!`); }
+              }}
+              className="arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/45 text-emerald-100 text-[11px] sm:text-xs font-black cursor-pointer"
+            >
+              🌱 Gieo {emptyCount} Ô
+            </button>
+          )}
+          {readyCount >= 2 && (
+            <button
+              type="button"
+              onClick={() => {
+                playVictorySound();
+                const r = harvestAllReadyGardenPlots({ xpMult: weather.xpMult, starMult: weather.starMult });
+                if (r.count > 0) {
+                  setBurstKey((k) => k + 1);
+                  onStateUpdated?.({ state: r.state });
+                  notify(`🎉 Thu hoạch nhanh ${r.count} cây: +${r.bonusXp} XP • +${r.bonusStars} ⭐ • +${r.bonusCoins} 🪙!`);
+                }
+              }}
+              className="col-span-2 sm:col-span-1 arena-tactile-btn inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer"
+            >
+              ✨ Thu Hoạch Tất Cả ({readyCount})
+            </button>
+          )}
         </div>
       </div>
 
@@ -214,8 +285,9 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
         </div>
       )}
 
-      {/* 12 Garden Plots Grid */}
-      <div className="arena-panel arena-grid-bg arena-reticle rounded-3xl p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      {/* 12 Garden Plots Grid with Dynamic Weather Sky */}
+      <div className={`relative arena-reticle rounded-3xl border border-emerald-400/30 bg-gradient-to-br ${skyGrad} p-3.5 sm:p-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3 overflow-hidden`}>
+        <CelebrationBurst burstKey={burstKey} />
         {plots.map((plot, idx) => {
           const sp = GARDEN_SPECIES[plot.seedType] || null;
           const hasBug = bugPlotIdx === idx && plot.growth > 0 && plot.growth < 4;

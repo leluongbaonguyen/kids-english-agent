@@ -1388,3 +1388,163 @@ export function getExerciseTierStats(langFilter = 'both') {
   }
   return counts;
 }
+
+export const PET_HABITATS = [
+  {
+    id: 'galaxy',
+    name: 'Ngân Hà',
+    emoji: '🌌',
+    bgCls: 'from-[#1a1040] via-[#120d2e] to-[#081226]',
+    ringCls: 'border-indigo-400/35',
+    pedestalCls: 'bg-indigo-500/25 border-indigo-300/35'
+  },
+  {
+    id: 'sakura',
+    name: 'Anh Đào',
+    emoji: '🌸',
+    bgCls: 'from-[#3b1235] via-[#24102b] to-[#140d24]',
+    ringCls: 'border-pink-400/40',
+    pedestalCls: 'bg-pink-500/25 border-pink-300/40'
+  },
+  {
+    id: 'rainbow_cloud',
+    name: 'Mây Sao',
+    emoji: '☁️',
+    bgCls: 'from-[#15284c] via-[#1f1c47] to-[#2c153b]',
+    ringCls: 'border-cyan-300/40',
+    pedestalCls: 'bg-cyan-400/25 border-cyan-200/40'
+  },
+  {
+    id: 'crystal_forest',
+    name: 'Rừng Ngọc',
+    emoji: '🌿',
+    bgCls: 'from-[#0b2e2a] via-[#0d222e] to-[#0a1324]',
+    ringCls: 'border-emerald-400/40',
+    pedestalCls: 'bg-emerald-400/25 border-emerald-200/40'
+  }
+];
+
+export const DAILY_ARENA_MISSIONS = [
+  {
+    id: 'solve_10',
+    emoji: '⚡',
+    title: 'Khởi động 10 câu',
+    desc: 'Hoàn thành 10 câu bài tập hoặc game hôm nay',
+    metric: 'solvedToday',
+    target: 10,
+    xp: 80,
+    coins: 50,
+    stars: 12
+  },
+  {
+    id: 'streak_5',
+    emoji: '🔥',
+    title: 'Chuỗi đúng 5 liên tiếp',
+    desc: 'Đạt chuỗi combo ≥ 5 trong một phiên hôm nay',
+    metric: 'bestStreakToday',
+    target: 5,
+    xp: 100,
+    coins: 65,
+    stars: 15
+  },
+  {
+    id: 'play_game_1',
+    emoji: '🎮',
+    title: 'Chinh phục 1 thử thách',
+    desc: 'Hoàn thành 1 ải hoặc 1 ván Siêu Game hôm nay',
+    metric: 'gamesCompletedToday',
+    target: 1,
+    xp: 90,
+    coins: 60,
+    stars: 15
+  }
+];
+
+export const PET_MOOD_CHEERS = {
+  thinking: [
+    { en: 'You got this!', zh: '加油！', vi: 'Bình tĩnh suy luận nhé!' },
+    { en: 'Read carefully!', zh: '仔细看哦！', vi: 'Đọc kỹ gợi ý nào!' },
+    { en: 'Think like a genius!', zh: '动动脑筋！', vi: 'Siêu trí tuệ lên tiếng!' }
+  ],
+  correct: [
+    { en: 'Awesome job!', zh: '太棒了！', vi: 'Chuẩn không cần chỉnh!' },
+    { en: 'Spot on!', zh: '答对了！', vi: 'Chính xác tuyệt đối!' },
+    { en: 'So smart!', zh: '你好聪明！', vi: 'Thông minh quá đi mất!' }
+  ],
+  combo: [
+    { en: 'UNSTOPPABLE!', zh: '势不可挡！', vi: 'Chuỗi combo cháy rực!' },
+    { en: 'FEVER MODE!', zh: '超神啦！', vi: 'Đang vào guồng siêu cấp!' },
+    { en: 'Brilliant streak!', zh: '连胜高手！', vi: 'Chuỗi thắng cực đỉnh!' }
+  ],
+  oops: [
+    { en: 'Nice try! Keep going!', zh: '没关系，再来！', vi: 'Không sao, đã lưu sổ ôn lại!' },
+    { en: 'Learning is power!', zh: '越学越强！', vi: 'Sai một lần nhớ cả đời!' }
+  ],
+  victory: [
+    { en: 'Champion!', zh: '你是冠军！', vi: 'Nhà vô địch song ngữ!' }
+  ]
+};
+
+export function getComboMultiplierInfo(streak = 0) {
+  const s = Math.max(0, Number(streak) || 0);
+  if (s >= 8) {
+    return { mult: 3, label: '×3 FEVER!', cls: 'bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 text-slate-950 border-white', isFever: true };
+  }
+  if (s >= 5) {
+    return { mult: 2, label: '×2 SIÊU CHÁY', cls: 'bg-gradient-to-r from-amber-500 to-rose-500 text-white border-amber-200', isFever: true };
+  }
+  if (s >= 3) {
+    return { mult: 1.5, label: '×1.5 COMBO', cls: 'bg-amber-500/25 text-amber-200 border-amber-300/60', isFever: false };
+  }
+  return { mult: 1, label: '×1', cls: 'bg-white/10 text-slate-300 border-white/15', isFever: false };
+}
+
+export function computeIqTitle(avgPct = 0) {
+  const p = Math.max(0, Math.min(100, Number(avgPct) || 0));
+  if (p >= 92) return { title: 'Thiên Tài Vũ Trụ Song Ngữ', emoji: '👑', badgeCls: 'bg-amber-400/25 text-amber-200 border-amber-300' };
+  if (p >= 82) return { title: 'Kỳ Tài Siêu Trí Tuệ', emoji: '🌟', badgeCls: 'bg-pink-500/25 text-pink-200 border-pink-300' };
+  if (p >= 70) return { title: 'Học Giả Sáng Giá', emoji: '💎', badgeCls: 'bg-cyan-500/25 text-cyan-200 border-cyan-300' };
+  if (p >= 55) return { title: 'Chiến Binh Kiên Trì', emoji: '🔥', badgeCls: 'bg-emerald-500/25 text-emerald-200 border-emerald-300' };
+  return { title: 'Nhà Thám Hiểm Tri Thức', emoji: '🌱', badgeCls: 'bg-indigo-500/25 text-indigo-200 border-indigo-300' };
+}
+
+/**
+ * Builds a targeted non-repeating practice batch directly from the user's saved wrongBook entries.
+ */
+export function buildWrongBookBatch(wrongBook = [], maxCount = 10, seedEntropy = Date.now()) {
+  if (!Array.isArray(wrongBook) || wrongBook.length === 0) return [];
+  const pool = getNormalizedBilingualPool();
+  const byUid = new Map();
+  for (const item of pool.both) {
+    if (item?.uid) byUid.set(item.uid, item);
+  }
+  const byTerm = new Map();
+  for (const item of pool.both) {
+    const k = `${item.lang}:${String(item.term || '').toLowerCase()}`;
+    if (!byTerm.has(k)) byTerm.set(k, item);
+  }
+  const validModes = new Set(EXERCISE_MODES.map((m) => m.id));
+  const sorted = [...wrongBook].sort((a, b) => (Number(b.count) || 1) - (Number(a.count) || 1));
+  const out = [];
+  const used = new Set();
+  for (let i = 0; i < sorted.length && out.length < maxCount; i += 1) {
+    const entry = sorted[i];
+    if (!entry) continue;
+    const modeId = validModes.has(entry.mode) ? entry.mode : 'mcq';
+    const dedupKey = `${modeId}:${entry.uid || entry.term}`;
+    if (used.has(dedupKey)) continue;
+    const item =
+      byUid.get(entry.uid) ||
+      byTerm.get(`${entry.lang || 'en'}:${String(entry.term || '').toLowerCase()}`);
+    if (!item) continue;
+    try {
+      const slot = { bankIdx: i % BANK_TARGET_PER_MODE, variant: i % 2, item };
+      const ex = buildExerciseFromSlot(slot, modeId, seedEntropy + i * 37);
+      if (ex && ex.prompt && ex.answerDisplay) {
+        used.add(dedupKey);
+        out.push({ ...ex, _wrongBookKey: `${entry.mode}:${entry.uid}` });
+      }
+    } catch {}
+  }
+  return out;
+}

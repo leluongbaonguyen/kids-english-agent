@@ -1095,7 +1095,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           String(liveSysCfg.announcementText || '').trim() &&
           dismissedAnnouncement !== liveSysCfg.announcementText && (
             <div
-              className={`w-full mx-auto mt-2 px-4 py-2.5 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2.5 text-xs font-bold shadow-lg ${liveSysCfg.announcementType === 'warning'
+              className={`w-[calc(100%-24px)] sm:w-full mx-auto mt-2 px-3.5 sm:px-4 py-2 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2 text-xs font-bold shadow-lg ${liveSysCfg.announcementType === 'warning'
                 ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
                 : liveSysCfg.announcementType === 'success'
                   ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
@@ -1117,7 +1117,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
         {/* Live Offline Status Pill when Internet Drops */}
         {isOffline && !offlineScreenOpen && (
-          <div className="w-full mx-auto mt-2 px-4 py-2 rounded-2xl border border-amber-400/50 bg-amber-500/20 text-amber-100 text-xs font-black flex items-center justify-center gap-3 shadow-lg">
+          <div className="w-[calc(100%-24px)] sm:w-full mx-auto mt-2 px-3.5 sm:px-4 py-2 rounded-2xl border border-amber-400/50 bg-amber-500/20 text-amber-100 text-xs font-black flex flex-wrap items-center justify-center gap-2.5 shadow-lg">
             <span>📡 Đang Mất Mạng (Chế Độ Học Offline)</span>
             <button
               type="button"
@@ -1130,7 +1130,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         )}
 
         {/* Main Learning Dashboard Workspace (Aligned flush with Header; safe bottom clearance on mobile) */}
-        <main className="w-full mx-auto flex flex-col items-stretch px-2.5 sm:px-0 pt-2.5 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+82px)] md:pb-14">
+        <main className="w-full mx-auto flex flex-col items-stretch px-3 sm:px-0 pt-2.5 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+92px)] md:pb-14">
           {offlineScreenOpen ? (
             <SystemStatusErrorScreen
               mode="offline"

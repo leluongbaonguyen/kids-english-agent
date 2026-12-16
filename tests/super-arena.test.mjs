@@ -53,7 +53,13 @@ const {
   isStageUnlocked,
   getMergedArenaTiers,
   computeHighestUnlockedTier,
-  computeUnlockedAchievements
+  computeUnlockedAchievements,
+  PET_HABITATS,
+  DAILY_ARENA_MISSIONS,
+  PET_MOOD_CHEERS,
+  getComboMultiplierInfo,
+  computeIqTitle,
+  buildWrongBookBatch
 } = await import('../client/src/services/superArenaEngine.js');
 
 const { SystemAdminDO } = await import('../worker/systemAdminDO.js');
@@ -500,4 +506,119 @@ test('Admin Arena Control: global unlock-all, per-user vault push, stage overrid
   assert.equal(gLock.ok, true);
   assert.equal(doInstance.getPublicBootstrap().arenaConfig.unlockAllArenaStages, false);
   assert.equal(doInstance.getPublicBootstrap().levelOverrides.L6, false);
+});
+
+test('SuperArena V4.0 Kawaii Studio & Mobile Pro: wrong-book builder, daily missions/chest, water drops, CSS braces & Header dedup', async () => {
+  // 1. Engine helpers
+  assert.equal(PET_HABITATS.length, 4);
+  assert.equal(DAILY_ARENA_MISSIONS.length, 3);
+  assert.ok(PET_MOOD_CHEERS.correct.length >= 2 && PET_MOOD_CHEERS.combo.length >= 2);
+  assert.equal(getComboMultiplierInfo(0).mult, 1);
+  assert.equal(getComboMultiplierInfo(3).mult, 1.5);
+  assert.equal(getComboMultiplierInfo(5).mult, 2);
+  assert.equal(getComboMultiplierInfo(8).mult, 3);
+  assert.equal(getComboMultiplierInfo(8).isFever, true);
+  assert.ok(computeIqTitle(95).title.includes('Thiên Tài'));
+  assert.ok(computeIqTitle(50).title.length > 0);
+
+  // 2. Wrong-book batch builder
+  assert.deepEqual(buildWrongBookBatch([], 5), []);
+  const sampleBatch = getNextUniqueExerciseBatch({ mode: 'mcq', langFilter: 'both', tier: 1, count: 4, sessionSalt: 12 });
+  const wbEntries = sampleBatch.map((ex, i) => ({
+    uid: ex.uid, mode: ex.mode, lang: ex.lang, term: ex.term, meaning: ex.meaning, count: i + 1
+  }));
+  const wbBatch = buildWrongBookBatch(wbEntries, 4, 99);
+  assert.equal(wbBatch.length, 4);
+  assert.ok(wbBatch.every((e) => e.prompt && e.answerDisplay && e._wrongBookKey && !String(e.prompt).includes('[object Object]')));
+
+  // 3. Storage V4.0 mechanics with isolated in-memory localStorage
+  const store = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+  try {
+    const storage = await import('../client/src/services/superArenaStorage.js');
+    const initial = storage.getSuperArenaState();
+    assert.equal(initial.garden.waterDrops, 3);
+    assert.equal(initial.garden.plots[0].growth, 1);
+
+    // Water drop grows plot 0 from 1 -> 2 and decrements waterDrops
+    const wRes = storage.useGardenWaterDrop(0);
+    assert.equal(wRes.ok, true);
+    assert.equal(wRes.state.garden.plots[0].growth, 2);
+    assert.equal(wRes.state.garden.waterDrops, 2);
+
+    // Plant all empty fills remaining 11 plots
+    const pRes = storage.plantAllEmptyGardenPlots('translate', 'Cây Dịch');
+    assert.equal(pRes.planted, 11);
+    assert.ok(pRes.state.garden.plots.every((p) => p.growth >= 1));
+
+    // Grow plot 0 to ready and harvestAllReady
+    storage.useGardenWaterDrop(0);
+    storage.useGardenWaterDrop(0);
+    const hRes = storage.harvestAllReadyGardenPlots({ xpMult: 1, starMult: 1 });
+    assert.equal(hRes.count, 1);
+    assert.ok(hRes.bonusXp > 0 && hRes.bonusCoins > 0);
+
+    // Pet habitat switcher
+    const habState = storage.setPetHabitat('sakura');
+    assert.equal(habState.pet.habitat, 'sakura');
+
+    // bonusCoins + dailyArena mission & chest progression
+    const beforeCoins = storage.getSuperArenaState().coins;
+    const ses = storage.recordArenaSessionResult({
+      mode: 'mcq', gameId: 'tower', tier: 1, solved: 10, correct: 10, sessionBestStreak: 6, bonusCoins: 77
+    });
+    assert.ok(ses.coinsGain >= 77);
+    assert.equal(ses.state.coins, beforeCoins + ses.coinsGain);
+    assert.equal(ses.state.dailyArena.solvedToday, 10);
+    assert.equal(ses.state.dailyArena.bestStreakToday, 6);
+    assert.equal(ses.state.dailyArena.gamesCompletedToday, 1);
+
+    // Chest locked until all 3 missions claimed
+    assert.equal(storage.claimDailyArenaChest().ok, false);
+    for (const m of DAILY_ARENA_MISSIONS) {
+      assert.equal(storage.claimDailyArenaMission(m.id).ok, true);
+    }
+    const chestRes = storage.claimDailyArenaChest();
+    assert.equal(chestRes.ok, true);
+    assert.equal(chestRes.state.dailyArena.chestClaimed, true);
+    assert.equal(storage.claimDailyArenaChest().ok, false);
+  } finally {
+    if (prevLS === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLS;
+  }
+
+  // 4. CSS brace balance & Daylight theme NOT trapped inside @media (prefers-reduced-motion: reduce)
+  const indexCss = fs.readFileSync(path.resolve('client/src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  let depth = 0;
+  let minDepth = 0;
+  for (const ch of indexCss) {
+    if (ch === '{') depth += 1;
+    else if (ch === '}') { depth -= 1; if (depth < minDepth) minDepth = depth; }
+  }
+  assert.equal(minDepth, 0, 'index.css must not have unmatched closing brace');
+  assert.equal(depth, 0, `index.css must have balanced braces (net depth=${depth})`);
+  const daylightIdx = indexCss.indexOf('html[data-theme="daylight"] body');
+  assert.ok(daylightIdx > 0, 'Daylight theme root rule must exist');
+  let depthAtDaylight = 0;
+  for (let i = 0; i < daylightIdx; i += 1) {
+    if (indexCss[i] === '{') depthAtDaylight += 1;
+    else if (indexCss[i] === '}') depthAtDaylight -= 1;
+  }
+  assert.equal(depthAtDaylight, 0, 'Daylight theme must sit at top-level CSS scope, NOT inside @media (prefers-reduced-motion)');
+
+  // 5. Header AppUpdateModal mounted only once (no duplicate inside audio popover)
+  const headerSrc = fs.readFileSync(path.resolve('client/src/components/Header.jsx'), 'utf8');
+  assert.equal((headerSrc.match(/<AppUpdateModal\b/g) || []).length, 1, 'Header.jsx must render AppUpdateModal exactly once');
+
+  // 6. SuperArenaPage safeGameTier declared before launchMissedSubset dependency array (TDZ guard)
+  const arenaPageSrc = fs.readFileSync(path.resolve('client/src/components/SuperArenaPage.jsx'), 'utf8');
+  assert.ok(
+    arenaPageSrc.indexOf('const safeGameTier =') < arenaPageSrc.indexOf('const launchMissedSubset ='),
+    'safeGameTier must be declared before launchMissedSubset useCallback'
+  );
 });

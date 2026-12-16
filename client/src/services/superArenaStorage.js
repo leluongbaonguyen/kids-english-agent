@@ -6,9 +6,11 @@
 import {
   ARENA_TIERS,
   BOSS_PASS_PCT,
+  DAILY_ARENA_MISSIONS,
   GARDEN_SPECIES,
   PET_ACCESSORIES,
   PET_FOODS,
+  PET_HABITATS,
   STAGE_PASS_PCT,
   STAGES_PER_TIER,
   computeHighestUnlockedTier,
@@ -26,6 +28,25 @@ export const SUPER_ARENA_UPDATED_EVENT = 'kids-super-arena-updated';
 
 const GARDEN_PLOT_COUNT = 12;
 const MAX_SEEN_PER_MODE = 600;
+
+export function getTodayArenaDateKey(now = new Date()) {
+  const d = now instanceof Date ? now : new Date(now);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function createDefaultDailyArena(dateKey = getTodayArenaDateKey()) {
+  return {
+    dateKey,
+    solvedToday: 0,
+    bestStreakToday: 0,
+    gamesCompletedToday: 0,
+    claimedMissions: [],
+    chestClaimed: false
+  };
+}
 
 function createInitialGardenPlots() {
   return Array.from({ length: GARDEN_PLOT_COUNT }, (_, idx) => ({
@@ -69,8 +90,10 @@ export function createDefaultArenaState() {
       feeds: 0,
       equippedAccessory: 'none',
       unlockedAccessories: ['none'],
+      habitat: 'galaxy',
       lastFedAt: null
     },
+    dailyArena: createDefaultDailyArena(),
     garden: {
       plots: createInitialGardenPlots(),
       harvestedTrees: 0,
@@ -119,10 +142,23 @@ function normalizeArenaState(raw) {
     pet: {
       ...def.pet,
       ...(raw.pet || {}),
+      habitat: PET_HABITATS.some((h) => h.id === raw.pet?.habitat) ? raw.pet.habitat : 'galaxy',
       unlockedAccessories: Array.isArray(raw.pet?.unlockedAccessories) && raw.pet.unlockedAccessories.length
         ? Array.from(new Set(['none', ...raw.pet.unlockedAccessories]))
         : ['none']
     },
+    dailyArena:
+      raw.dailyArena && raw.dailyArena.dateKey === getTodayArenaDateKey()
+        ? {
+            ...createDefaultDailyArena(raw.dailyArena.dateKey),
+            ...raw.dailyArena,
+            solvedToday: Math.max(0, Number(raw.dailyArena.solvedToday) || 0),
+            bestStreakToday: Math.max(0, Number(raw.dailyArena.bestStreakToday) || 0),
+            gamesCompletedToday: Math.max(0, Number(raw.dailyArena.gamesCompletedToday) || 0),
+            claimedMissions: Array.isArray(raw.dailyArena.claimedMissions) ? Array.from(new Set(raw.dailyArena.claimedMissions)) : [],
+            chestClaimed: Boolean(raw.dailyArena.chestClaimed)
+          }
+        : createDefaultDailyArena(),
     garden: {
       ...def.garden,
       ...(raw.garden || {}),
@@ -261,6 +297,147 @@ export function buyGardenFertilizer() {
   return { ok: true, state: next };
 }
 
+export function useGardenWaterDrop(plotIndex) {
+  const cur = getSuperArenaState();
+  if ((cur.garden.waterDrops || 0) <= 0) return { ok: false, state: cur, error: 'Hết Giọt Sương! Giải đúng ≥ 3 câu để nhận thêm 💧.' };
+  const target = cur.garden.plots[plotIndex];
+  if (!target || target.growth <= 0 || target.growth >= 4) return { ok: false, state: cur, error: 'Hãy chọn ô cây đang lớn (1/4–3/4).' };
+  const plots = cur.garden.plots.map((p, idx) =>
+    idx === plotIndex ? { ...p, growth: Math.min(4, p.growth + 1) } : p
+  );
+  const next = saveSuperArenaState({
+    ...cur,
+    garden: { ...cur.garden, plots, waterDrops: Math.max(0, cur.garden.waterDrops - 1) }
+  });
+  syncCloudVaultNow(false).catch(() => {});
+  return { ok: true, state: next };
+}
+
+export function harvestAllReadyGardenPlots({ xpMult = 1, starMult = 1 } = {}) {
+  const cur = getSuperArenaState();
+  let count = 0;
+  let bonusXp = 0;
+  let bonusStars = 0;
+  let bonusCoins = 0;
+  const harvestBySpecies = { ...(cur.garden.harvestBySpecies || {}) };
+  const plots = cur.garden.plots.map((p, idx) => {
+    if (!p || p.growth < 4) return p;
+    const speciesId = p.seedType && GARDEN_SPECIES[p.seedType] ? p.seedType : 'mcq';
+    const sp = GARDEN_SPECIES[speciesId];
+    count += 1;
+    bonusXp += Math.round((sp.xpReward || 120) * xpMult);
+    bonusStars += Math.round((sp.starReward || 25) * starMult);
+    bonusCoins += sp.coinReward || 45;
+    harvestBySpecies[speciesId] = (harvestBySpecies[speciesId] || 0) + 1;
+    return { id: idx, seedType: null, growth: 0, label: '' };
+  });
+  if (count === 0) return { state: cur, count: 0, bonusXp: 0, bonusStars: 0, bonusCoins: 0 };
+  try {
+    awardLearningStars(bonusStars, 'super_arena_garden', `Thu hoạch nhanh ${count} cây tri thức`);
+  } catch {}
+  const next = saveSuperArenaState({
+    ...cur,
+    xp: cur.xp + bonusXp,
+    starsEarned: cur.starsEarned + bonusStars,
+    coins: (cur.coins || 0) + bonusCoins,
+    garden: {
+      ...cur.garden,
+      plots,
+      harvestedTrees: (cur.garden.harvestedTrees || 0) + count,
+      harvestBySpecies
+    }
+  });
+  reportArenaStatsToServer(next).catch(() => {});
+  syncCloudVaultNow(false).catch(() => {});
+  return { state: next, count, bonusXp, bonusStars, bonusCoins };
+}
+
+export function plantAllEmptyGardenPlots(seedType = 'mcq', label = 'Hạt Kiến Thức') {
+  const cur = getSuperArenaState();
+  let planted = 0;
+  const plots = cur.garden.plots.map((p) => {
+    if (p.growth !== 0) return p;
+    planted += 1;
+    return { ...p, seedType, growth: 1, label };
+  });
+  if (planted === 0) return { state: cur, planted: 0 };
+  const next = saveSuperArenaState({
+    ...cur,
+    garden: { ...cur.garden, plots }
+  });
+  syncCloudVaultNow(false).catch(() => {});
+  return { state: next, planted };
+}
+
+export function setPetHabitat(habitatId) {
+  if (!PET_HABITATS.some((h) => h.id === habitatId)) return getSuperArenaState();
+  const cur = getSuperArenaState();
+  const next = saveSuperArenaState({
+    ...cur,
+    pet: { ...cur.pet, habitat: habitatId }
+  });
+  syncCloudVaultNow(false).catch(() => {});
+  return next;
+}
+
+export function claimDailyArenaMission(missionId) {
+  const mission = DAILY_ARENA_MISSIONS.find((m) => m.id === missionId);
+  if (!mission) return { ok: false, state: getSuperArenaState() };
+  const cur = getSuperArenaState();
+  const daily = cur.dailyArena || createDefaultDailyArena();
+  if (daily.claimedMissions.includes(mission.id)) {
+    return { ok: false, state: cur, error: 'Nhiệm vụ này đã nhận thưởng hôm nay!' };
+  }
+  const progress = Number(daily[mission.metric]) || 0;
+  if (progress < mission.target) {
+    return { ok: false, state: cur, error: `Chưa hoàn thành (${progress}/${mission.target}).` };
+  }
+  try {
+    awardLearningStars(mission.stars, 'super_arena_daily', mission.title);
+  } catch {}
+  const next = saveSuperArenaState({
+    ...cur,
+    xp: cur.xp + mission.xp,
+    coins: (cur.coins || 0) + mission.coins,
+    starsEarned: (cur.starsEarned || 0) + mission.stars,
+    dailyArena: {
+      ...daily,
+      claimedMissions: [...daily.claimedMissions, mission.id]
+    }
+  });
+  reportArenaStatsToServer(next).catch(() => {});
+  syncCloudVaultNow(false).catch(() => {});
+  return { ok: true, state: next, mission };
+}
+
+export function claimDailyArenaChest() {
+  const cur = getSuperArenaState();
+  const daily = cur.dailyArena || createDefaultDailyArena();
+  if (daily.chestClaimed) return { ok: false, state: cur, error: 'Đã mở Rương Hôm Nay rồi!' };
+  if (daily.claimedMissions.length < DAILY_ARENA_MISSIONS.length) {
+    return { ok: false, state: cur, error: `Cần nhận đủ ${DAILY_ARENA_MISSIONS.length} nhiệm vụ hôm nay để mở rương!` };
+  }
+  const reward = { xp: 150, coins: 120, stars: 30, fertilizers: 1, waterDrops: 3 };
+  try {
+    awardLearningStars(reward.stars, 'super_arena_daily_chest', 'Rương Kho Báu Đấu Trường Hằng Ngày');
+  } catch {}
+  const next = saveSuperArenaState({
+    ...cur,
+    xp: cur.xp + reward.xp,
+    coins: (cur.coins || 0) + reward.coins,
+    starsEarned: (cur.starsEarned || 0) + reward.stars,
+    garden: {
+      ...cur.garden,
+      fertilizers: (cur.garden.fertilizers || 0) + reward.fertilizers,
+      waterDrops: Math.min(99, (cur.garden.waterDrops || 0) + reward.waterDrops)
+    },
+    dailyArena: { ...daily, chestClaimed: true }
+  });
+  reportArenaStatsToServer(next).catch(() => {});
+  syncCloudVaultNow(false).catch(() => {});
+  return { ok: true, state: next, reward };
+}
+
 export function buyOrEquipPetAccessory(accessoryId) {
   const item = PET_ACCESSORIES.find((a) => a.id === accessoryId);
   if (!item) return { ok: false, state: getSuperArenaState() };
@@ -387,7 +564,8 @@ export function recordArenaSessionResult({
   mazeEscaped = false,
   treasureFound = false,
   sprintScore = 0,
-  gardenPlotIndex = null
+  gardenPlotIndex = null,
+  bonusCoins = 0
 } = {}) {
   const cur = getSuperArenaState();
   const tierMeta = ARENA_TIERS.find((t) => t.tier === tier) || ARENA_TIERS[0];
@@ -403,7 +581,7 @@ export function recordArenaSessionResult({
 
   let xpGain = Math.round((safeCorrect * tierMeta.xpPerCorrect + Math.min(50, sessionBestStreak * 3)) * xpMult);
   let starsGain = Math.max(1, Math.round(safeCorrect * (1 + tier * 0.4)));
-  let coinsGain = Math.round(Math.max(5, safeCorrect * 6 + (sessionBestStreak >= 3 ? 10 : 0)) * coinsMult);
+  let coinsGain = Math.round(Math.max(5, safeCorrect * 6 + (sessionBestStreak >= 3 ? 10 : 0)) * coinsMult) + Math.max(0, Math.round(Number(bonusCoins) || 0));
   let stagePassed = false;
   let tierPromotedTo = null;
 
@@ -519,6 +697,12 @@ export function recordArenaSessionResult({
       ...cur.garden,
       plots: nextPlots,
       waterDrops: Math.min(99, (cur.garden?.waterDrops || 0) + (safeCorrect >= 3 ? 1 : 0))
+    },
+    dailyArena: {
+      ...(cur.dailyArena || createDefaultDailyArena()),
+      solvedToday: (cur.dailyArena?.solvedToday || 0) + safeSolved,
+      bestStreakToday: Math.max(cur.dailyArena?.bestStreakToday || 0, Number(sessionBestStreak) || 0),
+      gamesCompletedToday: (cur.dailyArena?.gamesCompletedToday || 0) + (gameId || stage !== null ? 1 : 0)
     },
     games: nextGames
   });

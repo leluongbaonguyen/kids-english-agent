@@ -148,7 +148,7 @@ export function Header({
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { mode: 'tutor' } }))}
-              className="md:hidden inline-flex h-8 px-2.5 rounded-xl text-[11px] font-black bg-gradient-to-r from-violet-500/30 via-fuchsia-500/25 to-cyan-500/25 border border-fuchsia-300/45 text-white items-center justify-center gap-1 cursor-pointer active:scale-95 transition shrink-0"
+              className="md:hidden inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black bg-gradient-to-r from-violet-500/35 via-fuchsia-500/28 to-cyan-500/28 border border-fuchsia-300/45 text-white items-center justify-center gap-1 cursor-pointer active:scale-95 transition shrink-0 touch-manipulation"
               title="Mở Gia Sư AI Song Ngữ"
               aria-label="Mở Gia Sư AI"
             >
@@ -161,11 +161,11 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenCommandPalette}
-                className="inline-flex h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-cyan-400/30 text-cyan-300 hover:text-white hover:border-cyan-400/70 transition items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                className="inline-flex h-9 w-9 lg:w-auto lg:px-2.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-cyan-400/30 text-cyan-300 hover:text-white hover:border-cyan-400/70 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation"
                 title="Tìm kiếm nhanh phân hệ & từ vựng Anh–Trung (Ctrl+K)"
                 aria-label="Tìm nhanh"
               >
-                <Search className="h-3.5 w-3.5 shrink-0" />
+                <Search className="h-4 w-4 lg:h-3.5 lg:w-3.5 shrink-0" />
                 <span className="hidden lg:inline">Tìm nhanh</span>
               </button>
             )}
@@ -188,7 +188,7 @@ export function Header({
               <button
                 type="button"
                 onClick={() => setIsQuickAudioOpen((prev) => !prev)}
-                className={`h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl text-[11px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer shrink-0 ${isQuickAudioOpen
+                className={`h-9 w-9 lg:w-auto lg:px-2.5 rounded-2xl text-[11px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation ${isQuickAudioOpen
                   ? 'bg-indigo-600/35 border-indigo-400 text-white'
                   : 'bg-slate-900/90 border-indigo-400/30 text-indigo-200 hover:text-white hover:border-indigo-400'
                   }`}
@@ -196,9 +196,9 @@ export function Header({
                 aria-label="Âm thanh và tốc độ đọc"
               >
                 {activeVolDisplay === 0 ? (
-                  <VolumeX className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                  <VolumeX className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-rose-400 shrink-0" />
                 ) : (
-                  <Volume2 className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                  <Volume2 className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-cyan-300 shrink-0" />
                 )}
                 <span className="hidden lg:inline font-mono-code">
                   {activeRateDisplay.toFixed(1)}x
@@ -235,27 +235,20 @@ export function Header({
                         langMode={isZhRoute ? 'zh' : 'en'}
                         variant="compact"
                       />
-                      {isUpdateModalOpen && (
-          <AppUpdateModal
-            isOpen={isUpdateModalOpen}
-            onClose={() => setIsUpdateModalOpen(false)}
-            addToast={addToast}
-          />
-        )}
-      </Suspense>
+                    </Suspense>
                   </div>
                 </>
               )}
             </div>
 
-            {/* 1-Tap App Update Button (Web, Desktop PWA & Mobile PWA) */}
+            {/* 1-Tap App Update Button (Shown on mobile ONLY when update is available to keep phone bar spacious; always in Menu & sm+) */}
             <button
               type="button"
               onClick={() => setIsUpdateModalOpen(true)}
-              className={`relative inline-flex h-8 sm:h-9 items-center gap-1 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl text-[11px] font-black transition cursor-pointer border whitespace-nowrap shrink-0 ${
+              className={`relative h-9 items-center justify-center gap-1 px-2.5 rounded-2xl text-[11px] font-black transition cursor-pointer active:scale-95 border whitespace-nowrap shrink-0 touch-manipulation ${
                 updateState.hasUpdate
-                  ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.4)]'
-                  : 'bg-slate-900/90 border-cyan-400/25 text-cyan-200 hover:text-white hover:border-cyan-400/60'
+                  ? 'inline-flex bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.4)]'
+                  : 'hidden sm:inline-flex bg-slate-900/90 border-cyan-400/25 text-cyan-200 hover:text-white hover:border-cyan-400/60'
               }`}
               title={
                 updateState.hasUpdate
@@ -266,7 +259,7 @@ export function Header({
             >
               <DownloadCloud className="h-3.5 w-3.5 shrink-0" />
               <span className={updateState.hasUpdate ? 'inline' : 'hidden xl:inline'}>
-                {updateState.hasUpdate ? 'Bản mới!' : 'Cập nhật'}
+                {updateState.hasUpdate ? 'Mới!' : 'Cập nhật'}
               </span>
               {updateState.hasUpdate && (
                 <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-950" />
@@ -278,7 +271,7 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenUserProfile}
-                className="inline-flex h-8 sm:h-9 items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl bg-slate-900/90 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer text-[11px] font-black whitespace-nowrap shrink-0"
+                className="inline-flex h-9 items-center gap-1 sm:gap-1.5 px-2.5 rounded-2xl bg-slate-900/90 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer active:scale-95 text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
                 title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
               >
                 <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />

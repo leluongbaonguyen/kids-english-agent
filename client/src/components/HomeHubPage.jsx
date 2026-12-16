@@ -347,9 +347,23 @@ export default function HomeHubPage({
     {
       id: 'super_arena',
       icon: '🧠',
-      title: 'Siêu Bài Tập & 6 Siêu Game Trí Tuệ (3,000+ Bài/Dạng)',
-      subtitle: 'Leo Tháp, Mê Cung, Kho Báu, Thú Cưng, Vườn Cây, Vượt 40 Ải & BXH Toàn Hệ Thống',
+      title: 'Siêu Game & Bài Tập 3,000+',
+      subtitle: '6 Game Vượt Ải, 40 Ải & BXH',
       accent: 'text-pink-200 border-pink-400/55 hover:border-amber-300 bg-gradient-to-r from-pink-950/35 to-indigo-950/35'
+    },
+    {
+      id: 'memory_game',
+      icon: '🃏',
+      title: 'Game Lật Thẻ 3D',
+      subtitle: '10 cấp độ trí nhớ & đấu PvP',
+      accent: 'text-violet-300 border-violet-500/30 hover:border-violet-400/65 bg-violet-950/20'
+    },
+    {
+      id: 'games',
+      icon: '🎮',
+      title: 'Đấu Trường Phản Xạ',
+      subtitle: 'Quiz & Mini-Game tốc độ cao',
+      accent: 'text-indigo-300 border-indigo-500/30 hover:border-indigo-400/65 bg-indigo-950/20'
     },
     {
       id: 'daily_planner',
@@ -457,33 +471,42 @@ export default function HomeHubPage({
               )}
             </div>
 
-            {/* 3 Clear Primary Learning Actions */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full max-w-xl pt-1">
+            {/* 4 Symmetric Primary Learning Actions (2×2 on mobile, 4×1 on tablet/desktop) */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 w-full pt-1">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
-                className="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(56,189,248,0.32)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer"
+                className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(56,189,248,0.3)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
               >
                 <BookOpen className="h-4 w-4 shrink-0" />
-                <span>Anh Ngữ 3D</span>
+                <span className="truncate">Anh Ngữ 3D</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('chinese_dict')}
-                className="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(244,114,182,0.34)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer"
+                className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(244,114,182,0.32)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
               >
                 <span className="shrink-0">🀄</span>
-                <span>Tiếng Trung</span>
+                <span className="truncate">Tiếng Trung</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('super_arena')}
+                className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-fuchsia-500 to-violet-600 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(192,132,252,0.32)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
+              >
+                <span className="shrink-0">🧠</span>
+                <span className="truncate">Siêu Game</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('daily_planner')}
-                className="col-span-2 sm:col-span-1 min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/25 via-fuchsia-500/20 to-pink-500/25 hover:from-violet-500/35 hover:to-pink-500/35 border border-pink-300/45 text-pink-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer"
+                className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/25 via-fuchsia-500/20 to-pink-500/25 hover:from-violet-500/35 hover:to-pink-500/35 border border-pink-300/45 text-pink-100 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
               >
                 <Calendar className="h-4 w-4 text-pink-300 shrink-0" />
-                <span>Kế Hoạch Ngày</span>
+                <span className="truncate">Kế Hoạch</span>
               </button>
             </div>
           </div>
@@ -623,7 +646,7 @@ export default function HomeHubPage({
         )}
       </section>
 
-      {/* 3. PRIMARY 12-CARD QUICK LEARNING HUB (UNIFORM & RESPONSIVE 2x6 / 3x4 / 4x3) */}
+      {/* 3. PRIMARY 16-CARD QUICK LEARNING HUB (UNIFORM & SYMMETRIC 2×8 / 4×4 — ZERO ORPHAN ROW) */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2 px-1">
           <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-200 flex items-center gap-2">
@@ -639,20 +662,20 @@ export default function HomeHubPage({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3 items-stretch">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 items-stretch">
           {quickTools.map((tool) => (
             <button
               key={tool.id}
               type="button"
               onClick={() => (tool.action ? tool.action() : onNavigateTab?.(tool.id))}
-              className={`h-full p-3 sm:p-3.5 rounded-2xl border text-left transition flex flex-col sm:flex-row items-center sm:items-center gap-2 sm:gap-3 cursor-pointer group hover:-translate-y-0.5 ${tool.accent}`}
+              className={`h-full min-h-[96px] sm:min-h-[72px] p-3 sm:p-3.5 rounded-2xl border text-left transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-2 sm:gap-3 cursor-pointer group hover:-translate-y-0.5 active:scale-[0.98] touch-manipulation ${tool.accent}`}
             >
               <span className="text-xl sm:text-2xl w-10 h-10 rounded-xl bg-slate-950/85 border border-white/10 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 {tool.icon}
               </span>
               <div className="space-y-0.5 min-w-0 text-center sm:text-left w-full">
-                <div className="text-xs sm:text-[13px] font-black text-white leading-snug line-clamp-1">{tool.title}</div>
-                <div className="text-[10.5px] text-slate-400 leading-snug line-clamp-1">{tool.subtitle}</div>
+                <div className="text-[11.5px] sm:text-[13px] font-black text-white leading-snug line-clamp-2 sm:line-clamp-1">{tool.title}</div>
+                <div className="text-[10px] sm:text-[10.5px] text-slate-400 leading-snug line-clamp-1">{tool.subtitle}</div>
               </div>
             </button>
           ))}

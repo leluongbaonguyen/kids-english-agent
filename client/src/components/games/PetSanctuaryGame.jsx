@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Volume2, Sparkles, GraduationCap, Utensils, Crown } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
-import { GameTopBar, RadialGauge } from './GameStudioHud.jsx';
+import { GameTopBar, RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './GameStudioHud.jsx';
 import {
   PET_EVOLUTIONS,
   PET_ACCESSORIES,
   PET_FOODS,
+  PET_HABITATS,
   PET_SPEECH_LINES,
   getPetEvolution,
   getNextUniqueExerciseBatch
@@ -15,7 +16,8 @@ import {
   renameArenaPet,
   buyOrEquipPetAccessory,
   feedPetSpecialFood,
-  interactArenaPet
+  interactArenaPet,
+  setPetHabitat
 } from '../../services/superArenaStorage.js';
 import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { playClickSound, playMatchSound, playEmotePopSound } from '../../utils/gameAudio.js';
@@ -41,12 +43,19 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
   const [speechIdx, setSpeechIdx] = useState(0);
   const [toast, setToast] = useState('');
   const [drill, setDrill] = useState(null);
+  const [reactFx, setReactFx] = useState({ id: 0, icon: '💖', mood: 'happy' });
+  const [burstKey, setBurstKey] = useState(0);
 
+  const habitat = PET_HABITATS.find((h) => h.id === pet.habitat) || PET_HABITATS[0];
   const line = PET_SPEECH_LINES[speechIdx % PET_SPEECH_LINES.length];
   const mood =
     pet.hunger < 40 ? 'Đói bụng' :
     pet.energy < 35 ? 'Cần nghỉ' :
     pet.happiness >= 90 ? 'Hạnh phúc' : 'Sẵn sàng học';
+  const avatarMood =
+    reactFx.id > 0 ? reactFx.mood :
+    pet.energy < 35 ? 'sleepy' :
+    pet.happiness >= 90 ? 'excited' : 'happy';
 
   const notify = (msg) => {
     setToast(msg);
@@ -64,6 +73,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
   const handleInteract = (action) => {
     playEmotePopSound();
     setSpeechIdx((i) => i + 1);
+    setReactFx({ id: Date.now(), icon: action === 'rest' ? '💤' : '💖', mood: action === 'rest' ? 'sleepy' : 'excited' });
     const updated = interactArenaPet(action);
     onStateUpdated?.({ state: updated });
     notify(action === 'rest' ? '💤 Nghỉ ngơi hồi +25⚡ Năng lượng.' : '🫧 Vuốt ve thành công (+💖 Hạnh phúc & +8 XP).');
@@ -74,6 +84,8 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
     if (!res.ok) { notify(`⚠️ ${res.error}`); return; }
     playMatchSound();
     setSpeechIdx((i) => i + 1);
+    setReactFx({ id: Date.now(), icon: food.emoji, mood: 'excited' });
+    setBurstKey((k) => k + 1);
     onStateUpdated?.({ state: res.state });
     notify(`${food.emoji} ${pet.name} thưởng thức ${food.name}: +${food.xp} XP, +${food.hunger}🍖.`);
   };
@@ -82,6 +94,8 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
     const res = buyOrEquipPetAccessory(acc.id);
     if (!res.ok) { notify(`⚠️ ${res.error}`); return; }
     playMatchSound();
+    setReactFx({ id: Date.now(), icon: '✨', mood: 'proud' });
+    if (res.action === 'bought') setBurstKey((k) => k + 1);
     onStateUpdated?.({ state: res.state });
     notify(res.action === 'bought' ? `🎉 Đã mở khóa & đeo ${acc.emoji} ${acc.name}.` : `✓ Đã trang bị ${acc.emoji} ${acc.name}.`);
   };
@@ -142,7 +156,27 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* LEFT: Sanctuary Stage + 4 Radial SVG Gauges */}
-        <div className="lg:col-span-5 arena-panel-accent arena-grid-bg arena-reticle rounded-3xl p-5 text-center space-y-4">
+        <div className={`relative lg:col-span-5 arena-reticle rounded-3xl border ${habitat.ringCls} bg-gradient-to-br ${habitat.bgCls} p-4 sm:p-5 text-center space-y-4 overflow-hidden shadow-2xl`}>
+          <CelebrationBurst burstKey={burstKey} />
+          {/* 4-Habitat Backdrop Picker */}
+          <div className="grid grid-cols-4 gap-1.5">
+            {PET_HABITATS.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  onStateUpdated?.({ state: setPetHabitat(h.id) });
+                }}
+                className={`py-1 px-1.5 rounded-xl border text-[10px] font-black cursor-pointer truncate ${
+                  habitat.id === h.id ? 'bg-white/20 border-white text-white' : 'bg-slate-950/60 border-white/10 text-slate-300'
+                }`}
+              >
+                {h.emoji} {h.name}
+              </button>
+            ))}
+          </div>
+
           {/* Bilingual Dialogue Box */}
           <div className="rounded-2xl bg-slate-950/85 border border-pink-300/30 p-3 text-left text-xs space-y-1">
             <div className="font-bold text-cyan-200 flex items-center justify-between gap-2">
@@ -160,30 +194,38 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
             <div className="text-[11px] text-amber-200/90 italic">→ {line.vi}</div>
           </div>
 
-          {/* Pedestal Avatar */}
-          <div className="py-2 flex flex-col items-center">
+          {/* Pedestal Avatar (Illustrated Kawaii SVG Mascot!) */}
+          <div className="relative py-2 flex flex-col items-center">
+            {reactFx.id > 0 && (
+              <span key={reactFx.id} aria-hidden="true" className="arena-float-once text-2xl z-20">
+                {reactFx.icon}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => handleInteract('play')}
               title="Bấm để vuốt ve thú cưng"
-              className={`relative w-40 h-40 rounded-full bg-gradient-to-br ${evo.aura} p-[2px] shadow-2xl cursor-pointer hover:scale-105 transition-transform`}
+              className={`relative w-40 h-40 rounded-full bg-gradient-to-br ${evo.aura} p-[2.5px] shadow-2xl cursor-pointer hover:scale-105 active:scale-95 transition-transform touch-manipulation`}
             >
-              <div className="w-full h-full rounded-full bg-[#120d26] flex items-center justify-center">
-                {equippedObj.id !== 'none' && (
-                  <span className="absolute -top-4 text-4xl drop-shadow">{equippedObj.emoji}</span>
-                )}
-                <span className="text-7xl select-none">{evo.emoji}</span>
+              <div className="w-full h-full rounded-full bg-[#120d26]/95 flex items-center justify-center">
+                <KawaiiPetAvatar
+                  stage={evo.stage}
+                  accessory={equippedObj.id}
+                  mood={avatarMood}
+                  size={122}
+                  reactKey={reactFx.id}
+                />
               </div>
             </button>
-            <div className="w-36 h-3 rounded-full bg-pink-500/25 border border-pink-300/30 -mt-1.5" />
+            <div className={`w-36 h-3 rounded-full border -mt-1.5 ${habitat.pedestalCls}`} />
             <div className="mt-2.5 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-amber-200">
-              <Sparkles className="w-3 h-3" />
-              <span>Bonus: {equippedObj.emoji} {equippedObj.bonus}</span>
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span className="truncate">Bonus: {equippedObj.emoji} {equippedObj.bonus}</span>
             </div>
           </div>
 
-          {/* 4 SVG Radial Gauges */}
-          <div className="grid grid-cols-4 gap-2 pt-1">
+          {/* 4 SVG Radial Gauges (2×2 on tiny phones, 4×1 on sm+) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-2 pt-1">
             <RadialGauge value={pet.hunger ?? 85} max={100} size={62} stroke={5.5} color="#fb923c" centerText={`${pet.hunger ?? 85}%`} subText="No Bụng" />
             <RadialGauge value={pet.happiness ?? 85} max={100} size={62} stroke={5.5} color="#f472b6" centerText={`${pet.happiness ?? 85}%`} subText="Hạnh Phúc" />
             <RadialGauge value={pet.energy ?? 90} max={100} size={62} stroke={5.5} color="#38bdf8" centerText={`${pet.energy ?? 90}%`} subText="Năng Lượng" />
@@ -218,11 +260,11 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
 
         {/* RIGHT: 3 Studio Tabs */}
         <div className="lg:col-span-7 arena-panel rounded-3xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap gap-2 pb-3 border-b border-white/10">
+          <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 pb-3 border-b border-white/10">
             {[
-              { id: 'train', icon: GraduationCap, label: 'Huấn Luyện (XP & Xu)' },
-              { id: 'food', icon: Utensils, label: 'Quầy Ăn Đặc Sản (6)' },
-              { id: 'wardrobe', icon: Crown, label: 'Tủ Phụ Kiện (6)' }
+              { id: 'train', icon: GraduationCap, label: 'Huấn Luyện (XP & Xu)', short: 'Huấn Luyện' },
+              { id: 'food', icon: Utensils, label: 'Quầy Ăn Đặc Sản (6)', short: 'Quầy Ăn' },
+              { id: 'wardrobe', icon: Crown, label: 'Tủ Phụ Kiện (6)', short: 'Phụ Kiện' }
             ].map((t) => {
               const Icon = t.icon;
               return (
@@ -230,12 +272,13 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
                   key={t.id}
                   type="button"
                   onClick={() => setPetTab(t.id)}
-                  className={`arena-tactile-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black border cursor-pointer ${
+                  className={`arena-tactile-btn inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[38px] px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer ${
                     petTab === t.id ? 'bg-gradient-to-r from-pink-500 to-purple-600 border-pink-300 text-white' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/15'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{t.label}</span>
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="sm:hidden truncate">{t.short}</span>
+                  <span className="hidden sm:inline">{t.label}</span>
                 </button>
               );
             })}

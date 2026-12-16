@@ -43,6 +43,13 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
+      "name": "Siêu Trí Tuệ 3,000+",
+      "short_name": "Siêu Game",
+      "description": "6 Siêu Bài Tập 3,000 bài/dạng & 6 Siêu Game Vũ Trụ",
+      "url": "/#/sieu-tri-tue",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "Trung Tâm Học Tập 3D",
       "short_name": "Trung Tâm",
       "description": "Anh 3D, Tiếng Trung HSK 1-9 & Siêu AI",

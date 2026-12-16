@@ -54,9 +54,9 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
   return (
     <nav
       aria-label="Điều hướng di động"
-      className="mobile-bottom-bar no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] px-2.5 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] select-none pointer-events-none"
+      className="mobile-bottom-bar no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] px-3 pt-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+8px)] select-none pointer-events-none"
     >
-      <div className="pointer-events-auto grid grid-cols-5 w-full max-w-md mx-auto gap-1 items-center rounded-[26px] bg-[#120d29]/92 backdrop-blur-2xl border border-pink-200/20 px-1.5 py-1 shadow-[0_10px_30px_rgba(2,6,23,0.65),0_0_20px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.12)]">
+      <div className="pointer-events-auto grid grid-cols-5 w-full max-w-[460px] mx-auto gap-0.5 items-center rounded-[28px] bg-[#120d29]/95 backdrop-blur-xl border border-pink-200/25 px-1.5 py-1.5 shadow-[0_12px_32px_rgba(2,6,23,0.72),0_0_22px_rgba(244,114,182,0.18),inset_0_1px_0_rgba(255,255,255,0.16)]">
         {tabs.map((tab) => {
           const MainIcon = tab.mainIcon;
           const isLauncher = tab.id === '__launcher__';
@@ -82,26 +82,26 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
                 setActiveTab?.(tab.id);
                 scrollToTop(true);
               }}
-              className="relative flex flex-col items-center justify-center min-h-[50px] py-1 px-0.5 rounded-2xl transition-all duration-200 cursor-pointer touch-manipulation active:scale-90 min-w-0"
+              className="relative flex flex-col items-center justify-center min-h-[52px] py-1 px-0.5 rounded-2xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 min-w-0"
             >
               {/* Native Top Active Pill Indicator */}
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className={`absolute top-0.5 left-1/2 -translate-x-1/2 w-7 h-[3px] rounded-full bg-gradient-to-r ${tab.indicator} shadow-[0_0_8px_rgba(244,114,182,0.75)]`}
+                  className={`absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-full bg-gradient-to-r ${tab.indicator} shadow-[0_0_8px_rgba(244,114,182,0.8)]`}
                 />
               )}
 
               <div
-                className={`relative flex items-center justify-center h-7 w-12 rounded-full transition-all duration-200 ${
-                  isActive ? `${tab.activeBg} scale-105` : 'bg-transparent'
+                className={`relative flex items-center justify-center h-7 w-11 rounded-2xl transition-all duration-150 ${
+                  isActive ? `${tab.activeBg} scale-105 ring-1 ring-white/15` : 'bg-transparent'
                 }`}
               >
                 <MainIcon
                   className={`h-[19px] w-[19px] transition-colors ${
-                    isActive ? tab.activeIcon : 'text-slate-400'
+                    isActive ? tab.activeIcon : 'text-slate-400 mobile-dock-icon-idle'
                   }`}
-                  strokeWidth={isActive ? 2.4 : 2}
+                  strokeWidth={isActive ? 2.5 : 2}
                 />
 
                 {isLauncher && isSecondaryRouteActive && (
@@ -119,8 +119,8 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
               </div>
 
               <span
-                className={`mt-0.5 text-[10px] leading-tight truncate max-w-full transition-colors ${
-                  isActive ? 'font-black text-white' : 'font-semibold text-slate-400'
+                className={`mt-1 text-[10px] leading-none tracking-tight truncate max-w-full transition-colors ${
+                  isActive ? 'font-black text-white mobile-dock-label-active' : 'font-bold text-slate-400 mobile-dock-label-idle'
                 }`}
               >
                 {tab.label}

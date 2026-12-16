@@ -10,6 +10,7 @@ import {
   reportArenaStatsToServer
 } from '../services/superArenaStorage.js';
 import { playClickSound } from '../utils/gameAudio.js';
+import { KawaiiPetAvatar } from './games/GameStudioHud.jsx';
 
 const SORT_OPTIONS = [
   { id: 'xp', label: '⚡ Điểm XP' },
@@ -21,6 +22,7 @@ const SORT_OPTIONS = [
 
 export default function SuperArenaLeaderboard({ arenaState }) {
   const [sortBy, setSortBy] = useState('xp');
+  const [achFilter, setAchFilter] = useState('all'); // 'all' | 'unlocked' | 'locked'
   const [board, setBoard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -126,13 +128,14 @@ export default function SuperArenaLeaderboard({ arenaState }) {
         </div>
       </div>
 
-      {/* Top 3 Cute Podium */}
+      {/* Top 3 Cute Podium (Elevated #1 center on desktop, crisp stack on mobile) */}
       {top3.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 md:items-end">
           {top3.map((e, idx) => {
             const medals = ['🥇 HẠNG 1', '🥈 HẠNG 2', '🥉 HẠNG 3'];
+            const orderCls = idx === 0 ? 'md:order-2 md:-translate-y-1.5' : idx === 1 ? 'md:order-1' : 'md:order-3';
             const cardGrads = [
-              'from-amber-500/25 via-yellow-500/15 to-slate-900 border-amber-300/60',
+              'from-amber-500/25 via-yellow-500/15 to-slate-900 border-amber-300/65',
               'from-slate-300/20 via-indigo-900/40 to-slate-900 border-slate-300/50',
               'from-orange-500/20 via-amber-900/30 to-slate-900 border-orange-400/50'
             ];
@@ -140,7 +143,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
             return (
               <div
                 key={e.userId}
-                className={`rounded-3xl border-2 bg-gradient-to-br ${cardGrads[idx]} p-4 sm:p-5 shadow-lg ${
+                className={`arena-cute-card rounded-3xl border-2 bg-gradient-to-br ${cardGrads[idx]} p-4 sm:p-5 shadow-lg ${orderCls} ${
                   e.isMe ? 'ring-2 ring-cyan-400' : ''
                 }`}
               >
@@ -153,8 +156,8 @@ export default function SuperArenaLeaderboard({ arenaState }) {
                   </span>
                 </div>
                 <div className="flex items-center gap-3 mt-3">
-                  <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center text-2xl shrink-0">
-                    {e.petEmoji || e.avatar || '🌟'}
+                  <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+                    <KawaiiPetAvatar stage={e.petStage || 1} mood={idx === 0 ? 'proud' : 'happy'} size={42} />
                   </div>
                   <div className="min-w-0">
                     <div className="font-black text-base text-white truncate">
@@ -218,8 +221,50 @@ export default function SuperArenaLeaderboard({ arenaState }) {
         {loading && entries.length === 0 ? (
           <div className="py-10 text-center text-sm text-slate-400">⏳ Đang tải bảng xếp hạng đa tài khoản...</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+          <>
+            {/* Native Mobile Ranking Cards (zero sideways table squeeze on phones) */}
+            <div className="md:hidden space-y-2.5">
+              {entries.map((row) => {
+                const tMeta = ARENA_TIERS.find((t) => t.tier === row.highestTier) || ARENA_TIERS[0];
+                return (
+                  <div
+                    key={row.userId}
+                    className={`rounded-2xl border p-3 space-y-2.5 ${
+                      row.isMe ? 'bg-cyan-500/15 border-cyan-400/55' : 'bg-slate-950/70 border-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="px-2 py-1 rounded-xl bg-black/40 text-xs font-black text-amber-200 shrink-0">
+                          {row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `#${row.rank}`}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-black text-white truncate flex items-center gap-1">
+                            <span className="truncate">{row.displayName}</span>
+                            {row.isMe && <span className="px-1 py-0.5 rounded bg-cyan-500/30 text-[9px] text-cyan-200 shrink-0">BẠN</span>}
+                            {row.role === 'admin' && <span className="px-1 py-0.5 rounded bg-amber-500/25 text-[9px] text-amber-200 shrink-0">ADMIN</span>}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">@{row.username} • {row.rankTitle}</div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-black text-amber-300">{(row.arenaXp || 0).toLocaleString()}</div>
+                        <div className="text-[9px] text-slate-400 font-bold">XP</div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+                      <div className="rounded-lg bg-white/5 py-1 px-1"><div className="text-slate-400">Cấp/Ải</div><div className="font-black text-indigo-200">{tMeta.emoji}{row.stagesCleared}/40</div></div>
+                      <div className="rounded-lg bg-white/5 py-1 px-1"><div className="text-slate-400">Chính xác</div><div className="font-black text-emerald-300">{row.accuracyPct}%</div></div>
+                      <div className="rounded-lg bg-white/5 py-1 px-1"><div className="text-slate-400">Chuỗi</div><div className="font-black text-orange-300">🔥{row.bestStreak}</div></div>
+                      <div className="rounded-lg bg-white/5 py-1 px-1"><div className="text-slate-400">Huy hiệu</div><div className="font-black text-yellow-300">🏅{row.badgesCount}</div></div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-white/15 text-slate-300 text-[11px] uppercase">
                   <th className="py-2.5 px-2">Hạng</th>
@@ -295,46 +340,76 @@ export default function SuperArenaLeaderboard({ arenaState }) {
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
       {/* 16 Achievements Showcase */}
-      <div className="rounded-3xl border border-white/15 bg-slate-900/95 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2 mb-4">
+      <div className="rounded-3xl border border-white/15 bg-slate-900/95 p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div>
             <h4 className="text-base sm:text-lg font-black text-white">
               🏅 Bộ Sưu Tập 16 Thành Tích Siêu Trí Tuệ ({unlockedCount}/{achievements.length})
             </h4>
             <p className="text-xs text-slate-400">
-              Hoàn thành các thử thách để mở khóa huy hiệu vĩnh viễn và tăng thứ hạng tài khoản!
+              Hoàn thành các thử thách để mở khóa huy hiệu vĩnh viễn và tăng thứ hạng!
             </p>
+          </div>
+          <div className="grid grid-cols-3 sm:flex gap-1.5">
+            {[
+              { id: 'all', label: `Tất cả (${achievements.length})` },
+              { id: 'unlocked', label: `Đã mở (${unlockedCount})` },
+              { id: 'locked', label: `Chưa mở (${achievements.length - unlockedCount})` }
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setAchFilter(f.id)}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${
+                  achFilter === f.id ? 'bg-amber-400 text-slate-950 border-amber-200' : 'bg-white/5 text-slate-300 border-white/10'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {achievements.map((ach) => (
+        <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 transition-all"
+            style={{ width: `${Math.max(3, Math.round((unlockedCount / Math.max(1, achievements.length)) * 100))}%` }}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          {achievements
+            .filter((a) => (achFilter === 'unlocked' ? a.unlocked : achFilter === 'locked' ? !a.unlocked : true))
+            .map((ach) => (
             <div
               key={ach.id}
-              className={`rounded-2xl border p-3.5 transition-all ${
+              className={`rounded-2xl border p-3 sm:p-3.5 transition-all flex flex-col justify-between ${
                 ach.unlocked
                   ? 'bg-gradient-to-br from-amber-500/20 to-indigo-900/40 border-amber-400/50 text-white'
                   : 'bg-slate-950/60 border-white/10 text-slate-400 opacity-75'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-2xl">{ach.unlocked ? ach.emoji : '🔒'}</span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                    ach.unlocked ? 'bg-emerald-500/25 text-emerald-200' : 'bg-white/10 text-slate-400'
-                  }`}
-                >
-                  {ach.unlocked ? '✓ ĐÃ MỞ' : 'CHƯA MỞ'}
-                </span>
+              <div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xl sm:text-2xl">{ach.unlocked ? ach.emoji : '🔒'}</span>
+                  <span
+                    className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black ${
+                      ach.unlocked ? 'bg-emerald-500/25 text-emerald-200' : 'bg-white/10 text-slate-400'
+                    }`}
+                  >
+                    {ach.unlocked ? '✓ MỞ' : 'KHÓA'}
+                  </span>
+                </div>
+                <div className="font-black text-xs sm:text-sm mt-2 leading-snug">{ach.title}</div>
+                <div className="text-[10.5px] sm:text-xs opacity-85 mt-0.5 leading-snug">{ach.desc}</div>
               </div>
-              <div className="font-black text-sm mt-2">{ach.title}</div>
-              <div className="text-xs opacity-85 mt-0.5">{ach.desc}</div>
             </div>
           ))}
         </div>

@@ -153,7 +153,7 @@ export function ViewportModalPortal({
       data-viewport-modal="true"
       data-mobile-sheet={mobileSheet ? 'true' : undefined}
       onClick={handleBackdropClick}
-      className={`viewport-modal-backdrop fixed inset-0 w-screen h-[100dvh] flex overflow-hidden ${layoutCls} ${zIndexClass} ${backdropClassName} animate-fadeIn ${className}`}
+      className={`viewport-modal-backdrop fixed inset-0 w-full max-w-full h-[100dvh] flex overflow-hidden ${layoutCls} ${zIndexClass} ${backdropClassName} animate-fadeIn ${className}`}
     >
       {children}
     </div>

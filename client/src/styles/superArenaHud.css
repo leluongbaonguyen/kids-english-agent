@@ -1,33 +1,62 @@
-/* superArenaHud.css — Luminous Tactical Game Studio UI (60 FPS, zero heavy GPU blur) */
+/* superArenaHud.css — V4.0 Kawaii Tactical Game Studio UI (60 FPS, zero GPU blur, zero infinite loops) */
 
 .arena-shell {
   font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .arena-grid-bg {
   background-color: #0b091a;
   background-image:
-    radial-gradient(rgba(129, 140, 248, 0.14) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(30, 27, 75, 0.45) 0%, rgba(11, 9, 26, 0.96) 100%);
-  background-size: 20px 20px, 100% 100%;
+    radial-gradient(rgba(129, 140, 248, 0.16) 1px, transparent 1px),
+    radial-gradient(circle at 88% 12%, rgba(244, 114, 182, 0.14), transparent 42%),
+    radial-gradient(circle at 12% 90%, rgba(34, 211, 238, 0.12), transparent 42%),
+    linear-gradient(180deg, rgba(30, 27, 75, 0.5) 0%, rgba(11, 9, 26, 0.97) 100%);
+  background-size: 20px 20px, 100% 100%, 100% 100%, 100% 100%;
 }
 
 .arena-panel {
   position: relative;
-  background: linear-gradient(160deg, rgba(19, 16, 43, 0.96) 0%, rgba(11, 9, 27, 0.98) 100%);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: linear-gradient(160deg, rgba(21, 17, 48, 0.97) 0%, rgba(11, 9, 27, 0.985) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.24);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
     0 14px 32px -12px rgba(0, 0, 0, 0.72);
 }
 
 .arena-panel-accent {
   position: relative;
-  background: linear-gradient(145deg, rgba(28, 22, 64, 0.96) 0%, rgba(12, 10, 30, 0.98) 100%);
-  border: 1px solid rgba(244, 114, 182, 0.34);
+  background: linear-gradient(145deg, rgba(33, 24, 72, 0.97) 0%, rgba(13, 10, 32, 0.985) 100%);
+  border: 1px solid rgba(244, 114, 182, 0.42);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 18px 40px -14px rgba(0, 0, 0, 0.8);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 40px -14px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(129, 140, 248, 0.12);
+}
+
+/* Cute glossy top highlight hairline for kawaii game cards */
+.arena-cute-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 180ms ease;
+}
+
+.arena-cute-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arena-cute-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(249, 168, 212, 0.48);
+  }
 }
 
 /* Crisp corner HUD reticle ticks */
@@ -38,7 +67,7 @@
   width: 12px;
   height: 12px;
   pointer-events: none;
-  border-color: rgba(34, 211, 238, 0.65);
+  border-color: rgba(34, 211, 238, 0.7);
   border-style: solid;
 }
 
@@ -46,25 +75,25 @@
   top: 6px;
   left: 6px;
   border-width: 2px 0 0 2px;
-  border-top-left-radius: 4px;
+  border-top-left-radius: 5px;
 }
 
 .arena-reticle::after {
   bottom: 6px;
   right: 6px;
   border-width: 0 2px 2px 0;
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 5px;
 }
 
-/* One-shot tactile combat / reward pop (never infinite!) */
+/* One-shot tactile combat / reward pop */
 @keyframes arenaPopOnce {
   0% {
     opacity: 0;
-    transform: translateY(8px) scale(0.92);
+    transform: translateY(8px) scale(0.9);
   }
-  25% {
+  35% {
     opacity: 1;
-    transform: translateY(0) scale(1.04);
+    transform: translateY(-1px) scale(1.05);
   }
   100% {
     opacity: 1;
@@ -76,18 +105,114 @@
   animation: arenaPopOnce 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.arena-tactile-btn {
-  transition: transform 120ms ease, filter 140ms ease, border-color 140ms ease, background-color 140ms ease;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.38);
+/* One-shot bouncy kawaii hop on mascot reaction / combo */
+@keyframes arenaHopOnce {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  25% {
+    transform: translateY(2px) scale(1.08, 0.92);
+  }
+  55% {
+    transform: translateY(-9px) scale(0.95, 1.07);
+  }
+  80% {
+    transform: translateY(1px) scale(1.03, 0.97);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
 }
 
-.arena-tactile-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
+.arena-hop-once {
+  animation: arenaHopOnce 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* One-shot crisp horizontal shake on wrong answer / damage */
+@keyframes arenaShakeOnce {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  65% {
+    transform: translateX(-4px);
+  }
+  85% {
+    transform: translateX(3px);
+  }
+}
+
+.arena-shake-once {
+  animation: arenaShakeOnce 300ms ease-out both;
+}
+
+/* One-shot radial star/confetti burst particles */
+@keyframes arenaBurstFly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(0, 0) scale(0.5) rotate(0deg);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--bx, 0px), var(--by, -48px)) scale(1.1) rotate(var(--br, 90deg));
+  }
+}
+
+.arena-burst-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+  animation: arenaBurstFly 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* One-shot floating heart/sparkle reaction */
+@keyframes arenaFloatUpOnce {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.7);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -8px) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -44px) scale(0.95);
+  }
+}
+
+.arena-float-once {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  pointer-events: none;
+  animation: arenaFloatUpOnce 760ms ease-out forwards;
+}
+
+.arena-tactile-btn {
+  transition: transform 110ms ease, filter 130ms ease, border-color 140ms ease, background-color 140ms ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 12px rgba(0, 0, 0, 0.36);
+  touch-action: manipulation;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arena-tactile-btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
 }
 
 .arena-tactile-btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
+  transform: translateY(1px) scale(0.975);
 }
 
 .arena-kbd {
@@ -106,6 +231,23 @@
   line-height: 1;
 }
 
+@media (max-width: 639px) {
+  .arena-kbd {
+    display: none;
+  }
+  .arena-reticle::before,
+  .arena-reticle::after {
+    width: 9px;
+    height: 9px;
+  }
+  .arena-panel,
+  .arena-panel-accent {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 8px 20px -10px rgba(0, 0, 0, 0.65);
+  }
+}
+
 .arena-map-coord {
   font-size: 10px;
   font-weight: 800;
@@ -122,4 +264,10 @@
     transparent 1px,
     transparent 16px
   );
+}
+
+/* Subtle ribbon stripe for featured exercise & game headers */
+.arena-kawaii-topstripe {
+  height: 3px;
+  background: linear-gradient(90deg, #f472b6 0%, #fbbf24 35%, #34d399 68%, #22d3ee 100%);
 }

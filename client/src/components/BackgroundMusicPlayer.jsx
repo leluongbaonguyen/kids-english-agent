@@ -609,7 +609,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
       <audio ref={audioElemRef} loop />
 
       {/* Floating BGM Music Player Widget (On mobile, stays hidden until playing or opened from Menu so screen stays 100% uncluttered) */}
-      <div className={`no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+64px)] left-2.5 md:bottom-5 md:left-5 z-[46] select-none font-sans touch-manipulation ${!showWidget && !isPlaying ? 'hidden md:block' : 'block'}`}>
+      <div className={`no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+80px)] left-2.5 md:bottom-5 md:left-5 z-[46] select-none font-sans touch-manipulation ${!showWidget && !isPlaying ? 'hidden md:block' : 'block'}`}>
         {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
         {showWidget && showPlaylist && (
           <div className="music-player-popover mb-2.5 w-[308px] sm:w-[356px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/50 bg-slate-950/95 backdrop-blur-2xl shadow-[0_18px_45px_-10px_rgba(236,72,153,0.45)] p-3 space-y-2.5 animate-fadeIn">

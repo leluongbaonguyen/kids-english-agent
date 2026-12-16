@@ -49,10 +49,10 @@ const FEATURE_GROUPS = [
     id: 'media_game',
     title: '🎬 Trung Tâm, Video & Đấu Trường',
     accent: 'border-pink-400/30 bg-pink-950/25',
-    gridCls: 'grid-cols-2 sm:grid-cols-3',
+    gridCls: 'grid-cols-2 sm:grid-cols-4',
     items: [
       { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: `Tổng quan tiến độ ${APP_VERSION}` },
-      { id: 'super_arena', icon: '🧠', label: 'Siêu Trí Tuệ 3,000+', desc: '6 Siêu Bài Tập, 6 Game Vượt Ải & BXH' },
+      { id: 'super_arena', icon: '🧠', label: 'Siêu Trí Tuệ 3,000+', desc: '6 Siêu Bài Tập, 6 Game Vượt Ải & BXH', badge: 'HOT' },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch Hằng Ngày', desc: 'Lịch trình, dinh dưỡng & chuông nhắc' },
       { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '100 khóa bài giảng mới nhất' },
       { id: 'video_composer', icon: '✍️', label: 'Soạn Thảo Video → Chữ', desc: 'Nhập video tạo giáo trình AI & Word' },
@@ -209,10 +209,12 @@ export function AppLauncherDrawer({
                             onSelectTab(item.id, `Bé muốn mở ${item.label}`);
                             onClose();
                           }}
-                          className={`h-full text-left p-2.5 rounded-xl border transition flex items-start gap-2.5 cursor-pointer ${
+                          className={`h-full min-h-[58px] text-left p-2.5 sm:p-3 rounded-2xl border transition flex items-start gap-2.5 cursor-pointer active:scale-[0.98] touch-manipulation ${
                             isActive
                               ? 'bg-gradient-to-r from-pink-500/35 to-cyan-500/30 border-pink-300/80 text-white shadow-md'
-                              : 'bg-slate-950/65 border-white/10 text-slate-200 hover:border-pink-300/45 hover:bg-slate-900/90'
+                              : item.badge
+                                ? 'bg-gradient-to-br from-pink-500/20 via-purple-950/60 to-indigo-950/75 border-pink-300/45 text-white hover:border-amber-300/75'
+                                : 'bg-slate-950/65 border-white/10 text-slate-200 hover:border-pink-300/45 hover:bg-slate-900/90'
                           }`}
                         >
                           <span
@@ -222,8 +224,15 @@ export function AppLauncherDrawer({
                             {item.icon}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <div className="text-[11.5px] font-black leading-tight text-white truncate">
-                              {item.label}
+                            <div className="flex items-center gap-1 min-w-0">
+                              <span className="text-[11.5px] font-black leading-tight text-white truncate">
+                                {item.label}
+                              </span>
+                              {item.badge && (
+                                <span className="px-1.5 py-[1px] rounded-full bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[8.5px] font-black shrink-0">
+                                  {item.badge}
+                                </span>
+                              )}
                             </div>
                             <div className="text-[10px] text-slate-300/85 leading-snug mt-0.5 line-clamp-2">
                               {item.desc}
@@ -243,12 +252,12 @@ export function AppLauncherDrawer({
             </div>
           )}
 
-          {/* System Controls & Utilities (Balanced 2x4 / 4x2 grid) */}
+          {/* System Controls & Utilities (Balanced 2x6 / 4x3 grid with comfortable touch height) */}
           <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-3 space-y-2">
             <h3 className="text-[11px] font-black text-purple-200 tracking-wide text-left px-1">
               ⚙️ Tiện Ích &amp; Cài Đặt Hệ Thống
             </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
                 onClick={() => {

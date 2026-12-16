@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { Swords, Shield, Zap, Heart, Crown, ScrollText } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
-import { GameTopBar, SegmentedBar } from './GameStudioHud.jsx';
+import { GameTopBar, SegmentedBar, KawaiiPetAvatar, CelebrationBurst } from './GameStudioHud.jsx';
 import {
   TOWER_GUARDIANS,
   getNextUniqueExerciseBatch,
@@ -19,7 +19,7 @@ import {
 const MAX_HERO_HP = 4;
 
 const TOWER_RULES = [
-  { title: 'Công thức sát thương', detail: 'Mỗi câu đúng gây 1 HP. Khi đạt chuỗi đúng ≥ 3 (Combo Charge 3/3), đòn đánh trở thành CHÍ MẠNG ×2 DMG!' },
+  { title: 'Công thức sát thương', detail: 'Mỗi câu đúng gây 1 HP. Nạp đủ chuỗi 2 (2/2), đòn đúng thứ 3 trở đi trở thành CHÍ MẠNG ×2 DMG!' },
   { title: '10 Vệ Thần & Rương Mốc', detail: 'Tầng 1–4: 1 HP • Tầng 5–9: 2 HP • Boss Tầng 10: 3 HP. Hạ Tầng 3 nhận +1 Bình Máu, hạ Tầng 6 nhận +1 Khiên & +1 Tia Sét.' },
   { title: 'Kỹ năng chiến thuật', detail: '[Q] Bình Máu (+1❤️) • [W] Khiên (chặn 1 đòn phản công khi trả lời sai) • [E] Tia Sét (gây thẳng 1 HP không cần giải).' }
 ];
@@ -39,7 +39,10 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
   const [salt, setSalt] = useState(() => Date.now());
   const [status, setStatus] = useState('playing');
   const [turnNum, setTurnNum] = useState(1);
-  const [lastFx, setLastFx] = useState(null); // { id, text, cls }
+  const [lastFx, setLastFx] = useState(null); // { id, text, cls, target }
+  const [burstKey, setBurstKey] = useState(0);
+  const [heroMood, setHeroMood] = useState('happy');
+  const [heroReactKey, setHeroReactKey] = useState(0);
   const [battleLog, setBattleLog] = useState([
     { turn: 0, tone: 'info', text: 'Tiến vào Tháp Trí Tuệ. Hạ 10 Vệ Thần để chinh phục đỉnh tháp!' }
   ]);
@@ -47,15 +50,26 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
   const guardian = TOWER_GUARDIANS[floor - 1] || TOWER_GUARDIANS[0];
   const petEvo = getPetEvolution(arenaState?.pet?.xp || 0);
   const nextDamage = streak >= 2 ? 2 : 1;
-  const comboCharge = Math.min(3, streak);
+  const comboCharge = Math.min(2, streak);
+  const currentModeId = guardian.isBoss
+    ? (enemyHp === 1 ? 'vi_to_build' : enemyHp === 2 ? 'write_hanzi' : 'translate')
+    : ['mcq', 'scramble', 'translate', 'image_guess', 'write_hanzi', 'vi_to_build'][(floor + enemyHp) % 6];
+  const modeLabelMap = {
+    mcq: '🎯 Trắc Nghiệm',
+    scramble: '🧩 Sắp Xếp Câu',
+    translate: '🌐 Dịch Câu',
+    image_guess: '🖼️ Đoán Hình 3D',
+    write_hanzi: '✍️ Viết 米字格',
+    vi_to_build: '⚡ Việt → Anh/Trung'
+  };
 
-  const pushLog = useCallback((text, tone = 'info', fxText = null, fxCls = '') => {
+  const pushLog = useCallback((text, tone = 'info', fxText = null, fxCls = '', target = 'none') => {
     setTurnNum((n) => {
       setBattleLog((prev) => [{ turn: n, tone, text }, ...prev].slice(0, 12));
       return n + 1;
     });
     if (fxText) {
-      setLastFx({ id: Date.now() + Math.random(), text: fxText, cls: fxCls });
+      setLastFx({ id: Date.now() + Math.random(), text: fxText, cls: fxCls, target });
     }
   }, []);
 
@@ -76,9 +90,14 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
   }, [floor, enemyHp, guardian.isBoss, tier, langFilter, arenaState, sessionIds, salt]);
 
   const finishTower = useCallback(
-    (reachedFloor, solved, correct, maxStrk, ids, won) => {
+    (reachedFloor, solved, correct, maxStrk, ids, won, totalLoot = coinsLooted) => {
       setStatus(won ? 'won' : 'lost');
-      if (won) playVictorySound();
+      setHeroMood(won ? 'proud' : 'oops');
+      setHeroReactKey((k) => k + 1);
+      if (won) {
+        playVictorySound();
+        setBurstKey((k) => k + 1);
+      }
       const saved = recordArenaSessionResult({
         mode: 'mixed',
         gameId: 'tower',
@@ -87,16 +106,19 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
         correct,
         sessionBestStreak: maxStrk,
         exerciseIds: ids,
-        towerFloor: reachedFloor
+        towerFloor: reachedFloor,
+        bonusCoins: totalLoot
       });
       onStateUpdated?.(saved);
     },
-    [tier, onStateUpdated]
+    [tier, onStateUpdated, coinsLooted]
   );
 
   const advanceFloor = useCallback(
     (solved, correct, maxStrk, ids) => {
-      setCoinsLooted((c) => c + guardian.rewardCoins);
+      const nextLoot = coinsLooted + guardian.rewardCoins;
+      setCoinsLooted(nextLoot);
+      setBurstKey((k) => k + 1);
       if (floor === 3) {
         setItems((it) => ({ ...it, potion: it.potion + 1 }));
         pushLog('Mở Rương Tầng 3: +1 Bình Hồi Máu!', 'gold', '🎁 +1 BÌNH MÁU', 'bg-amber-500 text-slate-950');
@@ -106,7 +128,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
       }
       if (floor >= TOWER_GUARDIANS.length) {
         pushLog(`ĐẠI THẮNG! Hạ gục ${guardian.name} — Chinh phục đỉnh tháp!`, 'gold');
-        finishTower(10, solved, correct, maxStrk, ids, true);
+        finishTower(10, solved, correct, maxStrk, ids, true, nextLoot);
       } else {
         const nextFloor = floor + 1;
         const nextG = TOWER_GUARDIANS[nextFloor - 1];
@@ -116,7 +138,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
         pushLog(`Lên Tầng ${nextFloor}: Đối đầu ${nextG.name} (${nextG.hp} HP).`, 'info');
       }
     },
-    [floor, guardian, finishTower, pushLog]
+    [floor, guardian, finishTower, pushLog, coinsLooted]
   );
 
   const handleUsePotion = useCallback(() => {
@@ -178,13 +200,17 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
     if (isCorrect) {
       const dmg = nextStreak >= 3 ? 2 : 1;
       const nextEnemyHp = enemyHp - dmg;
+      setHeroMood(dmg >= 2 ? 'excited' : 'happy');
+      setHeroReactKey((k) => k + 1);
+      if (dmg >= 2) setBurstKey((k) => k + 1);
       pushLog(
         dmg >= 2
           ? `CHÍ MẠNG ×2 (Combo ${nextStreak})! -${dmg} HP vào ${guardian.name}!`
           : `Đòn chuẩn xác! -1 HP vào ${guardian.name}.`,
         dmg >= 2 ? 'gold' : 'hit',
         dmg >= 2 ? '💥 -2 CRIT!' : '⚔️ -1 HP',
-        dmg >= 2 ? 'bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950' : 'bg-emerald-400 text-slate-950'
+        dmg >= 2 ? 'bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950' : 'bg-emerald-400 text-slate-950',
+        'enemy'
       );
       if (nextEnemyHp <= 0) {
         advanceFloor(nextSolved, nextCorrect, nextBest, nextIds);
@@ -194,15 +220,19 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
       }
     } else if (shieldActive) {
       setShieldActive(false);
-      pushLog(`Khiên Tri Thức chặn đứng đòn phản công của ${guardian.name}!`, 'info', '🛡️ BLOCKED!', 'bg-cyan-400 text-slate-950');
+      setHeroMood('happy');
+      setHeroReactKey((k) => k + 1);
+      pushLog(`Khiên Tri Thức chặn đứng đòn phản công của ${guardian.name}!`, 'info', '🛡️ BLOCKED!', 'bg-cyan-400 text-slate-950', 'hero');
       setSalt((s) => s + 23);
     } else {
       playMismatchSound();
       const nextHeroHp = heroHp - 1;
       setHeroHp(nextHeroHp);
-      pushLog(`${guardian.name} phản công! Bạn mất -1 HP.`, 'dmg', '💔 -1 HP', 'bg-rose-500 text-white');
+      setHeroMood('oops');
+      setHeroReactKey((k) => k + 1);
+      pushLog(`${guardian.name} phản công! Bạn mất -1 HP.`, 'dmg', '💔 -1 HP', 'bg-rose-500 text-white', 'hero');
       if (nextHeroHp <= 0) {
-        finishTower(Math.max(1, floor - 1), nextSolved, nextCorrect, nextBest, nextIds, false);
+        finishTower(Math.max(1, floor - 1), nextSolved, nextCorrect, nextBest, nextIds, false, coinsLooted);
       } else {
         setSalt((s) => s + 23);
       }
@@ -214,7 +244,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
     setShieldActive(false); setItems({ potion: 1, shield: 1, lightning: 1 });
     setStreak(0); setBestStreak(0); setTotalSolved(0); setTotalCorrect(0);
     setCoinsLooted(0); setStatus('playing'); setSalt(Date.now()); setTurnNum(1);
-    setLastFx(null);
+    setLastFx(null); setHeroMood('happy'); setHeroReactKey(0); setBurstKey(0);
     setBattleLog([{ turn: 0, tone: 'info', text: 'Khởi hành leo tháp mới với 100% câu hỏi mới!' }]);
   };
 
@@ -242,9 +272,35 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
         onClose={onClose}
       />
 
+      {/* Mobile-only Compact 10-Floor Horizontal Ribbon (so battle stage appears FIRST on phones!) */}
+      <div className="lg:hidden arena-panel rounded-2xl px-3 py-2.5">
+        <div className="flex items-center justify-between text-[10px] font-black mb-1.5">
+          <span className="text-amber-300 uppercase">Lộ Trình Tháp ({floor}/10)</span>
+          <span className="text-cyan-300">Chiêu kế: {modeLabelMap[currentModeId]}</span>
+        </div>
+        <div className="grid grid-cols-10 gap-1">
+          {TOWER_GUARDIANS.map((g) => {
+            const cleared = g.floor < floor || status === 'won';
+            const active = g.floor === floor && status === 'playing';
+            return (
+              <div
+                key={g.floor}
+                className={`h-7 rounded-lg border flex items-center justify-center text-[10px] font-black ${
+                  cleared ? 'bg-emerald-500/30 border-emerald-400 text-emerald-100' :
+                  active ? `bg-gradient-to-br ${g.color} border-white text-white shadow` :
+                  'bg-slate-950/70 border-white/10 text-slate-500'
+                }`}
+              >
+                {cleared ? '✓' : g.isBoss ? '👑' : g.floor}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT: Vertical Connected Tower Stepper */}
-        <div className="lg:col-span-3 arena-panel rounded-3xl p-3.5 space-y-2">
+        {/* LEFT (Desktop) / Below Battle (Mobile): Vertical Connected Tower Stepper */}
+        <div className="order-3 lg:order-1 lg:col-span-3 arena-panel rounded-3xl p-3.5 space-y-2">
           <div className="flex items-center justify-between pb-2 border-b border-white/10">
             <span className="text-[11px] font-black tracking-wider text-amber-300 uppercase">Lộ Trình Tháp</span>
             <span className="text-[10px] font-bold text-cyan-300">{Math.round(((floor - 1 + (status === 'won' ? 1 : 0)) / 10) * 100)}%</span>
@@ -281,11 +337,22 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
           </div>
         </div>
 
-        {/* CENTER: Tactical RPG Stage + Exercise */}
-        <div className="lg:col-span-6 space-y-4">
+        {/* CENTER (Desktop) / FIRST (Mobile): Tactical RPG Stage + Exercise */}
+        <div className="order-1 lg:order-2 lg:col-span-6 space-y-3 sm:space-y-4">
           {status === 'playing' ? (
             <>
-              <div className="arena-panel-accent arena-grid-bg arena-reticle rounded-3xl p-4 sm:p-5 space-y-4">
+              <div className="relative arena-panel-accent arena-grid-bg arena-reticle rounded-3xl p-3.5 sm:p-5 space-y-3 sm:space-y-4 overflow-hidden">
+                <CelebrationBurst burstKey={burstKey} />
+                <div className="flex items-center justify-between gap-2 text-[10px] font-black">
+                  <span className="px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-cyan-200">
+                    Đòn sắp ra: {modeLabelMap[currentModeId]}
+                  </span>
+                  {guardian.isBoss && (
+                    <span className="px-2 py-0.5 rounded-md bg-rose-500/30 border border-rose-300 text-rose-100">
+                      🔥 BOSS PHASE {4 - enemyHp}/3
+                    </span>
+                  )}
+                </div>
                 {lastFx && (
                   <div key={lastFx.id} className="flex justify-center">
                     <span className={`arena-pop-once px-3.5 py-1 rounded-full text-xs font-black shadow-lg ${lastFx.cls}`}>
@@ -294,34 +361,44 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-11 gap-3 items-stretch">
+                <div className="grid grid-cols-2 sm:grid-cols-11 gap-2.5 sm:gap-3 items-stretch">
                   {/* HERO */}
-                  <div className="sm:col-span-5 rounded-2xl bg-slate-950/85 border border-cyan-400/40 p-3.5 flex flex-col justify-between gap-2.5">
-                    <div className="flex items-center justify-between text-[10px] font-black">
-                      <span className="text-cyan-300 uppercase">CHIẾN BINH</span>
-                      {shieldActive && <span className="px-1.5 py-0.5 rounded bg-cyan-500/30 text-cyan-100">🛡️ KHIÊN</span>}
+                  <div
+                    key={lastFx?.target === 'hero' ? `h_${lastFx.id}` : 'hero_idle'}
+                    className={`sm:col-span-5 rounded-2xl bg-slate-950/85 border border-cyan-400/40 p-3 sm:p-3.5 flex flex-col justify-between gap-2 ${lastFx?.target === 'hero' ? 'arena-shake-once' : ''}`}
+                  >
+                    <div className="flex items-center justify-between text-[9.5px] sm:text-[10px] font-black gap-1">
+                      <span className="text-cyan-300 uppercase truncate">CHIẾN BINH</span>
+                      {shieldActive && <span className="px-1.5 py-0.5 rounded bg-cyan-500/30 text-cyan-100 shrink-0">🛡️</span>}
                     </div>
-                    <div className="text-center py-1">
-                      <div className="text-5xl select-none">{petEvo.emoji}</div>
-                      <div className="text-sm font-black text-white mt-1">{arenaState?.pet?.name || 'Bông Sao'}</div>
+                    <div className="flex flex-col items-center py-0.5">
+                      <KawaiiPetAvatar
+                        stage={petEvo.stage}
+                        accessory={arenaState?.pet?.equippedAccessory || 'none'}
+                        mood={heroMood}
+                        size={64}
+                        reactKey={heroReactKey}
+                      />
+                      <div className="text-xs sm:text-sm font-black text-white mt-0.5 truncate max-w-full">{arenaState?.pet?.name || 'Bông Sao'}</div>
                     </div>
                     <SegmentedBar
-                      label="Sinh mệnh (HP)"
+                      label="HP"
                       value={heroHp}
                       max={MAX_HERO_HP}
+                      heightCls="h-2.5"
                       activeCls="bg-gradient-to-r from-emerald-400 to-cyan-400 border-emerald-200/70"
                     />
                     <SegmentedBar
-                      label={streak >= 2 ? '💥 Đòn kế tiếp ×2 CRIT!' : 'Nạp Combo Chí Mạng'}
+                      label={streak >= 2 ? '💥 Sẵn ×2 CRIT!' : 'Nạp ×2 CRIT'}
                       value={comboCharge}
-                      max={3}
+                      max={2}
                       heightCls="h-2"
                       activeCls="bg-gradient-to-r from-amber-400 to-rose-500 border-amber-200"
                     />
                   </div>
 
-                  {/* VS DIVIDER */}
-                  <div className="sm:col-span-1 flex flex-col items-center justify-center gap-1 py-1">
+                  {/* VS DIVIDER (desktop) */}
+                  <div className="hidden sm:flex sm:col-span-1 flex-col items-center justify-center gap-1 py-1">
                     <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-lg">
                       <Swords className="w-4 h-4 text-white" />
                     </div>
@@ -329,29 +406,64 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
                   </div>
 
                   {/* GUARDIAN */}
-                  <div className={`sm:col-span-5 rounded-2xl bg-gradient-to-br ${guardian.color} p-[1.5px] shadow-xl`}>
-                    <div className="h-full rounded-[15px] bg-slate-950/92 p-3.5 flex flex-col justify-between gap-2.5">
-                      <div className="flex items-center justify-between text-[10px] font-black">
-                        <span className="text-rose-300 uppercase">{guardian.isBoss ? '👑 BOSS TẦNG 10' : `VỆ THẦN T${floor}`}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200">ATK: 1❤️</span>
+                  <div
+                    key={lastFx?.target === 'enemy' ? `e_${lastFx.id}` : 'enemy_idle'}
+                    className={`sm:col-span-5 rounded-2xl bg-gradient-to-br ${guardian.color} p-[1.5px] shadow-xl ${lastFx?.target === 'enemy' ? 'arena-shake-once' : ''}`}
+                  >
+                    <div className="h-full rounded-[15px] bg-slate-950/92 p-3 sm:p-3.5 flex flex-col justify-between gap-2">
+                      <div className="flex items-center justify-between text-[9.5px] sm:text-[10px] font-black gap-1">
+                        <span className="text-rose-300 uppercase truncate">{guardian.isBoss ? '👑 BOSS' : `VỆ THẦN T${floor}`}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 shrink-0">-1❤️</span>
                       </div>
-                      <div className="text-center py-1">
-                        <div className="text-5xl select-none">{guardian.emoji}</div>
-                        <div className="text-sm font-black text-white mt-1">{guardian.name}</div>
-                        <p className="text-[10.5px] italic text-amber-200/85 mt-0.5 line-clamp-2">“{guardian.quote}”</p>
+                      <div className="text-center py-0.5">
+                        <div className="text-4xl sm:text-5xl select-none">{guardian.emoji}</div>
+                        <div className="text-xs sm:text-sm font-black text-white mt-1 truncate">{guardian.name}</div>
+                        <p className="text-[10px] italic text-amber-200/85 mt-0.5 line-clamp-2 hidden sm:block">“{guardian.quote}”</p>
                       </div>
                       <SegmentedBar
-                        label="HP Vệ Thần"
+                        label="HP Quái"
                         value={enemyHp}
                         max={guardian.hp}
+                        heightCls="h-2.5"
                         activeCls="bg-gradient-to-r from-rose-500 to-amber-400 border-rose-200/70"
                       />
-                      <div className="text-[10px] text-center font-bold text-amber-300">
-                        Thưởng hạ gục: +{guardian.rewardCoins} 🪙
+                      <div className="text-[9.5px] sm:text-[10px] text-center font-bold text-amber-300">
+                        +{guardian.rewardCoins} 🪙 • Đòn: {nextDamage} DMG
                       </div>
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Mobile-only 1-Thumb Inline 3-Skill Deck */}
+              <div className="lg:hidden grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  disabled={items.potion <= 0 || heroHp >= MAX_HERO_HP}
+                  onClick={handleUsePotion}
+                  className="arena-tactile-btn min-h-[44px] rounded-2xl px-2 py-2 border border-emerald-400/45 bg-emerald-950/65 flex flex-col items-center justify-center disabled:opacity-35 cursor-pointer"
+                >
+                  <span className="text-xs font-black text-emerald-100">🧪 Máu ×{items.potion}</span>
+                  <span className="text-[9px] text-emerald-300">+1 ❤️</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={items.shield <= 0 || shieldActive}
+                  onClick={handleUseShield}
+                  className="arena-tactile-btn min-h-[44px] rounded-2xl px-2 py-2 border border-cyan-400/45 bg-cyan-950/65 flex flex-col items-center justify-center disabled:opacity-35 cursor-pointer"
+                >
+                  <span className="text-xs font-black text-cyan-100">🛡️ Khiên ×{items.shield}</span>
+                  <span className="text-[9px] text-cyan-300">{shieldActive ? 'Đang bật!' : 'Chặn 1 sai'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={items.lightning <= 0}
+                  onClick={handleUseLightning}
+                  className="arena-tactile-btn min-h-[44px] rounded-2xl px-2 py-2 border border-amber-400/45 bg-amber-950/65 flex flex-col items-center justify-center disabled:opacity-35 cursor-pointer"
+                >
+                  <span className="text-xs font-black text-amber-100">⚡ Sét ×{items.lightning}</span>
+                  <span className="text-[9px] text-amber-300">-1 HP quái</span>
+                </button>
               </div>
 
               <SuperExerciseRunner
@@ -391,8 +503,8 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
         </div>
 
         {/* RIGHT: Tactical Action Deck + Combat Log */}
-        <div className="lg:col-span-3 space-y-4">
-          <div className="arena-panel rounded-3xl p-4 space-y-2.5">
+        <div className="order-2 lg:order-3 lg:col-span-3 space-y-4">
+          <div className="hidden lg:block arena-panel rounded-3xl p-4 space-y-2.5">
             <div className="text-[11px] font-black tracking-wider text-cyan-300 uppercase pb-1.5 border-b border-white/10">
               Bảng Kỹ Năng (Action Deck)
             </div>

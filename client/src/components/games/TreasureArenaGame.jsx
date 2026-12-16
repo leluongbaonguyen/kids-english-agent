@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { Radar, Pickaxe, KeyRound, Crown } from 'lucide-react';
+import { Radar, Pickaxe, KeyRound, Crown, Flag } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
-import { GameTopBar } from './GameStudioHud.jsx';
+import { GameTopBar, CelebrationBurst } from './GameStudioHud.jsx';
 import {
   generateTreasureIsland,
   getNextUniqueExerciseBatch
@@ -46,6 +46,9 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
   const island = useMemo(() => generateTreasureIsland(tier, salt), [tier, salt]);
   const [revealed, setRevealed] = useState(() => new Set());
   const [scanned, setScanned] = useState(() => new Set());
+  const [flagged, setFlagged] = useState(() => new Set());
+  const [flagMode, setFlagMode] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
   const [shovels, setShovels] = useState(18);
   const [radars, setRadars] = useState(2);
   const [radarMode, setRadarMode] = useState(false);
@@ -74,10 +77,22 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
     : 0;
 
   const resetIsland = () => {
-    setSalt(Date.now()); setRevealed(new Set()); setScanned(new Set());
+    setSalt(Date.now()); setRevealed(new Set()); setScanned(new Set()); setFlagged(new Set()); setFlagMode(false); setBurstKey(0);
     setShovels(18); setRadars(2); setRadarMode(false); setKeysFound(0);
     setLootCoins(0); setActiveEvent(null); setRadarMap({}); setStatus('playing');
     setSonarLog(['Đã chuyển sang hải đồ đảo kho báu mới 6×5!']);
+  };
+
+  const toggleFlagCell = (cell, e) => {
+    if (e) e.preventDefault();
+    if (status !== 'playing' || revealed.has(cell.index)) return;
+    playClickSound();
+    setFlagged((prev) => {
+      const next = new Set(prev);
+      if (next.has(cell.index)) next.delete(cell.index);
+      else next.add(cell.index);
+      return next;
+    });
   };
 
   const spendShovel = (amount = 1) => {
@@ -100,6 +115,15 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
       setRadars((r) => r - 1);
       setRadarMode(false);
       pushSonar(`[${coord}] Quét Radar 3×3: Phát hiện ${hits.length} mục tiêu phát sáng!`);
+      return;
+    }
+
+    if (flagMode && !revealed.has(cell.index)) {
+      toggleFlagCell(cell);
+      return;
+    }
+    if (flagged.has(cell.index) && !revealed.has(cell.index)) {
+      pushSonar(`[${coord}] Đang cắm cờ 🚩 bảo vệ — tắt cờ trước khi đào!`);
       return;
     }
 
@@ -166,6 +190,7 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
       if (ok) {
         setRevealed((prev) => new Set([...prev, activeEvent.index]));
         setKeysFound((k) => k + 1);
+        setBurstKey((k) => k + 1);
         pushSonar(`[${activeEvent.coord}] 🔑 Thu phục Chìa Khóa Vàng ${keysFound + 1}/3!`);
       } else {
         pushSonar(`[${activeEvent.coord}] 🔒 Chưa mở được chìa (-1 lượt đào).`);
@@ -173,10 +198,12 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
       }
     } else if (activeEvent.type === 'mythic' && ok) {
       setStatus('won');
+      setBurstKey((k) => k + 1);
       playVictorySound();
       const saved = recordArenaSessionResult({
         mode: 'mixed', gameId: 'treasure', tier, solved: 4, correct: 4,
-        sessionBestStreak: 4, exerciseIds: res.exerciseIds || [], treasureFound: true
+        sessionBestStreak: 4, exerciseIds: res.exerciseIds || [], treasureFound: true,
+        bonusCoins: lootCoins
       });
       onStateUpdated?.(saved);
     }
@@ -235,58 +262,74 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* LEFT: 6x5 Nautical Coordinate Grid */}
-          <div className="lg:col-span-8 arena-panel arena-grid-bg arena-reticle rounded-3xl p-4 sm:p-5 space-y-3">
+          <div className="relative lg:col-span-8 arena-panel arena-grid-bg arena-reticle rounded-3xl p-3 sm:p-5 space-y-2.5 sm:space-y-3 overflow-hidden">
+            <CelebrationBurst burstKey={burstKey} />
             {/* Key Vault Progress Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 pb-2 border-b border-white/10">
+              <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 flex-wrap">
                 {[1, 2, 3].map((k) => (
-                  <div key={k} className={`px-2.5 py-1 rounded-xl border text-xs font-black flex items-center gap-1 ${
+                  <div key={k} className={`px-2 sm:px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-black flex items-center gap-1 ${
                     keysFound >= k ? 'bg-amber-400 text-slate-950 border-yellow-200' : 'bg-slate-950/80 text-slate-500 border-white/10'
                   }`}>
-                    <KeyRound className="w-3.5 h-3.5" /> #{k}
+                    <KeyRound className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> #{k}
                   </div>
                 ))}
                 <span className="text-slate-500 font-black">→</span>
-                <div className={`px-2.5 py-1 rounded-xl border text-xs font-black flex items-center gap-1 ${
+                <div className={`px-2 sm:px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-black flex items-center gap-1 ${
                   keysFound >= 3 ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 border-white' : 'bg-slate-950/80 text-slate-500 border-white/10'
                 }`}>
-                  <Crown className="w-3.5 h-3.5" /> {keysFound >= 3 ? 'SẴN SÀNG MỞ!' : 'KHÓA'}
+                  <Crown className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> {keysFound >= 3 ? 'MỞ NGAY!' : 'KHÓA'}
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={radars <= 0}
-                onClick={() => setRadarMode((m) => !m)}
-                className={`arena-tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer disabled:opacity-35 ${
-                  radarMode ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-cyan-500/20 border-cyan-400/45 text-cyan-100'
-                }`}
-              >
-                <Radar className="w-3.5 h-3.5" />
-                <span>{radarMode ? 'Đang chọn tâm quét...' : `Quét Radar 3×3 (×${radars})`}</span>
-              </button>
+              <div className="grid grid-cols-2 sm:flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => { setFlagMode((f) => !f); setRadarMode(false); }}
+                  className={`arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer ${
+                    flagMode ? 'bg-rose-400 text-slate-950 border-white' : 'bg-rose-500/20 border-rose-400/40 text-rose-100'
+                  }`}
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>{flagMode ? 'Đang cắm cờ' : `Cắm cờ (${flagged.size})`}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={radars <= 0}
+                  onClick={() => { setRadarMode((m) => !m); setFlagMode(false); }}
+                  className={`arena-tactile-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border cursor-pointer disabled:opacity-35 ${
+                    radarMode ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-cyan-500/20 border-cyan-400/45 text-cyan-100'
+                  }`}
+                >
+                  <Radar className="w-3.5 h-3.5" />
+                  <span>{radarMode ? 'Chọn tâm...' : `Radar 3×3 (×${radars})`}</span>
+                </button>
+              </div>
             </div>
 
             {/* Column Headers A-F */}
-            <div className="grid grid-cols-6 gap-2 pl-6">
+            <div className="grid grid-cols-6 gap-1 sm:gap-2 pl-4 sm:pl-6">
               {['A', 'B', 'C', 'D', 'E', 'F'].map((col) => (
                 <div key={col} className="arena-map-coord text-center">{col}</div>
               ))}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1 sm:space-y-2">
               {[0, 1, 2, 3, 4].map((r) => (
-                <div key={r} className="flex items-center gap-2">
-                  <div className="arena-map-coord w-4 text-right">{r + 1}</div>
-                  <div className="flex-1 grid grid-cols-6 gap-2">
+                <div key={r} className="flex items-center gap-1 sm:gap-2">
+                  <div className="arena-map-coord w-3 sm:w-4 text-right shrink-0">{r + 1}</div>
+                  <div className="flex-1 grid grid-cols-6 gap-1 sm:gap-2">
                     {island.cells.slice(r * 6, r * 6 + 6).map((cell) => {
                       const isOpen = revealed.has(cell.index);
                       const isPinged = scanned.has(cell.index) && !isOpen;
+                      const isFlagged = flagged.has(cell.index) && !isOpen;
                       const sig = radarMap[cell.index];
-                      let face = isPinged ? '📡' : cell.terrain.emoji;
-                      let label = isPinged ? 'MỤC TIÊU!' : cell.terrain.label;
-                      let cls = isPinged
-                        ? 'bg-cyan-500/25 border-cyan-300 text-cyan-100 ring-1 ring-cyan-300'
-                        : 'bg-slate-800/90 hover:bg-amber-900/45 border-white/15 text-slate-200';
+                      let face = isFlagged ? '🚩' : isPinged ? '📡' : cell.terrain.emoji;
+                      let label = isFlagged ? 'Đánh dấu' : isPinged ? 'MỤC TIÊU!' : cell.terrain.label;
+                      let cls = isFlagged
+                        ? 'bg-rose-500/25 border-rose-300 text-rose-100'
+                        : isPinged
+                          ? 'bg-cyan-500/25 border-cyan-300 text-cyan-100 ring-1 ring-cyan-300'
+                          : 'bg-slate-800/90 hover:bg-amber-900/45 border-white/15 text-slate-200';
 
                       if (isOpen) {
                         if (cell.kind === 'key') { face = '🔑'; label = 'Đã lấy'; cls = 'bg-emerald-500/25 border-emerald-400 text-emerald-200'; }
@@ -297,7 +340,11 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
                         else if (cell.kind === 'pearl') { face = '🫧'; label = '+35 xu'; cls = 'bg-pink-500/20 border-pink-400/45 text-pink-200'; }
                         else if (cell.kind === 'shovel') { face = '⛏️'; label = '+4 lượt'; cls = 'bg-cyan-500/20 border-cyan-400/45 text-cyan-200'; }
                         else if (cell.kind === 'trap') { face = '🕸️'; label = 'Cát lún'; cls = 'bg-rose-500/15 border-rose-400/40 text-rose-200'; }
-                        else { face = sig?.icon || '·'; label = sig?.text || 'Trống'; cls = 'bg-slate-950/85 border-white/10 ' + (sig?.cls || 'text-slate-400'); }
+                        else {
+                          face = sig?.icon || '·'; label = sig?.text || 'Trống';
+                          const heatBg = sig?.icon === '🔥' ? 'bg-rose-950/75 border-rose-400/40' : sig?.icon === '🟠' ? 'bg-amber-950/70 border-amber-400/35' : sig?.icon === '🟡' ? 'bg-yellow-950/60 border-yellow-400/30' : 'bg-slate-950/85 border-white/10';
+                          cls = `${heatBg} ${sig?.cls || 'text-slate-400'}`;
+                        }
                       }
 
                       return (
@@ -305,11 +352,12 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
                           key={cell.index}
                           type="button"
                           onClick={() => handleCellClick(cell)}
-                          className={`relative rounded-xl border p-2 sm:p-2.5 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${cls}`}
+                          onContextMenu={(e) => toggleFlagCell(cell, e)}
+                          className={`relative min-h-[54px] sm:min-h-[68px] rounded-xl border px-0.5 py-1.5 sm:p-2.5 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer touch-manipulation ${cls}`}
                         >
-                          <span className="absolute top-0.5 left-1 text-[8px] font-bold opacity-45">{coordOf(cell)}</span>
-                          <span className="text-lg sm:text-2xl mt-1">{face}</span>
-                          <span className="text-[9px] sm:text-[10px] font-black text-center leading-tight">{label}</span>
+                          <span className="hidden sm:inline absolute top-0.5 left-1 text-[8px] font-bold opacity-45">{coordOf(cell)}</span>
+                          <span className="text-base sm:text-2xl leading-none">{face}</span>
+                          <span className="text-[7.5px] sm:text-[10px] font-black text-center leading-tight truncate max-w-full px-0.5">{label}</span>
                         </button>
                       );
                     })}
