@@ -14,13 +14,18 @@ export default function FirstLoginPasswordGate({ currentUser, onPasswordChanged,
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const isAdmin = currentUser?.role === 'admin';
   const strength = evaluatePasswordStrength(newPassword);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     if (!currentPassword) {
-      setErrorMsg('Vui lòng nhập mật khẩu tạm do Quản trị viên cấp.');
+      setErrorMsg(
+        isAdmin
+          ? 'Vui lòng nhập mật khẩu mặc định hiện tại của tài khoản Admin.'
+          : 'Vui lòng nhập mật khẩu tạm do Quản trị viên cấp.'
+      );
       return;
     }
     if (newPassword.length < 6) {
@@ -28,7 +33,7 @@ export default function FirstLoginPasswordGate({ currentUser, onPasswordChanged,
       return;
     }
     if (newPassword === currentPassword) {
-      setErrorMsg('Mật khẩu mới không được trùng với mật khẩu tạm hiện tại.');
+      setErrorMsg('Mật khẩu mới không được trùng với mật khẩu hiện tại.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -71,7 +76,12 @@ export default function FirstLoginPasswordGate({ currentUser, onPasswordChanged,
         localStorage.setItem('v5_auth_token', nextToken);
       } catch {}
 
-      addToast?.('🔒 Đổi mật khẩu lần đầu thành công! Chào mừng bạn vào học.', 'success');
+      addToast?.(
+        isAdmin
+          ? '👑 Đổi mật khẩu Super Admin lần đầu thành công! Chào mừng bạn vào trang Quản Trị.'
+          : '🔒 Đổi mật khẩu lần đầu thành công! Chào mừng bạn vào học.',
+        'success'
+      );
       onPasswordChanged?.(nextUser, nextToken);
     } catch {
       setErrorMsg('Không thể kết nối máy chủ xác thực. Vui lòng kiểm tra mạng và thử lại.');
@@ -88,19 +98,24 @@ export default function FirstLoginPasswordGate({ currentUser, onPasswordChanged,
             <KeyRound className="h-7 w-7 text-slate-950" />
           </div>
           <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[10px] font-black uppercase tracking-wider">
-            <ShieldCheck className="h-3.5 w-3.5" /> Bảo mật lần đăng nhập đầu tiên
+            <ShieldCheck className="h-3.5 w-3.5" /> {isAdmin ? 'Bảo mật Super Admin • Đăng nhập lần đầu' : 'Bảo mật lần đăng nhập đầu tiên'}
           </span>
           <h1 className="text-xl sm:text-2xl font-black font-heading text-white">
-            Đổi Mật Khẩu Mới Để Tiếp Tục
+            {isAdmin ? 'Đổi Mật Khẩu Admin Để Tiếp Tục' : 'Đổi Mật Khẩu Mới Để Tiếp Tục'}
           </h1>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Xin chào <strong className="text-amber-200">{currentUser?.displayName || currentUser?.username}</strong>. Tài khoản của bạn đang dùng mật khẩu tạm do Quản trị viên cấp. Vui lòng đặt mật khẩu riêng (được mã hóa ẩn hoàn toàn, không ai có thể xem lại).
+            Xin chào <strong className="text-amber-200">{currentUser?.displayName || currentUser?.username}</strong>.{' '}
+            {isAdmin
+              ? 'Tài khoản Quản trị viên đang dùng mật khẩu mặc định ban đầu (hoặc vừa được đặt lại). Vui lòng đổi sang mật khẩu riêng trước khi vào bảng điều khiển (mật khẩu được mã hóa ẩn hoàn toàn bằng PBKDF2).'
+              : 'Tài khoản của bạn đang dùng mật khẩu tạm do Quản trị viên cấp. Vui lòng đặt mật khẩu riêng (được mã hóa ẩn hoàn toàn, không ai có thể xem lại).'}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div>
-            <label className="block font-bold text-slate-300 mb-1">Mật khẩu tạm hiện tại:</label>
+            <label className="block font-bold text-slate-300 mb-1">
+              {isAdmin ? 'Mật khẩu mặc định hiện tại:' : 'Mật khẩu tạm hiện tại:'}
+            </label>
             <div className="relative">
               <Lock className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -185,7 +200,11 @@ export default function FirstLoginPasswordGate({ currentUser, onPasswordChanged,
             disabled={isSubmitting}
             className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:brightness-110 disabled:opacity-60 text-slate-950 font-black text-sm shadow-lg cursor-pointer transition"
           >
-            {isSubmitting ? '⏳ Đang cập nhật mật khẩu...' : '🔐 Lưu Mật Khẩu Mới & Vào Học'}
+            {isSubmitting
+              ? '⏳ Đang cập nhật mật khẩu...'
+              : isAdmin
+              ? '👑 Lưu Mật Khẩu Mới & Vào Trang Quản Trị'
+              : '🔐 Lưu Mật Khẩu Mới & Vào Học'}
           </button>
         </form>
 

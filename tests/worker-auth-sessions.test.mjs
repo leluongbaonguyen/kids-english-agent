@@ -25,8 +25,8 @@ registerHooks({
 
 const { SystemAdminDO } = await import('../worker/systemAdminDO.js');
 
-function createMockDO(adminPassword = 'WorkerAdmin!2026#99') {
-  const db = new DatabaseSync(':memory:');
+function createMockDO(adminPassword = 'WorkerAdmin!2026#99', existingDb = null, extraEnv = {}) {
+  const db = existingDb || new DatabaseSync(':memory:');
   const sockets = [];
   let bootPromise = Promise.resolve();
 
@@ -71,7 +71,7 @@ function createMockDO(adminPassword = 'WorkerAdmin!2026#99') {
     return ws;
   };
 
-  const doInstance = new SystemAdminDO(ctx, { ADMIN_BOOTSTRAP_PASSWORD: adminPassword });
+  const doInstance = new SystemAdminDO(ctx, { ADMIN_BOOTSTRAP_PASSWORD: adminPassword, ...extraEnv });
   return { doInstance, ready: () => bootPromise, makeMockSocket, db };
 }
 
@@ -216,4 +216,65 @@ test('SystemAdminDO: bootstrap, disabled self-register, admin provisioning, 5-de
   assert.equal(reset.ok, true);
   assert.equal(reset.user.mustChangePassword, true);
   assert.notEqual(reset.oneTimeTemporaryPassword, newPass);
+});
+
+test('SystemAdminDO: admin first-login forced password change & one-time secret-rotation recovery', async () => {
+  const SEED_PASS = 'InitAdmin!2026#01';
+  const { doInstance: do1, ready: r1, db } = createMockDO(SEED_PASS);
+  await r1();
+
+  // 1. Fresh DB enforces mustChangePassword = true for Super Admin & never leaks secret or fingerprint
+  const snap = do1.getAdminFullSnapshot();
+  assert.equal(snap.users[0].username, 'bao_nguyen');
+  assert.equal(snap.users[0].mustChangePassword, true);
+  const backupRaw = JSON.stringify(do1.exportBackup());
+  assert.ok(!backupRaw.includes(SEED_PASS));
+  assert.ok(!backupRaw.includes('_internal_admin_bootstrap_fp'));
+
+  // 2. Admin logs in with bootstrap password -> mustChangePassword = true -> changes password
+  const login1 = await do1.login({ username: 'bao_nguyen', password: SEED_PASS, deviceId: 'adm_d1' });
+  assert.equal(login1.ok, true);
+  assert.equal(login1.user.mustChangePassword, true);
+
+  const CUSTOM_PASS = 'MyPrivateAdmin!2026#99';
+  const chg = await do1.changePassword(
+    login1.user.id,
+    { currentPassword: SEED_PASS, newPassword: CUSTOM_PASS, revokeOtherSessions: true },
+    login1.session.id
+  );
+  assert.equal(chg.ok, true);
+  assert.equal(chg.user.mustChangePassword, false);
+  assert.equal((await do1.login({ username: 'bao_nguyen', password: SEED_PASS, deviceId: 'adm_d2' })).ok, false);
+  assert.equal((await do1.login({ username: 'bao_nguyen', password: CUSTOM_PASS, deviceId: 'adm_d2' })).ok, true);
+
+  // 3. Restarting DO with the SAME secret MUST preserve admin's custom password (no overwrite loop!)
+  const { doInstance: do2, ready: r2 } = createMockDO(SEED_PASS, db);
+  await r2();
+  const stillCustom = await do2.login({ username: 'bao_nguyen', password: CUSTOM_PASS, deviceId: 'adm_d1' });
+  assert.equal(stillCustom.ok, true);
+  assert.equal(stillCustom.user.mustChangePassword, false);
+  assert.equal((await do2.login({ username: 'bao_nguyen', password: SEED_PASS, deviceId: 'adm_d3' })).ok, false);
+
+  // 4. Restarting DO with a NEW secret resets admin password, forces first-login change, revokes old session
+  const ROTATED_PASS = 'RotatedAdmin!2026#77';
+  const { doInstance: do3, ready: r3 } = createMockDO(ROTATED_PASS, db);
+  await r3();
+  assert.equal(await do3.verifyToken(stillCustom.token), null);
+  assert.equal((await do3.login({ username: 'bao_nguyen', password: CUSTOM_PASS, deviceId: 'adm_d1' })).ok, false);
+  const loginRotated = await do3.login({ username: 'bao_nguyen', password: ROTATED_PASS, deviceId: 'adm_d1' });
+  assert.equal(loginRotated.ok, true);
+  assert.equal(loginRotated.user.mustChangePassword, true);
+
+  // Change again, then verify ADMIN_BOOTSTRAP_RESET_NONCE triggers reset even with same secret
+  const chg2 = await do3.changePassword(
+    loginRotated.user.id,
+    { currentPassword: ROTATED_PASS, newPassword: CUSTOM_PASS },
+    loginRotated.session.id
+  );
+  assert.equal(chg2.ok, true);
+  const { doInstance: do4, ready: r4 } = createMockDO(ROTATED_PASS, db, { ADMIN_BOOTSTRAP_RESET_NONCE: 'reset-2' });
+  await r4();
+  const loginNonce = await do4.login({ username: 'bao_nguyen', password: ROTATED_PASS, deviceId: 'adm_d1' });
+  assert.equal(loginNonce.ok, true);
+  assert.equal(loginNonce.user.mustChangePassword, true);
 });

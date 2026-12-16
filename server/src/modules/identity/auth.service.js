@@ -139,14 +139,27 @@ function persistState() {
     const payload = {
       users: Array.from(USERS_BY_ID.values()),
       sessions: Array.from(SESSIONS_BY_ID.values()).slice(-2000),
-      loginHistory: LOGIN_HISTORY.slice(0, 2000)
+      loginHistory: LOGIN_HISTORY.slice(0, 2000),
+      adminBootstrapFp: ADMIN_BOOTSTRAP_FP
     };
     fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), 'utf8');
     fs.renameSync(tmp, AUTH_STATE_FILE);
   } catch {}
 }
 
+let ADMIN_BOOTSTRAP_FP = '';
+
+function computeLocalBootstrapFp(password, nonce = '') {
+  return crypto.createHash('sha256').update(`admin_bootstrap_v1:${nonce}:${password}`).digest('hex');
+}
+
 function loadOrBootstrapState() {
+  const configuredAdminPass = String(process.env.ADMIN_BOOTSTRAP_PASSWORD || '').trim();
+  const bootstrapNonce = String(process.env.ADMIN_BOOTSTRAP_RESET_NONCE || '').trim();
+  const hasConfigured = configuredAdminPass.length >= MIN_PASSWORD_LENGTH;
+  const forceChangeOnSeed = process.env.NODE_ENV !== 'test' ? true : !hasConfigured;
+  const bootstrapFp = hasConfigured ? computeLocalBootstrapFp(configuredAdminPass, bootstrapNonce) : '';
+
   try {
     if (fs.existsSync(AUTH_STATE_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(AUTH_STATE_FILE, 'utf8'));
@@ -154,14 +167,29 @@ function loadOrBootstrapState() {
         parsed.users.forEach((u) => USERS_BY_ID.set(u.id, u));
         (parsed.sessions || []).forEach((s) => SESSIONS_BY_ID.set(s.id, s));
         LOGIN_HISTORY = Array.isArray(parsed.loginHistory) ? parsed.loginHistory : [];
+        ADMIN_BOOTSTRAP_FP = String(parsed.adminBootstrapFp || '');
         reindexUsers();
+        if (hasConfigured && bootstrapFp && ADMIN_BOOTSTRAP_FP !== bootstrapFp && process.env.NODE_ENV !== 'test') {
+          const admin = Array.from(USERS_BY_ID.values()).find((u) => u.username === 'bao_nguyen' || u.id === 'usr_03');
+          if (admin) {
+            admin.passwordHash = hashPassword(configuredAdminPass);
+            admin.role = 'admin';
+            admin.status = 'active';
+            admin.mustChangePassword = true;
+            admin.passwordChangedAt = null;
+            admin.failedLoginCount = 0;
+            admin.lockedUntil = null;
+            admin.tokenVersion = (Number(admin.tokenVersion) || 1) + 1;
+            admin.updatedAt = new Date().toISOString();
+          }
+          ADMIN_BOOTSTRAP_FP = bootstrapFp;
+          persistState();
+        }
         return;
       }
     }
   } catch {}
 
-  const configuredAdminPass = String(process.env.ADMIN_BOOTSTRAP_PASSWORD || '').trim();
-  const hasConfigured = configuredAdminPass.length >= MIN_PASSWORD_LENGTH;
   const adminPass = hasConfigured ? configuredAdminPass : generateTemporaryPassword(20);
   if (!hasConfigured && process.env.NODE_ENV !== 'test') {
     console.warn('[auth.service] ADMIN_BOOTSTRAP_PASSWORD is not set; generated random one-time admin password (not printed).');
@@ -181,7 +209,7 @@ function loadOrBootstrapState() {
     stars: 999,
     streak: 100,
     status: 'active',
-    mustChangePassword: !hasConfigured,
+    mustChangePassword: forceChangeOnSeed,
     passwordChangedAt: null,
     maxDevices: DEFAULT_MAX_DEVICES,
     failedLoginCount: 0,
@@ -201,6 +229,7 @@ function loadOrBootstrapState() {
     lastActiveAt: now
   };
   USERS_BY_ID.set(adminRecord.id, adminRecord);
+  ADMIN_BOOTSTRAP_FP = bootstrapFp;
   reindexUsers();
   persistState();
 }

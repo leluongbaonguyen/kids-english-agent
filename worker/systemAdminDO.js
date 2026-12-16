@@ -585,12 +585,18 @@ export class SystemAdminDO extends DurableObject {
       );
     }
 
-    // 5. Bootstrap primary Super Admin ONLY on a brand-new empty SQLite database (no hardcoded demo passwords)
+    // 5. Bootstrap primary Super Admin & one-time secret-rotation sync (no hardcoded passwords in code)
+    const configuredAdminPass = String(this.env?.ADMIN_BOOTSTRAP_PASSWORD || '').trim();
+    const bootstrapNonce = String(this.env?.ADMIN_BOOTSTRAP_RESET_NONCE || '').trim();
+    const hasConfiguredPass = configuredAdminPass.length >= 6;
+    const bootstrapFp = hasConfiguredPass
+      ? await this._computeBootstrapFingerprint(configuredAdminPass, bootstrapNonce)
+      : '';
+    const allOpen = JSON.stringify({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
+
     const userCount = sql.exec('SELECT COUNT(*) AS cnt FROM users').one().cnt;
     if (userCount === 0) {
-      const allOpen = JSON.stringify({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
-      const configuredAdminPass = String(this.env?.ADMIN_BOOTSTRAP_PASSWORD || '').trim();
-      const adminSeedPass = configuredAdminPass.length >= 6 ? configuredAdminPass : generateTemporaryPassword(20);
+      const adminSeedPass = hasConfiguredPass ? configuredAdminPass : generateTemporaryPassword(20);
       const adminHash = await hashPasswordPBKDF2(adminSeedPass);
       sql.exec(
         `INSERT INTO users (
@@ -598,18 +604,88 @@ export class SystemAdminDO extends DurableObject {
            stars, level, streak, parent_phone, pin_code, status, unlocked_levels_json,
            must_change_password, max_devices, created_by, last_active_at, created_at, updated_at
          )
-         VALUES (?, ?, ?, ?, ?, 'admin', 29, '16+', 9999, 'L6', 100, '', '', 'active', ?, ?, 5, 'system', ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, 'admin', 29, '16+', 9999, 'L6', 100, '', '', 'active', ?, 1, 5, 'system', ?, ?, ?)`,
         'usr_03',
         'bao_nguyen',
         'Ba Bảo Nguyên (Super Admin)',
         'baonguyen@kidsenglish.edu.vn',
         adminHash,
         allOpen,
-        configuredAdminPass.length >= 6 ? 0 : 1,
         now,
         now,
         now
       );
+      if (bootstrapFp) {
+        sql.exec(
+          "INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES ('_internal_admin_bootstrap_fp', ?, ?, 'system')",
+          JSON.stringify(bootstrapFp),
+          now
+        );
+      }
+    } else if (hasConfiguredPass && bootstrapFp) {
+      // One-time recovery sync ONLY when operator sets/rotates ADMIN_BOOTSTRAP_PASSWORD (or ADMIN_BOOTSTRAP_RESET_NONCE).
+      // Subsequent restarts keep the admin's newly changed password intact because the fingerprint matches.
+      const fpRow = sql
+        .exec("SELECT value_json FROM system_config WHERE key = '_internal_admin_bootstrap_fp'")
+        .toArray()[0];
+      let storedFp = '';
+      try { storedFp = fpRow?.value_json ? JSON.parse(fpRow.value_json) : ''; } catch {}
+      if (storedFp !== bootstrapFp) {
+        const adminHash = await hashPasswordPBKDF2(configuredAdminPass);
+        const existingAdmin = sql.exec(
+          "SELECT id, username, token_version FROM users WHERE username = 'bao_nguyen' OR id = 'usr_03' ORDER BY CASE WHEN username = 'bao_nguyen' THEN 0 ELSE 1 END LIMIT 1"
+        ).toArray()[0];
+        if (existingAdmin) {
+          const nextTv = (Number(existingAdmin.token_version) || 1) + 1;
+          sql.exec(
+            `UPDATE users SET
+               password_hash = ?, role = 'admin', status = 'active', must_change_password = 1,
+               password_changed_at = NULL, failed_login_count = 0, locked_until = NULL,
+               token_version = ?, updated_at = ?
+             WHERE id = ?`,
+            adminHash,
+            nextTv,
+            now,
+            existingAdmin.id
+          );
+          sql.exec(
+            "UPDATE user_sessions SET revoked_at = ?, revoked_by = 'system', revoke_reason = 'admin_bootstrap_password_sync' WHERE user_id = ? AND revoked_at IS NULL",
+            now,
+            existingAdmin.id
+          );
+          this._closeWebSocketsForUser(existingAdmin.id, null, 'Mật khẩu quản trị đã được đặt lại từ cấu hình máy chủ.');
+          this._recordAudit(
+            'ADMIN.BOOTSTRAP_PASSWORD_SYNC',
+            'USER',
+            existingAdmin.id,
+            `Đồng bộ mật khẩu mặc định cho Super Admin @${existingAdmin.username} (bắt buộc đổi khi đăng nhập lần đầu)`,
+            'system'
+          );
+        } else {
+          sql.exec(
+            `INSERT INTO users (
+               id, username, display_name, email, password_hash, role, age, age_group,
+               stars, level, streak, parent_phone, pin_code, status, unlocked_levels_json,
+               must_change_password, max_devices, created_by, last_active_at, created_at, updated_at
+             )
+             VALUES (?, ?, ?, ?, ?, 'admin', 29, '16+', 9999, 'L6', 100, '', '', 'active', ?, 1, 5, 'system', ?, ?, ?)`,
+            'usr_03',
+            'bao_nguyen',
+            'Ba Bảo Nguyên (Super Admin)',
+            'baonguyen@kidsenglish.edu.vn',
+            adminHash,
+            allOpen,
+            now,
+            now,
+            now
+          );
+        }
+        sql.exec(
+          "INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES ('_internal_admin_bootstrap_fp', ?, ?, 'system')",
+          JSON.stringify(bootstrapFp),
+          now
+        );
+      }
     }
 
     // 6. Lessons, Homework, SRS, Age Groups, Feature Flags, AI Agents, Releases
@@ -823,6 +899,14 @@ export class SystemAdminDO extends DurableObject {
     const raw = Number(userRow?.max_devices);
     if (Number.isFinite(raw) && raw >= 1) return Math.min(20, Math.round(raw));
     return Math.max(1, Math.min(20, Number(settings.defaultMaxDevices) || 5));
+  }
+
+  async _computeBootstrapFingerprint(password, nonce = '') {
+    const data = new TextEncoder().encode(`admin_bootstrap_v1:${nonce}:${password}`);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
   }
 
   _getHmacSecret() {
