@@ -94,7 +94,7 @@ function createMockDO(adminPassword = 'ArenaAdmin!2026#88') {
     }
   };
   const ctx = {
-    storage: { sql, setAlarm: async () => {}, getAlarm: async () => null },
+    storage: { sql, setAlarm: async () => { }, getAlarm: async () => null },
     blockConcurrencyWhile(fn) {
       bootPromise = Promise.resolve(fn());
       return bootPromise;
@@ -798,4 +798,52 @@ test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 ban
   assert.ok(monoSrc.includes('z-[99980]'), 'MonopolyArenaGame modal must sit above Header and below GlobalAiCopilotDrawer (z-[99995])');
   assert.ok(!monoSrc.includes('backdrop-blur'), 'MonopolyArenaGame must stay free of backdrop-blur');
   assert.ok(!monoSrc.includes('speakVietnamese') && !monoSrc.includes("'vi-VN'"), 'MonopolyArenaGame must contain zero Vietnamese TTS');
+
+  // 10. Grand 300-Tile World Board (10 Realms × 30 Tiles = 300 unique tiles) & Atlas View
+  const grandMod = await import('../client/src/constants/monopolyGrand300Board.js');
+  assert.equal(grandMod.MONOPOLY_GRAND_300_TILES.length, 300);
+  assert.equal(grandMod.MONOPOLY_GRAND_REALMS.length, 10);
+  assert.equal(Object.keys(grandMod.MONOPOLY_GRAND_DISTRICTS).length, 80);
+  assert.equal(grandMod.MONOPOLY_GRAND_CARDS.length, 24);
+  assert.equal(grandMod.MONOPOLY_GRAND_CARDS.filter((c) => c.deck === 'chance').length, 12);
+  assert.equal(grandMod.MONOPOLY_GRAND_CARDS.filter((c) => c.deck === 'chest').length, 12);
+
+  const gNames = new Set(grandMod.MONOPOLY_GRAND_300_TILES.map((t) => t.name));
+  assert.equal(gNames.size, 300, 'All 300 Monopoly Grand tiles must have distinct names');
+
+  const gCounts = {};
+  for (const t of grandMod.MONOPOLY_GRAND_300_TILES) {
+    gCounts[t.type] = (gCounts[t.type] || 0) + 1;
+    assert.ok(t.r >= 0 && t.r <= 7 && t.c >= 0 && t.c <= 8, `Grand tile ${t.id} out of 9x8 bounds`);
+    assert.ok(t.r === 0 || t.r === 7 || t.c === 0 || t.c === 8, `Grand tile ${t.id} must lie on 9x8 perimeter`);
+    if (t.type === 'property') {
+      assert.ok(Boolean(t.en && t.zh && t.pinyin && t.fact), `Property tile #${t.id} must have en, zh, pinyin, fact`);
+    }
+  }
+  assert.deepEqual(gCounts, {
+    go: 1,
+    gate: 9,
+    island: 10,
+    park: 10,
+    portal: 10,
+    shrine: 10,
+    station: 10,
+    chance: 20,
+    chest: 20,
+    obstacle: 40,
+    property: 160
+  });
+
+  // Every realm's 30 tiles must map cleanly to 30 distinct 9x8 perimeter cells
+  for (const rm of grandMod.MONOPOLY_GRAND_REALMS) {
+    const realmCoords = new Set(
+      grandMod.MONOPOLY_GRAND_300_TILES.slice(rm.startId, rm.endId + 1).map((t) => `${t.r},${t.c}`)
+    );
+    assert.equal(realmCoords.size, 30, `Realm ${rm.id} must cover all 30 unique 9x8 perimeter cells`);
+  }
+
+  const atlasSrc = fs.readFileSync(path.resolve('client/src/components/games/MonopolyGrandAtlasView.jsx'), 'utf8');
+  assert.ok(!atlasSrc.includes('backdrop-blur'), 'MonopolyGrandAtlasView must stay free of backdrop-blur');
+  assert.ok(!atlasSrc.includes('speakVietnamese') && !atlasSrc.includes("'vi-VN'"), 'MonopolyGrandAtlasView must contain zero Vietnamese TTS');
+  assert.ok(hudRaw.includes('.monopoly-grid-9x8') && hudRaw.includes('.monopoly-atlas-grid'));
 });
