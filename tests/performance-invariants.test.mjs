@@ -158,8 +158,21 @@ test('index.css caps backdrop-blur on balanced/ultra and disables 4D icon loops 
   // V21.1 Compositor-only & Zero Idle-Recalc Guards (Zero lost visual effects)
   const shimmerRule = css.match(/\.shimmer-text-rainbow\s*\{[\s\S]*?\}/)?.[0] || '';
   assert.ok(!shimmerRule.includes('animation: shimmer 4s infinite'), '.shimmer-text-rainbow must not run 60Hz background-position repaint while idle');
-  const neonBlock = css.match(/@keyframes pulseNeonCyan[\s\S]*?\.glow-neon-amber-active\s*\{[\s\S]*?\}/)?.[0] || '';
-  assert.ok(!/@keyframes pulseNeon[\s\S]*?box-shadow:/.test(neonBlock), 'pulseNeonCyan/Amber must animate transform/opacity on GPU compositor instead of box-shadow');
+  const neonCyanKeyframes = css.slice(
+    css.indexOf('@keyframes pulseNeonCyan'),
+    css.indexOf('.glow-neon-cyan-active')
+  );
+  const neonAmberKeyframes = css.slice(
+    css.indexOf('@keyframes pulseNeonAmber'),
+    css.indexOf('.glow-neon-amber-active')
+  );
+  assert.ok(
+    neonCyanKeyframes.length > 0 &&
+      neonAmberKeyframes.length > 0 &&
+      !neonCyanKeyframes.includes('box-shadow:') &&
+      !neonAmberKeyframes.includes('box-shadow:'),
+    'pulseNeonCyan/Amber keyframes must animate transform/opacity on GPU compositor instead of box-shadow'
+  );
   assert.ok(css.includes('.vocab-card-perf {\n  contain: layout style paint;') || css.includes('.vocab-card-perf {\r\n  contain: layout style paint;'), 'vocab cards must declare layout+style+paint containment');
 });
 

@@ -542,3 +542,193 @@ export function classifyStrokeType(median = []) {
     color: '#fbbf24'
   };
 }
+
+function getMedianBoundingBox(mediansList = []) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let count = 0;
+  for (const med of mediansList) {
+    if (!Array.isArray(med)) continue;
+    for (const pt of med) {
+      if (!Array.isArray(pt) || pt.length < 2) continue;
+      const [x, y] = pt;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      count += 1;
+    }
+  }
+  if (count === 0) return null;
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    w: Math.max(1, maxX - minX),
+    h: Math.max(1, maxY - minY),
+    cx: (minX + maxX) / 2,
+    cy: (minY + maxY) / 2
+  };
+}
+
+/**
+ * Automatically analyzes SVG geometry, radical-vs-body architectural layout (Trái-Phải,
+ * Trên-Dưới, Bao quanh, Độc thể), 8-stroke composition (永字八法), proportion & matching
+ * Golden Stroke-Order Rules for ANY Chinese character.
+ */
+export function analyzeCharacterStructure(charDataObj, strokeBreakdownList = [], matchingRadical = null) {
+  const strokes = Array.isArray(strokeBreakdownList) ? strokeBreakdownList : [];
+  const totalStrokes = strokes.length;
+
+  // 1. Count 8 basic stroke categories (永字八法)
+  const catCounts = {
+    heng: { symbol: '一', label: 'Ngang (横)', count: 0, color: '#38bdf8' },
+    shu: { symbol: '丨', label: 'Sổ (竖)', count: 0, color: '#22d3ee' },
+    pie: { symbol: '丿', label: 'Phẩy (撇)', count: 0, color: '#fbbf24' },
+    na: { symbol: '㇏', label: 'Mác (捺)', count: 0, color: '#fb7185' },
+    dian: { symbol: '丶', label: 'Chấm (点)', count: 0, color: '#f472b6' },
+    ti: { symbol: '㇀', label: 'Hất (提)', count: 0, color: '#34d399' },
+    zheGou: { symbol: '乛', label: 'Gấp / Móc (折钩)', count: 0, color: '#a78bfa' }
+  };
+
+  for (const st of strokes) {
+    const sym = st?.meta?.symbol || '';
+    const nm = (st?.meta?.nameVi || '').toLowerCase();
+    if (sym === '一' || nm.includes('ngang')) {
+      if (nm.includes('gấp') || nm.includes('phẩy') || nm.includes('móc')) catCounts.zheGou.count += 1;
+      else catCounts.heng.count += 1;
+    } else if (sym === '丨' || nm.includes('sổ')) {
+      if (nm.includes('móc') || nm.includes('gấp') || nm.includes('hất') || nm.includes('cong')) catCounts.zheGou.count += 1;
+      else catCounts.shu.count += 1;
+    } else if (sym === '丿' || nm.includes('phẩy')) catCounts.pie.count += 1;
+    else if (sym === '㇏' || nm.includes('mác')) catCounts.na.count += 1;
+    else if (sym === '㇀' || nm.includes('hất')) catCounts.ti.count += 1;
+    else if (sym === '丶' || nm.includes('chấm')) catCounts.dian.count += 1;
+    else catCounts.zheGou.count += 1;
+  }
+
+  // 2. Determine Geometric Structure (左右 / 上下 / 包围 / 独体) from real medians + radStrokes
+  const allMedians = Array.isArray(charDataObj?.medians) ? charDataObj.medians : [];
+  const radIndices = Array.isArray(charDataObj?.radStrokes) ? charDataObj.radStrokes : [];
+  const radSet = new Set(radIndices);
+  const fullBox = getMedianBoundingBox(allMedians);
+  const radMedians = allMedians.filter((_, i) => radSet.has(i));
+  const bodyMedians = allMedians.filter((_, i) => !radSet.has(i));
+  const radBox = getMedianBoundingBox(radMedians);
+  const bodyBox = getMedianBoundingBox(bodyMedians);
+
+  let layoutType = 'single'; // 'left_right' | 'top_bottom' | 'enclosure' | 'single'
+  let layoutZh = '独体字';
+  let layoutVi = 'Chữ Độc Thể (Nguyên khối)';
+  let proportionDesc = 'Các nét tụ vào tâm chữ thập Ô Mễ, tỏa đều bốn phía.';
+  let splitRatio = { a: 50, b: 50 };
+
+  if (radBox && bodyBox) {
+    const dx = Math.abs(radBox.cx - bodyBox.cx);
+    const dy = Math.abs(radBox.cy - bodyBox.cy);
+    // Check enclosure: radical spans both before & after body in X or surrounds top+left/outer
+    const surroundsHoriz = radBox.minX <= bodyBox.minX - 40 && radBox.maxX >= bodyBox.maxX + 40;
+    const surroundsVert = radBox.maxY >= bodyBox.maxY + 40 && radBox.minY <= bodyBox.minY - 40;
+    const semiWrapTopLeft =
+      radBox.minX <= bodyBox.minX - 30 &&
+      radBox.maxY >= bodyBox.maxY + 30 &&
+      (radBox.w > fullBox.w * 0.65 || radBox.h > fullBox.h * 0.72);
+
+    if ((surroundsHoriz && surroundsVert) || semiWrapTopLeft) {
+      layoutType = 'enclosure';
+      layoutZh = surroundsHoriz && surroundsVert ? '全包围结构' : '半包围结构';
+      layoutVi = surroundsHoriz && surroundsVert ? 'Bao Quanh Khép Kín' : 'Bán Bao Quanh (Góc ôm lõi)';
+      const radPct = Math.max(25, Math.min(70, Math.round((radIndices.length / Math.max(1, totalStrokes)) * 100)));
+      splitRatio = { a: radPct, b: 100 - radPct };
+      proportionDesc = 'Viết khung bao ngoài trước (~75% nét), điền lõi giữa gọn gàng, rồi đóng đáy sau cùng.';
+    } else if (dx >= dy * 0.85 && dx > 90) {
+      layoutType = 'left_right';
+      layoutZh = '左右结构';
+      const radOnLeft = radBox.cx <= bodyBox.cx;
+      layoutVi = radOnLeft ? 'Trái – Phải (Bộ thủ bên trái)' : 'Trái – Phải (Bộ thủ bên phải)';
+      const leftW = radOnLeft ? radBox.w : bodyBox.w;
+      const rightW = radOnLeft ? bodyBox.w : radBox.w;
+      const leftPct = Math.max(25, Math.min(72, Math.round((leftW / Math.max(1, leftW + rightW)) * 100)));
+      splitRatio = { a: leftPct, b: 100 - leftPct };
+      proportionDesc = `Tỉ lệ Trái ${leftPct}% : Phải ${100 - leftPct}% • Viết xong trọn vẹn khối trái rồi mới sang khối phải.`;
+    } else if (dy > 85) {
+      // Remember +Y is UP in HanziWriter medians! Higher cy means TOP visually.
+      layoutType = 'top_bottom';
+      layoutZh = '上下结构';
+      const radOnTop = radBox.cy >= bodyBox.cy;
+      layoutVi = radOnTop ? 'Trên – Dưới (Bộ thủ ở trên)' : 'Trên – Dưới (Bộ thủ ở dưới)';
+      const topH = radOnTop ? radBox.h : bodyBox.h;
+      const botH = radOnTop ? bodyBox.h : radBox.h;
+      const topPct = Math.max(25, Math.min(72, Math.round((topH / Math.max(1, topH + botH)) * 100)));
+      splitRatio = { a: topPct, b: 100 - topPct };
+      proportionDesc = `Tỉ lệ Trên ${topPct}% : Dưới ${100 - topPct}% • Giữ phần trên gọn chiều cao để chừa đất cho phần đáy đứng vững.`;
+    }
+  } else if (allMedians.length >= 4 && fullBox) {
+    // Heuristic split without explicit radStrokes: check leftmost vs rightmost cluster gap
+    const mids = allMedians.map((m) => (m?.[0]?.[0] ?? 500));
+    const minM = Math.min(...mids);
+    const maxM = Math.max(...mids);
+    if (maxM - minM > 380 && totalStrokes >= 5) {
+      layoutType = 'left_right';
+      layoutZh = '合体结构';
+      layoutVi = 'Kết Cấu Ghép Ngang / Cân Hai Bên';
+      splitRatio = { a: 42, b: 58 };
+      proportionDesc = 'Chữ ghép nhiều thành phần cân đối theo trục đứng Ô Mễ.';
+    }
+  }
+
+  // 3. Auto-detect applicable Golden Stroke Order Rules
+  const ruleMatches = [];
+  if (catCounts.heng.count > 0 && catCounts.shu.count > 0) {
+    ruleMatches.push({ id: 1, title: 'Ngang trước, Sổ sau (先横后竖)', reason: 'Giữ khung ngang cố định trước khi kéo trục sổ cắt qua.' });
+  }
+  if (catCounts.pie.count > 0 && catCounts.na.count > 0) {
+    ruleMatches.push({ id: 2, title: 'Phẩy trước, Mác sau (先撇后捺)', reason: 'Mở cánh phẩy bên trái trước, sau đó mới kéo chân mác trụ bên phải.' });
+  }
+  if (layoutType === 'top_bottom') {
+    ruleMatches.push({ id: 3, title: 'Trên trước, Dưới sau (从上到下)', reason: 'Hoàn thiện tầng trên rồi xếp tiếp tầng dưới nối theo trọng tâm dọc.' });
+  }
+  if (layoutType === 'left_right') {
+    ruleMatches.push({ id: 4, title: 'Trái trước, Phải sau (从左到右)', reason: 'Viết xong hẳn khối bên trái rồi mới chuyển sang bộ phận bên phải.' });
+  }
+  if (layoutType === 'enclosure') {
+    ruleMatches.push({
+      id: layoutZh === '全包围结构' ? 6 : 5,
+      title: layoutZh === '全包围结构' ? 'Vào trong trước, Đóng đáy sau (先里头后封口)' : 'Ngoài trước, Trong sau (先外后内)',
+      reason: proportionDesc
+    });
+  }
+  if (ruleMatches.length === 0 && totalStrokes >= 3) {
+    ruleMatches.push({ id: 7, title: 'Giữa trước, Hai bên sau / Từ trên xuống', reason: 'Ưu tiên trục tâm cân đối rồi mở rộng đều sang hai cánh.' });
+  }
+
+  const widthPct = fullBox ? Math.min(96, Math.max(25, Math.round((fullBox.w / 950) * 100))) : 75;
+  const heightPct = fullBox ? Math.min(96, Math.max(25, Math.round((fullBox.h / 950) * 100))) : 75;
+
+  return {
+    layoutType,
+    layoutZh,
+    layoutVi,
+    proportionDesc,
+    splitRatio,
+    radicalStrokesCount: radIndices.length,
+    bodyStrokesCount: Math.max(0, totalStrokes - radIndices.length),
+    hasRadicalSplit: radIndices.length > 0 && totalStrokes > radIndices.length,
+    radicalLabel: matchingRadical ? `${matchingRadical.rad} (${matchingRadical.hv})` : 'Bộ Thủ',
+    strokeTypeList: Object.values(catCounts).filter((c) => c.count > 0),
+    ruleMatches: ruleMatches.slice(0, 3),
+    balanceMetrics: {
+      widthPct,
+      heightPct,
+      postureTip:
+        widthPct > heightPct + 14
+          ? 'Chữ dáng bè ngang: căn đều mép trái–phải, giữ nét sổ ngắn gọn để chữ thanh lịch.'
+          : heightPct > widthPct + 14
+            ? 'Chữ dáng cao thon: giữ trục dọc chính giữa thật thẳng, không ép sát đỉnh đáy ô Mễ.'
+            : 'Chữ dáng vuông cân đối: lấp ~75% tâm Ô Mễ để đạt tỉ lệ thư pháp vàng.'
+    }
+  };
+}

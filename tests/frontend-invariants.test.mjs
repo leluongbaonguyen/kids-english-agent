@@ -193,3 +193,56 @@ test('Deep 20-examples & grammar structure engines cover 100% of EN (1500+) & ZH
     assert.ok(src.includes('registerSubsystem(') && src.includes('onSleep:'), `${rel} must register bounded cache with lifecycle eviction`);
   }
 });
+
+test('ChineseWritingStudio V21.2 arbitrary sentence analyzer, char structure wireframe & positional stepper invariants', async () => {
+  const [{ SENTENCE_WRITING_PRESETS, analyzeArbitraryChineseSentence }, { analyzeCharacterStructure, buildStrokeBreakdownList }] = await Promise.all([
+    import('../client/src/utils/hanziWritingCatalog.js'),
+    import('../client/src/utils/hanziStrokeLoader.js')
+  ]);
+
+  assert.ok(Array.isArray(SENTENCE_WRITING_PRESETS) && SENTENCE_WRITING_PRESETS.length >= 6, 'Must export curated sentence writing presets');
+
+  // Test arbitrary multi-word sentence with repeated characters ("天") and Chinese punctuation
+  const sentence = '我每天学习汉字，天天进步！';
+  const analysis = analyzeArbitraryChineseSentence(sentence);
+  assert.equal(analysis.totalChars, 11, 'Must preserve every CJK char including repeated "天"');
+  assert.ok(analysis.isSentence, 'Must mark multi-char text as sentence');
+  assert.ok(analysis.segments.length >= 4, 'Must segment sentence into words and punctuation');
+  assert.ok(analysis.segments.some((s) => s.isPunct && s.surface === '，'), 'Must keep Chinese punctuation in segments');
+  assert.ok(analysis.sentencePinyin.length > 0 && analysis.grammarPattern?.formula, 'Must synthesize Pinyin & grammar pattern');
+  assert.ok(Array.isArray(analysis.sentenceCalligraphyTips) && analysis.sentenceCalligraphyTips.length >= 2, 'Must provide calligraphy tips');
+
+  // Every preset must analyze cleanly with valid characters & non-empty tips
+  for (const preset of SENTENCE_WRITING_PRESETS) {
+    const res = analyzeArbitraryChineseSentence(preset.zh);
+    assert.ok(res.totalChars >= 2, `Preset ${preset.id} must contain Hanzi`);
+    assert.ok(res.exactTranslationVi, `Preset ${preset.id} must resolve exact translation or gloss`);
+  }
+
+  // Verify analyzeCharacterStructure with synthetic left-right char stroke geometry
+  const mockCharData = {
+    strokes: ['M 100 500 L 350 500', 'M 220 200 L 220 800', 'M 550 500 L 880 500', 'M 710 200 L 710 800'],
+    medians: [
+      [[100, 500], [350, 500]],
+      [[220, 800], [220, 200]],
+      [[550, 500], [880, 500]],
+      [[710, 800], [710, 200]]
+    ],
+    radStrokes: [0, 1]
+  };
+  const strokesList = buildStrokeBreakdownList(mockCharData, 280, 18);
+  const struct = analyzeCharacterStructure(mockCharData, strokesList, { id: 9, rad: '亻', hv: 'Nhân' });
+  assert.equal(struct.layoutType, 'left_right', 'Should detect left-right structure from radical/body bounding boxes');
+  assert.equal(struct.hasRadicalSplit, true);
+  assert.equal(struct.radicalStrokesCount, 2);
+  assert.equal(struct.bodyStrokesCount, 2);
+  assert.ok(Array.isArray(struct.strokeTypeList) && struct.strokeTypeList.length >= 2, 'Must tally 8 basic stroke types');
+  assert.ok(Array.isArray(struct.ruleMatches) && struct.ruleMatches.length >= 1, 'Must match golden stroke-order rules');
+
+  // UI invariants inside ChineseWritingStudio.jsx
+  const studioSrc = await readFile(path.join(rootDir, 'client/src/components/ChineseWritingStudio.jsx'), 'utf8');
+  assert.ok(studioSrc.includes('activeCharPos') && studioSrc.includes('handleSelectCharPos'), 'ChineseWritingStudio must use positional index for repeated chars');
+  assert.ok(studioSrc.includes('handleExportSentenceWorksheetPng'), 'ChineseWritingStudio must support exporting full-sentence worksheet PNG');
+  assert.ok(studioSrc.includes('charStructureAnalysis'), 'ChineseWritingStudio must render charStructureAnalysis wireframe & diagnostics');
+  assert.ok(!/backdrop-blur/.test(studioSrc), 'ChineseWritingStudio must stay fast with zero backdrop-blur overlays');
+});

@@ -3,7 +3,8 @@ import HanziWriter from 'hanzi-writer';
 import {
   Play, RotateCcw, PenTool, Eraser, CheckCircle2, Sparkles,
   Volume2, Search, Eye, EyeOff, Grid, HelpCircle, Award, Compass, BookOpen,
-  ChevronLeft, ChevronRight, Layers, Download, Undo2, Repeat, Lightbulb, FileSpreadsheet
+  ChevronLeft, ChevronRight, Layers, Download, Undo2, Repeat, Lightbulb, FileSpreadsheet,
+  FileText, Target
 } from 'lucide-react';
 import { ALL_214_KANGXI_RADICALS, KANGXI_STROKE_GROUPS } from '../data/kangxi214Radicals.js';
 import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
@@ -14,6 +15,8 @@ import {
   getVocabHanziStats,
   findVocabularyEntryByHanzi,
   analyzeHanziPhraseBreakdown,
+  analyzeArbitraryChineseSentence,
+  SENTENCE_WRITING_PRESETS,
   peekPendingHanziWrite,
   clearPendingHanziWrite,
   OPEN_HANZI_WRITING_EVENT
@@ -22,6 +25,7 @@ import {
   loadHanziStrokeData,
   preloadHanziChars,
   buildStrokeBreakdownList,
+  analyzeCharacterStructure,
   ensureResponsiveHanziSvg
 } from '../utils/hanziStrokeLoader.js';
 import { speakChineseWord } from '../services/nativeSpeechEngine.js';
@@ -113,6 +117,29 @@ export default function ChineseWritingStudio({
       initialSaved.activeChar ||
       '好'
   );
+  const [activeCharPos, setActiveCharPos] = useState(() => {
+    const initPhrase =
+      pendingJumpOnBoot?.text ||
+      (initialChar && extractChineseChars(initialChar).length > 0 ? initialChar : '') ||
+      initialSaved.phraseInput ||
+      '你好中国';
+    const initCh =
+      pendingJumpOnBoot?.char ||
+      extractChineseChars(initialChar)[0] ||
+      initialSaved.activeChar ||
+      '好';
+    const chars = extractChineseChars(initPhrase);
+    if (
+      typeof initialSaved.activeCharPos === 'number' &&
+      !pendingJumpOnBoot?.text &&
+      !initialChar &&
+      chars[initialSaved.activeCharPos] === initCh
+    ) {
+      return initialSaved.activeCharPos;
+    }
+    const idx = chars.indexOf(initCh);
+    return idx >= 0 ? idx : 0;
+  });
   const hasPendingTargetOnBoot = Boolean(pendingJumpOnBoot && !pendingJumpOnBoot.openOnly && (pendingJumpOnBoot.text || pendingJumpOnBoot.char));
   // 5 Ultra-Detailed Modes: 'quiz' | 'guided' | 'animate' | 'blind' | 'free'
   const [practiceMode, setPracticeMode] = useState(() => {
@@ -189,6 +216,8 @@ export default function ChineseWritingStudio({
       setPracticeMode((prev) => (prev === 'blind' || prev === 'free' ? 'guided' : prev));
       setWriterLoadError(false);
       if (text) setPhraseInput(text);
+      const nextIdx = nextChar ? Math.max(0, chars.indexOf(nextChar)) : 0;
+      setActiveCharPos(nextIdx);
       if (nextChar) setActiveChar(nextChar);
       clearPendingHanziWrite();
 
@@ -217,6 +246,10 @@ export default function ChineseWritingStudio({
   const activeStrokePtsRef = useRef([]);
   const lastDrawPtRef = useRef(null);
   const selectableCharsRef = useRef([]);
+  const activeCharPosRef = useRef(activeCharPos);
+  activeCharPosRef.current = activeCharPos;
+  const phraseInputRef = useRef(phraseInput);
+  phraseInputRef.current = phraseInput;
   const practiceModeRef = useRef(practiceMode);
   practiceModeRef.current = practiceMode;
   const addToastRef = useRef(addToast);
@@ -255,6 +288,7 @@ export default function ChineseWritingStudio({
     const chars = extractChineseChars(initialChar);
     if (chars.length > 0) {
       setPhraseInput(initialChar);
+      setActiveCharPos(0);
       setActiveChar(chars[0]);
       setWriterLoadError(false);
     }
@@ -265,6 +299,7 @@ export default function ChineseWritingStudio({
     saveUiSlice('zh_writing_studio', {
       phraseInput,
       activeChar,
+      activeCharPos,
       practiceMode,
       gridType,
       showOutline,
@@ -279,6 +314,7 @@ export default function ChineseWritingStudio({
   }, [
     phraseInput,
     activeChar,
+    activeCharPos,
     practiceMode,
     gridType,
     showOutline,
@@ -305,15 +341,26 @@ export default function ChineseWritingStudio({
   }, [selectableChars]);
 
   const activeCharIndex = useMemo(() => {
+    if (
+      activeCharPos >= 0 &&
+      activeCharPos < selectableChars.length &&
+      selectableChars[activeCharPos] === activeChar
+    ) {
+      return activeCharPos;
+    }
     const idx = selectableChars.indexOf(activeChar);
     return idx >= 0 ? idx : 0;
-  }, [selectableChars, activeChar]);
+  }, [selectableChars, activeCharPos, activeChar]);
 
   const activeCharDetail = useMemo(() => getHanziCharDetail(activeChar), [activeChar]);
   const matchedWordEntry = useMemo(() => findVocabularyEntryByHanzi(phraseInput), [phraseInput]);
   const phraseBreakdown = useMemo(
     () => analyzeHanziPhraseBreakdown(phraseInput, matchedWordEntry),
     [phraseInput, matchedWordEntry]
+  );
+  const sentenceAnalysis = useMemo(
+    () => analyzeArbitraryChineseSentence(phraseInput),
+    [phraseInput]
   );
 
   const filteredVocabHanzi = useMemo(() => {
@@ -516,6 +563,12 @@ export default function ChineseWritingStudio({
     [activeCharData]
   );
 
+  // Auto-analyze geometric structure (Left-Right / Top-Bottom / Enclosure / Single), 8-stroke counts & golden rules
+  const charStructureAnalysis = useMemo(
+    () => analyzeCharacterStructure(activeCharData, strokeBreakdownList, matchingRadical),
+    [activeCharData, strokeBreakdownList, matchingRadical]
+  );
+
   const handleExportWorksheetPng = useCallback(() => {
     if (!activeChar) return;
     const W = 1400;
@@ -690,6 +743,160 @@ export default function ChineseWritingStudio({
     }
   }, [activeChar, activeCharDetail, matchedWordEntry, phraseInput, strokeBreakdownList, addToast]);
 
+  const handleExportSentenceWorksheetPng = useCallback(() => {
+    const seq = selectableChars.slice(0, 10);
+    if (seq.length === 0) return;
+
+    const W = 1400;
+    const headerH = 190;
+    const rowH = 114;
+    const footerH = 60;
+    const H = headerH + seq.length * rowH + footerH;
+    const out = document.createElement('canvas');
+    out.width = W;
+    out.height = H;
+    const ctx = out.getContext('2d');
+    if (!ctx) return;
+
+    // Warm cream A4-style copybook sheet
+    ctx.fillStyle = '#fdf8ef';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+
+    // Header
+    ctx.fillStyle = '#92400e';
+    ctx.font = 'bold 17px system-ui, -apple-system, sans-serif';
+    ctx.fillText(
+      'PHIẾU LUYỆN VIẾT CÂU & CỤM HÁN TỰ CHUẨN BÚT THUẬN (字帖) • KIDS ACADEMY PRO',
+      48,
+      58
+    );
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 34px "KaiTi", "STKaiti", "Noto Serif SC", "Microsoft YaHei", serif';
+    const sentenceDisplay =
+      sentenceAnalysis.cleanSentence.length > 26
+        ? `${sentenceAnalysis.cleanSentence.slice(0, 26)}…`
+        : sentenceAnalysis.cleanSentence || seq.join('');
+    ctx.fillText(sentenceDisplay, 48, 100);
+
+    ctx.fillStyle = '#0369a1';
+    ctx.font = 'bold 19px system-ui, -apple-system, sans-serif';
+    ctx.fillText(
+      `Pinyin: ${(sentenceAnalysis.sentencePinyin || '—').slice(0, 95)}`,
+      48,
+      130
+    );
+
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 17px system-ui, -apple-system, sans-serif';
+    ctx.fillText(
+      `Nghĩa / Gợi ý: ${(sentenceAnalysis.exactTranslationVi || '—').slice(0, 88)}   |   Cấu trúc: ${sentenceAnalysis.grammarPattern?.formula || 'Chữ nối tiếp'}`,
+      48,
+      158
+    );
+
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(48, 176);
+    ctx.lineTo(W - 48, 176);
+    ctx.stroke();
+
+    const cols = 10;
+    const cellSize = 90;
+    const cellGap = 12;
+    const startGridX = 320;
+
+    seq.forEach((ch, rowIdx) => {
+      const y = headerH + rowIdx * rowH;
+      const meta = phraseBreakdown[rowIdx] || getHanziCharDetail(ch) || {};
+
+      // Row label block
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(48, y + 6, 256, cellSize);
+      ctx.strokeStyle = '#fcd34d';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(48, y + 6, 256, cellSize);
+
+      ctx.fillStyle = '#78350f';
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.fillText(`#${rowIdx + 1}`, 56, y + 24);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 46px "KaiTi", "STKaiti", "Noto Serif SC", "Microsoft YaHei", serif';
+      ctx.fillText(ch, 78, y + 68);
+
+      ctx.fillStyle = '#0284c7';
+      ctx.font = 'bold 16px system-ui, sans-serif';
+      ctx.fillText(meta.pinyin || '—', 142, y + 36);
+
+      ctx.fillStyle = '#be185d';
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.fillText(meta.viPhonetic ? `(${meta.viPhonetic})` : '', 142, y + 57);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '13px system-ui, sans-serif';
+      ctx.fillText(String(meta.meaning || '').slice(0, 18), 142, y + 79);
+
+      // 10 Mi-Grid practice boxes per row
+      for (let c = 0; c < cols; c++) {
+        const cx = startGridX + c * (cellSize + cellGap);
+        const cy = y + 6;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx, cy, cellSize, cellSize);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(cx, cy, cellSize, cellSize);
+
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.30)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(cx + cellSize / 2, cy);
+        ctx.lineTo(cx + cellSize / 2, cy + cellSize);
+        ctx.moveTo(cx, cy + cellSize / 2);
+        ctx.lineTo(cx + cellSize, cy + cellSize / 2);
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + cellSize, cy + cellSize);
+        ctx.moveTo(cx + cellSize, cy);
+        ctx.lineTo(cx, cy + cellSize);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (c <= 3) {
+          ctx.save();
+          ctx.fillStyle = c === 0 ? 'rgba(15, 23, 42, 0.90)' : 'rgba(148, 163, 184, 0.38)';
+          ctx.font = '62px "KaiTi", "STKaiti", "Noto Serif SC", "Microsoft YaHei", serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ch, cx + cellSize / 2, cy + cellSize / 2 + 3);
+          ctx.restore();
+        }
+      }
+    });
+
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillText(
+      `Ghi chú: Hiểu cấu trúc & nghĩa trước khi đặt bút • Tô 3 ô mẫu nét mờ rồi tự viết đều tay ở 6 ô trống còn lại (${selectableChars.length > 10 ? `hiển thị 10/${selectableChars.length} chữ đầu` : `${seq.length} chữ trong câu`}).`,
+      48,
+      H - 34
+    );
+
+    try {
+      const link = document.createElement('a');
+      link.download = `phieu_luyen_viet_cau_${seq.slice(0, 6).join('')}.png`;
+      link.href = out.toDataURL('image/png');
+      link.click();
+      addToast?.(`📜 Đã xuất Phiếu Tập Viết Cả Câu (${seq.length} chữ) chuẩn A4 (.PNG)!`, 'success');
+    } catch {
+      addToast?.('⚠️ Không thể xuất ảnh trên trình duyệt này, hãy thử lại sau!', 'warning');
+    }
+  }, [selectableChars, sentenceAnalysis, phraseBreakdown, addToast]);
+
   const isInteractiveQuizMode =
     practiceMode === 'quiz' || practiceMode === 'guided' || practiceMode === 'blind';
 
@@ -789,17 +996,27 @@ export default function ChineseWritingStudio({
               'success'
             );
             const currentChars = selectableCharsRef.current;
+            const curPos = Math.min(
+              Math.max(0, activeCharPosRef.current),
+              Math.max(0, currentChars.length - 1)
+            );
             if (autoAdvanceRef.current && currentChars.length > 1) {
-              const curIdx = currentChars.indexOf(activeChar);
-              if (curIdx >= 0 && curIdx < currentChars.length - 1) {
-                const nextCh = currentChars[curIdx + 1];
+              if (curPos < currentChars.length - 1) {
+                const nextPos = curPos + 1;
+                const nextCh = currentChars[nextPos];
                 autoAdvanceTimer = setTimeout(() => {
                   if (!cancelled) {
                     setWriterLoadError(false);
+                    setActiveCharPos(nextPos);
                     setActiveChar(nextCh);
                     speakChineseWord(nextCh, '', { slow: true, zhMode: 'natural', delayMs: 0 });
                   }
-                }, 900);
+                }, 850);
+              } else if (curPos === currentChars.length - 1) {
+                addToastRef.current?.(
+                  `🏆 Tuyệt vời! Hoàn thành viết cả chuỗi "${phraseInputRef.current}" (${currentChars.length}/${currentChars.length} chữ)!`,
+                  'success'
+                );
               }
             }
           }
@@ -820,6 +1037,7 @@ export default function ChineseWritingStudio({
     };
   }, [
     activeChar,
+    activeCharPos,
     activeCharData,
     practiceMode,
     isInteractiveQuizMode,
@@ -831,18 +1049,40 @@ export default function ChineseWritingStudio({
     replayTick
   ]);
 
-  const handleSelectCharacter = useCallback((char, fullWord = null) => {
+  const handleSelectCharacter = useCallback((char, fullWord = null, posIndex = null) => {
     playClickSound();
     wakeSubsystem('hanzi_writing_studio');
     setStudioSleeping(false);
     setWriterLoadError(false);
     if (practiceModeRef.current !== 'blind') setShowOutline(true);
-    setActiveChar(char);
-    if (fullWord) setPhraseInput(fullWord);
+    if (fullWord !== null && fullWord !== undefined) {
+      setPhraseInput(fullWord);
+      const nextChars = extractChineseChars(fullWord);
+      const targetPos =
+        typeof posIndex === 'number' && posIndex >= 0 && posIndex < nextChars.length
+          ? posIndex
+          : Math.max(0, nextChars.indexOf(char));
+      setActiveCharPos(targetPos);
+      setActiveChar(nextChars[targetPos] || char);
+    } else {
+      const currentChars = selectableCharsRef.current;
+      const targetPos =
+        typeof posIndex === 'number' && posIndex >= 0 && posIndex < currentChars.length
+          ? posIndex
+          : Math.max(0, currentChars.indexOf(char));
+      setActiveCharPos(targetPos);
+      setActiveChar(char);
+    }
     clearFreeCanvas();
     speakChineseWord(char, '', { slow: true, zhMode: 'natural', delayMs: 0 });
     recordUserAction('select_hanzi', `Chọn luyện viết chữ "${char}"`, { char });
   }, [clearFreeCanvas]);
+
+  const handleSelectCharPos = useCallback((posIndex) => {
+    const currentChars = selectableCharsRef.current;
+    if (posIndex < 0 || posIndex >= currentChars.length) return;
+    handleSelectCharacter(currentChars[posIndex], null, posIndex);
+  }, [handleSelectCharacter]);
 
   const handleStepVocabQueue = useCallback((delta) => {
     if (filteredVocabWords.length === 0) return;
@@ -1004,6 +1244,23 @@ export default function ChineseWritingStudio({
               <BookOpen className="w-3.5 h-3.5" />
               7 Quy Tắc Bút Thuận
             </button>
+            {selectableChars.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const prompt = `Hãy phân tích ngữ pháp, nghĩa, pinyin và cách luyện viết đẹp cả câu tiếng Trung "${sentenceAnalysis.cleanSentence || phraseInput}" (tách từng từ, cấu trúc câu, lưu ý khoảng cách & tỷ lệ chữ khi viết câu hoàn chỉnh).`;
+                  if (onAskAiForChar) {
+                    onAskAiForChar(prompt);
+                  } else if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { prompt, autoSend: true } }));
+                  }
+                }}
+                className="child-lock-hide px-3.5 py-2 rounded-2xl bg-gradient-to-r from-cyan-600/35 to-indigo-600/35 hover:from-cyan-500/50 hover:to-indigo-500/50 border border-cyan-400/45 text-white text-xs font-black cursor-pointer transition flex items-center gap-1.5"
+              >
+                <FileText className="w-3.5 h-3.5 text-cyan-300" />
+                AI Giải Thích Cả Câu
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -1079,88 +1336,272 @@ export default function ChineseWritingStudio({
           </div>
         )}
 
-        {/* 2. INTERACTIVE CANVAS + CONTROLS GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left: Calligraphy Mi-Grid Canvas */}
-          <div className="lg:col-span-5 flex flex-col items-center space-y-3 rounded-3xl bg-slate-950/90 border border-white/10 p-4 sm:p-5">
-            {/* Character Switcher + Input */}
-            <div className="w-full space-y-2">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={phraseInput}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setPhraseInput(val);
-                    const chars = extractChineseChars(val);
-                    if (chars.length > 0 && !chars.includes(activeChar)) {
-                      setActiveChar(chars[0]);
+        {/* 1B. SMART ARBITRARY HANZI & SENTENCE COMPOSER + AUTO GRAMMAR/WORD ANALYZER */}
+        <div className="rounded-3xl bg-slate-950/90 border border-amber-400/25 p-4 sm:p-5 space-y-4">
+          {/* Input Row + Quick Action Buttons */}
+          <div className="flex flex-col md:flex-row md:items-center gap-2.5">
+            <div className="relative flex-1 flex items-center">
+              <PenTool className="w-4 h-4 text-amber-400 absolute left-3.5 pointer-events-none" />
+              <input
+                type="text"
+                value={phraseInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPhraseInput(val);
+                  const chars = extractChineseChars(val);
+                  if (chars.length > 0) {
+                    const curPos = activeCharPosRef.current;
+                    if (curPos >= chars.length || chars[curPos] !== activeChar) {
+                      const fallbackPos = 0;
+                      setActiveCharPos(fallbackPos);
+                      setActiveChar(chars[fallbackPos]);
                       setWriterLoadError(false);
                     }
-                  }}
-                  placeholder="Gõ bất kỳ chữ Hán nào để tập viết (VD: 你好, 爱, 学, 福...)"
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 border border-white/15 text-sm text-white font-bold focus:outline-none focus:border-amber-400"
-                />
+                  }
+                }}
+                placeholder="Nhập BẤT KỲ Hán tự, từ ghép, thành ngữ hoặc CẢ CÂU tiếng Trung (VD: 我每天学习汉字，天天进步！)..."
+                className="w-full pl-10 pr-16 py-2.5 rounded-2xl bg-slate-900 border border-amber-400/35 text-sm sm:text-base text-white font-bold placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+              />
+              {phraseInput && (
                 <button
                   type="button"
-                  onClick={() => speakChineseWord(activeChar, '', { slow: true, zhMode: 'natural', delayMs: 0 })}
-                  className="px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-black text-xs cursor-pointer flex items-center gap-1"
-                  title="Nghe phát âm chữ đang viết"
+                  onClick={() => {
+                    setPhraseInput('');
+                  }}
+                  className="absolute right-2.5 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-slate-300 cursor-pointer"
+                  title="Xóa ô nhập để gõ câu mới"
                 >
-                  <Volume2 className="w-4 h-4" />
+                  Xóa
                 </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  speakChineseWord(sentenceAnalysis.cleanSentence || activeChar, '', {
+                    slow: false,
+                    zhMode: 'natural',
+                    delayMs: 0
+                  })
+                }
+                className="px-3 py-2.5 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-200 font-black text-xs cursor-pointer flex items-center gap-1.5"
+                title="Nghe phát âm tự nhiên toàn câu / cụm từ"
+              >
+                <Volume2 className="w-4 h-4" />
+                <span>{selectableChars.length >= 2 ? 'Đọc Cả Câu 1x' : 'Đọc Chữ 1x'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  speakChineseWord(sentenceAnalysis.cleanSentence || activeChar, '', {
+                    slow: true,
+                    zhMode: 'natural',
+                    delayMs: 0
+                  })
+                }
+                className="px-3 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 font-black text-xs cursor-pointer"
+                title="Nghe đọc chậm từng chữ để chép theo"
+              >
+                🐢 Đọc Chậm 0.65x
+              </button>
+              {selectableChars.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={handleExportSentenceWorksheetPng}
+                  className="px-3 py-2.5 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 font-black text-xs cursor-pointer flex items-center gap-1.5"
+                  title="Tải Phiếu Tập Viết Cả Câu (chuẩn A4 in ấn 字帖)"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Phiếu Viết Câu (.PNG)</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Preset Artistic Sentences & Idioms Selector */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-black text-amber-300/90 uppercase tracking-wider mr-1">
+              ✨ Mẫu Câu &amp; Thơ Hay:
+            </span>
+            {SENTENCE_WRITING_PRESETS.map((preset) => {
+              const isSelected = phraseInput.trim() === preset.zh;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    const chars = extractChineseChars(preset.zh);
+                    handleSelectCharacter(chars[0] || '好', preset.zh, 0);
+                    speakChineseWord(preset.zh, '', { slow: false, zhMode: 'natural', delayMs: 0 });
+                  }}
+                  title={`${preset.zh} — ${preset.viHint}`}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'bg-gradient-to-r from-amber-500/30 to-rose-500/30 border-amber-400 text-amber-100'
+                      : 'bg-slate-900 border-white/10 text-slate-300 hover:border-amber-400/45 hover:text-white'
+                  }`}
+                >
+                  <span className="text-amber-300 font-black mr-1">{preset.tag}:</span>
+                  <span>{preset.zh}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Auto-Analyzed Sentence Blueprint (Shows whenever user types >= 2 Chinese characters) */}
+          {selectableChars.length >= 2 && (
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-stretch pt-1">
+              {/* Segmented Word-by-Word Cards + Translation */}
+              <div className="xl:col-span-7 rounded-2xl bg-slate-900/85 border border-cyan-400/25 p-3.5 flex flex-col justify-between space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-cyan-300 uppercase tracking-wider">
+                      🔍 Phân Tích Câu &amp; Tách Từ Tự Động ({sentenceAnalysis.wordCount} từ • {sentenceAnalysis.totalChars} Hán tự)
+                    </span>
+                    {sentenceAnalysis.exactTranslationVi && (
+                      <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-[11px] font-black">
+                        💡 Nghĩa: {sentenceAnalysis.exactTranslationVi}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl bg-slate-950/90 border border-white/10 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    <span className="font-mono-code font-bold text-cyan-300">
+                      {sentenceAnalysis.sentencePinyin || '—'}
+                    </span>
+                    {sentenceAnalysis.sentenceViPhonetic && (
+                      <span className="text-pink-300 font-semibold">
+                        🗣️ Đọc Việt: {sentenceAnalysis.sentenceViPhonetic}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Clickable Word-by-Word Chips */}
+                <div className="flex flex-wrap items-stretch gap-2">
+                  {sentenceAnalysis.segments.map((seg) => {
+                    if (seg.isPunct) {
+                      return (
+                        <div
+                          key={seg.id}
+                          className="px-2 py-1.5 rounded-xl bg-slate-950/70 border border-white/10 flex flex-col items-center justify-center text-slate-300 min-w-[30px]"
+                          title={seg.meaning || 'Dấu câu tiếng Trung'}
+                        >
+                          <span className="text-lg font-black leading-none">{seg.surface}</span>
+                          <span className="text-[9px] text-slate-400 mt-1">{seg.pinyin || 'ngắt'}</span>
+                        </div>
+                      );
+                    }
+                    const segEnd = seg.startCharIndex + Math.max(1, seg.chars.length) - 1;
+                    const isSegActive =
+                      activeCharIndex >= seg.startCharIndex && activeCharIndex <= segEnd;
+                    return (
+                      <button
+                        key={seg.id}
+                        type="button"
+                        onClick={() => {
+                          handleSelectCharPos(seg.startCharIndex);
+                          speakChineseWord(seg.surface, '', { slow: true, zhMode: 'natural', delayMs: 0 });
+                        }}
+                        title={`${seg.surface} (${seg.pinyin || '?'}) • ${seg.fullMeaning || seg.meaning || ''}`}
+                        className={`px-2.5 py-2 rounded-xl border text-left cursor-pointer transition-colors flex flex-col justify-between min-w-[68px] max-w-[175px] ${
+                          isSegActive
+                            ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400/50'
+                            : 'bg-slate-950/90 border-white/10 hover:border-cyan-400/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5 w-full mb-1">
+                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${seg.grammarRole.cls}`}>
+                            {seg.grammarRole.label}
+                          </span>
+                          {seg.hsk && (
+                            <span className="text-[9px] font-mono-code font-bold text-slate-400">HSK{seg.hsk}</span>
+                          )}
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-lg font-black text-white leading-tight">{seg.surface}</span>
+                          {seg.pinyin && (
+                            <span className="text-[10.5px] font-mono-code text-cyan-300 truncate">{seg.pinyin}</span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-300 truncate w-full mt-0.5">
+                          {seg.meaning || (seg.hanViet ? `[${seg.hanViet}]` : 'Hán tự')}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Selectable Characters Pills with Pinyin + Vi Reading + Multi-Character Stepper */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {selectableChars.map((ch, idx) => {
-                  const charMeta = phraseBreakdown[idx];
-                  return (
-                    <button
-                      key={`${ch}_${idx}`}
-                      type="button"
-                      onClick={() => handleSelectCharacter(ch)}
-                      title={charMeta ? `${ch} (${charMeta.pinyin}) — ${charMeta.vi}` : ch}
-                      className={`px-2.5 py-1.5 rounded-xl border cursor-pointer transition-colors relative flex flex-col items-center min-w-[46px] ${
-                        activeChar === ch
-                          ? 'bg-gradient-to-br from-amber-500 to-rose-500 text-white border-amber-200 shadow-lg'
-                          : masteryMap[ch]
-                            ? 'bg-emerald-950/60 border-emerald-400/45 text-emerald-200 hover:text-white'
-                            : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      <span className="text-xl font-black leading-none">{ch}</span>
-                      {charMeta?.pinyin && (
-                        <span className="text-[9.5px] font-mono-code opacity-90 mt-0.5 leading-none">{charMeta.pinyin}</span>
-                      )}
-                      {masteryMap[ch] && (
-                        <span className="absolute -top-1 -right-1 text-[9px] leading-none">✅</span>
-                      )}
-                    </button>
-                  );
-                })}
+              {/* Grammar Formula & Calligraphy Sentence Tips */}
+              <div className="xl:col-span-5 rounded-2xl bg-slate-900/85 border border-indigo-400/25 p-3.5 flex flex-col justify-between space-y-2.5">
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-black text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5" />
+                    <span>Ngữ Pháp &amp; Nghệ Thuật Viết Thành Câu</span>
+                  </div>
+                  <div className="rounded-xl bg-slate-950/90 border border-indigo-400/30 p-2.5 space-y-1">
+                    <div className="text-xs font-black text-amber-300">
+                      {sentenceAnalysis.grammarPattern.title}
+                    </div>
+                    <div className="inline-block px-2 py-0.5 rounded-lg bg-indigo-500/20 border border-indigo-400/35 text-[11px] font-mono-code font-bold text-cyan-200">
+                      {sentenceAnalysis.grammarPattern.formula}
+                    </div>
+                    <div className="text-[11px] text-slate-300 leading-snug">
+                      {sentenceAnalysis.grammarPattern.explanation}
+                    </div>
+                  </div>
+                </div>
+
+                <ul className="space-y-1 text-[11px] text-slate-200 leading-snug">
+                  {sentenceAnalysis.sentenceCalligraphyTips.map((tip, i) => (
+                    <li key={i} className="flex items-start gap-1.5">
+                      <span className="text-emerald-400 font-black shrink-0">•</span>
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
+            </div>
+          )}
+
+          {/* Sequential Character Stepper Track (Always crisp & supports repeated Hanzi!) */}
+          <div className="pt-1 space-y-2 border-t border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-2">
+                <span className="font-black text-amber-300 uppercase tracking-wider">
+                  ✍️ Thứ Tự Viết Từng Chữ ({activeCharIndex + 1}/{selectableChars.length})
+                </span>
+                {selectableChars.length > 1 && (
+                  <div className="w-24 sm:w-32 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all"
+                      style={{ width: `${Math.round(((activeCharIndex + 1) / selectableChars.length) * 100)}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+
               {selectableChars.length > 1 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
-                  <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
                       disabled={activeCharIndex <= 0}
-                      onClick={() => handleSelectCharacter(selectableChars[activeCharIndex - 1])}
-                      className="px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-slate-200 hover:text-white disabled:opacity-35 cursor-pointer flex items-center gap-0.5 font-bold"
+                      onClick={() => handleSelectCharPos(activeCharIndex - 1)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 border border-white/15 text-slate-200 hover:text-white disabled:opacity-35 cursor-pointer flex items-center gap-0.5 font-bold"
                     >
-                      <ChevronLeft className="w-3.5 h-3.5" /> Trước
+                      <ChevronLeft className="w-3.5 h-3.5" /> Chữ Trước
                     </button>
-                    <span className="font-mono-code text-amber-300 font-black">
-                      Chữ {activeCharIndex + 1}/{selectableChars.length}
-                    </span>
                     <button
                       type="button"
                       disabled={activeCharIndex >= selectableChars.length - 1}
-                      onClick={() => handleSelectCharacter(selectableChars[activeCharIndex + 1])}
-                      className="px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-slate-200 hover:text-white disabled:opacity-35 cursor-pointer flex items-center gap-0.5 font-bold"
+                      onClick={() => handleSelectCharPos(activeCharIndex + 1)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 border border-white/15 text-slate-200 hover:text-white disabled:opacity-35 cursor-pointer flex items-center gap-0.5 font-bold"
                     >
-                      Sau <ChevronRight className="w-3.5 h-3.5" />
+                      Chữ Tiếp <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                   <label className="flex items-center gap-1.5 text-emerald-300 font-bold cursor-pointer">
@@ -1170,10 +1611,79 @@ export default function ChineseWritingStudio({
                       onChange={(e) => setAutoAdvance(e.target.checked)}
                       className="accent-emerald-400"
                     />
-                    <span>Tự sang chữ tiếp</span>
+                    <span>Tự động sang chữ tiếp sau khi viết đúng</span>
                   </label>
                 </div>
               )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {selectableChars.map((ch, idx) => {
+                const charMeta = phraseBreakdown[idx] || getHanziCharDetail(ch);
+                const isActivePos = idx === activeCharIndex;
+                return (
+                  <button
+                    key={`${ch}_${idx}`}
+                    type="button"
+                    onClick={() => handleSelectCharPos(idx)}
+                    title={`Vị trí #${idx + 1}: ${ch}${charMeta?.pinyin ? ` (${charMeta.pinyin})` : ''}${charMeta?.meaning ? ` — ${charMeta.meaning}` : ''}`}
+                    className={`px-2.5 py-1.5 rounded-xl border cursor-pointer transition-colors relative flex flex-col items-center min-w-[48px] ${
+                      isActivePos
+                        ? 'bg-gradient-to-br from-amber-500 to-rose-500 text-white border-amber-200 shadow-lg'
+                        : idx < activeCharIndex && selectableChars.length > 1
+                          ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-200 hover:text-white'
+                          : masteryMap[ch]
+                            ? 'bg-emerald-950/35 border-emerald-400/35 text-emerald-200 hover:text-white'
+                            : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-[8.5px] font-mono-code opacity-80 leading-none mb-0.5">
+                      #{idx + 1}
+                    </span>
+                    <span className="text-xl font-black leading-none">{ch}</span>
+                    {charMeta?.pinyin && (
+                      <span className="text-[9.5px] font-mono-code opacity-90 mt-0.5 leading-none">
+                        {charMeta.pinyin}
+                      </span>
+                    )}
+                    {masteryMap[ch] && (
+                      <span className="absolute -top-1 -right-1 text-[9px] leading-none">✅</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* 2. INTERACTIVE CANVAS + CONTROLS GRID */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left: Calligraphy Mi-Grid Canvas (Sticky on desktop so board aligns beside guides) */}
+          <div className="lg:col-span-5 lg:sticky lg:top-20 flex flex-col items-center space-y-3 rounded-3xl bg-slate-950/90 border border-white/10 p-4 sm:p-5">
+            {/* Compact Focused Board Stage Header */}
+            <div className="w-full flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/25 to-rose-500/25 border border-amber-400/45 flex items-center justify-center text-2xl font-black text-white shrink-0">
+                  {activeChar}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-amber-300 truncate">
+                    Bảng Viết Chữ #{activeCharIndex + 1}/{selectableChars.length}: "{activeChar}"
+                  </div>
+                  <div className="text-[11px] text-slate-300 font-mono-code truncate">
+                    {activeCharDetail?.pinyin || phraseBreakdown[activeCharIndex]?.pinyin || 'Hán tự'}{' '}
+                    {charStrokeCount > 0 ? `• ${charStrokeCount} nét` : ''}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => speakChineseWord(activeChar, '', { slow: true, zhMode: 'natural', delayMs: 0 })}
+                className="px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-black text-xs cursor-pointer flex items-center gap-1 shrink-0"
+                title="Nghe phát âm chữ đang viết"
+              >
+                <Volume2 className="w-4 h-4" /> Đọc Chữ
+              </button>
             </div>
 
             {/* 5 Ultra-Detailed Writing Modes Switcher */}
@@ -1771,6 +2281,191 @@ export default function ChineseWritingStudio({
                     <HelpCircle className="w-3.5 h-3.5" /> Xem Viết Mẫu
                   </button>
                 )}
+              </div>
+
+              {/* Architectural Structure Wireframe + 8 Basic Strokes + Golden Rule Diagnostics */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 rounded-2xl bg-slate-900/85 border border-indigo-400/25 p-3.5 items-stretch">
+                {/* Structural Wireframe SVG */}
+                <div className="sm:col-span-5 rounded-xl bg-slate-950/95 border border-white/10 p-3 flex flex-col items-center justify-between space-y-2">
+                  <div className="w-full flex items-center justify-between text-[10.5px] font-black">
+                    <span className="text-indigo-300 uppercase">📐 Kết Cấu Chữ</span>
+                    <span className="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/35 text-amber-200">
+                      {charStructureAnalysis.layoutZh}
+                    </span>
+                  </div>
+
+                  <svg
+                    viewBox="0 0 1024 1024"
+                    className="w-32 h-32 sm:w-36 sm:h-36 rounded-xl bg-[#090e1c] border border-amber-400/30"
+                    aria-label={`Sơ đồ kết cấu chữ ${activeChar}`}
+                  >
+                    {/* Outer calligraphy frame */}
+                    <rect x="64" y="64" width="896" height="896" rx="18" fill="none" stroke="rgba(248,113,113,0.28)" strokeWidth="8" />
+                    {/* Structural proportion guides based on detected layoutType */}
+                    {charStructureAnalysis.layoutType === 'left_right' && (
+                      <>
+                        <line
+                          x1={Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024)}
+                          y1="64"
+                          x2={Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024)}
+                          y2="960"
+                          stroke="#fbbf24"
+                          strokeWidth="10"
+                          strokeDasharray="24 16"
+                        />
+                        <rect
+                          x="76"
+                          y="76"
+                          width={Math.max(80, Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024) - 96)}
+                          height="872"
+                          fill="rgba(251,113,133,0.08)"
+                        />
+                        <rect
+                          x={Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024) + 18}
+                          y="76"
+                          width={Math.max(80, 948 - Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024))}
+                          height="872"
+                          fill="rgba(56,189,248,0.08)"
+                        />
+                      </>
+                    )}
+                    {charStructureAnalysis.layoutType === 'top_bottom' && (
+                      <>
+                        <line
+                          x1="64"
+                          y1={Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024)}
+                          x2="960"
+                          y2={Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024)}
+                          stroke="#fbbf24"
+                          strokeWidth="10"
+                          strokeDasharray="24 16"
+                        />
+                        <rect
+                          x="76"
+                          y="76"
+                          width="872"
+                          height={Math.max(80, Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024) - 96)}
+                          fill="rgba(251,113,133,0.08)"
+                        />
+                        <rect
+                          x="76"
+                          y={Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024) + 18}
+                          width="872"
+                          height={Math.max(80, 948 - Math.round((charStructureAnalysis.splitRatio.a / 100) * 1024))}
+                          fill="rgba(56,189,248,0.08)"
+                        />
+                      </>
+                    )}
+                    {charStructureAnalysis.layoutType === 'enclosure' && (
+                      <>
+                        <rect x="84" y="84" width="856" height="856" fill="rgba(251,113,133,0.07)" stroke="#fb7185" strokeWidth="8" strokeDasharray="22 14" />
+                        <rect x="256" y="256" width="512" height="512" fill="rgba(56,189,248,0.09)" stroke="#38bdf8" strokeWidth="8" strokeDasharray="18 12" />
+                      </>
+                    )}
+                    {charStructureAnalysis.layoutType === 'single' && (
+                      <>
+                        <line x1="512" y1="64" x2="512" y2="960" stroke="rgba(56,189,248,0.35)" strokeWidth="8" strokeDasharray="20 14" />
+                        <line x1="64" y1="512" x2="960" y2="512" stroke="rgba(56,189,248,0.35)" strokeWidth="8" strokeDasharray="20 14" />
+                      </>
+                    )}
+
+                    {/* Actual Hanzi vector strokes colored by Radical vs Body */}
+                    {activeCharData?.strokes?.length > 0 && (
+                      <g transform="translate(0, 900) scale(1, -1)">
+                        {activeCharData.strokes.map((pathD, sIdx) => {
+                          const isRad = Array.isArray(activeCharData.radStrokes) && activeCharData.radStrokes.includes(sIdx);
+                          return (
+                            <path
+                              key={sIdx}
+                              d={pathD}
+                              fill={isRad ? 'rgba(251,113,133,0.92)' : 'rgba(56,189,248,0.90)'}
+                            />
+                          );
+                        })}
+                      </g>
+                    )}
+                  </svg>
+
+                  <div className="w-full text-center space-y-1">
+                    <div className="text-[11px] font-black text-amber-200 leading-tight">
+                      {charStructureAnalysis.layoutVi} ({charStructureAnalysis.proportionDesc})
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px]">
+                      {charStructureAnalysis.hasRadicalSplit ? (
+                        <>
+                          <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 font-bold border border-rose-400/35">
+                            🌸 Bộ: {charStructureAnalysis.radicalStrokesCount} nét
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 font-bold border border-sky-400/35">
+                            ✍️ Thân: {charStructureAnalysis.bodyStrokesCount} nét
+                          </span>
+                        </>
+                      ) : (
+                        <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-200 font-bold border border-sky-400/30">
+                          {charStructureAnalysis.radicalLabel}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: 8-Stroke Matrix + Applied Rules + Posture */}
+                <div className="sm:col-span-7 flex flex-col justify-between space-y-2.5 text-xs">
+                  {/* 8-Stroke Composition */}
+                  <div className="space-y-1">
+                    <div className="text-[10.5px] font-black text-cyan-300 uppercase tracking-wider">
+                      🖌️ Thành Phần 8 Nét (永字八法)
+                    </div>
+                    {charStructureAnalysis.strokeTypeList.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {charStructureAnalysis.strokeTypeList.map((item) => (
+                          <span
+                            key={item.symbol}
+                            className="px-2 py-0.5 rounded-lg bg-slate-950 border border-white/10 text-[11px] font-black flex items-center gap-1"
+                            style={{ color: item.color }}
+                          >
+                            <span>{item.symbol}</span>
+                            <span className="text-slate-200">{item.label}</span>
+                            <span className="text-amber-300 font-mono-code">×{item.count}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-slate-400">Đang phân tích thành phần nét...</div>
+                    )}
+                  </div>
+
+                  {/* Matching Golden Stroke-Order Rules */}
+                  <div className="space-y-1">
+                    <div className="text-[10.5px] font-black text-amber-300 uppercase tracking-wider">
+                      📏 Quy Tắc Bút Thuận Áp Dụng Cho Chữ "{activeChar}"
+                    </div>
+                    <div className="space-y-1">
+                      {charStructureAnalysis.ruleMatches.map((rm) => (
+                        <div
+                          key={rm.id}
+                          className="rounded-lg bg-slate-950/85 border border-white/10 px-2.5 py-1.5 text-[11px]"
+                        >
+                          <span className="font-black text-emerald-300">{rm.title}:</span>{' '}
+                          <span className="text-slate-200">{rm.reason}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Proportion & Balance Tip */}
+                  <div className="rounded-xl bg-amber-950/30 border border-amber-400/25 px-2.5 py-2 text-[11px] space-y-0.5">
+                    <div className="flex items-center justify-between gap-2 font-black text-amber-200">
+                      <span>⚖️ Dáng Chữ &amp; Tỷ Lệ Ô Mễ</span>
+                      <span className="font-mono-code text-[10px] text-cyan-300">
+                        Rộng {charStructureAnalysis.balanceMetrics.widthPct}% × Cao {charStructureAnalysis.balanceMetrics.heightPct}%
+                      </span>
+                    </div>
+                    <div className="text-slate-200 leading-snug">
+                      {charStructureAnalysis.balanceMetrics.postureTip}
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* V18.0 ULTRA-DETAILED STEP-BY-STEP STROKE ORDER DIAGRAM STRIP (NÉT 1 -> NÉT N) */}
