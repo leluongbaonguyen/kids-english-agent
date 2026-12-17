@@ -56,7 +56,7 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
       aria-label="Điều hướng di động"
       className="mobile-bottom-bar no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] px-3 pt-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+8px)] select-none pointer-events-none"
     >
-      <div className="pointer-events-auto grid grid-cols-5 w-full max-w-[460px] mx-auto gap-0.5 items-center rounded-[28px] bg-[#120d29]/95 backdrop-blur-xl border border-pink-200/25 px-1.5 py-1.5 shadow-[0_12px_32px_rgba(2,6,23,0.72),0_0_22px_rgba(244,114,182,0.18),inset_0_1px_0_rgba(255,255,255,0.16)]">
+      <div className="pointer-events-auto grid grid-cols-5 w-full max-w-[460px] mx-auto gap-0.5 items-center rounded-[28px] bg-[#120d29]/95 backdrop-blur-md border border-pink-200/25 px-1.5 py-1.5 shadow-[0_12px_32px_rgba(2,6,23,0.72),0_0_22px_rgba(244,114,182,0.18),inset_0_1px_0_rgba(255,255,255,0.16)]">
         {tabs.map((tab) => {
           const MainIcon = tab.mainIcon;
           const isLauncher = tab.id === '__launcher__';

@@ -58,6 +58,8 @@ export function Global3DMotionEngine({ enabled = true }) {
     let activeIconRect = null;
     let rafId = null;
     let pendingEvent = null;
+    let lastClientX = -999;
+    let lastClientY = -999;
     let isScrolling = false;
     let scrollTimer = null;
     const cardEligibilityCache = new WeakMap();
@@ -173,6 +175,11 @@ export function Global3DMotionEngine({ enabled = true }) {
       ) {
         return;
       }
+      if (Math.abs(e.clientX - lastClientX) < 2 && Math.abs(e.clientY - lastClientY) < 2) {
+        return;
+      }
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
       pendingEvent = { target: e.target, clientX: e.clientX, clientY: e.clientY };
       if (rafId === null) {
         rafId = requestAnimationFrame(applyTilt);

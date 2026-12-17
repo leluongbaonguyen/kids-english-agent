@@ -42,6 +42,8 @@ function VocabSmartIcon({
         <img
           src={icon3dUrl}
           alt={targetWord}
+          width={64}
+          height={64}
           loading="lazy"
           decoding="async"
           draggable={false}

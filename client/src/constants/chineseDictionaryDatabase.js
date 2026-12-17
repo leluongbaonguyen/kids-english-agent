@@ -415,7 +415,10 @@ export { PINYIN_TO_VI_RULES_GUIDE, getCharacterReadingBreakdown };
 const SEEN_HANZI_CLEAN = new Set();
 
 export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
-  const hanziClean = String(entry.hanzi || '').split('/')[0].trim();
+  const hanziClean = String(entry.hanzi || '')
+    .split('/')[0]
+    .replace(/\s*\([^)]*\)/g, '')
+    .trim();
   if (!hanziClean || SEEN_HANZI_CLEAN.has(hanziClean)) return acc;
   SEEN_HANZI_CLEAN.add(hanziClean);
 
@@ -455,7 +458,10 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
   const canonicalTopic = normalizeChineseTopic(rawTopic);
   const resolvedUsageNote = enrichUsageNote(entry, toneProfile);
 
-  const tradClean = String(entry.traditional || entry.hanzi || '').split('/')[0].trim();
+  const tradClean = String(entry.traditional || entry.hanzi || '')
+    .split('/')[0]
+    .replace(/\s*\([^)]*\)/g, '')
+    .trim();
   const pinyinNorm = normalizeForSearch(entry.pinyin);
   const pinyinNoSpace = pinyinNorm.replace(/[\s,;!?·-]+/g, '');
   const pinyinTones = pinyinToToneNumbers(entry.pinyin);

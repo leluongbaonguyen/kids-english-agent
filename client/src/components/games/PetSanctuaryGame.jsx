@@ -289,7 +289,14 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
               {[
                 { mode: 'mcq', emoji: '🎯', title: 'Trắc Nghiệm Phản Xạ', meta: '3 câu • +XP & +Xu', desc: 'Rèn tốc độ chọn nghĩa & điền khuyết câu', grad: 'from-cyan-500 to-blue-600' },
                 { mode: 'scramble', emoji: '🧩', title: 'Xưởng Ghép Câu Chuẩn', meta: '3 câu • +Trí Tuệ IQ', desc: 'Lắp ráp cụm từ Anh–Trung đúng ngữ pháp', grad: 'from-fuchsia-500 to-purple-600' },
-                { mode: 'write_hanzi', emoji: '✍️', title: 'Lớp Thư Pháp 米字格', meta: '3 câu • Thưởng cao', desc: 'Luyện viết Hán tự & đánh vần Tiếng Anh', grad: 'from-amber-500 to-rose-600' },
+                {
+                  mode: 'write_hanzi',
+                  emoji: '✍️',
+                  title: langFilter === 'en' ? 'Lớp Đánh Vần Từ EN' : langFilter === 'zh' ? 'Lớp Thư Pháp 米字格' : 'Lớp Viết & Đánh Vần',
+                  meta: '3 câu • Thưởng cao',
+                  desc: langFilter === 'en' ? 'Luyện viết tay & đánh vần Tiếng Anh chuẩn IPA' : 'Luyện viết Hán tự & đánh vần Tiếng Anh',
+                  grad: 'from-amber-500 to-rose-600'
+                },
                 { mode: 'image_guess', emoji: '🖼️', title: 'Đoán Hình 3D Siêu Cute', meta: '3 câu • +Hạnh Phúc', desc: 'Quan sát hình minh họa 3D đoán đúng từ', grad: 'from-pink-500 to-amber-500' }
               ].map((c) => (
                 <button

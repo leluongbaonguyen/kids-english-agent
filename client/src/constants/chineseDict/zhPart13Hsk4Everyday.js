@@ -135,9 +135,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '衤 / 子',
     measureWord: '条 (tiáo - chiếc)',
     emoji: '👖',
-    exampleZh: '这条牛仔裤穿着舒适又百搭。',
-    examplePinyin: 'Zhè tiáo niúzǎikù chuānzhe shūshì yòu bǎidā.',
-    exampleVi: 'Chiếc quần jean này mặc thoải mái lại dễ phối đồ.',
+    exampleZh: '这条新买的休闲裤子穿着舒适又方便运动。',
+    examplePinyin: 'Zhè tiáo xīn mǎi de xiūxián kùzi chuānzhe shūshì yòu fāngbiàn yùndòng.',
+    exampleVi: 'Chiếc quần dài thể thao mới mua này mặc thoải mái lại dễ vận động.',
     usageNote: '💡 Lượng từ là 条.'
   },
   {
@@ -615,9 +615,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '木 / 斗',
     measureWord: '建筑材料 / 学习材料',
     emoji: '🧱',
-    exampleZh: '做这道中餐需要准备西红柿、鸡蛋和葱。',
-    examplePinyin: 'Zuò zhè dào Zhōngcān xūyào zhǔnbèi xīhóngshì, jīdàn hé cōng.',
-    exampleVi: 'Làm món Trung này cần chuẩn bị nguyên liệu cà chua, trứng và hành.',
+    exampleZh: '做手工模型需要提前准备好各种环保材料。',
+    examplePinyin: 'Zuò shǒugōng móxíng xūyào tíqián zhǔnbèi hǎo gèzhǒng huánbǎo cáiliào.',
+    exampleVi: 'Làm mô hình thủ công cần chuẩn bị sẵn các loại vật liệu thân thiện môi trường.',
     usageNote: '💡 Nguyên liệu nấu ăn cũng gọi 材料.'
   },
   {
@@ -715,9 +715,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '口 / 忄',
     measureWord: '大吃一惊',
     emoji: '😲',
-    exampleZh: '看到两年没见的弟弟长这么高，我吃了一惊！',
-    examplePinyin: 'Kàndào liǎng nián méi jiàn de dìdi zhǎng zhème gāo, wǒ chī le yì jīng!',
-    exampleVi: 'Thấy cậu em 2 năm không gặp cao lớn thế, tôi giật mình ngạc nhiên!',
+    exampleZh: '看到两年没见的弟弟长这么高，我心里非常吃惊！',
+    examplePinyin: 'Kàndào liǎng nián méi jiàn de dìdi zhǎng zhème gāo, wǒ xīnlǐ fēicháng chījīng!',
+    exampleVi: 'Thấy cậu em 2 năm không gặp cao lớn thế, trong lòng tôi vô cùng kinh ngạc!',
     usageNote: '💡 Thành ngữ: 大吃一惊 (kinh ngạc vô cùng).'
   },
   {
@@ -895,9 +895,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '扌 (Thủ)',
     measureWord: '打八折 (giảm 20%)',
     emoji: '🏷️',
-    exampleZh: '今天商场周年庆全部商品打八折，快来逛逛！',
-    examplePinyin: 'Jīntiān shāngchǎng zhōuniánqìng quánbù shāngpǐn dǎ bā zhé, kuài lái guàngguang!',
-    exampleVi: 'Hôm nay kỷ niệm trung tâm thương mại toàn bộ hàng hóa trả 80% giá!',
+    exampleZh: '今天商场周年庆全部商品都在打折优惠，快来逛逛！',
+    examplePinyin: 'Jīntiān shāngchǎng zhōuniánqìng quánbù shāngpǐn dōu zài dǎzhé yōuhuì, kuài lái guàngguang!',
+    exampleVi: 'Hôm nay kỷ niệm trung tâm thương mại toàn bộ hàng hóa đều đang giảm giá ưu đãi, mau tới xem nhé!',
     usageNote: '💡 CHÚ Ý NGƯỢC VỚI VIỆT NAM: 打八折 = tính 80% (tức GIẢM 20%), 打七折 = GIẢM 30%!'
   },
   {
@@ -1875,9 +1875,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '廾 / 竹',
     measureWord: '别开玩笑',
     emoji: '😜',
-    exampleZh: '我只是跟你开个玩笑，你可千万别生气呀！',
-    examplePinyin: 'Wǒ zhǐshì gēn nǐ kāi ge wánxiào, nǐ kě qiānwàn bié shēngqì ya!',
-    exampleVi: 'Tôi chỉ nói đùa với bạn chút thôi, bạn đừng giận đấy nhé!',
+    exampleZh: '我只是在跟大家开玩笑，你可千万别当真生气呀！',
+    examplePinyin: 'Wǒ zhǐshì zài gēn dàjiā kāi wánxiào, nǐ kě qiānwàn bié dāngzhēn shēngqì ya!',
+    exampleVi: 'Tôi chỉ đang nói đùa với mọi người thôi, bạn đừng giận thật đấy nhé!',
     usageNote: '💡 Từ ly hợp.'
   },
   {

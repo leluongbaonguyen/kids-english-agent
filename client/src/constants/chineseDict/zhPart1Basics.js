@@ -2176,9 +2176,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L1-U09-W82',
     enWord: 'jump',
     emoji: '🦘',
-    exampleZh: '袋鼠妈妈带着小宝宝在草地上开心地跳来跳去。',
-    examplePinyin: 'Dàishǔ māma dài zhe xiǎo bǎobao zài cǎodì shàng kāixīn de tiàolái tiàoqù.',
-    exampleVi: 'Chuột túi mẹ địu bé con nhảy tưng tưng vui vẻ khắp bãi cỏ.',
+    exampleZh: '袋鼠妈妈在草地上不停地跳跃，身姿非常矫健。',
+    examplePinyin: 'Dàishǔ māma zài cǎodì shàng bùtíng de tiàoyuè, shēnzī fēicháng jiǎojiàn.',
+    exampleVi: 'Chuột túi mẹ bật nhảy liên tục trên bãi cỏ với dáng vẻ thật khỏe khoắn.',
     usageNote: '💡 Chữ 跳 (khiêu) kết hợp trong 跳高 (nhảy cao), 跳远 (nhảy xa), 跳舞 (nhảy múa).'
   },
   {
@@ -3081,9 +3081,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L1-U13-W1',
     enWord: 'soap',
     emoji: '🧼',
-    exampleZh: '搓一搓这块草莓香皂，手上立刻冒出雪白的泡泡。',
-    examplePinyin: 'Cuō yi cuō zhè kuài cǎoméi xiāngzào, shǒushàng lìkè màochū xuěbái de pàopào.',
-    exampleVi: 'Xoa nhẹ bánh xà phòng hương dâu này, trên tay lập tức nổi đầy bọt trắng xóa.',
+    exampleZh: '用这块草莓肥皂搓一搓，手上立刻冒出雪白的泡泡。',
+    examplePinyin: 'Yòng zhè kuài cǎoméi féizào cuō yi cuō, shǒushàng lìkè màochū xuěbái de pàopào.',
+    exampleVi: 'Dùng bánh xà phòng hương dâu này xoa nhẹ, trên tay lập tức nổi đầy bọt trắng xóa.',
     usageNote: '💡 Xà bông tắm thơm là 香皂 (Hương tạo); xà phòng giặt tẩy là 肥皂; nước rửa tay là 洗手液.'
   },
   {
@@ -3658,9 +3658,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L2-U02-W114',
     enWord: 'skirt',
     emoji: '🩰',
-    exampleZh: '微风吹过，跳舞的小女孩身上的百褶裙轻轻摆动起来。',
-    examplePinyin: 'Wēifēng chuīguò, tiàowǔ de xiǎo nǚhái shēnshàng de bǎizhěqún qīngqīng bǎidòng qǐlái.',
-    exampleVi: 'Cơn gió nhẹ thổi qua, chiếc chân váy xếp ly của bé gái đang múa khẽ rung rinh theo nhịp.',
+    exampleZh: '微风吹过，跳舞的小女孩身上的短裙轻轻摆动起来。',
+    examplePinyin: 'Wēifēng chuīguò, tiàowǔ de xiǎo nǚhái shēnshàng de duǎnqún qīngqīng bǎidòng qǐlái.',
+    exampleVi: 'Cơn gió nhẹ thổi qua, chiếc chân váy ngắn của bé gái đang múa khẽ đung đưa theo nhịp.',
     usageNote: '💡 Khẩu ngữ nói 裙子 (qúnzi) cho váy nói chung, 半身裙 (bànshēnqún) chỉ chân váy nửa dưới.'
   },
   {
@@ -3888,9 +3888,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L2-U13-W2',
     enWord: 'whale',
     emoji: '🐳',
-    exampleZh: '蓝鲸虽然住在海洋里，却是用肺呼吸的温血哺乳动物！',
-    examplePinyin: 'Lánjīng suīrán zhù zài hǎiyáng lǐ, què shì yòng fèi hūxī de wēnxuè bǔrǔ dòngwù!',
-    exampleVi: 'Cá voi xanh tuy sống dưới đại dương nhưng lại là loài thú có vú máu nóng thở bằng phổi!',
+    exampleZh: '巨大的鲸鱼虽然住在海洋里，却是用肺呼吸的温血哺乳动物！',
+    examplePinyin: 'Jùdà de jīngyú suīrán zhù zài hǎiyáng lǐ, què shì yòng fèi hūxī de wēnxuè bǔrǔ dòngwù!',
+    exampleVi: 'Loài cá voi khổng lồ tuy sống dưới đại dương nhưng lại là thú có vú máu nóng thở bằng phổi!',
     usageNote: '💡 Từ "Kình ngư" trong tiếng Việt chính là đọc âm Hán Việt của 鲸鱼!'
   },
   {
@@ -4005,9 +4005,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L3-U01-W203',
     enWord: 'river',
     emoji: '🏞️',
-    exampleZh: '母亲河像一条长长的丝带滋养着两岸的城市和乡村。',
-    examplePinyin: 'Mǔqīn hé xiàng yì tiáo chángcháng de sīdài zīyǎng zhe liǎng’àn de chéngshì hé xiāngcūn.',
-    exampleVi: 'Dòng sông mẹ tựa dải lụa dài nuôi dưỡng các thành phố và làng quê đôi bờ.',
+    exampleZh: '这条宽阔的河流像长长的丝带滋养着两岸的城市和乡村。',
+    examplePinyin: 'Zhè tiáo kuānkuò de héliú xiàng chángcháng de sīdài zīyǎng zhe liǎng’àn de chéngshì hé xiāngcūn.',
+    exampleVi: 'Dòng sông rộng lớn này tựa dải lụa dài nuôi dưỡng các thành phố và làng quê đôi bờ.',
     usageNote: '💡 Sông nhỏ nói 小河; sông lớn tầm cỡ gọi 江 (Jiāng - như 湄公河 Sông Mê Kông / 长江 Trường Giang)!'
   },
   {
@@ -4028,9 +4028,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L3-U01-W204',
     enWord: 'lake',
     emoji: '🏞️',
-    exampleZh: '清晨的还剑湖平静得像一面绿宝石镜子。',
-    examplePinyin: 'Qīngchén de Huánjiànhú píngjìng de xiàng yí miàn lǜbǎoshí jìngzi.',
-    exampleVi: 'Hồ Hoàn Kiếm buổi sớm mai phẳng lặng hệt như một tấm gương ngọc lục bảo.',
+    exampleZh: '清晨的高山湖泊平静得像一面绿宝石镜子。',
+    examplePinyin: 'Qīngchén de gāoshān húpō píngjìng de xiàng yí miàn lǜbǎoshí jìngzi.',
+    exampleVi: 'Mặt hồ nước trên núi cao buổi sớm mai phẳng lặng hệt như một tấm gương ngọc lục bảo.',
     usageNote: '💡 Âm Hán Việt 湖 là "HỒ" y hệt tiếng Việt: 还剑湖 (Hồ Hoàn Kiếm), 西湖 (Hồ Tây)!'
   },
   {
@@ -4465,9 +4465,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L3-U12-W3',
     enWord: 'desk',
     emoji: '🖥️',
-    exampleZh: '爸爸的办公桌上整齐地码放着文件夹和笔记本电脑。',
-    examplePinyin: 'Bàba de bàngōngzhuō shàng zhěngqí de mǎfàng zhe wénjiànjiā hé bǐjìběn diànnǎo.',
-    exampleVi: 'Trên bàn làm việc của bố xếp gọn gàng tập hồ sơ và máy tính xách tay.',
+    exampleZh: '我的书桌上整齐地码放着课本和笔记本电脑。',
+    examplePinyin: 'Wǒ de shūzhuō shàng zhěngqí de mǎfàng zhe kèběn hé bǐjìběn diànnǎo.',
+    exampleVi: 'Trên bàn học của tôi xếp gọn gàng sách giáo khoa và máy tính xách tay.',
     usageNote: '💡 Gọi bàn học sinh là 书桌 (hoặc 课桌), bàn công sở là 办公桌!'
   },
   {
@@ -4858,9 +4858,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L4-U13-W7',
     enWord: 'acid',
     emoji: '🧪',
-    exampleZh: '柠檬汁里含有天然维生素C和柠檬酸，遇到紫色甘蓝汁会变成粉红色！',
-    examplePinyin: 'Níngméngzhī lǐ hányǒu tiānrán wéishēngsù C hé níngméngsuān, yùdào zǐsè gānlánzhī huì biànchéng fěnhóngsè!',
-    exampleVi: 'Nước chanh chứa vitamin C tự nhiên và axit citric, nhỏ vào nước bắp cải tím sẽ đổi sang màu hồng rực!',
+    exampleZh: '柠檬汁具有天然的酸性，遇到紫色甘蓝汁会变成粉红色！',
+    examplePinyin: 'Níngméngzhī jùyǒu tiānrán de suānxìng, yùdào zǐsè gānlánzhī huì biànchéng fěnhóngsè!',
+    exampleVi: 'Nước chanh có tính axit tự nhiên, nhỏ vào nước bắp cải tím sẽ đổi sang màu hồng rực!',
     usageNote: '💡 Chữ 酸 mang bộ 酉 (bình ủ rượu lên men giấm) → vừa chỉ "vị chua" (như táo chua), vừa chỉ chất "Axit" trong hóa học!'
   },
   {

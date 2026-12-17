@@ -15,6 +15,8 @@ import {
   Zap,
   FastForward,
   Layers,
+  Maximize2,
+  Minimize2,
   Volume2,
   X
 } from 'lucide-react';
@@ -72,10 +74,17 @@ const MODE_LABELS = {
   mcq: '🎯 Trắc Nghiệm',
   scramble: '🧩 Sắp Xếp Câu',
   translate: '🌐 Dịch Câu',
-  write_hanzi: '✍️ Viết 米字格',
+  write_hanzi: '✍️ Viết & Đánh Vần',
   vi_to_build: '⚡ Việt → Anh/Trung',
   image_guess: '🖼️ Đoán Hình 3D'
 };
+
+function getMonopolyModeLabels(langFilter = 'both') {
+  return {
+    ...MODE_LABELS,
+    write_hanzi: langFilter === 'en' ? '✍️ Đánh Vần EN' : langFilter === 'zh' ? '✍️ Viết 米字格' : '✍️ Viết & Đánh Vần'
+  };
+}
 
 const MONOPOLY_RULES = [
   {
@@ -122,7 +131,7 @@ function getCornerBadge(tile, jackpotPool) {
 }
 
 function getChallengeStakes(challenge, rivalName) {
-  if (!challenge) return '';
+  if (!challenge || !challenge.tile) return '';
   const { kind, tile, meta } = challenge;
   if (kind === 'buy') {
     const disc = tile.price - Math.round(tile.price * 0.1);
@@ -153,6 +162,7 @@ export default function MonopolyArenaGame({
 }) {
   const pet = arenaState?.pet || { name: 'Bông Sao', xp: 0, equippedAccessory: 'none' };
   const petEvo = getPetEvolution(pet.xp || 0);
+  const modeLabelsForLang = useMemo(() => getMonopolyModeLabels(langFilter), [langFilter]);
   const persistedSeen = useMemo(() => arenaState?.seenByMode?.monopoly || [], [arenaState?.seenByMode?.monopoly]);
 
   const initialEdition = ['world4x30', 'grand300', 'classic28'].includes(defaultEdition) ? defaultEdition : 'world4x30';
@@ -190,6 +200,8 @@ export default function MonopolyArenaGame({
   const [viewTab, setViewTab] = useState(() => (initialEdition === 'world4x30' ? 'matrix' : 'board')); // 'matrix' | 'board' | 'atlas' | 'list'
   const [activeRealmIdx, setActiveRealmIdx] = useState(0);
   const [is3DBoard, setIs3DBoard] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
+  const [focusBoardMode, setFocusBoardMode] = useState(false);
+  const [boardZoomPct, setBoardZoomPct] = useState(100); // 100 | 135 | 170
   const [fastMode, setFastMode] = useState(false);
 
   const [turnOwner, setTurnOwner] = useState('player'); // 'player' | 'ai'
@@ -245,6 +257,7 @@ export default function MonopolyArenaGame({
   const challengeTokenRef = useRef(0);
   const resolvedChallengeTokenRef = useRef(0);
   const activeChallengeRef = useRef(null);
+  const hoverTileTimerRef = useRef(null);
   const drawnCardRef = useRef(null);
   const decisionRef = useRef(null);
   const sessionSeenRef = useRef([]);
@@ -947,9 +960,9 @@ export default function MonopolyArenaGame({
         turnPhaseRef.current = 'modal';
         setMagicDiceOpen(false);
         setHoverMagicStep(null);
-        const islandTile = s.isSegmented30
+        const islandTile = (s.isSegmented30
           ? s.boardTiles[Math.floor(s.playerPos / REALM_SIZE) * REALM_SIZE + 8]
-          : s.boardTiles[7];
+          : s.boardTiles[7]) || s.boardTiles[0];
         const nextDec = { kind: 'island_escape', tile: islandTile };
         decisionRef.current = nextDec;
         setDecision(nextDec);
@@ -1331,7 +1344,7 @@ export default function MonopolyArenaGame({
               own[targetId] = { owner: 'player', level: (own[targetId].level || 0) + 1 };
               stateRef.current.ownership = own;
               setOwnership(own);
-              pushLog(`🐉 Rồng Gác tặng nâng cấp miễn phí ${MONOPOLY_BOARD_TILES[targetId]?.name}!`, 'gold');
+              pushLog(`🐉 Rồng Gác tặng nâng cấp miễn phí ${s.boardTiles[targetId]?.name || `#${targetId}`}!`, 'gold');
             }
           }
           commitCash(pCash, aCash);
@@ -1340,7 +1353,7 @@ export default function MonopolyArenaGame({
           if (tile.moveWin) {
             schedule(() => {
               animateSteps('player', tile.id, tile.moveWin, (dest) => {
-                pushLog(`⚡ Gió thuận đẩy bạn tới ô #${dest} (${MONOPOLY_BOARD_TILES[dest]?.short || ''})!`, 'gold');
+                pushLog(`⚡ Gió thuận đẩy bạn tới ô #${dest} (${s.boardTiles[dest]?.short || ''})!`, 'gold');
                 endCurrentTurn(wasDouble, { playerCash: pCash, ownership: own });
               });
             }, 160);
@@ -1810,7 +1823,7 @@ export default function MonopolyArenaGame({
                     activeChallenge.kind === 'portal' ? '🚀 Boss Cổng Thiên Thạch' :
                     `${activeChallenge.tile.emoji} Vượt Chướng Ngại: ${activeChallenge.tile.name}`
                   }
-                  subtitle={`${MODE_LABELS[activeChallenge.exercise?.mode || activeChallenge.tile?.mode] || 'Bài tập song ngữ'} • ${activeChallenge.tile?.desc || 'Trả lời đúng để giành lợi thế!'}`}
+                  subtitle={`${modeLabelsForLang[activeChallenge.exercise?.mode || activeChallenge.tile?.mode] || 'Bài tập song ngữ'} • ${activeChallenge.tile?.desc || 'Trả lời đúng để giành lợi thế!'}`}
                   tier={tier}
                   singleQuestionMode
                   petStage={petEvo.stage}
@@ -1833,27 +1846,27 @@ export default function MonopolyArenaGame({
             )}
 
             {/* 2. DRAWN CHANCE / CHEST 3D CARD */}
-            {drawnCard && !activeChallenge && (
+            {drawnCard?.card && !activeChallenge && (
               <div className={`arena-flip-reveal-once w-full max-w-md rounded-3xl p-5 sm:p-6 text-center space-y-4 border-2 shadow-2xl ${
-                drawnCard.card.deck === 'chance'
+                drawnCard.card?.deck === 'chance'
                   ? 'bg-gradient-to-b from-fuchsia-950 via-[#1a103b] to-slate-950 border-fuchsia-300'
                   : 'bg-gradient-to-b from-amber-950 via-[#211428] to-slate-950 border-amber-300'
               }`}>
                 <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider border ${
-                  drawnCard.card.deck === 'chance'
+                  drawnCard.card?.deck === 'chance'
                     ? 'bg-fuchsia-500/25 border-fuchsia-300/60 text-fuchsia-200'
                     : 'bg-amber-500/25 border-amber-300/60 text-amber-200'
                 }`}>
-                  {drawnCard.card.deck === 'chance' ? '🃏 THẺ CƠ HỘI PHÉP THUẬT' : '🎁 RƯƠNG KHÍ VẬN BÁU VẬT'}
+                  {drawnCard.card?.deck === 'chance' ? '🃏 THẺ CƠ HỘI PHÉP THUẬT' : '🎁 RƯƠNG KHÍ VẬN BÁU VẬT'}
                 </div>
 
                 <div className="mx-auto w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-300 via-pink-500 to-indigo-500 flex items-center justify-center text-5xl shadow-xl border-2 border-white/40">
-                  {drawnCard.card.emoji}
+                  {drawnCard.card?.emoji || '✨'}
                 </div>
 
                 <div className="space-y-1.5">
-                  <h3 className="text-xl sm:text-2xl font-black text-white">{drawnCard.card.title}</h3>
-                  <p className="text-sm text-slate-200 leading-relaxed">{drawnCard.card.text}</p>
+                  <h3 className="text-xl sm:text-2xl font-black text-white">{drawnCard.card?.title || 'Thẻ Đặc Biệt'}</h3>
+                  <p className="text-sm text-slate-200 leading-relaxed">{drawnCard.card?.text || ''}</p>
                 </div>
 
                 <button
@@ -1871,7 +1884,8 @@ export default function MonopolyArenaGame({
             {/* 3. PROPERTY / UPGRADE / RENT / ISLAND / SHRINE DECISION */}
             {decision && !activeChallenge && !drawnCard && (() => {
               const dTile = decision.tile;
-              const dDist = dTile?.district ? boardDistricts[dTile.district] : null;
+              if (!dTile) return null;
+              const dDist = dTile.district ? boardDistricts[dTile.district] : null;
               const partnerId = dDist ? dDist.tiles.find((id) => id !== dTile.id) : null;
               const completesMono = Boolean(
                 decision.kind === 'buy' && partnerId !== undefined && ownership[partnerId]?.owner === 'player'
@@ -1898,7 +1912,7 @@ export default function MonopolyArenaGame({
                           <span>
                             {decision.kind === 'buy' ? '🏡 ĐẤT TRỐNG — CƠ HỘI ĐẦU TƯ' :
                              decision.kind === 'upgrade' ? `🏗️ NÂNG CẤP — ${LEVEL_LABELS[decision.level]}` :
-                             decision.kind === 'rent' ? `💰 ĐẤT CỦA ${rival.name.toUpperCase()}` :
+                             decision.kind === 'rent' ? `💰 ĐẤT CỦA ${(rival?.name || 'AI').toUpperCase()}` :
                              decision.kind === 'shrine' ? '💎 HIỆU BẢO BỐI VŨ TRỤ' :
                              '🌀 ĐANG Ở ĐẢO ĐỌC SÁCH'}
                           </span>
@@ -1950,7 +1964,7 @@ export default function MonopolyArenaGame({
 
                     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                       {decision.kind === 'buy' && (
-                        <>Giải đúng 1 câu <strong className="text-cyan-200">{MODE_LABELS[dTile.mode]}</strong> để mua ưu đãi chỉ <strong className="text-emerald-300">${decision.discountedPrice} (-10%)</strong>, hoặc mua nhanh nguyên giá <strong className="text-amber-300">${decision.price}</strong>.</>
+                        <>Giải đúng 1 câu <strong className="text-cyan-200">{modeLabelsForLang[dTile.mode]}</strong> để mua ưu đãi chỉ <strong className="text-emerald-300">${decision.discountedPrice} (-10%)</strong>, hoặc mua nhanh nguyên giá <strong className="text-amber-300">${decision.price}</strong>.</>
                       )}
                       {decision.kind === 'upgrade' && (
                         <>Giải đúng 1 câu để xây lên <strong className="text-amber-300">{LEVEL_LABELS[decision.level + 1]}</strong> (phí <strong className="text-white">${decision.cost}</strong>), tăng tiền thuê từ <strong className="text-slate-300">${computeMonopolyRent(dTile, decision.level, decision.isMono)}</strong> → <strong className="text-emerald-300">${computeMonopolyRent(dTile, decision.level + 1, decision.isMono)}</strong>!</>
@@ -2309,6 +2323,17 @@ export default function MonopolyArenaGame({
             </button>
             <button
               type="button"
+              onClick={() => { safeSfx(playClickSound); setFocusBoardMode((v) => !v); }}
+              className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-black border cursor-pointer ${
+                focusBoardMode ? 'bg-emerald-400 text-slate-950 border-white' : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
+              }`}
+              title="Thu gọn bảng phụ để chỉ xem Bàn Cờ siêu to chi tiết"
+            >
+              {focusBoardMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{focusBoardMode ? 'Hiện Bảng Phụ' : 'Phóng To Bàn Cờ'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => { safeSfx(playClickSound); setIs3DBoard((v) => !v); }}
               className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-black border cursor-pointer ${
                 is3DBoard ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
@@ -2417,17 +2442,71 @@ export default function MonopolyArenaGame({
         </div>
       )}
 
-      {/* Main Split Arena: Closed Square 31x31 World Board / 3D Tabletop / Atlas (left) + Flat 2D Console (right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+      {/* Focus-Mode Ultra-Compact Floating Status Ribbon when Side Console is collapsed */}
+      {focusBoardMode && (
+        <div className="arena-panel-accent rounded-2xl px-3 py-2 border border-emerald-400/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 font-black">
+            <span className="px-2.5 py-1 rounded-xl bg-cyan-500/20 border border-cyan-300/45 text-cyan-200">
+              {petEvo.emoji} Bạn: ${playerWealth.toLocaleString()} <span className="text-[10px] opacity-80">({playerDistricts}/2 Q)</span>
+            </span>
+            <span className="px-2.5 py-1 rounded-xl bg-rose-500/20 border border-rose-300/45 text-rose-200">
+              {rival.emoji} AI: ${aiWealth.toLocaleString()}
+            </span>
+            <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-amber-200">
+              <span>🛡️×{items.shield}</span>
+              <span>⚡×{items.magicDice}</span>
+              <span>🎫×{items.freePass}</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {isWorld120 && viewTab === 'matrix' && [100, 135, 170].map((pct) => (
+              <button
+                key={pct}
+                type="button"
+                onClick={() => { safeSfx(playClickSound); setBoardZoomPct(pct); }}
+                className={`px-2 py-1 rounded-lg text-[10.5px] font-black border cursor-pointer ${
+                  boardZoomPct === pct ? 'bg-amber-400 text-slate-950 border-white' : 'bg-slate-950 text-slate-300 border-white/15'
+                }`}
+              >
+                {pct}%
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => { safeSfx(playClickSound); setFocusBoardMode(false); setBoardZoomPct(100); }}
+              className="px-2.5 py-1 rounded-xl bg-emerald-400 text-slate-950 font-black text-[11px] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Minimize2 className="w-3.5 h-3.5" /> Mở Bảng Phụ
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Split Arena: Closed Square 31x31 World Board / 3D Tabletop / Atlas (left) + Collapsible 2D Console (right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3.5 items-start">
         {/* LEFT COLUMN */}
         {isWorld120 && viewTab === 'matrix' ? (
-          <div className="lg:col-span-8 xl:col-span-8 space-y-2.5 w-full">
-            <div className={`monopoly-board-scene flex flex-col items-center ${is3DBoard ? 'pt-0.5 pb-3 sm:pb-4' : 'py-0.5'}`}>
-              {/* Quick 4-Edge Header Bar */}
-              <div className="w-full max-w-[min(860px,calc(100dvh-155px))] mb-2 px-1 flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-black">
-                <span className="text-amber-200 inline-flex items-center gap-1">
-                  ⬜ Bàn Cờ Vuông 4 Cạnh × 30 Ô = 120 Quốc Gia
-                </span>
+          <div className={`${focusBoardMode ? 'lg:col-span-12' : 'lg:col-span-9 xl:col-span-9'} space-y-2 w-full`}>
+            <div className={`monopoly-board-scene flex flex-col items-center ${is3DBoard ? 'pt-0.5 pb-2 sm:pb-3' : 'py-0.5'}`}>
+              {/* Quick 4-Edge Header + Zoom + Collapse Controls */}
+              <div className="w-full max-w-[min(1080px,calc(100vw-32px))] mb-1.5 px-1 flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-black">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-amber-200 inline-flex items-center gap-1">
+                    ⬜ Bàn Cờ Vuông 4×30 (120 QG)
+                  </span>
+                  {!focusBoardMode && [100, 135, 170].map((pct) => (
+                    <button
+                      key={`z_${pct}`}
+                      type="button"
+                      onClick={() => { safeSfx(playClickSound); setBoardZoomPct(pct); }}
+                      className={`px-1.5 py-0.5 rounded-md border cursor-pointer ${
+                        boardZoomPct === pct ? 'bg-amber-400 text-slate-950 border-white' : 'bg-slate-950/80 text-slate-300 border-white/15'
+                      }`}
+                    >
+                      🔍 {pct}%
+                    </button>
+                  ))}
+                </div>
                 <div className="flex items-center gap-1 flex-wrap">
                   {[
                     { code: '⬆️ H1 Á', idx: 0, start: 0 },
@@ -2448,21 +2527,41 @@ export default function MonopolyArenaGame({
                   ))}
                   <button
                     type="button"
+                    onClick={() => { safeSfx(playClickSound); setFocusBoardMode((v) => !v); }}
+                    className={`px-2 py-0.5 rounded-lg border cursor-pointer ${
+                      focusBoardMode ? 'bg-emerald-400 text-slate-950 border-white' : 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 hover:bg-emerald-400 hover:text-slate-950'
+                    }`}
+                  >
+                    {focusBoardMode ? '◧ Thu Bảng Phụ' : '⛶ Toàn Màn Hình'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => { safeSfx(playClickSound); setViewTab('board'); }}
                     className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-400 hover:text-slate-950 cursor-pointer"
                   >
-                    🔍 Phóng To Hàng #{activeRealmIdx + 1}
+                    🎲 Zoom Hàng #{activeRealmIdx + 1}
                   </button>
                 </div>
               </div>
 
-              {/* 31x31 CLOSED SQUARE PERIMETER FRAME */}
-              <div
-                style={currentRealm ? { borderColor: currentRealm.frameBorder } : undefined}
-                className={`relative monopoly-board-frame monopoly-grid-31x31 rounded-[18px] sm:rounded-[26px] p-1 sm:p-1.5 max-w-[min(860px,calc(100dvh-155px))] gap-[1.5px] sm:gap-[2.5px] w-full min-w-[325px] ${
-                  is3DBoard ? 'monopoly-board-tilted' : ''
-                }`}
-              >
+              {/* Zoomable Scroll Wrapper around Closed 31x31 Square Board */}
+              <div className="w-full flex justify-center overflow-auto pb-1">
+                <div
+                  style={{
+                    ...(currentRealm ? { borderColor: currentRealm.frameBorder } : {}),
+                    width:
+                      boardZoomPct === 170
+                        ? '1480px'
+                        : boardZoomPct === 135
+                          ? '1160px'
+                          : focusBoardMode
+                            ? 'min(1040px, calc(100vw - 36px))'
+                            : 'min(960px, calc(100dvh - 135px))'
+                  }}
+                  className={`relative monopoly-board-frame monopoly-grid-31x31 rounded-[18px] sm:rounded-[26px] p-1 sm:p-1.5 gap-[1.5px] sm:gap-[2.5px] shrink-0 min-w-[325px] ${
+                    is3DBoard && boardZoomPct === 100 ? 'monopoly-board-tilted' : ''
+                  }`}
+                >
                 <CelebrationBurst burstKey={burstKey} />
 
                 {/* 120 PERIMETER TILES ARRANGED AS A CLOSED SQUARE */}
@@ -2493,9 +2592,19 @@ export default function MonopolyArenaGame({
                     <button
                       key={tile.id}
                       type="button"
-                      onMouseEnter={() => { setSelectedTileId(tile.id); }}
-                      onClick={() => { setSelectedTileId(tile.id); setDeckPreview(null); setActiveRealmIdx(tile.rowIdx); }}
-                      style={{ gridRow: tile.sqR + 1, gridColumn: tile.sqC + 1 }}
+                      onMouseEnter={() => {
+                        if (hoverTileTimerRef.current) clearTimeout(hoverTileTimerRef.current);
+                        hoverTileTimerRef.current = setTimeout(() => {
+                          setSelectedTileId(tile.id);
+                        }, 45);
+                      }}
+                      onClick={() => {
+                        if (hoverTileTimerRef.current) clearTimeout(hoverTileTimerRef.current);
+                        setSelectedTileId(tile.id);
+                        setDeckPreview(null);
+                        setActiveRealmIdx(tile.rowIdx);
+                      }}
+                      style={{ gridRow: tile.sqR + 1, gridColumn: tile.sqC + 1, contain: 'layout style' }}
                       title={`#${tile.id} ${tile.country} (${tile.capital}) — ${tile.specialty}`}
                       className={`monopoly-tile relative rounded-[3px] sm:rounded-[5px] border overflow-visible flex flex-col items-center justify-center p-[1px] cursor-pointer ${tileBg} ${
                         isMagicTarget
@@ -2514,9 +2623,16 @@ export default function MonopolyArenaGame({
                       {isCornerCorner ? (
                         <span className="text-[9px] sm:text-[13px] leading-none">{tile.id === 0 ? '🏁' : tile.rowIdx === 1 ? '🏰' : tile.rowIdx === 2 ? '🗽' : '🦁'}</span>
                       ) : tile.type === 'property' ? (
-                        <CountryMiniFlag country={tile.country} className="w-[88%] h-[58%] rounded-[1.5px]" />
+                        <CountryMiniFlag country={tile.country} className="w-[88%] h-[56%] rounded-[1.5px]" />
                       ) : (
                         <span className="text-[8px] sm:text-[11px] leading-none">{tile.emoji}</span>
+                      )}
+
+                      {/* Extra micro label revealed cleanly when enlarged / zoomed */}
+                      {boardZoomPct >= 135 && (
+                        <span className="text-[6.5px] font-black text-white/95 truncate w-full leading-none mt-[1px]">
+                          {tile.short}
+                        </span>
                       )}
 
                       {/* House level micro pip */}
@@ -2554,10 +2670,10 @@ export default function MonopolyArenaGame({
                 {/* CENTER 29x29 HOLLOW COURTYARD INSIDE THE CLOSED SQUARE */}
                 <div
                   style={{ gridRow: '2 / 31', gridColumn: '2 / 31' }}
-                  className="monopoly-courtyard m-1 sm:m-2.5 rounded-xl sm:rounded-2xl p-2 sm:p-3.5 flex flex-col justify-between gap-2 relative overflow-hidden"
+                  className="monopoly-courtyard m-1 sm:m-2 rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 flex flex-col justify-between gap-1.5 relative overflow-y-auto"
                 >
                   {/* Courtyard Top Row: Round Info & Jackpot */}
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
                     <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/40 text-[9px] sm:text-[10.5px] font-black text-amber-200">
                       <span>🎡 Jackpot: ${jackpotPool}</span>
                       <span className="hidden sm:inline text-slate-300">• Vòng {playerLaps + 1}</span>
@@ -2572,20 +2688,20 @@ export default function MonopolyArenaGame({
                   </div>
 
                   {/* Courtyard Centerpiece: 3D Dice Tray (left) + Selected Country Spotlight (right) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center my-auto">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center my-auto">
                     {/* Dice Tray & Roll */}
                     <div className="sm:col-span-5 flex flex-col items-center justify-center gap-1.5">
                       <button
                         type="button"
                         disabled={!canRoll}
                         onClick={() => handleRollDice(null)}
-                        className="monopoly-dice-tray monopoly-dice-tray-interactive rounded-2xl px-3 py-2 sm:px-4 sm:py-3 flex flex-col items-center gap-1 cursor-pointer disabled:cursor-default w-full max-w-[205px]"
+                        className="monopoly-dice-tray monopoly-dice-tray-interactive rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col items-center gap-1 cursor-pointer disabled:cursor-default w-full max-w-[195px]"
                       >
                         <div className="flex items-center justify-center gap-2.5 pointer-events-none">
-                          <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={34} className="sm:hidden" />
-                          <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={34} className="sm:hidden" />
-                          <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={46} className="hidden sm:inline-block" />
-                          <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={46} className="hidden sm:inline-block" />
+                          <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={32} className="sm:hidden" />
+                          <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={32} className="sm:hidden" />
+                          <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={44} className="hidden sm:inline-block" />
+                          <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={44} className="hidden sm:inline-block" />
                         </div>
                         <div className="text-[9px] sm:text-[10px] font-black text-amber-200 pointer-events-none truncate max-w-full">
                           {isRolling
@@ -2601,7 +2717,7 @@ export default function MonopolyArenaGame({
                         data-sparkle-click
                         disabled={!canRoll}
                         onClick={() => handleRollDice(null)}
-                        className="monopoly-roll-btn w-full max-w-[205px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-300 via-pink-500 to-cyan-400 text-slate-950 font-black text-[10.5px] sm:text-xs cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                        className="monopoly-roll-btn w-full max-w-[195px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-amber-300 via-pink-500 to-cyan-400 text-slate-950 font-black text-[10.5px] sm:text-xs cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         <Dices className="w-3.5 h-3.5 shrink-0" />
                         <span>{rollLabel}</span>
@@ -2611,14 +2727,14 @@ export default function MonopolyArenaGame({
                         <button
                           type="button"
                           onClick={() => { safeSfx(playClickSound); setDeckPreview((p) => (p === 'chance' ? null : 'chance')); }}
-                          className="px-2 py-1 rounded-lg bg-fuchsia-500/20 border border-fuchsia-300/45 text-[9.5px] font-black text-fuchsia-200 cursor-pointer hover:bg-fuchsia-500/35"
+                          className="px-2 py-0.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-300/45 text-[9.5px] font-black text-fuchsia-200 cursor-pointer hover:bg-fuchsia-500/35"
                         >
                           🃏 12 Cơ Hội
                         </button>
                         <button
                           type="button"
                           onClick={() => { safeSfx(playClickSound); setDeckPreview((p) => (p === 'chest' ? null : 'chest')); }}
-                          className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-300/45 text-[9.5px] font-black text-amber-200 cursor-pointer hover:bg-amber-500/35"
+                          className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-300/45 text-[9.5px] font-black text-amber-200 cursor-pointer hover:bg-amber-500/35"
                         >
                           🎁 12 Khí Vận
                         </button>
@@ -2626,35 +2742,35 @@ export default function MonopolyArenaGame({
                     </div>
 
                     {/* Live Inspected Nation Dossier inside Courtyard */}
-                    <div className="hidden sm:flex sm:col-span-7 flex-col justify-between rounded-2xl bg-slate-950/85 border border-emerald-400/35 p-3 space-y-2 text-left">
+                    <div className="hidden sm:flex sm:col-span-7 flex-col justify-between rounded-2xl bg-slate-950/85 border border-emerald-400/35 p-2.5 space-y-1.5 text-left">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <CountryMiniFlag country={inspectedTile.country} className="w-11 h-7 rounded-md" />
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CountryMiniFlag country={inspectedTile.country} className="w-10 h-6.5 rounded-md" />
                           <div className="min-w-0">
-                            <div className="text-[9.5px] font-black text-emerald-300 truncate">
+                            <div className="text-[9px] font-black text-emerald-300 truncate">
                               Ô #{inspectedTile.id}/119 • {inspectedTile.continent}
                             </div>
                             <h4 className="text-sm font-black text-white truncate">
                               {inspectedTile.country || inspectedTile.name}
                             </h4>
                             <div className="text-[10px] font-bold text-amber-200 truncate">
-                              🏛️ Thủ đô: {inspectedTile.capital} • 🗣️ {inspectedTile.language}
+                              🏛️ {inspectedTile.capital} • 🗣️ {inspectedTile.language}
                             </div>
                           </div>
                         </div>
                         {inspectedTile.type === 'property' && (
-                          <span className="px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-300/40 text-xs font-black text-amber-200 shrink-0">
+                          <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/40 text-xs font-black text-amber-200 shrink-0">
                             ${inspectedTile.price}
                           </span>
                         )}
                       </div>
 
-                      <p className="text-[11px] text-slate-200 leading-snug line-clamp-2">
+                      <p className="text-[10.5px] text-slate-200 leading-snug line-clamp-2">
                         ✨ {inspectedTile.specialty || inspectedTile.desc}
                       </p>
 
                       {inspectedTile.en && (
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[9.5px]">
                           <button
                             type="button"
                             onClick={() => safeSfx(() => speakWord(inspectedTile.en))}
@@ -2677,7 +2793,7 @@ export default function MonopolyArenaGame({
                   </div>
 
                   {/* Courtyard Bottom Strip: Enlarged Magnifier for Current & Next 5 Countries */}
-                  <div className="hidden md:grid grid-cols-6 gap-1.5 pt-1 border-t border-white/10">
+                  <div className="hidden md:grid grid-cols-6 gap-1 pt-1 border-t border-white/10 shrink-0">
                     {upcomingTiles.map(({ offset, tile }) => {
                       const own = ownership[tile.id];
                       const isSel = selectedTileId === tile.id;
@@ -2686,7 +2802,7 @@ export default function MonopolyArenaGame({
                           key={`loupe_${tile.id}`}
                           type="button"
                           onClick={() => { setSelectedTileId(tile.id); setDeckPreview(null); setActiveRealmIdx(tile.rowIdx); }}
-                          className={`rounded-xl border p-1.5 text-left cursor-pointer transition bg-slate-950/80 hover:bg-white/10 ${
+                          className={`rounded-lg border p-1 text-left cursor-pointer transition bg-slate-950/80 hover:bg-white/10 ${
                             offset === 0
                               ? 'border-cyan-300 ring-1 ring-cyan-300/60'
                               : isSel
@@ -2694,22 +2810,23 @@ export default function MonopolyArenaGame({
                                 : 'border-white/12'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-1 text-[8.5px] font-black">
+                          <div className="flex items-center justify-between gap-1 text-[8px] font-black">
                             <span className={offset === 0 ? 'text-cyan-300' : 'text-slate-400'}>
                               {offset === 0 ? '📍 ĐỨNG' : `+${offset}`}
                             </span>
                             <CountryMiniFlag country={tile.country} className="w-4 h-2.5 rounded-[2px]" />
                           </div>
-                          <div className="text-[9.5px] font-black text-white truncate mt-0.5">
+                          <div className="text-[9px] font-black text-white truncate mt-0.5">
                             {tile.country || tile.short}
                           </div>
-                          <div className="text-[8px] font-bold text-amber-200 truncate">
+                          <div className="text-[7.5px] font-bold text-amber-200 truncate">
                             {tile.type === 'property' ? (own ? `Lv${own.level}` : `$${tile.price}`) : `#${tile.id}`}
                           </div>
                         </button>
                       );
                     })}
                   </div>
+                </div>
                 </div>
               </div>
             </div>
@@ -2727,7 +2844,7 @@ export default function MonopolyArenaGame({
               selectedTileId={selectedTileId}
               petEmoji={petEvo.emoji}
               rival={rival}
-              modeLabels={MODE_LABELS}
+              modeLabels={modeLabelsForLang}
               onSelectTile={(id) => {
                 setSelectedTileId(id);
                 setDeckPreview(null);
@@ -3000,8 +3117,9 @@ export default function MonopolyArenaGame({
         </div>
         )}
 
-        {/* RIGHT: ROCK-SOLID FLAT 2D CONTROL CONSOLE (never inside any 3D transform!) */}
-        <div className={`${isWorld120 && viewTab === 'matrix' ? 'lg:col-span-4 xl:col-span-4' : 'lg:col-span-5 xl:col-span-5 2xl:col-span-4'} space-y-2.5`}>
+        {/* RIGHT: ROCK-SOLID FLAT 2D CONTROL CONSOLE (hidden when Focus Board Mode is active!) */}
+        {!focusBoardMode && (
+        <div className={`${isWorld120 && viewTab === 'matrix' ? 'lg:col-span-3 xl:col-span-3' : 'lg:col-span-5 xl:col-span-5 2xl:col-span-4'} space-y-2.5`}>
           {/* 1. Side-by-Side Player & AI Wealth Duel Cards */}
           <div className="grid grid-cols-2 gap-2">
             <div className={`relative arena-panel rounded-2xl p-2.5 border ${
@@ -3274,7 +3392,7 @@ export default function MonopolyArenaGame({
                     </div>
                     {inspectedTile.mode && (
                       <span className="px-2 py-0.5 rounded-md bg-white/10 text-[9px] font-black text-cyan-200 shrink-0">
-                        {MODE_LABELS[inspectedTile.mode]}
+                        {modeLabelsForLang[inspectedTile.mode]}
                       </span>
                     )}
                   </div>
@@ -3361,6 +3479,7 @@ export default function MonopolyArenaGame({
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* Mobile Sticky 1-Thumb Roll Bar */}

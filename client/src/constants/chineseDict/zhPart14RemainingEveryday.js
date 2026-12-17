@@ -705,9 +705,9 @@ export const ZH_PART14_REMAINING_EVERYDAY = [
     emoji: '👢',
     vocabId: 'vocab-ENC-U13-W14',
     enWord: 'boots',
-    exampleZh: '下雨天穿雨靴不怕湿脚。',
-    examplePinyin: 'Xiàyǔtiān chuān yǔxuē bú pà shījiǎo.',
-    exampleVi: 'Ngày mưa đi ủng đi mưa không sợ ướt chân.',
+    exampleZh: '下雨天穿着防滑防水的靴子就不怕湿脚。',
+    examplePinyin: 'Xiàyǔtiān chuānzhe fánghuá fángshuǐ de xuēzi jiù bú pà shījiǎo.',
+    exampleVi: 'Ngày mưa đi đôi giày bốt chống trượt chống nước sẽ không sợ ướt chân.',
     usageNote: '💡 短靴 = bốt cổ ngắn, 长靴 = bốt cổ cao, 雨靴 = ủng đi mưa.'
   },
   {

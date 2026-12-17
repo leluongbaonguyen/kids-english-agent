@@ -87,7 +87,8 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_claimed_rewards',
   'kids_watched_videos_v1',
   'kids_mastered_topics_v1',
-  'kids_super_arena_state_v1'
+  'kids_super_arena_state_v1',
+  'kids_dino_runner_upgrades_v1'
 ];
 
 const hasWindow = () => typeof window !== 'undefined';

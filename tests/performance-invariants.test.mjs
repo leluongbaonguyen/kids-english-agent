@@ -154,4 +154,25 @@ test('index.css caps backdrop-blur on balanced/ultra and disables 4D icon loops 
       css.includes('[data-perf-tier="lite"] .vocab-smart-icon .icon-4d-orbit'),
     'lite tier must stop infinite 4D icon body and orbit animations'
   );
+
+  // V21.1 Compositor-only & Zero Idle-Recalc Guards (Zero lost visual effects)
+  const shimmerRule = css.match(/\.shimmer-text-rainbow\s*\{[\s\S]*?\}/)?.[0] || '';
+  assert.ok(!shimmerRule.includes('animation: shimmer 4s infinite'), '.shimmer-text-rainbow must not run 60Hz background-position repaint while idle');
+  const neonBlock = css.match(/@keyframes pulseNeonCyan[\s\S]*?\.glow-neon-amber-active\s*\{[\s\S]*?\}/)?.[0] || '';
+  assert.ok(!/@keyframes pulseNeon[\s\S]*?box-shadow:/.test(neonBlock), 'pulseNeonCyan/Amber must animate transform/opacity on GPU compositor instead of box-shadow');
+  assert.ok(css.includes('.vocab-card-perf {\n  contain: layout style paint;') || css.includes('.vocab-card-perf {\r\n  contain: layout style paint;'), 'vocab cards must declare layout+style+paint containment');
+});
+
+test('Dynamic3DBackground paces timers cleanly and Monopoly/Home/Header avoid layout & blur thrash', async () => {
+  const bgSrc = await read('client/src/components/Dynamic3DBackground.jsx');
+  assert.ok(bgSrc.includes('frameTimerId') && !bgSrc.includes('const tailGrad = ctx.createLinearGradient'), 'Dynamic3DBackground must sleep with frameTimerId between frames and avoid per-frame gradient allocations');
+
+  const homeSrc = await read('client/src/components/HomeHubPage.jsx');
+  assert.ok(!homeSrc.includes('blur-3xl'), 'HomeHubPage must use radial gradients instead of costly blur-3xl orbs');
+
+  const flagSrc = await read('client/src/components/games/CountryMiniFlag.jsx');
+  assert.ok(flagSrc.includes('React.memo(CountryMiniFlag)'), 'CountryMiniFlag must be memoized across 120-tile Monopoly board');
+
+  const monoSrc = await read('client/src/components/games/MonopolyArenaGame.jsx');
+  assert.ok(monoSrc.includes('hoverTileTimerRef'), 'Monopoly 120-tile hover must be debounced to prevent rapid full-board React churn');
 });

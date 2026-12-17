@@ -615,9 +615,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '口 / 心',
     measureWord: '听得懂 / 听不懂',
     emoji: '🧠',
-    exampleZh: '如果说得太快，我可能听不懂。',
-    examplePinyin: 'Rúguǒ shuō de tài kuài, wǒ kěnéng tīngbudǒng.',
-    exampleVi: 'Nếu nói nhanh quá, tôi có thể nghe không hiểu.',
+    exampleZh: '只要老师讲得清楚，这些课文我都能听懂。',
+    examplePinyin: 'Zhǐyào lǎoshī jiǎng de qīngchu, zhèxiē kèwén wǒ dōu néng tīngdǒng.',
+    exampleVi: 'Chỉ cần thầy cô giảng rõ ràng, những bài khóa này tôi đều có thể nghe hiểu.',
     usageNote: '💡 Bổ ngữ kết quả / khả năng HSK 2–3 cốt lõi.'
   },
   {
@@ -1195,9 +1195,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '巾 / 忄',
     measureWord: '帮个忙',
     emoji: '🤝',
-    exampleZh: '不好意思，能不能请你帮我个忙？',
-    examplePinyin: 'Bùhǎoyìsi, néngbunéng qǐng nǐ bāng wǒ ge máng?',
-    exampleVi: 'Ngại quá, phiền bạn giúp tôi một tay được không?',
+    exampleZh: '邻居搬家时，大家主动过去帮忙抬箱子。',
+    examplePinyin: 'Línjū bānjiā shí, dàjiā zhǔdòng guòqù bāngmáng tái xiāngzi.',
+    exampleVi: 'Khi hàng xóm chuyển nhà, mọi người chủ động sang giúp đỡ khiêng thùng đồ.',
     usageNote: '💡 LƯU Ý: KHÔNG nói 帮忙我! Nói 帮我个忙 hoặc 帮我的忙 / 帮助我.'
   },
   {

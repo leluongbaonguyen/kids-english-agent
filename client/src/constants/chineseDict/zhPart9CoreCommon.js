@@ -2975,9 +2975,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '刂 / 辶',
     measureWord: 'A 在 B 前面',
     emoji: '⬆️',
-    exampleZh: '教学楼前面是一大片绿色的操场。',
-    examplePinyin: 'Jiàoxuélóu qiánmiàn shì yí dà piàn lǜsè de cāochǎng.',
-    exampleVi: 'Phía trước tòa nhà giảng đường là sân vận động xanh mướt.',
+    exampleZh: '教学楼前边是一大片绿油油的大操场。',
+    examplePinyin: 'Jiàoxuélóu qiánbian shì yí dà piàn lǜyóuyóu de dà cāochǎng.',
+    exampleVi: 'Phía trước tòa nhà giảng đường là một sân vận động lớn xanh mướt.',
     usageNote: '💡 Có thể nói 前面 / 前边 / 前头.'
   },
   {
@@ -2995,9 +2995,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '口 / 辶',
     measureWord: 'A 在 B 后面',
     emoji: '⬇️',
-    exampleZh: '银行在超市后面，走两分钟就到。',
-    examplePinyin: 'Yínháng zài chāoshì hòumiàn, zǒu liǎng fēnzhōng jiù dào.',
-    exampleVi: 'Ngân hàng ở phía sau siêu thị, đi 2 phút là tới.',
+    exampleZh: '那家银行就在大型超市后边，走两分钟就到。',
+    examplePinyin: 'Nà jiā yínháng jiù zài dàxíng chāoshì hòubian, zǒu liǎng fēnzhōng jiù dào.',
+    exampleVi: 'Ngân hàng nằm ngay phía sau siêu thị lớn, đi bộ 2 phút là tới.',
     usageNote: '💡 Phía sau.'
   },
   {
@@ -3215,9 +3215,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '女 / 子',
     measureWord: '位 (wèi - người)',
     emoji: '👰',
-    exampleZh: '他们夫妻俩互相照顾，生活得很幸福。',
-    examplePinyin: 'Tāmen fūqī liǎ hùxiāng zhàogù, shēnghuó de hěn xìngfú.',
-    exampleVi: 'Hai vợ chồng họ chăm sóc lẫn nhau, sống rất hạnh phúc.',
+    exampleZh: '他和妻子彼此关心照顾，日子过得非常幸福。',
+    examplePinyin: 'Tā hé qīzi bǐcǐ guānxīn zhàogù, rìzi guò de fēicháng xìngfú.',
+    exampleVi: 'Anh ấy và vợ quan tâm chăm sóc lẫn nhau, cuộc sống vô cùng hạnh phúc.',
     usageNote: '💡 Khẩu ngữ nói 老婆 (lǎopo) hoặc 爱人.'
   },
   {

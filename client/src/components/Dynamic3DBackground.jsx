@@ -360,6 +360,7 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
     if (!ctx) return undefined;
 
     let animationFrameId = null;
+    let frameTimerId = null;
     let isSleeping = document.hidden;
     let isScrollPaused = false;
     let isModalPaused = false;
@@ -513,6 +514,10 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
     const speedMult = Number(config.speed) || 1.0;
 
     const stopLoop = () => {
+      if (frameTimerId !== null) {
+        clearTimeout(frameTimerId);
+        frameTimerId = null;
+      }
       if (animationFrameId !== null) {
         cancelAnimationFrame(animationFrameId);
         animationFrameId = null;
@@ -520,8 +525,19 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
     };
 
     const scheduleNext = () => {
-      if (!isSleeping && !isScrollPaused && !isModalPaused && !document.hidden && animationFrameId === null) {
-        animationFrameId = requestAnimationFrame(render);
+      if (!isSleeping && !isScrollPaused && !isModalPaused && !document.hidden && animationFrameId === null && frameTimerId === null) {
+        const elapsed = lastFrameTime ? Math.max(0, performance.now() - lastFrameTime) : FRAME_INTERVAL;
+        const delay = Math.max(8, Math.round(FRAME_INTERVAL - elapsed));
+        if (delay <= 10 || !lastFrameTime) {
+          animationFrameId = requestAnimationFrame(render);
+        } else {
+          frameTimerId = setTimeout(() => {
+            frameTimerId = null;
+            if (!isSleeping && !isScrollPaused && !isModalPaused && !document.hidden && animationFrameId === null) {
+              animationFrameId = requestAnimationFrame(render);
+            }
+          }, delay);
+        }
       }
     };
 
@@ -665,15 +681,16 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
           c.x += c.vx * speedMult;
           c.y += c.vy * speedMult;
           c.life -= 1;
-          const tailGrad = ctx.createLinearGradient(c.x, c.y, c.x - c.vx * 14, c.y - c.vy * 14);
-          tailGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-          tailGrad.addColorStop(0.35, 'rgba(244, 114, 182, 0.55)');
-          tailGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = 'rgba(244, 114, 182, 0.42)';
+          ctx.beginPath();
+          ctx.moveTo(c.x - c.vx * 6, c.y - c.vy * 6);
+          ctx.lineTo(c.x - c.vx * 14, c.y - c.vy * 14);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
           ctx.beginPath();
           ctx.moveTo(c.x, c.y);
-          ctx.lineTo(c.x - c.vx * 14, c.y - c.vy * 14);
-          ctx.strokeStyle = tailGrad;
-          ctx.lineWidth = 2.2;
+          ctx.lineTo(c.x - c.vx * 6, c.y - c.vy * 6);
           ctx.stroke();
           drawFourPointStar(ctx, c.x, c.y, 5.5, 0.95, '#fef08a');
           if (c.life <= 0) c.cooldown = 160 + Math.floor(Math.random() * 180);

@@ -68,8 +68,14 @@ const {
   computeMonopolyRent,
   computeMonopolyNetWorth,
   buildMonopolyCatalog,
-  getNextMonopolyExercise
+  getNextMonopolyExercise,
+  buildAcademic2000Catalog,
+  getNextAcademic2000Batch,
+  hasAuthenticVisual
 } = await import('../client/src/services/superArenaEngine.js');
+
+const { VOCABULARY_DATABASE } = await import('../client/src/constants/kidsVocabularyDatabase.js');
+const { CHINESE_DICTIONARY_DATABASE } = await import('../client/src/constants/chineseDictionaryDatabase.js');
 
 const { SystemAdminDO } = await import('../worker/systemAdminDO.js');
 
@@ -112,7 +118,7 @@ test('SuperArenaEngine: bilingual pool and exact 3,000 unique exercises per mode
   assert.equal(BANK_TARGET_PER_MODE, 3000);
   assert.equal(ARENA_TIERS.length, 8);
   assert.equal(EXERCISE_MODES.length, 6);
-  assert.equal(BRAIN_GAMES.length, 7);
+  assert.equal(BRAIN_GAMES.length, 8);
   assert.equal(PET_EVOLUTIONS.length, 5);
   assert.equal(TOTAL_STAGES, 40);
 
@@ -919,4 +925,68 @@ test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 ban
   }
   const doSrc = fs.readFileSync(path.resolve('worker/systemAdminDO.js'), 'utf8');
   assert.ok(doSrc.includes("monopolyDefaultEdition: 'world4x30'") && doSrc.includes('enableAcademic2000: true'));
+
+  // 14. Focus Board Mode, Zoom Controls, Dino Runner & Null-Safety Regression Invariants
+  assert.ok(monoSrc.includes('focusBoardMode') && monoSrc.includes('boardZoomPct'));
+  assert.ok(!monoSrc.includes('MONOPOLY_BOARD_TILES[targetId]') && !monoSrc.includes('MONOPOLY_BOARD_TILES[dest]'), 'Monopoly must resolve dynamic boardTiles instead of static 28-tile array');
+  assert.ok(monoSrc.includes('drawnCard?.card') && monoSrc.includes('if (!dTile) return null;'), 'Monopoly modals must guard undefined card/tile cleanly');
+  const dinoSrc = fs.readFileSync(path.resolve('client/src/components/games/DinoRunnerArenaGame.jsx'), 'utf8');
+  assert.ok(dinoSrc.includes('DINO_UPGRADE_STORAGE_KEY') && dinoSrc.includes('SuperExerciseRunner'));
+  assert.ok(dinoSrc.includes('solved: 1') && dinoSrc.includes('singleQuestionMode') && dinoSrc.includes('onStateUpdated?.(res)'), 'DinoRunner must pass solved: 1, singleQuestionMode, and full payload to onStateUpdated');
+  assert.ok(!dinoSrc.includes('backdrop-blur'), 'DinoRunnerArenaGame must stay free of backdrop-blur');
+  assert.ok(!dinoSrc.includes('speakVietnamese') && !dinoSrc.includes("'vi-VN'"), 'DinoRunnerArenaGame must contain zero Vietnamese TTS');
+  assert.ok(arenaPageSrc.includes('DinoRunnerArenaGame') && arenaPageSrc.includes("activeGame === 'dino_runner'"));
+  assert.ok(arenaPageSrc.includes('activeGameMeta?.name') && !arenaPageSrc.includes('activeGameMeta?.title'), 'SuperArenaPage active bar must read activeGameMeta?.name');
+  assert.equal((arenaPageSrc.match(/ACADEMIC_2000_TOTAL\.toLocaleString\(\)/g) || []).length, 1, 'Academic 2000 bank should render once in Exercises tab');
+
+  // 15. Semantic Accuracy, 3D Visuals, Color Orbs, Sentence Structure & Lang-Aware Game Labels
+  const rubyEntry = VOCABULARY_DATABASE.find((w) => w.id === 'vocab-CLR-U01-W03');
+  assert.equal(rubyEntry?.meaning, 'đỏ hồng ngọc');
+  assert.ok(!/ngọc bích/i.test(rubyEntry?.meaning || ''), 'ruby must not say ngọc bích');
+  assert.equal(VOCABULARY_DATABASE.find((w) => w.id === 'vocab-L1-U10-W99')?.type, 'Tính từ');
+  assert.equal(VOCABULARY_DATABASE.find((w) => w.id === 'vocab-L1-U02-W11')?.type, 'Số từ');
+  assert.equal(VOCABULARY_DATABASE.find((w) => w.id === 'vocab-L1-U09-W81')?.type, 'Động từ');
+
+  for (const zhItem of CHINESE_DICTIONARY_DATABASE) {
+    assert.ok(!/[()]/.test(zhItem.hanziClean || ''), `${zhItem.id} hanziClean must not keep parentheses`);
+    assert.ok(zhItem.exampleZh && zhItem.exampleZh.includes(zhItem.hanziClean), `${zhItem.id} exampleZh must include ${zhItem.hanziClean}`);
+  }
+
+  const bank2000 = buildAcademic2000Catalog();
+  assert.equal(bank2000.length, 2000);
+  assert.equal(bank2000.filter((x) => x.lang === 'en' && x.item?.emoji === '📘').length, 0, 'No generic EN book fallback in 2000 bank');
+  assert.equal(bank2000.filter((x) => x.lang === 'zh' && x.item?.sentence?.includes('我们在课堂上学习')).length, 0, 'No synthetic ZH fallback sentence');
+  assert.equal(bank2000.filter((x) => x.lang === 'en' && x.item?.pos === 'word').length, 0, 'No generic word POS in 2000 bank');
+  assert.equal(bank2000.filter((x) => x.lang === 'en' && /名词|动词|形容词/.test(x.item?.pos || '')).length, 0, 'No Chinese POS tag on English words');
+  assert.equal(bank2000.filter((x) => x.mode === 'image_guess' && !hasAuthenticVisual(x.item)).length, 0, 'All image_guess slots must have authentic visuals');
+  assert.equal(bank2000.filter((x) => x.mode === 'write_hanzi' && x.lang === 'zh' && /[A-Za-z0-9()\s\-/]/.test(x.item?.term || '')).length, 0, 'All ZH write_hanzi slots must be pure CJK');
+
+  for (const lang of ['en', 'zh']) {
+    for (const m of ['mcq', 'scramble', 'translate', 'vi_to_build', 'write_hanzi', 'image_guess']) {
+      const qs = getNextUniqueExerciseBatch({ mode: m, langFilter: lang, tier: 1, count: 6, seenIds: [], sessionSalt: 404 });
+      for (const q of qs) {
+        if (q.interaction === 'image_choice') {
+          assert.ok(hasAuthenticVisual(q), `image_choice ${lang}/${q.term} must have authentic visual or colorHex`);
+        }
+        if (q.options) {
+          assert.equal(new Set(q.options.map((o) => o.label?.toLowerCase().trim())).size, q.options.length, `Distinct options required for ${q.term}`);
+        }
+      }
+    }
+    const acadSample = getNextAcademic2000Batch({ academicLevel: 1, langFilter: lang, count: 6 });
+    for (const q of acadSample) {
+      if (q.interaction === 'image_choice') assert.ok(hasAuthenticVisual(q));
+      if (q.lang === 'en') assert.ok(!/名词|动词|形容词/.test(q.pos || ''));
+    }
+  }
+
+  const runnerSrc = fs.readFileSync(path.resolve('client/src/components/SuperExerciseRunner.jsx'), 'utf8');
+  assert.ok(runnerSrc.includes('current.colorHex') && runnerSrc.includes('COLOR 3D'), 'SuperExerciseRunner must render glossy Color Orbs');
+  assert.ok(runnerSrc.includes('current.lang === \'zh\' && current.strokes > 0'), 'Strokes badge must only show for Chinese');
+
+  const towerSrc = fs.readFileSync(path.resolve('client/src/components/games/TowerArenaGame.jsx'), 'utf8');
+  const petSrc = fs.readFileSync(path.resolve('client/src/components/games/PetSanctuaryGame.jsx'), 'utf8');
+  const showSrc = fs.readFileSync(path.resolve('client/src/components/games/SuperBrainShowGame.jsx'), 'utf8');
+  assert.ok(monoSrc.includes('getMonopolyModeLabels(langFilter)') && towerSrc.includes("langFilter === 'en' ? '✍️ Đánh Vần EN'"));
+  assert.ok(petSrc.includes("langFilter === 'en' ? 'Lớp Đánh Vần Từ EN'") && showSrc.includes('getShowRounds(langFilter)'));
 });

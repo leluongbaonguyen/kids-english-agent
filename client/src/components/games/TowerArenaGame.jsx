@@ -59,7 +59,7 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
     scramble: '🧩 Sắp Xếp Câu',
     translate: '🌐 Dịch Câu',
     image_guess: '🖼️ Đoán Hình 3D',
-    write_hanzi: '✍️ Viết 米字格',
+    write_hanzi: langFilter === 'en' ? '✍️ Đánh Vần EN' : langFilter === 'zh' ? '✍️ Viết 米字格' : '✍️ Viết / Đánh Vần',
     vi_to_build: '⚡ Việt → Anh/Trung'
   };
 

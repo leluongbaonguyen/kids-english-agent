@@ -417,7 +417,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 1. STICKY V10.0 3D KAWAII GLASS NAVIGATION HEADER                     */}
       {/* ===================================================================== */}
-      <header className="sticky top-0 z-40 w-full bg-[#090717]/88 backdrop-blur-xl border-b border-pink-300/20 shadow-[0_10px_36px_rgba(236,72,153,0.16)] pt-[env(safe-area-inset-top,0px)]">
+      <header className="sticky top-0 z-40 w-full bg-[#090717]/92 backdrop-blur-md border-b border-pink-300/20 shadow-[0_10px_36px_rgba(236,72,153,0.16)] pt-[env(safe-area-inset-top,0px)]" style={{ contain: 'layout style' }}>
         <div className="w-full mx-auto px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2">
           {/* Tier 1: 3D Kawaii App Icon Brand Left · Action Buttons Right */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">

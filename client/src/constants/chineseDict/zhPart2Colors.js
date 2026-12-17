@@ -48,8 +48,8 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 1 + Thanh 2 + Thanh 4', hanViet: 'TINH HỒNG / TIÊN HỒNG', viPhonetic: 'Xing-húng-sưa',
     meaning: 'đỏ tươi rực rỡ (scarlet)', hsk: 5, radical: '犭+ 星 & 鱼 + 羊 (Tươi rực rỡ)',
     vocabId: 'vocab-CLR-U01-W02', enWord: 'scarlet', emoji: '❤️',
-    exampleZh: '消防车的车身涂着醒目的鲜红色油漆。',
-    examplePinyin: 'Xiāofángchē de chēshēn tú zhe xǐngmù de xiānhóngsè yóuqī.',
+    exampleZh: '消防车的车身涂着醒目的猩红色油漆。',
+    examplePinyin: 'Xiāofángchē de chēshēn tú zhe xǐngmù de xīnghóngsè yóuqī.',
     exampleVi: 'Thân xe cứu hỏa sơn lớp sơn đỏ tươi rực rỡ cực kỳ dễ nhận diện từ xa.',
     usageNote: '💡 "鲜红" nhấn mạnh sắc đỏ tươi rực ánh cam nhẹ, rất nổi bật trên quốc kỳ hoặc khăn quàng đỏ (红领巾).'
   }),
@@ -58,9 +58,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 2 + Thanh 3 + Thanh 2 + Thanh 4', hanViet: 'HỒNG BẢO THẠCH SẮC', viPhonetic: 'Húng-pảo-sứ-sưa',
     meaning: 'đỏ hồng ngọc Ruby', hsk: 5, radical: '红 (Đỏ) + 宝 (Bảo vật) + 石 (Đá quý)',
     vocabId: 'vocab-CLR-U01-W03', enWord: 'ruby', emoji: '💎',
-    exampleZh: '皇冠中央镶嵌着一颗像鸽血般耀眼的红宝石。',
-    examplePinyin: 'Huángguān zhōngyāng xiāngqiàn zhe yì kē xiàng gēxuè bān yàoyǎn de hóngbǎoshí.',
-    exampleVi: 'Chính giữa vương miện đính một viên hồng ngọc Ruby lấp lánh rực rỡ.',
+    exampleZh: '皇冠正中镶嵌的那颗宝石散发着耀眼的红宝石色。',
+    examplePinyin: 'Huángguān zhèngzhōng xiāngqiàn de nà kē bǎoshí sànfā zhe yàoyǎn de hóngbǎoshísè.',
+    exampleVi: 'Viên đá quý gắn chính giữa vương miện tỏa ra sắc đỏ hồng ngọc Ruby lấp lánh rực rỡ.',
     usageNote: '💡 Tên đá quý siêu logic: 红 (Đỏ) + 宝石 (Đá quý) = Hồng ngọc Ruby! Xanh sapphire là 蓝宝石.'
   }),
   makeColorEntry({
@@ -128,8 +128,8 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 2 + Thanh 2 + Thanh 4', hanViet: 'DƯƠNG HỒNG / PHẨM HỒNG', viPhonetic: 'Dáng-húng-sưa',
     meaning: 'hồng cánh sen rực rỡ (magenta)', hsk: 5, radical: '氵+ 羊 + 红',
     vocabId: 'vocab-CLR-U01-W10', enWord: 'magenta', emoji: '🌺',
-    exampleZh: '彩色打印机里最鲜艳的三原色油墨就是青色、品红和黄色。',
-    examplePinyin: 'Cǎisè dǎyìnjī lǐ zuì xiānyàn de sānyuánsè yóumò jiùshì qīngsè, pǐnhóng hé huángsè.',
+    exampleZh: '彩色打印机里最鲜艳的三原色油墨就是青色、洋红色和黄色。',
+    examplePinyin: 'Cǎisè dǎyìnjī lǐ zuì xiānyàn de sānyuánsè yóumò jiùshì qīngsè, yánghóngsè hé huángsè.',
     exampleVi: 'Ba hộp mực gốc CMYK của máy in màu chính là xanh lơ (Cyan), hồng cánh sen (Magenta) và vàng.',
     usageNote: '💡 Trong in ấn CMYK chuẩn quốc tế, chữ M (Magenta) dịch chuẩn xác là 品红 (pǐnhóng)!'
   }),
@@ -170,9 +170,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 2 + Thanh 3 + Thanh 2 + Thanh 4', hanViet: 'LAM BẢO THẠCH SẮC', viPhonetic: 'Lán-pảo-sứ-sưa',
     meaning: 'xanh ngọc lam bích Sapphire', hsk: 5, radical: '蓝 (Lam) + 宝 (Báu vật) + 石 (Đá)',
     vocabId: 'vocab-CLR-U02-W03', enWord: 'sapphire', emoji: '💠',
-    exampleZh: '海王星在天文望远镜里就像一颗神秘的蓝宝石星球！',
-    examplePinyin: 'Hǎiwángxīng zài tiānwén wàngyuǎnjìng lǐ jiù xiàng yì kē shénmì de lánbǎoshí xīngqiú!',
-    exampleVi: 'Sao Hải Vương qua kính thiên văn trông hệt một hành tinh ngọc bích xanh lam đầy bí ẩn!',
+    exampleZh: '海王星在天文望远镜里散发着神秘的蓝宝石色光芒！',
+    examplePinyin: 'Hǎiwángxīng zài tiānwén wàngyuǎnjìng lǐ sànfā zhe shénmì de lánbǎoshísè guāngmáng!',
+    exampleVi: 'Sao Hải Vương qua kính thiên văn tỏa ánh sáng xanh ngọc lam bích Sapphire đầy bí ẩn!',
     usageNote: '💡 蓝宝石 = Sapphire! Thiên hà, đại dương sâu và hành tinh băng thường ví như 蓝宝石.'
   }),
   makeColorEntry({
@@ -190,8 +190,8 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 3 + Thanh 2 + Thanh 4', hanViet: 'CỔ LAM SẮC', viPhonetic: 'Củ-lán-sưa',
     meaning: 'xanh cô-ban sứ gốm (cobalt)', hsk: 6, radical: '钅(Kim - Nguyên tố kim loại Cô-ban Co) + 蓝',
     vocabId: 'vocab-CLR-U02-W05', enWord: 'cobalt', emoji: '🏺',
-    exampleZh: '中国著名的青花瓷器正是用矿石钴蓝在白瓷上绘制花纹！',
-    examplePinyin: 'Zhōngguó zhùmíng de qīnghuā cíqì zhèngshì yòng kuàngshí gǔlán zài báicí shàng huìzhì huāwén!',
+    exampleZh: '中国著名的青花瓷器正是用矿石钴蓝色在白瓷上绘制花纹！',
+    examplePinyin: 'Zhōngguó zhùmíng de qīnghuā cíqì zhèngshì yòng kuàngshí gǔlánsè zài báicí shàng huìzhì huāwén!',
     exampleVi: 'Đồ gốm sứ hoa lam nổi tiếng của Trung Hoa được vẽ hoa văn bằng khoáng chất xanh cô-ban lên nền men trắng!',
     usageNote: '💡 Ký hiệu hóa học nguyên tố Cobalt (Co) trong tiếng Trung là 钴 (có bộ Kim 钅 + 古 đọc gǔ)! Tạo nên kiệt tác gốm Thanh Hoa!'
   }),
@@ -210,9 +210,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 4 + Thanh 1 + Thanh 2 + Thanh 4', hanViet: 'LỤC TÙNG THẠCH SẮC', viPhonetic: 'Luy-sung-sứ-sưa',
     meaning: 'xanh ngọc lam (turquoise)', hsk: 6, radical: '绿 (Lục) + 松 (Thông) + 石 (Đá)',
     vocabId: 'vocab-CLR-U02-W07', enWord: 'turquoise', emoji: '🧿',
-    exampleZh: '热带珊瑚礁浅海在阳光下宛如一块巨大的绿松石！',
-    examplePinyin: 'Rèdài shānhújiāo qiǎnhǎi zài yángguāng xià wǎnrú yí kuài jùdà de lǜsōngshí!',
-    exampleVi: 'Vùng biển nông san hô nhiệt đới dưới nắng hệt như một khối đá ngọc lam khổng lồ!',
+    exampleZh: '热带珊瑚礁浅海在阳光下闪耀着迷人的绿松石色！',
+    examplePinyin: 'Rèdài shānhújiāo qiǎnhǎi zài yángguāng xià shǎnyào zhe mírén de lǜsōngshísè!',
+    exampleVi: 'Vùng biển nông san hô nhiệt đới dưới nắng lấp lánh sắc xanh ngọc lam quyến rũ!',
     usageNote: '💡 Tên khoáng vật học cực thơ: 绿 (Xanh) + 松 (Thông xanh) + 石 (Đá quý) = Đá ngọc lam Turquoise!'
   }),
   makeColorEntry({
@@ -445,8 +445,8 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 4 + Thanh 2 + Thanh 1 + Thanh 2', hanViet: 'TẠNG HỒNG HOA HOÀNG', viPhonetic: 'Chang-húng-hoa-hoáng',
     meaning: 'vàng nhụy nghệ tây quý (saffron)', hsk: 6, radical: '藏 (Tây Tạng - Đường nhập Saffron cổ!) + 红 + 花 + 黄',
     vocabId: 'vocab-CLR-U04-W06', enWord: 'saffron', emoji: '🌼',
-    exampleZh: '名贵的藏红花能把西班牙海鲜饭染成绚丽的藏红花金黄色！',
-    examplePinyin: 'Míngguì de zànghónghuā néng bǎ Xībānyá hǎixiānfàn rǎnchéng xuànlì de zànghónghuā jīnhuángsè!',
+    exampleZh: '名贵的藏红花能把西班牙海鲜饭染成绚丽的藏红花黄！',
+    examplePinyin: 'Míngguì de zànghónghuā néng bǎ Xībānyá hǎixiānfàn rǎnchéng xuànlì de zànghónghuāhuáng!',
     exampleVi: 'Nhụy hoa nghệ tây quý giá nhuộm món cơm hải sản Tây Ban Nha thành sắc vàng nghệ rực rỡ!',
     usageNote: '💡 Trung Quốc gọi nhụy nghệ tây là 藏红花 ("Hoa đỏ xứ Tây Tạng") vì xưa được chuyển từ Ba Tư qua Tây Tạng vào Trung Nguyên!'
   }),
@@ -485,9 +485,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 1 + Thanh 4 + Thanh 2 + Thanh 2', hanViet: 'THÁC PHẠCH THẠCH / HOÀNG NGỌC', viPhonetic: 'Thua-pha-sứ-hoáng',
     meaning: 'vàng ngọc hoàng ngọc (topaz)', hsk: 6, radical: '黄 (Vàng) + 玉 (Ngọc sáng trong)',
     vocabId: 'vocab-CLR-U04-W10', enWord: 'topaz', emoji: '💛',
-    exampleZh: '这颗切割完美的黄玉宝石在灯光下像一滴凝固的太阳光。',
-    examplePinyin: 'Zhè kē qiēgē wánměi de huángyù bǎoshí zài dēngguāng xià xiàng yì dī nínggù de tàiyángguāng.',
-    exampleVi: 'Viên đá hoàng ngọc cắt gọt hoàn hảo dưới ánh đèn hệt như giọt nắng kết tinh.',
+    exampleZh: '这颗切割完美的宝石在灯光下散发着温暖的托帕石黄。',
+    examplePinyin: 'Zhè kē qiēgē wánměi de bǎoshí zài dēngguāng xià sànfā zhe wēnnuǎn de tuōpàshíhuáng.',
+    exampleVi: 'Viên đá hoàng ngọc cắt gọt hoàn hảo dưới ánh đèn tỏa sắc vàng hoàng ngọc ấm áp như giọt nắng kết tinh.',
     usageNote: '💡 Tên truyền thống của Topaz trong ngọc học Trung Hoa là 黄玉 (Hoàng ngọc) hoặc phiên âm 托帕石!'
   }),
   makeColorEntry({
@@ -527,9 +527,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 3 + Thanh 3 + Thanh 1 + Thanh 4', hanViet: 'TỬ THỦY TINH SẮC', viPhonetic: 'Chú-suẩy-ching-sưa',
     meaning: 'tím thạch anh (amethyst)', hsk: 5, radical: '紫 (Tím) + 水 (Trong suốt như nước) + 晶 (3 mặt trời 日 rực sáng!)',
     vocabId: 'vocab-CLR-U05-W02', enWord: 'amethyst', emoji: '🔮',
-    exampleZh: '矿洞里天然形成的紫水晶在手电筒下闪着梦幻紫光。',
-    examplePinyin: 'Kuàngdòng lǐ tiānrán xíngchéng de zǐshuǐjīng zài shǒudiàntǒng xià shǎnzhe mènghuàn zǐguāng.',
-    exampleVi: 'Tinh thể thạch anh tím tự nhiên trong hang mỏ lấp lánh ánh tím huyền ảo dưới đèn pin.',
+    exampleZh: '矿洞里天然形成的晶簇在手电筒下闪着梦幻的紫水晶色。',
+    examplePinyin: 'Kuàngdòng lǐ tiānrán xíngchéng de jīngcù zài shǒudiàntǒng xià shǎnzhe mènghuàn de zǐshuǐjīngsè.',
+    exampleVi: 'Tinh thể thạch anh tím tự nhiên trong hang mỏ lấp lánh sắc tím thạch anh huyền ảo dưới đèn pin.',
     usageNote: '💡 Chữ 晶 (Tinh) ghép TẬN BA chữ 日 (Mặt trời) chồng nhau = Sáng long lanh cực đỉnh! 水晶 = Pha lê/Thạch anh.'
   }),
   makeColorEntry({
@@ -669,9 +669,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 3 + Thanh 2 + Thanh 4', hanViet: 'TỬ ĐỒNG SẮC', viPhonetic: 'Chử-thúng-sưa',
     meaning: 'đỏ đồng ánh kim (copper)', hsk: 5, radical: '钅(Kim loại đồng đỏ) + 同',
     vocabId: 'vocab-CLR-U06-W06', enWord: 'copper', emoji: '🪙',
-    exampleZh: '新铸造的红铜锅在厨房里闪着温暖明亮的铜色光晕。',
-    examplePinyin: 'Xīn zhùzào de hóngtóngguō zài chúfáng lǐ shǎnzhe wēnnuǎn míngliàng de tóngsè guāngyùn.',
-    exampleVi: 'Chiếc nồi đồng đỏ mới đúc tỏa ánh sáng ấm áp lấp lánh trong căn bếp.',
+    exampleZh: '新铸造的铜锅在厨房里闪着温暖明亮的紫铜色光晕。',
+    examplePinyin: 'Xīn zhùzào de tóngguō zài chúfáng lǐ shǎnzhe wēnnuǎn míngliàng de zǐtóngsè guāngyùn.',
+    exampleVi: 'Chiếc nồi đồng mới đúc tỏa ánh sáng đỏ đồng ánh kim ấm áp lấp lánh trong căn bếp.',
     usageNote: '💡 铜 (Cu - Đồng) = kim loại dẫn điện tuyệt vời nằm bên trong lõi dây cáp!'
   }),
   makeColorEntry({
@@ -751,8 +751,8 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 4 + Thanh 4', hanViet: 'LẬT SẮC', viPhonetic: 'Li-sưa',
     meaning: 'nâu hạt dẻ ấm áp (chestnut)', hsk: 5, radical: '西 + 木 (Cây dẻ rừng) + 色',
     vocabId: 'vocab-CLR-U07-W03', enWord: 'chestnut', emoji: '🌰',
-    exampleZh: '糖炒栗子出锅时，外壳散发着温暖光亮的栗色光芒！',
-    examplePinyin: 'Tángchǎo lìzi chūguō shí, wàiké sànfā zhe wēnnuǎn guāngliàng de lìsè guāngmáng!',
+    exampleZh: '糖炒栗子出锅时，外壳散发着温暖光亮的板栗棕！',
+    examplePinyin: 'Tángchǎo lìzi chūguō shí, wàiké sànfā zhe wēnnuǎn guāngliàng de bǎnlìzōng!',
     exampleVi: 'Hạt dẻ rang đường vừa ra chảo, lớp vỏ tỏa sắc nâu hạt dẻ bóng bẩy ấm áp!',
     usageNote: '💡 Hạt dẻ nướng Bắc Kinh (糖炒栗子) rất nổi tiếng; vỏ bóng màu nâu hạt dẻ đặc trưng.'
   }),
@@ -791,8 +791,8 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 1 + Thanh 2 + Thanh 4 + Thanh 4', hanViet: 'Ô TẶC MẶC SẮC / HOÀI CỰU TÔNG', viPhonetic: 'U-chấy-mô-sưa',
     meaning: 'nâu mực sepia hoài cổ (sepia)', hsk: 6, radical: '黑 (Mực đen 墨 từ túi mực con mực 乌贼)',
     vocabId: 'vocab-CLR-U07-W07', enWord: 'sepia', emoji: '📷',
-    exampleZh: '给老照片加一点怀旧棕乌贼墨滤镜，立刻像跨越了百年时光！',
-    examplePinyin: 'Gěi lǎo zhàopiàn jiā yìdiǎn huáijiùzōng lǜjìng, lìkè xiàng kuàyuè le bǎinián shíguāng!',
+    exampleZh: '给老照片加一点怀旧乌贼墨色滤镜，立刻像跨越了百年时光！',
+    examplePinyin: 'Gěi lǎo zhàopiàn jiā yìdiǎn huáijiù wūzéimòsè lǜjìng, lìkè xiàng kuàyuè le bǎinián shíguāng!',
     exampleVi: 'Thêm chút bộ lọc màu sepia nâu hoài cổ cho tấm ảnh, lập tức trông như vượt dòng thời gian trăm năm!',
     usageNote: '💡 Ngày xưa họa sĩ châu Âu dùng túi mực con mực nang (乌贼墨) pha màu nâu nên chữ Sepia chính là "nâu mực nang"!'
   }),
@@ -853,9 +853,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 1 + Thanh 4 + Thanh 2 + Thanh 1', hanViet: 'HẮC DIỆU THẠCH', viPhonetic: 'Hây-dao-sứ-hây',
     meaning: 'đen đá núi lửa bóng bẩy (obsidian)', hsk: 6, radical: '黑 (Đen) + 日 (Ánh bóng 曜) + 石 (Đá núi lửa)',
     vocabId: 'vocab-CLR-U08-W01', enWord: 'obsidian', emoji: '🌋',
-    exampleZh: '火山熔岩急速冷却后，会变出像镜子般乌黑发亮的黑曜石！',
-    examplePinyin: 'Huǒshān róngyán jísù lěngquè hòu, huì biànchū xiàng jìngzi bān wūhēi fāliàng de hēiyàoshí!',
-    exampleVi: 'Dung nham núi lửa nguội siêu nhanh sẽ biến thành đá thủy tinh núi lửa đen bóng như gương!',
+    exampleZh: '火山熔岩急速冷却后，会凝结成如镜面般发亮的黑曜石黑！',
+    examplePinyin: 'Huǒshān róngyán jísù lěngquè hòu, huì níngjié chéng rú jìngmiàn bān fāliàng de hēiyàoshíhēi!',
+    exampleVi: 'Dung nham núi lửa nguội siêu nhanh sẽ kết tinh thành màu đen đá núi lửa bóng loáng như gương!',
     usageNote: '💡 Bạn nào chơi Minecraft chắc chắn quen mê mẩn khối 黑曜石 (Obsidian) siêu cứng này!'
   }),
   makeColorEntry({
@@ -903,9 +903,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 2 + Thanh 4 + Thanh 1', hanViet: 'THẠCH MẶC HÔI', viPhonetic: 'Sứ-mô-huây',
     meaning: 'xám than chì khoáng sản (graphite)', hsk: 6, radical: '石 (Đá) + 墨 (Mực viết màu xám chì 黑色 + 土)',
     vocabId: 'vocab-CLR-U08-W06', enWord: 'graphite', emoji: '✏️',
-    exampleZh: '铅笔芯其实不是金属铅做的，而是柔软深灰色的天然石墨！',
-    examplePinyin: 'Qiānbǐxīn qíshí búshì jīnshǔ qiān zuò de, érshì ruǎnruǎn shēnhuīsè de tiānrán shímò!',
-    exampleVi: 'Ruột bút chì thật ra không làm bằng chì độc hại mà từ khoáng chất than chì xám mềm!',
+    exampleZh: '铅笔芯用的天然矿石呈现出沉稳深邃的石墨灰！',
+    examplePinyin: 'Qiānbǐxīn yòng de tiānrán kuàngshí chéngxiàn chū chénwěn shēnsuì de shímòhuī!',
+    exampleVi: 'Khoáng chất làm ruột bút chì tự nhiên mang sắc xám than chì trầm ổn!',
     usageNote: '💡 Tên khoa học siêu chuẩn: 石 (Đá) + 墨 (Mực viết) = Đá mực viết = Than chì (Graphite)!'
   }),
   makeColorEntry({
@@ -923,9 +923,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 1 + Thanh 4 + Thanh 4', hanViet: 'HÔI TẪN SẮC', viPhonetic: 'Huây-chin-sưa',
     meaning: 'xám tro tàn thanh khiết (ash grey)', hsk: 6, radical: '灰 (Tro) + 火 (Tàn tro sau lửa 烬)',
     vocabId: 'vocab-CLR-U08-W08', enWord: 'ash grey', emoji: '🩶',
-    exampleZh: '这件雾蒙蒙的烟灰色羊绒毛衣看起来温柔又帅气。',
-    examplePinyin: 'Zhè jiàn wùméngméng de yānhuīsè yángróng máoyī kàn qǐlái wēnróu yòu shuàiqì.',
-    exampleVi: 'Chiếc áo len lông cừu màu xám khói/xám tro sương mờ này vừa dịu dàng vừa cá tính.',
+    exampleZh: '这件雾蒙蒙的灰烬色羊绒毛衣看起来温柔又帅气。',
+    examplePinyin: 'Zhè jiàn wùméngméng de huījìnsè yángróng máoyī kàn qǐlái wēnróu yòu shuàiqì.',
+    exampleVi: 'Chiếc áo len lông cừu màu xám tro sương mờ này vừa dịu dàng vừa cá tính.',
     usageNote: '💡 Sắc xám tro thanh nhã thường dùng mô tả lông mèo Anh (英短蓝灰) hoặc áo len tối giản!'
   }),
   makeColorEntry({
@@ -1075,9 +1075,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 2 + Thanh 1 + Thanh 2', hanViet: 'MIÊN HOA BẠCH', viPhonetic: 'Mién-hoa-bái',
     meaning: 'trắng bông gòn mềm mịn (cotton)', hsk: 4, radical: '木 (Cây bông vải 棉花) + 白',
     vocabId: 'vocab-CLR-U09-W11', enWord: 'cotton', emoji: '☁️',
-    exampleZh: '秋天的棉田里绽放出一朵朵像小羊羔一样软蓬蓬的棉花白！',
-    examplePinyin: 'Qiūtiān de miántián lǐ zhànfàng chū yì duǒduǒ xiàng xiǎo yánggāo yíyàng ruǎnpéngpéng de miánhuābái!',
-    exampleVi: 'Ngoài đồng bông mùa thu nở bung từng cụm bông trắng xốp mềm hệt chú cừu con!',
+    exampleZh: '秋天的棉田里绽放出一朵朵像小羊羔一样软蓬蓬的纯棉白！',
+    examplePinyin: 'Qiūtiān de miántián lǐ zhànfàng chū yì duǒduǒ xiàng xiǎo yánggāo yíyàng ruǎnpéngpéng de chúnmiánbái!',
+    exampleVi: 'Ngoài đồng bông mùa thu nở bung từng cụm trắng bông gòn mềm xốp hệt chú cừu con!',
     usageNote: '💡 Cây bông gọi hình tượng cực hay là 棉花 ("Hoa bông mềm") — còn Kẹo bông gòn gọi là 棉花糖!'
   }),
   makeColorEntry({
@@ -1085,9 +1085,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 3 + Thanh 3 + Thanh 2', hanViet: 'PHẤN BÚT BẠCH', viPhonetic: 'Phẩn-pỉ-bái',
     meaning: 'trắng phấn bảng mộc mạc (chalk)', hsk: 4, radical: '粉 (Bột phấn) + 笔 (Cây viết) + 白',
     vocabId: 'vocab-CLR-U09-W12', enWord: 'chalk', emoji: '🖍️',
-    exampleZh: '老师用白色的粉笔在绿黑板上写出工整好看的汉语拼音。',
-    examplePinyin: 'Lǎoshī yòng báisè de fěnbǐ zài lǜhēibǎn shàng xiěchū gōngzhěng hǎokàn de Hànyǔ Pīnyīn.',
-    exampleVi: 'Cô giáo dùng viên phấn bảng trắng viết những dòng phiên âm Pinyin ngay ngắn thật đẹp lên bảng.',
+    exampleZh: '黑板上工整的粉笔字呈现出干净素雅的粉笔白。',
+    examplePinyin: 'Hēibǎn shang gōngzhěng de fěnbǐzì chéngxiàn chū gānjìng sùyǎ de fěnbǐbái.',
+    exampleVi: 'Nét chữ phấn ngay ngắn trên bảng xanh mang sắc trắng phấn bảng mộc mạc tinh khôi.',
     usageNote: '💡 Viên phấn viết bảng tiếng Trung dịch cực trực quan: 粉 (bột nén) + 笔 (cây bút viết)!'
   }),
 
@@ -1107,9 +1107,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 2 + Thanh 1 + Thanh 2', hanViet: 'TOÀN TỨC ĐỒ', viPhonetic: 'Chuýen-xi-thú',
     meaning: 'tán sắc ba chiều Hologram (holographic)', hsk: 6, radical: '全 (Toàn bộ) + 息 (Thông tin ánh sáng) + 图',
     vocabId: 'vocab-CLR-U10-W03', enWord: 'holographic', emoji: '🪩',
-    exampleZh: '正版恐龙贴纸在灯光下倾斜会闪出神奇的全息三维立体色彩！',
-    examplePinyin: 'Zhèngbǎn kǒnglóng tiēzhǐ zài dēngguāng xià qīngxié huì shǎnchū shénqí de quánxī sānwéi lìtǐ sècǎi!',
-    exampleVi: 'Nhãn dán khủng long nghiêng dưới ánh đèn tỏa ra hiệu ứng màu toàn ảnh Hologram 3 chiều kỳ diệu!',
+    exampleZh: '正版恐龙贴纸在灯光下倾斜会闪出神奇的全息彩立体光泽！',
+    examplePinyin: 'Zhèngbǎn kǒnglóng tiēzhǐ zài dēngguāng xià qīngxié huì shǎnchū shénqí de quánxīcǎi lìtǐ guāngzé!',
+    exampleVi: 'Nhãn dán khủng long nghiêng dưới ánh đèn tỏa ra ánh sáng toàn ảnh đa sắc Hologram 3 chiều kỳ diệu!',
     usageNote: '💡 Từ khoa học hiện đại HSK 6: 全息 (Holography = Ghi lại toàn bộ thông tin pha và biên độ sóng ánh sáng 3D)!'
   }),
   makeColorEntry({
@@ -1201,9 +1201,9 @@ export const ZH_PART2_COLORS = [
     tone: 'Thanh 1 + Thanh 4', hanViet: 'ĐA SẮC / THẢI SẮC', viPhonetic: 'Tua-sưa / Chải-sưa',
     meaning: 'sắc màu quang học đa sắc (chromatic)', hsk: 4, radical: '夕+夕 (Nhiều 多) / 采+彡 (Sặc sỡ 彩)',
     vocabId: 'vocab-CLR-U10-W12', enWord: 'chromatic', emoji: '🌈',
-    exampleZh: '阳光穿过三棱镜后会分散出神奇的七道彩色光谱！',
-    examplePinyin: 'Yángguāng chuānguò sānléngjìng hòu huì fēnsàn chū shénqí de qī dào cǎisè guāngpǔ!',
-    exampleVi: 'Ánh sáng Mặt Trời đi qua lăng kính tam giác tán sắc ra quang phổ bảy sắc cầu vồng kỳ diệu!',
+    exampleZh: '阳光穿过三棱镜后会分散出神奇的多色七彩光谱！',
+    examplePinyin: 'Yángguāng chuānguò sānléngjìng hòu huì fēnsàn chū shénqí de duōsè qīcǎi guāngpǔ!',
+    exampleVi: 'Ánh sáng Mặt Trời đi qua lăng kính tam giác tán sắc ra quang phổ đa sắc bảy màu kỳ diệu!',
     usageNote: '💡 Khoa học gọi dải quang phổ là 光谱 (guāngpǔ); hòa âm âm nhạc nốt nửa cung gọi 半音阶!'
   })
 ];

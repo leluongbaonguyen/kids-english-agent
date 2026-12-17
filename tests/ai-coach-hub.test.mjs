@@ -252,12 +252,13 @@ test('aiCoachHub: live exercise Socratic hint hides answer before reveal & 9-gam
   clearAiLiveContext('exercise_runner');
   assert.equal(getAiLiveContext(), null);
 
-  assert.equal(GAME_CATALOG_META.length, 9);
+  assert.equal(GAME_CATALOG_META.length, 10);
   for (const g of GAME_CATALOG_META) {
     const guide = buildGameStrategyGuide(g.id);
     assert.ok(guide.title && guide.tips.length >= 2 && guide.action?.type);
   }
   assert.equal(inferGameIdFromText('Cờ Tỉ Phú Vũ Trụ 3D'), 'monopoly');
+  assert.equal(inferGameIdFromText('Khủng Long Chạy Vũ Trụ'), 'dino_runner');
   assert.equal(inferGameIdFromText('Mê Cung Vũ Trụ Song Ngữ'), 'maze');
 });
 

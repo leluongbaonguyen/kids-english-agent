@@ -410,8 +410,8 @@ export default function HomeHubPage({
       {/* 1. CLEAN FOCUSED COMMAND HERO (KAWAII CANDY-GLASS PRO • PHONE, TABLET & DESKTOP) */}
       <section className="studio-surface kawaii-hero-card rounded-[26px] sm:rounded-[32px] p-4 sm:p-6 lg:p-7 relative overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-400 opacity-90" />
-        <div aria-hidden="true" className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-pink-400/15 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-cyan-400/12 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full" style={{ background: 'radial-gradient(circle, rgba(244, 114, 182, 0.22) 0%, rgba(244, 114, 182, 0) 70%)' }} />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-16 w-64 h-64 rounded-full" style={{ background: 'radial-gradient(circle, rgba(34, 211, 238, 0.18) 0%, rgba(34, 211, 238, 0) 70%)' }} />
 
         <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
           {/* Left: Concise Greeting + Rank + 3 Primary CTAs */}

@@ -848,6 +848,28 @@ export function GameBannerArt({ gameId }) {
         <text x="176" y="30" fontSize="12" fill="#fde047">✦</text>
         <text x="192" y="54" fontSize="10" fill="#67e8f9">★</text>
       </svg>
+    ),
+    dino_runner: (
+      <svg viewBox="0 0 320 96" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id={`${uid}_dn`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#064e3b" />
+            <stop offset="55%" stopColor="#0f766e" />
+            <stop offset="100%" stopColor="#1e1b4b" />
+          </linearGradient>
+        </defs>
+        <rect width="320" height="96" fill={`url(#${uid}_dn)`} />
+        <rect y="74" width="320" height="22" fill="#0f172a" />
+        <line x1="0" y1="74" x2="320" y2="74" stroke="#22d3ee" strokeWidth="2.5" />
+        {/* Stylized neon Dino silhouette & cactus */}
+        <rect x="208" y="34" width="22" height="32" rx="4" fill="#10b981" />
+        <rect x="218" y="22" width="22" height="16" rx="4" fill="#34d399" />
+        <circle cx="233" cy="28" r="2.2" fill="#0f172a" />
+        <rect x="268" y="48" width="8" height="26" rx="2" fill="#22c55e" />
+        <rect x="261" y="54" width="7" height="5" rx="1.5" fill="#22c55e" />
+        <rect x="276" y="57" width="7" height="5" rx="1.5" fill="#22c55e" />
+        <circle cx="250" cy="40" r="6" fill="#fbbf24" />
+      </svg>
     )
   };
   return artMap[gameId] || artMap.tower;

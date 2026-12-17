@@ -14,6 +14,8 @@
 
 import { VOCABULARY_DATABASE } from './kidsVocabularyDatabase.js';
 import { CHINESE_DICTIONARY_DATABASE } from './chineseDictionaryDatabase.js';
+import { getVocabIconUrl } from './vocabIcons.js';
+import { getFluent3DEmojiUrl } from '../data/fluent3dEmojiMap.js';
 
 export const ACADEMIC_2000_PER_TIER = 250;
 export const ACADEMIC_2000_TOTAL = 2000;
@@ -161,7 +163,87 @@ function hashCode(str) {
   return h >>> 0;
 }
 
+const GENERIC_FALLBACK_EMOJIS = new Set(['📘', '🏮', '✨', '📝', '🎓', '💭', '💬']);
+
+export function hasAuthenticVisual(item) {
+  if (!item) return false;
+  if (item.colorHex) return true;
+  if (item.icon3dUrl) return true;
+  const e = String(item.emoji || '').trim();
+  return Boolean(e && !GENERIC_FALLBACK_EMOJIS.has(e));
+}
+
+function normalizePosLabel(pos, lang) {
+  const raw = String(pos || '').trim();
+  if (!raw) return lang === 'zh' ? 'Từ vựng (词汇)' : 'Từ vựng';
+  const low = raw.toLowerCase();
+  const map = {
+    noun: 'Danh từ',
+    verb: 'Động từ',
+    adjective: 'Tính từ',
+    adverb: 'Trạng từ',
+    'noun phrase': 'Cụm danh từ',
+    word: 'Từ vựng',
+    academic: 'Thuật ngữ học thuật',
+    'danh từ': lang === 'zh' ? 'Danh từ (名词)' : 'Danh từ',
+    'động từ': lang === 'zh' ? 'Động từ (动词)' : 'Động từ',
+    'tính từ': lang === 'zh' ? 'Tính từ (形容词)' : 'Tính từ',
+    'động-danh từ': 'Động – Danh từ (动/名)',
+    'học thuật': 'Thuật ngữ học thuật (学术)',
+    'triết học': 'Thuật ngữ triết học (哲学)',
+    'triết lý kh': 'Triết lý khoa học (科学哲学)',
+    'khẩu ngữ': 'Cụm khẩu ngữ (口语)'
+  };
+  return map[low] || raw;
+}
+
+function mapDictEnTier(w) {
+  const lv = String(w.level || 'L1').toUpperCase();
+  const unit = Number(w.unit) || 1;
+  const len = String(w.word || '').trim().length;
+  if (lv === 'L1') return 1;
+  if (lv === 'COLOR') return unit <= 3 ? 1 : unit <= 6 ? 2 : 3;
+  if (lv === 'NUM') return unit <= 3 ? 1 : unit <= 6 ? 3 : 4;
+  if (lv === 'L2') return 2;
+  if (lv === 'BIO') return unit <= 4 ? 2 : 3;
+  if (lv === 'L3') return 3;
+  if (lv === 'L4') return 4;
+  if (lv === 'L5') return len >= 10 || String(w.type) === 'Cụm từ' ? 6 : 5;
+  if (lv === 'ENC') return unit <= 5 ? 4 : unit <= 11 ? 6 : unit <= 15 ? 7 : 8;
+  if (lv === 'L6') return len >= 11 || String(w.type) === 'Cụm từ' ? 8 : 7;
+  return 4;
+}
+
+function mapDictZhTier(w) {
+  const band = Number(w.hsk30Band) || Number(w.hsk) || Number(w.hskLevel) || 1;
+  const hsk = Math.max(1, Math.min(9, band));
+  if (hsk <= 1) return 1;
+  if (hsk === 2) return 2;
+  if (hsk === 3) return 3;
+  if (hsk === 4) return 4;
+  if (hsk === 5) return 5;
+  if (hsk === 6) return 6;
+  if (hsk <= 8) return 7;
+  return 8;
+}
+
+function isWriteEligible(item) {
+  if (!item?.term) return false;
+  if (item.lang === 'zh') {
+    const clean = String(item.term).trim();
+    const chars = Array.from(clean);
+    return chars.length >= 1 && chars.length <= 6 && !/[A-Za-z0-9()\s\-/]/.test(clean);
+  }
+  const clean = String(item.term).trim();
+  return clean.length >= 2 && clean.length <= 14 && /^[A-Za-z\s-]+$/.test(clean);
+}
+
 function normalizeAnchorItem(a, idx) {
+  const emoji = String(a.emoji || '🎓').trim();
+  const icon3dUrl =
+    a.lang === 'en'
+      ? getVocabIconUrl({ word: a.term }, a.term) || getFluent3DEmojiUrl(emoji) || ''
+      : getFluent3DEmojiUrl(emoji) || '';
   return {
     uid: `acad_anchor:${a.lang}:${a.level}:${idx}`,
     lang: a.lang,
@@ -170,16 +252,18 @@ function normalizeAnchorItem(a, idx) {
     phonetic: a.phonetic || '',
     subPhonetic: a.hanViet || '',
     meaning: a.meaning,
-    pos: a.pos || 'academic',
+    pos: normalizePosLabel(a.pos, a.lang),
     topic: `Cấp ${a.level} • ${ACADEMIC_LEVEL_LADDER[a.level - 1]?.name || ''}`,
     sentence: a.sentence,
     sentencePhonetic: a.sentencePhonetic || '',
     sentenceVi: a.sentenceVi,
-    emoji: a.emoji || '🎓',
-    icon3dUrl: '',
+    emoji,
+    icon3dUrl,
+    colorHex: String(a.colorHex || a.hex || '').trim(),
     strokes: Array.from(a.term || '').length,
     radical: '',
     hanViet: a.hanViet || '',
+    wordBreakdown: null,
     raw: a
   };
 }
@@ -188,53 +272,69 @@ function normalizeDictEn(w, idx) {
   const term = String(w.word || '').trim();
   const meaning = String(w.meaning || '').trim();
   if (!term || !meaning) return null;
-  const levelRaw = Math.max(1, Math.min(8, Number(w.level) || ((idx % 8) + 1)));
+  const tier = mapDictEnTier(w);
+  const emoji = String(w.image || w.emoji || '📘').trim();
+  const colorHex = String(w.hex || w.colorHex || '').trim();
+  const icon3dUrl = String(
+    w.icon3dUrl || getVocabIconUrl(w, term) || getFluent3DEmojiUrl(emoji) || ''
+  ).trim();
   return {
-    uid: `acad_en:${term.toLowerCase()}:${idx}`,
+    uid: String(w.id || `acad_en:${term.toLowerCase()}:${idx}`),
     lang: 'en',
-    tier: levelRaw,
+    tier,
     term,
     phonetic: String(w.ipa || '').trim(),
-    subPhonetic: '',
+    subPhonetic: String(w.vietnamesePhonetic || '').trim(),
     meaning,
-    pos: String(w.pos || 'word').trim(),
-    topic: String(w.topic || 'English Academic').trim(),
+    pos: normalizePosLabel(w.type || w.pos, 'en'),
+    topic: String(w.category || w.topic || `Cấp ${w.level || tier}`).trim(),
     sentence: String(w.example || `${term} plays an important role in this lesson.`).trim(),
     sentencePhonetic: String(w.ipa || '').trim(),
     sentenceVi: String(w.exampleVi || `${term} (${meaning}) đóng vai trò quan trọng trong bài học này.`).trim(),
-    emoji: String(w.emoji || '📘'),
-    icon3dUrl: String(w.icon3dUrl || ''),
+    emoji,
+    icon3dUrl,
+    colorHex,
     strokes: term.length,
     radical: '',
     hanViet: '',
+    wordBreakdown: null,
     raw: w
   };
 }
 
 function normalizeDictZh(w, idx) {
-  const term = String(w.hanzi || '').trim();
+  const term = String(
+    w.hanziClean || String(w.hanzi || '').split('/')[0].replace(/\s*\([^)]*\)/g, '')
+  ).trim();
   const meaning = String(w.meaning || '').trim();
   if (!term || !meaning) return null;
-  const hsk = Math.max(1, Math.min(9, Number(w.hskLevel) || 1));
-  const tier = Math.min(8, Math.max(1, Math.round((hsk / 9) * 8)));
+  const hsk = Math.max(1, Math.min(9, Number(w.hsk) || Number(w.hskLevel) || 1));
+  const tier = mapDictZhTier(w);
+  const emoji = String(w.emoji || '🏮').trim();
+  const colorHex = String(w.hexColor || w.hex || '').trim();
+  const icon3dUrl = String(w.icon3dUrl || getFluent3DEmojiUrl(emoji) || '').trim();
+  const sentence = String(w.exampleZh || w.example || '').trim();
+  if (!sentence) return null;
   return {
-    uid: `acad_zh:${term}:${idx}`,
+    uid: String(w.id || `acad_zh:${term}:${idx}`),
     lang: 'zh',
     tier,
     term,
     phonetic: String(w.pinyin || '').trim(),
-    subPhonetic: String(w.hanViet || '').trim(),
+    subPhonetic: String(w.viPhonetic || w.hanViet || '').trim(),
     meaning,
-    pos: String(w.pos || 'từ vựng').trim(),
+    pos: String(w.pos || 'Danh từ (名词)').trim(),
     topic: String(w.topic || `HSK ${hsk}`).trim(),
-    sentence: String(w.example || `我们在课堂上学习"${term}"这个词。`).trim(),
+    sentence,
     sentencePhonetic: String(w.examplePinyin || w.pinyin || '').trim(),
-    sentenceVi: String(w.exampleVi || `Chúng ta học từ "${term}" (${meaning}) trong giờ học.`).trim(),
-    emoji: String(w.emoji || '🏮'),
-    icon3dUrl: String(w.icon3dUrl || ''),
+    sentenceVi: String(w.exampleVi || `${term}: ${meaning}`).trim(),
+    emoji,
+    icon3dUrl,
+    colorHex,
     strokes: Number(w.strokes) || Array.from(term).length,
-    radical: String(w.radical || ''),
-    hanViet: String(w.hanViet || ''),
+    radical: String(w.radical || '').trim(),
+    hanViet: String(w.hanViet || '').trim(),
+    wordBreakdown: w.wordBreakdown || null,
     raw: w
   };
 }
@@ -284,32 +384,64 @@ export function buildAcademic2000Catalog() {
 
   const perLangPerTier = ACADEMIC_2000_PER_TIER / 2; // 125 EN + 125 ZH = 250 / tier
   const entries = [];
-  let enCursor = 0;
-  let zhCursor = 0;
+  const usedEnUids = new Set();
+  const usedZhUids = new Set();
+
+  const pickByTier = (pool, usedSet, level, need) => {
+    const picked = [];
+    const tiers = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7];
+    for (const delta of tiers) {
+      if (picked.length >= need) break;
+      const targetT = level + delta;
+      if (targetT < 1 || targetT > 8) continue;
+      for (const candidate of pool) {
+        if (picked.length >= need) break;
+        if (candidate.tier === targetT && !usedSet.has(candidate.uid)) {
+          usedSet.add(candidate.uid);
+          picked.push({ ...candidate, tier: level });
+        }
+      }
+    }
+    for (const candidate of pool) {
+      if (picked.length >= need) break;
+      if (!usedSet.has(candidate.uid)) {
+        usedSet.add(candidate.uid);
+        picked.push({ ...candidate, tier: level });
+      }
+    }
+    return picked;
+  };
+
+  const resolveSafeMode = (item, seq, idxOffset) => {
+    const len = seq.length;
+    for (let step = 0; step < len; step += 1) {
+      const m = seq[(idxOffset + step) % len];
+      if (m === 'image_guess' && !hasAuthenticVisual(item)) continue;
+      if (m === 'write_hanzi' && !isWriteEligible(item)) continue;
+      return m;
+    }
+    return 'mcq';
+  };
 
   for (let level = 1; level <= 8; level += 1) {
     const levelMeta = ACADEMIC_LEVEL_LADDER[level - 1];
     const lvlAnchorsEn = anchorEn.filter((x) => x.tier === level);
     const lvlAnchorsZh = anchorZh.filter((x) => x.tier === level);
 
-    const tierEnItems = [...lvlAnchorsEn];
-    while (tierEnItems.length < perLangPerTier && dictEn.length > 0) {
-      const candidate = dictEn[enCursor % dictEn.length];
-      enCursor += 1;
-      tierEnItems.push({ ...candidate, tier: level });
-    }
+    const tierEnItems = [
+      ...lvlAnchorsEn,
+      ...pickByTier(dictEn, usedEnUids, level, Math.max(0, perLangPerTier - lvlAnchorsEn.length))
+    ];
 
-    const tierZhItems = [...lvlAnchorsZh];
-    while (tierZhItems.length < perLangPerTier && dictZh.length > 0) {
-      const candidate = dictZh[zhCursor % dictZh.length];
-      zhCursor += 1;
-      tierZhItems.push({ ...candidate, tier: level });
-    }
+    const tierZhItems = [
+      ...lvlAnchorsZh,
+      ...pickByTier(dictZh, usedZhUids, level, Math.max(0, perLangPerTier - lvlAnchorsZh.length))
+    ];
 
     // Interleave EN and ZH symmetrically (250 items per tier)
     for (let i = 0; i < perLangPerTier; i += 1) {
       const enItem = tierEnItems[i];
-      const enMode = EN_MODES_SEQ[(level + i) % EN_MODES_SEQ.length];
+      const enMode = resolveSafeMode(enItem, EN_MODES_SEQ, level + i);
       entries.push({
         globalIdx: entries.length,
         academicLevel: level,
@@ -323,7 +455,7 @@ export function buildAcademic2000Catalog() {
       });
 
       const zhItem = tierZhItems[i];
-      const zhMode = EXERCISE_MODES_SEQ[(level + i) % EXERCISE_MODES_SEQ.length];
+      const zhMode = resolveSafeMode(zhItem, EXERCISE_MODES_SEQ, level + i);
       entries.push({
         globalIdx: entries.length,
         academicLevel: level,

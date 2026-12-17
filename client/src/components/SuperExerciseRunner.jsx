@@ -111,6 +111,7 @@ export default function SuperExerciseRunner({
   const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'wrong' | 'correct'
   const [burstKey, setBurstKey] = useState(0);
   const [petReactKey, setPetReactKey] = useState(0);
+  const [imgErr, setImgErr] = useState(false);
   const [autoAudio, setAutoAudio] = useState(() => {
     try { return localStorage.getItem(AUTO_AUDIO_KEY) === '1'; } catch { return false; }
   });
@@ -155,6 +156,7 @@ export default function SuperExerciseRunner({
     setTypedInput('');
     setHintLevel(0);
     setEliminatedIds([]);
+    setImgErr(false);
     setTimeLeft(secondsPerQuestion || 0);
     questionStartRef.current = Date.now();
     if (singleTimerRef.current) {
@@ -211,7 +213,7 @@ export default function SuperExerciseRunner({
       const rate = slow ? 0.68 : 0.94;
       if (lang === 'zh') speakChineseWord(text, '', { rate });
       else speakWord(text, { rate });
-    } catch {}
+    } catch { }
   }, []);
 
   useEffect(() => {
@@ -225,7 +227,7 @@ export default function SuperExerciseRunner({
   const toggleAutoAudio = () => {
     setAutoAudio((prev) => {
       const next = !prev;
-      try { localStorage.setItem(AUTO_AUDIO_KEY, next ? '1' : '0'); } catch {}
+      try { localStorage.setItem(AUTO_AUDIO_KEY, next ? '1' : '0'); } catch { }
       return next;
     });
   };
@@ -235,7 +237,7 @@ export default function SuperExerciseRunner({
       setFinished(true);
       const missed = (finalHistory || []).filter((h) => !h.isCorrect).map((h) => h.exercise);
       if (missed.length > 0 && !singleQuestionMode) {
-        try { recordWrongExercises(missed); } catch {}
+        try { recordWrongExercises(missed); } catch { }
       }
       if (!failedByHearts && finalSolved > 0 && finalCorrect / finalSolved >= 0.7) {
         playVictorySound();
@@ -475,8 +477,8 @@ export default function SuperExerciseRunner({
       : '0.0';
     const filteredHistory =
       reviewFilter === 'wrong' ? missedItems :
-      reviewFilter === 'correct' ? history.filter((h) => h.isCorrect) :
-      history;
+        reviewFilter === 'correct' ? history.filter((h) => h.isCorrect) :
+          history;
 
     return (
       <div className="relative arena-stage-3d-enter rounded-3xl border border-indigo-400/35 bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 p-4 sm:p-8 text-white shadow-2xl space-y-5 sm:space-y-6 overflow-hidden">
@@ -588,11 +590,10 @@ export default function SuperExerciseRunner({
                   key={tab.id}
                   type="button"
                   onClick={() => setReviewFilter(tab.id)}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${
-                    reviewFilter === tab.id
-                      ? 'bg-cyan-500 text-slate-950 border-cyan-300'
-                      : 'bg-white/5 text-slate-300 border-white/10'
-                  }`}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${reviewFilter === tab.id
+                    ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                    : 'bg-white/5 text-slate-300 border-white/10'
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -605,11 +606,10 @@ export default function SuperExerciseRunner({
             ) : filteredHistory.map((h, i) => (
               <div
                 key={`${h.exercise.exerciseId}_${i}`}
-                className={`rounded-xl border p-3 flex items-start sm:items-center justify-between gap-2 text-xs ${
-                  h.isCorrect
-                    ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-100'
-                    : 'bg-rose-500/10 border-rose-400/35 text-rose-100'
-                }`}
+                className={`rounded-xl border p-3 flex items-start sm:items-center justify-between gap-2 text-xs ${h.isCorrect
+                  ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-100'
+                  : 'bg-rose-500/10 border-rose-400/35 text-rose-100'
+                  }`}
               >
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="font-black break-words">
@@ -702,11 +702,10 @@ export default function SuperExerciseRunner({
             <button
               type="button"
               onClick={toggleAutoAudio}
-              className={`px-2 py-1 rounded-xl border text-[10.5px] font-black cursor-pointer touch-manipulation ${
-                autoAudio
-                  ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-100'
-                  : 'bg-white/5 border-white/15 text-slate-400'
-              }`}
+              className={`px-2 py-1 rounded-xl border text-[10.5px] font-black cursor-pointer touch-manipulation ${autoAudio
+                ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-100'
+                : 'bg-white/5 border-white/15 text-slate-400'
+                }`}
               title="Tự động phát âm Anh/Trung khi sang câu mới"
             >
               {autoAudio ? '🔊 Tự đọc' : '🔇 Tắt tự đọc'}
@@ -732,8 +731,8 @@ export default function SuperExerciseRunner({
                   ? 'bg-emerald-400 border-emerald-200'
                   : 'bg-rose-500 border-rose-300'
                 : isCur
-                ? 'bg-cyan-300 border-white scale-y-125'
-                : 'bg-white/15 border-transparent';
+                  ? 'bg-cyan-300 border-white scale-y-125'
+                  : 'bg-white/15 border-transparent';
               return <div key={qIdx} className={`flex-1 h-1.5 rounded-full border transition-all ${cls}`} title={`Câu ${qIdx + 1}`} />;
             })}
           </div>
@@ -882,17 +881,47 @@ export default function SuperExerciseRunner({
           </div>
         )}
 
-        {/* IMAGE_GUESS: 3D Museum Pedestal Showcase */}
+        {/* IMAGE_GUESS: 3D Museum Pedestal Showcase (with glossy 3D Color Orb support) */}
         {current.interaction === 'image_choice' && (
           <div className="flex flex-col items-center justify-center my-4">
             <div data-3d-tilt="true" className="arena-card-3d relative w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-br from-pink-500/25 via-indigo-500/30 to-amber-500/25 border-2 border-pink-300/45 flex items-center justify-center shadow-2xl overflow-hidden">
-              {current.icon3dUrl ? (
-                <img src={current.icon3dUrl} alt={current.meaning} className="w-full h-full object-contain p-3" loading="lazy" />
+              {current.colorHex ? (
+                <div className="relative flex flex-col items-center justify-center w-full h-full p-3">
+                  <div
+                    className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-white/75"
+                    style={{
+                      backgroundColor: current.colorHex,
+                      backgroundImage: 'radial-gradient(circle at 30% 26%, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.16) 24%, transparent 56%, rgba(0,0,0,0.34) 100%)',
+                      boxShadow: `0 14px 28px -6px ${current.colorHex}aa, inset 0 -8px 16px rgba(0,0,0,0.3)`
+                    }}
+                    title={`${current.meaning} (${current.colorHex})`}
+                  />
+                  {current.icon3dUrl && !imgErr && (
+                    <img
+                      src={current.icon3dUrl}
+                      alt={current.meaning}
+                      onError={() => setImgErr(true)}
+                      className="absolute top-2 left-2 w-10 h-10 object-contain drop-shadow"
+                      loading="lazy"
+                    />
+                  )}
+                  <span className="mt-1.5 px-2 py-0.5 rounded-full bg-slate-950/75 border border-white/20 text-[10px] font-mono font-bold text-white/90">
+                    {current.colorHex}
+                  </span>
+                </div>
+              ) : current.icon3dUrl && !imgErr ? (
+                <img
+                  src={current.icon3dUrl}
+                  alt={current.meaning}
+                  onError={() => setImgErr(true)}
+                  className="w-full h-full object-contain p-3"
+                  loading="lazy"
+                />
               ) : (
-                <span className="text-7xl sm:text-8xl select-none">{current.emoji || '✨'}</span>
+                <span className="text-7xl sm:text-8xl select-none">{current.emoji || '🖼️'}</span>
               )}
               <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-black/55 text-[10px] font-black text-amber-200">
-                3D • {current.lang === 'zh' ? 'TQ' : 'EN'}
+                {current.colorHex ? 'COLOR 3D' : '3D'} • {current.lang === 'zh' ? 'TQ' : 'EN'}
               </span>
             </div>
             <div className="arena-pedestal-3d w-28 h-3.5 bg-gradient-to-r from-pink-400/75 via-amber-300/80 to-indigo-400/75 mt-2" aria-hidden="true" />
@@ -1005,13 +1034,12 @@ export default function SuperExerciseRunner({
                     type="button"
                     disabled={Boolean(feedback) || used}
                     onClick={() => handleToggleTile(tile)}
-                    className={`arena-tactile-btn ${!feedback && !used ? 'arena-tile-3d' : ''} min-h-[42px] px-3 sm:px-3.5 py-2 rounded-xl border font-bold text-sm sm:text-base transition-all cursor-pointer ${
-                      showDecoyMark
-                        ? 'bg-rose-500/20 border-rose-400/50 text-rose-200 line-through'
-                        : used
+                    className={`arena-tactile-btn ${!feedback && !used ? 'arena-tile-3d' : ''} min-h-[42px] px-3 sm:px-3.5 py-2 rounded-xl border font-bold text-sm sm:text-base transition-all cursor-pointer ${showDecoyMark
+                      ? 'bg-rose-500/20 border-rose-400/50 text-rose-200 line-through'
+                      : used
                         ? 'bg-white/5 border-white/10 text-slate-500 opacity-35 cursor-default'
                         : 'bg-slate-800 hover:bg-indigo-700 border-white/20 text-white shadow'
-                    }`}
+                      }`}
                   >
                     {tile.text}{showDecoyMark ? ' 🚫' : ''}
                   </button>
@@ -1059,9 +1087,9 @@ export default function SuperExerciseRunner({
               {/* Linguistic Metadata Badges */}
               <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
                 <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/30">
-                  📏 {current.charCount} {current.lang === 'zh' ? 'chữ Hán' : 'chữ cái'}
+                  📏 {current.charCount} {current.lang === 'zh' ? 'chữ Hán' : 'ký tự'}
                 </span>
-                {current.strokes > 0 && (
+                {current.lang === 'zh' && current.strokes > 0 && (
                   <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 border border-rose-400/30">
                     🖌️ {current.strokes} nét
                   </span>
@@ -1093,7 +1121,9 @@ export default function SuperExerciseRunner({
                   ))
                 ) : (
                   <span className="text-xs text-slate-400 text-center">
-                    ✍️ Tập viết tay ở bảng 米字格 bên trái, rồi ghép ô chữ bên dưới HOẶC gõ trực tiếp!
+                    {current.lang === 'zh'
+                      ? '✍️ Tập viết tay ở bảng 米字格 bên trái, rồi ghép ô Hán tự bên dưới HOẶC gõ trực tiếp!'
+                      : '✍️ Tập viết tay ở bảng chữ bên trái, rồi ghép từng chữ cái Tiếng Anh bên dưới HOẶC gõ trực tiếp!'}
                   </span>
                 )}
               </div>
@@ -1128,11 +1158,10 @@ export default function SuperExerciseRunner({
                       type="button"
                       disabled={Boolean(feedback) || used}
                       onClick={() => handleToggleTile(tile)}
-                      className={`arena-tactile-btn ${!feedback && !used ? 'arena-tile-3d' : ''} min-w-[44px] px-3.5 py-2 rounded-xl border font-black text-lg transition-all cursor-pointer ${
-                        used
-                          ? 'bg-white/5 border-white/10 text-slate-500 opacity-35 cursor-default'
-                          : 'bg-slate-800 hover:bg-amber-600/80 border-white/20 text-white shadow'
-                      }`}
+                      className={`arena-tactile-btn ${!feedback && !used ? 'arena-tile-3d' : ''} min-w-[44px] px-3.5 py-2 rounded-xl border font-black text-lg transition-all cursor-pointer ${used
+                        ? 'bg-white/5 border-white/10 text-slate-500 opacity-35 cursor-default'
+                        : 'bg-slate-800 hover:bg-amber-600/80 border-white/20 text-white shadow'
+                        }`}
                     >
                       {tile.text}
                     </button>
@@ -1153,11 +1182,10 @@ export default function SuperExerciseRunner({
 
         {/* Rich Deep Feedback & Keyword Breakdown Panel */}
         {feedback && (
-          <div className={`mt-5 rounded-2xl border p-4 space-y-2.5 ${
-            feedback.isCorrect
-              ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-100'
-              : 'bg-rose-500/15 border-rose-400/45 text-rose-100'
-          }`}>
+          <div className={`mt-5 rounded-2xl border p-4 space-y-2.5 ${feedback.isCorrect
+            ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-100'
+            : 'bg-rose-500/15 border-rose-400/45 text-rose-100'
+            }`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-black text-sm sm:text-base flex flex-wrap items-center gap-2">
                 <span>{feedback.isCorrect ? '🎉 Chuẩn Siêu Trí Tuệ! +XP & +Xu!' : '💡 Chưa Chính Xác — Đã Lưu Sổ Lỗi Sai!'}</span>

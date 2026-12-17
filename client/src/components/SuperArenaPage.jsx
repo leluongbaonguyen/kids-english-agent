@@ -61,6 +61,7 @@ const PetSanctuaryGame = lazyWithRetry(() => import('./games/PetSanctuaryGame.js
 const KnowledgeGardenGame = lazyWithRetry(() => import('./games/KnowledgeGardenGame.jsx'));
 const SuperBrainShowGame = lazyWithRetry(() => import('./games/SuperBrainShowGame.jsx'));
 const MonopolyArenaGame = lazyWithRetry(() => import('./games/MonopolyArenaGame.jsx'));
+const DinoRunnerArenaGame = lazyWithRetry(() => import('./games/DinoRunnerArenaGame.jsx'));
 
 const LANG_OPTIONS = [
   { id: 'both', label: '🌍 Song Ngữ Anh–Trung', short: '🌍 Song Ngữ', desc: '1,500 Anh + 1,500 Trung đa sắc thái' },
@@ -71,7 +72,7 @@ const LANG_OPTIONS = [
 const SUB_TABS = [
   { id: 'campaign', icon: '🗺️', label: 'Vượt Ải & Thăng Cấp (40 Ải)', short: 'Vượt Ải (40)' },
   { id: 'exercises', icon: '📝', label: '6 Siêu Bài Tập (3,000/Dạng)', short: '6 Bài Tập' },
-  { id: 'games', icon: '🎮', label: '7 Siêu Game Vũ Trụ', short: '7 Siêu Game' },
+  { id: 'games', icon: '🎮', label: '8 Siêu Game Vũ Trụ', short: '8 Siêu Game' },
   { id: 'leaderboard', icon: '🏆', label: 'Thành Tích & Xếp Hạng', short: 'Xếp Hạng' }
 ];
 
@@ -79,7 +80,7 @@ const MODE_FEATURES = {
   mcq: ['⚡ Trợ giúp 50:50', '⌨️ Phím tắt 1–4', '🎯 Điền khuyết & Ngược'],
   scramble: ['🔢 Đánh số vị trí', '🎯 Đặt sẵn 1 mảnh', '🧠 Gợi ý cấu trúc câu'],
   translate: ['📜 Khung trích dẫn', '🏷️ Tách từ khóa', '🔄 Dịch xuôi & ngược'],
-  write_hanzi: ['🖌️ Bảng viết tay 米字格', '🏮 Bộ thủ & số nét', '⌨️ Gõ hoặc ghép chữ'],
+  write_hanzi: ['🖌️ Bảng viết tay & 米字格', '🏮 Bộ thủ / Chữ cái & âm vị', '⌨️ Gõ hoặc ghép chữ'],
   vi_to_build: ['⚠️ Thẻ bẫy gây nhiễu', '🎯 Đặt sẵn 1 mảnh', '🚫 Đánh dấu bẫy sau chấm'],
   image_guess: ['🖼️ Khung trưng bày 3D', '💡 3 cấp gợi ý dần', '🐢 Nghe chậm 0.7x']
 };
@@ -91,7 +92,8 @@ const GAME_META_V3 = {
   pet: { genre: 'MÔ PHỎNG NUÔI DƯỠNG', difficulty: 2, tactic: 3, reward: 4, cta: 'Vào Đền Thú Cưng' },
   garden: { genre: 'QUẢN LÝ NÔNG TRẠI', difficulty: 2, tactic: 4, reward: 5, cta: 'Vào Nông Trại' },
   brain_sprint: { genre: 'GAMESHOW IQ 5 VÒNG', difficulty: 5, tactic: 5, reward: 5, cta: 'Bắt Đầu Show' },
-  monopoly: { genre: 'BOARDGAME TỈ PHÚ 3D', difficulty: 4, tactic: 5, reward: 5, cta: 'Tung Xúc Xắc 3D' }
+  monopoly: { genre: 'BOARDGAME TỈ PHÚ 3D', difficulty: 4, tactic: 5, reward: 5, cta: 'Tung Xúc Xắc 3D' },
+  dino_runner: { genre: 'CHẠY VƯỢT ẢI & NÂNG CẤP', difficulty: 3, tactic: 4, reward: 5, cta: 'Chạy Cùng Khủng Long' }
 };
 
 const GAME_FEATURES = {
@@ -101,7 +103,8 @@ const GAME_FEATURES = {
   pet: ['🐣 5 cấp tiến hóa', '🍱 6 món ăn đặc sản', '👑 6 phụ kiện đeo trực tiếp'],
   garden: ['🌻 6 loài cây hiếm', '🌈 Thời tiết động +XP', '🐛 Bắt sâu & ✨ Phân bón'],
   brain_sprint: ['🎬 Gameshow 5 vòng', '👁️ Vòng 2 Flash Memory', '📊 Biểu đồ 5 năng lực IQ'],
-  monopoly: ['🌍 4×30 (120 QG) + 300 Ô + 28 Ô 3D', '📚 3,000 bài tập riêng', '🐉 40 chướng ngại & 3 AI', '🏰 160 kỳ quan song ngữ']
+  monopoly: ['🌍 4×30 (120 QG) + 300 Ô + 28 Ô 3D', '📚 3,000 bài tập riêng', '🐉 40 chướng ngại & 3 AI', '🏰 160 kỳ quan song ngữ'],
+  dino_runner: ['🦖 Tiến hóa 4 cấp Khủng Long', '⚡ Cổng Tri Thức mỗi 200m', '🔧 Nâng Nhảy Đôi, Khiên & Nam Châm']
 };
 
 const STAGE_MODE_ROTATION = ['mcq', 'scramble', 'translate', 'write_hanzi', 'mixed'];
@@ -547,7 +550,7 @@ export default function SuperArenaPage() {
                   ← Sảnh Arena
                 </button>
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-pink-500/20 border border-pink-300/35 text-[10.5px] font-black text-pink-100 truncate">
-                  {activeGameMeta?.emoji || '🎮'} {activeGameMeta?.title || 'Siêu Game 3D'}
+                  {activeGameMeta?.emoji || '🎮'} {activeGameMeta?.name || 'Siêu Game 3D'}
                 </span>
                 <div className="flex items-center gap-2 text-[11px] font-black">
                   <span className="text-amber-300">⚡ {(arenaState.xp || 0).toLocaleString()}</span>
@@ -939,6 +942,15 @@ export default function SuperArenaPage() {
                 onStateUpdated={handleGameStateUpdated}
               />
             )}
+            {activeGame === 'dino_runner' && (
+              <DinoRunnerArenaGame
+                tier={safeGameTier}
+                langFilter={langFilter}
+                arenaState={arenaState}
+                onClose={() => setActiveGame(null)}
+                onStateUpdated={handleGameStateUpdated}
+              />
+            )}
           </Suspense>
         ) : (
           <>
@@ -1012,7 +1024,13 @@ export default function SuperArenaPage() {
                             const unlocked = isStageUnlocked(arenaState, t.tier, stageNum, arenaPolicy);
                             const record = arenaState.clearedStages?.[makeStageKey(t.tier, stageNum)];
                             const isBoss = stageNum === STAGES_PER_TIER;
-                            const modeHint = ['Trắc Nghiệm', 'Sắp Xếp', 'Dịch Câu', 'Viết 米字格', '👑 BOSS'][sIdx];
+                            const modeHint = [
+                              'Trắc Nghiệm',
+                              'Sắp Xếp',
+                              'Dịch Câu',
+                              arenaState.langFilter === 'en' ? 'Đánh Vần' : arenaState.langFilter === 'zh' ? 'Viết 米字格' : 'Viết / Đánh Vần',
+                              '👑 BOSS'
+                            ][sIdx];
                             const modeShort = ['TN', 'Xếp', 'Dịch', 'Viết', 'BOSS'][sIdx];
 
                             return (
@@ -1303,66 +1321,6 @@ export default function SuperArenaPage() {
                   </div>
                 </div>
 
-                {/* +2,000 BILINGUAL ACADEMIC BANK (MẪU GIÁO -> TIẾN SĨ) */}
-                {(arenaPolicy?.enableAcademic2000 !== false || isAdminUser) && (
-                  <div className="arena-panel rounded-3xl p-3.5 sm:p-4 border border-amber-400/35 bg-gradient-to-br from-amber-950/25 via-slate-900/80 to-fuchsia-950/25 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-[10px] font-black text-amber-200 mb-1">
-                          🎓 BỔ SUNG +2,000 BÀI TẬP CAO CẤP (250 × 8 CẤP)
-                        </div>
-                        <h3 className="text-sm sm:text-base font-black text-white">
-                          Lộ Trình Song Ngữ Anh–Trung: Mẫu Giáo → Tiến Sĩ
-                        </h3>
-                      </div>
-                      <div className="text-left sm:text-right">
-                        <div className="text-xs font-black text-emerald-300">
-                          Đã luyện: {academicSummary.doneTotal.toLocaleString()} / {ACADEMIC_2000_TOTAL.toLocaleString()} bài
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          125 Anh + 125 Trung mỗi cấp • Trộn 6 dạng tương tác
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {academicSummary.byTier.map((lvl) => (
-                        <button
-                          key={lvl.level}
-                          type="button"
-                          onClick={() => launchAcademicLevel(lvl)}
-                          className="group text-left p-2.5 rounded-2xl bg-slate-950/75 hover:bg-slate-900 border border-white/15 hover:border-amber-300/50 transition cursor-pointer flex flex-col justify-between gap-1.5"
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-lg leading-none">{lvl.emoji}</span>
-                            <span className={`px-1.5 py-0.5 rounded-md bg-gradient-to-r ${lvl.gradient} text-[9px] font-black text-slate-950`}>
-                              {lvl.code} • 250
-                            </span>
-                          </div>
-                          <div>
-                            <div className="text-xs font-black text-white truncate group-hover:text-amber-200">
-                              {lvl.level}. {lvl.name}
-                            </div>
-                            <div className="text-[10px] text-slate-400 truncate">{lvl.badge}</div>
-                          </div>
-                          <div className="space-y-1">
-                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full bg-gradient-to-r ${lvl.gradient}`}
-                                style={{ width: `${Math.max(4, lvl.pct)}%` }}
-                              />
-                            </div>
-                            <div className="flex items-center justify-between text-[9.5px] font-bold text-slate-300">
-                              <span>{lvl.doneCount}/250</span>
-                              <span className="text-amber-300">Học ngay →</span>
-                            </div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {(() => {
                     const monopolyGame = BRAIN_GAMES.find((g) => g.id === 'monopoly');
@@ -1449,7 +1407,8 @@ export default function SuperArenaPage() {
                           g.id === 'treasure' ? `Đã săn: ${arenaState.games?.treasuresFound || 0} rương thần` :
                             g.id === 'pet' ? `${petEvo.emoji} ${arenaState.pet?.name} (C${petEvo.stage}/5 • ${arenaState.pet?.intellect || 10} IQ)` :
                               g.id === 'garden' ? `Thu hoạch: ${arenaState.garden?.harvestedTrees || 0} cây • ✨ ${arenaState.garden?.fertilizers || 0} phân bón` :
-                                `Kỷ lục: ${(arenaState.games?.sprintBestScore || 0).toLocaleString()} điểm`;
+                                g.id === 'dino_runner' ? `Kho 3,000 bài • Tiến hóa Lv1→4 & Hồi sinh` :
+                                  `Kỷ lục: ${(arenaState.games?.sprintBestScore || 0).toLocaleString()} điểm`;
 
                     return (
                       <div key={g.id} data-3d-tilt="true" className="arena-panel arena-cute-card arena-card-3d rounded-3xl overflow-hidden flex flex-col justify-between shadow-2xl">

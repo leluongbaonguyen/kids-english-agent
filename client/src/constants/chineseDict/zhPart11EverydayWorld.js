@@ -476,9 +476,9 @@ export const ZH_PART11_EVERYDAY_WORLD = [
     radical: '犭 / 肉',
     measureWord: '斤 (jīn - nửa kg)',
     emoji: '🥓',
-    exampleZh: '苏东坡发明的东坡红烧肉香甜不腻。',
-    examplePinyin: 'Sū Dōngpō fāmíng de Dōngpō hóngshāoròu xiāngtián bú nì.',
-    exampleVi: 'Thịt kho Đông Pha do Tô Đông Pha sáng tạo thơm ngọt không ngấy.',
+    exampleZh: '妈妈用新鲜五花猪肉炖的红烧肉香甜不腻。',
+    examplePinyin: 'Māma yòng xīnxiān wǔhuā zhūròu dùn de hóngshāoròu xiāngtián bú nì.',
+    exampleVi: 'Món thịt kho tàu mẹ hầm bằng thịt heo ba chỉ tươi thơm ngọt không hề ngấy.',
     usageNote: '💡 Thịt heo kho tàu = 红烧肉.'
   },
   {
@@ -616,9 +616,9 @@ export const ZH_PART11_EVERYDAY_WORLD = [
     radical: '纟 / 巾',
     measureWord: '包 (bāo - gói) / 张',
     emoji: '🧻',
-    exampleZh: '服务员，麻烦再给我拿几张餐巾纸。',
-    examplePinyin: 'Fúwùyuán, máfan zài gěi wǒ ná jǐ zhāng cānjīnzhǐ.',
-    exampleVi: 'Phục vụ ơi, phiền lấy thêm cho tôi mấy tờ giấy ăn.',
+    exampleZh: '擦桌子的时候，麻烦再多递给我几张纸巾。',
+    examplePinyin: 'Cā zhuōzi de shíhou, máfan zài duō dìgěi wǒ jǐ zhāng zhǐjīn.',
+    exampleVi: 'Khi lau bàn phiền bạn đưa thêm cho tôi mấy tờ khăn giấy nhé.',
     usageNote: '💡 Cũng gọi là 餐巾纸 hoặc 抽纸.'
   },
   {
@@ -976,9 +976,9 @@ export const ZH_PART11_EVERYDAY_WORLD = [
     radical: '土 / 钅',
     measureWord: '个 / 座',
     emoji: '🚇',
-    exampleZh: '大城市坐地铁上下班不用担心路面堵车。',
-    examplePinyin: 'Dà chéngshì zuò dìtiě shàngxiàbān búyòng dānxīn lùmiàn dǔchē.',
-    exampleVi: 'Ở thành phố lớn đi tàu điện đi làm không lo tắc đường.',
+    exampleZh: '每天早上我在家门口的地铁站乘车去上学，既准时又方便！',
+    examplePinyin: 'Měitiān zǎoshang wǒ zài jiāménkǒu de dìtiězhàn chéngchē qù shàngxué, jì zhǔnshí yòu fāngbiàn!',
+    exampleVi: 'Mỗi sáng tôi đón tàu tại ga tàu điện ngầm ngay đầu ngõ để đi học, vừa đúng giờ lại tiện lợi!',
     usageNote: '💡 Tuyến số 1 = 一号线.'
   },
   {
@@ -1790,9 +1790,9 @@ export const ZH_PART11_EVERYDAY_WORLD = [
     emoji: '🦢',
     vocabId: 'vocab-ENC-U14-W1169',
     enWord: 'origami',
-    exampleZh: '我学会了用彩色正方形纸折千纸鹤。',
-    examplePinyin: 'Wǒ xuéhuì le yòng cǎisè zhèngfāngxíng zhǐ zhé qiānzhǐhè.',
-    exampleVi: 'Tôi đã học được cách gấp hạc giấy bằng giấy màu hình vuông.',
+    exampleZh: '手工课上我学会了传统折纸艺术，折出了好看的小青蛙。',
+    examplePinyin: 'Shǒugōngkè shang wǒ xuéhuì le chuántǒng zhézhǐ yìshù, zhéchū le hǎokàn de xiǎo qīngwā.',
+    exampleVi: 'Trong giờ thủ công mình đã học được nghệ thuật gấp giấy truyền thống, gấp được chú ếch nhỏ rất xinh.',
     usageNote: '💡 Học gấp giấy.'
   },
   {

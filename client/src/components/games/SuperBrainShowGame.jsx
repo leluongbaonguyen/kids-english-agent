@@ -11,11 +11,37 @@ import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.j
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
 import { playClickSound, playMatchSound, playMismatchSound, playVictorySound, playHintSound } from '../../utils/gameAudio.js';
 
-const ROUNDS = [
+const getShowRounds = (langFilter = 'both') => [
   { num: 1, key: 'vocab', short: 'Từ vựng', icon: '⚡', title: 'Vòng 1: Khởi Động Phản Xạ', desc: '3 câu Trắc nghiệm đa sắc thái — đồng hồ 18 giây/câu.', mult: 1, mode: 'mcq', count: 3, secs: 18 },
-  { num: 2, key: 'memory', short: 'Trí nhớ', icon: '👁️', title: 'Vòng 2: Siêu Trí Nhớ Chớp Nhoáng', desc: 'Ghi nhớ 4 cặp từ Song Ngữ trong 6 giây rồi úp lại ghép chuẩn!', mult: 1.5, mode: 'flash_memory', count: 4, secs: 6 },
-  { num: 3, key: 'grammar', short: 'Ngữ pháp', icon: '🧩', title: 'Vòng 3: Xếp Hình Ngữ Pháp', desc: '3 câu Sắp xếp từ/cụm Hán tự cân đối — 25 giây/câu.', mult: 1.5, mode: 'scramble', count: 3, secs: 25 },
-  { num: 4, key: 'writing', short: 'Hán tự', icon: '✍️', title: 'Vòng 4: Bậc Thầy Hán Tự & Viết', desc: '2 câu Viết Hán tự / Đánh vần kèm bảng 米字格 — Điểm ×2!', mult: 2, mode: 'write_hanzi', count: 2, secs: 35 },
+  { num: 2, key: 'memory', short: 'Trí nhớ', icon: '👁️', title: 'Vòng 2: Siêu Trí Nhớ Chớp Nhoáng', desc: 'Ghi nhớ 4 cặp từ đúng chuẩn trong 6 giây rồi úp lại ghép cặp!', mult: 1.5, mode: 'flash_memory', count: 4, secs: 6 },
+  {
+    num: 3,
+    key: 'grammar',
+    short: 'Ngữ pháp',
+    icon: '🧩',
+    title: 'Vòng 3: Xếp Hình Ngữ Pháp',
+    desc: langFilter === 'en'
+      ? '3 câu Sắp xếp cụm từ Tiếng Anh đúng ngữ pháp — 25 giây/câu.'
+      : '3 câu Sắp xếp cụm từ Song ngữ Anh–Trung cân đối — 25 giây/câu.',
+    mult: 1.5,
+    mode: 'scramble',
+    count: 3,
+    secs: 25
+  },
+  {
+    num: 4,
+    key: 'writing',
+    short: langFilter === 'en' ? 'Đánh vần' : 'Hán tự',
+    icon: '✍️',
+    title: langFilter === 'en' ? 'Vòng 4: Bậc Thầy Đánh Vần EN' : 'Vòng 4: Bậc Thầy Hán Tự & Viết',
+    desc: langFilter === 'en'
+      ? '2 câu Đánh vần & viết tay từ Tiếng Anh chuẩn — Điểm ×2!'
+      : '2 câu Viết Hán tự / Đánh vần kèm bảng viết tay — Điểm ×2!',
+    mult: 2,
+    mode: 'write_hanzi',
+    count: 2,
+    secs: 35
+  },
   { num: 5, key: 'translate', short: 'Phiên dịch', icon: '👑', title: 'Vòng 5: Chung Kết Đa Ngữ Tốc Độ', desc: '2 câu Dịch nâng cao (Cấp +1) — Điểm ×3 quyết định!', mult: 3, mode: 'translate', count: 2, secs: 28 }
 ];
 
@@ -175,6 +201,7 @@ function FlashMemoryStage({ pairs, onDone }) {
 }
 
 export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
+  const ROUNDS = useMemo(() => getShowRounds(langFilter), [langFilter]);
   const [roundIdx, setRoundIdx] = useState(0);
   const [readyToPlayRound, setReadyToPlayRound] = useState(false); // Round Briefing gate so timer never surprises player!
   const [score, setScore] = useState(0);

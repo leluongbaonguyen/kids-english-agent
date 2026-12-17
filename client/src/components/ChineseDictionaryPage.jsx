@@ -75,7 +75,7 @@ const InlineHanziPracticePanel = lazyWithRetry(() => import('./InlineHanziPracti
 const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
 const STORAGE_RECENT_SEARCH_KEY = 'kids_zh_recent_searches_v1';
-const ITEMS_PER_PAGE = 30;
+const ITEMS_PER_PAGE = 24;
 
 const SEARCH_SCOPES = [
   { id: 'all', label: '🌐 Tất Cả Trường' },

@@ -4149,7 +4149,8 @@ export class SystemAdminDO extends DurableObject {
         pet: true,
         garden: true,
         brain_sprint: true,
-        monopoly: true
+        monopoly: true,
+        dino_runner: true
       },
       enabledModes: {
         mcq: true,

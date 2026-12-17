@@ -820,8 +820,11 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: shimmer 4s infinite linear;
-  background-size: 200% auto;
+  background-size: 160% auto;
+}
+
+.shimmer-text-rainbow:hover {
+  animation: shimmer 2.4s ease-in-out infinite;
 }
 
 @keyframes shimmer {
@@ -880,29 +883,18 @@ body {
 }
 
 @keyframes rainbowBorder {
-  0% {
-    border-color: #ec4899;
+  0%, 100% {
+    opacity: 0.94;
   }
-
-  25% {
-    border-color: #38bdf8;
-  }
-
   50% {
-    border-color: #facc15;
-  }
-
-  75% {
-    border-color: #a855f7;
-  }
-
-  100% {
-    border-color: #ec4899;
+    opacity: 1;
   }
 }
 
 .animate-rainbow-border {
-  animation: rainbowBorder 4s infinite linear;
+  border-color: #ec4899;
+  box-shadow: 0 0 18px rgba(236, 72, 153, 0.35), 0 0 26px rgba(56, 189, 248, 0.25);
+  animation: rainbowBorder 4s infinite ease-in-out;
 }
 
 @keyframes shimmerWave {
@@ -1644,35 +1636,41 @@ button:hover .icon-4d-nav {
 }
 
 @keyframes pulseNeonCyan {
-
   0%,
   100% {
-    box-shadow: 0 4px 20px rgba(6, 182, 212, 0.4), 0 0 0 1px rgba(56, 189, 248, 0.6);
+    opacity: 0.92;
+    transform: scale(1);
   }
 
   50% {
-    box-shadow: 0 6px 28px rgba(6, 182, 212, 0.7), 0 0 0 2px rgba(103, 232, 249, 0.9), inset 0 0 12px rgba(6, 182, 212, 0.4);
+    opacity: 1;
+    transform: scale(1.015);
   }
 }
 
 .glow-neon-cyan-active {
-  animation: pulseNeonCyan 1.5s ease-in-out infinite;
+  box-shadow: 0 5px 22px rgba(6, 182, 212, 0.55), 0 0 0 1.5px rgba(56, 189, 248, 0.78), inset 0 0 10px rgba(6, 182, 212, 0.25);
+  will-change: transform, opacity;
+  animation: pulseNeonCyan 1.6s ease-in-out infinite;
 }
 
 @keyframes pulseNeonAmber {
-
   0%,
   100% {
-    box-shadow: 0 4px 20px rgba(245, 158, 11, 0.4), 0 0 0 1px rgba(251, 191, 36, 0.6);
+    opacity: 0.92;
+    transform: scale(1);
   }
 
   50% {
-    box-shadow: 0 6px 28px rgba(245, 158, 11, 0.7), 0 0 0 2px rgba(253, 224, 71, 0.9), inset 0 0 12px rgba(245, 158, 11, 0.4);
+    opacity: 1;
+    transform: scale(1.015);
   }
 }
 
 .glow-neon-amber-active {
-  animation: pulseNeonAmber 1.5s ease-in-out infinite;
+  box-shadow: 0 5px 22px rgba(245, 158, 11, 0.55), 0 0 0 1.5px rgba(251, 191, 36, 0.78), inset 0 0 10px rgba(245, 158, 11, 0.25);
+  will-change: transform, opacity;
+  animation: pulseNeonAmber 1.6s ease-in-out infinite;
 }
 
 @keyframes shimmerSweep {
@@ -2186,11 +2184,22 @@ button:hover .icon-4d-nav {
 /* V17.0 UNIVERSAL ADAPTIVE MULTI-DEVICE & LOW-END GPU SMOOTHNESS ENGINE     */
 /* ========================================================================= */
 
-/* 1. Offscreen Card Culling: 3x-5x faster scrolling across 30-100 card grids on ALL devices */
-.grid-auto-cards>*,
+/* 1. Card Layout Containment & Offscreen Culling (eliminates scroll grid thrashing across tall cards) */
+.grid-auto-cards>* {
+  contain: layout style;
+}
+
+.vocab-card-perf {
+  contain: layout style paint;
+}
+
 .cv-auto {
   content-visibility: auto;
   contain-intrinsic-size: auto 250px;
+}
+
+.mobile-top-header {
+  contain: layout style;
 }
 
 /* 2. Safe-Area Universal Fit (iPhone Dynamic Island, Notch, Home Indicator & Landscape) */

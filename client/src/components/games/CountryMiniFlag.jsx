@@ -130,7 +130,7 @@ const FLAG_SPECS = {
   Djibouti: ['tri', '#6ab2e7', '#12ad2b', '#ffffff', '#d7141a']
 };
 
-export default function CountryMiniFlag({ country = '', className = 'w-5 h-3.5 rounded-[3px]' }) {
+function CountryMiniFlag({ country = '', className = 'w-5 h-3.5 rounded-[3px]' }) {
   const spec = FLAG_SPECS[country];
   if (!spec) {
     return (
@@ -348,3 +348,5 @@ export default function CountryMiniFlag({ country = '', className = 'w-5 h-3.5 r
     </svg>
   );
 }
+
+export default React.memo(CountryMiniFlag);

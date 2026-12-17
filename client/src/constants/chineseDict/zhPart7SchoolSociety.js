@@ -3493,9 +3493,9 @@ export const ZH_PART7_SOCIETY = [
     vocabId: 'vocab-L2-U12-W4',
     enWord: 'plate',
     emoji: '🍽️',
-    exampleZh: '桌子上放着一盘刚洗好的草莓。',
-    examplePinyin: 'Zhuōzi shang fàngzhe yì pán gāng xǐhǎo de cǎoméi.',
-    exampleVi: 'Trên bàn đặt một đĩa dâu tây vừa rửa xong.',
+    exampleZh: '桌子上放着一个白色的盘子，里面装着刚洗好的草莓。',
+    examplePinyin: 'Zhuōzi shang fàngzhe yí gè báisè de pánzi, lǐmiàn zhuāngzhe gāng xǐhǎo de cǎoméi.',
+    exampleVi: 'Trên bàn đặt một cái đĩa trắng đựng những quả dâu tây vừa rửa xong.',
     usageNote: '💡 Cũng dùng làm lượng từ một đĩa: 一盘.'
   },
   {
@@ -3537,9 +3537,9 @@ export const ZH_PART7_SOCIETY = [
     vocabId: 'vocab-L2-U12-W6',
     enWord: 'cup',
     emoji: '☕',
-    exampleZh: '桌子上有一杯热茶。',
-    examplePinyin: 'Zhuōzi shang yǒu yì bēi rèchá.',
-    exampleVi: 'Trên bàn có một cốc trà nóng.',
+    exampleZh: '桌子上放着一个装着热茶的玻璃杯子。',
+    examplePinyin: 'Zhuōzi shang fàngzhe yí gè zhuāngzhe rèchá de bōli bēizi.',
+    exampleVi: 'Trên bàn đặt một cái cốc thủy tinh đựng trà nóng.',
     usageNote: '💡 HSK 1 cốt lõi.'
   },
   {
@@ -3647,9 +3647,9 @@ export const ZH_PART7_SOCIETY = [
     vocabId: 'vocab-L2-U13-W1',
     enWord: 'shark',
     emoji: '🦈',
-    exampleZh: '大白鲨是海洋里非常凶猛的猎手。',
-    examplePinyin: 'Dàbáishā shì hǎiyáng lǐ fēicháng xiōngměng de lièshǒu.',
-    exampleVi: 'Cá mập trắng là thợ săn hung dữ dưới đại dương.',
+    exampleZh: '大白鲨是海洋里速度极快且非常凶猛的鲨鱼。',
+    examplePinyin: 'Dàbáishā shì hǎiyáng lǐ sùdù jíkuài qiě fēicháng xiōngměng de shāyú.',
+    exampleVi: 'Cá mập trắng là loài cá mập cực nhanh và hung dữ dưới đại dương.',
     usageNote: '💡 Bộ 鱼 (cá).'
   },
   {
@@ -4989,9 +4989,9 @@ export const ZH_PART7_SOCIETY = [
     vocabId: 'vocab-L4-U11-W8',
     enWord: 'percentage',
     emoji: '📊',
-    exampleZh: '这个电池的电量还剩下百分之八十。',
-    examplePinyin: 'Zhège diànchí de diànliàng hái shèngxià bǎifēnzhī bāshí.',
-    exampleVi: 'Pin này vẫn còn lại 80 phần trăm dung lượng.',
+    exampleZh: '请查看这个电池剩余电量的百分比是多少。',
+    examplePinyin: 'Qǐng chákàn zhège diànchí shèngyú diànliàng de bǎifēnbǐ shì duōshao.',
+    exampleVi: 'Hãy xem tỷ lệ phần trăm pin còn lại của cục pin này là bao nhiêu.',
     usageNote: '💡 Cách đọc: 百分之 + số.'
   },
   {

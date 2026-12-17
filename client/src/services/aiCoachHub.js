@@ -79,6 +79,7 @@ export const GAME_CATALOG_META = [
   { id: 'pet', tab: 'super_arena', name: 'Đền Thú Cưng Song Ngữ', emoji: '🦄', badge: 'PET', statKey: 'petXp' },
   { id: 'garden', tab: 'super_arena', name: 'Vườn Cây Kiến Thức', emoji: '🌻', badge: 'FARM', statKey: 'harvestedTrees' },
   { id: 'brain_sprint', tab: 'super_arena', name: 'Siêu Trí Tuệ 5 Vòng', emoji: '🎬', badge: 'SHOW IQ', statKey: 'sprintBestScore' },
+  { id: 'dino_runner', tab: 'super_arena', name: 'Khủng Long Chạy Vũ Trụ', emoji: '🦖', badge: 'DINO 3D', statKey: 'xp' },
   { id: 'memory_game', tab: 'memory_game', name: 'Game Lật Thẻ 3D (10 Cấp)', emoji: '🃏', badge: '3D', statKey: 'memoryHighestStage' },
   { id: 'zh_flip_game', tab: 'zh_flip_game', name: 'Lật Thẻ Tiếng Trung HSK', emoji: '🀄', badge: 'HSK 1–6', statKey: 'zhFlipGamesPlayed' }
 ];
@@ -112,6 +113,7 @@ export function inferGameIdFromText(title = '', badge = '') {
   if (hay.includes('thú cưng') || hay.includes('pet')) return 'pet';
   if (hay.includes('vườn') || hay.includes('cây kiến thức') || hay.includes('garden')) return 'garden';
   if (hay.includes('siêu trí tuệ') || hay.includes('gameshow') || hay.includes('sprint')) return 'brain_sprint';
+  if (hay.includes('khủng long') || hay.includes('dino')) return 'dino_runner';
   if (hay.includes('lật thẻ tiếng trung')) return 'zh_flip_game';
   if (hay.includes('lật thẻ')) return 'memory_game';
   return '';
@@ -1042,6 +1044,16 @@ export function buildGameStrategyGuide(gameId, snapshot = null) {
         'Trong Vòng 2, bấm nghe phát âm 🔊 đồng thời gắn hình ảnh 2 cặp đầu + 2 cặp cuối.'
       ],
       action: { type: 'ARENA_OPEN', label: '🎬 Bắt Đầu Show IQ', payload: { subTab: 'games', gameId: 'brain_sprint' } }
+    },
+    dino_runner: {
+      title: '🦖 Chiến Thuật Khủng Long Chạy Vũ Trụ',
+      statLine: 'Tiến hóa 4 cấp Khủng Long • Giải bài tập vượt Cổng Tri Thức mỗi 200m',
+      tips: [
+        'Nâng cấp **Đôi Chân Lò Xo** và **Nam Châm Hút Sao** sớm để thu thập gấp đôi Xu Khủng Long trên đường chạy.',
+        'Mỗi **200m** chạm Cổng Tri Thức: giải đúng 1 câu nhận **+20 🪙 Xu & Siêu Xung Kích 4.5s** lao xuyên mọi chướng ngại!',
+        'Nếu chẳng may va chạm, luôn chọn **Giải 1 câu để HỒI SINH** thay vì bỏ cuộc để giữ kỷ lục quãng đường.'
+      ],
+      action: { type: 'ARENA_OPEN', label: '🦖 Chạy Cùng Khủng Long', payload: { subTab: 'games', gameId: 'dino_runner' } }
     },
     memory_game: {
       title: '🃏 Chiến Thuật Game Lật Thẻ 3D (10 Cấp)',

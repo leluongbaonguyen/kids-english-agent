@@ -567,9 +567,9 @@ export const ZH_PART8_NATURE = [
     vocabId: 'vocab-L5-U13-W2',
     enWord: 'break the ice',
     emoji: '🧊',
-    exampleZh: '他讲了个笑话来打破初次见面的僵局。',
-    examplePinyin: 'Tā jiǎng le ge xiàohua lái dǎpò chūcì jiànmiàn de jiāngjú.',
-    exampleVi: 'Anh ấy kể một câu chuyện cười để phá vỡ sự ngại ngùng lần đầu gặp.',
+    exampleZh: '他幽默地讲了个笑话，很快帮大家打破僵局。',
+    examplePinyin: 'Tā yōumò de jiǎng le ge xiàohua, hěn kuài bāng dàjiā dǎpò jiāngjú.',
+    exampleVi: 'Anh ấy hài hước kể một câu chuyện cười, nhanh chóng giúp mọi người phá vỡ sự ngượng ngùng.',
     usageNote: '💡 Thành ngữ giao tiếp.'
   },
   {
@@ -677,9 +677,9 @@ export const ZH_PART8_NATURE = [
     vocabId: 'vocab-L5-U13-W7',
     enWord: 'spill the beans',
     emoji: '🫘',
-    exampleZh: '千万别不小心泄露了生日派对的秘密！',
-    examplePinyin: 'Qiānwàn bié bùxiǎoxīn xièlù le shēngrì pàiduì de mìmì!',
-    exampleVi: 'Tuyệt đối đừng vô tình làm lộ bí mật tiệc sinh nhật nhé!',
+    exampleZh: '千万别不小心把惊喜生日派对的事情泄露秘密！',
+    examplePinyin: 'Qiānwàn bié bùxiǎoxīn bǎ jīngxǐ shēngrì pàiduì de shìqing xièlù mìmì!',
+    exampleVi: 'Tuyệt đối đừng vô tình để lộ bí mật về bữa tiệc sinh nhật bất ngờ nhé!',
     usageNote: '💡 Lỡ miệng nói ra bí mật.'
   },
   {
@@ -1733,9 +1733,9 @@ export const ZH_PART8_NATURE = [
     vocabId: 'vocab-L6-U14-W2',
     enWord: 'silver lining',
     emoji: '🌤️',
-    exampleZh: '再困难的时刻也不要放弃那一丝希望。',
-    examplePinyin: 'Zài kùnnan de shíkè yě búyào fàngqì nà yì sī xīwàng.',
-    exampleVi: 'Lúc khó khăn nhất cũng đừng từ bỏ tia hy vọng đó.',
+    exampleZh: '再困难的时刻也不要放弃哪怕只有一线希望。',
+    examplePinyin: 'Zài kùnnan de shíkè yě búyào fàngqì nǎpà zhǐyǒu yíxiàn xīwàng.',
+    exampleVi: 'Trong lúc khó khăn nhất cũng đừng từ bỏ dù chỉ còn một tia hy vọng.',
     usageNote: '💡 Lạc quan.'
   },
   {
@@ -1755,9 +1755,9 @@ export const ZH_PART8_NATURE = [
     vocabId: 'vocab-L6-U14-W3',
     enWord: 'golden opportunity',
     emoji: '🔑',
-    exampleZh: '这是一次千载难逢的好机会，一定要抓住！',
-    examplePinyin: 'Zhè shì yí cì qiānzǎi nánféng de hǎo jīhuì, yídìng yào zhuāzhù!',
-    exampleVi: 'Đây là cơ hội vàng hiếm có, nhất định phải nắm bắt!',
+    exampleZh: '能去海外深造是一次千载难逢的机会，一定要抓住！',
+    examplePinyin: 'Néng qù hǎiwài shēnzào shì yí cì qiānzǎi nánféng de jīhuì, yídìng yào zhuāzhù!',
+    exampleVi: 'Được ra nước ngoài tu nghiệp là một cơ hội vàng nghìn năm có một, nhất định phải nắm bắt!',
     usageNote: '💡 Cơ hội hiếm.'
   },
   {
@@ -3075,9 +3075,9 @@ export const ZH_PART8_NATURE = [
     vocabId: 'vocab-BIO-U06-W08',
     enWord: 'tarantula',
     emoji: '🕷️',
-    exampleZh: '毛茸茸的捕鸟蛛通常在夜间出来觅食。',
-    examplePinyin: 'Máoróngróng de bǔniǎozhū tōngcháng zài yèjiān chūlái mìshí.',
-    exampleVi: 'Nhện lông tarantula thường ra ngoài kiếm ăn vào ban đêm.',
+    exampleZh: '毛茸茸的大狼蛛通常在安静的夜间出来觅食。',
+    examplePinyin: 'Máoróngróng de dà lángzhū tōngcháng zài ānjìng de yèjiān chūlái mìshí.',
+    exampleVi: 'Chú nhện lông tarantula to lớn thường ra ngoài kiếm ăn vào ban đêm yên tĩnh.',
     usageNote: '💡 Nhện lớn.'
   },
   {
@@ -4043,9 +4043,9 @@ export const ZH_PART8_NATURE = [
     vocabId: 'vocab-ENC-U03-W10',
     enWord: 'bell pepper',
     emoji: '🫑',
-    exampleZh: '红黄绿三色甜椒炒牛肉既好看又好吃。',
-    examplePinyin: 'Hóng huáng lǜ sānsè tiánjiāo chǎo niúròu jì hǎokàn yòu hǎochī.',
-    exampleVi: 'Ớt chuông ba màu xào thịt bò vừa đẹp mắt vừa ngon.',
+    exampleZh: '红黄绿三色彩椒炒牛肉既营养又好吃。',
+    examplePinyin: 'Hóng huáng lǜ sānsè cǎijiāo chǎo niúròu jì yíngyǎng yòu hǎochī.',
+    exampleVi: 'Ớt chuông ba màu xào thịt bò vừa bổ dưỡng vừa ngon.',
     usageNote: '💡 Cũng gọi là 甜椒.'
   },
   {
@@ -4395,9 +4395,9 @@ export const ZH_PART8_NATURE = [
     vocabId: 'vocab-ENC-U04-W13',
     enWord: 'taco',
     emoji: '🌮',
-    exampleZh: '墨西哥玉米卷饼里面包着烤肉和蔬菜。',
-    examplePinyin: 'Mòxīgē yùmǐ juǎnbǐng lǐmiàn bāozhe kǎoròu hé shūcài.',
-    exampleVi: 'Bánh taco Mexico bên trong kẹp thịt nướng và rau củ.',
+    exampleZh: '正宗的墨西哥卷饼里面通常包着烤肉和鲜脆蔬菜。',
+    examplePinyin: 'Zhèngzōng de Mòxīgē juǎnbǐng lǐmiàn tōngcháng bāozhe kǎoròu hé xiāncuì shūcài.',
+    exampleVi: 'Bánh taco Mexico chính hiệu bên trong thường kẹp thịt nướng và rau củ giòn tươi.',
     usageNote: '💡 Ẩm thực Mexico.'
   },
   {
@@ -5341,9 +5341,9 @@ export const ZH_PART8_NATURE = [
     vocabId: 'vocab-ENC-U09-W26',
     enWord: 'jeepney',
     emoji: '🚐',
-    exampleZh: '色彩鲜艳的吉普尼是菲律宾独特的交通工具。',
-    examplePinyin: 'Sècǎi xiānyàn de jípǔní shì Fēilǜbīn dútè de jiāotōng gōngjù.',
-    exampleVi: 'Xe Jeepney sặc sỡ là phương tiện đặc trưng của Philippines.',
+    exampleZh: '色彩鲜艳的吉普尼巴士是菲律宾极具特色的交通工具。',
+    examplePinyin: 'Sècǎi xiānyàn de jípǔní bāshì shì Fēilǜbīn jí jù tèsè de jiāotōng gōngjù.',
+    exampleVi: 'Xe buýt Jeepney sặc sỡ là phương tiện giao thông cực kỳ đặc trưng của Philippines.',
     usageNote: '💡 Đặc trưng Manila.'
   },
   {

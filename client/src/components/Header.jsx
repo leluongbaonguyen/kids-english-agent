@@ -111,7 +111,7 @@ export function Header({
 
   return (
     <>
-      <header className="mobile-top-header w-full mx-auto rounded-none sm:rounded-[24px] px-3 sm:px-4 py-2 border-b sm:border border-pink-200/15 sm:border-pink-200/25 bg-[#0f0b24]/90 sm:bg-gradient-to-r sm:from-[#191233]/92 sm:via-[#1e153d]/92 sm:to-[#141a3a]/92 sm:shadow-[0_10px_32px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl sm:mb-1.5 select-none transition-all duration-300">
+      <header className="mobile-top-header w-full mx-auto rounded-none sm:rounded-[24px] px-3 sm:px-4 py-2 border-b sm:border border-pink-200/15 sm:border-pink-200/25 bg-[#0f0b24]/92 sm:bg-gradient-to-r sm:from-[#191233]/94 sm:via-[#1e153d]/94 sm:to-[#141a3a]/94 sm:shadow-[0_10px_32px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md sm:mb-1.5 select-none transition-colors duration-200">
         {/* Tier 1: Ultra-Clean Native Mobile Bar (< md) + Full Desktop Strip (md+) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
           {/* Left: Dynamic Back + Route Title on mobile sub-pages | Brand Emblem on Home & Desktop */}

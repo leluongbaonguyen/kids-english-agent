@@ -17,9 +17,9 @@ export const ZH_PART6_DAILY = [
     vocabId: 'vocab-L2-U02-W117',
     enWord: 'shoes',
     emoji: '👟',
-    exampleZh: '这双运动鞋穿起来非常舒服。',
-    examplePinyin: 'Zhè shuāng yùndòngxié chuān qǐlái fēicháng shūfu.',
-    exampleVi: 'Đôi giày thể thao này đi vào rất thoải mái.',
+    exampleZh: '这双新买的鞋子穿起来非常舒服。',
+    examplePinyin: 'Zhè shuāng xīn mǎi de xiézi chuān qǐlái fēicháng shūfu.',
+    exampleVi: 'Đôi giày mới mua này đi vào rất thoải mái.',
     usageNote: '💡 Lượng từ là 双 (đôi).'
   },
   {
@@ -39,9 +39,9 @@ export const ZH_PART6_DAILY = [
     vocabId: 'vocab-L2-U02-W118',
     enWord: 'socks',
     emoji: '🧦',
-    exampleZh: '冬天穿棉袜非常保暖。',
-    examplePinyin: 'Dōngtiān chuān miánwà fēicháng bǎonuǎn.',
-    exampleVi: 'Mùa đông đi tất bông rất ấm.',
+    exampleZh: '冬天穿厚厚的毛线袜子非常保暖。',
+    examplePinyin: 'Dōngtiān chuān hòuhòu de máoxiàn wàzi fēicháng bǎonuǎn.',
+    exampleVi: 'Mùa đông đi đôi tất len dày rất ấm.',
     usageNote: '💡 Lượng từ là 双 (đôi).'
   },
   {
@@ -61,9 +61,9 @@ export const ZH_PART6_DAILY = [
     vocabId: 'vocab-L2-U02-W119',
     enWord: 'hat',
     emoji: '🧢',
-    exampleZh: '夏天出门要戴太阳帽。',
-    examplePinyin: 'Xiàtiān chūmén yào dài tàiyángmào.',
-    exampleVi: 'Mùa hè ra ngoài phải đội mũ che nắng.',
+    exampleZh: '夏天出门要记得戴上遮阳帽子。',
+    examplePinyin: 'Xiàtiān chūmén yào jìde dài shàng zhēyáng màozi.',
+    exampleVi: 'Mùa hè ra ngoài nhớ đội chiếc mũ che nắng.',
     usageNote: '💡 Động từ đội mũ là 戴 (dài).'
   },
   {
@@ -139,7 +139,7 @@ export const ZH_PART6_DAILY = [
     pinyin: 'xǐshǒu',
     tone: 'Thanh 3',
     hanViet: 'TẨY THỦ',
-    meaning: 'rửa (tay)',
+    meaning: 'rửa tay',
     pos: 'Động từ (动词)',
     hsk: 2,
     topic: 'Sinh Hoạt (日常生活)',
@@ -149,9 +149,9 @@ export const ZH_PART6_DAILY = [
     vocabId: 'vocab-L2-U03-W123',
     enWord: 'wash',
     emoji: '🚰',
-    exampleZh: '吃饭前请把小手洗干净。',
-    examplePinyin: 'Chīfàn qián qǐng bǎ xiǎoshǒu xǐ gānjìng.',
-    exampleVi: 'Trước khi ăn cơm hãy rửa tay sạch sẽ.',
+    exampleZh: '吃饭前请一定要先去洗手。',
+    examplePinyin: 'Chīfàn qián qǐng yídìng yào xiān qù xǐshǒu.',
+    exampleVi: 'Trước khi ăn cơm nhất định phải đi rửa tay trước nhé.',
     usageNote: '💡 洗 là động từ rửa/giặt.'
   },
   {
@@ -1469,9 +1469,9 @@ export const ZH_PART6_DAILY = [
     vocabId: 'vocab-L3-U03-W229',
     enWord: 'receipt',
     emoji: '🧾',
-    exampleZh: '买完东西请记得索取小票。',
-    examplePinyin: 'Mǎiwán dōngxi qǐng jìde suǒqǔ xiǎopiào.',
-    exampleVi: 'Mua đồ xong nhớ lấy biên lai.',
+    exampleZh: '买完东西请记得找收银员开具发票。',
+    examplePinyin: 'Mǎiwán dōngxi qǐng jìde zhǎo shōuyínyuán kāijù fāpiào.',
+    exampleVi: 'Mua đồ xong nhớ bảo thu ngân xuất hóa đơn nhé.',
     usageNote: '💡 Biên lai là 小票.'
   },
   {
@@ -2085,9 +2085,9 @@ export const ZH_PART6_DAILY = [
     vocabId: 'vocab-L3-U07-W261',
     enWord: 'neighbor',
     emoji: '🏡',
-    exampleZh: '远亲不如近邻，我们要友好相处。',
-    examplePinyin: 'Yuǎnqīn bùrú jìnlín, wǒmen yào yǒuhǎo xiāngchǔ.',
-    exampleVi: 'Bà con xa không bằng láng giềng gần.',
+    exampleZh: '远亲不如好邻居，平时我们要互相帮助。',
+    examplePinyin: 'Yuǎnqīn bùrú hǎo línjū, píngshí wǒmen yào hùxiāng bāngzhù.',
+    exampleVi: 'Bà con xa không bằng hàng xóm gần, bình thường chúng ta nên giúp đỡ lẫn nhau.',
     usageNote: '💡 Thành ngữ nổi tiếng.'
   },
   {
@@ -2195,9 +2195,9 @@ export const ZH_PART6_DAILY = [
     vocabId: 'vocab-L3-U07-W266',
     enWord: 'market',
     emoji: '🏪',
-    exampleZh: '早市上蔬菜和海鲜非常丰富。',
-    examplePinyin: 'Zǎoshì shang shūcài hé hǎixiān fēicháng fēngfù.',
-    exampleVi: 'Chợ sáng có rau và hải sản rất phong phú.',
+    exampleZh: '这个早上的菜市场里蔬菜和海鲜非常丰富。',
+    examplePinyin: 'Zhège zǎoshang de càishìchǎng lǐ shūcài hé hǎixiān fēicháng fēngfù.',
+    exampleVi: 'Chợ buổi sáng hôm nay có rau củ và hải sản rất phong phú.',
     usageNote: '💡 Chợ rau là 菜市场.'
   },
   {
@@ -4021,9 +4021,9 @@ export const ZH_PART6_DAILY = [
     vocabId: 'vocab-L4-U07-W362',
     enWord: 'language',
     emoji: '🗣️',
-    exampleZh: '掌握一门外语能打开新的世界。',
-    examplePinyin: 'Zhǎngwò yì mén wàiyǔ néng dǎkāi xīn de shìjiè.',
-    exampleVi: 'Nắm vững một ngoại ngữ có thể mở ra thế giới mới.',
+    exampleZh: '多学一门语言能帮你打开看世界的新窗户。',
+    examplePinyin: 'Duō xué yì mén yǔyán néng bāng nǐ dǎkāi kàn shìjiè de xīn chuānghù.',
+    exampleVi: 'Học thêm một ngôn ngữ giúp bạn mở ra cánh cửa mới nhìn ra thế giới.',
     usageNote: '💡 Ngôn ngữ mẹ đẻ là 母语.'
   },
   {
@@ -4109,9 +4109,9 @@ export const ZH_PART6_DAILY = [
     vocabId: 'vocab-L4-U07-W366',
     enWord: 'national',
     emoji: '🚩',
-    exampleZh: '这是国家级的重点保护公园。',
-    examplePinyin: 'Zhè shì guójiā jí de zhòngdiǎn bǎohù gōngyuán.',
-    exampleVi: 'Đây là công viên bảo tồn trọng điểm cấp quốc gia.',
+    exampleZh: '这是受到保护的国家的重点自然公园。',
+    examplePinyin: 'Zhè shì shòudào bǎohù de guójiā de zhòngdiǎn zìrán gōngyuán.',
+    exampleVi: 'Đây là công viên thiên nhiên trọng điểm thuộc sự bảo vệ của quốc gia.',
     usageNote: '💡 Quốc kỳ là 国旗.'
   },
   {

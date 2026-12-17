@@ -2456,9 +2456,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '氵 (Thủy)',
     measureWord: '洗个澡',
     emoji: '🚿',
-    exampleZh: '每天晚上洗个热水澡能消除一天的疲劳。',
-    examplePinyin: 'Měitiān wǎnshang xǐ ge rèshuǐzǎo néng xiāochú yì tiān de píláo.',
-    exampleVi: 'Mỗi tối tắm nước ấm giúp xua tan mệt mỏi cả ngày.',
+    exampleZh: '每天晚上用温水洗澡能快速消除一天的疲劳。',
+    examplePinyin: 'Měitiān wǎnshang yòng wēnshuǐ xǐzǎo néng kuàisù xiāochú yì tiān de píláo.',
+    exampleVi: 'Mỗi tối tắm rửa bằng nước ấm giúp nhanh chóng xua tan mệt mỏi cả ngày.',
     usageNote: '💡 Từ ly hợp: 洗个热水澡.'
   },
   {
