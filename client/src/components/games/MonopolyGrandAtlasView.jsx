@@ -6,6 +6,7 @@ import {
   REALM_SIZE
 } from '../../constants/monopolyGrand300Board.js';
 import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
+import CountryMiniFlag from './CountryMiniFlag.jsx';
 
 const FILTER_OPTIONS = [
   { id: 'all', label: 'Tất cả 300' },
@@ -274,7 +275,11 @@ export default function MonopolyGrandAtlasView({
                         ) : (
                           <span className="h-[3px]" />
                         )}
-                        <span className="text-[11px] leading-none">{t.emoji}</span>
+                        {t.country && t.type === 'property' ? (
+                          <CountryMiniFlag country={t.country} className="w-5 h-3.5 rounded-[2px]" />
+                        ) : (
+                          <span className="text-[11px] leading-none">{t.emoji}</span>
+                        )}
                         <span className="text-[7px] font-black text-slate-300 leading-none">
                           {own?.level > 0 ? LEVEL_ICONS[own.level] : t.id}
                         </span>
@@ -318,7 +323,11 @@ export default function MonopolyGrandAtlasView({
                   <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-white/10 text-amber-200 shrink-0 mt-0.5">
                     #{t.id}
                   </span>
-                  <span className="text-xl leading-none shrink-0 mt-0.5">{t.emoji}</span>
+                  {t.country && t.type === 'property' ? (
+                    <CountryMiniFlag country={t.country} className="w-6 h-4 rounded-sm shrink-0 mt-1" />
+                  ) : (
+                    <span className="text-xl leading-none shrink-0 mt-0.5">{t.emoji}</span>
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs font-black text-white">{t.name}</span>

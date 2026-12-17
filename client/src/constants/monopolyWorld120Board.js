@@ -112,6 +112,20 @@ function getPerimCoords9x8(col) {
   return { r: 6 - (col - 24), c: 0 };
 }
 
+/**
+ * Exact 31×31 Closed Square Perimeter Coordinates (4 edges × 30 tiles = 120 unique cells):
+ * - Top    (#000–#029): sqR = 0,  sqC = 0..29  (L -> R)
+ * - Right  (#030–#059): sqR = 0..29, sqC = 30  (T -> B)
+ * - Bottom (#060–#089): sqR = 30, sqC = 30..1  (R -> L)
+ * - Left   (#090–#119): sqR = 30..1, sqC = 0   (B -> T)
+ */
+export function getSquarePerimCoords31x31(id) {
+  if (id < 30) return { sqR: 0, sqC: id, sqEdge: 'top' };
+  if (id < 60) return { sqR: id - 30, sqC: 30, sqEdge: 'right' };
+  if (id < 90) return { sqR: 30, sqC: 30 - (id - 60), sqEdge: 'bottom' };
+  return { sqR: 30 - (id - 90), sqC: 0, sqEdge: 'left' };
+}
+
 const DISTRICT_COLORS = [
   'from-rose-400 to-pink-500',
   'from-cyan-400 to-sky-500',
@@ -283,6 +297,7 @@ function buildWorldDistrictsAndTiles() {
       const [flagEmoji, country, short, capital, continent, language, en, zh, pinyin, specialty] = RAW_120_COUNTRIES[id];
 
       const { r, c } = getPerimCoords9x8(col);
+      const { sqR, sqC, sqEdge } = getSquarePerimCoords31x31(id);
 
       const commonCountryMeta = {
         id,
@@ -291,6 +306,9 @@ function buildWorldDistrictsAndTiles() {
         localIdx: col,
         r,
         c,
+        sqR,
+        sqC,
+        sqEdge,
         flagEmoji,
         country,
         capital,

@@ -864,6 +864,7 @@ test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 ban
 
   const countryNames = new Set(world120Mod.MONOPOLY_WORLD_120_TILES.map((t) => t.country));
   assert.equal(countryNames.size, 120, 'All 120 World 4×30 tiles must represent 120 distinct countries');
+  const sqCoords = new Set();
   for (let row = 0; row < 4; row += 1) {
     const slice = world120Mod.MONOPOLY_WORLD_120_TILES.slice(row * 30, row * 30 + 30);
     assert.equal(slice.length, 30);
@@ -871,12 +872,22 @@ test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 ban
     assert.equal(coords.size, 30, `World Row ${row + 1} must map cleanly to 30 unique 9×8 perimeter cells`);
     for (const t of slice) {
       assert.ok(
+        t.sqR >= 0 && t.sqR <= 30 && t.sqC >= 0 && t.sqC <= 30 &&
+          (t.sqR === 0 || t.sqR === 30 || t.sqC === 0 || t.sqC === 30),
+        `World tile #${t.id} (${t.sqR},${t.sqC}) must lie on closed 31×31 square perimeter`
+      );
+      sqCoords.add(`${t.sqR},${t.sqC}`);
+      assert.ok(
         t.flagEmoji && t.country && t.capital && t.continent && t.language && t.specialty && t.en && t.zh && t.pinyin,
         `World nation tile #${t.id} (${t.country}) missing country dossier fields`
       );
     }
   }
-  assert.ok(monoSrc.includes('world4x30') && monoSrc.includes('MONOPOLY_WORLD_120_TILES'));
+  assert.equal(sqCoords.size, 120, 'All 120 tiles must occupy 120 unique cells forming a closed 31×31 square loop');
+  assert.ok(monoSrc.includes('world4x30') && monoSrc.includes('monopoly-grid-31x31') && monoSrc.includes('CountryMiniFlag'));
+  assert.ok(hudRaw.includes('.monopoly-grid-31x31'));
+  const flagSrc = fs.readFileSync(path.resolve('client/src/components/games/CountryMiniFlag.jsx'), 'utf8');
+  assert.ok(!flagSrc.includes('backdrop-blur') && !flagSrc.includes('speakVietnamese'));
 
   // 12. +2,000 Curated Bilingual Academic Bank (Mẫu Giáo -> Tiến Sĩ • 250 × 8 Tiers)
   const acadMod = await import('../client/src/constants/bilingual2000ArenaBank.js');

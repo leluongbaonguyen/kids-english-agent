@@ -15,6 +15,7 @@ import {
   Zap,
   FastForward,
   Layers,
+  Volume2,
   X
 } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
@@ -51,6 +52,8 @@ import {
   MONOPOLY_WORLD_120_RIVALS
 } from '../../constants/monopolyWorld120Board.js';
 import MonopolyGrandAtlasView from './MonopolyGrandAtlasView.jsx';
+import CountryMiniFlag from './CountryMiniFlag.jsx';
+import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
 import {
   playClickSound,
@@ -2338,7 +2341,7 @@ export default function MonopolyArenaGame({
             >
               <div className="flex items-center justify-between text-[9px] font-black">
                 <span className={offset === 0 ? 'text-cyan-200' : 'text-slate-400'}>{offset === 0 ? 'ĐANG ĐỨNG' : `+${offset} ô`}</span>
-                <span>{tile.emoji}</span>
+                {tile.country ? <CountryMiniFlag country={tile.country} className="w-4 h-2.5 rounded-[2px]" /> : <span>{tile.emoji}</span>}
               </div>
               <div className="text-[10.5px] font-black text-white truncate mt-0.5">{tile.short}</div>
               <div className="text-[9px] text-amber-200 truncate">
@@ -2354,8 +2357,8 @@ export default function MonopolyArenaGame({
         <div className="arena-panel rounded-2xl px-2.5 py-2 flex flex-col xl:flex-row xl:items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap shrink-0">
             {[
-              ...(isWorld120 ? [{ id: 'matrix', label: '🌐 4 Hàng × 30 Ô' }] : []),
-              { id: 'board', label: isWorld120 ? '🎲 Bàn Hàng 3D' : '🎲 Bàn Vùng 3D' },
+              ...(isWorld120 ? [{ id: 'matrix', label: '⬜ Bàn Cờ Vuông 120 Ô' }] : []),
+              { id: 'board', label: isWorld120 ? '🎲 Phóng To Hàng 3D' : '🎲 Bàn Vùng 3D' },
               { id: 'atlas', label: isWorld120 ? '🗺️ Atlas 120 QG' : '🗺️ Atlas 300 Ô' },
               { id: 'list', label: isWorld120 ? '📖 120 Quốc Gia' : '📖 Danh Mục 300 Ô' }
             ].map((tb) => (
@@ -2414,126 +2417,301 @@ export default function MonopolyArenaGame({
         </div>
       )}
 
-      {/* Main Split Arena: Deluxe 4x30 Matrix / 3D Tabletop / Atlas (left) + Rock-Solid Flat 2D Console (right) */}
+      {/* Main Split Arena: Closed Square 31x31 World Board / 3D Tabletop / Atlas (left) + Flat 2D Console (right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
         {/* LEFT COLUMN */}
         {isWorld120 && viewTab === 'matrix' ? (
-          <div className="lg:col-span-7 xl:col-span-7 2xl:col-span-8 space-y-2.5 w-full">
-            <div className="arena-panel-accent rounded-3xl p-2.5 sm:p-3.5 space-y-2.5 border border-emerald-400/30">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                <div>
-                  <div className="text-xs sm:text-sm font-black text-white">
-                    🌐 Bàn Cờ Thế Giới 4 Hàng × 30 Ô (120 Quốc Gia)
-                  </div>
-                  <div className="text-[10px] text-slate-300">
-                    Vuốt ngang từng hàng để xem đủ 30 quốc gia/hàng • Bấm vào bất kỳ quốc gia nào để xem Thủ đô &amp; Đặc điểm
-                  </div>
+          <div className="lg:col-span-8 xl:col-span-8 space-y-2.5 w-full">
+            <div className={`monopoly-board-scene flex flex-col items-center ${is3DBoard ? 'pt-0.5 pb-3 sm:pb-4' : 'py-0.5'}`}>
+              {/* Quick 4-Edge Header Bar */}
+              <div className="w-full max-w-[min(860px,calc(100dvh-155px))] mb-2 px-1 flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-black">
+                <span className="text-amber-200 inline-flex items-center gap-1">
+                  ⬜ Bàn Cờ Vuông 4 Cạnh × 30 Ô = 120 Quốc Gia
+                </span>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {[
+                    { code: '⬆️ H1 Á', idx: 0, start: 0 },
+                    { code: '➡️ H2 Âu', idx: 1, start: 30 },
+                    { code: '⬇️ H3 Mỹ–Úc', idx: 2, start: 60 },
+                    { code: '⬅️ H4 Phi', idx: 3, start: 90 }
+                  ].map((e) => (
+                    <button
+                      key={e.code}
+                      type="button"
+                      onClick={() => { safeSfx(playClickSound); setActiveRealmIdx(e.idx); setSelectedTileId(e.start); setDeckPreview(null); }}
+                      className={`px-2 py-0.5 rounded-lg border cursor-pointer ${
+                        activeRealmIdx === e.idx ? 'bg-amber-400 text-slate-950 border-white' : 'bg-slate-950/80 text-slate-300 border-white/15 hover:text-white'
+                      }`}
+                    >
+                      {e.code}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => { safeSfx(playClickSound); setViewTab('board'); }}
+                    className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-400 hover:text-slate-950 cursor-pointer"
+                  >
+                    🔍 Phóng To Hàng #{activeRealmIdx + 1}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => { safeSfx(playClickSound); setViewTab('board'); }}
-                  className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-[10.5px] font-black cursor-pointer hover:brightness-110"
-                >
-                  🎲 Phóng to Hàng #{activeRealmIdx + 1} (3D)
-                </button>
               </div>
 
-              {MONOPOLY_WORLD_ROWS.map((rowMeta) => {
-                const rowTiles = boardTiles.slice(rowMeta.startId, rowMeta.startId + 30);
-                const playerHere = Math.floor(playerPos / 30) === rowMeta.index;
-                const aiHere = Math.floor(aiPos / 30) === rowMeta.index;
-                return (
-                  <div
-                    key={rowMeta.id}
-                    className={`rounded-2xl border p-2 bg-slate-950/85 space-y-1.5 ${
-                      activeRealmIdx === rowMeta.index ? 'border-amber-300/60' : 'border-white/12'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 flex-wrap px-0.5">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className={`px-1.5 py-0.5 rounded-md bg-gradient-to-r ${rowMeta.grad} text-slate-950 text-[9.5px] font-black`}>
-                          {rowMeta.code} • 30 Ô
+              {/* 31x31 CLOSED SQUARE PERIMETER FRAME */}
+              <div
+                style={currentRealm ? { borderColor: currentRealm.frameBorder } : undefined}
+                className={`relative monopoly-board-frame monopoly-grid-31x31 rounded-[18px] sm:rounded-[26px] p-1 sm:p-1.5 max-w-[min(860px,calc(100dvh-155px))] gap-[1.5px] sm:gap-[2.5px] w-full min-w-[325px] ${
+                  is3DBoard ? 'monopoly-board-tilted' : ''
+                }`}
+              >
+                <CelebrationBurst burstKey={burstKey} />
+
+                {/* 120 PERIMETER TILES ARRANGED AS A CLOSED SQUARE */}
+                {boardTiles.map((tile) => {
+                  const own = ownership[tile.id];
+                  const dist = tile.district ? boardDistricts[tile.district] : null;
+                  const isCornerCorner = tile.id % 30 === 0;
+                  const isObs = tile.type === 'obstacle';
+                  const isSel = selectedTileId === tile.id && !deckPreview;
+                  const isMagicTarget = magicTargetTileId === tile.id;
+                  const hasP = playerPos === tile.id;
+                  const hasA = aiPos === tile.id;
+
+                  let tileBg = 'bg-slate-900/95 border-indigo-200/25';
+                  if (isCornerCorner) tileBg = 'bg-gradient-to-br from-amber-700 via-pink-900 to-indigo-950 border-amber-300/85';
+                  else if (isObs) tileBg = 'bg-gradient-to-br from-rose-950 to-red-900 border-rose-400/75';
+                  else if (tile.type === 'station') tileBg = 'bg-sky-950 border-sky-300/70';
+                  else if (tile.type === 'shrine') tileBg = 'bg-emerald-950 border-emerald-300/70';
+                  else if (tile.type === 'chance') tileBg = 'bg-fuchsia-950 border-fuchsia-400/70';
+                  else if (tile.type === 'chest') tileBg = 'bg-amber-950 border-amber-400/70';
+                  else if (tile.type === 'park') tileBg = 'bg-gradient-to-br from-amber-800 to-pink-900 border-amber-300/80';
+                  else if (tile.type === 'portal') tileBg = 'bg-violet-950 border-fuchsia-300/75';
+                  else if (tile.type === 'island') tileBg = 'bg-sky-900 border-cyan-300/75';
+                  else if (own?.owner === 'player') tileBg = 'bg-cyan-900/95 border-cyan-300 ring-1 ring-cyan-300/70';
+                  else if (own?.owner === 'ai') tileBg = 'bg-rose-900/95 border-rose-400 ring-1 ring-rose-400/70';
+
+                  return (
+                    <button
+                      key={tile.id}
+                      type="button"
+                      onMouseEnter={() => { setSelectedTileId(tile.id); }}
+                      onClick={() => { setSelectedTileId(tile.id); setDeckPreview(null); setActiveRealmIdx(tile.rowIdx); }}
+                      style={{ gridRow: tile.sqR + 1, gridColumn: tile.sqC + 1 }}
+                      title={`#${tile.id} ${tile.country} (${tile.capital}) — ${tile.specialty}`}
+                      className={`monopoly-tile relative rounded-[3px] sm:rounded-[5px] border overflow-visible flex flex-col items-center justify-center p-[1px] cursor-pointer ${tileBg} ${
+                        isMagicTarget
+                          ? 'ring-2 ring-cyan-300 border-white z-20'
+                          : isSel
+                            ? 'ring-2 ring-amber-300 border-amber-200 z-20 scale-110'
+                            : ''
+                      }`}
+                    >
+                      {/* District ribbon at top edge */}
+                      {dist && (
+                        <span className={`w-full h-[2px] sm:h-[3px] rounded-xs bg-gradient-to-r ${dist.bar} mb-[1px] shrink-0`} />
+                      )}
+
+                      {/* Flag for property nations; crisp symbol for corners/events */}
+                      {isCornerCorner ? (
+                        <span className="text-[9px] sm:text-[13px] leading-none">{tile.id === 0 ? '🏁' : tile.rowIdx === 1 ? '🏰' : tile.rowIdx === 2 ? '🗽' : '🦁'}</span>
+                      ) : tile.type === 'property' ? (
+                        <CountryMiniFlag country={tile.country} className="w-[88%] h-[58%] rounded-[1.5px]" />
+                      ) : (
+                        <span className="text-[8px] sm:text-[11px] leading-none">{tile.emoji}</span>
+                      )}
+
+                      {/* House level micro pip */}
+                      {own?.level > 0 && (
+                        <span className="pointer-events-none absolute -bottom-1 right-0 text-[6px] sm:text-[8px] leading-none font-black bg-amber-400 text-slate-950 rounded px-0.5 border border-white">
+                          {own.level}
                         </span>
-                        <span className="text-xs font-black text-white truncate">{rowMeta.emoji} {rowMeta.name}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[10px] font-black">
-                        {playerHere && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-cyan-400 text-slate-950 border border-white">
-                            {petEvo.emoji} Bạn (#{playerPos})
-                          </span>
-                        )}
-                        {aiHere && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white border border-rose-200">
-                            {rival.emoji} AI (#{aiPos})
-                          </span>
-                        )}
-                        <span className="text-slate-400">#{rowMeta.startId}–#{rowMeta.endId}</span>
-                      </div>
-                    </div>
+                      )}
 
-                    {/* Exact 30 tiles per row (4 rows x 30 cols = 120 nation tiles) */}
-                    <div className="overflow-x-auto pb-1">
-                      <div className="grid grid-flow-col auto-cols-[54px] sm:auto-cols-[58px] gap-1 w-max">
-                        {rowTiles.map((tile) => {
-                          const own = ownership[tile.id];
-                          const dist = tile.district ? boardDistricts[tile.district] : null;
-                          const isSel = selectedTileId === tile.id && !deckPreview;
-                          const hasP = playerPos === tile.id;
-                          const hasA = aiPos === tile.id;
-                          let tBg = 'bg-slate-900/95 border-white/12';
-                          if (['go', 'gate', 'island', 'park', 'portal'].includes(tile.type)) tBg = 'bg-indigo-950 border-amber-300/60';
-                          else if (tile.type === 'obstacle') tBg = 'bg-rose-950 border-rose-400/60';
-                          else if (tile.type === 'station') tBg = 'bg-sky-950 border-sky-300/60';
-                          else if (tile.type === 'shrine') tBg = 'bg-emerald-950 border-emerald-300/60';
-                          else if (tile.type === 'chance') tBg = 'bg-fuchsia-950 border-fuchsia-400/50';
-                          else if (tile.type === 'chest') tBg = 'bg-amber-950 border-amber-400/50';
-                          else if (own?.owner === 'player') tBg = 'bg-cyan-900/95 border-cyan-300';
-                          else if (own?.owner === 'ai') tBg = 'bg-rose-900/95 border-rose-400';
-
-                          return (
-                            <button
-                              key={tile.id}
-                              type="button"
-                              onClick={() => { setSelectedTileId(tile.id); setDeckPreview(null); setActiveRealmIdx(rowMeta.index); }}
-                              title={`#${tile.id} ${tile.country} (${tile.capital}) — ${tile.specialty}`}
-                              className={`relative rounded-xl border p-1 flex flex-col items-center justify-between min-h-[62px] text-center cursor-pointer transition ${tBg} ${
-                                isSel ? 'ring-2 ring-amber-300 z-10' : ''
-                              }`}
+                      {/* Live Player & AI Tokens */}
+                      {(hasP || hasA) && (
+                        <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 flex items-center z-30">
+                          {hasP && (
+                            <span
+                              key={`sq_p_${playerHopKey}`}
+                              className="monopoly-pawn-token monopoly-pawn-hop w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-gradient-to-tr from-cyan-400 to-sky-200 border border-white flex items-center justify-center text-[8px] sm:text-[10px] shadow"
                             >
-                              {dist ? (
-                                <span className={`w-full h-[3px] rounded-sm bg-gradient-to-r ${dist.bar}`} />
-                              ) : (
-                                <span className="text-[7px] font-black text-amber-200 leading-none">#{tile.colIdx + 1}</span>
-                              )}
-                              <span className="text-lg leading-none select-none">{tile.flagEmoji || tile.emoji}</span>
-                              <span className="text-[7.5px] font-black text-white leading-tight truncate w-full">
-                                {tile.country || tile.short}
-                              </span>
-                              <span className="text-[7px] font-bold text-amber-200 leading-none">
-                                {tile.type === 'property' ? `$${tile.price}` : tile.type === 'obstacle' ? '⚠️Ải' : `#${tile.id}`}
-                              </span>
-                              {(hasP || hasA) && (
-                                <span className="pointer-events-none absolute -top-1.5 -right-1 flex items-center">
-                                  {hasP && (
-                                    <span className="w-4 h-4 rounded-full bg-cyan-300 border border-slate-950 text-[9px] flex items-center justify-center shadow">
-                                      {petEvo.emoji}
-                                    </span>
-                                  )}
-                                  {hasA && (
-                                    <span className="w-4 h-4 rounded-full bg-rose-500 border border-white text-[9px] flex items-center justify-center shadow -ml-1">
-                                      {rival.emoji}
-                                    </span>
-                                  )}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
+                              {petEvo.emoji}
+                            </span>
+                          )}
+                          {hasA && (
+                            <span
+                              key={`sq_a_${aiHopKey}`}
+                              className={`monopoly-pawn-token monopoly-pawn-hop w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-gradient-to-tr from-rose-500 to-amber-300 border border-white flex items-center justify-center text-[8px] sm:text-[10px] shadow ${hasP ? '-ml-1.5' : ''}`}
+                            >
+                              {rival.emoji}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {/* CENTER 29x29 HOLLOW COURTYARD INSIDE THE CLOSED SQUARE */}
+                <div
+                  style={{ gridRow: '2 / 31', gridColumn: '2 / 31' }}
+                  className="monopoly-courtyard m-1 sm:m-2.5 rounded-xl sm:rounded-2xl p-2 sm:p-3.5 flex flex-col justify-between gap-2 relative overflow-hidden"
+                >
+                  {/* Courtyard Top Row: Round Info & Jackpot */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/40 text-[9px] sm:text-[10.5px] font-black text-amber-200">
+                      <span>🎡 Jackpot: ${jackpotPool}</span>
+                      <span className="hidden sm:inline text-slate-300">• Vòng {playerLaps + 1}</span>
+                    </div>
+                    <div className={`px-2 py-0.5 rounded-full border text-[9px] sm:text-[10.5px] font-black ${
+                      turnOwner === 'player'
+                        ? 'bg-cyan-500/20 border-cyan-300/55 text-cyan-100'
+                        : 'bg-rose-500/20 border-rose-300/55 text-rose-100'
+                    }`}>
+                      {turnOwner === 'player' ? `✨ Lượt ${pet.name} (Ô #${playerPos})` : `${rival.emoji} Lượt ${rival.name} (Ô #${aiPos})`}
                     </div>
                   </div>
-                );
-              })}
+
+                  {/* Courtyard Centerpiece: 3D Dice Tray (left) + Selected Country Spotlight (right) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center my-auto">
+                    {/* Dice Tray & Roll */}
+                    <div className="sm:col-span-5 flex flex-col items-center justify-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!canRoll}
+                        onClick={() => handleRollDice(null)}
+                        className="monopoly-dice-tray monopoly-dice-tray-interactive rounded-2xl px-3 py-2 sm:px-4 sm:py-3 flex flex-col items-center gap-1 cursor-pointer disabled:cursor-default w-full max-w-[205px]"
+                      >
+                        <div className="flex items-center justify-center gap-2.5 pointer-events-none">
+                          <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={34} className="sm:hidden" />
+                          <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={34} className="sm:hidden" />
+                          <DiceCube3D value={dice[0]} rollKey={diceRollKey} size={46} className="hidden sm:inline-block" />
+                          <DiceCube3D value={dice[1]} rollKey={diceRollKey > 0 ? diceRollKey + 100 : 0} size={46} className="hidden sm:inline-block" />
+                        </div>
+                        <div className="text-[9px] sm:text-[10px] font-black text-amber-200 pointer-events-none truncate max-w-full">
+                          {isRolling
+                            ? '✨ Đang lắc...'
+                            : lastRollMeta
+                              ? `${lastRollMeta.who === 'player' ? 'Bạn' : rival.emoji}: ${lastRollMeta.d1}+${lastRollMeta.d2}=${lastRollMeta.d1 + lastRollMeta.d2}`
+                              : 'Bấm tung xúc xắc!'}
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-sparkle-click
+                        disabled={!canRoll}
+                        onClick={() => handleRollDice(null)}
+                        className="monopoly-roll-btn w-full max-w-[205px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-300 via-pink-500 to-cyan-400 text-slate-950 font-black text-[10.5px] sm:text-xs cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <Dices className="w-3.5 h-3.5 shrink-0" />
+                        <span>{rollLabel}</span>
+                      </button>
+
+                      <div className="hidden sm:flex items-center gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => { safeSfx(playClickSound); setDeckPreview((p) => (p === 'chance' ? null : 'chance')); }}
+                          className="px-2 py-1 rounded-lg bg-fuchsia-500/20 border border-fuchsia-300/45 text-[9.5px] font-black text-fuchsia-200 cursor-pointer hover:bg-fuchsia-500/35"
+                        >
+                          🃏 12 Cơ Hội
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { safeSfx(playClickSound); setDeckPreview((p) => (p === 'chest' ? null : 'chest')); }}
+                          className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-300/45 text-[9.5px] font-black text-amber-200 cursor-pointer hover:bg-amber-500/35"
+                        >
+                          🎁 12 Khí Vận
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Live Inspected Nation Dossier inside Courtyard */}
+                    <div className="hidden sm:flex sm:col-span-7 flex-col justify-between rounded-2xl bg-slate-950/85 border border-emerald-400/35 p-3 space-y-2 text-left">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <CountryMiniFlag country={inspectedTile.country} className="w-11 h-7 rounded-md" />
+                          <div className="min-w-0">
+                            <div className="text-[9.5px] font-black text-emerald-300 truncate">
+                              Ô #{inspectedTile.id}/119 • {inspectedTile.continent}
+                            </div>
+                            <h4 className="text-sm font-black text-white truncate">
+                              {inspectedTile.country || inspectedTile.name}
+                            </h4>
+                            <div className="text-[10px] font-bold text-amber-200 truncate">
+                              🏛️ Thủ đô: {inspectedTile.capital} • 🗣️ {inspectedTile.language}
+                            </div>
+                          </div>
+                        </div>
+                        {inspectedTile.type === 'property' && (
+                          <span className="px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-300/40 text-xs font-black text-amber-200 shrink-0">
+                            ${inspectedTile.price}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-[11px] text-slate-200 leading-snug line-clamp-2">
+                        ✨ {inspectedTile.specialty || inspectedTile.desc}
+                      </p>
+
+                      {inspectedTile.en && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <button
+                            type="button"
+                            onClick={() => safeSfx(() => speakWord(inspectedTile.en))}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold cursor-pointer hover:bg-sky-500/35"
+                          >
+                            <Volume2 className="w-3 h-3" /> {inspectedTile.en}
+                          </button>
+                          {inspectedTile.zh && (
+                            <button
+                              type="button"
+                              onClick={() => safeSfx(() => speakChineseWord(inspectedTile.zh))}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold cursor-pointer hover:bg-rose-500/35"
+                            >
+                              <Volume2 className="w-3 h-3" /> {inspectedTile.zh} ({inspectedTile.pinyin})
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Courtyard Bottom Strip: Enlarged Magnifier for Current & Next 5 Countries */}
+                  <div className="hidden md:grid grid-cols-6 gap-1.5 pt-1 border-t border-white/10">
+                    {upcomingTiles.map(({ offset, tile }) => {
+                      const own = ownership[tile.id];
+                      const isSel = selectedTileId === tile.id;
+                      return (
+                        <button
+                          key={`loupe_${tile.id}`}
+                          type="button"
+                          onClick={() => { setSelectedTileId(tile.id); setDeckPreview(null); setActiveRealmIdx(tile.rowIdx); }}
+                          className={`rounded-xl border p-1.5 text-left cursor-pointer transition bg-slate-950/80 hover:bg-white/10 ${
+                            offset === 0
+                              ? 'border-cyan-300 ring-1 ring-cyan-300/60'
+                              : isSel
+                                ? 'border-amber-300'
+                                : 'border-white/12'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1 text-[8.5px] font-black">
+                            <span className={offset === 0 ? 'text-cyan-300' : 'text-slate-400'}>
+                              {offset === 0 ? '📍 ĐỨNG' : `+${offset}`}
+                            </span>
+                            <CountryMiniFlag country={tile.country} className="w-4 h-2.5 rounded-[2px]" />
+                          </div>
+                          <div className="text-[9.5px] font-black text-white truncate mt-0.5">
+                            {tile.country || tile.short}
+                          </div>
+                          <div className="text-[8px] font-bold text-amber-200 truncate">
+                            {tile.type === 'property' ? (own ? `Lv${own.level}` : `$${tile.price}`) : `#${tile.id}`}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         ) : isSegmented30 && viewTab !== 'board' ? (
@@ -2823,7 +3001,7 @@ export default function MonopolyArenaGame({
         )}
 
         {/* RIGHT: ROCK-SOLID FLAT 2D CONTROL CONSOLE (never inside any 3D transform!) */}
-        <div className="lg:col-span-5 xl:col-span-5 2xl:col-span-4 space-y-2.5">
+        <div className={`${isWorld120 && viewTab === 'matrix' ? 'lg:col-span-4 xl:col-span-4' : 'lg:col-span-5 xl:col-span-5 2xl:col-span-4'} space-y-2.5`}>
           {/* 1. Side-by-Side Player & AI Wealth Duel Cards */}
           <div className="grid grid-cols-2 gap-2">
             <div className={`relative arena-panel rounded-2xl p-2.5 border ${
@@ -3074,7 +3252,11 @@ export default function MonopolyArenaGame({
                 <div className="p-2.5 sm:p-3 space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-xl shrink-0">{inspectedTile.emoji}</span>
+                      {inspectedTile.country ? (
+                        <CountryMiniFlag country={inspectedTile.country} className="w-8 h-5 rounded-sm" />
+                      ) : (
+                        <span className="text-xl shrink-0">{inspectedTile.emoji}</span>
+                      )}
                       <div className="min-w-0">
                         <div className="text-[9.5px] font-black text-slate-400 flex items-center gap-1">
                           <MapPin className="w-3 h-3" /> Ô #{inspectedTile.id} {inspectedDist ? `• Quận ${inspectedDist.name}` : ''}
@@ -3100,7 +3282,10 @@ export default function MonopolyArenaGame({
                   {inspectedTile.country && (
                     <div className="rounded-xl bg-slate-950/75 border border-emerald-400/25 p-2 space-y-1 text-[10.5px]">
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-bold text-emerald-200">
-                        <span>{inspectedTile.flagEmoji} {inspectedTile.country}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <CountryMiniFlag country={inspectedTile.country} className="w-4 h-3 rounded-[2px]" />
+                          {inspectedTile.country}
+                        </span>
                         {inspectedTile.capital && <span className="text-amber-200">🏛️ Thủ đô: {inspectedTile.capital}</span>}
                         {inspectedTile.language && <span className="text-cyan-200">🗣️ {inspectedTile.language}</span>}
                       </div>

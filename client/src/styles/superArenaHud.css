@@ -674,6 +674,14 @@
     0 3px 8px rgba(0, 0, 0, 0.45);
 }
 
+/* 31×31 Closed Square World Perimeter (4 edges × 30 tiles = 120 Nations) */
+.monopoly-grid-31x31 {
+  display: grid;
+  grid-template-columns: repeat(31, minmax(0, 1fr));
+  grid-template-rows: repeat(31, minmax(0, 1fr));
+  aspect-ratio: 1 / 1;
+}
+
 /* 9×8 Grand 300-tile Realm perimeter (30 tiles per realm × 10 realms = 300 tiles) */
 .monopoly-grid-9x8 {
   display: grid;
