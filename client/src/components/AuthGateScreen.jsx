@@ -42,7 +42,7 @@ function formatShortTime(iso) {
   }
 }
 
-export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, onOpenAdminLogin, addToast }) {
+export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }) {
   const [username, setUsername] = useState(() => {
     purgeLegacyPlaintextSecrets();
     return getRememberedLogin();
@@ -290,26 +290,15 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, onOpenAdmi
         </div>
 
         {/* FOOTER */}
-        {(onGoToIntro || onOpenAdminLogin) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
-            {onGoToIntro ? (
-              <button
-                type="button"
-                onClick={onGoToIntro}
-                className="text-xs text-pink-300 font-bold hover:underline cursor-pointer"
-              >
-                ◀ Xem Trang Giới Thiệu
-              </button>
-            ) : <span />}
-            {onOpenAdminLogin && (
-              <button
-                type="button"
-                onClick={onOpenAdminLogin}
-                className="text-xs text-amber-300 font-bold hover:underline cursor-pointer"
-              >
-                🛡️ Cổng Admin
-              </button>
-            )}
+        {onGoToIntro && (
+          <div className="flex justify-center border-t border-slate-800 pt-3">
+            <button
+              type="button"
+              onClick={onGoToIntro}
+              className="text-xs text-pink-300 font-bold hover:underline cursor-pointer"
+            >
+              ◀ Xem Trang Giới Thiệu
+            </button>
           </div>
         )}
       </div>

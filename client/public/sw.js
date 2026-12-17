@@ -6,7 +6,7 @@
  * - Real iOS 16.4+ / Android / Desktop Web Push & deep-link click routing
  */
 
-const CACHE_VERSION = 'v21';
+const CACHE_VERSION = 'v22';
 const STATIC_CACHE = `kids-academy-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kids-academy-runtime-${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline.html';
@@ -105,7 +105,7 @@ self.addEventListener('fetch', (event) => {
 function buildRichNotificationOptions(data = {}) {
   const targetUrl = data.url || '/#/ke-hoach-ngay';
   return {
-    body: data.body || 'Chuông báo siêu cute reng rồi nè! Bấm vào để xem chi tiết lịch trình hôm nay ✨',
+    body: data.body || 'Chuông báo siêu cute reng rồi nè! Bấm "✅ Đánh Dấu Hoàn Thành" ngay khi xong nhé ✨',
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-96.png',
     vibrate: [180, 90, 180, 90, 260],
@@ -115,11 +115,16 @@ function buildRichNotificationOptions(data = {}) {
     silent: false,
     data: {
       url: targetUrl,
-      itemId: data.itemId || null
+      markDoneUrl: data.markDoneUrl || '',
+      itemId: data.itemId || null,
+      noteId: data.noteId || null,
+      dateStr: data.dateStr || '',
+      title: data.title || ''
     },
     actions: [
-      { action: 'open', title: '✨ Mở Kế Hoạch' },
-      { action: 'snooze', title: '⏰ Nhắc lại 5p' }
+      { action: 'mark_done', title: '✅ Đánh Dấu Hoàn Thành' },
+      { action: 'snooze', title: '⏰ Nhắc lại 5p' },
+      { action: 'open', title: '✨ Mở Kế Hoạch' }
     ]
   };
 }
@@ -167,22 +172,40 @@ self.addEventListener('message', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const notifData = event.notification.data || {};
-  const targetUrl = notifData.url || '/#/ke-hoach-ngay';
+  const action = event.action || 'open';
+  const baseUrl = notifData.url || '/#/ke-hoach-ngay';
+  const deepUrl =
+    action === 'mark_done' && notifData.markDoneUrl
+      ? notifData.markDoneUrl
+      : action === 'mark_done' && (notifData.itemId || notifData.noteId)
+        ? `/#/ke-hoach-ngay?${notifData.noteId ? `mark_note=${encodeURIComponent(notifData.noteId)}` : `mark_done=${encodeURIComponent(notifData.itemId)}`}&date=${encodeURIComponent(notifData.dateStr || '')}&from=notif`
+        : action === 'snooze' && notifData.itemId
+          ? `/#/ke-hoach-ngay?snooze=${encodeURIComponent(notifData.itemId)}`
+          : baseUrl;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
           client.focus();
+          const msgType =
+            action === 'mark_done'
+              ? 'PLANNER_MARK_DONE_FROM_NOTIF'
+              : action === 'snooze'
+                ? 'PLANNER_SNOOZE_FROM_NOTIF'
+                : 'PLANNER_OPEN_FROM_NOTIF';
           client.postMessage({
-            type: event.action === 'snooze' ? 'PLANNER_SNOOZE_FROM_NOTIF' : 'PLANNER_OPEN_FROM_NOTIF',
+            type: msgType,
             itemId: notifData.itemId,
-            url: targetUrl
+            noteId: notifData.noteId,
+            dateStr: notifData.dateStr,
+            title: notifData.title,
+            url: deepUrl
           });
           return client;
         }
       }
-      return self.clients.openWindow(targetUrl);
+      return self.clients.openWindow(deepUrl);
     })
   );
 });

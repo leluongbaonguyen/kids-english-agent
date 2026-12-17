@@ -42,9 +42,10 @@ function matchesFilter(tile, filterId, ownership) {
   return true;
 }
 
-function matchesQuery(tile, q) {
+function matchesQuery(tile, q, realms = MONOPOLY_GRAND_REALMS) {
   if (!q) return true;
-  const realm = MONOPOLY_GRAND_REALMS[tile.realmIdx];
+  const rIdx = tile.realmIdx ?? tile.rowIdx ?? 0;
+  const realm = realms[rIdx];
   const hay = [
     `#${tile.id}`,
     String(tile.id),
@@ -52,6 +53,10 @@ function matchesQuery(tile, q) {
     tile.short,
     tile.city,
     tile.country,
+    tile.capital,
+    tile.continent,
+    tile.language,
+    tile.specialty,
     tile.en,
     tile.zh,
     tile.pinyin,
@@ -65,12 +70,14 @@ function matchesQuery(tile, q) {
 }
 
 /**
- * Interactive 300-Tile World Atlas (10 Realms × 30 mini-tiles) & Searchable Catalog.
+ * Interactive Visual Atlas & Searchable Catalog (supports 300-Tile Realms & 4x30 World 120 Countries).
  * Strictly zero GPU blur and lightweight `content-visibility: auto` rows.
  */
 export default function MonopolyGrandAtlasView({
   viewMode = 'atlas', // 'atlas' | 'list'
   tiles = [],
+  realms = MONOPOLY_GRAND_REALMS,
+  districts = MONOPOLY_GRAND_DISTRICTS,
   ownership = {},
   playerPos = 0,
   aiPos = 0,
@@ -85,19 +92,21 @@ export default function MonopolyGrandAtlasView({
   const [query, setQuery] = useState('');
   const [realmFilter, setRealmFilter] = useState('all'); // 'all' | 0..9
 
+  const totalCount = tiles.length || 300;
   const normQuery = query.trim().toLowerCase();
   const hasNarrowing = filterId !== 'all' || Boolean(normQuery) || realmFilter !== 'all';
 
   const matchedIds = useMemo(() => {
     const set = new Set();
     for (const t of tiles) {
-      if (realmFilter !== 'all' && t.realmIdx !== Number(realmFilter)) continue;
+      const rIdx = t.realmIdx ?? t.rowIdx ?? 0;
+      if (realmFilter !== 'all' && rIdx !== Number(realmFilter)) continue;
       if (!matchesFilter(t, filterId, ownership)) continue;
-      if (!matchesQuery(t, normQuery)) continue;
+      if (!matchesQuery(t, normQuery, realms)) continue;
       set.add(t.id);
     }
     return set;
-  }, [tiles, filterId, ownership, normQuery, realmFilter]);
+  }, [tiles, filterId, ownership, normQuery, realmFilter, realms]);
 
   const filteredList = useMemo(
     () => tiles.filter((t) => matchedIds.has(t.id)),
@@ -114,7 +123,7 @@ export default function MonopolyGrandAtlasView({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm trong 300 ô: #142, Hồ Gươm, Tokyo, 长城, galaxy..."
+            placeholder={`Tìm trong ${totalCount} ô: #12, Việt Nam, Tokyo, Pháp, Paris...`}
             className="w-full min-h-[36px] pl-8 pr-8 py-1.5 rounded-xl bg-slate-950/90 border border-white/15 focus:border-cyan-300 outline-none text-xs text-white placeholder:text-slate-400"
           />
           {query && (
@@ -136,15 +145,15 @@ export default function MonopolyGrandAtlasView({
             aria-label="Lọc theo vùng"
             className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-white/15 text-xs font-bold text-slate-100 outline-none cursor-pointer"
           >
-            <option value="all">🌍 Cả 10 Vùng (300 ô)</option>
-            {MONOPOLY_GRAND_REALMS.map((rm) => (
+            <option value="all">🌍 Cả {realms.length} Vùng ({totalCount} ô)</option>
+            {realms.map((rm) => (
               <option key={rm.id} value={rm.index}>
                 {rm.code} {rm.emoji} {rm.short} (#{rm.startId}–#{rm.endId})
               </option>
             ))}
           </select>
           <span className="px-2.5 py-1.5 rounded-xl bg-amber-400/20 border border-amber-300/45 text-[11px] font-black text-amber-200 whitespace-nowrap">
-            {matchedIds.size}/300
+            {matchedIds.size}/{totalCount}
           </span>
         </div>
       </div>
@@ -179,7 +188,7 @@ export default function MonopolyGrandAtlasView({
       {/* MODE A: FULL 300-TILE VISUAL ATLAS (10 Realms × 30 mini-tiles) */}
       {viewMode === 'atlas' ? (
         <div className="space-y-2.5 max-h-[min(560px,calc(100dvh-310px))] overflow-y-auto pr-1">
-          {MONOPOLY_GRAND_REALMS.map((rm) => {
+          {realms.map((rm) => {
             if (realmFilter !== 'all' && Number(realmFilter) !== rm.index) return null;
             const realmTiles = tiles.slice(rm.startId, rm.startId + REALM_SIZE);
             const realmMatchCount = realmTiles.reduce((acc, t) => acc + (matchedIds.has(t.id) ? 1 : 0), 0);
@@ -195,7 +204,7 @@ export default function MonopolyGrandAtlasView({
                 key={rm.id}
                 className="monopoly-atlas-row rounded-2xl bg-slate-950/85 border border-white/12 overflow-hidden"
               >
-                <div className={`px-2.5 py-1.5 bg-gradient-to-r ${rm.courtyard} border-b border-white/10 flex flex-wrap items-center justify-between gap-1.5`}>
+                <div className={`px-2.5 py-1.5 bg-gradient-to-r ${rm.courtyard || 'from-slate-900 via-indigo-950/60 to-slate-950'} border-b border-white/10 flex flex-wrap items-center justify-between gap-1.5`}>
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className={`px-1.5 py-0.5 rounded-md bg-gradient-to-r ${rm.grad} text-slate-950 text-[9.5px] font-black shrink-0`}>
                       {rm.code}
@@ -235,7 +244,7 @@ export default function MonopolyGrandAtlasView({
                   {realmTiles.map((t) => {
                     const isMatch = matchedIds.has(t.id);
                     const own = ownership[t.id];
-                    const dist = t.district ? MONOPOLY_GRAND_DISTRICTS[t.district] : null;
+                    const dist = t.district ? districts[t.district] : null;
                     const isSel = selectedTileId === t.id;
                     const hasP = playerPos === t.id;
                     const hasA = aiPos === t.id;
@@ -292,8 +301,9 @@ export default function MonopolyGrandAtlasView({
         /* MODE B: SEARCHABLE DETAILED CATALOG OF ALL 300 TILES */
         <div className="space-y-1.5 max-h-[min(560px,calc(100dvh-310px))] overflow-y-auto pr-1">
           {filteredList.map((t) => {
-            const rm = MONOPOLY_GRAND_REALMS[t.realmIdx];
-            const dist = t.district ? MONOPOLY_GRAND_DISTRICTS[t.district] : null;
+            const rIdx = t.realmIdx ?? t.rowIdx ?? 0;
+            const rm = realms[rIdx];
+            const dist = t.district ? districts[t.district] : null;
             const own = ownership[t.id];
             const isSel = selectedTileId === t.id;
             return (
@@ -344,7 +354,10 @@ export default function MonopolyGrandAtlasView({
                         )}
                       </div>
                     )}
-                    <p className="text-[10.5px] text-slate-300 mt-0.5 leading-snug">{t.fact || t.desc}</p>
+                    <p className="text-[10.5px] text-slate-300 mt-0.5 leading-snug">
+                      {t.capital ? `🏛️ Thủ đô ${t.capital} • 🗣️ ${t.language} — ` : ''}
+                      {t.specialty || t.fact || t.desc}
+                    </p>
                   </div>
                 </div>
 
@@ -362,10 +375,10 @@ export default function MonopolyGrandAtlasView({
                   )}
                   <button
                     type="button"
-                    onClick={(e) => { e.stopPropagation(); onSelectTile?.(t.id); onJumpToRealm?.(t.realmIdx); }}
+                    onClick={(e) => { e.stopPropagation(); onSelectTile?.(t.id); onJumpToRealm?.(rIdx); }}
                     className="px-2 py-1 rounded-lg bg-white/10 hover:bg-amber-400 hover:text-slate-950 font-black text-amber-200 cursor-pointer"
                   >
-                    Tới Vùng
+                    Tới Hàng/Vùng
                   </button>
                 </div>
               </div>

@@ -853,4 +853,59 @@ test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 ban
   assert.ok(!atlasSrc.includes('backdrop-blur'), 'MonopolyGrandAtlasView must stay free of backdrop-blur');
   assert.ok(!atlasSrc.includes('speakVietnamese') && !atlasSrc.includes("'vi-VN'"), 'MonopolyGrandAtlasView must contain zero Vietnamese TTS');
   assert.ok(hudRaw.includes('.monopoly-grid-9x8') && hudRaw.includes('.monopoly-atlas-grid'));
+
+  // 11. World 4×30 Nations Board (4 Rows × 30 Tiles = 120 Unique Country Tiles)
+  const world120Mod = await import('../client/src/constants/monopolyWorld120Board.js');
+  assert.equal(world120Mod.WORLD_120_ROWS_COUNT, 4);
+  assert.equal(world120Mod.WORLD_120_PER_ROW, 30);
+  assert.equal(world120Mod.MONOPOLY_WORLD_ROWS.length, 4);
+  assert.equal(world120Mod.MONOPOLY_WORLD_120_TILES.length, 120);
+  assert.equal(Object.keys(world120Mod.MONOPOLY_WORLD_120_DISTRICTS).length, 32);
+
+  const countryNames = new Set(world120Mod.MONOPOLY_WORLD_120_TILES.map((t) => t.country));
+  assert.equal(countryNames.size, 120, 'All 120 World 4×30 tiles must represent 120 distinct countries');
+  for (let row = 0; row < 4; row += 1) {
+    const slice = world120Mod.MONOPOLY_WORLD_120_TILES.slice(row * 30, row * 30 + 30);
+    assert.equal(slice.length, 30);
+    const coords = new Set(slice.map((t) => `${t.r},${t.c}`));
+    assert.equal(coords.size, 30, `World Row ${row + 1} must map cleanly to 30 unique 9×8 perimeter cells`);
+    for (const t of slice) {
+      assert.ok(
+        t.flagEmoji && t.country && t.capital && t.continent && t.language && t.specialty && t.en && t.zh && t.pinyin,
+        `World nation tile #${t.id} (${t.country}) missing country dossier fields`
+      );
+    }
+  }
+  assert.ok(monoSrc.includes('world4x30') && monoSrc.includes('MONOPOLY_WORLD_120_TILES'));
+
+  // 12. +2,000 Curated Bilingual Academic Bank (Mẫu Giáo -> Tiến Sĩ • 250 × 8 Tiers)
+  const acadMod = await import('../client/src/constants/bilingual2000ArenaBank.js');
+  const engineMod = await import('../client/src/services/superArenaEngine.js');
+  assert.equal(acadMod.ACADEMIC_LEVEL_LADDER.length, 8);
+  assert.equal(acadMod.ACADEMIC_2000_PER_TIER, 250);
+  assert.equal(acadMod.ACADEMIC_2000_TOTAL, 2000);
+  const acadCat = acadMod.buildAcademic2000Catalog();
+  assert.equal(acadCat.length, 2000);
+  assert.equal(new Set(acadCat.map((e) => e.exerciseId)).size, 2000, 'All 2,000 academic exerciseIds must be unique');
+  for (let lvl = 1; lvl <= 8; lvl += 1) {
+    const tierSlice = acadCat.filter((e) => e.academicLevel === lvl);
+    assert.equal(tierSlice.length, 250, `Academic tier ${lvl} must have exactly 250 exercises`);
+    assert.equal(tierSlice.filter((e) => e.lang === 'en').length, 125);
+    assert.equal(tierSlice.filter((e) => e.lang === 'zh').length, 125);
+    const batch = engineMod.getNextAcademic2000Batch({ academicLevel: lvl, count: 6, sessionSalt: 500 + lvl });
+    assert.equal(batch.length, 6);
+    for (const ex of batch) {
+      assert.ok(ex.exerciseId && ex.prompt && ex.badge, `Academic batch item in tier ${lvl} incomplete`);
+    }
+  }
+
+  // 13. SuperArenaPage + Admin defaults parity for Academic 2000 & World 4×30
+  const arenaPageSrc = fs.readFileSync(path.resolve('client/src/components/SuperArenaPage.jsx'), 'utf8');
+  assert.ok(arenaPageSrc.includes('getNextAcademic2000Batch') && arenaPageSrc.includes('academicSummary'));
+  const returnIdx = arenaPageSrc.indexOf('if (activeRunner)');
+  if (returnIdx > 0) {
+    assert.ok(!/\buse(State|Memo|Callback|Effect|Ref)\s*\(/.test(arenaPageSrc.slice(returnIdx)), 'SuperArenaPage hooks must precede returns');
+  }
+  const doSrc = fs.readFileSync(path.resolve('worker/systemAdminDO.js'), 'utf8');
+  assert.ok(doSrc.includes("monopolyDefaultEdition: 'world4x30'") && doSrc.includes('enableAcademic2000: true'));
 });

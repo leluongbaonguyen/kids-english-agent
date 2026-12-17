@@ -13,6 +13,21 @@ import {
   CHINESE_DICTIONARY_DATABASE,
   segmentChineseSentence
 } from '../constants/chineseDictionaryDatabase.js';
+import {
+  ACADEMIC_LEVEL_LADDER,
+  ACADEMIC_2000_PER_TIER,
+  ACADEMIC_2000_TOTAL,
+  buildAcademic2000Catalog,
+  getAcademic2000Summary
+} from '../constants/bilingual2000ArenaBank.js';
+
+export {
+  ACADEMIC_LEVEL_LADDER,
+  ACADEMIC_2000_PER_TIER,
+  ACADEMIC_2000_TOTAL,
+  buildAcademic2000Catalog,
+  getAcademic2000Summary
+};
 
 export const BANK_TARGET_PER_MODE = 3000;
 export const STAGES_PER_TIER = 5;
@@ -1719,4 +1734,45 @@ export function getNextMonopolyExercise({
     exerciseId: pick.key,
     bankIdx: pick.monopolyIdx
   };
+}
+
+/**
+ * Draws a non-repeating batch of bilingual exercises from the +2,000 Mẫu Giáo -> Tiến Sĩ catalog.
+ */
+export function getNextAcademic2000Batch({
+  academicLevel = 1,
+  langFilter = 'both',
+  modeFilter = 'all',
+  count = 10,
+  seenIds = [],
+  sessionSalt = Date.now()
+} = {}) {
+  const safeLevel = Math.max(1, Math.min(8, Number(academicLevel) || 1));
+  const catalog = buildAcademic2000Catalog();
+  const seenSet = new Set(Array.isArray(seenIds) ? seenIds : []);
+  const levelPool = catalog.filter((entry) => {
+    if (entry.academicLevel !== safeLevel) return false;
+    if (langFilter !== 'both' && entry.lang !== langFilter) return false;
+    if (modeFilter !== 'all' && entry.mode !== modeFilter) return false;
+    return true;
+  });
+
+  const basePool = levelPool.length > 0 ? levelPool : catalog.filter((e) => e.academicLevel === safeLevel);
+  const unseen = basePool.filter((e) => !seenSet.has(e.exerciseId));
+  const sourcePool = unseen.length >= count ? unseen : [...unseen, ...basePool.filter((e) => seenSet.has(e.exerciseId))];
+  const rng = mulberry32(hashStr(`acad2000:${safeLevel}:${langFilter}:${modeFilter}:${sessionSalt}`));
+  const shuffled = shuffleWithRng(sourcePool, rng).slice(0, count);
+
+  return shuffled.map((entry, idx) => {
+    const slot = { bankIdx: entry.globalIdx + 10000, variant: entry.variant, item: entry.item };
+    const built = buildExerciseFromSlot(slot, entry.mode, sessionSalt + idx * 31 + entry.globalIdx);
+    const levelLabel = `${entry.academicMeta?.emoji || '🎓'} ${entry.academicMeta?.name || `Cấp ${safeLevel}`}`;
+    return {
+      ...built,
+      exerciseId: entry.exerciseId,
+      academicLevel: entry.academicLevel,
+      academicMeta: entry.academicMeta,
+      badge: `${levelLabel} • ${built.badge || 'Bài Tập'}`
+    };
+  });
 }

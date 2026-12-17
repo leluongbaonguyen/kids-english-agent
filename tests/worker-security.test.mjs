@@ -8,7 +8,10 @@ import {
   safeDecodeUriComponent,
   sanitizeClientAiMessages,
   sanitizeHttpsMediaUrl,
-  bytesToBase64Url
+  bytesToBase64Url,
+  signAdminGateToken,
+  verifyAdminGateToken,
+  parseCookieValue
 } from '../worker/securityHelpers.js';
 import { isAllowedPushEndpoint } from '../worker/webPushEngine.js';
 
@@ -87,4 +90,20 @@ test('Media URL sanitizer rejects javascript: and data: schemes', () => {
   assert.equal(sanitizeHttpsMediaUrl('https://cdn.example.com/audio.mp3'), 'https://cdn.example.com/audio.mp3');
   assert.equal(sanitizeHttpsMediaUrl('javascript:alert(1)'), '');
   assert.equal(sanitizeHttpsMediaUrl('data:text/html,<script>alert(1)</script>'), '');
+});
+
+test('Admin gate HMAC token signing, verification, expiry & cookie parsing', async () => {
+  const secret = 'SuperSecretAdminPortalKey!2026';
+  const now = 1_760_000_000_000;
+  const token = await signAdminGateToken(secret, 3600, now);
+  assert.ok(token.split('.').length === 3);
+
+  assert.equal(await verifyAdminGateToken(token, secret, now + 1000), true);
+  assert.equal(await verifyAdminGateToken(token, 'WrongSecret', now + 1000), false);
+  assert.equal(await verifyAdminGateToken(`${token}tamper`, secret, now + 1000), false);
+  assert.equal(await verifyAdminGateToken(token, secret, now + 3700 * 1000), false);
+
+  const cookieHeader = `foo=bar; __Host-ka_admin_gate=${token}; theme=dark`;
+  assert.equal(parseCookieValue(cookieHeader, '__Host-ka_admin_gate'), token);
+  assert.equal(parseCookieValue(cookieHeader, 'missing'), '');
 });

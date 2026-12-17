@@ -1125,6 +1125,8 @@ let memoryArenaAdminConfig = {
   xpMultiplier: 1,
   coinsMultiplier: 1,
   defaultQuestionsPerRound: 10,
+  enableAcademic2000: true,
+  monopolyDefaultEdition: 'world4x30',
   tierOverrides: {},
   userOverrides: {}
 };

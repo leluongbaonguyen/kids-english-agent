@@ -1,6 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
 export { SystemAdminDO } from './systemAdminDO.js';
-import { safeDecodeUriComponent, sanitizeClientAiMessages } from './securityHelpers.js';
+import {
+  safeDecodeUriComponent,
+  sanitizeClientAiMessages,
+  DEFAULT_ADMIN_PORTAL_SLUG,
+  ADMIN_GATE_COOKIE_NAME,
+  signAdminGateToken,
+  verifyAdminGateToken,
+  parseCookieValue,
+  timingSafeEqualBytes
+} from './securityHelpers.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -49,6 +58,30 @@ function extractBearerToken(request) {
   const auth = request.headers.get('Authorization') || '';
   if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
   return (request.headers.get('X-Auth-Token') || '').trim();
+}
+
+function getAdminPortalSlug(env) {
+  const raw = String(env?.ADMIN_PORTAL_SLUG || DEFAULT_ADMIN_PORTAL_SLUG).trim().toLowerCase().replace(/^\/+|\/+$/g, '');
+  return raw || DEFAULT_ADMIN_PORTAL_SLUG;
+}
+
+function isTimingSafeKeyMatch(candidate, secret) {
+  const a = new TextEncoder().encode(String(candidate || ''));
+  const b = new TextEncoder().encode(String(secret || ''));
+  return a.length > 0 && a.length === b.length && timingSafeEqualBytes(a, b);
+}
+
+async function hasValidAdminGate(request, env) {
+  const secret = String(env?.ADMIN_PORTAL_KEY || '').trim();
+  if (!secret) return true;
+  const headerKey = request.headers.get('X-Admin-Gate') || '';
+  if (headerKey && isTimingSafeKeyMatch(headerKey, secret)) return true;
+  const cookieHeader = request.headers.get('Cookie') || '';
+  const cookieToken =
+    parseCookieValue(cookieHeader, ADMIN_GATE_COOKIE_NAME) ||
+    parseCookieValue(cookieHeader, 'ka_admin_gate');
+  if (!cookieToken) return false;
+  return verifyAdminGateToken(cookieToken, secret);
 }
 
 async function safeReadBody(request, maxBytes = 131072) {
@@ -177,6 +210,66 @@ export default {
     // Global CORS preflight for API routes
     if (method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
       return new Response(null, { status: 204, headers: { ...CORS_HEADERS, ...SECURITY_HEADERS, ...reqHeaders } });
+    }
+
+    // 0. Stealth Admin Portal Gate (Hidden Slug + ADMIN_PORTAL_KEY + Signed HttpOnly Cookie)
+    const adminSlug = getAdminPortalSlug(env);
+    const cleanPath = url.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+    const legacyAdminSlugs = new Set(['admin', 'admin-login', 'dang-nhap-admin', 'admin_login']);
+    if (legacyAdminSlugs.has(cleanPath)) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: { ...SECURITY_HEADERS, 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Cache-Control': 'no-store' }
+      });
+    }
+
+    if (cleanPath === adminSlug && method === 'GET') {
+      const secret = String(env?.ADMIN_PORTAL_KEY || '').trim();
+      const providedKey = url.searchParams.get('k') || '';
+      if (secret && providedKey && isTimingSafeKeyMatch(providedKey, secret)) {
+        const gateToken = await signAdminGateToken(secret);
+        const isHttps = url.protocol === 'https:';
+        const cookieName = isHttps ? ADMIN_GATE_COOKIE_NAME : 'ka_admin_gate';
+        const cookieFlags = [
+          `${cookieName}=${gateToken}`,
+          'Path=/',
+          'HttpOnly',
+          'SameSite=Strict',
+          'Max-Age=2592000',
+          ...(isHttps ? ['Secure'] : [])
+        ].join('; ');
+        return new Response(null, {
+          status: 302,
+          headers: {
+            ...SECURITY_HEADERS,
+            'Location': `${url.origin}/#/${adminSlug}`,
+            'Set-Cookie': cookieFlags,
+            'X-Robots-Tag': 'noindex, nofollow, noarchive',
+            'Cache-Control': 'no-store'
+          }
+        });
+      }
+
+      const gateOk = await hasValidAdminGate(request, env);
+      if (!gateOk) {
+        return new Response('Not Found', {
+          status: 404,
+          headers: { ...SECURITY_HEADERS, 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Cache-Control': 'no-store' }
+        });
+      }
+
+      const rootAsset = await env.ASSETS.fetch(new Request(new URL('/', url.origin), { method: 'GET', headers: request.headers }));
+      const portalHeaders = new Headers(rootAsset.headers);
+      portalHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+      portalHeaders.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+      for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+        portalHeaders.set(k, v);
+      }
+      return new Response(rootAsset.body, {
+        status: rootAsset.status,
+        statusText: rootAsset.statusText,
+        headers: portalHeaders
+      });
     }
 
     // 1. Room WebSocket Relay endpoint: /ws/room/<ROOM_CODE>
@@ -389,6 +482,54 @@ export default {
       } catch (err) {
         const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
         return jsonResponse({ ok: false, success: false, error: status === 413 ? 'Payload quá lớn' : 'Login failed' }, status, reqHeaders);
+      }
+    }
+
+    if (url.pathname === '/api/v1/auth/admin-portal-login') {
+      if (method !== 'POST') return jsonResponse({ ok: false, success: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const gateOk = await hasValidAdminGate(request, env);
+      if (!gateOk) {
+        return jsonResponse({ ok: false, success: false, error: 'Not Found' }, 404, { ...reqHeaders, 'X-Robots-Tag': 'noindex, nofollow' });
+      }
+      const rl = checkRateLimit(request, 'auth-admin-portal', 10, 10 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, success: false, error: 'Quá nhiều lần thử đăng nhập Admin. Vui lòng đợi ít phút!' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      try {
+        const body = await safeReadBody(request, 16384);
+        const result = await getAdminStub().login(body, extractReqMeta(request));
+        if (!result.ok) {
+          return jsonResponse({
+            ok: false,
+            success: false,
+            code: result.code || 'AUTH_FAILED',
+            error: result.error,
+            ...(result.data ? { data: result.data } : {})
+          }, result.status || 401, reqHeaders);
+        }
+        if (result.user?.role !== 'admin') {
+          await getAdminStub().logoutUser(result.user.id, result.session?.id || null, false);
+          return jsonResponse({
+            ok: false,
+            success: false,
+            code: 'ADMIN_ROLE_REQUIRED',
+            error: 'Tài khoản này không có quyền Quản trị viên (Admin).'
+          }, 403, reqHeaders);
+        }
+        return jsonResponse({
+          ok: true,
+          success: true,
+          data: {
+            token: result.token,
+            user: result.user,
+            session: result.session,
+            activeDevicesCount: result.activeDevicesCount,
+            maxDevices: result.maxDevices
+          }
+        }, 200, { ...reqHeaders, 'X-Robots-Tag': 'noindex, nofollow' });
+      } catch (err) {
+        const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
+        return jsonResponse({ ok: false, success: false, error: status === 413 ? 'Payload quá lớn' : 'Admin login failed' }, status, reqHeaders);
       }
     }
 
@@ -675,7 +816,7 @@ export default {
         }
         if (url.pathname === '/api/v1/planner/toggle' && method === 'POST') {
           const body = await safeReadBody(request, 8192);
-          const data = await adminStub.toggleDailyPlanComplete(ownerId, body?.id, body?.date);
+          const data = await adminStub.toggleDailyPlanComplete(ownerId, body?.id, body?.date, body?.source || 'manual');
           return jsonResponse(data, data.ok ? 200 : 404, reqHeaders);
         }
         if (url.pathname.startsWith('/api/v1/planner/') && method === 'DELETE') {
@@ -740,6 +881,10 @@ export default {
     // 5. Protected Real Admin Control Plane API (/api/v1/admin/*)
     if (url.pathname.startsWith('/api/v1/admin/')) {
       try {
+        const gateOk = await hasValidAdminGate(request, env);
+        if (!gateOk) {
+          return jsonResponse({ ok: false, error: 'Not Found' }, 404, { ...reqHeaders, 'X-Robots-Tag': 'noindex, nofollow' });
+        }
         const adminStub = getAdminStub();
         const token = extractBearerToken(request);
         const actorUser = await adminStub.verifyToken(token);

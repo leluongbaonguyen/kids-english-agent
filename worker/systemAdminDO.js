@@ -3471,7 +3471,7 @@ export class SystemAdminDO extends DurableObject {
     };
   }
 
-  toggleDailyPlanComplete(ownerId = 'global', itemId, dateStr) {
+  toggleDailyPlanComplete(ownerId = 'global', itemId, dateStr, source = 'manual') {
     const sql = this.ctx.storage.sql;
     const key = String(ownerId || 'global');
     const row = sql
@@ -3502,7 +3502,12 @@ export class SystemAdminDO extends DurableObject {
       key
     );
     const updated = sql.exec('SELECT * FROM daily_planner_items WHERE id = ? AND owner_id = ?', row.id, key).one();
-    return { ok: true, completed, item: this._formatPlannerRow(updated) };
+    if (source === 'push_notification' || source === 'alarm_overlay') {
+      try {
+        this._writeAudit(key, 'planner_notif_toggle', `${source}:${row.id}:${targetDate}:${completed ? 'done' : 'undone'}`);
+      } catch {}
+    }
+    return { ok: true, completed, source: String(source || 'manual'), item: this._formatPlannerRow(updated) };
   }
 
   deleteDailyPlanItem(ownerId = 'global', itemId) {
@@ -3654,9 +3659,13 @@ export class SystemAdminDO extends DurableObject {
       };
     }
 
+    const todayStr = new Date().toISOString().slice(0, 10);
     const payload = {
       title: '🔔 Chuông Nhắc Chạy Ngầm iPhone Hoạt Động 100%!',
       body: 'Ngay cả khi bạn đã vuốt tắt app Kids Academy, Cloudflare Edge vẫn tự động gửi thông báo việc làm, học tập & ăn uống đúng từng phút ✨',
+      itemId: 'test_cute_bell',
+      dateStr: todayStr,
+      markDoneUrl: `/#/ke-hoach-ngay?mark_done=test_cute_bell&date=${encodeURIComponent(todayStr)}`,
       url: '/#/ke-hoach-ngay',
       tag: `kids-test-push-${Date.now()}`
     };
@@ -3783,8 +3792,10 @@ export class SystemAdminDO extends DurableObject {
                 { endpoint: sub.endpoint, keys },
                 {
                   title,
-                  body: bodyParts.join('\n') || 'Mở Kids Academy để xem chi tiết & đánh dấu hoàn thành (+10 ⭐)!',
+                  body: bodyParts.join('\n') || 'Bấm "Đánh Dấu Hoàn Thành" ngay trên thông báo hoặc mở Kids Academy (+10 ⭐)!',
                   itemId: item.id,
+                  dateStr: occDateStr,
+                  markDoneUrl: `/#/ke-hoach-ngay?mark_done=${encodeURIComponent(item.id)}&date=${encodeURIComponent(occDateStr)}`,
                   url: '/#/ke-hoach-ngay',
                   tag: `planner-${item.id}-${triggerKind}`
                 },
@@ -4153,6 +4164,8 @@ export class SystemAdminDO extends DurableObject {
       xpMultiplier: 1,
       coinsMultiplier: 1,
       defaultQuestionsPerRound: 10,
+      enableAcademic2000: true,
+      monopolyDefaultEdition: 'world4x30',
       tierOverrides: {},
       userOverrides: {},
       updatedAt: null,
@@ -4223,6 +4236,10 @@ export class SystemAdminDO extends DurableObject {
       xpMultiplier: Number(clampNum(raw.xpMultiplier, 0.5, 10, def.xpMultiplier).toFixed(2)),
       coinsMultiplier: Number(clampNum(raw.coinsMultiplier, 0.5, 10, def.coinsMultiplier).toFixed(2)),
       defaultQuestionsPerRound: Math.round(clampNum(raw.defaultQuestionsPerRound, 3, 25, def.defaultQuestionsPerRound)),
+      enableAcademic2000: raw.enableAcademic2000 !== undefined ? Boolean(raw.enableAcademic2000) : def.enableAcademic2000,
+      monopolyDefaultEdition: ['world4x30', 'grand300', 'classic28'].includes(raw.monopolyDefaultEdition)
+        ? raw.monopolyDefaultEdition
+        : def.monopolyDefaultEdition,
       tierOverrides,
       userOverrides,
       updatedAt: raw.updatedAt || def.updatedAt,

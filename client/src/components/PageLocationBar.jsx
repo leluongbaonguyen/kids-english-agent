@@ -5,7 +5,7 @@ import { APP_VERSION } from '../constants/appMeta.js';
 export const ROUTE_MAP = {
   'intro': { slug: 'gioi-thieu', title: `Giới Thiệu Hệ Thống Song Ngữ ${APP_VERSION} 3D`, icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ' },
   'auth': { slug: 'dang-nhap', title: 'Đăng Nhập Hệ Thống', icon: '🔐', path: 'Đăng nhập', badge: 'Bảo Mật' },
-  'admin_login': { slug: 'admin', title: 'Cổng Đăng Nhập Quản Trị Viên (Admin)', icon: '🛡️', path: 'Admin Login', badge: 'Admin' },
+  'admin_login': { slug: 'ops-baonguyen-9x7k', title: 'Cổng Quản Trị Nội Bộ', icon: '🛡️', path: 'Admin Portal', badge: 'Private' },
   'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: `${APP_VERSION} 3D` },
   'daily_planner': { slug: 'ke-hoach-ngay', title: 'Kế Hoạch Hằng Ngày • Việc Làm • Học Tập • Ăn Uống', icon: '📅', path: 'Kế Hoạch Ngày', badge: 'Smart Bell' },
   'flashcards': { slug: 'tu-vung-toan-he-thong', title: 'Kho Từ Vựng Tiếng Anh 3D', icon: '🌟', path: 'Tiếng Anh 3D', badge: '1,500 Từ' },

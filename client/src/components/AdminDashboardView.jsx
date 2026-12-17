@@ -809,6 +809,25 @@ export default function AdminDashboardView({
                   )}
                 </section>
 
+                {/* System Upgrades & Push / Stealth Admin Telemetry */}
+                <section className="rounded-3xl bg-slate-900/90 border border-emerald-500/25 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                  <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
+                    <div className="text-[10.5px] font-black uppercase text-emerald-300">🔐 Cổng Admin Độc Lập</div>
+                    <div className="text-xs font-bold text-white">Đã tách riêng &amp; ký cookie HMAC</div>
+                    <div className="text-[10.5px] text-slate-400">Giới hạn thiết bị • Không hiển thị trên màn hình đăng nhập học viên.</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
+                    <div className="text-[10.5px] font-black uppercase text-amber-300">🌏 Cờ Tỉ Phú 4×30 &amp; +2,000 Bài</div>
+                    <div className="text-xs font-bold text-white">120 Quốc Gia + 2,000 Học Thuật</div>
+                    <div className="text-[10.5px] text-slate-400">Điều chỉnh trực tiếp tại tab Đấu Trường 3D &amp; Kho 2,000 Mẫu Giáo → Tiến Sĩ.</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
+                    <div className="text-[10.5px] font-black uppercase text-cyan-300">📲 iPhone Notes &amp; Push Action</div>
+                    <div className="text-xs font-bold text-white">Đánh dấu ✅ ngay trên Thông báo</div>
+                    <div className="text-[10.5px] text-slate-400">Hỗ trợ Apple Notes Widget preview, file .ics &amp; Service Worker mark_done.</div>
+                  </div>
+                </section>
+
                 {/* 4 Quick Action Modules */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
                   {[

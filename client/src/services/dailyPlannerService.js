@@ -890,7 +890,7 @@ export async function batchImportDailyPlan(items, mode = 'merge') {
   return saved;
 }
 
-export async function toggleDailyPlanItemDone(itemId, dateStr = getTodayDateStr()) {
+export async function toggleDailyPlanItemDone(itemId, dateStr = getTodayDateStr(), source = 'manual') {
   const current = getLocalPlanItems();
   let isNowDone = false;
   const next = current.map((it) => {
@@ -911,7 +911,7 @@ export async function toggleDailyPlanItemDone(itemId, dateStr = getTodayDateStr(
     await fetch('/api/v1/planner/toggle', {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ id: itemId, date: dateStr })
+      body: JSON.stringify({ id: itemId, date: dateStr, source })
     });
   } catch { }
   return { items: next, isNowDone };

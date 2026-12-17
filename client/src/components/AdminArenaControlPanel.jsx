@@ -31,6 +31,8 @@ const DEFAULT_CFG = {
   xpMultiplier: 1,
   coinsMultiplier: 1,
   defaultQuestionsPerRound: 10,
+  enableAcademic2000: true,
+  monopolyDefaultEdition: 'world4x30',
   tierOverrides: {},
   userOverrides: {}
 };
@@ -520,6 +522,35 @@ export default function AdminArenaControlPanel({
                   <span className="text-[11px] text-slate-300">Hệ số nhân Xu (×)</span>
                   <input type="number" step={0.5} min={0.5} max={10} value={draft.coinsMultiplier} onChange={(e) => setDraft((p) => ({ ...p, coinsMultiplier: Number(e.target.value) }))} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 font-black text-yellow-300" />
                 </label>
+                <label className="space-y-1">
+                  <span className="text-[11px] text-slate-300">Bàn Cờ Tỉ Phú mặc định</span>
+                  <select
+                    value={draft.monopolyDefaultEdition || 'world4x30'}
+                    onChange={(e) => setDraft((p) => ({ ...p, monopolyDefaultEdition: e.target.value }))}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-white/15 font-black text-emerald-300"
+                  >
+                    <option value="world4x30">🌏 Thế Giới 4×30 (120 QG)</option>
+                    <option value="grand300">🚀 Hành Trình 300 Ô</option>
+                    <option value="classic28">🎲 Cổ Điển 28 Ô</option>
+                  </select>
+                </label>
+              </div>
+              <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                <div className="text-xs">
+                  <div className="font-black text-white">🎓 Kho +2,000 Bài Tập: Mẫu Giáo → Tiến Sĩ</div>
+                  <div className="text-[10.5px] text-slate-400">250 câu tuyển chọn × 8 cấp học thuật (Anh &amp; Trung)</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDraft((p) => ({ ...p, enableAcademic2000: !(p.enableAcademic2000 !== false) }))}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black border shrink-0 cursor-pointer ${
+                    draft.enableAcademic2000 !== false
+                      ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                      : 'bg-rose-500/25 border-rose-400 text-rose-200'
+                  }`}
+                >
+                  {draft.enableAcademic2000 !== false ? '🔓 ĐANG BẬT' : '🔒 TẠM ẨN'}
+                </button>
               </div>
             </div>
           </div>

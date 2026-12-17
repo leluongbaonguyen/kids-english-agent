@@ -110,8 +110,9 @@ export default function AdminLoginPage({
 
     setIsSubmitting(true);
     try {
-      const response = await fetchWithTimeout('/api/v1/auth/login', {
+      const response = await fetchWithTimeout('/api/v1/auth/admin-portal-login', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
           ...getDeviceHeaders()

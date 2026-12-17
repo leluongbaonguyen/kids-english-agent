@@ -23,6 +23,7 @@ import {
   Scale,
   Smartphone,
   Sparkles,
+  StickyNote,
   Trash2,
   Upload,
   Volume2,
@@ -70,6 +71,7 @@ import { getCloudSyncStatus, syncCloudVaultNow } from '../services/userStateVaul
 import { playClickSound, playMatchSound } from '../utils/gameAudio.js';
 
 const BmiHealthPlannerPanel = lazyWithRetry(() => import('./BmiHealthPlannerPanel.jsx'));
+const SmartNotesBoard = lazyWithRetry(() => import('./SmartNotesBoard.jsx'));
 
 const WEEK_DAYS = [
   { code: 'Mon', label: 'T2' },
@@ -155,7 +157,13 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'todo' | 'done'
   const [selectedDay, setSelectedDay] = useState(() => getTodayDayCode());
   const [notifEnv, setNotifEnv] = useState(() => detectDeviceNotificationEnv());
-  const [plannerSection, setPlannerSection] = useState('schedule'); // 'schedule' | 'columns' | 'summary' | 'bmi'
+  const [plannerSection, setPlannerSection] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const h = String(window.location.hash || '');
+      if (h.includes('tab=notes') || h.includes('mark_note=')) return 'notes';
+    }
+    return 'schedule';
+  }); // 'schedule' | 'columns' | 'summary' | 'notes' | 'bmi'
   const [showInlineColumns, setShowInlineColumns] = useState(true);
   const [expandedRowId, setExpandedRowId] = useState(null);
   const [syncStatus, setSyncStatus] = useState(() => getCloudSyncStatus());
@@ -684,8 +692,8 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
           </button>
         </div>
 
-        {/* 4-Tab Mode Switcher */}
-        <div className="pt-2 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+        {/* 5-Tab Mode Switcher (Mobile Minimal 2-col -> Desktop 5-col) */}
+        <div className="pt-2 border-t border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setPlannerSection('schedule')}
@@ -714,6 +722,19 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
 
           <button
             type="button"
+            onClick={() => setPlannerSection('notes')}
+            className={`min-h-[40px] px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              plannerSection === 'notes'
+                ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 text-slate-950 border border-white/45 shadow'
+                : 'bg-slate-950/70 text-amber-200 hover:text-white border border-amber-300/25'
+            }`}
+          >
+            <StickyNote className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Note iPhone</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setPlannerSection('summary')}
             className={`min-h-[40px] px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
               plannerSection === 'summary'
@@ -729,7 +750,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
           <button
             type="button"
             onClick={() => setPlannerSection('bmi')}
-            className={`min-h-[40px] px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            className={`col-span-2 sm:col-span-1 min-h-[40px] px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
               plannerSection === 'bmi'
                 ? 'bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 text-white border border-white/45 shadow'
                 : 'bg-slate-950/70 text-pink-200 hover:text-white border border-pink-300/20'
@@ -750,6 +771,16 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
           }
         >
           <BmiHealthPlannerPanel addToast={addToast} />
+        </Suspense>
+      ) : plannerSection === 'notes' ? (
+        <Suspense
+          fallback={
+            <div className="studio-surface rounded-2xl p-8 text-center text-xs font-bold text-amber-200">
+              Đang mở Bảng Note Siêu Chi Tiết iPhone...
+            </div>
+          }
+        >
+          <SmartNotesBoard addToast={addToast} />
         </Suspense>
       ) : plannerSection === 'columns' ? (
         <DailyPlannerVerticalBoard

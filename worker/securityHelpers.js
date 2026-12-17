@@ -250,3 +250,67 @@ export function maskIpAddress(ip = '') {
   }
   return raw.slice(0, 12);
 }
+
+export const DEFAULT_ADMIN_PORTAL_SLUG = 'ops-baonguyen-9x7k';
+export const ADMIN_GATE_COOKIE_NAME = '__Host-ka_admin_gate';
+
+async function importHmacKey(secret) {
+  return crypto.subtle.importKey(
+    'raw',
+    TEXT_ENCODER.encode(String(secret || '')),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
+}
+
+/**
+ * Signs a short-lived/30-day admin gate token using HMAC-SHA256.
+ * Format: `<expSec>.<nonce>.<sigB64Url>`
+ */
+export async function signAdminGateToken(secret, ttlSec = 30 * 24 * 60 * 60, nowMs = Date.now()) {
+  const cleanSecret = String(secret || '').trim();
+  if (!cleanSecret) return '';
+  const expSec = Math.floor(nowMs / 1000) + Math.max(60, Number(ttlSec) || 2592000);
+  const nonceBytes = crypto.getRandomValues(new Uint8Array(12));
+  const payload = `${expSec}.${bytesToBase64Url(nonceBytes)}`;
+  const key = await importHmacKey(cleanSecret);
+  const sig = await crypto.subtle.sign('HMAC', key, TEXT_ENCODER.encode(payload));
+  return `${payload}.${bytesToBase64Url(new Uint8Array(sig))}`;
+}
+
+/**
+ * Verifies an HMAC-SHA256 admin gate token with constant-time comparison and expiry check.
+ */
+export async function verifyAdminGateToken(token, secret, nowMs = Date.now()) {
+  const cleanSecret = String(secret || '').trim();
+  const raw = String(token || '').trim();
+  if (!cleanSecret || !raw) return false;
+  const parts = raw.split('.');
+  if (parts.length !== 3) return false;
+  const expSec = Number(parts[0]);
+  if (!Number.isFinite(expSec) || expSec < Math.floor(nowMs / 1000)) return false;
+  try {
+    const payload = `${parts[0]}.${parts[1]}`;
+    const sigBytes = base64UrlToBytes(parts[2]);
+    const key = await importHmacKey(cleanSecret);
+    const expectedSig = new Uint8Array(await crypto.subtle.sign('HMAC', key, TEXT_ENCODER.encode(payload)));
+    return timingSafeEqualBytes(sigBytes, expectedSig);
+  } catch {
+    return false;
+  }
+}
+
+export function parseCookieValue(cookieHeader = '', name = '') {
+  if (!cookieHeader || !name) return '';
+  const pairs = String(cookieHeader).split(';');
+  for (const pair of pairs) {
+    const idx = pair.indexOf('=');
+    if (idx === -1) continue;
+    const k = pair.slice(0, idx).trim();
+    if (k === name) {
+      return pair.slice(idx + 1).trim();
+    }
+  }
+  return '';
+}

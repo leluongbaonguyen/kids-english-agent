@@ -268,3 +268,67 @@ test('PWA auto-update button, build comparison engine, and zombie-WS recovery in
   const waitingSw = updateSvc.evaluateBuildComparison('b_abc123', { buildId: 'b_abc123', builtAt: 1000 }, true);
   assert.equal(waitingSw.hasUpdate, true);
 });
+
+test('iPhone Smart Notes Board CRUD, .ics calendar export, Notification Mark-Done actions & receipts work cleanly', async () => {
+  const notesSvc = await import('../client/src/services/notesService.js');
+
+  // 1. Seed & upsert note with checklist
+  const initial = notesSvc.getLocalNotes();
+  assert.ok(initial.length >= 3, 'Should seed realistic iPhone Smart Notes by default');
+
+  const addedList = notesSvc.upsertNote({
+    id: 'test_note_iphone_1',
+    title: 'Kiểm tra Note iPhone & Push Action',
+    folder: 'study',
+    priority: 'high',
+    reminderTime: '20:30',
+    bilingualTag: 'Persistence 毅力 yìlì',
+    checklist: [
+      { id: 'c1', text: 'Bước 1', done: false },
+      { id: 'c2', text: 'Bước 2', done: false }
+    ]
+  });
+  const created = addedList.find((n) => n.id === 'test_note_iphone_1');
+  assert.ok(created && created.reminderTime === '20:30');
+
+  // 2. Completing all checklist items auto-completes note; untoggling reopens
+  notesSvc.toggleNoteChecklistItem('test_note_iphone_1', 'c1');
+  let cur = notesSvc.getLocalNotes().find((n) => n.id === 'test_note_iphone_1');
+  assert.equal(cur.completed, false);
+  notesSvc.toggleNoteChecklistItem('test_note_iphone_1', 'c2');
+  cur = notesSvc.getLocalNotes().find((n) => n.id === 'test_note_iphone_1');
+  assert.equal(cur.completed, true);
+
+  // Reopen so due-time & .ics check finds it active
+  notesSvc.toggleNoteCompleted('test_note_iphone_1', false);
+  const due = notesSvc.getDueNotesAtTime('20:30');
+  assert.ok(due.some((n) => n.id === 'test_note_iphone_1'));
+  const ics = notesSvc.buildNotesIcsContent(notesSvc.getLocalNotes());
+  assert.ok(ics.includes('BEGIN:VCALENDAR') && ics.includes('mark_note=test_note_iphone_1'));
+
+  // 3. Notification completion receipt & undo
+  const rc = notesSvc.recordNotifCompletionReceipt({
+    itemId: 'test_note_iphone_1',
+    kind: 'note',
+    title: created.title,
+    source: 'push_action',
+    starsAwarded: 10
+  });
+  assert.ok(rc.receiptId && !rc.undone);
+  const afterUndo = notesSvc.markReceiptUndone(rc.receiptId);
+  assert.equal(afterUndo.find((r) => r.receiptId === rc.receiptId)?.undone, true);
+
+  // Clean up test note
+  notesSvc.deleteNote('test_note_iphone_1');
+
+  // 4. Verify SW mark_done action, AlarmOverlay deep-link & accountSessionEngine sync keys
+  const swSrc = fs.readFileSync(path.join(rootDir, 'client/public/sw.js'), 'utf8');
+  const overlaySrc = fs.readFileSync(path.join(rootDir, 'client/src/components/DailyAlarmOverlay.jsx'), 'utf8');
+  const acctSrc = fs.readFileSync(path.join(rootDir, 'client/src/services/accountSessionEngine.js'), 'utf8');
+  const doSrc = fs.readFileSync(path.join(rootDir, 'worker/systemAdminDO.js'), 'utf8');
+
+  assert.ok(swSrc.includes("action: 'mark_done'") && swSrc.includes('PLANNER_MARK_DONE_FROM_NOTIF') && swSrc.includes('mark_note='));
+  assert.ok(overlaySrc.includes('PLANNER_MARK_DONE_FROM_NOTIF') && overlaySrc.includes('mark_done') && overlaySrc.includes('mark_note'));
+  assert.ok(acctSrc.includes("'kids_iphone_notes_v1'") && acctSrc.includes("'kids_notif_completion_log_v1'"));
+  assert.ok(doSrc.includes('markDoneUrl') && doSrc.includes("source = 'manual'"));
+});

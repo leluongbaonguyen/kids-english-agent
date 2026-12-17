@@ -16,7 +16,11 @@ import {
   getMergedArenaTiers,
   makeStageKey,
   isStageUnlocked,
-  computeUnlockedAchievements
+  computeUnlockedAchievements,
+  ACADEMIC_LEVEL_LADDER,
+  ACADEMIC_2000_TOTAL,
+  getAcademic2000Summary,
+  getNextAcademic2000Batch
 } from '../services/superArenaEngine.js';
 import {
   getSuperArenaState,
@@ -97,7 +101,7 @@ const GAME_FEATURES = {
   pet: ['🐣 5 cấp tiến hóa', '🍱 6 món ăn đặc sản', '👑 6 phụ kiện đeo trực tiếp'],
   garden: ['🌻 6 loài cây hiếm', '🌈 Thời tiết động +XP', '🐛 Bắt sâu & ✨ Phân bón'],
   brain_sprint: ['🎬 Gameshow 5 vòng', '👁️ Vòng 2 Flash Memory', '📊 Biểu đồ 5 năng lực IQ'],
-  monopoly: ['🌍 300 Ô (10 Vùng) + 28 Ô 3D', '📚 3,000 bài tập riêng', '🐉 40 chướng ngại & 3 AI', '🏰 160 kỳ quan song ngữ', '🗺️ Atlas 300 ô & 24 thẻ']
+  monopoly: ['🌍 4×30 (120 QG) + 300 Ô + 28 Ô 3D', '📚 3,000 bài tập riêng', '🐉 40 chướng ngại & 3 AI', '🏰 160 kỳ quan song ngữ']
 };
 
 const STAGE_MODE_ROTATION = ['mcq', 'scramble', 'translate', 'write_hanzi', 'mixed'];
@@ -174,6 +178,10 @@ export default function SuperArenaPage() {
   const unlockedAchCount = useMemo(
     () => computeUnlockedAchievements(arenaState).filter((a) => a.unlocked).length,
     [arenaState]
+  );
+  const academicSummary = useMemo(
+    () => getAcademic2000Summary(arenaState.seenByMode?.academic_2000 || []),
+    [arenaState.seenByMode?.academic_2000]
   );
 
   const handleLangChange = (nextLang) => {
@@ -280,6 +288,35 @@ export default function SuperArenaPage() {
       subtitle: `Kho 3,000 bài • ${tierMeta.emoji} Cấp ${tierToUse} (${tierMeta.rankTitle}) • ${paceObj.label}`,
       exercises,
       replayFn: () => launchExerciseMode(modeObj)
+    });
+  };
+
+  const launchAcademicLevel = (levelMeta) => {
+    if (arenaPolicy?.enableAcademic2000 === false && !isAdminUser) return;
+    playClickSound();
+    const freshState = getSuperArenaState();
+    const lvl = Math.max(1, Math.min(8, Number(levelMeta?.level) || 1));
+    const exercises = getNextAcademic2000Batch({
+      academicLevel: lvl,
+      langFilter: freshState.langFilter || langFilter,
+      modeFilter: 'all',
+      count: questionCount,
+      seenIds: freshState.seenByMode?.academic_2000 || [],
+      sessionSalt: Date.now()
+    });
+    setActiveGame(null);
+    setActiveRunner({
+      key: `acad2000_${lvl}_${Date.now()}`,
+      mode: 'academic_2000',
+      gameId: null,
+      tier: lvl,
+      stage: null,
+      maxHearts: 0,
+      secondsPerQuestion: paceObj.secs,
+      title: `${levelMeta.emoji} Kho +2,000 Bài: Cấp ${lvl} — ${levelMeta.name}`,
+      subtitle: `${levelMeta.badge} • 250 câu tuyển chọn không trùng lặp (${paceObj.label})`,
+      exercises,
+      replayFn: () => launchAcademicLevel(levelMeta)
     });
   };
 
@@ -893,7 +930,14 @@ export default function SuperArenaPage() {
               <SuperBrainShowGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
             )}
             {activeGame === 'monopoly' && (
-              <MonopolyArenaGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
+              <MonopolyArenaGame
+                tier={safeGameTier}
+                langFilter={langFilter}
+                arenaState={arenaState}
+                defaultEdition={arenaPolicy?.monopolyDefaultEdition || 'world4x30'}
+                onClose={() => setActiveGame(null)}
+                onStateUpdated={handleGameStateUpdated}
+              />
             )}
           </Suspense>
         ) : (
@@ -1098,6 +1142,66 @@ export default function SuperArenaPage() {
                   </div>
                 </div>
 
+                {/* +2,000 BILINGUAL ACADEMIC BANK (MẪU GIÁO -> TIẾN SĨ) */}
+                {(arenaPolicy?.enableAcademic2000 !== false || isAdminUser) && (
+                  <div className="arena-panel rounded-3xl p-3.5 sm:p-4 border border-amber-400/35 bg-gradient-to-br from-amber-950/25 via-slate-900/80 to-fuchsia-950/25 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-[10px] font-black text-amber-200 mb-1">
+                          🎓 BỔ SUNG +2,000 BÀI TẬP CAO CẤP (250 × 8 CẤP)
+                        </div>
+                        <h3 className="text-sm sm:text-base font-black text-white">
+                          Lộ Trình Song Ngữ Anh–Trung: Mẫu Giáo → Tiến Sĩ
+                        </h3>
+                      </div>
+                      <div className="text-left sm:text-right">
+                        <div className="text-xs font-black text-emerald-300">
+                          Đã luyện: {academicSummary.doneTotal.toLocaleString()} / {ACADEMIC_2000_TOTAL.toLocaleString()} bài
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          125 Anh + 125 Trung mỗi cấp • Trộn 6 dạng tương tác
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {academicSummary.byTier.map((lvl) => (
+                        <button
+                          key={lvl.level}
+                          type="button"
+                          onClick={() => launchAcademicLevel(lvl)}
+                          className="group text-left p-2.5 rounded-2xl bg-slate-950/75 hover:bg-slate-900 border border-white/15 hover:border-amber-300/50 transition cursor-pointer flex flex-col justify-between gap-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-lg leading-none">{lvl.emoji}</span>
+                            <span className={`px-1.5 py-0.5 rounded-md bg-gradient-to-r ${lvl.gradient} text-[9px] font-black text-slate-950`}>
+                              {lvl.code} • 250
+                            </span>
+                          </div>
+                          <div>
+                            <div className="text-xs font-black text-white truncate group-hover:text-amber-200">
+                              {lvl.level}. {lvl.name}
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">{lvl.badge}</div>
+                          </div>
+                          <div className="space-y-1">
+                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full bg-gradient-to-r ${lvl.gradient}`}
+                                style={{ width: `${Math.max(4, lvl.pct)}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[9.5px] font-bold text-slate-300">
+                              <span>{lvl.doneCount}/250</span>
+                              <span className="text-amber-300">Học ngay →</span>
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {EXERCISE_MODES.map((m) => {
                     const seenCount = (arenaState.seenByMode?.[m.id] || []).length;
@@ -1198,6 +1302,66 @@ export default function SuperArenaPage() {
                     })}
                   </div>
                 </div>
+
+                {/* +2,000 BILINGUAL ACADEMIC BANK (MẪU GIÁO -> TIẾN SĨ) */}
+                {(arenaPolicy?.enableAcademic2000 !== false || isAdminUser) && (
+                  <div className="arena-panel rounded-3xl p-3.5 sm:p-4 border border-amber-400/35 bg-gradient-to-br from-amber-950/25 via-slate-900/80 to-fuchsia-950/25 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-[10px] font-black text-amber-200 mb-1">
+                          🎓 BỔ SUNG +2,000 BÀI TẬP CAO CẤP (250 × 8 CẤP)
+                        </div>
+                        <h3 className="text-sm sm:text-base font-black text-white">
+                          Lộ Trình Song Ngữ Anh–Trung: Mẫu Giáo → Tiến Sĩ
+                        </h3>
+                      </div>
+                      <div className="text-left sm:text-right">
+                        <div className="text-xs font-black text-emerald-300">
+                          Đã luyện: {academicSummary.doneTotal.toLocaleString()} / {ACADEMIC_2000_TOTAL.toLocaleString()} bài
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          125 Anh + 125 Trung mỗi cấp • Trộn 6 dạng tương tác
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {academicSummary.byTier.map((lvl) => (
+                        <button
+                          key={lvl.level}
+                          type="button"
+                          onClick={() => launchAcademicLevel(lvl)}
+                          className="group text-left p-2.5 rounded-2xl bg-slate-950/75 hover:bg-slate-900 border border-white/15 hover:border-amber-300/50 transition cursor-pointer flex flex-col justify-between gap-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-lg leading-none">{lvl.emoji}</span>
+                            <span className={`px-1.5 py-0.5 rounded-md bg-gradient-to-r ${lvl.gradient} text-[9px] font-black text-slate-950`}>
+                              {lvl.code} • 250
+                            </span>
+                          </div>
+                          <div>
+                            <div className="text-xs font-black text-white truncate group-hover:text-amber-200">
+                              {lvl.level}. {lvl.name}
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">{lvl.badge}</div>
+                          </div>
+                          <div className="space-y-1">
+                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full bg-gradient-to-r ${lvl.gradient}`}
+                                style={{ width: `${Math.max(4, lvl.pct)}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[9.5px] font-bold text-slate-300">
+                              <span>{lvl.doneCount}/250</span>
+                              <span className="text-amber-300">Học ngay →</span>
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {(() => {

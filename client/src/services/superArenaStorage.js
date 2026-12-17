@@ -622,11 +622,11 @@ export function recordArenaSessionResult({
     starsGain += 50;
   }
 
-  // Merge non-repeating seen IDs per mode cleanly (ring-buffered; 3,000 cap for dedicated Monopoly bank)
+  // Merge non-repeating seen IDs per mode cleanly (ring-buffered; 3,000 cap for Monopoly, 2,000 for Academic)
   const seenByMode = { ...cur.seenByMode };
   if (Array.isArray(exerciseIds) && exerciseIds.length > 0) {
     const bucketKey = mode || 'mixed';
-    const cap = bucketKey === 'monopoly' ? 3000 : MAX_SEEN_PER_MODE;
+    const cap = bucketKey === 'monopoly' ? 3000 : bucketKey === 'academic_2000' ? 2000 : MAX_SEEN_PER_MODE;
     const existing = Array.isArray(seenByMode[bucketKey]) ? seenByMode[bucketKey] : [];
     const dedup = Array.from(new Set([...existing, ...exerciseIds])).slice(-cap);
     seenByMode[bucketKey] = dedup;

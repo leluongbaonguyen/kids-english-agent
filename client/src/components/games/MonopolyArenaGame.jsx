@@ -44,6 +44,12 @@ import {
   hasBoardDistrictMonopoly,
   computeBoardNetWorth
 } from '../../constants/monopolyGrand300Board.js';
+import {
+  MONOPOLY_WORLD_ROWS,
+  MONOPOLY_WORLD_120_DISTRICTS,
+  MONOPOLY_WORLD_120_TILES,
+  MONOPOLY_WORLD_120_RIVALS
+} from '../../constants/monopolyWorld120Board.js';
 import MonopolyGrandAtlasView from './MonopolyGrandAtlasView.jsx';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
 import {
@@ -134,22 +140,51 @@ function getChallengeStakes(challenge, rivalName) {
   return tile.desc || 'Trả lời đúng để vượt chướng ngại và nhận thưởng!';
 }
 
-export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
+export default function MonopolyArenaGame({
+  tier = 1,
+  langFilter = 'both',
+  arenaState,
+  defaultEdition = 'world4x30',
+  onClose,
+  onStateUpdated
+}) {
   const pet = arenaState?.pet || { name: 'Bông Sao', xp: 0, equippedAccessory: 'none' };
   const petEvo = getPetEvolution(pet.xp || 0);
   const persistedSeen = useMemo(() => arenaState?.seenByMode?.monopoly || [], [arenaState?.seenByMode?.monopoly]);
 
-  const [boardEdition, setBoardEdition] = useState('grand300'); // 'grand300' | 'classic28'
+  const initialEdition = ['world4x30', 'grand300', 'classic28'].includes(defaultEdition) ? defaultEdition : 'world4x30';
+  const [boardEdition, setBoardEdition] = useState(initialEdition); // 'world4x30' | 'grand300' | 'classic28'
+  const isWorld120 = boardEdition === 'world4x30';
   const isGrand300 = boardEdition === 'grand300';
-  const boardTiles = isGrand300 ? MONOPOLY_GRAND_300_TILES : MONOPOLY_BOARD_TILES;
-  const boardDistricts = isGrand300 ? MONOPOLY_GRAND_DISTRICTS : MONOPOLY_DISTRICTS;
-  const boardCards = isGrand300 ? MONOPOLY_GRAND_CARDS : MONOPOLY_CARDS;
-  const boardRivals = isGrand300 ? MONOPOLY_GRAND_RIVALS : MONOPOLY_RIVALS;
+  const isSegmented30 = isWorld120 || isGrand300;
+  const boardTiles = isWorld120
+    ? MONOPOLY_WORLD_120_TILES
+    : isGrand300
+      ? MONOPOLY_GRAND_300_TILES
+      : MONOPOLY_BOARD_TILES;
+  const boardDistricts = isWorld120
+    ? MONOPOLY_WORLD_120_DISTRICTS
+    : isGrand300
+      ? MONOPOLY_GRAND_DISTRICTS
+      : MONOPOLY_DISTRICTS;
+  const boardCards = isSegmented30 ? MONOPOLY_GRAND_CARDS : MONOPOLY_CARDS;
+  const boardRivals = isWorld120
+    ? MONOPOLY_WORLD_120_RIVALS
+    : isGrand300
+      ? MONOPOLY_GRAND_RIVALS
+      : MONOPOLY_RIVALS;
   const boardLen = boardTiles.length;
+  const sectorList = isWorld120 ? MONOPOLY_WORLD_ROWS : MONOPOLY_GRAND_REALMS;
 
   const [phase, setPhase] = useState('setup'); // 'setup' | 'playing' | 'finished'
-  const [rival, setRival] = useState(MONOPOLY_GRAND_RIVALS[0]);
-  const [viewTab, setViewTab] = useState('board'); // 'board' | 'atlas' | 'list'
+  const [rival, setRival] = useState(() =>
+    initialEdition === 'world4x30'
+      ? MONOPOLY_WORLD_120_RIVALS[0]
+      : initialEdition === 'grand300'
+        ? MONOPOLY_GRAND_RIVALS[0]
+        : MONOPOLY_RIVALS[0]
+  );
+  const [viewTab, setViewTab] = useState(() => (initialEdition === 'world4x30' ? 'matrix' : 'board')); // 'matrix' | 'board' | 'atlas' | 'list'
   const [activeRealmIdx, setActiveRealmIdx] = useState(0);
   const [is3DBoard, setIs3DBoard] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
   const [fastMode, setFastMode] = useState(false);
@@ -260,7 +295,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
   // Synchronous ref snapshot always updated via commitPatch + render
   const stateRef = useRef({});
   stateRef.current = {
-    boardEdition, isGrand300, boardTiles, boardDistricts, boardCards, boardLen,
+    boardEdition, isWorld120, isGrand300, isSegmented30, boardTiles, boardDistricts, boardCards, boardLen,
     phase, rival, fastMode, turnOwner, turnNum, doublesChain,
     playerPos, aiPos, playerCash, aiCash, playerLaps,
     playerSkip, playerInIsland, aiSkip, items, ownership,
@@ -517,7 +552,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
             setPlayerHopKey((k) => k + 1);
             setSelectedTileId(cur);
             setDeckPreview(null);
-            if (stateRef.current.isGrand300) {
+            if (stateRef.current.isSegmented30) {
               setActiveRealmIdx(Math.floor(cur / REALM_SIZE));
             }
           } else {
@@ -616,14 +651,15 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
           const nextP = (s.playerPos - back + bLen) % bLen;
           stateRef.current.playerPos = nextP;
           setPlayerPos(nextP);
-          if (s.isGrand300) setActiveRealmIdx(Math.floor(nextP / REALM_SIZE));
+          if (s.isSegmented30) setActiveRealmIdx(Math.floor(nextP / REALM_SIZE));
         }
       } else if (card.effect === 'warp_forward') {
         const bLen = s.boardLen || 28;
         const fwd = card.steps || 10;
+        const goBonusAmt = s.isGrand300 ? 500 : s.isWorld120 ? 350 : 200;
         if (isP) {
           const crossed = s.playerPos + fwd >= bLen;
-          pCash += card.cash + (crossed ? (s.isGrand300 ? 500 : 200) : 0);
+          pCash += card.cash + (crossed ? goBonusAmt : 0);
           if (crossed) {
             stateRef.current.playerLaps += 1;
             setPlayerLaps((l) => l + 1);
@@ -632,20 +668,21 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
           stateRef.current.playerPos = nextP;
           setPlayerPos(nextP);
           setSelectedTileId(nextP);
-          if (s.isGrand300) setActiveRealmIdx(Math.floor(nextP / REALM_SIZE));
+          if (s.isSegmented30) setActiveRealmIdx(Math.floor(nextP / REALM_SIZE));
         } else {
           const crossed = s.aiPos + fwd >= bLen;
-          aCash += card.cash + (crossed ? (s.isGrand300 ? 500 : 200) : 0);
+          aCash += card.cash + (crossed ? goBonusAmt : 0);
           const nextA = (s.aiPos + fwd) % bLen;
           stateRef.current.aiPos = nextA;
           setAiPos(nextA);
         }
       } else if (card.effect === 'goto_next_realm') {
         const bLen = s.boardLen || 28;
+        const goBonusAmt = s.isGrand300 ? 500 : s.isWorld120 ? 350 : 200;
         if (isP) {
-          const nextRaw = s.isGrand300 ? (Math.floor(s.playerPos / REALM_SIZE) + 1) * REALM_SIZE : bLen;
+          const nextRaw = s.isSegmented30 ? (Math.floor(s.playerPos / REALM_SIZE) + 1) * REALM_SIZE : bLen;
           const crossed = nextRaw >= bLen;
-          pCash += card.cash + (crossed ? (s.isGrand300 ? 500 : 200) : 0);
+          pCash += card.cash + (crossed ? goBonusAmt : 0);
           if (crossed) {
             stateRef.current.playerLaps += 1;
             setPlayerLaps((l) => l + 1);
@@ -654,11 +691,11 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
           stateRef.current.playerPos = nextGate;
           setPlayerPos(nextGate);
           setSelectedTileId(nextGate);
-          if (s.isGrand300) setActiveRealmIdx(Math.floor(nextGate / REALM_SIZE));
+          if (s.isSegmented30) setActiveRealmIdx(Math.floor(nextGate / REALM_SIZE));
         } else {
-          const nextRaw = s.isGrand300 ? (Math.floor(s.aiPos / REALM_SIZE) + 1) * REALM_SIZE : bLen;
+          const nextRaw = s.isSegmented30 ? (Math.floor(s.aiPos / REALM_SIZE) + 1) * REALM_SIZE : bLen;
           const crossed = nextRaw >= bLen;
-          aCash += card.cash + (crossed ? (s.isGrand300 ? 500 : 200) : 0);
+          aCash += card.cash + (crossed ? goBonusAmt : 0);
           const nextGate = nextRaw % bLen;
           stateRef.current.aiPos = nextGate;
           setAiPos(nextGate);
@@ -726,7 +763,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
 
       let pCash = s.playerCash;
       if (crossedGo) {
-        const goBonus = s.isGrand300 ? 500 : 200;
+        const goBonus = s.isGrand300 ? 500 : s.isWorld120 ? 350 : 200;
         pCash += goBonus;
         commitCash(pCash, s.aiCash);
         stateRef.current.playerLaps += 1;
@@ -737,7 +774,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
       }
 
       if (tile.type === 'go' || tile.type === 'gate') {
-        const bonus = tile.type === 'go' ? (s.isGrand300 ? 300 : 100) : 260;
+        const bonus = tile.type === 'go' ? (s.isGrand300 ? 300 : s.isWorld120 ? 250 : 100) : 260;
         const nextCash = pCash + bonus;
         commitCash(nextCash, s.aiCash);
         setItems((it) => ({ ...it, shield: it.shield + 1 }));
@@ -765,12 +802,12 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         stateRef.current.playerPos = dest;
         setPlayerPos(dest);
         setSelectedTileId(dest);
-        if (s.isGrand300) setActiveRealmIdx(Math.floor(dest / REALM_SIZE));
+        if (s.isSegmented30) setActiveRealmIdx(Math.floor(dest / REALM_SIZE));
         if (crossed) {
           stateRef.current.playerLaps += 1;
           setPlayerLaps((l) => l + 1);
         }
-        const goExtra = crossed ? (s.isGrand300 ? 500 : 200) : 0;
+        const goExtra = crossed ? (s.isGrand300 ? 500 : s.isWorld120 ? 350 : 200) : 0;
         const nextCash = pCash + 100 + goExtra;
         commitCash(nextCash, s.aiCash);
         safeSfx(playMatchSound);
@@ -907,7 +944,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         turnPhaseRef.current = 'modal';
         setMagicDiceOpen(false);
         setHoverMagicStep(null);
-        const islandTile = s.isGrand300
+        const islandTile = s.isSegmented30
           ? s.boardTiles[Math.floor(s.playerPos / REALM_SIZE) * REALM_SIZE + 8]
           : s.boardTiles[7];
         const nextDec = { kind: 'island_escape', tile: islandTile };
@@ -1047,11 +1084,12 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
           if (aiTurnTokenRef.current !== token || stateRef.current.phase !== 'playing') return;
           const st = stateRef.current;
           const tile = st.boardTiles[dest];
-          let aCash = st.aiCash + (crossedGo ? (st.isGrand300 ? 500 : 200) : 0);
+          const goBonusAi = st.isGrand300 ? 500 : st.isWorld120 ? 350 : 200;
+          let aCash = st.aiCash + (crossedGo ? goBonusAi : 0);
           let pCash = st.playerCash;
           const own = { ...st.ownership };
           let pool = st.jackpotPool;
-          if (crossedGo) pushLog(`${st.rival.emoji} ${st.rival.name} qua GO (+$${st.isGrand300 ? 500 : 200}).`, 'ai');
+          if (crossedGo) pushLog(`${st.rival.emoji} ${st.rival.name} qua GO (+$${goBonusAi}).`, 'ai');
 
           if (tile?.type === 'park') {
             aCash += pool;
@@ -1081,15 +1119,15 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
               pushLog(`${tile.emoji} ${st.rival.name} trượt ${tile.name} (-$${tile.penalty} vào Quỹ)!`, 'gold');
             }
           } else if (tile?.type === 'portal') {
-            const realmStart = st.isGrand300 ? Math.floor(tile.id / REALM_SIZE) * REALM_SIZE : 0;
+            const realmStart = st.isSegmented30 ? Math.floor(tile.id / REALM_SIZE) * REALM_SIZE : 0;
             if (Math.random() < st.rival.solveChance) {
-              const target = st.isGrand300 ? (realmStart + REALM_SIZE + 15) % st.boardLen : 14;
+              const target = st.isSegmented30 ? (realmStart + REALM_SIZE + 15) % st.boardLen : 14;
               stateRef.current.aiPos = target;
               setAiPos(target);
               aCash += 120;
               pushLog(`🚀 ${st.rival.name} qua ${tile.name} (+$120).`, 'ai');
             } else {
-              const jail = st.isGrand300 ? realmStart + 8 : 7;
+              const jail = st.isSegmented30 ? realmStart + 8 : 7;
               stateRef.current.aiPos = jail;
               setAiPos(jail);
               stateRef.current.aiSkip = 1;
@@ -1254,23 +1292,23 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
       }
 
       if (kind === 'portal') {
-        const realmStart = s.isGrand300 ? Math.floor((tile?.id || 0) / REALM_SIZE) * REALM_SIZE : 0;
+        const realmStart = s.isSegmented30 ? Math.floor((tile?.id || 0) / REALM_SIZE) * REALM_SIZE : 0;
         if (ok) {
-          const target = s.isGrand300 ? (realmStart + REALM_SIZE + 15) % s.boardLen : 14;
+          const target = s.isSegmented30 ? (realmStart + REALM_SIZE + 15) % s.boardLen : 14;
           pCash += 140;
           commitCash(pCash, aCash);
           stateRef.current.playerPos = target;
           setPlayerPos(target);
           setSelectedTileId(target);
-          if (s.isGrand300) setActiveRealmIdx(Math.floor(target / REALM_SIZE));
+          if (s.isSegmented30) setActiveRealmIdx(Math.floor(target / REALM_SIZE));
           safeSfx(playVictorySound);
           pushLog(`🚀 Vượt ${tile?.name || 'Cổng Sao'}! +$140 & dịch chuyển tới ${s.boardTiles[target]?.name || 'Công Viên Báu Vật'}!`, 'gold');
         } else {
-          const jail = s.isGrand300 ? realmStart + 8 : 7;
+          const jail = s.isSegmented30 ? realmStart + 8 : 7;
           stateRef.current.playerPos = jail;
           setPlayerPos(jail);
           setSelectedTileId(jail);
-          if (s.isGrand300) setActiveRealmIdx(Math.floor(jail / REALM_SIZE));
+          if (s.isSegmented30) setActiveRealmIdx(Math.floor(jail / REALM_SIZE));
           stateRef.current.playerInIsland = true;
           setPlayerInIsland(true);
           safeSfx(playMismatchSound);
@@ -1355,7 +1393,9 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
 
     stateRef.current = {
       boardEdition,
+      isWorld120,
       isGrand300,
+      isSegmented30,
       boardTiles,
       boardDistricts,
       boardCards,
@@ -1385,7 +1425,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
 
     setRival(chosenRival);
     setPhase('playing');
-    setViewTab('board');
+    setViewTab(isWorld120 ? 'matrix' : 'board');
     setActiveRealmIdx(0);
     setTurnOwner('player');
     setTurnNum(1);
@@ -1466,14 +1506,18 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
     () => Array.from({ length: 6 }, (_, i) => ({ offset: i, tile: boardTiles[(playerPos + i) % boardLen] })),
     [playerPos, boardTiles, boardLen]
   );
-  const currentRealm = isGrand300 ? (MONOPOLY_GRAND_REALMS[activeRealmIdx] || MONOPOLY_GRAND_REALMS[0]) : null;
+  const currentRealm = isSegmented30 ? (sectorList[activeRealmIdx] || sectorList[0]) : null;
   const visibleBoardTiles = useMemo(
-    () => (isGrand300 ? boardTiles.slice(activeRealmIdx * REALM_SIZE, activeRealmIdx * REALM_SIZE + REALM_SIZE) : boardTiles),
-    [isGrand300, boardTiles, activeRealmIdx]
+    () => (isSegmented30 ? boardTiles.slice(activeRealmIdx * REALM_SIZE, activeRealmIdx * REALM_SIZE + REALM_SIZE) : boardTiles),
+    [isSegmented30, boardTiles, activeRealmIdx]
   );
   const visibleDistrictList = useMemo(
-    () => (isGrand300 && currentRealm ? currentRealm.districtIds.map((id) => boardDistricts[id]).filter(Boolean) : Object.values(boardDistricts)),
-    [isGrand300, currentRealm, boardDistricts]
+    () => {
+      if (isWorld120) return Object.values(boardDistricts).filter((d) => d.rowIdx === activeRealmIdx);
+      if (isGrand300 && currentRealm?.districtIds) return currentRealm.districtIds.map((id) => boardDistricts[id]).filter(Boolean);
+      return Object.values(boardDistricts);
+    },
+    [isWorld120, isGrand300, currentRealm, boardDistricts, activeRealmIdx]
   );
 
   // ============================================================================
@@ -1484,16 +1528,28 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
       <div className="arena-shell arena-stage-3d-enter space-y-3 text-white">
         <GameTopBar
           compact
-          badge={isGrand300 ? 'CỜ TỈ PHÚ 300 Ô • 10 VÙNG • 3,000 BÀI' : 'CỜ TỈ PHÚ 3D • 28 Ô • 3,000 BÀI'}
+          badge={
+            isWorld120
+              ? 'CỜ TỈ PHÚ THẾ GIỚI 4×30 Ô • 120 QUỐC GIA'
+              : isGrand300
+                ? 'CỜ TỈ PHÚ 300 Ô • 10 VÙNG • 3,000 BÀI'
+                : 'CỜ TỈ PHÚ 3D • 28 Ô • 3,000 BÀI'
+          }
           badgeCls="bg-amber-500/20 text-amber-200 border-amber-400/45"
-          title={isGrand300 ? 'Đại Hành Trình Cờ Tỉ Phú 300 Ô 3D' : 'Cờ Tỉ Phú Vũ Trụ Song Ngữ 3D'}
+          title={
+            isWorld120
+              ? 'Cờ Tỉ Phú Thế Giới 4 Hàng × 30 Ô (120 Quốc Gia)'
+              : isGrand300
+                ? 'Đại Hành Trình Cờ Tỉ Phú 300 Ô 3D'
+                : 'Cờ Tỉ Phú Vũ Trụ Song Ngữ 3D'
+          }
           subtitle={`Thắng: ${arenaState?.games?.monopolyWins || 0} ván • Kỷ lục: $${(arenaState?.games?.monopolyBestWealth || 0).toLocaleString()} • Kho đã mở: ${totalUniqueSeen.toLocaleString()}/3,000`}
-          objective="Chọn chế độ bàn cờ & đối thủ AI! Tung xúc xắc 3D, mua kỳ quan song ngữ Anh–Trung, vượt 40 chướng ngại & giải kho 3,000 bài tập."
+          objective="Chọn chế độ bàn cờ & đối thủ AI! Khám phá quốc kỳ, thủ đô, ngôn ngữ, đặc trưng 120 quốc gia, giải kho 3,000 bài tập Anh–Trung."
           accentGrad="from-amber-950 via-pink-950 to-indigo-950"
           stats={[
-            { label: 'Bàn cờ', value: isGrand300 ? '300 Ô • 10 Vùng' : '28 Ô • 3D', tone: 'border-amber-400/40 text-amber-200' },
+            { label: 'Bàn cờ', value: isWorld120 ? '4 Hàng × 30 Ô' : isGrand300 ? '300 Ô • 10 Vùng' : '28 Ô • 3D', tone: 'border-amber-400/40 text-amber-200' },
             { label: 'Kho bài', value: `${totalUniqueSeen}/3,000`, tone: 'border-cyan-400/40 text-cyan-200' },
-            { label: 'Thử thách', value: isGrand300 ? '40 Ải + 24 Thẻ' : '4 Ải + 12 Thẻ', tone: 'border-rose-400/40 text-rose-200' },
+            { label: 'Thử thách', value: isWorld120 ? '120 QG + 24 Thẻ' : isGrand300 ? '40 Ải + 24 Thẻ' : '4 Ải + 12 Thẻ', tone: 'border-rose-400/40 text-rose-200' },
             { label: 'Thắng', value: `${arenaState?.games?.monopolyWins || 0} 🏆`, tone: 'border-emerald-400/40 text-emerald-200' }
           ]}
           rules={MONOPOLY_RULES}
@@ -1510,7 +1566,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
               <div className="inline-flex flex-wrap items-center justify-center sm:justify-start gap-1.5 px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-[11px] font-black text-amber-200">
                 <Sparkles className="w-3.5 h-3.5" /> Khởi đầu: $1,500 • 🛡️ ×1 • 🎲 Ma Thuật ×1 • 🎫 Thoát Đảo ×1
               </div>
-              <h3 className="text-xl sm:text-2xl font-black text-white">Chọn Đối Thủ Tỉ Phú AI</h3>
+              <h3 className="text-xl sm:text-2xl font-black text-white">Chọn Bàn Cờ &amp; Đối Thủ Tỉ Phú AI</h3>
               <p className="text-xs sm:text-sm text-slate-300">
                 Giải đúng 1 câu khi mua đất được <strong className="text-emerald-300">giảm ngay 10% giá mua</strong> (hoặc mua nhanh nguyên giá). Gom đủ 2 ô cùng màu mở <strong className="text-amber-300">Độc Quyền ×2 tiền thuê</strong>!
               </p>
@@ -1521,7 +1577,20 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={() => { safeSfx(playClickSound); setBoardEdition('world4x30'); setRival(MONOPOLY_WORLD_120_RIVALS[0]); }}
+              className={`rounded-2xl border-2 p-3.5 text-left cursor-pointer transition-colors ${
+                isWorld120 ? 'bg-gradient-to-r from-emerald-500/25 via-amber-500/20 to-cyan-500/20 border-emerald-300' : 'bg-slate-950/75 border-white/15 hover:bg-white/5'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-black text-white">🌏 Thế Giới 4×30 Ô</span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black">120 QUỐC GIA</span>
+              </div>
+              <p className="text-[11px] text-slate-300 mt-1">4 hàng × 30 ô/hàng khám phá 120 quốc gia: Quốc kỳ, Thủ đô, Ngôn ngữ &amp; Đặc điểm văn hóa đặc sắc!</p>
+            </button>
             <button
               type="button"
               onClick={() => { safeSfx(playClickSound); setBoardEdition('grand300'); setRival(MONOPOLY_GRAND_RIVALS[0]); }}
@@ -1530,23 +1599,23 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-black text-white">🌍 Đại Hành Trình 300 Ô</span>
+                <span className="text-sm font-black text-white">🚀 Hành Trình 300 Ô</span>
                 <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">10 VÙNG × 30 Ô</span>
               </div>
-              <p className="text-[11px] text-slate-300 mt-1">160 kỳ quan Anh–Trung, 80 quận độc quyền, 40 chướng ngại, 10 Ga Siêu Tốc & Atlas 300 ô!</p>
+              <p className="text-[11px] text-slate-300 mt-1">160 kỳ quan Anh–Trung, 80 quận độc quyền, 40 chướng ngại, 10 Ga Siêu Tốc &amp; Atlas 300 ô!</p>
             </button>
             <button
               type="button"
               onClick={() => { safeSfx(playClickSound); setBoardEdition('classic28'); setRival(MONOPOLY_RIVALS[0]); }}
               className={`rounded-2xl border-2 p-3.5 text-left cursor-pointer transition-colors ${
-                !isGrand300 ? 'bg-gradient-to-r from-cyan-500/25 to-indigo-500/25 border-cyan-300' : 'bg-slate-950/75 border-white/15 hover:bg-white/5'
+                !isSegmented30 ? 'bg-gradient-to-r from-cyan-500/25 to-indigo-500/25 border-cyan-300' : 'bg-slate-950/75 border-white/15 hover:bg-white/5'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-black text-white">🎲 Bàn Cờ Cổ Điển 28 Ô</span>
+                <span className="text-sm font-black text-white">🎲 Cổ Điển 28 Ô</span>
                 <span className="px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 text-[10px] font-black">NHANH GỌN</span>
               </div>
-              <p className="text-[11px] text-slate-300 mt-1">16 ô đất, 8 quận độc quyền, 4 chướng ngại & nhịp ván đấu nhanh trong 1 bàn 8×8.</p>
+              <p className="text-[11px] text-slate-300 mt-1">16 ô đất, 8 quận độc quyền, 4 chướng ngại &amp; nhịp ván đấu nhanh trong 1 bàn 8×8.</p>
             </button>
           </div>
 
@@ -2186,9 +2255,21 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
 
       <GameTopBar
         compact
-        badge={isGrand300 ? `300 Ô • ${currentRealm?.code || 'V1'} ${currentRealm?.short || ''} • VS ${rival.name}` : `CỜ TỈ PHÚ 3D • VS ${rival.name}`}
+        badge={
+          isWorld120
+            ? `4×30 Ô (120 QG) • ${currentRealm?.code || 'H1'} ${currentRealm?.short || ''} • VS ${rival.name}`
+            : isGrand300
+              ? `300 Ô • ${currentRealm?.code || 'V1'} ${currentRealm?.short || ''} • VS ${rival.name}`
+              : `CỜ TỈ PHÚ 3D • VS ${rival.name}`
+        }
         badgeCls="bg-amber-500/20 text-amber-200 border-amber-400/45"
-        title={isGrand300 ? 'Đại Hành Trình Cờ Tỉ Phú 300 Ô 3D' : 'Cờ Tỉ Phú Vũ Trụ Song Ngữ'}
+        title={
+          isWorld120
+            ? 'Cờ Tỉ Phú Thế Giới 4 Hàng × 30 Ô (120 Quốc Gia)'
+            : isGrand300
+              ? 'Đại Hành Trình Cờ Tỉ Phú 300 Ô 3D'
+              : 'Cờ Tỉ Phú Vũ Trụ Song Ngữ'
+        }
         subtitle={`Vị trí #${playerPos}/${boardLen - 1} • Mục tiêu: $${rival.targetWealth.toLocaleString()} • 2 Quận Độc Quyền • Kho: ${totalUniqueSeen.toLocaleString()}/${BANK_TARGET_PER_MODE.toLocaleString()}`}
         objective={
           turnOwner === 'player'
@@ -2268,14 +2349,15 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         })}
       </div>
 
-      {/* 300-Tile Realm Navigator & Atlas View Switcher */}
-      {isGrand300 && (
+      {/* 4x30 / 300-Tile Sector Navigator & Atlas View Switcher */}
+      {isSegmented30 && (
         <div className="arena-panel rounded-2xl px-2.5 py-2 flex flex-col xl:flex-row xl:items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
             {[
-              { id: 'board', label: '🎲 Bàn Vùng 3D' },
-              { id: 'atlas', label: '🗺️ Atlas 300 Ô' },
-              { id: 'list', label: '📖 Danh Mục 300 Ô' }
+              ...(isWorld120 ? [{ id: 'matrix', label: '🌐 4 Hàng × 30 Ô' }] : []),
+              { id: 'board', label: isWorld120 ? '🎲 Bàn Hàng 3D' : '🎲 Bàn Vùng 3D' },
+              { id: 'atlas', label: isWorld120 ? '🗺️ Atlas 120 QG' : '🗺️ Atlas 300 Ô' },
+              { id: 'list', label: isWorld120 ? '📖 120 Quốc Gia' : '📖 Danh Mục 300 Ô' }
             ].map((tb) => (
               <button
                 key={tb.id}
@@ -2293,8 +2375,8 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
           </div>
 
           <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-            {MONOPOLY_GRAND_REALMS.map((rm) => {
-              const isViewing = activeRealmIdx === rm.index && viewTab === 'board';
+            {sectorList.map((rm) => {
+              const isViewing = activeRealmIdx === rm.index && (viewTab === 'board' || viewTab === 'matrix');
               const hasP = Math.floor(playerPos / REALM_SIZE) === rm.index;
               const hasA = Math.floor(aiPos / REALM_SIZE) === rm.index;
               return (
@@ -2305,7 +2387,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
                     safeSfx(playClickSound);
                     setActiveRealmIdx(rm.index);
                     setSelectedTileId(rm.startId);
-                    setViewTab('board');
+                    if (!isWorld120 || viewTab === 'atlas' || viewTab === 'list') setViewTab('board');
                   }}
                   title={`${rm.code}: ${rm.name} (#${rm.startId}–#${rm.endId})`}
                   className={`relative shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-xl border text-[10px] font-black cursor-pointer ${
@@ -2332,14 +2414,135 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         </div>
       )}
 
-      {/* Main Split Arena: Deluxe 3D Tabletop / 300-Tile Atlas (left) + Rock-Solid Flat 2D Console (right) */}
+      {/* Main Split Arena: Deluxe 4x30 Matrix / 3D Tabletop / Atlas (left) + Rock-Solid Flat 2D Console (right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
         {/* LEFT COLUMN */}
-        {isGrand300 && viewTab !== 'board' ? (
+        {isWorld120 && viewTab === 'matrix' ? (
+          <div className="lg:col-span-7 xl:col-span-7 2xl:col-span-8 space-y-2.5 w-full">
+            <div className="arena-panel-accent rounded-3xl p-2.5 sm:p-3.5 space-y-2.5 border border-emerald-400/30">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div>
+                  <div className="text-xs sm:text-sm font-black text-white">
+                    🌐 Bàn Cờ Thế Giới 4 Hàng × 30 Ô (120 Quốc Gia)
+                  </div>
+                  <div className="text-[10px] text-slate-300">
+                    Vuốt ngang từng hàng để xem đủ 30 quốc gia/hàng • Bấm vào bất kỳ quốc gia nào để xem Thủ đô &amp; Đặc điểm
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { safeSfx(playClickSound); setViewTab('board'); }}
+                  className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-[10.5px] font-black cursor-pointer hover:brightness-110"
+                >
+                  🎲 Phóng to Hàng #{activeRealmIdx + 1} (3D)
+                </button>
+              </div>
+
+              {MONOPOLY_WORLD_ROWS.map((rowMeta) => {
+                const rowTiles = boardTiles.slice(rowMeta.startId, rowMeta.startId + 30);
+                const playerHere = Math.floor(playerPos / 30) === rowMeta.index;
+                const aiHere = Math.floor(aiPos / 30) === rowMeta.index;
+                return (
+                  <div
+                    key={rowMeta.id}
+                    className={`rounded-2xl border p-2 bg-slate-950/85 space-y-1.5 ${
+                      activeRealmIdx === rowMeta.index ? 'border-amber-300/60' : 'border-white/12'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap px-0.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className={`px-1.5 py-0.5 rounded-md bg-gradient-to-r ${rowMeta.grad} text-slate-950 text-[9.5px] font-black`}>
+                          {rowMeta.code} • 30 Ô
+                        </span>
+                        <span className="text-xs font-black text-white truncate">{rowMeta.emoji} {rowMeta.name}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[10px] font-black">
+                        {playerHere && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-cyan-400 text-slate-950 border border-white">
+                            {petEvo.emoji} Bạn (#{playerPos})
+                          </span>
+                        )}
+                        {aiHere && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white border border-rose-200">
+                            {rival.emoji} AI (#{aiPos})
+                          </span>
+                        )}
+                        <span className="text-slate-400">#{rowMeta.startId}–#{rowMeta.endId}</span>
+                      </div>
+                    </div>
+
+                    {/* Exact 30 tiles per row (4 rows x 30 cols = 120 nation tiles) */}
+                    <div className="overflow-x-auto pb-1">
+                      <div className="grid grid-flow-col auto-cols-[54px] sm:auto-cols-[58px] gap-1 w-max">
+                        {rowTiles.map((tile) => {
+                          const own = ownership[tile.id];
+                          const dist = tile.district ? boardDistricts[tile.district] : null;
+                          const isSel = selectedTileId === tile.id && !deckPreview;
+                          const hasP = playerPos === tile.id;
+                          const hasA = aiPos === tile.id;
+                          let tBg = 'bg-slate-900/95 border-white/12';
+                          if (['go', 'gate', 'island', 'park', 'portal'].includes(tile.type)) tBg = 'bg-indigo-950 border-amber-300/60';
+                          else if (tile.type === 'obstacle') tBg = 'bg-rose-950 border-rose-400/60';
+                          else if (tile.type === 'station') tBg = 'bg-sky-950 border-sky-300/60';
+                          else if (tile.type === 'shrine') tBg = 'bg-emerald-950 border-emerald-300/60';
+                          else if (tile.type === 'chance') tBg = 'bg-fuchsia-950 border-fuchsia-400/50';
+                          else if (tile.type === 'chest') tBg = 'bg-amber-950 border-amber-400/50';
+                          else if (own?.owner === 'player') tBg = 'bg-cyan-900/95 border-cyan-300';
+                          else if (own?.owner === 'ai') tBg = 'bg-rose-900/95 border-rose-400';
+
+                          return (
+                            <button
+                              key={tile.id}
+                              type="button"
+                              onClick={() => { setSelectedTileId(tile.id); setDeckPreview(null); setActiveRealmIdx(rowMeta.index); }}
+                              title={`#${tile.id} ${tile.country} (${tile.capital}) — ${tile.specialty}`}
+                              className={`relative rounded-xl border p-1 flex flex-col items-center justify-between min-h-[62px] text-center cursor-pointer transition ${tBg} ${
+                                isSel ? 'ring-2 ring-amber-300 z-10' : ''
+                              }`}
+                            >
+                              {dist ? (
+                                <span className={`w-full h-[3px] rounded-sm bg-gradient-to-r ${dist.bar}`} />
+                              ) : (
+                                <span className="text-[7px] font-black text-amber-200 leading-none">#{tile.colIdx + 1}</span>
+                              )}
+                              <span className="text-lg leading-none select-none">{tile.flagEmoji || tile.emoji}</span>
+                              <span className="text-[7.5px] font-black text-white leading-tight truncate w-full">
+                                {tile.country || tile.short}
+                              </span>
+                              <span className="text-[7px] font-bold text-amber-200 leading-none">
+                                {tile.type === 'property' ? `$${tile.price}` : tile.type === 'obstacle' ? '⚠️Ải' : `#${tile.id}`}
+                              </span>
+                              {(hasP || hasA) && (
+                                <span className="pointer-events-none absolute -top-1.5 -right-1 flex items-center">
+                                  {hasP && (
+                                    <span className="w-4 h-4 rounded-full bg-cyan-300 border border-slate-950 text-[9px] flex items-center justify-center shadow">
+                                      {petEvo.emoji}
+                                    </span>
+                                  )}
+                                  {hasA && (
+                                    <span className="w-4 h-4 rounded-full bg-rose-500 border border-white text-[9px] flex items-center justify-center shadow -ml-1">
+                                      {rival.emoji}
+                                    </span>
+                                  )}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : isSegmented30 && viewTab !== 'board' ? (
           <div className="lg:col-span-7 xl:col-span-7 2xl:col-span-8">
             <MonopolyGrandAtlasView
               viewMode={viewTab}
               tiles={boardTiles}
+              realms={sectorList}
+              districts={boardDistricts}
               ownership={ownership}
               playerPos={playerPos}
               aiPos={aiPos}
@@ -2361,17 +2564,17 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
         <div className={`lg:col-span-7 xl:col-span-7 2xl:col-span-8 monopoly-board-scene flex justify-center ${is3DBoard ? 'pt-0.5 pb-4 sm:pb-5' : 'py-0.5'}`}>
           <div
             style={currentRealm ? { borderColor: currentRealm.frameBorder } : undefined}
-            className={`relative monopoly-board-frame rounded-[22px] sm:rounded-[28px] p-1 sm:p-2 ${isGrand300 ? 'monopoly-grid-9x8 max-w-[min(635px,calc((100dvh-250px)*1.125))]' : 'monopoly-grid-8x8 max-w-[min(575px,calc(100dvh-215px))]'} gap-[2px] sm:gap-[4px] w-full sm:min-w-[340px] ${
+            className={`relative monopoly-board-frame rounded-[22px] sm:rounded-[28px] p-1 sm:p-2 ${isSegmented30 ? 'monopoly-grid-9x8 max-w-[min(635px,calc((100dvh-250px)*1.125))]' : 'monopoly-grid-8x8 max-w-[min(575px,calc(100dvh-215px))]'} gap-[2px] sm:gap-[4px] w-full sm:min-w-[340px] ${
               is3DBoard ? 'monopoly-board-tilted' : ''
             }`}
           >
             <CelebrationBurst burstKey={burstKey} />
 
-            {/* Perimeter Tiles (30 for active Grand 300 realm OR 28 for Classic) */}
+            {/* Perimeter Tiles (30 for active World/300 sector OR 28 for Classic) */}
             {visibleBoardTiles.map((tile) => {
               const own = ownership[tile.id];
               const dist = tile.district ? boardDistricts[tile.district] : null;
-              const isCorner = isGrand300
+              const isCorner = isSegmented30
                 ? [0, 8, 15, 23].includes(tile.localIdx)
                 : tile.id % 7 === 0;
               const cornerMeta = isCorner ? getCornerBadge(tile, jackpotPool) : null;
@@ -2500,7 +2703,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
 
             {/* DELUXE INNER COURTYARD (7×6 for 300-tile realms, 6×6 for Classic 28) */}
             <div
-              style={{ gridRow: '2 / 8', gridColumn: isGrand300 ? '2 / 9' : '2 / 8' }}
+              style={{ gridRow: '2 / 8', gridColumn: isSegmented30 ? '2 / 9' : '2 / 8' }}
               className="monopoly-courtyard relative rounded-2xl sm:rounded-3xl p-1.5 sm:p-3 flex flex-col items-center justify-between text-center overflow-hidden"
             >
               {/* Decorative inline SVG cosmic compass rose & orbital rings */}
@@ -2529,7 +2732,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
                 >
                   <span className="text-lg leading-none">🃏</span>
                   <span className="text-[7px] font-black text-amber-200 uppercase tracking-wider mt-0.5 leading-none">Cơ Hội</span>
-                  <span className="text-[6.5px] font-bold text-white/80">{isGrand300 ? '12 lá' : '6 lá'}</span>
+                  <span className="text-[6.5px] font-bold text-white/80">{isSegmented30 ? '12 lá' : '6 lá'}</span>
                 </button>
 
                 <div className="mx-auto flex flex-col items-center gap-0.5">
@@ -2592,7 +2795,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
               <div className="relative z-10 w-full flex items-end justify-between gap-1 px-0.5 sm:px-1">
                 <div className="hidden sm:flex flex-col items-start text-[8px] font-bold text-slate-300 w-16 shrink-0 leading-tight">
                   <span className="text-emerald-300 font-black">{currentRealm ? `#${currentRealm.startId}–#${currentRealm.endId}` : 'GO →'}</span>
-                  <span className="text-slate-400">{isGrand300 ? '300 ô tròn' : '28 ô tròn'}</span>
+                  <span className="text-slate-400">{isWorld120 ? '120 QG (4×30)' : isGrand300 ? '300 ô tròn' : '28 ô tròn'}</span>
                 </div>
 
                 <div className={`mx-auto px-2 sm:px-3 py-0.5 sm:py-1 rounded-full border text-[8px] sm:text-[10px] font-black truncate max-w-[85%] sm:max-w-[64%] ${
@@ -2611,7 +2814,7 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
                 >
                   <span className="text-lg leading-none">🎁</span>
                   <span className="text-[7px] font-black text-slate-950 uppercase tracking-wider mt-0.5 leading-none">Khí Vận</span>
-                  <span className="text-[6.5px] font-black text-slate-900/80">{isGrand300 ? '12 rương' : '6 rương'}</span>
+                  <span className="text-[6.5px] font-black text-slate-900/80">{isSegmented30 ? '12 rương' : '6 rương'}</span>
                 </button>
               </div>
             </div>
@@ -2893,6 +3096,19 @@ export default function MonopolyArenaGame({ tier = 1, langFilter = 'both', arena
                       </span>
                     )}
                   </div>
+
+                  {inspectedTile.country && (
+                    <div className="rounded-xl bg-slate-950/75 border border-emerald-400/25 p-2 space-y-1 text-[10.5px]">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-bold text-emerald-200">
+                        <span>{inspectedTile.flagEmoji} {inspectedTile.country}</span>
+                        {inspectedTile.capital && <span className="text-amber-200">🏛️ Thủ đô: {inspectedTile.capital}</span>}
+                        {inspectedTile.language && <span className="text-cyan-200">🗣️ {inspectedTile.language}</span>}
+                      </div>
+                      {inspectedTile.specialty && (
+                        <p className="text-slate-200 leading-snug">✨ {inspectedTile.specialty}</p>
+                      )}
+                    </div>
+                  )}
 
                   {inspectedTile.type === 'property' ? (
                     <div className="space-y-1.5 text-[10.5px]">

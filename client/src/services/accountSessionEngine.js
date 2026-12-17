@@ -79,6 +79,8 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_daily_planner_water_v12',
   'kids_daily_planner_summaries_v1',
   'kids_daily_planner_bmi_v1',
+  'kids_iphone_notes_v1',
+  'kids_notif_completion_log_v1',
   'kids_hsk30_daily_review_v16',
   'srs_offline_queue_v1',
   'kids_progress_cached_v5',
@@ -1039,6 +1041,7 @@ export function installAutoReturnIntroLifecycle({
   window.addEventListener('kids-important-action-recorded', handleImportantActionRecorded);
   window.addEventListener('kids-daily-activity-ping', handleDailyActivityPing);
   window.addEventListener('kids-daily-planner-updated', scheduleAccountPartitionSync);
+  window.addEventListener('kids-notes-updated', scheduleAccountPartitionSync);
   window.addEventListener(PROGRESS_UPDATED_EVENT, scheduleAccountPartitionSync);
 
   lifecycleHooksCleanup = () => {
@@ -1050,6 +1053,7 @@ export function installAutoReturnIntroLifecycle({
     window.removeEventListener('kids-important-action-recorded', handleImportantActionRecorded);
     window.removeEventListener('kids-daily-activity-ping', handleDailyActivityPing);
     window.removeEventListener('kids-daily-planner-updated', scheduleAccountPartitionSync);
+    window.removeEventListener('kids-notes-updated', scheduleAccountPartitionSync);
     window.removeEventListener(PROGRESS_UPDATED_EVENT, scheduleAccountPartitionSync);
   };
 

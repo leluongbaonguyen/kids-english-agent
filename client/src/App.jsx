@@ -117,7 +117,7 @@ const isLocalAuthActive = () => {
   }
 };
 
-const ADMIN_LOGIN_SLUGS = new Set(['admin', 'admin-login', 'dang-nhap-admin', 'admin_login']);
+const ADMIN_LOGIN_SLUGS = new Set(['ops-baonguyen-9x7k']);
 
 const isExplicitAdminLoginRoute = (hashValue = '', pathnameValue = '') => {
   const cleanHash = String(hashValue || '').replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
@@ -523,7 +523,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     setPendingTargetTab(null);
     setActiveTab(destTab);
     try {
-      const slug = userObj?.role === 'admin' ? 'admin' : (ROUTE_MAP[destTab]?.slug || destTab);
+      const slug = userObj?.role === 'admin' ? 'ops-baonguyen-9x7k' : (ROUTE_MAP[destTab]?.slug || destTab);
       window.location.hash = `#/${slug}`;
     } catch (e) { }
   };
@@ -971,11 +971,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           onGoToIntro={() => {
             allowIntroPeekRef.current = true;
             setActiveTab('intro');
-            scrollToTop(true);
-          }}
-          onOpenAdminLogin={() => {
-            allowIntroPeekRef.current = true;
-            setActiveTab('admin_login');
             scrollToTop(true);
           }}
           addToast={addToast}
