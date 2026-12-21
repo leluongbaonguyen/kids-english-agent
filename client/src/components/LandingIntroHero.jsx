@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Sparkles,
   ArrowRight,
@@ -19,7 +19,6 @@ import {
   GraduationCap,
   Crown
 } from 'lucide-react';
-import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
 import {
@@ -354,21 +353,15 @@ export default function LandingIntroHero({
 
   const currentShowcase = HERO_3D_SHOWCASE_WORDS[showcaseIdx % HERO_3D_SHOWCASE_WORDS.length];
 
-  const matchedEnglishVocab = useMemo(() => {
-    const found = VOCABULARY_DATABASE.find(
-      (v) => v?.word?.toLowerCase() === currentShowcase.enKey.toLowerCase()
-    );
-    if (found) return found;
-    return {
-      word: currentShowcase.enKey,
-      image: currentShowcase.fallbackEmoji,
-      ipa: currentShowcase.fallbackIpa,
-      meaning: currentShowcase.fallbackVi,
-      example: currentShowcase.fallbackEx,
-      exampleVi: currentShowcase.fallbackExVi,
-      level: 'L1'
-    };
-  }, [currentShowcase]);
+  const matchedEnglishVocab = {
+    word: currentShowcase.enKey,
+    image: currentShowcase.fallbackEmoji,
+    ipa: currentShowcase.fallbackIpa,
+    meaning: currentShowcase.fallbackVi,
+    example: currentShowcase.fallbackEx,
+    exampleVi: currentShowcase.fallbackExVi,
+    level: 'L1'
+  };
 
   const liveSys = liveConfig?.systemConfig || {};
   const activeBgTheme = bgConfig?.theme || 'galaxy3d';

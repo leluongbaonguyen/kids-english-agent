@@ -1,0 +1,42 @@
+{
+  "users": [
+    {
+      "id": "usr_03",
+      "username": "bao_nguyen",
+      "email": "baonguyen@kidsenglish.edu.vn",
+      "name": "Ba Bảo Nguyên (Super Admin)",
+      "role": "admin",
+      "avatar": "👨‍💼",
+      "level": "L6",
+      "age": 29,
+      "ageGroup": "16+",
+      "className": "",
+      "stars": 999,
+      "streak": 100,
+      "status": "active",
+      "mustChangePassword": true,
+      "passwordChangedAt": null,
+      "maxDevices": 5,
+      "failedLoginCount": 0,
+      "lockedUntil": null,
+      "expiresAt": null,
+      "parentPhone": "",
+      "notes": "",
+      "createdBy": "system",
+      "lastLoginIp": "",
+      "lastLoginDevice": "",
+      "loginCount": 0,
+      "permissions": [
+        "*"
+      ],
+      "tokenVersion": 1,
+      "passwordHash": "scrypt$0964fdb69d81d0c97dcdce9c0274f053$7eaca6a0ae18c39af46f1f6bc674455fcc937dbd7882a906979281e8b733dd12",
+      "createdAt": "2026-12-21T13:53:29.207Z",
+      "updatedAt": "2026-12-21T13:53:29.207Z",
+      "lastActiveAt": "2026-12-21T13:53:29.207Z"
+    }
+  ],
+  "sessions": [],
+  "loginHistory": [],
+  "adminBootstrapFp": ""
+}
