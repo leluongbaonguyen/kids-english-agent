@@ -823,6 +823,32 @@ body {
   background-size: 160% auto;
 }
 
+/* The heading is visible without hover on touch screens. Keep the gradient
+   stationary and animate only the color of the two small text layers. */
+@keyframes introTitleTint {
+  to { filter: hue-rotate(100deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(#hero-3d) .shimmer-text-rainbow {
+    animation: introTitleTint 4s ease-in-out infinite alternate;
+  }
+
+  /* Give the circular orbits a visible point of reference as they turn. */
+  #hero-3d :is(.holo-3d-ring, .holo-3d-ring-alt)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 10px 2px #67e8f9;
+    transform: translate(-50%, -50%);
+  }
+}
+
 .shimmer-text-rainbow:hover {
   animation: shimmer 2.4s ease-in-out infinite;
 }
@@ -2080,6 +2106,7 @@ button:hover .icon-4d-nav {
 }
 
 /* ECO SLEEP & LOW-RESOURCE GPU MODE: Pause decorative loops & heavy blurs cleanly */
+[data-eco-mode="eco"] .shimmer-text-rainbow,
 [data-eco-mode="eco"] .animate-float,
 [data-eco-mode="eco"] .animate-float-reverse,
 [data-eco-mode="eco"] .animate-wiggle,
@@ -2331,10 +2358,9 @@ body {
   filter: none !important;
 }
 
-[data-perf-tier="lite"] .icon-3d-float,
-[data-perf-tier="lite"] .holo-3d-ring,
-[data-perf-tier="lite"] .holo-3d-ring-alt,
-[data-perf-tier="lite"] .cube-3d,
+/* Lite can be selected automatically. Keep only the small hero transforms;
+   explicit Eco and reduced-motion rules still take precedence. */
+[data-perf-tier="lite"] :is(.icon-3d-float, .holo-3d-ring, .holo-3d-ring-alt, .cube-3d):not(:where(#hero-3d *)),
 [data-perf-tier="lite"] .depth-bob-1,
 [data-perf-tier="lite"] .depth-bob-2,
 [data-perf-tier="lite"] .depth-bob-3,

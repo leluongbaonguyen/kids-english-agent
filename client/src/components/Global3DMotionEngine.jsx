@@ -49,7 +49,7 @@ export function Global3DMotionEngine({ enabled = true }) {
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return undefined;
 
-    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const isFinePointer = window.matchMedia?.('(pointer: fine)').matches;
 
     let activeCard = null;
@@ -86,7 +86,7 @@ export function Global3DMotionEngine({ enabled = true }) {
         isScrolling ||
         getEcoMode() === 'eco' ||
         getEffectivePerfTier() === 'lite' ||
-        prefersReduced
+        motionQuery?.matches
       ) {
         return;
       }
@@ -168,7 +168,7 @@ export function Global3DMotionEngine({ enabled = true }) {
       if (
         !isFinePointer ||
         isScrolling ||
-        prefersReduced ||
+        motionQuery?.matches ||
         document.hidden ||
         getEffectivePerfTier() === 'lite' ||
         getEcoMode() === 'eco'
@@ -210,7 +210,7 @@ export function Global3DMotionEngine({ enabled = true }) {
     };
 
     const onClick = (e) => {
-      if (getEcoMode() === 'eco' || getEffectivePerfTier() === 'lite' || prefersReduced) return;
+      if (getEcoMode() === 'eco' || getEffectivePerfTier() === 'lite' || motionQuery?.matches) return;
       if (e.target instanceof Element && e.target.closest('.vocab-smart-icon, .vocab-card-perf')) return;
       const el = e.target instanceof Element
         ? e.target.closest('.btn-3d-kawaii, [data-sparkle-click]')

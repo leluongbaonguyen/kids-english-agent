@@ -413,7 +413,10 @@ export default function LandingIntroHero({
   };
 
   return (
-    <div className="relative z-10 w-full min-h-screen min-h-[100dvh] bg-transparent text-white font-sans overflow-x-clip selection:bg-pink-500 selection:text-white pb-24 sm:pb-16">
+    <div
+      data-eco-mode={liveSys.motion3dMode === 'eco' ? 'eco' : undefined}
+      className="relative z-10 w-full min-h-screen min-h-[100dvh] bg-transparent text-white font-sans overflow-x-clip selection:bg-pink-500 selection:text-white pb-24 sm:pb-16"
+    >
       {/* ===================================================================== */}
       {/* 1. STICKY V10.0 3D KAWAII GLASS NAVIGATION HEADER                     */}
       {/* ===================================================================== */}
