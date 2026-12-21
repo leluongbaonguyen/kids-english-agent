@@ -92,58 +92,6 @@ test('Dynamic3DBackground and devicePerformanceEngine prevent GPU/rAF saturation
   );
 });
 
-test('intro keeps its small animations on Lite and caps the idle canvas while visible', async () => {
-  const css = await read('client/src/index.css');
-  const background = await read('client/src/components/Dynamic3DBackground.jsx');
-  const hero = await read('client/src/components/LandingIntroHero.jsx');
-  assert.ok(hero.includes('id="hero-3d"'));
-  assert.match(css, /\[data-perf-tier="lite"\] [^\n]*\.cube-3d[^\n]*:not\(:where\(#hero-3d \*\)\)/);
-  assert.match(css, /#hero-3d\) \.shimmer-text-rainbow\s*\{\s*animation:/);
-  assert.ok(css.includes('[data-eco-mode="eco"] .shimmer-text-rainbow'));
-  assert.ok(background.includes("const isIntro = activeTab === 'intro'"));
-  assert.ok(background.includes('canHibernate: !isIntro'));
-  assert.ok(background.includes('isIntro && idleRef.current ? 8 : TARGET_FPS'));
-  assert.match(background, /const onVisChange[^]*?if \(document\.hidden\) \{\s*releaseCanvasMemory\(\)/);
-});
-
-test('toggling reduced motion updates the live canvas budget without a reload', async (t) => {
-  const motion = Object.assign(new EventTarget(), { matches: false });
-  const attrs = new Map();
-  const globals = {
-    window: Object.assign(new EventTarget(), {
-      matchMedia: (q) => q.includes('reduced-motion') ? motion : { matches: false },
-      setTimeout, clearTimeout
-    }),
-    document: Object.assign(new EventTarget(), {
-      documentElement: { getAttribute: attrs.get.bind(attrs), setAttribute: attrs.set.bind(attrs) }
-    }),
-    navigator: { hardwareConcurrency: 4, deviceMemory: 4 }
-  };
-  for (const [key, value] of Object.entries(globals)) {
-    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-    t.after(() => {
-      if (previous) Object.defineProperty(globalThis, key, previous);
-      else delete globalThis[key];
-    });
-  }
-  const engine = await import('../client/src/services/devicePerformanceEngine.js');
-  const cleanup = engine.installDevicePerformanceEngine();
-  const budgets = [];
-  const unsubscribe = engine.subscribeDevicePerf((snap) => budgets.push(snap.disableCanvasBackdrop));
-  try {
-    for (const reduced of [true, false]) {
-      motion.matches = reduced;
-      motion.dispatchEvent(new Event('change'));
-      assert.equal(attrs.get('data-reduce-motion'), String(reduced));
-    }
-    assert.deepEqual(budgets, [false, true, false]);
-  } finally {
-    unsubscribe();
-    cleanup();
-  }
-});
-
 test('liveSystemConfig uses conditional ETag / 304 and skips unchanged revision broadcasts', async () => {
   const src = await read('client/src/services/liveSystemConfig.js');
   assert.ok(src.includes("'If-None-Match'"), 'Bootstrap fetch must send If-None-Match header');

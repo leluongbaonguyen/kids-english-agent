@@ -364,14 +364,6 @@ export function installDevicePerformanceEngine() {
     }
   };
 
-  // A live preference change can also change the hardware score and canvas budget.
-  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const onMotionChange = () => {
-    hardwareProfile = { ...probeHardwareCapabilities(), lowBattery: hardwareProfile.lowBattery };
-    notifySubscribers();
-  };
-  motionQuery?.addEventListener?.('change', onMotionChange);
-
   // Optional Battery Saver detection on supported browsers (Chrome / Android / Edge)
   let onBatteryChange = null;
   if (typeof navigator !== 'undefined' && typeof navigator.getBattery === 'function') {
@@ -407,7 +399,6 @@ export function installDevicePerformanceEngine() {
     window.removeEventListener('scroll', onInteractionBurst);
     window.removeEventListener('pointerdown', onInteractionBurst);
     document.removeEventListener('visibilitychange', onVisChange);
-    motionQuery?.removeEventListener?.('change', onMotionChange);
     if (batteryObj && onBatteryChange) {
       try {
         batteryObj.removeEventListener('levelchange', onBatteryChange);

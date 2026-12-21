@@ -276,15 +276,12 @@ function draw3DSoapBubble(ctx, b, cx, cy, focal, camX, camY, time) {
 
 export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab, customBgConfig, motion3dMode = 'ultra' }) {
   const canvasRef = useRef(null);
-  const isIntro = activeTab === 'intro';
-  const idleRef = useRef(false);
   const [ecoMode, setEcoMode] = useState(() => getEcoMode());
   const [perfSnap, setPerfSnap] = useState(() => getDevicePerfSnapshot());
   const [uiTheme, setUiTheme] = useState(() => getSavedUiTheme());
 
   useEffect(() => {
     const unsubEco = subscribeLifecycle((snap) => {
-      idleRef.current = snap.globalActivityState !== 'active';
       setEcoMode((prev) => (prev === snap.ecoMode ? prev : snap.ecoMode));
     });
     const unsubPerf = subscribeDevicePerf((pSnap) => {
@@ -292,7 +289,6 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
         prev.effectiveTier === pSnap.effectiveTier &&
         prev.canvasScale === pSnap.canvasScale &&
         prev.canvasFpsTarget === pSnap.canvasFpsTarget &&
-        prev.prefersReducedMotion === pSnap.prefersReducedMotion &&
         prev.disableCanvasBackdrop === pSnap.disableCanvasBackdrop
           ? prev
           : pSnap
@@ -333,7 +329,9 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
     ecoMode === 'eco' ||
     motion3dMode === 'eco' ||
     perfSnap.disableCanvasBackdrop ||
-    perfSnap.prefersReducedMotion;
+    (typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const isStaticBackdrop = isEcoReduced || activeTab === 'admin' || isDaylight;
 
   useEffect(() => {
@@ -380,8 +378,7 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
       : isMobile || motion3dMode === 'balanced' || isBalancedTier
         ? Math.min(tierFps, 20)
         : Math.min(tierFps, 26);
-    // Keep the visible welcome scene moving while someone is reading it.
-    const frameInterval = () => 1000 / (isIntro && idleRef.current ? 8 : TARGET_FPS);
+    const FRAME_INTERVAL = 1000 / TARGET_FPS;
 
     let width = Math.max(320, window.innerWidth);
     let height = Math.max(240, window.innerHeight);
@@ -529,9 +526,8 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
 
     const scheduleNext = () => {
       if (!isSleeping && !isScrollPaused && !isModalPaused && !document.hidden && animationFrameId === null && frameTimerId === null) {
-        const interval = frameInterval();
-        const elapsed = lastFrameTime ? Math.max(0, performance.now() - lastFrameTime) : interval;
-        const delay = Math.max(8, Math.round(interval - elapsed));
+        const elapsed = lastFrameTime ? Math.max(0, performance.now() - lastFrameTime) : FRAME_INTERVAL;
+        const delay = Math.max(8, Math.round(FRAME_INTERVAL - elapsed));
         if (delay <= 10 || !lastFrameTime) {
           animationFrameId = requestAnimationFrame(render);
         } else {
@@ -567,7 +563,7 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
     };
 
     const restoreCanvasAndWake = () => {
-      if (!isSleeping || !canvas || document.hidden) return;
+      if (!canvas || document.hidden) return;
       isSleeping = false;
       resizeCanvas();
       lastFrameTime = 0;
@@ -578,7 +574,7 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
       animationFrameId = null;
       if (isSleeping || document.hidden || isScrollPaused) return;
       if (isModalPaused && hasRenderedInitialFrame) return;
-      if (timestamp - lastFrameTime < frameInterval()) {
+      if (timestamp - lastFrameTime < FRAME_INTERVAL) {
         scheduleNext();
         return;
       }
@@ -853,7 +849,8 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
 
     const onVisChange = () => {
       if (document.hidden) {
-        releaseCanvasMemory();
+        isSleeping = true;
+        stopLoop();
       } else {
         restoreCanvasAndWake();
       }
@@ -864,8 +861,7 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
       name: 'Đồ Họa Nền 3D Ultra Studio Canvas',
       category: 'render',
       estMemoryMB: 12.0,
-      // Intro uses the idle frame cap above. Hidden tabs still release the canvas.
-      canHibernate: !isIntro,
+      canHibernate: true,
       initialState: isSleeping ? 'sleeping' : 'active',
       onIdle: () => {
         isSleeping = true;
@@ -918,7 +914,7 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
       document.removeEventListener('visibilitychange', onVisChange);
       stopLoop();
     };
-  }, [isIntro, effectiveTheme, config.speed, config.theme, config.customUrl, isStaticBackdrop, motion3dMode, perfSnap.effectiveTier]);
+  }, [effectiveTheme, config.speed, config.theme, config.customUrl, isStaticBackdrop, motion3dMode, perfSnap.effectiveTier]);
 
   // Calm low-distraction backdrop for Admin operational workspace, Eco mode, or Daylight reading theme
   const safeCustomUrl = (() => {
