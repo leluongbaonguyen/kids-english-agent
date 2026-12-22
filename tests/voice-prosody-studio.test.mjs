@@ -9,9 +9,14 @@ import {
   ENGLISH_VOICE_PERSONAS,
   CHINESE_REGIONS,
   CHINESE_VOICE_PERSONAS,
+  VIETNAMESE_REGIONS,
+  VIETNAMESE_VOICE_PERSONAS,
   resolveEnglishPersona,
   scoreEnglishVoice,
   scoreChineseVoice,
+  scoreVietnameseVoice,
+  numberToVietnameseWords,
+  normalizeVietnameseText,
   normalizePhoneticText,
   analyzePhoneticAndToneHints,
   buildProsodyPlan,
@@ -26,15 +31,18 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
-test('Voice catalog has 21 unique authentic personas (13 EN + 8 ZH) with Vietnamese TTS completely removed', () => {
+test('Voice catalog has 27 unique authentic personas (13 EN + 8 ZH + 6 VI incl. Hanoi warm male)', () => {
   const en = Object.values(ENGLISH_VOICE_PERSONAS);
   const zh = Object.values(CHINESE_VOICE_PERSONAS);
+  const vi = Object.values(VIETNAMESE_VOICE_PERSONAS);
   assert.equal(en.length, 13);
   assert.equal(zh.length, 8);
-  assert.equal(en.length + zh.length, 21);
+  assert.equal(vi.length, 6);
+  assert.equal(en.length + zh.length + vi.length, 27);
 
   assert.deepEqual(Object.keys(ACCENT_PROFILES), ['US', 'UK', 'AU', 'IE']);
   assert.deepEqual(Object.keys(CHINESE_REGIONS), ['zh-CN', 'zh-TW', 'zh-SG', 'zh-HK']);
+  assert.deepEqual(Object.keys(VIETNAMESE_REGIONS), ['vi-HN', 'vi-HUE', 'vi-SG']);
 
   // AU & IE must never fake with US Youdao dictionary MP3
   assert.equal(ACCENT_PROFILES.US.humanVoiceType, 2);
@@ -46,19 +54,20 @@ test('Voice catalog has 21 unique authentic personas (13 EN + 8 ZH) with Vietnam
   assert.ok(getNativeHumanAudioUrl('water', 'US').includes('type=2'));
   assert.ok(getNativeHumanAudioUrl('water', 'UK').includes('type=1'));
 
-  for (const p of [...en, ...zh]) {
+  for (const p of [...en, ...zh, ...vi]) {
     assert.ok(p.title && p.desc && p.signatureLine, `Missing copy for ${p.id}`);
     assert.ok(Array.isArray(p.traitTags) && p.traitTags.length >= 2, `Missing traitTags for ${p.id}`);
     assert.ok(p.meters && typeof p.meters.brightness === 'number', `Missing meters for ${p.id}`);
   }
 
-  // Verify Vietnamese TTS is cleanly purged from speech engine & voice studio
+  // Verify Vietnamese TTS is fully restored & defaults to warm Hanoi male Anh Minh Đức
   const speechSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/nativeSpeechEngine.js'), 'utf8');
   const studioSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/NativeVoiceStudioModal.jsx'), 'utf8');
-  assert.ok(!speechSrc.includes('speakVietnamese'), 'nativeSpeechEngine must not contain speakVietnamese');
-  assert.ok(!speechSrc.includes("'vi-VN'"), 'nativeSpeechEngine must not synthesize vi-VN speech');
-  assert.ok(!studioSrc.includes('VIETNAMESE_VOICE_PERSONAS'), 'NativeVoiceStudioModal must not expose Vietnamese TTS');
-  assert.equal(DEFAULT_VOICE_SETTINGS.viPersona, undefined);
+  assert.ok(speechSrc.includes('export async function speakVietnamese('), 'nativeSpeechEngine must export speakVietnamese');
+  assert.ok(speechSrc.includes("'vi-VN'"), 'nativeSpeechEngine must synthesize vi-VN speech');
+  assert.ok(studioSrc.includes('VIETNAMESE_VOICE_PERSONAS'), 'NativeVoiceStudioModal must expose Vietnamese TTS tab');
+  assert.equal(DEFAULT_VOICE_SETTINGS.viRegion, 'vi-HN');
+  assert.equal(DEFAULT_VOICE_SETTINGS.viPersona, 'hn_minh_duc');
 });
 
 test('All 12 Cloud Neural English voices match Worker ALLOWED_TTS_VOICES allowlist with unique (model, speaker) pairs', () => {
@@ -221,4 +230,54 @@ test('analyzePhoneticAndToneHints returns accurate accent-specific EN tips & ZH 
   assert.ok(zhHints.some((h) => h.tag.includes('一')));
   assert.ok(zhHints.some((h) => h.tag.includes('不')));
   assert.ok(zhHints.some((h) => h.tag.includes('ü')));
+});
+
+test('Vietnamese TTS: number/date/currency normalizer, gender scoring, 6-tone-safe prosody & phonetic hints', () => {
+  // Number reading (North linh/nghìn vs South lẻ/ngàn + mốt/tư/lăm)
+  assert.equal(numberToVietnameseWords(105, { southStyle: false }), 'một trăm linh năm');
+  assert.equal(numberToVietnameseWords(105, { southStyle: true }), 'một trăm lẻ năm');
+  assert.equal(numberToVietnameseWords(21), 'hai mươi mốt');
+  assert.equal(numberToVietnameseWords(24), 'hai mươi tư');
+  assert.equal(numberToVietnameseWords(15), 'mười lăm');
+  assert.equal(numberToVietnameseWords(50000, { southStyle: false }), 'năm mươi nghìn');
+  assert.equal(numberToVietnameseWords(50000, { southStyle: true }), 'năm mươi ngàn');
+
+  const hnNorm = normalizeVietnameseText('Ngày 22/12/2026 lúc 08:30 tại TP.HCM, TS. Đức mua 50.000đ (25°C, 20%).', 'vi-HN');
+  assert.ok(hnNorm.includes('hai mươi hai tháng mười hai năm hai nghìn không trăm hai mươi sáu'), hnNorm);
+  assert.ok(hnNorm.includes('tám giờ ba mươi phút'), hnNorm);
+  assert.ok(hnNorm.includes('Thành phố Hồ Chí Minh') && hnNorm.includes('Tiến sĩ Đức'), hnNorm);
+  assert.ok(hnNorm.includes('năm mươi nghìn đồng') && hnNorm.includes('hai mươi lăm độ Cê') && hnNorm.includes('hai mươi phần trăm'), hnNorm);
+
+  const sgNorm = normalizeVietnameseText('Giá 50.000đ và mã 105.', 'vi-SG');
+  assert.ok(sgNorm.includes('năm mươi ngàn đồng') && sgNorm.includes('một trăm lẻ năm'), sgNorm);
+
+  // Voice gender matching: NamMinh Neural must beat HoaiMy & Google Tiếng Việt for male Hanoi persona
+  const mockVi = [
+    { name: 'Google Tiếng Việt', lang: 'vi-VN', localService: false },
+    { name: 'Microsoft HoaiMy Online (Natural) - Vietnamese (Vietnam)', lang: 'vi-VN', localService: false },
+    { name: 'Microsoft NamMinh Online (Natural) - Vietnamese (Vietnam)', lang: 'vi-VN', localService: false }
+  ];
+  const pickMale = [...mockVi].sort((a, b) => scoreVietnameseVoice(b, VIETNAMESE_VOICE_PERSONAS.hn_minh_duc) - scoreVietnameseVoice(a, VIETNAMESE_VOICE_PERSONAS.hn_minh_duc))[0];
+  const pickFemale = [...mockVi].sort((a, b) => scoreVietnameseVoice(b, VIETNAMESE_VOICE_PERSONAS.hn_ha_linh) - scoreVietnameseVoice(a, VIETNAMESE_VOICE_PERSONAS.hn_ha_linh))[0];
+  assert.ok(pickMale.name.includes('NamMinh'));
+  assert.ok(pickFemale.name.includes('HoaiMy'));
+
+  // 6-tone-safe prosody plan & semantic classification
+  const viPlan = buildProsodyPlan(
+    'Vì sao bạn học ngoại ngữ? Bạn có thích nghe không? Hãy kiên trì mỗi ngày nhé! Tuyệt vời quá!',
+    { lang: 'vi', region: 'vi-HN', persona: VIETNAMESE_VOICE_PERSONAS.hn_minh_duc, basePitch: 1.0, baseRate: 0.92, expressive: true }
+  );
+  assert.equal(viPlan.length, 4);
+  assert.equal(viPlan[0].kind, 'wh_question');
+  assert.equal(viPlan[1].kind, 'yesno_question');
+  assert.equal(viPlan[2].kind, 'polite_guidance');
+  assert.equal(viPlan[3].kind, 'exclamation');
+  for (const step of viPlan) {
+    assert.ok(Math.abs(step.pitch - 1.0) <= 0.045, `Vietnamese pitch shift exceeded 6-tone-safe cap: ${step.pitch}`);
+  }
+
+  const hints = analyzePhoneticAndToneHints('TS. Minh chia sẻ: nghỉ và nghĩ khác nhau ở 25°C đúng không?', { lang: 'vi', region: 'vi-HN' });
+  assert.ok(hints.some((h) => h.tag.includes('Hỏi – Ngã')));
+  assert.ok(hints.some((h) => h.tag.includes('Chuẩn hóa số')));
+  assert.ok(hints.some((h) => h.tag.includes('câu hỏi')));
 });

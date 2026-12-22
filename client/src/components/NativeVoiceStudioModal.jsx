@@ -31,14 +31,18 @@ import {
   speakChineseWord,
   speakChineseDetailed,
   speakChineseShadowing,
+  speakVietnamese,
+  speakVietnameseDetailed,
   speakSpeakerSequence,
   getLastPlaybackSource,
   getEnglishVoiceDiagnostics,
   getChineseVoiceDiagnostics,
+  getVietnameseVoiceDiagnostics,
   getEnglishPersonasByAccent,
   resolveEnglishPersona,
   getContrastingEnglishPersona,
   getContrastingChinesePersona,
+  getContrastingVietnamesePersona,
   SPEED_PRESETS,
   ACCENT_PROFILES,
   ENGLISH_VOICE_PERSONAS,
@@ -48,6 +52,11 @@ import {
   CHINESE_VOICE_PERSONAS,
   CHINESE_READING_MODES,
   CHINESE_SAMPLE_PHRASES,
+  VIETNAMESE_REGIONS,
+  VIETNAMESE_VOICE_PERSONAS,
+  VIETNAMESE_READING_MODES,
+  VIETNAMESE_SAMPLE_PHRASES,
+  normalizeVietnameseText,
   buildProsodyPlan,
   analyzePhoneticAndToneHints
 } from '../services/nativeSpeechEngine.js';
@@ -59,6 +68,7 @@ const CONTOUR_BADGE_MAP = {
   tag_question: { label: '↗ Câu hỏi đuôi', cls: 'bg-purple-500/20 border-purple-400/40 text-purple-200' },
   question: { label: '↗ Câu hỏi', cls: 'bg-pink-500/20 border-pink-400/40 text-pink-200' },
   a_not_a_question: { label: '≈ Chính phản', cls: 'bg-indigo-500/20 border-indigo-400/40 text-indigo-200' },
+  polite_guidance: { label: '🧘 Chỉ dẫn ấm', cls: 'bg-teal-500/20 border-teal-400/40 text-teal-200' },
   exclamation: { label: '↗ Cảm thán', cls: 'bg-amber-500/20 border-amber-400/40 text-amber-200' },
   continuation: { label: '→ Nối vế', cls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' },
   statement: { label: '↘ Trần thuật', cls: 'bg-slate-800 border-slate-600 text-slate-200' }
@@ -82,6 +92,10 @@ function ProsodyDiagnosticStrip({ text, lang, accent, region, persona, baseRate,
     () => analyzePhoneticAndToneHints(text, { lang, accent, region }),
     [text, lang, accent, region]
   );
+  const normalizedViPreview = useMemo(
+    () => (lang === 'vi' ? normalizeVietnameseText(text, region) : ''),
+    [lang, text, region]
+  );
   if (!plan.length && !hints.length) return null;
 
   return (
@@ -90,6 +104,12 @@ function ProsodyDiagnosticStrip({ text, lang, accent, region, persona, baseRate,
         <Waves className="h-3.5 w-3.5" />
         Bản Đồ Ngữ Điệu &amp; Phân Tích Ngữ Âm Trực Tiếp
       </div>
+      {lang === 'vi' && normalizedViPreview && normalizedViPreview !== String(text || '').trim() && (
+        <div className="rounded-lg bg-emerald-950/40 border border-emerald-400/30 px-2.5 py-2 text-[10.5px] leading-relaxed text-emerald-100">
+          <strong className="text-emerald-300 mr-1">Bản đọc chuẩn hóa ngữ âm ({region === 'vi-SG' ? 'Sài Gòn' : region === 'vi-HUE' ? 'Huế' : 'Hà Nội'}):</strong>
+          {normalizedViPreview}
+        </div>
+      )}
       {plan.length > 0 && (
         <div className="space-y-1">
           {plan.slice(0, 5).map((step, i) => {
@@ -125,6 +145,7 @@ function ProsodyDiagnosticStrip({ text, lang, accent, region, persona, baseRate,
 }
 
 const QUICK_RATES_ZH = [0.65, 0.8, 0.9, 1.0, 1.15];
+const QUICK_RATES_VI = [0.75, 0.85, 0.92, 1.0, 1.15];
 
 function ProsodyMeters({ meters, accentColor = 'bg-cyan-400' }) {
   if (!meters) return null;
@@ -240,11 +261,12 @@ function DiagnosticsBanner({
 }
 
 export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangTab = 'en' }) {
-  const safeInitial = initialLangTab === 'zh' ? 'zh' : 'en';
-  const [studioLang, setStudioLang] = useState(safeInitial); // 'en' | 'zh'
+  const safeInitial = initialLangTab === 'zh' ? 'zh' : initialLangTab === 'vi' ? 'vi' : 'en';
+  const [studioLang, setStudioLang] = useState(safeInitial); // 'en' | 'zh' | 'vi'
   const [settings, setSettings] = useState(getVoiceSettings);
   const [testInput, setTestInput] = useState(SAMPLE_TEST_WORDS[0].word);
   const [zhTestInput, setZhTestInput] = useState(CHINESE_SAMPLE_PHRASES[0].zh);
+  const [viTestInput, setViTestInput] = useState(VIETNAMESE_SAMPLE_PHRASES[0].vi);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speakingWord, setSpeakingWord] = useState(null);
   const [lastSource, setLastSource] = useState(getLastPlaybackSource);
@@ -252,7 +274,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
 
   useEffect(() => {
     if (isOpen) {
-      setStudioLang(initialLangTab === 'zh' ? 'zh' : 'en');
+      setStudioLang(initialLangTab === 'zh' ? 'zh' : initialLangTab === 'vi' ? 'vi' : 'en');
       setSettings(getVoiceSettings());
       setLastSource(getLastPlaybackSource());
       setVoicesVersion((v) => v + 1);
@@ -302,6 +324,11 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isOpen, settings, voicesVersion]
   );
+  const viDiag = useMemo(
+    () => (isOpen ? getVietnameseVoiceDiagnostics(settings) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isOpen, settings, voicesVersion]
+  );
 
   if (!isOpen) return null;
 
@@ -320,12 +347,12 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
 
   const updateSetting = (key, val) => {
     const syncBoth = settings.syncGlobalSpeech !== false;
-    if (syncBoth && (key === 'rate' || key === 'zhRate')) {
+    if (syncBoth && (key === 'rate' || key === 'zhRate' || key === 'viRate')) {
       const merged = updateMasterAudioControls({ rate: val, syncBoth: true });
       setSettings(merged);
       return merged;
     }
-    if (syncBoth && (key === 'volume' || key === 'zhVolume')) {
+    if (syncBoth && (key === 'volume' || key === 'zhVolume' || key === 'viVolume')) {
       const merged = updateMasterAudioControls({ volume: val, lang: 'both', syncBoth: true });
       setSettings(merged);
       return merged;
@@ -376,6 +403,26 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     else speakChineseWord(target, '', { ...opts, zhMode: 'natural' });
   };
 
+  const playVietnamesePreview = (text, overrides = null, modeOverride = null) => {
+    const cfg = overrides || settings;
+    const target = String(text || viTestInput || VIETNAMESE_SAMPLE_PHRASES[0].vi).trim();
+    const effMode = modeOverride || cfg.viMode || 'natural';
+    const opts = {
+      viRegion: cfg.viRegion,
+      viPersona: cfg.viPersona,
+      rate: cfg.viRate,
+      pitch: cfg.viPitch,
+      viWarmth: cfg.viWarmth,
+      viBreathPauseMs: cfg.viBreathPauseMs,
+      viSmartPitch: cfg.viSmartPitch,
+      viVoiceURI: cfg.viVoiceURI,
+      viVolume: cfg.viVolume ?? cfg.volume ?? 1.0,
+      viMode: effMode
+    };
+    if (effMode === 'natural') speakVietnamese(target, opts);
+    else speakVietnameseDetailed(target, opts);
+  };
+
   const activeEnAccent = ACCENT_PROFILES[settings.accent] || ACCENT_PROFILES.US;
   const activeEnPersona = resolveEnglishPersona({ accent: activeEnAccent.id, enPersona: settings.enPersona }, settings);
   const enAccentPersonas = getEnglishPersonasByAccent(activeEnAccent.id);
@@ -387,13 +434,22 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     ...Object.values(CHINESE_VOICE_PERSONAS).filter((p) => p.region !== activeZhRegion.id)
   ];
 
+  const activeViRegion = VIETNAMESE_REGIONS[settings.viRegion] || VIETNAMESE_REGIONS['vi-HN'];
+  const activeViPersona = VIETNAMESE_VOICE_PERSONAS[settings.viPersona] || VIETNAMESE_VOICE_PERSONAS.hn_minh_duc;
+  const orderedViPersonas = [
+    ...Object.values(VIETNAMESE_VOICE_PERSONAS).filter((p) => p.region === activeViRegion.id),
+    ...Object.values(VIETNAMESE_VOICE_PERSONAS).filter((p) => p.region !== activeViRegion.id)
+  ];
+
   const handleSaveAndApply = () => {
     saveVoiceSettings(settings);
     if (addToast) {
       addToast(
         studioLang === 'zh'
           ? `🇨🇳 Đã lưu giọng ${activeZhPersona.title} (${activeZhRegion.shortName} • ${Number(settings.zhRate ?? 0.9).toFixed(2)}x)!`
-          : `🌍 Đã lưu giọng ${activeEnPersona.title} (${activeEnAccent.shortName} • ${Number(settings.rate ?? 0.92).toFixed(2)}x)!`,
+          : studioLang === 'vi'
+            ? `🇻🇳 Đã lưu giọng ${activeViPersona.title} (${activeViRegion.shortName} • ${Number(settings.viRate ?? 0.92).toFixed(2)}x)!`
+            : `🌍 Đã lưu giọng ${activeEnPersona.title} (${activeEnAccent.shortName} • ${Number(settings.rate ?? 0.92).toFixed(2)}x)!`,
         'success'
       );
     }
@@ -404,7 +460,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     stopSpeaking();
     const def = saveVoiceSettings({ ...DEFAULT_VOICE_SETTINGS });
     setSettings(def);
-    addToast?.('🔄 Đã khôi phục cấu hình giọng đọc chuẩn (Anh Cloud Neural HD • Trung Xiaoxiao)!', 'info');
+    addToast?.('🔄 Đã khôi phục cấu hình giọng đọc chuẩn (Anh Cloud Neural HD • Trung Xiaoxiao • Việt Minh Đức HN)!', 'info');
   };
 
   const modalContent = (
@@ -423,21 +479,23 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
             <div className="flex items-center gap-2.5 min-w-0">
               <div className={`p-2 sm:p-2.5 rounded-2xl text-white shadow-lg border border-white/20 shrink-0 ${studioLang === 'zh'
                 ? 'bg-gradient-to-tr from-rose-500 via-red-500 to-amber-500'
-                : 'bg-gradient-to-tr from-pink-500 via-purple-600 to-cyan-500'
+                : studioLang === 'vi'
+                  ? 'bg-gradient-to-tr from-emerald-500 via-teal-500 to-amber-400'
+                  : 'bg-gradient-to-tr from-pink-500 via-purple-600 to-cyan-500'
                 }`}>
                 <Volume2 className="h-5 w-5" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <h2 className="text-sm sm:text-base lg:text-lg font-black text-white font-heading tracking-tight truncate">
-                    Studio Giọng Đọc Anh – Trung Siêu Chi Tiết
+                    Studio Giọng Đọc Anh – Trung – Việt Siêu Chi Tiết
                   </h2>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 text-[9px] font-black uppercase shrink-0">
                     Neural HD
                   </span>
                 </div>
                 <p className="text-[10px] sm:text-[11px] text-indigo-200/80 font-medium truncate">
-                  Chuẩn ngữ âm quốc gia • 21 nhân vật Anh &amp; Trung • Đồng bộ 1s
+                  Chuẩn ngữ âm quốc gia • 27 nhân vật Anh, Trung &amp; Việt (Hà Nội trầm ấm) • Đồng bộ 1s
                 </p>
               </div>
             </div>
@@ -455,7 +513,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
             <div className="inline-flex p-1 rounded-xl bg-slate-950 border border-white/10 gap-0.5 w-full sm:w-auto">
               {[
                 { id: 'en', label: '🇺🇸 Anh (4 nước)', activeCls: 'bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950' },
-                { id: 'zh', label: '🇨🇳 Trung (4 vùng)', activeCls: 'bg-gradient-to-r from-rose-500 to-amber-500 text-white' }
+                { id: 'zh', label: '🇨🇳 Trung (4 vùng)', activeCls: 'bg-gradient-to-r from-rose-500 to-amber-500 text-white' },
+                { id: 'vi', label: '🇻🇳 Việt (3 miền)', activeCls: 'bg-gradient-to-r from-emerald-400 to-amber-400 text-slate-950' }
               ].map((t) => (
                 <button
                   key={t.id}
@@ -1221,6 +1280,345 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                   baseRate={settings.zhRate ?? 0.9}
                   basePitch={settings.zhPitch ?? activeZhPersona.pitch ?? 1.02}
                   breathPauseMs={settings.zhBreathPauseMs ?? activeZhPersona.breathPauseMs ?? 155}
+                  expressive={true}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* TAB 3: VIETNAMESE (3 REGIONS • 6 PERSONAS • 6-TONE-SAFE)       */}
+          {/* ============================================================== */}
+          {studioLang === 'vi' && (
+            <div className="space-y-5 animate-fadeIn">
+              {viDiag && (
+                <DiagnosticsBanner
+                  tier={viDiag.statusTier}
+                  label={viDiag.statusLabel}
+                  matchedName={viDiag.matchedVoiceName}
+                  badge={viDiag.badge}
+                  effectivePitch={viDiag.effectivePitch}
+                  smartPitchDelta={viDiag.smartPitchDelta}
+                  effectiveRate={viDiag.effectiveRate}
+                  breathPauseMs={viDiag.breathPauseMs}
+                  recommendation={viDiag.recommendation}
+                  voiceCount={viDiag.availableViVoices.length}
+                  selectedURI={settings.viVoiceURI || ''}
+                  voices={viDiag.availableViVoices}
+                  autoOptionLabel="✨ Tự động chọn giọng vi-VN tốt nhất (Ưu tiên Edge NamMinh / HoaiMy Neural)"
+                  onSelectURI={(uri) => {
+                    const next = applyPatch({ viVoiceURI: uri });
+                    playVietnamesePreview(activeViPersona.signatureLine, next, 'natural');
+                  }}
+                  onRescan={rescanVoices}
+                  focusBorder="focus:border-emerald-400"
+                />
+              )}
+
+              {/* 1. Chọn Vùng Miền Tiếng Việt */}
+              <div className="space-y-2.5">
+                <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <Globe className="h-4 w-4 text-emerald-400" />
+                  1. Chọn Vùng Miền &amp; Chuẩn Ngữ Âm 6 Thanh Điệu:
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {Object.values(VIETNAMESE_REGIONS).map((reg) => {
+                    const selected = activeViRegion.id === reg.id;
+                    return (
+                      <button
+                        key={reg.id}
+                        type="button"
+                        onClick={() => {
+                          const nextPersonaId = VIETNAMESE_VOICE_PERSONAS[reg.defaultPersonaId] ? reg.defaultPersonaId : 'hn_minh_duc';
+                          const pObj = VIETNAMESE_VOICE_PERSONAS[nextPersonaId];
+                          const next = applyPatch({
+                            viRegion: reg.id,
+                            viPersona: nextPersonaId,
+                            viPitch: pObj.pitch,
+                            viWarmth: pObj.warmth,
+                            viBreathPauseMs: pObj.breathPauseMs
+                          });
+                          playVietnamesePreview(pObj.signatureLine, next, 'natural');
+                        }}
+                        className={`p-3 rounded-2xl border-2 text-left transition cursor-pointer ${selected
+                          ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-lg'
+                          : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-emerald-400/40'
+                          }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-lg leading-none">{reg.flag}</span>
+                          {selected && <Check className="h-3.5 w-3.5 text-emerald-300" />}
+                        </div>
+                        <div className="text-xs font-black mt-1.5">{reg.shortName}</div>
+                        <div className="text-[9.5px] text-slate-400 leading-snug mt-0.5 line-clamp-2">{reg.desc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="rounded-2xl bg-slate-950/75 border border-emerald-500/25 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10.5px]">
+                  <div><span className="font-black text-emerald-300">Thanh điệu:</span> <span className="text-slate-200">{activeViRegion.phonology.tones}</span></div>
+                  <div><span className="font-black text-amber-300">Phụ âm đầu:</span> <span className="text-slate-200">{activeViRegion.phonology.initials}</span></div>
+                  <div><span className="font-black text-cyan-300">Đọc số &amp; tiền tệ:</span> <span className="text-slate-200">{activeViRegion.phonology.lexicon}</span></div>
+                  <div><span className="font-black text-pink-300">Nhịp &amp; ngữ điệu:</span> <span className="text-slate-200">{activeViRegion.phonology.cadence}</span></div>
+                  <div className="sm:col-span-2 pt-1 border-t border-white/10 text-slate-300 italic">
+                    Ví dụ chuẩn: {activeViRegion.phonology.sampleNote}
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Chọn Nhân Vật Tiếng Việt */}
+              <div className="space-y-2.5">
+                <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <UserCheck className="h-4 w-4 text-amber-300" />
+                  2. Chọn Giọng Người Đọc ({orderedViPersonas.length} nhân vật — mặc định Trai Hà Nội Trầm Ấm):
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {orderedViPersonas.map((vp) => {
+                    const selected = activeViPersona.id === vp.id;
+                    return (
+                      <div
+                        key={vp.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          const next = applyPatch({
+                            viRegion: vp.region,
+                            viPersona: vp.id,
+                            viPitch: vp.pitch,
+                            viWarmth: vp.warmth,
+                            viBreathPauseMs: vp.breathPauseMs
+                          });
+                          playVietnamesePreview(vp.signatureLine, next, 'natural');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            const next = applyPatch({
+                              viRegion: vp.region,
+                              viPersona: vp.id,
+                              viPitch: vp.pitch,
+                              viWarmth: vp.warmth,
+                              viBreathPauseMs: vp.breathPauseMs
+                            });
+                            playVietnamesePreview(vp.signatureLine, next, 'natural');
+                          }
+                        }}
+                        className={`p-3 rounded-2xl border-2 text-left transition cursor-pointer ${selected
+                          ? 'bg-gradient-to-br from-emerald-500/20 via-teal-500/15 to-amber-500/15 border-emerald-400 text-white shadow-lg'
+                          : 'bg-slate-900/75 border-white/10 text-slate-300 hover:border-emerald-400/40'
+                          }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-2xl shrink-0">{vp.icon}</span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-black text-white truncate">{vp.title}</div>
+                              <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                                <span className={`px-1.5 py-0.2 rounded text-[8.5px] font-black uppercase ${vp.gender === 'male' ? 'bg-amber-500/25 text-amber-200' : 'bg-pink-500/25 text-pink-200'}`}>
+                                  {vp.gender === 'male' ? 'Nam' : 'Nữ'}
+                                </span>
+                                <span className="px-1.5 py-0.2 rounded bg-white/10 text-slate-200 text-[8.5px] font-bold">
+                                  {vp.badge}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          {selected && <Check className="h-4 w-4 text-emerald-300 shrink-0" />}
+                        </div>
+                        <p className="text-[10px] text-slate-300/90 leading-snug mt-2">{vp.desc}</p>
+                        <ProsodyMeters meters={vp.meters} accentColor={vp.gender === 'male' ? 'bg-amber-400' : 'bg-emerald-400'} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Tinh chỉnh tốc độ, pitch, nghỉ hơi & chế độ đọc */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
+                  <div className="text-[11px] font-black text-emerald-300 uppercase flex items-center gap-1.5">
+                    <Sliders className="h-3.5 w-3.5" />
+                    <span>3. Tinh Chỉnh Giọng Tiếng Việt:</span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Tốc độ đọc</span>
+                      <span className="font-mono-code font-black text-emerald-300">{Number(settings.viRate ?? 0.92).toFixed(2)}x</span>
+                    </div>
+                    <input
+                      type="range" min="0.5" max="1.45" step="0.05"
+                      value={settings.viRate ?? 0.92}
+                      onChange={(e) => updateSetting('viRate', parseFloat(e.target.value))}
+                      className="w-full accent-emerald-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {QUICK_RATES_VI.map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => updateSetting('viRate', r)}
+                          className={`px-2 py-0.5 rounded-lg text-[9.5px] font-mono-code font-black border cursor-pointer ${Math.abs((settings.viRate ?? 0.92) - r) < 0.03 ? 'bg-emerald-400 text-slate-950 border-emerald-200' : 'bg-slate-950 text-slate-300 border-slate-800'
+                            }`}
+                        >
+                          {r.toFixed(2)}x
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Cao độ (Pitch trầm/sáng)</span>
+                      <span className="font-mono-code font-black text-amber-200">{Number(settings.viPitch ?? 0.9).toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range" min="0.72" max="1.24" step="0.02"
+                      value={settings.viPitch ?? 0.9}
+                      onChange={(e) => updateSetting('viPitch', parseFloat(e.target.value))}
+                      className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Nghỉ hơi giữa dấu câu</span>
+                      <span className="font-mono-code font-black text-cyan-200">{Math.round(settings.viBreathPauseMs ?? 215)} ms</span>
+                    </div>
+                    <input
+                      type="range" min="90" max="360" step="10"
+                      value={settings.viBreathPauseMs ?? 215}
+                      onChange={(e) => updateSetting('viBreathPauseMs', parseInt(e.target.value, 10))}
+                      className="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Độ trầm ấm cuối câu</span>
+                      <span className="font-mono-code font-black text-pink-200">{Math.round((settings.viWarmth ?? 0.9) * 100)}%</span>
+                    </div>
+                    <input
+                      type="range" min="0" max="1" step="0.05"
+                      value={settings.viWarmth ?? 0.9}
+                      onChange={(e) => updateSetting('viWarmth', parseFloat(e.target.value))}
+                      className="w-full accent-pink-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updateSetting('viSmartPitch', !(settings.viSmartPitch !== false))}
+                    className={`w-full p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${settings.viSmartPitch !== false ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
+                      }`}
+                  >
+                    <span>Tự hạ/nâng tông khi thiếu giọng đúng giới tính</span>
+                    <span className="px-2 py-0.5 rounded-full bg-black/35 text-[9px] font-black">{settings.viSmartPitch !== false ? 'BẬT' : 'TẮT'}</span>
+                  </button>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-900/85 border border-white/10 space-y-2">
+                  <div className="text-[11px] font-black text-cyan-300 uppercase flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>4. Chế Độ Đọc &amp; Âm Lượng:</span>
+                  </div>
+                  <div className="space-y-1 pb-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Âm lượng tiếng Việt</span>
+                      <span className="font-mono-code font-black text-emerald-300">{Math.round((settings.viVolume ?? 1) * 100)}%</span>
+                    </div>
+                    <input
+                      type="range" min="0" max="1" step="0.05"
+                      value={settings.viVolume ?? 1}
+                      onChange={(e) => updateSetting('viVolume', parseFloat(e.target.value))}
+                      className="w-full accent-emerald-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  {Object.values(VIETNAMESE_READING_MODES).map((rm) => (
+                    <button
+                      key={rm.id}
+                      type="button"
+                      onClick={() => updateSetting('viMode', rm.id)}
+                      className={`w-full p-2.5 rounded-xl border text-left flex items-start gap-2 cursor-pointer transition ${(settings.viMode || 'natural') === rm.id ? 'bg-emerald-500/20 border-emerald-400 text-white' : 'bg-slate-950/60 border-white/5 text-slate-300'
+                        }`}
+                    >
+                      <span className="text-base">{rm.icon}</span>
+                      <div>
+                        <div className="text-[11px] font-black">{rm.title}</div>
+                        <div className="text-[9.5px] text-slate-400">{rm.desc}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 5. Thử giọng, chuẩn hóa ngữ âm & So sánh 2 vai */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-emerald-950/35 to-slate-950 border border-emerald-500/40 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black text-emerald-200 uppercase flex items-center gap-1.5">
+                    <Volume2 className="h-4 w-4 text-amber-300" />
+                    5. Nghe Thử, Chuẩn Hóa Ngữ Âm &amp; So Sánh 2 Người:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const other = getContrastingVietnamesePersona(activeViPersona.id, activeViRegion.id);
+                      const phrase = String(viTestInput || VIETNAMESE_SAMPLE_PHRASES[0].vi).trim();
+                      speakSpeakerSequence([
+                        { label: `${activeViPersona.icon} ${activeViPersona.title}`, text: phrase, options: { lang: 'vi', viRegion: activeViPersona.region, viPersona: activeViPersona.id, pitch: activeViPersona.pitch, viVoiceURI: '' } },
+                        { label: `${other.icon} ${other.title}`, text: phrase, options: { lang: 'vi', viRegion: other.region, viPersona: other.id, pitch: other.pitch, viVoiceURI: '' } }
+                      ]);
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-400 text-amber-200 hover:text-slate-950 border border-amber-400/45 text-[10.5px] font-black cursor-pointer transition"
+                  >
+                    🎭 So Sánh 2 Người
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {VIETNAMESE_SAMPLE_PHRASES.map((sp) => (
+                    <button
+                      key={sp.vi}
+                      type="button"
+                      onClick={() => {
+                        setViTestInput(sp.vi);
+                        playVietnamesePreview(sp.vi, null, 'natural');
+                      }}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition ${viTestInput === sp.vi ? 'bg-emerald-500 border-white text-slate-950' : 'bg-slate-900 border-white/10 text-slate-200 hover:border-emerald-400/50'
+                        }`}
+                      title={sp.vi}
+                    >
+                      {sp.icon} {sp.label}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={2}
+                  value={viTestInput}
+                  onChange={(e) => setViTestInput(e.target.value)}
+                  placeholder="Nhập câu tiếng Việt bất kỳ (có thể kèm ngày tháng, 50.000đ, 25°C, TP.HCM, câu hỏi...)"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs sm:text-sm font-medium focus:outline-none focus:border-emerald-400 resize-none select-text"
+                />
+                <div className="flex flex-wrap justify-end gap-2">
+                  {isSpeaking && (
+                    <button type="button" onClick={() => stopSpeaking()} className="px-3 py-2 rounded-xl bg-rose-600/80 text-white text-xs font-black flex items-center gap-1 cursor-pointer">
+                      <Square className="h-3 w-3 fill-current" /> Dừng
+                    </button>
+                  )}
+                  <button type="button" onClick={() => playVietnamesePreview(viTestInput, null, 'slow_clear')} className="px-3 py-2 rounded-xl bg-cyan-600/30 hover:bg-cyan-600 text-cyan-200 hover:text-white border border-cyan-400/40 text-xs font-black cursor-pointer">
+                    🐢 Chậm Rõ Âm
+                  </button>
+                  <button type="button" onClick={() => playVietnamesePreview(viTestInput, null, 'explain')} className="px-3 py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-400/40 text-xs font-black cursor-pointer">
+                    📚 Giảng Giải
+                  </button>
+                  <button type="button" onClick={() => playVietnamesePreview(viTestInput, null, 'natural')} className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-amber-400 text-slate-950 text-xs font-black shadow flex items-center gap-1.5 cursor-pointer">
+                    <Play className="h-3.5 w-3.5 fill-current" /> Nghe {activeViPersona.shortTitle}
+                  </button>
+                </div>
+                <ProsodyDiagnosticStrip
+                  text={viTestInput}
+                  lang="vi"
+                  region={activeViRegion.id}
+                  persona={activeViPersona}
+                  baseRate={settings.viRate ?? 0.92}
+                  basePitch={settings.viPitch ?? activeViPersona.pitch ?? 0.9}
+                  warmth={settings.viWarmth ?? activeViPersona.warmth ?? 0.9}
+                  breathPauseMs={settings.viBreathPauseMs ?? activeViPersona.breathPauseMs ?? 215}
                   expressive={true}
                 />
               </div>
