@@ -381,6 +381,67 @@ export default {
       }
     }
 
+    // 2.4 Same-Origin Edge-Cached Proxy for Open-Weights Vietnamese Neural TTS Model (Xenova/mms-tts-vie)
+    // Bypass HuggingFace CloudFront 404/CORS block on *.workers.dev referers; strictly allowlisted to 8 static model files.
+    if (url.pathname.startsWith('/api/v1/tts-model/')) {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const VI_TTS_MODEL_PREFIX = '/api/v1/tts-model/Xenova/mms-tts-vie/resolve/main/';
+      const ALLOWED_VI_TTS_MODEL_FILES = new Set([
+        'config.json',
+        'tokenizer.json',
+        'tokenizer_config.json',
+        'vocab.json',
+        'added_tokens.json',
+        'special_tokens_map.json',
+        'quantize_config.json',
+        'onnx/model_quantized.onnx'
+      ]);
+      const relFile = url.pathname.startsWith(VI_TTS_MODEL_PREFIX)
+        ? url.pathname.slice(VI_TTS_MODEL_PREFIX.length)
+        : '';
+      if (!ALLOWED_VI_TTS_MODEL_FILES.has(relFile)) {
+        return jsonResponse({ ok: false, error: 'Model file not found' }, 404, reqHeaders);
+      }
+      const upstreamUrl = `https://huggingface.co/Xenova/mms-tts-vie/resolve/main/${relFile}`;
+      try {
+        const upRes = await fetch(upstreamUrl, {
+          method,
+          redirect: 'follow',
+          headers: { 'User-Agent': 'KidsAcademyPro/20.0' },
+          cf: { cacheEverything: true, cacheTtl: 604800 }
+        });
+        if (!upRes.ok) {
+          return jsonResponse(
+            { ok: false, error: `Upstream model error HTTP ${upRes.status}` },
+            upRes.status === 404 ? 404 : 502,
+            reqHeaders
+          );
+        }
+        const outHeaders = new Headers({
+          ...CORS_HEADERS,
+          ...SECURITY_HEADERS,
+          ...reqHeaders,
+          'Content-Type':
+            upRes.headers.get('Content-Type') ||
+            (relFile.endsWith('.json') ? 'application/json; charset=utf-8' : 'application/octet-stream'),
+          'Cache-Control': 'public, max-age=604800, immutable',
+          'X-Model-Proxy': 'cf-edge-mms-vie'
+        });
+        const cl = upRes.headers.get('Content-Length');
+        if (cl) outHeaders.set('Content-Length', cl);
+        const etag = upRes.headers.get('ETag');
+        if (etag) outHeaders.set('ETag', etag);
+        return new Response(method === 'HEAD' ? null : upRes.body, {
+          status: 200,
+          headers: outHeaders
+        });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: err?.message || 'Model proxy fetch failed' }, 502, reqHeaders);
+      }
+    }
+
     // 2.5 Same-Origin Multi-Mirror Hanzi Stroke Data Proxy (Edge Cached 30 Days)
     if (url.pathname.startsWith('/api/v1/hanzi-data/')) {
       if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);

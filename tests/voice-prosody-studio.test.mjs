@@ -29,7 +29,11 @@ import {
   getNativeHumanAudioUrl,
   DEFAULT_VOICE_SETTINGS
 } from '../client/src/services/nativeSpeechEngine.js';
-import { encodeFloat32ToWavBlob } from '../client/src/services/vietnameseLocalTts.js';
+import {
+  encodeFloat32ToWavBlob,
+  sanitizeForMmsVie,
+  splitVietnameseForFastLocalTts
+} from '../client/src/services/vietnameseLocalTts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -343,4 +347,27 @@ test('Vietnamese TTS is wired end-to-end across bilingual helpers, roadmap, dict
   const studioSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/NativeVoiceStudioModal.jsx'), 'utf8');
   assert.ok(studioSrc.includes('isViAiBusy') && studioSrc.includes('viBusyLabel'), 'NativeVoiceStudioModal must show live download/synthesis feedback on Play buttons');
   assert.ok(studioSrc.includes('setViAiStatus(getVietnameseLocalAiStatus())'), 'NativeVoiceStudioModal must sync AI status on reopen');
+
+  // MMS-TTS-VIE sanitizer eliminates all out-of-vocab chars (digits, f/w/j/z, punctuation) -> ZERO <unk>
+  const cleaned = sanitizeForMmsVie('Chương 1: S + V + O = 100% (Wi-Fi, file, jazz)!');
+  assert.ok(!/[0-9fwjz+=%.,!?:;()]/i.test(cleaned), `Out-of-vocab token remained: ${cleaned}`);
+  assert.ok(cleaned.includes('cộng') && cleaned.includes('bằng') && cleaned.includes('phần trăm'), cleaned);
+
+  // Fast breath-clause splitter keeps every clause short for quick time-to-first-audio
+  const longVi = 'Hôm nay trời rất đẹp, chúng ta cùng luyện phát âm tiếng Việt chuẩn sáu thanh điệu, rồi đọc thêm ví dụ tiếng Anh và tiếng Trung để ghi nhớ thật lâu nhé!';
+  const clauses = splitVietnameseForFastLocalTts(longVi, 68);
+  assert.ok(clauses.length >= 2, `Expected multi-clause split, got ${clauses.length}`);
+  for (const c of clauses) {
+    assert.ok(c.length <= 82, `Clause too long for fast WASM synthesis (${c.length}): ${c}`);
+  }
+
+  // Same-origin strict-allowlisted model proxy wired in Worker, Express, client & global status pill
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server/src/index.js'), 'utf8');
+  const localTtsSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/vietnameseLocalTts.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'client/src/App.jsx'), 'utf8');
+  assert.ok(workerSrc.includes("'/api/v1/tts-model/'") && workerSrc.includes('ALLOWED_VI_TTS_MODEL_FILES'), 'Worker must expose strict-allowlisted /api/v1/tts-model/ proxy');
+  assert.ok(serverSrc.includes('/api/v1/tts-model/Xenova/mms-tts-vie/resolve/main'), 'Express must expose matching /api/v1/tts-model/ proxy');
+  assert.ok(localTtsSrc.includes('/api/v1/tts-model/') && localTtsSrc.includes('resolveBestRemoteHost'), 'vietnameseLocalTts must prefer same-origin proxy before HF');
+  assert.ok(appSrc.includes('<VietnameseTtsStatusPill />'), 'App must mount global VietnameseTtsStatusPill');
 });

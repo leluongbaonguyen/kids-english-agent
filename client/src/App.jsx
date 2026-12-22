@@ -4,6 +4,7 @@ import { Header } from './components/Header.jsx';
 import { Dynamic3DBackground } from './components/Dynamic3DBackground.jsx';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
+import VietnameseTtsStatusPill from './components/VietnameseTtsStatusPill.jsx';
 import { MobileBottomBar } from './components/MobileBottomBar.jsx';
 import { ROUTE_MAP } from './components/PageLocationBar.jsx';
 import { errorReporter } from './services/errorReporter.js';
@@ -1517,6 +1518,7 @@ export default function App() {
               setActiveSystemError={setActiveSystemError}
             />
           </Suspense>
+          <VietnameseTtsStatusPill />
         </CoStudyRoomProvider>
       </ChildLockProvider>
     </GlobalRenderBoundary>

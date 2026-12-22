@@ -216,7 +216,7 @@ const PASSWORD_CHANGE_ALLOWED_PATHS = new Set([
 
 function authenticateToken(req, res, next) {
   const reqPath = req.path || '';
-  if (PUBLIC_PATHS.has(reqPath) || reqPath.startsWith('/api/v1/hanzi-data/')) {
+  if (PUBLIC_PATHS.has(reqPath) || reqPath.startsWith('/api/v1/hanzi-data/') || reqPath.startsWith('/api/v1/tts-model/')) {
     return next();
   }
 
@@ -476,6 +476,50 @@ app.get('/api/v1/video/metadata', async (req, res) => {
     });
   } catch (err) {
     return sendV1Error(res, 'UPSTREAM_ERROR', err?.name === 'TimeoutError' ? 'Quá thời gian chờ YouTube oEmbed.' : 'Không thể kết nối YouTube để lấy thông tin video.', 502);
+  }
+});
+
+// Same-origin strictly allowlisted proxy for Xenova/mms-tts-vie (mirrors Cloudflare Worker)
+const ALLOWED_VI_TTS_MODEL_FILES = new Set([
+  'config.json',
+  'tokenizer.json',
+  'tokenizer_config.json',
+  'vocab.json',
+  'added_tokens.json',
+  'special_tokens_map.json',
+  'quantize_config.json',
+  'onnx/model_quantized.onnx'
+]);
+
+app.use('/api/v1/tts-model/Xenova/mms-tts-vie/resolve/main', async (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return sendV1Error(res, 'METHOD_NOT_ALLOWED', 'Method Not Allowed', 405);
+  }
+  const relFile = String(req.path || '').replace(/^\/+/, '');
+  if (!ALLOWED_VI_TTS_MODEL_FILES.has(relFile)) {
+    return sendV1Error(res, 'NOT_FOUND', 'Model file not found', 404);
+  }
+  try {
+    const upRes = await fetch(`https://huggingface.co/Xenova/mms-tts-vie/resolve/main/${relFile}`, {
+      method: req.method,
+      redirect: 'follow',
+      headers: { 'User-Agent': 'KidsAcademyPro/20.0' }
+    });
+    if (!upRes.ok) {
+      return sendV1Error(res, 'UPSTREAM_ERROR', `Upstream HTTP ${upRes.status}`, upRes.status === 404 ? 404 : 502);
+    }
+    res.setHeader(
+      'Content-Type',
+      upRes.headers.get('content-type') || (relFile.endsWith('.json') ? 'application/json; charset=utf-8' : 'application/octet-stream')
+    );
+    const cl = upRes.headers.get('content-length');
+    if (cl) res.setHeader('Content-Length', cl);
+    res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    if (req.method === 'HEAD') return res.status(200).end();
+    const buf = Buffer.from(await upRes.arrayBuffer());
+    return res.status(200).send(buf);
+  } catch (err) {
+    return sendV1Error(res, 'UPSTREAM_ERROR', err?.message || 'Model proxy fetch failed', 502);
   }
 });
 

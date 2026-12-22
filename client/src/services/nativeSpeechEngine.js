@@ -15,7 +15,8 @@ import {
   getVietnameseLocalAiStatus,
   preloadVietnameseLocalAi,
   isVietnameseLocalAiReady,
-  synthesizeVietnameseLocalWav
+  synthesizeVietnameseLocalWav,
+  splitVietnameseForFastLocalTts
 } from './vietnameseLocalTts.js';
 import {
   SPEED_PRESETS,
@@ -150,6 +151,8 @@ export const DEFAULT_VOICE_SETTINGS = {
 let currentSettings = null;
 let lastSettingsRaw = null;
 let currentAudioElement = null;
+let sharedAudioCtx = null;
+let currentBufferSource = null;
 let currentTtsAbort = null;
 let playbackToken = 0;
 let cloudTtsSessionDisabled = false;
@@ -341,6 +344,14 @@ export function stopSpeaking() {
       currentAudioElement.currentTime = 0;
     } catch {}
     currentAudioElement = null;
+  }
+
+  if (currentBufferSource) {
+    try {
+      currentBufferSource.stop();
+      currentBufferSource.disconnect();
+    } catch {}
+    currentBufferSource = null;
   }
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -921,7 +932,79 @@ export function getVietnameseVoiceDiagnostics(settingsOverride = null) {
 // CORE AUDIO & CLOUD NEURAL TTS PLAYBACK
 // ============================================================================
 
-function playAudioUrl(url, rate, volume, myToken) {
+function unlockAudioOutputForGesture() {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  try {
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function playPcmViaAudioContext(samples, sampleRate, rate, volume, myToken) {
+  return new Promise((resolve) => {
+    if (myToken !== playbackToken || !samples || !samples.length) {
+      resolve(false);
+      return;
+    }
+    const ctx = unlockAudioOutputForGesture();
+    if (!ctx) {
+      resolve(false);
+      return;
+    }
+    const startPlayback = () => {
+      if (myToken !== playbackToken) {
+        resolve(false);
+        return;
+      }
+      try {
+        const audioBuf = ctx.createBuffer(1, samples.length, sampleRate || 16000);
+        audioBuf.getChannelData(0).set(samples);
+        const src = ctx.createBufferSource();
+        src.buffer = audioBuf;
+        const targetRate = Math.max(0.5, Math.min(1.5, Number(rate) || 1.0));
+        src.playbackRate.value = targetRate;
+
+        const gain = ctx.createGain();
+        gain.gain.value = Math.max(0, Math.min(1, Number(volume) || 1.0));
+        src.connect(gain);
+        gain.connect(ctx.destination);
+
+        currentBufferSource = src;
+        let finished = false;
+        const done = (ok) => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(guard);
+          if (currentBufferSource === src) currentBufferSource = null;
+          resolve(ok);
+        };
+        const expectedMs = Math.ceil(((samples.length / (sampleRate || 16000)) / targetRate) * 1000) + 2500;
+        const guard = setTimeout(() => done(true), Math.max(4000, expectedMs));
+        src.onended = () => done(true);
+        src.start(0);
+      } catch (err) {
+        console.warn('[NativeSpeechEngine] AudioContext playback fallback error:', err);
+        resolve(false);
+      }
+    };
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(startPlayback).catch(() => resolve(false));
+    } else {
+      startPlayback();
+    }
+  });
+}
+
+function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null) {
   return new Promise((resolve) => {
     if (myToken !== playbackToken || typeof Audio === 'undefined') {
       resolve(false);
@@ -952,21 +1035,26 @@ function playAudioUrl(url, rate, volume, myToken) {
 
     let finished = false;
     let stallTimer = null;
-    const done = (ok) => {
+    const tryFallbackOrDone = (ok, err) => {
       if (finished) return;
       finished = true;
       clearTimeout(stallTimer);
       if (currentAudioElement === audio) currentAudioElement = null;
+      if (!ok && fallbackPcm?.samples && myToken === playbackToken) {
+        if (err) console.warn('[NativeSpeechEngine] HTMLAudio play fallback -> AudioContext:', err?.name || err);
+        playPcmViaAudioContext(fallbackPcm.samples, fallbackPcm.sampleRate, targetRate, volume, myToken).then(resolve);
+        return;
+      }
       resolve(ok);
     };
     audio.addEventListener('playing', () => clearTimeout(stallTimer), { once: true });
     stallTimer = setTimeout(() => {
       try { audio.pause(); } catch {}
-      done(false);
-    }, 5500);
-    audio.onended = () => done(true);
-    audio.onerror = () => done(false);
-    audio.play().then(reapplyRate).catch(() => done(false));
+      tryFallbackOrDone(false, 'stall_timeout');
+    }, 7500);
+    audio.onended = () => tryFallbackOrDone(true);
+    audio.onerror = (ev) => tryFallbackOrDone(false, ev);
+    audio.play().then(reapplyRate).catch((err) => tryFallbackOrDone(false, err));
   });
 }
 
@@ -1204,16 +1292,24 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
   const playViaLocalVietnameseAi = async () => {
     const normalizedVi = normalizeVietnameseText(cleanText, viCfg.viRegion);
     if (!normalizedVi) return true;
-    // Synthesize sentence-by-sentence when paragraph is long for quick time-to-first-audio
-    const segments = normalizedVi.length <= 180
-      ? [normalizedVi]
-      : (normalizedVi.match(/[^.!?…]+[.!?…]*/g) || [normalizedVi]).map((s) => s.trim()).filter(Boolean);
+    // Split into short breath clauses (<= 68 chars) for fast first-audio (~3–8s) + lookahead prefetch!
+    const segments = splitVietnameseForFastLocalTts(normalizedVi, 68);
+    if (segments.length === 0) return true;
 
+    let nextWavPromise = synthesizeVietnameseLocalWav(segments[0]);
     for (let i = 0; i < segments.length; i += 1) {
       if (myToken !== playbackToken) return false;
-      const seg = segments[i];
-      const wav = await synthesizeVietnameseLocalWav(seg);
+      const wav = await nextWavPromise;
       if (myToken !== playbackToken) return false;
+
+      // Prefetch clause i+1 concurrently while clause i is speaking
+      if (i + 1 < segments.length) {
+        nextWavPromise = synthesizeVietnameseLocalWav(segments[i + 1], { silentProgress: true }).catch((err) => ({ __err: err }));
+      } else {
+        nextWavPromise = null;
+      }
+
+      if (wav?.__err) throw wav.__err;
       setLastPlaybackSource({
         engine: 'vi_local_ai',
         label: `AI Việt Offline (MMS-TTS • ${viCfg.personaObj.shortTitle})`,
@@ -1221,10 +1317,23 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
         accent: viCfg.viRegion,
         cached: Boolean(wav.cached)
       });
-      const ok = await playAudioUrl(wav.blobUrl, viCfg.viRate, viCfg.viVolume, myToken);
-      if (!ok) return false;
+      const ok = await playAudioUrl(
+        wav.blobUrl,
+        viCfg.viRate,
+        viCfg.viVolume,
+        myToken,
+        { samples: wav.samples, sampleRate: wav.sampleRate }
+      );
+      if (!ok) {
+        if (myToken === playbackToken && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('kids-vi-voice-missing', {
+            detail: { region: viCfg.viRegion, persona: viCfg.personaObj, error: 'Trình duyệt đang chặn tự phát âm thanh — hãy chạm lại nút Nghe.' }
+          }));
+        }
+        return false;
+      }
       if (i < segments.length - 1 && myToken === playbackToken) {
-        await new Promise((r) => setTimeout(r, Math.min(260, viCfg.viBreathPauseMs || 175)));
+        await new Promise((r) => setTimeout(r, Math.min(200, viCfg.viBreathPauseMs || 150)));
       }
     }
     return true;
@@ -1428,6 +1537,7 @@ export async function speakWord(text, options = {}) {
   if (!cleanText) return;
 
   stopSpeaking();
+  unlockAudioOutputForGesture();
   const myToken = playbackToken;
   setSpeakingState(true, cleanText);
   if (options.onStart) options.onStart();
@@ -1460,6 +1570,7 @@ export async function speakBilingualWord(itemOrWord, options = {}) {
   if (!enText && !shouldSpeakVi) return;
 
   stopSpeaking();
+  unlockAudioOutputForGesture();
   const myToken = playbackToken;
   setSpeakingState(true, enText || meaningVi);
   if (options.onStart) options.onStart();
@@ -1531,6 +1642,7 @@ export async function speakChineseWord(hanzi, meaningVi = '', options = {}) {
   }
 
   stopSpeaking();
+  unlockAudioOutputForGesture();
   const myToken = playbackToken;
   setSpeakingState(true, zhText);
   if (options.onStart) options.onStart();
@@ -1564,6 +1676,7 @@ export async function speakChineseDetailed(hanzi, _meaningVi = '', options = {})
 
   const cfg = getChineseSpeechDefaults(options);
   stopSpeaking();
+  unlockAudioOutputForGesture();
   const myToken = playbackToken;
   setSpeakingState(true, zhText);
   if (options.onStart) options.onStart();
@@ -1611,6 +1724,7 @@ export async function speakChineseShadowing(hanzi, options = {}) {
   if (!zhText) return;
 
   stopSpeaking();
+  unlockAudioOutputForGesture();
   const myToken = playbackToken;
   setSpeakingState(true, zhText);
   if (options.onStart) options.onStart();
@@ -1695,6 +1809,7 @@ export async function speakVietnamese(text, options = {}) {
   if (!cleanText) return;
 
   stopSpeaking();
+  unlockAudioOutputForGesture();
   const myToken = playbackToken;
   setSpeakingState(true, cleanText);
   if (options.onStart) options.onStart();
@@ -1720,6 +1835,7 @@ export async function speakVietnameseDetailed(text, options = {}) {
 export async function speakSpeakerSequence(turns = [], { gapMs = 450, onStep, onEnd } = {}) {
   if (!Array.isArray(turns) || turns.length === 0 || typeof window === 'undefined') return;
   stopSpeaking();
+  unlockAudioOutputForGesture();
   const myToken = playbackToken;
   setSpeakingState(true, turns[0]?.label || turns[0]?.text || 'compare');
 
