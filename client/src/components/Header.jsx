@@ -239,6 +239,18 @@ export function Header({
                           type="button"
                           onClick={() => {
                             setIsQuickAudioOpen(false);
+                            setVoiceStudioTab('vi');
+                            setIsVoiceStudioOpen(true);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/40 border border-emerald-400/45 text-[10px] font-black text-emerald-200 cursor-pointer whitespace-nowrap"
+                          title="Mở cài đặt giọng đọc tiếng Việt (3 miền & AI Offline)"
+                        >
+                          🇻🇳 Giọng Việt
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsQuickAudioOpen(false);
                             setVoiceStudioTab(null);
                             setIsVoiceStudioOpen(true);
                           }}

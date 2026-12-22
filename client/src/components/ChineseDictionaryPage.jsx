@@ -39,6 +39,7 @@ import {
   speakChineseWord,
   speakChineseDetailed,
   speakChineseShadowing,
+  speakVietnamese,
   speakWord,
   stopSpeaking
 } from '../services/nativeSpeechEngine.js';
@@ -1885,6 +1886,18 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                       >
                         🇨🇳🇻🇳 Song Ngữ
                       </button>
+
+                      {selectedEntry.meaning && (
+                        <button
+                          type="button"
+                          onClick={() => speakVietnamese(selectedEntry.meaning)}
+                          className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/50 font-black text-xs cursor-pointer inline-flex items-center gap-1"
+                          title="Nghe đọc nghĩa tiếng Việt"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                          <span>🇻🇳 Nghe nghĩa</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

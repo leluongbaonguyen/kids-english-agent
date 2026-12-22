@@ -46,7 +46,7 @@ function speakPhrase(text, lang, meaning = '') {
   if (lang === 'zh' || /[\u4e00-\u9fff]/.test(String(text))) {
     speakChineseWord(text, meaning, { bilingual: Boolean(meaning) });
   } else if (meaning) {
-    speakBilingualWord({ word: text, meaning });
+    speakBilingualWord({ word: text, meaning }, { bilingual: true });
   } else {
     speakWord(text, { repeat: 1 });
   }

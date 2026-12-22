@@ -46,6 +46,7 @@ export default function GlobalSpeechControlBar({
   langMode = 'en', // 'en' | 'zh' | 'both'
   variant = 'banner', // 'banner' | 'compact'
   onOpenStudio = null,
+  onOpenViStudio = null,
   className = ''
 }) {
   const [settings, setSettings] = useState(getVoiceSettings);
@@ -233,6 +234,17 @@ export default function GlobalSpeechControlBar({
             <Play className="h-3 w-3 fill-current" />
             <span>Nghe Thử</span>
           </button>
+
+          {onOpenViStudio && (
+            <button
+              type="button"
+              onClick={onOpenViStudio}
+              className="px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/40 text-[11px] font-black cursor-pointer"
+              title="Mở Studio giọng đọc tiếng Việt"
+            >
+              🇻🇳 Giọng Việt
+            </button>
+          )}
 
           {onOpenStudio && (
             <button

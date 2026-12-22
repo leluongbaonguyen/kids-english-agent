@@ -316,3 +316,31 @@ test('Vietnamese TTS: number/date/currency normalizer, gender scoring, 6-tone-sa
   assert.equal(wavBlob.type, 'audio/wav');
   assert.equal(wavBlob.size, 44 + 1600 * 2);
 });
+
+test('Vietnamese TTS is wired end-to-end across bilingual helpers, roadmap, dictionary, video academy & Voice Studio buttons', () => {
+  const speechSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/nativeSpeechEngine.js'), 'utf8');
+  assert.match(speechSrc, /export async function speakBilingualWord[\s\S]*?options\.bilingual && meaningVi[\s\S]*?lang: 'vi'/);
+  assert.match(speechSrc, /export async function speakChineseWord\(hanzi, meaningVi = ''[\s\S]*?options\.bilingual && viText[\s\S]*?lang: 'vi'/);
+
+  const pathSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/Detailed6LevelPathPage.jsx'), 'utf8');
+  assert.ok(pathSrc.includes('speakVietnamese(track.title)'), 'Detailed6LevelPathPage must speak Vietnamese track titles via speakVietnamese');
+
+  const dictSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/BilingualDictionaryModal.jsx'), 'utf8');
+  assert.ok(dictSrc.includes("else if (lang === 'vi')") && dictSrc.includes('speakVietnamese(detail.meaning)'), 'BilingualDictionaryModal must route vi lookups & meaning button to speakVietnamese');
+
+  const videoSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/BilingualVideoAcademyPage.jsx'), 'utf8');
+  assert.ok(videoSrc.includes('speakBilingualWord({ word: text, meaning }, { bilingual: true })'), 'BilingualVideoAcademyPage must pass bilingual: true');
+
+  const vocabSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/FullSystemVocabularyView.jsx'), 'utf8');
+  assert.ok(vocabSrc.includes('speakVietnamese(item.meaning)') && vocabSrc.includes('speakVietnamese(activeSpotlight.meaning)'));
+
+  const zhDictSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/ChineseDictionaryPage.jsx'), 'utf8');
+  assert.ok(zhDictSrc.includes('speakVietnamese(selectedEntry.meaning)'));
+
+  const headerSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/Header.jsx'), 'utf8');
+  assert.ok(headerSrc.includes("setVoiceStudioTab('vi')"), 'Header quick audio popup must offer 1-click Vietnamese Voice Studio button');
+
+  const studioSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/NativeVoiceStudioModal.jsx'), 'utf8');
+  assert.ok(studioSrc.includes('isViAiBusy') && studioSrc.includes('viBusyLabel'), 'NativeVoiceStudioModal must show live download/synthesis feedback on Play buttons');
+  assert.ok(studioSrc.includes('setViAiStatus(getVietnameseLocalAiStatus())'), 'NativeVoiceStudioModal must sync AI status on reopen');
+});

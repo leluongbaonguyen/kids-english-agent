@@ -33,7 +33,7 @@ import {
   LOGICAL_VOCAB_TOPICS,
   getLogicalTopicForItem
 } from '../constants/courseCurriculum.js';
-import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { speakWord, speakChineseWord, speakVietnamese } from '../services/nativeSpeechEngine.js';
 import {
   getUnifiedProgressSnapshot,
   subscribeLearningProgress
@@ -471,8 +471,9 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
                         </span>
                       </div>
                       <h3
-                        onClick={() => speakWord(track.title)}
+                        onClick={() => speakVietnamese(track.title)}
                         className="text-base sm:text-lg font-black text-white font-heading cursor-pointer hover:text-cyan-300 transition flex items-center gap-2"
+                        title="Nghe đọc tiếng Việt"
                       >
                         <span>{track.title}</span>
                         <Volume2 className="h-4 w-4 text-cyan-400 shrink-0" />

@@ -1453,11 +1453,15 @@ export async function speakWord(text, options = {}) {
 export async function speakBilingualWord(itemOrWord, options = {}) {
   if (typeof window === 'undefined') return;
   const enText = typeof itemOrWord === 'string' ? itemOrWord.trim() : String(itemOrWord?.word || '').trim();
-  if (!enText) return;
+  const meaningVi = typeof itemOrWord === 'string'
+    ? String(options.meaningVi || '').trim()
+    : String(itemOrWord?.meaning || options.meaningVi || '').trim();
+  const shouldSpeakVi = Boolean(options.bilingual && meaningVi);
+  if (!enText && !shouldSpeakVi) return;
 
   stopSpeaking();
   const myToken = playbackToken;
-  setSpeakingState(true, enText);
+  setSpeakingState(true, enText || meaningVi);
   if (options.onStart) options.onStart();
 
   try {
@@ -1465,8 +1469,14 @@ export async function speakBilingualWord(itemOrWord, options = {}) {
     if (enText && myToken === playbackToken) {
       await playSingleUtterance(enText, { ...options, lang: 'en' }, myToken);
     }
+    if (shouldSpeakVi && myToken === playbackToken) {
+      await new Promise((r) => setTimeout(r, options.bilingualGapMs ?? 350));
+      if (myToken === playbackToken) {
+        await playSingleUtterance(meaningVi, { ...options, lang: 'vi' }, myToken);
+      }
+    }
   } catch (err) {
-    console.error('[NativeSpeechEngine] English playback error:', err);
+    console.error('[NativeSpeechEngine] Bilingual playback error:', err);
   } finally {
     if (myToken === playbackToken) {
       setSpeakingState(false, null);
@@ -1504,15 +1514,17 @@ function extractChineseCharacters(text) {
   return String(text || '').match(/[\u4E00-\u9FFF]/g) || [];
 }
 
-export async function speakChineseWord(hanzi, _meaningVi = '', options = {}) {
+export async function speakChineseWord(hanzi, meaningVi = '', options = {}) {
   if (!hanzi || typeof window === 'undefined') return;
   const zhText = String(hanzi).trim();
+  const viText = String(meaningVi || options.meaningVi || '').trim();
+  const shouldSpeakVi = Boolean(options.bilingual && viText);
   if (!zhText) return;
 
   const settings = getVoiceSettings();
   const effectiveZhMode = options.zhMode || settings.zhMode || 'natural';
   if (options.detailed || (!options.slow && !options.bilingual && effectiveZhMode === 'char_by_char' && zhText.length <= 8)) {
-    return speakChineseDetailed(zhText, '', options);
+    return speakChineseDetailed(zhText, viText, options);
   }
   if (!options.slow && !options.bilingual && effectiveZhMode === 'shadowing_3x') {
     return speakChineseShadowing(zhText, options);
@@ -1527,6 +1539,12 @@ export async function speakChineseWord(hanzi, _meaningVi = '', options = {}) {
     if (!(await waitPreSpeechDelay(myToken))) return;
     if (zhText && myToken === playbackToken) {
       await playSingleUtterance(zhText, { ...options, lang: 'zh', expressive: true }, myToken);
+    }
+    if (shouldSpeakVi && myToken === playbackToken) {
+      await new Promise((r) => setTimeout(r, options.bilingualGapMs ?? 350));
+      if (myToken === playbackToken) {
+        await playSingleUtterance(viText, { ...options, lang: 'vi' }, myToken);
+      }
     }
   } catch (err) {
     console.error('[NativeSpeechEngine] Chinese speech error:', err);

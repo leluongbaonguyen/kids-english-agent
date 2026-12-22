@@ -311,6 +311,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       setStudioLang(initialLangTab === 'zh' ? 'zh' : initialLangTab === 'vi' ? 'vi' : 'en');
       setSettings(getVoiceSettings());
       setLastSource(getLastPlaybackSource());
+      setViAiStatus(getVietnameseLocalAiStatus());
+      setViBlockedNotice(false);
       setVoicesVersion((v) => v + 1);
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try { window.speechSynthesis.getVoices(); } catch { }
@@ -1716,21 +1718,70 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs sm:text-sm font-medium focus:outline-none focus:border-emerald-400 resize-none select-text"
                 />
                 <div className="flex flex-wrap justify-end gap-2">
-                  {isSpeaking && (
-                    <button type="button" onClick={() => stopSpeaking()} className="px-3 py-2 rounded-xl bg-rose-600/80 text-white text-xs font-black flex items-center gap-1 cursor-pointer">
-                      <Square className="h-3 w-3 fill-current" /> Dừng
-                    </button>
-                  )}
-                  <button type="button" onClick={() => playVietnamesePreview(viTestInput, null, 'slow_clear')} className="px-3 py-2 rounded-xl bg-cyan-600/30 hover:bg-cyan-600 text-cyan-200 hover:text-white border border-cyan-400/40 text-xs font-black cursor-pointer">
-                    🐢 Chậm Rõ Âm
-                  </button>
-                  <button type="button" onClick={() => playVietnamesePreview(viTestInput, null, 'explain')} className="px-3 py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-400/40 text-xs font-black cursor-pointer">
-                    📚 Giảng Giải
-                  </button>
-                  <button type="button" onClick={() => playVietnamesePreview(viTestInput, null, 'natural')} className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-amber-400 text-slate-950 text-xs font-black shadow flex items-center gap-1.5 cursor-pointer">
-                    <Play className="h-3.5 w-3.5 fill-current" /> Nghe {activeViPersona.shortTitle}
-                  </button>
+                  {(() => {
+                    const isViAiBusy = ['loading_runtime', 'downloading', 'compiling', 'synthesizing'].includes(viAiStatus.status);
+                    const viBusyLabel = viAiStatus.status === 'downloading'
+                      ? `⏳ Đang tải ${viAiStatus.percent || 10}%...`
+                      : viAiStatus.status === 'compiling'
+                        ? '⏳ Đang khởi tạo AI...'
+                        : viAiStatus.status === 'loading_runtime'
+                          ? '⏳ Đang nạp WASM...'
+                          : '⏳ Đang tạo giọng...';
+                    return (
+                      <>
+                        {isSpeaking && (
+                          <button type="button" onClick={() => stopSpeaking()} className="px-3 py-2 rounded-xl bg-rose-600/80 text-white text-xs font-black flex items-center gap-1 cursor-pointer">
+                            <Square className="h-3 w-3 fill-current" /> Dừng
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isViAiBusy}
+                          onClick={() => playVietnamesePreview(viTestInput, null, 'slow_clear')}
+                          className="px-3 py-2 rounded-xl bg-cyan-600/30 hover:bg-cyan-600 disabled:opacity-60 disabled:cursor-wait text-cyan-200 hover:text-white border border-cyan-400/40 text-xs font-black cursor-pointer"
+                        >
+                          {isViAiBusy ? viBusyLabel : '🐢 Chậm Rõ Âm'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isViAiBusy}
+                          onClick={() => playVietnamesePreview(viTestInput, null, 'explain')}
+                          className="px-3 py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600 disabled:opacity-60 disabled:cursor-wait text-purple-200 hover:text-white border border-purple-400/40 text-xs font-black cursor-pointer"
+                        >
+                          {isViAiBusy ? viBusyLabel : '📚 Giảng Giải'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isViAiBusy}
+                          onClick={() => playVietnamesePreview(viTestInput, null, 'natural')}
+                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-amber-400 disabled:opacity-75 disabled:cursor-wait text-slate-950 text-xs font-black shadow flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {isViAiBusy ? (
+                            <span>{viBusyLabel}</span>
+                          ) : (
+                            <>
+                              <Play className="h-3.5 w-3.5 fill-current" />
+                              <span>Nghe {activeViPersona.shortTitle}</span>
+                            </>
+                          )}
+                        </button>
+                      </>
+                    );
+                  })()}
                 </div>
+                {['loading_runtime', 'downloading', 'compiling', 'synthesizing', 'error'].includes(viAiStatus.status) && (
+                  <div className="rounded-xl bg-slate-950/90 border border-cyan-500/30 px-3 py-2 space-y-1">
+                    <div className="flex justify-between gap-2 text-[10.5px] text-cyan-100">
+                      <span>{viAiStatus.message}</span>
+                      {viAiStatus.percent > 0 && <span className="font-mono-code font-bold text-cyan-300 shrink-0">{viAiStatus.percent}%</span>}
+                    </div>
+                    {viAiStatus.status !== 'error' && (
+                      <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all" style={{ width: `${Math.max(8, Math.min(100, viAiStatus.percent || 15))}%` }} />
+                      </div>
+                    )}
+                  </div>
+                )}
                 <ProsodyDiagnosticStrip
                   text={viTestInput}
                   lang="vi"

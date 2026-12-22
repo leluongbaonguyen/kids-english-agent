@@ -36,7 +36,7 @@ import CopyVocabButton from './CopyVocabButton.jsx';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
 import FunnyExampleCard from './FunnyExampleCard.jsx';
 import { VocabGridSkeleton } from './LoadingSkeleton.jsx';
-import { speakWord, speakBilingualWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
+import { speakWord, speakBilingualWord, speakVietnamese, stopSpeaking } from '../services/nativeSpeechEngine.js';
 import { scrollToVocabCards } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
@@ -343,17 +343,32 @@ const VocabFlashcardItem = React.memo(function VocabFlashcardItem({
                 )}
               </div>
 
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    playAudio(item.word);
-                  }}
-                  className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-400/40 font-black text-[10px] flex items-center gap-1 transition active:scale-95"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                  <span>Phát Âm</span>
-                </button>
+              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1.5 text-xs">
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playAudio(item.word);
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-400/40 font-black text-[10px] flex items-center gap-1 transition active:scale-95"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                    <span>Phát Âm</span>
+                  </button>
+                  {item.meaning && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        speakVietnamese(item.meaning);
+                      }}
+                      className="px-2 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 font-black text-[10px] flex items-center gap-1 transition active:scale-95"
+                      title="Nghe nghĩa tiếng Việt"
+                    >
+                      <span>🇻🇳</span>
+                      <span className="hidden xs:inline">Nghĩa</span>
+                    </button>
+                  )}
+                </div>
 
                 <button
                   onClick={(e) => {
@@ -1525,8 +1540,21 @@ export default function FullSystemVocabularyView({
                   </div>
                 </div>
 
-                <div className="text-2xl sm:text-3xl font-black text-amber-300 font-heading">
-                  {activeSpotlight.meaning}
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <div className="text-2xl sm:text-3xl font-black text-amber-300 font-heading">
+                    {activeSpotlight.meaning}
+                  </div>
+                  {activeSpotlight.meaning && (
+                    <button
+                      type="button"
+                      onClick={() => speakVietnamese(activeSpotlight.meaning)}
+                      className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 text-xs font-black inline-flex items-center gap-1 cursor-pointer transition"
+                      title="Nghe đọc nghĩa tiếng Việt"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                      <span>Nghe nghĩa</span>
+                    </button>
+                  )}
                 </div>
                 <div className="pt-1 flex justify-center">
                   <CopyVocabButton

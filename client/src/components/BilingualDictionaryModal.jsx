@@ -37,7 +37,7 @@ import {
   subscribeLiveSystemConfig
 } from '../services/liveSystemConfig.js';
 import { adminApi } from '../services/adminApi.js';
-import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { speakWord, speakChineseWord, speakVietnamese } from '../services/nativeSpeechEngine.js';
 
 const QUICK_SEED_TERMS = [
   { label: 'love', lang: 'en' },
@@ -218,6 +218,7 @@ export default function BilingualDictionaryModal({
         audioRef.current = a;
         a.play().catch(() => {
           if (lang === 'zh') speakChineseWord(text, '', { bilingual: false });
+          else if (lang === 'vi') speakVietnamese(text);
           else speakWord(text, { lang: 'en-US' });
         });
         return;
@@ -225,6 +226,8 @@ export default function BilingualDictionaryModal({
     }
     if (lang === 'zh') {
       speakChineseWord(text, '', { bilingual: false });
+    } else if (lang === 'vi') {
+      speakVietnamese(text);
     } else {
       speakWord(text, { lang: 'en-US' });
     }
@@ -685,8 +688,19 @@ export default function BilingualDictionaryModal({
                   {/* Vietnamese Meaning */}
                   {detail.meaning && (
                     <div className="space-y-1">
-                      <div className="text-[10px] font-black text-amber-400 uppercase tracking-wider">
-                        🇻🇳 Nghĩa Tiếng Việt
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="text-[10px] font-black text-amber-400 uppercase tracking-wider">
+                          🇻🇳 Nghĩa Tiếng Việt
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speakVietnamese(detail.meaning)}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-black text-[10.5px] inline-flex items-center gap-1 cursor-pointer transition"
+                          title="Nghe đọc nghĩa tiếng Việt"
+                        >
+                          <Volume2 className="h-3 w-3" />
+                          <span>Nghe nghĩa</span>
+                        </button>
                       </div>
                       <div className="text-base sm:text-lg font-black text-amber-200">{detail.meaning}</div>
                     </div>
