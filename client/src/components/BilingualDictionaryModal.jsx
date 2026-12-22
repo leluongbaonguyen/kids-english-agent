@@ -38,6 +38,8 @@ import {
 } from '../services/liveSystemConfig.js';
 import { adminApi } from '../services/adminApi.js';
 import { speakWord, speakChineseWord, speakVietnamese } from '../services/nativeSpeechEngine.js';
+import { ChineseViReadingCard } from './ChineseViReadingCard.jsx';
+import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
 
 const QUICK_SEED_TERMS = [
   { label: 'love', lang: 'en' },
@@ -614,8 +616,13 @@ export default function BilingualDictionaryModal({
                         {detail.lang === 'zh' ? (
                           <>
                             <span className="font-pinyin font-bold text-purple-300">{detail.pinyin}</span>
+                            {detail.viPhonetic && (
+                              <span className="px-2 py-0.5 rounded bg-pink-500/20 border border-pink-400/40 text-pink-200 font-black">
+                                🗣️ Đọc Việt: {detail.viPhonetic}
+                              </span>
+                            )}
                             {detail.hanViet && (
-                              <span className="px-2 py-0.5 rounded bg-pink-950/70 border border-pink-500/30 text-pink-200 font-bold">
+                              <span className="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-500/35 text-amber-200 font-bold">
                                 Hán–Việt: {detail.hanViet}
                               </span>
                             )}
@@ -684,6 +691,16 @@ export default function BilingualDictionaryModal({
                       />
                     </div>
                   </div>
+
+                  {/* Ultra-Detailed Chinese -> Vietnamese Phonetic Coach */}
+                  {detail.lang === 'zh' && detail.pinyin && (
+                    <ChineseViReadingCard
+                      hanzi={detail.hanzi}
+                      pinyin={detail.pinyin}
+                      meaning={detail.meaning}
+                      compact
+                    />
+                  )}
 
                   {/* Vietnamese Meaning */}
                   {detail.meaning && (
@@ -807,6 +824,11 @@ export default function BilingualDictionaryModal({
                         <p className="text-sm font-bold text-purple-100">{detail.example}</p>
                         {detail.examplePinyin && (
                           <p className="text-xs font-pinyin text-cyan-300">{detail.examplePinyin}</p>
+                        )}
+                        {detail.examplePinyin && (
+                          <p className="text-xs font-bold text-pink-300">
+                            🗣️ Đọc Việt: {detail.exampleViPhonetic || convertPinyinSentenceToVi(detail.examplePinyin, { hanziContext: detail.example || '' })}
+                          </p>
                         )}
                         {detail.exampleVi && (
                           <p className="text-xs text-slate-300">➔ {detail.exampleVi}</p>
@@ -1092,13 +1114,23 @@ export default function BilingualDictionaryModal({
                           {trResult.translatedText}
                         </div>
                         {trResult.sourceRomanization && (
-                          <div className="text-[11px] text-cyan-300 font-mono">
-                            Đọc gốc: {trResult.sourceRomanization}
+                          <div className="text-[11px] text-cyan-300 font-mono space-y-0.5">
+                            <div>Đọc gốc: {trResult.sourceRomanization}</div>
+                            {(trSourceLang === 'zh-CN' || /[\u4e00-\u9fff]/.test(trInput)) && (
+                              <div className="text-pink-300 font-sans font-bold">
+                                🗣️ Đọc Việt gốc: {convertPinyinSentenceToVi(trResult.sourceRomanization, { hanziContext: trInput })}
+                              </div>
+                            )}
                           </div>
                         )}
                         {trResult.targetRomanization && (
-                          <div className="text-[11px] text-emerald-300 font-mono">
-                            Đọc dịch: {trResult.targetRomanization}
+                          <div className="text-[11px] text-emerald-300 font-mono space-y-0.5">
+                            <div>Đọc dịch: {trResult.targetRomanization}</div>
+                            {(trTargetLang === 'zh-CN' || /[\u4e00-\u9fff]/.test(trResult.translatedText || '')) && (
+                              <div className="text-pink-300 font-sans font-bold">
+                                🗣️ Đọc Việt dịch: {convertPinyinSentenceToVi(trResult.targetRomanization, { hanziContext: trResult.translatedText || '' })}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1124,6 +1156,18 @@ export default function BilingualDictionaryModal({
                 </div>
               </div>
 
+              {/* Chinese -> Vietnamese Ultra-Detailed Coach for Translator Result */}
+              {trResult &&
+                ((trTargetLang === 'zh-CN' && trResult.targetRomanization) ||
+                  (trSourceLang === 'zh-CN' && trResult.sourceRomanization)) && (
+                  <ChineseViReadingCard
+                    hanzi={trTargetLang === 'zh-CN' ? trResult.translatedText : trInput}
+                    pinyin={trTargetLang === 'zh-CN' ? trResult.targetRomanization : trResult.sourceRomanization}
+                    compact
+                    showQuickRules={false}
+                  />
+                )}
+
               {/* Word-by-word breakdown / Alternatives / Notes */}
               {trResult && (trResult.wordBreakdown?.length > 0 || trResult.alternatives?.length > 0 || trResult.notes?.length > 0) && (
                 <div className="space-y-2 pt-2 border-t border-slate-800 text-xs">
@@ -1131,13 +1175,20 @@ export default function BilingualDictionaryModal({
                     <div className="space-y-1">
                       <div className="text-[10px] font-black text-cyan-300 uppercase">Tách Từ &amp; Nghĩa Từng Chữ</div>
                       <div className="flex flex-wrap gap-1.5">
-                        {trResult.wordBreakdown.map((w, i) => (
-                          <span key={i} className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px]">
-                            <strong className="text-white">{w.token}</strong>
-                            {w.romanization && <span className="text-cyan-300 font-mono ml-1">({w.romanization})</span>}
-                            <span className="text-amber-200 ml-1">= {w.meaningVi}</span>
-                          </span>
-                        ))}
+                        {trResult.wordBreakdown.map((w, i) => {
+                          const zhViRead =
+                            w.romanization && /[\u4e00-\u9fff]/.test(String(w.token || ''))
+                              ? convertPinyinSentenceToVi(w.romanization, { hanziContext: w.token })
+                              : '';
+                          return (
+                            <span key={i} className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px]">
+                              <strong className="text-white">{w.token}</strong>
+                              {w.romanization && <span className="text-cyan-300 font-mono ml-1">({w.romanization})</span>}
+                              {zhViRead && <span className="text-pink-300 font-bold ml-1">🗣️ {zhViRead}</span>}
+                              <span className="text-amber-200 ml-1">= {w.meaningVi}</span>
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
                   )}

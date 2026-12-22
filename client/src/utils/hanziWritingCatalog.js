@@ -235,7 +235,7 @@ function buildCatalogOnce() {
       hanzi: primaryRaw || cleanHanzi,
       traditional: entry.traditional || '',
       pinyin: entry.pinyin,
-      viPhonetic: entry.viPhonetic || convertPinyinSentenceToVi(entry.pinyin || ''),
+      viPhonetic: entry.viPhonetic || convertPinyinSentenceToVi(entry.pinyin || '', { hanziContext: cleanHanzi }),
       hanViet: entry.hanViet,
       meaning: entry.meaning,
       enWord: entry.enWord || '',
@@ -712,11 +712,13 @@ export function analyzeArbitraryChineseSentence(text = '') {
     .replace(/\s+([,.!?;:、])/g, '$1')
     .trim();
 
-  const sentenceViPhonetic = segments
-    .map((s) => (s.isPunct ? s.pinyin : s.viPhonetic || s.surface))
-    .join(' ')
-    .replace(/\s+([,.!?;:、])/g, '$1')
-    .trim();
+  const sentenceViPhonetic =
+    convertPinyinSentenceToVi(sentencePinyin, { hanziContext: cleanSentence }) ||
+    segments
+      .map((s) => (s.isPunct ? s.pinyin : s.viPhonetic || s.surface))
+      .join(' ')
+      .replace(/\s+([,.!?;:、])/g, '$1')
+      .trim();
 
   const sentenceGloss = wordSegs
     .map((s) => s.meaning)

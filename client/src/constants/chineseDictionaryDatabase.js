@@ -468,8 +468,9 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
 
   const wordBreakdown = getCharacterReadingBreakdown(entry.hanzi, entry.pinyin);
   const fullWordViPhonetic =
+    (entry.pinyin ? convertPinyinSentenceToVi(entry.pinyin, { hanziContext: hanziClean }) : '') ||
     entry.viPhonetic ||
-    convertPinyinSentenceToVi(entry.pinyin);
+    '';
 
   const toneProfile = buildToneProfile(entry.hanzi, entry.pinyin, wordBreakdown);
   const resolvedTone = resolveToneLabel(entry.tone, toneProfile, hanziClean);
@@ -568,7 +569,7 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
     enumerable: true,
     configurable: true,
     get() {
-      const val = convertPinyinSentenceToVi(entry.examplePinyin);
+      const val = convertPinyinSentenceToVi(entry.examplePinyin, { hanziContext: entry.exampleZh || '' });
       Object.defineProperty(this, 'exampleViPhonetic', {
         value: val,
         enumerable: true,

@@ -42,6 +42,7 @@ import {
   getHsk30LessonChapterDirectory
 } from '../utils/hsk30MasterTaxonomy.js';
 import Hsk30DailyReviewPanel from './Hsk30DailyReviewPanel.jsx';
+import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
 import {
   speakChineseWord,
   speakChineseDetailed,
@@ -407,7 +408,12 @@ export default function Hsk30CurriculumSuite({
                 Từ &amp; Cụm Trọng Tâm (Nghe bóc tách từng chữ hoặc Tập Viết từng nét):
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {(activeLesson.focusWords || []).map((fw, idx) => (
+                {(activeLesson.focusWords || []).map((fw, idx) => {
+                  const fwViReading =
+                    (fw.pinyin ? convertPinyinSentenceToVi(fw.pinyin, { hanziContext: fw.zh || '' }) : '') ||
+                    fw.viReading ||
+                    '';
+                  return (
                   <div
                     key={idx}
                     className="p-2.5 rounded-2xl bg-slate-950/85 hover:bg-slate-900 border border-white/10 hover:border-rose-400/60 transition flex items-center justify-between gap-2"
@@ -427,9 +433,9 @@ export default function Hsk30CurriculumSuite({
                         )}
                       </div>
                       <div className="text-[11px] text-slate-300 truncate">{fw.meaning}</div>
-                      {showPinyin && fw.viReading && (
-                        <div className="text-[10px] font-bold text-pink-300 truncate">
-                          🗣️ Đọc: {fw.viReading}
+                      {showPinyin && fwViReading && (
+                        <div className="text-[10.5px] font-bold text-pink-300 truncate">
+                          🗣️ Đọc Việt: {fwViReading}
                         </div>
                       )}
                     </button>
@@ -453,7 +459,8 @@ export default function Hsk30CurriculumSuite({
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -539,16 +546,22 @@ export default function Hsk30CurriculumSuite({
                       <div className="text-sm sm:text-base font-bold text-white leading-relaxed">
                         {dl.zh}
                       </div>
-                      {showPinyin && (
-                        <div className="mt-1 space-y-0.5">
-                          <div className="text-xs font-mono-code text-cyan-300">{dl.pinyin}</div>
-                          {dl.viReading && (
-                            <div className="text-[11px] font-bold text-pink-300">
-                              🗣️ Đọc: {dl.viReading}
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      {showPinyin && (() => {
+                        const dlViReading =
+                          (dl.pinyin ? convertPinyinSentenceToVi(dl.pinyin, { hanziContext: dl.zh || '' }) : '') ||
+                          dl.viReading ||
+                          '';
+                        return (
+                          <div className="mt-1 space-y-0.5">
+                            <div className="text-xs font-mono-code text-cyan-300">{dl.pinyin}</div>
+                            {dlViReading && (
+                              <div className="text-[11px] font-bold text-pink-300">
+                                🗣️ Đọc Việt: {dlViReading}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                       <div className="text-xs text-amber-200/90 italic mt-1 pt-1 border-t border-white/[0.06]">
                         👉 {dl.vi}
                       </div>

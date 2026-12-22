@@ -15,6 +15,7 @@ import {
   cleanTheoryTextForVietnameseTts,
   extractVietnameseSummary
 } from '../utils/theorySpeechBuilder.js';
+import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
 
 const TIER_SECTION_LABELS = {
   basic: { title: 'Phần I • Nền Tảng Cơ Bản', icon: '🌱', cls: 'text-emerald-300 border-emerald-400/35 bg-emerald-500/10' },
@@ -721,7 +722,12 @@ export default function TheoryFlipBookReader({
                                   {ex.zh || ex.en}
                                 </div>
                                 {ex.pinyin && (
-                                  <div className="text-xs font-mono-code text-cyan-300">{ex.pinyin}</div>
+                                  <div className="space-y-0.5">
+                                    <div className="text-xs font-mono-code text-cyan-300">{ex.pinyin}</div>
+                                    <div className="text-[11px] font-bold text-pink-300">
+                                      🗣️ Đọc Việt: {convertPinyinSentenceToVi(ex.pinyin, { hanziContext: ex.zh || '' })}
+                                    </div>
+                                  </div>
                                 )}
                                 <div className="text-xs text-slate-300">{ex.vi}</div>
                               </div>

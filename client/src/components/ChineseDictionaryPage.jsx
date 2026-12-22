@@ -35,6 +35,8 @@ import KawaiiZhStickerStage, {
   HighlightedZhExample
 } from './KawaiiZhStickerStage.jsx';
 import { getKawaiiThemeForEntry, TONE_COLOR_CLASSES, detectSyllableTone } from '../utils/zhToneUtils.js';
+import { ChineseViReadingCard } from './ChineseViReadingCard.jsx';
+import { ChineseViPhoneticStudio } from './ChineseViPhoneticStudio.jsx';
 import {
   speakChineseWord,
   speakChineseDetailed,
@@ -420,6 +422,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   const [showTraditional, setShowTraditional] = useState(false);
   const [showToneColors, setShowToneColors] = useState(true);
   const [showToneGuide, setShowToneGuide] = useState(false);
+  const [showViPhoneticStudio, setShowViPhoneticStudio] = useState(false);
   const [toneGuideTab, setToneGuideTab] = useState('tones'); // 'tones' | 'rules'
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedEntry, setSelectedEntry] = useState(null);
@@ -981,6 +984,19 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           <div className="flex items-center justify-center md:justify-end gap-2 shrink-0 flex-wrap">
             <button
               type="button"
+              onClick={() => setShowViPhoneticStudio((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center gap-1.5 ${
+                showViPhoneticStudio
+                  ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white border-pink-200 shadow-md'
+                  : 'bg-pink-500/20 hover:bg-pink-500/35 text-pink-100 border-pink-400/50'
+              }`}
+              title="Gõ hoặc dán bất kỳ chữ Hán / Pinyin nào để phiên âm sang tiếng Việt siêu chi tiết"
+            >
+              <span>🇻🇳 Phiên Âm Trung → Việt</span>
+              <span className="text-[10px]">{showViPhoneticStudio ? '▲' : '▼'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowToneColors((prev) => !prev)}
               className={`px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center gap-1.5 ${
                 showToneColors
@@ -1032,7 +1048,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                       : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700'
                   }`}
                 >
-                  <span>🗣️ 6 Quy Tắc Đọc Pinyin → Tiếng Việt</span>
+                  <span>🗣️ {PINYIN_TO_VI_RULES_GUIDE.length} Quy Tắc Đọc Pinyin → Tiếng Việt</span>
                 </button>
                 {onNavigateTab && (
                   <>
@@ -1115,6 +1131,15 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           </div>
         )}
       </div>
+
+      {/* 1.2 INTERACTIVE CHINESE -> VIETNAMESE PHONETIC READING STUDIO (ON-DEMAND) */}
+      {showViPhoneticStudio && (
+        <ChineseViPhoneticStudio
+          dictEntries={mergedChineseDb}
+          onWriteChar={(ch) => openInChineseWritingStudio(ch, ch)}
+          addToast={addToast}
+        />
+      )}
 
       {/* 1.5 DAILY HSK 3.0 REVIEW REMINDER BAR */}
       <div className="rounded-3xl border border-amber-400/40 bg-gradient-to-r from-amber-950/40 via-slate-950/95 to-rose-950/35 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
@@ -1902,66 +1927,20 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                   </div>
                 </div>
 
-                {/* Syllable-by-Syllable Character Breakdown Pills */}
-                {selectedEntry.wordBreakdown && selectedEntry.wordBreakdown.length > 0 && (
-                  <div className="bg-slate-900/90 rounded-2xl p-3 sm:p-4 border border-pink-500/30 space-y-2">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-xs font-black text-pink-300 flex items-center gap-1.5">
-                        <span>🧩 Đọc Từng Chữ (Bấm vào chữ để nghe phát âm riêng)</span>
-                      </span>
-                      <span className="text-[11px] text-slate-300">
-                        Đọc liền: <strong className="text-pink-300 font-black text-xs px-2 py-0.5 rounded bg-pink-950/70 border border-pink-500/30">{selectedEntry.viPhonetic}</strong>
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedEntry.wordBreakdown.map((b, i) => {
-                        const isGlowing = highlightedCharIdx === i;
-                        const cleanWord = String(selectedEntry.hanzi || '').split('/')[0].trim();
-                        return (
-                          <div
-                            key={i}
-                            className={`rounded-2xl border flex flex-col items-center min-w-[78px] overflow-hidden transition-colors shadow ${
-                              isGlowing
-                                ? 'bg-amber-500/25 border-amber-400 ring-2 ring-amber-400/60'
-                                : 'bg-slate-950 border-slate-800 hover:border-pink-400'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => speakWord(b.char, { lang: 'zh-CN', slow: true })}
-                              className="w-full px-3 pt-2 pb-1.5 flex flex-col items-center cursor-pointer group"
-                              title={`Bấm để nghe phát âm chữ "${b.char}"`}
-                            >
-                              <span className={`text-2xl font-black transition-colors ${isGlowing ? 'text-amber-300' : (showToneColors ? (TONE_COLOR_CLASSES[detectSyllableTone(b.pinyin)] || 'text-white') : 'text-white')}`}>
-                                {b.char}
-                              </span>
-                              <span className={`text-xs font-pinyin font-black ${showToneColors ? (TONE_COLOR_CLASSES[detectSyllableTone(b.pinyin)] || 'text-cyan-300') : 'text-cyan-300'}`}>
-                                {b.pinyin}
-                              </span>
-                              <span className="text-[11px] font-black text-pink-300 bg-pink-950/60 px-2 py-0.5 rounded-lg border border-pink-500/30 mt-1">
-                                🗣️ {b.vi}
-                              </span>
-                              <span className="text-[9px] text-amber-300/90 font-medium mt-0.5">
-                                {b.toneLabel}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedEntry(null);
-                                openInChineseWritingStudio(cleanWord, b.char);
-                              }}
-                              className="w-full py-1 px-2 bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border-t border-slate-800 text-[10px] font-black flex items-center justify-center gap-1 cursor-pointer transition"
-                              title={`Tập viết từng nét chữ "${b.char}"`}
-                            >
-                              <PenTool className="h-2.5 w-2.5" />
-                              <span>Viết {b.char}</span>
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                {/* Ultra-Detailed Chinese -> Vietnamese Phonetic Reading & Mouth-Shape Coach */}
+                {selectedEntry.pinyin && (
+                  <ChineseViReadingCard
+                    hanzi={selectedEntry.hanzi}
+                    pinyin={selectedEntry.pinyin}
+                    meaning={selectedEntry.meaning}
+                    showToneColors={showToneColors}
+                    highlightedCharIdx={highlightedCharIdx}
+                    onWriteChar={(ch) => {
+                      const cleanWord = String(selectedEntry.hanzi || '').split('/')[0].trim();
+                      setSelectedEntry(null);
+                      openInChineseWritingStudio(cleanWord, ch);
+                    }}
+                  />
                 )}
 
                 {/* Inline Interactive Hanzi Stroke-Order & Writing Practice inside Super-Detailed Modal */}

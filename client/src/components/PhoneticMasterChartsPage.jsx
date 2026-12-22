@@ -47,6 +47,8 @@ import {
   normalizeForSearch
 } from '../constants/chineseDictionaryDatabase.js';
 import { convertPinyinSyllableToVi, PINYIN_TO_VI_RULES_GUIDE } from '../utils/pinyinToVi.js';
+import { ChineseViPhoneticStudio } from './ChineseViPhoneticStudio.jsx';
+import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { speakWord, speakChineseWord, speakVietnameseDetailed } from '../services/nativeSpeechEngine.js';
 import { buildPhoneticRuleVietnameseScript } from '../utils/theorySpeechBuilder.js';
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
@@ -245,10 +247,11 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
     return findMatchingDictEntriesForSyllable(selectedSyllableCell.marked, selectedSyllableCell.plain, 6);
   }, [selectedSyllableCell]);
 
-  const selectedSyllableViReading = useMemo(() => {
-    if (!selectedSyllableCell) return '';
-    return convertPinyinSyllableToVi(selectedSyllableCell.marked).text;
+  const selectedSyllableAnalysis = useMemo(() => {
+    if (!selectedSyllableCell) return null;
+    return convertPinyinSyllableToVi(selectedSyllableCell.marked);
   }, [selectedSyllableCell]);
+  const selectedSyllableViReading = selectedSyllableAnalysis?.text || '';
 
   // ── Filter English IPA Sounds ──
   const filteredEn = useMemo(() => {
@@ -856,11 +859,12 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
       {activeChart === 'zh' && (
         <div className="space-y-5 animate-fadeIn">
           {/* Sub-section Switcher */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2 rounded-3xl bg-slate-950/95 border border-white/[0.08]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 p-2 rounded-3xl bg-slate-950/95 border border-white/[0.08]">
             {[
+              { id: 'vi_studio', label: '🇻🇳 Phiên Âm Câu Trung → Việt' },
               { id: 'matrix', label: '🧮 Ma Trận Ghép Âm 24×37 & Bộ Ghép' },
-              { id: 'initials_finals', label: '🔤 21 Thanh Mẫu & 36 Vận Mẫu Chi Tiết' },
-              { id: 'sandhi', label: '🎵 5 Thanh Điệu, Biến Điệu & Quy Tắc Việt' }
+              { id: 'initials_finals', label: '🔤 21 Thanh Mẫu & 36 Vận Mẫu' },
+              { id: 'sandhi', label: '🎵 5 Thanh Điệu, Biến Điệu & Quy Tắc' }
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -876,6 +880,15 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
               </button>
             ))}
           </div>
+
+          {/* ── SECTION 0: INTERACTIVE CHINESE -> VIETNAMESE SENTENCE PHONETIC LAB ── */}
+          {zhSection === 'vi_studio' && (
+            <ChineseViPhoneticStudio
+              dictEntries={CHINESE_DICTIONARY_DATABASE}
+              onWriteChar={(ch) => openInChineseWritingStudio(ch, ch)}
+              addToast={addToast}
+            />
+          )}
 
           {/* ── SECTION A: INTERACTIVE SYLLABLE BUILDER + 24x37 MATRIX ── */}
           {zhSection === 'matrix' && (
@@ -954,13 +967,33 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                           <div className="px-4 py-2 rounded-2xl bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-amber-400/50 text-3xl sm:text-4xl font-black font-mono-code text-white">
                             {selectedSyllableCell.marked}
                           </div>
-                          <div>
+                          <div className="space-y-0.5">
                             <div className="text-xs text-slate-400 font-bold">
                               Viết liền chuẩn: <strong className="text-cyan-300 font-mono-code">{selectedSyllableCell.plain}</strong>
+                              {selectedSyllableAnalysis?.toneLabel && (
+                                <span className="ml-2 text-amber-300">• {selectedSyllableAnalysis.toneLabel}</span>
+                              )}
                             </div>
                             <div className="text-sm sm:text-base font-black text-pink-300">
-                              🗣️ Đọc bồi Việt: "{selectedSyllableViReading}"
+                              🗣️ Đọc Tiếng Việt: "{selectedSyllableViReading}"
                             </div>
+                            {selectedSyllableAnalysis?.easyFormula && (
+                              <div className="text-[11px] text-slate-300 font-semibold">
+                                💡 {selectedSyllableAnalysis.easyFormula}
+                              </div>
+                            )}
+                            {selectedSyllableAnalysis?.tags?.length > 0 && (
+                              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1 pt-0.5">
+                                {selectedSyllableAnalysis.tags.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="px-1.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/35 text-[9.5px] font-black text-rose-200"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
 

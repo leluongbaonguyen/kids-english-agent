@@ -48,6 +48,8 @@ import {
   HighlightedZhExample
 } from './KawaiiZhStickerStage.jsx';
 import { speakChineseWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
+import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
+import { ChineseViReadingCard } from './ChineseViReadingCard.jsx';
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
@@ -85,6 +87,10 @@ const Hsk30WordCard = memo(function Hsk30WordCard({
   const changeMeta = item.ch ? CHANGE_BADGE[item.ch] : null;
   const lvMeta = HSK30_LEVEL_META[(item.lv || 1) - 1] || HSK30_LEVEL_META[0];
   const primaryVi = useMemo(() => String(item.vi || '').split(';').slice(0, 2).join('; '), [item.vi]);
+  const viPhoneticReading = useMemo(
+    () => (item.p ? convertPinyinSentenceToVi(item.p, { hanziContext: item.s || '' }) : ''),
+    [item.p, item.s]
+  );
   const iconSrc = item.ic || topicInfo.icon3d;
 
   return (
@@ -178,6 +184,12 @@ const Hsk30WordCard = memo(function Hsk30WordCard({
                 </span>
               )}
             </div>
+
+            {viPhoneticReading && (
+              <div className="text-[10.5px] font-black text-pink-300 mt-0.5 truncate" title={`Đọc tiếng Việt: ${viPhoneticReading}`}>
+                🗣️ {viPhoneticReading}
+              </div>
+            )}
 
             {item.hv && (
               <div className="text-[10.5px] font-black tracking-wide text-amber-300/95 mt-0.5 truncate">
@@ -916,6 +928,18 @@ export default function Hsk30VocabBankPanel({
               </div>
             </div>
 
+            {/* Ultra-Detailed Chinese -> Vietnamese Phonetic Reading & Mouth-Shape Coach */}
+            {detailItem.p && (
+              <ChineseViReadingCard
+                hanzi={detailItem.s}
+                pinyin={detailItem.p}
+                meaning={detailItem.vi}
+                showToneColors={toneColors}
+                onWriteChar={(ch) => openInChineseWritingStudio(ch)}
+                compact
+              />
+            )}
+
             {/* Cross-reference 3 syllabus versions */}
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="p-2.5 rounded-xl bg-slate-950 border border-cyan-500/30">
@@ -980,7 +1004,14 @@ export default function Hsk30VocabBankPanel({
                 <div className="text-base sm:text-lg font-bold text-white leading-relaxed">
                   <HighlightedZhExample exampleZh={detailItem.ex[0]} hanzi={detailItem.s} />
                 </div>
-                {detailItem.ex[1] && <div className="text-xs font-pinyin text-cyan-300">{detailItem.ex[1]}</div>}
+                {detailItem.ex[1] && (
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-pinyin text-cyan-300">{detailItem.ex[1]}</div>
+                    <div className="text-xs font-bold text-pink-300">
+                      🗣️ Đọc Việt: {convertPinyinSentenceToVi(detailItem.ex[1], { hanziContext: detailItem.ex[0] || '' })}
+                    </div>
+                  </div>
+                )}
                 {detailItem.ex[2] && <div className="text-xs text-emerald-200 font-semibold">🇻🇳 {detailItem.ex[2]}</div>}
                 {detailItem.ex[3] && <div className="text-xs text-slate-300">🇬🇧 {detailItem.ex[3]}</div>}
               </div>

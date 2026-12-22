@@ -1,8 +1,12 @@
 /**
- * PINYIN TO VIETNAMESE PHONETIC READING ENGINE (Phiên Âm Bồi Tiếng Việt Chuẩn Ngữ Âm)
- * Chuyển đổi mọi từ / câu Pinyin tiếng Trung (có dấu thanh điệu) sang cách đọc bằng tiếng Việt
- * dễ đọc ngay cho người Việt mới học, hỗ trợ tách âm tiết, quy đổi thanh điệu 1–4 + thanh nhẹ,
- * và tách từng âm tiết đi kèm thanh điệu chi tiết.
+ * PINYIN TO VIETNAMESE PHONETIC READING ENGINE V2.0 (Phiên Âm Trung -> Việt Siêu Chi Tiết)
+ *
+ * Nâng cấp toàn diện:
+ * 1. Chuẩn hóa ngữ âm chính xác cho 410+ âm tiết Phổ Thông (khắc phục lỗi iao->eo, uo->ua, iong->ung, ue->uê...).
+ * 2. Tự động nhận diện & quy đổi Biến Điệu bản xứ (Tone Sandhi: 3+3 -> 2+3, 不 + T4 -> bú, 一 + T4 -> yí / + T1,2,3 -> yì).
+ * 3. Phân tích khẩu hình miệng chi tiết từng âm tiết (Thanh mẫu bật hơi/uốn lưỡi/chạm răng, Vận mẫu tròn môi ü,
+ *    đặc biệt âm -i đọc "ư", thanh điệu 5 mức giai điệu kèm công thức ghép vần dễ nhớ 1 dòng).
+ * 4. Hỗ trợ nhập tự do CẢ Hán tự, Pinyin có dấu VÀ Pinyin thanh số (ví dụ: "ni3 hao3 wo3 bu4 qu4").
  */
 
 // Tone mark extraction map
@@ -13,7 +17,17 @@ const TONE_VOWEL_MAP = {
   'ō': ['o', 1], 'ó': ['o', 2], 'ǒ': ['o', 3], 'ò': ['o', 4],
   'ū': ['u', 1], 'ú': ['u', 2], 'ǔ': ['u', 3], 'ù': ['u', 4],
   'ǖ': ['v', 1], 'ǘ': ['v', 2], 'ǚ': ['v', 3], 'ǜ': ['v', 4],
-  'ü': ['v', 0],
+  'ü': ['v', 0]
+};
+
+const PINYIN_TONE_MARK_TABLE = {
+  a: ['a', 'ā', 'á', 'ǎ', 'à'],
+  e: ['e', 'ē', 'é', 'ě', 'è'],
+  i: ['i', 'ī', 'í', 'ǐ', 'ì'],
+  o: ['o', 'ō', 'ó', 'ǒ', 'ò'],
+  u: ['u', 'ū', 'ú', 'ǔ', 'ù'],
+  v: ['ü', 'ǖ', 'ǘ', 'ǚ', 'ǜ'],
+  ü: ['ü', 'ǖ', 'ǘ', 'ǚ', 'ǜ']
 };
 
 // Apply Vietnamese tone diacritic to a specific vowel character
@@ -33,14 +47,94 @@ const VI_TONE_TABLE = {
   'y': ['y', 'ý', 'ỷ', 'ỵ']
 };
 
+export const TONE_META = {
+  1: {
+    tone: 1,
+    code: '55',
+    contour: '━━',
+    shortLabel: 'T1 Ngang',
+    label: 'Thanh 1 (Ngang cao 55)',
+    viApprox: 'Không dấu (kéo cao đều)',
+    tip: 'Giữ giọng cao và thẳng đều như đang kéo 1 nốt nhạc, không hạ giọng cuối câu.'
+  },
+  2: {
+    tone: 2,
+    code: '35',
+    contour: '↗',
+    shortLabel: 'T2 Sắc',
+    label: 'Thanh 2 (Đi lên 35 ↗)',
+    viApprox: 'Giống dấu Sắc tiếng Việt',
+    tip: 'Đọc vút thẳng từ giữa lên cao giống khi hỏi ngạc nhiên "Hả? / Gì cơ?".'
+  },
+  3: {
+    tone: 3,
+    code: '214',
+    contour: '↘↗',
+    shortLabel: 'T3 Hỏi',
+    label: 'Thanh 3 (Xuống thấp 214 ↘↗)',
+    viApprox: 'Giống dấu Hỏi kéo trầm',
+    tip: 'Hạ giọng xuống thấp sâu trong cổ họng rồi nhích nhẹ lên (khi đứng trước chữ khác chỉ đọc nửa thấp).'
+  },
+  4: {
+    tone: 4,
+    code: '51',
+    contour: '↘',
+    shortLabel: 'T4 Mạnh',
+    label: 'Thanh 4 (Giáng mạnh 51 ↘)',
+    viApprox: 'Giống dấu Nặng rơi nhanh, dứt khoát',
+    tip: 'Đọc ngắn, mạnh và thả rơi dứt khoát từ trên cao xuống giống giọng ra lệnh.'
+  },
+  0: {
+    tone: 0,
+    code: '•',
+    contour: '•',
+    shortLabel: 'Thanh nhẹ',
+    label: 'Thanh nhẹ (Ngắn & nhẹ •)',
+    viApprox: 'Đọc lướt nhẹ, không nhấn',
+    tip: 'Đọc cực ngắn và nhẹ bằng nửa âm bình thường, thả lỏng giọng.'
+  }
+};
+
+export const MANDARIN_TONE_GUIDE = [
+  TONE_META[1],
+  TONE_META[2],
+  TONE_META[3],
+  TONE_META[4],
+  TONE_META[0]
+];
+
+export const SANDHI_RULES_GUIDE = [
+  {
+    id: 'sandhi_33',
+    title: 'Hai Thanh 3 đi liền nhau (3 + 3 → 2 + 3)',
+    formula: 'nǐ (3) + hǎo (3)  →  đọc thật: ní (2) + hảo (3)',
+    example: '你好 (nǐ hǎo → ní-hảo) • 很好 (hěn hǎo → hấn-hảo) • 水果 (shuǐguǒ → suấy-cuổ)',
+    tip: 'Chữ Thanh 3 đứng trước tự động đổi lên thành dấu Sắc (Thanh 2) để đọc trôi chảy, không bị nghẹn cổ.'
+  },
+  {
+    id: 'sandhi_bu',
+    title: 'Biến điệu chữ 不 (bù - không)',
+    formula: 'bù (4) + Thanh 4  →  đọc thật: bú (2) + Thanh 4',
+    example: '不是 (bù shì → pú sự) • 不要 (bù yào → pú yạo) • 不对 (bù duì → pú tuậy)',
+    tip: 'Khi 不 đứng ngay trước một chữ Thanh 4, đổi sang đọc thành "pú" (dấu Sắc). Đứng trước Thanh 1/2/3 vẫn đọc "pụ".'
+  },
+  {
+    id: 'sandhi_yi',
+    title: 'Biến điệu chữ 一 (yī - một)',
+    formula: 'yī + Thanh 4 → yí (í)  |  yī + Thanh 1/2/3 → yì (ị)',
+    example: '一个 (yī gè → í cợ) • 一定 (yī dìng → í tịnh) • 一天 (yī tiān → ị thiên) • 一起 (yī qǐ → ị chỉ)',
+    tip: 'Khi đếm số (一二三) hoặc số thứ tự (第一) vẫn đọc ngang "i". Khi ghép lượng từ/từ ghép sẽ đổi thanh theo chữ đứng sau.'
+  }
+];
+
 function applyViTone(syllable, tone) {
   if (!syllable) return '';
   // Tone 1 (flat) & Tone 0 (light) keep base syllable clean without Vietnamese tone diacritics
   if (tone === 0 || tone === 1) return syllable;
   const col = tone === 2 ? 1 : tone === 3 ? 2 : tone === 4 ? 3 : 0;
 
-  // Priority vowel placement in Vietnamese orthography
-  // 1. Vowels with circumflex/breve/horn first (â ê ô ơ ư ă)
+  // 1. Vowels with circumflex/breve/horn ALWAYS carry the Vietnamese tone mark (â ê ô ơ ư ă)
+  // Covers: uô, iê, iêu, uyê, uyên, uây, uân, ân, âng, ơ(r), ư...
   const specialOrder = ['â', 'ê', 'ô', 'ơ', 'ư', 'ă'];
   for (const ch of specialOrder) {
     const idx = syllable.indexOf(ch);
@@ -49,37 +143,36 @@ function applyViTone(syllable, tone) {
     }
   }
 
-  // 2. Standard vowels: if ends with vowel cluster or trailing consonant, pick main nucleus
-  // Handle common diphthongs neatly: "ao", "ai", "au", "oa", "ua", "ia", "iu", "uy", "ui", "oi", "oo"
-  const nuclei = ['a', 'o', 'e', 'i', 'u', 'y'];
+  // 2. Diphthongs / triphthongs with clear main vowel nucleus
+  // - "iung" (xióng -> xiúng, qióng -> chiúng): mark on 'u'
+  if (syllable.includes('iung')) {
+    const idx = syllable.indexOf('iung') + 1;
+    return syllable.slice(0, idx) + VI_TONE_TABLE['u'][col] + syllable.slice(idx + 1);
+  }
+  // - "...ao" or "...iao" (hǎo -> hảo, xiǎo -> xiảo, jiào -> chiạo): mark on 'a'
   if (syllable.endsWith('o') && syllable.length >= 2 && /[ae]/.test(syllable[syllable.length - 2])) {
-    // e.g. ao -> mark on a
     const idx = syllable.length - 2;
     const c = syllable[idx];
     return syllable.slice(0, idx) + VI_TONE_TABLE[c][col] + syllable.slice(idx + 1);
   }
-  // If contains 'oa', mark on 'a' (hoa -> hóa/hỏa/họa)
+  // - "oa" (hoa -> hóa/hỏa/họa, oan -> oán, oang -> oáng, oai -> oại): mark on 'a'
   if (syllable.includes('oa')) {
     const idx = syllable.indexOf('oa') + 1;
     return syllable.slice(0, idx) + VI_TONE_TABLE['a'][col] + syllable.slice(idx + 1);
   }
-  // If 'uy' -> mark on 'y' (xuy -> xúy/xuỷ/xuỵ)
+  // - "uy" / "uyn" (xuy -> xúy/xuỷ/xuỵ, yún -> uýn): mark on 'y'
   if (syllable.includes('uy')) {
     const idx = syllable.indexOf('uy') + 1;
     return syllable.slice(0, idx) + VI_TONE_TABLE['y'][col] + syllable.slice(idx + 1);
   }
-  // If 'ua' -> mark on 'u' when no final consonant (`của`, `mủa`), wait in Vietnamese `cua` / `của`: if ending with ua (`chua`), mark on `u` (`chủa`, `của`), unless `qu...` (`quả`)!
-  if (syllable.includes('ua') && !syllable.includes('qua')) {
-    const idx = syllable.indexOf('ua');
-    return syllable.slice(0, idx) + VI_TONE_TABLE['u'][col] + syllable.slice(idx + 1);
-  }
+  // - "ia" / "iang" (xià -> xiạ, jiǎ -> chiả, xiǎng -> xiảng): in Mandarin 'i' is glide [j], 'a' is nucleus!
   if (syllable.includes('ia')) {
-    // Open "-ia" (chia -> chỉa/chịa, xỉa/xịa) marks on 'i' if ending in 'ia', otherwise later vowel (iang -> iảng)
-    if (syllable.endsWith('ia')) {
-      const idx = syllable.indexOf('ia');
-      return syllable.slice(0, idx) + VI_TONE_TABLE['i'][col] + syllable.slice(idx + 1);
-    }
     const idx = syllable.indexOf('ia') + 1;
+    return syllable.slice(0, idx) + VI_TONE_TABLE['a'][col] + syllable.slice(idx + 1);
+  }
+  // - "ua" (non-qu, e.g. hua -> húa/hủa, shua -> sua): mark on 'a' in Mandarin [wa]
+  if (syllable.includes('ua')) {
+    const idx = syllable.indexOf('ua') + 1;
     return syllable.slice(0, idx) + VI_TONE_TABLE['a'][col] + syllable.slice(idx + 1);
   }
   if (syllable.includes('ai') || syllable.includes('au') || syllable.includes('ay')) {
@@ -91,6 +184,7 @@ function applyViTone(syllable, tone) {
     return syllable.slice(0, idx) + VI_TONE_TABLE['u'][col] + syllable.slice(idx + 1);
   }
 
+  const nuclei = ['a', 'o', 'e', 'i', 'u', 'y'];
   for (const v of nuclei) {
     const idx = syllable.indexOf(v);
     if (idx !== -1) {
@@ -136,15 +230,113 @@ const INITIAL_TO_VI = {
   w: ''
 };
 
-// Map normalized (initial + final) to Vietnamese phonetic spelling
+const INITIAL_COACH = {
+  b: { vi: 'p (không bật hơi)', tags: [], tip: 'Khép 2 môi rồi mở nhẹ như "p" nhẹ (giữa b và p tiếng Việt), KHÔNG đẩy hơi mạnh.' },
+  p: { vi: 'ph (bật hơi mạnh)', tags: ['💨 Bật hơi'], tip: 'Khép 2 môi rồi bật mạnh luồng hơi gió ra ngoài như "ph/p-h" (tờ giấy trước miệng sẽ bay).' },
+  m: { vi: 'm', tags: [], tip: 'Đọc tự nhiên giống chữ "m" tiếng Việt.' },
+  f: { vi: 'ph', tags: [], tip: 'Răng trên chạm nhẹ môi dưới giống "ph" tiếng Việt.' },
+  d: { vi: 't (không bật hơi)', tags: [], tip: 'Đầu lưỡi chạm chân răng trên giống "t" tiếng Việt, KHÔNG bật hơi gió.' },
+  t: { vi: 'th (bật hơi mạnh)', tags: ['💨 Bật hơi'], tip: 'Đọc như "th" tiếng Việt nhưng đẩy luồng hơi gió mạnh rõ ràng.' },
+  n: { vi: 'n', tags: [], tip: 'Đọc tự nhiên giống chữ "n" tiếng Việt.' },
+  l: { vi: 'l', tags: [], tip: 'Đọc tự nhiên giống chữ "l" tiếng Việt.' },
+  g: { vi: 'c / k (không bật hơi)', tags: [], tip: 'Đọc giống "c/k" tiếng Việt nhưng phát nhẹ sâu cuống họng, không bật hơi.' },
+  k: { vi: 'kh (bật hơi mạnh)', tags: ['💨 Bật hơi'], tip: 'Đọc giống "kh" nhưng dứt khoát và đẩy mạnh luồng hơi từ cuống họng.' },
+  h: { vi: 'h (xát nhẹ cổ họng)', tags: [], tip: 'Đọc giữa "h" và "kh" nhẹ của tiếng Việt, có ma sát nhẹ ở cuống họng.' },
+  j: { vi: 'ch nhẹ (không hơi)', tags: [], tip: 'Mặt lưỡi áp sát vòm miệng, cười nhẹ môi, đọc như "ch" nhẹ KHÔNG bật hơi.' },
+  q: { vi: 'ch (bật hơi mạnh)', tags: ['💨 Bật hơi'], tip: 'Khẩu hình giống "j" (mặt lưỡi chạm vòm miệng) nhưng BẬT HƠI GIÓ MẠNH "ch-h".' },
+  x: { vi: 'x nhẹ', tags: [], tip: 'Cười nhẹ, mặt lưỡi nâng sát vòm miệng, thổi âm "x" thật mảnh và nhẹ.' },
+  zh: { vi: 'tr (uốn lưỡi)', tags: ['👅 Uốn lưỡi'], tip: 'Cong đầu lưỡi lên chạm vòm miệng giống "tr" chuẩn, KHÔNG bật hơi.' },
+  ch: { vi: 'ch (uốn lưỡi + bật hơi)', tags: ['👅 Uốn lưỡi', '💨 Bật hơi'], tip: 'Cong đầu lưỡi lên vòm miệng như "zh" nhưng BẬT MẠNH LUỒNG HƠI ra ngoài.' },
+  sh: { vi: 's (uốn lưỡi)', tags: ['👅 Uốn lưỡi'], tip: 'Cong đầu lưỡi lên vòm miệng, đọc như "s" nặng tiếng Việt.' },
+  r: { vi: 'r (uốn lưỡi êm)', tags: ['👅 Uốn lưỡi'], tip: 'Cong đầu lưỡi lên vòm miệng, không rung lưỡi như "r" Việt mà êm gần giữa "r" và "d".' },
+  z: { vi: 'ch/d (đầu lưỡi thẳng)', tags: ['🦷 Chạm răng'], tip: 'Đầu lưỡi đặt thẳng sau răng cửa (KHÔNG uốn lưỡi), đọc giống "ch/tr" nhẹ không hơi.' },
+  c: { vi: 'x/ch (chạm răng + bật hơi)', tags: ['🦷 Chạm răng', '💨 Bật hơi'], tip: 'Đầu lưỡi thẳng sau răng cửa, bật mạnh hơi gió nghe như "t-x" sắc gọn.' },
+  s: { vi: 'x (đầu lưỡi thẳng)', tags: ['🦷 Chạm răng'], tip: 'Đầu lưỡi thẳng gần khe răng, thổi hơi "x" thanh gọn như tiếng Việt.' },
+  y: { vi: 'âm mở i / y', tags: [], tip: 'Âm tiết mở bắt đầu bằng bán nguyên âm "i/y" nhẹ nhàng.' },
+  w: { vi: 'âm mở u / oa', tags: [], tip: 'Âm tiết mở bắt đầu bằng tròn môi "u/w" nhẹ nhàng.' },
+  '': { vi: 'không thanh mẫu', tags: [], tip: 'Đọc thẳng vào nguyên âm chính, rõ và gọn.' }
+};
+
+function getFinalCoach(init, fin) {
+  // Special apical -i after z/c/s/zh/ch/sh/r
+  if (fin === 'i' && ['zh', 'ch', 'sh', 'r', 'z', 'c', 's'].includes(init)) {
+    return {
+      vi: 'ư (khép lưỡi)',
+      tags: ['🔊 Đọc là "ư"'],
+      tip: 'KHÔNG đọc là "i"! Giữ nguyên vị trí lưỡi của thanh mẫu rồi phát âm "ư" gọn.'
+    };
+  }
+  // Rounded ü-series (ü, yu, ju, qu, xu, lü, nü)
+  const isUmlautContext =
+    fin === 'v' || fin === 've' || fin === 'van' || fin === 'vn' ||
+    (['j', 'q', 'x', 'y'].includes(init) && ['u', 'ue', 'uan', 'un'].includes(fin));
+  if (isUmlautContext) {
+    const mapUmlaut = {
+      u: { vi: 'uy (tròn môi ü)', tip: 'Chu môi tròn nhỏ như đang huýt sáo chữ "u", nhưng lưỡi phát âm "i/uy".' },
+      v: { vi: 'uy (tròn môi ü)', tip: 'Chu môi tròn nhỏ như đang huýt sáo chữ "u", nhưng lưỡi phát âm "i/uy".' },
+      ue: { vi: 'uyê (tròn môi)', tip: 'Bắt đầu bằng môi tròn chữ "uy" rồi mở nhanh sang "ê" (xué → xuyế, yuè → uyệ).' },
+      ve: { vi: 'uyê (tròn môi)', tip: 'Bắt đầu bằng môi tròn chữ "uy" rồi mở nhanh sang "ê".' },
+      uan: { vi: 'uyên (tròn môi)', tip: 'Chu môi "uy" rồi lướt sang "ên" (yuán → uyến, quán → chuyến).' },
+      van: { vi: 'uyên (tròn môi)', tip: 'Chu môi "uy" rồi lướt sang "ên".' },
+      un: { vi: 'uyn (tròn môi)', tip: 'Chu môi "uy" rồi khép mũi trước "-n" (yún → uýn, jūn → chuyn).' },
+      vn: { vi: 'uyn (tròn môi)', tip: 'Chu môi "uy" rồi khép mũi trước "-n".' }
+    };
+    const m = mapUmlaut[fin] || { vi: 'uy (tròn môi)', tip: 'Chu môi tròn nhỏ giữ suốt âm.' };
+    return { vi: m.vi, tags: ['👄 Tròn môi ü'], tip: m.tip };
+  }
+
+  const FINAL_TIPS = {
+    a: ['a', 'Mở miệng rộng tự nhiên như chữ "a" tiếng Việt.'],
+    o: ['uô / ô', 'Tròn môi vừa phải, lướt nhẹ từ "u" sang "ô" (bo → puô, wo → uô).'],
+    e: ['ơ', 'Thả lỏng môi, kéo nhẹ khóe miệng sang hai bên đọc như "ơ/ưa" gọn.'],
+    er: ['ơ (uốn lưỡi)', 'Đọc "ơ" đồng thời cuộn nhẹ đầu lưỡi lên (èr → ợ(r)).'],
+    i: ['i', 'Kéo nhẹ khóe miệng như đang cười, đọc rõ chữ "i".'],
+    u: ['u', 'Chu môi tròn đẩy ra trước như chữ "u" tiếng Việt.'],
+    ai: ['ai', 'Đọc liền "a" lướt nhanh sang "i" giống "ai" tiếng Việt.'],
+    ei: ['ây', 'Đọc như "ây" (mèi → mậy, fēi → phây).'],
+    ao: ['ao', 'Mở rộng "a" rồi khép tròn môi sang "o" giống "ao".'],
+    ou: ['âu', 'Đọc gọn giống vần "âu" tiếng Việt (hòu → hậu, zǒu → chẩu).'],
+    an: ['an', 'Âm mũi trước: kết thúc bằng đầu lưỡi chạm chân răng trên (-n).'],
+    en: ['ân', 'Âm mũi trước: đọc như "ân" tiếng Việt (hěn → hẩn, rén → rấn).'],
+    ang: ['ang', 'Âm mũi sau: mở sâu họng ngân vang cuối vần "-ng".'],
+    eng: ['âng', 'Âm mũi sau: đọc như "âng" ngân nhẹ ở cuống họng (péng → phấng).'],
+    ong: ['ung', 'Tròn môi đọc giữa "ung" và "ông" tiếng Việt (zhōng → trung).'],
+    ia: ['ia', 'Lướt nhanh "i" sang "a" rõ ràng (jiā → chia, xià → xiạ).'],
+    iao: ['iao', 'Lướt nhanh "i" sang "ao" tròn gọn (xiǎo → xiảo, jiào → chiạo).'],
+    ie: ['iê', 'Lướt nhanh "i" sang "ê" (xiè → xiệ, jiě → chiể).'],
+    iu: ['iêu', 'Viết tắt của iou: đọc tròn như "iêu" (liú → liếu, jiǔ → chiểu).'],
+    ian: ['iên', 'Đọc giống "iên" tiếng Việt (tiān → thiên, jiàn → chiện), KHÔNG đọc là "i-an".'],
+    in: ['in', 'Âm mũi trước: đọc gọn như "in" (xīn → xin, jīn → chin).'],
+    iang: ['iang', 'Lướt "i" sang "ang" mở rộng cuống họng (xiǎng → xiảng).'],
+    ing: ['inh', 'Âm mũi sau: đọc như "inh" ngân nhẹ (míng → mính, tīng → thinh).'],
+    iong: ['iung', 'Lướt "i" sang "ung" tròn môi (xióng → xiúng, qióng → chiúng).'],
+    ua: ['oa / ua', 'Tròn môi "u" rồi mở rộng sang "a" (huā → hoa, guā → qua).'],
+    uo: ['uô', 'Tròn môi "u" lướt sang "ô" (guó → cuố, duō → tuô, shuō → suô).'],
+    uai: ['oai', 'Tròn môi "u" lướt nhanh "ai" (kuài → khoại, shuài → soại).'],
+    ui: ['uây', 'Viết tắt của uei: đọc như "uây" (shuǐ → suẩy, duì → tuậy).'],
+    uan: ['oan', 'Tròn môi "u" lướt sang "an" (huān → hoan, guān → quan).'],
+    un: ['uân', 'Viết tắt của uen: đọc như "uân" (chūn → chuân, lún → luấn).'],
+    uang: ['oang', 'Tròn môi "u" lướt sang "ang" vang sâu (huáng → hoáng, guāng → quang).'],
+    ueng: ['uâng', 'Tròn môi "u" lướt sang "âng" (wēng → uâng).']
+  };
+  const entry = FINAL_TIPS[fin];
+  if (entry) {
+    const tags = [];
+    if (fin.endsWith('ng')) tags.push('🔔 Mũi sau -ng');
+    return { vi: entry[0], tags, tip: entry[1] };
+  }
+  return { vi: fin || '', tags: [], tip: 'Đọc rõ nguyên âm chính và giữ đúng trường độ thanh điệu.' };
+}
+
+// Map normalized (initial + final) to ultra-accurate Vietnamese phonetic spelling
 function convertNormalizedSyllable(init, fin) {
-  // Handle special zero-initial y / w forms first so endings stay crystal clear
+  // 1. Special zero-initial y / w forms
   if (init === 'y') {
     if (fin === 'i' || fin === '') return 'i';
     if (fin === 'in') return 'in';
     if (fin === 'ing') return 'inh';
     if (fin === 'u' || fin === 'v') return 'uy'; // yu = ü
-    if (fin === 'ue' || fin === 've') return 'uê';
+    if (fin === 'ue' || fin === 've') return 'uyê'; // yue = üe -> uyệ
     if (fin === 'uan' || fin === 'van') return 'uyên'; // yuan
     if (fin === 'un' || fin === 'vn') return 'uyn'; // yun
     if (fin === 'a') return 'ya';
@@ -168,36 +360,36 @@ function convertNormalizedSyllable(init, fin) {
     if (fin === 'eng') return 'uâng';
   }
 
-  // Handle special retroflex/alveolar -i -> "ư" in Pinyin (zhi, chi, shi, ri, zi, ci, si)
+  // 2. Retroflex/alveolar apical -i -> "ư" (zhi, chi, shi, ri, zi, ci, si)
   if (fin === 'i' && ['zh', 'ch', 'sh', 'r', 'z', 'c', 's'].includes(init)) {
     return INITIAL_TO_VI[init] + 'ư';
   }
 
-  // Handle j/q/x + i-series / ü-series cleanly
+  // 3. Palatal j/q/x + i-series / ü-series (accurate glides: iao->iao, iong->iung, ue->uyê)
   if (['j', 'q', 'x'].includes(init)) {
     const viInit = INITIAL_TO_VI[init];
     if (fin === 'u' || fin === 'v') return viInit + 'uy';
-    if (fin === 'ue' || fin === 've') return viInit + 'uê';
+    if (fin === 'ue' || fin === 've') return viInit + 'uyê';
     if (fin === 'uan' || fin === 'van') return viInit + 'uyên';
     if (fin === 'un' || fin === 'vn') return viInit + 'uyn';
     if (fin === 'iang') return viInit + 'iang';
     if (fin === 'ia') return viInit + 'ia';
-    if (fin === 'iao') return viInit + 'eo';
+    if (fin === 'iao') return viInit + 'iao';
     if (fin === 'ie') return viInit + 'iê';
     if (fin === 'iu') return viInit + 'iêu';
     if (fin === 'ian') return viInit + 'iên';
-    if (fin === 'iong') return viInit + 'ung';
+    if (fin === 'iong') return viInit + 'iung';
     if (fin === 'ing') return viInit + 'inh';
     if (fin === 'in') return viInit + 'in';
     if (fin === 'i') return viInit + 'i';
   }
 
-  // n / l with v (ü)
+  // 4. n / l with v (ü)
   if (fin === 'v' || fin === 've') {
-    return INITIAL_TO_VI[init] + (fin === 'v' ? 'uy' : 'uê');
+    return INITIAL_TO_VI[init] + (fin === 'v' ? 'uy' : 'uyê');
   }
 
-  // Map general finals
+  // 5. General finals (upgraded: iao -> iao, uo -> uô, iong -> iung)
   const FINAL_MAP = {
     a: 'a',
     o: 'ô',
@@ -215,7 +407,7 @@ function convertNormalizedSyllable(init, fin) {
     eng: 'âng',
     ong: 'ung',
     ia: 'ia',
-    iao: 'eo',
+    iao: 'iao',
     ie: 'iê',
     iu: 'iêu',
     ian: 'iên',
@@ -224,7 +416,7 @@ function convertNormalizedSyllable(init, fin) {
     ing: 'inh',
     iong: 'iung',
     ua: 'oa',
-    uo: 'ua',
+    uo: 'uô',
     uai: 'oai',
     ui: 'uây',
     uan: 'oan',
@@ -236,12 +428,12 @@ function convertNormalizedSyllable(init, fin) {
   let viInit = INITIAL_TO_VI[init] ?? '';
   let viFin = FINAL_MAP[fin] || fin;
 
-  // Orthographic polish for Vietnamese reading naturalness:
+  // Orthographic polish for Vietnamese reading naturalness
   if (init === 'b' || init === 'p' || init === 'm' || init === 'f') {
-    if (fin === 'o') viFin = 'ua'; // bo -> pua, po -> phua, mo -> mua, fo -> phua
+    if (fin === 'o') viFin = 'uô'; // bo -> puô, po -> phuô, mo -> muô, fo -> phuô
   }
   if (viInit === 'c') {
-    // Use 'qu' for g+uan/uang/uai/ui/un (quan, quang, quai, quây, quân) & keep 'c' + 'ua'/'oa'
+    // Use 'qu' for g+ua/uan/uang/uai/ui/un (qua, quan, quang, quai, quây, quân) & keep 'cuô' for guo
     if (fin === 'uan') { viInit = 'qu'; viFin = 'an'; }
     else if (fin === 'uang') { viInit = 'qu'; viFin = 'ang'; }
     else if (fin === 'uai') { viInit = 'qu'; viFin = 'ai'; }
@@ -257,25 +449,74 @@ function convertNormalizedSyllable(init, fin) {
 }
 
 /**
- * Convert a single tone-marked Pinyin syllable (e.g. "xiǎo", "lǜ", "rén") into readable Vietnamese phonetic
+ * Convert tone-numbered Pinyin (e.g. "ni3 hao3 wo3 bu4 qu4 lv4") to proper tone-marked Pinyin ("nǐ hǎo wǒ bù qù lǜ").
+ * Safe no-op on already tone-marked Pinyin or pure Hanzi strings.
+ */
+export function convertNumberedPinyinToToneMarks(input) {
+  if (!input) return '';
+  return String(input).replace(/([a-zA-ZüÜ:]+)([1-5])/g, (full, rawBase, toneDigit) => {
+    // Preserve uppercase level/product codes like A1, B2, C1, F1, L1, HSK1
+    if (/^[A-Z]+[1-5]$/.test(full)) return full;
+    const tone = Number(toneDigit);
+    const cleaned = rawBase.replace(/u:/gi, (m) => (m[0] === 'U' ? 'Ü' : 'ü'));
+    const lower = cleaned.toLowerCase();
+    // Avoid touching non-vowel tokens or invalid syllables
+    if (lower.length < 1 || !/[aeiouvü]/.test(lower)) return full;
+    if (!isValidPlainPinyinSyllable(lower.replace(/v/g, 'ü'))) {
+      return full;
+    }
+    const isCap = rawBase[0] === rawBase[0].toUpperCase() && rawBase[0] !== rawBase[0].toLowerCase();
+    const baseLower = lower.replace(/v/g, 'ü');
+    if (tone === 5) {
+      return isCap ? baseLower.charAt(0).toUpperCase() + baseLower.slice(1) : baseLower;
+    }
+    // Standard Pinyin tone placement rule: a/e > ou(o) > last vowel
+    let markIdx = -1;
+    if (baseLower.includes('a')) markIdx = baseLower.indexOf('a');
+    else if (baseLower.includes('e')) markIdx = baseLower.indexOf('e');
+    else if (baseLower.includes('ou')) markIdx = baseLower.indexOf('o');
+    else {
+      for (let i = baseLower.length - 1; i >= 0; i -= 1) {
+        if ('iouü'.includes(baseLower[i])) {
+          markIdx = i;
+          break;
+        }
+      }
+    }
+    if (markIdx < 0) return full;
+    const ch = baseLower[markIdx];
+    const markedChar = PINYIN_TONE_MARK_TABLE[ch]?.[tone] || ch;
+    const result = baseLower.slice(0, markIdx) + markedChar + baseLower.slice(markIdx + 1);
+    return isCap ? result.charAt(0).toUpperCase() + result.slice(1) : result;
+  });
+}
+
+function formatViWithCap(baseVi, tone, isCap) {
+  const toned = applyViTone(baseVi, tone);
+  return isCap && toned ? toned.charAt(0).toUpperCase() + toned.slice(1) : toned;
+}
+
+/**
+ * Convert a single tone-marked Pinyin syllable (e.g. "xiǎo", "lǜ", "rén") into
+ * ultra-detailed Vietnamese phonetic reading + full mouth-shape/articulation guide.
  */
 export function convertPinyinSyllableToVi(rawSyllable) {
   if (!rawSyllable) return { text: '', tone: 0, base: '' };
   const orig = String(rawSyllable).trim();
   if (!orig) return { text: '', tone: 0, base: '' };
 
-  // Detect standalone English/alphanumeric tokens inside mixed sentences (e.g. "F1", "AI", "3D", "2B", "T-xùshān", "C")
+  // Detect standalone English/alphanumeric tokens inside mixed sentences (e.g. "F1", "AI", "3D", "2B", "C")
   if (/^[0-9]+$/.test(orig) || (/^[A-Z0-9-]+$/.test(orig) && orig.length <= 4)) {
     return { text: orig, tone: 0, base: orig, isLiteral: true };
   }
 
-  const isCap = /^[A-ZÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰ]/.test(orig);
-  let lower = orig.toLowerCase();
+  const normalizedOrig = /[1-5]$/.test(orig) ? convertNumberedPinyinToToneMarks(orig) : orig;
+  const isCap = /^[A-ZÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰĀÁǍÀĒÉĚÈĪÍǏÌŌÓǑÒŪÚǓÙǕǗǙǛ]/.test(normalizedOrig);
+  let lower = normalizedOrig.toLowerCase();
 
   // Handle erhua trailing 'r' like yíhuìr / niǎor (skip exact 'er')
   let erhua = false;
   if (lower.length > 2 && lower.endsWith('r') && lower !== 'er' && !lower.endsWith('er') && !['ēr', 'ér', 'ěr', 'èr'].includes(lower)) {
-    // Actually only trim trailing r if preceded by vowel (e.g. huìr, niǎor, diǎnr)
     const stripped = lower.slice(0, -1);
     if (!/[ng]$/.test(stripped)) {
       lower = stripped;
@@ -311,17 +552,44 @@ export function convertPinyinSyllableToVi(rawSyllable) {
     return { text: orig, tone: detectedTone, base: orig };
   }
 
-  const baseVi = convertNormalizedSyllable(init, fin) + (erhua ? 'r' : '');
-  const tonedVi = applyViTone(baseVi, detectedTone);
-  const formatted = isCap && tonedVi ? tonedVi.charAt(0).toUpperCase() + tonedVi.slice(1) : tonedVi;
+  const baseVi = convertNormalizedSyllable(init, fin) + (erhua ? '(r)' : '');
+  const formatted = formatViWithCap(baseVi, detectedTone, isCap);
+  const initCoach = INITIAL_COACH[init] || INITIAL_COACH[''];
+  const finCoach = getFinalCoach(init, fin);
+  const toneMeta = TONE_META[detectedTone] || TONE_META[0];
+  const tags = [...initCoach.tags, ...finCoach.tags];
+  if (erhua) tags.push('👅 Uốn lưỡi -r');
 
-  return { text: formatted, tone: detectedTone, base: baseVi };
+  const initPart = init ? `${init} (${initCoach.vi})` : '';
+  const finPart = fin ? `${fin.replace(/v/g, 'ü')} (${finCoach.vi})` : '';
+  const joinParts = [initPart, finPart].filter(Boolean).join(' + ');
+  const easyFormula = `${joinParts ? `${joinParts} + ` : ''}${toneMeta.shortLabel} = "${formatted}"`;
+
+  return {
+    text: formatted,
+    tone: detectedTone,
+    base: baseVi,
+    plain,
+    isCap,
+    initial: init,
+    final: fin.replace(/v/g, 'ü'),
+    initialVi: initCoach.vi,
+    initialTip: initCoach.tip,
+    finalVi: finCoach.vi,
+    finalTip: finCoach.tip,
+    toneLabel: toneMeta.label,
+    toneShortLabel: toneMeta.shortLabel,
+    toneContour: toneMeta.contour,
+    toneCode: toneMeta.code,
+    toneTip: toneMeta.tip,
+    tags,
+    easyFormula
+  };
 }
 
-// List of all known Pinyin finals/initials to split glued Pinyin words accurately (e.g. "xióngmāo" -> ["xióng", "māo"])
+// List of all known Pinyin finals/initials to split glued Pinyin words accurately
 const PINYIN_SYLLABLE_REGEX = /((?:zh|ch|sh|[bpmfdtnlgkhjqxzcsryw])?(?:[aāáǎàeēéěèoōóǒò]+[iuo]?n?g?|[iīíǐìuūúǔùüǖǘǚǜ]+(?:ng|n|[aāáǎàeēéěèoōóǒò]+n?g?)?|r)(?:r(?![aāáǎàeēéěèiīíǐìoōóǒòuūúǔùüǖǘǚǜ]))?)/gi;
 
-// Better greedy back-off syllable splitter for glued Pinyin compounds like "zhōngguó", "lǎoshī", "tiān'ānmén", "xīnxiān"
 const NORMALIZED_FINALS = new Set([
   'a', 'o', 'e', 'er', 'ai', 'ei', 'ao', 'ou', 'an', 'en', 'ang', 'eng', 'ong',
   'i', 'ia', 'iao', 'ie', 'iu', 'ian', 'in', 'iang', 'ing', 'iong',
@@ -383,7 +651,8 @@ export function splitPinyinWordToSyllables(word) {
   const cached = SPLIT_WORD_CACHE.get(key);
   if (cached) return cached;
 
-  const apostropheParts = key.split(/[’']/);
+  const marked = /[1-5]/.test(key) ? convertNumberedPinyinToToneMarks(key) : key;
+  const apostropheParts = marked.split(/[’']/);
   const result = [];
 
   for (let pIdx = 0; pIdx < apostropheParts.length; pIdx += 1) {
@@ -426,42 +695,176 @@ export function splitPinyinWordToSyllables(word) {
   return result;
 }
 
+const ORDINAL_PREV_PINYIN = new Set(['dì', 'shí', 'èr', 'sān', 'sì', 'wǔ', 'liù', 'qī', 'bā', 'jiǔ', 'bǎi', 'qiān']);
+const ORDINAL_PREV_HANZI = new Set(['第', '十', '二', '三', '四', '五', '六', '七', '八', '九', '百', '千']);
+
+/**
+ * Apply authentic Mandarin Tone Sandhi across an array of converted syllable items
+ * belonging to the same clause (resets across punctuation).
+ */
+export function applyMandarinToneSandhiToItems(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return items;
+
+  const out = items.map((it) => ({
+    ...it,
+    spokenTone: it.tone,
+    spokenContour: it.toneContour || (TONE_META[it.tone]?.contour ?? '•'),
+    spokenVi: it.vi ?? it.text ?? '',
+    sandhiApplied: false,
+    sandhiNote: ''
+  }));
+
+  for (let i = 0; i < out.length - 1; i += 1) {
+    const cur = out[i];
+    const nxt = out[i + 1];
+    if (!cur || !nxt || cur.isPunct || nxt.isPunct || cur.isLiteral || nxt.isLiteral) continue;
+    if (cur.clauseBreakAfter) continue;
+
+    const prev = i > 0 ? out[i - 1] : null;
+    const curPlain = cur.plain || '';
+    const curChar = cur.char || '';
+    const hasExactHanzi = Boolean(curChar && /[\u4E00-\u9FFF]/.test(curChar));
+
+    // Rule 1: 不 (bù, tone 4) before another Tone 4 -> bú (tone 2)
+    if (curPlain === 'bu' && cur.tone === 4 && nxt.tone === 4 && (!hasExactHanzi || curChar === '不')) {
+      const shiftedVi = formatViWithCap(cur.base, 2, cur.isCap);
+      cur.spokenTone = 2;
+      cur.spokenContour = TONE_META[2].contour;
+      cur.spokenVi = shiftedVi;
+      cur.sandhiApplied = true;
+      cur.sandhiNote = `Biến điệu 不: "${cur.pinyin}" đứng trước Thanh 4 ("${nxt.pinyin}") → đọc thành Thanh 2 "${shiftedVi}" (bú)`;
+      cur.tags = Array.from(new Set([...(cur.tags || []), '🔄 Biến điệu 不']));
+      continue;
+    }
+
+    // Rule 2: 一 (yī, tone 1) sandhi (skip ordinals like 第一 / 十一)
+    const isOrdinalContext = Boolean(
+      prev && (
+        (prev.char && ORDINAL_PREV_HANZI.has(prev.char)) ||
+        (prev.pinyin && ORDINAL_PREV_PINYIN.has(prev.pinyin.toLowerCase()))
+      )
+    );
+    if (curPlain === 'yi' && cur.tone === 1 && !isOrdinalContext && (!hasExactHanzi || curChar === '一')) {
+      const isNeutralGe = nxt.tone === 0 && (nxt.char === '个' || nxt.plain === 'ge');
+      if (nxt.tone === 4 || isNeutralGe) {
+        const shiftedVi = formatViWithCap(cur.base, 2, cur.isCap);
+        cur.spokenTone = 2;
+        cur.spokenContour = TONE_META[2].contour;
+        cur.spokenVi = shiftedVi;
+        cur.sandhiApplied = true;
+        cur.sandhiNote = `Biến điệu 一: "${cur.pinyin}" đứng trước Thanh 4 ("${nxt.pinyin}") → đọc thành Thanh 2 "${shiftedVi}" (yí)`;
+        cur.tags = Array.from(new Set([...(cur.tags || []), '🔄 Biến điệu 一']));
+        continue;
+      }
+      if (nxt.tone === 1 || nxt.tone === 2 || nxt.tone === 3) {
+        const shiftedVi = formatViWithCap(cur.base, 4, cur.isCap);
+        cur.spokenTone = 4;
+        cur.spokenContour = TONE_META[4].contour;
+        cur.spokenVi = shiftedVi;
+        cur.sandhiApplied = true;
+        cur.sandhiNote = `Biến điệu 一: "${cur.pinyin}" đứng trước Thanh ${nxt.tone} ("${nxt.pinyin}") → đọc thành Thanh 4 "${shiftedVi}" (yì)`;
+        cur.tags = Array.from(new Set([...(cur.tags || []), '🔄 Biến điệu 一']));
+        continue;
+      }
+    }
+
+    // Rule 3: Tone 3 + Tone 3 -> Tone 2 + Tone 3 (nǐ hǎo -> ní hảo)
+    if (cur.tone === 3 && nxt.tone === 3) {
+      const shiftedVi = formatViWithCap(cur.base, 2, cur.isCap);
+      cur.spokenTone = 2;
+      cur.spokenContour = TONE_META[2].contour;
+      cur.spokenVi = shiftedVi;
+      cur.sandhiApplied = true;
+      cur.sandhiNote = `Biến điệu 3+3: "${cur.pinyin}" đứng trước Thanh 3 ("${nxt.pinyin}") → đọc vút lên thành Thanh 2 "${shiftedVi}"`;
+      cur.tags = Array.from(new Set([...(cur.tags || []), '🔄 Biến điệu 3+3']));
+    }
+  }
+
+  return out;
+}
+
 /**
  * Convert an entire Pinyin phrase or sentence into natural Vietnamese phonetic reading!
- * Example: "Lǎoshī zǎo, tóngxuémen hǎo!" -> "Lảo-sư chảo, thúng-xuế-mân hảo!"
+ * Automatically supports Tone Sandhi (nǐ hǎo -> ní-hảo, bù shì -> pú sự, yī gè -> í cợ)
+ * and tone-numbered Pinyin ("ni3 hao3").
  */
-export function convertPinyinSentenceToVi(pinyinSentence) {
+export function convertPinyinSentenceToVi(pinyinSentence, options = {}) {
   if (!pinyinSentence) return '';
-  const text = String(pinyinSentence).trim();
-  if (!text) return '';
+  const raw = String(pinyinSentence).trim();
+  if (!raw) return '';
+  const text = /[1-5]/.test(raw) ? convertNumberedPinyinToToneMarks(raw) : raw;
+  const applySandhi = options?.applySandhi !== false;
+  const hanziChars = options?.hanziContext
+    ? Array.from(String(options.hanziContext)).filter((c) => /[\u4E00-\u9FFF]/.test(c))
+    : [];
 
   // Tokenize keeping whitespace, punctuation, numbers, CJK, Latin tokens intact
-  const tokens = text.split(/(\s+|[,.!?;:()[\]“”""«»—–/·]+)/);
-  return tokens
-    .map((tok) => {
-      if (!tok) return '';
-      if (/^\s+$/.test(tok) || /^[,.!?;:()[\]“”""«»—–/·]+$/.test(tok)) return tok;
+  const tokens = text.split(/(\s+|[,.!?;:()[\]“”""«»—–/·，。！？；：（）【】、]+)/);
 
-      // Preserve short all-caps tokens or digits (e.g. 3D, F1, 2B, I, V, X, C, T)
-      if (/^[0-9]+$/.test(tok) || (/^[A-Z0-9-]+$/.test(tok) && tok.length <= 4)) {
-        return tok;
+  // Build syllable stream across tokens so sandhi works across spaces (e.g. "nǐ hǎo", "bù shì", "yī gè")
+  const flatSyllables = [];
+  const tokenSlots = [];
+  let charCursor = 0;
+
+  for (let tIdx = 0; tIdx < tokens.length; tIdx += 1) {
+    const tok = tokens[tIdx];
+    if (!tok) continue;
+    if (/^\s+$/.test(tok)) {
+      tokenSlots.push({ kind: 'raw', text: tok });
+      continue;
+    }
+    if (/^[,.!?;:()[\]“”""«»—–/·，。！？；：（）【】、]+$/.test(tok)) {
+      if (flatSyllables.length > 0) flatSyllables[flatSyllables.length - 1].clauseBreakAfter = true;
+      tokenSlots.push({ kind: 'raw', text: tok });
+      continue;
+    }
+    if (/^[0-9]+$/.test(tok) || (/^[A-Z0-9-]+$/.test(tok) && tok.length <= 4)) {
+      tokenSlots.push({ kind: 'raw', text: tok });
+      continue;
+    }
+
+    const subWords = tok.includes('-') ? tok.split('-') : [tok];
+    const wordRefGroups = [];
+    for (const sub of subWords) {
+      if (!sub) continue;
+      if (/^[0-9]+$/.test(sub) || (/^[A-Z0-9]+$/.test(sub) && sub.length <= 3)) {
+        wordRefGroups.push({ literal: sub });
+        continue;
       }
+      const sylls = splitPinyinWordToSyllables(sub);
+      const indices = [];
+      for (const syl of sylls) {
+        const conv = convertPinyinSyllableToVi(syl);
+        const idx = flatSyllables.length;
+        flatSyllables.push({
+          ...conv,
+          pinyin: syl,
+          vi: conv.text,
+          char: hanziChars[charCursor] || ''
+        });
+        charCursor += 1;
+        indices.push(idx);
+      }
+      wordRefGroups.push({ indices });
+    }
+    tokenSlots.push({ kind: 'word', groups: wordRefGroups, hadHyphen: tok.includes('-') });
+  }
 
-      // Handle hyphenated Chengyu or compound tokens like "píngpíng-ān’ān" or "T-xùshān"
-      if (tok.includes('-')) {
-        return tok
-          .split('-')
-          .map((sub) => {
-            if (!sub) return '';
-            if (/^[0-9]+$/.test(sub) || (/^[A-Z0-9]+$/.test(sub) && sub.length <= 3)) return sub;
-            const sylls = splitPinyinWordToSyllables(sub);
-            return sylls.map((s) => convertPinyinSyllableToVi(s).text).join('-');
+  const resolvedSyllables = applySandhi ? applyMandarinToneSandhiToItems(flatSyllables) : flatSyllables;
+
+  return tokenSlots
+    .map((slot) => {
+      if (slot.kind === 'raw') return slot.text;
+      const joined = slot.groups.map((g) => {
+        if (g.literal) return g.literal;
+        return g.indices
+          .map((idx) => {
+            const s = resolvedSyllables[idx];
+            return (applySandhi ? s.spokenVi : s.vi) || s.text || '';
           })
-          .join(' ');
-      }
-
-      const sylls = splitPinyinWordToSyllables(tok);
-      return sylls.map((s) => convertPinyinSyllableToVi(s).text).join('-');
+          .join('-');
+      });
+      return joined.join(slot.hadHyphen ? ' ' : '');
     })
     .join('')
     .replace(/\s+/g, ' ')
@@ -469,61 +872,272 @@ export function convertPinyinSentenceToVi(pinyinSentence) {
 }
 
 /**
- * Extract syllable-by-syllable reading pills for a Chinese word + its Pinyin
- * Useful in detail modal so learners can read EVERY single Chinese character effortlessly!
+ * Extract rich syllable-by-syllable reading pills for a Chinese word + its Pinyin
+ * Includes Tone Sandhi, mouth-shape coaching, aspiration/retroflex/rounded-lips tags, and easy formula!
  */
 export function getCharacterReadingBreakdown(hanziWord = '', pinyinWord = '') {
   const primaryHanzi = String(hanziWord).split('/')[0].trim();
-  const primaryPinyin = String(pinyinWord).split('/')[0].trim();
-  if (!primaryHanzi || !primaryPinyin) return [];
+  const primaryPinyinRaw = String(pinyinWord).split('/')[0].trim();
+  const primaryPinyin = /[1-5]/.test(primaryPinyinRaw)
+    ? convertNumberedPinyinToToneMarks(primaryPinyinRaw)
+    : primaryPinyinRaw;
+  if (!primaryPinyin) return [];
 
   const chars = Array.from(primaryHanzi).filter((c) => /[\u4E00-\u9FFF]/.test(c));
   const rawTokens = primaryPinyin.replace(/[’']/g, "'").split(/[\s-]+/).filter(Boolean);
   const syllables = [];
   for (const t of rawTokens) {
-    syllables.push(...splitPinyinWordToSyllables(t));
-  }
-
-  const TONE_NAMES = {
-    1: 'Thanh 1 (Ngang)',
-    2: 'Thanh 2 (Sắc ↗)',
-    3: 'Thanh 3 (Hỏi ↘↗)',
-    4: 'Thanh 4 (Nặng ↘)',
-    0: 'Thanh nhẹ'
-  };
-
-  if (chars.length === syllables.length && chars.length > 0) {
-    return chars.map((ch, idx) => {
-      const syl = syllables[idx];
-      const conv = convertPinyinSyllableToVi(syl);
-      return {
-        char: ch,
-        pinyin: syl,
-        vi: conv.text,
-        tone: conv.tone,
-        toneLabel: TONE_NAMES[conv.tone] || 'Thanh nhẹ'
-      };
+    // Preserve clause breaks on punctuation attached to tokens
+    const clean = t.replace(/[,.!?;:()[\]“”""«»—–/·，。！？；：（）【】、]+$/g, '');
+    const hadBreak = clean.length < t.length;
+    if (!clean) continue;
+    const parts = splitPinyinWordToSyllables(clean);
+    parts.forEach((p, idx) => {
+      syllables.push({
+        syl: p,
+        clauseBreakAfter: hadBreak && idx === parts.length - 1
+      });
     });
   }
 
-  return syllables.map((syl, idx) => {
-    const conv = convertPinyinSyllableToVi(syl);
+  const baseItems = syllables.map((entry, idx) => {
+    const conv = convertPinyinSyllableToVi(entry.syl);
+    const matchedChar = chars.length === syllables.length ? chars[idx] : (chars[idx] || '·');
     return {
-      char: chars[idx] || '·',
-      pinyin: syl,
+      char: matchedChar,
+      pinyin: entry.syl,
       vi: conv.text,
+      base: conv.base,
+      plain: conv.plain,
+      isCap: conv.isCap,
+      isLiteral: conv.isLiteral,
       tone: conv.tone,
-      toneLabel: TONE_NAMES[conv.tone] || 'Thanh nhẹ'
+      toneLabel: conv.toneLabel || 'Thanh nhẹ',
+      toneShortLabel: conv.toneShortLabel || 'Thanh nhẹ',
+      toneContour: conv.toneContour || '•',
+      toneCode: conv.toneCode || '•',
+      toneTip: conv.toneTip || '',
+      initial: conv.initial || '',
+      final: conv.final || '',
+      initialVi: conv.initialVi || '',
+      initialTip: conv.initialTip || '',
+      finalVi: conv.finalVi || '',
+      finalTip: conv.finalTip || '',
+      tags: conv.tags || [],
+      easyFormula: conv.easyFormula || '',
+      clauseBreakAfter: entry.clauseBreakAfter
     };
   });
+
+  return applyMandarinToneSandhiToItems(baseItems);
+}
+
+/**
+ * Full Chinese -> Vietnamese phonetic analysis for any word or sentence.
+ * Returns base reading, spoken reading (with Tone Sandhi), per-syllable coaching cards,
+ * and deduplicated high-priority pronunciation tips.
+ */
+export function analyzeChineseToViReading(hanziText = '', pinyinText = '') {
+  const cleanHanzi = String(hanziText || '').trim();
+  const rawPinyin = String(pinyinText || '').trim();
+  const markedPinyin = /[1-5]/.test(rawPinyin) ? convertNumberedPinyinToToneMarks(rawPinyin) : rawPinyin;
+
+  const items = getCharacterReadingBreakdown(cleanHanzi, markedPinyin);
+  const baseVi = convertPinyinSentenceToVi(markedPinyin, { applySandhi: false, hanziContext: cleanHanzi });
+  const spokenVi = convertPinyinSentenceToVi(markedPinyin, { applySandhi: true, hanziContext: cleanHanzi });
+  const sandhiNotes = items.filter((it) => it.sandhiApplied && it.sandhiNote).map((it) => it.sandhiNote);
+
+  const tipSet = new Set();
+  for (const it of items) {
+    if (it.sandhiApplied && it.sandhiNote) tipSet.add(`🔄 ${it.sandhiNote}`);
+    if (it.tags?.includes('💨 Bật hơi')) {
+      tipSet.add(`💨 Âm "${it.initial}" trong "${it.pinyin}" (${it.char !== '·' ? it.char : it.spokenVi}): ${it.initialTip}`);
+    }
+    if (it.tags?.includes('👅 Uốn lưỡi')) {
+      tipSet.add(`👅 Âm "${it.initial}" trong "${it.pinyin}": ${it.initialTip}`);
+    }
+    if (it.tags?.includes('👄 Tròn môi ü')) {
+      tipSet.add(`👄 Vần tròn môi ü trong "${it.pinyin}": ${it.finalTip}`);
+    }
+    if (it.tags?.includes('🔊 Đọc là "ư"')) {
+      tipSet.add(`🔊 "${it.pinyin}" đọc thành "${it.spokenVi}" (đuôi -i sau ${it.initial} đọc là "ư", không đọc "i").`);
+    }
+    if (tipSet.size >= 5) break;
+  }
+
+  return {
+    hanzi: cleanHanzi,
+    pinyin: markedPinyin,
+    baseVi,
+    spokenVi: spokenVi || baseVi,
+    hasSandhi: sandhiNotes.length > 0,
+    sandhiNotes,
+    items,
+    summaryTips: Array.from(tipSet)
+  };
+}
+
+// Memoized Hanzi -> Pinyin lookup map built lazily from dictionary entries
+let cachedHanziWordMap = null;
+let cachedHanziCharMap = null;
+let cachedDictSize = 0;
+
+function ensureHanziLookupIndex(dictEntries = []) {
+  if (cachedHanziWordMap && cachedDictSize === dictEntries.length) {
+    return { wordMap: cachedHanziWordMap, charMap: cachedHanziCharMap };
+  }
+  const wordMap = new Map();
+  const charMap = new Map();
+
+  // Seed ultra-common function/grammar characters so even arbitrary sentences never miss core words
+  const CORE_CHAR_PINYIN = {
+    '我': 'wǒ', '你': 'nǐ', '您': 'nín', '他': 'tā', '她': 'tā', '它': 'tā', '们': 'men',
+    '的': 'de', '地': 'de', '得': 'de', '了': 'le', '着': 'zhe', '过': 'guò', '吗': 'ma', '呢': 'ne', '吧': 'ba', '啊': 'a', '呀': 'ya',
+    '是': 'shì', '不': 'bù', '没': 'méi', '有': 'yǒu', '在': 'zài', '也': 'yě', '都': 'dōu', '很': 'hěn', '太': 'tài', '真': 'zhēn',
+    '这': 'zhè', '那': 'nà', '哪': 'nǎ', '谁': 'shéi', '什': 'shén', '么': 'me', '怎': 'zěn', '样': 'yàng', '几': 'jǐ', '多': 'duō', '少': 'shǎo',
+    '一': 'yī', '二': 'èr', '两': 'liǎng', '三': 'sān', '四': 'sì', '五': 'wǔ', '六': 'liù', '七': 'qī', '八': 'bā', '九': 'jiǔ', '十': 'shí', '百': 'bǎi', '千': 'qiān', '万': 'wàn', '零': 'líng',
+    '个': 'gè', '只': 'zhī', '本': 'běn', '张': 'zhāng', '条': 'tiáo', '件': 'jiàn', '杯': 'bēi', '碗': 'wǎn', '块': 'kuài', '岁': 'suì',
+    '和': 'hé', '跟': 'gēn', '给': 'gěi', '对': 'duì', '把': 'bǎ', '被': 'bèi', '比': 'bǐ', '从': 'cóng', '到': 'dào', '向': 'xiàng', '往': 'wǎng', '为': 'wèi',
+    '好': 'hǎo', '大': 'dà', '小': 'xiǎo', '高': 'gāo', '长': 'cháng', '新': 'xīn', '老': 'lǎo', '快': 'kuài', '慢': 'màn', '美': 'měi', '甜': 'tián',
+    '去': 'qù', '来': 'lái', '回': 'huí', '走': 'zǒu', '跑': 'pǎo', '吃': 'chī', '喝': 'hē', '看': 'kàn', '听': 'tīng', '说': 'shuō', '读': 'dú', '写': 'xiě',
+    '学': 'xué', '习': 'xí', '爱': 'ài', '想': 'xiǎng', '要': 'yào', '会': 'huì', '能': 'néng', '可': 'kě', '以': 'yǐ', '买': 'mǎi', '卖': 'mài',
+    '做': 'zuò', '坐': 'zuò', '住': 'zhù', '叫': 'jiào', '问': 'wèn', '请': 'qǐng', '谢': 'xiè', '再': 'zài', '见': 'jiàn', '认': 'rèn', '识': 'shi',
+    '兴': 'xìng', '开': 'kāi', '心': 'xīn', '中': 'zhōng', '国': 'guó', '越': 'yuè', '南': 'nán', '人': 'rén', '天': 'tiān', '年': 'nián', '月': 'yuè', '日': 'rì',
+    '今': 'jīn', '明': 'míng', '昨': 'zuó', '早': 'zǎo', '晚': 'wǎn', '上': 'shàng', '下': 'xià', '里': 'lǐ', '外': 'wài', '前': 'qián', '后': 'hòu',
+    '家': 'jiā', '爸': 'bà', '妈': 'mā', '哥': 'gē', '姐': 'jiě', '弟': 'dì', '妹': 'mèi', '师': 'shī', '生': 'shēng', '朋': 'péng', '友': 'you',
+    '水': 'shuǐ', '果': 'guǒ', '茶': 'chá', '饭': 'fàn', '菜': 'cài', '肉': 'ròu', '鱼': 'yú', '鸡': 'jī', '蛋': 'dàn', '奶': 'nǎi', '包': 'bāo', '饺': 'jiǎo', '子': 'zi',
+    '书': 'shū', '字': 'zì', '话': 'huà', '语': 'yǔ', '文': 'wén', '钱': 'qián', '车': 'chē', '猫': 'māo', '狗': 'gǒu', '鸟': 'niǎo', '花': 'huā', '山': 'shān', '雨': 'yǔ', '风': 'fēng'
+  };
+  for (const [ch, py] of Object.entries(CORE_CHAR_PINYIN)) {
+    charMap.set(ch, py);
+  }
+
+  for (const e of dictEntries) {
+    if (!e) continue;
+    const hz = String(e.hanziClean || e.hanzi || '').split('/')[0].trim();
+    const py = String(e.pinyin || '').split('/')[0].trim();
+    if (!hz || !py) continue;
+    if (!wordMap.has(hz)) wordMap.set(hz, py);
+
+    const hzChars = Array.from(hz).filter((c) => /[\u4E00-\u9FFF]/.test(c));
+    if (hzChars.length === 1 && !charMap.has(hzChars[0])) {
+      charMap.set(hzChars[0], py);
+    } else if (hzChars.length > 1) {
+      const pyParts = [];
+      for (const tok of py.split(/[\s-]+/).filter(Boolean)) {
+        pyParts.push(...splitPinyinWordToSyllables(tok));
+      }
+      if (pyParts.length === hzChars.length) {
+        for (let i = 0; i < hzChars.length; i += 1) {
+          if (!charMap.has(hzChars[i])) charMap.set(hzChars[i], pyParts[i]);
+        }
+      }
+    }
+  }
+
+  cachedHanziWordMap = wordMap;
+  cachedHanziCharMap = charMap;
+  cachedDictSize = dictEntries.length;
+  return { wordMap, charMap };
+}
+
+/**
+ * Transcribe ANY user-entered Chinese input (Hanzi sentence, tone-marked Pinyin, or tone-numbered Pinyin "ni3 hao3")
+ * into super-detailed Vietnamese reading with automatic Tone Sandhi & mouth-shape guide!
+ */
+export function transcribeAnyChineseInput(rawInput = '', dictEntries = []) {
+  const input = String(rawInput || '').trim();
+  if (!input) {
+    return {
+      inputType: 'empty',
+      hanzi: '',
+      pinyin: '',
+      baseVi: '',
+      spokenVi: '',
+      hasSandhi: false,
+      sandhiNotes: [],
+      items: [],
+      summaryTips: [],
+      unknownChars: []
+    };
+  }
+
+  const hasHanzi = /[\u4E00-\u9FFF]/.test(input);
+  if (!hasHanzi) {
+    // Pure Pinyin input (tone-marked OR tone-numbered like "ni3 hao3")
+    const marked = convertNumberedPinyinToToneMarks(input);
+    const analysis = analyzeChineseToViReading('', marked);
+    return {
+      inputType: /[1-5]/.test(input) ? 'numbered_pinyin' : 'pinyin',
+      ...analysis,
+      unknownChars: []
+    };
+  }
+
+  // Hanzi sentence/phrase: longest-match dictionary segmentation + single-char fallback
+  const { wordMap, charMap } = ensureHanziLookupIndex(dictEntries);
+  const chars = Array.from(input);
+  const pinyinPieces = [];
+  const unknownChars = [];
+
+  let i = 0;
+  while (i < chars.length) {
+    const ch = chars[i];
+    if (!/[\u4E00-\u9FFF]/.test(ch)) {
+      if (/[，。！？；：,.!?;:]/.test(ch)) {
+        const punct = ch === '，' ? ', ' : ch === '。' ? '. ' : ch === '！' ? '! ' : ch === '？' ? '? ' : ch === '；' ? '; ' : ch === '：' ? ': ' : `${ch} `;
+        pinyinPieces.push(punct);
+      } else if (/\s/.test(ch)) {
+        pinyinPieces.push(' ');
+      }
+      i += 1;
+      continue;
+    }
+
+    let matched = false;
+    const maxLen = Math.min(4, chars.length - i);
+    for (let len = maxLen; len >= 2; len -= 1) {
+      const slice = chars.slice(i, i + len).join('');
+      if (wordMap.has(slice)) {
+        pinyinPieces.push(wordMap.get(slice) + ' ');
+        i += len;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      if (charMap.has(ch)) {
+        pinyinPieces.push(charMap.get(ch) + ' ');
+      } else {
+        unknownChars.push(ch);
+        pinyinPieces.push(ch + ' ');
+      }
+      i += 1;
+    }
+  }
+
+  const resolvedPinyin = pinyinPieces
+    .join('')
+    .replace(/\s+([,.!?;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const analysis = analyzeChineseToViReading(input, resolvedPinyin);
+  return {
+    inputType: 'hanzi',
+    ...analysis,
+    unknownChars: Array.from(new Set(unknownChars))
+  };
 }
 
 // Guide table for Vietnamese learners reading Mandarin Pinyin directly
 export const PINYIN_TO_VI_RULES_GUIDE = [
-  { group: 'b / p / d / t / g / k', rule: 'b→p (không gió) • p→ph (bật hơi) • d→t • t→th • g→c/k • k→kh', sample: 'bàba → pa-pa • tā → tha • kāfēi → kha-phây' },
-  { group: 'zh / ch / sh / r', rule: 'Uốn đầu lưỡi lên vòm miệng: zh→tr • ch→ch (bật hơi) • sh→s • r→r', sample: 'Zhōngguó → Trung-cúa • shū → su • rén → rấn' },
+  { group: 'b / p / d / t / g / k', rule: 'b→p (nhẹ, không hơi) • p→ph (bật hơi) • d→t • t→th (bật hơi) • g→c/k • k→kh (bật hơi)', sample: 'bàba → pạ-pa • tā → tha • kāfēi → kha-phây' },
+  { group: 'zh / ch / sh / r', rule: 'Uốn đầu lưỡi lên vòm miệng: zh→tr • ch→ch (bật hơi) • sh→s • r→r êm', sample: 'Zhōngguó → Trung-cuố • shū → su • rén → rấn' },
   { group: 'z / c / s', rule: 'Đầu lưỡi thẳng chạm răng: z→ch nhẹ • c→x (bật hơi t-x) • s→x nhẹ', sample: 'zǎo → chảo • cài → xại • sān → xan • sì → xự' },
-  { group: 'j / q / x', rule: 'Mặt lưỡi áp vòm miệng: j→ch nhẹ • q→ch (bật hơi) • x→x nhẹ', sample: 'jī → chi • qī → chi (gió) • xièxie → xiê-xiê' },
-  { group: '-i sau z/c/s/zh/ch/sh/r', rule: 'KHÔNG đọc là "i" mà đọc thành âm "ư" khép lưỡi!', sample: 'shí → sứ • sì → xự • chī → chư • rì → rự' },
-  { group: 'ü (u tròn môi: yu, j/q/x+u)', rule: 'Chu môi tròn như "u" nhưng đẩy âm "uy/i" ra trước', sample: 'yú → úy • lǜ → lụy • xué → xuế • qù → chụy' }
+  { group: 'j / q / x', rule: 'Mặt lưỡi áp vòm miệng: j→ch nhẹ • q→ch (bật hơi) • x→x nhẹ', sample: 'xiǎo → xiảo • jiào → chiạo • xièxie → xiệ-xiê' },
+  { group: '-i sau z/c/s/zh/ch/sh/r', rule: 'KHÔNG đọc là "i" mà giữ lưỡi đọc thành âm "ư" gọn!', sample: 'shí → sứ • sì → xự • chī → chư • rì → rự' },
+  { group: 'ü (yu, ju, qu, xu, lü, nü)', rule: 'Chu môi tròn như "u" nhưng đẩy âm "uy / uyê / uyên" ra trước', sample: 'yú → uý • lǜ → luỵ • xué → xuyế • yuè → uyệ • qù → chụy' },
+  { group: 'Vận mẫu ghép dễ nhầm (uo, iao, ian, ui, iu)', rule: 'uo→uô • iao→iao • ian→iên • ui→uây • iu→iêu • iong→iung', sample: 'duō → tuô • xiǎo → xiảo • tiān → thiên • xióngmāo → xiúng-mao' },
+  { group: 'Biến điệu bản xứ (3+3, 不, 一)', rule: '3+3→2+3 • 不+T4→pú • 一+T4→í • 一+T1/2/3→ị', sample: 'nǐ hǎo → ní-hảo • bù shì → pú sự • yī gè → í cợ' }
 ];

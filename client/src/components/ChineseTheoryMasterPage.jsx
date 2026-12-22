@@ -31,6 +31,7 @@ import { awardLearningStars } from '../services/learningProgressHub.js';
 import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
+import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
 
 // True Lazy Loading with automatic chunk-mismatch retry/recovery
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
@@ -664,6 +665,11 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                                 <div className="space-y-0.5">
                                   <div className="text-sm sm:text-base font-black text-white">{ex.zh}</div>
                                   <div className="text-xs font-mono-code text-cyan-300">{ex.pinyin}</div>
+                                  {ex.pinyin && (
+                                    <div className="text-[11px] font-bold text-pink-300">
+                                      🗣️ Đọc Việt: {convertPinyinSentenceToVi(ex.pinyin, { hanziContext: ex.zh || '' })}
+                                    </div>
+                                  )}
                                   <div className="text-[11px] sm:text-xs text-slate-400">{ex.vi}</div>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
@@ -907,6 +913,11 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                         <Volume2 className="w-3 h-3" />
                       </button>
                     </div>
+                    {r.pinyin && (
+                      <div className="text-[10.5px] font-bold text-pink-300">
+                        🗣️ {convertPinyinSentenceToVi(r.pinyin, { hanziContext: r.rad || '' })}
+                      </div>
+                    )}
                   </div>
                   <div className="text-xs text-slate-200 font-semibold leading-snug">{r.meaning}</div>
                   <div className="text-[11px] text-slate-400">
@@ -1010,7 +1021,12 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                     )}
                   </div>
                   <div className="text-xs font-mono-code text-cyan-300">{cy.pinyin}</div>
-                  <div className="text-[11px] font-black text-pink-300 uppercase">Hán–Việt: {cy.hv}</div>
+                  {cy.pinyin && (
+                    <div className="text-[11px] font-bold text-pink-300">
+                      🗣️ Đọc Việt: {convertPinyinSentenceToVi(cy.pinyin, { hanziContext: cy.zh || '' })}
+                    </div>
+                  )}
+                  <div className="text-[11px] font-black text-amber-200 uppercase">Hán–Việt: {cy.hv}</div>
                   <div className="text-xs text-slate-200 font-semibold pt-1">{cy.meaning}</div>
                   {cy.exampleZh && (
                     <div className="pt-2 mt-2 border-t border-white/10 space-y-0.5 text-[11px]">

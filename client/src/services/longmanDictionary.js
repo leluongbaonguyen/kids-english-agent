@@ -13,6 +13,7 @@
 import { getLiveSystemSnapshot } from './liveSystemConfig.js';
 import { apiRequest } from './apiClient.js';
 import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManager.js';
+import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
 
 export const LONGMAN_CORE_DICTIONARY = {
   love: {
@@ -688,7 +689,10 @@ function buildEntryFromZh(zhEntry, source = 'Kho Từ Điển Trung HSK 3.0 (2,3
     radical: zhEntry.radical || '',
     strokes: Number(zhEntry.strokes) || 0,
     ipa: zhEntry.pinyin || '',
-    viPhonetic: zhEntry.hanViet ? `Hán–Việt: ${zhEntry.hanViet}` : '',
+    viPhonetic:
+      (zhEntry.pinyin ? convertPinyinSentenceToVi(zhEntry.pinyin, { hanziContext: zhEntry.hanzi || '' }) : '') ||
+      zhEntry.viPhonetic ||
+      '',
     meaning: zhEntry.meaning || '',
     type: zhEntry.pos || 'Từ vựng tiếng Trung',
     cefr: acad?.frameworkLabel || `HSK ${zhEntry.hsk || 1}`,
@@ -701,6 +705,11 @@ function buildEntryFromZh(zhEntry, source = 'Kho Từ Điển Trung HSK 3.0 (2,3
     wordFamily: [],
     example: zhEntry.exampleZh || zhEntry.example?.zh || '',
     examplePinyin: zhEntry.examplePinyin || zhEntry.example?.pinyin || '',
+    exampleViPhonetic:
+      zhEntry.exampleViPhonetic ||
+      convertPinyinSentenceToVi(zhEntry.examplePinyin || zhEntry.example?.pinyin || '', {
+        hanziContext: zhEntry.exampleZh || zhEntry.example?.zh || ''
+      }),
     exampleVi: zhEntry.exampleVi || zhEntry.example?.vi || '',
     hint: acad?.viTraps?.[0] ? acad.viTraps[0].replace(/\*\*/g, '') : '',
     englishEquivalent: crossEn

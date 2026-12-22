@@ -263,6 +263,11 @@ export default function InlineHanziPracticePanel({
               {strokeList.length} nét
             </span>
           )}
+          {activeCharMeta?.vi && (
+            <span className="px-2 py-0.5 rounded-lg bg-pink-500/15 border border-pink-400/40 text-[10px] font-black text-pink-200">
+              🗣️ {activeCharMeta.pinyin ? `${activeCharMeta.pinyin} → ` : ''}{activeCharMeta.vi}
+            </span>
+          )}
           {hasTraditionalOption && (
             <button
               type="button"
@@ -316,6 +321,11 @@ export default function InlineHanziPracticePanel({
                 <span className="text-base font-black leading-none">{ch}</span>
                 {meta?.pinyin && (
                   <span className="text-[9.5px] font-mono-code opacity-85">{meta.pinyin}</span>
+                )}
+                {meta?.vi && (
+                  <span className={`text-[9.5px] font-black ${activeChar === ch ? 'text-amber-100' : 'text-pink-300'}`}>
+                    ({meta.vi})
+                  </span>
                 )}
                 {isPracticed && <span className="text-[9px]">✅</span>}
               </button>
