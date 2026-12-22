@@ -393,10 +393,3 @@ export function getDueHsk30Count(srsMap = null) {
   }
   return count;
 }
-
-export function levelOfWordNo(no) {
-  for (const m of HSK30_LEVEL_META) {
-    if (no >= m.startNo && no <= m.endNo) return m.level;
-  }
-  return 7;
-}

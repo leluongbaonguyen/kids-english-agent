@@ -34,7 +34,8 @@ export default function GlobalCommandPalette({
   onOpenVault,
   onOpenEcoSleep,
   uiTheme = 'cosmic',
-  onToggleTheme
+  onToggleTheme,
+  canUseDailyPlanner = false
 }) {
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -175,6 +176,7 @@ export default function GlobalCommandPalette({
   const allItems = useMemo(() => {
     const clean = normalizeQuery(query);
     const modItems = MODULE_COMMANDS.filter((m) => {
+      if (m.id === 'daily_planner' && !canUseDailyPlanner) return false;
       if (!clean) return true;
       const slug = ROUTE_MAP[m.id]?.slug || '';
       return (
@@ -199,7 +201,7 @@ export default function GlobalCommandPalette({
     });
 
     return [...vocabMatches, ...modItems, ...actItems];
-  }, [query, vocabMatches, quickActions]);
+  }, [query, vocabMatches, quickActions, canUseDailyPlanner]);
 
   useEffect(() => {
     setSelectedIdx(0);

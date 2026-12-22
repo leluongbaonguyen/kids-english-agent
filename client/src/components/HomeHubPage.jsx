@@ -27,7 +27,9 @@ import {
   checkInAccountAttendance,
   saveCurrentAccountPartition,
   ATTENDANCE_UPDATED_EVENT,
-  ACCOUNT_SWITCHED_EVENT
+  ACCOUNT_SWITCHED_EVENT,
+  isMinhAnhPlannerAccount,
+  isCurrentUserMinhAnhPlanner
 } from '../services/accountSessionEngine.js';
 import { recordUserAction } from '../services/userStateVault.js';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
@@ -138,11 +140,19 @@ export default function HomeHubPage({
   stars = 0,
   streakCount = 0,
   currentActor = 'minh_anh',
+  currentUser = null,
+  canUseDailyPlanner: canUseDailyPlannerProp,
   onNavigateTab,
   onOpenLongman,
   onOpenUserProfile,
   addToast
 }) {
+  const canUseDailyPlanner =
+    canUseDailyPlannerProp !== undefined
+      ? Boolean(canUseDailyPlannerProp)
+      : currentUser
+        ? isMinhAnhPlannerAccount(currentUser)
+        : isCurrentUserMinhAnhPlanner();
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [showAttendanceDays, setShowAttendanceDays] = useState(false);
   const [showQuestsPanel, setShowQuestsPanel] = useState(false);
@@ -400,7 +410,7 @@ export default function HomeHubPage({
       subtitle: 'Kết nối bạn học cùng thi đấu Real-Time',
       accent: 'text-cyan-300 border-cyan-500/25 hover:border-cyan-400/60 bg-cyan-950/15'
     }
-  ];
+  ].filter((t) => canUseDailyPlanner || t.id !== 'daily_planner');
 
   const completedQuestsCount = dailyQuests.filter((q) => q.completed || q.claimed).length;
   const claimableQuestsCount = dailyQuests.filter((q) => q.completed && !q.claimed).length;
@@ -500,14 +510,25 @@ export default function HomeHubPage({
                 <span className="truncate">Siêu Game</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateTab?.('daily_planner')}
-                className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/25 via-fuchsia-500/20 to-pink-500/25 hover:from-violet-500/35 hover:to-pink-500/35 border border-pink-300/45 text-pink-100 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
-              >
-                <Calendar className="h-4 w-4 text-pink-300 shrink-0" />
-                <span className="truncate">Kế Hoạch</span>
-              </button>
+              {canUseDailyPlanner ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab?.('daily_planner')}
+                  className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/25 via-fuchsia-500/20 to-pink-500/25 hover:from-violet-500/35 hover:to-pink-500/35 border border-pink-300/45 text-pink-100 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
+                >
+                  <Calendar className="h-4 w-4 text-pink-300 shrink-0" />
+                  <span className="truncate">Kế Hoạch</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab?.('memory_game')}
+                  className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/25 via-fuchsia-500/20 to-pink-500/25 hover:from-violet-500/35 hover:to-pink-500/35 border border-pink-300/45 text-pink-100 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
+                >
+                  <span className="shrink-0">🃏</span>
+                  <span className="truncate">Lật Thẻ 3D</span>
+                </button>
+              )}
             </div>
           </div>
 

@@ -314,3 +314,39 @@ export function parseCookieValue(cookieHeader = '', name = '') {
   }
   return '';
 }
+
+function normalizeVietnameseIdentity(raw = '') {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const MINH_ANH_ALLOWED_NAMES = new Set([
+  'nguyen ngoc minh anh',
+  'be nguyen ngoc minh anh'
+]);
+
+/**
+ * Authoritative fail-closed predicate: Daily Planner UI, API, Push & Alarm logic
+ * are restricted strictly to the Nguyễn Ngọc Minh Anh student account.
+ */
+export function isMinhAnhPlannerAccount(userObj) {
+  if (!userObj || typeof userObj !== 'object') return false;
+  const role = String(userObj.role || '').trim().toLowerCase();
+  if (role === 'admin' || role === 'parent') return false;
+
+  const id = String(userObj.id || '').trim().toLowerCase();
+  const username = String(userObj.username || '').trim().toLowerCase();
+  const email = String(userObj.email || '').trim().toLowerCase();
+  const normDisplay = normalizeVietnameseIdentity(userObj.displayName || userObj.display_name || userObj.name || '');
+
+  if (email === 'minhanh@kidsenglish.edu.vn') return true;
+  if (username === 'minh_anh' || id === 'minh_anh') return true;
+  if (normDisplay && MINH_ANH_ALLOWED_NAMES.has(normDisplay)) return true;
+
+  return false;
+}

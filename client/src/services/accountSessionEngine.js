@@ -29,10 +29,8 @@ import {
   getTodayDateStr as getTodayDateKey
 } from './learningProgressHub.js';
 
-export const AWAY_RETURN_TIMEOUT_MS = 0; // Disabled: ONLY return to Intro on app close / background kill!
 export const ACCOUNT_SWITCHED_EVENT = 'kids-account-switched';
 export const ATTENDANCE_UPDATED_EVENT = 'kids-attendance-updated';
-export const LIFECYCLE_RETURN_EVENT = 'kids-auto-return-intro';
 
 const TAB_SESSION_ALIVE_KEY = 'kids_live_tab_session_v14';
 const CURRENT_ACCOUNT_KEY = 'kids_current_account_id_v14';
@@ -117,6 +115,55 @@ function sanitizeAccountSlug(raw) {
     .replace(/[^a-z0-9_.-]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 64);
+}
+
+function normalizeIdentityText(raw = '') {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const MINH_ANH_PLANNER_NAMES = new Set([
+  'nguyen ngoc minh anh',
+  'be nguyen ngoc minh anh'
+]);
+
+/**
+ * Fail-closed check: Daily Planner UI, routes, alarms, Push, and AI planner actions
+ * are ONLY enabled on the Nguyễn Ngọc Minh Anh student account.
+ */
+export function isMinhAnhPlannerAccount(userObj = null) {
+  if (!userObj || typeof userObj !== 'object') return false;
+  const role = String(userObj.role || '').trim().toLowerCase();
+  if (role === 'admin' || role === 'parent') return false;
+
+  const id = String(userObj.id || '').trim().toLowerCase();
+  const username = String(userObj.username || '').trim().toLowerCase();
+  const email = String(userObj.email || '').trim().toLowerCase();
+  const normDisplay = normalizeIdentityText(userObj.displayName || userObj.display_name || userObj.name || '');
+
+  if (email === 'minhanh@kidsenglish.edu.vn') return true;
+  if (username === 'minh_anh' || id === 'minh_anh') return true;
+  if (normDisplay && MINH_ANH_PLANNER_NAMES.has(normDisplay)) return true;
+
+  return false;
+}
+
+export function isCurrentUserMinhAnhPlanner() {
+  if (!hasWindow()) return false;
+  try {
+    if (window.localStorage.getItem('kids_authenticated') !== 'true') return false;
+    const rawUser = window.localStorage.getItem('v5_user_info');
+    if (!rawUser) return false;
+    const userObj = JSON.parse(rawUser);
+    return isMinhAnhPlannerAccount(userObj);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -835,10 +882,6 @@ function saveLifecycleState(patch = {}) {
 
 export function clearLastReturnReason() {
   saveLifecycleState({ lastReturnReason: null });
-}
-
-export function getLastReturnReason() {
-  return getLifecycleState().lastReturnReason || null;
 }
 
 export function formatAwayDurationVi(awaySeconds = 0) {

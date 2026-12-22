@@ -11,7 +11,6 @@ import SmartErrorAlertBanner from './components/SmartErrorAlertBanner.jsx';
 import { scrollToTop } from './utils/scrollHelper.js';
 import { OPEN_HANZI_WRITING_EVENT } from './utils/hanziEvents.js';
 import {
-  shouldProbeBackendApi,
   markBackendApiUnavailable,
   resetBackendCircuitBreaker,
   cancelPendingCloudProgressSync,
@@ -61,7 +60,9 @@ import {
   saveCurrentAccountPartition,
   checkInAccountAttendance,
   clearLastReturnReason,
-  triggerManualReturnToIntroPreview
+  triggerManualReturnToIntroPreview,
+  isMinhAnhPlannerAccount,
+  isCurrentUserMinhAnhPlanner
 } from './services/accountSessionEngine.js';
 
 const UserVaultStatusModal = lazyWithRetry(() => import('./components/UserVaultStatusModal.jsx'));
@@ -144,7 +145,9 @@ const getTabFromHash = (respectBootIntroReturn = false) => {
       // During an active live tab reload (F5 < 3 min), restore last learning tab if Session Guard is ON
       if (authed && guardOn && !INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
         const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') return lastTab;
+        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') {
+          return lastTab === 'daily_planner' && !isCurrentUserMinhAnhPlanner() ? 'home' : lastTab;
+        }
         return 'home';
       }
       return 'intro';
@@ -152,16 +155,24 @@ const getTabFromHash = (respectBootIntroReturn = false) => {
     if (hash === 'auth' || hash === 'dang-nhap') {
       if (authed && guardOn && !INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
         const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') return lastTab;
+        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') {
+          return lastTab === 'daily_planner' && !isCurrentUserMinhAnhPlanner() ? 'home' : lastTab;
+        }
         return 'home';
       }
       return 'auth';
     }
     for (const [tabKey, info] of Object.entries(ROUTE_MAP)) {
-      if (info.slug === hash || tabKey === hash) return tabKey;
+      if (info.slug === hash || tabKey === hash) {
+        if (tabKey === 'daily_planner' && !isCurrentUserMinhAnhPlanner()) return 'home';
+        return tabKey;
+      }
     }
     if (hash) return 'not_found';
-    if (authed && guardOn) return localStorage.getItem(STORAGE_KEY_LAST_TAB) || 'home';
+    if (authed && guardOn) {
+      const last = localStorage.getItem(STORAGE_KEY_LAST_TAB) || 'home';
+      return last === 'daily_planner' && !isCurrentUserMinhAnhPlanner() ? 'home' : last;
+    }
   } catch (e) { }
   return 'intro';
 };
@@ -642,6 +653,13 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }, []);
 
   const handleSafeSetActiveTab = useCallback((newTab) => {
+    if (newTab === 'daily_planner' && !isMinhAnhPlannerAccount(currentUser)) {
+      if (activeTabRef.current !== 'home') {
+        setActiveTab('home');
+        scrollToTop(true);
+      }
+      return;
+    }
     if (newTab === activeTabRef.current) return;
     if (isAuthenticatedRef.current && sessionLockEnabled && (newTab === 'intro' || newTab === 'auth') && !allowIntroPeekRef.current) {
       setGuardModal({ isOpen: true, mode: 'intro' });
@@ -657,7 +675,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     }
     setActiveTab(newTab);
     scrollToTop(true);
-  }, [sessionLockEnabled, isChildLocked, requestUnlock]);
+  }, [sessionLockEnabled, isChildLocked, requestUnlock, currentUser]);
 
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -675,14 +693,17 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return () => document.removeEventListener('fullscreenchange', handleFs);
   }, []);
 
-  // Admin route protection guard (strictly server-verified role)
+  // Admin & Minh-Anh-only Planner route protection guards
   const adminTabs = ['db_table', 'import_wizard', 'trash_can', 'audit_log', 'qa_checklist'];
   useEffect(() => {
     if (adminTabs.includes(activeTab) && currentUser?.role !== 'admin') {
       addToast('⚠️ Bạn không có quyền truy cập trang Quản Trị Viên! (Yêu cầu tài khoản Admin)', 'warning');
       setActiveTab('home');
+    } else if (activeTab === 'daily_planner' && isAuthenticated && !isMinhAnhPlannerAccount(currentUser)) {
+      setActiveTab('home');
+      scrollToTop(true);
     }
-  }, [activeTab, currentUser]);
+  }, [activeTab, currentUser, isAuthenticated]);
 
   // Persist last active learning tab & synchronize activeTab with URL hash
   useEffect(() => {
@@ -1000,13 +1021,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }
 
   const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
+  const canUseDailyPlanner = Boolean(isAuthenticated && isMinhAnhPlannerAccount(currentUser));
   isAdminWorkspaceRef.current = Boolean(isAdmin && !studentPreviewMode && !isChildLocked);
   const effectiveActiveTab = isChildLocked && (activeTab === 'intro' || activeTab === 'auth')
     ? (lockedTarget?.tab && lockedTarget.tab !== 'intro' ? lockedTarget.tab : 'home')
-    : activeTab;
+    : (activeTab === 'daily_planner' && !canUseDailyPlanner ? 'home' : activeTab);
   const liveSysCfg = liveConfig?.systemConfig || {};
   const isMaintenanceBlocked = Boolean(liveSysCfg.maintenanceMode) && !isAdmin;
-  const isCurrentModuleEnabled = isModuleEnabled(effectiveActiveTab, liveConfig);
+  const isCurrentModuleEnabled =
+    (effectiveActiveTab !== 'daily_planner' || canUseDailyPlanner) &&
+    isModuleEnabled(effectiveActiveTab, liveConfig);
   const isAiCopilotAllowed = isModuleEnabled('ai_copilot', liveConfig) && liveSysCfg.aiEnabled !== false;
 
   // 2.5 LIVE MAINTENANCE MODE SCREEN (Triggered by Super Admin on Production)
@@ -1144,6 +1168,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
               onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
               onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
+              canUseDailyPlanner={canUseDailyPlanner}
               addToast={addToast}
             />
           </div>
@@ -1205,7 +1230,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               mode="404"
               attemptedPath={typeof window !== 'undefined' ? window.location.hash || window.location.pathname : ''}
               onGoHome={() => handleSafeSetActiveTab('home')}
-              onOpenPlanner={() => handleSafeSetActiveTab('daily_planner')}
+              onOpenPlanner={canUseDailyPlanner ? () => handleSafeSetActiveTab('daily_planner') : undefined}
             />
           ) : !isCurrentModuleEnabled && !isAdmin ? (
             <div className="my-8 w-full max-w-lg rounded-3xl border border-rose-400/35 bg-slate-900/95 p-6 sm:p-8 text-center space-y-4 shadow-2xl flex flex-col items-center">
@@ -1226,7 +1251,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 🏠 Quay Về Trung Tâm Học Tập
               </button>
             </div>
-          ) : effectiveActiveTab === 'daily_planner' ? (
+          ) : effectiveActiveTab === 'daily_planner' && canUseDailyPlanner ? (
             <div key={`daily_planner_${currentAccountId}`} className="w-full route-3d-enter">
               <SectionErrorBoundary sectionName="DailyPlanner" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
                 <Suspense fallback={<DashboardTabSkeleton variant="planner" />}>
@@ -1253,6 +1278,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                   homeworkTrigger={homeworkTrigger}
                   onClearModalTriggers={clearDashboardModalTriggers}
                   currentActorProps={currentActor}
+                  currentUserProps={currentUser}
+                  canUseDailyPlanner={canUseDailyPlanner}
                   onSwitchActorProps={handleSafeSwitchActor}
                   onLogoutProps={handleSafeLogout}
                 />
@@ -1268,6 +1295,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           <MobileBottomBar
             activeTab={effectiveActiveTab}
             setActiveTab={handleSafeSetActiveTab}
+            canUseDailyPlanner={canUseDailyPlanner}
           />
 
           <SectionErrorBoundary sectionName="BackgroundMusic" silentFallback>
@@ -1300,6 +1328,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 onOpenEcoSleep={() => setEcoModalOpen(true)}
                 uiTheme={uiTheme}
                 onToggleTheme={handleToggleTheme}
+                canUseDailyPlanner={canUseDailyPlanner}
               />
             )}
             {vaultModalOpen && (
@@ -1325,6 +1354,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 <GlobalAiCopilotWidget
                   activeTab={effectiveActiveTab}
                   currentUser={currentUser}
+                  canUseDailyPlanner={canUseDailyPlanner}
                   onNavigateTab={handleSafeSetActiveTab}
                   addToast={addToast}
                 />
@@ -1332,14 +1362,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </SectionErrorBoundary>
           )}
 
-          <SectionErrorBoundary sectionName="DailyAlarm" silentFallback>
-            <Suspense fallback={null}>
-              <DailyAlarmOverlay
-                onNavigateTab={handleSafeSetActiveTab}
-                addToast={addToast}
-              />
-            </Suspense>
-          </SectionErrorBoundary>
+          {canUseDailyPlanner && (
+            <SectionErrorBoundary sectionName="DailyAlarm" silentFallback>
+              <Suspense fallback={null}>
+                <DailyAlarmOverlay
+                  onNavigateTab={handleSafeSetActiveTab}
+                  addToast={addToast}
+                />
+              </Suspense>
+            </SectionErrorBoundary>
+          )}
         </>
       )}
     </div>

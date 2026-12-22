@@ -9,25 +9,13 @@ const STORAGE_KEYS = {
 };
 
 // -------------------------------------------------------------
-// 1. REGISTERED USER ACCOUNTS (SERVER-ONLY — LEGACY CLIENT CACHE PURGED)
+// 1. LEGACY CLIENT AUTH PURGE (SERVER-ONLY AUTHENTICATION)
 // -------------------------------------------------------------
 if (typeof window !== 'undefined') {
   try {
     window.localStorage.removeItem(STORAGE_KEYS.USERS);
     window.localStorage.removeItem('kids_admin_password');
   } catch {}
-}
-
-export function getRegisteredUsers() {
-  return [];
-}
-
-export function registerUserAccount() {
-  throw new Error('Hệ thống đã tắt tự đăng ký. Chỉ Quản Trị Viên mới được tạo và cấp tài khoản học viên.');
-}
-
-export function authenticateLocalUser() {
-  throw new Error('Yêu cầu xác thực trực tuyến qua máy chủ. Không hỗ trợ đăng nhập offline.');
 }
 
 // -------------------------------------------------------------

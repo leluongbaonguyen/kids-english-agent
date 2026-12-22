@@ -19,14 +19,6 @@ export const TONE_COLOR_CLASSES = {
   0: 'text-slate-300'     // Thanh nhẹ
 };
 
-export const TONE_BADGE_CLASSES = {
-  1: 'bg-sky-500/15 text-sky-200 border-sky-400/35',
-  2: 'bg-emerald-500/15 text-emerald-200 border-emerald-400/35',
-  3: 'bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/35',
-  4: 'bg-amber-500/15 text-amber-200 border-amber-400/35',
-  0: 'bg-slate-700/40 text-slate-300 border-slate-500/35'
-};
-
 export const TONE_HEX = {
   1: '#7dd3fc',
   2: '#6ee7b7',
@@ -61,10 +53,6 @@ export function detectSyllableTone(syll = '') {
 export function getYiSandhiPinyin(nextPinyin = '') {
   const nextTone = detectSyllableTone(nextPinyin);
   return nextTone === 4 ? 'yí' : 'yì';
-}
-
-export function getBuSandhiPinyin(nextPinyin = '') {
-  return detectSyllableTone(nextPinyin) === 4 ? 'bú' : 'bù';
 }
 
 /**

@@ -8,7 +8,8 @@ import {
   signAdminGateToken,
   verifyAdminGateToken,
   parseCookieValue,
-  timingSafeEqualBytes
+  timingSafeEqualBytes,
+  isMinhAnhPlannerAccount
 } from './securityHelpers.js';
 
 const SECURITY_HEADERS = {
@@ -798,6 +799,9 @@ export default {
         }
         const pwdBlockPlan = passwordChangeBlockedResponse(user);
         if (pwdBlockPlan) return pwdBlockPlan;
+        if (!isMinhAnhPlannerAccount(user)) {
+          return jsonResponse({ ok: false, success: false, error: 'Phân hệ Kế hoạch chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.' }, 403, reqHeaders);
+        }
         const ownerId = user.id;
 
         if (url.pathname === '/api/v1/planner' && method === 'GET') {
@@ -851,6 +855,9 @@ export default {
         const token = extractBearerToken(request);
         const user = token ? await adminStub.verifyToken(token) : null;
         if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để thử thông báo Push' }, 401, reqHeaders);
+        if (!isMinhAnhPlannerAccount(user)) {
+          return jsonResponse({ ok: false, error: 'Tính năng Kế hoạch & Push chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.' }, 403, reqHeaders);
+        }
         const body = await safeReadBody(request, 8192);
         const res = await adminStub.scheduleTestBackgroundPush(user.id, body?.delaySec ?? 0);
         return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
@@ -866,6 +873,9 @@ export default {
         const token = extractBearerToken(request);
         const user = token ? await adminStub.verifyToken(token) : null;
         if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để quản lý Push subscription' }, 401, reqHeaders);
+        if (!isMinhAnhPlannerAccount(user)) {
+          return jsonResponse({ ok: false, error: 'Tính năng Kế hoạch & Push chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.' }, 403, reqHeaders);
+        }
         if (method === 'POST') {
           const body = await safeReadBody(request, 16384);
           const res = await adminStub.savePushSubscription(user.id, body);
@@ -1470,12 +1480,15 @@ export default {
             const pwdBlockAi = passwordChangeBlockedResponse(actorUser);
             if (pwdBlockAi) return pwdBlockAi;
             if (actorUser) {
-              const planRes = await getAdminStub().getDailyPlan(actorUser.id);
-              const planItems = planRes?.items || [];
-              const planPreview = planItems
-                .slice(0, 12)
-                .map((p) => `${p.startTime}${p.endTime ? `-${p.endTime}` : ''} [${p.category}] ${p.title}`)
-                .join(' | ');
+              const allowPlanner = isMinhAnhPlannerAccount(actorUser);
+              const planRes = allowPlanner ? await getAdminStub().getDailyPlan(actorUser.id) : { items: [] };
+              const planItems = allowPlanner ? (planRes?.items || []) : [];
+              const planPreview = allowPlanner
+                ? planItems
+                  .slice(0, 12)
+                  .map((p) => `${p.startTime}${p.endTime ? `-${p.endTime}` : ''} [${p.category}] ${p.title}`)
+                  .join(' | ')
+                : '';
 
               if (actorUser.role === 'admin') {
                 const snap = await getAdminStub().getAdminFullSnapshot();
@@ -1485,7 +1498,7 @@ export default {
                 const enabledMods = (snap.modules || []).filter((m) => m.enabled);
                 const pushCount = await getAdminStub().getPushSubscriptionsCount();
                 adminContextPrompt = [
-                  '=== SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V20.0 (QUẢN TRỊ TOÀN HỆ THỐNG & LỊCH TRÌNH HẰNG NGÀY) ===',
+                  '=== SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V20.0 (QUẢN TRỊ TOÀN HỆ THỐNG) ===',
                   `Quản trị viên đăng nhập: "${actorUser.displayName || actorUser.username || 'Super Admin'}" (Role: ${actorUser.role}).`,
                   'Dữ liệu hiện trạng hệ sinh thái Cloudflare Workers & SQLite thời gian thực:',
                   `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} | Phiên bản: ${cfg.versionLabel || 'V20.0'} | Revision: #${snap.revision || 1}`,
@@ -1493,17 +1506,25 @@ export default {
                   `- Module đang hoạt động: ${enabledMods.length}/${snap.modules?.length || 16} modules | Học viên: ${activeUsers.length} tài khoản | Thiết bị Push: ${pushCount}`,
                   `- Kho Unit bài học: ${snap.lessons?.length || 0} | Bài tập về nhà: ${snap.homework?.length || 0} | Thẻ SRS: ${snap.srs?.length || 0}`,
                   `- Lỗi hệ thống chưa xử lý: ${openErrors.length} lỗi | Thùng rác: ${snap.trash?.length || 0} mục | Cờ tính năng: ${snap.featureFlags?.length || 0}`,
-                  `- Lịch trình Hằng Ngày (Daily Plan): ${planItems.length} mốc (${planPreview || 'Chưa tạo lịch riêng'})`,
                   '',
                   'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG (OMNI ACTION PROTOCOL V21.0):',
-                  'Khi quản trị viên yêu cầu điều chỉnh hệ thống, sửa lỗi, mở khóa ải/game, tạo kế hoạch hằng ngày hoặc điều hướng, xuất khối :::system_action JSON chuẩn với type hợp lệ thuộc danh sách: UPDATE_CONFIG, TOGGLE_MODULE, SET_FEATURE_FLAG, ADD_VOCAB, ADD_CHINESE, ADD_VIDEO, ADD_LESSON, ADD_HOMEWORK, CLEAR_ERRORS, PURGE_TRASH, BACKUP_SYSTEM, ADMIN_HEALTH_AUTOFIX, SAVE_RELEASE, ARENA_UNLOCK_ALL, NAVIGATE_TO_TAB, ARENA_OPEN, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_DELETE_ITEM, PLANNER_ADD_WATER, TEST_CUTE_BELL.'
+                  'Khi quản trị viên yêu cầu điều chỉnh hệ thống, sửa lỗi, mở khóa ải/game hoặc điều hướng, xuất khối :::system_action JSON chuẩn với type hợp lệ thuộc danh sách: UPDATE_CONFIG, TOGGLE_MODULE, SET_FEATURE_FLAG, ADD_VOCAB, ADD_CHINESE, ADD_VIDEO, ADD_LESSON, ADD_HOMEWORK, CLEAR_ERRORS, PURGE_TRASH, BACKUP_SYSTEM, ADMIN_HEALTH_AUTOFIX, SAVE_RELEASE, ARENA_UNLOCK_ALL, NAVIGATE_TO_TAB, ARENA_OPEN.'
                 ].join('\n');
               } else {
+                const plannerLine = allowPlanner
+                  ? [`Lịch trình hằng ngày hiện tại (${planItems.length} mốc): ${planPreview || 'Chưa tạo lịch'}`]
+                  : [];
+                const studentActions = allowPlanner
+                  ? 'NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_ADD_WATER, OPEN_HANZI_STUDIO, TEST_CUTE_BELL'
+                  : 'NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO';
+                const studentActionHint = allowPlanner
+                  ? 'mở ải/game, ôn sổ sai, nhận thưởng, thu hoạch/gieo hạt vườn, chăm thú cưng, uống nước, lập kế hoạch ngày, tập viết chữ Hán, thử chuông cute'
+                  : 'mở ải/game, ôn sổ sai, nhận thưởng, thu hoạch/gieo hạt vườn, chăm thú cưng, tập viết chữ Hán';
                 adminContextPrompt = [
                   '=== TRỢ LÝ AI HỌC TẬP, VƯỢT ẢI & NHẮC NHỞ V21.0 ===',
                   `Học viên: ${actorUser.displayName} (Cấp ${actorUser.level}, ${actorUser.stars} sao, chuỗi ${actorUser.streak} ngày).`,
-                  `Lịch trình hằng ngày hiện tại (${planItems.length} mốc): ${planPreview || 'Chưa tạo lịch'}`,
-                  'Khi gợi ý hành động cụ thể (mở ải/game, ôn sổ sai, nhận thưởng, thu hoạch/gieo hạt vườn, chăm thú cưng, uống nước, lập kế hoạch ngày, tập viết chữ Hán, thử chuông cute), xuất khối :::system_action với type hợp lệ thuộc: NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_ADD_WATER, OPEN_HANZI_STUDIO, TEST_CUTE_BELL. KHÔNG bao giờ xuất lệnh quản trị admin cho học viên.'
+                  ...plannerLine,
+                  `Khi gợi ý hành động cụ thể (${studentActionHint}), xuất khối :::system_action với type hợp lệ thuộc: ${studentActions}. KHÔNG bao giờ xuất lệnh quản trị admin cho học viên.`
                 ].join('\n');
               }
             }

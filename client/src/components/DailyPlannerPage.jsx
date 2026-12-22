@@ -12,7 +12,6 @@ import {
   Clock,
   Columns3,
   Download,
-  Droplets,
   Edit3,
   FileSpreadsheet,
   Flame,

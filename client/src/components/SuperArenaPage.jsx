@@ -17,7 +17,6 @@ import {
   makeStageKey,
   isStageUnlocked,
   computeUnlockedAchievements,
-  ACADEMIC_LEVEL_LADDER,
   ACADEMIC_2000_TOTAL,
   getAcademic2000Summary,
   getNextAcademic2000Batch

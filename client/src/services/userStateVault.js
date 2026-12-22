@@ -1032,7 +1032,28 @@ function notifyUiForRemoteKeys(changedRecords = []) {
 
   if (hasPlanner) {
     try {
-      window.dispatchEvent(new CustomEvent('kids-daily-planner-updated', { detail: { source: 'cloud_sync', keys: changedKeys } }));
+      const authed = window.localStorage.getItem('kids_authenticated') === 'true';
+      const rawUser = authed ? JSON.parse(window.localStorage.getItem('v5_user_info') || 'null') : null;
+      const role = String(rawUser?.role || '').toLowerCase();
+      const nameNorm = String(rawUser?.displayName || rawUser?.name || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'd')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+      const isMinhAnh =
+        rawUser &&
+        role !== 'admin' &&
+        role !== 'parent' &&
+        (String(rawUser.email || '').toLowerCase() === 'minhanh@kidsenglish.edu.vn' ||
+          String(rawUser.username || '').toLowerCase() === 'minh_anh' ||
+          String(rawUser.id || '').toLowerCase() === 'minh_anh' ||
+          nameNorm === 'nguyen ngoc minh anh' ||
+          nameNorm === 'be nguyen ngoc minh anh');
+      if (isMinhAnh) {
+        window.dispatchEvent(new CustomEvent('kids-daily-planner-updated', { detail: { source: 'cloud_sync', keys: changedKeys } }));
+      }
     } catch {}
   }
 

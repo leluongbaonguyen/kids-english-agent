@@ -287,6 +287,7 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
     const unsubPerf = subscribeDevicePerf((pSnap) => {
       setPerfSnap((prev) =>
         prev.effectiveTier === pSnap.effectiveTier &&
+        prev.allowMotion === pSnap.allowMotion &&
         prev.canvasScale === pSnap.canvasScale &&
         prev.canvasFpsTarget === pSnap.canvasFpsTarget &&
         prev.disableCanvasBackdrop === pSnap.disableCanvasBackdrop
@@ -329,9 +330,7 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
     ecoMode === 'eco' ||
     motion3dMode === 'eco' ||
     perfSnap.disableCanvasBackdrop ||
-    (typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    !perfSnap.allowMotion;
   const isStaticBackdrop = isEcoReduced || activeTab === 'admin' || isDaylight;
 
   useEffect(() => {

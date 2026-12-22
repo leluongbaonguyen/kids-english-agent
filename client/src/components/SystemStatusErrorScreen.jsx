@@ -153,22 +153,22 @@ export function SystemStatusErrorScreen({
               <button
                 type="button"
                 onClick={() => (onGoHome ? onGoHome() : (window.location.hash = '#/trung-tam-hoc-tap'))}
-                className="btn-3d-kawaii py-3 px-4 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-600 to-indigo-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                className={`btn-3d-kawaii py-3 px-4 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-600 to-indigo-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer ${onOpenPlanner ? '' : 'sm:col-span-2'}`}
               >
                 <Home className="w-4 h-4" />
                 Về Trung Tâm Học Tập
               </button>
 
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenPlanner ? onOpenPlanner() : (window.location.hash = '#/ke-hoach-ngay')
-                }
-                className="py-3 px-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-cyan-200 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition"
-              >
-                <Calendar className="w-4 h-4 text-pink-300" />
-                Mở Kế Hoạch Ngày
-              </button>
+              {onOpenPlanner && (
+                <button
+                  type="button"
+                  onClick={onOpenPlanner}
+                  className="py-3 px-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-cyan-200 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition"
+                >
+                  <Calendar className="w-4 h-4 text-pink-300" />
+                  Mở Kế Hoạch Ngày
+                </button>
+              )}
             </>
           )}
         </div>

@@ -4,6 +4,38 @@
 
 import { playCuteBellTone } from '../utils/cuteBellAudio.js';
 
+function isPlannerFeatureAllowed() {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.localStorage.getItem('kids_authenticated') !== 'true') return false;
+    const rawUser = window.localStorage.getItem('v5_user_info');
+    if (!rawUser) return false;
+    const u = JSON.parse(rawUser);
+    if (!u || typeof u !== 'object') return false;
+    const role = String(u.role || '').trim().toLowerCase();
+    if (role === 'admin' || role === 'parent') return false;
+    const email = String(u.email || '').trim().toLowerCase();
+    const uname = String(u.username || '').trim().toLowerCase();
+    const uid = String(u.id || '').trim().toLowerCase();
+    const normName = String(u.displayName || u.display_name || u.name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+    return (
+      email === 'minhanh@kidsenglish.edu.vn' ||
+      uname === 'minh_anh' ||
+      uid === 'minh_anh' ||
+      normName === 'nguyen ngoc minh anh' ||
+      normName === 'be nguyen ngoc minh anh'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const PLANNER_STORAGE_KEY = 'kids_daily_planner_items_v12';
 export const PLANNER_SETTINGS_KEY = 'kids_daily_planner_settings_v12';
 export const PLANNER_WATER_KEY = 'kids_daily_planner_water_v12';
@@ -791,6 +823,7 @@ function getAuthHeaders() {
 // ==================== CLOUDFLARE SQLITE SYNC ====================
 
 export async function syncDailyPlanFromCloud() {
+  if (!isPlannerFeatureAllowed()) return [];
   const local = getLocalPlanItems();
   let hasLocalSaved = false;
   try {
@@ -845,6 +878,7 @@ export async function syncDailyPlanFromCloud() {
 }
 
 export async function upsertDailyPlanItem(item) {
+  if (!isPlannerFeatureAllowed()) return null;
   const current = getLocalPlanItems();
   const id = item.id || `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const normalized = {
@@ -877,6 +911,7 @@ export async function upsertDailyPlanItem(item) {
 }
 
 export async function batchImportDailyPlan(items, mode = 'merge') {
+  if (!isPlannerFeatureAllowed()) return [];
   const current = getLocalPlanItems();
   const next = mode === 'replace' ? items : [...current, ...items];
   const saved = saveLocalPlanItems(next);
@@ -891,6 +926,7 @@ export async function batchImportDailyPlan(items, mode = 'merge') {
 }
 
 export async function toggleDailyPlanItemDone(itemId, dateStr = getTodayDateStr(), source = 'manual') {
+  if (!isPlannerFeatureAllowed()) return { items: [], isNowDone: false };
   const current = getLocalPlanItems();
   let isNowDone = false;
   const next = current.map((it) => {
@@ -918,6 +954,7 @@ export async function toggleDailyPlanItemDone(itemId, dateStr = getTodayDateStr(
 }
 
 export async function setDailyPlanItemsDoneBatch(itemIds = [], done = true, dateStr = getTodayDateStr()) {
+  if (!isPlannerFeatureAllowed()) return [];
   const idSet = new Set(Array.isArray(itemIds) ? itemIds : []);
   if (idSet.size === 0) return getLocalPlanItems();
   const current = getLocalPlanItems();
@@ -940,6 +977,7 @@ export async function setDailyPlanItemsDoneBatch(itemIds = [], done = true, date
 }
 
 export async function deleteDailyPlanItem(itemId) {
+  if (!isPlannerFeatureAllowed()) return [];
   const next = getLocalPlanItems().filter((it) => it.id !== itemId);
   saveLocalPlanItems(next);
   try {
@@ -1028,7 +1066,7 @@ async function subscribeRealWebPush(reg, env) {
 }
 
 export async function ensureBackgroundWebPushSynced() {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || !isPlannerFeatureAllowed()) return null;
   try {
     if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(() => { });
   } catch { }
@@ -1043,6 +1081,9 @@ export async function ensureBackgroundWebPushSynced() {
 }
 
 export async function triggerServerBackgroundPushTest(delaySec = 10) {
+  if (!isPlannerFeatureAllowed()) {
+    return { ok: false, error: 'Tính năng Kế hoạch & Push chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.' };
+  }
   try {
     const res = await fetch('/api/v1/push/test', {
       method: 'POST',
@@ -1056,6 +1097,9 @@ export async function triggerServerBackgroundPushTest(delaySec = 10) {
 }
 
 export async function requestIphoneRichNotifications() {
+  if (!isPlannerFeatureAllowed()) {
+    return { ok: false, granted: false, reason: 'forbidden', message: 'Tính năng Kế hoạch & thông báo lịch chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.' };
+  }
   const env = detectDeviceNotificationEnv();
   if (env.isIOS && !env.isStandalone) {
     return {

@@ -111,11 +111,8 @@ const MAX_CLOUD_CACHE = 40;
 const cloudAudioCache = new Map(); // cacheKey -> { blobUrl, model, speaker }
 
 let currentSpeakingState = { isSpeaking: false, word: null };
-let currentCountdownState = { remainingMs: 0, totalMs: 0, word: null };
-let skipDelayFlag = false;
 
 const listeners = new Set();
-const countdownListeners = new Set();
 
 function notifyVoiceListeners(merged) {
   listeners.forEach((fn) => {
@@ -238,39 +235,12 @@ export function updateMasterAudioControls({ rate, volume, delayMs, lang = 'both'
   return saveVoiceSettings(patch);
 }
 
-function emitCountdownState(remainingMs, totalMs, word) {
-  currentCountdownState = { remainingMs, totalMs, word };
-  countdownListeners.forEach((fn) => {
-    try { fn(currentCountdownState); } catch {}
-  });
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('kids-speech-countdown', { detail: currentCountdownState }));
-  }
-}
-
-export function subscribeSpeechCountdown(callback) {
-  countdownListeners.add(callback);
-  return () => countdownListeners.delete(callback);
-}
-
-export function getCountdownState() {
-  return { ...currentCountdownState };
-}
-
-export function skipPreSpeechDelay() {
-  skipDelayFlag = true;
-}
-
 export async function waitPreSpeechDelay(myToken) {
-  emitCountdownState(0, 0, null);
-  skipDelayFlag = false;
   return myToken === playbackToken;
 }
 
 export function stopSpeaking() {
   playbackToken += 1;
-  skipDelayFlag = false;
-  emitCountdownState(0, 0, null);
 
   if (currentTtsAbort) {
     try { currentTtsAbort.abort(); } catch {}
@@ -349,15 +319,6 @@ function getRawSpeechVoices() {
   } catch {
     return cachedVoices;
   }
-}
-
-export function hasExpressiveNeuralVoice(langPrefix = 'en') {
-  const voices = getRawSpeechVoices();
-  return (voices || []).some((v) => {
-    const langOk = v.lang && v.lang.toLowerCase().replace('_', '-').startsWith(langPrefix);
-    if (!langOk) return false;
-    return /natural|neural|online|google|enhanced|siri/i.test(v.name || '');
-  });
 }
 
 // ============================================================================

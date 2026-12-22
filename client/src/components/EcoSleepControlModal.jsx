@@ -87,6 +87,23 @@ export default function EcoSleepControlModal({ isOpen, onClose, addToast }) {
 
           {/* V17.0 Live Adaptive Device & FPS Governor Card */}
           <div className="rounded-2xl p-3.5 bg-slate-950/90 border border-cyan-400/35 space-y-3">
+            {perfSnap.prefersReducedMotion && !perfSnap.allowMotion && (
+              <div className="rounded-xl p-2.5 bg-amber-500/15 border border-amber-400/45 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
+                <span>
+                  ⚠️ Windows/thiết bị đang tắt hiệu ứng chuyển động (<code>prefers-reduced-motion</code>), nên nền 3D tạm ẩn ở chế độ Tự Động.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPerfTierOverride('balanced');
+                    addToast?.('✨ Đã bật lại toàn bộ hiệu ứng 3D trong ứng dụng!', 'success');
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black cursor-pointer shrink-0"
+                >
+                  Bật 3D Ngay
+                </button>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <div className="text-[11px] font-black text-cyan-300 uppercase tracking-wider">

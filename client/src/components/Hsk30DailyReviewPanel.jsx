@@ -29,6 +29,7 @@ import {
 } from '../services/learningProgressHub.js';
 import { speakChineseWord, speakChineseDetailed } from '../services/nativeSpeechEngine.js';
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
+import { isCurrentUserMinhAnhPlanner } from '../services/accountSessionEngine.js';
 
 const STORAGE_LESSON_PROGRESS_KEY = 'kids_hsk30_progress_v1';
 
@@ -48,6 +49,7 @@ export default function Hsk30DailyReviewPanel({
   addToast
 }) {
   const [reviewState, setReviewState] = useState(() => loadHskDailyReviewState());
+  const canSyncPlannerAlarm = isCurrentUserMinhAnhPlanner();
   const [masteredIds, setMasteredIds] = useState(() => new Set(getZhMasteredIds()));
   const [syncing, setSyncing] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -85,6 +87,7 @@ export default function Hsk30DailyReviewPanel({
   );
 
   const handleSyncAlarm = async () => {
+    if (!canSyncPlannerAlarm) return;
     setSyncing(true);
     setStatusMsg('');
     try {
@@ -105,6 +108,7 @@ export default function Hsk30DailyReviewPanel({
   };
 
   const handleExportIcs = () => {
+    if (!canSyncPlannerAlarm) return;
     const count = exportHskReviewIphoneIcs(reviewState);
     const msg = `📅 Đã xuất file lịch iPhone (.ics) gồm ${count} ca nhắc ôn HSK 3.0 lặp lại mỗi ngày! Mở file để thêm vào Lịch iPhone.`;
     setStatusMsg(msg);
@@ -112,6 +116,7 @@ export default function Hsk30DailyReviewPanel({
   };
 
   const handleTestBell = async (slot) => {
+    if (!canSyncPlannerAlarm) return;
     await testHskReminderBell(slot);
     addToast?.(`🔔 Đang đổ chuông thử: ${slot.shortTitle} (${slot.time})`, 'info');
   };
@@ -278,36 +283,38 @@ export default function Hsk30DailyReviewPanel({
             </div>
           </div>
 
-          <div className="lg:col-span-5 p-3.5 rounded-2xl bg-slate-950/90 border border-amber-500/35 flex flex-col justify-between gap-2">
-            <div className="text-[11px] font-black uppercase text-amber-300">
-              📲 Đồng Bộ Chuông Nhắc Hằng Ngày (Web · iPhone · Apple Watch)
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={syncing}
-                onClick={handleSyncAlarm}
-                className="flex-1 min-w-[160px] px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow disabled:opacity-50"
-              >
-                <Bell className="h-4 w-4 shrink-0" />
-                <span>{syncing ? 'Đang đồng bộ...' : 'Bật Chuông & APNs iPhone'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleExportIcs}
-                className="px-3 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 border border-cyan-400/50 font-black text-xs flex items-center gap-1.5 cursor-pointer transition"
-                title="Xuất file Lịch iPhone (.ics) nhắc lặp lại hằng ngày kể cả khi tắt mạng"
-              >
-                <Calendar className="h-4 w-4 shrink-0" />
-                <span>Lịch iPhone (.ics)</span>
-              </button>
-            </div>
-            {reviewState.syncedToSystemAlarm && (
-              <div className="text-[10px] font-bold text-emerald-300">
-                ✅ Đã kết nối với Bộ Báo Thức Chuông Hệ Thống (tự động đổ chuông &amp; gửi Push đúng giờ mỗi ngày)
+          {canSyncPlannerAlarm && (
+            <div className="lg:col-span-5 p-3.5 rounded-2xl bg-slate-950/90 border border-amber-500/35 flex flex-col justify-between gap-2">
+              <div className="text-[11px] font-black uppercase text-amber-300">
+                📲 Đồng Bộ Chuông Nhắc Hằng Ngày (Web · iPhone · Apple Watch)
               </div>
-            )}
-          </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={syncing}
+                  onClick={handleSyncAlarm}
+                  className="flex-1 min-w-[160px] px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow disabled:opacity-50"
+                >
+                  <Bell className="h-4 w-4 shrink-0" />
+                  <span>{syncing ? 'Đang đồng bộ...' : 'Bật Chuông & APNs iPhone'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportIcs}
+                  className="px-3 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 border border-cyan-400/50 font-black text-xs flex items-center gap-1.5 cursor-pointer transition"
+                  title="Xuất file Lịch iPhone (.ics) nhắc lặp lại hằng ngày kể cả khi tắt mạng"
+                >
+                  <Calendar className="h-4 w-4 shrink-0" />
+                  <span>Lịch iPhone (.ics)</span>
+                </button>
+              </div>
+              {reviewState.syncedToSystemAlarm && (
+                <div className="text-[10px] font-bold text-emerald-300">
+                  ✅ Đã kết nối với Bộ Báo Thức Chuông Hệ Thống (tự động đổ chuông &amp; gửi Push đúng giờ mỗi ngày)
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {statusMsg && (
@@ -325,7 +332,9 @@ export default function Hsk30DailyReviewPanel({
               ⏰ Khung Giờ Nhắc Nhở 4 Ca Mỗi Ngày (Tùy Chỉnh Giờ &amp; Tick Hoàn Thành)
             </h4>
             <p className="text-xs text-slate-400">
-              Chỉnh giờ phù hợp với lịch sinh hoạt của bạn rồi bấm "Bật Chuông &amp; APNs iPhone" ở trên để lưu báo thức tự động.
+              {canSyncPlannerAlarm
+                ? 'Chỉnh giờ phù hợp với lịch sinh hoạt của bạn rồi bấm "Bật Chuông & APNs iPhone" ở trên để lưu báo thức tự động.'
+                : 'Theo dõi và đánh dấu hoàn thành 4 ca ôn tập HSK 3.0 mỗi ngày ngay tại đây.'}
             </p>
           </div>
         </div>
@@ -380,14 +389,16 @@ export default function Hsk30DailyReviewPanel({
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleTestBell(slot)}
-                      className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 text-amber-300 hover:text-slate-950 text-[10px] font-black cursor-pointer transition"
-                      title="Nghe thử chuông nhắc ca này"
-                    >
-                      🔔 Thử
-                    </button>
+                    {canSyncPlannerAlarm && (
+                      <button
+                        type="button"
+                        onClick={() => handleTestBell(slot)}
+                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 text-amber-300 hover:text-slate-950 text-[10px] font-black cursor-pointer transition"
+                        title="Nghe thử chuông nhắc ca này"
+                      >
+                        🔔 Thử
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

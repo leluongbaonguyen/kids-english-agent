@@ -190,6 +190,7 @@ function MiniRadarPentagon({ axes = [] }) {
 export default function GlobalAiCopilotDrawer({
   activeTab = 'home',
   currentUser = null,
+  canUseDailyPlanner = false,
   onNavigateTab,
   addToast,
   launchState = null,
@@ -205,7 +206,7 @@ export default function GlobalAiCopilotDrawer({
   const [geminiKeyInput, setGeminiKeyInput] = useState(() => safeLocalGet(GEMINI_KEY_STORAGE, '') || '');
   const [isExecutingKey, setIsExecutingKey] = useState(null);
   const [executedKeys, setExecutedKeys] = useState({});
-  const [snapshot, setSnapshot] = useState(() => collectSystemAnalyticsSnapshot());
+  const [snapshot, setSnapshot] = useState(() => collectSystemAnalyticsSnapshot(new Date(), { includePlanner: canUseDailyPlanner }));
   const [prefs, setPrefs] = useState(() => getAiCoachPrefs());
   const [liveCtx, setLiveCtx] = useState(() => getAiLiveContext());
   const [hintStep, setHintStep] = useState(1);
@@ -230,8 +231,11 @@ export default function GlobalAiCopilotDrawer({
           'Xin chào! Mình là **Siêu Gia Sư AI V21.0** — đồng hành xuyên suốt mọi hoạt động trên **Kids Academy Pro**.\n\n' +
           '• **📊 Phân tích:** Xem điểm sẵn sàng 5 trục, tiến độ Anh 3D / HSK 1–9 (11,000 từ), 40 ải Arena, 7 siêu game & Sổ lỗi sai.\n' +
           '• **🎯 Giải bài & Ải:** Gợi ý từng bước (chưa lộ đáp án) cho câu đang làm + chiến thuật thắng **Cờ Tỉ Phú 3D** & 6 siêu game.\n' +
-          '• **🔔 Nhắc nhở:** Tự động gom lịch kế hoạch, nhiệm vụ có quà, cây chín, HSK SRS, thú cưng, nước uống & thực thi 1 chạm.\n' +
-          '• **⚡ Quản trị (Admin):** Chẩn đoán Cloudflare SQLite, Auto-Fix, mở khóa 40 ải & lập lịch trực tiếp.',
+          (canUseDailyPlanner
+            ? '• **🔔 Nhắc nhở:** Tự động gom lịch kế hoạch, nhiệm vụ có quà, cây chín, HSK SRS, thú cưng, nước uống & thực thi 1 chạm.\n' +
+              '• **⚡ Quản trị (Admin):** Chẩn đoán Cloudflare SQLite, Auto-Fix, mở khóa 40 ải & lập lịch trực tiếp.'
+            : '• **🔔 Nhắc nhở:** Tự động gom nhiệm vụ có quà, cây chín, HSK SRS, thú cưng & thực thi 1 chạm.\n' +
+              '• **⚡ Quản trị (Admin):** Chẩn đoán Cloudflare SQLite, Auto-Fix & mở khóa 40 ải trực tiếp.'),
         ts: Date.now()
       }
     ];
@@ -244,11 +248,11 @@ export default function GlobalAiCopilotDrawer({
   );
 
   const refreshData = useCallback(() => {
-    setSnapshot(collectSystemAnalyticsSnapshot());
+    setSnapshot(collectSystemAnalyticsSnapshot(new Date(), { includePlanner: canUseDailyPlanner }));
     setPrefs(getAiCoachPrefs());
     setLiveCtx(getAiLiveContext());
     onRemindersChanged?.();
-  }, [onRemindersChanged]);
+  }, [onRemindersChanged, canUseDailyPlanner]);
 
   const reminders = useMemo(() => evaluateSmartReminders(snapshot, prefs), [snapshot, prefs]);
   const presetPrompts = useMemo(
@@ -267,20 +271,20 @@ export default function GlobalAiCopilotDrawer({
       if (next?.gameId) setSelectedGameId(next.gameId);
     };
     const onRefresh = () => {
-      setSnapshot(collectSystemAnalyticsSnapshot());
+      setSnapshot(collectSystemAnalyticsSnapshot(new Date(), { includePlanner: canUseDailyPlanner }));
       onRemindersChanged?.();
     };
     window.addEventListener(AI_LIVE_CONTEXT_EVENT, onLive);
     window.addEventListener('kids-progress-updated', onRefresh);
     window.addEventListener('kids-super-arena-updated', onRefresh);
-    window.addEventListener('kids-daily-planner-updated', onRefresh);
+    if (canUseDailyPlanner) window.addEventListener('kids-daily-planner-updated', onRefresh);
     return () => {
       window.removeEventListener(AI_LIVE_CONTEXT_EVENT, onLive);
       window.removeEventListener('kids-progress-updated', onRefresh);
       window.removeEventListener('kids-super-arena-updated', onRefresh);
-      window.removeEventListener('kids-daily-planner-updated', onRefresh);
+      if (canUseDailyPlanner) window.removeEventListener('kids-daily-planner-updated', onRefresh);
     };
-  }, [onRemindersChanged]);
+  }, [onRemindersChanged, canUseDailyPlanner]);
 
   useEffect(() => {
     if (activeView === 'chat') {
@@ -358,7 +362,7 @@ export default function GlobalAiCopilotDrawer({
           break;
         }
         case 'HUB_CLAIM_ALL_QUESTS': {
-          const curSnap = collectSystemAnalyticsSnapshot();
+          const curSnap = collectSystemAnalyticsSnapshot(new Date(), { includePlanner: canUseDailyPlanner });
           let starsTotal = 0;
           let claimedCnt = 0;
           for (const q of curSnap.hubQuestsReady) {
@@ -372,20 +376,24 @@ export default function GlobalAiCopilotDrawer({
           break;
         }
         case 'PLANNER_ADD_WATER':
+          if (!canUseDailyPlanner) throw new Error('Tính năng Kế hoạch chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.');
           addTodayWaterMl(Number(payload.delta) || 250);
           resultMsg = `💧 Đã ghi nhận +${Number(payload.delta) || 250}ml nước hôm nay!`;
           break;
         case 'PLANNER_TOGGLE_DONE':
+          if (!canUseDailyPlanner) throw new Error('Tính năng Kế hoạch chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.');
           if (payload.id) {
             await toggleDailyPlanItemDone(payload.id);
             resultMsg = '✅ Đã cập nhật trạng thái mục Kế Hoạch Ngày!';
           }
           break;
         case 'PLANNER_UPSERT_ITEM':
+          if (!canUseDailyPlanner) throw new Error('Tính năng Kế hoạch chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.');
           await upsertDailyPlanItem(payload);
           resultMsg = `📅 Đã lưu "${payload.title || 'Mục lịch mới'}" vào Kế Hoạch Ngày!`;
           break;
         case 'PLANNER_BATCH_GENERATE': {
+          if (!canUseDailyPlanner) throw new Error('Tính năng Kế hoạch chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.');
           const batchItems = Array.isArray(payload.items) ? payload.items : [];
           await batchImportDailyPlan(batchItems, payload.mode || 'merge');
           resultMsg = `📅 Đã nạp ${batchItems.length} mốc vào Kế Hoạch Hằng Ngày!`;
@@ -393,6 +401,7 @@ export default function GlobalAiCopilotDrawer({
           break;
         }
         case 'PLANNER_DELETE_ITEM':
+          if (!canUseDailyPlanner) throw new Error('Tính năng Kế hoạch chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.');
           if (payload.id) {
             await deleteDailyPlanItem(payload.id);
             resultMsg = '🗑️ Đã xóa mục khỏi Kế Hoạch Hằng Ngày!';
@@ -405,6 +414,7 @@ export default function GlobalAiCopilotDrawer({
           resultMsg = '✍️ Đang mở Studio Luyện Viết Chữ Hán!';
           break;
         case 'TEST_CUTE_BELL':
+          if (!canUseDailyPlanner) throw new Error('Tính năng chuông nhắc Kế hoạch chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.');
           window.dispatchEvent(
             new CustomEvent('kids-trigger-cute-alarm', {
               detail: { toneId: payload.toneId || 'kitty_bell', isTest: true }
@@ -1070,16 +1080,28 @@ export default function GlobalAiCopilotDrawer({
                   Cấp {snapshot.arena.highestTier}/8 • Chuỗi max <strong className="text-orange-300">{snapshot.arena.bestStreak}</strong>
                 </div>
               </div>
-              <div className="rounded-2xl bg-slate-900 border border-white/10 p-3">
-                <div className="text-[10px] text-slate-400">📅 Kế Hoạch &amp; Nước</div>
-                <div className="text-sm font-black text-emerald-300 mt-0.5">
-                  {snapshot.planner.doneToday}/{snapshot.planner.totalToday} ({snapshot.planner.planPct}%)
+              {canUseDailyPlanner ? (
+                <div className="rounded-2xl bg-slate-900 border border-white/10 p-3">
+                  <div className="text-[10px] text-slate-400">📅 Kế Hoạch &amp; Nước</div>
+                  <div className="text-sm font-black text-emerald-300 mt-0.5">
+                    {snapshot.planner.doneToday}/{snapshot.planner.totalToday} ({snapshot.planner.planPct}%)
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    💧 {snapshot.planner.waterMl}/{snapshot.planner.waterGoalMl}ml
+                    {snapshot.planner.bmi ? ` • BMI ${snapshot.planner.bmi.bmi}` : ''}
+                  </div>
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
-                  💧 {snapshot.planner.waterMl}/{snapshot.planner.waterGoalMl}ml
-                  {snapshot.planner.bmi ? ` • BMI ${snapshot.planner.bmi.bmi}` : ''}
+              ) : (
+                <div className="rounded-2xl bg-slate-900 border border-white/10 p-3">
+                  <div className="text-[10px] text-slate-400">🎲 Cờ Tỉ Phú &amp; Tháp</div>
+                  <div className="text-sm font-black text-emerald-300 mt-0.5">
+                    {snapshot.arena.games.monopolyWins} thắng • T{snapshot.arena.games.towerBestFloor}/10
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    {snapshot.arena.games.monopolySeen}/3,000 bài • Sổ sai: {snapshot.arena.wrongBookCount}
+                  </div>
                 </div>
-              </div>
+              )}
               <div className="rounded-2xl bg-slate-900 border border-white/10 p-3">
                 <div className="text-[10px] text-slate-400">⭐ Sao &amp; Chuỗi Ngày</div>
                 <div className="text-sm font-black text-amber-300 mt-0.5">

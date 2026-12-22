@@ -51,7 +51,7 @@ import { speakChineseWord, stopSpeaking } from '../services/nativeSpeechEngine.j
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
-import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
+import { scrollToVocabCards } from '../utils/scrollHelper.js';
 
 const UNIT_SIZE = 25;
 const CARDS_PER_PAGE = 25;

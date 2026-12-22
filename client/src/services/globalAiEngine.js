@@ -10,6 +10,7 @@ import { safeLocalGet, safeLocalSet, getWritingMasteryMap } from './userStateVau
 import { getUnifiedProgressSnapshot } from './learningProgressHub.js';
 import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManager.js';
 import { getLocalPlanItems, getTodayDateStr, getTodayWaterMl } from './dailyPlannerService.js';
+import { isCurrentUserMinhAnhPlanner } from './accountSessionEngine.js';
 import {
   EN_VOCAB_TOTAL,
   ZH_DICT_TOTAL,
@@ -173,22 +174,36 @@ export function getContextPresetPrompts(activeTab, mode = 'tutor', liveCtx = nul
       'Phân tích Top lỗi sai trong Sổ Lỗi Sai & cách khắc phục'
     ];
   }
+  const allowPlanner = isCurrentUserMinhAnhPlanner();
   if (mode === 'admin_ops' || activeTab === 'admin' || activeTab === '__admin_crud__') {
-    return [
+    const prompts = [
       '⚡ Quét lỗi, tối ưu hóa & chữa lành toàn hệ thống (Omni Auto-Fix)',
       '🔓 Mở khóa toàn bộ 40 ải Arena & 7 Siêu Game (Global)',
       '🔍 Chẩn đoán sức khỏe Cloudflare SQLite, module & lỗi mở',
-      '📅 Thiết kế trọn bộ Kế Hoạch Hằng Ngày & nạp 1 chạm',
       '📦 Xuất bản sao lưu dự phòng toàn hệ sinh thái JSON'
     ];
+    if (allowPlanner) {
+      prompts.splice(3, 0, '📅 Thiết kế trọn bộ Kế Hoạch Hằng Ngày & nạp 1 chạm');
+    }
+    return prompts;
   }
-  if (mode === 'study_plan' || activeTab === 'daily_planner') {
-    return [
+  if (mode === 'study_plan' || (allowPlanner && activeTab === 'daily_planner')) {
+    const prompts = [
       '📊 Phân tích siêu chi tiết tiến độ toàn hệ thống & điểm yếu hôm nay',
-      '🔔 Hôm nay mình còn nhiệm vụ, nhắc nhở & hoạt động nào cần làm?',
-      '📅 Thiết kế Kế Hoạch Hằng Ngày (Việc làm + Học + 3 bữa) & nạp 1 chạm',
-      '🍱 Gợi ý thực đơn Eat Clean sáng–trưa–tối đủ dinh dưỡng'
+      '🔔 Hôm nay mình còn nhiệm vụ, nhắc nhở & hoạt động nào cần làm?'
     ];
+    if (allowPlanner) {
+      prompts.push(
+        '📅 Thiết kế Kế Hoạch Hằng Ngày (Việc làm + Học + 3 bữa) & nạp 1 chạm',
+        '🍱 Gợi ý thực đơn Eat Clean sáng–trưa–tối đủ dinh dưỡng'
+      );
+    } else {
+      prompts.push(
+        '🎯 Lập lộ trình 20 phút luyện Anh 3D & HSK 3.0 hôm nay',
+        '🏆 Chiến thuật leo 40 ải Siêu Trí Tuệ & tăng hạng nhanh'
+      );
+    }
+    return prompts;
   }
   if (activeTab === 'super_arena') {
     return [
@@ -454,19 +469,22 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', optio
     );
   }
 
-  // Always ground AI with today's Daily Planner snapshot (Work, Study, Meals, Water)
-  const planItems = getLocalPlanItems();
-  const todayStr = getTodayDateStr();
-  const doneCnt = planItems.filter((p) => Array.isArray(p.completedDates) && p.completedDates.includes(todayStr)).length;
-  const waterMl = getTodayWaterMl();
-  if (mode === 'admin_ops' || /kế hoạch|ke hoach|lịch|lich|ăn uống|an uong|thực đơn|thuc don|chuông|chuong|iphone|việc làm|viec lam/i.test(cleanQ)) {
-    const scheduleSummary = planItems
-      .slice(0, 12)
-      .map((p) => `${p.startTime} [${p.category}] ${p.title}${p.calories ? ` (${p.calories} kcal)` : ''}`)
-      .join('\n  - ');
-    lines.unshift(
-      `KẾ HOẠCH HẰNG NGÀY HIỆN TẠI (${doneCnt}/${planItems.length} đã xong • Nước uống: ${waterMl}ml):\n  - ${scheduleSummary}`
-    );
+  // Ground AI with today's Daily Planner snapshot ONLY for Nguyễn Ngọc Minh Anh account
+  const allowPlanner = Boolean(snapshot?.planner?.enabled ?? isCurrentUserMinhAnhPlanner());
+  if (allowPlanner) {
+    const planItems = getLocalPlanItems();
+    const todayStr = getTodayDateStr();
+    const doneCnt = planItems.filter((p) => Array.isArray(p.completedDates) && p.completedDates.includes(todayStr)).length;
+    const waterMl = getTodayWaterMl();
+    if (mode === 'admin_ops' || /kế hoạch|ke hoach|lịch|lich|ăn uống|an uong|thực đơn|thuc don|chuông|chuong|iphone|việc làm|viec lam/i.test(cleanQ)) {
+      const scheduleSummary = planItems
+        .slice(0, 12)
+        .map((p) => `${p.startTime} [${p.category}] ${p.title}${p.calories ? ` (${p.calories} kcal)` : ''}`)
+        .join('\n  - ');
+      lines.unshift(
+        `KẾ HOẠCH HẰNG NGÀY HIỆN TẠI (${doneCnt}/${planItems.length} đã xong • Nước uống: ${waterMl}ml):\n  - ${scheduleSummary}`
+      );
+    }
   }
 
   const analyticsBlock = formatAnalyticsGroundingBlock(snapshot, liveCtx, reminders);
@@ -502,9 +520,12 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
   const liveCtx = rag?.liveCtx !== undefined ? rag.liveCtx : getAiLiveContext();
   const reminders = rag?.reminders || evaluateSmartReminders(snapshot, getAiCoachPrefs());
 
+  const allowPlanner = Boolean(snapshot?.planner?.enabled ?? isCurrentUserMinhAnhPlanner());
+
   if (
     mode === 'admin_ops' ||
-    /chẩn đoán|sức khỏe hệ thống|quản trị|kế hoạch|lập lịch|thực đơn|ăn uống|chuông|autofix|tối ưu|chữa lành|mở khóa tất cả|mở full/i.test(qLower)
+    (allowPlanner && /kế hoạch|lập lịch|thực đơn|ăn uống|chuông/i.test(qLower)) ||
+    /chẩn đoán|sức khỏe hệ thống|quản trị|autofix|tối ưu|chữa lành|mở khóa tất cả|mở full/i.test(qLower)
   ) {
     if (qLower.includes('mở khóa tất cả') || qLower.includes('mở full')) {
       sections.push(`👑 **Mở Khóa Toàn Bộ 40 Ải Arena, 10 Cấp Lật Thẻ & 7 Siêu Game (Global):**`);
@@ -514,7 +535,7 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
       );
       return sections.join('\n\n');
     }
-    if (qLower.includes('chuông') || qLower.includes('bell') || qLower.includes('iphone')) {
+    if (allowPlanner && (qLower.includes('chuông') || qLower.includes('bell') || qLower.includes('iphone'))) {
       sections.push(`🔔 **Kiểm Tra Chuông Báo Siêu Cute & Thông Báo iPhone:**`);
       sections.push(
         `Hệ thống đã tích hợp **6 giai điệu Chuông Siêu Cute (WebAudio)** cùng **3 lớp thông báo iPhone không bị chặn** (PWA Standalone + Apple Calendar .ics lặp hằng ngày + Web Push nền).`
@@ -525,7 +546,7 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
       return sections.join('\n\n');
     }
 
-    if (qLower.includes('thực đơn') || qLower.includes('ăn uống') || qLower.includes('eat clean')) {
+    if (allowPlanner && (qLower.includes('thực đơn') || qLower.includes('ăn uống') || qLower.includes('eat clean'))) {
       sections.push(`🍱 **Thực Đơn Eat Clean 3 Bữa + Nước Uống Siêu Chi Tiết (Chuẩn Khoa Học):**`);
       sections.push(
         `• **06:45 Bữa Sáng (450 kcal):** 2 trứng ốp la + 1 lát bánh mì nguyên cám + 1 ly sữa hạt không đường.\n` +
@@ -538,7 +559,7 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
       return sections.join('\n\n');
     }
 
-    if (qLower.includes('lập lịch') || qLower.includes('kế hoạch') || qLower.includes('thiết kế trọn bộ')) {
+    if (allowPlanner && (qLower.includes('lập lịch') || qLower.includes('kế hoạch') || qLower.includes('thiết kế trọn bộ'))) {
       sections.push(`📅 **Siêu AI Omni Đã Thiết Kế Lịch Trình Hằng Ngày Toàn Diện (Việc làm • Học tập • Ăn uống • Sức khỏe):**`);
       sections.push(`Bấm nút bên dưới để nạp trực tiếp vào trang **Kế Hoạch Hằng Ngày** & kích hoạt chuông cute tự động!`);
       sections.push(
@@ -550,7 +571,7 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
     if (qLower.includes('autofix') || qLower.includes('tối ưu') || qLower.includes('chữa lành')) {
       sections.push(`⚡ **KÍCH HOẠT OMNI-GOVERNOR AUTO-FIX (TỰ ĐỘNG CHỮA LÀNH & TỐI ƯU TOÀN HỆ THỐNG):**`);
       sections.push(
-        `Siêu AI sẽ quét đồng bộ Cloudflare Durable Object SQLite, dọn sạch toàn bộ log lỗi đã xử lý, kiểm tra trạng thái 16 phân hệ, đồng bộ Kế Hoạch Hằng Ngày và đẩy Revision mới nhất.`
+        `Siêu AI sẽ quét đồng bộ Cloudflare Durable Object SQLite, dọn sạch toàn bộ log lỗi đã xử lý, kiểm tra trạng thái 16 phân hệ và đẩy Revision mới nhất.`
       );
       sections.push(
         `:::system_action\n{\n  "type": "ADMIN_HEALTH_AUTOFIX",\n  "label": "⚡ Chạy Omni Auto-Fix Toàn Hệ Thống",\n  "summary": "Quét dọn lỗi resolved, xác thực 16 modules, kiểm tra Push iPhone & đồng bộ SQLite Revision",\n  "payload": {}\n}\n:::`
@@ -560,9 +581,13 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
 
     sections.push(`⚡ **BÁO CÁO CHẨN ĐOÁN HỆ THỐNG TOÀN DIỆN (OMNI-GOVERNOR AI V21.0):**`);
     sections.push(
-      `• **Trạng thái Edge Backend**: Cloudflare Workers + Durable Object SQLite (Ready 🟢)\n` +
-      `• **Kế Hoạch Hằng Ngày & Chuông iPhone**: Đang theo dõi **${getLocalPlanItems().length} mốc** (Đã uống **${getTodayWaterMl()}ml** nước hôm nay).\n` +
-      `• **Động cơ Đồ Họa 3D & Tối Ưu RAM**: On-Demand Zero Boot Footprint — Đã dọn sạch 100% rác & import thừa.`
+      [
+        `• **Trạng thái Edge Backend**: Cloudflare Workers + Durable Object SQLite (Ready 🟢)`,
+        allowPlanner
+          ? `• **Kế Hoạch Hằng Ngày & Chuông iPhone**: Đang theo dõi **${getLocalPlanItems().length} mốc** (Đã uống **${getTodayWaterMl()}ml** nước hôm nay).`
+          : null,
+        `• **Động cơ Đồ Họa 3D & Tối Ưu RAM**: On-Demand Zero Boot Footprint — Đã dọn sạch 100% rác & import thừa.`
+      ].filter(Boolean).join('\n')
     );
 
     if (qLower.includes('bảo trì')) {
@@ -679,8 +704,10 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
       `• 5 Trục năng lực: ${snapshot.radarAxes.map((a) => `**${a.label}** ${a.value}%`).join(' • ')}\n` +
       `• Từ vựng: Anh 3D **${snapshot.enMastered}/${EN_VOCAB_TOTAL.toLocaleString()}** • Trung dict **${snapshot.zhMastered}/${ZH_DICT_TOTAL.toLocaleString()}** • HSK 3.0 **${snapshot.hsk30MasteredTotal.toLocaleString()}/11,000** (${snapshot.hsk30DueCount} ôn SRS)\n` +
       `• Siêu Trí Tuệ V5.0: **${arena.stagesCleared}/40 ải** (${arena.accuracyPct}% đúng) • Sổ sai: **${arena.wrongBookCount}** • Cờ Tỉ Phú 3D: **${arena.games.monopolyWins} thắng** (${arena.games.monopolySeen}/3,000 bài)\n` +
-      `• Viết & Video: **${writingCount} chữ Hán** • **${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD**\n` +
-      `• Kế hoạch hôm nay: **${planner.doneToday}/${planner.totalToday}** (${planner.planPct}%) • Nước: **${planner.waterMl}/${planner.waterGoalMl}ml**${planner.bmi ? ` • BMI: **${planner.bmi.bmi}**` : ''}`
+      `• Viết & Video: **${writingCount} chữ Hán** • **${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD**` +
+      (planner?.enabled
+        ? `\n• Kế hoạch hôm nay: **${planner.doneToday}/${planner.totalToday}** (${planner.planPct}%) • Nước: **${planner.waterMl}/${planner.waterGoalMl}ml**${planner.bmi ? ` • BMI: **${planner.bmi.bmi}**` : ''}`
+        : '')
     );
     const topRem = (reminders.items || []).slice(0, 3);
     if (topRem.length > 0) {
@@ -806,18 +833,25 @@ export async function askGlobalAiTutor({
   const writingCount = Object.keys(getWritingMasteryMap()).length;
   const modeMeta = AI_MODES.find((m) => m.id === mode) || AI_MODES[0];
 
+  const allowPlannerPrompt = Boolean(snapshot?.planner?.enabled ?? isCurrentUserMinhAnhPlanner());
   let promptIntro = [
     'Bạn là Siêu Gia Sư & Cố Vấn Toàn Hệ Thống AI V21.0 (Anh – Trung – Việt) của KIDS ACADEMY PRO.',
-    'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, Ôn SRS SM-2, 100 Video HD + Soạn thảo Video, Kế Hoạch Ngày + BMI + Chuông 6 giai điệu, Siêu Trí Tuệ V5.0 (40 ải khóa, 6 bài tập × 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D/TQ và Học 2 Máy P2P.',
-    'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, ôn sổ sai, nhận thưởng, thu hoạch vườn, uống nước, thêm lịch, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_ADD_WATER, PLANNER_TOGGLE_DONE, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, OPEN_HANZI_STUDIO, TEST_CUTE_BELL.'
+    allowPlannerPrompt
+      ? 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, Ôn SRS SM-2, 100 Video HD + Soạn thảo Video, Kế Hoạch Ngày + BMI + Chuông 6 giai điệu, Siêu Trí Tuệ V5.0 (40 ải khóa, 6 bài tập × 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D/TQ và Học 2 Máy P2P.'
+      : 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, Ôn SRS SM-2, 100 Video HD + Soạn thảo Video, Siêu Trí Tuệ V5.0 (40 ải khóa, 6 bài tập × 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D/TQ và Học 2 Máy P2P.',
+    allowPlannerPrompt
+      ? 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, ôn sổ sai, nhận thưởng, thu hoạch vườn, uống nước, thêm lịch, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_ADD_WATER, PLANNER_TOGGLE_DONE, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, OPEN_HANZI_STUDIO, TEST_CUTE_BELL.'
+      : 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, ôn sổ sai, nhận thưởng, thu hoạch vườn, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO.'
   ].join('\n');
   if (mode === 'admin_ops') {
     promptIntro = [
-      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V21.0 (QUẢN TRỊ TOÀN BỘ HỆ THỐNG & LẬP KẾ HOẠCH HẰNG NGÀY).',
-      'Khi trả lời yêu cầu quản trị hoặc lập lịch, hãy phân tích tiếng Việt siêu chi tiết VÀ XUẤT KÈM KHỐI HÀNH ĐỘNG chuẩn:',
+      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V21.0 (QUẢN TRỊ TOÀN BỘ HỆ THỐNG).',
+      'Khi trả lời yêu cầu quản trị, hãy phân tích tiếng Việt siêu chi tiết VÀ XUẤT KÈM KHỐI HÀNH ĐỘNG chuẩn:',
       ':::system_action',
       '{',
-      '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "PLANNER_UPSERT_ITEM" | "PLANNER_BATCH_GENERATE" | "PLANNER_TOGGLE_DONE" | "PLANNER_DELETE_ITEM" | "PLANNER_ADD_WATER" | "TEST_CUTE_BELL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",',
+      allowPlannerPrompt
+        ? '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "PLANNER_UPSERT_ITEM" | "PLANNER_BATCH_GENERATE" | "PLANNER_TOGGLE_DONE" | "PLANNER_DELETE_ITEM" | "PLANNER_ADD_WATER" | "TEST_CUTE_BELL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",'
+        : '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",',
       '  "label": "Tiêu đề hành động",',
       '  "summary": "Tóm tắt tác vụ ghi vào hệ thống thật",',
       '  "payload": { ... }',

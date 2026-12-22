@@ -9,7 +9,8 @@ import {
   sanitizeHttpsMediaUrl,
   generateTemporaryPassword,
   parseUserAgentInfo,
-  maskIpAddress
+  maskIpAddress,
+  isMinhAnhPlannerAccount
 } from './securityHelpers.js';
 
 const DEFAULT_SYSTEM_CONFIG = {
@@ -2780,7 +2781,7 @@ export class SystemAdminDO extends DurableObject {
     const sessionRows = sql.exec('SELECT * FROM user_sessions WHERE user_id = ? ORDER BY last_seen_at DESC LIMIT 50', userId).toArray();
     const activeCnt = sessionRows.filter((s) => !s.revoked_at && s.expires_at > now).length;
     const vault = await this.getUserVault(userId, 0);
-    const planner = this.getDailyPlan(userId);
+    const planner = isMinhAnhPlannerAccount(row) ? this.getDailyPlan(userId) : { items: [] };
     const srsStats = this.getSrsStats(userId);
     const loginHistory = this.adminGetLoginHistory({ userId, limit: 50 }).items;
     return {
@@ -3702,10 +3703,22 @@ export class SystemAdminDO extends DurableObject {
     const nowMs = Date.now();
 
     try {
-      // 1. Fire any due delayed test pushes first
+      // Helper: verify push/planner owner is strictly the Nguyễn Ngọc Minh Anh account
+      const plannerOwnerCache = new Map();
+      const canOwnerReceivePlannerPush = (ownerId) => {
+        if (!ownerId) return false;
+        if (plannerOwnerCache.has(ownerId)) return plannerOwnerCache.get(ownerId);
+        const uRow = sql.exec('SELECT id, username, display_name, email, role FROM users WHERE id = ?', ownerId).toArray()[0] || null;
+        const allowed = isMinhAnhPlannerAccount(uRow);
+        plannerOwnerCache.set(ownerId, allowed);
+        return allowed;
+      };
+
+      // 1. Fire any due delayed test pushes first (only for Nguyễn Ngọc Minh Anh)
       const dueDelayed = sql.exec('SELECT * FROM delayed_push_queue WHERE fire_at_ms <= ?', nowMs + 1500).toArray();
       for (const d of dueDelayed) {
         sql.exec('DELETE FROM delayed_push_queue WHERE id = ?', d.id);
+        if (!canOwnerReceivePlannerPush(d.owner_id)) continue;
         try {
           const payload = JSON.parse(d.payload_json || '{}');
           await this._sendToOwnerRealSubscriptions(d.owner_id, payload);
@@ -3715,7 +3728,8 @@ export class SystemAdminDO extends DurableObject {
       // 2. Check all valid HTTPS push subscriptions (with real p256dh + auth keys) against their Daily Planner schedules
       const subs = sql
         .exec("SELECT * FROM push_subscriptions WHERE endpoint LIKE 'https://%' AND keys_json LIKE '%\"p256dh\"%' AND keys_json LIKE '%\"auth\"%'")
-        .toArray();
+        .toArray()
+        .filter((s) => canOwnerReceivePlannerPush(s.owner_id));
 
       if (subs.length > 0) {
         const vapidKeys = await this.getOrCreateVapidKeys();

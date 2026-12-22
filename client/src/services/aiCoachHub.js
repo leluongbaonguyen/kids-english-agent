@@ -14,6 +14,7 @@ import {
   getCloudSyncStatus
 } from './userStateVault.js';
 import { getUnifiedProgressSnapshot } from './learningProgressHub.js';
+import { isCurrentUserMinhAnhPlanner } from './accountSessionEngine.js';
 import {
   getLocalPlanItems,
   getTodayDateStr,
@@ -281,8 +282,12 @@ function formatDateKey(now) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function collectSystemAnalyticsSnapshot(now = new Date()) {
+export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
   const dateObj = now instanceof Date ? now : new Date(now);
+  const allowPlanner =
+    options && options.includePlanner !== undefined
+      ? Boolean(options.includePlanner)
+      : isCurrentUserMinhAnhPlanner();
   const todayStr = formatDateKey(dateObj) || getTodayDateStr();
   const todayDayCode = getDayCodeFromDateStr(todayStr);
   const nowMin = dateObj.getHours() * 60 + dateObj.getMinutes();
@@ -432,39 +437,50 @@ export function collectSystemAnalyticsSnapshot(now = new Date()) {
   );
   const arenaChestReady = !dailyArena.chestClaimed && dailyArena.claimedMissions.length >= ARENA_MISSION_TARGETS.length;
 
-  // E. Daily Planner & BMI Health
-  const allPlanItems = getLocalPlanItems() || [];
-  const todayPlanItems = allPlanItems.filter((item) => item && item.enabled !== false && isItemScheduledOnDay(item, todayDayCode));
-  const donePlanItems = todayPlanItems.filter((item) => isItemCompletedOnDate(item, todayStr));
-  const pendingPlanItems = todayPlanItems
-    .filter((item) => !isItemCompletedOnDate(item, todayStr))
-    .map((item) => ({ ...item, _startMin: parseTimeToMinutes(item.startTime) }))
-    .filter((item) => item._startMin !== null)
-    .sort((a, b) => a._startMin - b._startMin);
-
-  const overdueItems = pendingPlanItems.filter((item) => item._startMin <= nowMin - 15);
-  const upcomingItem = pendingPlanItems.find((item) => item._startMin > nowMin - 15 && item._startMin <= nowMin + 45) || null;
-  const nextLaterItem = pendingPlanItems.find((item) => item._startMin > nowMin) || null;
-  const plannerSettings = getPlannerSettings() || {};
-  const waterMl = Number(getTodayWaterMl()) || 0;
-  const waterGoalMl = Math.max(1000, Number(plannerSettings.dailyWaterGoalMl || plannerSettings.waterGoalMl) || 2000);
-  const hasTodaySummary = Boolean(getDailySummary(todayStr));
-
-  const bmiRaw = safeLocalGet(BMI_STATE_KEY, null);
+  // E. Daily Planner & BMI Health (strictly restricted to Nguyễn Ngọc Minh Anh account)
+  let todayPlanItems = [];
+  let donePlanItems = [];
+  let overdueItems = [];
+  let upcomingItem = null;
+  let nextLaterItem = null;
+  let waterMl = 0;
+  let waterGoalMl = 2000;
+  let hasTodaySummary = false;
   let bmi = null;
-  if (bmiRaw?.profile && Number(bmiRaw.profile.heightCm) > 0 && Number(bmiRaw.profile.weightKg) > 0) {
-    const hM = Number(bmiRaw.profile.heightCm) / 100;
-    const wKg = Number(bmiRaw.profile.weightKg);
-    const val = Math.round((wKg / (hM * hM)) * 10) / 10;
-    const todayLog = bmiRaw.dailyLogs?.[todayStr] || {};
-    bmi = {
-      heightCm: Number(bmiRaw.profile.heightCm),
-      weightKg: wKg,
-      targetKg: Number(bmiRaw.profile.targetKg) || 0,
-      bmi: val,
-      todayMealsCount: Array.isArray(todayLog.meals) ? todayLog.meals.length : 0,
-      todayExercisesCount: Array.isArray(todayLog.exercises) ? todayLog.exercises.length : 0
-    };
+
+  if (allowPlanner) {
+    const allPlanItems = getLocalPlanItems() || [];
+    todayPlanItems = allPlanItems.filter((item) => item && item.enabled !== false && isItemScheduledOnDay(item, todayDayCode));
+    donePlanItems = todayPlanItems.filter((item) => isItemCompletedOnDate(item, todayStr));
+    const pendingPlanItems = todayPlanItems
+      .filter((item) => !isItemCompletedOnDate(item, todayStr))
+      .map((item) => ({ ...item, _startMin: parseTimeToMinutes(item.startTime) }))
+      .filter((item) => item._startMin !== null)
+      .sort((a, b) => a._startMin - b._startMin);
+
+    overdueItems = pendingPlanItems.filter((item) => item._startMin <= nowMin - 15);
+    upcomingItem = pendingPlanItems.find((item) => item._startMin > nowMin - 15 && item._startMin <= nowMin + 45) || null;
+    nextLaterItem = pendingPlanItems.find((item) => item._startMin > nowMin) || null;
+    const plannerSettings = getPlannerSettings() || {};
+    waterMl = Number(getTodayWaterMl()) || 0;
+    waterGoalMl = Math.max(1000, Number(plannerSettings.dailyWaterGoalMl || plannerSettings.waterGoalMl) || 2000);
+    hasTodaySummary = Boolean(getDailySummary(todayStr));
+
+    const bmiRaw = safeLocalGet(BMI_STATE_KEY, null);
+    if (bmiRaw?.profile && Number(bmiRaw.profile.heightCm) > 0 && Number(bmiRaw.profile.weightKg) > 0) {
+      const hM = Number(bmiRaw.profile.heightCm) / 100;
+      const wKg = Number(bmiRaw.profile.weightKg);
+      const val = Math.round((wKg / (hM * hM)) * 10) / 10;
+      const todayLog = bmiRaw.dailyLogs?.[todayStr] || {};
+      bmi = {
+        heightCm: Number(bmiRaw.profile.heightCm),
+        weightKg: wKg,
+        targetKg: Number(bmiRaw.profile.targetKg) || 0,
+        bmi: val,
+        todayMealsCount: Array.isArray(todayLog.meals) ? todayLog.meals.length : 0,
+        todayExercisesCount: Array.isArray(todayLog.exercises) ? todayLog.exercises.length : 0
+      };
+    }
   }
 
   // F. 5-Axis Mastery Radar (0..100, explicit normalized formulas)
@@ -480,12 +496,18 @@ export function collectSystemAnalyticsSnapshot(now = new Date()) {
     Math.min(20, games.monopolyWins * 5 + games.towerClears * 5 + games.mazesEscaped * 2 + games.treasuresFound * 2)
   );
   const writingVideoScore = clampPct(Math.min(60, writingCount * 1.5) + (watchedVideosCount / VIDEO_TOTAL) * 40);
-  const planPct = todayPlanItems.length > 0 ? clampPct((donePlanItems.length / todayPlanItems.length) * 100) : 0;
-  const disciplineScore = clampPct(
-    planPct * 0.5 +
-    Math.min(25, (Number(hub.streakDays) || 0) * 2.5) +
-    Math.min(25, (waterMl / waterGoalMl) * 25)
-  );
+  const planPct = allowPlanner && todayPlanItems.length > 0 ? clampPct((donePlanItems.length / todayPlanItems.length) * 100) : 0;
+  const disciplineScore = allowPlanner
+    ? clampPct(
+        planPct * 0.5 +
+        Math.min(25, (Number(hub.streakDays) || 0) * 2.5) +
+        Math.min(25, (waterMl / waterGoalMl) * 25)
+      )
+    : clampPct(
+        (hub.activeToday !== false ? 30 : 0) +
+        Math.min(40, (Number(hub.streakDays) || 0) * 4) +
+        Math.min(30, dailyQuests.filter((q) => q.completed || q.claimed).length * 10)
+      );
 
   const radarAxes = [
     { id: 'en', label: 'Anh Ngữ', value: enScore, color: '#22d3ee' },
@@ -500,14 +522,23 @@ export function collectSystemAnalyticsSnapshot(now = new Date()) {
 
   // G. 10-Activity System Participation Matrix (symmetric 2×5)
   const activities = [
-    {
-      id: 'daily_planner',
-      icon: '📅',
-      label: 'Kế Hoạch Ngày',
-      tab: 'daily_planner',
-      metric: `${donePlanItems.length}/${todayPlanItems.length} xong • ${waterMl}ml`,
-      status: overdueItems.length > 0 ? 'attention' : upcomingItem ? 'ready' : planPct >= 100 && todayPlanItems.length > 0 ? 'done' : 'pending'
-    },
+    allowPlanner
+      ? {
+          id: 'daily_planner',
+          icon: '📅',
+          label: 'Kế Hoạch Ngày',
+          tab: 'daily_planner',
+          metric: `${donePlanItems.length}/${todayPlanItems.length} xong • ${waterMl}ml`,
+          status: overdueItems.length > 0 ? 'attention' : upcomingItem ? 'ready' : planPct >= 100 && todayPlanItems.length > 0 ? 'done' : 'pending'
+        }
+      : {
+          id: 'phonetics',
+          icon: '🗣️',
+          label: 'Bảng 44 IPA & Pinyin',
+          tab: 'phonetics',
+          metric: `${Number(hub.phoneticsQuizCount) || 0} lượt luyện phát âm`,
+          status: (Number(hub.phoneticsQuizCount) || 0) > 0 ? 'active' : 'pending'
+        },
     {
       id: 'flashcards',
       icon: '🇬🇧',
@@ -634,6 +665,7 @@ export function collectSystemAnalyticsSnapshot(now = new Date()) {
       chestReady: arenaChestReady
     },
     planner: {
+      enabled: allowPlanner,
       totalToday: todayPlanItems.length,
       doneToday: donePlanItems.length,
       planPct,
@@ -674,6 +706,7 @@ export function evaluateSmartReminders(snapshot, prefs = getAiCoachPrefs(), now 
   };
 
   const { planner, arena, hour } = snapshot;
+  const allowPlanner = Boolean(planner?.enabled);
 
   if (!snapshot.activeToday && hour >= 17) {
     push({
@@ -688,7 +721,7 @@ export function evaluateSmartReminders(snapshot, prefs = getAiCoachPrefs(), now 
     });
   }
 
-  if (planner.upcomingItem) {
+  if (allowPlanner && planner.upcomingItem) {
     const minsLeft = Math.max(0, planner.upcomingItem._startMin - snapshot.nowMin);
     push({
       id: `planner_upcoming_${planner.upcomingItem.id || planner.upcomingItem.startTime}`,
@@ -707,7 +740,7 @@ export function evaluateSmartReminders(snapshot, prefs = getAiCoachPrefs(), now 
     });
   }
 
-  if (planner.overdueItems.length > 0) {
+  if (allowPlanner && planner.overdueItems.length > 0) {
     const first = planner.overdueItems[0];
     push({
       id: 'planner_overdue',
@@ -814,7 +847,7 @@ export function evaluateSmartReminders(snapshot, prefs = getAiCoachPrefs(), now 
     });
   }
 
-  if (hour >= 10 && hour <= 22) {
+  if (allowPlanner && hour >= 10 && hour <= 22) {
     const progressRatio = Math.min(1, Math.max(0.2, (hour - 7) / 14));
     const expectedWater = Math.round((planner.waterGoalMl * progressRatio) / 50) * 50;
     if (planner.waterMl < expectedWater - 200) {
@@ -858,7 +891,7 @@ export function evaluateSmartReminders(snapshot, prefs = getAiCoachPrefs(), now 
     });
   }
 
-  if (hour >= 20 && planner.totalToday > 0 && !planner.hasTodaySummary) {
+  if (allowPlanner && hour >= 20 && planner.totalToday > 0 && !planner.hasTodaySummary) {
     push({
       id: 'daily_summary',
       priority: 'medium',
@@ -1171,9 +1204,11 @@ export function formatAnalyticsGroundingBlock(snapshot, liveCtx = null, reminder
     `- Từ vựng: Anh 3D ${snapshot.enMastered}/${EN_VOCAB_TOTAL} | Trung dict ${snapshot.zhMastered}/${ZH_DICT_TOTAL} | HSK 3.0 ${snapshot.hsk30MasteredTotal}/${HSK30_TOTAL_WORDS} (đến hạn SRS: ${snapshot.hsk30DueCount})`,
     `- Viết & Video: ${snapshot.writingCount} chữ Hán đã luyện | ${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD | ${snapshot.hskExamsTaken} đề HSK đã thi`,
     `- Siêu Trí Tuệ V5.0: ${arena.stagesCleared}/${ARENA_TOTAL_STAGES} ải (Cấp ${arena.highestTier}/8, kế tiếp C${arena.nextStage.tier}-Ải ${arena.nextStage.stage}) | Giải ${arena.totalSolved} câu (${arena.accuracyPct}% đúng, chuỗi max ${arena.bestStreak}) | Sổ sai: ${arena.wrongBookCount} Arena + ${snapshot.hskWrongCount} HSK | Dạng yếu nhất: ${arena.weakestMode?.label}`,
-    `- 7 Siêu Game: Cờ Tỉ Phú 3D (${arena.games.monopolyWins} thắng, đỉnh $${arena.games.monopolyBestWealth}, ${arena.games.monopolySeen}/3,000 bài) | Tháp T${arena.games.towerBestFloor}/10 | Mê cung ${arena.games.mazesEscaped} | Kho báu ${arena.games.treasuresFound} | Show ${arena.games.sprintBestScore}đ | Thú ${arena.pet.name} (no ${arena.pet.hunger}%, vui ${arena.pet.happiness}%) | Vườn (${arena.garden.readyCount} chín, ${arena.garden.emptyCount} trống, ${arena.garden.harvestedTrees} đã thu)`,
-    `- Kế Hoạch Ngày: ${planner.doneToday}/${planner.totalToday} xong (${planner.planPct}%) | Trễ hạn: ${planner.overdueItems.length} | Nước: ${planner.waterMl}/${planner.waterGoalMl}ml${planner.bmi ? ` | BMI: ${planner.bmi.bmi} (${planner.bmi.weightKg}kg)` : ''}`
+    `- 7 Siêu Game: Cờ Tỉ Phú 3D (${arena.games.monopolyWins} thắng, đỉnh $${arena.games.monopolyBestWealth}, ${arena.games.monopolySeen}/3,000 bài) | Tháp T${arena.games.towerBestFloor}/10 | Mê cung ${arena.games.mazesEscaped} | Kho báu ${arena.games.treasuresFound} | Show ${arena.games.sprintBestScore}đ | Thú ${arena.pet.name} (no ${arena.pet.hunger}%, vui ${arena.pet.happiness}%) | Vườn (${arena.garden.readyCount} chín, ${arena.garden.emptyCount} trống, ${arena.garden.harvestedTrees} đã thu)`
   ];
+  if (planner?.enabled) {
+    lines.push(`- Kế Hoạch Ngày: ${planner.doneToday}/${planner.totalToday} xong (${planner.planPct}%) | Trễ hạn: ${planner.overdueItems.length} | Nước: ${planner.waterMl}/${planner.waterGoalMl}ml${planner.bmi ? ` | BMI: ${planner.bmi.bmi} (${planner.bmi.weightKg}kg)` : ''}`);
+  }
 
   if (arena.wrongBookTop.length > 0) {
     lines.push(`- Top từ hay sai: ${arena.wrongBookTop.map((w) => `${w.term} (${w.meaning}, sai ${w.count}x)`).join('; ')}`);

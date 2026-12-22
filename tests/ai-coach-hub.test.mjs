@@ -66,6 +66,8 @@ test('aiCoachHub: collectSystemAnalyticsSnapshot aggregates all web modules accu
 
   withMockStorage(
     {
+      kids_authenticated: 'true',
+      v5_user_info: { id: 'minh_anh', username: 'minh_anh', displayName: 'Bé Nguyễn Ngọc Minh Anh', email: 'minhanh@kidsenglish.edu.vn', role: 'student' },
       kids_stars_2000: '350',
       kids_mastered_words_2000: ['w1', 'w2', 'w3', 'w4'],
       kids_zh_dict_mastered_v1: ['z1', 'z2'],

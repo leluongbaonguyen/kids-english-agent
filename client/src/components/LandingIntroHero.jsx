@@ -20,6 +20,7 @@ import {
   Crown
 } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
+import { getVocabIconUrl } from '../constants/vocabIcons.js';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
 import {
   getUnifiedProgressSnapshot,
@@ -34,6 +35,11 @@ import {
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
+import {
+  getDevicePerfSnapshot,
+  setPerfTierOverride,
+  subscribeDevicePerf
+} from '../services/devicePerformanceEngine.js';
 
 const HERO_3D_SHOWCASE_WORDS = [
   {
@@ -333,9 +339,11 @@ export default function LandingIntroHero({
   const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
   const [accountInfo, setAccountInfo] = useState(() => getCurrentAccountInfo());
   const [attendanceInfo, setAttendanceInfo] = useState(() => getAccountAttendanceSummary());
+  const [perfSnap, setPerfSnap] = useState(() => getDevicePerfSnapshot());
 
   useEffect(() => {
     const unsubProg = subscribeLearningProgress(setProgressSnap);
+    const unsubPerf = subscribeDevicePerf(setPerfSnap);
     const refreshAcct = () => {
       const info = getCurrentAccountInfo();
       setAccountInfo(info);
@@ -346,6 +354,7 @@ export default function LandingIntroHero({
     window.addEventListener(ACCOUNT_SWITCHED_EVENT, refreshAcct);
     return () => {
       unsubProg();
+      unsubPerf();
       window.removeEventListener(ATTENDANCE_UPDATED_EVENT, refreshAcct);
       window.removeEventListener(ACCOUNT_SWITCHED_EVENT, refreshAcct);
     };
@@ -355,6 +364,7 @@ export default function LandingIntroHero({
 
   const matchedEnglishVocab = {
     word: currentShowcase.enKey,
+    icon3dUrl: getVocabIconUrl(null, currentShowcase.enKey),
     image: currentShowcase.fallbackEmoji,
     ipa: currentShowcase.fallbackIpa,
     meaning: currentShowcase.fallbackVi,
@@ -396,6 +406,9 @@ export default function LandingIntroHero({
   };
 
   const handleSwitch3DTheme = (themeId, e) => {
+    if (!perfSnap.allowMotion) {
+      setPerfTierOverride('balanced');
+    }
     if (e?.clientX) trigger3DSparkleBurst(e.clientX, e.clientY, 10);
     onBgConfigChange?.({
       ...(bgConfig || { opacity: 0.88, blur: 0, speed: 1.0, customUrl: '', customType: 'image' }),
@@ -635,6 +648,23 @@ export default function LandingIntroHero({
               </button>
             );
           })}
+          {!perfSnap.allowMotion && perfSnap.prefersReducedMotion && (
+            <button
+              type="button"
+              onClick={(e) => {
+                setPerfTierOverride('balanced');
+                setTimeout(() => {
+                  if (e?.clientX) trigger3DSparkleBurst(e.clientX, e.clientY, 12);
+                }, 40);
+                addToast?.('✨ Đã bật đầy đủ hiệu ứng 3D trong app (ghi đè chế độ giảm chuyển động của Windows)!', 'success');
+              }}
+              className="px-3 py-1.5 rounded-full text-[11px] font-black bg-gradient-to-r from-amber-400 via-pink-400 to-cyan-300 text-slate-950 border border-white shadow-[0_0_20px_rgba(251,191,36,0.5)] cursor-pointer flex items-center gap-1.5"
+              title="Windows đang tắt hiệu ứng chuyển động hệ thống (MinAnimate=0). Bấm để bật hiệu ứng 3D trực tiếp trong ứng dụng."
+            >
+              <span>✨</span>
+              <span>Bật Hiệu Ứng 3D (Windows đang tắt)</span>
+            </button>
+          )}
         </div>
 
         {/* Main 2-Column Balanced 3D Hero Grid */}
@@ -849,7 +879,7 @@ export default function LandingIntroHero({
             </div>
 
             {/* Interactive 3D Perspective Flipping Bilingual Card */}
-            <div className="scene-3d-stage w-full max-w-md">
+            <div className="scene-3d-stage intro-showcase-float w-full max-w-md">
               <div
                 onClick={handleFlipCard}
                 role="button"

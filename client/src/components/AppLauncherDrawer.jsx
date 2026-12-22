@@ -90,6 +90,7 @@ export function AppLauncherDrawer({
   sessionLockEnabled,
   ecoSnap,
   isMinhAnh,
+  canUseDailyPlanner = false,
   onSwitchActor,
   onLogout,
   isCoStudyConnected,
@@ -100,7 +101,11 @@ export function AppLauncherDrawer({
 
   const filteredGroups = useMemo(() => {
     const q = normText(filterText);
-    const base = activeGroup === 'all' ? FEATURE_GROUPS : FEATURE_GROUPS.filter((g) => g.id === activeGroup);
+    const scopedGroups = FEATURE_GROUPS.map((g) => ({
+      ...g,
+      items: canUseDailyPlanner ? g.items : g.items.filter((item) => item.id !== 'daily_planner')
+    }));
+    const base = activeGroup === 'all' ? scopedGroups : scopedGroups.filter((g) => g.id === activeGroup);
     if (!q) return base;
     return base.map((g) => ({
       ...g,
@@ -108,7 +113,7 @@ export function AppLauncherDrawer({
         (item) => normText(item.label).includes(q) || normText(item.desc).includes(q)
       )
     })).filter((g) => g.items.length > 0);
-  }, [filterText, activeGroup]);
+  }, [filterText, activeGroup, canUseDailyPlanner]);
 
   if (!isOpen) return null;
 
@@ -169,7 +174,7 @@ export function AppLauncherDrawer({
               { id: 'all', label: '✨ Tất cả' },
               { id: 'en', label: '🇬🇧 Tiếng Anh' },
               { id: 'zh', label: '🇨🇳 Tiếng Trung' },
-              { id: 'media_game', label: '🎮 Game & Lịch' }
+              { id: 'media_game', label: canUseDailyPlanner ? '🎮 Game & Lịch' : '🎮 Game & Video' }
             ].map((pill) => (
               <button
                 key={pill.id}

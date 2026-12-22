@@ -3,7 +3,6 @@ import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, La
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
-import { APP_VERSION } from '../constants/appMeta.js';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { getAppUpdateState, subscribeAppUpdate } from '../services/appUpdateService.js';
 import {
@@ -39,9 +38,17 @@ export function Header({
   onToggleTheme,
   onOpenLongman,
   onOpenUserProfile,
+  canUseDailyPlanner = false,
   addToast
 }) {
-  const isMinhAnh = currentActor === 'minh_anh';
+  const isMinhAnh = Boolean(canUseDailyPlanner);
+  const visiblePrimaryNavItems = canUseDailyPlanner
+    ? PRIMARY_NAV_ITEMS
+    : PRIMARY_NAV_ITEMS.map((item) =>
+        item.id === 'daily_planner'
+          ? { id: 'super_arena', label: 'Siêu Game', icon: '🧠' }
+          : item
+      );
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
   const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState(false);
   const [voiceStudioTab, setVoiceStudioTab] = useState(null);
@@ -333,7 +340,7 @@ export function Header({
           aria-label="Điều hướng chính"
           className="hidden md:flex xl:grid xl:grid-cols-10 items-center gap-1.5 mt-2 pt-2 border-t border-pink-200/[0.08] w-full overflow-x-auto no-scrollbar"
         >
-          {PRIMARY_NAV_ITEMS.map((item) => {
+          {visiblePrimaryNavItems.map((item) => {
             const isActive =
               activeTab === item.id ||
               (item.id === 'memory_game' && (activeTab === 'games' || activeTab === 'quiz'));
@@ -394,6 +401,7 @@ export function Header({
             sessionLockEnabled={sessionLockEnabled}
             ecoSnap={ecoSnap}
             isMinhAnh={isMinhAnh}
+            canUseDailyPlanner={canUseDailyPlanner}
             onSwitchActor={(actor) => {
               if (isChildLocked) {
                 requestUnlock(() => onSwitchActor?.(actor), 'Xác thực để đổi chế độ');

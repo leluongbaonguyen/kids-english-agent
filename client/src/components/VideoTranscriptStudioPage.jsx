@@ -34,7 +34,6 @@ import {
   ArrowDown,
   Files,
   Library,
-  AlertCircle,
 } from 'lucide-react';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
 import { apiRequest } from '../services/apiClient.js';

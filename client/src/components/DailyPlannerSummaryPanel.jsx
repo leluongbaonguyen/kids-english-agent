@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Calendar,
-  CheckCircle2,
   Circle,
   Cloud,
   Droplets,

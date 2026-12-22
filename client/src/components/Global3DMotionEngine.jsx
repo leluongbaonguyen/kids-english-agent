@@ -1,16 +1,21 @@
 import { useEffect } from 'react';
 import { getEcoMode } from '../services/resourceLifecycleManager.js';
-import { getEffectivePerfTier } from '../services/devicePerformanceEngine.js';
+import { getDevicePerfSnapshot, getEffectivePerfTier } from '../services/devicePerformanceEngine.js';
 
 const TILT_SELECTOR = '.studio-card, .glass-card, .card-3d-tilt, [data-3d-tilt]';
 const ICON_4D_SELECTOR = '.icon-4d-nav';
 const SPARKLE_COLORS = ['#f472b6', '#38bdf8', '#fde047', '#c084fc', '#34d399', '#ffffff'];
 
+function isMotionActive() {
+  if (typeof window === 'undefined' || getEcoMode() === 'eco') return false;
+  const snap = getDevicePerfSnapshot();
+  if (snap.effectiveTier === 'lite') return false;
+  return Boolean(snap.allowMotion);
+}
+
 export function trigger3DSparkleBurst(x, y, count = 8) {
-  if (typeof document === 'undefined' || getEcoMode() === 'eco') return;
+  if (typeof document === 'undefined' || !isMotionActive()) return;
   const tier = getEffectivePerfTier();
-  if (tier === 'lite') return;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   const safeCount = tier === 'balanced' ? Math.min(count, 5) : count;
 
   const container = document.createElement('div');
@@ -49,7 +54,6 @@ export function Global3DMotionEngine({ enabled = true }) {
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return undefined;
 
-    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const isFinePointer = window.matchMedia?.('(pointer: fine)').matches;
 
     let activeCard = null;
@@ -81,13 +85,7 @@ export function Global3DMotionEngine({ enabled = true }) {
 
     const applyTilt = () => {
       rafId = null;
-      if (
-        !pendingEvent ||
-        isScrolling ||
-        getEcoMode() === 'eco' ||
-        getEffectivePerfTier() === 'lite' ||
-        prefersReduced
-      ) {
+      if (!pendingEvent || isScrolling || !isMotionActive()) {
         return;
       }
       const { target, clientX, clientY } = pendingEvent;
@@ -165,14 +163,7 @@ export function Global3DMotionEngine({ enabled = true }) {
     };
 
     const onPointerMove = (e) => {
-      if (
-        !isFinePointer ||
-        isScrolling ||
-        prefersReduced ||
-        document.hidden ||
-        getEffectivePerfTier() === 'lite' ||
-        getEcoMode() === 'eco'
-      ) {
+      if (!isFinePointer || isScrolling || document.hidden || !isMotionActive()) {
         return;
       }
       if (Math.abs(e.clientX - lastClientX) < 2 && Math.abs(e.clientY - lastClientY) < 2) {
@@ -210,7 +201,7 @@ export function Global3DMotionEngine({ enabled = true }) {
     };
 
     const onClick = (e) => {
-      if (getEcoMode() === 'eco' || getEffectivePerfTier() === 'lite' || prefersReduced) return;
+      if (!isMotionActive()) return;
       if (e.target instanceof Element && e.target.closest('.vocab-smart-icon, .vocab-card-perf')) return;
       const el = e.target instanceof Element
         ? e.target.closest('.btn-3d-kawaii, [data-sparkle-click]')

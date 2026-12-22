@@ -552,24 +552,6 @@ body {
   background: linear-gradient(180deg, rgba(244, 114, 182, 0.9), rgba(168, 85, 247, 0.9));
 }
 
-@keyframes pulseGlow {
-
-  0%,
-  100% {
-    opacity: 0.6;
-    transform: scale(1);
-  }
-
-  50% {
-    opacity: 0.9;
-    transform: scale(1.02);
-  }
-}
-
-.animate-pulse-glow {
-  animation: pulseGlow 3.5s infinite ease-in-out;
-}
-
 @keyframes floatSlow {
 
   0%,
@@ -1512,20 +1494,20 @@ button:hover .icon-4d-nav {
   animation: iconHoverExcited 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1 !important;
 }
 
-/* Accessibility: Respect user's motion preferences */
+/* Accessibility: Respect user's motion preferences (overridable when user enables 3D inside app) */
 @media (prefers-reduced-motion: reduce) {
 
-  .vocab-smart-icon,
-  .vocab-emoji,
-  .icon-bounce-playful,
-  .icon-dance,
-  .icon-float-bop,
-  .icon-4d-body,
-  .icon-4d-orbit,
-  .icon-4d-floor,
-  .icon-4d-glint::after,
-  .icon-4d-nav-active,
-  .icon-3d-swatch {
+  html:not([data-allow-motion="true"]) .vocab-smart-icon,
+  html:not([data-allow-motion="true"]) .vocab-emoji,
+  html:not([data-allow-motion="true"]) .icon-bounce-playful,
+  html:not([data-allow-motion="true"]) .icon-dance,
+  html:not([data-allow-motion="true"]) .icon-float-bop,
+  html:not([data-allow-motion="true"]) .icon-4d-body,
+  html:not([data-allow-motion="true"]) .icon-4d-orbit,
+  html:not([data-allow-motion="true"]) .icon-4d-floor,
+  html:not([data-allow-motion="true"]) .icon-4d-glint::after,
+  html:not([data-allow-motion="true"]) .icon-4d-nav-active,
+  html:not([data-allow-motion="true"]) .icon-3d-swatch {
     animation: none !important;
     transform: none !important;
   }
@@ -1917,6 +1899,35 @@ button:hover .icon-4d-nav {
   -webkit-perspective: 1400px;
 }
 
+@keyframes introShowcaseFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(0deg);
+  }
+
+  50% {
+    transform: translate3d(0, -8px, 0) rotateX(1deg);
+  }
+}
+
+.intro-showcase-float {
+  animation: introShowcaseFloat 4.8s ease-in-out infinite;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+[data-eco-mode="eco"] .intro-showcase-float {
+  animation: none !important;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-allow-motion="true"]) .intro-showcase-float {
+    animation: none !important;
+    will-change: auto;
+  }
+}
+
 .flip-3d-card {
   perspective: 1400px;
   -webkit-perspective: 1400px;
@@ -2112,15 +2123,15 @@ button:hover .icon-4d-nav {
 
 @media (prefers-reduced-motion: reduce) {
 
-  .icon-3d-float,
-  .holo-3d-ring,
-  .route-3d-enter {
+  html:not([data-allow-motion="true"]) .icon-3d-float,
+  html:not([data-allow-motion="true"]) .holo-3d-ring,
+  html:not([data-allow-motion="true"]) .route-3d-enter {
     animation: none !important;
   }
 
-  .studio-card,
-  .glass-card,
-  .card-3d-tilt {
+  html:not([data-allow-motion="true"]) .studio-card,
+  html:not([data-allow-motion="true"]) .glass-card,
+  html:not([data-allow-motion="true"]) .card-3d-tilt {
     transform: none !important;
   }
 }
@@ -2357,25 +2368,25 @@ body {
 /* V21.0 REDUCED-MOTION COMPLETENESS + DAYLIGHT PAPER PRO THEME              */
 /* ========================================================================= */
 @media (prefers-reduced-motion: reduce) {
-  .cube-3d,
-  .holo-3d-ring,
-  .holo-3d-ring-alt,
-  .depth-bob-1,
-  .depth-bob-2,
-  .depth-bob-3,
-  .animate-float,
-  .animate-float-reverse,
-  .animate-bell-ring,
-  .shimmer-text-rainbow,
-  .animate-bounce,
-  .animate-pulse,
-  .animate-spin-slow,
-  .icon-4d-body,
-  .icon-4d-orbit,
-  .icon-4d-floor,
-  .icon-4d-glint::after,
-  .route-progress-bar,
-  .animate-sheet-up {
+  html:not([data-allow-motion="true"]) .cube-3d,
+  html:not([data-allow-motion="true"]) .holo-3d-ring,
+  html:not([data-allow-motion="true"]) .holo-3d-ring-alt,
+  html:not([data-allow-motion="true"]) .depth-bob-1,
+  html:not([data-allow-motion="true"]) .depth-bob-2,
+  html:not([data-allow-motion="true"]) .depth-bob-3,
+  html:not([data-allow-motion="true"]) .animate-float,
+  html:not([data-allow-motion="true"]) .animate-float-reverse,
+  html:not([data-allow-motion="true"]) .animate-bell-ring,
+  html:not([data-allow-motion="true"]) .shimmer-text-rainbow,
+  html:not([data-allow-motion="true"]) .animate-bounce,
+  html:not([data-allow-motion="true"]) .animate-pulse,
+  html:not([data-allow-motion="true"]) .animate-spin-slow,
+  html:not([data-allow-motion="true"]) .icon-4d-body,
+  html:not([data-allow-motion="true"]) .icon-4d-orbit,
+  html:not([data-allow-motion="true"]) .icon-4d-floor,
+  html:not([data-allow-motion="true"]) .icon-4d-glint::after,
+  html:not([data-allow-motion="true"]) .route-progress-bar,
+  html:not([data-allow-motion="true"]) .animate-sheet-up {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }
@@ -2678,9 +2689,11 @@ html[data-theme="daylight"] .mobile-top-header {
   }
 }
 
-/* Respect reduced motion accessibility setting for ultra-smooth low-end devices */
+/* Respect reduced motion accessibility setting (overridable when user enables 3D inside app) */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  html:not([data-allow-motion="true"]) *,
+  html:not([data-allow-motion="true"]) *::before,
+  html:not([data-allow-motion="true"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

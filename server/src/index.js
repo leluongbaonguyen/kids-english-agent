@@ -5,6 +5,7 @@ import path from 'path';
 import crypto from 'crypto';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { isMinhAnhPlannerAccount } from '../../worker/securityHelpers.js';
 import {
   readKidsProgress,
   writeKidsProgress,
@@ -922,8 +923,11 @@ app.post('/api/v1/admin/learners/:id/levels', async (req, res) => {
 // Web Push Subscription Endpoint
 app.post('/api/v1/push/subscriptions', async (req, res) => {
   try {
+    if (!isMinhAnhPlannerAccount(req.user)) {
+      return sendV1Error(res, 'FORBIDDEN', 'Tính năng Kế hoạch & Push chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.', 403);
+    }
     const subscription = req.body;
-    const result = await registerPushSubscription(req.user.id || 'minh_anh', subscription);
+    const result = await registerPushSubscription(req.user.id, subscription);
     return sendV1Success(res, result);
   } catch (error) {
     return sendV1Error(res, 'SERVER_ERROR', error.message, 500);

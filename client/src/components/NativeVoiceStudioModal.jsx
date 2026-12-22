@@ -13,7 +13,6 @@ import {
   UserCheck,
   Play,
   Square,
-  Mic,
   CheckCircle2,
   AlertTriangle,
   Info,

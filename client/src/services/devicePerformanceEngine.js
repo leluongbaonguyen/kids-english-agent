@@ -202,10 +202,17 @@ export function getEffectivePerfTier() {
 
 export function getDevicePerfSnapshot() {
   const effectiveTier = getEffectivePerfTier();
+  const explicitMotionOn = userOverride === 'ultra' || userOverride === 'balanced';
+  const allowMotion =
+    explicitMotionOn ||
+    (userOverride === 'auto' &&
+      !hardwareProfile.prefersReducedMotion &&
+      !hardwareProfile.lowBattery);
   return {
     ...hardwareProfile,
     override: userOverride,
     effectiveTier,
+    allowMotion,
     dynamicGovernorActive: Boolean(userOverride === 'auto' && dynamicGovernorTier),
     liveFps: Math.round(liveFps),
     canvasFpsTarget:
@@ -213,7 +220,9 @@ export function getDevicePerfSnapshot() {
     canvasScale:
       effectiveTier === 'lite' ? 0.55 : effectiveTier === 'balanced' ? 0.72 : 0.85,
     disableCanvasBackdrop:
-      effectiveTier === 'lite' && (hardwareProfile.ultraWeakDevice || hardwareProfile.lowBattery)
+      !explicitMotionOn &&
+      effectiveTier === 'lite' &&
+      (hardwareProfile.ultraWeakDevice || hardwareProfile.lowBattery)
   };
 }
 
@@ -233,6 +242,7 @@ function applyDocumentAttributes() {
     setAttrIfChanged(root, 'data-input-mode', snap.isTouch ? 'touch' : 'pointer');
     setAttrIfChanged(root, 'data-save-data', snap.saveData ? 'true' : 'false');
     setAttrIfChanged(root, 'data-reduce-motion', snap.prefersReducedMotion ? 'true' : 'false');
+    setAttrIfChanged(root, 'data-allow-motion', snap.allowMotion ? 'true' : 'false');
   } catch {}
 }
 

@@ -20,8 +20,6 @@ import {
   Edit,
   Save,
   ShieldAlert,
-  ShieldCheck,
-  Database,
   History,
   FileText,
   Users
@@ -572,7 +570,10 @@ export function AdminUserInspectorModal({ userId, onClose, onRefreshSnapshot, on
                 <div className="p-3 rounded-2xl bg-slate-950 border border-white/10">
                   <div className="text-[10px] text-slate-400">Tiến độ &amp; SRS</div>
                   <div className="font-black text-white">{user.level} • ⭐ {user.stars} • 🔥 {user.streak}d</div>
-                  <div className="text-[10px] text-slate-400">SRS: {detail.srsStats?.totalTracked || 0} từ • Lịch: {(detail.plannerItems || []).length}</div>
+                  <div className="text-[10px] text-slate-400">
+                    SRS: {detail.srsStats?.totalTracked || 0} từ
+                    {(detail.plannerItems || []).length > 0 ? ` • Lịch: ${detail.plannerItems.length}` : ''}
+                  </div>
                 </div>
               </div>
 

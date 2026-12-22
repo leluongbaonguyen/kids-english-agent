@@ -509,6 +509,8 @@ export function KidsEnglishDashboard({
   homeworkTrigger,
   onClearModalTriggers,
   currentActorProps,
+  currentUserProps,
+  canUseDailyPlanner = false,
   onSwitchActorProps,
   onLogoutProps
 }) {
@@ -2855,6 +2857,8 @@ export function KidsEnglishDashboard({
               stars={stars}
               streakCount={dailyStreakDays}
               currentActor={currentActorProps}
+              currentUser={currentUserProps}
+              canUseDailyPlanner={canUseDailyPlanner}
               onNavigateTab={(tab) => setActiveTab(tab)}
               onOpenLongman={isChildLocked ? undefined : () => handleOpenLongmanModal('apple')}
               onOpenUserProfile={isChildLocked ? undefined : () => setIsUserProfileOpen(true)}

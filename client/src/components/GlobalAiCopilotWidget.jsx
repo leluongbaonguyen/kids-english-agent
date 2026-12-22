@@ -24,6 +24,7 @@ const BUBBLE_STORAGE_KEY = 'kids_ai_bubble_pos_v10';
 export default function GlobalAiCopilotWidget({
   activeTab = 'home',
   currentUser = null,
+  canUseDailyPlanner = false,
   onNavigateTab,
   addToast
 }) {
@@ -90,7 +91,7 @@ export default function GlobalAiCopilotWidget({
         }
         return;
       }
-      const snap = collectSystemAnalyticsSnapshot();
+      const snap = collectSystemAnalyticsSnapshot(new Date(), { includePlanner: canUseDailyPlanner });
       const res = evaluateSmartReminders(snap, prefs);
       setUrgentCount(res.urgentCount);
       if (lastBroadcastUrgentRef.current !== res.urgentCount) {
@@ -424,6 +425,7 @@ export default function GlobalAiCopilotWidget({
           <GlobalAiCopilotDrawer
             activeTab={activeTab}
             currentUser={currentUser}
+            canUseDailyPlanner={canUseDailyPlanner}
             onNavigateTab={onNavigateTab}
             addToast={addToast}
             launchState={launchState}

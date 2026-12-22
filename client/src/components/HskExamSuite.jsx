@@ -2,7 +2,6 @@ import { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react';
 import {
   Award,
   BookOpen,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -10,7 +9,6 @@ import {
   RotateCcw,
   Search,
   Volume2,
-  XCircle,
   ArrowLeft,
   Target,
   Flag,

@@ -1,12 +1,11 @@
-import { Home, BookOpen, Calendar, Languages, LayoutGrid, Lock } from 'lucide-react';
+import { Home, BookOpen, Calendar, Languages, LayoutGrid, Lock, Brain } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
-const PINNED_IDS = new Set(['home', 'flashcards', 'chinese_dict', 'daily_planner']);
-
-export function MobileBottomBar({ activeTab, setActiveTab }) {
+export function MobileBottomBar({ activeTab, setActiveTab, canUseDailyPlanner = false }) {
   const { isChildLocked, requestUnlock } = useChildLock();
-  const isSecondaryRouteActive = Boolean(activeTab && !PINNED_IDS.has(activeTab));
+  const pinnedIds = new Set(['home', 'flashcards', 'chinese_dict', canUseDailyPlanner ? 'daily_planner' : 'super_arena']);
+  const isSecondaryRouteActive = Boolean(activeTab && !pinnedIds.has(activeTab));
 
   const tabs = [
     {
@@ -49,7 +48,11 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
       activeIcon: 'text-fuchsia-300',
       activeBg: 'bg-fuchsia-500/18'
     }
-  ];
+  ].map((tab) =>
+    !canUseDailyPlanner && tab.id === 'daily_planner'
+      ? { ...tab, id: 'super_arena', label: 'Siêu Game', mainIcon: Brain }
+      : tab
+  );
 
   return (
     <nav

@@ -4,19 +4,13 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Shield,
-  Zap,
-  Magnet,
   ArrowUp,
   ArrowDown,
-  Sparkles,
-  Trophy,
-  Coins,
   Wrench,
   BookOpen
 } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
-import { GameTopBar, KawaiiPetAvatar } from './GameStudioHud.jsx';
+import { GameTopBar } from './GameStudioHud.jsx';
 import { getNextUniqueExerciseBatch, getPetEvolution } from '../../services/superArenaEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
 import {
