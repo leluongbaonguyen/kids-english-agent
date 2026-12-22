@@ -1,5 +1,5 @@
 import { useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
@@ -39,6 +39,9 @@ export function Header({
   onOpenLongman,
   onOpenUserProfile,
   canUseDailyPlanner = false,
+  sidebarDesktopMode = 'hidden',
+  isMobileSidebarOpen = false,
+  onToggleVerticalSidebar,
   addToast
 }) {
   const isMinhAnh = Boolean(canUseDailyPlanner);
@@ -85,11 +88,17 @@ export function Header({
     const unsubUpdate = subscribeAppUpdate(setUpdateState);
     const openLauncher = () => setIsLauncherOpen(true);
     const openUpdate = () => setIsUpdateModalOpen(true);
+    const openVoiceStudio = (e) => {
+      const requestedTab = e?.detail?.langTab || null;
+      setVoiceStudioTab(requestedTab);
+      setIsVoiceStudioOpen(true);
+    };
     const onEsc = (e) => {
       if (e.key === 'Escape') setIsQuickAudioOpen(false);
     };
     window.addEventListener('kids-open-app-launcher', openLauncher);
     window.addEventListener('kids-open-app-update', openUpdate);
+    window.addEventListener('kids-open-voice-studio', openVoiceStudio);
     window.addEventListener('keydown', onEsc);
     return () => {
       unsub();
@@ -98,6 +107,7 @@ export function Header({
       unsubUpdate();
       window.removeEventListener('kids-open-app-launcher', openLauncher);
       window.removeEventListener('kids-open-app-update', openUpdate);
+      window.removeEventListener('kids-open-voice-studio', openVoiceStudio);
       window.removeEventListener('keydown', onEsc);
     };
   }, []);
@@ -121,39 +131,74 @@ export function Header({
       <header className="mobile-top-header w-full mx-auto rounded-none sm:rounded-[24px] px-3 sm:px-4 py-2 border-b sm:border border-pink-200/15 sm:border-pink-200/25 bg-[#0f0b24]/92 sm:bg-gradient-to-r sm:from-[#191233]/94 sm:via-[#1e153d]/94 sm:to-[#141a3a]/94 sm:shadow-[0_10px_32px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md sm:mb-1.5 select-none transition-colors duration-200">
         {/* Tier 1: Ultra-Clean Native Mobile Bar (< md) + Full Desktop Strip (md+) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
-          {/* Left: Dynamic Back + Route Title on mobile sub-pages | Brand Emblem on Home & Desktop */}
-          <button
-            type="button"
-            onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
-            className="flex items-center gap-2.5 cursor-pointer group min-w-0 text-left shrink"
-            title="Về Trung Tâm Học Tập"
-          >
-            {!isOnHome && (
-              <span className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-white/[0.09] border border-pink-200/20 text-pink-100 shrink-0 active:scale-90 transition">
-                <ChevronLeft className="h-4 w-4" />
-              </span>
+          {/* Left: Vertical Sidebar Toggle + Dynamic Back/Route Title or Brand Emblem */}
+          <div className="flex items-center gap-2 min-w-0 shrink">
+            {onToggleVerticalSidebar && (
+              <button
+                type="button"
+                data-sidebar-header-toggle="true"
+                onClick={onToggleVerticalSidebar}
+                aria-expanded={sidebarDesktopMode !== 'hidden' || isMobileSidebarOpen}
+                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border transition cursor-pointer active:scale-95 touch-manipulation ${
+                  sidebarDesktopMode !== 'hidden'
+                    ? 'lg:bg-pink-500/22 lg:border-pink-300/55 lg:text-pink-100 bg-slate-900/90 border-pink-300/30 text-pink-200 hover:border-pink-300/70'
+                    : 'bg-slate-900/90 border-pink-300/30 text-pink-200 hover:text-white hover:border-pink-300/70'
+                }`}
+                title={
+                  sidebarDesktopMode !== 'hidden'
+                    ? 'Ẩn / Mở Menu Dọc Hệ Thống (Alt+M)'
+                    : 'Mở Menu Dọc Toàn Hệ Thống (Alt+M)'
+                }
+                aria-label="Mở hoặc ẩn menu dọc toàn hệ thống"
+              >
+                {sidebarDesktopMode !== 'hidden' ? (
+                  <>
+                    <span className="hidden lg:inline-flex items-center justify-center">
+                      <PanelLeftClose className="h-4 w-4 shrink-0" />
+                    </span>
+                    <span className="inline-flex lg:hidden items-center justify-center">
+                      <PanelLeftOpen className="h-4 w-4 shrink-0" />
+                    </span>
+                  </>
+                ) : (
+                  <PanelLeftOpen className="h-4 w-4 shrink-0" />
+                )}
+              </button>
             )}
 
-            <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl overflow-hidden border-2 border-pink-200/75 group-hover:scale-105 group-hover:rotate-3 transition-all duration-300 shadow-[0_4px_14px_rgba(244,114,182,0.35)]`}>
-              <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 min-w-0">
-                {!isOnHome && (
-                  <span className="md:hidden flex items-center gap-1.5 min-w-0">
-                    <span className="text-base shrink-0 leading-none">{currentRoute.icon}</span>
-                    <span className="text-[14px] font-black text-white truncate font-heading">
-                      {currentRoute.path || currentRoute.title}
-                    </span>
-                  </span>
-                )}
-                <span className={`${!isOnHome ? 'hidden md:inline' : 'inline'} text-[14px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
-                  Kids Academy ✨
+            <button
+              type="button"
+              onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
+              className="flex items-center gap-2.5 cursor-pointer group min-w-0 text-left shrink"
+              title="Về Trung Tâm Học Tập"
+            >
+              {!isOnHome && (
+                <span className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-white/[0.09] border border-pink-200/20 text-pink-100 shrink-0 active:scale-90 transition">
+                  <ChevronLeft className="h-4 w-4" />
                 </span>
+              )}
+
+              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl overflow-hidden border-2 border-pink-200/75 group-hover:scale-105 group-hover:rotate-3 transition-all duration-300 shadow-[0_4px_14px_rgba(244,114,182,0.35)]`}>
+                <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
               </div>
-            </div>
-          </button>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {!isOnHome && (
+                    <span className="md:hidden flex items-center gap-1.5 min-w-0">
+                      <span className="text-base shrink-0 leading-none">{currentRoute.icon}</span>
+                      <span className="text-[14px] font-black text-white truncate font-heading">
+                        {currentRoute.path || currentRoute.title}
+                      </span>
+                    </span>
+                  )}
+                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'inline'} text-[14px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
+                    Kids Academy ✨
+                  </span>
+                </div>
+              </div>
+            </button>
+          </div>
 
           {/* Right: Decluttered Single-Row Utility Strip */}
           <div className="flex items-center justify-end gap-1.5 min-w-0 shrink-0">
@@ -347,10 +392,12 @@ export function Header({
           </div>
         </div>
 
-        {/* Tier 2: Compact Single-Row Navigation Rail (Tablet/Laptop: smooth horizontal strip | Wide Desktop: balanced 10-col grid) */}
+        {/* Tier 2: Compact Single-Row Navigation Rail (Adapts smoothly when Vertical Sidebar is expanded) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:flex xl:grid xl:grid-cols-10 items-center gap-1.5 mt-2 pt-2 border-t border-pink-200/[0.08] w-full overflow-x-auto no-scrollbar"
+          className={`hidden md:flex ${
+            sidebarDesktopMode === 'expanded' ? '2xl:grid 2xl:grid-cols-10' : 'xl:grid xl:grid-cols-10'
+          } items-center gap-1.5 mt-2 pt-2 border-t border-pink-200/[0.08] w-full overflow-x-auto no-scrollbar`}
         >
           {visiblePrimaryNavItems.map((item) => {
             const isActive =
@@ -361,7 +408,9 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => navigateSafe(item.id)}
-                className={`shrink-0 xl:w-full px-2.5 xl:px-1.5 py-1.5 rounded-2xl text-[11px] font-extrabold transition-all duration-200 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 ${isActive
+                className={`shrink-0 ${
+                  sidebarDesktopMode === 'expanded' ? '2xl:w-full px-2.5 2xl:px-1.5' : 'xl:w-full px-2.5 xl:px-1.5'
+                } py-1.5 rounded-2xl text-[11px] font-extrabold transition-all duration-200 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 ${isActive
                   ? 'bg-gradient-to-r from-pink-500/45 via-fuchsia-500/35 to-cyan-500/45 text-white border border-pink-200/80 shadow-[0_4px_14px_rgba(244,114,182,0.3)] -translate-y-[1px]'
                   : 'bg-white/[0.04] text-pink-100/80 hover:text-white hover:bg-pink-400/15 border border-transparent hover:border-pink-200/25'
                   }`}

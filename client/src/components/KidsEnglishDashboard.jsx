@@ -508,6 +508,7 @@ export function KidsEnglishDashboard({
   userProfileTrigger,
   cmsTrigger,
   homeworkTrigger,
+  extraModalReq,
   onClearModalTriggers,
   currentActorProps,
   currentUserProps,
@@ -1130,6 +1131,14 @@ export function KidsEnglishDashboard({
       onClearModalTriggers?.();
     }
   }, [homeworkTrigger, onClearModalTriggers]);
+
+  useEffect(() => {
+    if (!extraModalReq?.type) return;
+    if (extraModalReq.type === 'vocab_book') setIsVocabBookOpen(true);
+    else if (extraModalReq.type === 'avatar_pet') setIsAvatarPetOpen(true);
+    else if (extraModalReq.type === 'parent_dashboard') setIsParentDashboardOpen(true);
+    onClearModalTriggers?.();
+  }, [extraModalReq, onClearModalTriggers]);
 
   // Data Table Pagination State (20 items/page by default)
   const [tablePage, setTablePage] = useState(1);

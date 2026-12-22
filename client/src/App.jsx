@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from './utils/lazyWithRetry.js';
 import { Header } from './components/Header.jsx';
+import {
+  SystemVerticalSidebar,
+  getInitialSidebarDesktopMode,
+  SIDEBAR_MODE_STORAGE_KEY
+} from './components/SystemVerticalSidebar.jsx';
 import { KawaiiStaticBackdrop } from './components/KawaiiStaticBackdrop.jsx';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
@@ -248,6 +253,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
   const [cmsTrigger, setCmsTrigger] = useState(0);
   const [homeworkTrigger, setHomeworkTrigger] = useState(0);
+  const [extraModalReq, setExtraModalReq] = useState(null);
+  const [sidebarDesktopMode, setSidebarDesktopMode] = useState(() => getInitialSidebarDesktopMode());
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [adminCrudOpen, setAdminCrudOpen] = useState(false);
   const [studentPreviewMode, setStudentPreviewMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -263,14 +271,40 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const isAdminWorkspaceRef = useRef(false);
   const didBootScrollRestoreRef = useRef(false);
 
-  // Subscribe to global theme changes + Global Ctrl+K / Cmd+K Command Palette hotkey
+  const handleChangeSidebarDesktopMode = useCallback((nextMode) => {
+    const valid = nextMode === 'expanded' || nextMode === 'collapsed' || nextMode === 'hidden' ? nextMode : 'expanded';
+    setSidebarDesktopMode(valid);
+    try {
+      localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, valid);
+    } catch { }
+  }, []);
+
+  const handleToggleVerticalSidebar = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileSidebarOpen((prev) => !prev);
+      return;
+    }
+    setSidebarDesktopMode((prev) => {
+      const next = prev === 'hidden' ? 'expanded' : 'hidden';
+      try {
+        localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, next);
+      } catch { }
+      return next;
+    });
+  }, []);
+
+  // Subscribe to global theme changes + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
   useEffect(() => {
     const unsub = subscribeUiTheme((next) => setUiTheme(next));
     const onGlobalKey = (e) => {
       if (isChildLocked || isAdminWorkspaceRef.current) return;
-      if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+      const keyLower = String(e.key || '').toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && keyLower === 'k') {
         e.preventDefault();
         setCommandPaletteOpen((prev) => !prev);
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && keyLower === 'm') {
+        e.preventDefault();
+        handleToggleVerticalSidebar();
       }
     };
     window.addEventListener('keydown', onGlobalKey);
@@ -278,7 +312,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       unsub();
       window.removeEventListener('keydown', onGlobalKey);
     };
-  }, [isChildLocked]);
+  }, [isChildLocked, handleToggleVerticalSidebar]);
 
   const handleToggleTheme = useCallback(() => {
     const next = toggleUiTheme();
@@ -632,6 +666,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     setUserProfileTrigger(0);
     setCmsTrigger(0);
     setHomeworkTrigger(0);
+    setExtraModalReq(null);
+  }, []);
+
+  const handleOpenDashboardModal = useCallback((modalType) => {
+    if (!modalType) return;
+    if (activeTabRef.current === 'daily_planner') {
+      setActiveTab('home');
+    }
+    setExtraModalReq({ type: modalType, nonce: Date.now() });
   }, []);
 
   const handleSafeSetActiveTab = useCallback((newTab) => {
@@ -1081,6 +1124,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   return (
     <div
+      data-vsidebar-mode={isChildLocked ? 'hidden' : sidebarDesktopMode}
       className={`app-root-shell min-h-screen min-h-[100dvh] w-full bg-transparent text-slate-100 relative font-sans overflow-x-clip flex flex-col items-center justify-start ${isChildLocked
         ? 'pt-[calc(env(safe-area-inset-top,0px)+68px)] sm:pt-[calc(env(safe-area-inset-top,0px)+72px)] pb-[calc(env(safe-area-inset-bottom,0px)+28px)]'
         : 'pb-0'
@@ -1123,11 +1167,51 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         />
       )}
 
-      {/* Auto-Responsive Full-Viewport Application Container (even edge-to-edge gutters, zero overflow) */}
-      <div className="relative z-10 w-full mx-auto px-0 sm:px-3 lg:px-4 xl:px-5 flex flex-col items-stretch">
+      {/* Auto-Responsive Full-Viewport Application Shell (Symmetric Docked Vertical Sidebar + Main Workspace) */}
+      <div
+        className={`relative z-10 w-full mx-auto flex items-start ${
+          !isChildLocked && sidebarDesktopMode !== 'hidden'
+            ? 'px-0 sm:px-3 lg:px-3 xl:px-4 lg:gap-3 xl:gap-4'
+            : 'px-0 sm:px-3 lg:px-4 xl:px-5'
+        }`}
+      >
+        {/* Collapsible Full-System Vertical Sidebar Menu (Desktop Sticky Rail + Mobile Slide-In Drawer) */}
+        {!isChildLocked && (
+          <SystemVerticalSidebar
+            desktopMode={sidebarDesktopMode}
+            onChangeDesktopMode={handleChangeSidebarDesktopMode}
+            mobileOpen={mobileSidebarOpen}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+            activeTab={effectiveActiveTab}
+            onSelectTab={handleSafeSetActiveTab}
+            currentUser={currentUser}
+            currentActor={currentActor}
+            canUseDailyPlanner={canUseDailyPlanner}
+            isAdminPreview={Boolean(isAdmin && studentPreviewMode)}
+            onExitStudentPreview={() => setStudentPreviewMode(false)}
+            uiTheme={uiTheme}
+            onToggleTheme={handleToggleTheme}
+            sessionLockEnabled={sessionLockEnabled}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={handleToggleFullscreen}
+            onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+            onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
+            onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
+            onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
+            onOpenDashboardModal={handleOpenDashboardModal}
+            onOpenVault={() => setVaultModalOpen(true)}
+            onOpenEcoSleep={() => setEcoModalOpen(true)}
+            onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
+            onLogout={handleSafeLogout}
+            addToast={addToast}
+          />
+        )}
+
+        {/* Right Main Column (min-w-0 prevents horizontal flex overflow on wide grids/boards) */}
+        <div className="min-w-0 flex-1 flex flex-col items-stretch">
         {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
         {!isChildLocked && (
-          <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),6px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
+          <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
             <Header
               currentActor={currentActor}
               onSwitchActor={handleSafeSwitchActor}
@@ -1148,6 +1232,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
               onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
               canUseDailyPlanner={canUseDailyPlanner}
+              sidebarDesktopMode={sidebarDesktopMode}
+              isMobileSidebarOpen={mobileSidebarOpen}
+              onToggleVerticalSidebar={handleToggleVerticalSidebar}
               addToast={addToast}
             />
           </div>
@@ -1255,6 +1342,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                   userProfileTrigger={userProfileTrigger}
                   cmsTrigger={cmsTrigger}
                   homeworkTrigger={homeworkTrigger}
+                  extraModalReq={extraModalReq}
                   onClearModalTriggers={clearDashboardModalTriggers}
                   currentActorProps={currentActor}
                   currentUserProps={currentUser}
@@ -1266,6 +1354,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </div>
           )}
         </main>
+        </div>
       </div>
 
       {/* Non-Study Chrome, Floating Docks & Modals — 100% Hidden During Child Lock Focus Mode */}
