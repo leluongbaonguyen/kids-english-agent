@@ -10,7 +10,8 @@ import {
   generateTemporaryPassword,
   parseUserAgentInfo,
   maskIpAddress,
-  isMinhAnhPlannerAccount
+  isMinhAnhPlannerAccount,
+  isVaultKeyAllowedForUser
 } from './securityHelpers.js';
 
 const DEFAULT_SYSTEM_CONFIG = {
@@ -1554,25 +1555,29 @@ export class SystemAdminDO extends DurableObject {
   async getUserVault(ownerId, since = 0) {
     const uid = String(ownerId || '').trim();
     if (!uid) return { entries: [], serverTime: Date.now() };
+    const sql = this.ctx.storage.sql;
+    const ownerRow = sql.exec('SELECT id, username, display_name, email, role FROM users WHERE id = ? LIMIT 1', uid).toArray()[0] || null;
     const sinceMs = Number(since) || 0;
     const rows = sinceMs > 0
-      ? this.ctx.storage.sql.exec(
+      ? sql.exec(
           'SELECT vault_key, vault_value, deleted, updated_at FROM user_vault_state WHERE owner_id = ? AND updated_at > ? ORDER BY updated_at ASC',
           uid,
           sinceMs
         ).toArray()
-      : this.ctx.storage.sql.exec(
+      : sql.exec(
           'SELECT vault_key, vault_value, deleted, updated_at FROM user_vault_state WHERE owner_id = ? ORDER BY updated_at ASC',
           uid
         ).toArray();
 
     return {
-      entries: rows.map((r) => ({
-        key: r.vault_key,
-        value: r.deleted ? null : r.vault_value,
-        deleted: Boolean(r.deleted),
-        updatedAt: Number(r.updated_at) || 0
-      })),
+      entries: rows
+        .filter((r) => isVaultKeyAllowedForUser(r.vault_key, ownerRow))
+        .map((r) => ({
+          key: r.vault_key,
+          value: r.deleted ? null : r.vault_value,
+          deleted: Boolean(r.deleted),
+          updatedAt: Number(r.updated_at) || 0
+        })),
       serverTime: Date.now()
     };
   }
@@ -1580,19 +1585,10 @@ export class SystemAdminDO extends DurableObject {
   async syncUserVault(ownerId, changes = [], sourceClientId = '') {
     const uid = String(ownerId || '').trim();
     if (!uid) return { applied: 0, conflicts: [], serverTime: Date.now() };
-    const BLOCKED_KEYS = new Set([
-      'v5_auth_token',
-      'v5_user_info',
-      'kids_authenticated',
-      'kids_gemini_api_key_v1',
-      'kids_admin_password',
-      'kids_registered_users_v1',
-      'kids_child_lock_pin',
-      'kids_device_id_v1',
-      'kids_remembered_login_v1'
-    ]);
     const list = Array.isArray(changes) ? changes : [];
     const sql = this.ctx.storage.sql;
+    const ownerRow = sql.exec('SELECT id, username, display_name, email, role FROM users WHERE id = ? LIMIT 1', uid).toArray()[0] || null;
+    if (!ownerRow) return { applied: 0, conflicts: [], serverTime: Date.now() };
     const now = Date.now();
     let applied = 0;
     const conflicts = [];
@@ -1601,7 +1597,7 @@ export class SystemAdminDO extends DurableObject {
     for (const item of list.slice(0, 500)) {
       if (!item || typeof item.key !== 'string') continue;
       const key = item.key.trim();
-      if (!key || key.length > 200 || BLOCKED_KEYS.has(key)) continue;
+      if (!isVaultKeyAllowedForUser(key, ownerRow)) continue;
       const clientUpdatedAt = Math.min(Number(item.updatedAt) || now, now + 60000);
       const deleted = item.deleted ? 1 : 0;
       const value = deleted ? null : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value ?? null));
@@ -3964,6 +3960,24 @@ export class SystemAdminDO extends DurableObject {
       if (data.type === 'ping') {
         ws.send(JSON.stringify({ type: 'pong', serverTime: Date.now() }));
         return;
+      }
+      if (data.type === 'vault_pull' || (data.type === 'vault_sync' && Array.isArray(data.changes))) {
+        if (att.sessionId) {
+          const nowIso = new Date().toISOString();
+          const sessRow = this.ctx.storage.sql
+            .exec(
+              'SELECT id FROM user_sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ? LIMIT 1',
+              att.sessionId,
+              att.userId,
+              nowIso
+            )
+            .toArray()[0];
+          if (!sessRow) {
+            try { ws.send(JSON.stringify({ type: 'session_revoked', reason: 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi.' })); } catch {}
+            try { ws.close(4001, 'Session revoked'); } catch {}
+            return;
+          }
+        }
       }
       if (data.type === 'vault_pull') {
         const since = Number(data.since) || 0;

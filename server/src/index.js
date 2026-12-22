@@ -5,7 +5,7 @@ import path from 'path';
 import crypto from 'crypto';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { isMinhAnhPlannerAccount } from '../../worker/securityHelpers.js';
+import { isMinhAnhPlannerAccount, isVaultKeyAllowedForUser } from '../../worker/securityHelpers.js';
 import {
   readKidsProgress,
   writeKidsProgress,
@@ -622,28 +622,31 @@ const SERVER_BLOCKED_VAULT_KEYS = new Set([
   'kids_remembered_login_v1'
 ]);
 
-function resolveVaultUserId(req) {
+function resolveVaultUser(req) {
   const u = req.user;
-  if (u && (u.id || u.userId || u.sub)) return String(u.id || u.userId || u.sub);
+  if (u && (u.id || u.userId || u.sub)) {
+    return { ...u, id: String(u.id || u.userId || u.sub) };
+  }
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) return null;
   try {
     const verified = verifyAuthToken(token);
     if (verified && (verified.id || verified.userId || verified.sub)) {
-      return String(verified.id || verified.userId || verified.sub);
+      return { ...verified, id: String(verified.id || verified.userId || verified.sub) };
     }
   } catch { }
   return null;
 }
 
 app.get('/api/v1/user/vault', (req, res) => {
-  const userId = resolveVaultUserId(req);
-  if (!userId) return sendV1Error(res, 'UNAUTHORIZED', 'Unauthorized', 401);
+  const vaultUser = resolveVaultUser(req);
+  if (!vaultUser) return sendV1Error(res, 'UNAUTHORIZED', 'Unauthorized', 401);
   const since = Number(req.query.since || 0);
-  const userMap = userVaultMemoryStore.get(userId) || new Map();
+  const userMap = userVaultMemoryStore.get(vaultUser.id) || new Map();
   const entries = [];
   for (const [key, entry] of userMap.entries()) {
+    if (!isVaultKeyAllowedForUser(key, vaultUser)) continue;
     if (since > 0 && entry.updatedAt <= since) continue;
     entries.push({ key, ...entry });
   }
@@ -652,13 +655,13 @@ app.get('/api/v1/user/vault', (req, res) => {
 });
 
 const handleExpressVaultSync = (req, res) => {
-  const userId = resolveVaultUserId(req);
-  if (!userId) return sendV1Error(res, 'UNAUTHORIZED', 'Unauthorized', 401);
+  const vaultUser = resolveVaultUser(req);
+  if (!vaultUser) return sendV1Error(res, 'UNAUTHORIZED', 'Unauthorized', 401);
   const changes = Array.isArray(req.body?.changes) ? req.body.changes : [];
-  let userMap = userVaultMemoryStore.get(userId);
+  let userMap = userVaultMemoryStore.get(vaultUser.id);
   if (!userMap) {
     userMap = new Map();
-    userVaultMemoryStore.set(userId, userMap);
+    userVaultMemoryStore.set(vaultUser.id, userMap);
   }
   const now = Date.now();
   let applied = 0;
@@ -666,7 +669,7 @@ const handleExpressVaultSync = (req, res) => {
   for (const item of changes.slice(0, 500)) {
     if (!item || typeof item.key !== 'string') continue;
     const key = item.key.trim();
-    if (!key || key.length > 200 || SERVER_BLOCKED_VAULT_KEYS.has(key)) continue;
+    if (!isVaultKeyAllowedForUser(key, vaultUser) || SERVER_BLOCKED_VAULT_KEYS.has(key)) continue;
     const clientUpdatedAt = Math.min(Number(item.updatedAt) || now, now + 60000);
     const deleted = Boolean(item.deleted);
     const value = deleted ? null : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value ?? null));
@@ -1342,14 +1345,21 @@ app.get('/api/v1/admin/login-history', (req, res) => {
   const result = adminGetLoginHistory({ userId: String(req.query.userId || ''), limit: Number(req.query.limit || 300) });
   res.json({ ok: true, success: true, ...result });
 });
-app.put('/api/v1/admin/users/:id/vault', (req, res) => {
+app.put('/api/v1/admin/users/:id/vault', async (req, res) => {
   const userId = String(req.params.id);
+  let targetUser = { id: userId };
+  try {
+    const listed = await adminListUsers();
+    const list = Array.isArray(listed) ? listed : (listed?.users || listed?.items || []);
+    const found = list.find((u) => String(u.id) === userId);
+    if (found) targetUser = found;
+  } catch {}
   let userMap = userVaultMemoryStore.get(userId);
   if (!userMap) { userMap = new Map(); userVaultMemoryStore.set(userId, userMap); }
   const now = Date.now() + 5000;
   let applied = 0;
   for (const item of (Array.isArray(req.body?.changes) ? req.body.changes : [])) {
-    if (!item?.key || SERVER_BLOCKED_VAULT_KEYS.has(item.key)) continue;
+    if (!item?.key || SERVER_BLOCKED_VAULT_KEYS.has(item.key) || !isVaultKeyAllowedForUser(item.key, targetUser)) continue;
     userMap.set(item.key, { value: item.deleted ? null : String(item.value ?? ''), deleted: Boolean(item.deleted), updatedAt: now });
     applied += 1;
   }

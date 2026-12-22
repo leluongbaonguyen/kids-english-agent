@@ -122,13 +122,7 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
 
       const user = result.data.user || {};
       setRememberedLogin(cleanId, rememberLogin);
-      // Persist v5_user_info BEFORE v5_auth_token so Vault hook sees mustChangePassword accurately
-      localStorage.setItem('v5_user_info', JSON.stringify(user));
-      localStorage.setItem('kids_authenticated', 'true');
-      localStorage.setItem('v5_auth_token', result.data.token);
-
       const actorId = user.username || user.id || 'learner';
-      localStorage.setItem('kids_active_actor', actorId);
       setPassword('');
 
       if (user.mustChangePassword) {
@@ -139,6 +133,7 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
           : '';
         addToast?.(`🎉 Chào mừng ${user.displayName || user.name || user.username}!${slotInfo}`, 'success');
       }
+      // Delegate atomic partition swap BEFORE setting v5_auth_token to App.handleLoginSuccess
       onLoginSuccess(actorId, user, result.data.token);
     } catch {
       setErrorMsg('Không thể kết nối máy chủ xác thực trực tuyến. Vui lòng kiểm tra Internet và thử lại.');

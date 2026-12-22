@@ -29,12 +29,16 @@ const SENSITIVE_VAULT_EXCLUDED_KEYS = new Set([
   'kids_registered_users_v1',
   'kids_child_lock_pin',
   'kids_device_id_v1',
-  'kids_remembered_login_v1'
+  'kids_remembered_login_v1',
+  'kids_admin_remembered_user_v1'
 ]);
 
 const AUTH_SESSION_KEYS = ['kids_authenticated', 'v5_auth_token', 'v5_user_info'];
 
 let dbPromise = null;
+let activeDbInstance = null;
+let activeVaultDbAccountId = null;
+let activeVaultDbName = '';
 let flushTimer = null;
 let lifecycleInstalled = false;
 const idbDirtyKeys = new Set();
@@ -45,13 +49,147 @@ let scrollMapCache = null;
 const hasWindow = () => typeof window !== 'undefined';
 const hasIndexedDb = () => hasWindow() && typeof window.indexedDB !== 'undefined';
 
+function sanitizeVaultAccountSlug(raw = '') {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 64);
+}
+
+function getAuthenticatedVaultUserInline() {
+  if (!hasWindow()) return null;
+  try {
+    if (window.localStorage.getItem('kids_authenticated') !== 'true') return null;
+    const token = window.localStorage.getItem('v5_auth_token') || '';
+    if (!token || token.startsWith('token_v6_')) return null;
+    const raw = window.localStorage.getItem('v5_user_info');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function isUserMinhAnhInline(userObj) {
+  if (!userObj || typeof userObj !== 'object') return false;
+  const role = String(userObj.role || '').trim().toLowerCase();
+  if (role === 'admin' || role === 'parent') return false;
+  const nameNorm = String(userObj.displayName || userObj.display_name || userObj.name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+  return (
+    String(userObj.email || '').trim().toLowerCase() === 'minhanh@kidsenglish.edu.vn' ||
+    String(userObj.username || '').trim().toLowerCase() === 'minh_anh' ||
+    String(userObj.id || '').trim().toLowerCase() === 'minh_anh' ||
+    nameNorm === 'nguyen ngoc minh anh' ||
+    nameNorm === 'be nguyen ngoc minh anh'
+  );
+}
+
+function resolveInlineAccountId(userObj = null) {
+  if (!userObj || typeof userObj !== 'object') return '';
+  const email = String(userObj.email || '').trim().toLowerCase();
+  const uname = String(userObj.username || '').trim().toLowerCase();
+  const uid = String(userObj.id || '').trim().toLowerCase();
+  const role = String(userObj.role || '').trim().toLowerCase();
+
+  if (email === 'baonguyen@kidsenglish.edu.vn' || uid === 'bao_nguyen' || role === 'admin') {
+    if (email && email !== 'baonguyen@kidsenglish.edu.vn') {
+      return `admin_${sanitizeVaultAccountSlug(email)}`;
+    }
+    return 'bao_nguyen';
+  }
+  if (email === 'parent@kidsenglish.edu.vn' || uid === 'parent_user' || (role === 'parent' && (!email || email === 'parent@kidsenglish.edu.vn'))) {
+    return 'parent_user';
+  }
+  if (email === 'minhanh@kidsenglish.edu.vn') return 'minh_anh';
+  const customSource = email || uname || uid;
+  return customSource ? `acct_${sanitizeVaultAccountSlug(customSource)}` : '';
+}
+
+function getAllowedAttendanceSuffixesInline(userObj = null) {
+  const allowed = new Set();
+  if (activeVaultDbAccountId) allowed.add(String(activeVaultDbAccountId).trim().toLowerCase());
+  if (!userObj || typeof userObj !== 'object') return allowed;
+  const email = String(userObj.email || '').trim().toLowerCase();
+  const uname = String(userObj.username || '').trim().toLowerCase();
+  const uid = String(userObj.id || '').trim().toLowerCase();
+  const role = String(userObj.role || '').trim().toLowerCase();
+  if (uid) {
+    allowed.add(uid);
+    allowed.add(`acct_${sanitizeVaultAccountSlug(uid)}`);
+  }
+  if (uname) {
+    allowed.add(uname);
+    allowed.add(`acct_${sanitizeVaultAccountSlug(uname)}`);
+  }
+  if (email) {
+    allowed.add(`acct_${sanitizeVaultAccountSlug(email)}`);
+    if (role === 'admin' && email !== 'baonguyen@kidsenglish.edu.vn') {
+      allowed.add(`admin_${sanitizeVaultAccountSlug(email)}`);
+    }
+  }
+  if (role === 'admin' && (!email || email === 'baonguyen@kidsenglish.edu.vn')) allowed.add('bao_nguyen');
+  if (role === 'parent' && (!email || email === 'parent@kidsenglish.edu.vn')) allowed.add('parent_user');
+  if (isUserMinhAnhInline(userObj)) allowed.add('minh_anh');
+  return allowed;
+}
+
+function resolveCurrentVaultDbScopeId() {
+  if (activeVaultDbAccountId) return activeVaultDbAccountId;
+  if (!hasWindow()) return '';
+  const userObj = getAuthenticatedVaultUserInline();
+  if (!userObj) return '';
+  const stored = window.localStorage.getItem('kids_current_account_id_v14') || '';
+  const resolved = stored || resolveInlineAccountId(userObj);
+  return sanitizeVaultAccountSlug(resolved);
+}
+
+function isKeyAllowedForAccountScope(key, scopeId = '', userObj = null) {
+  if (!key) return false;
+  const effectiveScope = sanitizeVaultAccountSlug(scopeId || resolveCurrentVaultDbScopeId());
+  if (key.startsWith('kids_acct_partition_v14::')) {
+    if (!effectiveScope) return false;
+    const partSuffix = sanitizeVaultAccountSlug(key.slice('kids_acct_partition_v14::'.length));
+    return Boolean(partSuffix && partSuffix === effectiveScope);
+  }
+  if (key.startsWith('kids_acct_attendance_v14::')) {
+    const suffix = key.slice('kids_acct_attendance_v14::'.length).trim().toLowerCase();
+    if (!suffix) return false;
+    const allowed = getAllowedAttendanceSuffixesInline(userObj || getAuthenticatedVaultUserInline());
+    if (effectiveScope) allowed.add(effectiveScope);
+    return allowed.has(suffix);
+  }
+  if (key.startsWith('kids_daily_planner_')) {
+    const targetUser = userObj || getAuthenticatedVaultUserInline();
+    if (targetUser && !isUserMinhAnhInline(targetUser)) return false;
+  }
+  return true;
+}
+
 function openVaultDb() {
   if (!hasIndexedDb()) return Promise.resolve(null);
-  if (dbPromise) return dbPromise;
+  const scopeId = resolveCurrentVaultDbScopeId();
+  if (!scopeId) return Promise.resolve(null);
+  const dbName = `${DB_NAME}__${scopeId}`;
+  if (dbPromise && activeVaultDbName === dbName) return dbPromise;
+
+  if (activeDbInstance) {
+    try { activeDbInstance.close(); } catch {}
+    activeDbInstance = null;
+  }
+  activeVaultDbName = dbName;
 
   dbPromise = new Promise((resolve) => {
     try {
-      const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+      const req = window.indexedDB.open(dbName, DB_VERSION);
       req.onupgradeneeded = (event) => {
         const db = event.target.result;
         if (!db.objectStoreNames.contains(STORE_KV)) {
@@ -67,7 +205,15 @@ function openVaultDb() {
           db.createObjectStore(STORE_WRITING, { keyPath: 'char' });
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        if (activeVaultDbName !== dbName) {
+          try { req.result.close(); } catch {}
+          resolve(null);
+          return;
+        }
+        activeDbInstance = req.result;
+        resolve(req.result);
+      };
       req.onerror = () => resolve(null);
     } catch {
       resolve(null);
@@ -183,7 +329,9 @@ export function safeLocalSet(key, value) {
     window.localStorage.setItem(key, serialized);
     idbDirtyKeys.delete(key);
     idbDeletedKeys.delete(key);
-    idbPut(STORE_KV, { key, value: serialized, updatedAt: Date.now() });
+    if (isKeyAllowedForAccountScope(key)) {
+      idbPut(STORE_KV, { key, value: serialized, updatedAt: Date.now() });
+    }
     return true;
   } catch {
     return false;
@@ -312,6 +460,8 @@ export function recordWritingMastery(char, strokes = 0, mistakes = 0, mode = 'qu
 
 export async function snapshotAllLocalStorageToVault(forceAll = false) {
   if (!hasWindow()) return { count: 0 };
+  const scopeId = resolveCurrentVaultDbScopeId();
+  if (!scopeId) return { count: 0, skipped: true };
   if (!forceAll && idbDirtyKeys.size === 0 && idbDeletedKeys.size === 0) {
     return { count: lastKnownBackedUpCount, skipped: true };
   }
@@ -322,6 +472,7 @@ export async function snapshotAllLocalStorageToVault(forceAll = false) {
     const entries = [];
     let deletes = [];
     const now = Date.now();
+    const userObj = getAuthenticatedVaultUserInline();
 
     if (forceAll) {
       idbDirtyKeys.clear();
@@ -329,7 +480,7 @@ export async function snapshotAllLocalStorageToVault(forceAll = false) {
       count = 0;
       for (let i = 0; i < window.localStorage.length; i += 1) {
         const key = window.localStorage.key(i);
-        if (!shouldBackupKey(key)) continue;
+        if (!shouldBackupKey(key) || !isKeyAllowedForAccountScope(key, scopeId, userObj)) continue;
         const val = window.localStorage.getItem(key);
         if (val !== null) {
           entries.push({ key, value: val, updatedAt: now });
@@ -343,7 +494,7 @@ export async function snapshotAllLocalStorageToVault(forceAll = false) {
       idbDirtyKeys.clear();
       idbDeletedKeys.clear();
       for (const key of dirtyBatch) {
-        if (!shouldBackupKey(key)) continue;
+        if (!shouldBackupKey(key) || !isKeyAllowedForAccountScope(key, scopeId, userObj)) continue;
         const val = window.localStorage.getItem(key);
         if (val !== null) {
           entries.push({ key, value: val, updatedAt: now });
@@ -388,13 +539,18 @@ export async function snapshotAllLocalStorageToVault(forceAll = false) {
 
 export async function hydrateVaultOnBoot() {
   if (!hasWindow()) return { restoredCount: 0, backedUpCount: 0 };
+  const userObj = getAuthenticatedVaultUserInline();
+  const scopeId = resolveCurrentVaultDbScopeId();
+  if (!userObj || !scopeId) {
+    return { restoredCount: 0, backedUpCount: 0, skipped: 'signed_out' };
+  }
   let restoredCount = 0;
 
   try {
     const kvItems = await idbGetAll(STORE_KV);
     for (const item of kvItems) {
       if (!item?.key || typeof item.value !== 'string') continue;
-      if (!shouldBackupKey(item.key)) continue;
+      if (!shouldBackupKey(item.key) || !isKeyAllowedForAccountScope(item.key, scopeId, userObj)) continue;
       const current = window.localStorage.getItem(item.key);
       if (current === null || current === '') {
         window.localStorage.setItem(item.key, item.value);
@@ -602,10 +758,71 @@ const CLOUD_SYNC_EXCLUDED = new Set([
   'kids_child_lock_target',
   'kids_child_lock_time',
   'kids_device_id_v1',
-  'kids_remembered_login_v1'
+  'kids_remembered_login_v1',
+  'kids_admin_remembered_user_v1',
+  'kids_perf_tier_override_v17',
+  'kids_eco_performance_mode_v1'
 ]);
 
 const CLOUD_SYNC_EXCLUDED_PREFIXES = ['kids_acct_partition_v14::'];
+
+export function runWithVaultSyncSuspended(fn) {
+  const prev = isApplyingRemoteVault;
+  isApplyingRemoteVault = true;
+  try {
+    return fn();
+  } finally {
+    isApplyingRemoteVault = prev;
+  }
+}
+
+export function switchVaultAccountScope(nextAccountId = null) {
+  const nextScope = nextAccountId ? sanitizeVaultAccountSlug(nextAccountId) : null;
+  if (cloudPushTimer) {
+    clearTimeout(cloudPushTimer);
+    cloudPushTimer = null;
+  }
+  if (cloudMetaFlushTimer) {
+    clearTimeout(cloudMetaFlushTimer);
+    cloudMetaFlushTimer = null;
+  }
+  if (dirtyMapFlushTimer) {
+    clearTimeout(dirtyMapFlushTimer);
+    dirtyMapFlushTimer = null;
+  }
+  disconnectCloudVaultWebSocket();
+  if (activeDbInstance) {
+    try { activeDbInstance.close(); } catch {}
+    activeDbInstance = null;
+  }
+  dbPromise = null;
+  activeVaultDbName = '';
+  activeVaultDbAccountId = nextScope;
+  idbDirtyKeys.clear();
+  idbDeletedKeys.clear();
+  lastKnownBackedUpCount = 0;
+  lastSnapshotCache.clear();
+  snapshotCacheInitialized = false;
+  scrollMapCache = null;
+  cachedCloudMeta = null;
+  cachedDirtyMap = null;
+  cachedMustChangePassword = null;
+  hasCompletedInitialReconcile = false;
+  httpPullBackoffTicks = 0;
+  if (!nextScope) {
+    activeAuthToken = '';
+  }
+  if (hasWindow()) {
+    const prevGuard = isApplyingRemoteVault;
+    isApplyingRemoteVault = true;
+    try {
+      window.localStorage.removeItem(CLOUD_SYNC_META_KEY);
+      window.localStorage.removeItem(CLOUD_DIRTY_KEYS_KEY);
+    } catch {} finally {
+      isApplyingRemoteVault = prevGuard;
+    }
+  }
+}
 
 let cloudHooksInstalled = false;
 let isApplyingRemoteVault = false;
@@ -741,6 +958,8 @@ function shouldCloudSyncKey(key) {
   for (const p of CLOUD_SYNC_EXCLUDED_PREFIXES) {
     if (key.startsWith(p)) return false;
   }
+  const userObj = getAuthenticatedVaultUserInline();
+  if (!isKeyAllowedForAccountScope(key, resolveCurrentVaultDbScopeId(), userObj)) return false;
   return true;
 }
 
@@ -1116,6 +1335,13 @@ function applyRemoteVaultEntries(entries = [], { forceAuthoritative = false } = 
 
 function queueUnsyncedLocalKeysForUpload(remoteKeySet) {
   if (!hasWindow()) return 0;
+  const liveToken = getAuthToken();
+  if (!isCloudJwtToken(liveToken) || liveToken !== activeAuthToken || isPendingPasswordChange()) return 0;
+  const userObj = getAuthenticatedVaultUserInline();
+  const storedAcctId = sanitizeVaultAccountSlug(window.localStorage.getItem('kids_current_account_id_v14') || '');
+  const expectedAcctId = sanitizeVaultAccountSlug(resolveInlineAccountId(userObj));
+  if (!userObj || !storedAcctId || !expectedAcctId || storedAcctId !== expectedAcctId) return 0;
+
   const dirty = readDirtyMap();
   const meta = readCloudMeta();
   const now = getSyncedNow();
@@ -1256,9 +1482,10 @@ function handleAuthTokenChange(nextToken) {
     return;
   }
 
-  // Logged in or switched account: full reconcile + instant <1s WebSocket
+  // Logged in or switched account: rebuild snapshot from freshly isolated working set, then reconcile
   cachedDirtyMap = null;
   writeCloudMeta({ lastServerTime: 0, keyTimestamps: {} }, { immediate: true });
+  rebuildSnapshotCache();
   connectCloudVaultWebSocket();
   pullCloudVault(true).catch(() => {});
 }

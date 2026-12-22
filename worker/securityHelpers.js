@@ -350,3 +350,100 @@ export function isMinhAnhPlannerAccount(userObj) {
 
   return false;
 }
+
+export const BLOCKED_VAULT_KEYS = new Set([
+  'v5_auth_token',
+  'v5_user_info',
+  'kids_authenticated',
+  'kids_gemini_api_key_v1',
+  'kids_admin_password',
+  'kids_registered_users_v1',
+  'kids_child_lock_pin',
+  'kids_device_id_v1',
+  'kids_remembered_login_v1',
+  'kids_admin_remembered_user_v1',
+  'kids_vault_cloud_sync_meta_v1',
+  'kids_vault_dirty_keys_v1',
+  'kids_vault_meta_v1',
+  'kids_vault_scroll_map_v1',
+  'kids_live_tab_session_v14',
+  'kids_session_lock_guard',
+  'kids_lifecycle_state_v14',
+  'kids_chunk_reload_ts_v1',
+  'kids_hanzi_stroke_cache_v18',
+  'kids_live_bootstrap_cache_v9',
+  'kids_account_registry_v14',
+  'kids_current_account_id_v14',
+  'kids_child_lock_active',
+  'kids_child_lock_target',
+  'kids_child_lock_time',
+  'kids_perf_tier_override_v17',
+  'kids_eco_performance_mode_v1'
+]);
+
+function sanitizeAccountSlugHelper(raw = '') {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 64);
+}
+
+/**
+ * Returns the set of canonical local/client account IDs that strictly belong to `userObj`,
+ * used to prevent one user from writing or reading another user's attendance ledger key.
+ */
+export function getAllowedAccountSlugsForUser(userObj) {
+  const slugs = new Set();
+  if (!userObj || typeof userObj !== 'object') return slugs;
+  const email = String(userObj.email || '').trim().toLowerCase();
+  const username = String(userObj.username || '').trim().toLowerCase();
+  const id = String(userObj.id || userObj.userId || userObj.sub || '').trim().toLowerCase();
+  const role = String(userObj.role || '').trim().toLowerCase();
+
+  if (id) {
+    slugs.add(id);
+    slugs.add(`acct_${sanitizeAccountSlugHelper(id)}`);
+  }
+  if (username) {
+    slugs.add(username);
+    slugs.add(`acct_${sanitizeAccountSlugHelper(username)}`);
+  }
+  if (email) {
+    slugs.add(`acct_${sanitizeAccountSlugHelper(email)}`);
+    if (role === 'admin' && email !== 'baonguyen@kidsenglish.edu.vn') {
+      slugs.add(`admin_${sanitizeAccountSlugHelper(email)}`);
+    }
+  }
+  if (role === 'admin' && (!email || email === 'baonguyen@kidsenglish.edu.vn')) {
+    slugs.add('bao_nguyen');
+  }
+  if (role === 'parent' && (!email || email === 'parent@kidsenglish.edu.vn')) {
+    slugs.add('parent_user');
+  }
+  if (isMinhAnhPlannerAccount(userObj)) {
+    slugs.add('minh_anh');
+  }
+  return slugs;
+}
+
+/**
+ * Authoritative defense-in-depth Vault key guard shared by Cloudflare Worker DO & Express.
+ */
+export function isVaultKeyAllowedForUser(rawKey, userObj) {
+  if (typeof rawKey !== 'string') return false;
+  const key = rawKey.trim();
+  if (!key || key.length > 200 || BLOCKED_VAULT_KEYS.has(key)) return false;
+  if (key.startsWith('kids_acct_partition_v14::')) return false;
+  if (key.startsWith('kids_daily_planner_') && !isMinhAnhPlannerAccount(userObj)) {
+    return false;
+  }
+  if (key.startsWith('kids_acct_attendance_v14::')) {
+    const suffix = key.slice('kids_acct_attendance_v14::'.length).trim().toLowerCase();
+    if (!suffix) return false;
+    const allowed = getAllowedAccountSlugsForUser(userObj);
+    return allowed.has(suffix);
+  }
+  return true;
+}

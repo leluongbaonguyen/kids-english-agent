@@ -1166,16 +1166,17 @@ export function KidsEnglishDashboard({
         setAdminPasswordError(json?.error?.message || json?.error || 'Sai thông tin hoặc tài khoản không có quyền Quản trị viên.');
         return;
       }
-      localStorage.setItem('v5_user_info', JSON.stringify(json.data.user));
-      localStorage.setItem('kids_authenticated', 'true');
-      localStorage.setItem('v5_auth_token', json.data.token);
       setShowAdminAuthModal(false);
       setAdminEmailInput('');
       setAdminPasswordInput('');
       setAdminPasswordError('');
       if (onSwitchActorProps) {
-        onSwitchActorProps(json.data.user.username || 'admin', json.data.user);
+        // Pass token to App.handleSwitchActor so partition swap completes BEFORE v5_auth_token is written
+        onSwitchActorProps(json.data.user.username || 'admin', json.data.user, json.data.token);
       } else {
+        localStorage.setItem('v5_user_info', JSON.stringify(json.data.user));
+        localStorage.setItem('kids_authenticated', 'true');
+        localStorage.setItem('v5_auth_token', json.data.token);
         window.location.reload();
       }
     } catch {

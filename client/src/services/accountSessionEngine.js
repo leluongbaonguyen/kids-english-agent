@@ -18,6 +18,8 @@ import {
   safeLocalGet,
   safeLocalSet,
   emitVaultEvent,
+  runWithVaultSyncSuspended,
+  switchVaultAccountScope,
   VAULT_ACTIONS_KEY,
   VAULT_UI_PREFIX
 } from './userStateVault.js';
@@ -86,7 +88,56 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_watched_videos_v1',
   'kids_mastered_topics_v1',
   'kids_super_arena_state_v1',
-  'kids_dino_runner_upgrades_v1'
+  'kids_dino_runner_upgrades_v1',
+  'kids_video_watched_v1',
+  'kids_video_bookmarks_v1',
+  'kids_video_custom_v1',
+  'kids_video_study_docs_v1',
+  'kids_video_composer_handoff_v1',
+  'kids_en_theory_mastered_v1',
+  'kids_zh_theory_mastered_v1',
+  'kids_srs_completed_reports_v20',
+  'kids_homework_submissions_v2',
+  'kids_homework_audit_logs_v1',
+  'kids_certificates_custom_v4',
+  'kids_daily_goal_minutes',
+  'kids_parent_reminder',
+  'kids_target_level',
+  'kids_player_name',
+  'kids_player_avatar',
+  'kids_coop_player_name',
+  'kids_coop_player_avatar',
+  'kids_zh_recent_searches_v1',
+  'kids_zh_search_query',
+  'kids_en_search_query',
+  'kids_phonetics_search',
+  'kids_phonetics_target_tab',
+  'kids_zh_target_section',
+  'kids_zh_flip_preset',
+  'kids_pending_arena_cmd_v21',
+  'kids_speech_rate',
+  'kids_voice_gender',
+  'kids_native_voice_settings_v1',
+  'kids_game_audio_settings',
+  'kids_arena_auto_audio_v1',
+  'kids_bgm_tracks_v3',
+  'kids_ui_theme_v20',
+  'system_bg_config_v1',
+  'kids_ai_bubble_pos_v10',
+  'v3_online_fetched_vocab',
+  'v3_srs_items',
+  'v3_event_logs',
+  'v5_event_logs',
+  'v5_offline_queue',
+  'kids_progress_cached_v3',
+  'kids_custom_vocabulary_2000',
+  'kids_custom_poster_pages_2000',
+  'kids_vocabulary_v3',
+  'kids_audit_logs_2000',
+  'kids_import_jobs_2000',
+  'kids_trash_can_2000',
+  'kids_vocab_version_v6',
+  'kids_family_members'
 ];
 
 const hasWindow = () => typeof window !== 'undefined';
@@ -253,7 +304,7 @@ export function getDefaultAccountMeta(accountId, userObj = null) {
     email: userObj?.email || '',
     role: userObj?.role || 'student',
     avatar: userObj?.role === 'parent' ? '👨‍👩‍👧' : userObj?.role === 'admin' ? '👨‍💼' : '🐣',
-    defaultStars: 50
+    defaultStars: Math.max(0, Number(userObj?.stars ?? 0) || 0)
   };
 }
 
@@ -331,7 +382,7 @@ function collectWorkingSetSnapshot() {
   return data;
 }
 
-function clearWorkingSetKeys() {
+export function clearWorkingSetKeys() {
   if (!hasWindow()) return;
   const toRemove = [...ACCOUNT_SCOPED_KEYS];
   for (let i = 0; i < window.localStorage.length; i += 1) {
@@ -453,36 +504,43 @@ export function activateAccountPartition(nextActorId, userObj = null) {
   // 1. Flush outgoing account's working set cleanly before switching
   if (prevAccountId && prevAccountId !== nextAccountId) {
     saveCurrentAccountPartition(prevAccountId);
+    snapshotAllLocalStorageToVault(false);
   }
 
-  // 2. If switching to a DIFFERENT account, clear working set & hydrate incoming partition
+  // 2. If switching to a DIFFERENT account, isolate Vault DB & hot-swap working set without triggering dirty cloud deletes
   const partitionKey = `${PARTITION_PREFIX}${nextAccountId}`;
   const savedPartition = safeLocalGet(partitionKey, null);
   let isNewAccount = false;
 
   if (!prevAccountId || prevAccountId !== nextAccountId) {
-    clearWorkingSetKeys();
+    switchVaultAccountScope(nextAccountId);
+    runWithVaultSyncSuspended(() => {
+      clearWorkingSetKeys();
 
-    if (savedPartition && savedPartition.data && typeof savedPartition.data === 'object') {
-      for (const [k, v] of Object.entries(savedPartition.data)) {
-        if (typeof v === 'string') {
-          try {
-            window.localStorage.setItem(k, v);
-          } catch { }
+      if (savedPartition && savedPartition.data && typeof savedPartition.data === 'object') {
+        for (const [k, v] of Object.entries(savedPartition.data)) {
+          if (typeof v === 'string') {
+            try {
+              window.localStorage.setItem(k, v);
+            } catch { }
+          }
         }
+      } else {
+        // Brand new account: seed clean isolated starter state matching server SQLite
+        isNewAccount = true;
+        try {
+          window.localStorage.setItem(PROGRESS_KEYS.STARS, String(meta.defaultStars));
+          window.localStorage.setItem(PROGRESS_KEYS.EN_MASTERED, '[]');
+          window.localStorage.setItem(PROGRESS_KEYS.ZH_MASTERED, '[]');
+          window.localStorage.setItem('kids_last_active_tab', 'home');
+        } catch { }
       }
-    } else {
-      // Brand new account: seed clean isolated starter state
-      isNewAccount = true;
-      try {
-        window.localStorage.setItem(PROGRESS_KEYS.STARS, String(meta.defaultStars));
-        window.localStorage.setItem(PROGRESS_KEYS.EN_MASTERED, '[]');
-        window.localStorage.setItem(PROGRESS_KEYS.ZH_MASTERED, '[]');
-        window.localStorage.setItem('kids_last_active_tab', 'home');
-      } catch { }
+    });
+  } else {
+    switchVaultAccountScope(nextAccountId);
+    if (!savedPartition) {
+      saveCurrentAccountPartition(nextAccountId, meta);
     }
-  } else if (!savedPartition) {
-    saveCurrentAccountPartition(nextAccountId, meta);
   }
 
   // 3. Mark active account ID & sync attendance ledger to PROGRESS_KEYS.STREAK
@@ -490,7 +548,9 @@ export function activateAccountPartition(nextActorId, userObj = null) {
     window.localStorage.setItem(CURRENT_ACCOUNT_KEY, nextAccountId);
   } catch { }
 
-  migrateLegacyStreakIntoAttendance(nextAccountId, meta.displayName);
+  if (!isNewAccount) {
+    migrateLegacyStreakIntoAttendance(nextAccountId, meta.displayName);
+  }
   syncAttendanceToLegacyStreakKey(nextAccountId);
 
   // 4. Auto check-in for this account today & save updated partition
@@ -508,18 +568,20 @@ export function activateAccountPartition(nextActorId, userObj = null) {
     lastLoginAt: new Date().toISOString()
   });
 
-  snapshotAllLocalStorageToVault();
+  snapshotAllLocalStorageToVault(false);
 
-  // 5. Notify all listeners (Header, HomeHub, Profile, Vault, DailyPlanner)
+  // 5. Notify all listeners (Header, HomeHub, Profile, Vault, DailyPlanner strictly for Minh Anh)
   emitProgressUpdated('account_switched', { accountId: nextAccountId });
   emitVaultEvent('kids-vault-updated', { kind: 'account_switch', accountId: nextAccountId });
   try {
     window.dispatchEvent(new CustomEvent(ACCOUNT_SWITCHED_EVENT, {
       detail: { accountId: nextAccountId, meta, checkIn: checkInRes, isNewAccount }
     }));
-    window.dispatchEvent(new CustomEvent('kids-daily-planner-updated', {
-      detail: { accountId: nextAccountId }
-    }));
+    if (isMinhAnhPlannerAccount(userObj)) {
+      window.dispatchEvent(new CustomEvent('kids-daily-planner-updated', {
+        detail: { accountId: nextAccountId }
+      }));
+    }
   } catch { }
 
   const restoredTab = window.localStorage.getItem('kids_last_active_tab') || 'home';
@@ -602,8 +664,9 @@ function migrateLegacyStreakIntoAttendance(accountId, displayName = '') {
   const ledger = readAttendanceLedger(accountId);
   if (Object.keys(ledger.records).length > 0) return;
 
-  // Only migrate if this account is the currently active one and has legacy streak dates
+  // Only migrate if this account is the currently active one and the legacy streak belongs to it (or has no owner)
   const legacy = safeLocalGet(PROGRESS_KEYS.STREAK, null);
+  if (legacy && legacy.accountId && legacy.accountId !== accountId) return;
   if (legacy && Array.isArray(legacy.activeDates) && legacy.activeDates.length > 0) {
     const migratedRecords = {};
     legacy.activeDates.forEach((dt) => {

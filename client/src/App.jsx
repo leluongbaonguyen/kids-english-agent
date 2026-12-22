@@ -32,7 +32,10 @@ import {
   recordUserAction,
   snapshotAllLocalStorageToVault,
   purgeAuthKeysFromVault,
-  syncCloudVaultNow
+  syncCloudVaultNow,
+  pushCloudVaultChanges,
+  runWithVaultSyncSuspended,
+  switchVaultAccountScope
 } from './services/userStateVault.js';
 import {
   isRealJwtToken,
@@ -58,6 +61,7 @@ import {
   ensureCurrentAccountInitialized,
   activateAccountPartition,
   saveCurrentAccountPartition,
+  clearWorkingSetKeys,
   checkInAccountAttendance,
   clearLastReturnReason,
   triggerManualReturnToIntroPreview,
@@ -402,7 +406,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         try {
           const saved = localStorage.getItem('system_bg_config_v1');
           if (saved) setBgConfig(JSON.parse(saved));
-        } catch {}
+        } catch { }
       }
     };
     window.addEventListener('kids-vault-updated', onRemoteVaultSync);
@@ -565,16 +569,24 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       accountId: currentAccountId
     });
     saveCurrentAccountPartition(currentAccountId);
-    snapshotAllLocalStorageToVault();
+    snapshotAllLocalStorageToVault(false);
+    if (!silentServer && isRealJwtToken(existingToken)) {
+      pushCloudVaultChanges({ keepalive: true }).catch(() => { });
+    }
 
     // Purge auth keys from BOTH localStorage and IndexedDB Vault (eliminates Zombie Login bug)
     purgeAuthKeysFromVault().catch(() => { });
-    try {
-      localStorage.removeItem('kids_authenticated');
-      localStorage.removeItem('v5_auth_token');
-      localStorage.removeItem('v5_user_info');
-      localStorage.removeItem('kids_active_actor');
-    } catch { }
+    // Clear working set keys while sync is suspended so logout NEVER sends deleted=true to cloud vault
+    runWithVaultSyncSuspended(() => {
+      clearWorkingSetKeys();
+      try {
+        localStorage.removeItem('kids_authenticated');
+        localStorage.removeItem('v5_auth_token');
+        localStorage.removeItem('v5_user_info');
+        localStorage.removeItem('kids_active_actor');
+      } catch { }
+    });
+    switchVaultAccountScope(null);
 
     setIsAuthenticated(false);
     setCurrentUser(null);
@@ -600,15 +612,20 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     setGuardModal({ isOpen: true, mode: 'logout' });
   };
 
-  const handleSwitchActor = (actorId, userObj = null) => {
+  const handleSwitchActor = (actorId, userObj = null, tokenOverride = null) => {
     if (!userObj || !userObj.id) {
       addToast('🔐 Để đổi tài khoản, vui lòng đăng xuất và đăng nhập bằng tài khoản được Quản trị viên cấp.', 'info');
       return;
     }
-    const token = (() => { try { return localStorage.getItem('v5_auth_token') || ''; } catch { return ''; } })();
-    if (!isRealJwtToken(token)) {
+    const existingToken = (() => { try { return localStorage.getItem('v5_auth_token') || ''; } catch { return ''; } })();
+    const nextToken = tokenOverride || existingToken;
+    if (!isRealJwtToken(nextToken)) {
       handleLogout('auth', { silentServer: true });
       return;
+    }
+    // Flush outgoing account cloud changes BEFORE swapping partitions
+    if (tokenOverride && isRealJwtToken(existingToken) && tokenOverride !== existingToken) {
+      pushCloudVaultChanges({ keepalive: true }).catch(() => { });
     }
     const swapped = activateAccountPartition(actorId, userObj);
     setCurrentActor(actorId);
@@ -620,6 +637,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     try {
       localStorage.setItem('kids_active_actor', actorId);
       localStorage.setItem('v5_user_info', JSON.stringify(userObj));
+      localStorage.setItem('kids_authenticated', 'true');
+      // Write v5_auth_token LAST so Cloud Vault WS & initial pull run against the newly isolated partition
+      if (tokenOverride) {
+        localStorage.setItem('v5_auth_token', tokenOverride);
+      }
     } catch (e) { }
     recordUserAction(
       'account_switch',
@@ -630,12 +652,12 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     addToast(`👤 Đã chuyển sang tài khoản ${swapped.meta?.displayName || actorId}!`, 'success');
   };
 
-  const handleSafeSwitchActor = (actorId, userObj = null) => {
+  const handleSafeSwitchActor = (actorId, userObj = null, tokenOverride = null) => {
     if (isChildLocked) {
-      requestUnlock(() => handleSwitchActor(actorId, userObj), 'Xác thực phụ huynh để đổi tài khoản');
+      requestUnlock(() => handleSwitchActor(actorId, userObj, tokenOverride), 'Xác thực phụ huynh để đổi tài khoản');
       return;
     }
-    handleSwitchActor(actorId, userObj);
+    handleSwitchActor(actorId, userObj, tokenOverride);
   };
 
   const triggerDashboardModal = useCallback((setter) => {
@@ -1010,7 +1032,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             currentUser={currentUser}
             onPasswordChanged={(nextUser) => {
               setCurrentUser(nextUser);
-              syncCloudVaultNow(true).catch(() => {});
+              syncCloudVaultNow(true).catch(() => { });
             }}
             onLogout={() => handleLogout('auth')}
             addToast={addToast}

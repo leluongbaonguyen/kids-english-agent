@@ -298,14 +298,10 @@ export default function UserProfileAuthModal({
       const result = await res.json().catch(() => null);
       if (res.ok && (result?.success || result?.ok) && result?.data?.token) {
         setRememberedLogin(loginEmail.trim(), rememberMe);
-        if (result.data.user) {
-          localStorage.setItem('v5_user_info', JSON.stringify(result.data.user));
-        }
-        localStorage.setItem('kids_authenticated', 'true');
-        localStorage.setItem('v5_auth_token', result.data.token);
         const nextActor = result.data.user?.username || result.data.user?.id || 'learner';
         setLoginPassword('');
-        onSwitchActor?.(nextActor, result.data.user);
+        // Pass token to App.handleSwitchActor so partition swap completes BEFORE v5_auth_token is written
+        onSwitchActor?.(nextActor, result.data.user, result.data.token);
         setViewState('profile');
         addToast?.(`🎉 Đăng nhập hệ thống thành công! Chào mừng ${result.data.user?.displayName || result.data.user?.name || 'bạn'}!`, 'success');
       } else {

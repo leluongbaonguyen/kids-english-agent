@@ -181,11 +181,7 @@ export default function AdminLoginPage({
       }
 
       setRememberedAdminUsername(cleanId, rememberAdminUser);
-      localStorage.setItem('v5_user_info', JSON.stringify(user));
-      localStorage.setItem('kids_authenticated', 'true');
-      localStorage.setItem('v5_auth_token', token);
       const actorId = user.username || user.id || 'bao_nguyen';
-      localStorage.setItem('kids_active_actor', actorId);
       setPassword('');
 
       if (user.mustChangePassword) {
@@ -197,6 +193,7 @@ export default function AdminLoginPage({
         addToast?.(`👑 Chào mừng Quản trị viên ${user.displayName || user.username}!${slotInfo}`, 'success');
       }
 
+      // Delegate atomic partition swap BEFORE setting v5_auth_token to App.handleLoginSuccess
       onLoginSuccess?.(actorId, user, token);
     } catch {
       setErrorMsg('Không thể kết nối máy chủ xác thực trực tuyến. Vui lòng thử lại.');
