@@ -460,7 +460,7 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', optio
     lines.unshift(
       'THÔNG TIN HỆ THỐNG THỜI GIAN THỰC (CLOUDFLARE SQLITE & EDGE TELEMETRY):\n' +
       `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} (Version: ${cfg.versionLabel || 'V20.0'}, Revision: #${revNum})\n` +
-      `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'BẬT' : 'Tắt'} | Theme 3D: ${cfg.theme3D || 'galaxy3d'} | Chuyển động: ${cfg.motion3dMode || 'ultra'}\n` +
+      `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'BẬT' : 'Tắt'} | Hiệu ứng tương tác: ${cfg.motion3dMode || 'ultra'}\n` +
       `- Modules: ${enabledCnt}/${mods.length} modules đang bật\n` +
       `- Tài khoản người dùng: ${users.length} | Tổng bài học Units: ${lessons.length}\n` +
       `- Lỗi chưa xử lý: ${unresolvedErrCnt} lỗi | Mục trong Thùng Rác: ${trash.length}\n` +
@@ -648,13 +648,13 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
       sections.push(
         `:::system_action\n{\n  "type": "UPDATE_CONFIG",\n  "label": "${turnOn ? 'Bật Chế Độ Bảo Trì' : 'Tắt Chế Độ Bảo Trì'}",\n  "summary": "${turnOn ? 'Chuyển maintenanceMode sang true và hiển thị thông báo bảo trì cho học viên' : 'Chuyển maintenanceMode sang false và mở lại hệ thống'}",\n  "payload": { "maintenanceMode": ${turnOn} }\n}\n:::`
       );
-    } else if (qLower.includes('theme') || qLower.includes('nền') || qLower.includes('giao diện')) {
+    } else if (qLower.includes('giao diện') || qLower.includes('chuyển động')) {
       sections.push(
-        `🎨 **Đề Xuất Hành Động: Kích Hoạt Theme Galaxy 3D & Chuyển Động Ultra Motion**\n` +
-        `Bấm nút thực thi bên dưới để áp dụng theme không gian vũ trụ siêu thực:`
+        `✨ **Đề Xuất Hành Động: Tối Ưu Chế Độ Hiệu Ứng Tương Tác Thẻ (Nền Tĩnh Siêu Mượt)**\n` +
+        `Hệ thống đã gỡ bỏ hoàn toàn nền động để tối ưu tốc độ. Bạn có thể chọn mức hiệu ứng tương tác thẻ bên dưới:`
       );
       sections.push(
-        `:::system_action\n{\n  "type": "UPDATE_CONFIG",\n  "label": "Kích Hoạt Theme Galaxy 3D Ultra",\n  "summary": "Đổi theme3D = galaxy3d và motion3dMode = ultra trên toàn hệ thống",\n  "payload": { "theme3D": "galaxy3d", "motion3dMode": "ultra" }\n}\n:::`
+        `:::system_action\n{\n  "type": "UPDATE_CONFIG",\n  "label": "Bật Chế Độ Hiệu Ứng Tương Tác Nhẹ Nhàng",\n  "summary": "Đổi motion3dMode = balanced trên toàn hệ thống (nền tĩnh mượt mà)",\n  "payload": { "motion3dMode": "balanced" }\n}\n:::`
       );
     } else if (qLower.includes('lỗi') || qLower.includes('dọn') || qLower.includes('rác')) {
       sections.push(

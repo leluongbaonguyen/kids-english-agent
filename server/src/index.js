@@ -331,9 +331,7 @@ app.get('/api/v1/public/bootstrap', async (_req, res) => {
       revision: 1,
       serverTime: new Date().toISOString(),
       systemConfig: {
-        theme3D: cfg.theme3D || 'galaxy3d',
-        bgOpacity: cfg.bgOpacity ?? 0.85,
-        motionIntensity: cfg.motionIntensity || 'balanced',
+        motion3dMode: cfg.motion3dMode || 'ultra',
         maintenanceMode: Boolean(cfg.maintenanceMode),
         announcementText: cfg.announcementText || '',
         musicEnabled: cfg.musicEnabled !== false,

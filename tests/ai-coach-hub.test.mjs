@@ -199,7 +199,7 @@ test('aiCoachHub: parseAllSystemActions parses multiple blocks & normalizes cano
 
   const raw = [
     'Phân tích xong rồi!',
-    ':::system_action\n{ "type": "UPDATE_SYSTEM_CONFIG", "label": "Cập nhật", "payload": { "theme3D": "galaxy3d" } }\n:::',
+    ':::system_action\n{ "type": "UPDATE_SYSTEM_CONFIG", "label": "Cập nhật", "payload": { "motion3dMode": "balanced" } }\n:::',
     ':::system_action\n{ broken json }\n:::',
     ':::system_action\n{ "type": "PLANNER_ADD_WATER", "label": "Uống nước", "payload": { "delta": 250 } }\n:::'
   ].join('\n');

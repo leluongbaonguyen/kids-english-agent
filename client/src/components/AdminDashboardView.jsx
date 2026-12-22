@@ -155,9 +155,7 @@ export default function AdminDashboardView({
     announcementType: 'info',
     maintenanceMode: false,
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
-    theme3D: 'galaxy3d',
     motion3dMode: 'ultra',
-    bgOpacity: 0.88,
     musicVolume: 0.45,
     soundEffectsEnabled: true,
     autoSpeakOnCard: true,
@@ -2332,28 +2330,12 @@ export default function AdminDashboardView({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div>
-                        <label className="block font-bold text-slate-300 mb-1">Thế Giới Nền 3D Toàn Hệ Thống</label>
-                        <select value={sysConfig.theme3D} onChange={(e) => setSysConfig((p) => ({ ...p, theme3D: e.target.value }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold">
-                          <option value="galaxy3d">🌌 Galaxy 3D (Hành Tinh &amp; Đa Diện)</option>
-                          <option value="kawaii_candy3d">🫧 Kawaii Candy 3D (Bong Bóng &amp; Sao)</option>
-                          <option value="crystals3d">💎 Crystals 3D (Pha Lê Chiếu Sáng)</option>
-                          <option value="neonwaves">🌊 Neon Waves 3D (Sóng Lưới Không Gian)</option>
-                          <option value="aurora3d">✨ Aurora 3D (Cực Quang Pastel)</option>
-                          <option value="cybergrid">⚡ Cybergrid 3D (Lưới 3D &amp; Khối Lập Phương)</option>
-                          <option value="auto">🤖 Tự Động Đổi 3D Theo Từng Trang</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-300 mb-1">Cường Độ Chuyển Động 3D</label>
+                        <label className="block font-bold text-slate-300 mb-1">Hiệu Ứng Tương Tác Thẻ</label>
                         <select value={sysConfig.motion3dMode || 'ultra'} onChange={(e) => setSysConfig((p) => ({ ...p, motion3dMode: e.target.value }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-pink-200 font-bold">
-                          <option value="ultra">✨ Ultra 3D (Nghiêng 3D + Pháo Sao + 42fps)</option>
-                          <option value="balanced">⚡ Balanced 3D (Nhẹ Nhàng 28fps)</option>
-                          <option value="eco">🌿 Eco Tiết Kiệm Pin (Tắt 3D Động)</option>
+                          <option value="ultra">✨ Đầy Đủ (Nghiêng thẻ + Pháo sao khi bấm)</option>
+                          <option value="balanced">⚡ Nhẹ Nhàng (Tối ưu mượt mà)</option>
+                          <option value="eco">🌿 Tối Giản (Tắt hiệu ứng tương tác thẻ)</option>
                         </select>
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-300 mb-1">Độ Sáng Nền 3D ({sysConfig.bgOpacity})</label>
-                        <input type="range" min="0.2" max="1" step="0.05" value={sysConfig.bgOpacity} onChange={(e) => setSysConfig((p) => ({ ...p, bgOpacity: parseFloat(e.target.value) }))} className="w-full mt-2 cursor-pointer" />
                       </div>
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Mục Tiêu Từ/Ngày</label>
@@ -2404,9 +2386,7 @@ export default function AdminDashboardView({
                       onClick={() =>
                         runLiveMutation(
                           () => adminApi.updateConfig({
-                            theme3D: sysConfig.theme3D,
                             motion3dMode: sysConfig.motion3dMode || 'ultra',
-                            bgOpacity: sysConfig.bgOpacity,
                             speechRateEn: sysConfig.speechRateEn,
                             speechRateZh: sysConfig.speechRateZh,
                             maxDailyWords: sysConfig.maxDailyWords,
@@ -2417,12 +2397,12 @@ export default function AdminDashboardView({
                             requirePasswordChangeFirstLogin: sysConfig.requirePasswordChangeFirstLogin !== false,
                             ...(sysConfig.defaultChildLockPin ? { defaultChildLockPin: sysConfig.defaultChildLockPin } : {})
                           }),
-                          '⚙️ Đã lưu cấu hình 3D & bảo mật lên Production!'
+                          '⚙️ Đã lưu cấu hình giao diện & bảo mật lên Production!'
                         )
                       }
                       className="btn-3d-kawaii w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white font-black text-xs shadow cursor-pointer"
                     >
-                      💾 Lưu Cấu Hình 3D &amp; Hệ Thống Live
+                      💾 Lưu Cấu Hình Hệ Thống Live
                     </button>
                   </div>
                 </div>

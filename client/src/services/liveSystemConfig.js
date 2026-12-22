@@ -23,9 +23,7 @@ const DEFAULT_SNAPSHOT = {
     announcementType: 'info',
     maintenanceMode: false,
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
-    theme3D: 'galaxy3d',
     motion3dMode: 'ultra',
-    bgOpacity: 0.88,
     musicVolume: 0.45,
     soundEffectsEnabled: true,
     autoSpeakOnCard: true,
@@ -69,6 +67,11 @@ const DEFAULT_SNAPSHOT = {
   aiAgents: []
 };
 
+function sanitizeSystemConfig(rawCfg = {}) {
+  const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...clean } = rawCfg || {};
+  return { ...DEFAULT_SNAPSHOT.systemConfig, ...clean };
+}
+
 function readCachedSnapshot() {
   if (typeof window === 'undefined') return DEFAULT_SNAPSHOT;
   try {
@@ -78,7 +81,7 @@ function readCachedSnapshot() {
     return {
       ...DEFAULT_SNAPSHOT,
       ...parsed,
-      systemConfig: { ...DEFAULT_SNAPSHOT.systemConfig, ...(parsed?.systemConfig || {}) }
+      systemConfig: sanitizeSystemConfig(parsed?.systemConfig)
     };
   } catch {
     return DEFAULT_SNAPSHOT;
@@ -150,10 +153,7 @@ export async function refreshLiveSystemSnapshot(force = false) {
           ...DEFAULT_SNAPSHOT,
           ...data,
           connected: true,
-          systemConfig: {
-            ...DEFAULT_SNAPSHOT.systemConfig,
-            ...(data.systemConfig || {})
-          }
+          systemConfig: sanitizeSystemConfig(data.systemConfig)
         };
         try {
           localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(currentSnapshot));

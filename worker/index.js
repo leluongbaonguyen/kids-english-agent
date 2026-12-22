@@ -1700,7 +1700,7 @@ export default {
                   `Quản trị viên đăng nhập: "${actorUser.displayName || actorUser.username || 'Super Admin'}" (Role: ${actorUser.role}).`,
                   'Dữ liệu hiện trạng hệ sinh thái Cloudflare Workers & SQLite thời gian thực:',
                   `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} | Phiên bản: ${cfg.versionLabel || 'V20.0'} | Revision: #${snap.revision || 1}`,
-                  `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'ĐANG BẬT' : 'Đang tắt'} | Nền 3D: ${cfg.theme3D} | Chuyển động: ${cfg.motion3dMode}`,
+                  `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'ĐANG BẬT' : 'Đang tắt'} | Hiệu ứng tương tác: ${cfg.motion3dMode}`,
                   `- Module đang hoạt động: ${enabledMods.length}/${snap.modules?.length || 16} modules | Học viên: ${activeUsers.length} tài khoản | Thiết bị Push: ${pushCount}`,
                   `- Kho Unit bài học: ${snap.lessons?.length || 0} | Bài tập về nhà: ${snap.homework?.length || 0} | Thẻ SRS: ${snap.srs?.length || 0}`,
                   `- Lỗi hệ thống chưa xử lý: ${openErrors.length} lỗi | Thùng rác: ${snap.trash?.length || 0} mục | Cờ tính năng: ${snap.featureFlags?.length || 0}`,

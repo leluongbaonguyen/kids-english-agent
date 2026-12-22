@@ -23,9 +23,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   announcementType: 'info', // 'info' | 'success' | 'warning' | 'promo'
   maintenanceMode: false,
   maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
-  theme3D: 'galaxy3d',
   motion3dMode: 'ultra', // 'ultra' | 'balanced' | 'eco'
-  bgOpacity: 0.88,
   musicVolume: 0.45,
   soundEffectsEnabled: true,
   autoSpeakOnCard: true,
@@ -1091,9 +1089,11 @@ export class SystemAdminDO extends DurableObject {
 
   getGlobalSettings() {
     const row = this.ctx.storage.sql.exec("SELECT value_json FROM system_config WHERE key = 'global_settings'").toArray()[0];
+    const stored = safeJsonParse(row?.value_json, {});
+    const { theme3D: _dropTheme3D, bgOpacity: _dropBgOpacity, motionIntensity: _dropMotionIntensity, ...cleanStored } = stored;
     return {
       ...DEFAULT_SYSTEM_CONFIG,
-      ...safeJsonParse(row?.value_json, {}),
+      ...cleanStored,
       // Enforce non-bypassable policy invariants
       allowSelfRegistration: false,
       strictFailClosedAuth: true
@@ -2380,17 +2380,18 @@ export class SystemAdminDO extends DurableObject {
     merged.lockoutMinutes = Math.max(1, Math.min(180, Math.round(Number(merged.lockoutMinutes) || 15)));
     merged.minPasswordLength = Math.max(6, Math.min(32, Math.round(Number(merged.minPasswordLength) || 6)));
 
+    const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...cleanMerged } = merged;
     const now = new Date().toISOString();
     this.ctx.storage.sql.exec(
       "INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES ('global_settings', ?, ?, ?)",
-      JSON.stringify(merged),
+      JSON.stringify(cleanMerged),
       now,
       actor
     );
     const rev = this._bumpRevision(actor);
     this._recordAudit('CONFIG.UPDATE', 'SYSTEM_CONFIG', 'global_settings', `Cập nhật cấu hình hệ thống thật (Rev #${rev})`, actor);
-    const { defaultChildLockPin: _omitPin, ...safeMerged } = merged;
-    return { ok: true, revision: rev, systemConfig: { ...safeMerged, defaultChildLockPin: '', hasDefaultChildLockPin: Boolean(merged.defaultChildLockPin) } };
+    const { defaultChildLockPin: _omitPin, ...safeMerged } = cleanMerged;
+    return { ok: true, revision: rev, systemConfig: { ...safeMerged, defaultChildLockPin: '', hasDefaultChildLockPin: Boolean(cleanMerged.defaultChildLockPin) } };
   }
 
   updateModuleControl(moduleKey, updates = {}, actor = 'Admin') {
@@ -3166,9 +3167,10 @@ export class SystemAdminDO extends DurableObject {
     const snapshot = safeJsonParse(row.config_snapshot_json, null);
     const now = new Date().toISOString();
     if (snapshot?.config) {
+      const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...cleanSnapCfg } = snapshot.config;
       sql.exec(
         "INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES ('global_settings', ?, ?, ?)",
-        JSON.stringify({ ...DEFAULT_SYSTEM_CONFIG, ...snapshot.config }),
+        JSON.stringify({ ...DEFAULT_SYSTEM_CONFIG, ...cleanSnapCfg }),
         now,
         actor
       );

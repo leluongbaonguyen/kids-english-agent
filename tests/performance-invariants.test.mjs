@@ -52,28 +52,12 @@ test('userStateVault eliminates idle localStorage/IDB/scroll storms while keepin
   );
 });
 
-test('Dynamic3DBackground and devicePerformanceEngine prevent GPU/rAF saturation and idle broadcasts', async () => {
-  const bgSrc = await read('client/src/components/Dynamic3DBackground.jsx');
+test('Animated 3D canvas background is completely removed and devicePerformanceEngine prevents idle broadcasts', async () => {
   const perfSrc = await read('client/src/services/devicePerformanceEngine.js');
+  const appSrc = await read('client/src/App.jsx');
 
-  const scrollPauseBlock = bgSrc.match(/const onScrollPause = \(\) => \{([\s\S]*?)\n    \};/);
-  assert.ok(scrollPauseBlock, 'onScrollPause handler must exist');
-  assert.ok(
-    scrollPauseBlock[1].includes('stopLoop()') && scrollPauseBlock[1].includes('scheduleNext()'),
-    'onScrollPause must call stopLoop() during scroll and scheduleNext() on resume instead of busy-spinning rAF'
-  );
-  assert.ok(
-    bgSrc.includes('POLY_VERTS_SCRATCH') && bgSrc.includes('POLY_FACES_SCRATCH'),
-    'draw3DPolyhedron must reuse scratch arrays to avoid per-frame allocations'
-  );
-  assert.ok(
-    bgSrc.includes("contain: 'strict'"),
-    'Dynamic3DBackground wrapper must declare CSS containment'
-  );
-  assert.ok(
-    bgSrc.includes('export const Dynamic3DBackground = memo('),
-    'Dynamic3DBackground must be wrapped in React.memo'
-  );
+  assert.ok(!appSrc.includes('Dynamic3DBackground'), 'App.jsx must not import or mount Dynamic3DBackground');
+  assert.ok(!perfSrc.includes('canvasFpsTarget') && !perfSrc.includes('disableCanvasBackdrop'), 'devicePerformanceEngine must not retain removed background canvas config');
 
   assert.ok(
     perfSrc.includes('setAttrIfChanged'),
@@ -176,10 +160,7 @@ test('index.css caps backdrop-blur on balanced/ultra and disables 4D icon loops 
   assert.ok(css.includes('.vocab-card-perf {\n  contain: layout style paint;') || css.includes('.vocab-card-perf {\r\n  contain: layout style paint;'), 'vocab cards must declare layout+style+paint containment');
 });
 
-test('Dynamic3DBackground paces timers cleanly and Monopoly/Home/Header avoid layout & blur thrash', async () => {
-  const bgSrc = await read('client/src/components/Dynamic3DBackground.jsx');
-  assert.ok(bgSrc.includes('frameTimerId') && !bgSrc.includes('const tailGrad = ctx.createLinearGradient'), 'Dynamic3DBackground must sleep with frameTimerId between frames and avoid per-frame gradient allocations');
-
+test('Monopoly/Home/Header avoid layout & blur thrash with zero animated background canvas', async () => {
   const homeSrc = await read('client/src/components/HomeHubPage.jsx');
   assert.ok(!homeSrc.includes('blur-3xl'), 'HomeHubPage must use radial gradients instead of costly blur-3xl orbs');
 

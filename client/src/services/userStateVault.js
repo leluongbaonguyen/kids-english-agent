@@ -750,6 +750,7 @@ const CLOUD_SYNC_EXCLUDED = new Set([
   'kids_session_lock_guard',
   'kids_lifecycle_state_v14',
   'kids_chunk_reload_ts_v1',
+  'system_bg_config_v1',
   'kids_hanzi_stroke_cache_v18',
   'kids_live_bootstrap_cache_v9',
   'kids_account_registry_v14',
@@ -1185,7 +1186,6 @@ function notifyUiForRemoteKeys(changedRecords = []) {
 
   let hasProgress = false;
   let hasPlanner = false;
-  let hasSystemConfig = false;
   let nextTheme = null;
   const changedKeys = [];
 
@@ -1229,9 +1229,6 @@ function notifyUiForRemoteKeys(changedRecords = []) {
     if (key === 'kids_ui_theme_v20' && (newValue === 'daylight' || newValue === 'cosmic')) {
       nextTheme = newValue;
     }
-    if (key === 'system_bg_config_v1') {
-      hasSystemConfig = true;
-    }
   }
 
   if (nextTheme && typeof document !== 'undefined') {
@@ -1273,12 +1270,6 @@ function notifyUiForRemoteKeys(changedRecords = []) {
       if (isMinhAnh) {
         window.dispatchEvent(new CustomEvent('kids-daily-planner-updated', { detail: { source: 'cloud_sync', keys: changedKeys } }));
       }
-    } catch {}
-  }
-
-  if (hasSystemConfig) {
-    try {
-      window.dispatchEvent(new CustomEvent('kids-system-config-updated', { detail: { source: 'cloud_sync', keys: changedKeys } }));
     } catch {}
   }
 

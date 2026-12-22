@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Music, Play, Pause, Volume2, VolumeX, SkipBack, SkipForward, ListMusic, Plus, Trash2, Settings, Sparkles, Upload, Image as ImageIcon, Shield, X, ChevronDown } from 'lucide-react';
+import { Music, Play, Pause, Volume2, VolumeX, SkipBack, SkipForward, ListMusic, Plus, Trash2, Settings, Sparkles, Upload, Shield, X, ChevronDown } from 'lucide-react';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
@@ -164,7 +164,7 @@ function mergeWithDefaultTracks(saved) {
   return [...missingDefaults, ...cleanedSaved];
 }
 
-export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange, currentBgConfig }) {
+export function BackgroundMusicPlayer({ currentActor, addToast }) {
   const [tracks, setTracks] = useState(() => {
     try {
       const saved = localStorage.getItem('kids_bgm_tracks_v3');
@@ -218,22 +218,9 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     }
   });
   const [showAdminModal, setShowAdminModal] = useState(false);
-  const [activeAdminTab, setActiveAdminTab] = useState('music'); // 'music' or 'background3d'
 
   // Form states for adding tracks
   const [trackForm, setTrackForm] = useState({ title: '', url: '', artist: 'Bé Minh Anh & Ba' });
-
-  // Custom Background Form States
-  const [bgConfig, setBgConfig] = useState(() => {
-    return currentBgConfig || {
-      theme: 'auto',
-      customUrl: '',
-      customType: 'image',
-      opacity: 0.85,
-      blur: 0,
-      speed: 1.0,
-    };
-  });
 
   // Web Audio Synth Reference
   const audioCtxRef = useRef(null);
@@ -522,38 +509,6 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
     }
   };
 
-  // Handle Local Image/Video Upload from PC for Custom 3D Background
-  const handleFileUploadBg = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-
-    const isVideo = file.type.startsWith('video/');
-    const fileUrl = URL.createObjectURL(file);
-
-    const newBgConfig = {
-      ...bgConfig,
-      theme: 'custom_image',
-      customUrl: fileUrl,
-      customType: isVideo ? 'video' : 'image',
-    };
-
-    setBgConfig(newBgConfig);
-    if (onBgConfigChange) onBgConfigChange(newBgConfig);
-
-    // Do not persist ephemeral blob: URLs to localStorage (they break on next reload)
-    if (!fileUrl.startsWith('blob:')) {
-      try {
-        localStorage.setItem('system_bg_config_v1', JSON.stringify(newBgConfig));
-      } catch (err) {
-        console.warn('Bg config save error:', err);
-      }
-    }
-
-    if (addToast) {
-      addToast(`🖼️ Đã áp dụng ${isVideo ? 'Video' : 'Ảnh'} nền 3D từ máy cho phiên học này: "${file.name}"!`, 'success');
-    }
-  };
-
   const handleAddCustomTrack = (e) => {
     e.preventDefault();
     if (!trackForm.title.trim()) return;
@@ -591,17 +546,6 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
       setCurrentTrackIndex(0);
     }
     if (addToast) addToast('🗑️ Đã xóa bài nhạc khỏi danh sách hệ thống!', 'info');
-  };
-
-  const updateBgSetting = (key, value) => {
-    const updated = { ...bgConfig, [key]: value };
-    setBgConfig(updated);
-    if (onBgConfigChange) onBgConfigChange(updated);
-    try {
-      localStorage.setItem('system_bg_config_v1', JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Bg config save error:', e);
-    }
   };
 
   return (
@@ -891,10 +835,10 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                 <Shield className="h-6 w-6 text-purple-400" />
                 <div>
                   <h3 className="text-lg font-black text-white uppercase tracking-wider font-heading">
-                    👨‍💼 QUẢN LÝ NHẠC NỀN & BACKGROUND 3D (BẢO NGUYÊN ADMIN)
+                    👨‍💼 QUẢN LÝ NHẠC NỀN HỌC TẬP (BẢO NGUYÊN ADMIN)
                   </h3>
                   <p className="text-xs text-purple-300 font-bold">
-                    Tùy chỉnh danh sách bài hát, tải file từ máy lên & đổi nền 3D chuyển động siêu chi tiết
+                    Tùy chỉnh danh sách bài hát & tải file nhạc từ máy lên hệ thống
                   </p>
                 </div>
               </div>
@@ -907,34 +851,8 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
               </button>
             </div>
 
-            {/* Sub Tabs: Music vs 3D Background */}
-            <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
-              <button
-                onClick={() => setActiveAdminTab('music')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-black transition ${activeAdminTab === 'music'
-                  ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
-                  : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                  }`}
-              >
-                <Music className="h-4 w-4" />
-                <span>🎶 Danh Sách Nhạc Du Dương ({tracks.length} bài)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveAdminTab('background3d')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-black transition ${activeAdminTab === 'background3d'
-                  ? 'bg-purple-600 text-white shadow-lg border border-purple-400'
-                  : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                  }`}
-              >
-                <ImageIcon className="h-4 w-4 text-pink-400" />
-                <span>🖼️ Tùy Chỉnh Background 3D Động Siêu Chi Tiết</span>
-              </button>
-            </div>
-
-            {/* TAB 1: MUSIC MANAGEMENT */}
-            {activeAdminTab === 'music' && (
-              <div className="space-y-5 animate-fadeIn">
+            {/* MUSIC MANAGEMENT */}
+            <div className="space-y-5 animate-fadeIn">
                 {/* Upload Local Audio File from Computer Input */}
                 <div className="p-4 rounded-2xl border-2 border-dashed border-purple-400/60 bg-purple-950/40 text-center space-y-2">
                   <Upload className="h-6 w-6 text-purple-300 mx-auto animate-bounce" />
@@ -1049,103 +967,6 @@ export function BackgroundMusicPlayer({ currentActor, addToast, onBgConfigChange
                   </div>
                 </div>
               </div>
-            )}
-
-            {/* TAB 2: DYNAMIC 3D BACKGROUND MANAGER */}
-            {activeAdminTab === 'background3d' && (
-              <div className="space-y-6 animate-fadeIn">
-                {/* 3D Theme Selector Grid */}
-                <div className="space-y-3">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4 text-purple-400" /> Chọn Mẫu Chủ Đề Background 3D Chuyển Động
-                  </h4>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    {[
-                      { id: 'galaxy3d', title: '🌌 Ngân Hà 3D Ultra', desc: 'Hành tinh, đa diện & sao băng' },
-                      { id: 'kawaii_candy3d', title: '🫧 Kawaii Bong Bóng 3D', desc: 'Bong bóng cầu vồng & pha lê kẹo' },
-                      { id: 'crystals3d', title: '💎 Pha Lê Crystals 3D', desc: 'Tinh thể 3D xoay chiếu sáng thực' },
-                      { id: 'neonwaves', title: '🌊 Sóng Lưới Neon 3D', desc: 'Mặt lưới 3D không gian uốn lượn' },
-                      { id: 'aurora3d', title: '🌈 Cực Quang Aurora 3D', desc: 'Dải cực quang pastel bay bổng' },
-                      { id: 'cybergrid', title: '⚡ Ma Trận Cyber 3D', desc: 'Đường chân trời & khối lập phương' },
-                      { id: 'auto', title: '✨ Tự Động Đổi 3D Theo Từng Trang Học Tập', desc: 'Tự động chọn thế giới 3D phù hợp nhất khi chuyển mục', spanFull: true },
-                    ].map((themeItem) => (
-                      <button
-                        key={themeItem.id}
-                        type="button"
-                        onClick={() => updateBgSetting('theme', themeItem.id)}
-                        className={`card-3d-tilt p-3 rounded-2xl border text-center transition relative overflow-hidden cursor-pointer flex flex-col items-center justify-center gap-1 ${themeItem.spanFull ? 'col-span-2 sm:col-span-3' : ''
-                          } ${bgConfig.theme === themeItem.id
-                            ? 'border-pink-400 bg-purple-900/90 shadow-xl ring-2 ring-pink-400/50'
-                            : 'border-slate-800 bg-slate-900/80 hover:border-slate-700'
-                          }`}
-                      >
-                        <div className="text-xs font-black text-white mb-1">{themeItem.title}</div>
-                        <div className="text-[10px] text-slate-400 font-medium">{themeItem.desc}</div>
-                        {bgConfig.theme === themeItem.id && (
-                          <div className="absolute top-2 right-2 flex h-2 w-2">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-2 w-2 bg-pink-500"></span>
-                          </div>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Upload Custom Image or Video Background from PC */}
-                <div className="p-5 rounded-2xl border-2 border-dashed border-pink-400/60 bg-pink-950/30 text-center space-y-3">
-                  <ImageIcon className="h-7 w-7 text-pink-300 mx-auto animate-pulse" />
-                  <h4 className="text-xs font-black text-pink-200 uppercase tracking-wider">
-                    🖼️ TẢI ẢNH HOẶC VIDEO BACKGROUND CÁ NHÂN TỪ MÁY TÍNH LÊN CÀI LÀM NỀN HỆ THỐNG
-                  </h4>
-                  <p className="text-[11px] text-slate-400 font-medium max-w-md mx-auto">
-                    Tải lên hình ảnh tùy thích (.jpg, .png, .webp, .gif) hoặc video chuyển động (.mp4, .webm) để làm Background riêng siêu độc đáo!
-                  </p>
-
-                  <label className="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-600 text-white font-black text-xs shadow-xl hover:scale-105 transition cursor-pointer">
-                    <Upload className="h-4 w-4" />
-                    <span>Chọn File Ảnh / Video Từ Máy Tính</span>
-                    <input type="file" accept="image/*,video/*" onChange={handleFileUploadBg} className="hidden" />
-                  </label>
-                </div>
-
-                {/* Fine-Tuning Controls: Opacity & Speed Sliders */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
-                  <div>
-                    <div className="flex justify-between text-xs font-bold text-slate-300 mb-1">
-                      <span>Độ Hiển Thị Background (Opacity):</span>
-                      <span className="text-pink-400 font-mono-code">{Math.round(bgConfig.opacity * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="1.0"
-                      step="0.05"
-                      value={bgConfig.opacity}
-                      onChange={(e) => updateBgSetting('opacity', parseFloat(e.target.value))}
-                      className="w-full accent-pink-500 cursor-pointer"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-bold text-slate-300 mb-1">
-                      <span>Tốc Độ Chuyển Động 3D (Speed):</span>
-                      <span className="text-purple-400 font-mono-code">{bgConfig.speed}x</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.2"
-                      max="3.0"
-                      step="0.2"
-                      value={bgConfig.speed}
-                      onChange={(e) => updateBgSetting('speed', parseFloat(e.target.value))}
-                      className="w-full accent-purple-500 cursor-pointer"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         </ViewportModalPortal>
       )}

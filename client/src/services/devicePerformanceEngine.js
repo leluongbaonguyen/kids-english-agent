@@ -2,7 +2,7 @@
  * devicePerformanceEngine.js — Universal Adaptive Hardware Profiler & Real-Time FPS Governor (V17.0)
  *
  * Automatically profiles EVERY device (weak/old phones, iPhones, iPads, budget laptops, 4K desktops)
- * and continuously tunes GPU load, 3D Canvas resolution/FPS, backdrop blurs, shadows, and touch UX
+ * and continuously tunes GPU load, backdrop blurs, shadows, and touch UX
  * so the entire app stays silky-smooth without losing visual identity or features.
  *
  * Tiers:
@@ -24,19 +24,19 @@ export const PERF_TIER_OPTIONS = [
     id: 'ultra',
     label: '🚀 Siêu Đẹp (Máy Mạnh)',
     shortLabel: 'Ultra',
-    desc: 'Đầy đủ nền 3D 26fps, hiệu ứng kính mờ, nghiêng 3D & hạt lấp lánh tối đa.'
+    desc: 'Đầy đủ hiệu ứng kính mờ, nghiêng thẻ 3D & hạt lấp lánh tối đa.'
   },
   {
     id: 'balanced',
     label: '⚖️ Cân Bằng Mượt Mà',
     shortLabel: 'Cân Bằng',
-    desc: 'Tối ưu 60fps cuộn trang + nền 3D 20fps nhẹ GPU — lý tưởng cho đa số điện thoại & laptop.'
+    desc: 'Tối ưu 60fps cuộn trang nhẹ GPU — lý tưởng cho đa số điện thoại & laptop.'
   },
   {
     id: 'lite',
     label: '🪶 Siêu Nhẹ (Máy Yếu)',
     shortLabel: 'Siêu Nhẹ',
-    desc: 'Tắt blur nặng GPU & giảm hạt 3D, giữ nguyên màu sắc và đầy đủ tính năng — không bao giờ lag.'
+    desc: 'Tắt blur nặng GPU & giảm hiệu ứng động, giữ nguyên màu sắc và đầy đủ tính năng — không bao giờ lag.'
   }
 ];
 
@@ -214,15 +214,7 @@ export function getDevicePerfSnapshot() {
     effectiveTier,
     allowMotion,
     dynamicGovernorActive: Boolean(userOverride === 'auto' && dynamicGovernorTier),
-    liveFps: Math.round(liveFps),
-    canvasFpsTarget:
-      effectiveTier === 'lite' ? 10 : effectiveTier === 'balanced' ? 16 : 24,
-    canvasScale:
-      effectiveTier === 'lite' ? 0.5 : effectiveTier === 'balanced' ? 0.68 : 0.82,
-    disableCanvasBackdrop:
-      !explicitMotionOn &&
-      effectiveTier === 'lite' &&
-      (hardwareProfile.ultraWeakDevice || hardwareProfile.lowBattery)
+    liveFps: Math.round(liveFps)
   };
 }
 

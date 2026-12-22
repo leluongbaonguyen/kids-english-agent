@@ -378,7 +378,8 @@ export const BLOCKED_VAULT_KEYS = new Set([
   'kids_child_lock_target',
   'kids_child_lock_time',
   'kids_perf_tier_override_v17',
-  'kids_eco_performance_mode_v1'
+  'kids_eco_performance_mode_v1',
+  'system_bg_config_v1'
 ]);
 
 function sanitizeAccountSlugHelper(raw = '') {

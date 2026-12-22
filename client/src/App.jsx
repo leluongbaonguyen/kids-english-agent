@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from './utils/lazyWithRetry.js';
 import { Header } from './components/Header.jsx';
-import { Dynamic3DBackground } from './components/Dynamic3DBackground.jsx';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
 import VietnameseTtsStatusPill from './components/VietnameseTtsStatusPill.jsx';
@@ -332,28 +331,13 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       checkInAccountAttendance(acctId, { source: 'session_active_boot', tab: activeTabRef.current });
     }
 
+    // Purge legacy dynamic background config key from browsers
+    try { localStorage.removeItem('system_bg_config_v1'); } catch { }
+
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       setLiveConfig((prev) =>
         prev?.revision === snap?.revision && prev?.connected === snap?.connected ? prev : snap
       );
-      // Respect user's explicit local 3D background customization; only apply server default if user has none saved
-      if (snap?.systemConfig?.theme3D) {
-        let hasLocalBg = false;
-        try { hasLocalBg = Boolean(localStorage.getItem('system_bg_config_v1')); } catch { }
-        if (!hasLocalBg) {
-          setBgConfig((prev) => {
-            const nextTheme = snap.systemConfig.theme3D || prev.theme;
-            const nextOpacity =
-              typeof snap.systemConfig.bgOpacity === 'number' ? snap.systemConfig.bgOpacity : prev.opacity;
-            if (prev.theme === nextTheme && prev.opacity === nextOpacity) return prev;
-            return {
-              ...prev,
-              theme: nextTheme,
-              opacity: nextOpacity
-            };
-          });
-        }
-      }
     });
 
     hydrateVaultOnBoot().then(({ restoredCount }) => {
@@ -387,32 +371,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       localStorage.setItem(STORAGE_KEY_SESSION_GUARD, String(Boolean(nextVal)));
     } catch { }
   };
-
-  const [bgConfig, setBgConfig] = useState(() => {
-    try {
-      const saved = localStorage.getItem('system_bg_config_v1');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.warn(e);
-    }
-    return { theme: 'galaxy3d', customUrl: '', customType: 'image', opacity: 0.85, blur: 0, speed: 1.0 };
-  });
-
-  // React immediately (<1s) when another device updates background or synced UI config
-  useEffect(() => {
-    const onRemoteVaultSync = (ev) => {
-      const keys = ev?.detail?.keys;
-      if (!Array.isArray(keys)) return;
-      if (keys.includes('system_bg_config_v1')) {
-        try {
-          const saved = localStorage.getItem('system_bg_config_v1');
-          if (saved) setBgConfig(JSON.parse(saved));
-        } catch { }
-      }
-    };
-    window.addEventListener('kids-vault-updated', onRemoteVaultSync);
-    return () => window.removeEventListener('kids-vault-updated', onRemoteVaultSync);
-  }, []);
 
   const handleLogoutRef = useRef(null);
   const revocationHandledRef = useRef(false);
@@ -885,7 +843,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const introMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
-        <Dynamic3DBackground activeTab="intro" customBgConfig={bgConfig} motion3dMode={introMotionMode} />
         <Global3DMotionEngine enabled={introMotionMode !== 'eco'} />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -940,13 +897,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           isAuthenticated={isAuthenticated}
           currentActor={currentActor}
           liveConfig={liveConfig}
-          bgConfig={bgConfig}
-          onBgConfigChange={(nextBg) => {
-            setBgConfig(nextBg);
-            try {
-              localStorage.setItem('system_bg_config_v1', JSON.stringify(nextBg));
-            } catch { }
-          }}
           addToast={addToast}
         />
         {!isChildLocked && (
@@ -954,8 +904,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             <BackgroundMusicPlayer
               currentActor={currentActor}
               addToast={addToast}
-              onBgConfigChange={setBgConfig}
-              currentBgConfig={bgConfig}
             />
           </Suspense>
         )}
@@ -971,7 +919,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const adminAuthMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
-        <Dynamic3DBackground activeTab="admin" customBgConfig={bgConfig} motion3dMode={adminAuthMotionMode} />
         <Global3DMotionEngine enabled={adminAuthMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
@@ -1001,12 +948,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     );
   }
 
-  // 2. MANDATORY AUTHENTICATION GATE (Now Powered by Full 3D Ultra Studio Background & Motion Engine)
+  // 2. MANDATORY AUTHENTICATION GATE (Clean Static Backdrop & Motion Engine)
   if (!isAuthenticated || activeTab === 'auth') {
     const authMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
-        <Dynamic3DBackground activeTab="auth" customBgConfig={bgConfig} motion3dMode={authMotionMode} />
         <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
@@ -1101,7 +1047,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return (
       <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a12] text-slate-100 font-sans overflow-x-clip">
         {renderSessionGuardModal()}
-        <Dynamic3DBackground activeTab="admin" customBgConfig={bgConfig} motion3dMode={liveSysCfg.motion3dMode || 'ultra'} />
         <Global3DMotionEngine enabled={liveSysCfg.motion3dMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
@@ -1147,8 +1092,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         </div>
       )}
 
-      {/* 3D Canvas Background + Global Interactive 3D Tilt/Sparkle Engine */}
-      <Dynamic3DBackground activeTab={effectiveActiveTab} customBgConfig={bgConfig} motion3dMode={liveSysCfg.motion3dMode || 'ultra'} />
+      {/* Global Interactive 3D Tilt/Sparkle Engine (Static Clean Backdrop) */}
       <Global3DMotionEngine enabled={!isChildLocked && liveSysCfg.motion3dMode !== 'eco'} />
 
       {/* Toast Notifications */}
@@ -1326,8 +1270,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               <BackgroundMusicPlayer
                 currentActor={currentActor}
                 addToast={addToast}
-                onBgConfigChange={setBgConfig}
-                currentBgConfig={bgConfig}
               />
             </Suspense>
           </SectionErrorBoundary>

@@ -35,11 +35,6 @@ import {
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
-import {
-  getDevicePerfSnapshot,
-  setPerfTierOverride,
-  subscribeDevicePerf
-} from '../services/devicePerformanceEngine.js';
 
 const HERO_3D_SHOWCASE_WORDS = [
   {
@@ -138,14 +133,6 @@ const HERO_3D_SHOWCASE_WORDS = [
     zhEx: '妹妹正在开心练习弹钢琴。',
     zhExVi: 'Em gái đang vui vẻ luyện tập chơi đàn dương cầm.'
   }
-];
-
-const THEME_3D_PRESETS = [
-  { id: 'galaxy3d', label: 'Galaxy 3D', icon: '🌌', accent: 'from-pink-500 to-indigo-500' },
-  { id: 'kawaii_candy3d', label: 'Kawaii Candy', icon: '🍬', accent: 'from-fuchsia-400 to-rose-400' },
-  { id: 'crystals3d', label: 'Crystals 3D', icon: '💎', accent: 'from-cyan-400 to-purple-500' },
-  { id: 'aurora3d', label: 'Aurora 3D', icon: '🌈', accent: 'from-emerald-400 to-cyan-500' },
-  { id: 'cybergrid', label: 'CyberGrid', icon: '⚡', accent: 'from-amber-400 to-pink-500' }
 ];
 
 const ENGLISH_LEVEL_CARDS = [
@@ -328,8 +315,6 @@ export default function LandingIntroHero({
   isAuthenticated,
   currentActor,
   liveConfig,
-  bgConfig,
-  onBgConfigChange,
   addToast
 }) {
   const [copiedLink, setCopiedLink] = useState(false);
@@ -339,11 +324,9 @@ export default function LandingIntroHero({
   const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
   const [accountInfo, setAccountInfo] = useState(() => getCurrentAccountInfo());
   const [attendanceInfo, setAttendanceInfo] = useState(() => getAccountAttendanceSummary());
-  const [perfSnap, setPerfSnap] = useState(() => getDevicePerfSnapshot());
 
   useEffect(() => {
     const unsubProg = subscribeLearningProgress(setProgressSnap);
-    const unsubPerf = subscribeDevicePerf(setPerfSnap);
     const refreshAcct = () => {
       const info = getCurrentAccountInfo();
       setAccountInfo(info);
@@ -354,7 +337,6 @@ export default function LandingIntroHero({
     window.addEventListener(ACCOUNT_SWITCHED_EVENT, refreshAcct);
     return () => {
       unsubProg();
-      unsubPerf();
       window.removeEventListener(ATTENDANCE_UPDATED_EVENT, refreshAcct);
       window.removeEventListener(ACCOUNT_SWITCHED_EVENT, refreshAcct);
     };
@@ -374,7 +356,6 @@ export default function LandingIntroHero({
   };
 
   const liveSys = liveConfig?.systemConfig || {};
-  const activeBgTheme = bgConfig?.theme || 'galaxy3d';
 
   const handleNav = (tabKey = 'home') => {
     if (onNavigateTab) {
@@ -403,19 +384,6 @@ export default function LandingIntroHero({
   const handleFlipCard = (e) => {
     if (e?.clientX) trigger3DSparkleBurst(e.clientX, e.clientY, 8);
     setIsCardFlipped((prev) => !prev);
-  };
-
-  const handleSwitch3DTheme = (themeId, e) => {
-    if (!perfSnap.allowMotion) {
-      setPerfTierOverride('balanced');
-    }
-    if (e?.clientX) trigger3DSparkleBurst(e.clientX, e.clientY, 10);
-    onBgConfigChange?.({
-      ...(bgConfig || { opacity: 0.88, blur: 0, speed: 1.0, customUrl: '', customType: 'image' }),
-      theme: themeId
-    });
-    const found = THEME_3D_PRESETS.find((t) => t.id === themeId);
-    if (found) addToast?.(`✨ Đã chuyển không gian 3D sang ${found.icon} ${found.label}!`, 'info');
   };
 
   return (
@@ -625,48 +593,6 @@ export default function LandingIntroHero({
         id="hero-3d"
         className="relative pt-6 sm:pt-10 pb-12 sm:pb-16 px-3 sm:px-5 lg:px-6 w-full mx-auto"
       >
-        {/* Interactive Live 3D Background Theme Switcher Pill */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-6 sm:mb-8">
-          <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-pink-200/90 px-2">
-            🎨 Không gian 3D trực tiếp:
-          </span>
-          {THEME_3D_PRESETS.map((theme) => {
-            const active = activeBgTheme === theme.id;
-            return (
-              <button
-                key={theme.id}
-                type="button"
-                onClick={(e) => handleSwitch3DTheme(theme.id, e)}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-black transition cursor-pointer flex items-center gap-1.5 border ${
-                  active
-                    ? `bg-gradient-to-r ${theme.accent} text-slate-950 border-white shadow-[0_0_20px_rgba(244,114,182,0.5)]`
-                    : 'bg-slate-900/75 hover:bg-slate-800/90 text-slate-200 border-white/15'
-                }`}
-              >
-                <span>{theme.icon}</span>
-                <span>{theme.label}</span>
-              </button>
-            );
-          })}
-          {!perfSnap.allowMotion && perfSnap.prefersReducedMotion && (
-            <button
-              type="button"
-              onClick={(e) => {
-                setPerfTierOverride('balanced');
-                setTimeout(() => {
-                  if (e?.clientX) trigger3DSparkleBurst(e.clientX, e.clientY, 12);
-                }, 40);
-                addToast?.('✨ Đã bật đầy đủ hiệu ứng 3D trong app (ghi đè chế độ giảm chuyển động của Windows)!', 'success');
-              }}
-              className="px-3 py-1.5 rounded-full text-[11px] font-black bg-gradient-to-r from-amber-400 via-pink-400 to-cyan-300 text-slate-950 border border-white shadow-[0_0_20px_rgba(251,191,36,0.5)] cursor-pointer flex items-center gap-1.5"
-              title="Windows đang tắt hiệu ứng chuyển động hệ thống (MinAnimate=0). Bấm để bật hiệu ứng 3D trực tiếp trong ứng dụng."
-            >
-              <span>✨</span>
-              <span>Bật Hiệu Ứng 3D (Windows đang tắt)</span>
-            </button>
-          )}
-        </div>
-
         {/* Main 2-Column Balanced 3D Hero Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
           {/* LEFT COLUMN (7 cols): Kawaii 3D Mascot Pedestal + Headline + Role Launchers */}

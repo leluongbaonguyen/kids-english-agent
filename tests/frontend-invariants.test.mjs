@@ -111,8 +111,32 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
   const motionSrc = await readFile(path.join(rootDir, 'client/src/components/Global3DMotionEngine.jsx'), 'utf8');
   assert.ok(!motionSrc.includes('MutationObserver'), 'Global3DMotionEngine must NOT attach a document.body MutationObserver');
 
-  const bg3dSrc = await readFile(path.join(rootDir, 'client/src/components/Dynamic3DBackground.jsx'), 'utf8');
-  assert.ok(bg3dSrc.includes('isStaticBackdrop'), 'Dynamic3DBackground must halt RAF loop in daylight/admin/eco static backdrop modes');
+  const bg3dPath = path.join(rootDir, 'client/src/components/Dynamic3DBackground.jsx');
+  let bg3dExists = true;
+  try {
+    await readFile(bg3dPath, 'utf8');
+  } catch {
+    bg3dExists = false;
+  }
+  assert.equal(bg3dExists, false, 'Dynamic3DBackground.jsx must remain completely deleted (static backdrop only)');
+
+  for (const relPath of [
+    'client/src/App.jsx',
+    'client/src/components/LandingIntroHero.jsx',
+    'client/src/components/AdminDashboardView.jsx',
+    'client/src/components/BackgroundMusicPlayer.jsx',
+    'client/src/services/liveSystemConfig.js',
+    'server/src/store.js',
+    'server/src/index.js',
+    'worker/systemAdminDO.js',
+    'worker/index.js'
+  ]) {
+    const src = await readFile(path.join(rootDir, relPath), 'utf8');
+    assert.ok(
+      !/Dynamic3DBackground|galaxy3d|kawaii_candy3d|crystals3d|aurora3d|cybergrid|KHÔNG GIAN 3D TRỰC TIẾP|Không gian 3D trực tiếp/i.test(src),
+      `${relPath} must not contain removed dynamic 3D background code or presets`
+    );
+  }
   const lifecycleSrc = await readFile(path.join(rootDir, 'client/src/services/resourceLifecycleManager.js'), 'utf8');
   assert.ok(lifecycleSrc.includes('reclaimInactiveRouteCachesNow') && lifecycleSrc.includes('isMobileViewport'), 'Lifecycle manager must evict route-scoped caches with device-aware delay');
 

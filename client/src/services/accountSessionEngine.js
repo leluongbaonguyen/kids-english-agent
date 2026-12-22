@@ -123,7 +123,6 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_arena_auto_audio_v1',
   'kids_bgm_tracks_v3',
   'kids_ui_theme_v20',
-  'system_bg_config_v1',
   'kids_ai_bubble_pos_v10',
   'v3_online_fetched_vocab',
   'v3_srs_items',

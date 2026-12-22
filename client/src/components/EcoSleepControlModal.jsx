@@ -90,7 +90,7 @@ export default function EcoSleepControlModal({ isOpen, onClose, addToast }) {
             {perfSnap.prefersReducedMotion && !perfSnap.allowMotion && (
               <div className="rounded-xl p-2.5 bg-amber-500/15 border border-amber-400/45 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
                 <span>
-                  ⚠️ Windows/thiết bị đang tắt hiệu ứng chuyển động (<code>prefers-reduced-motion</code>), nên nền 3D tạm ẩn ở chế độ Tự Động.
+                  ⚠️ Windows/thiết bị đang tắt hiệu ứng chuyển động (<code>prefers-reduced-motion</code>), nên hiệu ứng nghiêng thẻ tạm ẩn ở chế độ Tự Động.
                 </span>
                 <button
                   type="button"

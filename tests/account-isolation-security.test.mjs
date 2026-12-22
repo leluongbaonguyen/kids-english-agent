@@ -119,7 +119,6 @@ test('ACCOUNT_SCOPED_KEYS covers all user data keys & userStateVault enforces pe
     'kids_homework_submissions_v2',
     'kids_bgm_tracks_v3',
     'kids_ui_theme_v20',
-    'system_bg_config_v1',
     'kids_player_name',
     'kids_coop_player_name',
     'kids_zh_recent_searches_v1',
@@ -133,6 +132,9 @@ test('ACCOUNT_SCOPED_KEYS covers all user data keys & userStateVault enforces pe
   assert.ok(acctSrc.includes('runWithVaultSyncSuspended('));
   assert.ok(acctSrc.includes('if (legacy && legacy.accountId && legacy.accountId !== accountId) return;'));
   assert.ok(acctSrc.includes('if (isMinhAnhPlannerAccount(userObj))'), 'Planner updated event must only fire for Minh Anh');
+  assert.ok(!acctSrc.includes("'system_bg_config_v1'"), 'Removed system_bg_config_v1 must not remain in ACCOUNT_SCOPED_KEYS');
+  const secSrc = fs.readFileSync(path.join(rootDir, 'worker/securityHelpers.js'), 'utf8');
+  assert.ok(secSrc.includes("'system_bg_config_v1'"), 'BLOCKED_VAULT_KEYS must block obsolete system_bg_config_v1');
 
   const vaultSrc = fs.readFileSync(path.join(rootDir, 'client/src/services/userStateVault.js'), 'utf8');
   assert.ok(vaultSrc.includes('const dbName = `${DB_NAME}__${scopeId}`;'), 'IndexedDB must be isolated per account');

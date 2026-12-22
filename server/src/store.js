@@ -763,9 +763,7 @@ const memoryNotifications = [
 ];
 
 let systemConfig = {
-  theme3D: 'galaxy3d',
-  bgOpacity: 0.85,
-  motionIntensity: 'balanced',
+  motion3dMode: 'ultra',
   maintenanceMode: false,
   announcementText: '',
   musicEnabled: true,
@@ -817,7 +815,8 @@ export async function deleteNotification(id) {
 
 export async function getSystemConfig() { return systemConfig; }
 export async function updateSystemConfig(data) {
-  systemConfig = { ...systemConfig, ...data };
+  const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...cleanData } = data || {};
+  systemConfig = { ...systemConfig, ...cleanData };
   await recordAuditLog('UPDATE_CONFIG', 'system_config', 'global', systemConfig);
   return systemConfig;
 }

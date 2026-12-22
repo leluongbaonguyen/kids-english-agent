@@ -21,7 +21,7 @@ export const ECO_MODES = {
     id: 'eco',
     label: '🔋 Siêu Tiết Kiệm RAM',
     shortLabel: 'Siêu Nhẹ',
-    desc: 'Tắt nền 3D Canvas, giảm DOM tối đa, xả cache ngay khi chuyển tab',
+    desc: 'Tắt hiệu ứng nặng GPU, giảm DOM tối đa, xả cache ngay khi chuyển tab',
     idlePauseMs: 12000,
     deepSleepMs: 25000
   },
