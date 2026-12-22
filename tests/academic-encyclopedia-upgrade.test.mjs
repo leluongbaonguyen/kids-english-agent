@@ -10,14 +10,24 @@ import { getEnglishDeepVocabBundle } from '../client/src/utils/englishDeepVocabE
 import { getChineseDeepVocabBundle } from '../client/src/utils/chineseDeepVocabEngine.js';
 import {
   ENGLISH_THEORY_DOMAINS,
+  ENGLISH_IRREGULAR_VERBS,
+  ENGLISH_PHRASAL_VERBS,
   ENGLISH_THEORY_QUIZ_BANK,
   ENGLISH_THEORY_STATS
 } from '../client/src/data/englishTheoryEncyclopedia.js';
 import {
   CHINESE_THEORY_DOMAINS,
+  CHINESE_MEASURE_WORDS,
+  CHINESE_CORE_RADICALS,
+  CHINESE_CHENGYU_LIST,
   CHINESE_THEORY_QUIZ_BANK,
   CHINESE_THEORY_STATS
 } from '../client/src/data/chineseTheoryEncyclopedia.js';
+import {
+  ENGLISH_SUFFIX_RULES,
+  ENGLISH_MINIMAL_PAIRS_LAB,
+  CHINESE_SANDHI_RULES
+} from '../client/src/data/phoneticChartsData.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -48,8 +58,8 @@ test('English vocabulary (100%) has valid academicProfile, roots, synonyms/anton
     if (bundle.academicProfile.synonyms.length > 0 || bundle.academicProfile.antonyms.length > 0) relMatches += 1;
   }
 
-  assert.ok(rootMatches >= 50, `Expected >= 50 EN root/affix matches, got ${rootMatches}`);
-  assert.ok(relMatches >= 25, `Expected >= 25 EN synonym/antonym curated entries, got ${relMatches}`);
+  assert.ok(rootMatches >= 120, `Expected >= 120 EN root/affix matches, got ${rootMatches}`);
+  assert.ok(relMatches >= 60, `Expected >= 60 EN synonym/antonym curated entries, got ${relMatches}`);
 
   const international = getEnglishDeepVocabBundle({ word: 'international', level: 'L4', meaning: 'quốc tế' }).academicProfile;
   assert.match(international.etymology.label, /inter-/i);
@@ -85,7 +95,7 @@ test('Chinese dictionary (100%) has valid academicProfile, HSK 3.0/CEFR mapping,
     if (bundle.academicProfile.synonyms.length > 0 || bundle.academicProfile.antonyms.length > 0) relMatches += 1;
   }
 
-  assert.ok(relMatches >= 20, `Expected >= 20 ZH synonym/antonym curated entries, got ${relMatches}`);
+  assert.ok(relMatches >= 50, `Expected >= 50 ZH synonym/antonym curated entries, got ${relMatches}`);
 
   const buy = getChineseDeepVocabBundle({ hanzi: '买', pinyin: 'mǎi', hsk: 1, meaning: 'mua' }).academicProfile;
   assert.ok(buy.synonyms.includes('购买') && buy.antonyms.includes('卖'));
@@ -107,34 +117,117 @@ test('Chinese dictionary (100%) has valid academicProfile, HSK 3.0/CEFR mapping,
 
   const sepVerb = getChineseDeepVocabBundle({ hanzi: '见面', pinyin: 'jiànmiàn', hsk: 3, pos: '离合词', meaning: 'gặp mặt' }).academicProfile;
   assert.ok(sepVerb.viTraps.some((t) => /ly hợp|tân ngữ/i.test(t)), `Expected separable-verb trap for 见面, got ${JSON.stringify(sepVerb.viTraps)}`);
+
+  const doctorTrap = getChineseDeepVocabBundle({ hanzi: '博士', pinyin: 'bóshì', hsk: 5, meaning: 'tiến sĩ' }).academicProfile;
+  assert.ok(doctorTrap.viTraps.some((t) => /giả bạn|tiến sĩ/i.test(t)), `Expected false-friend trap for 博士, got ${JSON.stringify(doctorTrap.viTraps)}`);
 });
 
-test('EN & ZH theory encyclopedias have exact upgraded totals and valid quiz banks', () => {
-  assert.equal(ENGLISH_THEORY_STATS.totalDomains, 12);
-  assert.equal(ENGLISH_THEORY_STATS.totalTopics, 31);
-  assert.equal(ENGLISH_THEORY_STATS.totalQuizzes, 16);
-  assert.equal(ENGLISH_THEORY_DOMAINS.length, 12);
-  assert.equal(ENGLISH_THEORY_QUIZ_BANK.length, 16);
+function assertUnique(arr, keyFn, label) {
+  const seen = new Set();
+  for (const item of arr) {
+    const key = keyFn(item);
+    assert.ok(!seen.has(key), `Duplicate key "${key}" in ${label}`);
+    seen.add(key);
+  }
+}
+
+function assertSuperDetailedTopic(topic, label, lang) {
+  assert.ok(topic.id && topic.title && topic.level, `Missing metadata on ${label}`);
+  assert.ok(typeof topic.bilingualSummary === 'string' && topic.bilingualSummary.length > 20, `Missing bilingualSummary on ${label}`);
+  assert.ok(Array.isArray(topic.signalWords) && topic.signalWords.length >= 2, `Missing signalWords on ${label}`);
+  assert.ok(Array.isArray(topic.formulas) && topic.formulas.length >= 2, `Missing formulas on ${label}`);
+  assert.ok(Array.isArray(topic.details) && topic.details.length >= 2, `Missing details on ${label}`);
+  assert.ok(topic.comparisonTable && Array.isArray(topic.comparisonTable.headers) && topic.comparisonTable.rows.length >= 2, `Missing comparisonTable on ${label}`);
+  assert.ok(Array.isArray(topic.examples) && topic.examples.length >= 1, `Missing examples on ${label}`);
+  for (const ex of topic.examples) {
+    assert.ok(lang === 'zh' ? (ex.zh && ex.pinyin && ex.vi) : (ex.en && ex.vi), `Incomplete example on ${label}`);
+  }
+  assert.ok(typeof topic.memoryTip === 'string' && topic.memoryTip.length > 10, `Missing memoryTip on ${label}`);
+  assert.ok(typeof topic.trap === 'string' && topic.trap.length > 10, `Missing trap on ${label}`);
+  assert.ok(topic.quickCheck && topic.quickCheck.q && topic.quickCheck.a && topic.quickCheck.explain, `Missing quickCheck on ${label}`);
+}
+
+test('EN & ZH theory encyclopedias have exact super-detailed totals, zero duplicates, full domain quiz coverage, and phonetic upgrades', () => {
+  assert.equal(ENGLISH_THEORY_STATS.totalDomains, 14);
+  assert.equal(ENGLISH_THEORY_STATS.totalTopics, 43);
+  assert.equal(ENGLISH_THEORY_STATS.totalIrregularVerbs, 166);
+  assert.equal(ENGLISH_THEORY_STATS.totalPhrasalVerbs, 82);
+  assert.equal(ENGLISH_THEORY_STATS.totalQuizzes, 36);
+  assert.equal(ENGLISH_THEORY_STATS.totalTables, 43);
+  assert.equal(ENGLISH_THEORY_STATS.totalQuickChecks, 43);
+  assert.equal(ENGLISH_THEORY_DOMAINS.length, 14);
+  assert.equal(ENGLISH_THEORY_QUIZ_BANK.length, 36);
+
+  const enTopics = ENGLISH_THEORY_DOMAINS.flatMap((d) => d.topics);
+  assertUnique(ENGLISH_THEORY_DOMAINS, (d) => d.id, 'EN domains');
+  assertUnique(enTopics, (t) => t.id, 'EN topics');
+  assertUnique(ENGLISH_IRREGULAR_VERBS, (v) => v.v1.toLowerCase(), 'EN irregular verbs');
+  assertUnique(ENGLISH_PHRASAL_VERBS, (p) => p.pv.toLowerCase(), 'EN phrasal verbs');
+  assertUnique(ENGLISH_THEORY_QUIZ_BANK, (q) => q.id, 'EN quizzes');
+
+  for (const t of enTopics) assertSuperDetailedTopic(t, `EN:${t.id}`, 'en');
 
   const enDomainIds = new Set(ENGLISH_THEORY_DOMAINS.map((d) => d.id));
   for (const q of ENGLISH_THEORY_QUIZ_BANK) {
     assert.ok(Array.isArray(q.options) && q.options.length === 4, `EN quiz ${q.id} must have 4 options`);
     assert.ok(q.options.includes(q.answer), `EN quiz ${q.id} answer missing from options`);
-    if (q.domainId) assert.ok(enDomainIds.has(q.domainId), `EN quiz ${q.id} unknown domainId ${q.domainId}`);
+    assert.ok(enDomainIds.has(q.domainId), `EN quiz ${q.id} unknown domainId ${q.domainId}`);
     assert.ok(typeof q.explain === 'string' && q.explain.length > 10, `EN quiz ${q.id} missing explain`);
   }
+  for (const id of enDomainIds) {
+    assert.ok(ENGLISH_THEORY_QUIZ_BANK.some((q) => q.domainId === id), `EN domain ${id} missing quiz coverage`);
+  }
 
-  assert.equal(CHINESE_THEORY_STATS.totalDomains, 12);
-  assert.equal(CHINESE_THEORY_STATS.totalTopics, 24);
-  assert.equal(CHINESE_THEORY_STATS.totalQuizzes, 14);
-  assert.equal(CHINESE_THEORY_DOMAINS.length, 12);
-  assert.equal(CHINESE_THEORY_QUIZ_BANK.length, 14);
+  assert.equal(CHINESE_THEORY_STATS.totalDomains, 14);
+  assert.equal(CHINESE_THEORY_STATS.totalTopics, 37);
+  assert.equal(CHINESE_THEORY_STATS.totalMeasureWords, 62);
+  assert.equal(CHINESE_THEORY_STATS.totalRadicals, 50);
+  assert.equal(CHINESE_THEORY_STATS.totalChengyu, 60);
+  assert.equal(CHINESE_THEORY_STATS.totalQuizzes, 34);
+  assert.equal(CHINESE_THEORY_STATS.totalTables, 37);
+  assert.equal(CHINESE_THEORY_STATS.totalQuickChecks, 37);
+  assert.equal(CHINESE_THEORY_DOMAINS.length, 14);
+  assert.equal(CHINESE_THEORY_QUIZ_BANK.length, 34);
 
+  const zhTopics = CHINESE_THEORY_DOMAINS.flatMap((d) => d.topics);
+  assertUnique(CHINESE_THEORY_DOMAINS, (d) => d.id, 'ZH domains');
+  assertUnique(zhTopics, (t) => t.id, 'ZH topics');
+  assertUnique(CHINESE_MEASURE_WORDS, (m) => m.mw, 'ZH measure words');
+  assertUnique(CHINESE_CORE_RADICALS, (r) => r.rad, 'ZH core radicals');
+  assertUnique(CHINESE_CHENGYU_LIST, (c) => c.zh, 'ZH chengyu');
+  assertUnique(CHINESE_THEORY_QUIZ_BANK, (q) => q.id, 'ZH quizzes');
+
+  for (const t of zhTopics) assertSuperDetailedTopic(t, `ZH:${t.id}`, 'zh');
+
+  const zhDomainIds = new Set(CHINESE_THEORY_DOMAINS.map((d) => d.id));
   for (const q of CHINESE_THEORY_QUIZ_BANK) {
     assert.ok(Array.isArray(q.options) && q.options.length === 4, `ZH quiz ${q.id} must have 4 options`);
     assert.ok(q.options.includes(q.answer), `ZH quiz ${q.id} answer missing from options`);
+    assert.ok(zhDomainIds.has(q.domainId), `ZH quiz ${q.id} unknown domainId ${q.domainId}`);
     assert.ok(typeof q.explain === 'string' && q.explain.length > 10, `ZH quiz ${q.id} missing explain`);
   }
+  for (const id of zhDomainIds) {
+    assert.ok(CHINESE_THEORY_QUIZ_BANK.some((q) => q.domainId === id), `ZH domain ${id} missing quiz coverage`);
+  }
+
+  // Phonetic theory upgrades
+  assert.ok(ENGLISH_SUFFIX_RULES.length >= 3, `Expected >= 3 EN suffix rule blocks, got ${ENGLISH_SUFFIX_RULES.length}`);
+  assert.ok(ENGLISH_MINIMAL_PAIRS_LAB.length >= 18, `Expected >= 18 EN minimal pairs, got ${ENGLISH_MINIMAL_PAIRS_LAB.length}`);
+  assert.ok(CHINESE_SANDHI_RULES.length >= 7, `Expected >= 7 ZH sandhi/tone rules, got ${CHINESE_SANDHI_RULES.length}`);
+});
+
+test('Theory UI components render super-detailed sections and dynamic stats', () => {
+  const enPage = fs.readFileSync(path.join(rootDir, 'client/src/components/EnglishTheoryMasterPage.jsx'), 'utf8');
+  assert.ok(!enPage.includes('10 Chuyên Đề'), 'EnglishTheoryMasterPage must not hardcode 10 Chuyên Đề');
+  assert.ok(enPage.includes('comparisonTable') && enPage.includes('quickCheck') && enPage.includes('bilingualSummary'));
+
+  const zhPage = fs.readFileSync(path.join(rootDir, 'client/src/components/ChineseTheoryMasterPage.jsx'), 'utf8');
+  assert.ok(!zhPage.includes('10 Chuyên Đề') && !zhPage.includes('Bảng 28 Lượng Từ') && !zhPage.includes('Kho 24 Thành Ngữ'));
+  assert.ok(zhPage.includes('comparisonTable') && zhPage.includes('quickCheck') && zhPage.includes('bilingualSummary'));
+
+  const reader = fs.readFileSync(path.join(rootDir, 'client/src/components/TheoryFlipBookReader.jsx'), 'utf8');
+  assert.ok(reader.includes('comparisonTable') && reader.includes('quickCheck') && reader.includes('memoryTip'));
+  assert.ok(reader.includes('grid-cols-4 sm:grid-cols-7'), 'TheoryFlipBookReader must use symmetric 7-col grid for 14 chapters');
 });
 
 test('VocabDeepExamplesPanel exposes the Học Thuật tab wired to bundle.academicProfile', () => {

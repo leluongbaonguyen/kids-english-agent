@@ -61,6 +61,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
   const [radStrokeFilter, setRadStrokeFilter] = useState(() => initialUi.radStrokeFilter || 'all');
   const [radVisibleLimit, setRadVisibleLimit] = useState(36);
   const [cySearch, setCySearch] = useState(() => initialUi.cySearch || '');
+  const [revealedChecks, setRevealedChecks] = useState({});
 
   // Quiz state
   const [quizIdx, setQuizIdx] = useState(() => Number(initialUi.quizIdx) || 0);
@@ -134,6 +135,10 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
           t.title.toLowerCase().includes(q) ||
           t.formulas.some((f) => f.toLowerCase().includes(q)) ||
           t.details.some((dt) => dt.toLowerCase().includes(q)) ||
+          (t.bilingualSummary && t.bilingualSummary.toLowerCase().includes(q)) ||
+          (t.memoryTip && t.memoryTip.toLowerCase().includes(q)) ||
+          (t.signalWords && t.signalWords.some((s) => s.toLowerCase().includes(q))) ||
+          (t.comparisonTable?.rows?.some((r) => r.some((cell) => String(cell).toLowerCase().includes(q)))) ||
           t.examples.some((ex) => ex.zh.toLowerCase().includes(q) || ex.pinyin.toLowerCase().includes(q) || ex.vi.toLowerCase().includes(q)) ||
           (t.trap && t.trap.toLowerCase().includes(q))
       );
@@ -153,6 +158,10 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
         t.title.toLowerCase().includes(q) ||
         t.formulas.some((f) => f.toLowerCase().includes(q)) ||
         t.details.some((dt) => dt.toLowerCase().includes(q)) ||
+        (t.bilingualSummary && t.bilingualSummary.toLowerCase().includes(q)) ||
+        (t.memoryTip && t.memoryTip.toLowerCase().includes(q)) ||
+        (t.signalWords && t.signalWords.some((s) => s.toLowerCase().includes(q))) ||
+        (t.comparisonTable?.rows?.some((r) => r.some((cell) => String(cell).toLowerCase().includes(q)))) ||
         t.examples.some((ex) => ex.zh.toLowerCase().includes(q) || ex.pinyin.toLowerCase().includes(q) || ex.vi.toLowerCase().includes(q)) ||
         (t.trap && t.trap.toLowerCase().includes(q))
     );
@@ -165,8 +174,11 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
     return CHINESE_MEASURE_WORDS.filter(
       (m) =>
         m.mw.toLowerCase().includes(q) ||
+        (m.pinyin && m.pinyin.toLowerCase().includes(q)) ||
+        (m.category && m.category.toLowerCase().includes(q)) ||
         m.usage.toLowerCase().includes(q) ||
-        m.ex.toLowerCase().includes(q)
+        m.ex.toLowerCase().includes(q) ||
+        (m.exVi && m.exVi.toLowerCase().includes(q))
     );
   }, [mwSearch]);
 
@@ -232,7 +244,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
               Kho Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → HSK 6 &amp; Bậc 7–9) 🀄
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-3xl mx-auto text-pretty">
-              Hệ thống hóa {CHINESE_THEORY_STATS.totalDomains} chuyên đề lõi ({CHINESE_THEORY_STATS.totalTopics} chủ điểm HSK 1–9, Biến điệu, 7 Bổ ngữ, Câu 把/被, Hư từ 书面语), {CHINESE_THEORY_STATS.totalMeasureWords} Lượng từ vàng, trọn bộ <strong className="text-amber-300">214 Bộ Thủ Khang Hy</strong>, Phòng Luyện Viết Nét Chữ Hán &amp; {CHINESE_THEORY_STATS.totalChengyu} Thành ngữ Tứ tự.
+              Hệ thống hóa {CHINESE_THEORY_STATS.totalDomains} chuyên đề lõi ({CHINESE_THEORY_STATS.totalTopics} chủ điểm song ngữ ZH ↔ VI, {CHINESE_THEORY_STATS.totalTables} bảng so sánh, {CHINESE_THEORY_STATS.totalQuickChecks} bài tự kiểm tra), {CHINESE_THEORY_STATS.totalMeasureWords} Lượng từ vàng, trọn bộ <strong className="text-amber-300">214 Bộ Thủ Khang Hy</strong>, Studio Luyện Viết Nét Chữ Hán &amp; {CHINESE_THEORY_STATS.totalChengyu} Thành ngữ Tứ tự.
             </p>
           </div>
 
@@ -266,7 +278,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
         {/* Sub-navigation Tabs */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-3 border-t border-white/10">
           {[
-            { id: 'encyclopedia', label: `10 Chuyên Đề (${CHINESE_THEORY_STATS.totalTopics})`, icon: '📖' },
+            { id: 'encyclopedia', label: `${CHINESE_THEORY_STATS.totalDomains} Chuyên Đề (${CHINESE_THEORY_STATS.totalTopics})`, icon: '📖' },
             { id: 'radicals', label: 'Đủ 214 Bộ Thủ', icon: '🀄' },
             { id: 'writing', label: 'Viết Từng Nét', icon: '✍️' },
             { id: 'measure', label: `Lượng Từ (${CHINESE_THEORY_STATS.totalMeasureWords})`, icon: '📏' },
@@ -480,6 +492,28 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                           </button>
                         </div>
 
+                        {topic.bilingualSummary && (
+                          <div className="px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 text-xs text-indigo-100 font-semibold leading-relaxed">
+                            {topic.bilingualSummary}
+                          </div>
+                        )}
+
+                        {Array.isArray(topic.signalWords) && topic.signalWords.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 items-center">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 mr-1">
+                              🔑 Từ khóa:
+                            </span>
+                            {topic.signalWords.map((sw, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded-lg bg-slate-950 border border-white/10 text-[10px] font-mono-code text-cyan-200"
+                              >
+                                {sw}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
                         <div className="space-y-2">
                           <div className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                             <span>📐</span>
@@ -511,6 +545,37 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                             ))}
                           </ul>
                         </div>
+
+                        {topic.comparisonTable?.headers?.length > 0 && (
+                          <div className="space-y-1.5">
+                            <div className="text-xs font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                              <span>📊</span>
+                              <span>{topic.comparisonTable.title || 'Bảng So Sánh Đối Chiếu'}</span>
+                            </div>
+                            <div className="overflow-x-auto rounded-2xl border border-purple-400/25 bg-slate-950/90">
+                              <table className="w-full text-left border-collapse text-xs">
+                                <thead className="bg-purple-500/15 text-purple-200 font-black">
+                                  <tr>
+                                    {topic.comparisonTable.headers.map((h, i) => (
+                                      <th key={i} className="px-3 py-2 whitespace-nowrap">{h}</th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/5 text-slate-200">
+                                  {topic.comparisonTable.rows.map((row, rIdx) => (
+                                    <tr key={rIdx} className="hover:bg-white/[0.03]">
+                                      {row.map((cell, cIdx) => (
+                                        <td key={cIdx} className={`px-3 py-2 align-top ${cIdx === 0 ? 'font-bold text-white' : ''}`}>
+                                          {cell}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        )}
 
                         <div className="space-y-2">
                           <div className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
@@ -551,9 +616,44 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                           </div>
                         </div>
 
+                        {topic.memoryTip && (
+                          <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-xs sm:text-sm text-emerald-100 font-semibold leading-relaxed">
+                            {topic.memoryTip}
+                          </div>
+                        )}
+
                         {topic.trap && (
                           <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-400/35 text-xs sm:text-sm text-rose-200 font-semibold leading-relaxed">
                             {topic.trap}
+                          </div>
+                        )}
+
+                        {topic.quickCheck && (
+                          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/35 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black uppercase tracking-wider text-amber-300">
+                                ⚡ Tự Kiểm Tra Nhanh
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playClickSound();
+                                  setRevealedChecks((prev) => ({ ...prev, [topic.id]: !prev[topic.id] }));
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/40 text-amber-200 text-[11px] font-black cursor-pointer"
+                              >
+                                {revealedChecks[topic.id] ? 'Ẩn Đáp Án' : 'Xem Đáp Án'}
+                              </button>
+                            </div>
+                            <div className="text-xs sm:text-sm font-bold text-white leading-relaxed">
+                              {topic.quickCheck.q}
+                            </div>
+                            {revealedChecks[topic.id] && (
+                              <div className="pt-2 border-t border-amber-400/20 space-y-1 text-xs">
+                                <div className="font-black text-emerald-300">✅ {topic.quickCheck.a}</div>
+                                <div className="text-slate-300">{topic.quickCheck.explain}</div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </article>
@@ -568,12 +668,12 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
         </div>
       )}
 
-      {/* ═══════════ TAB 2: MEASURE WORDS (28 LƯỢNG TỪ) ═══════════ */}
+      {/* ═══════════ TAB 2: MEASURE WORDS ═══════════ */}
       {subTab === 'measure' && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
           <div className="text-center space-y-1">
             <h2 className="text-lg font-black text-white">
-              📏 Bảng 28 Lượng Từ Vàng Tiếng Trung ({filteredMw.length} lượng từ)
+              📏 Bảng {CHINESE_THEORY_STATS.totalMeasureWords} Lượng Từ Vàng Tiếng Trung ({filteredMw.length} lượng từ)
             </h2>
             <p className="text-xs text-slate-400 max-w-2xl mx-auto">
               Lượng từ là thành phần bắt buộc giữa Số từ/Đại từ chỉ định và Danh từ. Bấm vào thẻ để nghe đọc ví dụ!
@@ -595,16 +695,24 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                 onClick={() => speakZh(item.ex)}
                 className="h-full rounded-2xl bg-slate-950/85 border border-white/10 hover:border-rose-400/45 p-4 flex flex-col items-center justify-between text-center gap-2 cursor-pointer transition"
               >
-                <div className="flex items-center justify-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
                   <span className="text-base sm:text-lg font-black text-amber-300">{item.mw}</span>
                   <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-black text-cyan-300">
                     {item.level}
                   </span>
+                  {item.category && (
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[10px] font-black text-indigo-200">
+                      {item.category}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-slate-200">{item.usage}</div>
-                <div className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-rose-200 px-3 py-1 rounded-xl bg-rose-500/10 border border-rose-400/20">
-                  <span>VD: {item.ex}</span>
-                  <Volume2 className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                <div className="space-y-1">
+                  <div className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-rose-200 px-3 py-1 rounded-xl bg-rose-500/10 border border-rose-400/20">
+                    <span>VD: {item.ex}</span>
+                    <Volume2 className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                  </div>
+                  {item.exVi && <div className="text-[11px] text-slate-400">{item.exVi}</div>}
                 </div>
               </div>
             ))}
@@ -765,12 +873,12 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
         </Suspense>
       )}
 
-      {/* ═══════════ TAB 4: CHENGYU (24 THÀNH NGỮ TỨ TỰ) ═══════════ */}
+      {/* ═══════════ TAB 4: CHENGYU ═══════════ */}
       {subTab === 'chengyu' && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
           <div className="text-center space-y-1">
             <h2 className="text-lg font-black text-white">
-              🏮 Kho 24 Thành Ngữ Tứ Tự Đỉnh Cao (成语 HSK 4–9)
+              🏮 Kho {CHINESE_THEORY_STATS.totalChengyu} Thành Ngữ Tứ Tự Đỉnh Cao (成语 HSK 4–9)
             </h2>
             <p className="text-xs text-slate-400 max-w-2xl mx-auto">
               Chìa khóa ghi điểm tuyệt đối phần Đọc hiểu &amp; Viết luận HSK 5–6 và HSK 3.0 bậc 7–9.
@@ -792,14 +900,30 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
                 onClick={() => speakZh(cy.zh, cy.pinyin)}
                 className="h-full rounded-2xl bg-slate-950/85 border border-white/10 hover:border-amber-400/50 p-4 space-y-2 cursor-pointer transition flex flex-col items-center justify-between text-center"
               >
-                <div className="space-y-1.5">
-                  <div className="inline-flex items-center justify-center gap-2">
+                <div className="space-y-1.5 w-full">
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
                     <span className="text-lg font-black text-amber-300">{cy.zh}</span>
                     <Volume2 className="w-4 h-4 text-rose-300 shrink-0" />
+                    {cy.level && (
+                      <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-black text-cyan-300">
+                        {cy.level}
+                      </span>
+                    )}
+                    {cy.polarity === 'cautionary' && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/35 text-[9px] font-black text-rose-200">
+                        ⚠️ Cảnh tỉnh
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs font-mono-code text-cyan-300">{cy.pinyin}</div>
                   <div className="text-[11px] font-black text-pink-300 uppercase">Hán–Việt: {cy.hv}</div>
-                  <div className="text-xs text-slate-200 pt-1">{cy.meaning}</div>
+                  <div className="text-xs text-slate-200 font-semibold pt-1">{cy.meaning}</div>
+                  {cy.exampleZh && (
+                    <div className="pt-2 mt-2 border-t border-white/10 space-y-0.5 text-[11px]">
+                      <div className="text-amber-100 font-bold">“{cy.exampleZh}”</div>
+                      {cy.exampleVi && <div className="text-slate-400 italic">{cy.exampleVi}</div>}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

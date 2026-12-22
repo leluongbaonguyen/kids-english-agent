@@ -856,6 +856,26 @@ export const ENGLISH_SUFFIX_RULES = [
         examples: ['played /pleɪd/', 'loved /lʌvd/', 'cleaned /kliːnd/', 'studied /ˈstʌd.id/']
       }
     ]
+  },
+  {
+    id: 'ed_adj_exceptions',
+    title: 'Nhóm Tính Từ Bất Quy Tắc -ed (/ɪd/) & Đuôi -s Biến Âm',
+    cases: [
+      {
+        sound: '/ɪd/',
+        badge: 'Ngoại lệ tính từ',
+        rule: '12 tính từ luôn đọc đuôi -ed là /ɪd/ bất chấp phụ âm phía trước',
+        mnemonic: 'Phân biệt: learned (động từ) /lɜːnd/ vs learned (tính từ uyên bác) /ˈlɜːnɪd/',
+        examples: ['naked /ˈneɪ.kɪd/', 'wicked /ˈwɪk.ɪd/', 'beloved /bɪˈlʌv.ɪd/', 'sacred /ˈseɪ.krɪd/', 'aged /ˈeɪ.dʒɪd/', 'crooked /ˈkrʊk.ɪd/']
+      },
+      {
+        sound: '/ˈhaʊ.zɪz/',
+        badge: 'Biến âm -s',
+        rule: 'Số ít "house" là /haʊs/ (/s/), nhưng số nhiều "houses" biến thành /z/ + /ɪz/',
+        mnemonic: 'Luôn kiểm tra IPA sau khi biến âm chứ không chỉ nhìn chữ cái!',
+        examples: ['house /haʊs/ → houses /ˈhaʊ.zɪz/', 'bath /bɑːθ/ → baths /bɑːðz/', 'stomachs /ˈstʌm.əks/ (/s/)']
+      }
+    ]
   }
 ];
 
@@ -863,11 +883,21 @@ export const ENGLISH_MINIMAL_PAIRS_LAB = [
   { a: { word: 'sheep', ipa: '/ʃiːp/', meaning: 'con cừu' }, b: { word: 'ship', ipa: '/ʃɪp/', meaning: 'con tàu' }, focus: 'iː (dài) vs ɪ (ngắn)' },
   { a: { word: 'bad', ipa: '/bæd/', meaning: 'xấu, tệ' }, b: { word: 'bed', ipa: '/bed/', meaning: 'cái giường' }, focus: 'æ (e bẹt) vs e (e gọn)' },
   { a: { word: 'think', ipa: '/θɪŋk/', meaning: 'suy nghĩ' }, b: { word: 'sink', ipa: '/sɪŋk/', meaning: 'bồn rửa' }, focus: 'θ (kẹp lưỡi) vs s' },
+  { a: { word: 'they', ipa: '/ðeɪ/', meaning: 'họ' }, b: { word: 'day', ipa: '/deɪ/', meaning: 'ngày' }, focus: 'ð (răng-rung) vs d (lợi)' },
   { a: { word: 'she', ipa: '/ʃiː/', meaning: 'cô ấy' }, b: { word: 'sea', ipa: '/siː/', meaning: 'biển cả' }, focus: 'ʃ (chu môi) vs s (cười)' },
   { a: { word: 'pig', ipa: '/pɪɡ/', meaning: 'con lợn' }, b: { word: 'big', ipa: '/bɪɡ/', meaning: 'to lớn' }, focus: 'p (bật hơi) vs b (rung)' },
   { a: { word: 'pool', ipa: '/puːl/', meaning: 'hồ bơi' }, b: { word: 'pull', ipa: '/pʊl/', meaning: 'kéo' }, focus: 'uː (dài) vs ʊ (ngắn)' },
   { a: { word: 'light', ipa: '/laɪt/', meaning: 'ánh sáng' }, b: { word: 'right', ipa: '/raɪt/', meaning: 'bên phải / đúng' }, focus: 'l (chạm lợi) vs r (cuộn)' },
-  { a: { word: 'wet', ipa: '/wet/', meaning: 'ẩm ướt' }, b: { word: 'vet', ipa: '/vet/', meaning: 'bác sĩ thú y' }, focus: 'w (chu môi) vs v (răng-môi)' }
+  { a: { word: 'wet', ipa: '/wet/', meaning: 'ẩm ướt' }, b: { word: 'vet', ipa: '/vet/', meaning: 'bác sĩ thú y' }, focus: 'w (chu môi) vs v (răng-môi)' },
+  { a: { word: 'cheap', ipa: '/tʃiːp/', meaning: 'rẻ' }, b: { word: 'sheep', ipa: '/ʃiːp/', meaning: 'con cừu' }, focus: 'tʃ (bật tắc-xát) vs ʃ (xát)' },
+  { a: { word: 'jeep', ipa: '/dʒiːp/', meaning: 'xe jeep' }, b: { word: 'cheap', ipa: '/tʃiːp/', meaning: 'rẻ' }, focus: 'dʒ (hữu thanh) vs tʃ (vô thanh)' },
+  { a: { word: 'fan', ipa: '/fæn/', meaning: 'quạt / người hâm mộ' }, b: { word: 'pan', ipa: '/pæn/', meaning: 'cái chảo' }, focus: 'f (răng-môi) vs p (2 môi)' },
+  { a: { word: 'zip', ipa: '/zɪp/', meaning: 'khóa kéo' }, b: { word: 'sip', ipa: '/sɪp/', meaning: 'nhấp ngụm' }, focus: 'z (rung) vs s (không rung)' },
+  { a: { word: 'cup', ipa: '/kʌp/', meaning: 'cái cốc' }, b: { word: 'cap', ipa: '/kæp/', meaning: 'mũ lưỡi trai' }, focus: 'ʌ (a ngắn) vs æ (e bẹt)' },
+  { a: { word: 'heart', ipa: '/hɑːt/', meaning: 'trái tim' }, b: { word: 'hut', ipa: '/hʌt/', meaning: 'túp lều' }, focus: 'ɑː (a dài mở) vs ʌ (a ngắn)' },
+  { a: { word: 'work', ipa: '/wɜːk/', meaning: 'làm việc' }, b: { word: 'walk', ipa: '/wɔːk/', meaning: 'đi bộ' }, focus: 'ɜː (ơ dài) vs ɔː (o dài)' },
+  { a: { word: 'win', ipa: '/wɪn/', meaning: 'chiến thắng' }, b: { word: 'wing', ipa: '/wɪŋ/', meaning: 'đôi cánh' }, focus: 'n (đầu lưỡi) vs ŋ (cuống mũi)' },
+  { a: { word: 'hear', ipa: '/hɪər/', meaning: 'nghe thấy' }, b: { word: 'hair', ipa: '/heər/', meaning: 'mái tóc' }, focus: 'ɪə (i-ơ) vs eə (e-ơ)' }
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1135,6 +1165,39 @@ export const CHINESE_SANDHI_RULES = [
       { raw: '一点儿 (yī diǎn ér)', spoken: 'yì diǎnr', meaning: 'Một chút xíu' },
       { raw: '好玩儿 (hǎo wán ér)', spoken: 'hǎo wánr', meaning: 'Vui lắm' },
       { raw: '哪儿 (nǎ ér)', spoken: 'nǎr', meaning: 'Ở đâu?' }
+    ]
+  },
+  {
+    id: 'half_third_tone',
+    title: '5. Quy Tắc Nửa Thanh 3 (半三声: 214 → 21)',
+    badge: 'Tự nhiên bản xứ',
+    rule: 'Khi Thanh 3 đứng trước Thanh 1, Thanh 2, Thanh 4 hoặc Thanh nhẹ, chỉ hạ giọng xuống đáy thấp (21) chứ KHÔNG vút lên cuối.',
+    examples: [
+      { raw: '老师 (lǎo shī)', spoken: 'lǎo(21) shī', meaning: 'Thầy/cô giáo (trước T1)' },
+      { raw: '美国 (měi guó)', spoken: 'měi(21) guó', meaning: 'Nước Mỹ (trước T2)' },
+      { raw: '好看 (hǎo kàn)', spoken: 'hǎo(21) kàn', meaning: 'Đẹp / hay (trước T4)' }
+    ]
+  },
+  {
+    id: 'neutral_tone_rule',
+    title: '6. Thanh Nhẹ (轻声) & Cặp Từ Đổi Nghĩa',
+    badge: 'Phân biệt nghĩa',
+    rule: 'Đọc ngắn và nhẹ (~40% độ dài bình thường), không dấu thanh. Nhiều cặp đổi nghĩa hoàn toàn giữa thanh gốc và thanh nhẹ.',
+    examples: [
+      { raw: '东西 (dōngxī vs dōngxi)', spoken: 'dōngxi', meaning: 'đồ vật (≠ hướng Đông–Tây)' },
+      { raw: '买卖 (mǎimài vs mǎimai)', spoken: 'mǎimai', meaning: 'việc buôn bán (≠ mua & bán)' },
+      { raw: '地道 (dìdào vs dìdao)', spoken: 'dìdao', meaning: 'chuẩn bản xứ (≠ đường hầm)' }
+    ]
+  },
+  {
+    id: 'divider_apostrophe_rule',
+    title: '7. Dấu Cách Âm (隔音符号 \') & Quy Tắc ü',
+    badge: 'Chính tả chuẩn',
+    rule: 'Khi âm tiết thứ hai bắt đầu bằng a, o, e phải chèn dấu (\') để tránh dính âm; sau j/q/x/y bỏ hai chấm trên ü nhưng vẫn đọc tròn môi /ü/.',
+    examples: [
+      { raw: "西安 (Xī'ān vs xiān)", spoken: 'Xī-ān', meaning: 'Thành phố Tây An (≠ 先 xiān)' },
+      { raw: "女儿 (nǚ'ér)", spoken: 'nǚ-ér', meaning: 'Con gái (n giữ 2 chấm ü)' },
+      { raw: '去旅行 (qù lǚxíng)', spoken: 'qù lǚxíng', meaning: 'q bỏ chấm ü, l giữ chấm ü' }
     ]
   }
 ];

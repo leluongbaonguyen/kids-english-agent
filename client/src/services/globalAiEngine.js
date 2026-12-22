@@ -326,7 +326,7 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', optio
   const matchedEnTopics = [];
   for (const domain of enTheory) {
     for (const topic of domain.topics) {
-      const hay = `${domain.title} ${topic.title} ${topic.formulas.join(' ')} ${topic.trap || ''}`.toLowerCase();
+      const hay = `${domain.title} ${topic.title} ${topic.bilingualSummary || ''} ${(topic.signalWords || []).join(' ')} ${topic.formulas.join(' ')} ${topic.memoryTip || ''} ${topic.trap || ''}`.toLowerCase();
       if (
         (qLower.length >= 3 && hay.includes(qLower)) ||
         tokens.some((tok) => tok.length >= 3 && hay.includes(tok))
@@ -341,7 +341,7 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', optio
   const matchedZhTopics = [];
   for (const domain of zhTheory) {
     for (const topic of domain.topics) {
-      const hay = `${domain.title} ${topic.title} ${topic.formulas.join(' ')} ${topic.trap || ''}`.toLowerCase();
+      const hay = `${domain.title} ${topic.title} ${topic.bilingualSummary || ''} ${(topic.signalWords || []).join(' ')} ${topic.formulas.join(' ')} ${topic.memoryTip || ''} ${topic.trap || ''}`.toLowerCase();
       if (
         (qLower.length >= 2 && hay.includes(qLower)) ||
         hanziChars.some((ch) => hay.includes(ch)) ||
@@ -391,7 +391,7 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', optio
     lines.push(
       'LÝ THUYẾT TIẾNG ANH TRONG KHO A0–C2:\n' +
       matchedEnTopics
-        .map((t) => `- [${t.domainLevel}] ${t.topic.title}: Công thức: ${t.topic.formulas.join(' | ')}. Bẫy thi: ${t.topic.trap || 'N/A'}`)
+        .map((t) => `- [${t.domainLevel}] ${t.topic.title}: ${t.topic.bilingualSummary ? `${t.topic.bilingualSummary} | ` : ''}Công thức: ${t.topic.formulas.join(' | ')}.${t.topic.memoryTip ? ` Mẹo: ${t.topic.memoryTip}` : ''} Bẫy thi: ${t.topic.trap || 'N/A'}`)
         .join('\n')
     );
   }
@@ -399,20 +399,20 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', optio
     lines.push(
       'LÝ THUYẾT TIẾNG TRUNG TRONG KHO HSK 1–9:\n' +
       matchedZhTopics
-        .map((t) => `- [${t.domainLevel}] ${t.topic.title}: Công thức: ${t.topic.formulas.join(' | ')}. Bẫy thi: ${t.topic.trap || 'N/A'}`)
+        .map((t) => `- [${t.domainLevel}] ${t.topic.title}: ${t.topic.bilingualSummary ? `${t.topic.bilingualSummary} | ` : ''}Công thức: ${t.topic.formulas.join(' | ')}.${t.topic.memoryTip ? ` Mẹo: ${t.topic.memoryTip}` : ''} Bẫy thi: ${t.topic.trap || 'N/A'}`)
         .join('\n')
     );
   }
   if (matchedChengyu.length > 0) {
     lines.push(
       'THÀNH NGỮ (CHENGYU):\n' +
-      matchedChengyu.map((c) => `- ${c.zh} [${c.pinyin}] (${c.hv}): ${c.meaning}`).join('\n')
+      matchedChengyu.map((c) => `- ${c.zh} [${c.pinyin}] (${c.hv}): ${c.meaning}${c.exampleZh ? ` | VD: ${c.exampleZh} (${c.exampleVi || ''})` : ''}`).join('\n')
     );
   }
   if (matchedMw.length > 0) {
     lines.push(
       'LƯỢNG TỪ TIẾNG TRUNG:\n' +
-      matchedMw.map((m) => `- ${m.mw} [${m.pinyin}]: ${m.usage} (VD: ${m.ex})`).join('\n')
+      matchedMw.map((m) => `- ${m.mw}${m.pinyin ? ` [${m.pinyin}]` : ''}: ${m.usage} (VD: ${m.ex})`).join('\n')
     );
   }
 

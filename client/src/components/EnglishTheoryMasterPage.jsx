@@ -53,6 +53,8 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
   const [irregGroup, setIrregGroup] = useState(() => initialUi.irregGroup || 'all');
   const [irregSearch, setIrregSearch] = useState(() => initialUi.irregSearch || '');
   const [pvSearch, setPvSearch] = useState(() => initialUi.pvSearch || '');
+  const [pvLevel, setPvLevel] = useState(() => initialUi.pvLevel || 'all');
+  const [revealedChecks, setRevealedChecks] = useState({});
 
   // Quiz Lab State
   const [quizIdx, setQuizIdx] = useState(() => Number(initialUi.quizIdx) || 0);
@@ -70,10 +72,11 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
       irregGroup,
       irregSearch,
       pvSearch,
+      pvLevel,
       quizIdx,
       quizStats
     });
-  }, [subTab, readMode, tierFilter, searchQuery, selectedDomainId, slowSpeech, irregGroup, irregSearch, pvSearch, quizIdx, quizStats]);
+  }, [subTab, readMode, tierFilter, searchQuery, selectedDomainId, slowSpeech, irregGroup, irregSearch, pvSearch, pvLevel, quizIdx, quizStats]);
 
   const toggleMasteredTopic = useCallback((topicId, topicTitle) => {
     setMasteredTopics((prev) => {
@@ -110,6 +113,10 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
           t.title.toLowerCase().includes(q) ||
           t.formulas.some((f) => f.toLowerCase().includes(q)) ||
           t.details.some((dt) => dt.toLowerCase().includes(q)) ||
+          (t.bilingualSummary && t.bilingualSummary.toLowerCase().includes(q)) ||
+          (t.memoryTip && t.memoryTip.toLowerCase().includes(q)) ||
+          (t.signalWords && t.signalWords.some((s) => s.toLowerCase().includes(q))) ||
+          (t.comparisonTable?.rows?.some((r) => r.some((cell) => String(cell).toLowerCase().includes(q)))) ||
           t.examples.some((ex) => ex.en.toLowerCase().includes(q) || ex.vi.toLowerCase().includes(q)) ||
           (t.trap && t.trap.toLowerCase().includes(q))
       );
@@ -129,6 +136,10 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
         t.title.toLowerCase().includes(q) ||
         t.formulas.some((f) => f.toLowerCase().includes(q)) ||
         t.details.some((dt) => dt.toLowerCase().includes(q)) ||
+        (t.bilingualSummary && t.bilingualSummary.toLowerCase().includes(q)) ||
+        (t.memoryTip && t.memoryTip.toLowerCase().includes(q)) ||
+        (t.signalWords && t.signalWords.some((s) => s.toLowerCase().includes(q))) ||
+        (t.comparisonTable?.rows?.some((r) => r.some((cell) => String(cell).toLowerCase().includes(q)))) ||
         t.examples.some((ex) => ex.en.toLowerCase().includes(q) || ex.vi.toLowerCase().includes(q)) ||
         (t.trap && t.trap.toLowerCase().includes(q))
     );
@@ -152,14 +163,17 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
   const filteredPhrasal = useMemo(() => {
     const q = pvSearch.trim().toLowerCase();
     return ENGLISH_PHRASAL_VERBS.filter((item) => {
+      if (pvLevel !== 'all' && item.level !== pvLevel) return false;
       if (!q) return true;
       return (
         item.pv.toLowerCase().includes(q) ||
         item.meaning.toLowerCase().includes(q) ||
-        item.ex.toLowerCase().includes(q)
+        item.ex.toLowerCase().includes(q) ||
+        (item.viEx && item.viEx.toLowerCase().includes(q)) ||
+        (item.type && item.type.toLowerCase().includes(q))
       );
     });
-  }, [pvSearch]);
+  }, [pvSearch, pvLevel]);
 
   const currentQuiz = ENGLISH_THEORY_QUIZ_BANK[quizIdx % ENGLISH_THEORY_QUIZ_BANK.length];
 
@@ -194,7 +208,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
               Kho Lý Thuyết Tiếng Anh Toàn Tập (Cơ Bản A0 → Siêu Nâng Cao C2) 📚
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-3xl mx-auto text-pretty">
-              Hệ thống hóa trọn bộ {ENGLISH_THEORY_STATS.totalDomains} chuyên đề cốt lõi ({ENGLISH_THEORY_STATS.totalTopics} chủ điểm ngữ pháp, bẫy thường gặp, {ENGLISH_THEORY_STATS.totalIrregularVerbs} động từ bất quy tắc, {ENGLISH_THEORY_STATS.totalPhrasalVerbs} cụm động từ &amp; phát âm mẫu).
+              Hệ thống hóa trọn bộ {ENGLISH_THEORY_STATS.totalDomains} chuyên đề cốt lõi ({ENGLISH_THEORY_STATS.totalTopics} chủ điểm song ngữ EN ↔ VI, {ENGLISH_THEORY_STATS.totalTables} bảng so sánh, {ENGLISH_THEORY_STATS.totalQuickChecks} bài tự kiểm tra, {ENGLISH_THEORY_STATS.totalIrregularVerbs} động từ bất quy tắc, {ENGLISH_THEORY_STATS.totalPhrasalVerbs} cụm động từ &amp; phát âm mẫu).
             </p>
           </div>
 
@@ -237,7 +251,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
         {/* Top Navigation Tabs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-3 border-t border-white/10">
           {[
-            { id: 'encyclopedia', label: `10 Chuyên Đề A0–C2 (${ENGLISH_THEORY_STATS.totalTopics})`, icon: '📖' },
+            { id: 'encyclopedia', label: `${ENGLISH_THEORY_STATS.totalDomains} Chuyên Đề (${ENGLISH_THEORY_STATS.totalTopics})`, icon: '📖' },
             { id: 'irregular', label: `Động Từ Bất Quy Tắc (${ENGLISH_THEORY_STATS.totalIrregularVerbs})`, icon: '🔤' },
             { id: 'phrasal', label: `Cụm Động Từ Vàng (${ENGLISH_THEORY_STATS.totalPhrasalVerbs})`, icon: '🚀' },
             { id: 'quiz', label: `Kiểm Tra Lý Thuyết (${ENGLISH_THEORY_STATS.totalQuizzes})`, icon: '🧪' }
@@ -262,7 +276,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
         </div>
       </section>
 
-      {/* ═══════════ TAB 1: ENCYCLOPEDIA (10 DOMAINS A0 -> C2) ═══════════ */}
+      {/* ═══════════ TAB 1: ENCYCLOPEDIA (14 DOMAINS A0 -> C2) ═══════════ */}
       {subTab === 'encyclopedia' && (
         <div className="space-y-4">
           {/* Reader Mode Toggle: Flip-Book (Default) vs Scroll List */}
@@ -357,7 +371,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
 
           {/* 2-Column Domain Browser + Deep Content */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* Left Sidebar: 10 Domains */}
+            {/* Left Sidebar: Domains */}
             <aside className="lg:col-span-4 space-y-2">
               {visibleDomains.length === 0 ? (
                 <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6 text-center text-xs text-slate-400">
@@ -451,6 +465,28 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                           </button>
                         </div>
 
+                        {topic.bilingualSummary && (
+                          <div className="px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 text-xs text-indigo-100 font-semibold leading-relaxed">
+                            {topic.bilingualSummary}
+                          </div>
+                        )}
+
+                        {Array.isArray(topic.signalWords) && topic.signalWords.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 items-center">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 mr-1">
+                              🔑 Từ khóa:
+                            </span>
+                            {topic.signalWords.map((sw, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded-lg bg-slate-950 border border-white/10 text-[10px] font-mono-code text-cyan-200"
+                              >
+                                {sw}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
                         {/* Core Formulas */}
                         <div className="space-y-2">
                           <div className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
@@ -485,6 +521,37 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                           </ul>
                         </div>
 
+                        {topic.comparisonTable?.headers?.length > 0 && (
+                          <div className="space-y-1.5">
+                            <div className="text-xs font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                              <span>📊</span>
+                              <span>{topic.comparisonTable.title || 'Bảng So Sánh Đối Chiếu'}</span>
+                            </div>
+                            <div className="overflow-x-auto rounded-2xl border border-purple-400/25 bg-slate-950/90">
+                              <table className="w-full text-left border-collapse text-xs">
+                                <thead className="bg-purple-500/15 text-purple-200 font-black">
+                                  <tr>
+                                    {topic.comparisonTable.headers.map((h, i) => (
+                                      <th key={i} className="px-3 py-2 whitespace-nowrap">{h}</th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/5 text-slate-200">
+                                  {topic.comparisonTable.rows.map((row, rIdx) => (
+                                    <tr key={rIdx} className="hover:bg-white/[0.03]">
+                                      {row.map((cell, cIdx) => (
+                                        <td key={cIdx} className={`px-3 py-2 align-top ${cIdx === 0 ? 'font-bold text-white' : ''}`}>
+                                          {cell}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        )}
+
                         {/* Audio Interactive Examples */}
                         <div className="space-y-2">
                           <div className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
@@ -514,10 +581,45 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                           </div>
                         </div>
 
+                        {topic.memoryTip && (
+                          <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-xs sm:text-sm text-emerald-100 font-semibold leading-relaxed">
+                            {topic.memoryTip}
+                          </div>
+                        )}
+
                         {/* Common Trap Warning */}
                         {topic.trap && (
                           <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-400/35 text-xs sm:text-sm text-rose-200 font-semibold leading-relaxed">
                             {topic.trap}
+                          </div>
+                        )}
+
+                        {topic.quickCheck && (
+                          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/35 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black uppercase tracking-wider text-amber-300">
+                                ⚡ Tự Kiểm Tra Nhanh
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playClickSound();
+                                  setRevealedChecks((prev) => ({ ...prev, [topic.id]: !prev[topic.id] }));
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/40 text-amber-200 text-[11px] font-black cursor-pointer"
+                              >
+                                {revealedChecks[topic.id] ? 'Ẩn Đáp Án' : 'Xem Đáp Án'}
+                              </button>
+                            </div>
+                            <div className="text-xs sm:text-sm font-bold text-white leading-relaxed">
+                              {topic.quickCheck.q}
+                            </div>
+                            {revealedChecks[topic.id] && (
+                              <div className="pt-2 border-t border-amber-400/20 space-y-1 text-xs">
+                                <div className="font-black text-emerald-300">✅ {topic.quickCheck.a}</div>
+                                <div className="text-slate-300">{topic.quickCheck.explain}</div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </article>
@@ -617,11 +719,27 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-black text-white">
-                🚀 Kho Cụm Động Từ Vàng B1–C1 ({filteredPhrasal.length} cụm)
+                🚀 Kho Cụm Động Từ Vàng A2–C2 ({filteredPhrasal.length} cụm)
               </h2>
               <p className="text-xs text-slate-400">
                 Các Phrasal Verbs xuất hiện thường xuyên nhất trong giao tiếp bản xứ, TOEIC và IELTS Reading/Speaking.
               </p>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {['all', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lv) => (
+                <button
+                  key={lv}
+                  type="button"
+                  onClick={() => setPvLevel(lv)}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${
+                    pvLevel === lv
+                      ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                      : 'bg-slate-950 border-white/10 text-slate-400'
+                  }`}
+                >
+                  {lv === 'all' ? 'Tất cả' : lv}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -629,7 +747,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
             type="text"
             value={pvSearch}
             onChange={(e) => setPvSearch(e.target.value)}
-            placeholder="Tìm cụm động từ (VD: give up, put off, account for, mang lại...)"
+            placeholder="Tìm cụm động từ (VD: give up, put off, account for, separable, mang lại...)"
             className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
           />
 
@@ -642,12 +760,20 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-base font-black text-cyan-300">{pv.pv}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[10px] font-black">
-                      {pv.level}
-                    </span>
+                    <div className="flex items-center gap-1">
+                      {pv.type && (
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-[9px] font-black">
+                          {pv.type}
+                        </span>
+                      )}
+                      <span className="px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[10px] font-black">
+                        {pv.level}
+                      </span>
+                    </div>
                   </div>
                   <div className="text-xs sm:text-sm font-bold text-white">{pv.meaning}</div>
-                  <div className="text-xs text-slate-400 italic">"{pv.ex}"</div>
+                  <div className="text-xs text-slate-300 italic">"{pv.ex}"</div>
+                  {pv.viEx && <div className="text-[11px] text-slate-400">→ {pv.viEx}</div>}
                 </div>
                 <button
                   type="button"

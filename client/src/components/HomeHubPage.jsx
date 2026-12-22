@@ -337,14 +337,14 @@ export default function HomeHubPage({
       id: 'english_theory',
       icon: '📚',
       title: 'Lý Thuyết Tiếng Anh A0–C2',
-      subtitle: '10 chuyên đề ngữ pháp, bẫy thi & IELTS',
+      subtitle: '14 chuyên đề song ngữ, bảng đối chiếu & IELTS',
       accent: 'text-amber-300 border-amber-500/25 hover:border-amber-400/60 bg-amber-950/15'
     },
     {
       id: 'chinese_theory',
       icon: '🏮',
       title: 'Lý Thuyết Tiếng Trung HSK 1–9',
-      subtitle: 'Ngữ pháp, lượng từ, 214 bộ thủ & thành ngữ',
+      subtitle: '14 chuyên đề, 62 lượng từ, 214 bộ thủ & 60 thành ngữ',
       accent: 'text-rose-300 border-rose-500/25 hover:border-rose-400/60 bg-rose-950/15'
     },
     {

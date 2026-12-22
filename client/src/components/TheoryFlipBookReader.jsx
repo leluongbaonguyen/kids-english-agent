@@ -66,6 +66,7 @@ export default function TheoryFlipBookReader({
   const [flipAnimKey, setFlipAnimKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState(() => savedBookUi.searchQuery || '');
   const [soundOnFlip, setSoundOnFlip] = useState(true);
+  const [showQuickAnswer, setShowQuickAnswer] = useState(false);
   const touchStartXRef = useRef(null);
 
   useEffect(() => {
@@ -82,6 +83,7 @@ export default function TheoryFlipBookReader({
     setFlipDirection(dir);
     setFlipAnimKey((k) => k + 1);
     setCurrentPageIndex(clamped);
+    setShowQuickAnswer(false);
     const pageMeta = clamped > 0 ? pages[clamped - 1] : null;
     recordUserAction(
       'book_flip',
@@ -133,6 +135,10 @@ export default function TheoryFlipBookReader({
       if (topic.formulas?.some((f) => f.toLowerCase().includes(q))) return true;
       if (topic.details?.some((d) => d.toLowerCase().includes(q))) return true;
       if (topic.trap && topic.trap.toLowerCase().includes(q)) return true;
+      if (topic.bilingualSummary && topic.bilingualSummary.toLowerCase().includes(q)) return true;
+      if (topic.memoryTip && topic.memoryTip.toLowerCase().includes(q)) return true;
+      if (topic.signalWords?.some((s) => s.toLowerCase().includes(q))) return true;
+      if (topic.comparisonTable?.rows?.some((r) => r.some((cell) => String(cell).toLowerCase().includes(q)))) return true;
       return topic.examples?.some((ex) =>
         (ex.en || '').toLowerCase().includes(q) ||
         (ex.zh || '').toLowerCase().includes(q) ||
@@ -453,6 +459,30 @@ export default function TheoryFlipBookReader({
                       {activeSpread.topic.title}
                     </h2>
 
+                    {/* Bilingual Summary */}
+                    {activeSpread.topic.bilingualSummary && (
+                      <div className="px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 text-[11px] sm:text-xs text-indigo-100 leading-relaxed font-semibold">
+                        {activeSpread.topic.bilingualSummary}
+                      </div>
+                    )}
+
+                    {/* Signal Words Chips */}
+                    {Array.isArray(activeSpread.topic.signalWords) && activeSpread.topic.signalWords.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 mr-1">
+                          🔑 Từ khóa:
+                        </span>
+                        {activeSpread.topic.signalWords.map((sw, idx) => (
+                          <span
+                            key={idx}
+                            className="px-2 py-0.5 rounded-lg bg-slate-950 border border-white/10 text-[10px] font-mono-code text-cyan-200"
+                          >
+                            {sw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
                     {/* Formula Box */}
                     <div className="space-y-2">
                       <div className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
@@ -488,6 +518,38 @@ export default function TheoryFlipBookReader({
                         ))}
                       </ol>
                     </div>
+
+                    {/* Comparison Matrix Table */}
+                    {activeSpread.topic.comparisonTable?.headers?.length > 0 && (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="text-[11px] font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                          <span>📊</span>
+                          <span>{activeSpread.topic.comparisonTable.title || 'Bảng So Sánh Đối Chiếu'}</span>
+                        </div>
+                        <div className="overflow-x-auto rounded-2xl border border-purple-400/25 bg-slate-950/90">
+                          <table className="w-full text-left border-collapse text-[11px] sm:text-xs">
+                            <thead className="bg-purple-500/15 text-purple-200 font-black">
+                              <tr>
+                                {activeSpread.topic.comparisonTable.headers.map((h, i) => (
+                                  <th key={i} className="px-2.5 py-2 whitespace-nowrap">{h}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/5 text-slate-200">
+                              {activeSpread.topic.comparisonTable.rows.map((row, rIdx) => (
+                                <tr key={rIdx} className="hover:bg-white/[0.03]">
+                                  {row.map((cell, cIdx) => (
+                                    <td key={cIdx} className={`px-2.5 py-1.5 align-top ${cIdx === 0 ? 'font-bold text-white' : ''}`}>
+                                      {cell}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Left Page Footer (Page No & Prev Corner Click) */}
@@ -585,10 +647,47 @@ export default function TheoryFlipBookReader({
                       </div>
                     </div>
 
+                    {/* Memory Tip Box */}
+                    {activeSpread.topic.memoryTip && (
+                      <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-xs sm:text-sm text-emerald-100 font-semibold leading-relaxed">
+                        {activeSpread.topic.memoryTip}
+                      </div>
+                    )}
+
                     {/* Common Trap Alert */}
                     {activeSpread.topic.trap && (
                       <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-400/40 text-xs sm:text-sm text-rose-100 font-semibold leading-relaxed">
                         {activeSpread.topic.trap}
+                      </div>
+                    )}
+
+                    {/* Quick Self-Check Box */}
+                    {activeSpread.topic.quickCheck && (
+                      <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/35 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+                            ⚡ Tự Kiểm Tra Nhanh
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playClickSound();
+                              setShowQuickAnswer((v) => !v);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/40 text-amber-200 text-[11px] font-black cursor-pointer"
+                          >
+                            {showQuickAnswer ? 'Ẩn Đáp Án' : 'Xem Đáp Án'}
+                          </button>
+                        </div>
+                        <div className="text-xs sm:text-sm font-bold text-white leading-relaxed">
+                          {activeSpread.topic.quickCheck.q}
+                        </div>
+                        {showQuickAnswer && (
+                          <div className="pt-2 border-t border-amber-400/20 space-y-1 text-xs">
+                            <div className="font-black text-emerald-300">✅ {activeSpread.topic.quickCheck.a}</div>
+                            <div className="text-slate-300">{activeSpread.topic.quickCheck.explain}</div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -657,8 +756,16 @@ export default function TheoryFlipBookReader({
           </div>
         </div>
 
-        {/* 10 Chapter Quick Bookmark Tabs (Evenly Divided Grid) */}
-        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 w-full">
+        {/* Chapter Quick Bookmark Tabs (Evenly Divided Symmetric Grid) */}
+        <div
+          className={`grid gap-1.5 w-full ${
+            domains.length === 14
+              ? 'grid-cols-4 sm:grid-cols-7'
+              : domains.length === 12
+                ? 'grid-cols-4 sm:grid-cols-6'
+                : 'grid-cols-5 sm:grid-cols-10'
+          }`}
+        >
           {domains.map((d) => {
             const startPg = domainStartPageMap[d.id] || 1;
             const isCurrentDomain = activeSpread?.domain.id === d.id;
