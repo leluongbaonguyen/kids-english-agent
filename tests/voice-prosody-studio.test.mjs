@@ -29,6 +29,7 @@ import {
   getNativeHumanAudioUrl,
   DEFAULT_VOICE_SETTINGS
 } from '../client/src/services/nativeSpeechEngine.js';
+import { encodeFloat32ToWavBlob } from '../client/src/services/vietnameseLocalTts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -307,4 +308,11 @@ test('Vietnamese TTS: number/date/currency normalizer, gender scoring, 6-tone-sa
   assert.equal(syNga.toneId, 'nga');
   assert.ok(syNga.tip.includes('ngắt') || syNga.tip.includes('Ngắt'));
   assert.ok(decomposeVietnamesePhonetics('Hôm nay học rất vui', 'vi-HN').length === 5);
+
+  // Local AI MMS-TTS-VIE WAV encoder produces valid RIFF/WAVE 16kHz mono PCM header
+  const fakeSamples = new Float32Array(1600);
+  for (let i = 0; i < fakeSamples.length; i += 1) fakeSamples[i] = Math.sin(i * 0.1) * 0.4;
+  const wavBlob = encodeFloat32ToWavBlob(fakeSamples, 16000);
+  assert.equal(wavBlob.type, 'audio/wav');
+  assert.equal(wavBlob.size, 44 + 1600 * 2);
 });

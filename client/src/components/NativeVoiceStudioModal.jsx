@@ -38,6 +38,8 @@ import {
   getEnglishVoiceDiagnostics,
   getChineseVoiceDiagnostics,
   getVietnameseVoiceDiagnostics,
+  getVietnameseLocalAiStatus,
+  preloadVietnameseLocalAi,
   getEnglishPersonasByAccent,
   resolveEnglishPersona,
   getContrastingEnglishPersona,
@@ -302,6 +304,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
   const [lastSource, setLastSource] = useState(getLastPlaybackSource);
   const [voicesVersion, setVoicesVersion] = useState(0);
   const [viBlockedNotice, setViBlockedNotice] = useState(false);
+  const [viAiStatus, setViAiStatus] = useState(getVietnameseLocalAiStatus);
 
   useEffect(() => {
     if (isOpen) {
@@ -320,6 +323,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     const onVoices = () => setVoicesVersion((v) => v + 1);
     const onSource = (e) => setLastSource(e.detail || null);
     const onViMissing = () => setViBlockedNotice(true);
+    const onViAiProgress = (e) => { if (e.detail) setViAiStatus(e.detail); };
     const onState = (e) => {
       if (e.detail) {
         setIsSpeaking(Boolean(e.detail.isSpeaking));
@@ -330,6 +334,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     window.addEventListener('kids-voices-loaded', onVoices);
     window.addEventListener('kids-speech-source-used', onSource);
     window.addEventListener('kids-vi-voice-missing', onViMissing);
+    window.addEventListener('kids-vi-ai-progress', onViAiProgress);
     window.addEventListener('kids-speaking-state-changed', onState);
 
     const prevOverflow = document.body.style.overflow;
@@ -342,6 +347,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       window.removeEventListener('kids-voices-loaded', onVoices);
       window.removeEventListener('kids-speech-source-used', onSource);
       window.removeEventListener('kids-vi-voice-missing', onViMissing);
+      window.removeEventListener('kids-vi-ai-progress', onViAiProgress);
       window.removeEventListener('kids-speaking-state-changed', onState);
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
@@ -451,7 +457,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       viSmartPitch: cfg.viSmartPitch,
       viVoiceURI: cfg.viVoiceURI,
       viVolume: cfg.viVolume ?? cfg.volume ?? 1.0,
-      viMode: effMode
+      viMode: effMode,
+      viEngine: cfg.viEngine || 'auto'
     };
     if (effMode === 'natural') speakVietnamese(target, opts);
     else speakVietnameseDetailed(target, opts);
@@ -1585,32 +1592,83 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
 
               {/* 5. Thử giọng, chuẩn hóa ngữ âm & So sánh 2 vai */}
               <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-emerald-950/35 to-slate-950 border border-emerald-500/40 space-y-3">
-                {(viBlockedNotice || (viDiag && !viDiag.matchedVoiceName)) && (
-                  <div className="rounded-xl bg-rose-950/60 border border-rose-400/50 p-3 text-[11px] text-rose-100 space-y-1.5">
-                    <div className="font-black text-rose-200 flex items-center gap-1.5">
-                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
-                      <span>Đã chặn đọc bằng giọng tiếng Anh (tránh méo chữ vô nghĩa)!</span>
+                {/* Nguồn phát tiếng Việt (tự động Cloud → Edge → AI Việt Offline MMS-TTS 0 API key!) */}
+                <div className="rounded-xl bg-slate-950/85 border border-cyan-500/35 p-3 space-y-2 text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-black text-cyan-200 flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                      <span>Nguồn phát tiếng Việt (0 giọng Anh giả!):</span>
                     </div>
-                    <p className="leading-snug text-rose-100/90">
-                      Trình duyệt hiện tại <strong>không có gói giọng tiếng Việt (<code>vi-VN</code>)</strong> nên trước đó Windows/Chrome đã lấy giọng tiếng Anh (David/Zira) đọc tiếng Việt — nghe rất ghê và sai hoàn toàn.
-                    </p>
-                    <div className="flex flex-wrap gap-2 pt-0.5 text-[10.5px]">
-                      <span className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 font-bold">
-                        Cách 1 (Miễn phí ngay): Mở link này trên <strong>Microsoft Edge</strong> (có sẵn NamMinh &amp; HoaiMy Neural!)
-                      </span>
+                    <div className="flex flex-wrap gap-1">
+                      {[
+                        { id: 'auto', label: 'Tự động thông minh' },
+                        { id: 'local_ai', label: 'AI Việt Offline (MMS-TTS)' }
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updateSetting('viEngine', opt.id)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer transition ${(settings.viEngine || 'auto') === opt.id ? 'bg-cyan-400 text-slate-950 border-cyan-200' : 'bg-slate-900 text-slate-300 border-white/10 hover:border-cyan-400/40'}`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {(viDiag && !viDiag.matchedVoiceName) && (
+                    <div className="text-[10.5px] text-emerald-100 leading-snug">
+                      Chrome trên máy chưa có giọng <code>vi-VN</code> — khi bấm <strong>Nghe</strong>, web sẽ <strong>tự tải 1 lần AI giọng Việt miễn phí (MMS-TTS, 36.6 MB, 0 API key)</strong> và lưu vĩnh viễn trong trình duyệt để phát tiếng Việt thật 100%!
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!viAiStatus.ready && (
                       <button
                         type="button"
+                        disabled={viAiStatus.status === 'downloading' || viAiStatus.status === 'loading_runtime' || viAiStatus.status === 'compiling'}
                         onClick={() => {
-                          try { navigator.clipboard?.writeText(window.location.href); addToast?.('📋 Đã sao chép link — dán vào Microsoft Edge để nghe NamMinh Neural!', 'success'); } catch {}
+                          preloadVietnameseLocalAi().then(() => {
+                            addToast?.('✅ Đã tải xong AI giọng Việt MMS-TTS! Bấm Nghe để trải nghiệm ngay.', 'success');
+                          }).catch((err) => {
+                            addToast?.(`⚠️ Không tải được AI giọng Việt: ${err?.message || 'Lỗi mạng'}`, 'error');
+                          });
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black cursor-pointer hover:brightness-110"
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 text-slate-950 font-black text-[10.5px] cursor-pointer"
                       >
-                        📋 Chép link mở bằng Edge
+                        {viAiStatus.status === 'downloading' ? `⏳ Đang tải ${viAiStatus.percent}%...` : '⚡ Tải Trước AI Giọng Việt (36.6 MB)'}
                       </button>
+                    )}
+                    {viAiStatus.ready && (
+                      <span className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-black text-[10px]">
+                        ✅ AI Việt MMS-TTS đã sẵn sàng offline
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try { navigator.clipboard?.writeText(window.location.href); addToast?.('📋 Đã sao chép link — dán vào Microsoft Edge để nghe NamMinh & Hoài My Neural (0 MB tải)!', 'success'); } catch {}
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-400/90 hover:bg-amber-300 text-slate-950 font-black text-[10.5px] cursor-pointer"
+                    >
+                      📋 Chép link mở bằng Edge (Nam Minh / Hoài My)
+                    </button>
+                  </div>
+                  {(viAiStatus.status === 'loading_runtime' || viAiStatus.status === 'downloading' || viAiStatus.status === 'compiling' || viAiStatus.status === 'synthesizing' || viAiStatus.status === 'error') && (
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px] text-slate-300">
+                        <span>{viAiStatus.message}</span>
+                        {viAiStatus.percent > 0 && <span className="font-mono-code font-bold text-cyan-300">{viAiStatus.percent}%</span>}
+                      </div>
+                      {viAiStatus.status !== 'error' && (
+                        <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                          <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all" style={{ width: `${Math.max(8, Math.min(100, viAiStatus.percent || 15))}%` }} />
+                        </div>
+                      )}
                     </div>
-                    <p className="text-[10px] text-amber-200/90">
-                      Cách 2 (Mọi trình duyệt, cả Chrome/iPhone/Android): gắn 1 secret miễn phí trên Worker — <code>FPT_AI_API_KEY</code> (100k ký tự/tháng, giọng <code>leminh</code> Nam Hà Nội thật) hoặc <code>AZURE_SPEECH_KEY</code> + <code>AZURE_SPEECH_REGION</code> (500k ký tự/tháng, <code>vi-VN-NamMinhNeural</code>).
-                    </p>
+                  )}
+                </div>
+                {viBlockedNotice && (
+                  <div className="rounded-xl bg-rose-950/60 border border-rose-400/50 p-2.5 text-[10.5px] text-rose-100">
+                    <strong className="text-amber-300">Không thể kết nối tải AI giọng Việt</strong> — hãy kiểm tra kết nối mạng (Hugging Face CDN), hoặc bấm <strong>Chép link mở bằng Edge</strong> để nghe giọng Nam Minh Neural ngay lập tức.
                   </div>
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2">

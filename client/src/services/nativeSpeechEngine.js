@@ -12,6 +12,12 @@
 
 import { getSystemSpeechDefaults } from './liveSystemConfig.js';
 import {
+  getVietnameseLocalAiStatus,
+  preloadVietnameseLocalAi,
+  isVietnameseLocalAiReady,
+  synthesizeVietnameseLocalWav
+} from './vietnameseLocalTts.js';
+import {
   SPEED_PRESETS,
   VOLUME_PRESETS,
   DELAY_PRESETS,
@@ -86,7 +92,10 @@ export {
   cleanTextForSpeech,
   analyzePhoneticAndToneHints,
   buildProsodyPlan,
-  getAllowedCloudTtsVoice
+  getAllowedCloudTtsVoice,
+  getVietnameseLocalAiStatus,
+  preloadVietnameseLocalAi,
+  isVietnameseLocalAiReady
 };
 
 export const STORAGE_KEY = 'kids_native_voice_settings_v1';
@@ -131,6 +140,7 @@ export const DEFAULT_VOICE_SETTINGS = {
   viVolume: 1.0,
   viWarmth: 0.85,
   viMode: 'natural',
+  viEngine: 'auto', // 'auto' (Cloud -> Browser vi-VN -> Local AI MMS-TTS) | 'local_ai' | 'browser'
   viBreathPauseMs: 175,
   viSmartPitch: true,
   viVoiceURI: ''
@@ -1191,14 +1201,57 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
   return true;
 }
 
+  const playViaLocalVietnameseAi = async () => {
+    const normalizedVi = normalizeVietnameseText(cleanText, viCfg.viRegion);
+    if (!normalizedVi) return true;
+    // Synthesize sentence-by-sentence when paragraph is long for quick time-to-first-audio
+    const segments = normalizedVi.length <= 180
+      ? [normalizedVi]
+      : (normalizedVi.match(/[^.!?…]+[.!?…]*/g) || [normalizedVi]).map((s) => s.trim()).filter(Boolean);
+
+    for (let i = 0; i < segments.length; i += 1) {
+      if (myToken !== playbackToken) return false;
+      const seg = segments[i];
+      const wav = await synthesizeVietnameseLocalWav(seg);
+      if (myToken !== playbackToken) return false;
+      setLastPlaybackSource({
+        engine: 'vi_local_ai',
+        label: `AI Việt Offline (MMS-TTS • ${viCfg.personaObj.shortTitle})`,
+        model: 'Xenova/mms-tts-vie',
+        accent: viCfg.viRegion,
+        cached: Boolean(wav.cached)
+      });
+      const ok = await playAudioUrl(wav.blobUrl, viCfg.viRate, viCfg.viVolume, myToken);
+      if (!ok) return false;
+      if (i < segments.length - 1 && myToken === playbackToken) {
+        await new Promise((r) => setTimeout(r, Math.min(260, viCfg.viBreathPauseMs || 175)));
+      }
+    }
+    return true;
+  };
+
   // 1. Official Studio Cloud Neural TTS (EN Deepgram Aura HD, or VI FPT.AI v5 / Azure Speech Neural when configured)
   if (enCfg && enCfg.engineMode === 'cloud_neural' && enCfg.cloudSpec) {
     const cloudOk = await tryPlayCloudNeuralTts(cleanText, enCfg, myToken);
     if (cloudOk || myToken !== playbackToken) return cloudOk;
   }
-  if (viCfg) {
+  const viEnginePref = viCfg ? (options.viEngine || settings.viEngine || 'auto') : 'auto';
+  if (viCfg && viEnginePref !== 'local_ai' && viEnginePref !== 'browser') {
     const viCloudOk = await tryPlayVietnameseCloudTts(cleanText, viCfg, myToken);
     if (viCloudOk || myToken !== playbackToken) return viCloudOk;
+  }
+  if (viCfg && viEnginePref === 'local_ai') {
+    try {
+      return await playViaLocalVietnameseAi();
+    } catch (err) {
+      console.warn('[NativeSpeechEngine] Local Vietnamese AI TTS error:', err);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('kids-vi-voice-missing', {
+          detail: { region: viCfg.viRegion, persona: viCfg.personaObj, error: err?.message || 'Lỗi tải AI giọng Việt' }
+        }));
+      }
+      return false;
+    }
   }
 
   // 2. Web Speech API with authentic per-clause prosody contour
@@ -1248,21 +1301,26 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
     // VIETNAMESE: Never chop short sentences into pitch-shifted WebSpeech fragments — neural browser voices
     // sound 10x more natural & preserve all 6 tones when speaking one coherent normalized sentence!
     if (isVietnamese) {
-      // CRITICAL: If NO real vi-VN voice exists on this browser/OS (e.g. Chrome on Windows without vi-VN pack),
-      // DO NOT pass voice=null to speechSynthesis — it falls back to English "Microsoft David" reading gibberish!
+      // If NO real vi-VN voice exists on this browser/OS (e.g. Chrome on Windows without vi-VN pack),
+      // DO NOT fall back to English "Microsoft David" — automatically synthesize real Vietnamese with local AI MMS-TTS!
       if (!viCfg.voice) {
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('kids-vi-voice-missing', {
-            detail: { region: viCfg.viRegion, persona: viCfg.personaObj }
-          }));
+        try {
+          return await playViaLocalVietnameseAi();
+        } catch (err) {
+          console.warn('[NativeSpeechEngine] Local Vietnamese AI fallback error:', err);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('kids-vi-voice-missing', {
+              detail: { region: viCfg.viRegion, persona: viCfg.personaObj, error: err?.message || 'Không tải được mô hình AI giọng Việt' }
+            }));
+          }
+          setLastPlaybackSource({
+            engine: 'blocked_no_vi_voice',
+            label: 'Chưa có giọng vi-VN & chưa tải được AI offline',
+            accent: viCfg.viRegion,
+            cached: false
+          });
+          return false;
         }
-        setLastPlaybackSource({
-          engine: 'blocked_no_vi_voice',
-          label: 'Chưa có giọng vi-VN thật — đã chặn đọc bằng giọng Anh gây méo tiếng',
-          accent: viCfg.viRegion,
-          cached: false
-        });
-        return false;
       }
 
       const normalizedVi = normalizeVietnameseText(cleanText, viCfg.viRegion);
