@@ -35,7 +35,7 @@ body {
 
     --background: 248 45% 8%;
     --foreground: 0 0% 100%;
-    --muted-foreground: 255 20% 76%;
+    --muted-foreground: 226 30% 84%;
     --primary: 330 85% 70%;
     --primary-foreground: 0 0% 4%;
     --secondary: 265 40% 16%;
@@ -45,8 +45,18 @@ body {
     --input: 265 30% 22%;
   }
 
+  html {
+    font-synthesis: none;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
     font-family: var(--font-body);
+    font-synthesis: none;
+    font-optical-sizing: auto;
     background-color: hsl(var(--background));
     background-image:
       radial-gradient(at 0% 0%, rgba(244, 114, 182, 0.24) 0px, transparent 52%),
@@ -61,6 +71,11 @@ body {
     overflow-x: clip;
   }
 
+  img,
+  svg {
+    shape-rendering: geometricPrecision;
+  }
+
   /* Flagship Keyboard Focus Ring (WAI-ARIA Accessible) */
   :focus-visible {
     outline: 2px solid #38bdf8;
@@ -73,10 +88,10 @@ body {
     color: #fff;
   }
 
-  /* Scoped tactile press bounce — avoids overriding translate-y on absolutely positioned buttons */
+  /* Crisp integer-pixel press feedback — zero fractional scale text blur */
   .btn-3d-kawaii:active:not(:disabled),
   .touch-anchor-btn:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: translateY(1px);
   }
 
   h1,
@@ -85,6 +100,7 @@ body {
   h4,
   .font-heading {
     text-wrap: balance;
+    text-rendering: geometricPrecision;
   }
 
   p {
@@ -196,10 +212,12 @@ body {
   overscroll-behavior: contain;
 }
 
-.viewport-modal-panel {
-  margin: auto !important;
-  max-width: calc(100vw - 20px);
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px);
+@layer components {
+  .viewport-modal-panel {
+    margin: auto !important;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px);
+  }
 }
 
 @media (min-height: 700px) {
@@ -224,9 +242,8 @@ body {
   font-family: var(--font-mono);
 }
 
-/* High Performance Hardware Accelerated Layers */
+/* Keep static surfaces on 1:1 native pixel grid (no forced blurry texture rasterization) */
 .gpu-accelerated {
-  will-change: transform;
   backface-visibility: hidden;
 }
 
@@ -252,25 +269,25 @@ body {
   }
 }
 
-/* Cute Kawaii Candy-Pastel 3D Clay-Glass Surfaces Across Whole System (V10.0) */
+/* Ultra-Crisp Kawaii Candy-Pastel Studio Surfaces (High-Definition Contrast & Razor-Sharp Rims) */
 .glass-panel {
-  background: linear-gradient(148deg, rgba(28, 20, 58, 0.92) 0%, rgba(15, 20, 46, 0.96) 100%);
-  border: 1.5px solid rgba(249, 168, 212, 0.28);
+  background: linear-gradient(148deg, rgba(24, 18, 52, 0.96) 0%, rgba(13, 17, 40, 0.985) 100%);
+  border: 1.5px solid rgba(249, 168, 212, 0.34);
   box-shadow:
     0 14px 36px -8px rgba(236, 72, 153, 0.24),
     0 4px 0 rgba(168, 85, 247, 0.16),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -1px 0 rgba(236, 72, 153, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(236, 72, 153, 0.14);
 }
 
 .studio-surface {
   position: relative;
-  background: linear-gradient(155deg, rgba(32, 22, 66, 0.94) 0%, rgba(14, 18, 42, 0.97) 100%);
-  border: 1.5px solid rgba(244, 114, 182, 0.3);
+  background: linear-gradient(155deg, rgba(26, 18, 56, 0.97) 0%, rgba(12, 16, 38, 0.99) 100%);
+  border: 1.5px solid rgba(244, 114, 182, 0.36);
   box-shadow:
     0 22px 48px -14px rgba(168, 85, 247, 0.34),
-    0 6px 0 rgba(139, 92, 246, 0.16),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
+    0 5px 0 rgba(139, 92, 246, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
     inset 0 -2px 10px rgba(236, 72, 153, 0.1);
 }
 
@@ -284,25 +301,18 @@ body {
   --gy: 50%;
   --go: 0;
   transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease,
-    box-shadow 0.25s ease;
-}
-
-/* Only promote active hovered compact card onto compositor (direct transform avoids inherited CSS var recalc!) */
-.studio-card[data-3d-active="true"],
-.glass-card[data-3d-active="true"],
-.card-3d-tilt[data-3d-active="true"] {
-  will-change: transform;
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
 .studio-card {
-  background: linear-gradient(155deg, rgba(36, 26, 72, 0.92) 0%, rgba(18, 22, 50, 0.96) 100%);
-  border: 1.5px solid rgba(249, 168, 212, 0.24);
+  background: linear-gradient(155deg, rgba(30, 22, 62, 0.96) 0%, rgba(15, 19, 44, 0.985) 100%);
+  border: 1.5px solid rgba(249, 168, 212, 0.28);
   box-shadow:
     0 12px 28px -8px rgba(236, 72, 153, 0.24),
     0 4px 0 rgba(168, 85, 247, 0.18),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.2);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .studio-card::after,
@@ -333,12 +343,12 @@ body {
 }
 
 .glass-card {
-  background: linear-gradient(140deg, rgba(40, 30, 78, 0.9) 0%, rgba(20, 25, 56, 0.95) 100%);
-  border: 1.5px solid rgba(249, 168, 212, 0.22);
+  background: linear-gradient(140deg, rgba(34, 24, 68, 0.96) 0%, rgba(16, 21, 48, 0.985) 100%);
+  border: 1.5px solid rgba(249, 168, 212, 0.28);
   box-shadow:
     0 10px 24px -6px rgba(168, 85, 247, 0.25),
     0 3px 0 rgba(99, 102, 241, 0.18),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .glass-card:hover,
@@ -378,8 +388,8 @@ body {
 }
 
 .btn-3d-kawaii:hover {
-  transform: translateY(-2px) scale(1.015);
-  filter: brightness(1.06);
+  transform: translateY(-2px);
+  filter: brightness(1.05);
   box-shadow:
     0 7px 0 rgba(15, 23, 42, 0.58),
     0 16px 30px -6px rgba(236, 72, 153, 0.52),
@@ -392,7 +402,7 @@ body {
 }
 
 .btn-3d-kawaii:active:not(:disabled) {
-  transform: translateY(3px) scale(0.985) !important;
+  transform: translateY(2px) !important;
   box-shadow:
     0 2px 0 rgba(15, 23, 42, 0.55),
     0 4px 12px -4px rgba(236, 72, 153, 0.35),
@@ -524,7 +534,12 @@ body {
 
 /* Crisp Pixar 3D Icons: zero idle per-image GPU filter: drop-shadow (eliminates 25 offscreen filter passes on scroll!) */
 .vocab-smart-icon img {
+  image-rendering: -webkit-optimize-contrast;
   transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+img[src*="/icons/"] {
+  image-rendering: -webkit-optimize-contrast;
 }
 
 .group:hover .vocab-smart-icon img,
@@ -983,12 +998,11 @@ svg.lucide,
   filter: drop-shadow(0 3px 6px rgba(244, 114, 182, 0.45));
 }
 
-/* 2. Universal 3D/4D Emoji Engine + Crisp Bilingual Typography */
+/* 2. Universal 3D/4D Emoji Engine + Ultra-Crisp Bilingual Typography (Native ClearType & Retina) */
 .font-zh {
   font-family: var(--font-zh) !important;
   font-variant-east-asian: normal;
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
 }
 
 .font-pinyin {
@@ -996,7 +1010,6 @@ svg.lucide,
   font-feature-settings: "kern" 1, "liga" 1;
   line-height: 1.45;
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
 }
 
 .font-ipa {
@@ -1006,7 +1019,6 @@ svg.lucide,
   letter-spacing: 0.01em;
   line-height: 1.45;
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
 }
 
 .vocab-smart-icon.vocab-emoji,
@@ -1019,11 +1031,10 @@ svg.lucide,
   font-style: normal !important;
   font-variant: normal !important;
   text-rendering: auto !important;
-  -webkit-font-smoothing: antialiased !important;
   transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* 3. VocabSmartIcon Core 3D/4D Hyper-Dimensional Stage */
+/* 3. VocabSmartIcon Core HiDPI Crisp Stage (no idle perspective blur on WebP artwork) */
 .vocab-smart-icon {
   display: inline-flex !important;
   align-items: center !important;
@@ -1031,8 +1042,6 @@ svg.lucide,
   flex-shrink: 0 !important;
   vertical-align: middle !important;
   position: relative !important;
-  perspective: 650px;
-  transform-style: preserve-3d;
   contain: layout style;
   --ix: 0deg;
   --iy: 0deg;
@@ -1196,11 +1205,6 @@ button:hover .icon-4d-nav {
   -webkit-backface-visibility: hidden;
   border-radius: 1.15rem;
   transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.25s ease;
-  will-change: transform, opacity;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
 }
 
 @media (max-width: 640px) {
@@ -1209,30 +1213,30 @@ button:hover .icon-4d-nav {
   }
 }
 
-/* Card Back: starts at 0deg (facing user), flips to 180deg when is-flipped */
+/* Card Back: crisp 1:1 native pixel grid at rest (zero subpixel scale blur) */
 .card-flip-back {
-  transform: rotateY(0deg) translateZ(1px);
+  transform: none;
   z-index: 5;
   opacity: 1;
 }
 
 .card-flip-inner.is-flipped .card-flip-back {
-  transform: rotateY(180deg) translateZ(0);
+  transform: rotateY(180deg);
   z-index: 1;
   opacity: 0;
   pointer-events: none;
 }
 
-/* Card Front: starts at -180deg (facing away), flips to 0deg (UPRIGHT, NEVER MIRRORED) when is-flipped */
+/* Card Front: starts at -180deg (facing away), snaps to crisp transform: none when flipped */
 .card-flip-front {
-  transform: rotateY(-180deg) translateZ(0);
+  transform: rotateY(-180deg);
   z-index: 1;
   opacity: 0;
   pointer-events: none;
 }
 
 .card-flip-inner.is-flipped .card-flip-front {
-  transform: rotateY(0deg) translateZ(1px);
+  transform: none;
   z-index: 5;
   opacity: 1;
   pointer-events: auto;
@@ -1498,7 +1502,6 @@ button:hover .icon-4d-nav {
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Twemoji Mozilla', 'Segoe UI Symbol', sans-serif !important;
   font-feature-settings: "liga" 1, "dlig" 1;
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
 }
 
 .icon-bounce-playful {
@@ -1924,33 +1927,9 @@ button:hover .icon-4d-nav {
   -webkit-perspective: 1400px;
 }
 
-@keyframes introShowcaseFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotateX(0deg);
-  }
-
-  50% {
-    transform: translate3d(0, -8px, 0) rotateX(1deg);
-  }
-}
-
+/* Keep showcase flashcard 100% vector-sharp at rest (zero continuous fractional rotateX blur!) */
 .intro-showcase-float {
-  animation: introShowcaseFloat 4.8s ease-in-out infinite;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-
-[data-eco-mode="eco"] .intro-showcase-float {
-  animation: none !important;
-  will-change: auto;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-allow-motion="true"]) .intro-showcase-float {
-    animation: none !important;
-    will-change: auto;
-  }
+  transform: none;
 }
 
 .flip-3d-card {
@@ -1978,12 +1957,10 @@ button:hover .icon-4d-nav {
   height: 100%;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
 }
 
 .flip-3d-front {
-  transform: rotateY(0deg);
+  transform: none;
 }
 
 .flip-3d-back {
@@ -2554,7 +2531,12 @@ html[data-theme="daylight"] .kawaii-backdrop-dots {
   background-image: radial-gradient(rgba(124, 58, 237, 0.085) 1px, transparent 1px);
 }
 
-/* Flagship Daylight Paper Pro Theme — Warm Alabaster + Crisp Royal Indigo Ink */
+/* High-Clarity Dark Mode Muted Text Boost (prevents washed-out low-contrast labels) */
+html[data-theme="cosmic"] .text-slate-400 {
+  color: #cbd5e1;
+}
+
+/* Flagship Daylight Paper Pro Theme — Ultra-Crisp High-Contrast Royal Indigo Ink */
 html[data-theme="daylight"] body {
   background-color: #f6f4ff !important;
   background-image:
@@ -2562,94 +2544,184 @@ html[data-theme="daylight"] body {
     radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.13) 0px, transparent 52%),
     radial-gradient(at 20% 95%, rgba(56, 189, 248, 0.12) 0px, transparent 50%),
     radial-gradient(at 85% 90%, rgba(251, 191, 36, 0.10) 0px, transparent 48%) !important;
-  color: #17153b !important;
+  color: #111032 !important;
 }
 
 html[data-theme="daylight"] .bg-\[\#070a12\],
 html[data-theme="daylight"] .bg-\[\#070a14\],
 html[data-theme="daylight"] .bg-\[\#060913\]\/95,
-html[data-theme="daylight"] .bg-\[\#060913\]\/92 {
-  background-color: rgba(246, 244, 255, 0.94) !important;
-  color: #17153b !important;
+html[data-theme="daylight"] .bg-\[\#060913\]\/92,
+html[data-theme="daylight"] .bg-\[\#090717\]\/95,
+html[data-theme="daylight"] .bg-\[\#090717\]\/92,
+html[data-theme="daylight"] .bg-\[\#0b0f1f\]\/95 {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  color: #111032 !important;
 }
 
 html[data-theme="daylight"] .app-root-shell {
   background-color: transparent !important;
-  color: #17153b !important;
+  color: #111032 !important;
 }
 
 html[data-theme="daylight"] .auth-gate-backdrop {
   background-color: rgba(255, 250, 255, 0.16) !important;
 }
 
+html[data-theme="daylight"] .landing-intro-header {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.97), rgba(250, 247, 255, 0.97), rgba(242, 249, 255, 0.97)) !important;
+  border-bottom-color: rgba(139, 92, 246, 0.24) !important;
+  box-shadow: 0 8px 26px rgba(99, 102, 241, 0.12) !important;
+  color: #111032 !important;
+}
+
+html[data-theme="daylight"] .landing-intro-header nav {
+  border-top-color: rgba(139, 92, 246, 0.16) !important;
+  color: #1e1b4b !important;
+}
+
+html[data-theme="daylight"] .landing-intro-header nav button {
+  background-color: rgba(245, 243, 255, 0.95) !important;
+  border-color: rgba(139, 92, 246, 0.24) !important;
+  color: #1e1b4b !important;
+}
+
+html[data-theme="daylight"] .landing-intro-header nav button:hover {
+  background-color: rgba(252, 231, 243, 0.95) !important;
+  border-color: rgba(236, 72, 153, 0.45) !important;
+  color: #9d174d !important;
+}
+
+html[data-theme="daylight"] .landing-intro-brand {
+  background: linear-gradient(90deg, #1e1b4b 0%, #be185d 52%, #0284c7 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+html[data-theme="daylight"] .shimmer-text-rainbow {
+  background: linear-gradient(90deg, #db2777 0%, #7c3aed 48%, #0284c7 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+html[data-theme="daylight"] .clay-3d-pill {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.97), rgba(253, 242, 248, 0.96)) !important;
+  border-color: rgba(236, 72, 153, 0.34) !important;
+  box-shadow: 0 6px 18px -6px rgba(236, 72, 153, 0.22), inset 0 1px 0 #ffffff !important;
+  color: #9d174d !important;
+}
+
 html[data-theme="daylight"] .app-shell-header > header,
 html[data-theme="daylight"] .mobile-top-header {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.96), rgba(248, 245, 255, 0.96), rgba(240, 249, 255, 0.96)) !important;
-  border-color: rgba(139, 92, 246, 0.22) !important;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.97), rgba(248, 245, 255, 0.97), rgba(240, 249, 255, 0.97)) !important;
+  border-color: rgba(139, 92, 246, 0.24) !important;
   box-shadow: 0 10px 30px rgba(99, 102, 241, 0.12) !important;
 }
 
 html[data-theme="daylight"] .mobile-bottom-sheet {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 244, 255, 0.97)) !important;
   border-color: rgba(139, 92, 246, 0.25) !important;
-  color: #1e1b4b !important;
+  color: #111032 !important;
 }
 
 html[data-theme="daylight"] .studio-surface,
 html[data-theme="daylight"] .glass-panel,
 html[data-theme="daylight"] .studio-card,
 html[data-theme="daylight"] .glass-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(248, 246, 255, 0.92)) !important;
-  border-color: rgba(139, 92, 246, 0.2) !important;
-  box-shadow: 0 10px 28px -8px rgba(79, 70, 229, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-  color: #1e1b4b !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(249, 247, 255, 0.96)) !important;
+  border-color: rgba(139, 92, 246, 0.24) !important;
+  box-shadow: 0 12px 30px -8px rgba(79, 70, 229, 0.15), inset 0 1px 0 #ffffff !important;
+  color: #111032 !important;
 }
 
+html[data-theme="daylight"] .bg-slate-900:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-900\/95:not(.arena-shell *),
 html[data-theme="daylight"] .bg-slate-900\/90:not(.arena-shell *),
 html[data-theme="daylight"] .bg-slate-900\/85:not(.arena-shell *),
 html[data-theme="daylight"] .bg-slate-900\/80:not(.arena-shell *),
 html[data-theme="daylight"] .bg-slate-900\/75:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-900\/70:not(.arena-shell *),
 html[data-theme="daylight"] .bg-slate-900\/65:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-900\/60:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-900\/50:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-950:not(.arena-shell *),
 html[data-theme="daylight"] .bg-slate-950\/95:not(.arena-shell *),
 html[data-theme="daylight"] .bg-slate-950\/90:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-950\/85:not(.arena-shell *),
 html[data-theme="daylight"] .bg-slate-950\/80:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-950\/75:not(.arena-shell *),
 html[data-theme="daylight"] .bg-slate-950\/70:not(.arena-shell *),
-html[data-theme="daylight"] .bg-slate-950\/60:not(.arena-shell *) {
-  background-color: rgba(255, 255, 255, 0.92) !important;
-  border-color: rgba(139, 92, 246, 0.2) !important;
+html[data-theme="daylight"] .bg-slate-950\/65:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-950\/60:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-950\/50:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-950\/40:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-800\/90:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-800\/80:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-800\/70:not(.arena-shell *),
+html[data-theme="daylight"] .bg-slate-800\/60:not(.arena-shell *) {
+  background-color: rgba(248, 246, 255, 0.96) !important;
+  border-color: rgba(139, 92, 246, 0.24) !important;
+}
+
+html[data-theme="daylight"] .border-slate-800:not(.arena-shell *),
+html[data-theme="daylight"] .border-slate-700:not(.arena-shell *) {
+  border-color: rgba(139, 92, 246, 0.24) !important;
+}
+
+html[data-theme="daylight"] input.bg-slate-950,
+html[data-theme="daylight"] select.bg-slate-950,
+html[data-theme="daylight"] textarea.bg-slate-950 {
+  background-color: #ffffff !important;
+  color: #111032 !important;
+  border-color: rgba(139, 92, 246, 0.34) !important;
 }
 
 html[data-theme="daylight"] .text-white:not(.bg-gradient-to-r *):not([class*="bg-gradient-to-"]):not([class*="bg-cyan-500"]):not([class*="bg-indigo-600"]):not([class*="bg-pink-500"]):not([class*="bg-emerald-500"]):not([class*="bg-rose-600"]):not(.arena-shell *),
 html[data-theme="daylight"] .text-slate-100:not(.arena-shell *),
 html[data-theme="daylight"] .text-slate-200:not(.arena-shell *) {
-  color: #1e1b4b !important;
+  color: #111032 !important;
 }
 
 html[data-theme="daylight"] .text-slate-300:not(.arena-shell *),
 html[data-theme="daylight"] .text-slate-400:not(.arena-shell *),
 html[data-theme="daylight"] .text-pink-100\/80:not(.arena-shell *),
 html[data-theme="daylight"] .text-indigo-200:not(.arena-shell *) {
-  color: #475569 !important;
+  color: #334155 !important;
 }
 
 html[data-theme="daylight"] .text-cyan-300:not(.arena-shell *),
-html[data-theme="daylight"] .text-cyan-200:not(.arena-shell *) {
+html[data-theme="daylight"] .text-cyan-200:not(.arena-shell *),
+html[data-theme="daylight"] .text-cyan-100:not(.arena-shell *) {
   color: #0369a1 !important;
 }
 
 html[data-theme="daylight"] .text-amber-300:not(.arena-shell *),
-html[data-theme="daylight"] .text-amber-200:not(.arena-shell *) {
+html[data-theme="daylight"] .text-amber-200:not(.arena-shell *),
+html[data-theme="daylight"] .text-amber-100:not(.arena-shell *) {
   color: #b45309 !important;
 }
 
 html[data-theme="daylight"] .text-emerald-300:not(.arena-shell *),
-html[data-theme="daylight"] .text-emerald-200:not(.arena-shell *) {
+html[data-theme="daylight"] .text-emerald-200:not(.arena-shell *),
+html[data-theme="daylight"] .text-emerald-100:not(.arena-shell *) {
   color: #047857 !important;
 }
 
+html[data-theme="daylight"] .text-pink-100:not(.arena-shell *),
 html[data-theme="daylight"] .text-pink-200:not(.arena-shell *),
 html[data-theme="daylight"] .text-pink-300:not(.arena-shell *) {
   color: #be185d !important;
+}
+
+html[data-theme="daylight"] .text-rose-200:not(.arena-shell *),
+html[data-theme="daylight"] .text-rose-300:not(.arena-shell *) {
+  color: #be123c !important;
+}
+
+html[data-theme="daylight"] .text-purple-200:not(.arena-shell *),
+html[data-theme="daylight"] .text-purple-300:not(.arena-shell *) {
+  color: #6d28d9 !important;
 }
 
 /* Studio Precision Range Slider for Floating Music Dock */

@@ -152,12 +152,8 @@ export function Global3DMotionEngine({ enabled = true }) {
       const relX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       const relY = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
 
-      const isMedium = rect.width > 380 || rect.height > 320;
-      const maxDeg = isMedium ? 2.4 : 4.0;
-      const ry = (relX - 0.5) * 2 * maxDeg;
-      const rx = (0.5 - relY) * 2 * maxDeg;
-
-      card.style.transform = `perspective(1200px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      // Crisp pixel-aligned elevation (ZERO perspective/rotateX/rotateY subpixel text blur on hover!)
+      card.style.transform = 'translateY(-3px)';
       if (isUltra) {
         card.style.setProperty('--gx', `${(relX * 100).toFixed(1)}%`);
         card.style.setProperty('--gy', `${(relY * 100).toFixed(1)}%`);

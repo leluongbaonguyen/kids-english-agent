@@ -391,7 +391,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 1. STICKY V10.0 3D KAWAII GLASS NAVIGATION HEADER                     */}
       {/* ===================================================================== */}
-      <header className="sticky top-0 z-40 w-full bg-[#090717]/92 backdrop-blur-md border-b border-pink-300/20 shadow-[0_10px_36px_rgba(236,72,153,0.16)] pt-[env(safe-area-inset-top,0px)]" style={{ contain: 'layout style' }}>
+      <header className="landing-intro-header sticky top-0 z-40 w-full bg-[#090717]/95 border-b border-pink-300/25 shadow-[0_10px_36px_rgba(236,72,153,0.16)] pt-[env(safe-area-inset-top,0px)]" style={{ contain: 'layout style' }}>
         <div className="w-full mx-auto px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2">
           {/* Tier 1: 3D Kawaii App Icon Brand Left · Action Buttons Right */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -409,7 +409,7 @@ export default function LandingIntroHero({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm sm:text-lg lg:text-xl font-black tracking-tight font-heading bg-gradient-to-r from-white via-pink-200 to-cyan-200 bg-clip-text text-transparent whitespace-nowrap">
+                  <span className="landing-intro-brand text-sm sm:text-lg lg:text-xl font-black tracking-tight font-heading bg-gradient-to-r from-white via-pink-200 to-cyan-200 bg-clip-text text-transparent whitespace-nowrap">
                     {liveSys.appName || 'KIDS ACADEMY PRO'}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-pink-500/30 via-purple-500/30 to-cyan-500/30 border border-pink-300/60 text-pink-100 text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 shadow">

@@ -127,6 +127,16 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
     'KawaiiStaticBackdrop must stay 100% static with zero canvas, timers, effects, or keyframe animations'
   );
 
+  // Ultra-HD Crisp Typography & Zero Subpixel Text Blur Invariants
+  const htmlSrc = await readFile(path.join(rootDir, 'client/index.html'), 'utf8');
+  assert.ok(!htmlSrc.includes('antialiased'), 'index.html body must not force grayscale antialiased smoothing over native ClearType');
+  assert.ok(htmlSrc.includes('Plus+Jakarta+Sans:wght@400;500;600;700;800') && htmlSrc.includes('Outfit:wght@600;700;800;900'), 'index.html must load complete native font weights to prevent blurry faux-bold');
+
+  const cssSrc = await readFile(path.join(rootDir, 'client/src/index.css'), 'utf8');
+  assert.ok(cssSrc.includes('font-synthesis: none;'), 'index.css must disable blurry faux-bold/italic font synthesis');
+  assert.ok(!cssSrc.includes('translateZ(1px)'), 'card-flip faces must not use translateZ(1px) subpixel scale blur at rest');
+  assert.ok(!motionSrc.includes('perspective(1200px)'), 'Global3DMotionEngine must not perspective-warp card text into blurry textures on hover');
+
   for (const relPath of [
     'client/src/App.jsx',
     'client/src/components/LandingIntroHero.jsx',
