@@ -290,6 +290,108 @@ export const CHINESE_THEORY_PART_2 = [
         trap: '⚠️ Trong "之所以 A，是因为 B", tuy "之所以" có nghĩa "sở dĩ", nhưng vế B BẮT BUỘC phải là NGUYÊN NHÂN (是因为 / 是由于), không đảo ngược kết quả vào vế sau!'
       }
     ]
+  },
+  {
+    id: 'zh_academic_discourse',
+    order: 11,
+    icon: '🎓',
+    levelRange: 'HSK 5 → HSK 9',
+    tier: 'advanced',
+    title: 'Cú Pháp Học Thuật HSK 3.0 (Bậc 7–9): Liên Kết Mạch Lạc & 口语 ↔ 书面语',
+    subtitle: 'Academic Discourse Connectors, Register Shift & Formal Essay Structure',
+    color: 'from-amber-500 to-purple-600',
+    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
+    summary:
+      'Làm chủ kỹ thuật viết luận và đọc hiểu học thuật HSK 5–9: bảng chuyển đổi khẩu ngữ sang văn viết báo chí, mạch lập luận 4 bước (引论 → 论据 → 转折 → 结论) và các cụm liên kết điểm cao.',
+    topics: [
+      {
+        id: 'zh_register_matrix',
+        title: '11.1 Ma Trận Chuyển Đổi Khẩu Ngữ (口语) → Văn Viết Học Thuật (书面语)',
+        level: 'HSK 5 → HSK 9',
+        formulas: [
+          'Liên kết: 但是 → 然而 / 却 | 所以 → 因此 / 因而 / 从而 | 因为 → 由于 / 鉴于 | 如果 → 若 / 倘若',
+          'Động từ / Đánh giá: 觉得 → 认为 / 深感 | 变好 → 得以改善 / 日臻完善 | 帮 → 协助 / 予以支持 | 用 → 运用 / 采纳',
+          'Phó từ mức độ: 非常 → 极其 / 尤为 / 颇为 | 马上 → 即刻 / 迅速 | 一直 → 始终 / 一贯'
+        ],
+        details: [
+          'Nguyên tắc vàng của 书面语: ưu tiên từ 2 âm tiết trang trọng hoặc khung 4 chữ cân đối (例如: 统筹兼顾, 循序渐进, 行之有效).'
+        ],
+        examples: [
+          { zh: '由于气候变化日益严峻，各国亟需采取更为有效的减排措施。', pinyin: 'Yóuyú qìhòu biànhuà rìyì yánjùn, gèguó jíxū cǎiqǔ gèng wéi yǒuxiào de jiǎnpái cuòshī.', vi: 'Mẫu văn viết báo chí HSK 6–9 với 由于 / 日益 / 亟需 / 更为.' }
+        ],
+        trap: '⚠️ Không trộn tùy tiện khẩu ngữ ("挺好的", "搞定") vào giữa bài nghị luận học thuật HSK 6–9!'
+      },
+      {
+        id: 'zh_discourse_flow',
+        title: '11.2 Mạch Lập Luận 4 Tầng & Khung Câu Đỉnh Cao Cho Bài Viết HSK 7–9',
+        level: 'HSK 6 → HSK 9',
+        formulas: [
+          '1. Mở vấn đề: 随着……的不断发展，……日益受到广泛关注。',
+          '2. Nhượng bộ phản biện: 固然……，然而从长远来看…… | 不可否认……，但……',
+          '3. Đào sâu nguyên nhân–hệ quả: 归根结底，…… | 不仅……，进而……，从而……',
+          '4. Kết luận đề xuất: 综上所述，唯有……，方能……'
+        ],
+        details: [
+          'Dùng "诚然/固然" để thừa nhận một phần quan điểm đối lập trước khi bác bỏ lịch sự bằng "然而/殊不知".'
+        ],
+        examples: [
+          { zh: '综上所述，唯有坚持长期主义，方能取得可持续的成就。', pinyin: 'Zōngshàng suǒshù, wéiyǒu jiānchí chángqī zhǔyì, fāng néng qǔdé kě chíxù de chéngjiù.', vi: 'Khung 唯有……方能…… (chỉ có... mới có thể...) cực kỳ đắt giá ở HSK 7–9.' }
+        ],
+        trap: '⚠️ Phân biệt 从而 (kết quả tích cực/logic tự nhiên) với 以致 (hệ quả xấu không mong muốn).'
+      }
+    ]
+  },
+  {
+    id: 'zh_vi_traps_false_friends',
+    order: 12,
+    icon: '⚠️',
+    levelRange: 'HSK 2 → HSK 7',
+    tier: 'advanced',
+    title: '15 Lỗi Kinh Điển Người Việt Học Tiếng Trung & Bẫy Hán–Việt Giả Bạn',
+    subtitle: 'Vietnamese L1 Interference, False Friends (假朋友) & Grammar Diagnostics',
+    color: 'from-rose-500 to-orange-600',
+    badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/45',
+    summary:
+      'Ghi nhớ những cặp từ Hán–Việt đồng âm nhưng KHÁC NGHĨA HOÀN TOÀN ("假朋友") và sửa tận gốc lỗi đặt sai trạng ngữ thời gian/địa điểm, dùng sai 在/了/把/的 của người Việt.',
+    topics: [
+      {
+        id: 'zh_false_friends',
+        title: '12.1 Bảng Bẫy Từ Hán–Việt Giả Bạn (假朋友) Hay Nhầm Nhất',
+        level: 'HSK 3 → HSK 7',
+        formulas: [
+          '地道 (dìdao) = chuẩn bản xứ, đúng chất (KHÔNG phải "địa đạo"!) | 方便 (fāngbiàn) = tiện lợi (khi nói "去方便" mới là đi WC)',
+          '博士 (bóshì) = tiến sĩ (KHÔNG phải "bác sĩ" — bác sĩ là 医生!) | 教授 (jiàoshòu) = giáo sư',
+          '行李 (xíngli) = hành lý | 小心 (xiǎoxīn) = cẩn thận (KHÔNG phải "tiểu tâm/hẹp hòi"!)',
+          '随便 (suíbiàn) = tùy ý/sao cũng được (đừng hiểu là "tùy tiện xấu" mọi ngữ cảnh) | 马上 (mǎshàng) = lập tức (KHÔNG phải "trên ngựa"!)'
+        ],
+        details: [
+          'Âm Hán–Việt giúp nhớ mặt chữ nhanh gấp 3 lần, NHƯNG luôn phải kiểm chứng nghĩa hiện đại trong ngữ cảnh thực tế.'
+        ],
+        examples: [
+          { zh: '这位博士正在研究人工智能，汉语说得非常地道。', pinyin: 'Zhè wèi bóshì zhèngzài yánjiū réngōng zhìnéng, Hànyǔ shuō de fēicháng dìdao.', vi: '博士 = tiến sĩ (không phải bác sĩ); 地道 = chuẩn bản xứ.' }
+        ],
+        trap: '⚠️ "吃醋 (chī cù)" = ghen tuông; "拍马屁 (pāi mǎpì)" = nịnh bợ — dịch theo nghĩa đen từng chữ sẽ sai hoàn toàn!'
+      },
+      {
+        id: 'zh_vi_grammar_errors',
+        title: '12.2 8 Lỗi Ngữ Pháp Kinh Điển Do Tư Duy Tiếng Việt',
+        level: 'HSK 1 → HSK 6',
+        formulas: [
+          '1. Địa điểm: SAI "我吃饭在饭馆" → ĐÚNG "我在饭馆吃饭" (S + 在 + Nơi + V)',
+          '2. Thời gian: SAI "我去北京明天" → ĐÚNG "我明天去北京" (Thời gian luôn đứng TRƯỚC động từ!)',
+          '3. Động từ ly hợp: SAI "我见面他" → ĐÚNG "我跟他见面" (không gắn tân ngữ sau 见面/帮忙/结婚!)',
+          '4. Phủ định quá khứ: SAI "昨天我没去了" → ĐÚNG "昨天我没去" (đã dùng 没 thì BỎ 了!)'
+        ],
+        details: [
+          '5. Cấm dùng 很 trước tính từ lặp lại (很开开心心 ❌) và sau 比 (比我很高 ❌).',
+          '6. "一点儿" đặt sau tính từ (贵一点儿), còn "有一点儿" đặt trước tính từ mang sắc thái hơi phàn nàn (有点儿贵).'
+        ],
+        examples: [
+          { zh: '昨天我没去图书馆，今天上午我在教室里复习了两个小时。', pinyin: 'Zuótiān wǒ méi qù túshūguǎn, jīntiān shàngwǔ wǒ zài jiàoshì lǐ fùxí le liǎng gè xiǎoshí.', vi: 'Gom đủ 4 chuẩn: 没去 (không 了), 今天上午 trước 在教室里, 在教室里 trước 复习.' }
+        ],
+        trap: '⚠️ Trong tiếng Việt ta nói "đẹp rất" hay "tốt lắm", còn tiếng Trung với câu khẳng định tính từ trơn phải có 很 (她很漂亮) — lúc đó 很 chỉ đệm ngữ pháp trung tính!'
+      }
+    ]
   }
 ];
 
@@ -468,5 +570,42 @@ export const CHINESE_THEORY_QUIZ_BANK = [
     options: ['从而', '进而', '以致', '固然'],
     answer: '以致',
     explain: '"以致" dùng nối kết quả XẤU / tiêu cực không mong muốn; còn "从而" và "进而" thường dùng cho tiến trình tích cực hoặc tự nhiên.'
+  },
+  {
+    id: 'zq11',
+    level: 'HSK 5',
+    question: 'Từ Hán–Việt "假朋友" nào sau đây mang nghĩa "TIẾN SĨ" (không phải bác sĩ)?',
+    options: ['医生', '博士', '护士', '药师'],
+    answer: '博士',
+    explain: '博士 (bóshì) = học vị Tiến sĩ; bác sĩ khám bệnh là 医生 (yīshēng).'
+  },
+  {
+    id: 'zq12',
+    level: 'HSK 4',
+    question: 'Câu nào sau đây đúng trật tự thời gian, địa điểm và phủ định quá khứ?',
+    options: [
+      '我吃饭在家里昨天。',
+      '昨天我没吃了晚饭。',
+      '昨天我在家里没吃晚饭。',
+      '我昨天没吃饭在家里。'
+    ],
+    answer: '昨天我在家里没吃晚饭。',
+    explain: 'Trật tự chuẩn: [Thời gian] + S + [在 + Địa điểm] + 没 + V (bỏ 了 khi đã có 没).'
+  },
+  {
+    id: 'zq13',
+    level: 'HSK 6 / 3.0',
+    question: 'Từ khẩu ngữ "觉得 (cảm thấy)" khi nâng cấp lên văn viết báo chí 书面语 thường đổi thành:',
+    options: ['搞定', '挺好', '认为', '差不多'],
+    answer: '认为',
+    explain: '认为 / 深感 mang sắc thái học thuật trang trọng chuẩn 书面语 HSK 6–9.'
+  },
+  {
+    id: 'zq14',
+    level: 'HSK 7–9',
+    question: 'Hoàn thành khung lập luận đỉnh cao: "综上所述，___坚持不懈，___取得长足进步。"',
+    options: ['因为……所以……', '唯有……方能……', '虽然……但是……', '哪怕……也……'],
+    answer: '唯有……方能……',
+    explain: '"唯有 A，方能 B" = chỉ có A mới có thể B — chuẩn văn viết nghị luận HSK 7–9.'
   }
 ];

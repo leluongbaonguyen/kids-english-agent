@@ -9,7 +9,8 @@ import {
   AlertTriangle,
   Languages,
   Puzzle,
-  Quote
+  Quote,
+  GraduationCap
 } from 'lucide-react';
 import { getEnglishDeepVocabBundle } from '../utils/englishDeepVocabEngine.js';
 import { getChineseDeepVocabBundle } from '../utils/chineseDeepVocabEngine.js';
@@ -279,31 +280,44 @@ export function VocabDeepExamplesPanel({ lang = 'en', item, addToast, compactDef
       )}
 
       {/* Navigation Tabs */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-900/90 border border-slate-800">
+      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-900/90 border border-slate-800">
         <button
           type="button"
           onClick={() => setActiveTab('examples')}
-          className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
+          className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition ${
             activeTab === 'examples'
               ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow'
               : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
           }`}
         >
-          <BookOpen className="h-3.5 w-3.5" />
-          <span>20 Câu Ví Dụ ({bundle.examples20.length})</span>
+          <BookOpen className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">20 Ví Dụ</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('structures')}
-          className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
+          className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition ${
             activeTab === 'structures'
               ? 'bg-gradient-to-r from-purple-500 to-pink-600 text-white shadow'
               : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
           }`}
         >
-          <Layers className="h-3.5 w-3.5" />
-          <span>Cấu Trúc &amp; Biến Thể ({bundle.structures.length})</span>
+          <Layers className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Cấu Trúc ({bundle.structures.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('academic')}
+          className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition ${
+            activeTab === 'academic'
+              ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 shadow'
+              : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+          }`}
+        >
+          <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Học Thuật</span>
         </button>
       </div>
 
@@ -506,6 +520,134 @@ export function VocabDeepExamplesPanel({ lang = 'en', item, addToast, compactDef
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* TAB 3: ULTRA-DETAILED ACADEMIC DICTIONARY PROFILE */}
+      {activeTab === 'academic' && bundle.academicProfile && (
+        <div className="space-y-3">
+          {/* CEFR/HSK & Register Badges */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="rounded-2xl bg-amber-500/10 border border-amber-400/35 p-3 space-y-1">
+              <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                🎓 Chuẩn Khảo Thí &amp; Cấp Độ Học Thuật
+              </div>
+              <div className="text-sm font-black text-white">{bundle.academicProfile.frameworkLabel}</div>
+              <div className="text-[11px] text-amber-100/85">
+                {bundle.academicProfile.tierDesc} • Lĩnh vực: <strong className="text-white">{bundle.academicProfile.domain}</strong>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-cyan-500/10 border border-cyan-400/35 p-3 space-y-1">
+              <div className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                🗣️ Văn Phong &amp; Ngữ Cảnh (Register)
+              </div>
+              <div className="text-sm font-black text-cyan-200">{bundle.academicProfile.registerTag}</div>
+              <div className="text-[11px] text-slate-200">{bundle.academicProfile.registerDesc}</div>
+            </div>
+          </div>
+
+          {/* Etymology / Roots / Radical Analysis */}
+          {bundle.academicProfile.etymology && (
+            <div className="rounded-2xl bg-indigo-950/50 border border-indigo-400/35 p-3 space-y-1.5">
+              <div className="text-[10px] font-black uppercase tracking-wider text-indigo-300">
+                🧬 {bundle.lang === 'zh' ? 'Chiết Tự • Hán–Việt • Bộ Thủ' : 'Từ Nguyên • Tiền Tố / Hậu Tố (Latin–Hy Lạp)'}
+              </div>
+              <div className="text-xs sm:text-sm font-black text-white">
+                {bundle.academicProfile.etymology.label}
+              </div>
+              <p className="text-[11px] text-slate-200 leading-relaxed">
+                {bundle.academicProfile.etymology.meaning}
+              </p>
+              {bundle.academicProfile.etymology.siblings?.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {bundle.academicProfile.etymology.siblings.map((sib, i) => (
+                    <span
+                      key={`${sib}-${i}`}
+                      className="px-2 py-0.5 rounded-lg bg-slate-900 border border-indigo-400/30 text-[11px] font-bold text-indigo-200"
+                    >
+                      {sib}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Synonyms & Antonyms */}
+          {(bundle.academicProfile.synonyms?.length > 0 || bundle.academicProfile.antonyms?.length > 0) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {bundle.academicProfile.synonyms?.length > 0 && (
+                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-2.5 space-y-1.5">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                    ≈ Từ Đồng Nghĩa Học Thuật (Synonyms)
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {bundle.academicProfile.synonyms.map((s) => (
+                      <span key={s} className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-[11px] font-bold text-emerald-100">
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {bundle.academicProfile.antonyms?.length > 0 && (
+                <div className="rounded-2xl bg-rose-500/10 border border-rose-400/30 p-2.5 space-y-1.5">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-rose-300">
+                    ≠ Từ Trái Nghĩa (Antonyms)
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {bundle.academicProfile.antonyms.map((a) => (
+                      <span key={a} className="px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/35 text-[11px] font-bold text-rose-100">
+                        {a}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Vietnamese Learner Traps */}
+          {bundle.academicProfile.viTraps?.length > 0 && (
+            <div className="rounded-2xl bg-amber-500/10 border border-amber-400/35 p-3 space-y-1.5">
+              <div className="text-[10px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1">
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
+                Bẫy Hay Sai Nhất Của Người Việt
+              </div>
+              <ul className="space-y-1 text-[11px] text-amber-100 list-disc list-inside leading-relaxed">
+                {bundle.academicProfile.viTraps.map((t, i) => (
+                  <li key={i}>{t.replace(/\*\*/g, '')}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Active Recall Prompt */}
+          {bundle.academicProfile.selfCheckPrompt && (
+            <div className="rounded-2xl bg-slate-900 border border-fuchsia-400/35 p-3 flex items-start justify-between gap-2">
+              <div className="space-y-0.5 text-[11px]">
+                <div className="text-[10px] font-black uppercase tracking-wider text-fuchsia-300">
+                  🎯 Tự Kiểm Tra Phản Xạ (Active Recall)
+                </div>
+                <p className="text-slate-100 leading-relaxed">{bundle.academicProfile.selfCheckPrompt}</p>
+              </div>
+              <CopyVocabButton
+                text={[
+                  `[HỌC THUẬT] ${bundle.word} — ${bundle.meaning}`,
+                  bundle.academicProfile.frameworkLabel,
+                  `Register: ${bundle.academicProfile.registerTag}`,
+                  `Từ nguyên/Bộ thủ: ${bundle.academicProfile.etymology?.label || ''} (${bundle.academicProfile.etymology?.meaning || ''})`,
+                  bundle.academicProfile.synonyms?.length ? `Đồng nghĩa: ${bundle.academicProfile.synonyms.join(', ')}` : '',
+                  bundle.academicProfile.antonyms?.length ? `Trái nghĩa: ${bundle.academicProfile.antonyms.join(', ')}` : '',
+                  `Bẫy người Việt: ${(bundle.academicProfile.viTraps || []).join(' | ')}`
+                ].filter(Boolean).join('\n')}
+                addToast={addToast}
+                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 cursor-pointer shrink-0"
+                iconClassName="h-3 w-3"
+                title="Sao chép hồ sơ học thuật"
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

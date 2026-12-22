@@ -345,6 +345,125 @@ export const ENGLISH_THEORY_PART_2 = [
         trap: '⚠️ Phân biệt "little/few" (hầu như không -> nghĩa PHỦ ĐỊNH -> đuôi khẳng định) với "a little/a few" (một ít -> nghĩa KHẲNG ĐỊNH -> đuôi phủ định)!'
       }
     ]
+  },
+  {
+    id: 'academic_ielts_writing',
+    order: 11,
+    icon: '🎓',
+    levelRange: 'B2 → C2',
+    tier: 'advanced',
+    title: 'Học Thuật IELTS 7.5–9.0: Nominalization, Paraphrasing & Gốc Từ Latin–Hy Lạp',
+    subtitle: 'Academic Register, Lexical Cohesion, Nominalization & Morphology Mastery',
+    color: 'from-amber-500 to-rose-600',
+    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
+    summary:
+      'Nâng cấp câu văn từ khẩu ngữ B1 lên văn viết học thuật C1–C2 bằng 3 vũ khí cốt lõi: Danh từ hóa (Nominalization), Paraphrasing 5 tầng và 20 gốc từ Latin–Hy Lạp mở khóa hàng nghìn từ học thuật.',
+    topics: [
+      {
+        id: 'acad_nominalization',
+        title: '11.1 Danh Từ Hóa (Nominalization) & Hedging Chuẩn Band 8.0+',
+        level: 'C1 → C2',
+        formulas: [
+          'Động từ / Tính từ → Danh từ trừu tượng: fail → failure | investigate → investigation | reliable → reliability | grow rapidly → rapid growth',
+          'Hedging (giảm tuyệt đối hóa học thuật): It appears/seems that... | This tends to suggest... | ...is widely regarded as... | To a certain extent...',
+          'Cấu trúc bị động khách quan: It is commonly acknowledged that... | Considerable evidence indicates that...'
+        ],
+        details: [
+          'Văn viết học thuật ưu tiên gọn, khách quan và đặt trọng tâm vào khái niệm thay vì "I/you/people think".',
+          'Tránh viết tuyệt đối ("All students always fail") — thay bằng Hedging ("A significant proportion of students tend to struggle").'
+        ],
+        examples: [
+          { en: 'The rapid expansion of renewable energy has led to a measurable decline in carbon emissions.', vi: 'Danh từ hóa: expand rapidly → rapid expansion; decline measurably → measurable decline.' },
+          { en: 'These findings appear to substantiate the hypothesis regarding sleep and memory consolidation.', vi: 'Hedging (appear to) + động từ học thuật (substantiate) + danh từ hóa (consolidation).' }
+        ],
+        trap: '⚠️ Đừng lạm dụng danh từ hóa quá mức gây câu nặng nề ("the implementation of the utilization of...") — chỉ chọn 1–2 cụm đắt giá mỗi câu.'
+      },
+      {
+        id: 'acad_paraphrasing_cohesion',
+        title: '11.2 Paraphrasing 5 Kỹ Thuật & Mạch Lạc Văn Bản (Cohesion)',
+        level: 'B2 → C2',
+        formulas: [
+          '5 Kỹ thuật Paraphrase: (1) Đồng nghĩa chính xác sắc thái | (2) Đổi từ loại | (3) Chủ động ↔ Bị động | (4) Đổi cấu trúc liên kết (Because → Due to / Owing to) | (5) Đảo góc nhìn nguyên nhân–hệ quả',
+          'Liên từ học thuật C1: Furthermore / Moreover (bổ sung) | Conversely / Nevertheless (đối lập) | Consequently / Hence (kết quả) | Albeit (mặc dù + cụm ngắn)'
+        ],
+        details: [
+          'Từ thay thế đồng tham chiếu (Reference): this phenomenon, such an approach, the former / the latter giúp xóa lặp từ giữa hai câu liên tiếp.'
+        ],
+        examples: [
+          { en: 'Albeit challenging at first, mastering Greek and Latin roots accelerates reading comprehension dramatically.', vi: '"Albeit" đi với cụm tính từ/danh từ, KHÔNG đi trực tiếp với mệnh đề S+V.' }
+        ],
+        trap: '⚠️ Không thay từ đồng nghĩa bừa bãi theo từ điển ("big" ≠ "vast" trong "vast man"; phải kiểm tra collocation!).'
+      },
+      {
+        id: 'acad_roots_latin_greek',
+        title: '11.3 18 Gốc Từ & Phụ Tố Latin–Hy Lạp Mở Khóa 2,000+ Từ Học Thuật',
+        level: 'B1 → C2',
+        formulas: [
+          'bio (sự sống: biology, biodiversity) | geo (Trái Đất: geography, geology) | astro (sao: astronomy, asteroid) | photo (ánh sáng: photosynthesis)',
+          'tele (xa: telescope, telecom) | micro (nhỏ: microscope) | hydro (nước: hydroelectricity) | thermo (nhiệt: thermometer)',
+          'spect (nhìn: inspect, perspective) | struct (xây: construct, infrastructure) | port (mang: export, transport) | dict (nói: predict, contradict)',
+          'sub- (dưới) | inter- (giữa) | trans- (xuyên qua) | mono-/uni- (một) | multi-/poly- (nhiều) | pre-/post- (trước/sau)'
+        ],
+        details: [
+          'Ghép tiền tố + gốc + hậu tố để đoán ngay nghĩa từ mới trong bài đọc IELTS/TOEFL/SAT mà không cần tra từ điển.'
+        ],
+        examples: [
+          { en: 'Inter + nation + al = international (giữa các quốc gia); Trans + port + ation = transportation (sự vận chuyển xuyên qua).', vi: 'Phân tách cấu trúc giúp nhớ nhanh và viết đúng chính tả.' }
+        ],
+        trap: '⚠️ Một số cặp tiền tố phủ định đổi âm theo chữ cái đầu: in- + possible → impossible; in- + legal → illegal; in- + regular → irregular.'
+      }
+    ]
+  },
+  {
+    id: 'academic_punctuation_traps',
+    order: 12,
+    icon: '🧭',
+    levelRange: 'A2 → C2',
+    tier: 'advanced',
+    title: 'Dấu Câu Học Thuật & Sửa 12 Lỗi Kinh Điển Của Người Việt',
+    subtitle: 'Semicolons, Colons, Em-Dashes, Comma Splices & L1 Interference Fixes',
+    color: 'from-fuchsia-500 to-cyan-600',
+    badgeClass: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/45',
+    summary:
+      'Làm chủ dấu câu chuẩn học thuật (chấm phẩy, hai chấm, gạch ngang dài, tránh lỗi nối phẩy Comma Splice) và vá dứt điểm 12 lỗi chuyển dịch trực tiếp từ tiếng Việt sang tiếng Anh.',
+    topics: [
+      {
+        id: 'acad_punctuation',
+        title: '12.1 Dấu Câu Học Thuật & Lỗi Comma Splice / Run-on Sentence',
+        level: 'B2 → C2',
+        formulas: [
+          'Chấm phẩy (;): nối 2 mệnh đề độc lập liên quan chặt chẽ HOẶC đứng trước trạng từ liên kết (; however, | ; therefore,)',
+          'Hai chấm (:): mở ra danh sách, định nghĩa hoặc kết luận nhấn mạnh (chỉ đặt sau mệnh đề hoàn chỉnh!)',
+          'Comma Splice SAI: "It rained heavily, we stayed inside." → SỬA: "It rained heavily; we stayed inside." HOẶC "..., so we stayed inside."'
+        ],
+        details: [
+          'Dấu gạch nối ngắn (-) ghép tính từ kép trước danh từ (a five-year-old boy, well-documented research); bỏ gạch nối khi đứng sau động từ.'
+        ],
+        examples: [
+          { en: 'The data was conclusive; consequently, the policy was revised immediately.', vi: 'Chấm phẩy + trạng từ liên kết "consequently" + dấu phẩy — chuẩn Band 8.5.' }
+        ],
+        trap: '⚠️ "However" KHÔNG phải liên từ FANBOYS — không bao giờ nối 2 câu độc lập chỉ bằng dấu phẩy và "however"!'
+      },
+      {
+        id: 'acad_vi_l1_traps',
+        title: '12.2 12 Lỗi Kinh Điển Do Dịch Ngược Từ Tiếng Việt (L1 Traps)',
+        level: 'A2 → C1',
+        formulas: [
+          '1. "Although... but..." → BỎ "but"!  |  2. "Because... so..." → BỎ "so"!',
+          '3. "Very like..." → SAI! Viết "really like / like ... very much"  |  4. "I am agree" → SAI! "I agree" (động từ thường!)',
+          '5. "Open the light" → "Turn on the light"  |  6. "Informations / furnitures / advices" → KHÔNG thêm -s (uncountable!)',
+          '7. "Discuss about / marry with / emphasize on" → BỎ giới từ thừa: "discuss / marry / emphasize + O"'
+        ],
+        details: [
+          '8. "Have" cho tồn tại ("There is a book on the desk", KHÔNG viết "Have a book on the desk").',
+          '9. Nhớ bật phụ âm cuối (-s/-ed/-t/-k/-p) và chia động từ số ít với everyone/everybody/each/neither.'
+        ],
+        examples: [
+          { en: 'Although it was challenging, we finished the project ahead of schedule.', vi: 'Không dùng "but" sau "although/even though".' }
+        ],
+        trap: '⚠️ "Suggest someone to do" là SAI — phải viết "suggest doing" HOẶC "suggest (that) someone (should) do".'
+      }
+    ]
   }
 ];
 
@@ -515,5 +634,56 @@ export const ENGLISH_THEORY_QUIZ_BANK = [
     options: ['will we', 'shall we', 'aren\'t we', 'don\'t we'],
     answer: 'shall we',
     explain: 'Quy tắc ngoại lệ Câu hỏi đuôi: Mọi câu rủ rê bắt đầu bằng "Let\'s ..." luôn có phần đuôi là "shall we?".'
+  },
+  {
+    id: 'q13',
+    level: 'C1',
+    domainId: 'academic_ielts_writing',
+    question: 'Choose the best nominalized academic rewrite for: "People are using renewable energy much faster now."',
+    options: [
+      'People use renewable energy very fastly.',
+      'The rapid adoption of renewable energy is accelerating.',
+      'Renewable energy using is fast by people.',
+      'Although renewable energy is fast, but people use it.'
+    ],
+    answer: 'The rapid adoption of renewable energy is accelerating.',
+    explain: 'Nominalization chuyển động từ "use ... faster" thành cụm danh từ học thuật "the rapid adoption of...".'
+  },
+  {
+    id: 'q14',
+    level: 'C1',
+    domainId: 'academic_punctuation_traps',
+    question: 'Which sentence punctuates "however" accurately without a comma splice?',
+    options: [
+      'The theory seemed simple, however, the experiment proved otherwise.',
+      'The theory seemed simple; however, the experiment proved otherwise.',
+      'The theory seemed simple however, the experiment proved otherwise.',
+      'The theory seemed simple, however; the experiment proved otherwise.'
+    ],
+    answer: 'The theory seemed simple; however, the experiment proved otherwise.',
+    explain: '"However" là trạng từ liên kết — cần dấu chấm phẩy (;) hoặc dấu chấm (.) đứng trước và dấu phẩy (,) đứng sau.'
+  },
+  {
+    id: 'q15',
+    level: 'B2',
+    domainId: 'academic_punctuation_traps',
+    question: 'Select the grammatically correct sentence without Vietnamese L1 transfer error.',
+    options: [
+      'She suggested me to review the vocabulary list.',
+      'We discussed about the new environmental policy.',
+      'Although the exam was demanding, she remained composed.',
+      'He is strongly agree with the committee.'
+    ],
+    answer: 'Although the exam was demanding, she remained composed.',
+    explain: 'Bỏ "but" sau "although"; "suggest + V-ing / that S V0"; "discuss + O" (không "about"); "agree" là động từ thường (không "is agree").'
+  },
+  {
+    id: 'q16',
+    level: 'C2',
+    domainId: 'academic_ielts_writing',
+    question: 'The Greek root "chrono-" in "chronological" and "synchronize" means _____.',
+    options: ['sound', 'time', 'earth', 'light'],
+    answer: 'time',
+    explain: 'Gốc Hy Lạp "chrono-" (χρόνος) nghĩa là thời gian; "photo-" là ánh sáng, "geo-" là Trái Đất, "phon-" là âm thanh.'
   }
 ];

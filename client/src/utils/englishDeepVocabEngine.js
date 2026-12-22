@@ -6,6 +6,7 @@
  */
 
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
+import { buildEnglishAcademicProfile } from './bilingualAcademicEngine.js';
 
 const EN_DEEP_CACHE = new Map();
 let enLifecycleRegistered = false;
@@ -792,7 +793,8 @@ export function getEnglishDeepVocabBundle(item) {
     morphology,
     collocations,
     structures,
-    examples20
+    examples20,
+    academicProfile: buildEnglishAcademicProfile(item, role, meanClean)
   };
 
   setBoundedCache(cacheKey, bundle);

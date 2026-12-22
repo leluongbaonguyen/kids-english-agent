@@ -16,6 +16,7 @@
 import { convertPinyinSentenceToVi, splitPinyinWordToSyllables } from './pinyinToVi.js';
 import { getYiSandhiPinyin } from './zhToneUtils.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
+import { buildChineseAcademicProfile } from './bilingualAcademicEngine.js';
 
 const ZH_DEEP_CACHE = new Map();
 let zhLifecycleRegistered = false;
@@ -817,7 +818,8 @@ export function getChineseDeepVocabBundle(entry) {
     morphology,
     collocations,
     structures,
-    examples20
+    examples20,
+    academicProfile: buildChineseAcademicProfile(entry, role, hz, py, meanVi, mwInfo)
   };
 
   setBoundedZhCache(cacheKey, bundle);
