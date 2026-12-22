@@ -1025,11 +1025,19 @@ export function getContrastingVietnamesePersona(currentId, region = 'vi-HN') {
 }
 
 const VI_MALE_KWS = ['namminh', 'nam minh', 'minh duc', 'male', 'man'];
-const VI_FEMALE_KWS = ['hoaimy', 'hoai my', 'linh', 'mai', 'an', 'google tiếng việt', 'female', 'woman'];
+const VI_FEMALE_KWS = ['hoaimy', 'hoai my', 'linh', 'mai', 'an', 'google tieng viet', 'female', 'woman'];
+
+function normViVoiceName(str = '') {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+}
 
 export function classifyVietnameseVoice(voice) {
   if (!voice) return { gender: 'unknown', isNeural: false, isCloudBrowser: false, badge: 'Mặc định trình duyệt' };
-  const combined = `${voice.name || ''} ${voice.voiceURI || ''}`.toLowerCase();
+  const combined = normViVoiceName(`${voice.name || ''} ${voice.voiceURI || ''}`);
   const isNeural = /online\s*\(natural\)|natural|neural|google|enhanced|premium|siri/i.test(combined);
   const isCloudBrowser = voice.localService === false;
 
@@ -1047,7 +1055,7 @@ export function classifyVietnameseVoice(voice) {
 
 export function scoreVietnameseVoice(voice, persona = null) {
   const meta = classifyVietnameseVoice(voice);
-  const nameLower = `${voice.name || ''} ${voice.voiceURI || ''}`.toLowerCase();
+  const nameLower = normViVoiceName(`${voice.name || ''} ${voice.voiceURI || ''}`);
   const langNorm = String(voice.lang || '').toLowerCase().replace('_', '-');
   const targetGender = persona?.gender === 'male' ? 'male' : 'female';
 
@@ -1063,7 +1071,8 @@ export function scoreVietnameseVoice(voice, persona = null) {
   else if (meta.isNeural) score += 140;
 
   (persona?.keywords || []).forEach((kw, idx) => {
-    if (nameLower.includes(kw)) score += Math.max(25, 190 - idx * 18);
+    const kwNorm = normViVoiceName(kw);
+    if (nameLower.includes(kwNorm)) score += Math.max(25, 190 - idx * 18);
   });
 
   if (meta.isCloudBrowser && meta.gender === targetGender) score += 20;

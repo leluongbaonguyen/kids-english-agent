@@ -262,16 +262,16 @@ test('Vietnamese TTS: number/date/currency normalizer, gender scoring, 6-tone-sa
   const sgNorm = normalizeVietnameseText('Giá 50.000đ và mã 105.', 'vi-SG');
   assert.ok(sgNorm.includes('năm mươi ngàn đồng') && sgNorm.includes('một trăm lẻ năm'), sgNorm);
 
-  // Voice gender matching: NamMinh Neural must beat HoaiMy & Google Tiếng Việt for male Hanoi persona
+  // Voice gender matching: real Microsoft Edge Vietnamese names (WITH diacritics & spaces!)
   const mockVi = [
     { name: 'Google Tiếng Việt', lang: 'vi-VN', localService: false },
-    { name: 'Microsoft HoaiMy Online (Natural) - Vietnamese (Vietnam)', lang: 'vi-VN', localService: false },
-    { name: 'Microsoft NamMinh Online (Natural) - Vietnamese (Vietnam)', lang: 'vi-VN', localService: false }
+    { name: 'Microsoft Hoài My Online (Natural) - Vietnamese (Vietnam)', lang: 'vi-VN', localService: false },
+    { name: 'Microsoft Nam Minh Online (Natural) - Vietnamese (Vietnam)', lang: 'vi-VN', localService: false }
   ];
   const pickMale = [...mockVi].sort((a, b) => scoreVietnameseVoice(b, VIETNAMESE_VOICE_PERSONAS.hn_minh_duc) - scoreVietnameseVoice(a, VIETNAMESE_VOICE_PERSONAS.hn_minh_duc))[0];
   const pickFemale = [...mockVi].sort((a, b) => scoreVietnameseVoice(b, VIETNAMESE_VOICE_PERSONAS.hn_ha_linh) - scoreVietnameseVoice(a, VIETNAMESE_VOICE_PERSONAS.hn_ha_linh))[0];
-  assert.ok(pickMale.name.includes('NamMinh'));
-  assert.ok(pickFemale.name.includes('HoaiMy'));
+  assert.ok(pickMale.name.includes('Nam Minh'));
+  assert.ok(pickFemale.name.includes('Hoài My'));
 
   // 6-tone-safe prosody plan & semantic classification
   const viPlan = buildProsodyPlan(

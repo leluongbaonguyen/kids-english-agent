@@ -301,6 +301,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
   const [speakingWord, setSpeakingWord] = useState(null);
   const [lastSource, setLastSource] = useState(getLastPlaybackSource);
   const [voicesVersion, setVoicesVersion] = useState(0);
+  const [viBlockedNotice, setViBlockedNotice] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -318,6 +319,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     if (!isOpen) return undefined;
     const onVoices = () => setVoicesVersion((v) => v + 1);
     const onSource = (e) => setLastSource(e.detail || null);
+    const onViMissing = () => setViBlockedNotice(true);
     const onState = (e) => {
       if (e.detail) {
         setIsSpeaking(Boolean(e.detail.isSpeaking));
@@ -327,6 +329,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     const unsub = subscribeVoiceSettings((next) => setSettings(next));
     window.addEventListener('kids-voices-loaded', onVoices);
     window.addEventListener('kids-speech-source-used', onSource);
+    window.addEventListener('kids-vi-voice-missing', onViMissing);
     window.addEventListener('kids-speaking-state-changed', onState);
 
     const prevOverflow = document.body.style.overflow;
@@ -338,6 +341,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       unsub();
       window.removeEventListener('kids-voices-loaded', onVoices);
       window.removeEventListener('kids-speech-source-used', onSource);
+      window.removeEventListener('kids-vi-voice-missing', onViMissing);
       window.removeEventListener('kids-speaking-state-changed', onState);
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
@@ -1581,6 +1585,34 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
 
               {/* 5. Thử giọng, chuẩn hóa ngữ âm & So sánh 2 vai */}
               <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-emerald-950/35 to-slate-950 border border-emerald-500/40 space-y-3">
+                {(viBlockedNotice || (viDiag && !viDiag.matchedVoiceName)) && (
+                  <div className="rounded-xl bg-rose-950/60 border border-rose-400/50 p-3 text-[11px] text-rose-100 space-y-1.5">
+                    <div className="font-black text-rose-200 flex items-center gap-1.5">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+                      <span>Đã chặn đọc bằng giọng tiếng Anh (tránh méo chữ vô nghĩa)!</span>
+                    </div>
+                    <p className="leading-snug text-rose-100/90">
+                      Trình duyệt hiện tại <strong>không có gói giọng tiếng Việt (<code>vi-VN</code>)</strong> nên trước đó Windows/Chrome đã lấy giọng tiếng Anh (David/Zira) đọc tiếng Việt — nghe rất ghê và sai hoàn toàn.
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-0.5 text-[10.5px]">
+                      <span className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 font-bold">
+                        Cách 1 (Miễn phí ngay): Mở link này trên <strong>Microsoft Edge</strong> (có sẵn NamMinh &amp; HoaiMy Neural!)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try { navigator.clipboard?.writeText(window.location.href); addToast?.('📋 Đã sao chép link — dán vào Microsoft Edge để nghe NamMinh Neural!', 'success'); } catch {}
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black cursor-pointer hover:brightness-110"
+                      >
+                        📋 Chép link mở bằng Edge
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-amber-200/90">
+                      Cách 2 (Mọi trình duyệt, cả Chrome/iPhone/Android): gắn 1 secret miễn phí trên Worker — <code>FPT_AI_API_KEY</code> (100k ký tự/tháng, giọng <code>leminh</code> Nam Hà Nội thật) hoặc <code>AZURE_SPEECH_KEY</code> + <code>AZURE_SPEECH_REGION</code> (500k ký tự/tháng, <code>vi-VN-NamMinhNeural</code>).
+                    </p>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-black text-emerald-200 uppercase flex items-center gap-1.5">
                     <Volume2 className="h-4 w-4 text-amber-300" />

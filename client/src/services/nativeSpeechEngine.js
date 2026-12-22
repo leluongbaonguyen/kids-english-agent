@@ -1248,6 +1248,23 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
     // VIETNAMESE: Never chop short sentences into pitch-shifted WebSpeech fragments — neural browser voices
     // sound 10x more natural & preserve all 6 tones when speaking one coherent normalized sentence!
     if (isVietnamese) {
+      // CRITICAL: If NO real vi-VN voice exists on this browser/OS (e.g. Chrome on Windows without vi-VN pack),
+      // DO NOT pass voice=null to speechSynthesis — it falls back to English "Microsoft David" reading gibberish!
+      if (!viCfg.voice) {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('kids-vi-voice-missing', {
+            detail: { region: viCfg.viRegion, persona: viCfg.personaObj }
+          }));
+        }
+        setLastPlaybackSource({
+          engine: 'blocked_no_vi_voice',
+          label: 'Chưa có giọng vi-VN thật — đã chặn đọc bằng giọng Anh gây méo tiếng',
+          accent: viCfg.viRegion,
+          cached: false
+        });
+        return false;
+      }
+
       const normalizedVi = normalizeVietnameseText(cleanText, viCfg.viRegion);
       if (!normalizedVi) return true;
       const segments = normalizedVi.length <= 240
