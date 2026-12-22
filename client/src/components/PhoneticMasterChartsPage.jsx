@@ -47,7 +47,8 @@ import {
   normalizeForSearch
 } from '../constants/chineseDictionaryDatabase.js';
 import { convertPinyinSyllableToVi, PINYIN_TO_VI_RULES_GUIDE } from '../utils/pinyinToVi.js';
-import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { speakWord, speakChineseWord, speakVietnameseDetailed } from '../services/nativeSpeechEngine.js';
+import { buildPhoneticRuleVietnameseScript } from '../utils/theorySpeechBuilder.js';
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
@@ -796,10 +797,21 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
             {ENGLISH_SUFFIX_RULES.map((block) => (
               <div key={block.id} className="rounded-3xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-3 shadow-xl">
-                <h4 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
-                  <Zap size={16} className="text-amber-400 shrink-0" />
-                  <span>{block.title}</span>
-                </h4>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h4 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+                    <Zap size={16} className="text-amber-400 shrink-0" />
+                    <span>{block.title}</span>
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => speakVietnameseDetailed(buildPhoneticRuleVietnameseScript(block))}
+                    className="px-2.5 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[11px] font-black cursor-pointer inline-flex items-center gap-1"
+                    title="Nghe giảng quy tắc Tiếng Việt"
+                  >
+                    <Volume2 size={12} />
+                    <span>🇻🇳 Nghe giảng</span>
+                  </button>
+                </div>
                 <div className="space-y-2.5">
                   {block.cases.map((c) => (
                     <div key={c.sound} className="p-3 rounded-2xl bg-slate-950/85 border border-slate-800 space-y-1.5">
@@ -1298,11 +1310,22 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {CHINESE_SANDHI_RULES.map((rule) => (
                   <div key={rule.id} className="rounded-3xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-3 shadow-xl">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <h4 className="text-sm sm:text-base font-black text-white">{rule.title}</h4>
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-black whitespace-nowrap shrink-0">
-                        {rule.badge}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-black whitespace-nowrap">
+                          {rule.badge}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => speakVietnameseDetailed(buildPhoneticRuleVietnameseScript(rule))}
+                          className="px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[10px] font-black cursor-pointer inline-flex items-center gap-1"
+                          title="Nghe giảng quy tắc Tiếng Việt"
+                        >
+                          <Volume2 size={11} />
+                          <span>🇻🇳</span>
+                        </button>
+                      </div>
                     </div>
                     <p className="text-xs text-slate-300 leading-relaxed">{rule.rule}</p>
                     <div className="space-y-1.5">

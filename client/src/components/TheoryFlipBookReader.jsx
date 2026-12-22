@@ -1,10 +1,20 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   BookOpen, ChevronLeft, ChevronRight, Bookmark, CheckCircle2,
-  Volume2, Sparkles, Search, List, RotateCcw
+  Volume2, Sparkles, Search, List, RotateCcw, Square, Mic
 } from 'lucide-react';
 import { playCardFlip, playClickSound } from '../utils/gameAudio.js';
 import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';
+import {
+  speakVietnameseDetailed,
+  speakSpeakerSequence,
+  stopSpeaking
+} from '../services/nativeSpeechEngine.js';
+import {
+  buildSuperDetailedTheoryLecture,
+  cleanTheoryTextForVietnameseTts,
+  extractVietnameseSummary
+} from '../utils/theorySpeechBuilder.js';
 
 const TIER_SECTION_LABELS = {
   basic: { title: 'Phần I • Nền Tảng Cơ Bản', icon: '🌱', cls: 'text-emerald-300 border-emerald-400/35 bg-emerald-500/10' },
@@ -24,6 +34,7 @@ export default function TheoryFlipBookReader({
   onToggleMastered,
   onSpeakExample,
   onSpeakDetailed,
+  slowSpeech = false,
   storageKeyPrefix = 'kids_book_en'
 }) {
   // Build flat ordered pages array: index 0 is Cover + TOC; index 1..N are spreads for each topic
@@ -67,7 +78,12 @@ export default function TheoryFlipBookReader({
   const [searchQuery, setSearchQuery] = useState(() => savedBookUi.searchQuery || '');
   const [soundOnFlip, setSoundOnFlip] = useState(true);
   const [showQuickAnswer, setShowQuickAnswer] = useState(false);
+  const [lectureState, setLectureState] = useState({ active: false, stepIdx: -1, total: 0, label: '' });
   const touchStartXRef = useRef(null);
+
+  useEffect(() => () => {
+    stopSpeaking();
+  }, []);
 
   useEffect(() => {
     saveUiSlice(`flipbook_${storageKeyPrefix}`, {
@@ -84,6 +100,8 @@ export default function TheoryFlipBookReader({
     setFlipAnimKey((k) => k + 1);
     setCurrentPageIndex(clamped);
     setShowQuickAnswer(false);
+    stopSpeaking();
+    setLectureState({ active: false, stepIdx: -1, total: 0, label: '' });
     const pageMeta = clamped > 0 ? pages[clamped - 1] : null;
     recordUserAction(
       'book_flip',
@@ -170,6 +188,39 @@ export default function TheoryFlipBookReader({
   }, [pages]);
 
   const activeSpread = currentPageIndex > 0 ? pages[currentPageIndex - 1] : null;
+
+  const speakViSection = useCallback((rawText) => {
+    const clean = cleanTheoryTextForVietnameseTts(rawText);
+    if (!clean) return;
+    setLectureState({ active: false, stepIdx: -1, total: 0, label: '' });
+    speakVietnameseDetailed(clean, { slow: slowSpeech, delayMs: 0 });
+  }, [slowSpeech]);
+
+  const handleToggleFullLecture = useCallback(() => {
+    if (lectureState.active) {
+      stopSpeaking();
+      setLectureState({ active: false, stepIdx: -1, total: 0, label: '' });
+      return;
+    }
+    if (!activeSpread) return;
+    const turns = buildSuperDetailedTheoryLecture(activeSpread.topic, activeSpread.domain, lang, {
+      includeQuickAnswer: showQuickAnswer,
+      slow: slowSpeech
+    });
+    if (turns.length === 0) return;
+    setLectureState({ active: true, stepIdx: 0, total: turns.length, label: turns[0].label });
+    speakSpeakerSequence(turns, {
+      gapMs: 360,
+      onStep: (idx, turn) => {
+        if (idx >= 0 && turn) {
+          setLectureState({ active: true, stepIdx: idx, total: turns.length, label: turn.label });
+        }
+      },
+      onEnd: () => {
+        setLectureState({ active: false, stepIdx: -1, total: 0, label: '' });
+      }
+    });
+  }, [lectureState.active, activeSpread, lang, showQuickAnswer, slowSpeech]);
   const masteredCount = useMemo(
     () => pages.filter((p) => masteredTopics.has(p.topic.id)).length,
     [pages, masteredTopics]
@@ -454,15 +505,49 @@ export default function TheoryFlipBookReader({
                       </span>
                     </div>
 
-                    {/* Topic Heading */}
-                    <h2 className="text-lg sm:text-xl font-black text-white leading-snug">
-                      {activeSpread.topic.title}
-                    </h2>
+                    {/* Topic Heading + Full Vietnamese Lecture Button */}
+                    <div className="space-y-2.5">
+                      <h2 className="text-lg sm:text-xl font-black text-white leading-snug">
+                        {activeSpread.topic.title}
+                      </h2>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleToggleFullLecture}
+                          className={`px-3.5 py-2 rounded-2xl text-xs font-black border cursor-pointer inline-flex items-center gap-1.5 transition shadow-md ${
+                            lectureState.active
+                              ? 'bg-rose-500/25 border-rose-400 text-rose-200 hover:bg-rose-500/35'
+                              : 'bg-gradient-to-r from-emerald-500/25 via-cyan-500/20 to-indigo-500/25 border-emerald-400/50 text-emerald-100 hover:border-emerald-300'
+                          }`}
+                        >
+                          {lectureState.active ? <Square className="w-3.5 h-3.5 fill-current" /> : <Mic className="w-3.5 h-3.5" />}
+                          <span>
+                            {lectureState.active
+                              ? '⏹️ Dừng Giảng Tiếng Việt'
+                              : '🎙️ Giảng Tiếng Việt Siêu Chi Tiết (Trọn Trang)'}
+                          </span>
+                        </button>
+                        {lectureState.active && (
+                          <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-200">
+                            🔊 Phần {lectureState.stepIdx + 1}/{lectureState.total}: {lectureState.label}
+                          </span>
+                        )}
+                      </div>
+                    </div>
 
                     {/* Bilingual Summary */}
                     {activeSpread.topic.bilingualSummary && (
-                      <div className="px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 text-[11px] sm:text-xs text-indigo-100 leading-relaxed font-semibold">
-                        {activeSpread.topic.bilingualSummary}
+                      <div className="px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 text-[11px] sm:text-xs text-indigo-100 leading-relaxed font-semibold flex items-start justify-between gap-2">
+                        <span>{activeSpread.topic.bilingualSummary}</span>
+                        <button
+                          type="button"
+                          onClick={() => speakViSection(extractVietnameseSummary(activeSpread.topic.bilingualSummary))}
+                          className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[10px] font-black shrink-0 cursor-pointer inline-flex items-center gap-1"
+                          title="Nghe tóm tắt tiếng Việt"
+                        >
+                          <Volume2 className="w-3 h-3" />
+                          <span>🇻🇳</span>
+                        </button>
                       </div>
                     )}
 
@@ -485,9 +570,19 @@ export default function TheoryFlipBookReader({
 
                     {/* Formula Box */}
                     <div className="space-y-2">
-                      <div className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                        <span>📐</span>
-                        <span>Công Thức &amp; Quy Tắc Vàng</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                          <span>📐</span>
+                          <span>Công Thức &amp; Quy Tắc Vàng</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speakViSection(activeSpread.topic.formulas.join('. '))}
+                          className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[10px] font-black cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <Volume2 className="w-3 h-3" />
+                          <span>🇻🇳 Nghe công thức</span>
+                        </button>
                       </div>
                       <div className="space-y-1.5">
                         {activeSpread.topic.formulas.map((f, idx) => (
@@ -503,9 +598,19 @@ export default function TheoryFlipBookReader({
 
                     {/* Numbered Logical Explanations */}
                     <div className="space-y-2">
-                      <div className="text-xs font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
-                        <span>🧠</span>
-                        <span>Giải Thích Logic Từng Bước</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                          <span>🧠</span>
+                          <span>Giải Thích Logic Từng Bước</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speakViSection(activeSpread.topic.details.join('. '))}
+                          className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[10px] font-black cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <Volume2 className="w-3 h-3" />
+                          <span>🇻🇳 Nghe giải thích</span>
+                        </button>
                       </div>
                       <ol className="space-y-2">
                         {activeSpread.topic.details.map((dt, idx) => (
@@ -630,6 +735,17 @@ export default function TheoryFlipBookReader({
                                   <Volume2 className="w-3.5 h-3.5" />
                                   <span>Nghe</span>
                                 </button>
+                                {ex.vi && (
+                                  <button
+                                    type="button"
+                                    onClick={() => speakViSection(ex.vi)}
+                                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-xs font-black flex items-center gap-1 cursor-pointer"
+                                    title="Nghe giải nghĩa Tiếng Việt"
+                                  >
+                                    <Volume2 className="w-3 h-3" />
+                                    <span>🇻🇳</span>
+                                  </button>
+                                )}
                                 {onSpeakDetailed && ex.zh && (
                                   <button
                                     type="button"
@@ -649,15 +765,31 @@ export default function TheoryFlipBookReader({
 
                     {/* Memory Tip Box */}
                     {activeSpread.topic.memoryTip && (
-                      <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-xs sm:text-sm text-emerald-100 font-semibold leading-relaxed">
-                        {activeSpread.topic.memoryTip}
+                      <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-xs sm:text-sm text-emerald-100 font-semibold leading-relaxed flex items-start justify-between gap-2">
+                        <span>{activeSpread.topic.memoryTip}</span>
+                        <button
+                          type="button"
+                          onClick={() => speakViSection(activeSpread.topic.memoryTip)}
+                          className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[10px] font-black shrink-0 cursor-pointer"
+                          title="Nghe mẹo ghi nhớ Tiếng Việt"
+                        >
+                          🇻🇳
+                        </button>
                       </div>
                     )}
 
                     {/* Common Trap Alert */}
                     {activeSpread.topic.trap && (
-                      <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-400/40 text-xs sm:text-sm text-rose-100 font-semibold leading-relaxed">
-                        {activeSpread.topic.trap}
+                      <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-400/40 text-xs sm:text-sm text-rose-100 font-semibold leading-relaxed flex items-start justify-between gap-2">
+                        <span>{activeSpread.topic.trap}</span>
+                        <button
+                          type="button"
+                          onClick={() => speakViSection(activeSpread.topic.trap)}
+                          className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-100 text-[10px] font-black shrink-0 cursor-pointer"
+                          title="Nghe cảnh báo bẫy thi Tiếng Việt"
+                        >
+                          🇻🇳
+                        </button>
                       </div>
                     )}
 

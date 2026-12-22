@@ -28,6 +28,11 @@ import {
   ENGLISH_MINIMAL_PAIRS_LAB,
   CHINESE_SANDHI_RULES
 } from '../client/src/data/phoneticChartsData.js';
+import {
+  cleanTheoryTextForVietnameseTts,
+  buildSuperDetailedTheoryLecture,
+  buildPhoneticRuleVietnameseScript
+} from '../client/src/utils/theorySpeechBuilder.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -228,6 +233,33 @@ test('Theory UI components render super-detailed sections and dynamic stats', ()
   const reader = fs.readFileSync(path.join(rootDir, 'client/src/components/TheoryFlipBookReader.jsx'), 'utf8');
   assert.ok(reader.includes('comparisonTable') && reader.includes('quickCheck') && reader.includes('memoryTip'));
   assert.ok(reader.includes('grid-cols-4 sm:grid-cols-7'), 'TheoryFlipBookReader must use symmetric 7-col grid for 14 chapters');
+  assert.ok(reader.includes('buildSuperDetailedTheoryLecture') && reader.includes('speakSpeakerSequence') && reader.includes('speakVietnameseDetailed'));
+  assert.ok(enPage.includes('buildSuperDetailedTheoryLecture') && enPage.includes('speakVietnameseDetailed'));
+  assert.ok(zhPage.includes('buildSuperDetailedTheoryLecture') && zhPage.includes('speakVietnameseDetailed'));
+
+  const phonetics = fs.readFileSync(path.join(rootDir, 'client/src/components/PhoneticMasterChartsPage.jsx'), 'utf8');
+  assert.ok(phonetics.includes('speakVietnameseDetailed') && phonetics.includes('buildPhoneticRuleVietnameseScript'));
+});
+
+test('theorySpeechBuilder builds clean super-detailed Vietnamese & bilingual lecture sequences', () => {
+  const cleaned = cleanTheoryTextForVietnameseTts('⚠️ **A → B ≠ C** | /ɪd/ 💡');
+  assert.ok(!cleaned.includes('**') && !cleaned.includes('⚠️') && !cleaned.includes('/ɪd/'));
+  assert.ok(cleaned.includes('chuyển thành') && cleaned.includes('khác với'));
+
+  const enDomain = ENGLISH_THEORY_DOMAINS[0];
+  const enLecture = buildSuperDetailedTheoryLecture(enDomain.topics[0], enDomain, 'en', { includeQuickAnswer: true });
+  assert.ok(enLecture.length >= 6, `Expected >= 6 lecture turns for EN topic, got ${enLecture.length}`);
+  assert.ok(enLecture.some((t) => t.options?.lang === 'vi'), 'EN lecture must include Vietnamese turns');
+  assert.ok(enLecture.some((t) => t.options?.lang === 'en'), 'EN lecture must include English example turns');
+
+  const zhDomain = CHINESE_THEORY_DOMAINS[0];
+  const zhLecture = buildSuperDetailedTheoryLecture(zhDomain.topics[0], zhDomain, 'zh', { includeQuickAnswer: true });
+  assert.ok(zhLecture.length >= 6, `Expected >= 6 lecture turns for ZH topic, got ${zhLecture.length}`);
+  assert.ok(zhLecture.some((t) => t.options?.lang === 'vi'), 'ZH lecture must include Vietnamese turns');
+  assert.ok(zhLecture.some((t) => t.options?.lang === 'zh'), 'ZH lecture must include Chinese example turns');
+
+  const phoneticScript = buildPhoneticRuleVietnameseScript(CHINESE_SANDHI_RULES[0]);
+  assert.ok(phoneticScript.length > 30 && !phoneticScript.includes('→'));
 });
 
 test('VocabDeepExamplesPanel exposes the Học Thuật tab wired to bundle.academicProfile', () => {

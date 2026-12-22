@@ -17,8 +17,10 @@ import { getChineseDeepVocabBundle } from '../utils/chineseDeepVocabEngine.js';
 import {
   speakWord,
   speakFunnyExample,
-  speakChineseWord
+  speakChineseWord,
+  speakVietnameseDetailed
 } from '../services/nativeSpeechEngine.js';
+import { cleanTheoryTextForVietnameseTts } from '../utils/theorySpeechBuilder.js';
 import CopyVocabButton from './CopyVocabButton.jsx';
 
 const STAGE_FILTERS = [
@@ -165,6 +167,16 @@ const ExampleItemCard = memo(function ExampleItemCard({ ex, lang, keyword, addTo
             <Languages className="h-3 w-3" />
             <span className="hidden sm:inline">Song ngữ</span>
           </button>
+          {ex.vi && (
+            <button
+              type="button"
+              onClick={() => speakVietnameseDetailed(cleanTheoryTextForVietnameseTts(ex.vi))}
+              className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 inline-flex items-center gap-1 cursor-pointer transition active:scale-95"
+              title="Nghe nghĩa tiếng Việt"
+            >
+              <span>🇻🇳</span>
+            </button>
+          )}
           <CopyVocabButton
             text={copyLine}
             addToast={addToast}
@@ -610,9 +622,26 @@ export function VocabDeepExamplesPanel({ lang = 'en', item, addToast, compactDef
           {/* Vietnamese Learner Traps */}
           {bundle.academicProfile.viTraps?.length > 0 && (
             <div className="rounded-2xl bg-amber-500/10 border border-amber-400/35 p-3 space-y-1.5">
-              <div className="text-[10px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1">
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-                Bẫy Hay Sai Nhất Của Người Việt
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[10px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1">
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
+                  Bẫy Hay Sai Nhất Của Người Việt
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakVietnameseDetailed(
+                      cleanTheoryTextForVietnameseTts(
+                        `Phân tích học thuật từ ${bundle.word}, nghĩa là ${bundle.meaning}. ${bundle.academicProfile.etymology?.label || ''}: ${bundle.academicProfile.etymology?.meaning || ''}. Lưu ý bẫy hay sai của người Việt: ${(bundle.academicProfile.viTraps || []).join('. ')}`
+                      )
+                    )
+                  }
+                  className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[10px] font-black cursor-pointer inline-flex items-center gap-1"
+                  title="Nghe giảng học thuật & bẫy người Việt bằng giọng Tiếng Việt"
+                >
+                  <Volume2 className="h-3 w-3" />
+                  <span>🇻🇳 Nghe giảng</span>
+                </button>
               </div>
               <ul className="space-y-1 text-[11px] text-amber-100 list-disc list-inside leading-relaxed">
                 {bundle.academicProfile.viTraps.map((t, i) => (

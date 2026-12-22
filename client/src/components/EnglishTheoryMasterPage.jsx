@@ -13,7 +13,16 @@ import {
   ENGLISH_THEORY_QUIZ_BANK,
   ENGLISH_THEORY_STATS
 } from '../data/englishTheoryEncyclopedia.js';
-import { speakWord } from '../services/nativeSpeechEngine.js';
+import {
+  speakWord,
+  speakVietnameseDetailed,
+  speakSpeakerSequence,
+  stopSpeaking
+} from '../services/nativeSpeechEngine.js';
+import {
+  buildSuperDetailedTheoryLecture,
+  cleanTheoryTextForVietnameseTts
+} from '../utils/theorySpeechBuilder.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 import { loadUiSlice, saveUiSlice } from '../services/userStateVault.js';
@@ -55,6 +64,12 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
   const [pvSearch, setPvSearch] = useState(() => initialUi.pvSearch || '');
   const [pvLevel, setPvLevel] = useState(() => initialUi.pvLevel || 'all');
   const [revealedChecks, setRevealedChecks] = useState({});
+  const [activeLectureTopicId, setActiveLectureTopicId] = useState(null);
+  const [lectureStepLabel, setLectureStepLabel] = useState('');
+
+  React.useEffect(() => () => {
+    stopSpeaking();
+  }, []);
 
   // Quiz Lab State
   const [quizIdx, setQuizIdx] = useState(() => Number(initialUi.quizIdx) || 0);
@@ -98,8 +113,44 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
 
   const speakSample = useCallback((text) => {
     if (!text) return;
+    setActiveLectureTopicId(null);
     speakWord(text, { slow: slowSpeech, delayMs: 0 });
   }, [slowSpeech]);
+
+  const speakViTheory = useCallback((text) => {
+    const clean = cleanTheoryTextForVietnameseTts(text);
+    if (!clean) return;
+    setActiveLectureTopicId(null);
+    speakVietnameseDetailed(clean, { slow: slowSpeech, delayMs: 0 });
+  }, [slowSpeech]);
+
+  const handleToggleTopicLecture = useCallback((topic, domain) => {
+    if (activeLectureTopicId === topic.id) {
+      stopSpeaking();
+      setActiveLectureTopicId(null);
+      setLectureStepLabel('');
+      return;
+    }
+    const turns = buildSuperDetailedTheoryLecture(topic, domain, 'en', {
+      includeQuickAnswer: Boolean(revealedChecks[topic.id]),
+      slow: slowSpeech
+    });
+    if (turns.length === 0) return;
+    setActiveLectureTopicId(topic.id);
+    setLectureStepLabel(`1/${turns.length}: ${turns[0].label}`);
+    speakSpeakerSequence(turns, {
+      gapMs: 360,
+      onStep: (idx, turn) => {
+        if (idx >= 0 && turn) {
+          setLectureStepLabel(`${idx + 1}/${turns.length}: ${turn.label}`);
+        }
+      },
+      onEnd: () => {
+        setActiveLectureTopicId(null);
+        setLectureStepLabel('');
+      }
+    });
+  }, [activeLectureTopicId, revealedChecks, slowSpeech]);
 
   // Filtered Domains & Topics
   const visibleDomains = useMemo(() => {
@@ -323,6 +374,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
               masteredTopics={masteredTopics}
               onToggleMastered={toggleMasteredTopic}
               onSpeakExample={(ex) => speakSample(ex.en)}
+              slowSpeech={slowSpeech}
               storageKeyPrefix="kids_en_theory_book"
             />
           ) : (
@@ -451,19 +503,39 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                             <h3 className="text-base sm:text-lg font-black text-white">{topic.title}</h3>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => toggleMasteredTopic(topic.id, topic.title)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer flex items-center gap-1.5 transition shrink-0 ${
-                              isDone
-                                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
-                                : 'bg-slate-950 border-white/15 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{isDone ? 'Đã Nắm Vững ✓' : 'Đánh Dấu Đã Hiểu (+2⭐)'}</span>
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleTopicLecture(topic, activeDomain)}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer flex items-center gap-1.5 transition ${
+                                activeLectureTopicId === topic.id
+                                  ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                                  : 'bg-emerald-500/15 border-emerald-400/45 text-emerald-200 hover:bg-emerald-500/25'
+                              }`}
+                            >
+                              <Volume2 className="w-3.5 h-3.5" />
+                              <span>{activeLectureTopicId === topic.id ? '⏹️ Dừng Giảng' : '🎙️ Giảng Tiếng Việt'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleMasteredTopic(topic.id, topic.title)}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer flex items-center gap-1.5 transition shrink-0 ${
+                                isDone
+                                  ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                  : 'bg-slate-950 border-white/15 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200'
+                              }`}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>{isDone ? 'Đã Nắm Vững ✓' : 'Đánh Dấu Đã Hiểu (+2⭐)'}</span>
+                            </button>
+                          </div>
                         </div>
+
+                        {activeLectureTopicId === topic.id && lectureStepLabel && (
+                          <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-xs font-bold text-emerald-200">
+                            🔊 Đang giảng chi tiết {lectureStepLabel}
+                          </div>
+                        )}
 
                         {topic.bilingualSummary && (
                           <div className="px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 text-xs text-indigo-100 font-semibold leading-relaxed">
@@ -568,14 +640,26 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                                   <div className="text-xs sm:text-sm font-bold text-white">{ex.en}</div>
                                   <div className="text-[11px] sm:text-xs text-slate-400">{ex.vi}</div>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => speakSample(ex.en)}
-                                  className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-black flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-center"
-                                >
-                                  <Volume2 className="w-3.5 h-3.5" />
-                                  <span>Nghe</span>
-                                </button>
+                                <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => speakSample(ex.en)}
+                                    className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Volume2 className="w-3.5 h-3.5" />
+                                    <span>Nghe</span>
+                                  </button>
+                                  {ex.vi && (
+                                    <button
+                                      type="button"
+                                      onClick={() => speakViTheory(ex.vi)}
+                                      className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-xs font-black cursor-pointer"
+                                      title="Nghe giải nghĩa Tiếng Việt"
+                                    >
+                                      🇻🇳
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             ))}
                           </div>
@@ -701,9 +785,22 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                       </span>
                     </td>
                     <td className="p-3 text-right">
-                      <span className="inline-flex items-center justify-center p-1.5 rounded-lg bg-cyan-500/15 text-cyan-300">
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex items-center justify-center p-1.5 rounded-lg bg-cyan-500/15 text-cyan-300" title="Nghe V1-V2-V3">
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            speakViTheory(item.vi);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[10px] font-black cursor-pointer"
+                          title="Nghe nghĩa Tiếng Việt"
+                        >
+                          🇻🇳
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -775,14 +872,25 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                   <div className="text-xs text-slate-300 italic">"{pv.ex}"</div>
                   {pv.viEx && <div className="text-[11px] text-slate-400">→ {pv.viEx}</div>}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => speakSample(`${pv.pv}. ${pv.ex}`)}
-                  className="w-full py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                  <span>Nghe Phát Âm &amp; Câu Mẫu</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => speakSample(`${pv.pv}. ${pv.ex}`)}
+                    className="flex-1 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>Nghe Anh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => speakViTheory(`${pv.meaning}. ${pv.viEx || ''}`)}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
+                    title="Nghe nghĩa & ví dụ Tiếng Việt"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>🇻🇳 Nghĩa</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -834,9 +942,19 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
 
           {quizAnswer !== null && (
             <div className="space-y-3 pt-2">
-              <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-400/35 text-xs sm:text-sm text-cyan-100 leading-relaxed">
-                <span className="font-black text-cyan-300">💡 Giải thích chi tiết: </span>
-                {currentQuiz.explain}
+              <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-400/35 text-xs sm:text-sm text-cyan-100 leading-relaxed flex items-start justify-between gap-2">
+                <div>
+                  <span className="font-black text-cyan-300">💡 Giải thích chi tiết: </span>
+                  {currentQuiz.explain}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speakViTheory(`Giải thích chi tiết: ${currentQuiz.explain}`)}
+                  className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[11px] font-black shrink-0 cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>🇻🇳 Nghe</span>
+                </button>
               </div>
               <button
                 type="button"
