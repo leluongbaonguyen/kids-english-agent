@@ -120,6 +120,13 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
   }
   assert.equal(bg3dExists, false, 'Dynamic3DBackground.jsx must remain completely deleted (static backdrop only)');
 
+  const staticBgSrc = await readFile(path.join(rootDir, 'client/src/components/KawaiiStaticBackdrop.jsx'), 'utf8');
+  assert.ok(staticBgSrc.includes('export const KawaiiStaticBackdrop = memo('), 'KawaiiStaticBackdrop must be memoized');
+  assert.ok(
+    !/<canvas|requestAnimationFrame|setInterval|setTimeout|useEffect|@keyframes/i.test(staticBgSrc),
+    'KawaiiStaticBackdrop must stay 100% static with zero canvas, timers, effects, or keyframe animations'
+  );
+
   for (const relPath of [
     'client/src/App.jsx',
     'client/src/components/LandingIntroHero.jsx',

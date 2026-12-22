@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from './utils/lazyWithRetry.js';
 import { Header } from './components/Header.jsx';
+import { KawaiiStaticBackdrop } from './components/KawaiiStaticBackdrop.jsx';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
 import VietnameseTtsStatusPill from './components/VietnameseTtsStatusPill.jsx';
@@ -842,7 +843,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (activeTab === 'intro' && (!isChildLocked || !isAuthenticated || Boolean(returnIntroNotice))) {
     const introMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
-      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
+      <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
+        <KawaiiStaticBackdrop variant="studio" />
         <Global3DMotionEngine enabled={introMotionMode !== 'eco'} />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -918,7 +920,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   ) {
     const adminAuthMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
-      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
+      <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
+        <KawaiiStaticBackdrop variant="admin" />
         <Global3DMotionEngine enabled={adminAuthMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
@@ -952,7 +955,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (!isAuthenticated || activeTab === 'auth') {
     const authMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
-      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
+      <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
+        <KawaiiStaticBackdrop variant="studio" />
         <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
@@ -972,8 +976,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   // 2.2 MANDATORY FIRST-LOGIN PASSWORD CHANGE GATE
   if (isAuthenticated && currentUser?.mustChangePassword) {
     return (
-      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a14] overflow-x-clip">
+      <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
+        <KawaiiStaticBackdrop variant="studio" />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <div className="relative z-10">
         <Suspense fallback={<AppShellSkeleton />}>
           <FirstLoginPasswordGate
             currentUser={currentUser}
@@ -985,6 +991,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             addToast={addToast}
           />
         </Suspense>
+        </div>
       </div>
     );
   }
@@ -1005,8 +1012,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   // 2.5 LIVE MAINTENANCE MODE SCREEN (Triggered by Super Admin on Production)
   if (isMaintenanceBlocked) {
     return (
-      <div className="min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-white flex flex-col items-center justify-center p-4 text-center">
-        <div className="w-full max-w-md rounded-3xl border border-amber-400/40 bg-slate-900/95 p-6 sm:p-8 shadow-2xl space-y-5 flex flex-col items-center">
+      <div className="app-root-shell relative min-h-screen min-h-[100dvh] w-full bg-transparent text-white flex flex-col items-center justify-center p-4 text-center">
+        <KawaiiStaticBackdrop variant="studio" />
+        <div className="relative z-10 w-full max-w-md rounded-3xl border border-amber-400/40 bg-slate-900/95 p-6 sm:p-8 shadow-2xl space-y-5 flex flex-col items-center">
           <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-3xl">
             🛠️
           </div>
@@ -1045,11 +1053,13 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   // 3. ADMIN SYSTEM WORKSPACE (When Child Lock activates, force pure student study focus only)
   if (isAdmin && !studentPreviewMode && !isChildLocked) {
     return (
-      <div className="relative w-full min-h-screen min-h-[100dvh] bg-[#070a12] text-slate-100 font-sans overflow-x-clip">
+      <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent text-slate-100 font-sans overflow-x-clip">
+        <KawaiiStaticBackdrop variant="admin" />
         {renderSessionGuardModal()}
         <Global3DMotionEngine enabled={liveSysCfg.motion3dMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
+        <div className="relative z-10">
         <SectionErrorBoundary sectionName="AdminDashboard">
           <AdminDashboardView
             currentActor={currentActor}
@@ -1064,17 +1074,19 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             }}
           />
         </SectionErrorBoundary>
+        </div>
       </div>
     );
   }
 
   return (
     <div
-      className={`min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 relative font-sans overflow-x-clip flex flex-col items-center justify-start ${isChildLocked
+      className={`app-root-shell min-h-screen min-h-[100dvh] w-full bg-transparent text-slate-100 relative font-sans overflow-x-clip flex flex-col items-center justify-start ${isChildLocked
         ? 'pt-[calc(env(safe-area-inset-top,0px)+68px)] sm:pt-[calc(env(safe-area-inset-top,0px)+72px)] pb-[calc(env(safe-area-inset-bottom,0px)+28px)]'
         : 'pb-0'
         }`}
     >
+      <KawaiiStaticBackdrop variant="studio" />
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}
@@ -1112,7 +1124,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       )}
 
       {/* Auto-Responsive Full-Viewport Application Container (even edge-to-edge gutters, zero overflow) */}
-      <div className="w-full mx-auto px-0 sm:px-3 lg:px-4 xl:px-5 flex flex-col items-stretch">
+      <div className="relative z-10 w-full mx-auto px-0 sm:px-3 lg:px-4 xl:px-5 flex flex-col items-stretch">
         {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
         {!isChildLocked && (
           <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),6px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">

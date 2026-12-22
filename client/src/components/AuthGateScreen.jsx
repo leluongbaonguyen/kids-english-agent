@@ -146,7 +146,7 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
   return (
     <div
       data-viewport-modal="true"
-      className="viewport-modal-backdrop fixed inset-0 z-[999920] flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] animate-fadeIn select-none"
+      className="auth-gate-backdrop viewport-modal-backdrop fixed inset-0 z-[999920] flex items-center justify-center bg-slate-950/25 p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] animate-fadeIn select-none"
     >
       <div className="viewport-modal-panel studio-surface relative w-full max-w-md max-h-[92dvh] overflow-y-auto custom-scrollbar rounded-3xl p-5 sm:p-7 text-white shadow-2xl space-y-5 border-2 border-pink-300/45">
         {/* LOGO & TITLE */}
