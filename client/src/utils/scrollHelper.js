@@ -9,60 +9,32 @@ export function scrollToTop(smooth = true, targetElement = null) {
 
   const behavior = smooth ? 'smooth' : 'auto';
 
-  // 1. Primary window scroll
-  try {
-    window.scrollTo({
-      top: 0,
-      left: 0,
-      behavior,
-    });
-  } catch (err) {
+  // Fast-path: if already at top and no sub-container requested, avoid forced layout reads!
+  const currentY = window.scrollY || window.pageYOffset || 0;
+  if (!targetElement && currentY <= 1) {
+    return;
+  }
+
+  // 1. Primary window scroll (single call, no competing scrollTop = 0 forced sync layout)
+  if (currentY > 1) {
     try {
-      window.scrollTo(0, 0);
-    } catch (e) {
-      // Ignore
+      window.scrollTo({ top: 0, left: 0, behavior });
+    } catch {
+      try { window.scrollTo(0, 0); } catch {}
     }
   }
 
-  // 2. Element/body fallback
-  if (typeof document !== 'undefined') {
-    if (document.documentElement && document.documentElement.scrollTop > 0) {
-      document.documentElement.scrollTop = 0;
-    }
-    if (document.body && document.body.scrollTop > 0) {
-      document.body.scrollTop = 0;
-    }
-  }
-
-  // 3. Scroll specific modal or sub-container if provided
-  if (targetElement && typeof targetElement.scrollTo === 'function') {
-    try {
-      targetElement.scrollTo({ top: 0, left: 0, behavior });
-    } catch (err) {
+  // 2. Scroll specific modal or sub-container if provided
+  if (targetElement) {
+    if (typeof targetElement.scrollTo === 'function') {
+      try {
+        targetElement.scrollTo({ top: 0, left: 0, behavior });
+      } catch {
+        targetElement.scrollTop = 0;
+      }
+    } else if ('scrollTop' in targetElement) {
       targetElement.scrollTop = 0;
     }
-  } else if (targetElement && 'scrollTop' in targetElement) {
-    targetElement.scrollTop = 0;
-  }
-
-  // 4. Double-check on next animation frame in case React re-render shifts DOM height
-  if (typeof requestAnimationFrame !== 'undefined') {
-    requestAnimationFrame(() => {
-      try {
-        window.scrollTo({ top: 0, left: 0, behavior });
-      } catch (err) {
-        window.scrollTo(0, 0);
-      }
-      if (document.documentElement) document.documentElement.scrollTop = 0;
-      if (document.body) document.body.scrollTop = 0;
-      if (targetElement) {
-        try {
-          targetElement.scrollTo({ top: 0, left: 0, behavior });
-        } catch (e) {
-          targetElement.scrollTop = 0;
-        }
-      }
-    });
   }
 }
 

@@ -64,22 +64,25 @@ export function Global3DMotionEngine({ enabled = true }) {
     let pendingEvent = null;
     let lastClientX = -999;
     let lastClientY = -999;
+    let lastMoveAt = 0;
     let isScrolling = false;
     let scrollTimer = null;
     const cardEligibilityCache = new WeakMap();
 
     const resetCard = (el) => {
       if (!el) return;
-      el.style.setProperty('--rx', '0deg');
-      el.style.setProperty('--ry', '0deg');
-      el.style.setProperty('--go', '0');
+      el.style.transform = '';
+      if (el.style.getPropertyValue('--go')) {
+        el.style.removeProperty('--gx');
+        el.style.removeProperty('--gy');
+        el.style.removeProperty('--go');
+      }
       el.removeAttribute('data-3d-active');
     };
 
     const resetIcon4D = (el) => {
       if (!el) return;
-      el.style.setProperty('--ix', '0deg');
-      el.style.setProperty('--iy', '0deg');
+      el.style.transform = '';
       el.removeAttribute('data-4d-active');
     };
 
@@ -89,8 +92,9 @@ export function Global3DMotionEngine({ enabled = true }) {
         return;
       }
       const { target, clientX, clientY } = pendingEvent;
+      const isUltra = getEffectivePerfTier() === 'ultra';
 
-      // 1) V13.1 4D Hyper-Dimensional Icon Pointer Parallax (Zero layout thrash — cached rect!)
+      // 1) V13.1 4D Hyper-Dimensional Icon Pointer Parallax (Direct compositor transform — zero inherited var recalc!)
       const iconEl = target instanceof Element ? target.closest(ICON_4D_SELECTOR) : null;
       if (activeIcon && activeIcon !== iconEl) {
         resetIcon4D(activeIcon);
@@ -108,13 +112,12 @@ export function Global3DMotionEngine({ enabled = true }) {
           const iRelY = Math.max(0, Math.min(1, (clientY - iRect.top) / iRect.height));
           const iy = (iRelX - 0.5) * 28;
           const ix = (0.5 - iRelY) * 24;
-          iconEl.style.setProperty('--ix', `${ix.toFixed(1)}deg`);
-          iconEl.style.setProperty('--iy', `${iy.toFixed(1)}deg`);
+          iconEl.style.transform = `perspective(420px) rotateX(${ix.toFixed(1)}deg) rotateY(${iy.toFixed(1)}deg) scale(1.12)`;
           iconEl.setAttribute('data-4d-active', 'true');
         }
       }
 
-      // 2) System-wide 3D Card Tilt (Cached rect & eligibility — zero per-frame DOM queries!)
+      // 2) System-wide 3D Card Tilt (Direct non-inherited transform -> prevents subtree style recalc!)
       const card = target instanceof Element ? target.closest(TILT_SELECTOR) : null;
 
       if (activeCard && activeCard !== card) {
@@ -138,7 +141,7 @@ export function Global3DMotionEngine({ enabled = true }) {
 
       if (card !== activeCard || !activeCardRect) {
         const rect = card.getBoundingClientRect();
-        if (rect.width < 40 || rect.height < 40 || rect.width > 560 || rect.height > 460) {
+        if (rect.width < 40 || rect.height < 40 || rect.width > 540 || rect.height > 440) {
           return;
         }
         activeCard = card;
@@ -150,15 +153,16 @@ export function Global3DMotionEngine({ enabled = true }) {
       const relY = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
 
       const isMedium = rect.width > 380 || rect.height > 320;
-      const maxDeg = isMedium ? 2.6 : 4.2;
+      const maxDeg = isMedium ? 2.4 : 4.0;
       const ry = (relX - 0.5) * 2 * maxDeg;
       const rx = (0.5 - relY) * 2 * maxDeg;
 
-      card.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
-      card.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
-      card.style.setProperty('--gx', `${(relX * 100).toFixed(1)}%`);
-      card.style.setProperty('--gy', `${(relY * 100).toFixed(1)}%`);
-      card.style.setProperty('--go', '1');
+      card.style.transform = `perspective(1200px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      if (isUltra) {
+        card.style.setProperty('--gx', `${(relX * 100).toFixed(1)}%`);
+        card.style.setProperty('--gy', `${(relY * 100).toFixed(1)}%`);
+        card.style.setProperty('--go', '1');
+      }
       card.setAttribute('data-3d-active', 'true');
     };
 
@@ -166,9 +170,12 @@ export function Global3DMotionEngine({ enabled = true }) {
       if (!isFinePointer || isScrolling || document.hidden || !isMotionActive()) {
         return;
       }
-      if (Math.abs(e.clientX - lastClientX) < 2 && Math.abs(e.clientY - lastClientY) < 2) {
+      const now = performance.now();
+      if (now - lastMoveAt < 32) return;
+      if (Math.abs(e.clientX - lastClientX) < 5 && Math.abs(e.clientY - lastClientY) < 5) {
         return;
       }
+      lastMoveAt = now;
       lastClientX = e.clientX;
       lastClientY = e.clientY;
       pendingEvent = { target: e.target, clientX: e.clientX, clientY: e.clientY };

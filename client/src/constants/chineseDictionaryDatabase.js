@@ -466,7 +466,6 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
   const icon3dUrl = direct3dUrl || pixar3dUrl || fluent3dUrl || null;
   const icon3dSource = direct3dUrl ? 'custom_3d' : pixar3dUrl ? 'pixar_3d' : fluent3dUrl ? 'fluent_3d' : 'emoji';
 
-  const exampleViPhonetic = convertPinyinSentenceToVi(entry.examplePinyin);
   const wordBreakdown = getCharacterReadingBreakdown(entry.hanzi, entry.pinyin);
   const fullWordViPhonetic =
     entry.viPhonetic ||
@@ -522,7 +521,7 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
     .join(' ')
     .toLowerCase();
 
-  acc.push({
+  const enrichedEntry = {
     ...entry,
     topic: canonicalTopic,
     rawTopic,
@@ -545,7 +544,6 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
     radicalNorm,
     exampleNorm,
     viPhonetic: fullWordViPhonetic,
-    exampleViPhonetic,
     wordBreakdown,
     vocabId: resolvedVocabId,
     enWord: resolvedEnWord,
@@ -564,7 +562,23 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
       hex: matchedVocab?.hex
     },
     searchIndex
+  };
+  // Compute full-sentence Pinyin->Vietnamese phonetics lazily on first access (avoids 40,000+ syllable DP at module load!)
+  Object.defineProperty(enrichedEntry, 'exampleViPhonetic', {
+    enumerable: true,
+    configurable: true,
+    get() {
+      const val = convertPinyinSentenceToVi(entry.examplePinyin);
+      Object.defineProperty(this, 'exampleViPhonetic', {
+        value: val,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+      return val;
+    }
   });
+  acc.push(enrichedEntry);
   return acc;
 }, []);
 

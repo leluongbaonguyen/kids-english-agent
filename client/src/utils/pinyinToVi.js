@@ -329,26 +329,42 @@ const NORMALIZED_FINALS = new Set([
   'v', 've', 'ue', 'van', 'vn'
 ]);
 
+const VALID_SYLLABLE_CACHE = new Map();
+const SPLIT_WORD_CACHE = new Map();
+
 function isValidPlainPinyinSyllable(s) {
+  const cached = VALID_SYLLABLE_CACHE.get(s);
+  if (cached !== undefined) return cached;
+
   let plain = '';
-  for (const ch of s.toLowerCase()) {
+  const lower = s.toLowerCase();
+  for (let idx = 0; idx < lower.length; idx += 1) {
+    const ch = lower[idx];
     plain += TONE_VOWEL_MAP[ch] ? TONE_VOWEL_MAP[ch][0] : ch;
   }
-  if (!plain) return false;
-  if (plain === 'er') return true;
-  const checkErhua = (cand) => {
-    for (const init of VALID_INITIALS) {
-      if (cand.startsWith(init)) {
-        const fin = cand.slice(init.length);
-        if (!fin && (init === 'y' || init === 'w')) return false;
-        return NORMALIZED_FINALS.has(fin);
+  let valid = false;
+  if (plain) {
+    if (plain === 'er') {
+      valid = true;
+    } else {
+      const checkErhua = (cand) => {
+        for (let k = 0; k < VALID_INITIALS.length; k += 1) {
+          const init = VALID_INITIALS[k];
+          if (cand.startsWith(init)) {
+            const fin = cand.slice(init.length);
+            if (!fin && (init === 'y' || init === 'w')) return false;
+            return NORMALIZED_FINALS.has(fin);
+          }
+        }
+        return NORMALIZED_FINALS.has(cand);
+      };
+      if (checkErhua(plain) || (plain.length >= 3 && plain.endsWith('r') && checkErhua(plain.slice(0, -1)))) {
+        valid = true;
       }
     }
-    return NORMALIZED_FINALS.has(cand);
-  };
-  if (checkErhua(plain)) return true;
-  if (plain.length >= 3 && plain.endsWith('r') && checkErhua(plain.slice(0, -1))) return true;
-  return false;
+  }
+  if (VALID_SYLLABLE_CACHE.size < 6000) VALID_SYLLABLE_CACHE.set(s, valid);
+  return valid;
 }
 
 function syllableHasOnset(s) {
@@ -359,40 +375,54 @@ function syllableHasOnset(s) {
 
 /**
  * Segment a glued Pinyin word (e.g. "xīnxiān", "nánguā") using onset maximization DP
- * (minimum syllable count first, then prefer syllables that start with a consonant onset -> avoids "náng-uā" in favor of "nán-guā")
+ * (memoized + zero inner-loop array cloning for instant Chinese dictionary loading).
  */
 export function splitPinyinWordToSyllables(word) {
   if (!word) return [];
-  const apostropheParts = String(word).split(/[’']/);
+  const key = String(word);
+  const cached = SPLIT_WORD_CACHE.get(key);
+  if (cached) return cached;
+
+  const apostropheParts = key.split(/[’']/);
   const result = [];
 
-  for (const part of apostropheParts) {
+  for (let pIdx = 0; pIdx < apostropheParts.length; pIdx += 1) {
+    const part = apostropheParts[pIdx];
     if (!part) continue;
     const n = part.length;
-    // dp[i] = { list: string[], score: number } (lower score = better)
-    const dp = new Array(n + 1).fill(null);
-    dp[n] = { list: [], score: 0 };
+    const dpScore = new Int32Array(n + 1).fill(-1);
+    const dpNext = new Int32Array(n + 1).fill(-1);
+    dpScore[n] = 0;
 
-    for (let i = n - 1; i >= 0; i--) {
-      for (let end = i + 1; end <= Math.min(n, i + 7); end++) {
+    for (let i = n - 1; i >= 0; i -= 1) {
+      const maxEnd = Math.min(n, i + 7);
+      for (let end = i + 1; end <= maxEnd; end += 1) {
+        if (dpScore[end] < 0) continue;
         const sub = part.slice(i, end);
-        if (isValidPlainPinyinSyllable(sub) && dp[end] !== null) {
-          // Cost: 100 per syllable + penalty 10 if vowel-initial follows inside compound without apostrophe
+        if (isValidPlainPinyinSyllable(sub)) {
           const hasOnset = syllableHasOnset(sub);
-          const candidateScore = dp[end].score + 100 + (i > 0 && !hasOnset ? 15 : 0);
-          if (!dp[i] || candidateScore < dp[i].score) {
-            dp[i] = { list: [sub, ...dp[end].list], score: candidateScore };
+          const candidateScore = dpScore[end] + 100 + (i > 0 && !hasOnset ? 15 : 0);
+          if (dpScore[i] < 0 || candidateScore < dpScore[i]) {
+            dpScore[i] = candidateScore;
+            dpNext[i] = end;
           }
         }
       }
     }
-    if (dp[0]) {
-      result.push(...dp[0].list);
+    if (dpScore[0] >= 0) {
+      let cur = 0;
+      while (cur < n) {
+        const nxt = dpNext[cur];
+        if (nxt <= cur) break;
+        result.push(part.slice(cur, nxt));
+        cur = nxt;
+      }
     } else {
       const matches = part.match(PINYIN_SYLLABLE_REGEX);
       result.push(...(matches || [part]));
     }
   }
+  if (SPLIT_WORD_CACHE.size < 8000) SPLIT_WORD_CACHE.set(key, result);
   return result;
 }
 

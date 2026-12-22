@@ -369,14 +369,14 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
     const isMobile = window.innerWidth < 768;
     const isLiteTier = perfSnap.effectiveTier === 'lite';
     const isBalancedTier = perfSnap.effectiveTier === 'balanced';
-    // Adaptive canvas scale & FPS: avoids full-viewport fill-rate collision with backdrop-blur layers
-    const DPR = perfSnap.canvasScale || (isLiteTier ? 0.55 : isBalancedTier ? 0.72 : 0.85);
-    const tierFps = perfSnap.canvasFpsTarget || (isLiteTier ? 12 : isBalancedTier ? 20 : 26);
+    // Adaptive canvas scale & FPS: avoids full-viewport fill-rate collision with foreground surfaces
+    const DPR = perfSnap.canvasScale || (isLiteTier ? 0.5 : isBalancedTier ? 0.68 : 0.82);
+    const tierFps = perfSnap.canvasFpsTarget || (isLiteTier ? 10 : isBalancedTier ? 16 : 24);
     const TARGET_FPS = isLiteTier
-      ? Math.min(tierFps, 12)
+      ? Math.min(tierFps, 10)
       : isMobile || motion3dMode === 'balanced' || isBalancedTier
-        ? Math.min(tierFps, 20)
-        : Math.min(tierFps, 26);
+        ? Math.min(tierFps, 16)
+        : Math.min(tierFps, 24);
     const FRAME_INTERVAL = 1000 / TARGET_FPS;
 
     let width = Math.max(320, window.innerWidth);
@@ -892,7 +892,7 @@ export const Dynamic3DBackground = memo(function Dynamic3DBackground({ activeTab
 
     window.addEventListener('resize', handleDebouncedResize, { passive: true });
     window.addEventListener('scroll', onScrollPause, { passive: true, capture: true });
-    if (!isMobile && !isLiteTier) window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    if (!isMobile && !isLiteTier && !isBalancedTier) window.addEventListener('pointermove', handlePointerMove, { passive: true });
     document.addEventListener('visibilitychange', onVisChange);
     if (!isSleeping && !document.hidden) {
       if (isModalPaused) {

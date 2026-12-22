@@ -369,5 +369,21 @@ test('Vietnamese TTS is wired end-to-end across bilingual helpers, roadmap, dict
   assert.ok(workerSrc.includes("'/api/v1/tts-model/'") && workerSrc.includes('ALLOWED_VI_TTS_MODEL_FILES'), 'Worker must expose strict-allowlisted /api/v1/tts-model/ proxy');
   assert.ok(serverSrc.includes('/api/v1/tts-model/Xenova/mms-tts-vie/resolve/main'), 'Express must expose matching /api/v1/tts-model/ proxy');
   assert.ok(localTtsSrc.includes('/api/v1/tts-model/') && localTtsSrc.includes('resolveBestRemoteHost'), 'vietnameseLocalTts must prefer same-origin proxy before HF');
+  assert.ok(localTtsSrc.includes('vietnameseTtsWorker.js') && fs.existsSync(path.join(ROOT, 'client/src/workers/vietnameseTtsWorker.js')), 'Vietnamese Neural TTS must run in a background Web Worker for zero main-thread freeze');
   assert.ok(appSrc.includes('<VietnameseTtsStatusPill />'), 'App must mount global VietnameseTtsStatusPill');
+
+  // Performance regression guards: isolate icon maps from 2.4MB dictionaries & prevent scroll/hover jank
+  const viteSrc = fs.readFileSync(path.join(ROOT, 'client/vite.config.js'), 'utf8');
+  assert.ok(viteSrc.includes("return 'vocab-icons'"), 'vite.config.js must isolate vocabIcons/fluent3dEmojiMap into vocab-icons chunk');
+  assert.ok(viteSrc.includes("format: 'es'"), 'vite.config.js must emit ES module workers');
+
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'client/src/index.css'), 'utf8');
+  assert.ok(cssSrc.includes('content-visibility: auto') && cssSrc.includes('.vocab-card-perf'), 'vocab-card-perf must enable content-visibility: auto');
+  assert.ok(!/\.vocab-smart-icon img\s*\{[^}]*drop-shadow/i.test(cssSrc), 'vocab-smart-icon img must not apply idle filter: drop-shadow across 24+ cards');
+
+  const motionSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/Global3DMotionEngine.jsx'), 'utf8');
+  assert.ok(motionSrc.includes('card.style.transform =') && !motionSrc.includes("setProperty('--rx'"), 'Global3DMotionEngine must use direct compositor transform instead of inherited --rx/--ry');
+
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
+  assert.ok(!htmlSrc.includes('Noto+Sans+SC'), 'index.html must not load 488KB 404-rule Noto Sans SC webfont CSS on boot');
 });

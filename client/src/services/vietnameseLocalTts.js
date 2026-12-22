@@ -4,7 +4,9 @@
  * `Xenova/mms-tts-vie` (quantized q8 ONNX, ~36.6 MB, cached permanently in the browser).
  *
  * Key engineering invariants:
- * - Lazy-loaded from jsDelivr ONLY when Vietnamese playback needs it (0 KB added to main bundle).
+ * - Offloads ALL ONNX WASM download, compilation & VITS inference to a dedicated background
+ *   Web Worker (`../workers/vietnameseTtsWorker.js`) so the UI thread stays locked at 60 FPS
+ *   with ZERO freezes during Vietnamese playback.
  * - Uses our same-origin Cloudflare Edge proxy `/api/v1/tts-model/` first so HuggingFace CloudFront
  *   NEVER blocks `*.workers.dev` Referer/Origin with CORS 404.
  * - Strictly sanitizes input to the exact 96-token vocabulary of `Xenova/mms-tts-vie` (zero `<unk>`).
@@ -18,24 +20,36 @@ const MAX_WAV_CACHE = 40;
 
 const DIGIT_VI = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
 
+let ttsWorker = null;
+let workerUnavailable = false;
+let workerReady = false;
+let nextWorkerReqId = 1;
+const workerPending = new Map();
+const progressSubscribers = new Set();
+
 let ttsPipelinePromise = null;
 let ttsPipelineInstance = null;
+let resolvedRemoteHostPromise = null;
 let lastProgress = { status: 'idle', percent: 0, message: '' };
 const wavCache = new Map(); // sanitizedClause -> { blobUrl, samples, sampleRate, durationSec }
 
 function emitProgress(detail) {
   lastProgress = { ...lastProgress, ...detail };
+  if (detail?.status === 'ready') workerReady = true;
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('kids-vi-ai-progress', { detail: lastProgress }));
   }
+  progressSubscribers.forEach((cb) => {
+    try { cb(lastProgress); } catch {}
+  });
 }
 
 export function getVietnameseLocalAiStatus() {
-  return { ...lastProgress, ready: Boolean(ttsPipelineInstance), modelId: MODEL_ID };
+  return { ...lastProgress, ready: Boolean(workerReady || ttsPipelineInstance), modelId: MODEL_ID };
 }
 
 export function isVietnameseLocalAiReady() {
-  return Boolean(ttsPipelineInstance);
+  return Boolean(workerReady || ttsPipelineInstance);
 }
 
 /**
@@ -104,7 +118,7 @@ export function sanitizeForMmsVie(text) {
 
 /**
  * Splits normalized Vietnamese text into short natural breath clauses (<= maxChars)
- * so WASM VITS starts speaking in ~3–8s instead of waiting 45s on a single long paragraph.
+ * so WASM VITS starts speaking quickly instead of waiting on a single long paragraph.
  */
 export function splitVietnameseForFastLocalTts(normalizedText, maxChars = 68) {
   const raw = String(normalizedText || '').replace(/\s+/g, ' ').trim();
@@ -145,7 +159,6 @@ export function splitVietnameseForFastLocalTts(normalizedText, maxChars = 68) {
     }
   }
 
-  // Merge tiny fragments so VITS doesn't rush isolated 1–2 word tails
   const merged = [];
   for (const p of pieces) {
     if (merged.length > 0 && p.length < 14 && (merged[merged.length - 1].length + p.length + 1) <= maxChars + 14) {
@@ -158,20 +171,70 @@ export function splitVietnameseForFastLocalTts(normalizedText, maxChars = 68) {
 }
 
 async function resolveBestRemoteHost() {
-  if (typeof window !== 'undefined' && /^https?:$/i.test(window.location?.protocol || '')) {
-    const proxyHost = `${window.location.origin}/api/v1/tts-model/`;
-    try {
-      const probe = await fetch(`${proxyHost}${MODEL_ID}/resolve/main/config.json`, {
-        method: 'HEAD',
-        cache: 'no-store'
-      });
-      if (probe.ok) return proxyHost;
-    } catch {}
-  }
-  return 'https://huggingface.co/';
+  if (resolvedRemoteHostPromise) return resolvedRemoteHostPromise;
+  resolvedRemoteHostPromise = (async () => {
+    if (typeof window !== 'undefined' && /^https?:$/i.test(window.location?.protocol || '')) {
+      const proxyHost = `${window.location.origin}/api/v1/tts-model/`;
+      try {
+        const probe = await fetch(`${proxyHost}${MODEL_ID}/resolve/main/config.json`, {
+          method: 'HEAD',
+          cache: 'no-store'
+        });
+        if (probe.ok) return proxyHost;
+      } catch {}
+    }
+    return 'https://huggingface.co/';
+  })();
+  return resolvedRemoteHostPromise;
 }
 
-async function loadPipeline(onProgress) {
+function getOrCreateTtsWorker() {
+  if (workerUnavailable || typeof Worker === 'undefined') return null;
+  if (ttsWorker) return ttsWorker;
+  try {
+    const w = new Worker(new URL('../workers/vietnameseTtsWorker.js', import.meta.url), {
+      type: 'module'
+    });
+    w.addEventListener('message', (event) => {
+      const msg = event.data || {};
+      if (msg.type === 'progress' && msg.payload) {
+        emitProgress(msg.payload);
+        return;
+      }
+      if (msg.type === 'result' && msg.id && workerPending.has(msg.id)) {
+        const { resolve, reject } = workerPending.get(msg.id);
+        workerPending.delete(msg.id);
+        if (msg.ok) resolve(msg);
+        else reject(new Error(msg.error || 'Lỗi tổng hợp giọng Việt trong Worker'));
+      }
+    });
+    w.addEventListener('error', (err) => {
+      workerUnavailable = true;
+      ttsWorker = null;
+      const reason = new Error(err?.message || 'Vietnamese TTS Worker failed');
+      for (const { reject } of workerPending.values()) reject(reason);
+      workerPending.clear();
+    });
+    ttsWorker = w;
+    return ttsWorker;
+  } catch {
+    workerUnavailable = true;
+    return null;
+  }
+}
+
+function callTtsWorker(payload) {
+  const worker = getOrCreateTtsWorker();
+  if (!worker) return null;
+  const id = nextWorkerReqId;
+  nextWorkerReqId += 1;
+  return new Promise((resolve, reject) => {
+    workerPending.set(id, { resolve, reject });
+    worker.postMessage({ id, ...payload });
+  });
+}
+
+async function loadMainThreadPipelineFallback(onProgress) {
   if (ttsPipelineInstance) return ttsPipelineInstance;
   if (ttsPipelinePromise) return ttsPipelinePromise;
 
@@ -237,8 +300,24 @@ async function loadPipeline(onProgress) {
 }
 
 export async function preloadVietnameseLocalAi(onProgress) {
-  await loadPipeline(onProgress);
-  return getVietnameseLocalAiStatus();
+  if (typeof onProgress === 'function') progressSubscribers.add(onProgress);
+  try {
+    const remoteHost = await resolveBestRemoteHost();
+    const workerReq = callTtsWorker({ type: 'preload', remoteHost });
+    if (workerReq) {
+      try {
+        await workerReq;
+        workerReady = true;
+        return getVietnameseLocalAiStatus();
+      } catch {
+        if (!workerUnavailable) throw new Error(lastProgress.message || 'Không thể tải mô hình AI giọng Việt');
+      }
+    }
+    await loadMainThreadPipelineFallback(onProgress);
+    return getVietnameseLocalAiStatus();
+  } finally {
+    if (typeof onProgress === 'function') progressSubscribers.delete(onProgress);
+  }
 }
 
 export async function synthesizeVietnameseLocalWav(normalizedText, { onProgress, silentProgress = false } = {}) {
@@ -252,27 +331,57 @@ export async function synthesizeVietnameseLocalWav(normalizedText, { onProgress,
     return { ...cached, cached: true };
   }
 
-  const pipe = await loadPipeline(onProgress);
-  if (!silentProgress) {
-    emitProgress({ status: 'synthesizing', percent: 100, message: 'Đang tổng hợp giọng đọc tiếng Việt...' });
-  }
-  const out = await pipe(clean);
-  const rawSamples = out?.audio;
-  const sampleRate = Number(out?.sampling_rate) || 16000;
-  if (!rawSamples || !rawSamples.length) {
-    throw new Error('Mô hình AI không trả về dữ liệu âm thanh.');
-  }
+  if (typeof onProgress === 'function') progressSubscribers.add(onProgress);
+  let samples = null;
+  let sampleRate = 16000;
 
-  // Copy into a standalone normalized Float32Array for both WAV Blob and Web Audio fallback
-  let peak = 0;
-  for (let i = 0; i < rawSamples.length; i += 1) {
-    const abs = Math.abs(rawSamples[i]);
-    if (abs > peak) peak = abs;
-  }
-  const gain = peak > 0.001 ? Math.min(2.2, 0.9 / peak) : 1.0;
-  const samples = new Float32Array(rawSamples.length);
-  for (let i = 0; i < rawSamples.length; i += 1) {
-    samples[i] = Math.max(-1, Math.min(1, rawSamples[i] * gain));
+  try {
+    const remoteHost = await resolveBestRemoteHost();
+    const workerReq = callTtsWorker({
+      type: 'synthesize',
+      text: clean,
+      remoteHost,
+      silentProgress
+    });
+
+    if (workerReq) {
+      try {
+        const res = await workerReq;
+        samples = new Float32Array(res.buffer);
+        sampleRate = Number(res.sampleRate) || 16000;
+        workerReady = true;
+      } catch (err) {
+        if (!workerUnavailable) throw err;
+      }
+    }
+
+    if (!samples) {
+      const pipe = await loadMainThreadPipelineFallback(onProgress);
+      if (!silentProgress) {
+        emitProgress({ status: 'synthesizing', percent: 100, message: 'Đang tổng hợp giọng đọc tiếng Việt...' });
+      }
+      const out = await pipe(clean);
+      const rawSamples = out?.audio;
+      sampleRate = Number(out?.sampling_rate) || 16000;
+      if (!rawSamples || !rawSamples.length) {
+        throw new Error('Mô hình AI không trả về dữ liệu âm thanh.');
+      }
+      let peak = 0;
+      for (let i = 0; i < rawSamples.length; i += 1) {
+        const abs = Math.abs(rawSamples[i]);
+        if (abs > peak) peak = abs;
+      }
+      const gain = peak > 0.001 ? Math.min(2.2, 0.9 / peak) : 1.0;
+      samples = new Float32Array(rawSamples.length);
+      for (let i = 0; i < rawSamples.length; i += 1) {
+        samples[i] = Math.max(-1, Math.min(1, rawSamples[i] * gain));
+      }
+      if (!silentProgress) {
+        emitProgress({ status: 'ready', percent: 100, message: 'AI giọng Việt MMS-TTS sẵn sàng!' });
+      }
+    }
+  } finally {
+    if (typeof onProgress === 'function') progressSubscribers.delete(onProgress);
   }
 
   const blob = encodeFloat32ToWavBlob(samples, sampleRate);
@@ -289,8 +398,5 @@ export async function synthesizeVietnameseLocalWav(normalizedText, { onProgress,
     }
   }
   wavCache.set(clean, entry);
-  if (!silentProgress) {
-    emitProgress({ status: 'ready', percent: 100, message: 'AI giọng Việt MMS-TTS sẵn sàng!' });
-  }
   return { ...entry, cached: false };
 }

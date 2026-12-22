@@ -1067,7 +1067,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 3. REAL-TIME SYSTEM METRICS 3D RIBBON                                 */}
       {/* ===================================================================== */}
-      <section id="stats" className="py-10 sm:py-14 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10">
+      <section id="stats" className="cv-auto py-10 sm:py-14 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10">
         <div className="text-center space-y-2 mb-8">
           <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-amber-200 text-xs font-black uppercase">
             <Trophy className="w-3.5 h-3.5 text-amber-300" />
@@ -1104,7 +1104,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 4. DUAL-ECOSYSTEM INTERACTIVE 3D CURRICULUM EXPLORER                  */}
       {/* ===================================================================== */}
-      <section id="curriculum" className="py-10 sm:py-16 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10">
+      <section id="curriculum" className="cv-auto py-10 sm:py-16 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10">
         <div className="text-center space-y-3 mb-8 sm:mb-10">
           <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-purple-200 text-xs font-black uppercase">
             <GraduationCap className="w-4 h-4 text-pink-300" />
@@ -1224,7 +1224,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 5. V10.0 CORE 3D & AI ARCHITECTURE BENTO GRID                         */}
       {/* ===================================================================== */}
-      <section id="features" className="py-10 sm:py-16 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10">
+      <section id="features" className="cv-auto py-10 sm:py-16 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10">
         <div className="text-center space-y-2 mb-10">
           <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-pink-200 text-xs font-black uppercase">
             <Cpu className="w-3.5 h-3.5 text-cyan-300" />
@@ -1291,7 +1291,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 6. 3 INTERACTIVE VECTOR GALLERIES + PRINT & EXCEL STUDIO              */}
       {/* ===================================================================== */}
-      <section id="exports" className="py-10 sm:py-16 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10 space-y-10">
+      <section id="exports" className="cv-auto py-10 sm:py-16 px-3 sm:px-5 lg:px-6 w-full mx-auto border-t border-white/10 space-y-10">
         <div className="text-center space-y-2">
           <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-cyan-200 text-xs font-black uppercase">
             <Palette className="w-3.5 h-3.5 text-cyan-300" />
@@ -1401,7 +1401,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 7. GRAND V10.0 3D FINAL CTA & FOOTER                                  */}
       {/* ===================================================================== */}
-      <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center">
+      <section className="cv-auto py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center">
         <div className="studio-surface rounded-3xl p-7 sm:p-12 space-y-5 flex flex-col items-center">
           <div className="relative flex items-center justify-center w-20 h-20">
             <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/60" />

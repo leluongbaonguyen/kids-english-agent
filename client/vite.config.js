@@ -110,6 +110,9 @@ export default defineConfig({
   esbuild: {
     drop: ['debugger'],
   },
+  worker: {
+    format: 'es',
+  },
   build: {
     target: ['es2020', 'safari14', 'chrome87', 'firefox78'],
     cssCodeSplit: true,
@@ -131,6 +134,14 @@ export default defineConfig({
               return 'vendor-core';
             }
             return 'vendor';
+          }
+          if (
+            normId.includes('vocabIcons') ||
+            normId.includes('vocabSemanticIcons') ||
+            normId.includes('fluent3dEmojiMap') ||
+            normId.includes('zhToneUtils')
+          ) {
+            return 'vocab-icons';
           }
           if (
             normId.includes('kidsVocabularyDatabase') ||

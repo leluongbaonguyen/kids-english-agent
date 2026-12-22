@@ -216,9 +216,9 @@ export function getDevicePerfSnapshot() {
     dynamicGovernorActive: Boolean(userOverride === 'auto' && dynamicGovernorTier),
     liveFps: Math.round(liveFps),
     canvasFpsTarget:
-      effectiveTier === 'lite' ? 12 : effectiveTier === 'balanced' ? 20 : 26,
+      effectiveTier === 'lite' ? 10 : effectiveTier === 'balanced' ? 16 : 24,
     canvasScale:
-      effectiveTier === 'lite' ? 0.55 : effectiveTier === 'balanced' ? 0.72 : 0.85,
+      effectiveTier === 'lite' ? 0.5 : effectiveTier === 'balanced' ? 0.68 : 0.82,
     disableCanvasBackdrop:
       !explicitMotionOn &&
       effectiveTier === 'lite' &&
