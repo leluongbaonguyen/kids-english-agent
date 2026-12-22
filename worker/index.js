@@ -1512,15 +1512,15 @@ export default {
                   `- Lỗi hệ thống chưa xử lý: ${openErrors.length} lỗi | Thùng rác: ${snap.trash?.length || 0} mục | Cờ tính năng: ${snap.featureFlags?.length || 0}`,
                   '',
                   'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG (OMNI ACTION PROTOCOL V21.0):',
-                  'Khi quản trị viên yêu cầu điều chỉnh hệ thống, sửa lỗi, mở khóa ải/game hoặc điều hướng, xuất khối :::system_action JSON chuẩn với type hợp lệ thuộc danh sách: UPDATE_CONFIG, TOGGLE_MODULE, SET_FEATURE_FLAG, ADD_VOCAB, ADD_CHINESE, ADD_VIDEO, ADD_LESSON, ADD_HOMEWORK, CLEAR_ERRORS, PURGE_TRASH, BACKUP_SYSTEM, ADMIN_HEALTH_AUTOFIX, SAVE_RELEASE, ARENA_UNLOCK_ALL, NAVIGATE_TO_TAB, ARENA_OPEN.'
+                  'Bạn quản lý cả Hệ Thống Từ Điển Song Ngữ (1,500+ Từ Anh 3D + 2,329+ Từ Trung HSK 3.0 + live SQLite overrides). Khi quản trị viên yêu cầu điều chỉnh hệ thống, kiểm duyệt/bổ sung từ điển, sửa lỗi, mở khóa ải/game hoặc điều hướng, xuất khối :::system_action JSON chuẩn với type hợp lệ thuộc danh sách: UPDATE_CONFIG, TOGGLE_MODULE, SET_FEATURE_FLAG, ADD_VOCAB, ADD_CHINESE, ADD_VIDEO, ADD_LESSON, ADD_HOMEWORK, CLEAR_ERRORS, PURGE_TRASH, BACKUP_SYSTEM, ADMIN_HEALTH_AUTOFIX, SAVE_RELEASE, ARENA_UNLOCK_ALL, DICT_LOOKUP, DICT_AUDIT, NAVIGATE_TO_TAB, ARENA_OPEN.'
                 ].join('\n');
               } else {
                 const plannerLine = allowPlanner
                   ? [`Lịch trình hằng ngày hiện tại (${planItems.length} mốc): ${planPreview || 'Chưa tạo lịch'}`]
                   : [];
                 const studentActions = allowPlanner
-                  ? 'NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_ADD_WATER, OPEN_HANZI_STUDIO, TEST_CUTE_BELL'
-                  : 'NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO';
+                  ? 'NAVIGATE_TO_TAB, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_ADD_WATER, OPEN_HANZI_STUDIO, TEST_CUTE_BELL'
+                  : 'NAVIGATE_TO_TAB, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO';
                 const studentActionHint = allowPlanner
                   ? 'mở ải/game, ôn sổ sai, nhận thưởng, thu hoạch/gieo hạt vườn, chăm thú cưng, uống nước, lập kế hoạch ngày, tập viết chữ Hán, thử chuông cute'
                   : 'mở ải/game, ôn sổ sai, nhận thưởng, thu hoạch/gieo hạt vườn, chăm thú cưng, tập viết chữ Hán';
@@ -1648,6 +1648,340 @@ export default {
       } catch (err) {
         const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
         return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'Workers AI inference failed' }, status, reqHeaders);
+      }
+    }
+
+    // 6.2 Authenticated SSRF-Safe Bilingual Dictionary Live Lookup (Free Dictionary API + Datamuse)
+    if (url.pathname === '/api/v1/dictionary/lookup') {
+      if (method !== 'GET') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const rl = checkRateLimit(request, 'dict-lookup', 90, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Tra cứu từ điển quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      if (!token || !env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để tra từ điển trực tuyến (401)' }, 401, reqHeaders);
+      }
+      const actor = await getAdminStub().verifyToken(token).catch(() => null);
+      if (!actor) {
+        return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+      }
+      const pwdBlockDict = passwordChangeBlockedResponse(actor);
+      if (pwdBlockDict) return pwdBlockDict;
+
+      const rawWord = String(url.searchParams.get('word') || url.searchParams.get('q') || '').trim().toLowerCase();
+      if (!rawWord || rawWord.length > 48) {
+        return jsonResponse({ ok: false, error: 'Từ khóa tra cứu không hợp lệ (1–48 ký tự).' }, 400, reqHeaders);
+      }
+      if (/[\u4e00-\u9fff]/.test(rawWord)) {
+        return jsonResponse({ ok: true, found: false, lang: 'zh', data: null, note: 'Dữ liệu chữ Hán tra trực tiếp từ kho nội bộ hoặc AI Phân Tích.' }, 200, reqHeaders);
+      }
+      if (!/^[a-z][a-z\s'-]{0,46}$/.test(rawWord)) {
+        return jsonResponse({ ok: false, error: 'Chỉ hỗ trợ ký tự chữ cái tiếng Anh hợp lệ.' }, 400, reqHeaders);
+      }
+
+      const safeWord = rawWord.replace(/\s+/g, ' ').trim();
+      try {
+        const dictRes = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(safeWord)}`, {
+          headers: { Accept: 'application/json', 'User-Agent': 'KidsAcademyPro/20.0' },
+          signal: AbortSignal.timeout(4500)
+        });
+        if (dictRes.status === 404) {
+          return jsonResponse({ ok: true, found: false, data: null }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=300' });
+        }
+        if (!dictRes.ok) {
+          return jsonResponse({ ok: false, error: `Dictionary API trả về HTTP ${dictRes.status}.` }, 502, reqHeaders);
+        }
+        const entries = await dictRes.json();
+        if (!Array.isArray(entries) || entries.length === 0) {
+          return jsonResponse({ ok: true, found: false, data: null }, 200, reqHeaders);
+        }
+
+        const primary = entries[0];
+        const phoneticsRaw = Array.isArray(primary.phonetics) ? primary.phonetics : [];
+        const cleanHttpsAudio = (u) => {
+          const s = String(u || '').trim();
+          const norm = s.startsWith('//') ? `https:${s}` : s;
+          return /^https:\/\/[a-z0-9.-]+\//i.test(norm) ? norm.slice(0, 320) : '';
+        };
+        const phonetics = phoneticsRaw
+          .map((p) => ({
+            text: String(p?.text || '').trim().slice(0, 80),
+            audio: cleanHttpsAudio(p?.audio)
+          }))
+          .filter((p) => p.text || p.audio)
+          .slice(0, 6);
+
+        const ipaUkObj = phonetics.find((p) => p.audio.includes('-uk') || p.audio.includes('/uk')) || null;
+        const ipaUsObj = phonetics.find((p) => p.audio.includes('-us') || p.audio.includes('/us')) || null;
+        const audioUrl = ipaUsObj?.audio || ipaUkObj?.audio || phonetics.find((p) => p.audio)?.audio || '';
+        const ipa = String(primary.phonetic || phonetics.find((p) => p.text)?.text || '').trim().slice(0, 80);
+
+        const synSet = new Set();
+        const antSet = new Set();
+        const senses = [];
+        for (const entry of entries.slice(0, 2)) {
+          for (const m of Array.isArray(entry.meanings) ? entry.meanings : []) {
+            const pos = String(m?.partOfSpeech || '').trim().slice(0, 40);
+            for (const s of Array.isArray(m?.synonyms) ? m.synonyms : []) {
+              const v = String(s || '').trim();
+              if (v && v.toLowerCase() !== safeWord) synSet.add(v);
+            }
+            for (const a of Array.isArray(m?.antonyms) ? m.antonyms : []) {
+              const v = String(a || '').trim();
+              if (v && v.toLowerCase() !== safeWord) antSet.add(v);
+            }
+            for (const d of (Array.isArray(m?.definitions) ? m.definitions : []).slice(0, 4)) {
+              const defText = String(d?.definition || '').trim().slice(0, 400);
+              if (!defText) continue;
+              for (const s of Array.isArray(d?.synonyms) ? d.synonyms : []) {
+                const v = String(s || '').trim();
+                if (v && v.toLowerCase() !== safeWord) synSet.add(v);
+              }
+              for (const a of Array.isArray(d?.antonyms) ? d.antonyms : []) {
+                const v = String(a || '').trim();
+                if (v && v.toLowerCase() !== safeWord) antSet.add(v);
+              }
+              senses.push({
+                pos,
+                definition: defText,
+                example: String(d?.example || '').trim().slice(0, 320)
+              });
+            }
+          }
+        }
+
+        if (synSet.size < 3 && !safeWord.includes(' ')) {
+          try {
+            const dmRes = await fetch(`https://api.datamuse.com/words?rel_syn=${encodeURIComponent(safeWord)}&max=8`, {
+              signal: AbortSignal.timeout(2200)
+            });
+            if (dmRes.ok) {
+              const dmList = await dmRes.json();
+              if (Array.isArray(dmList)) {
+                for (const item of dmList) {
+                  const w = String(item?.word || '').trim();
+                  if (w && w.toLowerCase() !== safeWord) synSet.add(w);
+                }
+              }
+            }
+          } catch {}
+        }
+
+        const safeSourceUrls = (Array.isArray(primary.sourceUrls) ? primary.sourceUrls : [])
+          .map((u) => String(u || '').trim())
+          .filter((u) => /^https:\/\//i.test(u))
+          .slice(0, 3);
+
+        return jsonResponse(
+          {
+            ok: true,
+            found: true,
+            data: {
+              word: String(primary.word || safeWord).slice(0, 64),
+              lang: 'en',
+              ipa,
+              ipaUk: ipaUkObj?.text || '',
+              ipaUs: ipaUsObj?.text || '',
+              audioUrl,
+              audioUk: ipaUkObj?.audio || '',
+              audioUs: ipaUsObj?.audio || '',
+              origin: String(primary.origin || '').trim().slice(0, 320),
+              senses: senses.slice(0, 14),
+              synonyms: Array.from(synSet).slice(0, 12),
+              antonyms: Array.from(antSet).slice(0, 10),
+              source: 'Free Dictionary API (Wiktionary Open Data)',
+              sourceUrls: safeSourceUrls
+            }
+          },
+          200,
+          { ...reqHeaders, 'Cache-Control': 'private, max-age=600' }
+        );
+      } catch (err) {
+        return jsonResponse(
+          { ok: false, error: err?.name === 'TimeoutError' ? 'Hết thời gian kết nối từ điển trực tuyến.' : 'Không thể kết nối Free Dictionary API.' },
+          502,
+          reqHeaders
+        );
+      }
+    }
+
+    // 6.3 Authenticated AI Dictionary Enrichment & Quality Auditor (Workers AI Structured JSON)
+    if (url.pathname === '/api/v1/dictionary/ai-analyze') {
+      if (method !== 'POST') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const rl = checkRateLimit(request, 'dict-ai', 40, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Bạn gọi AI phân tích từ điển quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      if (!token || !env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để dùng AI quản lý từ điển (401)' }, 401, reqHeaders);
+      }
+      const actor = await getAdminStub().verifyToken(token).catch(() => null);
+      if (!actor) {
+        return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+      }
+      const pwdBlockDictAi = passwordChangeBlockedResponse(actor);
+      if (pwdBlockDictAi) return pwdBlockDictAi;
+
+      if (!env.AI || typeof env.AI.run !== 'function') {
+        return jsonResponse({ ok: false, error: 'Workers AI chưa được kích hoạt trong môi trường này.' }, 503, reqHeaders);
+      }
+
+      try {
+        const liveBootstrap = await getAdminStub().getPublicBootstrap();
+        const liveCfg = liveBootstrap?.systemConfig || {};
+        const aiFlag = Array.isArray(liveBootstrap?.featureFlags)
+          ? liveBootstrap.featureFlags.find((f) => String(f.flagKey || f.flag_key || '').toUpperCase() === 'ENABLE_AI_COPILOT')
+          : null;
+        if (liveCfg.aiEnabled === false || (aiFlag && !aiFlag.enabled)) {
+          return jsonResponse({ ok: false, error: 'Tính năng AI hiện đang tạm tắt bởi Quản trị viên.' }, 503, reqHeaders);
+        }
+
+        const body = await safeReadBody(request, 16384);
+        const word = String(body?.word || '').trim().slice(0, 64);
+        if (!word) {
+          return jsonResponse({ ok: false, error: 'Thiếu từ khóa cần phân tích.' }, 400, reqHeaders);
+        }
+        const taskMode = ['enrich', 'audit', 'compare', 'mnemonic'].includes(body?.mode) ? body.mode : 'enrich';
+        const existingSnippet = body?.existingEntry && typeof body.existingEntry === 'object'
+          ? JSON.stringify(body.existingEntry).slice(0, 900)
+          : '';
+
+        const systemPrompt = [
+          'Bạn là Chuyên Gia Biên Tập Từ Điển Song Ngữ Anh – Trung – Việt (Chuẩn học thuật Oxford/Longman, CEFR, HSK 3.0).',
+          'Nhiệm vụ: CHỈ trả về DUY NHẤT MỘT JSON object hợp lệ (không bọc markdown ```, không giải thích ngoài JSON).',
+          'Các trường bắt buộc:',
+          '{"word":"","lang":"en|zh","partOfSpeech":"","cefr":"A1..C2","hsk":"HSK 1..9 hoặc rỗng","ipa":"","pinyin":"","hanzi":"","hanViet":"","meaningVi":"","englishDefinition":"","registerTag":"","etymology":"","collocations":[""],"synonyms":[""],"antonyms":[""],"wordFamily":[""],"chineseEquivalent":{"hanzi":"","pinyin":"","hanViet":"","meaningVi":""},"englishEquivalent":{"word":"","ipa":"","meaningVi":""},"examples":[{"orig":"","pinyin":"","vi":""}],"viTraps":[""],"mnemonic":"","qualityScore":0,"qualityIssues":[""]}',
+          'Yêu cầu chất lượng: chính xác ngữ nghĩa, không bịa IPA/Pinyin sai, ví dụ tự nhiên đời thực (KHÔNG dùng tên "Minh Anh" cố định), chỉ ra bẫy người Việt hay sai. Nếu mode=compare, điền so sánh từ dễ nhầm vào viTraps và examples. Nếu mode=audit, chấm qualityScore (0-100) và liệt kê lỗi cần sửa trong qualityIssues.'
+        ].join('\n');
+
+        const userPrompt = [
+          `Từ cần xử lý: "${word}"`,
+          `Chế độ: ${taskMode}`,
+          existingSnippet ? `Dữ liệu hiện có trong hệ thống để kiểm duyệt/nâng cấp: ${existingSnippet}` : 'Chưa có dữ liệu nội bộ — hãy biên tập mới đầy đủ song ngữ Anh–Trung–Việt.'
+        ].join('\n');
+
+        const modelCandidates = Array.from(
+          new Set([
+            liveCfg.aiPrimaryModel || '@cf/qwen/qwen3-30b-a3b-fp8',
+            '@cf/qwen/qwen3-30b-a3b-fp8',
+            '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+          ])
+        );
+
+        let rawText = '';
+        let modelUsed = modelCandidates[0];
+        let lastErr = null;
+        for (const candidate of modelCandidates) {
+          try {
+            const res = await env.AI.run(candidate, {
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+              ],
+              max_tokens: 1200,
+              temperature: 0.25
+            });
+            const t = String(res?.response || res?.choices?.[0]?.message?.content || (typeof res === 'string' ? res : '')).trim();
+            if (t) {
+              rawText = t;
+              modelUsed = candidate;
+              break;
+            }
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (!rawText) throw lastErr || new Error('No AI response');
+
+        const stripped = rawText
+          .replace(/<think>[\s\S]*?<\/think>/gi, '')
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/```$/i, '')
+          .trim();
+        const jsonStart = stripped.indexOf('{');
+        const jsonEnd = stripped.lastIndexOf('}');
+        if (jsonStart < 0 || jsonEnd <= jsonStart) {
+          return jsonResponse({ ok: false, error: 'AI trả về định dạng chưa chuẩn JSON. Hãy thử lại.' }, 502, reqHeaders);
+        }
+        let parsed;
+        try {
+          parsed = JSON.parse(stripped.slice(jsonStart, jsonEnd + 1));
+        } catch {
+          return jsonResponse({ ok: false, error: 'Không thể đọc JSON từ phản hồi AI. Hãy thử lại.' }, 502, reqHeaders);
+        }
+
+        const asStr = (v, max = 300) => String(v || '').trim().slice(0, max);
+        const asArr = (v, maxItems = 8, maxLen = 120) =>
+          (Array.isArray(v) ? v : []).map((x) => asStr(x, maxLen)).filter(Boolean).slice(0, maxItems);
+
+        const cleanData = {
+          word: asStr(parsed.word || word, 64),
+          lang: parsed.lang === 'zh' ? 'zh' : 'en',
+          partOfSpeech: asStr(parsed.partOfSpeech, 80),
+          cefr: asStr(parsed.cefr, 24),
+          hsk: asStr(parsed.hsk, 24),
+          ipa: asStr(parsed.ipa, 80),
+          pinyin: asStr(parsed.pinyin, 100),
+          hanzi: asStr(parsed.hanzi, 40),
+          hanViet: asStr(parsed.hanViet, 80),
+          meaningVi: asStr(parsed.meaningVi, 240),
+          englishDefinition: asStr(parsed.englishDefinition, 360),
+          registerTag: asStr(parsed.registerTag, 60),
+          etymology: asStr(parsed.etymology, 280),
+          collocations: asArr(parsed.collocations, 8, 80),
+          synonyms: asArr(parsed.synonyms, 8, 60),
+          antonyms: asArr(parsed.antonyms, 6, 60),
+          wordFamily: asArr(parsed.wordFamily, 8, 60),
+          chineseEquivalent: parsed.chineseEquivalent && typeof parsed.chineseEquivalent === 'object'
+            ? {
+                hanzi: asStr(parsed.chineseEquivalent.hanzi, 30),
+                pinyin: asStr(parsed.chineseEquivalent.pinyin, 80),
+                hanViet: asStr(parsed.chineseEquivalent.hanViet, 60),
+                meaningVi: asStr(parsed.chineseEquivalent.meaningVi, 120)
+              }
+            : null,
+          englishEquivalent: parsed.englishEquivalent && typeof parsed.englishEquivalent === 'object'
+            ? {
+                word: asStr(parsed.englishEquivalent.word, 60),
+                ipa: asStr(parsed.englishEquivalent.ipa, 80),
+                meaningVi: asStr(parsed.englishEquivalent.meaningVi, 120)
+              }
+            : null,
+          examples: (Array.isArray(parsed.examples) ? parsed.examples : [])
+            .map((ex) => ({
+              orig: asStr(ex?.orig || ex?.en || ex?.zh, 260),
+              pinyin: asStr(ex?.pinyin, 220),
+              vi: asStr(ex?.vi, 260)
+            }))
+            .filter((ex) => ex.orig && ex.vi)
+            .slice(0, 5),
+          viTraps: asArr(parsed.viTraps, 5, 220),
+          mnemonic: asStr(parsed.mnemonic, 260),
+          qualityScore: Math.max(0, Math.min(100, Number(parsed.qualityScore) || 0)),
+          qualityIssues: asArr(parsed.qualityIssues, 6, 180)
+        };
+
+        return jsonResponse(
+          {
+            ok: true,
+            provider: 'cloudflare-workers-ai',
+            model: modelUsed,
+            mode: taskMode,
+            data: cleanData
+          },
+          200,
+          reqHeaders
+        );
+      } catch (err) {
+        const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
+        return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'AI phân tích từ điển tạm thời lỗi.' }, status, reqHeaders);
       }
     }
 

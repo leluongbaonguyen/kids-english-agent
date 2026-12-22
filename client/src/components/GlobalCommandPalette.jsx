@@ -147,9 +147,9 @@ export default function GlobalCommandPalette({
       kind: 'action',
       id: 'act_longman',
       icon: '📖',
-      title: 'Tra Từ Điển Longman Anh – Việt',
-      subtitle: 'Mở khung tra cứu IPA, ví dụ & mẹo nhớ chi tiết',
-      badge: 'Longman',
+      title: 'Từ Điển Song Ngữ Anh – Trung – Việt & AI',
+      subtitle: 'Tra 1,500 EN + 2,329 ZH + API trực tuyến + AI kiểm duyệt & quản lý',
+      badge: 'Từ Điển AI',
       run: () => onOpenLongman?.()
     },
     {

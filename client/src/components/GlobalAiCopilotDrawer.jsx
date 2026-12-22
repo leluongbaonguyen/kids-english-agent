@@ -76,6 +76,7 @@ import {
 import { playClickSound, playMatchSound } from '../utils/gameAudio.js';
 import {
   getLiveSystemSnapshot,
+  refreshLiveSystemSnapshot,
   subscribeLiveSystemConfig,
   getActiveAiPersonas
 } from '../services/liveSystemConfig.js';
@@ -418,6 +419,27 @@ export default function GlobalAiCopilotDrawer({
             resultMsg = '🗑️ Đã xóa mục khỏi Kế Hoạch Hằng Ngày!';
           }
           break;
+        case 'DICT_LOOKUP':
+          window.dispatchEvent(
+            new CustomEvent('kids-open-bilingual-dict', {
+              detail: { term: payload.term || payload.word || 'love' }
+            })
+          );
+          onClose?.();
+          resultMsg = `📖 Đã mở Từ Điển Song Ngữ cho "${payload.term || payload.word || 'love'}"!`;
+          break;
+        case 'DICT_AUDIT': {
+          const { LongmanEngine, preloadLocalBilingualDatabases } = await import('../services/longmanDictionary.js');
+          const { enDb, zhDb } = await preloadLocalBilingualDatabases();
+          const report = LongmanEngine.auditDictionaryQuality(enDb, zhDb, getLiveSystemSnapshot());
+          resultMsg = `🛡️ Kiểm duyệt xong! Điểm sức khỏe: ${report.healthScore}% • ${report.enTotal} EN / ${report.zhTotal} ZH • IPA thiếu: ${report.enMissingIpa}, Pinyin thiếu: ${report.zhMissingPinyin}, Trùng: ${report.enDuplicates + report.zhDuplicates}`;
+          window.dispatchEvent(
+            new CustomEvent('kids-open-bilingual-dict', {
+              detail: { term: payload.term || 'love' }
+            })
+          );
+          break;
+        }
         case 'OPEN_HANZI_STUDIO':
           openHanziStudioLightweight(payload.text || payload.char || '', payload.char || '');
           onNavigateTab?.('chinese_writing');
@@ -453,11 +475,13 @@ export default function GlobalAiCopilotDrawer({
           break;
         case 'ADD_VOCAB':
           await adminApi.saveVocab({ ...payload, action: 'upsert' });
-          resultMsg = `✅ Đã lưu từ Tiếng Anh "${payload.word || ''}"!`;
+          await refreshLiveSystemSnapshot(true);
+          resultMsg = `✅ Đã lưu & đồng bộ từ Tiếng Anh "${payload.word || ''}"!`;
           break;
         case 'ADD_CHINESE':
           await adminApi.saveChinese({ ...payload, action: 'upsert' });
-          resultMsg = `✅ Đã lưu từ Tiếng Trung "${payload.hanzi || ''}"!`;
+          await refreshLiveSystemSnapshot(true);
+          resultMsg = `✅ Đã lưu & đồng bộ từ Tiếng Trung "${payload.hanzi || ''}"!`;
           break;
         case 'ADD_VIDEO':
           await adminApi.saveVideo({ ...payload, action: 'upsert' });

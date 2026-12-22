@@ -522,6 +522,39 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
 
   const allowPlanner = Boolean(snapshot?.planner?.enabled ?? isCurrentUserMinhAnhPlanner());
 
+  if (/^(?:tra từ điển|mở từ điển|tra từ|từ điển)\s+/i.test(qLower)) {
+    const targetWord = String(query || '')
+      .replace(/^(?:tra từ điển|mở từ điển|tra từ|từ điển)\s+/i, '')
+      .trim()
+      .slice(0, 48);
+    if (targetWord) {
+      sections.push(`📖 **Mở Từ Điển Song Ngữ Anh – Trung – Việt cho "${targetWord}":**`);
+      sections.push(
+        `:::system_action\n${JSON.stringify({
+          type: 'DICT_LOOKUP',
+          label: `📖 Tra Sâu "${targetWord}" Trong Từ Điển`,
+          summary: `Mở giao diện Từ Điển Song Ngữ kèm đối chiếu EN↔ZH, IPA/Pinyin, API & AI Phân Tích`,
+          payload: { term: targetWord }
+        }, null, 2)}\n:::`
+      );
+      return sections.join('\n\n');
+    }
+  }
+
+  if (qLower.includes('kiểm duyệt từ điển') || qLower.includes('chất lượng từ điển') || qLower.includes('quét từ điển') || qLower.includes('audit từ điển')) {
+    const enCnt = (ragCache?.vocabDb || []).length || EN_VOCAB_TOTAL;
+    const zhCnt = (ragCache?.zhDb || []).length || ZH_DICT_TOTAL;
+    sections.push(`🛡️ **Trung Tâm AI Quản Lý & Kiểm Duyệt Từ Điển Song Ngữ:**`);
+    sections.push(
+      `• Quy mô hiện tại: **${enCnt.toLocaleString()} từ Anh 3D** + **${zhCnt.toLocaleString()} từ Trung HSK 3.0** + SQLite Live Overrides.\n` +
+      `• Bấm nút bên dưới để chạy kiểm duyệt thời gian thực (phát hiện từ thiếu IPA, Pinyin, ví dụ, trùng lặp) và chỉnh sửa/xuất bản live ngay.`
+    );
+    sections.push(
+      `:::system_action\n{\n  "type": "DICT_AUDIT",\n  "label": "🛡️ Chạy AI Kiểm Duyệt Toàn Bộ Từ Điển",\n  "summary": "Quét chất lượng toàn bộ từ vựng Anh–Trung & đồng bộ live overrides",\n  "payload": {}\n}\n:::`
+    );
+    return sections.join('\n\n');
+  }
+
   if (
     mode === 'admin_ops' ||
     (allowPlanner && /kế hoạch|lập lịch|thực đơn|ăn uống|chuông/i.test(qLower)) ||
@@ -841,18 +874,18 @@ export async function askGlobalAiTutor({
       ? 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, Ôn SRS SM-2, 100 Video HD + Soạn thảo Video, Kế Hoạch Ngày + BMI + Chuông 6 giai điệu, Siêu Trí Tuệ V5.0 (40 ải khóa, 6 bài tập × 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D/TQ và Học 2 Máy P2P.'
       : 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, Ôn SRS SM-2, 100 Video HD + Soạn thảo Video, Siêu Trí Tuệ V5.0 (40 ải khóa, 6 bài tập × 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D/TQ và Học 2 Máy P2P.',
     allowPlannerPrompt
-      ? 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, ôn sổ sai, nhận thưởng, thu hoạch vườn, uống nước, thêm lịch, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_ADD_WATER, PLANNER_TOGGLE_DONE, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, OPEN_HANZI_STUDIO, TEST_CUTE_BELL.'
-      : 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, ôn sổ sai, nhận thưởng, thu hoạch vườn, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO.'
+      ? 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, tra từ điển song ngữ, ôn sổ sai, nhận thưởng, thu hoạch vườn, uống nước, thêm lịch, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_ADD_WATER, PLANNER_TOGGLE_DONE, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, OPEN_HANZI_STUDIO, TEST_CUTE_BELL.'
+      : 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, tra từ điển song ngữ, ôn sổ sai, nhận thưởng, thu hoạch vườn, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO.'
   ].join('\n');
   if (mode === 'admin_ops') {
     promptIntro = [
-      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V21.0 (QUẢN TRỊ TOÀN BỘ HỆ THỐNG).',
+      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V21.0 (QUẢN TRỊ TOÀN BỘ HỆ THỐNG & TỪ ĐIỂN SONG NGỮ).',
       'Khi trả lời yêu cầu quản trị, hãy phân tích tiếng Việt siêu chi tiết VÀ XUẤT KÈM KHỐI HÀNH ĐỘNG chuẩn:',
       ':::system_action',
       '{',
       allowPlannerPrompt
-        ? '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "PLANNER_UPSERT_ITEM" | "PLANNER_BATCH_GENERATE" | "PLANNER_TOGGLE_DONE" | "PLANNER_DELETE_ITEM" | "PLANNER_ADD_WATER" | "TEST_CUTE_BELL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",'
-        : '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",',
+        ? '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "DICT_LOOKUP" | "DICT_AUDIT" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "PLANNER_UPSERT_ITEM" | "PLANNER_BATCH_GENERATE" | "PLANNER_TOGGLE_DONE" | "PLANNER_DELETE_ITEM" | "PLANNER_ADD_WATER" | "TEST_CUTE_BELL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",'
+        : '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "DICT_LOOKUP" | "DICT_AUDIT" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",',
       '  "label": "Tiêu đề hành động",',
       '  "summary": "Tóm tắt tác vụ ghi vào hệ thống thật",',
       '  "payload": { ... }',
