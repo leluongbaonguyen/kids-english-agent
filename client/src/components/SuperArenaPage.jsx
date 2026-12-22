@@ -125,6 +125,8 @@ export default function SuperArenaPage() {
   const [arenaState, setArenaState] = useState(() => getSuperArenaState());
   const [subTab, setSubTab] = useState('campaign');
   const [selectedTier, setSelectedTier] = useState(() => getSuperArenaState().highestTier || 1);
+  const [tierFilter, setTierFilter] = useState('all'); // 'all' | 'basic' | 'mid' | 'adv' | 'cosmic' | 'pending'
+  const [gameCategory, setGameCategory] = useState('all'); // 'all' | 'tactics' | 'action' | 'creative'
   const [questionCount, setQuestionCount] = useState(10);
   const [paceId, setPaceId] = useState('chill');
   const [showWrongBook, setShowWrongBook] = useState(false);
@@ -474,9 +476,63 @@ export default function SuperArenaPage() {
   }, []);
 
   const totalUniqueBankCount = EXERCISE_MODES.length * BANK_TARGET_PER_MODE;
+  const grandTotalBankCount = totalUniqueBankCount + ACADEMIC_2000_TOTAL + 3000 + 3000; // 18k + 2k academic + 3k monopoly + 3k dino = 26,000+
   const globalAccPct = arenaState.totalSolved > 0 ? Math.round((arenaState.totalCorrect / arenaState.totalSolved) * 100) : 0;
   const campaignPct = Math.round((stagesClearedCount / TOTAL_STAGES) * 100);
   const maxTierCount = Math.max(1, ...Object.values(tierStats));
+  const weakestModeObj = useMemo(() => {
+    const enabled = EXERCISE_MODES.filter((m) => !(arenaPolicy?.enabledModes && arenaPolicy.enabledModes[m.id] === false));
+    const pool = enabled.length > 0 ? enabled : EXERCISE_MODES;
+    return pool.reduce((best, cur) => {
+      const bSolved = arenaState.modeSolved?.[best.id] || 0;
+      const cSolved = arenaState.modeSolved?.[cur.id] || 0;
+      return cSolved < bSolved ? cur : best;
+    }, pool[0]);
+  }, [arenaState.modeSolved, arenaPolicy]);
+
+  const dinoStats = useMemo(() => {
+    if (typeof window === 'undefined' || !window.localStorage) return { bestDist: 0, bestScore: 0, evoLv: 1 };
+    try {
+      const raw = JSON.parse(window.localStorage.getItem('kids_dino_runner_upgrades_v1') || 'null');
+      return {
+        bestDist: Number(raw?.bestDist) || 0,
+        bestScore: Number(raw?.bestScore) || 0,
+        evoLv: Math.max(1, Number(raw?.evoLv) || 1)
+      };
+    } catch {
+      return { bestDist: 0, bestScore: 0, evoLv: 1 };
+    }
+  }, [activeGame]);
+
+  const filteredTiers = useMemo(() => {
+    return mergedTiers.filter((t) => {
+      if (tierFilter === 'basic') return t.tier <= 2;
+      if (tierFilter === 'mid') return t.tier >= 3 && t.tier <= 4;
+      if (tierFilter === 'adv') return t.tier >= 5 && t.tier <= 6;
+      if (tierFilter === 'cosmic') return t.tier >= 7;
+      if (tierFilter === 'pending') {
+        const cleared = Array.from({ length: STAGES_PER_TIER }, (_, i) =>
+          arenaState.clearedStages?.[makeStageKey(t.tier, i + 1)]?.passed
+        ).filter(Boolean).length;
+        return cleared < STAGES_PER_TIER;
+      }
+      return true;
+    });
+  }, [mergedTiers, tierFilter, arenaState.clearedStages]);
+
+  const GAME_CATEGORY_MAP = useMemo(
+    () => ({
+      tower: 'tactics',
+      maze: 'tactics',
+      treasure: 'tactics',
+      brain_sprint: 'tactics',
+      monopoly: 'action',
+      dino_runner: 'action',
+      pet: 'creative',
+      garden: 'creative'
+    }),
+    []
+  );
   const dailyArena = arenaState.dailyArena || { solvedToday: 0, bestStreakToday: 0, gamesCompletedToday: 0, claimedMissions: [], chestClaimed: false };
   const readyMissionCount = DAILY_ARENA_MISSIONS.filter(
     (m) => !dailyArena.claimedMissions.includes(m.id) && (Number(dailyArena[m.metric]) || 0) >= m.target
@@ -621,14 +677,14 @@ export default function SuperArenaPage() {
                         ARENA V5.0 • 3D ANH–TRUNG
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[9.5px] sm:text-[10.5px] font-black text-emerald-200">
-                        ⚡ {totalUniqueBankCount.toLocaleString()} + 3,000 Cờ Tỉ Phú
+                        ⚡ {grandTotalBankCount.toLocaleString()}+ Bài • {BRAIN_GAMES.length} Siêu Game
                       </span>
                       <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/35 text-[10.5px] font-black text-cyan-200">
                         {syncBadge?.connected ? '☁️ Sync <1s Online' : '💾 Auto-Sync'}
                       </span>
                     </div>
                     <h1 className="text-lg sm:text-2xl xl:text-3xl font-black leading-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent">
-                      Siêu Bài Tập 3,000+ & 7 Siêu Game Vũ Trụ 3D
+                      Siêu Bài Tập 26,000+ &amp; {BRAIN_GAMES.length} Siêu Game Vũ Trụ 3D
                     </h1>
                     <p className="text-[11px] sm:text-sm text-slate-300 leading-snug">
                       <strong className="text-amber-300">{rankTitle}</strong> •{' '}
@@ -656,6 +712,20 @@ export default function SuperArenaPage() {
                         {arenaPolicy?.unlockAllArenaStages ? '👑 Admin: Đang Mở Full 40 Ải (Tắt)' : '👑 Admin: Mở Full Tất Cả Cấp'}
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent('kids-open-bilingual-dict', { detail: { term: 'love', tab: 'lookup' } }))}
+                      className="arena-tactile-btn min-h-[38px] px-3 py-2 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-[11px] sm:text-xs font-black text-indigo-100 cursor-pointer"
+                    >
+                      📖 Từ Điển AI
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent('kids-open-bilingual-dict', { detail: { term: '', tab: 'translate', sl: 'hy', tl: 'vi' } }))}
+                      className="arena-tactile-btn min-h-[38px] px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-[11px] sm:text-xs font-black text-emerald-100 cursor-pointer"
+                    >
+                      🇦🇲 Dịch hy↔vi
+                    </button>
                     <button
                       type="button"
                       onClick={() => setShowWrongBook((s) => !s)}
@@ -700,6 +770,7 @@ export default function SuperArenaPage() {
                     <button
                       key={t.id}
                       type="button"
+                      aria-current={subTab === t.id && !activeRunner && !activeGame ? 'page' : undefined}
                       onClick={() => {
                         playClickSound();
                         setActiveRunner(null);
@@ -959,10 +1030,10 @@ export default function SuperArenaPage() {
                 <div className="arena-panel rounded-2xl border border-indigo-400/30 p-3.5 sm:px-4 sm:py-3 text-xs sm:text-sm text-indigo-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                   <div className="space-y-0.5 min-w-0">
                     <div>
-                      🔒 <strong>Khóa ải nghiêm ngặt:</strong> Đạt ≥ 75% (Boss Ải 5 ≥ 80%) để mở ải & thăng cấp!
+                      🔒 <strong>Khóa ải nghiêm ngặt:</strong> Đạt ≥ 75% (Boss Ải 5 ≥ 80%) để mở ải &amp; thăng cấp!
                     </div>
                     <div className="text-[11px] text-amber-300 font-bold">
-                      Tiến độ tổng: {stagesClearedCount}/{TOTAL_STAGES} ải ({campaignPct}%)
+                      Tiến độ tổng: {stagesClearedCount}/{TOTAL_STAGES} ải ({campaignPct}%) • Cấp đang chinh phục: Cấp {nextRecommendedStage.tierMeta.tier} – {nextRecommendedStage.tierMeta.name}
                     </div>
                   </div>
                   <button
@@ -975,9 +1046,40 @@ export default function SuperArenaPage() {
                   </button>
                 </div>
 
+                {/* Smart Tier Filter Pills */}
+                <div className="arena-filter-strip flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  {[
+                    { id: 'all', label: `Tất cả (${mergedTiers.length})` },
+                    { id: 'basic', label: '🌱 Cơ bản (C1–C2)' },
+                    { id: 'mid', label: '🔥 Trung cấp (C3–C4)' },
+                    { id: 'adv', label: '👑 Cao cấp (C5–C6)' },
+                    { id: 'cosmic', label: '🌌 Huyền thoại (C7–C8)' },
+                    { id: 'pending', label: '⏳ Chưa hoàn tất' }
+                  ].map((fp) => (
+                    <button
+                      key={fp.id}
+                      type="button"
+                      aria-pressed={tierFilter === fp.id}
+                      onClick={() => { playClickSound(); setTierFilter(fp.id); }}
+                      className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black border transition cursor-pointer ${
+                        tierFilter === fp.id
+                          ? 'arena-chip-active'
+                          : 'bg-slate-900/80 border-white/15 text-slate-300 hover:border-cyan-400/40 hover:text-white'
+                      }`}
+                    >
+                      {fp.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                  {mergedTiers.map((t) => {
+                  {filteredTiers.length === 0 ? (
+                    <div className="xl:col-span-2 rounded-3xl border border-emerald-400/35 bg-emerald-950/25 p-6 text-center text-sm font-bold text-emerald-200">
+                      🎉 Bạn đã hoàn tất toàn bộ ải trong nhóm lọc này!
+                    </div>
+                  ) : filteredTiers.map((t) => {
                     const tierUnlocked = t.tier <= highestTier;
+                    const isFrontier = t.tier === nextRecommendedStage.tierMeta.tier;
                     const clearedInTier = Array.from({ length: STAGES_PER_TIER }, (_, i) =>
                       arenaState.clearedStages?.[makeStageKey(t.tier, i + 1)]?.passed
                     ).filter(Boolean).length;
@@ -985,7 +1087,12 @@ export default function SuperArenaPage() {
                     return (
                       <div
                         key={t.tier}
-                        className={`rounded-3xl border p-4 sm:p-5 transition-all ${tierUnlocked ? 'bg-slate-900 border-white/20 shadow-xl' : 'bg-slate-950/85 border-white/10 opacity-75'
+                        className={`rounded-3xl border p-4 sm:p-5 transition-all ${
+                          isFrontier
+                            ? 'bg-slate-900 arena-frontier-card'
+                            : tierUnlocked
+                              ? 'bg-slate-900 border-white/20 shadow-xl'
+                              : 'bg-slate-950/85 border-white/10 opacity-75'
                           }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -994,9 +1101,14 @@ export default function SuperArenaPage() {
                               {tierUnlocked ? t.emoji : '🔒'}
                             </div>
                             <div>
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="text-xs font-black px-2 py-0.5 rounded-full bg-white/15 text-amber-200">CẤP {t.tier}/8</span>
                                 <span className="text-[11px] font-bold text-cyan-300">{t.rankTitle}</span>
+                                {isFrontier && (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[9.5px] font-black uppercase">
+                                    🎯 Đang chinh phục
+                                  </span>
+                                )}
                               </div>
                               <h3 className="text-base sm:text-lg font-black text-white mt-0.5">{t.name}</h3>
                               <p className="text-xs text-slate-400">{t.subtitle} • Kho cấp này: ~{tierStats[t.tier] || 0} bài/dạng</p>
@@ -1137,6 +1249,27 @@ export default function SuperArenaPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* Smart Weakness Coach Recommendation Strip */}
+                {weakestModeObj && (
+                  <div className="rounded-2xl border border-cyan-400/35 bg-gradient-to-r from-cyan-950/45 via-slate-900/90 to-fuchsia-950/40 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="text-xs sm:text-sm text-slate-200 min-w-0">
+                      <span className="px-2 py-0.5 rounded-md bg-cyan-400/20 border border-cyan-300/40 text-[10px] font-black text-cyan-200 mr-2">
+                        GỢI Ý AI COACH
+                      </span>
+                      Dạng cần luyện thêm nhất:{' '}
+                      <strong className="text-white">{weakestModeObj.emoji} {weakestModeObj.name}</strong>{' '}
+                      <span className="text-amber-300 font-bold">(đã đúng {arenaState.modeSolved?.[weakestModeObj.id] || 0} câu)</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => launchExerciseMode(weakestModeObj)}
+                      className="arena-tactile-btn shrink-0 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-black text-xs cursor-pointer"
+                    >
+                      🎯 Luyện Ngay ({questionCount} câu)
+                    </button>
+                  </div>
+                )}
 
                 {/* 8-Tier Bank Distribution Telemetry Chart */}
                 <div className="arena-panel rounded-2xl p-3.5">
@@ -1290,38 +1423,63 @@ export default function SuperArenaPage() {
               </div>
             )}
 
-            {/* TAB 3: 7 UNIQUE STANDALONE AAA BRAIN GAMES (1 FLAGSHIP SPOTLIGHT + 6 SYMMETRIC) */}
+            {/* TAB 3: 8 UNIQUE STANDALONE AAA BRAIN GAMES (1 FLAGSHIP SPOTLIGHT + 7 SYMMETRIC) */}
             {subTab === 'games' && (
               <div className="space-y-4">
-                <div className="arena-panel rounded-2xl p-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
-                  <div className="text-xs sm:text-sm font-bold text-slate-200">
-                    🎮 Độ khó câu đố trong {BRAIN_GAMES.length} Siêu Game 3D (Cấp 1 → Cấp {highestTier}):
+                <div className="arena-panel rounded-2xl p-3.5 flex flex-col gap-3">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
+                    <div className="text-xs sm:text-sm font-bold text-slate-200">
+                      🎮 Độ khó câu đố trong {BRAIN_GAMES.length} Siêu Game 3D (Cấp 1 → Cấp {highestTier}):
+                    </div>
+                    <div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5">
+                      {ARENA_TIERS.map((t) => {
+                        const locked = t.tier > highestTier;
+                        return (
+                          <button
+                            key={t.tier}
+                            type="button"
+                            disabled={locked}
+                            onClick={() => { playClickSound(); setSelectedTier(t.tier); }}
+                            className={`px-2.5 py-1 rounded-xl text-xs font-bold border ${locked
+                              ? 'bg-slate-950/70 border-white/10 text-slate-500 cursor-not-allowed'
+                              : selectedTier === t.tier
+                                ? `bg-gradient-to-r ${t.gradient} text-white border-white/40 cursor-pointer`
+                                : 'bg-white/10 hover:bg-white/20 text-slate-200 border-white/15 cursor-pointer'
+                              }`}
+                          >
+                            {locked ? `🔒 C${t.tier}` : `${t.emoji} C${t.tier}`}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5">
-                    {ARENA_TIERS.map((t) => {
-                      const locked = t.tier > highestTier;
-                      return (
-                        <button
-                          key={t.tier}
-                          type="button"
-                          disabled={locked}
-                          onClick={() => { playClickSound(); setSelectedTier(t.tier); }}
-                          className={`px-2.5 py-1 rounded-xl text-xs font-bold border ${locked
-                            ? 'bg-slate-950/70 border-white/10 text-slate-500 cursor-not-allowed'
-                            : selectedTier === t.tier
-                              ? `bg-gradient-to-r ${t.gradient} text-white border-white/40 cursor-pointer`
-                              : 'bg-white/10 hover:bg-white/20 text-slate-200 border-white/15 cursor-pointer'
-                            }`}
-                        >
-                          {locked ? `🔒 C${t.tier}` : `${t.emoji} C${t.tier}`}
-                        </button>
-                      );
-                    })}
+                  <div className="arena-filter-strip flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-white/10">
+                    {[
+                      { id: 'all', label: `Tất cả (${BRAIN_GAMES.length})` },
+                      { id: 'tactics', label: '⚔️ Đấu Trí & Chiến Thuật (4)' },
+                      { id: 'action', label: '🎲 Bàn Cờ & Hành Động (2)' },
+                      { id: 'creative', label: '🌱 Nuôi Dưỡng & Sáng Tạo (2)' }
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        aria-pressed={gameCategory === cat.id}
+                        onClick={() => { playClickSound(); setGameCategory(cat.id); }}
+                        className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-black border transition cursor-pointer ${
+                          gameCategory === cat.id
+                            ? 'arena-chip-active'
+                            : 'bg-slate-900/80 border-white/15 text-slate-300 hover:border-cyan-400/40 hover:text-white'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {(() => {
+                    if (gameCategory !== 'all' && gameCategory !== 'action') return null;
                     const monopolyGame = BRAIN_GAMES.find((g) => g.id === 'monopoly');
                     if (!monopolyGame) return null;
                     const meta = GAME_META_V3.monopoly;
@@ -1396,7 +1554,7 @@ export default function SuperArenaPage() {
                       </div>
                     );
                   })()}
-                  {BRAIN_GAMES.filter((g) => g.id !== 'monopoly').map((g) => {
+                  {BRAIN_GAMES.filter((g) => g.id !== 'monopoly' && (gameCategory === 'all' || GAME_CATEGORY_MAP[g.id] === gameCategory)).map((g) => {
                     const feats = GAME_FEATURES[g.id] || [];
                     const meta = GAME_META_V3[g.id] || { genre: 'ARCADE', difficulty: 3, tactic: 3, reward: 3, cta: 'Vào Chơi' };
                     const gameDisabled = arenaPolicy?.enabledGames && arenaPolicy.enabledGames[g.id] === false;
@@ -1406,8 +1564,9 @@ export default function SuperArenaPage() {
                           g.id === 'treasure' ? `Đã săn: ${arenaState.games?.treasuresFound || 0} rương thần` :
                             g.id === 'pet' ? `${petEvo.emoji} ${arenaState.pet?.name} (C${petEvo.stage}/5 • ${arenaState.pet?.intellect || 10} IQ)` :
                               g.id === 'garden' ? `Thu hoạch: ${arenaState.garden?.harvestedTrees || 0} cây • ✨ ${arenaState.garden?.fertilizers || 0} phân bón` :
-                                g.id === 'dino_runner' ? `Kho 3,000 bài • Tiến hóa Lv1→4 & Hồi sinh` :
-                                  `Kỷ lục: ${(arenaState.games?.sprintBestScore || 0).toLocaleString()} điểm`;
+                                g.id === 'dino_runner'
+                                  ? `Kỷ lục: ${dinoStats.bestDist}m • ${dinoStats.bestScore.toLocaleString()}đ • Lv${dinoStats.evoLv}/4`
+                                  : `Kỷ lục: ${(arenaState.games?.sprintBestScore || 0).toLocaleString()} điểm`;
 
                     return (
                       <div key={g.id} data-3d-tilt="true" className="arena-panel arena-cute-card arena-card-3d rounded-3xl overflow-hidden flex flex-col justify-between shadow-2xl">

@@ -20,7 +20,16 @@ import {
 import { recordWrongExercises, getSuperArenaState } from '../services/superArenaStorage.js';
 import HanziScratchPad from './HanziScratchPad.jsx';
 import { RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './games/GameStudioHud.jsx';
-import { setAiLiveContext, clearAiLiveContext, openAiCopilot } from '../services/aiCoachHub.js';
+import {
+  setAiLiveContext,
+  clearAiLiveContext,
+  openAiCopilot,
+  openHanziStudioLightweight
+} from '../services/aiCoachHub.js';
+import {
+  buildEnglishAcademicProfile,
+  buildChineseAcademicProfile
+} from '../utils/bilingualAcademicEngine.js';
 
 const AUTO_AUDIO_KEY = 'kids_arena_auto_audio_v1';
 
@@ -115,6 +124,7 @@ export default function SuperExerciseRunner({
   const [autoAudio, setAutoAudio] = useState(() => {
     try { return localStorage.getItem(AUTO_AUDIO_KEY) === '1'; } catch { return false; }
   });
+  const [copiedSentence, setCopiedSentence] = useState(false);
   const questionStartRef = useRef(Date.now());
   const singleTimerRef = useRef(null);
 
@@ -136,6 +146,42 @@ export default function SuperExerciseRunner({
   const tierMeta = useMemo(() => ARENA_TIERS.find((t) => t.tier === tier) || ARENA_TIERS[0], [tier]);
   const theme = MODE_THEMES[current?.mode] || MODE_THEMES.mcq;
   const comboInfo = getComboMultiplierInfo(streak);
+  const academicSnap = useMemo(() => {
+    if (!current || !feedback) return null;
+    try {
+      if (current.lang === 'zh') {
+        return buildChineseAcademicProfile(
+          {
+            hanzi: current.term,
+            pinyin: current.phonetic || '',
+            hsk: Math.min(6, Math.max(1, tier)),
+            hanViet: current.hanViet || '',
+            radical: current.radical || '',
+            strokes: current.strokes || 0
+          },
+          current.pos || 'noun',
+          current.term || '',
+          current.phonetic || '',
+          current.meaning || ''
+        );
+      }
+      const mappedLv = tier <= 1 ? 'L1' : tier === 2 ? 'L2' : tier === 3 ? 'L3' : tier === 4 ? 'L4' : tier === 5 ? 'L5' : 'L6';
+      return buildEnglishAcademicProfile(
+        { word: current.term || '', ipa: current.phonetic || '', level: mappedLv },
+        current.pos || 'countable_noun',
+        current.meaning || ''
+      );
+    } catch {
+      return null;
+    }
+  }, [current, feedback, tier]);
+
+  const avgElapsedSec = useMemo(() => {
+    const timed = history.filter((h) => Number(h?.elapsedSec) > 0);
+    if (timed.length === 0) return 0;
+    const sum = timed.reduce((acc, h) => acc + Number(h.elapsedSec || 0), 0);
+    return Math.round((sum / timed.length) * 10) / 10;
+  }, [history]);
 
   const petMood = feedback
     ? feedback.isCorrect
@@ -1259,6 +1305,88 @@ export default function SuperExerciseRunner({
                   ))}
                 </div>
               )}
+
+              {/* Academic Profile Micro-Summary + Pro Deep-Dive Action Bar */}
+              <div className="pt-2.5 mt-2 border-t border-white/15 space-y-2">
+                {academicSnap && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                    <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 font-black text-amber-200">
+                      🎓 {academicSnap.frameworkLabel}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/40 font-bold text-cyan-100">
+                      {academicSnap.registerTag}
+                    </span>
+                    {avgElapsedSec > 0 && (
+                      <span className="px-2 py-0.5 rounded-md bg-white/10 border border-white/15 font-bold text-slate-200">
+                        ⏱️ TB {avgElapsedSec}s/câu
+                      </span>
+                    )}
+                    {academicSnap.viTraps?.[0] && (
+                      <div className="w-full text-[11px] text-amber-100/95 bg-amber-950/40 border border-amber-400/30 rounded-lg px-2.5 py-1.5">
+                        ⚠️ <strong>Lưu ý người Việt:</strong> {academicSnap.viTraps[0].replace(/\*\*/g, '')}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClickSound();
+                      window.dispatchEvent(
+                        new CustomEvent('kids-open-bilingual-dict', {
+                          detail: { term: current.term || '', tab: 'lookup' }
+                        })
+                      );
+                    }}
+                    className="arena-tactile-btn px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-[11px] font-black text-cyan-100 cursor-pointer"
+                  >
+                    📖 Tra Từ Điển Sâu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClickSound();
+                      openAiCopilot({
+                        mode: 'tutor',
+                        prompt: `Giải thích siêu chi tiết từ "${current.term}" (${current.meaning}) gồm cách dùng, gốc từ/bộ thủ, bẫy dễ sai và 2 ví dụ chuẩn!`
+                      });
+                    }}
+                    className="arena-tactile-btn px-2.5 py-1.5 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/45 text-[11px] font-black text-fuchsia-100 cursor-pointer"
+                  >
+                    🤖 AI Giải Thích Sâu
+                  </button>
+                  {current.lang === 'zh' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        openHanziStudioLightweight(current.term || '', current.term || '');
+                      }}
+                      className="arena-tactile-btn px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-[11px] font-black text-amber-100 cursor-pointer"
+                    >
+                      ✍️ Tập Viết Hán Tự
+                    </button>
+                  )}
+                  {(current.sentence || current.term) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const txt = current.sentence
+                          ? `${current.sentence}${current.sentenceVi ? ` — ${current.sentenceVi}` : ''}`
+                          : `${current.term} (${current.phonetic || ''}) — ${current.meaning || ''}`;
+                        navigator.clipboard?.writeText?.(txt).catch(() => {});
+                        setCopiedSentence(true);
+                        setTimeout(() => setCopiedSentence(false), 1600);
+                      }}
+                      className="arena-tactile-btn px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-slate-100 cursor-pointer"
+                    >
+                      {copiedSentence ? '✓ Đã chép!' : '📋 Chép mẫu câu'}
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}
