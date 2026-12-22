@@ -57,6 +57,7 @@ import {
   VIETNAMESE_READING_MODES,
   VIETNAMESE_SAMPLE_PHRASES,
   normalizeVietnameseText,
+  decomposeVietnamesePhonetics,
   buildProsodyPlan,
   analyzePhoneticAndToneHints
 } from '../services/nativeSpeechEngine.js';
@@ -94,6 +95,10 @@ function ProsodyDiagnosticStrip({ text, lang, accent, region, persona, baseRate,
   );
   const normalizedViPreview = useMemo(
     () => (lang === 'vi' ? normalizeVietnameseText(text, region) : ''),
+    [lang, text, region]
+  );
+  const viSyllables = useMemo(
+    () => (lang === 'vi' ? decomposeVietnamesePhonetics(text, region, 14) : []),
     [lang, text, region]
   );
   if (!plan.length && !hints.length) return null;
@@ -138,6 +143,31 @@ function ProsodyDiagnosticStrip({ text, lang, accent, region, persona, baseRate,
               {h.text}
             </div>
           ))}
+        </div>
+      )}
+      {lang === 'vi' && viSyllables.length > 0 && (
+        <div className="pt-2 border-t border-white/10 space-y-1.5">
+          <div className="text-[9.5px] font-black uppercase tracking-wider text-emerald-300">
+            Bóc Tách Ngữ Âm Từng Tiếng (Âm Đầu • Vần • Âm Cuối • 6 Thanh Điệu):
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-1.5">
+            {viSyllables.map((s, idx) => (
+              <div
+                key={`${idx}-${s.word}`}
+                className="rounded-lg bg-slate-900/90 border border-white/10 px-2 py-1.5 text-[9.5px] space-y-0.5"
+                title={`${s.tone.desc}${s.tip ? ` • ${s.tip}` : ''}`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-black text-white text-[11px]">{s.word}</span>
+                  <span className="px-1 rounded bg-emerald-500/20 text-emerald-200 font-mono-code text-[8.5px]">{s.tone.code}</span>
+                </div>
+                <div className="text-slate-400">
+                  Đ:<strong className="text-cyan-200">{s.initial}</strong> · V:<strong className="text-amber-200">{s.nucleus}</strong> · C:<strong className="text-pink-200">{s.coda}</strong>
+                </div>
+                <div className="text-[8.5px] text-emerald-300/90 truncate">{s.tone.name}</div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -1468,15 +1498,16 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                   </div>
                   <div className="space-y-1">
                     <div className="flex justify-between text-[11px]">
-                      <span className="font-bold">Cao độ (Pitch trầm/sáng)</span>
-                      <span className="font-mono-code font-black text-amber-200">{Number(settings.viPitch ?? 0.9).toFixed(2)}</span>
+                      <span className="font-bold">Cao độ (Khóa chuẩn 6 thanh)</span>
+                      <span className="font-mono-code font-black text-amber-200">{Number(settings.viPitch ?? 0.98).toFixed(2)}</span>
                     </div>
                     <input
-                      type="range" min="0.72" max="1.24" step="0.02"
-                      value={settings.viPitch ?? 0.9}
+                      type="range" min="0.92" max="1.08" step="0.01"
+                      value={Math.max(0.92, Math.min(1.08, Number(settings.viPitch ?? 0.98)))}
                       onChange={(e) => updateSetting('viPitch', parseFloat(e.target.value))}
                       className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
                     />
+                    <div className="text-[9px] text-slate-400">Giữ trong 0.92–1.08 để không méo dấu Hỏi/Ngã/Sắc/Nặng.</div>
                   </div>
                   <div className="space-y-1">
                     <div className="flex justify-between text-[11px]">

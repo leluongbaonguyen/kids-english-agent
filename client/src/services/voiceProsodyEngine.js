@@ -874,15 +874,17 @@ export const VIETNAMESE_VOICE_PERSONAS = {
     shortTitle: 'Minh Đức • HN',
     badge: 'Trai HN trầm ấm',
     icon: '🎙️',
-    desc: 'Giọng nam Hà Nội trầm ấm, chững chạc, rõ thanh Hỏi–Ngã & ngắt nhịp sâu kiểu phát thanh / podcast',
+    desc: 'Giọng nam Hà Nội trầm ấm, chững chạc, rõ thanh Hỏi–Ngã & ngắt nhịp sâu (FPT.AI `leminh` / Azure `NamMinhNeural`)',
     traitTags: ['Trầm ấm', 'Chuẩn Hà Nội', 'Rõ ngữ nghĩa'],
-    pitch: 0.9,
-    fallbackPitchShift: -0.22,
-    rateOffset: -0.04,
-    warmth: 0.9,
-    breathPauseMs: 215,
-    toneStability: 0.94,
-    meters: { brightness: 28, pace: 42, expressiveness: 74 },
+    fptVoice: 'leminh',
+    azureVoice: 'vi-VN-NamMinhNeural',
+    pitch: 0.98,
+    fallbackPitchShift: -0.02,
+    rateOffset: -0.03,
+    warmth: 0.85,
+    breathPauseMs: 185,
+    toneStability: 0.96,
+    meters: { brightness: 34, pace: 46, expressiveness: 76 },
     signatureLine: 'Chào bạn. Hôm nay mình cùng học chậm rãi, rõ từng thanh điệu và ý nghĩa của câu nhé.',
     keywords: ['namminh', 'nam minh', 'male', 'man', 'vietnamese']
   },
@@ -894,15 +896,17 @@ export const VIETNAMESE_VOICE_PERSONAS = {
     shortTitle: 'Hà Linh • HN',
     badge: 'Nữ HN chuẩn',
     icon: '👩‍🏫',
-    desc: 'Giọng nữ Hà Nội trong sáng, thanh lịch, tròn vành rõ chữ — lý tưởng giảng bài & giải nghĩa',
+    desc: 'Giọng nữ Hà Nội trong sáng, thanh lịch, tròn vành rõ chữ (FPT.AI `banmai` / Azure `HoaiMyNeural`)',
     traitTags: ['Trong sáng', 'Thanh lịch', 'Chuẩn sư phạm'],
-    pitch: 1.02,
-    fallbackPitchShift: 0.04,
+    fptVoice: 'banmai',
+    azureVoice: 'vi-VN-HoaiMyNeural',
+    pitch: 1.0,
+    fallbackPitchShift: 0.0,
     rateOffset: -0.01,
     warmth: 0.72,
-    breathPauseMs: 175,
-    toneStability: 0.92,
-    meters: { brightness: 70, pace: 52, expressiveness: 72 },
+    breathPauseMs: 170,
+    toneStability: 0.95,
+    meters: { brightness: 70, pace: 52, expressiveness: 74 },
     signatureLine: 'Xin chào! Cô là Hà Linh, chúng ta cùng đọc chuẩn từng dấu câu và thanh điệu tiếng Việt nhé!',
     keywords: ['hoaimy', 'hoai my', 'linh', 'google tiếng việt', 'female']
   },
@@ -914,15 +918,17 @@ export const VIETNAMESE_VOICE_PERSONAS = {
     shortTitle: 'Bảo An • HN',
     badge: 'Kể chuyện bé',
     icon: '🌟',
-    desc: 'Giọng trẻ trung Hà Nội rạng rỡ, giàu năng lượng, nhấn nhá sinh động cho truyện cổ tích & từ vựng',
+    desc: 'Giọng trẻ trung Hà Nội rạng rỡ, giàu năng lượng, nhấn nhá sinh động (FPT.AI `thuminh` / Azure `HoaiMyNeural`)',
     traitTags: ['Tươi vui', 'Giàu cảm xúc', 'Kể chuyện'],
-    pitch: 1.12,
-    fallbackPitchShift: 0.08,
-    rateOffset: 0.05,
-    warmth: 0.45,
-    breathPauseMs: 130,
-    toneStability: 0.86,
-    meters: { brightness: 88, pace: 72, expressiveness: 88 },
+    fptVoice: 'thuminh',
+    azureVoice: 'vi-VN-HoaiMyNeural',
+    pitch: 1.03,
+    fallbackPitchShift: 0.02,
+    rateOffset: 0.03,
+    warmth: 0.5,
+    breathPauseMs: 140,
+    toneStability: 0.92,
+    meters: { brightness: 86, pace: 70, expressiveness: 88 },
     signatureLine: 'Oa, tuyệt vời quá! Hôm nay chúng mình sẽ khám phá thật nhiều từ mới thú vị đấy!',
     keywords: ['hoaimy', 'hoai my', 'linh', 'google tiếng việt', 'female']
   },
@@ -934,15 +940,17 @@ export const VIETNAMESE_VOICE_PERSONAS = {
     shortTitle: 'Thảo Vy • Huế',
     badge: 'Dịu êm',
     icon: '🪷',
-    desc: 'Nhịp đọc miền Trung chậm rãi, mềm mại, ấm sâu và giàu chất thơ — rất dễ chịu khi nghe lâu',
+    desc: 'Nhịp đọc miền Trung chậm rãi, mềm mại, ấm sâu và giàu chất thơ (FPT.AI `myan` / Azure `HoaiMyNeural`)',
     traitTags: ['Dịu dàng', 'Chậm sâu', 'Giàu chất thơ'],
-    pitch: 0.98,
-    fallbackPitchShift: -0.02,
-    rateOffset: -0.06,
-    warmth: 0.88,
-    breathPauseMs: 225,
-    toneStability: 0.95,
-    meters: { brightness: 50, pace: 34, expressiveness: 70 },
+    fptVoice: 'myan',
+    azureVoice: 'vi-VN-HoaiMyNeural',
+    pitch: 0.99,
+    fallbackPitchShift: 0.0,
+    rateOffset: -0.04,
+    warmth: 0.85,
+    breathPauseMs: 205,
+    toneStability: 0.96,
+    meters: { brightness: 52, pace: 38, expressiveness: 72 },
     signatureLine: 'Chào bạn thân mến. Hãy thả lỏng, lắng nghe từng nhịp câu nhẹ nhàng và ghi nhớ sâu nhé.',
     keywords: ['hoaimy', 'hoai my', 'linh', 'google tiếng việt', 'female']
   },
@@ -954,15 +962,17 @@ export const VIETNAMESE_VOICE_PERSONAS = {
     shortTitle: 'Hoàng Nam • SG',
     badge: 'Nam SG',
     icon: '👨‍🏫',
-    desc: 'Giọng nam Sài Gòn thân thiện, phóng khoáng, dùng cách đọc số miền Nam ("ngàn", "lẻ")',
+    desc: 'Giọng nam Sài Gòn thân thiện, phóng khoáng, đọc số "ngàn/lẻ" (FPT.AI `giahuy` / Azure `NamMinhNeural`)',
     traitTags: ['Thân thiện', 'Nam ấm', 'Nhịp SG'],
-    pitch: 0.92,
-    fallbackPitchShift: -0.19,
-    rateOffset: 0.02,
+    fptVoice: 'giahuy',
+    azureVoice: 'vi-VN-NamMinhNeural',
+    pitch: 0.99,
+    fallbackPitchShift: -0.01,
+    rateOffset: 0.0,
     warmth: 0.78,
-    breathPauseMs: 165,
-    toneStability: 0.93,
-    meters: { brightness: 38, pace: 58, expressiveness: 72 },
+    breathPauseMs: 160,
+    toneStability: 0.95,
+    meters: { brightness: 42, pace: 58, expressiveness: 74 },
     signatureLine: 'Chào bạn nha! Hôm nay bài học dễ hiểu lắm, tụi mình bắt đầu ngay thôi nào.',
     keywords: ['namminh', 'nam minh', 'male', 'man', 'vietnamese']
   },
@@ -974,14 +984,16 @@ export const VIETNAMESE_VOICE_PERSONAS = {
     shortTitle: 'Ngọc Mai • SG',
     badge: 'Nữ SG',
     icon: '🌻',
-    desc: 'Giọng nữ Sài Gòn vui tươi, cởi mở, nhịp nhanh vừa phải — gần gũi trong hội thoại hằng ngày',
+    desc: 'Giọng nữ Sài Gòn vui tươi, cởi mở, nhịp tự nhiên (FPT.AI `linhsan` / Azure `HoaiMyNeural`)',
     traitTags: ['Cởi mở', 'Tươi sáng', 'Tự nhiên'],
-    pitch: 1.05,
-    fallbackPitchShift: 0.05,
-    rateOffset: 0.03,
-    warmth: 0.62,
+    fptVoice: 'linhsan',
+    azureVoice: 'vi-VN-HoaiMyNeural',
+    pitch: 1.02,
+    fallbackPitchShift: 0.01,
+    rateOffset: 0.02,
+    warmth: 0.65,
     breathPauseMs: 150,
-    toneStability: 0.9,
+    toneStability: 0.93,
     meters: { brightness: 76, pace: 64, expressiveness: 80 },
     signatureLine: 'Rất vui được đồng hành cùng bạn! Mình nghe rõ câu mẫu rồi lặp lại theo nhé.',
     keywords: ['hoaimy', 'hoai my', 'linh', 'google tiếng việt', 'female']
@@ -1162,8 +1174,111 @@ const VI_ABBREVIATIONS = [
   [/\bHSK\b/g, 'hát ét ka'],
   [/\bIELTS\b/g, 'ai-eo'],
   [/\bTOEFL\b/g, 'tô-phồ'],
-  [/\bBMI\b/g, 'bi em ai']
+  [/\bBMI\b/g, 'bi em ai'],
+  [/\bWi-?Fi\b/gi, 'oai phai'],
+  [/\bYouTube\b/gi, 'diu túp'],
+  [/\bGoogle\b/gi, 'gu gồ'],
+  [/\bFacebook\b/gi, 'phây búc'],
+  [/\bTikTok\b/gi, 'tíc tóc'],
+  [/\biPhone\b/gi, 'ai phôn'],
+  [/\biPad\b/gi, 'ai pát'],
+  [/\bPDF\b/g, 'pê đê ép'],
+  [/\bAPI\b/g, 'ây pi ai'],
+  [/\bAI\b/g, 'ây ai'],
+  [/\bVIP\b/g, 'víp'],
+  [/\bOK\b/g, 'ô kê'],
+  [/\bGB\b/g, 'gi ga bai'],
+  [/\bMB\b/g, 'mê ga bai'],
+  [/\bKB\b/g, 'ki lô bai']
 ];
+
+const VI_FRACTIONS_MAP = { '1/2': 'một phần hai', '1/3': 'một phần ba', '2/3': 'hai phần ba', '1/4': 'một phần tư', '3/4': 'ba phần tư', '1/5': 'một phần năm', '1/10': 'một phần mười' };
+
+const VI_TONE_BY_CHAR = {
+  à: 'huyen', ằ: 'huyen', ầ: 'huyen', è: 'huyen', ề: 'huyen', ì: 'huyen', ò: 'huyen', ồ: 'huyen', ờ: 'huyen', ù: 'huyen', ừ: 'huyen', ỳ: 'huyen',
+  á: 'sac', ắ: 'sac', ấ: 'sac', é: 'sac', ế: 'sac', í: 'sac', ó: 'sac', ố: 'sac', ớ: 'sac', ú: 'sac', ứ: 'sac', ý: 'sac',
+  ả: 'hoi', ẳ: 'hoi', ẩ: 'hoi', ẻ: 'hoi', ể: 'hoi', ỉ: 'hoi', ỏ: 'hoi', ổ: 'hoi', ở: 'hoi', ủ: 'hoi', ử: 'hoi', ỷ: 'hoi',
+  ã: 'nga', ẵ: 'nga', ẫ: 'nga', ẽ: 'nga', ễ: 'nga', ĩ: 'nga', õ: 'nga', ỗ: 'nga', ỡ: 'nga', ũ: 'nga', ữ: 'nga', ỹ: 'nga',
+  ạ: 'nang', ặ: 'nang', ậ: 'nang', ẹ: 'nang', ệ: 'nang', ị: 'nang', ọ: 'nang', ộ: 'nang', ợ: 'nang', ụ: 'nang', ự: 'nang', ỵ: 'nang'
+};
+
+const VI_TONE_META = {
+  ngang: { name: 'Thanh Ngang', code: '33', desc: 'Bằng phẳng, cao vừa, đều hơi' },
+  huyen: { name: 'Thanh Huyền', code: '21', desc: 'Trầm xuống nhẹ nhàng, êm sâu' },
+  sac: { name: 'Thanh Sắc', code: '35', desc: 'Lên cao dứt khoát từ vừa đến đỉnh' },
+  hoi: { name: 'Thanh Hỏi', code: '213', desc: 'Hạ thấp xuống rồi nhích lên nhẹ' },
+  nga: { name: 'Thanh Ngã', code: '3ʔ5', desc: 'Lên gãy có ngắt thanh hầu (HN rất rõ)' },
+  nang: { name: 'Thanh Nặng', code: '3ʔ1', desc: 'Rơi nhanh, ngắn và dứt khoát xuống thấp' }
+};
+
+const VI_INITIALS_LIST = ['ngh', 'ng', 'nh', 'ch', 'tr', 'th', 'ph', 'kh', 'gh', 'gi', 'qu', 'b', 'c', 'd', 'đ', 'g', 'h', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'v', 'x'];
+const VI_CODAS_LIST = ['ch', 'nh', 'ng', 'c', 'm', 'n', 'p', 't', 'i', 'y', 'u', 'o'];
+
+function stripViToneOnly(str) {
+  return String(str || '').normalize('NFD').replace(/[\u0300\u0301\u0303\u0309\u0323]/g, '').normalize('NFC');
+}
+
+/**
+ * Decomposes a Vietnamese syllable into exact textbook phonology:
+ * Initial (Âm đầu) · Rime/Nucleus (Vần) · Coda (Âm cuối) · Tone (6 Thanh điệu) · Regional note.
+ */
+export function analyzeVietnameseSyllable(rawSyll, region = 'vi-HN') {
+  const clean = String(rawSyll || '').replace(/[^A-Za-zÀ-ỹ]/g, '').toLowerCase();
+  if (!clean) return null;
+
+  let toneId = 'ngang';
+  for (const ch of clean) {
+    if (VI_TONE_BY_CHAR[ch]) { toneId = VI_TONE_BY_CHAR[ch]; break; }
+  }
+  const base = stripViToneOnly(clean);
+  let initial = '∅';
+  let rime = base;
+  for (const ini of VI_INITIALS_LIST) {
+    if (base.startsWith(ini) && base.length > ini.length) {
+      if (ini === 'gi' && base === 'gì') { initial = 'gi'; rime = 'i'; break; }
+      initial = ini;
+      rime = base.slice(ini.length);
+      break;
+    }
+  }
+  let coda = '∅';
+  let nucleus = rime;
+  for (const cd of VI_CODAS_LIST) {
+    if (rime.endsWith(cd) && rime.length > cd.length) {
+      coda = cd;
+      nucleus = rime.slice(0, rime.length - cd.length);
+      break;
+    }
+  }
+
+  let tip = '';
+  if (toneId === 'nga' && region === 'vi-HN') tip = 'Ngắt thanh hầu rõ (khác thanh Hỏi).';
+  else if (toneId === 'hoi' && region === 'vi-HN') tip = 'Hạ xuống rồi uốn nhẹ lên, không gãy.';
+  else if ((toneId === 'hoi' || toneId === 'nga') && region === 'vi-SG') tip = 'Miền Nam phát âm mượt gần nhau — nhớ phân biệt chính tả.';
+  else if (initial === 'tr' || initial === 'ch') tip = 'Giữ tách bạch âm đầu tr (uốn nhẹ) vs ch.';
+  else if (initial === 's' || initial === 'x') tip = 'Giữ tách bạch âm đầu s (uốn nhẹ) vs x.';
+  else if (initial === 'r' || initial === 'd' || initial === 'gi') tip = region === 'vi-HN' ? 'Đọc dịu nhẹ, chuẩn chính tả.' : 'Tách âm r rung nhẹ rõ hơn.';
+  else if (['p', 't', 'c', 'ch'].includes(coda)) tip = 'Âm cuối tắc khép miệng nhanh, không bật hơi.';
+
+  return {
+    word: rawSyll.trim(),
+    initial,
+    nucleus,
+    coda,
+    toneId,
+    tone: VI_TONE_META[toneId],
+    tip
+  };
+}
+
+export function decomposeVietnamesePhonetics(text, region = 'vi-HN', maxTokens = 16) {
+  const normalized = normalizeVietnameseText(text, region);
+  const tokens = normalized.split(/[\s,.;:!?()“”"']+/g).filter((t) => /[A-Za-zÀ-ỹ]/.test(t));
+  return tokens
+    .slice(0, maxTokens)
+    .map((tok) => analyzeVietnameseSyllable(tok, region))
+    .filter(Boolean);
+}
 
 /**
  * Full Vietnamese phonetic & semantic text normalizer:
@@ -1180,11 +1295,15 @@ export function normalizeVietnameseText(text, region = 'vi-HN') {
     .trim();
   if (!s) return '';
 
-  // 1. Dates dd/mm/yyyy (avoid duplicating "ngày" if already preceded by it)
+  // 1. Dates dd/mm/yyyy & short dd/mm after "ngày|hôm|mùng" (avoid duplicating "ngày")
   s = s.replace(/(ngày\s+)?\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/gi, (_, hasPrefix, d, m, y) => (
     `${hasPrefix || 'ngày '}${numberToVietnameseWords(d, { southStyle })} tháng ${numberToVietnameseWords(m, { southStyle })} năm ${numberToVietnameseWords(y, { southStyle })}`
   ));
-  // 2. Times 08:30 or 8h30
+  s = s.replace(/\b(ngày|hôm|mùng)\s+(\d{1,2})\/(\d{1,2})\b/gi, (_, kw, d, m) => (
+    `${kw} ${numberToVietnameseWords(d, { southStyle })} tháng ${numberToVietnameseWords(m, { southStyle })}`
+  ));
+  s = s.replace(/\b(\d\/\d{1,2})\b/g, (m) => VI_FRACTIONS_MAP[m] || m);
+  // 2. Times 08:30 or 8h30 + km/h + m/s + tr. 15
   s = s.replace(/\b(\d{1,2})[:h](\d{2})\b/gi, (_, h, min) => {
     const mm = Number(min);
     const hhWord = numberToVietnameseWords(Number(h), { southStyle });
@@ -1192,19 +1311,23 @@ export function normalizeVietnameseText(text, region = 'vi-HN') {
       ? `${hhWord} giờ`
       : `${hhWord} giờ ${numberToVietnameseWords(mm, { southStyle })} phút`;
   });
-  // 3. Abbreviations & Vietnamese titles
+  s = s.replace(/\btr\.\s*(\d+)/gi, (_, p) => `trang ${numberToVietnameseWords(p, { southStyle })}`);
+  // 3. Abbreviations & Vietnamese titles + common tech loanwords
   for (const [re, rep] of VI_ABBREVIATIONS) {
     s = s.replace(re, rep);
   }
-  // 4. Currency (VND, k, USD, RMB) — JS \b fails after Unicode 'đ', use negative lookahead!
-  s = s.replace(/\b(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:VNĐ|VND|vnđ|đ)(?![A-Za-zÀ-ỹ0-9])/g, (_, n) => (
+  // 4. Currency (VND, k, tr, USD, RMB) — JS \b fails after Unicode 'đ', use negative lookahead!
+  s = s.replace(/\b(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:VNĐ|VND|vnđ|đ|₫)(?![A-Za-zÀ-ỹ0-9])/g, (_, n) => (
     `${numberToVietnameseWords(n.replace(/[.,]/g, ''), { southStyle })} đồng`
   ));
+  s = s.replace(/\b(\d+)\s*tr(?![A-Za-zÀ-ỹ0-9])/gi, (_, n) => `${numberToVietnameseWords(n, { southStyle })} triệu đồng`);
   s = s.replace(/\b(\d+)k\b/gi, (_, n) => `${numberToVietnameseWords(n, { southStyle })} ${southStyle ? 'ngàn' : 'nghìn'}`);
   s = s.replace(/\$(\d+(?:[.,]\d{1,2})?)/g, (_, n) => `${numberToVietnameseWords(n, { southStyle })} đô la`);
   s = s.replace(/¥(\d+(?:[.,]\d{1,2})?)/g, (_, n) => `${numberToVietnameseWords(n, { southStyle })} nhân dân tệ`);
   // 5. Units, percentages & symbols
   s = s
+    .replace(/(-?\d+(?:[.,]\d{1,2})?)\s*km\/h\b/gi, (_, n) => `${numberToVietnameseWords(n, { southStyle })} ki-lô-mét trên giờ`)
+    .replace(/(-?\d+(?:[.,]\d{1,2})?)\s*m\/s\b/gi, (_, n) => `${numberToVietnameseWords(n, { southStyle })} mét trên giây`)
     .replace(/(-?\d+(?:[.,]\d{1,2})?)\s*°C/gi, (_, n) => `${numberToVietnameseWords(n, { southStyle })} độ Cê`)
     .replace(/(-?\d+(?:[.,]\d{1,2})?)\s*°F/gi, (_, n) => `${numberToVietnameseWords(n, { southStyle })} độ Ép`)
     .replace(/(\d+(?:[.,]\d{1,2})?)\s*%/g, (_, n) => `${numberToVietnameseWords(n, { southStyle })} phần trăm`)
@@ -1757,6 +1880,12 @@ export function buildProsodyPlan(text, config = {}) {
 
 export function getAllowedCloudTtsVoice(personaId) {
   const p = ENGLISH_VOICE_PERSONAS[personaId];
-  if (!p || !p.cloudModel || !p.cloudSpeaker) return null;
-  return { model: p.cloudModel, speaker: p.cloudSpeaker, accent: p.accent, gender: p.gender };
+  if (p && p.cloudModel && p.cloudSpeaker) {
+    return { provider: 'cf', model: p.cloudModel, speaker: p.cloudSpeaker, accent: p.accent, gender: p.gender };
+  }
+  const vi = VIETNAMESE_VOICE_PERSONAS[personaId];
+  if (vi && vi.fptVoice && vi.azureVoice) {
+    return { provider: 'vi_cloud', fptVoice: vi.fptVoice, azureVoice: vi.azureVoice, region: vi.region, gender: vi.gender };
+  }
+  return null;
 }

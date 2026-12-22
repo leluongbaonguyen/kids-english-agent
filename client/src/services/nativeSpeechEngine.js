@@ -41,6 +41,8 @@ import {
   scoreVietnameseVoice,
   numberToVietnameseWords,
   normalizeVietnameseText,
+  analyzeVietnameseSyllable,
+  decomposeVietnamesePhonetics,
   normalizePhoneticText,
   cleanTextForSpeech,
   analyzePhoneticAndToneHints,
@@ -78,6 +80,8 @@ export {
   scoreVietnameseVoice,
   numberToVietnameseWords,
   normalizeVietnameseText,
+  analyzeVietnameseSyllable,
+  decomposeVietnamesePhonetics,
   normalizePhoneticText,
   cleanTextForSpeech,
   analyzePhoneticAndToneHints,
@@ -86,7 +90,7 @@ export {
 };
 
 export const STORAGE_KEY = 'kids_native_voice_settings_v1';
-const VOICE_SCHEMA_VERSION = 2;
+const VOICE_SCHEMA_VERSION = 3;
 
 export const DEFAULT_VOICE_SETTINGS = {
   voiceEngineSchemaVersion: VOICE_SCHEMA_VERSION,
@@ -119,15 +123,15 @@ export const DEFAULT_VOICE_SETTINGS = {
   zhBreathPauseMs: 155,
   zhSmartPitch: true,
   zhVoiceURI: '',
-  // Vietnamese Studio settings (default: Anh Minh Đức — Trai Hà Nội Trầm Ấm)
+  // Vietnamese Studio settings (default: Anh Minh Đức — natural 6-tone-safe pitch, NO distortion!)
   viRegion: 'vi-HN',
   viPersona: 'hn_minh_duc',
-  viRate: 0.92,
-  viPitch: 0.9,
+  viRate: 0.96,
+  viPitch: 0.98,
   viVolume: 1.0,
-  viWarmth: 0.9,
+  viWarmth: 0.85,
   viMode: 'natural',
-  viBreathPauseMs: 215,
+  viBreathPauseMs: 175,
   viSmartPitch: true,
   viVoiceURI: ''
 };
@@ -139,6 +143,7 @@ let currentAudioElement = null;
 let currentTtsAbort = null;
 let playbackToken = 0;
 let cloudTtsSessionDisabled = false;
+let viCloudTtsSessionDisabled = false;
 let lastPlaybackSource = null;
 
 const MAX_CLOUD_CACHE = 40;
@@ -175,11 +180,21 @@ function migrateLoadedSettings(rawObj) {
   if (!CHINESE_VOICE_PERSONAS[merged.zhPersona]) merged.zhPersona = 'xiaoxiao';
   if (!VIETNAMESE_REGIONS[merged.viRegion]) merged.viRegion = 'vi-HN';
   if (!VIETNAMESE_VOICE_PERSONAS[merged.viPersona]) merged.viPersona = 'hn_minh_duc';
-  // One-time upgrade from legacy 'hybrid' to 'cloud_neural' so users immediately get distinct national voices
-  if ((rawObj?.voiceEngineSchemaVersion || 1) < VOICE_SCHEMA_VERSION) {
+  // One-time upgrades: v2 -> cloud_neural, v3 -> reset distorted low viPitch (< 0.94) to natural 6-tone-safe pitch
+  if ((rawObj?.voiceEngineSchemaVersion || 1) < 2) {
     if (merged.mode === 'hybrid') merged.mode = 'cloud_neural';
+  }
+  if ((rawObj?.voiceEngineSchemaVersion || 1) < VOICE_SCHEMA_VERSION) {
+    if (typeof merged.viPitch === 'number' && (merged.viPitch < 0.94 || merged.viPitch > 1.08)) {
+      merged.viPitch = 0.98;
+    }
+    if (typeof merged.viBreathPauseMs === 'number' && merged.viBreathPauseMs > 205) {
+      merged.viBreathPauseMs = 175;
+    }
     merged.voiceEngineSchemaVersion = VOICE_SCHEMA_VERSION;
   }
+  // Always keep Vietnamese pitch inside safe natural range so tones are never distorted
+  merged.viPitch = Math.max(0.92, Math.min(1.08, Number(merged.viPitch) || 0.98));
   return merged;
 }
 
@@ -808,20 +823,22 @@ function getVietnameseSpeechDefaults(options = {}) {
   const cadenceBias = (regionProfile.prosody?.rateBias || 0) + (personaObj.rateOffset || 0);
   const viRate = +Math.max(0.42, Math.min(1.55, (baseRate + cadenceBias) * modeProfile.rateMultiplier)).toFixed(2);
 
-  const rawPitchNum = options.pitch !== undefined ? Number(options.pitch) : Number(settings.viPitch ?? personaObj.pitch ?? 0.9);
-  const rawPitch = Math.max(0.65, Math.min(1.3, Number.isFinite(rawPitchNum) ? rawPitchNum : (personaObj.pitch || 0.9)));
+  const rawPitchNum = options.pitch !== undefined ? Number(options.pitch) : Number(settings.viPitch ?? personaObj.pitch ?? 0.98);
+  const rawPitch = Math.max(0.92, Math.min(1.08, Number.isFinite(rawPitchNum) ? rawPitchNum : (personaObj.pitch || 0.98)));
   const smartPitch = options.viSmartPitch !== undefined ? Boolean(options.viSmartPitch) : (settings.viSmartPitch !== false);
   const voiceURI = options.viVoiceURI !== undefined ? options.viVoiceURI : (settings.viVoiceURI || '');
   const voice = findBestVietnameseVoice(viPersona, voiceURI);
   const voiceMeta = classifyVietnameseVoice(voice);
 
+  // CRITICAL: Never apply large pitch shifts (-0.22!) on a 6-tone Vietnamese voice — it creates robotic distortion!
   let smartPitchDelta = 0;
   if (smartPitch && voiceMeta.gender !== personaObj.gender) {
-    smartPitchDelta = personaObj.fallbackPitchShift ?? (personaObj.gender === 'male' ? -0.2 : 0.05);
+    const rawShift = personaObj.fallbackPitchShift ?? (personaObj.gender === 'male' ? -0.02 : 0.02);
+    smartPitchDelta = Math.max(-0.03, Math.min(0.03, rawShift));
   }
-  const viPitch = +Math.max(0.58, Math.min(1.32, rawPitch + smartPitchDelta)).toFixed(2);
+  const viPitch = +Math.max(0.94, Math.min(1.06, rawPitch + smartPitchDelta)).toFixed(2);
   const viWarmth = Math.max(0, Math.min(1, Number(options.viWarmth ?? settings.viWarmth ?? personaObj.warmth ?? 0.85)));
-  const viBreathPauseMs = Math.max(70, Math.min(440, Math.round(Number(options.viBreathPauseMs ?? settings.viBreathPauseMs ?? personaObj.breathPauseMs ?? 215) * modeProfile.pauseMultiplier)));
+  const viBreathPauseMs = Math.max(70, Math.min(360, Math.round(Number(options.viBreathPauseMs ?? settings.viBreathPauseMs ?? personaObj.breathPauseMs ?? 175) * modeProfile.pauseMultiplier)));
   const viVolume = Math.max(0, Math.min(1, Number(options.viVolume ?? options.volume ?? settings.viVolume ?? settings.volume ?? 1.0)));
 
   return {
@@ -855,19 +872,19 @@ export function getVietnameseVoiceDiagnostics(settingsOverride = null) {
 
   if (!cfg.voice) {
     statusLabel = 'Chưa tìm thấy giọng tiếng Việt (vi-VN) trên trình duyệt này';
-    recommendation = 'Mở web bằng Microsoft Edge (có sẵn 2 giọng Neural tiếng Việt miễn phí chất lượng rất cao: NamMinh Neural - nam trầm ấm & HoaiMy Neural - nữ thanh lịch) hoặc cài gói Tiếng Việt trong Windows Settings.';
+    recommendation = 'Để nghe giọng người Việt THẬT 100%: (1) Mở web bằng Microsoft Edge (có sẵn NamMinh Neural & HoaiMy Neural miễn phí), HOẶC (2) thêm 1 secret Cloudflare Workers miễn phí: FPT_AI_API_KEY (100k ký tự/tháng, giọng leminh Hà Nội trầm ấm thật) hoặc AZURE_SPEECH_KEY + AZURE_SPEECH_REGION (500k ký tự/tháng, NamMinhNeural / HoaiMyNeural).';
   } else if (genderMatch && cfg.voiceMeta.isNeural) {
     statusTier = 'optimal';
     statusLabel = `Đang dùng giọng Neural tiếng Việt (${cfg.voice.name}) — ${cfg.regionProfile.shortName}`;
-    recommendation = 'Khớp đúng giới tính & chất lượng Neural. Các vùng Hà Nội / Huế / Sài Gòn tùy chỉnh nhịp, cao độ, khoảng nghỉ và cách đọc số/tiền tệ ("nghìn/linh" vs "ngàn/lẻ").';
+    recommendation = 'Đã khóa pitch tự nhiên (0.94–1.06) và đọc liền mạch cả câu để giữ chuẩn 6 thanh điệu, không bị méo tiếng hay giật cục.';
   } else if (genderMatch) {
     statusTier = 'good';
     statusLabel = `Đang dùng giọng hệ thống vi-VN (${cfg.voice.name})`;
-    recommendation = 'Mở bằng Microsoft Edge để dùng NamMinh / HoaiMy Online (Natural) rõ dấu & trầm ấm hơn.';
+    recommendation = 'Mở bằng Microsoft Edge hoặc gắn FPT_AI_API_KEY / AZURE_SPEECH_KEY (miễn phí) trên Worker để nâng cấp lên giọng phát thanh viên người Việt thật.';
   } else {
     statusTier = 'simulated';
-    statusLabel = `Đang mô phỏng giọng ${cfg.personaObj.gender === 'male' ? 'nam' : 'nữ'} bằng ${cfg.voice.name} (tự chỉnh tông ${cfg.smartPitchDelta >= 0 ? '+' : ''}${cfg.smartPitchDelta.toFixed(2)})`;
-    recommendation = 'Trình duyệt hiện chưa có đúng giọng nam/nữ tiếng Việt. Mở trên Microsoft Edge sẽ có cả NamMinh Neural (Nam Hà Nội trầm ấm) và HoaiMy Neural (Nữ sáng rõ).';
+    statusLabel = `Đang dùng giọng ${cfg.voice.name} (pitch tự nhiên ${cfg.viPitch} — KHÔNG ép hạ tông gây méo dấu)`;
+    recommendation = 'Chrome chỉ có 1 giọng "Google Tiếng Việt" nên không thể ép hạ trầm như nam mà không méo thanh điệu. Để nghe giọng NAM HÀ NỘI TRẦM ẤM thật 100%: mở web trên Microsoft Edge (chọn NamMinh Neural) hoặc gắn secret FPT_AI_API_KEY (leminh) / AZURE_SPEECH_KEY trên Worker.';
   }
 
   return {
@@ -1089,10 +1106,99 @@ async function playSingleUtterance(cleanText, options, myToken) {
   if (effectiveVolume <= 0.005) return true;
   if (myToken !== playbackToken) return false;
 
-  // 1. English Cloud Neural HD (Deepgram Aura-2 / Aura-1) — real distinct studio actors across ALL browsers!
+async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
+  if (viCloudTtsSessionDisabled || typeof window === 'undefined' || typeof fetch === 'undefined') return false;
+  let token = '';
+  try { token = localStorage.getItem('v5_auth_token') || ''; } catch {}
+  if (!token) return false;
+
+  const normalized = normalizeVietnameseText(text, viCfg.viRegion);
+  if (!normalized) return false;
+  const chunks = normalized.length <= 360 ? [normalized] : (normalized.match(/[^.!?…]+[.!?…]*/g) || [normalized]).map((s) => s.trim()).filter(Boolean);
+
+  for (let i = 0; i < chunks.length; i += 1) {
+    if (myToken !== playbackToken) return false;
+    const chunk = chunks[i].slice(0, 400);
+    const cacheKey = `vi|${viCfg.personaObj.id}|${chunk}`;
+    const cached = cloudAudioCache.get(cacheKey);
+    if (cached) {
+      cloudAudioCache.delete(cacheKey);
+      cloudAudioCache.set(cacheKey, cached);
+      setLastPlaybackSource({
+        engine: 'vi_cloud_neural',
+        label: `Cloud Việt HD • ${viCfg.personaObj.title}`,
+        speaker: cached.speaker,
+        model: cached.model,
+        accent: viCfg.viRegion,
+        cached: true
+      });
+      const ok = await playAudioUrl(cached.blobUrl, viCfg.viRate, viCfg.viVolume, myToken);
+      if (!ok) return false;
+      continue;
+    }
+
+    const controller = new AbortController();
+    currentTtsAbort = controller;
+    const timer = setTimeout(() => controller.abort(), 9000);
+    try {
+      const res = await fetch('/api/v1/tts/speak', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ voiceId: viCfg.personaObj.id, text: chunk })
+      });
+      clearTimeout(timer);
+      if (currentTtsAbort === controller) currentTtsAbort = null;
+      if (myToken !== playbackToken) return false;
+
+      if (res.status === 501 || res.status === 503 || res.status === 404) {
+        viCloudTtsSessionDisabled = true;
+        return false;
+      }
+      if (!res.ok) return false;
+      const blob = await res.blob();
+      if (!blob || blob.size < 128 || myToken !== playbackToken) return false;
+
+      const blobUrl = URL.createObjectURL(blob);
+      const model = res.headers.get('X-TTS-Model') || 'vi-cloud';
+      const speaker = res.headers.get('X-TTS-Speaker') || viCfg.personaObj.id;
+      if (cloudAudioCache.size >= MAX_CLOUD_CACHE) {
+        const oldestKey = cloudAudioCache.keys().next().value;
+        const oldest = cloudAudioCache.get(oldestKey);
+        cloudAudioCache.delete(oldestKey);
+        if (oldest?.blobUrl) { try { URL.revokeObjectURL(oldest.blobUrl); } catch {} }
+      }
+      cloudAudioCache.set(cacheKey, { blobUrl, model, speaker });
+      setLastPlaybackSource({
+        engine: 'vi_cloud_neural',
+        label: `Cloud Việt HD • ${viCfg.personaObj.title}`,
+        speaker,
+        model,
+        accent: viCfg.viRegion,
+        cached: res.headers.get('X-TTS-Cache') === 'HIT'
+      });
+      const ok = await playAudioUrl(blobUrl, viCfg.viRate, viCfg.viVolume, myToken);
+      if (!ok) return false;
+    } catch {
+      clearTimeout(timer);
+      if (currentTtsAbort === controller) currentTtsAbort = null;
+      return false;
+    }
+  }
+  return true;
+}
+
+  // 1. Official Studio Cloud Neural TTS (EN Deepgram Aura HD, or VI FPT.AI v5 / Azure Speech Neural when configured)
   if (enCfg && enCfg.engineMode === 'cloud_neural' && enCfg.cloudSpec) {
     const cloudOk = await tryPlayCloudNeuralTts(cleanText, enCfg, myToken);
     if (cloudOk || myToken !== playbackToken) return cloudOk;
+  }
+  if (viCfg) {
+    const viCloudOk = await tryPlayVietnameseCloudTts(cleanText, viCfg, myToken);
+    if (viCloudOk || myToken !== playbackToken) return viCloudOk;
   }
 
   // 2. Web Speech API with authentic per-clause prosody contour
@@ -1139,16 +1245,36 @@ async function playSingleUtterance(cleanText, options, myToken) {
   };
 
   const playViaWebSpeech = async () => {
-    const plan = buildProsodyPlan(cleanText, isVietnamese ? {
-      lang: 'vi',
-      region: viCfg.viRegion,
-      persona: viCfg.personaObj,
-      baseRate: viCfg.viRate,
-      basePitch: viCfg.viPitch,
-      warmth: viCfg.viWarmth,
-      breathPauseMs: viCfg.viBreathPauseMs,
-      expressive: isExpressive
-    } : isChinese ? {
+    // VIETNAMESE: Never chop short sentences into pitch-shifted WebSpeech fragments — neural browser voices
+    // sound 10x more natural & preserve all 6 tones when speaking one coherent normalized sentence!
+    if (isVietnamese) {
+      const normalizedVi = normalizeVietnameseText(cleanText, viCfg.viRegion);
+      if (!normalizedVi) return true;
+      const segments = normalizedVi.length <= 240
+        ? [normalizedVi]
+        : (normalizedVi.match(/[^.!?…]+[.!?…]*/g) || [normalizedVi]).map((s) => s.trim()).filter(Boolean);
+      const naturalPitch = Math.max(0.95, Math.min(1.05, viCfg.viPitch));
+      const naturalRate = Math.max(0.7, Math.min(1.28, viCfg.viRate));
+
+      setLastPlaybackSource({
+        engine: 'web_speech',
+        label: `${viCfg.voice?.name || 'vi-VN'} • ${viCfg.personaObj.shortTitle} (Natural 6-Tone)`,
+        accent: viCfg.viRegion,
+        cached: false
+      });
+
+      for (let i = 0; i < segments.length; i += 1) {
+        if (myToken !== playbackToken) return false;
+        const ok = await speakWebClause(segments[i], naturalPitch, naturalRate);
+        if (!ok) return false;
+        if (i < segments.length - 1 && myToken === playbackToken) {
+          await new Promise((r) => setTimeout(r, Math.min(260, viCfg.viBreathPauseMs || 175)));
+        }
+      }
+      return true;
+    }
+
+    const plan = buildProsodyPlan(cleanText, isChinese ? {
       lang: 'zh',
       region: zhCfg.zhRegion,
       persona: zhCfg.personaObj,

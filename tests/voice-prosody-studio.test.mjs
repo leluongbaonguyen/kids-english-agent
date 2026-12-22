@@ -17,6 +17,8 @@ import {
   scoreVietnameseVoice,
   numberToVietnameseWords,
   normalizeVietnameseText,
+  analyzeVietnameseSyllable,
+  decomposeVietnamesePhonetics,
   normalizePhoneticText,
   analyzePhoneticAndToneHints,
   buildProsodyPlan,
@@ -70,7 +72,7 @@ test('Voice catalog has 27 unique authentic personas (13 EN + 8 ZH + 6 VI incl. 
   assert.equal(DEFAULT_VOICE_SETTINGS.viPersona, 'hn_minh_duc');
 });
 
-test('All 12 Cloud Neural English voices match Worker ALLOWED_TTS_VOICES allowlist with unique (model, speaker) pairs', () => {
+test('All 12 Cloud Neural English + 6 Vietnamese Cloud voices match Worker ALLOWED_TTS_VOICES allowlist', () => {
   const workerSrc = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
   const cloudPersonas = Object.values(ENGLISH_VOICE_PERSONAS).filter((p) => p.cloudModel && p.cloudSpeaker);
   assert.equal(cloudPersonas.length, 12);
@@ -84,9 +86,18 @@ test('All 12 Cloud Neural English voices match Worker ALLOWED_TTS_VOICES allowli
     assert.ok(!pairs.has(key), `Duplicate cloud voice pair: ${key}`);
     pairs.add(key);
     assert.ok(
-      workerSrc.includes(`${p.id}: { model: '${p.cloudModel}', speaker: '${p.cloudSpeaker}' }`),
+      workerSrc.includes(`${p.id}: { provider: 'cf', model: '${p.cloudModel}', speaker: '${p.cloudSpeaker}' }`),
       `Worker ALLOWED_TTS_VOICES missing exact mapping for ${p.id}`
     );
+  }
+  for (const v of Object.values(VIETNAMESE_VOICE_PERSONAS)) {
+    assert.ok(
+      workerSrc.includes(`${v.id}: { provider: 'vi_cloud', fptVoice: '${v.fptVoice}', azureVoice: '${v.azureVoice}' }`),
+      `Worker ALLOWED_TTS_VOICES missing Vietnamese mapping for ${v.id}`
+    );
+    // Natural pitch safety invariant — never distort 6 Vietnamese tones!
+    assert.ok(v.pitch >= 0.94 && v.pitch <= 1.06, `${v.id} pitch out of natural range: ${v.pitch}`);
+    assert.ok(Math.abs(v.fallbackPitchShift) <= 0.03, `${v.id} fallbackPitchShift too aggressive: ${v.fallbackPitchShift}`);
   }
 });
 
@@ -280,4 +291,20 @@ test('Vietnamese TTS: number/date/currency normalizer, gender scoring, 6-tone-sa
   assert.ok(hints.some((h) => h.tag.includes('Hỏi – Ngã')));
   assert.ok(hints.some((h) => h.tag.includes('Chuẩn hóa số')));
   assert.ok(hints.some((h) => h.tag.includes('câu hỏi')));
+
+  // Loanwords, short dates, fractions, speed units & syllable phonetic decomposition
+  const techNorm = normalizeVietnameseText('Ngày 22/12 xem YouTube qua Wi-Fi tốc độ 60km/h, giảm 1/2 còn 2tr.', 'vi-HN');
+  assert.ok(techNorm.includes('hai mươi hai tháng mười hai'), techNorm);
+  assert.ok(techNorm.includes('diu túp') && techNorm.includes('oai phai'), techNorm);
+  assert.ok(techNorm.includes('ki-lô-mét trên giờ') && techNorm.includes('một phần hai') && techNorm.includes('hai triệu đồng'), techNorm);
+
+  const sy = analyzeVietnameseSyllable('nghiêng', 'vi-HN');
+  assert.equal(sy.initial, 'ngh');
+  assert.equal(sy.nucleus, 'iê');
+  assert.equal(sy.coda, 'ng');
+  assert.equal(sy.toneId, 'ngang');
+  const syNga = analyzeVietnameseSyllable('mã', 'vi-HN');
+  assert.equal(syNga.toneId, 'nga');
+  assert.ok(syNga.tip.includes('ngắt') || syNga.tip.includes('Ngắt'));
+  assert.ok(decomposeVietnamesePhonetics('Hôm nay học rất vui', 'vi-HN').length === 5);
 });

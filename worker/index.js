@@ -1377,19 +1377,33 @@ export default {
       }
 
       const ALLOWED_TTS_VOICES = {
-        en_us_thalia: { model: '@cf/deepgram/aura-2-en', speaker: 'thalia' },
-        en_us_luna: { model: '@cf/deepgram/aura-2-en', speaker: 'luna' },
-        en_us_athena: { model: '@cf/deepgram/aura-2-en', speaker: 'athena' },
-        en_us_apollo: { model: '@cf/deepgram/aura-2-en', speaker: 'apollo' },
-        en_us_zeus: { model: '@cf/deepgram/aura-2-en', speaker: 'zeus' },
-        en_gb_pandora: { model: '@cf/deepgram/aura-2-en', speaker: 'pandora' },
-        en_gb_evelyn: { model: '@cf/deepgram/aura-1', speaker: 'athena' },
-        en_gb_draco: { model: '@cf/deepgram/aura-2-en', speaker: 'draco' },
-        en_gb_helios: { model: '@cf/deepgram/aura-1', speaker: 'helios' },
-        en_au_theia: { model: '@cf/deepgram/aura-2-en', speaker: 'theia' },
-        en_au_hyperion: { model: '@cf/deepgram/aura-2-en', speaker: 'hyperion' },
-        en_ie_angus: { model: '@cf/deepgram/aura-1', speaker: 'angus' }
+        en_us_thalia: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'thalia' },
+        en_us_luna: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'luna' },
+        en_us_athena: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'athena' },
+        en_us_apollo: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'apollo' },
+        en_us_zeus: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'zeus' },
+        en_gb_pandora: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'pandora' },
+        en_gb_evelyn: { provider: 'cf', model: '@cf/deepgram/aura-1', speaker: 'athena' },
+        en_gb_draco: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'draco' },
+        en_gb_helios: { provider: 'cf', model: '@cf/deepgram/aura-1', speaker: 'helios' },
+        en_au_theia: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'theia' },
+        en_au_hyperion: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'hyperion' },
+        en_ie_angus: { provider: 'cf', model: '@cf/deepgram/aura-1', speaker: 'angus' },
+        // Official Vietnamese Neural TTS (activated automatically when FPT_AI_API_KEY or AZURE_SPEECH_KEY secret is set)
+        hn_minh_duc: { provider: 'vi_cloud', fptVoice: 'leminh', azureVoice: 'vi-VN-NamMinhNeural' },
+        hn_ha_linh: { provider: 'vi_cloud', fptVoice: 'banmai', azureVoice: 'vi-VN-HoaiMyNeural' },
+        hn_bao_an: { provider: 'vi_cloud', fptVoice: 'thuminh', azureVoice: 'vi-VN-HoaiMyNeural' },
+        hue_thao_vy: { provider: 'vi_cloud', fptVoice: 'myan', azureVoice: 'vi-VN-HoaiMyNeural' },
+        sg_hoang_nam: { provider: 'vi_cloud', fptVoice: 'giahuy', azureVoice: 'vi-VN-NamMinhNeural' },
+        sg_ngoc_mai: { provider: 'vi_cloud', fptVoice: 'linhsan', azureVoice: 'vi-VN-HoaiMyNeural' }
       };
+
+      const escapeXml = (str) => String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
 
       try {
         const body = await safeReadBody(request, 8192);
@@ -1407,8 +1421,29 @@ export default {
           return jsonResponse({ ok: false, error: 'Thiếu nội dung văn bản cần đọc.' }, 400, reqHeaders);
         }
 
+        const isViCloud = spec.provider === 'vi_cloud';
+        const hasFpt = Boolean(env.FPT_AI_API_KEY);
+        const hasAzure = Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION);
+        if (isViCloud && !hasFpt && !hasAzure) {
+          return jsonResponse({
+            ok: false,
+            error: 'Chưa cấu hình khóa FPT_AI_API_KEY hoặc AZURE_SPEECH_KEY cho giọng Việt đám mây.',
+            code: 'VI_CLOUD_NOT_CONFIGURED'
+          }, 501, reqHeaders);
+        }
+        if (!isViCloud && (!env.AI || typeof env.AI.run !== 'function')) {
+          return jsonResponse({ ok: false, error: 'Workers AI TTS không khả dụng trong môi trường này.' }, 503, reqHeaders);
+        }
+
+        const modelTag = isViCloud
+          ? (hasFpt ? 'fpt-ai-tts-v5' : 'azure-speech-neural')
+          : spec.model;
+        const speakerTag = isViCloud
+          ? (hasFpt ? spec.fptVoice : spec.azureVoice)
+          : spec.speaker;
+
         // SHA-256 keyed edge cache (checked ONLY AFTER JWT auth above succeeds)
-        const digestBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${spec.model}|${spec.speaker}|${safeText}`));
+        const digestBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${modelTag}|${speakerTag}|${safeText}`));
         const hashHex = Array.from(new Uint8Array(digestBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
         const cache = caches.default;
         const cacheKey = new Request(`https://tts-edge-cache.internal/v1/${encodeURIComponent(voiceId)}/${hashHex}.mp3`, { method: 'GET' });
@@ -1425,33 +1460,90 @@ export default {
                 'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
                 'Cache-Control': 'private, max-age=3600',
                 'X-TTS-Cache': 'HIT',
-                'X-TTS-Model': spec.model,
-                'X-TTS-Speaker': spec.speaker
+                'X-TTS-Model': modelTag,
+                'X-TTS-Speaker': speakerTag
               }
             });
           }
         } catch {}
 
-        const rawRes = await env.AI.run(
-          spec.model,
-          { text: safeText, speaker: spec.speaker, encoding: 'mp3' },
-          { returnRawResponse: true }
-        );
-
         let audioBytes = null;
         let contentType = 'audio/mpeg';
-        if (rawRes instanceof Response) {
-          if (!rawRes.ok) {
-            return jsonResponse({ ok: false, error: `Cloud TTS phản hồi HTTP ${rawRes.status}` }, 502, reqHeaders);
+
+        if (isViCloud) {
+          if (hasFpt) {
+            const fptRes = await fetch('https://api.fpt.ai/hmi/tts/v5', {
+              method: 'POST',
+              headers: {
+                'api-key': env.FPT_AI_API_KEY,
+                voice: spec.fptVoice,
+                speed: '0'
+              },
+              body: safeText
+            });
+            if (!fptRes.ok) {
+              return jsonResponse({ ok: false, error: `FPT.AI TTS phản hồi HTTP ${fptRes.status}` }, 502, reqHeaders);
+            }
+            const meta = await fptRes.json().catch(() => null);
+            const asyncUrl = String(meta?.async || '');
+            if (!asyncUrl.startsWith('https://')) {
+              return jsonResponse({ ok: false, error: 'FPT.AI TTS chưa trả về liên kết âm thanh hợp lệ.' }, 502, reqHeaders);
+            }
+            // Brief retry loop because FPT.AI renders MP3 asynchronously in ~0.3–1.8s
+            for (let attempt = 0; attempt < 6; attempt += 1) {
+              await new Promise((r) => setTimeout(r, attempt === 0 ? 450 : 600));
+              const mp3Res = await fetch(asyncUrl);
+              if (mp3Res.ok) {
+                const buf = await mp3Res.arrayBuffer();
+                if (buf.byteLength >= 256) {
+                  audioBytes = buf;
+                  contentType = mp3Res.headers.get('Content-Type') || 'audio/mpeg';
+                  break;
+                }
+              }
+            }
+            if (!audioBytes) {
+              return jsonResponse({ ok: false, error: 'FPT.AI TTS đang xử lý quá thời gian chờ.' }, 504, reqHeaders);
+            }
+          } else {
+            const safeRegion = String(env.AZURE_SPEECH_REGION).trim().replace(/[^a-z0-9-]/gi, '');
+            const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="vi-VN"><voice name="${escapeXml(spec.azureVoice)}">${escapeXml(safeText)}</voice></speak>`;
+            const azRes = await fetch(`https://${safeRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+              method: 'POST',
+              headers: {
+                'Ocp-Apim-Subscription-Key': env.AZURE_SPEECH_KEY,
+                'Content-Type': 'application/ssml+xml',
+                'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3',
+                'User-Agent': 'kids-english-agent'
+              },
+              body: ssml
+            });
+            if (!azRes.ok) {
+              return jsonResponse({ ok: false, error: `Azure Speech phản hồi HTTP ${azRes.status}` }, 502, reqHeaders);
+            }
+            audioBytes = await azRes.arrayBuffer();
+            contentType = 'audio/mpeg';
           }
-          contentType = rawRes.headers.get('Content-Type') || 'audio/mpeg';
-          audioBytes = await rawRes.arrayBuffer();
-        } else if (rawRes instanceof ArrayBuffer) {
-          audioBytes = rawRes;
-        } else if (ArrayBuffer.isView(rawRes)) {
-          audioBytes = rawRes.buffer.slice(rawRes.byteOffset, rawRes.byteOffset + rawRes.byteLength);
-        } else if (rawRes && typeof rawRes.getReader === 'function') {
-          audioBytes = await new Response(rawRes).arrayBuffer();
+        } else {
+          const rawRes = await env.AI.run(
+            spec.model,
+            { text: safeText, speaker: spec.speaker, encoding: 'mp3' },
+            { returnRawResponse: true }
+          );
+
+          if (rawRes instanceof Response) {
+            if (!rawRes.ok) {
+              return jsonResponse({ ok: false, error: `Cloud TTS phản hồi HTTP ${rawRes.status}` }, 502, reqHeaders);
+            }
+            contentType = rawRes.headers.get('Content-Type') || 'audio/mpeg';
+            audioBytes = await rawRes.arrayBuffer();
+          } else if (rawRes instanceof ArrayBuffer) {
+            audioBytes = rawRes;
+          } else if (ArrayBuffer.isView(rawRes)) {
+            audioBytes = rawRes.buffer.slice(rawRes.byteOffset, rawRes.byteOffset + rawRes.byteLength);
+          } else if (rawRes && typeof rawRes.getReader === 'function') {
+            audioBytes = await new Response(rawRes).arrayBuffer();
+          }
         }
 
         if (!audioBytes || audioBytes.byteLength < 64) {
@@ -1475,8 +1567,8 @@ export default {
             'Content-Type': contentType,
             'Cache-Control': 'private, max-age=3600',
             'X-TTS-Cache': 'MISS',
-            'X-TTS-Model': spec.model,
-            'X-TTS-Speaker': spec.speaker
+            'X-TTS-Model': modelTag,
+            'X-TTS-Speaker': speakerTag
           }
         });
       } catch (err) {
