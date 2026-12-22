@@ -225,7 +225,10 @@ const ZH_DIRECT_3D_ICONS = {
   'zh-part9-006': 'family.webp',
   'zh-part13-117': 'family.webp',
   'zh-part9-057': 'one.webp',
-  'zh-part12-078': 'one.webp'
+  'zh-part12-078': 'one.webp',
+  'zh-part9-075': 'approx_scale.webp',
+  'zh-part13-225': 'approx_scale.webp',
+  'zh-cute-18': 'marshmallow.webp'
 };
 
 // Fluent 3D fallback for multi-person ZWJ emojis missing a single un-toned PNG in fluentui-emoji

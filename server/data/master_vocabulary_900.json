@@ -2,7 +2,7 @@
   {
     "id": "vocab-L1-U01-W1",
     "word": "red",
-    "ipa": "/rˈɛd/",
+    "ipa": "/rɛd/",
     "vietnamesePhonetic": "Rét",
     "meaning": "màu đỏ",
     "type": "Tính từ",
@@ -17,7 +17,7 @@
   {
     "id": "vocab-L1-U01-W2",
     "word": "blue",
-    "ipa": "/blˈu/",
+    "ipa": "/blu/",
     "vietnamesePhonetic": "Bờ-lu",
     "meaning": "màu xanh dương",
     "type": "Tính từ",
@@ -32,7 +32,7 @@
   {
     "id": "vocab-L1-U01-W3",
     "word": "yellow",
-    "ipa": "/jˈɛloʊ/",
+    "ipa": "/ˈjɛloʊ/",
     "vietnamesePhonetic": "Dét-lô",
     "meaning": "màu vàng",
     "type": "Tính từ",
@@ -47,7 +47,7 @@
   {
     "id": "vocab-L1-U01-W4",
     "word": "green",
-    "ipa": "/ɡrˈin/",
+    "ipa": "/ɡrin/",
     "vietnamesePhonetic": "Gờ-rin",
     "meaning": "màu xanh lá",
     "type": "Tính từ",
@@ -77,7 +77,7 @@
   {
     "id": "vocab-L1-U01-W6",
     "word": "purple",
-    "ipa": "/pˈɝpəl/",
+    "ipa": "/ˈpɝpəl/",
     "vietnamesePhonetic": "Pơ-pồ",
     "meaning": "màu tím",
     "type": "Tính từ",
@@ -92,7 +92,7 @@
   {
     "id": "vocab-L1-U01-W7",
     "word": "pink",
-    "ipa": "/pˈɪŋk/",
+    "ipa": "/pɪŋk/",
     "vietnamesePhonetic": "Pinh-kơ",
     "meaning": "màu hồng",
     "type": "Tính từ",
@@ -107,7 +107,7 @@
   {
     "id": "vocab-L1-U01-W8",
     "word": "black",
-    "ipa": "/blˈæk/",
+    "ipa": "/blæk/",
     "vietnamesePhonetic": "Bơ-lắc",
     "meaning": "màu đen",
     "type": "Tính từ",
@@ -122,7 +122,7 @@
   {
     "id": "vocab-L1-U01-W9",
     "word": "white",
-    "ipa": "/wˈaɪt/",
+    "ipa": "/waɪt/",
     "vietnamesePhonetic": "Quai-tơ",
     "meaning": "màu trắng",
     "type": "Tính từ",
@@ -137,7 +137,7 @@
   {
     "id": "vocab-L1-U01-W10",
     "word": "brown",
-    "ipa": "/brˈaʊn/",
+    "ipa": "/braʊn/",
     "vietnamesePhonetic": "Bơ-rao",
     "meaning": "màu nâu",
     "type": "Tính từ",
@@ -152,7 +152,7 @@
   {
     "id": "vocab-L1-U02-W11",
     "word": "one",
-    "ipa": "/wˈʌn/",
+    "ipa": "/wʌn/",
     "vietnamesePhonetic": "Oăn",
     "meaning": "một",
     "type": "Số từ",
@@ -166,7 +166,7 @@
   {
     "id": "vocab-L1-U02-W12",
     "word": "two",
-    "ipa": "/tˈu/",
+    "ipa": "/tu/",
     "vietnamesePhonetic": "Tu",
     "meaning": "hai",
     "type": "Số từ",
@@ -180,7 +180,7 @@
   {
     "id": "vocab-L1-U02-W13",
     "word": "three",
-    "ipa": "/θrˈi/",
+    "ipa": "/θri/",
     "vietnamesePhonetic": "Tờ-ri",
     "meaning": "ba",
     "type": "Số từ",
@@ -194,7 +194,7 @@
   {
     "id": "vocab-L1-U02-W14",
     "word": "four",
-    "ipa": "/fˈɔr/",
+    "ipa": "/fɔr/",
     "vietnamesePhonetic": "Pho",
     "meaning": "bốn",
     "type": "Số từ",
@@ -208,7 +208,7 @@
   {
     "id": "vocab-L1-U02-W15",
     "word": "five",
-    "ipa": "/fˈaɪv/",
+    "ipa": "/faɪv/",
     "vietnamesePhonetic": "Phai-vơ",
     "meaning": "năm",
     "type": "Số từ",
@@ -222,7 +222,7 @@
   {
     "id": "vocab-L1-U02-W16",
     "word": "six",
-    "ipa": "/sˈɪks/",
+    "ipa": "/sɪks/",
     "vietnamesePhonetic": "Sích-sơ",
     "meaning": "sáu",
     "type": "Số từ",
@@ -236,7 +236,7 @@
   {
     "id": "vocab-L1-U02-W17",
     "word": "seven",
-    "ipa": "/sˈɛvən/",
+    "ipa": "/ˈsɛvən/",
     "vietnamesePhonetic": "Se-vần",
     "meaning": "bảy",
     "type": "Số từ",
@@ -264,7 +264,7 @@
   {
     "id": "vocab-L1-U02-W19",
     "word": "nine",
-    "ipa": "/nˈaɪn/",
+    "ipa": "/naɪn/",
     "vietnamesePhonetic": "Nain",
     "meaning": "chín",
     "type": "Số từ",
@@ -278,7 +278,7 @@
   {
     "id": "vocab-L1-U02-W20",
     "word": "ten",
-    "ipa": "/tˈɛn/",
+    "ipa": "/tɛn/",
     "vietnamesePhonetic": "Ten",
     "meaning": "mười",
     "type": "Số từ",
@@ -292,7 +292,7 @@
   {
     "id": "vocab-L1-U03-W21",
     "word": "circle",
-    "ipa": "/sˈɝkəl/",
+    "ipa": "/ˈsɝkəl/",
     "vietnamesePhonetic": "Sơ-cồ",
     "meaning": "hình tròn",
     "type": "Danh từ",
@@ -306,7 +306,7 @@
   {
     "id": "vocab-L1-U03-W22",
     "word": "square",
-    "ipa": "/skwˈɛr/",
+    "ipa": "/skwɛr/",
     "vietnamesePhonetic": "Sờ-que",
     "meaning": "hình vuông",
     "type": "Danh từ",
@@ -320,7 +320,7 @@
   {
     "id": "vocab-L1-U03-W23",
     "word": "triangle",
-    "ipa": "/trˈaɪˌæŋɡəl/",
+    "ipa": "/ˈtraɪˌæŋɡəl/",
     "vietnamesePhonetic": "Tờ-rai-eng-gồ",
     "meaning": "hình tam giác",
     "type": "Danh từ",
@@ -334,7 +334,7 @@
   {
     "id": "vocab-L1-U03-W24",
     "word": "rectangle",
-    "ipa": "/rˈɛktæŋɡəl/",
+    "ipa": "/ˈrɛktæŋɡəl/",
     "vietnamesePhonetic": "Réc-teng-gồ",
     "meaning": "hình chữ nhật",
     "type": "Danh từ",
@@ -348,7 +348,7 @@
   {
     "id": "vocab-L1-U03-W25",
     "word": "star",
-    "ipa": "/stˈɑr/",
+    "ipa": "/stɑr/",
     "vietnamesePhonetic": "Sờ-ta",
     "meaning": "hình ngôi sao",
     "type": "Danh từ",
@@ -362,7 +362,7 @@
   {
     "id": "vocab-L1-U03-W26",
     "word": "heart",
-    "ipa": "/hˈɑrt/",
+    "ipa": "/hɑrt/",
     "vietnamesePhonetic": "Hát-tơ",
     "meaning": "hình trái tim",
     "type": "Danh từ",
@@ -390,7 +390,7 @@
   {
     "id": "vocab-L1-U03-W28",
     "word": "diamond",
-    "ipa": "/dˈaɪmənd/",
+    "ipa": "/ˈdaɪmənd/",
     "vietnamesePhonetic": "Đai-mần",
     "meaning": "hình thoi",
     "type": "Danh từ",
@@ -404,7 +404,7 @@
   {
     "id": "vocab-L1-U03-W29",
     "word": "line",
-    "ipa": "/lˈaɪn/",
+    "ipa": "/laɪn/",
     "vietnamesePhonetic": "Lai-nơ",
     "meaning": "đường thẳng",
     "type": "Danh từ",
@@ -418,7 +418,7 @@
   {
     "id": "vocab-L1-U03-W30",
     "word": "dot",
-    "ipa": "/dˈɑt/",
+    "ipa": "/dɑt/",
     "vietnamesePhonetic": "Đót-tơ",
     "meaning": "dấu chấm",
     "type": "Danh từ",
@@ -432,7 +432,7 @@
   {
     "id": "vocab-L1-U04-W31",
     "word": "mother",
-    "ipa": "/mˈʌðɚ/",
+    "ipa": "/ˈmʌðɚ/",
     "vietnamesePhonetic": "Mó-đơ",
     "meaning": "mẹ",
     "type": "Danh từ",
@@ -446,7 +446,7 @@
   {
     "id": "vocab-L1-U04-W32",
     "word": "father",
-    "ipa": "/fˈɑðɚ/",
+    "ipa": "/ˈfɑðɚ/",
     "vietnamesePhonetic": "Pha-đơ",
     "meaning": "bố/cha",
     "type": "Danh từ",
@@ -460,7 +460,7 @@
   {
     "id": "vocab-L1-U04-W33",
     "word": "sister",
-    "ipa": "/sˈɪstɚ/",
+    "ipa": "/ˈsɪstɚ/",
     "vietnamesePhonetic": "Sít-stơ",
     "meaning": "chị/em gái",
     "type": "Danh từ",
@@ -474,7 +474,7 @@
   {
     "id": "vocab-L1-U04-W34",
     "word": "brother",
-    "ipa": "/brˈʌðɚ/",
+    "ipa": "/ˈbrʌðɚ/",
     "vietnamesePhonetic": "Bơ-ra-đơ",
     "meaning": "anh/em trai",
     "type": "Danh từ",
@@ -488,7 +488,7 @@
   {
     "id": "vocab-L1-U04-W35",
     "word": "grandmother",
-    "ipa": "/ɡrˈændmˌʌðɚ/",
+    "ipa": "/ˈɡrændˌmʌðɚ/",
     "vietnamesePhonetic": "Gơ-ren-mó-đơ",
     "meaning": "bà",
     "type": "Danh từ",
@@ -502,7 +502,7 @@
   {
     "id": "vocab-L1-U04-W36",
     "word": "grandfather",
-    "ipa": "/ɡrˈændfˌɑðɚ/",
+    "ipa": "/ˈɡrændˌfɑðɚ/",
     "vietnamesePhonetic": "Gơ-ren-pha-đơ",
     "meaning": "ông",
     "type": "Danh từ",
@@ -516,7 +516,7 @@
   {
     "id": "vocab-L1-U04-W37",
     "word": "baby",
-    "ipa": "/bˈeɪbi/",
+    "ipa": "/ˈbeɪbi/",
     "vietnamesePhonetic": "Bê-bi",
     "meaning": "em bé",
     "type": "Danh từ",
@@ -530,7 +530,7 @@
   {
     "id": "vocab-L1-U04-W38",
     "word": "family",
-    "ipa": "/fˈæməli/",
+    "ipa": "/ˈfæməli/",
     "vietnamesePhonetic": "Phem-mi-li",
     "meaning": "gia đình",
     "type": "Danh từ",
@@ -572,7 +572,7 @@
   {
     "id": "vocab-L1-U05-W41",
     "word": "head",
-    "ipa": "/hˈɛd/",
+    "ipa": "/hɛd/",
     "vietnamesePhonetic": "Hét-đơ",
     "meaning": "đầu",
     "type": "Danh từ",
@@ -586,7 +586,7 @@
   {
     "id": "vocab-L1-U05-W42",
     "word": "hair",
-    "ipa": "/hˈɛr/",
+    "ipa": "/hɛr/",
     "vietnamesePhonetic": "He-ơ",
     "meaning": "tóc",
     "type": "Danh từ",
@@ -628,7 +628,7 @@
   {
     "id": "vocab-L1-U05-W45",
     "word": "nose",
-    "ipa": "/nˈoʊz/",
+    "ipa": "/noʊz/",
     "vietnamesePhonetic": "Nâu-zơ",
     "meaning": "mũi",
     "type": "Danh từ",
@@ -642,7 +642,7 @@
   {
     "id": "vocab-L1-U05-W46",
     "word": "mouth",
-    "ipa": "/mˈaʊθ/",
+    "ipa": "/maʊθ/",
     "vietnamesePhonetic": "Mau-thơ",
     "meaning": "miệng",
     "type": "Danh từ",
@@ -656,7 +656,7 @@
   {
     "id": "vocab-L1-U05-W47",
     "word": "hand",
-    "ipa": "/hˈænd/",
+    "ipa": "/hænd/",
     "vietnamesePhonetic": "Hen-đơ",
     "meaning": "bàn tay",
     "type": "Danh từ",
@@ -684,7 +684,7 @@
   {
     "id": "vocab-L1-U05-W49",
     "word": "leg",
-    "ipa": "/lˈɛɡ/",
+    "ipa": "/lɛɡ/",
     "vietnamesePhonetic": "Léc-gơ",
     "meaning": "chân",
     "type": "Danh từ",
@@ -698,7 +698,7 @@
   {
     "id": "vocab-L1-U05-W50",
     "word": "foot",
-    "ipa": "/fˈʊt/",
+    "ipa": "/fʊt/",
     "vietnamesePhonetic": "Phút-tơ",
     "meaning": "bàn chân",
     "type": "Danh từ",
@@ -712,7 +712,7 @@
   {
     "id": "vocab-L1-U06-W51",
     "word": "cat",
-    "ipa": "/kˈæt/",
+    "ipa": "/kæt/",
     "vietnamesePhonetic": "Cát-tơ",
     "meaning": "con mèo",
     "type": "Danh từ",
@@ -726,7 +726,7 @@
   {
     "id": "vocab-L1-U06-W52",
     "word": "dog",
-    "ipa": "/dˈɔɡ/",
+    "ipa": "/dɔɡ/",
     "vietnamesePhonetic": "Đót-gơ",
     "meaning": "con chó",
     "type": "Danh từ",
@@ -740,7 +740,7 @@
   {
     "id": "vocab-L1-U06-W53",
     "word": "bird",
-    "ipa": "/bˈɝd/",
+    "ipa": "/bɝd/",
     "vietnamesePhonetic": "Bớt-đơ",
     "meaning": "con chim",
     "type": "Danh từ",
@@ -754,7 +754,7 @@
   {
     "id": "vocab-L1-U06-W54",
     "word": "fish",
-    "ipa": "/fˈɪʃ/",
+    "ipa": "/fɪʃ/",
     "vietnamesePhonetic": "Phít-shơ",
     "meaning": "con cá",
     "type": "Danh từ",
@@ -768,7 +768,7 @@
   {
     "id": "vocab-L1-U06-W55",
     "word": "rabbit",
-    "ipa": "/rˈæbət/",
+    "ipa": "/ˈræbət/",
     "vietnamesePhonetic": "Rép-bít",
     "meaning": "con thỏ",
     "type": "Danh từ",
@@ -782,7 +782,7 @@
   {
     "id": "vocab-L1-U06-W56",
     "word": "duck",
-    "ipa": "/dˈʌk/",
+    "ipa": "/dʌk/",
     "vietnamesePhonetic": "Đắc-kơ",
     "meaning": "con vịt",
     "type": "Danh từ",
@@ -796,7 +796,7 @@
   {
     "id": "vocab-L1-U06-W57",
     "word": "cow",
-    "ipa": "/kˈaʊ/",
+    "ipa": "/kaʊ/",
     "vietnamesePhonetic": "Cao",
     "meaning": "con bò",
     "type": "Danh từ",
@@ -810,7 +810,7 @@
   {
     "id": "vocab-L1-U06-W58",
     "word": "pig",
-    "ipa": "/pˈɪɡ/",
+    "ipa": "/pɪɡ/",
     "vietnamesePhonetic": "Píc-gơ",
     "meaning": "con heo",
     "type": "Danh từ",
@@ -824,7 +824,7 @@
   {
     "id": "vocab-L1-U06-W59",
     "word": "horse",
-    "ipa": "/hˈɔrs/",
+    "ipa": "/hɔrs/",
     "vietnamesePhonetic": "Hót-sơ",
     "meaning": "con ngựa",
     "type": "Danh từ",
@@ -838,7 +838,7 @@
   {
     "id": "vocab-L1-U06-W60",
     "word": "sheep",
-    "ipa": "/ʃˈip/",
+    "ipa": "/ʃip/",
     "vietnamesePhonetic": "Síp-pơ",
     "meaning": "con cừu",
     "type": "Danh từ",
@@ -866,7 +866,7 @@
   {
     "id": "vocab-L1-U07-W62",
     "word": "banana",
-    "ipa": "/bənˈænə/",
+    "ipa": "/bəˈnænə/",
     "vietnamesePhonetic": "Bờ-na-na",
     "meaning": "quả chuối",
     "type": "Danh từ",
@@ -894,7 +894,7 @@
   {
     "id": "vocab-L1-U07-W64",
     "word": "rice",
-    "ipa": "/rˈaɪs/",
+    "ipa": "/raɪs/",
     "vietnamesePhonetic": "Rai-sơ",
     "meaning": "cơm/gạo",
     "type": "Danh từ",
@@ -908,7 +908,7 @@
   {
     "id": "vocab-L1-U07-W65",
     "word": "bread",
-    "ipa": "/brˈɛd/",
+    "ipa": "/brɛd/",
     "vietnamesePhonetic": "Bơ-rét",
     "meaning": "bánh mì",
     "type": "Danh từ",
@@ -922,7 +922,7 @@
   {
     "id": "vocab-L1-U07-W66",
     "word": "milk",
-    "ipa": "/mˈɪlk/",
+    "ipa": "/mɪlk/",
     "vietnamesePhonetic": "Miu-kơ",
     "meaning": "sữa",
     "type": "Danh từ",
@@ -950,7 +950,7 @@
   {
     "id": "vocab-L1-U07-W68",
     "word": "cake",
-    "ipa": "/kˈeɪk/",
+    "ipa": "/keɪk/",
     "vietnamesePhonetic": "Cếch-kơ",
     "meaning": "bánh ngọt",
     "type": "Danh từ",
@@ -964,7 +964,7 @@
   {
     "id": "vocab-L1-U07-W69",
     "word": "water",
-    "ipa": "/wˈɔtɚ/",
+    "ipa": "/ˈwɔtɚ/",
     "vietnamesePhonetic": "Quót-tơ",
     "meaning": "nước",
     "type": "Danh từ",
@@ -978,7 +978,7 @@
   {
     "id": "vocab-L1-U07-W70",
     "word": "juice",
-    "ipa": "/dʒˈus/",
+    "ipa": "/dʒus/",
     "vietnamesePhonetic": "Giút-sơ",
     "meaning": "nước ép",
     "type": "Danh từ",
@@ -992,7 +992,7 @@
   {
     "id": "vocab-L1-U08-W71",
     "word": "book",
-    "ipa": "/bˈʊk/",
+    "ipa": "/bʊk/",
     "vietnamesePhonetic": "Búc-kơ",
     "meaning": "quyển sách",
     "type": "Danh từ",
@@ -1006,7 +1006,7 @@
   {
     "id": "vocab-L1-U08-W72",
     "word": "pen",
-    "ipa": "/pˈɛn/",
+    "ipa": "/pɛn/",
     "vietnamesePhonetic": "Pen",
     "meaning": "bút mực",
     "type": "Danh từ",
@@ -1020,7 +1020,7 @@
   {
     "id": "vocab-L1-U08-W73",
     "word": "pencil",
-    "ipa": "/pˈɛnsəl/",
+    "ipa": "/ˈpɛnsəl/",
     "vietnamesePhonetic": "Pên-sần",
     "meaning": "bút chì",
     "type": "Danh từ",
@@ -1034,7 +1034,7 @@
   {
     "id": "vocab-L1-U08-W74",
     "word": "ruler",
-    "ipa": "/rˈulɚ/",
+    "ipa": "/ˈrulɚ/",
     "vietnamesePhonetic": "Rú-lơ",
     "meaning": "thước kẻ",
     "type": "Danh từ",
@@ -1048,7 +1048,7 @@
   {
     "id": "vocab-L1-U08-W75",
     "word": "eraser",
-    "ipa": "/ɪrˈeɪsɚ/",
+    "ipa": "/ɪˈreɪsɚ/",
     "vietnamesePhonetic": "I-rai-sơ",
     "meaning": "cục tẩy",
     "type": "Danh từ",
@@ -1062,7 +1062,7 @@
   {
     "id": "vocab-L1-U08-W76",
     "word": "bag",
-    "ipa": "/bˈæɡ/",
+    "ipa": "/bæɡ/",
     "vietnamesePhonetic": "Béc-gơ",
     "meaning": "cặp/túi",
     "type": "Danh từ",
@@ -1076,7 +1076,7 @@
   {
     "id": "vocab-L1-U08-W77",
     "word": "chair",
-    "ipa": "/tʃˈɛr/",
+    "ipa": "/tʃɛr/",
     "vietnamesePhonetic": "Che-ơ",
     "meaning": "ghế",
     "type": "Danh từ",
@@ -1090,7 +1090,7 @@
   {
     "id": "vocab-L1-U08-W78",
     "word": "table",
-    "ipa": "/tˈeɪbəl/",
+    "ipa": "/ˈteɪbəl/",
     "vietnamesePhonetic": "Tê-bồ",
     "meaning": "bàn",
     "type": "Danh từ",
@@ -1104,7 +1104,7 @@
   {
     "id": "vocab-L1-U08-W79",
     "word": "door",
-    "ipa": "/dˈɔr/",
+    "ipa": "/dɔr/",
     "vietnamesePhonetic": "Đo-ơ",
     "meaning": "cửa ra vào",
     "type": "Danh từ",
@@ -1118,7 +1118,7 @@
   {
     "id": "vocab-L1-U08-W80",
     "word": "window",
-    "ipa": "/wˈɪndoʊ/",
+    "ipa": "/ˈwɪndoʊ/",
     "vietnamesePhonetic": "Quin-đâu",
     "meaning": "cửa sổ",
     "type": "Danh từ",
@@ -1132,7 +1132,7 @@
   {
     "id": "vocab-L1-U09-W81",
     "word": "run",
-    "ipa": "/rˈʌn/",
+    "ipa": "/rʌn/",
     "vietnamesePhonetic": "Răn",
     "meaning": "chạy",
     "type": "Động từ",
@@ -1146,7 +1146,7 @@
   {
     "id": "vocab-L1-U09-W82",
     "word": "jump",
-    "ipa": "/dʒˈʌmp/",
+    "ipa": "/dʒʌmp/",
     "vietnamesePhonetic": "Giăm-pơ",
     "meaning": "nhảy",
     "type": "Động từ",
@@ -1160,7 +1160,7 @@
   {
     "id": "vocab-L1-U09-W83",
     "word": "walk",
-    "ipa": "/wˈɔk/",
+    "ipa": "/wɔk/",
     "vietnamesePhonetic": "Quốc-kơ",
     "meaning": "đi bộ",
     "type": "Động từ",
@@ -1174,7 +1174,7 @@
   {
     "id": "vocab-L1-U09-W84",
     "word": "sit",
-    "ipa": "/sˈɪt/",
+    "ipa": "/sɪt/",
     "vietnamesePhonetic": "Sít-tơ",
     "meaning": "ngồi",
     "type": "Động từ",
@@ -1188,7 +1188,7 @@
   {
     "id": "vocab-L1-U09-W85",
     "word": "stand",
-    "ipa": "/stˈænd/",
+    "ipa": "/stænd/",
     "vietnamesePhonetic": "Sten-đơ",
     "meaning": "đứng",
     "type": "Động từ",
@@ -1202,7 +1202,7 @@
   {
     "id": "vocab-L1-U09-W86",
     "word": "clap",
-    "ipa": "/klˈæp/",
+    "ipa": "/klæp/",
     "vietnamesePhonetic": "Cơ-lép",
     "meaning": "vỗ tay",
     "type": "Danh từ",
@@ -1216,7 +1216,7 @@
   {
     "id": "vocab-L1-U09-W87",
     "word": "sing",
-    "ipa": "/sˈɪŋ/",
+    "ipa": "/sɪŋ/",
     "vietnamesePhonetic": "Sinh",
     "meaning": "hát",
     "type": "Động từ",
@@ -1230,7 +1230,7 @@
   {
     "id": "vocab-L1-U09-W88",
     "word": "dance",
-    "ipa": "/dˈæns/",
+    "ipa": "/dæns/",
     "vietnamesePhonetic": "Đen-sơ",
     "meaning": "nhảy múa",
     "type": "Động từ",
@@ -1258,7 +1258,7 @@
   {
     "id": "vocab-L1-U09-W90",
     "word": "drink",
-    "ipa": "/drˈɪŋk/",
+    "ipa": "/drɪŋk/",
     "vietnamesePhonetic": "Đơ-rinh-kơ",
     "meaning": "uống",
     "type": "Động từ",
@@ -1272,7 +1272,7 @@
   {
     "id": "vocab-L1-U10-W91",
     "word": "happy",
-    "ipa": "/hˈæpi/",
+    "ipa": "/ˈhæpi/",
     "vietnamesePhonetic": "Hép-pi",
     "meaning": "vui vẻ",
     "type": "Tính từ",
@@ -1286,7 +1286,7 @@
   {
     "id": "vocab-L1-U10-W92",
     "word": "sad",
-    "ipa": "/sˈæd/",
+    "ipa": "/sæd/",
     "vietnamesePhonetic": "Sét-đơ",
     "meaning": "buồn",
     "type": "Tính từ",
@@ -1314,7 +1314,7 @@
   {
     "id": "vocab-L1-U10-W94",
     "word": "scared",
-    "ipa": "/skˈɛrd/",
+    "ipa": "/skɛrd/",
     "vietnamesePhonetic": "Sơ-ke-đơ",
     "meaning": "sợ hãi",
     "type": "Tính từ",
@@ -1328,7 +1328,7 @@
   {
     "id": "vocab-L1-U10-W95",
     "word": "tired",
-    "ipa": "/tˈaɪɚd/",
+    "ipa": "/ˈtaɪɚd/",
     "vietnamesePhonetic": "Tai-ơ-đơ",
     "meaning": "mệt",
     "type": "Tính từ",
@@ -1342,7 +1342,7 @@
   {
     "id": "vocab-L1-U10-W96",
     "word": "hungry",
-    "ipa": "/hˈʌŋɡri/",
+    "ipa": "/ˈhʌŋɡri/",
     "vietnamesePhonetic": "Hăng-gơ-ri",
     "meaning": "đói",
     "type": "Tính từ",
@@ -1356,7 +1356,7 @@
   {
     "id": "vocab-L1-U10-W97",
     "word": "thirsty",
-    "ipa": "/θˈɝsti/",
+    "ipa": "/ˈθɝsti/",
     "vietnamesePhonetic": "Thớt-stơ-ti",
     "meaning": "khát",
     "type": "Tính từ",
@@ -1370,7 +1370,7 @@
   {
     "id": "vocab-L1-U10-W98",
     "word": "excited",
-    "ipa": "/ɪksˈaɪtəd/",
+    "ipa": "/ɪkˈsaɪtəd/",
     "vietnamesePhonetic": "Ích-sai-tịt",
     "meaning": "hào hứng",
     "type": "Tính từ",
@@ -1384,7 +1384,7 @@
   {
     "id": "vocab-L1-U10-W99",
     "word": "calm",
-    "ipa": "/kˈɑm/",
+    "ipa": "/kɑm/",
     "vietnamesePhonetic": "Cam-mơ",
     "meaning": "bình tĩnh",
     "type": "Tính từ",
@@ -1398,7 +1398,7 @@
   {
     "id": "vocab-L1-U10-W100",
     "word": "sleepy",
-    "ipa": "/slˈipi/",
+    "ipa": "/ˈslipi/",
     "vietnamesePhonetic": "Sơ-li-pi",
     "meaning": "buồn ngủ",
     "type": "Tính từ",
@@ -1412,7 +1412,7 @@
   {
     "id": "vocab-L2-U01-W101",
     "word": "house",
-    "ipa": "/hˈaʊs/",
+    "ipa": "/haʊs/",
     "vietnamesePhonetic": "House",
     "meaning": "ngôi nhà",
     "type": "Danh từ",
@@ -1426,7 +1426,7 @@
   {
     "id": "vocab-L2-U01-W102",
     "word": "living room",
-    "ipa": "/lˈɪvɪŋ rˈum/",
+    "ipa": "/ˈlɪvɪŋ rum/",
     "vietnamesePhonetic": "Living room",
     "meaning": "phòng khách",
     "type": "Danh từ",
@@ -1440,7 +1440,7 @@
   {
     "id": "vocab-L2-U01-W103",
     "word": "bedroom",
-    "ipa": "/bˈɛdrˌum/",
+    "ipa": "/ˈbɛdˌrum/",
     "vietnamesePhonetic": "Bedroom",
     "meaning": "phòng ngủ",
     "type": "Danh từ",
@@ -1454,7 +1454,7 @@
   {
     "id": "vocab-L2-U01-W104",
     "word": "kitchen",
-    "ipa": "/kˈɪtʃən/",
+    "ipa": "/ˈkɪtʃən/",
     "vietnamesePhonetic": "Kitchen",
     "meaning": "nhà bếp",
     "type": "Danh từ",
@@ -1468,7 +1468,7 @@
   {
     "id": "vocab-L2-U01-W105",
     "word": "bathroom",
-    "ipa": "/bˈæθrˌum/",
+    "ipa": "/ˈbæθˌrum/",
     "vietnamesePhonetic": "Bathroom",
     "meaning": "phòng tắm",
     "type": "Danh từ",
@@ -1482,7 +1482,7 @@
   {
     "id": "vocab-L2-U01-W106",
     "word": "garden",
-    "ipa": "/ɡˈɑrdən/",
+    "ipa": "/ˈɡɑrdən/",
     "vietnamesePhonetic": "Garden",
     "meaning": "khu vườn",
     "type": "Danh từ",
@@ -1496,7 +1496,7 @@
   {
     "id": "vocab-L2-U01-W107",
     "word": "bed",
-    "ipa": "/bˈɛd/",
+    "ipa": "/bɛd/",
     "vietnamesePhonetic": "Bed",
     "meaning": "giường",
     "type": "Danh từ",
@@ -1510,7 +1510,7 @@
   {
     "id": "vocab-L2-U01-W108",
     "word": "sofa",
-    "ipa": "/sˈoʊfə/",
+    "ipa": "/ˈsoʊfə/",
     "vietnamesePhonetic": "Sofa",
     "meaning": "ghế sofa",
     "type": "Danh từ",
@@ -1524,7 +1524,7 @@
   {
     "id": "vocab-L2-U01-W109",
     "word": "lamp",
-    "ipa": "/lˈæmp/",
+    "ipa": "/læmp/",
     "vietnamesePhonetic": "Lamp",
     "meaning": "đèn",
     "type": "Danh từ",
@@ -1538,7 +1538,7 @@
   {
     "id": "vocab-L2-U01-W110",
     "word": "clock",
-    "ipa": "/klˈɑk/",
+    "ipa": "/klɑk/",
     "vietnamesePhonetic": "Clock",
     "meaning": "đồng hồ",
     "type": "Danh từ",
@@ -1552,7 +1552,7 @@
   {
     "id": "vocab-L2-U02-W111",
     "word": "shirt",
-    "ipa": "/ʃˈɝt/",
+    "ipa": "/ʃɝt/",
     "vietnamesePhonetic": "Shirt",
     "meaning": "áo sơ mi",
     "type": "Danh từ",
@@ -1566,7 +1566,7 @@
   {
     "id": "vocab-L2-U02-W112",
     "word": "T-shirt",
-    "ipa": "/tˈi-ʃˈɝt/",
+    "ipa": "/ˈti-ʃɝt/",
     "vietnamesePhonetic": "T-shirt",
     "meaning": "áo thun",
     "type": "Danh từ",
@@ -1580,7 +1580,7 @@
   {
     "id": "vocab-L2-U02-W113",
     "word": "dress",
-    "ipa": "/drˈɛs/",
+    "ipa": "/drɛs/",
     "vietnamesePhonetic": "Dress",
     "meaning": "váy liền",
     "type": "Danh từ",
@@ -1594,7 +1594,7 @@
   {
     "id": "vocab-L2-U02-W114",
     "word": "skirt",
-    "ipa": "/skˈɝt/",
+    "ipa": "/skɝt/",
     "vietnamesePhonetic": "Skirt",
     "meaning": "chân váy",
     "type": "Danh từ",
@@ -1608,7 +1608,7 @@
   {
     "id": "vocab-L2-U02-W115",
     "word": "trousers",
-    "ipa": "/trˈaʊzɚz/",
+    "ipa": "/ˈtraʊzɚz/",
     "vietnamesePhonetic": "Trousers",
     "meaning": "quần dài",
     "type": "Danh từ",
@@ -1622,7 +1622,7 @@
   {
     "id": "vocab-L2-U02-W116",
     "word": "shorts",
-    "ipa": "/ʃˈɔrts/",
+    "ipa": "/ʃɔrts/",
     "vietnamesePhonetic": "Shorts",
     "meaning": "quần ngắn",
     "type": "Danh từ",
@@ -1636,7 +1636,7 @@
   {
     "id": "vocab-L2-U02-W117",
     "word": "shoes",
-    "ipa": "/ʃˈuz/",
+    "ipa": "/ʃuz/",
     "vietnamesePhonetic": "Shoes",
     "meaning": "giày",
     "type": "Danh từ",
@@ -1650,7 +1650,7 @@
   {
     "id": "vocab-L2-U02-W118",
     "word": "socks",
-    "ipa": "/sˈɑks/",
+    "ipa": "/sɑks/",
     "vietnamesePhonetic": "Socks",
     "meaning": "tất/vớ",
     "type": "Danh từ",
@@ -1664,7 +1664,7 @@
   {
     "id": "vocab-L2-U02-W119",
     "word": "hat",
-    "ipa": "/hˈæt/",
+    "ipa": "/hæt/",
     "vietnamesePhonetic": "Hat",
     "meaning": "mũ",
     "type": "Danh từ",
@@ -1678,7 +1678,7 @@
   {
     "id": "vocab-L2-U02-W120",
     "word": "jacket",
-    "ipa": "/dʒˈækət/",
+    "ipa": "/ˈdʒækət/",
     "vietnamesePhonetic": "Jacket",
     "meaning": "áo khoác",
     "type": "Danh từ",
@@ -1692,7 +1692,7 @@
   {
     "id": "vocab-L2-U03-W121",
     "word": "wake up",
-    "ipa": "/wˈeɪk ˈʌp/",
+    "ipa": "/weɪk ˈʌp/",
     "vietnamesePhonetic": "Wake up",
     "meaning": "thức dậy",
     "type": "Danh từ",
@@ -1706,7 +1706,7 @@
   {
     "id": "vocab-L2-U03-W122",
     "word": "brush",
-    "ipa": "/brˈʌʃ/",
+    "ipa": "/brʌʃ/",
     "vietnamesePhonetic": "Brush",
     "meaning": "chải/đánh",
     "type": "Danh từ",
@@ -1720,7 +1720,7 @@
   {
     "id": "vocab-L2-U03-W123",
     "word": "wash",
-    "ipa": "/wˈɑʃ/",
+    "ipa": "/wɑʃ/",
     "vietnamesePhonetic": "Wash",
     "meaning": "rửa",
     "type": "Động từ",
@@ -1734,7 +1734,7 @@
   {
     "id": "vocab-L2-U03-W124",
     "word": "get dressed",
-    "ipa": "/ɡˈɛt drˈɛst/",
+    "ipa": "/ɡɛt drɛst/",
     "vietnamesePhonetic": "Get dressed",
     "meaning": "mặc quần áo",
     "type": "Danh từ",
@@ -1748,7 +1748,7 @@
   {
     "id": "vocab-L2-U03-W125",
     "word": "have breakfast",
-    "ipa": "/hˈæv brˈɛkfəst/",
+    "ipa": "/hæv ˈbrɛkfəst/",
     "vietnamesePhonetic": "Have breakfast",
     "meaning": "ăn sáng",
     "type": "Danh từ",
@@ -1762,7 +1762,7 @@
   {
     "id": "vocab-L2-U03-W126",
     "word": "go to school",
-    "ipa": "/ɡˈoʊ tˈu skˈul/",
+    "ipa": "/ɡoʊ tu skul/",
     "vietnamesePhonetic": "Go to school",
     "meaning": "đi học",
     "type": "Danh từ",
@@ -1776,7 +1776,7 @@
   {
     "id": "vocab-L2-U03-W127",
     "word": "study",
-    "ipa": "/stˈʌdi/",
+    "ipa": "/ˈstʌdi/",
     "vietnamesePhonetic": "Study",
     "meaning": "học",
     "type": "Động từ",
@@ -1790,7 +1790,7 @@
   {
     "id": "vocab-L2-U03-W128",
     "word": "play",
-    "ipa": "/plˈeɪ/",
+    "ipa": "/pleɪ/",
     "vietnamesePhonetic": "Play",
     "meaning": "chơi",
     "type": "Động từ",
@@ -1804,7 +1804,7 @@
   {
     "id": "vocab-L2-U03-W129",
     "word": "have dinner",
-    "ipa": "/hˈæv dˈɪnɚ/",
+    "ipa": "/hæv ˈdɪnɚ/",
     "vietnamesePhonetic": "Have dinner",
     "meaning": "ăn tối",
     "type": "Danh từ",
@@ -1818,7 +1818,7 @@
   {
     "id": "vocab-L2-U03-W130",
     "word": "sleep",
-    "ipa": "/slˈip/",
+    "ipa": "/slip/",
     "vietnamesePhonetic": "Sleep",
     "meaning": "ngủ",
     "type": "Động từ",
@@ -1832,7 +1832,7 @@
   {
     "id": "vocab-L2-U04-W131",
     "word": "sunny",
-    "ipa": "/sˈʌni/",
+    "ipa": "/ˈsʌni/",
     "vietnamesePhonetic": "Sunny",
     "meaning": "có nắng",
     "type": "Tính từ",
@@ -1846,7 +1846,7 @@
   {
     "id": "vocab-L2-U04-W132",
     "word": "rainy",
-    "ipa": "/rˈeɪni/",
+    "ipa": "/ˈreɪni/",
     "vietnamesePhonetic": "Rainy",
     "meaning": "có mưa",
     "type": "Tính từ",
@@ -1860,7 +1860,7 @@
   {
     "id": "vocab-L2-U04-W133",
     "word": "cloudy",
-    "ipa": "/klˈaʊdi/",
+    "ipa": "/ˈklaʊdi/",
     "vietnamesePhonetic": "Cloudy",
     "meaning": "nhiều mây",
     "type": "Tính từ",
@@ -1874,7 +1874,7 @@
   {
     "id": "vocab-L2-U04-W134",
     "word": "windy",
-    "ipa": "/wˈɪndi/",
+    "ipa": "/ˈwɪndi/",
     "vietnamesePhonetic": "Windy",
     "meaning": "có gió",
     "type": "Tính từ",
@@ -1888,7 +1888,7 @@
   {
     "id": "vocab-L2-U04-W137",
     "word": "warm",
-    "ipa": "/wˈɔrm/",
+    "ipa": "/wɔrm/",
     "vietnamesePhonetic": "Warm",
     "meaning": "ấm",
     "type": "Tính từ",
@@ -1902,7 +1902,7 @@
   {
     "id": "vocab-L2-U04-W138",
     "word": "cool",
-    "ipa": "/kˈul/",
+    "ipa": "/kul/",
     "vietnamesePhonetic": "Cool",
     "meaning": "mát",
     "type": "Tính từ",
@@ -1916,7 +1916,7 @@
   {
     "id": "vocab-L2-U04-W139",
     "word": "storm",
-    "ipa": "/stˈɔrm/",
+    "ipa": "/stɔrm/",
     "vietnamesePhonetic": "Storm",
     "meaning": "cơn bão",
     "type": "Danh từ",
@@ -1930,7 +1930,7 @@
   {
     "id": "vocab-L2-U04-W140",
     "word": "rainbow",
-    "ipa": "/rˈeɪnbˌoʊ/",
+    "ipa": "/ˈreɪnˌboʊ/",
     "vietnamesePhonetic": "Rainbow",
     "meaning": "cầu vồng",
     "type": "Danh từ",
@@ -1944,7 +1944,7 @@
   {
     "id": "vocab-L2-U05-W141",
     "word": "bicycle",
-    "ipa": "/bˈaɪsɪkəl/",
+    "ipa": "/ˈbaɪsɪkəl/",
     "vietnamesePhonetic": "Bicycle",
     "meaning": "xe đạp",
     "type": "Danh từ",
@@ -1958,7 +1958,7 @@
   {
     "id": "vocab-L2-U05-W142",
     "word": "motorbike",
-    "ipa": "/mˈoʊtɚbˌaɪk/",
+    "ipa": "/ˈmoʊtɚˌbaɪk/",
     "vietnamesePhonetic": "Motorbike",
     "meaning": "xe máy",
     "type": "Danh từ",
@@ -1972,7 +1972,7 @@
   {
     "id": "vocab-L2-U05-W144",
     "word": "bus",
-    "ipa": "/bˈʌs/",
+    "ipa": "/bʌs/",
     "vietnamesePhonetic": "Bus",
     "meaning": "xe buýt",
     "type": "Danh từ",
@@ -1986,7 +1986,7 @@
   {
     "id": "vocab-L2-U05-W146",
     "word": "plane",
-    "ipa": "/plˈeɪn/",
+    "ipa": "/pleɪn/",
     "vietnamesePhonetic": "Plane",
     "meaning": "máy bay",
     "type": "Danh từ",
@@ -2000,7 +2000,7 @@
   {
     "id": "vocab-L2-U05-W147",
     "word": "boat",
-    "ipa": "/bˈoʊt/",
+    "ipa": "/boʊt/",
     "vietnamesePhonetic": "Boat",
     "meaning": "thuyền",
     "type": "Danh từ",
@@ -2014,7 +2014,7 @@
   {
     "id": "vocab-L2-U05-W148",
     "word": "taxi",
-    "ipa": "/tˈæksi/",
+    "ipa": "/ˈtæksi/",
     "vietnamesePhonetic": "Taxi",
     "meaning": "xe taxi",
     "type": "Danh từ",
@@ -2028,7 +2028,7 @@
   {
     "id": "vocab-L2-U05-W149",
     "word": "truck",
-    "ipa": "/trˈʌk/",
+    "ipa": "/trʌk/",
     "vietnamesePhonetic": "Truck",
     "meaning": "xe tải",
     "type": "Danh từ",
@@ -2042,7 +2042,7 @@
   {
     "id": "vocab-L2-U05-W150",
     "word": "scooter",
-    "ipa": "/skˈutɚ/",
+    "ipa": "/ˈskutɚ/",
     "vietnamesePhonetic": "Scooter",
     "meaning": "xe tay ga/xe trượt",
     "type": "Danh từ",
@@ -2056,7 +2056,7 @@
   {
     "id": "vocab-L2-U06-W151",
     "word": "school",
-    "ipa": "/skˈul/",
+    "ipa": "/skul/",
     "vietnamesePhonetic": "School",
     "meaning": "trường học",
     "type": "Danh từ",
@@ -2070,7 +2070,7 @@
   {
     "id": "vocab-L2-U06-W152",
     "word": "hospital",
-    "ipa": "/hˈɑspˌɪtəl/",
+    "ipa": "/ˈhɑspɪtəl/",
     "vietnamesePhonetic": "Hospital",
     "meaning": "bệnh viện",
     "type": "Danh từ",
@@ -2084,7 +2084,7 @@
   {
     "id": "vocab-L2-U06-W153",
     "word": "park",
-    "ipa": "/pˈɑrk/",
+    "ipa": "/pɑrk/",
     "vietnamesePhonetic": "Park",
     "meaning": "công viên",
     "type": "Danh từ",
@@ -2098,7 +2098,7 @@
   {
     "id": "vocab-L2-U06-W154",
     "word": "supermarket",
-    "ipa": "/sˈupɚmˌɑrkɪt/",
+    "ipa": "/ˈsupɚˌmɑrkɪt/",
     "vietnamesePhonetic": "Supermarket",
     "meaning": "siêu thị",
     "type": "Danh từ",
@@ -2112,7 +2112,7 @@
   {
     "id": "vocab-L2-U06-W155",
     "word": "library",
-    "ipa": "/lˈaɪbrɛrˌi/",
+    "ipa": "/ˈlaɪˌbrɛri/",
     "vietnamesePhonetic": "Library",
     "meaning": "thư viện",
     "type": "Danh từ",
@@ -2126,7 +2126,7 @@
   {
     "id": "vocab-L2-U06-W156",
     "word": "zoo",
-    "ipa": "/zˈu/",
+    "ipa": "/zu/",
     "vietnamesePhonetic": "Zoo",
     "meaning": "sở thú",
     "type": "Danh từ",
@@ -2140,7 +2140,7 @@
   {
     "id": "vocab-L2-U06-W157",
     "word": "cinema",
-    "ipa": "/sˈɪnəmə/",
+    "ipa": "/ˈsɪnəmə/",
     "vietnamesePhonetic": "Cinema",
     "meaning": "rạp chiếu phim",
     "type": "Danh từ",
@@ -2154,7 +2154,7 @@
   {
     "id": "vocab-L2-U06-W158",
     "word": "restaurant",
-    "ipa": "/rˈɛstɚˌɑnt/",
+    "ipa": "/ˈrɛstəˌrɑnt/",
     "vietnamesePhonetic": "Restaurant",
     "meaning": "nhà hàng",
     "type": "Danh từ",
@@ -2168,7 +2168,7 @@
   {
     "id": "vocab-L2-U06-W159",
     "word": "bank",
-    "ipa": "/bˈæŋk/",
+    "ipa": "/bæŋk/",
     "vietnamesePhonetic": "Bank",
     "meaning": "ngân hàng",
     "type": "Danh từ",
@@ -2182,7 +2182,7 @@
   {
     "id": "vocab-L2-U06-W160",
     "word": "post office",
-    "ipa": "/pˈoʊst ˈɔfɪs/",
+    "ipa": "/poʊst ˈɔfɪs/",
     "vietnamesePhonetic": "Post office",
     "meaning": "bưu điện",
     "type": "Danh từ",
@@ -2196,7 +2196,7 @@
   {
     "id": "vocab-L2-U07-W161",
     "word": "teacher",
-    "ipa": "/tˈitʃɚ/",
+    "ipa": "/ˈtitʃɚ/",
     "vietnamesePhonetic": "Teacher",
     "meaning": "giáo viên",
     "type": "Danh từ",
@@ -2210,7 +2210,7 @@
   {
     "id": "vocab-L2-U07-W162",
     "word": "doctor",
-    "ipa": "/dˈɑktɚ/",
+    "ipa": "/ˈdɑktɚ/",
     "vietnamesePhonetic": "Doctor",
     "meaning": "bác sĩ",
     "type": "Danh từ",
@@ -2224,7 +2224,7 @@
   {
     "id": "vocab-L2-U07-W163",
     "word": "nurse",
-    "ipa": "/nˈɝs/",
+    "ipa": "/nɝs/",
     "vietnamesePhonetic": "Nurse",
     "meaning": "y tá",
     "type": "Danh từ",
@@ -2238,7 +2238,7 @@
   {
     "id": "vocab-L2-U07-W164",
     "word": "police officer",
-    "ipa": "/pəlˈis ˈɔfəsɚ/",
+    "ipa": "/pəˈlis ˈɔfəsɚ/",
     "vietnamesePhonetic": "Police officer",
     "meaning": "cảnh sát",
     "type": "Danh từ",
@@ -2252,7 +2252,7 @@
   {
     "id": "vocab-L2-U07-W165",
     "word": "firefighter",
-    "ipa": "/fˈaɪrfˌaɪtɚ/",
+    "ipa": "/ˈfaɪrˌfaɪtɚ/",
     "vietnamesePhonetic": "Firefighter",
     "meaning": "lính cứu hỏa",
     "type": "Danh từ",
@@ -2266,7 +2266,7 @@
   {
     "id": "vocab-L2-U07-W166",
     "word": "farmer",
-    "ipa": "/fˈɑrmɚ/",
+    "ipa": "/ˈfɑrmɚ/",
     "vietnamesePhonetic": "Farmer",
     "meaning": "nông dân",
     "type": "Danh từ",
@@ -2280,7 +2280,7 @@
   {
     "id": "vocab-L2-U07-W167",
     "word": "cook",
-    "ipa": "/kˈʊk/",
+    "ipa": "/kʊk/",
     "vietnamesePhonetic": "Cook",
     "meaning": "đầu bếp",
     "type": "Danh từ",
@@ -2294,7 +2294,7 @@
   {
     "id": "vocab-L2-U07-W168",
     "word": "driver",
-    "ipa": "/drˈaɪvɚ/",
+    "ipa": "/ˈdraɪvɚ/",
     "vietnamesePhonetic": "Driver",
     "meaning": "tài xế",
     "type": "Danh từ",
@@ -2308,7 +2308,7 @@
   {
     "id": "vocab-L2-U07-W169",
     "word": "pilot",
-    "ipa": "/pˈaɪlət/",
+    "ipa": "/ˈpaɪlət/",
     "vietnamesePhonetic": "Pilot",
     "meaning": "phi công",
     "type": "Danh từ",
@@ -2336,7 +2336,7 @@
   {
     "id": "vocab-L2-U08-W171",
     "word": "mango",
-    "ipa": "/mˈæŋɡoʊ/",
+    "ipa": "/ˈmæŋɡoʊ/",
     "vietnamesePhonetic": "Mango",
     "meaning": "quả xoài",
     "type": "Danh từ",
@@ -2350,7 +2350,7 @@
   {
     "id": "vocab-L2-U08-W172",
     "word": "grape",
-    "ipa": "/ɡrˈeɪp/",
+    "ipa": "/ɡreɪp/",
     "vietnamesePhonetic": "Grape",
     "meaning": "quả nho",
     "type": "Danh từ",
@@ -2364,7 +2364,7 @@
   {
     "id": "vocab-L2-U08-W173",
     "word": "watermelon",
-    "ipa": "/wˈɔtɚmˌɛlən/",
+    "ipa": "/ˈwɔtɚˌmɛlən/",
     "vietnamesePhonetic": "Watermelon",
     "meaning": "dưa hấu",
     "type": "Danh từ",
@@ -2378,7 +2378,7 @@
   {
     "id": "vocab-L2-U08-W174",
     "word": "strawberry",
-    "ipa": "/strˈɔbˌɛri/",
+    "ipa": "/ˈstrɔˌbɛri/",
     "vietnamesePhonetic": "Strawberry",
     "meaning": "dâu tây",
     "type": "Danh từ",
@@ -2392,7 +2392,7 @@
   {
     "id": "vocab-L2-U08-W175",
     "word": "pineapple",
-    "ipa": "/pˈaɪnˌæpəl/",
+    "ipa": "/ˈpaɪnˌæpəl/",
     "vietnamesePhonetic": "Pineapple",
     "meaning": "quả dứa/thơm",
     "type": "Danh từ",
@@ -2406,7 +2406,7 @@
   {
     "id": "vocab-L2-U08-W176",
     "word": "carrot",
-    "ipa": "/kˈærət/",
+    "ipa": "/ˈkærət/",
     "vietnamesePhonetic": "Carrot",
     "meaning": "cà rốt",
     "type": "Danh từ",
@@ -2420,7 +2420,7 @@
   {
     "id": "vocab-L2-U08-W177",
     "word": "tomato",
-    "ipa": "/təmˈeɪtˌoʊ/",
+    "ipa": "/təˈmeɪtoʊ/",
     "vietnamesePhonetic": "Tomato",
     "meaning": "cà chua",
     "type": "Danh từ",
@@ -2434,7 +2434,7 @@
   {
     "id": "vocab-L2-U08-W178",
     "word": "potato",
-    "ipa": "/pətˈeɪtˌoʊ/",
+    "ipa": "/pəˈteɪtoʊ/",
     "vietnamesePhonetic": "Potato",
     "meaning": "khoai tây",
     "type": "Danh từ",
@@ -2448,7 +2448,7 @@
   {
     "id": "vocab-L2-U08-W179",
     "word": "corn",
-    "ipa": "/kˈɔrn/",
+    "ipa": "/kɔrn/",
     "vietnamesePhonetic": "Corn",
     "meaning": "bắp/ngô",
     "type": "Danh từ",
@@ -2462,7 +2462,7 @@
   {
     "id": "vocab-L2-U08-W180",
     "word": "cucumber",
-    "ipa": "/kjˈukəmbɚ/",
+    "ipa": "/kˈjukəmbɚ/",
     "vietnamesePhonetic": "Cucumber",
     "meaning": "dưa leo",
     "type": "Danh từ",
@@ -2476,7 +2476,7 @@
   {
     "id": "vocab-L2-U09-W181",
     "word": "morning",
-    "ipa": "/mˈɔrnɪŋ/",
+    "ipa": "/ˈmɔrnɪŋ/",
     "vietnamesePhonetic": "Morning",
     "meaning": "buổi sáng",
     "type": "Danh từ",
@@ -2490,7 +2490,7 @@
   {
     "id": "vocab-L2-U09-W182",
     "word": "afternoon",
-    "ipa": "/ˌæftɚnˈun/",
+    "ipa": "/ˌæftɚˈnun/",
     "vietnamesePhonetic": "Afternoon",
     "meaning": "buổi chiều",
     "type": "Danh từ",
@@ -2518,7 +2518,7 @@
   {
     "id": "vocab-L2-U09-W184",
     "word": "night",
-    "ipa": "/nˈaɪt/",
+    "ipa": "/naɪt/",
     "vietnamesePhonetic": "Night",
     "meaning": "ban đêm",
     "type": "Danh từ",
@@ -2532,7 +2532,7 @@
   {
     "id": "vocab-L2-U09-W185",
     "word": "today",
-    "ipa": "/tədˈeɪ/",
+    "ipa": "/təˈdeɪ/",
     "vietnamesePhonetic": "Today",
     "meaning": "hôm nay",
     "type": "Danh từ",
@@ -2546,7 +2546,7 @@
   {
     "id": "vocab-L2-U09-W186",
     "word": "tomorrow",
-    "ipa": "/təmˈɑrˌoʊ/",
+    "ipa": "/təˈmɑroʊ/",
     "vietnamesePhonetic": "Tomorrow",
     "meaning": "ngày mai",
     "type": "Danh từ",
@@ -2560,7 +2560,7 @@
   {
     "id": "vocab-L2-U09-W187",
     "word": "yesterday",
-    "ipa": "/jˈɛstɚdˌeɪ/",
+    "ipa": "/ˈjɛstɚˌdeɪ/",
     "vietnamesePhonetic": "Yesterday",
     "meaning": "hôm qua",
     "type": "Danh từ",
@@ -2574,7 +2574,7 @@
   {
     "id": "vocab-L2-U09-W188",
     "word": "Monday",
-    "ipa": "/mˈʌndi/",
+    "ipa": "/ˈmʌndi/",
     "vietnamesePhonetic": "Monday",
     "meaning": "thứ Hai",
     "type": "Danh từ",
@@ -2588,7 +2588,7 @@
   {
     "id": "vocab-L2-U09-W189",
     "word": "weekend",
-    "ipa": "/wˈikˌɛnd/",
+    "ipa": "/ˈwikˌɛnd/",
     "vietnamesePhonetic": "Weekend",
     "meaning": "cuối tuần",
     "type": "Danh từ",
@@ -2602,7 +2602,7 @@
   {
     "id": "vocab-L2-U09-W190",
     "word": "birthday",
-    "ipa": "/bˈɝθdˌeɪ/",
+    "ipa": "/ˈbɝθˌdeɪ/",
     "vietnamesePhonetic": "Birthday",
     "meaning": "sinh nhật",
     "type": "Danh từ",
@@ -2616,7 +2616,7 @@
   {
     "id": "vocab-L2-U10-W191",
     "word": "football",
-    "ipa": "/fˈʊtbˌɔl/",
+    "ipa": "/ˈfʊtˌbɔl/",
     "vietnamesePhonetic": "Football",
     "meaning": "bóng đá",
     "type": "Danh từ",
@@ -2630,7 +2630,7 @@
   {
     "id": "vocab-L2-U10-W192",
     "word": "basketball",
-    "ipa": "/bˈæskətbˌɔl/",
+    "ipa": "/ˈbæskətˌbɔl/",
     "vietnamesePhonetic": "Basketball",
     "meaning": "bóng rổ",
     "type": "Danh từ",
@@ -2644,7 +2644,7 @@
   {
     "id": "vocab-L2-U10-W193",
     "word": "badminton",
-    "ipa": "/bˈædmˌɪntən/",
+    "ipa": "/ˈbædˌmɪntən/",
     "vietnamesePhonetic": "Badminton",
     "meaning": "cầu lông",
     "type": "Danh từ",
@@ -2658,7 +2658,7 @@
   {
     "id": "vocab-L2-U10-W194",
     "word": "swimming",
-    "ipa": "/swˈɪmɪŋ/",
+    "ipa": "/ˈswɪmɪŋ/",
     "vietnamesePhonetic": "Swimming",
     "meaning": "bơi lội",
     "type": "Danh từ",
@@ -2672,7 +2672,7 @@
   {
     "id": "vocab-L2-U10-W195",
     "word": "running",
-    "ipa": "/rˈʌnɪŋ/",
+    "ipa": "/ˈrʌnɪŋ/",
     "vietnamesePhonetic": "Running",
     "meaning": "chạy bộ",
     "type": "Danh từ",
@@ -2686,7 +2686,7 @@
   {
     "id": "vocab-L2-U10-W196",
     "word": "cycling",
-    "ipa": "/sˈaɪkəlɪŋ/",
+    "ipa": "/ˈsaɪkəlɪŋ/",
     "vietnamesePhonetic": "Cycling",
     "meaning": "đạp xe",
     "type": "Danh từ",
@@ -2700,7 +2700,7 @@
   {
     "id": "vocab-L2-U10-W197",
     "word": "tennis",
-    "ipa": "/tˈɛnəs/",
+    "ipa": "/ˈtɛnəs/",
     "vietnamesePhonetic": "Tennis",
     "meaning": "quần vợt",
     "type": "Danh từ",
@@ -2714,7 +2714,7 @@
   {
     "id": "vocab-L2-U10-W198",
     "word": "volleyball",
-    "ipa": "/vˈɑlibˌɔl/",
+    "ipa": "/ˈvɑliˌbɔl/",
     "vietnamesePhonetic": "Volleyball",
     "meaning": "bóng chuyền",
     "type": "Danh từ",
@@ -2728,7 +2728,7 @@
   {
     "id": "vocab-L2-U10-W199",
     "word": "yoga",
-    "ipa": "/jˈoʊɡə/",
+    "ipa": "/ˈjoʊɡə/",
     "vietnamesePhonetic": "Yoga",
     "meaning": "yoga",
     "type": "Danh từ",
@@ -2742,7 +2742,7 @@
   {
     "id": "vocab-L2-U10-W200",
     "word": "skating",
-    "ipa": "/skˈeɪtɪŋ/",
+    "ipa": "/ˈskeɪtɪŋ/",
     "vietnamesePhonetic": "Skating",
     "meaning": "trượt patin/trượt băng",
     "type": "Danh từ",
@@ -2756,7 +2756,7 @@
   {
     "id": "vocab-L3-U01-W201",
     "word": "forest",
-    "ipa": "/fˈɔrəst/",
+    "ipa": "/ˈfɔrəst/",
     "vietnamesePhonetic": "Forest",
     "meaning": "rừng",
     "type": "Danh từ",
@@ -2770,7 +2770,7 @@
   {
     "id": "vocab-L3-U01-W202",
     "word": "mountain",
-    "ipa": "/mˈaʊntən/",
+    "ipa": "/ˈmaʊntən/",
     "vietnamesePhonetic": "Mountain",
     "meaning": "núi",
     "type": "Danh từ",
@@ -2784,7 +2784,7 @@
   {
     "id": "vocab-L3-U01-W203",
     "word": "river",
-    "ipa": "/rˈɪvɚ/",
+    "ipa": "/ˈrɪvɚ/",
     "vietnamesePhonetic": "River",
     "meaning": "sông",
     "type": "Danh từ",
@@ -2798,7 +2798,7 @@
   {
     "id": "vocab-L3-U01-W204",
     "word": "lake",
-    "ipa": "/lˈeɪk/",
+    "ipa": "/leɪk/",
     "vietnamesePhonetic": "Lake",
     "meaning": "hồ",
     "type": "Danh từ",
@@ -2826,7 +2826,7 @@
   {
     "id": "vocab-L3-U01-W206",
     "word": "beach",
-    "ipa": "/bˈitʃ/",
+    "ipa": "/bitʃ/",
     "vietnamesePhonetic": "Beach",
     "meaning": "bãi biển",
     "type": "Danh từ",
@@ -2854,7 +2854,7 @@
   {
     "id": "vocab-L3-U01-W208",
     "word": "waterfall",
-    "ipa": "/wˈɔtɚfˌɔl/",
+    "ipa": "/ˈwɔtɚˌfɔl/",
     "vietnamesePhonetic": "Waterfall",
     "meaning": "thác nước",
     "type": "Danh từ",
@@ -2868,7 +2868,7 @@
   {
     "id": "vocab-L3-U01-W209",
     "word": "flower",
-    "ipa": "/flˈaʊɚ/",
+    "ipa": "/ˈflaʊɚ/",
     "vietnamesePhonetic": "Flower",
     "meaning": "bông hoa",
     "type": "Danh từ",
@@ -2882,7 +2882,7 @@
   {
     "id": "vocab-L3-U01-W210",
     "word": "tree",
-    "ipa": "/trˈi/",
+    "ipa": "/tri/",
     "vietnamesePhonetic": "Tree",
     "meaning": "cây",
     "type": "Danh từ",
@@ -2896,7 +2896,7 @@
   {
     "id": "vocab-L3-U02-W211",
     "word": "healthy",
-    "ipa": "/hˈɛlθi/",
+    "ipa": "/ˈhɛlθi/",
     "vietnamesePhonetic": "Healthy",
     "meaning": "khỏe mạnh",
     "type": "Tính từ",
@@ -2910,7 +2910,7 @@
   {
     "id": "vocab-L3-U02-W212",
     "word": "sick",
-    "ipa": "/sˈɪk/",
+    "ipa": "/sɪk/",
     "vietnamesePhonetic": "Sick",
     "meaning": "bị ốm",
     "type": "Tính từ",
@@ -2924,7 +2924,7 @@
   {
     "id": "vocab-L3-U02-W213",
     "word": "fever",
-    "ipa": "/fˈivɚ/",
+    "ipa": "/ˈfivɚ/",
     "vietnamesePhonetic": "Fever",
     "meaning": "sốt",
     "type": "Danh từ",
@@ -2938,7 +2938,7 @@
   {
     "id": "vocab-L3-U02-W214",
     "word": "cough",
-    "ipa": "/kˈɑf/",
+    "ipa": "/kɑf/",
     "vietnamesePhonetic": "Cough",
     "meaning": "ho",
     "type": "Danh từ",
@@ -2952,7 +2952,7 @@
   {
     "id": "vocab-L3-U02-W215",
     "word": "headache",
-    "ipa": "/hˈɛdˌeɪk/",
+    "ipa": "/ˈhɛdˌeɪk/",
     "vietnamesePhonetic": "Headache",
     "meaning": "đau đầu",
     "type": "Danh từ",
@@ -2966,7 +2966,7 @@
   {
     "id": "vocab-L3-U02-W216",
     "word": "medicine",
-    "ipa": "/mˈɛdəsən/",
+    "ipa": "/ˈmɛdəsən/",
     "vietnamesePhonetic": "Medicine",
     "meaning": "thuốc",
     "type": "Danh từ",
@@ -2980,7 +2980,7 @@
   {
     "id": "vocab-L3-U02-W219",
     "word": "exercise",
-    "ipa": "/ˈɛksɚsˌaɪz/",
+    "ipa": "/ˈɛksɚˌsaɪz/",
     "vietnamesePhonetic": "Exercise",
     "meaning": "tập thể dục",
     "type": "Danh từ",
@@ -2994,7 +2994,7 @@
   {
     "id": "vocab-L3-U02-W220",
     "word": "rest",
-    "ipa": "/rˈɛst/",
+    "ipa": "/rɛst/",
     "vietnamesePhonetic": "Rest",
     "meaning": "nghỉ ngơi",
     "type": "Danh từ",
@@ -3008,7 +3008,7 @@
   {
     "id": "vocab-L3-U03-W221",
     "word": "shop",
-    "ipa": "/ʃˈɑp/",
+    "ipa": "/ʃɑp/",
     "vietnamesePhonetic": "Shop",
     "meaning": "cửa hàng/mua sắm",
     "type": "Danh từ",
@@ -3022,7 +3022,7 @@
   {
     "id": "vocab-L3-U03-W222",
     "word": "price",
-    "ipa": "/prˈaɪs/",
+    "ipa": "/praɪs/",
     "vietnamesePhonetic": "Price",
     "meaning": "giá",
     "type": "Danh từ",
@@ -3036,7 +3036,7 @@
   {
     "id": "vocab-L3-U03-W223",
     "word": "money",
-    "ipa": "/mˈʌni/",
+    "ipa": "/ˈmʌni/",
     "vietnamesePhonetic": "Money",
     "meaning": "tiền",
     "type": "Danh từ",
@@ -3050,7 +3050,7 @@
   {
     "id": "vocab-L3-U03-W224",
     "word": "cheap",
-    "ipa": "/tʃˈip/",
+    "ipa": "/tʃip/",
     "vietnamesePhonetic": "Cheap",
     "meaning": "rẻ",
     "type": "Danh từ",
@@ -3064,7 +3064,7 @@
   {
     "id": "vocab-L3-U03-W225",
     "word": "expensive",
-    "ipa": "/ɪkspˈɛnsɪv/",
+    "ipa": "/ɪksˈpɛnsɪv/",
     "vietnamesePhonetic": "Expensive",
     "meaning": "đắt",
     "type": "Danh từ",
@@ -3078,7 +3078,7 @@
   {
     "id": "vocab-L3-U03-W226",
     "word": "buy",
-    "ipa": "/bˈaɪ/",
+    "ipa": "/baɪ/",
     "vietnamesePhonetic": "Buy",
     "meaning": "mua",
     "type": "Động từ",
@@ -3092,7 +3092,7 @@
   {
     "id": "vocab-L3-U03-W227",
     "word": "sell",
-    "ipa": "/sˈɛl/",
+    "ipa": "/sɛl/",
     "vietnamesePhonetic": "Sell",
     "meaning": "bán",
     "type": "Động từ",
@@ -3106,7 +3106,7 @@
   {
     "id": "vocab-L3-U03-W228",
     "word": "pay",
-    "ipa": "/pˈeɪ/",
+    "ipa": "/peɪ/",
     "vietnamesePhonetic": "Pay",
     "meaning": "thanh toán",
     "type": "Danh từ",
@@ -3120,7 +3120,7 @@
   {
     "id": "vocab-L3-U03-W229",
     "word": "receipt",
-    "ipa": "/rɪsˈit/",
+    "ipa": "/rɪˈsit/",
     "vietnamesePhonetic": "Receipt",
     "meaning": "biên lai",
     "type": "Danh từ",
@@ -3134,7 +3134,7 @@
   {
     "id": "vocab-L3-U03-W230",
     "word": "change",
-    "ipa": "/tʃˈeɪndʒ/",
+    "ipa": "/tʃeɪndʒ/",
     "vietnamesePhonetic": "Change",
     "meaning": "tiền thừa",
     "type": "Danh từ",
@@ -3148,7 +3148,7 @@
   {
     "id": "vocab-L3-U04-W231",
     "word": "ticket",
-    "ipa": "/tˈɪkət/",
+    "ipa": "/ˈtɪkət/",
     "vietnamesePhonetic": "Ticket",
     "meaning": "vé",
     "type": "Danh từ",
@@ -3162,7 +3162,7 @@
   {
     "id": "vocab-L3-U04-W232",
     "word": "passport",
-    "ipa": "/pˈæspˌɔrt/",
+    "ipa": "/ˈpæsˌpɔrt/",
     "vietnamesePhonetic": "Passport",
     "meaning": "hộ chiếu",
     "type": "Danh từ",
@@ -3176,7 +3176,7 @@
   {
     "id": "vocab-L3-U04-W233",
     "word": "suitcase",
-    "ipa": "/sˈutkˌeɪs/",
+    "ipa": "/ˈsutˌkeɪs/",
     "vietnamesePhonetic": "Suitcase",
     "meaning": "va li",
     "type": "Danh từ",
@@ -3190,7 +3190,7 @@
   {
     "id": "vocab-L3-U04-W234",
     "word": "airport",
-    "ipa": "/ˈɛrpˌɔrt/",
+    "ipa": "/ˈɛrˌpɔrt/",
     "vietnamesePhonetic": "Airport",
     "meaning": "sân bay",
     "type": "Danh từ",
@@ -3204,7 +3204,7 @@
   {
     "id": "vocab-L3-U04-W235",
     "word": "hotel",
-    "ipa": "/hoʊtˈɛl/",
+    "ipa": "/hoʊˈtɛl/",
     "vietnamesePhonetic": "Hotel",
     "meaning": "khách sạn",
     "type": "Danh từ",
@@ -3218,7 +3218,7 @@
   {
     "id": "vocab-L3-U04-W236",
     "word": "map",
-    "ipa": "/mˈæp/",
+    "ipa": "/mæp/",
     "vietnamesePhonetic": "Map",
     "meaning": "bản đồ",
     "type": "Danh từ",
@@ -3232,7 +3232,7 @@
   {
     "id": "vocab-L3-U04-W237",
     "word": "journey",
-    "ipa": "/dʒˈɝni/",
+    "ipa": "/ˈdʒɝni/",
     "vietnamesePhonetic": "Journey",
     "meaning": "chuyến đi",
     "type": "Danh từ",
@@ -3246,7 +3246,7 @@
   {
     "id": "vocab-L3-U04-W238",
     "word": "tourist",
-    "ipa": "/tˈʊrəst/",
+    "ipa": "/ˈtʊrəst/",
     "vietnamesePhonetic": "Tourist",
     "meaning": "du khách",
     "type": "Danh từ",
@@ -3260,7 +3260,7 @@
   {
     "id": "vocab-L3-U04-W239",
     "word": "visit",
-    "ipa": "/vˈɪzɪt/",
+    "ipa": "/ˈvɪzɪt/",
     "vietnamesePhonetic": "Visit",
     "meaning": "thăm",
     "type": "Động từ",
@@ -3288,7 +3288,7 @@
   {
     "id": "vocab-L3-U05-W241",
     "word": "computer",
-    "ipa": "/kəmpjˈutɚ/",
+    "ipa": "/kəmpˈjutɚ/",
     "vietnamesePhonetic": "Computer",
     "meaning": "máy tính",
     "type": "Danh từ",
@@ -3302,7 +3302,7 @@
   {
     "id": "vocab-L3-U05-W242",
     "word": "laptop",
-    "ipa": "/lˈæptˌɑp/",
+    "ipa": "/ˈlæpˌtɑp/",
     "vietnamesePhonetic": "Laptop",
     "meaning": "máy tính xách tay",
     "type": "Danh từ",
@@ -3316,7 +3316,7 @@
   {
     "id": "vocab-L3-U05-W243",
     "word": "tablet",
-    "ipa": "/tˈæblət/",
+    "ipa": "/ˈtæblət/",
     "vietnamesePhonetic": "Tablet",
     "meaning": "máy tính bảng",
     "type": "Danh từ",
@@ -3330,7 +3330,7 @@
   {
     "id": "vocab-L3-U05-W244",
     "word": "screen",
-    "ipa": "/skrˈin/",
+    "ipa": "/skrin/",
     "vietnamesePhonetic": "Screen",
     "meaning": "màn hình",
     "type": "Danh từ",
@@ -3344,7 +3344,7 @@
   {
     "id": "vocab-L3-U05-W245",
     "word": "keyboard",
-    "ipa": "/kˈibˌɔrd/",
+    "ipa": "/ˈkiˌbɔrd/",
     "vietnamesePhonetic": "Keyboard",
     "meaning": "bàn phím",
     "type": "Danh từ",
@@ -3358,7 +3358,7 @@
   {
     "id": "vocab-L3-U05-W246",
     "word": "mouse",
-    "ipa": "/mˈaʊs/",
+    "ipa": "/maʊs/",
     "vietnamesePhonetic": "Mouse",
     "meaning": "chuột máy tính",
     "type": "Danh từ",
@@ -3372,7 +3372,7 @@
   {
     "id": "vocab-L3-U05-W247",
     "word": "internet",
-    "ipa": "/ˈɪntɚnˌɛt/",
+    "ipa": "/ˈɪntɚˌnɛt/",
     "vietnamesePhonetic": "Internet",
     "meaning": "mạng Internet",
     "type": "Danh từ",
@@ -3386,7 +3386,7 @@
   {
     "id": "vocab-L3-U05-W248",
     "word": "website",
-    "ipa": "/wˈɛbsˌaɪt/",
+    "ipa": "/ˈwɛbˌsaɪt/",
     "vietnamesePhonetic": "Website",
     "meaning": "trang web",
     "type": "Danh từ",
@@ -3400,7 +3400,7 @@
   {
     "id": "vocab-L3-U05-W249",
     "word": "email",
-    "ipa": "/imˈeɪl/",
+    "ipa": "/iˈmeɪl/",
     "vietnamesePhonetic": "Email",
     "meaning": "thư điện tử",
     "type": "Danh từ",
@@ -3414,7 +3414,7 @@
   {
     "id": "vocab-L3-U05-W250",
     "word": "password",
-    "ipa": "/pˈæswˌɝd/",
+    "ipa": "/ˈpæsˌwɝd/",
     "vietnamesePhonetic": "Password",
     "meaning": "mật khẩu",
     "type": "Danh từ",
@@ -3428,7 +3428,7 @@
   {
     "id": "vocab-L3-U06-W251",
     "word": "reading",
-    "ipa": "/rˈidɪŋ/",
+    "ipa": "/ˈridɪŋ/",
     "vietnamesePhonetic": "Reading",
     "meaning": "đọc sách",
     "type": "Danh từ",
@@ -3442,7 +3442,7 @@
   {
     "id": "vocab-L3-U06-W252",
     "word": "drawing",
-    "ipa": "/drˈɔɪŋ/",
+    "ipa": "/drɔɪŋ/",
     "vietnamesePhonetic": "Drawing",
     "meaning": "vẽ",
     "type": "Danh từ",
@@ -3456,7 +3456,7 @@
   {
     "id": "vocab-L3-U06-W253",
     "word": "painting",
-    "ipa": "/pˈeɪntɪŋ/",
+    "ipa": "/ˈpeɪntɪŋ/",
     "vietnamesePhonetic": "Painting",
     "meaning": "vẽ tranh",
     "type": "Danh từ",
@@ -3470,7 +3470,7 @@
   {
     "id": "vocab-L3-U06-W254",
     "word": "cooking",
-    "ipa": "/kˈʊkɪŋ/",
+    "ipa": "/ˈkʊkɪŋ/",
     "vietnamesePhonetic": "Cooking",
     "meaning": "nấu ăn",
     "type": "Danh từ",
@@ -3484,7 +3484,7 @@
   {
     "id": "vocab-L3-U06-W255",
     "word": "gardening",
-    "ipa": "/ɡˈɑrdənɪŋ/",
+    "ipa": "/ˈɡɑrdənɪŋ/",
     "vietnamesePhonetic": "Gardening",
     "meaning": "làm vườn",
     "type": "Danh từ",
@@ -3498,7 +3498,7 @@
   {
     "id": "vocab-L3-U06-W256",
     "word": "singing",
-    "ipa": "/sˈɪŋɪŋ/",
+    "ipa": "/ˈsɪŋɪŋ/",
     "vietnamesePhonetic": "Singing",
     "meaning": "ca hát",
     "type": "Danh từ",
@@ -3512,7 +3512,7 @@
   {
     "id": "vocab-L3-U06-W258",
     "word": "photography",
-    "ipa": "/fətˈɑɡrəfi/",
+    "ipa": "/fəˈtɑɡrəfi/",
     "vietnamesePhonetic": "Photography",
     "meaning": "nhiếp ảnh",
     "type": "Danh từ",
@@ -3526,7 +3526,7 @@
   {
     "id": "vocab-L3-U06-W259",
     "word": "collecting",
-    "ipa": "/kəlˈɛktɪŋ/",
+    "ipa": "/kəˈlɛktɪŋ/",
     "vietnamesePhonetic": "Collecting",
     "meaning": "sưu tầm",
     "type": "Danh từ",
@@ -3540,7 +3540,7 @@
   {
     "id": "vocab-L3-U06-W260",
     "word": "camping",
-    "ipa": "/kˈæmpɪŋ/",
+    "ipa": "/ˈkæmpɪŋ/",
     "vietnamesePhonetic": "Camping",
     "meaning": "cắm trại",
     "type": "Danh từ",
@@ -3554,7 +3554,7 @@
   {
     "id": "vocab-L3-U07-W261",
     "word": "neighbor",
-    "ipa": "/nˈeɪbɚ/",
+    "ipa": "/ˈneɪbɚ/",
     "vietnamesePhonetic": "Neighbor",
     "meaning": "hàng xóm",
     "type": "Danh từ",
@@ -3568,7 +3568,7 @@
   {
     "id": "vocab-L3-U07-W262",
     "word": "police station",
-    "ipa": "/pəlˈis stˈeɪʃən/",
+    "ipa": "/pəˈlis ˈsteɪʃən/",
     "vietnamesePhonetic": "Police station",
     "meaning": "đồn cảnh sát",
     "type": "Danh từ",
@@ -3582,7 +3582,7 @@
   {
     "id": "vocab-L3-U07-W263",
     "word": "fire station",
-    "ipa": "/fˈaɪɚ stˈeɪʃən/",
+    "ipa": "/ˈfaɪɚ ˈsteɪʃən/",
     "vietnamesePhonetic": "Fire station",
     "meaning": "trạm cứu hỏa",
     "type": "Danh từ",
@@ -3596,7 +3596,7 @@
   {
     "id": "vocab-L3-U07-W264",
     "word": "museum",
-    "ipa": "/mjuzˈiəm/",
+    "ipa": "/mjuˈziəm/",
     "vietnamesePhonetic": "Museum",
     "meaning": "bảo tàng",
     "type": "Danh từ",
@@ -3610,7 +3610,7 @@
   {
     "id": "vocab-L3-U07-W265",
     "word": "bakery",
-    "ipa": "/bˈeɪkɚi/",
+    "ipa": "/ˈbeɪkɚi/",
     "vietnamesePhonetic": "Bakery",
     "meaning": "tiệm bánh",
     "type": "Danh từ",
@@ -3624,7 +3624,7 @@
   {
     "id": "vocab-L3-U07-W266",
     "word": "market",
-    "ipa": "/mˈɑrkət/",
+    "ipa": "/ˈmɑrkət/",
     "vietnamesePhonetic": "Market",
     "meaning": "chợ",
     "type": "Danh từ",
@@ -3638,7 +3638,7 @@
   {
     "id": "vocab-L3-U07-W267",
     "word": "playground",
-    "ipa": "/plˈeɪɡrˌaʊnd/",
+    "ipa": "/ˈpleɪˌɡraʊnd/",
     "vietnamesePhonetic": "Playground",
     "meaning": "sân chơi",
     "type": "Danh từ",
@@ -3652,7 +3652,7 @@
   {
     "id": "vocab-L3-U07-W268",
     "word": "traffic light",
-    "ipa": "/trˈæfɪk lˈaɪt/",
+    "ipa": "/ˈtræfɪk laɪt/",
     "vietnamesePhonetic": "Traffic light",
     "meaning": "đèn giao thông",
     "type": "Danh từ",
@@ -3666,7 +3666,7 @@
   {
     "id": "vocab-L3-U07-W269",
     "word": "crossing",
-    "ipa": "/krˈɔsɪŋ/",
+    "ipa": "/ˈkrɔsɪŋ/",
     "vietnamesePhonetic": "Crossing",
     "meaning": "vạch qua đường",
     "type": "Danh từ",
@@ -3680,7 +3680,7 @@
   {
     "id": "vocab-L3-U07-W270",
     "word": "neighborhood",
-    "ipa": "/nˈeɪbɚhˌʊd/",
+    "ipa": "/ˈneɪbɚˌhʊd/",
     "vietnamesePhonetic": "Neighborhood",
     "meaning": "khu phố",
     "type": "Danh từ",
@@ -3694,7 +3694,7 @@
   {
     "id": "vocab-L3-U08-W271",
     "word": "festival",
-    "ipa": "/fˈɛstəvəl/",
+    "ipa": "/ˈfɛstəvəl/",
     "vietnamesePhonetic": "Festival",
     "meaning": "lễ hội",
     "type": "Danh từ",
@@ -3708,7 +3708,7 @@
   {
     "id": "vocab-L3-U08-W272",
     "word": "present",
-    "ipa": "/prˈɛzənt/",
+    "ipa": "/ˈprɛzənt/",
     "vietnamesePhonetic": "Present",
     "meaning": "quà tặng",
     "type": "Danh từ",
@@ -3722,7 +3722,7 @@
   {
     "id": "vocab-L3-U08-W273",
     "word": "party",
-    "ipa": "/pˈɑrti/",
+    "ipa": "/ˈpɑrti/",
     "vietnamesePhonetic": "Party",
     "meaning": "bữa tiệc",
     "type": "Danh từ",
@@ -3736,7 +3736,7 @@
   {
     "id": "vocab-L3-U08-W274",
     "word": "candle",
-    "ipa": "/kˈændəl/",
+    "ipa": "/ˈkændəl/",
     "vietnamesePhonetic": "Candle",
     "meaning": "nến",
     "type": "Danh từ",
@@ -3750,7 +3750,7 @@
   {
     "id": "vocab-L3-U08-W275",
     "word": "costume",
-    "ipa": "/kɑstˈum/",
+    "ipa": "/kɑˈstum/",
     "vietnamesePhonetic": "Costume",
     "meaning": "trang phục hóa trang",
     "type": "Danh từ",
@@ -3778,7 +3778,7 @@
   {
     "id": "vocab-L3-U08-W277",
     "word": "holiday",
-    "ipa": "/hˈɑlədˌeɪ/",
+    "ipa": "/ˈhɑləˌdeɪ/",
     "vietnamesePhonetic": "Holiday",
     "meaning": "ngày lễ/kỳ nghỉ",
     "type": "Danh từ",
@@ -3792,7 +3792,7 @@
   {
     "id": "vocab-L3-U08-W278",
     "word": "celebrate",
-    "ipa": "/sˈɛləbrˌeɪt/",
+    "ipa": "/ˈsɛləˌbreɪt/",
     "vietnamesePhonetic": "Celebrate",
     "meaning": "ăn mừng",
     "type": "Động từ",
@@ -3806,7 +3806,7 @@
   {
     "id": "vocab-L3-U08-W279",
     "word": "decorate",
-    "ipa": "/dˈɛkɚˌeɪt/",
+    "ipa": "/ˈdɛkəˌreɪt/",
     "vietnamesePhonetic": "Decorate",
     "meaning": "trang trí",
     "type": "Danh từ",
@@ -3820,7 +3820,7 @@
   {
     "id": "vocab-L3-U08-W280",
     "word": "invitation",
-    "ipa": "/ˌɪnvɪtˈeɪʃən/",
+    "ipa": "/ˌɪnvɪˈteɪʃən/",
     "vietnamesePhonetic": "Invitation",
     "meaning": "lời mời/thiệp mời",
     "type": "Danh từ",
@@ -3834,7 +3834,7 @@
   {
     "id": "vocab-L3-U09-W281",
     "word": "kind",
-    "ipa": "/kˈaɪnd/",
+    "ipa": "/kaɪnd/",
     "vietnamesePhonetic": "Kind",
     "meaning": "tốt bụng",
     "type": "Tính từ",
@@ -3848,7 +3848,7 @@
   {
     "id": "vocab-L3-U09-W282",
     "word": "friendly",
-    "ipa": "/frˈɛndli/",
+    "ipa": "/ˈfrɛndli/",
     "vietnamesePhonetic": "Friendly",
     "meaning": "thân thiện",
     "type": "Danh từ",
@@ -3862,7 +3862,7 @@
   {
     "id": "vocab-L3-U09-W283",
     "word": "polite",
-    "ipa": "/pəlˈaɪt/",
+    "ipa": "/pəˈlaɪt/",
     "vietnamesePhonetic": "Polite",
     "meaning": "lịch sự",
     "type": "Tính từ",
@@ -3890,7 +3890,7 @@
   {
     "id": "vocab-L3-U09-W285",
     "word": "brave",
-    "ipa": "/brˈeɪv/",
+    "ipa": "/breɪv/",
     "vietnamesePhonetic": "Brave",
     "meaning": "dũng cảm",
     "type": "Tính từ",
@@ -3904,7 +3904,7 @@
   {
     "id": "vocab-L3-U09-W286",
     "word": "clever",
-    "ipa": "/klˈɛvɚ/",
+    "ipa": "/ˈklɛvɚ/",
     "vietnamesePhonetic": "Clever",
     "meaning": "thông minh",
     "type": "Tính từ",
@@ -3918,7 +3918,7 @@
   {
     "id": "vocab-L3-U09-W287",
     "word": "careful",
-    "ipa": "/kˈɛrfəl/",
+    "ipa": "/ˈkɛrfəl/",
     "vietnamesePhonetic": "Careful",
     "meaning": "cẩn thận",
     "type": "Danh từ",
@@ -3932,7 +3932,7 @@
   {
     "id": "vocab-L3-U09-W288",
     "word": "patient",
-    "ipa": "/pˈeɪʃənt/",
+    "ipa": "/ˈpeɪʃənt/",
     "vietnamesePhonetic": "Patient",
     "meaning": "kiên nhẫn",
     "type": "Tính từ",
@@ -3946,7 +3946,7 @@
   {
     "id": "vocab-L3-U09-W289",
     "word": "helpful",
-    "ipa": "/hˈɛlpfəl/",
+    "ipa": "/ˈhɛlpfəl/",
     "vietnamesePhonetic": "Helpful",
     "meaning": "hay giúp đỡ",
     "type": "Danh từ",
@@ -3960,7 +3960,7 @@
   {
     "id": "vocab-L3-U09-W290",
     "word": "shy",
-    "ipa": "/ʃˈaɪ/",
+    "ipa": "/ʃaɪ/",
     "vietnamesePhonetic": "Shy",
     "meaning": "nhút nhát",
     "type": "Tính từ",
@@ -3974,7 +3974,7 @@
   {
     "id": "vocab-L3-U10-W291",
     "word": "recycle",
-    "ipa": "/risˈaɪkəl/",
+    "ipa": "/riˈsaɪkəl/",
     "vietnamesePhonetic": "Recycle",
     "meaning": "tái chế",
     "type": "Động từ",
@@ -3988,7 +3988,7 @@
   {
     "id": "vocab-L3-U10-W292",
     "word": "reuse",
-    "ipa": "/rijˈus/",
+    "ipa": "/riˈjus/",
     "vietnamesePhonetic": "Reuse",
     "meaning": "tái sử dụng",
     "type": "Động từ",
@@ -4002,7 +4002,7 @@
   {
     "id": "vocab-L3-U10-W293",
     "word": "reduce",
-    "ipa": "/rədˈus/",
+    "ipa": "/rəˈdus/",
     "vietnamesePhonetic": "Reduce",
     "meaning": "giảm bớt",
     "type": "Động từ",
@@ -4016,7 +4016,7 @@
   {
     "id": "vocab-L3-U10-W294",
     "word": "rubbish",
-    "ipa": "/rˈʌbɪʃ/",
+    "ipa": "/ˈrʌbɪʃ/",
     "vietnamesePhonetic": "Rubbish",
     "meaning": "rác",
     "type": "Danh từ",
@@ -4030,7 +4030,7 @@
   {
     "id": "vocab-L3-U10-W295",
     "word": "plastic",
-    "ipa": "/plˈæstɪk/",
+    "ipa": "/ˈplæstɪk/",
     "vietnamesePhonetic": "Plastic",
     "meaning": "nhựa",
     "type": "Danh từ",
@@ -4044,7 +4044,7 @@
   {
     "id": "vocab-L3-U10-W296",
     "word": "paper",
-    "ipa": "/pˈeɪpɚ/",
+    "ipa": "/ˈpeɪpɚ/",
     "vietnamesePhonetic": "Paper",
     "meaning": "giấy",
     "type": "Danh từ",
@@ -4058,7 +4058,7 @@
   {
     "id": "vocab-L3-U10-W297",
     "word": "glass",
-    "ipa": "/ɡlˈæs/",
+    "ipa": "/ɡlæs/",
     "vietnamesePhonetic": "Glass",
     "meaning": "thủy tinh",
     "type": "Danh từ",
@@ -4072,7 +4072,7 @@
   {
     "id": "vocab-L3-U10-W298",
     "word": "electricity",
-    "ipa": "/ɪlˌɛktrˈɪsəti/",
+    "ipa": "/ɪˌlɛkˈtrɪsəti/",
     "vietnamesePhonetic": "Electricity",
     "meaning": "điện",
     "type": "Danh từ",
@@ -4086,7 +4086,7 @@
   {
     "id": "vocab-L3-U10-W299",
     "word": "pollution",
-    "ipa": "/pəlˈuʃən/",
+    "ipa": "/pəˈluʃən/",
     "vietnamesePhonetic": "Pollution",
     "meaning": "ô nhiễm",
     "type": "Danh từ",
@@ -4100,7 +4100,7 @@
   {
     "id": "vocab-L3-U10-W300",
     "word": "protect",
-    "ipa": "/prətˈɛkt/",
+    "ipa": "/prəˈtɛkt/",
     "vietnamesePhonetic": "Protect",
     "meaning": "bảo vệ",
     "type": "Động từ",
@@ -4114,7 +4114,7 @@
   {
     "id": "vocab-L4-U01-W301",
     "word": "experiment",
-    "ipa": "/ɪkspˈɛrəmənt/",
+    "ipa": "/ɪksˈpɛrəmənt/",
     "vietnamesePhonetic": "Experiment",
     "meaning": "thí nghiệm",
     "type": "Danh từ",
@@ -4142,7 +4142,7 @@
   {
     "id": "vocab-L4-U01-W303",
     "word": "light",
-    "ipa": "/lˈaɪt/",
+    "ipa": "/laɪt/",
     "vietnamesePhonetic": "Light",
     "meaning": "ánh sáng",
     "type": "Danh từ",
@@ -4156,7 +4156,7 @@
   {
     "id": "vocab-L4-U01-W304",
     "word": "sound",
-    "ipa": "/sˈaʊnd/",
+    "ipa": "/saʊnd/",
     "vietnamesePhonetic": "Sound",
     "meaning": "âm thanh",
     "type": "Danh từ",
@@ -4170,7 +4170,7 @@
   {
     "id": "vocab-L4-U01-W305",
     "word": "heat",
-    "ipa": "/hˈit/",
+    "ipa": "/hit/",
     "vietnamesePhonetic": "Heat",
     "meaning": "nhiệt",
     "type": "Danh từ",
@@ -4184,7 +4184,7 @@
   {
     "id": "vocab-L4-U01-W306",
     "word": "force",
-    "ipa": "/fˈɔrs/",
+    "ipa": "/fɔrs/",
     "vietnamesePhonetic": "Force",
     "meaning": "lực",
     "type": "Danh từ",
@@ -4198,7 +4198,7 @@
   {
     "id": "vocab-L4-U01-W307",
     "word": "matter",
-    "ipa": "/mˈætɚ/",
+    "ipa": "/ˈmætɚ/",
     "vietnamesePhonetic": "Matter",
     "meaning": "vật chất",
     "type": "Danh từ",
@@ -4212,7 +4212,7 @@
   {
     "id": "vocab-L4-U01-W308",
     "word": "liquid",
-    "ipa": "/lˈɪkwəd/",
+    "ipa": "/ˈlɪkwəd/",
     "vietnamesePhonetic": "Liquid",
     "meaning": "chất lỏng",
     "type": "Danh từ",
@@ -4226,7 +4226,7 @@
   {
     "id": "vocab-L4-U01-W309",
     "word": "solid",
-    "ipa": "/sˈɑləd/",
+    "ipa": "/ˈsɑləd/",
     "vietnamesePhonetic": "Solid",
     "meaning": "chất rắn",
     "type": "Danh từ",
@@ -4240,7 +4240,7 @@
   {
     "id": "vocab-L4-U01-W310",
     "word": "gas",
-    "ipa": "/ɡˈæs/",
+    "ipa": "/ɡæs/",
     "vietnamesePhonetic": "Gas",
     "meaning": "chất khí",
     "type": "Danh từ",
@@ -4254,7 +4254,7 @@
   {
     "id": "vocab-L4-U02-W311",
     "word": "planet",
-    "ipa": "/plˈænət/",
+    "ipa": "/ˈplænət/",
     "vietnamesePhonetic": "Planet",
     "meaning": "hành tinh",
     "type": "Danh từ",
@@ -4282,7 +4282,7 @@
   {
     "id": "vocab-L4-U02-W313",
     "word": "Moon",
-    "ipa": "/mˈun/",
+    "ipa": "/mun/",
     "vietnamesePhonetic": "Moon",
     "meaning": "Mặt Trăng",
     "type": "Danh từ",
@@ -4296,7 +4296,7 @@
   {
     "id": "vocab-L4-U02-W314",
     "word": "Sun",
-    "ipa": "/sˈʌn/",
+    "ipa": "/sʌn/",
     "vietnamesePhonetic": "Sun",
     "meaning": "Mặt Trời",
     "type": "Danh từ",
@@ -4310,7 +4310,7 @@
   {
     "id": "vocab-L4-U02-W315",
     "word": "star",
-    "ipa": "/stˈɑr/",
+    "ipa": "/stɑr/",
     "vietnamesePhonetic": "Sờ-ta",
     "meaning": "ngôi sao",
     "type": "Danh từ",
@@ -4324,7 +4324,7 @@
   {
     "id": "vocab-L4-U02-W316",
     "word": "astronaut",
-    "ipa": "/ˈæstrənˌɑt/",
+    "ipa": "/ˈæstrəˌnɑt/",
     "vietnamesePhonetic": "Astronaut",
     "meaning": "phi hành gia",
     "type": "Danh từ",
@@ -4338,7 +4338,7 @@
   {
     "id": "vocab-L4-U02-W317",
     "word": "rocket",
-    "ipa": "/rˈɑkət/",
+    "ipa": "/ˈrɑkət/",
     "vietnamesePhonetic": "Rocket",
     "meaning": "tên lửa",
     "type": "Danh từ",
@@ -4352,7 +4352,7 @@
   {
     "id": "vocab-L4-U02-W318",
     "word": "galaxy",
-    "ipa": "/ɡˈæləksi/",
+    "ipa": "/ˈɡæləksi/",
     "vietnamesePhonetic": "Galaxy",
     "meaning": "thiên hà",
     "type": "Danh từ",
@@ -4366,7 +4366,7 @@
   {
     "id": "vocab-L4-U02-W319",
     "word": "telescope",
-    "ipa": "/tˈɛləskˌoʊp/",
+    "ipa": "/ˈtɛləˌskoʊp/",
     "vietnamesePhonetic": "Telescope",
     "meaning": "kính thiên văn",
     "type": "Danh từ",
@@ -4380,7 +4380,7 @@
   {
     "id": "vocab-L4-U02-W320",
     "word": "gravity",
-    "ipa": "/ɡrˈævəti/",
+    "ipa": "/ˈɡrævəti/",
     "vietnamesePhonetic": "Gravity",
     "meaning": "trọng lực",
     "type": "Danh từ",
@@ -4394,7 +4394,7 @@
   {
     "id": "vocab-L4-U03-W321",
     "word": "compare",
-    "ipa": "/kəmpˈɛr/",
+    "ipa": "/kəmˈpɛr/",
     "vietnamesePhonetic": "Compare",
     "meaning": "so sánh",
     "type": "Động từ",
@@ -4408,7 +4408,7 @@
   {
     "id": "vocab-L4-U03-W322",
     "word": "describe",
-    "ipa": "/dɪskrˈaɪb/",
+    "ipa": "/dɪˈskraɪb/",
     "vietnamesePhonetic": "Describe",
     "meaning": "mô tả",
     "type": "Động từ",
@@ -4422,7 +4422,7 @@
   {
     "id": "vocab-L4-U03-W323",
     "word": "explain",
-    "ipa": "/ɪksplˈeɪn/",
+    "ipa": "/ɪkˈspleɪn/",
     "vietnamesePhonetic": "Explain",
     "meaning": "giải thích",
     "type": "Động từ",
@@ -4436,7 +4436,7 @@
   {
     "id": "vocab-L4-U03-W324",
     "word": "classify",
-    "ipa": "/klˈæsəfˌaɪ/",
+    "ipa": "/ˈklæsəˌfaɪ/",
     "vietnamesePhonetic": "Classify",
     "meaning": "phân loại",
     "type": "Danh từ",
@@ -4450,7 +4450,7 @@
   {
     "id": "vocab-L4-U03-W325",
     "word": "calculate",
-    "ipa": "/kˈælkjəlˌeɪt/",
+    "ipa": "/ˈkælkjəˌleɪt/",
     "vietnamesePhonetic": "Calculate",
     "meaning": "tính toán",
     "type": "Danh từ",
@@ -4464,7 +4464,7 @@
   {
     "id": "vocab-L4-U03-W326",
     "word": "observe",
-    "ipa": "/əbzˈɝv/",
+    "ipa": "/əbˈzɝv/",
     "vietnamesePhonetic": "Observe",
     "meaning": "quan sát",
     "type": "Động từ",
@@ -4478,7 +4478,7 @@
   {
     "id": "vocab-L4-U03-W327",
     "word": "predict",
-    "ipa": "/prɪdˈɪkt/",
+    "ipa": "/prɪˈdɪkt/",
     "vietnamesePhonetic": "Predict",
     "meaning": "dự đoán",
     "type": "Động từ",
@@ -4492,7 +4492,7 @@
   {
     "id": "vocab-L4-U03-W328",
     "word": "result",
-    "ipa": "/rɪzˈʌlt/",
+    "ipa": "/rɪˈzʌlt/",
     "vietnamesePhonetic": "Result",
     "meaning": "kết quả",
     "type": "Danh từ",
@@ -4506,7 +4506,7 @@
   {
     "id": "vocab-L4-U03-W329",
     "word": "example",
-    "ipa": "/ɪɡzˈæmpəl/",
+    "ipa": "/ɪɡˈzæmpəl/",
     "vietnamesePhonetic": "Example",
     "meaning": "ví dụ",
     "type": "Danh từ",
@@ -4520,7 +4520,7 @@
   {
     "id": "vocab-L4-U03-W330",
     "word": "information",
-    "ipa": "/ˌɪnfɚmˈeɪʃən/",
+    "ipa": "/ˌɪnfɚˈmeɪʃən/",
     "vietnamesePhonetic": "Information",
     "meaning": "thông tin",
     "type": "Danh từ",
@@ -4534,7 +4534,7 @@
   {
     "id": "vocab-L4-U04-W331",
     "word": "opinion",
-    "ipa": "/əpˈɪnjən/",
+    "ipa": "/əˈpɪnjən/",
     "vietnamesePhonetic": "Opinion",
     "meaning": "ý kiến",
     "type": "Danh từ",
@@ -4548,7 +4548,7 @@
   {
     "id": "vocab-L4-U04-W332",
     "word": "agree",
-    "ipa": "/əɡrˈi/",
+    "ipa": "/əˈɡri/",
     "vietnamesePhonetic": "Agree",
     "meaning": "đồng ý",
     "type": "Danh từ",
@@ -4562,7 +4562,7 @@
   {
     "id": "vocab-L4-U04-W333",
     "word": "disagree",
-    "ipa": "/dɪsəɡrˈi/",
+    "ipa": "/dɪsəˈɡri/",
     "vietnamesePhonetic": "Disagree",
     "meaning": "không đồng ý",
     "type": "Danh từ",
@@ -4576,7 +4576,7 @@
   {
     "id": "vocab-L4-U04-W334",
     "word": "suggest",
-    "ipa": "/sədʒˈɛst/",
+    "ipa": "/səˈdʒɛst/",
     "vietnamesePhonetic": "Suggest",
     "meaning": "đề xuất",
     "type": "Danh từ",
@@ -4590,7 +4590,7 @@
   {
     "id": "vocab-L4-U04-W335",
     "word": "invite",
-    "ipa": "/ˌɪnvˈaɪt/",
+    "ipa": "/ɪnˈvaɪt/",
     "vietnamesePhonetic": "Invite",
     "meaning": "mời",
     "type": "Danh từ",
@@ -4604,7 +4604,7 @@
   {
     "id": "vocab-L4-U04-W336",
     "word": "reply",
-    "ipa": "/rɪplˈaɪ/",
+    "ipa": "/rɪˈplaɪ/",
     "vietnamesePhonetic": "Reply",
     "meaning": "trả lời",
     "type": "Danh từ",
@@ -4618,7 +4618,7 @@
   {
     "id": "vocab-L4-U04-W337",
     "word": "question",
-    "ipa": "/kwˈɛstʃən/",
+    "ipa": "/ˈkwɛstʃən/",
     "vietnamesePhonetic": "Question",
     "meaning": "câu hỏi",
     "type": "Danh từ",
@@ -4646,7 +4646,7 @@
   {
     "id": "vocab-L4-U04-W339",
     "word": "message",
-    "ipa": "/mˈɛsədʒ/",
+    "ipa": "/ˈmɛsədʒ/",
     "vietnamesePhonetic": "Message",
     "meaning": "tin nhắn",
     "type": "Danh từ",
@@ -4660,7 +4660,7 @@
   {
     "id": "vocab-L4-U04-W340",
     "word": "conversation",
-    "ipa": "/kˌɑnvɚsˈeɪʃən/",
+    "ipa": "/ˌkɑnvɚˈseɪʃən/",
     "vietnamesePhonetic": "Conversation",
     "meaning": "cuộc hội thoại",
     "type": "Danh từ",
@@ -4674,7 +4674,7 @@
   {
     "id": "vocab-L4-U05-W341",
     "word": "problem",
-    "ipa": "/prˈɑbləm/",
+    "ipa": "/ˈprɑbləm/",
     "vietnamesePhonetic": "Problem",
     "meaning": "vấn đề",
     "type": "Danh từ",
@@ -4688,7 +4688,7 @@
   {
     "id": "vocab-L4-U05-W342",
     "word": "solution",
-    "ipa": "/səlˈuʃən/",
+    "ipa": "/səˈluʃən/",
     "vietnamesePhonetic": "Solution",
     "meaning": "giải pháp",
     "type": "Danh từ",
@@ -4702,7 +4702,7 @@
   {
     "id": "vocab-L4-U05-W343",
     "word": "plan",
-    "ipa": "/plˈæn/",
+    "ipa": "/plæn/",
     "vietnamesePhonetic": "Plan",
     "meaning": "kế hoạch",
     "type": "Danh từ",
@@ -4716,7 +4716,7 @@
   {
     "id": "vocab-L4-U05-W344",
     "word": "choice",
-    "ipa": "/tʃˈɔɪs/",
+    "ipa": "/tʃɔɪs/",
     "vietnamesePhonetic": "Choice",
     "meaning": "lựa chọn",
     "type": "Danh từ",
@@ -4730,7 +4730,7 @@
   {
     "id": "vocab-L4-U05-W345",
     "word": "reason",
-    "ipa": "/rˈizən/",
+    "ipa": "/ˈrizən/",
     "vietnamesePhonetic": "Reason",
     "meaning": "lý do",
     "type": "Danh từ",
@@ -4744,7 +4744,7 @@
   {
     "id": "vocab-L4-U05-W346",
     "word": "step",
-    "ipa": "/stˈɛp/",
+    "ipa": "/stɛp/",
     "vietnamesePhonetic": "Step",
     "meaning": "bước",
     "type": "Danh từ",
@@ -4758,7 +4758,7 @@
   {
     "id": "vocab-L4-U05-W347",
     "word": "check",
-    "ipa": "/tʃˈɛk/",
+    "ipa": "/tʃɛk/",
     "vietnamesePhonetic": "Check",
     "meaning": "kiểm tra",
     "type": "Danh từ",
@@ -4772,7 +4772,7 @@
   {
     "id": "vocab-L4-U05-W348",
     "word": "improve",
-    "ipa": "/ˌɪmprˈuv/",
+    "ipa": "/ɪmˈpruv/",
     "vietnamesePhonetic": "Improve",
     "meaning": "cải thiện",
     "type": "Động từ",
@@ -4786,7 +4786,7 @@
   {
     "id": "vocab-L4-U05-W349",
     "word": "decide",
-    "ipa": "/dˌɪsˈaɪd/",
+    "ipa": "/dɪˈsaɪd/",
     "vietnamesePhonetic": "Decide",
     "meaning": "quyết định",
     "type": "Động từ",
@@ -4800,7 +4800,7 @@
   {
     "id": "vocab-L4-U05-W350",
     "word": "complete",
-    "ipa": "/kəmplˈit/",
+    "ipa": "/kəmpˈlit/",
     "vietnamesePhonetic": "Complete",
     "meaning": "hoàn thành",
     "type": "Danh từ",
@@ -4814,7 +4814,7 @@
   {
     "id": "vocab-L4-U06-W351",
     "word": "proud",
-    "ipa": "/prˈaʊd/",
+    "ipa": "/praʊd/",
     "vietnamesePhonetic": "Proud",
     "meaning": "tự hào",
     "type": "Danh từ",
@@ -4828,7 +4828,7 @@
   {
     "id": "vocab-L4-U06-W352",
     "word": "worried",
-    "ipa": "/wˈɝid/",
+    "ipa": "/wɝid/",
     "vietnamesePhonetic": "Worried",
     "meaning": "lo lắng",
     "type": "Danh từ",
@@ -4842,7 +4842,7 @@
   {
     "id": "vocab-L4-U06-W353",
     "word": "surprised",
-    "ipa": "/sɚprˈaɪzd/",
+    "ipa": "/sɚˈpraɪzd/",
     "vietnamesePhonetic": "Surprised",
     "meaning": "ngạc nhiên",
     "type": "Danh từ",
@@ -4856,7 +4856,7 @@
   {
     "id": "vocab-L4-U06-W354",
     "word": "disappointed",
-    "ipa": "/dˌɪsəpˈɔɪntɪd/",
+    "ipa": "/ˌdɪsəˈpɔɪntɪd/",
     "vietnamesePhonetic": "Disappointed",
     "meaning": "thất vọng",
     "type": "Danh từ",
@@ -4870,7 +4870,7 @@
   {
     "id": "vocab-L4-U06-W355",
     "word": "confident",
-    "ipa": "/kˈɑnfədənt/",
+    "ipa": "/ˈkɑnfədənt/",
     "vietnamesePhonetic": "Confident",
     "meaning": "tự tin",
     "type": "Tính từ",
@@ -4884,7 +4884,7 @@
   {
     "id": "vocab-L4-U06-W356",
     "word": "nervous",
-    "ipa": "/nˈɝvəs/",
+    "ipa": "/ˈnɝvəs/",
     "vietnamesePhonetic": "Nervous",
     "meaning": "hồi hộp",
     "type": "Danh từ",
@@ -4898,7 +4898,7 @@
   {
     "id": "vocab-L4-U06-W357",
     "word": "curious",
-    "ipa": "/kjˈʊriəs/",
+    "ipa": "/kˈjʊriəs/",
     "vietnamesePhonetic": "Curious",
     "meaning": "tò mò",
     "type": "Tính từ",
@@ -4912,7 +4912,7 @@
   {
     "id": "vocab-L4-U06-W358",
     "word": "lonely",
-    "ipa": "/lˈoʊnli/",
+    "ipa": "/ˈloʊnli/",
     "vietnamesePhonetic": "Lonely",
     "meaning": "cô đơn",
     "type": "Danh từ",
@@ -4926,7 +4926,7 @@
   {
     "id": "vocab-L4-U06-W359",
     "word": "grateful",
-    "ipa": "/ɡrˈeɪtfəl/",
+    "ipa": "/ˈɡreɪtfəl/",
     "vietnamesePhonetic": "Grateful",
     "meaning": "biết ơn",
     "type": "Danh từ",
@@ -4940,7 +4940,7 @@
   {
     "id": "vocab-L4-U06-W360",
     "word": "embarrassed",
-    "ipa": "/ɪmbˈɛrəst/",
+    "ipa": "/ɪmˈbɛrəst/",
     "vietnamesePhonetic": "Embarrassed",
     "meaning": "xấu hổ/ngượng",
     "type": "Danh từ",
@@ -4954,7 +4954,7 @@
   {
     "id": "vocab-L4-U07-W361",
     "word": "country",
-    "ipa": "/kˈʌntri/",
+    "ipa": "/ˈkʌntri/",
     "vietnamesePhonetic": "Country",
     "meaning": "quốc gia",
     "type": "Danh từ",
@@ -4968,7 +4968,7 @@
   {
     "id": "vocab-L4-U07-W362",
     "word": "language",
-    "ipa": "/lˈæŋɡwədʒ/",
+    "ipa": "/ˈlæŋɡwədʒ/",
     "vietnamesePhonetic": "Language",
     "meaning": "ngôn ngữ",
     "type": "Danh từ",
@@ -4982,7 +4982,7 @@
   {
     "id": "vocab-L4-U07-W363",
     "word": "culture",
-    "ipa": "/kˈʌltʃɚ/",
+    "ipa": "/ˈkʌltʃɚ/",
     "vietnamesePhonetic": "Culture",
     "meaning": "văn hóa",
     "type": "Danh từ",
@@ -4996,7 +4996,7 @@
   {
     "id": "vocab-L4-U07-W364",
     "word": "tradition",
-    "ipa": "/trədˈɪʃən/",
+    "ipa": "/trəˈdɪʃən/",
     "vietnamesePhonetic": "Tradition",
     "meaning": "truyền thống",
     "type": "Danh từ",
@@ -5010,7 +5010,7 @@
   {
     "id": "vocab-L4-U07-W365",
     "word": "custom",
-    "ipa": "/kˈʌstəm/",
+    "ipa": "/ˈkʌstəm/",
     "vietnamesePhonetic": "Custom",
     "meaning": "phong tục",
     "type": "Danh từ",
@@ -5024,7 +5024,7 @@
   {
     "id": "vocab-L4-U07-W366",
     "word": "national",
-    "ipa": "/nˈæʃənəl/",
+    "ipa": "/ˈnæʃənəl/",
     "vietnamesePhonetic": "National",
     "meaning": "thuộc quốc gia",
     "type": "Danh từ",
@@ -5038,7 +5038,7 @@
   {
     "id": "vocab-L4-U07-W367",
     "word": "local",
-    "ipa": "/lˈoʊkəl/",
+    "ipa": "/ˈloʊkəl/",
     "vietnamesePhonetic": "Local",
     "meaning": "địa phương",
     "type": "Danh từ",
@@ -5052,7 +5052,7 @@
   {
     "id": "vocab-L4-U07-W368",
     "word": "foreign",
-    "ipa": "/fˈɔrən/",
+    "ipa": "/ˈfɔrən/",
     "vietnamesePhonetic": "Foreign",
     "meaning": "nước ngoài",
     "type": "Danh từ",
@@ -5066,7 +5066,7 @@
   {
     "id": "vocab-L4-U07-W369",
     "word": "famous",
-    "ipa": "/fˈeɪməs/",
+    "ipa": "/ˈfeɪməs/",
     "vietnamesePhonetic": "Famous",
     "meaning": "nổi tiếng",
     "type": "Danh từ",
@@ -5080,7 +5080,7 @@
   {
     "id": "vocab-L4-U08-W371",
     "word": "account",
-    "ipa": "/əkˈaʊnt/",
+    "ipa": "/əˈkaʊnt/",
     "vietnamesePhonetic": "Account",
     "meaning": "tài khoản",
     "type": "Danh từ",
@@ -5094,7 +5094,7 @@
   {
     "id": "vocab-L4-U08-W372",
     "word": "private",
-    "ipa": "/prˈaɪvət/",
+    "ipa": "/ˈpraɪvət/",
     "vietnamesePhonetic": "Private",
     "meaning": "riêng tư",
     "type": "Danh từ",
@@ -5108,7 +5108,7 @@
   {
     "id": "vocab-L4-U08-W373",
     "word": "public",
-    "ipa": "/pˈʌblɪk/",
+    "ipa": "/ˈpʌblɪk/",
     "vietnamesePhonetic": "Public",
     "meaning": "công khai",
     "type": "Danh từ",
@@ -5122,7 +5122,7 @@
   {
     "id": "vocab-L4-U08-W374",
     "word": "download",
-    "ipa": "/dˈaʊnlˌoʊd/",
+    "ipa": "/ˈdaʊnˌloʊd/",
     "vietnamesePhonetic": "Download",
     "meaning": "tải xuống",
     "type": "Danh từ",
@@ -5136,7 +5136,7 @@
   {
     "id": "vocab-L4-U08-W375",
     "word": "upload",
-    "ipa": "/ˈʌplˌoʊd/",
+    "ipa": "/ˈʌpˌloʊd/",
     "vietnamesePhonetic": "Upload",
     "meaning": "tải lên",
     "type": "Danh từ",
@@ -5150,7 +5150,7 @@
   {
     "id": "vocab-L4-U08-W376",
     "word": "online",
-    "ipa": "/ˈɔnlˌaɪn/",
+    "ipa": "/ˈɔnˌlaɪn/",
     "vietnamesePhonetic": "Online",
     "meaning": "trực tuyến",
     "type": "Danh từ",
@@ -5164,7 +5164,7 @@
   {
     "id": "vocab-L4-U08-W377",
     "word": "safe",
-    "ipa": "/sˈeɪf/",
+    "ipa": "/seɪf/",
     "vietnamesePhonetic": "Safe",
     "meaning": "an toàn",
     "type": "Tính từ",
@@ -5178,7 +5178,7 @@
   {
     "id": "vocab-L4-U08-W378",
     "word": "dangerous",
-    "ipa": "/dˈeɪndʒɚəs/",
+    "ipa": "/ˈdeɪndʒɚəs/",
     "vietnamesePhonetic": "Dangerous",
     "meaning": "nguy hiểm",
     "type": "Tính từ",
@@ -5192,7 +5192,7 @@
   {
     "id": "vocab-L4-U08-W379",
     "word": "report",
-    "ipa": "/ripˈɔrt/",
+    "ipa": "/riˈpɔrt/",
     "vietnamesePhonetic": "Report",
     "meaning": "báo cáo/báo cho người lớn",
     "type": "Danh từ",
@@ -5206,7 +5206,7 @@
   {
     "id": "vocab-L4-U08-W380",
     "word": "permission",
-    "ipa": "/pɚmˈɪʃən/",
+    "ipa": "/pɚˈmɪʃən/",
     "vietnamesePhonetic": "Permission",
     "meaning": "sự cho phép",
     "type": "Danh từ",
@@ -5220,7 +5220,7 @@
   {
     "id": "vocab-L4-U09-W381",
     "word": "character",
-    "ipa": "/kˈɛrɪktɚ/",
+    "ipa": "/ˈkɛrɪktɚ/",
     "vietnamesePhonetic": "Character",
     "meaning": "nhân vật",
     "type": "Danh từ",
@@ -5234,7 +5234,7 @@
   {
     "id": "vocab-L4-U09-W382",
     "word": "setting",
-    "ipa": "/sˈɛtɪŋ/",
+    "ipa": "/ˈsɛtɪŋ/",
     "vietnamesePhonetic": "Setting",
     "meaning": "bối cảnh",
     "type": "Danh từ",
@@ -5248,7 +5248,7 @@
   {
     "id": "vocab-L4-U09-W383",
     "word": "beginning",
-    "ipa": "/bɪɡˈɪnɪŋ/",
+    "ipa": "/bɪˈɡɪnɪŋ/",
     "vietnamesePhonetic": "Beginning",
     "meaning": "phần mở đầu",
     "type": "Danh từ",
@@ -5262,7 +5262,7 @@
   {
     "id": "vocab-L4-U09-W384",
     "word": "middle",
-    "ipa": "/mˈɪdəl/",
+    "ipa": "/ˈmɪdəl/",
     "vietnamesePhonetic": "Middle",
     "meaning": "phần giữa",
     "type": "Danh từ",
@@ -5290,7 +5290,7 @@
   {
     "id": "vocab-L4-U09-W386",
     "word": "event",
-    "ipa": "/ɪvˈɛnt/",
+    "ipa": "/ɪˈvɛnt/",
     "vietnamesePhonetic": "Event",
     "meaning": "sự kiện",
     "type": "Danh từ",
@@ -5304,7 +5304,7 @@
   {
     "id": "vocab-L4-U09-W387",
     "word": "adventure",
-    "ipa": "/ædvˈɛntʃɚ/",
+    "ipa": "/ædˈvɛntʃɚ/",
     "vietnamesePhonetic": "Adventure",
     "meaning": "cuộc phiêu lưu",
     "type": "Danh từ",
@@ -5318,7 +5318,7 @@
   {
     "id": "vocab-L4-U09-W388",
     "word": "mystery",
-    "ipa": "/mˈɪstɚi/",
+    "ipa": "/ˈmɪstɚi/",
     "vietnamesePhonetic": "Mystery",
     "meaning": "điều bí ẩn",
     "type": "Danh từ",
@@ -5332,7 +5332,7 @@
   {
     "id": "vocab-L4-U09-W389",
     "word": "imagine",
-    "ipa": "/ˌɪmˈædʒən/",
+    "ipa": "/ɪˈmædʒən/",
     "vietnamesePhonetic": "Imagine",
     "meaning": "tưởng tượng",
     "type": "Danh từ",
@@ -5360,7 +5360,7 @@
   {
     "id": "vocab-L4-U10-W391",
     "word": "dream",
-    "ipa": "/drˈim/",
+    "ipa": "/drim/",
     "vietnamesePhonetic": "Dream",
     "meaning": "ước mơ",
     "type": "Danh từ",
@@ -5374,7 +5374,7 @@
   {
     "id": "vocab-L4-U10-W392",
     "word": "goal",
-    "ipa": "/ɡˈoʊl/",
+    "ipa": "/ɡoʊl/",
     "vietnamesePhonetic": "Goal",
     "meaning": "mục tiêu",
     "type": "Danh từ",
@@ -5388,7 +5388,7 @@
   {
     "id": "vocab-L4-U10-W393",
     "word": "future",
-    "ipa": "/fjˈutʃɚ/",
+    "ipa": "/fˈjutʃɚ/",
     "vietnamesePhonetic": "Future",
     "meaning": "tương lai",
     "type": "Danh từ",
@@ -5402,7 +5402,7 @@
   {
     "id": "vocab-L4-U10-W394",
     "word": "practice",
-    "ipa": "/prˈæktəs/",
+    "ipa": "/ˈpræktəs/",
     "vietnamesePhonetic": "Practice",
     "meaning": "luyện tập",
     "type": "Danh từ",
@@ -5416,7 +5416,7 @@
   {
     "id": "vocab-L4-U10-W395",
     "word": "progress",
-    "ipa": "/prˈɑɡrˌɛs/",
+    "ipa": "/ˈprɑɡrɛs/",
     "vietnamesePhonetic": "Progress",
     "meaning": "sự tiến bộ",
     "type": "Danh từ",
@@ -5430,7 +5430,7 @@
   {
     "id": "vocab-L4-U10-W396",
     "word": "success",
-    "ipa": "/səksˈɛs/",
+    "ipa": "/səkˈsɛs/",
     "vietnamesePhonetic": "Success",
     "meaning": "thành công",
     "type": "Danh từ",
@@ -5444,7 +5444,7 @@
   {
     "id": "vocab-L4-U10-W397",
     "word": "challenge",
-    "ipa": "/tʃˈæləndʒ/",
+    "ipa": "/ˈtʃæləndʒ/",
     "vietnamesePhonetic": "Challenge",
     "meaning": "thử thách",
     "type": "Danh từ",
@@ -5458,7 +5458,7 @@
   {
     "id": "vocab-L4-U10-W398",
     "word": "learn",
-    "ipa": "/lˈɝn/",
+    "ipa": "/lɝn/",
     "vietnamesePhonetic": "Learn",
     "meaning": "học",
     "type": "Động từ",
@@ -5472,7 +5472,7 @@
   {
     "id": "vocab-L4-U10-W399",
     "word": "achieve",
-    "ipa": "/ətʃˈiv/",
+    "ipa": "/əˈtʃiv/",
     "vietnamesePhonetic": "Achieve",
     "meaning": "đạt được",
     "type": "Danh từ",
@@ -5486,7 +5486,7 @@
   {
     "id": "vocab-L4-U10-W400",
     "word": "promise",
-    "ipa": "/prˈɑməs/",
+    "ipa": "/ˈprɑməs/",
     "vietnamesePhonetic": "Promise",
     "meaning": "lời hứa/hứa",
     "type": "Danh từ",
@@ -11660,7 +11660,7 @@
   {
     "id": "vocab-BIO-U01-W08",
     "word": "kangaroo",
-    "ipa": "/ˌkæŋ.ɡərˈuː/",
+    "ipa": "/ˌkæŋɡəˈruː/",
     "vietnamesePhonetic": "Keng-gơ-ru 🦘",
     "meaning": "chuột túi túi trước",
     "type": "Danh từ",

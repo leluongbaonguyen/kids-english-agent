@@ -170,7 +170,7 @@ const Hsk30WordCard = memo(function Hsk30WordCard({
                 pinyin={item.p}
                 toneList={toneProfile?.items}
                 enabled={toneColors}
-                className="text-xs font-mono-code font-bold"
+                className="text-xs font-pinyin font-bold"
               />
               {item.sd === 1 && (
                 <span className="px-1 py-0 rounded text-[9px] font-black bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/35">
@@ -885,7 +885,7 @@ export default function Hsk30VocabBankPanel({
                     pinyin={detailItem.p}
                     toneList={detailToneProfile?.items}
                     enabled={toneColors}
-                    className="text-base font-mono-code font-bold"
+                    className="text-base font-pinyin font-bold"
                   />
                   {detailItem.hv && (
                     <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs font-black text-amber-200">
@@ -949,7 +949,7 @@ export default function Hsk30VocabBankPanel({
                     >
                       <div className="text-2xl font-black text-white">{dc.char}</div>
                       {dc.hv && <div className="text-[10.5px] font-black text-amber-300">{dc.hv}</div>}
-                      {dc.pinyin && <div className="text-[10px] font-mono-code text-cyan-300">{dc.pinyin}</div>}
+                      {dc.pinyin && <div className="text-[10px] font-pinyin text-cyan-300">{dc.pinyin}</div>}
                       <div className="text-[9.5px] text-slate-400 mt-0.5">
                         {dc.strokes > 0 ? `${dc.strokes} nét` : ''}{dc.radical ? ` · Bộ ${dc.radical}` : ''}
                       </div>
@@ -980,7 +980,7 @@ export default function Hsk30VocabBankPanel({
                 <div className="text-base sm:text-lg font-bold text-white leading-relaxed">
                   <HighlightedZhExample exampleZh={detailItem.ex[0]} hanzi={detailItem.s} />
                 </div>
-                {detailItem.ex[1] && <div className="text-xs font-mono-code text-cyan-300">{detailItem.ex[1]}</div>}
+                {detailItem.ex[1] && <div className="text-xs font-pinyin text-cyan-300">{detailItem.ex[1]}</div>}
                 {detailItem.ex[2] && <div className="text-xs text-emerald-200 font-semibold">🇻🇳 {detailItem.ex[2]}</div>}
                 {detailItem.ex[3] && <div className="text-xs text-slate-300">🇬🇧 {detailItem.ex[3]}</div>}
               </div>
@@ -1079,7 +1079,7 @@ export default function Hsk30VocabBankPanel({
                     <div className="text-5xl font-black text-white">{w.s}</div>
                     {w.t && <div className="text-sm text-slate-400">Phồn: {w.t}</div>}
                     {(flashcardState.flipped || flashcardState.showPinyin) && (
-                      <div className="text-lg font-mono-code font-bold text-cyan-300">{w.p}</div>
+                      <div className="text-lg font-pinyin font-bold text-cyan-300">{w.p}</div>
                     )}
                     <button
                       type="button"
@@ -1161,7 +1161,7 @@ export default function Hsk30VocabBankPanel({
                 <div className="space-y-3">
                   <div className="p-5 rounded-2xl bg-slate-950 border border-white/10 text-center space-y-1.5">
                     <div className="text-4xl font-black text-white">{q.word.s}</div>
-                    <div className="text-sm font-mono-code text-cyan-300">{q.word.p}</div>
+                    <div className="text-sm font-pinyin text-cyan-300">{q.word.p}</div>
                     <button type="button" onClick={() => speakChineseWord(q.word.s)} className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-xs font-black cursor-pointer">
                       <Volume2 className="h-3.5 w-3.5 inline mr-1" /> Nghe
                     </button>

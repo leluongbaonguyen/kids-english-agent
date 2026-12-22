@@ -24,11 +24,14 @@ body {
 
 @layer base {
   :root {
-    --font-display: 'Outfit', 'Nunito', sans-serif;
-    --font-body: 'Plus Jakarta Sans', 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-heading: 'Outfit', 'Nunito', 'Plus Jakarta Sans', sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-display: 'Outfit', 'Nunito', 'Noto Sans', 'Noto Sans SC', sans-serif;
+    --font-body: 'Plus Jakarta Sans', 'Nunito', 'Noto Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'Nunito', 'Noto Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: 'Outfit', 'Nunito', 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Noto Sans', 'Noto Sans SC', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-zh: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Source Han Sans SC', sans-serif;
+    --font-pinyin: 'Noto Sans', 'Plus Jakarta Sans', 'Nunito', 'Segoe UI', Arial, sans-serif;
+    --font-ipa: 'Noto Sans', 'DejaVu Sans', 'Lucida Sans Unicode', 'Segoe UI', Arial, sans-serif;
 
     --background: 248 45% 8%;
     --foreground: 0 0% 100%;
@@ -983,7 +986,32 @@ svg.lucide,
   filter: drop-shadow(0 3px 6px rgba(244, 114, 182, 0.45));
 }
 
-/* 2. Universal 3D/4D Emoji Engine */
+/* 2. Universal 3D/4D Emoji Engine + Crisp Bilingual Typography */
+.font-zh {
+  font-family: var(--font-zh) !important;
+  font-variant-east-asian: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-pinyin {
+  font-family: var(--font-pinyin) !important;
+  font-feature-settings: "kern" 1, "liga" 1;
+  line-height: 1.45;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-ipa {
+  font-family: var(--font-ipa) !important;
+  font-feature-settings: "kern" 1;
+  font-variant-ligatures: normal;
+  letter-spacing: 0.01em;
+  line-height: 1.45;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
 .vocab-smart-icon.vocab-emoji,
 .vocab-emoji,
 .font-emoji {

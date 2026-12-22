@@ -103,6 +103,7 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_daily_goal_minutes',
   'kids_parent_reminder',
   'kids_target_level',
+  'kids_roadmap_state_v1',
   'kids_player_name',
   'kids_player_avatar',
   'kids_coop_player_name',

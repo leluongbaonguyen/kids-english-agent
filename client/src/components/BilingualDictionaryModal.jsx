@@ -610,7 +610,7 @@ export default function BilingualDictionaryModal({
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         {detail.lang === 'zh' ? (
                           <>
-                            <span className="font-mono font-bold text-purple-300">{detail.pinyin}</span>
+                            <span className="font-pinyin font-bold text-purple-300">{detail.pinyin}</span>
                             {detail.hanViet && (
                               <span className="px-2 py-0.5 rounded bg-pink-950/70 border border-pink-500/30 text-pink-200 font-bold">
                                 Hán–Việt: {detail.hanViet}
@@ -624,9 +624,9 @@ export default function BilingualDictionaryModal({
                           </>
                         ) : (
                           <>
-                            {detail.ipa && <span className="font-mono font-bold text-purple-300">{detail.ipa}</span>}
+                            {detail.ipa && <span className="font-ipa font-bold text-purple-300">{detail.ipa}</span>}
                             {detail.ipaUk && detail.ipaUk !== detail.ipa && (
-                              <span className="text-slate-300 font-mono">UK: {detail.ipaUk}</span>
+                              <span className="text-slate-300 font-ipa">UK: {detail.ipaUk}</span>
                             )}
                             {detail.viPhonetic && (
                               <span className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 font-semibold">
@@ -707,7 +707,7 @@ export default function BilingualDictionaryModal({
                             >
                               {detail.chineseEquivalent.hanzi}
                             </button>
-                            <span className="ml-2 font-mono text-cyan-300 font-bold">{detail.chineseEquivalent.pinyin}</span>
+                            <span className="ml-2 font-pinyin text-cyan-300 font-bold">{detail.chineseEquivalent.pinyin}</span>
                             {detail.chineseEquivalent.hanViet && (
                               <span className="ml-2 text-pink-200 text-xs">({detail.chineseEquivalent.hanViet})</span>
                             )}
@@ -723,7 +723,7 @@ export default function BilingualDictionaryModal({
                               {detail.englishEquivalent.word}
                             </button>
                             {detail.englishEquivalent.ipa && (
-                              <span className="ml-2 font-mono text-purple-300">{detail.englishEquivalent.ipa}</span>
+                              <span className="ml-2 font-ipa text-purple-300">{detail.englishEquivalent.ipa}</span>
                             )}
                           </div>
                         )}
@@ -792,7 +792,7 @@ export default function BilingualDictionaryModal({
                       <div className="p-3 rounded-xl bg-slate-900/80 border border-purple-500/30 space-y-1">
                         <p className="text-sm font-bold text-purple-100">{detail.example}</p>
                         {detail.examplePinyin && (
-                          <p className="text-xs font-mono text-cyan-300">{detail.examplePinyin}</p>
+                          <p className="text-xs font-pinyin text-cyan-300">{detail.examplePinyin}</p>
                         )}
                         {detail.exampleVi && (
                           <p className="text-xs text-slate-300">➔ {detail.exampleVi}</p>
@@ -1247,8 +1247,8 @@ export default function BilingualDictionaryModal({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-base font-black text-white">{aiResult.word}</span>
-                      {aiResult.ipa && <span className="font-mono text-purple-300">{aiResult.ipa}</span>}
-                      {aiResult.pinyin && <span className="font-mono text-cyan-300">{aiResult.pinyin}</span>}
+                      {aiResult.ipa && <span className="font-ipa text-purple-300">{aiResult.ipa}</span>}
+                      {aiResult.pinyin && <span className="font-pinyin text-cyan-300">{aiResult.pinyin}</span>}
                       {aiResult.cefr && (
                         <span className="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-500/40 text-cyan-200 font-bold text-[10px]">
                           {aiResult.cefr}
@@ -1298,7 +1298,7 @@ export default function BilingualDictionaryModal({
                       {aiResult.examples.map((ex, i) => (
                         <div key={i} className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 space-y-0.5">
                           <div className="font-bold text-white">{ex.orig}</div>
-                          {ex.pinyin && <div className="font-mono text-cyan-300">{ex.pinyin}</div>}
+                          {ex.pinyin && <div className="font-pinyin text-cyan-300">{ex.pinyin}</div>}
                           <div className="text-slate-300">➔ {ex.vi}</div>
                         </div>
                       ))}

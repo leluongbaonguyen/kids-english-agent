@@ -909,7 +909,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                 <ProsodyDiagnosticStrip
                   text={testInput}
                   lang="en"
-                  accent={activeAccent.id}
+                  accent={activeEnAccent.id}
                   persona={activeEnPersona}
                   baseRate={settings.rate ?? 0.92}
                   basePitch={settings.pitch ?? activeEnPersona.pitch ?? 1.0}

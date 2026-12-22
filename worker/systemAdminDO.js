@@ -242,6 +242,18 @@ export class SystemAdminDO extends DurableObject {
         updated_at TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS user_roadmap_state (
+        user_id TEXT PRIMARY KEY,
+        focus_lang TEXT NOT NULL DEFAULT 'both',
+        daily_word_goal INTEGER NOT NULL DEFAULT 15,
+        weekly_days_goal INTEGER NOT NULL DEFAULT 5,
+        target_cefr TEXT NOT NULL DEFAULT 'B2',
+        target_hsk INTEGER NOT NULL DEFAULT 4,
+        target_exam_date TEXT DEFAULT '',
+        completed_units_json TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS homework (
         id TEXT PRIMARY KEY,
         student_id TEXT DEFAULT '',
@@ -4572,6 +4584,166 @@ export class SystemAdminDO extends DurableObject {
       actor
     );
     return { ok: true, userId: uid, state: nextArena };
+  }
+
+  // ============================================================================
+  // BILINGUAL ROADMAP STATE & GOALS (STRICTLY PER USER IN SQLITE)
+  // ============================================================================
+  _sanitizeRoadmapGoals(payload = {}, base = {}) {
+    const allowedLang = new Set(['both', 'en', 'zh']);
+    const allowedCefr = new Set(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
+    const rawLang = String(payload.focusLang ?? base.focusLang ?? 'both').trim().toLowerCase();
+    const rawCefr = String(payload.targetCefr ?? base.targetCefr ?? 'B2').trim().toUpperCase();
+    const rawDate = String(payload.targetExamDate ?? base.targetExamDate ?? '').trim();
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+
+    const rawDaily = Number(payload.dailyWordGoal ?? base.dailyWordGoal ?? 15);
+    const rawWeekly = Number(payload.weeklyDaysGoal ?? base.weeklyDaysGoal ?? 5);
+    const rawHsk = Number(payload.targetHsk ?? base.targetHsk ?? 4);
+
+    return {
+      focusLang: allowedLang.has(rawLang) ? rawLang : 'both',
+      dailyWordGoal: Math.max(5, Math.min(100, Math.round(Number.isFinite(rawDaily) ? rawDaily : 15))),
+      weeklyDaysGoal: Math.max(1, Math.min(7, Math.round(Number.isFinite(rawWeekly) ? rawWeekly : 5))),
+      targetCefr: allowedCefr.has(rawCefr) ? rawCefr : 'B2',
+      targetHsk: Math.max(1, Math.min(9, Math.round(Number.isFinite(rawHsk) ? rawHsk : 4))),
+      targetExamDate: safeDate
+    };
+  }
+
+  _getRawUserRoadmapRow(userId) {
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT * FROM user_roadmap_state WHERE user_id = ?', String(userId || '')).toArray()[0];
+    if (!row) {
+      return {
+        focusLang: 'both',
+        dailyWordGoal: 15,
+        weeklyDaysGoal: 5,
+        targetCefr: 'B2',
+        targetHsk: 4,
+        targetExamDate: '',
+        completedUnits: [],
+        updatedAt: ''
+      };
+    }
+    const parsedUnits = safeJsonParse(row.completed_units_json, []);
+    return {
+      focusLang: row.focus_lang || 'both',
+      dailyWordGoal: Number(row.daily_word_goal) || 15,
+      weeklyDaysGoal: Number(row.weekly_days_goal) || 5,
+      targetCefr: row.target_cefr || 'B2',
+      targetHsk: Number(row.target_hsk) || 4,
+      targetExamDate: row.target_exam_date || '',
+      completedUnits: Array.isArray(parsedUnits) ? parsedUnits.map(String).slice(0, 400) : [],
+      updatedAt: row.updated_at || ''
+    };
+  }
+
+  getUserRoadmap(userId) {
+    const sql = this.ctx.storage.sql;
+    const uid = String(userId || '').trim();
+    if (!uid) return { ok: false, status: 400, error: 'Missing userId' };
+
+    const roadmap = this._getRawUserRoadmapRow(uid);
+    const liveLessons = sql.exec("SELECT * FROM lessons WHERE status = 'PUBLISHED' ORDER BY level, unit_id").toArray().map((l) => ({
+      id: l.id,
+      unitId: l.unit_id,
+      level: l.level,
+      title: l.title,
+      ageGroup: l.age_group,
+      wordCount: Number(l.word_count) || 10,
+      passingScore: Number(l.passing_score) || 80,
+      status: l.status,
+      version: l.version,
+      description: l.description,
+      updatedAt: l.updated_at
+    }));
+    const ageGroups = sql.exec('SELECT * FROM age_groups ORDER BY id').toArray().map((a) => ({
+      id: a.id,
+      code: a.code,
+      label: a.label,
+      icon: a.icon,
+      focus: a.focus,
+      wordTarget: Number(a.word_target) || 200
+    }));
+    const cfgRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'global_level_locks'").toArray()[0];
+    const levelOverrides = safeJsonParse(cfgRow?.value_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
+    const userRow = sql.exec('SELECT unlocked_levels_json, role FROM users WHERE id = ?', uid).toArray()[0];
+    const unlockedLevels = safeJsonParse(userRow?.unlocked_levels_json, levelOverrides);
+    const revRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'global_revision'").toArray()[0];
+    const revision = Number(safeJsonParse(revRow?.value_json, 1)) || 1;
+
+    return {
+      ok: true,
+      roadmap,
+      liveLessons,
+      ageGroups,
+      levelOverrides,
+      unlockedLevels,
+      revision
+    };
+  }
+
+  saveUserRoadmapGoals(userId, payload = {}) {
+    const sql = this.ctx.storage.sql;
+    const uid = String(userId || '').trim();
+    if (!uid) return { ok: false, status: 400, error: 'Missing userId' };
+    const existing = this._getRawUserRoadmapRow(uid);
+    const safeGoals = this._sanitizeRoadmapGoals(payload, existing);
+    const now = new Date().toISOString();
+
+    sql.exec(
+      `INSERT OR REPLACE INTO user_roadmap_state
+       (user_id, focus_lang, daily_word_goal, weekly_days_goal, target_cefr, target_hsk, target_exam_date, completed_units_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      uid,
+      safeGoals.focusLang,
+      safeGoals.dailyWordGoal,
+      safeGoals.weeklyDaysGoal,
+      safeGoals.targetCefr,
+      safeGoals.targetHsk,
+      safeGoals.targetExamDate,
+      JSON.stringify(existing.completedUnits),
+      now
+    );
+
+    return { ok: true, roadmap: { ...safeGoals, completedUnits: existing.completedUnits, updatedAt: now } };
+  }
+
+  toggleUserRoadmapUnit(userId, unitKey, completed = true) {
+    const sql = this.ctx.storage.sql;
+    const uid = String(userId || '').trim();
+    const safeKey = String(unitKey || '').trim().replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 80);
+    if (!uid || !safeKey) return { ok: false, status: 400, error: 'Mã bài học lộ trình không hợp lệ.' };
+
+    const existing = this._getRawUserRoadmapRow(uid);
+    const set = new Set(existing.completedUnits);
+    if (completed) set.add(safeKey);
+    else set.delete(safeKey);
+    const nextUnits = Array.from(set).slice(0, 400);
+    const now = new Date().toISOString();
+
+    sql.exec(
+      `INSERT OR REPLACE INTO user_roadmap_state
+       (user_id, focus_lang, daily_word_goal, weekly_days_goal, target_cefr, target_hsk, target_exam_date, completed_units_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      uid,
+      existing.focusLang,
+      existing.dailyWordGoal,
+      existing.weeklyDaysGoal,
+      existing.targetCefr,
+      existing.targetHsk,
+      existing.targetExamDate,
+      JSON.stringify(nextUnits),
+      now
+    );
+
+    return {
+      ok: true,
+      unitKey: safeKey,
+      completed: Boolean(completed),
+      roadmap: { ...existing, completedUnits: nextUnits, updatedAt: now }
+    };
   }
 
   async webSocketClose(ws) {

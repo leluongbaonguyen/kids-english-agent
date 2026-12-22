@@ -1,5 +1,5 @@
 // SINGLE SOURCE OF TRUTH FOR VOCABULARY 3D ICONS (/images/vocab_3d/*.webp)
-// 1 table, 1 file: 532 entries (517 unique word slugs + 15 homonym IDs) covering 543 / 1410 vocabulary items.
+// 1 table, 1 file: 541 entries (526 unique word slugs + 15 homonym IDs) covering 551 / 1500 EN vocabulary items (+ all 4 dedicated Chinese 3D icons shared cleanly).
 
 export const HOMONYM_SLUGS = new Set(["eighth", "fifth", "heart", "orange", "right", "sixth", "star", "tenth", "third"]);
 
@@ -535,7 +535,16 @@ export const VOCAB_ICON_MAP = {
   "sun": "sun.webp",
   "supernova": "supernova.webp",
   "telescope": "telescope.webp",
-  "venus": "venus.webp"
+  "today": "zh_today.webp",
+  "tomorrow": "zh_tomorrow.webp",
+  "venus": "venus.webp",
+  "yesterday": "zh_yesterday.webp",
+  "bowling": "bowling.webp",
+  "ice_skates": "ice_skates.webp",
+  "karate": "karate.webp",
+  "magic_wand": "magic_wand.webp",
+  "snowboard": "snowboard.webp",
+  "surfboard": "surfboard.webp"
 };
 
 const HOMONYM_FALLBACK_IDS = {

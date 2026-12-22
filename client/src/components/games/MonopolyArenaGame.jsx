@@ -1504,7 +1504,7 @@ export default function MonopolyArenaGame({
           solved: s.solvedCount,
           correct: s.correctCount,
           exerciseIds: sessionSeenRef.current,
-          monopolyWealth: computeMonopolyNetWorth(s.playerCash, s.ownership, 'player'),
+          monopolyWealth: computeBoardNetWorth(s.playerCash, s.ownership, 'player', s.boardTiles),
           monopolyLaps: s.playerLaps,
           monopolyLandmarks: countLandmarks(s.ownership, 'player')
         });

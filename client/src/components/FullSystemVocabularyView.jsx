@@ -213,7 +213,7 @@ const VocabFlashcardItem = React.memo(function VocabFlashcardItem({
                 {item.word}
               </h3>
               <div className="flex items-center justify-center gap-1.5 mt-0.5 max-w-full">
-                <span className="text-xs font-mono-code text-cyan-300 font-bold bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-500/30 truncate max-w-full">
+                <span className="text-xs font-ipa text-cyan-300 font-bold bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-500/30 truncate max-w-full">
                   {item.ipa}
                 </span>
               </div>
@@ -402,7 +402,7 @@ const VocabCompactCard = React.memo(function VocabCompactCard({
           iconClassName="h-3 w-3"
         />
       </div>
-      <div className="text-[10px] font-mono-code text-cyan-300">{item.ipa}</div>
+      <div className="text-[10px] font-ipa text-cyan-300">{item.ipa}</div>
       <div className="text-xs font-bold text-amber-300 truncate">{item.meaning}</div>
     </div>
   );
@@ -1300,7 +1300,7 @@ export default function FullSystemVocabularyView({
                               />
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 font-mono-code text-cyan-300 font-medium">{item.ipa}</td>
+                          <td className="py-2.5 px-3 font-ipa text-cyan-300 font-medium">{item.ipa}</td>
                           <td className="py-2.5 px-3 text-pink-300 font-bold">{item.vietnamesePhonetic || '-'}</td>
                           <td className="py-2.5 px-4 font-bold text-amber-300">{item.meaning}</td>
                           <td className="py-2.5 px-3">

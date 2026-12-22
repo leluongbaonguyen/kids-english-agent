@@ -251,7 +251,7 @@ const ChineseDictCard = memo(function ChineseDictCard({
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono-code font-black bg-slate-950/75 px-2.5 py-0.5 rounded-full border border-white/15">
+            <span className="inline-flex items-center gap-1.5 text-xs font-pinyin font-black bg-slate-950/75 px-2.5 py-0.5 rounded-full border border-white/15">
               <ToneColoredPinyin pinyin={entry.pinyin} toneList={entry.toneList} enabled={showToneColors} />
               <ToneMelodyMini toneList={entry.toneList} compact />
             </span>
@@ -302,7 +302,7 @@ const ChineseDictCard = memo(function ChineseDictCard({
           <div className="text-xs font-bold text-slate-100 line-clamp-1">
             <HighlightedZhExample exampleZh={entry.exampleZh} hanzi={entry.hanzi} />
           </div>
-          <div className="text-[10px] text-cyan-300/90 font-mono-code line-clamp-1">{entry.examplePinyin}</div>
+          <div className="text-[10px] text-cyan-300/90 font-pinyin line-clamp-1">{entry.examplePinyin}</div>
           {entry.exampleViPhonetic && (
             <div className="text-[9.5px] text-pink-300/90 font-bold line-clamp-1">
               🗣️ {entry.exampleViPhonetic}
@@ -1081,7 +1081,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                         <Volume2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <div className="text-sm font-mono-code font-black text-cyan-300">{t.mark}</div>
+                    <div className="text-sm font-pinyin font-black text-cyan-300">{t.mark}</div>
                     <div className="text-[10px] font-bold text-amber-300">{t.pitch}</div>
                     <div className="text-[11px] font-bold text-white">{t.example}</div>
                     <p className="text-[10px] text-slate-400 leading-snug">{t.desc}</p>
@@ -1096,7 +1096,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     className="h-full p-3.5 rounded-2xl bg-slate-950/90 border border-pink-500/30 flex flex-col items-center justify-between text-center gap-1.5"
                   >
                     <div className="inline-flex items-center justify-center gap-2">
-                      <span className="text-xs font-black font-mono-code text-cyan-300 bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-500/30">
+                      <span className="text-xs font-black font-pinyin text-cyan-300 bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-500/30">
                         {r.group}
                       </span>
                       <span className="text-[10px] text-pink-300 font-bold">Mẹo #{idx + 1}</span>
@@ -1104,7 +1104,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     <div className="text-xs font-bold text-white leading-snug">
                       👉 {r.rule}
                     </div>
-                    <div className="w-full text-[11px] text-amber-200 italic font-mono-code bg-slate-900/80 p-1.5 rounded-xl border border-slate-800">
+                    <div className="w-full text-[11px] text-amber-200 italic font-pinyin bg-slate-900/80 p-1.5 rounded-xl border border-slate-800">
                       Ví dụ: {r.sample}
                     </div>
                   </div>
@@ -1616,8 +1616,8 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                   className="px-2.5 py-1.5 rounded-xl bg-slate-950/90 hover:bg-slate-900 border border-cyan-500/30 hover:border-amber-400 text-left cursor-pointer transition"
                   title="Bấm để xem chi tiết từ này"
                 >
-                  <div className="text-sm font-black text-white">{tok.surface}</div>
-                  <div className="text-[10px] font-mono-code text-cyan-300">{tok.entry.pinyin}</div>
+                  <div className="text-sm font-black text-white font-zh">{tok.surface}</div>
+                  <div className="text-[10px] font-pinyin text-cyan-300">{tok.entry.pinyin}</div>
                   <div className="text-[10px] text-amber-200 truncate max-w-[140px]">{tok.entry.meaning}</div>
                 </button>
               ))}
@@ -1831,7 +1831,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <span className="inline-flex items-center gap-2 text-base sm:text-lg font-mono-code font-black bg-slate-950/80 px-3.5 py-1 rounded-full border border-white/15">
+                      <span className="inline-flex items-center gap-2 text-base sm:text-lg font-pinyin font-black bg-slate-950/80 px-3.5 py-1 rounded-full border border-white/15">
                         <ToneColoredPinyin
                           pinyin={selectedEntry.pinyin}
                           toneList={selectedEntry.toneList}
@@ -1922,7 +1922,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                               <span className={`text-2xl font-black transition-colors ${isGlowing ? 'text-amber-300' : (showToneColors ? (TONE_COLOR_CLASSES[detectSyllableTone(b.pinyin)] || 'text-white') : 'text-white')}`}>
                                 {b.char}
                               </span>
-                              <span className={`text-xs font-mono-code font-black ${showToneColors ? (TONE_COLOR_CLASSES[detectSyllableTone(b.pinyin)] || 'text-cyan-300') : 'text-cyan-300'}`}>
+                              <span className={`text-xs font-pinyin font-black ${showToneColors ? (TONE_COLOR_CLASSES[detectSyllableTone(b.pinyin)] || 'text-cyan-300') : 'text-cyan-300'}`}>
                                 {b.pinyin}
                               </span>
                               <span className="text-[11px] font-black text-pink-300 bg-pink-950/60 px-2 py-0.5 rounded-lg border border-pink-500/30 mt-1">
@@ -2013,7 +2013,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                   <div className="text-base sm:text-lg font-black text-white leading-relaxed">
                     <HighlightedZhExample exampleZh={selectedEntry.exampleZh} hanzi={selectedEntry.hanzi} />
                   </div>
-                  <div className="text-xs sm:text-sm font-mono-code text-cyan-300">
+                  <div className="text-xs sm:text-sm font-pinyin text-cyan-300">
                     {selectedEntry.examplePinyin}
                   </div>
                   {selectedEntry.exampleViPhonetic && (
@@ -2087,12 +2087,12 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                           className="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-indigo-950/70 border border-slate-800 hover:border-indigo-400 text-left cursor-pointer transition"
                         >
                           <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-black text-white">{famEntry.hanzi}</span>
+                            <span className="text-sm font-black text-white font-zh">{famEntry.hanzi}</span>
                             <span className="text-[9px] font-bold px-1 rounded bg-indigo-500/20 text-indigo-200">
                               chung {sharedChar}
                             </span>
                           </div>
-                          <div className="text-[10px] font-mono-code text-cyan-300">{famEntry.pinyin}</div>
+                          <div className="text-[10px] font-pinyin text-cyan-300">{famEntry.pinyin}</div>
                           <div className="text-[10px] text-slate-300 truncate max-w-[145px]">{famEntry.meaning}</div>
                         </button>
                       ))}

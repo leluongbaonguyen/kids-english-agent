@@ -672,6 +672,47 @@ export default {
       return jsonResponse({ ok: true, success: true, data: result }, 200, reqHeaders);
     }
 
+    // 4c. Personalized Bilingual Roadmap State, Goals & Unit Checkpoints (SQLite per-account)
+    if (url.pathname === '/api/v1/roadmap/state' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = token ? await getAdminStub().verifyToken(token) : null;
+      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const pwdBlock = passwordChangeBlockedResponse(user);
+      if (pwdBlock) return pwdBlock;
+      const result = await getAdminStub().getUserRoadmap(user.id);
+      return jsonResponse({ ok: result.ok, success: result.ok, data: result }, result.ok ? 200 : (result.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/roadmap/goals' && (method === 'PUT' || method === 'POST')) {
+      const rl = checkRateLimit(request, 'roadmap-goals', 40, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Bạn cập nhật mục tiêu quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      const user = token ? await getAdminStub().verifyToken(token) : null;
+      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const pwdBlock = passwordChangeBlockedResponse(user);
+      if (pwdBlock) return pwdBlock;
+      const body = await safeReadBody(request, 8192);
+      const result = await getAdminStub().saveUserRoadmapGoals(user.id, body || {});
+      return jsonResponse({ ok: result.ok, success: result.ok, data: result }, result.ok ? 200 : (result.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/roadmap/units/toggle' && method === 'POST') {
+      const rl = checkRateLimit(request, 'roadmap-toggle', 90, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Thao tác đánh dấu quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      const user = token ? await getAdminStub().verifyToken(token) : null;
+      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const pwdBlock = passwordChangeBlockedResponse(user);
+      if (pwdBlock) return pwdBlock;
+      const body = await safeReadBody(request, 4096);
+      const result = await getAdminStub().toggleUserRoadmapUnit(user.id, body?.unitKey || '', body?.completed !== false);
+      return jsonResponse({ ok: result.ok, success: result.ok, data: result }, result.ok ? 200 : (result.status || 400), reqHeaders);
+    }
+
     // Real SQLite-backed SRS Endpoints (V20.0 Parity with Express)
     if (url.pathname === '/api/v1/srs/due') {
       if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
