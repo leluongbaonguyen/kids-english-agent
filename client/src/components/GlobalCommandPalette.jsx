@@ -4,7 +4,12 @@ import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
-import { normalizeSearchText as normalizeQuery } from '../services/liveSystemConfig.js';
+import {
+  normalizeSearchText as normalizeQuery,
+  getLiveSystemSnapshot,
+  subscribeLiveSystemConfig,
+  isModuleEnabled
+} from '../services/liveSystemConfig.js';
 
 const MODULE_COMMANDS = [
   { id: 'home', icon: '🏠', title: 'Trung Tâm Học Tập', subtitle: 'Bảng điều khiển chính & nhiệm vụ hôm nay', group: 'Phân hệ chính' },
@@ -41,8 +46,11 @@ export default function GlobalCommandPalette({
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [vocabMatches, setVocabMatches] = useState([]);
   const [loadingVocab, setLoadingVocab] = useState(false);
+  const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
   const inputRef = useRef(null);
   const vocabCacheRef = useRef({ en: null, zh: null });
+
+  useEffect(() => subscribeLiveSystemConfig(setLiveSnap), []);
 
   useEffect(() => {
     if (isOpen) {
@@ -177,6 +185,7 @@ export default function GlobalCommandPalette({
     const clean = normalizeQuery(query);
     const modItems = MODULE_COMMANDS.filter((m) => {
       if (m.id === 'daily_planner' && !canUseDailyPlanner) return false;
+      if (!isModuleEnabled(m.id, liveSnap)) return false;
       if (!clean) return true;
       const slug = ROUTE_MAP[m.id]?.slug || '';
       return (
@@ -201,7 +210,7 @@ export default function GlobalCommandPalette({
     });
 
     return [...vocabMatches, ...modItems, ...actItems];
-  }, [query, vocabMatches, quickActions, canUseDailyPlanner]);
+  }, [query, vocabMatches, quickActions, canUseDailyPlanner, liveSnap]);
 
   useEffect(() => {
     setSelectedIdx(0);

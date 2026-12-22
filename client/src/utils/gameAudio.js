@@ -6,6 +6,7 @@ import {
   speakBilingualWord as nativeSpeakBilingualWord
 } from '../services/nativeSpeechEngine.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
+import { getLiveSystemSnapshot } from '../services/liveSystemConfig.js';
 
 let audioCtx = null;
 let audioIdleTimer = null;
@@ -35,6 +36,7 @@ registerSubsystem({
 
 function getAudioContext() {
   if (typeof window === 'undefined') return null;
+  if (getLiveSystemSnapshot()?.systemConfig?.soundEffectsEnabled === false) return null;
   try {
     if (!audioCtx || audioCtx.state === 'closed') {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;

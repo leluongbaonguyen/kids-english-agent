@@ -1,11 +1,18 @@
 import { useMemo, useState, useEffect, memo } from 'react';
 import { getVocabIconUrl } from '../constants/vocabIcons.js';
+import { getFluent3DEmojiUrl } from '../data/fluent3dEmojiMap.js';
+import { getSemanticFluentEmoji } from '../constants/vocabSemanticIcons.js';
 
 /**
- * VocabSmartIcon — Static, Crisp Vocabulary Artwork, Crystal Swatch & Emoji Stage
+ * VocabSmartIcon — Static, Crisp Vocabulary Artwork, Fluent 3D, Crystal Swatch & Emoji Stage
  *
- * Renders clean 3D Pixar / PBR WebP artwork, Unicode emojis, or crystal color swatches
- * without floating, spinning, pulsing, or pointer-tilt animations so vocabulary stays steady and readable.
+ * Resolution priority (100% unified across EN + ZH + Games + SRS):
+ * 1. Bespoke / Pixar 3D WebP (`/images/vocab_3d/*.webp`, homonym-safe)
+ * 2. Semantically upgraded Fluent 3D WebP (`vocabSemanticIcons.js` -> `/images/fluent3d/*.webp`)
+ * 3. Exact database emoji -> local Microsoft Fluent 3D WebP (939+ EN & 1,700+ ZH words)
+ * 4. Exact native Unicode emoji (preserves country flags & uniquely exact sports/items)
+ * 5. Static glossy crystal color swatch sphere (`hex` / `hexColor`)
+ * 6. Default static book fallback
  */
 function VocabSmartIcon({
   item,
@@ -16,13 +23,28 @@ function VocabSmartIcon({
   showBadge = false
 }) {
   const targetWord = (item?.word || word || '').trim();
-  const fallbackImage = item?.image || image;
-  const hexColor = item?.hex;
-
-  const icon3dUrl = useMemo(
-    () => item?.icon3dUrl || getVocabIconUrl(item, targetWord),
+  const semanticEmoji = useMemo(
+    () => getSemanticFluentEmoji(item, targetWord),
     [item, targetWord]
   );
+  const fallbackImage = semanticEmoji || item?.image || image;
+  const hexColor = item?.hex || item?.hexColor;
+
+  const icon3dUrl = useMemo(() => {
+    if (item?.icon3dUrl) return item.icon3dUrl;
+    const customUrl = getVocabIconUrl(item, targetWord);
+    if (customUrl) return customUrl;
+    if (semanticEmoji) {
+      const semUrl = getFluent3DEmojiUrl(semanticEmoji);
+      if (semUrl) return semUrl;
+    }
+    const rawEmoji = item?.image || image;
+    if (rawEmoji) {
+      const fluentUrl = getFluent3DEmojiUrl(rawEmoji);
+      if (fluentUrl) return fluentUrl;
+    }
+    return null;
+  }, [item, targetWord, semanticEmoji, image]);
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {

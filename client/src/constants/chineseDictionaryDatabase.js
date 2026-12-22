@@ -2,7 +2,8 @@
 // Covers 100% of all 532 unique custom 3D Pixar WebP icons + essential HSK 1-6 core, world vehicles & classic Chengyu 成语!
 
 import { VOCABULARY_DATABASE } from './kidsVocabularyDatabase.js';
-import { getVocabIconUrl, VOCAB_ICON_MAP } from './vocabIcons.js';
+import { getVocabIconUrl, VOCAB_ICON_MAP, HOMONYM_SLUGS } from './vocabIcons.js';
+import { ZH_SEMANTIC_EMOJI_OVERRIDES } from './vocabSemanticIcons.js';
 import {
   convertPinyinSentenceToVi,
   getCharacterReadingBreakdown,
@@ -423,21 +424,38 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
   SEEN_HANZI_CLEAN.add(hanziClean);
 
   const allowAutoEnglishMatch = entry.vocabId !== null;
+  // Recover exact parenthetical English slug (e.g. "(crimson)", "(uranus)", "(triceratops)") when enWord/vocabId wasn't explicitly set
+  let parenSlug = '';
+  let parenWord = '';
+  if (allowAutoEnglishMatch && !entry.vocabId && !entry.enWord && entry.meaning) {
+    const parenMatch = String(entry.meaning).match(/\(([a-z][a-z\s'-]{2,})\)/i);
+    if (parenMatch) {
+      const candidateWord = parenMatch[1].trim();
+      const candidateSlug = candidateWord.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      if (candidateSlug && !HOMONYM_SLUGS.has(candidateSlug) && VOCAB_ICON_MAP[candidateSlug]) {
+        parenSlug = candidateSlug;
+        parenWord = candidateWord.toLowerCase();
+      }
+    }
+  }
   const matchedVocab =
     (entry.vocabId && VOCAB_BY_ID.get(entry.vocabId)) ||
     (allowAutoEnglishMatch && entry.enWord && VOCAB_BY_WORD_LOWER.get(entry.enWord.trim().toLowerCase())) ||
+    (parenWord && VOCAB_BY_WORD_LOWER.get(parenWord)) ||
+    (parenSlug && VOCAB_BY_WORD_LOWER.get(parenSlug.replace(/_/g, ' '))) ||
     null;
 
   const resolvedVocabId = entry.vocabId === null ? null : (matchedVocab?.id || entry.vocabId || null);
-  const resolvedEnWord = entry.enWord || matchedVocab?.word || '';
-  const resolvedEmoji = entry.emoji || matchedVocab?.image || '🏮';
+  const resolvedEnWord = entry.enWord || matchedVocab?.word || parenWord || '';
+  const resolvedEmoji = ZH_SEMANTIC_EMOJI_OVERRIDES[entry.id] || entry.emoji || matchedVocab?.image || '🏮';
 
-  // Priority: 1. Dedicated bespoke Chinese 3D WebP -> 2. Exact English Pixar 3D WebP -> 3. Local MIT Fluent 3D Emoji WebP -> 4. Emoji
+  // Priority: 1. Dedicated bespoke Chinese 3D WebP -> 2. Exact English Pixar 3D WebP (incl. recovered parenthetical slug) -> 3. Local MIT Fluent 3D Emoji WebP -> 4. Emoji
   const directFile = ZH_DIRECT_3D_ICONS[entry.id];
   const direct3dUrl = directFile ? `${getAssetBase()}images/vocab_3d/${directFile}` : null;
   const pixar3dUrl =
     !direct3dUrl && allowAutoEnglishMatch
-      ? getVocabIconUrl(matchedVocab || { id: resolvedVocabId, word: resolvedEnWord }, resolvedEnWord)
+      ? (getVocabIconUrl(matchedVocab || { id: resolvedVocabId, word: resolvedEnWord }, resolvedEnWord) ||
+          (parenSlug && VOCAB_ICON_MAP[parenSlug] ? `${getAssetBase()}images/vocab_3d/${VOCAB_ICON_MAP[parenSlug]}` : null))
       : null;
   const fluent3dUrl = !direct3dUrl && !pixar3dUrl
     ? (getFluent3DEmojiUrl(resolvedEmoji) || getFluent3DEmojiUrl(ZH_EMOJI_FLUENT_ALIAS[resolvedEmoji] || ''))

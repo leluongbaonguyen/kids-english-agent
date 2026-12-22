@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   X,
   Sparkles,
@@ -17,6 +17,11 @@ import {
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { reclaimInactiveRouteCachesNow } from '../services/resourceLifecycleManager.js';
+import {
+  getLiveSystemSnapshot,
+  subscribeLiveSystemConfig,
+  isModuleEnabled
+} from '../services/liveSystemConfig.js';
 
 const FEATURE_GROUPS = [
   {
@@ -98,6 +103,9 @@ export function AppLauncherDrawer({
 }) {
   const [filterText, setFilterText] = useState('');
   const [activeGroup, setActiveGroup] = useState('all');
+  const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
+
+  useEffect(() => subscribeLiveSystemConfig(setLiveSnap), []);
 
   const filteredGroups = useMemo(() => {
     const q = normText(filterText);
@@ -206,20 +214,25 @@ export function AppLauncherDrawer({
                   <div className={`grid ${group.gridCls || 'grid-cols-2 sm:grid-cols-3'} gap-2`}>
                     {group.items.map((item) => {
                       const isActive = activeTab === item.id;
+                      const isEnabledLive = isModuleEnabled(item.id, liveSnap);
                       return (
                         <button
                           key={item.id}
                           type="button"
+                          disabled={!isEnabledLive}
                           onClick={() => {
+                            if (!isEnabledLive) return;
                             onSelectTab(item.id, `Bé muốn mở ${item.label}`);
                             onClose();
                           }}
-                          className={`h-full min-h-[58px] text-left p-2.5 sm:p-3 rounded-2xl border transition flex items-start gap-2.5 cursor-pointer active:scale-[0.98] touch-manipulation ${
-                            isActive
-                              ? 'bg-gradient-to-r from-pink-500/35 to-cyan-500/30 border-pink-300/80 text-white shadow-md'
-                              : item.badge
-                                ? 'bg-gradient-to-br from-pink-500/20 via-purple-950/60 to-indigo-950/75 border-pink-300/45 text-white hover:border-amber-300/75'
-                                : 'bg-slate-950/65 border-white/10 text-slate-200 hover:border-pink-300/45 hover:bg-slate-900/90'
+                          className={`h-full min-h-[58px] text-left p-2.5 sm:p-3 rounded-2xl border transition flex items-start gap-2.5 touch-manipulation ${
+                            !isEnabledLive
+                              ? 'bg-slate-950/40 border-white/5 text-slate-500 opacity-60 cursor-not-allowed'
+                              : isActive
+                                ? 'bg-gradient-to-r from-pink-500/35 to-cyan-500/30 border-pink-300/80 text-white shadow-md cursor-pointer active:scale-[0.98]'
+                                : item.badge
+                                  ? 'bg-gradient-to-br from-pink-500/20 via-purple-950/60 to-indigo-950/75 border-pink-300/45 text-white hover:border-amber-300/75 cursor-pointer active:scale-[0.98]'
+                                  : 'bg-slate-950/65 border-white/10 text-slate-200 hover:border-pink-300/45 hover:bg-slate-900/90 cursor-pointer active:scale-[0.98]'
                           }`}
                         >
                           <span
@@ -233,7 +246,11 @@ export function AppLauncherDrawer({
                               <span className="text-[11.5px] font-black leading-tight text-white truncate">
                                 {item.label}
                               </span>
-                              {item.badge && (
+                              {!isEnabledLive ? (
+                                <span className="px-1.5 py-[1px] rounded-full bg-slate-800 border border-slate-600/60 text-slate-300 text-[8.5px] font-black shrink-0">
+                                  🔒 Tạm tắt
+                                </span>
+                              ) : item.badge && (
                                 <span className="px-1.5 py-[1px] rounded-full bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[8.5px] font-black shrink-0">
                                   {item.badge}
                                 </span>

@@ -1460,8 +1460,12 @@ export default {
       }
 
       try {
-        const liveCfg = env.SYSTEM_ADMIN ? await getAdminStub().getGlobalSettings() : {};
-        if (liveCfg.aiEnabled === false) {
+        const liveBootstrap = env.SYSTEM_ADMIN ? await getAdminStub().getPublicBootstrap() : {};
+        const liveCfg = liveBootstrap?.systemConfig || {};
+        const aiFlag = Array.isArray(liveBootstrap?.featureFlags)
+          ? liveBootstrap.featureFlags.find((f) => String(f.flagKey || f.flag_key || '').toUpperCase() === 'ENABLE_AI_COPILOT')
+          : null;
+        if (liveCfg.aiEnabled === false || (aiFlag && !aiFlag.enabled)) {
           return jsonResponse({ ok: false, error: 'Gia sư AI hiện đang tạm tắt bởi Quản trị viên hệ thống.' }, 503, reqHeaders);
         }
 
@@ -1567,6 +1571,18 @@ export default {
 
         const systemParts = [baseTutorSystem];
         if (adminContextPrompt && !isVideoStudyMode) systemParts.push(adminContextPrompt);
+        if (!isVideoStudyMode && body?.agentId && Array.isArray(liveBootstrap?.aiAgents)) {
+          const reqAgentId = String(body.agentId).trim();
+          const matchedAgent = liveBootstrap.aiAgents.find(
+            (a) => a && String(a.id) === reqAgentId && String(a.status || 'active').toLowerCase() === 'active'
+          );
+          const agentPrompt = String(matchedAgent?.systemPrompt || matchedAgent?.system_prompt || '').trim();
+          if (matchedAgent && agentPrompt) {
+            systemParts.push(
+              `Vai trò chuyên gia do Quản trị viên cấu hình (${String(matchedAgent.name || reqAgentId).slice(0, 80)} — ${String(matchedAgent.role || '').slice(0, 120)}):\n${agentPrompt.slice(0, 800)}`
+            );
+          }
+        }
         if (!isVideoStudyMode && liveCfg.aiCustomSystemPrompt && String(liveCfg.aiCustomSystemPrompt).trim()) {
           systemParts.push(String(liveCfg.aiCustomSystemPrompt).trim());
         }

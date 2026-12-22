@@ -778,7 +778,24 @@ export class SystemAdminDO extends DurableObject {
       now,
       actor
     );
+    this._broadcastSystemConfigUpdate(nextRev, actor);
     return nextRev;
+  }
+
+  _broadcastSystemConfigUpdate(revision, actor = 'admin') {
+    try {
+      const payload = JSON.stringify({
+        type: 'system_config_updated',
+        revision: Number(revision) || 1,
+        actor: String(actor || 'admin').slice(0, 64),
+        serverTime: Date.now()
+      });
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.send(payload);
+        } catch {}
+      }
+    } catch {}
   }
 
   _recordAudit(action, entityType, entityId, summary, actor = 'Super Admin') {

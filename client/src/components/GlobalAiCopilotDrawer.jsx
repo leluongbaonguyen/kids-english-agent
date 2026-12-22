@@ -74,6 +74,11 @@ import {
   recordUserAction
 } from '../services/userStateVault.js';
 import { playClickSound, playMatchSound } from '../utils/gameAudio.js';
+import {
+  getLiveSystemSnapshot,
+  subscribeLiveSystemConfig,
+  getActiveAiPersonas
+} from '../services/liveSystemConfig.js';
 
 const DRAWER_VIEWS = [
   { id: 'chat', icon: MessageSquare, label: 'Chat AI' },
@@ -212,6 +217,8 @@ export default function GlobalAiCopilotDrawer({
   const [hintStep, setHintStep] = useState(1);
   const [revealAnswer, setRevealAnswer] = useState(false);
   const [selectedGameId, setSelectedGameId] = useState(() => getAiLiveContext()?.gameId || 'monopoly');
+  const [liveSysSnap, setLiveSysSnap] = useState(() => getLiveSystemSnapshot());
+  const [selectedAgentId, setSelectedAgentId] = useState('');
   const [pasteQuestion, setPasteQuestion] = useState('');
   const [engineStatus, setEngineStatus] = useState({
     workersAiReady: false,
@@ -246,6 +253,10 @@ export default function GlobalAiCopilotDrawer({
   const isAdminUser = Boolean(
     currentUser?.role === 'admin' || safeLocalGet('v5_user_info', null)?.role === 'admin'
   );
+
+  const activePersonas = useMemo(() => getActiveAiPersonas(liveSysSnap), [liveSysSnap]);
+
+  useEffect(() => subscribeLiveSystemConfig(setLiveSysSnap), []);
 
   const refreshData = useCallback(() => {
     setSnapshot(collectSystemAnalyticsSnapshot(new Date(), { includePlanner: canUseDailyPlanner }));
@@ -539,7 +550,7 @@ export default function GlobalAiCopilotDrawer({
 
     setIsLoading(true);
     try {
-      const freshSnap = collectSystemAnalyticsSnapshot();
+      const freshSnap = collectSystemAnalyticsSnapshot(new Date(), { includePlanner: canUseDailyPlanner });
       const freshCtx = getAiLiveContext();
       const res = await askGlobalAiTutor({
         query,
@@ -548,7 +559,8 @@ export default function GlobalAiCopilotDrawer({
         activeTab,
         userProfile: currentUser,
         liveContext: freshCtx,
-        snapshot: freshSnap
+        snapshot: freshSnap,
+        agentId: selectedAgentId
       });
 
       const assistantMsg = {
@@ -815,6 +827,41 @@ export default function GlobalAiCopilotDrawer({
                 );
               })}
             </div>
+
+            {/* Admin-Managed AI Persona Selector (live synced from Cloudflare SQLite) */}
+            {activePersonas.length > 0 && (
+              <div className="px-3 py-1.5 bg-slate-950/75 border-b border-white/[0.06] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSelectedAgentId('')}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap shrink-0 cursor-pointer transition ${
+                    !selectedAgentId
+                      ? 'bg-cyan-500/25 border-cyan-300/70 text-cyan-100'
+                      : 'bg-slate-900 border-white/10 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  ✨ Mặc định
+                </button>
+                {activePersonas.map((ag) => {
+                  const active = selectedAgentId === String(ag.id);
+                  return (
+                    <button
+                      key={ag.id}
+                      type="button"
+                      onClick={() => setSelectedAgentId(active ? '' : String(ag.id))}
+                      title={ag.role || ag.name}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap shrink-0 cursor-pointer transition ${
+                        active
+                          ? 'bg-fuchsia-500/30 border-fuchsia-300/75 text-white'
+                          : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      🤖 {ag.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Live Connected Exercise / Game Strip */}
             {liveCtx && (

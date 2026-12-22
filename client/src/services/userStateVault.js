@@ -1778,6 +1778,12 @@ function connectCloudVaultWebSocket() {
         } else if (msg?.type === 'session_revoked') {
           notifyVaultSessionRevoked(msg.reason || 'Phiên đăng nhập đã bị thu hồi.');
           return;
+        } else if (msg?.type === 'system_config_updated') {
+          try {
+            window.dispatchEvent(new CustomEvent('kids-system-config-updated', {
+              detail: { source: 'ws_broadcast', revision: Number(msg.revision) || 0, actor: msg.actor || 'admin' }
+            }));
+          } catch {}
         } else if (msg?.type === 'vault_ack' && Array.isArray(msg.conflicts) && msg.conflicts.length > 0) {
           applyRemoteVaultEntries(msg.conflicts);
         }

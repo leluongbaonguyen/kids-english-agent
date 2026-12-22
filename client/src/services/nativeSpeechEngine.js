@@ -10,6 +10,7 @@
  * - Real-time cross-device sync via `localStorage` (`kids_*` Vault key) & CustomEvents.
  */
 
+import { getSystemSpeechDefaults } from './liveSystemConfig.js';
 import {
   SPEED_PRESETS,
   VOLUME_PRESETS,
@@ -147,19 +148,44 @@ function migrateLoadedSettings(rawObj) {
   return merged;
 }
 
+function getAdminBaselineVoiceDefaults() {
+  try {
+    const sys = getSystemSpeechDefaults();
+    return {
+      ...DEFAULT_VOICE_SETTINGS,
+      rate: sys.speechRateEn,
+      zhRate: sys.speechRateZh,
+      autoPlayOnCardFlip: sys.autoSpeakOnCard
+    };
+  } catch {
+    return { ...DEFAULT_VOICE_SETTINGS };
+  }
+}
+
 export function getVoiceSettings() {
   if (currentSettings) return { ...currentSettings };
-  if (typeof window === 'undefined') return { ...DEFAULT_VOICE_SETTINGS };
+  if (typeof window === 'undefined') return getAdminBaselineVoiceDefaults();
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     lastSettingsRaw = raw;
-    currentSettings = raw ? migrateLoadedSettings(JSON.parse(raw)) : { ...DEFAULT_VOICE_SETTINGS };
+    currentSettings = raw ? migrateLoadedSettings(JSON.parse(raw)) : getAdminBaselineVoiceDefaults();
   } catch (err) {
     console.warn('[NativeSpeechEngine] Error reading voice settings:', err);
-    currentSettings = { ...DEFAULT_VOICE_SETTINGS };
+    currentSettings = getAdminBaselineVoiceDefaults();
   }
   return { ...currentSettings };
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('kids-live-config-updated', () => {
+    try {
+      if (!localStorage.getItem(STORAGE_KEY)) {
+        currentSettings = getAdminBaselineVoiceDefaults();
+        notifyVoiceListeners({ ...currentSettings });
+      }
+    } catch {}
+  });
 }
 
 export function saveVoiceSettings(newSettings) {

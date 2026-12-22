@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { getLiveSystemSnapshot, subscribeLiveSystemConfig, isFeatureFlagEnabled } from '../services/liveSystemConfig.js';
 
 const ChildLockContext = createContext(null);
 
@@ -106,11 +107,28 @@ export function ChildLockProvider({ children, onToast }) {
 
   const [pin, setPin] = useState(() => {
     try {
-      return localStorage.getItem(STORAGE_KEY_PIN) || DEFAULT_PIN;
+      const savedPin = localStorage.getItem(STORAGE_KEY_PIN);
+      if (savedPin) return savedPin;
+      const adminPin = String(getLiveSystemSnapshot()?.systemConfig?.defaultChildLockPin || '').trim();
+      return /^\d{4,6}$/.test(adminPin) ? adminPin : DEFAULT_PIN;
     } catch {
       return DEFAULT_PIN;
     }
   });
+
+  useEffect(() => {
+    return subscribeLiveSystemConfig((snap) => {
+      try {
+        if (!isFeatureFlagEnabled('ENABLE_CHILD_LOCK_KIOSK', true, snap)) {
+          setIsLocked(false);
+        }
+        if (!localStorage.getItem(STORAGE_KEY_PIN)) {
+          const adminPin = String(snap?.systemConfig?.defaultChildLockPin || '').trim();
+          if (/^\d{4,6}$/.test(adminPin)) setPin(adminPin);
+        }
+      } catch {}
+    });
+  }, []);
 
   const [lockedTarget, setLockedTarget] = useState(() => {
     try {

@@ -11,6 +11,7 @@
 import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
 import { getVocabIconUrl } from '../constants/vocabIcons.js';
 import { getFluent3DEmojiUrl } from '../data/fluent3dEmojiMap.js';
+import { getSemanticFluentEmoji } from '../constants/vocabSemanticIcons.js';
 import {
   CHINESE_DICTIONARY_DATABASE,
   segmentChineseSentence
@@ -404,8 +405,13 @@ export function getNormalizedBilingualPool() {
       sentence: example,
       sentencePhonetic: '',
       sentenceVi: exampleVi,
-      emoji: String(it.image || '✨'),
-      icon3dUrl: it.icon3dUrl || getVocabIconUrl(it, it.word) || getFluent3DEmojiUrl(it.image) || null,
+      emoji: String(getSemanticFluentEmoji(it, it.word) || it.image || '✨'),
+      icon3dUrl:
+        it.icon3dUrl ||
+        getVocabIconUrl(it, it.word) ||
+        getFluent3DEmojiUrl(getSemanticFluentEmoji(it, it.word) || '') ||
+        getFluent3DEmojiUrl(it.image) ||
+        null,
       colorHex: String(it.hex || it.colorHex || '').trim(),
       strokes: 0,
       radical: '',
@@ -438,8 +444,12 @@ export function getNormalizedBilingualPool() {
       sentence: exampleZh,
       sentencePhonetic: String(it.examplePinyin || '').trim(),
       sentenceVi: exampleVi,
-      emoji: String(it.emoji || '🏮'),
-      icon3dUrl: it.icon3dUrl || getFluent3DEmojiUrl(it.emoji) || null,
+      emoji: String(getSemanticFluentEmoji(it, it.enWord || '') || it.emoji || '🏮'),
+      icon3dUrl:
+        it.icon3dUrl ||
+        getFluent3DEmojiUrl(getSemanticFluentEmoji(it, it.enWord || '') || '') ||
+        getFluent3DEmojiUrl(it.emoji) ||
+        null,
       colorHex: String(it.hexColor || it.hex || '').trim(),
       strokes: Number(it.strokes) || 0,
       radical: String(it.radical || '').trim(),

@@ -826,7 +826,8 @@ export async function askGlobalAiTutor({
   activeTab = 'home',
   userProfile = null,
   liveContext = undefined,
-  snapshot = null
+  snapshot = null,
+  agentId = ''
 }) {
   const rag = await retrieveAppKnowledgeGrounding(query, mode, { snapshot, liveCtx: liveContext });
   const progress = getUnifiedProgressSnapshot();
@@ -913,6 +914,7 @@ export async function askGlobalAiTutor({
       signal: controller.signal,
       body: JSON.stringify({
         mode: mode || 'tutor',
+        ...(agentId ? { agentId: String(agentId).trim().slice(0, 64) } : {}),
         groundingContext: String(rag?.groundingText || '').slice(0, 4800),
         messages: [
           ...trimmedHistory,

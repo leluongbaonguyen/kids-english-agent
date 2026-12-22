@@ -12,6 +12,7 @@ import {
 } from './learningProgressHub.js';
 import { fetchWithTimeout } from './apiClient.js';
 import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManager.js';
+import { getSystemSrsPolicy } from './liveSystemConfig.js';
 
 let cachedVocabDatabase = null;
 let srsLifecycleRegistered = false;
@@ -234,7 +235,12 @@ export async function submitSrsEvidence(evidenceData) {
 // Normalize items from server or DB into full rich objects with audio, ipa, example
 function normalizeDueItems(apiResult, vocabDatabase = []) {
   const rawItems = apiResult.items || [];
-  const quota = apiResult.quota || { target: 8, hardCap: 12 };
+  const srsPolicy = getSystemSrsPolicy();
+  const quota = apiResult.quota || {
+    target: srsPolicy.maxDailyWords,
+    hardCap: Math.max(srsPolicy.maxDailyWords, Math.round(srsPolicy.maxDailyWords * 1.5)),
+    threshold: srsPolicy.srsThreshold
+  };
 
   const enriched = rawItems.map((item, idx) => {
     // Match with local rich vocab database if available
@@ -317,8 +323,13 @@ function getLocalSrsDueItems(learnerId, ageGroup, stage, vocabDatabase = []) {
     };
   });
 
+  const srsPolicy = getSystemSrsPolicy();
   return {
-    quota: { target: items.length, hardCap: items.length },
+    quota: {
+      target: Math.min(items.length, srsPolicy.maxDailyWords),
+      hardCap: Math.min(items.length, Math.max(srsPolicy.maxDailyWords, Math.round(srsPolicy.maxDailyWords * 1.5))),
+      threshold: srsPolicy.srsThreshold
+    },
     counts,
     dueCount: items.length,
     items

@@ -228,8 +228,70 @@ export function normalizeSearchText(str) {
     .trim();
 }
 
+export function isFeatureFlagEnabled(flagKey, fallback = true, snap = currentSnapshot) {
+  if (!flagKey) return fallback;
+  const list = Array.isArray(snap?.featureFlags) ? snap.featureFlags : [];
+  if (list.length === 0) return fallback;
+  const target = String(flagKey).trim().toUpperCase();
+  const match = list.find((f) => String(f?.flagKey || f?.flag_key || '').trim().toUpperCase() === target);
+  if (!match) return fallback;
+  if (!match.enabled) return false;
+  const rollout = Number(match.rollout ?? 100);
+  if (!Number.isFinite(rollout) || rollout >= 100) return true;
+  if (rollout <= 0) return false;
+  let seed = 0;
+  try {
+    const idStr =
+      (typeof window !== 'undefined' &&
+        (window.localStorage.getItem('kids_current_account_id_v14') ||
+          window.localStorage.getItem('kids_device_id_v1'))) ||
+      target;
+    for (let i = 0; i < idStr.length; i += 1) seed = (seed * 31 + idStr.charCodeAt(i)) % 100;
+  } catch {
+    seed = 0;
+  }
+  return seed < rollout;
+}
+
+export function getSystemSpeechDefaults(snap = currentSnapshot) {
+  const cfg = snap?.systemConfig || {};
+  return {
+    speechRateEn: Math.max(0.5, Math.min(1.6, Number(cfg.speechRateEn) || 0.92)),
+    speechRateZh: Math.max(0.5, Math.min(1.6, Number(cfg.speechRateZh) || 0.88)),
+    autoSpeakOnCard: cfg.autoSpeakOnCard !== false,
+    soundEffectsEnabled: cfg.soundEffectsEnabled !== false
+  };
+}
+
+export function getSystemSrsPolicy(snap = currentSnapshot) {
+  const cfg = snap?.systemConfig || {};
+  return {
+    maxDailyWords: Math.max(3, Math.min(100, Number(cfg.maxDailyWords) || 15)),
+    srsThreshold: Math.max(0.4, Math.min(0.99, Number(cfg.srsThreshold) || 0.8))
+  };
+}
+
+export function getActiveAiPersonas(snap = currentSnapshot) {
+  const list = Array.isArray(snap?.aiAgents) ? snap.aiAgents : [];
+  return list.filter((a) => a && String(a.status || 'active').toLowerCase() === 'active');
+}
+
+export function getLiveLessons(snap = currentSnapshot) {
+  return Array.isArray(snap?.lessons) ? snap.lessons : [];
+}
+
+export function getLiveAgeGroups(snap = currentSnapshot) {
+  return Array.isArray(snap?.ageGroups) ? snap.ageGroups : [];
+}
+
 export function isModuleEnabled(moduleKey, snap = currentSnapshot) {
   if (!moduleKey || moduleKey === 'home') return true;
+  if (moduleKey === 'ai_copilot' && !isFeatureFlagEnabled('ENABLE_AI_COPILOT', true, snap)) {
+    return false;
+  }
+  if (moduleKey === 'co_study' && !isFeatureFlagEnabled('ENABLE_CO_STUDY_P2P', true, snap)) {
+    return false;
+  }
   const list = Array.isArray(snap?.moduleControls) ? snap.moduleControls : [];
   if (list.length === 0) return true;
   const match = list.find((m) => m.moduleKey === moduleKey);
