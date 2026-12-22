@@ -17,6 +17,10 @@ import {
   segmentChineseSentence
 } from '../constants/chineseDictionaryDatabase.js';
 import {
+  convertPinyinSentenceToVi,
+  getCharacterReadingBreakdown
+} from '../utils/pinyinToVi.js';
+import {
   ACADEMIC_LEVEL_LADDER,
   ACADEMIC_2000_PER_TIER,
   ACADEMIC_2000_TOTAL,
@@ -437,7 +441,8 @@ export function getNormalizedBilingualPool() {
       tier: mapChineseHskToTier(it),
       term: hanzi,
       phonetic: String(it.pinyin || '').trim(),
-      subPhonetic: String(it.hanViet || '').trim(),
+      subPhonetic: String(it.viPhonetic || it.hanViet || '').trim(),
+      viPhonetic: String(it.viPhonetic || '').trim(),
       meaning,
       pos: String(it.pos || `HSK ${it.hsk || 1}`).trim(),
       topic: String(it.rawTopic || it.topic || `HSK ${it.hsk || 1}`),
@@ -459,6 +464,31 @@ export function getNormalizedBilingualPool() {
     });
   }
 
+  // Pre-compute O(1) distractor indexes (posBucket, semanticDomain, sentenceLen) once per language!
+  const buildPoolIndex = (items) => {
+    const byPos = new Map();
+    const byPosDomain = new Map();
+    const byTier = new Map();
+    const colors = [];
+    for (const it of items) {
+      it._posBucket = classifyPosBucket(it);
+      it._domain = classifySemanticDomain(it);
+      it._sentLen = getSentenceUnitLength(it);
+      if (!byPos.has(it._posBucket)) byPos.set(it._posBucket, []);
+      byPos.get(it._posBucket).push(it);
+      const pdKey = `${it._posBucket}|${it._domain}`;
+      if (!byPosDomain.has(pdKey)) byPosDomain.set(pdKey, []);
+      byPosDomain.get(pdKey).push(it);
+      if (!byTier.has(it.tier)) byTier.set(it.tier, []);
+      byTier.get(it.tier).push(it);
+      if (it.colorHex) colors.push(it);
+    }
+    return { byPos, byPosDomain, byTier, colors };
+  };
+
+  const enIndex = buildPoolIndex(enItems);
+  const zhIndex = buildPoolIndex(zhItems);
+
   // Interleave EN and ZH cleanly for balanced bilingual progression
   const bothItems = [];
   const maxLen = Math.max(enItems.length, zhItems.length);
@@ -467,7 +497,7 @@ export function getNormalizedBilingualPool() {
     if (i < zhItems.length) bothItems.push(zhItems[i]);
   }
 
-  cachedPool = { en: enItems, zh: zhItems, both: bothItems };
+  cachedPool = { en: enItems, zh: zhItems, both: bothItems, index: { en: enIndex, zh: zhIndex } };
   return cachedPool;
 }
 
@@ -563,21 +593,91 @@ function normCompareKey(s) {
     .trim();
 }
 
-function pickDistinctDistractors(target, sameLangPool, count, rng, keyFn) {
+/**
+ * Canonical Part-of-Speech bucket so distractors ALWAYS match the exact grammatical class
+ * of the target word (Verbs vs Verbs, Adjectives vs Adjectives, Measure words vs Measure words, etc.).
+ */
+export function classifyPosBucket(item) {
+  if (!item) return 'NOUN';
+  if (item.colorHex) return 'COLOR';
+  const pos = String(item.pos || '').toLowerCase();
+  const topic = String(item.topic || '').toLowerCase();
+  if (/màu|color/.test(topic) && /tính từ|danh từ|color/.test(pos)) return 'COLOR';
+  if (/thành ngữ|tục ngữ|quán dụng|cụm từ|cụm khẩu ngữ|idiom|phrase|成语|熟语/.test(pos)) return 'IDIOM';
+  if (/lượng từ|量词/.test(pos)) return 'MEAS';
+  if (/số từ|số thứ tự|数词|number|ordinal/.test(pos)) return 'NUM';
+  if (/giới từ|liên từ|trợ từ|thán từ|đại từ|介词|连词|助词|代词|preposition|conjunction/.test(pos)) return 'FUNC';
+  if (/phó từ|trạng từ|adverb|副词/.test(pos)) return 'ADV';
+  if (/^động từ|^verb|动词/.test(pos) && !/danh từ|noun|名词/.test(pos)) return 'VERB';
+  if (/^tính từ|^adjective|形容词/.test(pos) && !/danh từ|noun|名词/.test(pos)) return 'ADJ';
+  if (/động từ|verb/.test(pos) && !/danh từ/.test(pos)) return 'VERB';
+  if (/tính từ|adjective/.test(pos) && !/danh từ/.test(pos)) return 'ADJ';
+  return 'NOUN';
+}
+
+/**
+ * Semantic domain clustering so MCQ, Image Guess & Cloze distractors belong to realistic peer categories.
+ */
+function classifySemanticDomain(item) {
+  if (!item) return 'general';
+  if (item.colorHex) return 'color';
+  const blob = `${item.topic || ''} ${item.meaning || ''} ${item.term || ''}`.toLowerCase();
+  if (/màu sắc|color|đỏ|xanh|vàng|tím|hồng|nâu|trắng|đen|xám/.test(blob)) return 'color';
+  if (/số đếm|số thứ tự|la mã|number|num|toán|phép cộng|phép trừ/.test(blob)) return 'number';
+  if (/động vật|thú|chim|cá|côn trùng|animal|bio|mèo|chó|gấu|sư tử|voi|bướm|rùa|sứa/.test(blob)) return 'animal';
+  if (/trái cây|rau|thức ăn|đồ uống|ẩm thực|food|fruit|quả|bánh|cơm|phở|súp|trà|sữa|nước/.test(blob)) return 'food';
+  if (/gia đình|bố|mẹ|anh|chị|em|ông|bà|family|nghề|bác sĩ|giáo viên|thư ký|đầu bếp/.test(blob)) return 'people';
+  if (/cơ thể|tim|phổi|não|dạ dày|mắt|mũi|miệng|tay|chân|body|sức khỏe|y tế/.test(blob)) return 'body';
+  if (/thiên nhiên|thời tiết|mùa|biển|núi|sông|cây|hoa|động đất|lũ|bão|nature|weather/.test(blob)) return 'nature';
+  if (/trường|học|sách|toán|lịch sử|địa lý|khoa học|đại học|nghiên cứu|school|học thuật/.test(blob)) return 'study';
+  if (/công nghệ|máy tính|phần mềm|thuật toán|internet|ai|tech|khoa học/.test(blob)) return 'tech';
+  if (/thời gian|ngày|tháng|năm|tuần|thứ|sáng|trưa|chiều|tối|time/.test(blob)) return 'time';
+  if (/địa điểm|thành phố|quốc gia|công viên|thư viện|nhà hàng|bệnh viện|place|hướng/.test(blob)) return 'place';
+  return 'general';
+}
+
+function getSentenceUnitLength(item) {
+  const s = String(item?.sentence || '').trim();
+  if (!s) return 0;
+  if (item.lang === 'zh') return Array.from(s.replace(/[^\u4e00-\u9fff]/g, '')).length;
+  return s.split(/\s+/).filter(Boolean).length;
+}
+
+function pickDistinctDistractors(target, sameLangPool, count, rng, keyFn, options = {}) {
+  const {
+    matchPos = true,
+    matchDomain = false,
+    matchLength = false,
+    strictColor = false,
+    poolIndex = null
+  } = options;
+
   const targetKey = String(keyFn(target) || '').toLowerCase().trim();
   const targetTermKey = normCompareKey(target.term);
   const targetMeanKey = normCompareKey(target.meaning);
+  const targetPosBucket = target._posBucket || classifyPosBucket(target);
+  const targetDomain = target._domain || classifySemanticDomain(target);
+  const targetLen = target._sentLen ?? getSentenceUnitLength(target);
+
   const seenKeys = new Set([targetKey]);
   const seenTerms = new Set([targetTermKey]);
   const seenMeans = new Set([targetMeanKey]);
   const picked = [];
 
-  const acceptCandidate = (cand) => {
+  const acceptCandidate = (cand, maxTierDelta = 99, lenRatio = 0) => {
     if (!cand || cand.uid === target.uid) return false;
+    if (maxTierDelta < 99 && Math.abs(cand.tier - target.tier) > maxTierDelta) return false;
+    if (lenRatio > 0 && targetLen > 0) {
+      const cl = cand._sentLen ?? getSentenceUnitLength(cand);
+      const minL = Math.max(2, Math.floor(targetLen * (1 - lenRatio)));
+      const maxL = Math.ceil(targetLen * (1 + lenRatio)) + 2;
+      if (cl < minL || cl > maxL) return false;
+    }
     const k = String(keyFn(cand) || '').toLowerCase().trim();
     const tK = normCompareKey(cand.term);
     const mK = normCompareKey(cand.meaning);
     if (!k || seenKeys.has(k) || seenTerms.has(tK) || seenMeans.has(mK)) return false;
+    if (targetMeanKey.length >= 4 && mK.length >= 4 && (mK === targetMeanKey || k === targetKey)) return false;
     seenKeys.add(k);
     if (tK) seenTerms.add(tK);
     if (mK) seenMeans.add(mK);
@@ -585,26 +685,46 @@ function pickDistinctDistractors(target, sameLangPool, count, rng, keyFn) {
     return true;
   };
 
-  // Prefer same topic or adjacent tier first so distractors feel realistic & age-appropriate
-  const sameTierPreferred = sameLangPool.filter(
-    (x) => x.uid !== target.uid && Math.abs(x.tier - target.tier) <= 1
-  );
-  const candidates = sameTierPreferred.length >= count * 5 ? sameTierPreferred : sameLangPool;
-
-  let attempts = 0;
-  while (picked.length < count && attempts < 180) {
-    attempts += 1;
-    const cand = candidates[Math.floor(rng() * candidates.length)];
-    acceptCandidate(cand);
-  }
-
-  // Fallback linear scan if random probing didn't fill all slots
-  if (picked.length < count) {
-    for (const cand of sameLangPool) {
-      if (picked.length >= count) break;
-      acceptCandidate(cand);
+  const probeBucket = (arr, maxTierDelta = 99, lenRatio = 0) => {
+    if (!arr || arr.length === 0 || picked.length >= count) return;
+    const maxTries = Math.min(arr.length * 2 + 12, 80);
+    for (let t = 0; t < maxTries && picked.length < count; t += 1) {
+      acceptCandidate(arr[Math.floor(rng() * arr.length)], maxTierDelta, lenRatio);
     }
+    if (picked.length < count && arr.length <= 40) {
+      for (let i = 0; i < arr.length && picked.length < count; i += 1) {
+        acceptCandidate(arr[i], maxTierDelta, lenRatio);
+      }
+    }
+  };
+
+  if (poolIndex) {
+    if (strictColor && target.colorHex) {
+      probeBucket(poolIndex.colors, 2, 0);
+      probeBucket(poolIndex.colors, 99, 0);
+    }
+    if (matchPos && matchDomain && targetDomain !== 'general') {
+      const pdArr = poolIndex.byPosDomain.get(`${targetPosBucket}|${targetDomain}`);
+      probeBucket(pdArr, 1, matchLength ? 0.45 : 0);
+      probeBucket(pdArr, 99, matchLength ? 0.55 : 0);
+    }
+    if (matchLength) {
+      probeBucket(poolIndex.byTier.get(target.tier), 1, 0.35);
+      probeBucket(sameLangPool, 1, 0.4);
+      probeBucket(sameLangPool, 99, 0.55);
+    }
+    if (matchPos) {
+      const posArr = poolIndex.byPos.get(targetPosBucket);
+      probeBucket(posArr, 1, 0);
+      probeBucket(posArr, 99, 0);
+    }
+    probeBucket(poolIndex.byTier.get(target.tier), 1, 0);
+    probeBucket(sameLangPool, 99, 0);
+    return picked;
   }
+
+  probeBucket(sameLangPool, 1, matchLength ? 0.4 : 0);
+  probeBucket(sameLangPool, 99, 0);
   return picked;
 }
 
@@ -613,185 +733,621 @@ const zhWordSegmenter =
     ? new Intl.Segmenter('zh', { granularity: 'word' })
     : null;
 
-function balanceMergeTokens(tokens, maxTiles = 7, joiner = '') {
-  const segs = tokens.map((s) => String(s || '').trim()).filter(Boolean);
-  // Repeatedly merge the shortest adjacent pair so every tile stays evenly balanced (never 1 giant tail tile!)
-  while (segs.length > maxTiles) {
-    let bestIdx = 0;
-    let bestLen = Infinity;
-    for (let i = 0; i < segs.length - 1; i += 1) {
-      const len = Array.from(segs[i]).length + Array.from(segs[i + 1]).length;
-      if (len < bestLen) {
-        bestLen = len;
-        bestIdx = i;
-      }
+const EN_DETERMINERS = new Set([
+  'a', 'an', 'the', 'this', 'that', 'these', 'those', 'my', 'your', 'our', 'their', 'his', 'her', 'its', 'every', 'each', 'some', 'many', 'all', 'both', 'no'
+]);
+const EN_PREPS = new Set([
+  'in', 'on', 'at', 'to', 'for', 'of', 'with', 'from', 'by', 'near', 'under', 'after', 'before', 'into', 'over', 'through', 'between', 'around', 'during', 'across', 'about', 'against', 'among', 'without', 'onto', 'throughout', 'inside', 'outside'
+]);
+const EN_AUX_MODALS = new Set([
+  'am', 'is', 'are', 'was', 'were', 'can', 'could', 'will', 'would', 'shall', 'should', 'must', 'may', 'might', 'have', 'has', 'had', 'do', 'does', 'did', "don't", "doesn't", "can't", "won't", 'to'
+]);
+const EN_SUBJECT_PRONOUNS = new Set(['i', 'you', 'we', 'they', 'he', 'she', 'it', 'there', 'everyone', 'someone', 'anyone', 'nobody', 'who', 'what']);
+const EN_LINKERS = new Set(['and', 'or', 'but', 'because', 'if', 'when', 'while', 'than', 'so', 'that', 'which', 'who', 'before', 'after', 'until', 'although', 'though', 'as']);
+const EN_ADVERBS = new Set([
+  'very', 'so', 'really', 'too', 'super', 'always', 'often', 'usually', 'never', 'quickly', 'slowly', 'carefully', 'gently', 'neatly', 'happily', 'brightly', 'clearly', 'smoothly', 'deeply', 'strongly', 'peacefully', 'gradually', 'widely', 'quietly', 'safely', 'gracefully', 'effortlessly', 'calmly', 'fairly', 'daily', 'together', 'well', 'ahead', 'straight', 'left', 'right', 'outside', 'inside', 'not'
+]);
+
+const ZH_PARTICLES_ATTACH_PREV = new Set(['的', '地', '得', '了', '着', '过', '吗', '呢', '吧', '啊', '呀', '们', '上', '下', '里', '中', '后', '前']);
+
+function buildInflectionCandidatesEn(term) {
+  const clean = String(term || '').trim();
+  const low = clean.toLowerCase();
+  if (!low) return [];
+  const list = [clean];
+  const IRREGULAR = {
+    child: ['children'],
+    tooth: ['teeth'],
+    foot: ['feet'],
+    mouse: ['mice'],
+    man: ['men'],
+    woman: ['women'],
+    person: ['people'],
+    goose: ['geese'],
+    leaf: ['leaves'],
+    wolf: ['wolves'],
+    knife: ['knives'],
+    life: ['lives'],
+    shelf: ['shelves'],
+    loaf: ['loaves'],
+    half: ['halves'],
+    go: ['goes', 'went', 'going', 'gone'],
+    do: ['does', 'did', 'doing', 'done'],
+    be: ['am', 'is', 'are', 'was', 'were', 'been', 'being'],
+    have: ['has', 'had', 'having'],
+    eat: ['eats', 'ate', 'eating', 'eaten'],
+    drink: ['drinks', 'drank', 'drinking'],
+    run: ['runs', 'ran', 'running'],
+    swim: ['swims', 'swam', 'swimming'],
+    write: ['writes', 'wrote', 'writing', 'written'],
+    read: ['reads', 'reading'],
+    make: ['makes', 'made', 'making'],
+    take: ['takes', 'took', 'taking', 'taken'],
+    give: ['gives', 'gave', 'giving', 'given'],
+    see: ['sees', 'saw', 'seeing', 'seen'],
+    come: ['comes', 'came', 'coming'],
+    build: ['builds', 'built', 'building'],
+    buy: ['buys', 'bought', 'buying'],
+    bring: ['brings', 'brought', 'bringing'],
+    teach: ['teaches', 'taught', 'teaching'],
+    think: ['thinks', 'thought', 'thinking'],
+    feel: ['feels', 'felt', 'feeling'],
+    keep: ['keeps', 'kept', 'keeping'],
+    hold: ['holds', 'held', 'holding'],
+    fly: ['flies', 'flew', 'flying'],
+    grow: ['grows', 'grew', 'growing'],
+    know: ['knows', 'knew', 'knowing'],
+    speak: ['speaks', 'spoke', 'speaking'],
+    stand: ['stands', 'stood', 'standing'],
+    sit: ['sits', 'sat', 'sitting'],
+    sleep: ['sleeps', 'slept', 'sleeping'],
+    wake: ['wakes', 'woke', 'waking'],
+    win: ['wins', 'won', 'winning'],
+    good: ['better', 'best'],
+    bad: ['worse', 'worst']
+  };
+  if (IRREGULAR[low]) list.push(...IRREGULAR[low]);
+  if (!low.includes(' ')) {
+    list.push(`${low}s`, `${low}es`, `${low}ed`, `${low}d`, `${low}ing`);
+    if (low.endsWith('y') && low.length > 2 && !/[aeiou]y$/.test(low)) {
+      list.push(`${low.slice(0, -1)}ies`, `${low.slice(0, -1)}ied`);
     }
-    segs[bestIdx] = `${segs[bestIdx]}${joiner}${segs[bestIdx + 1]}`;
-    segs.splice(bestIdx + 1, 1);
+    if (low.endsWith('e') && low.length > 2) {
+      list.push(`${low.slice(0, -1)}ing`, `${low}d`);
+    }
+    if (low.endsWith('f')) list.push(`${low.slice(0, -1)}ves`);
+    if (low.endsWith('fe')) list.push(`${low.slice(0, -2)}ves`);
+    if (/[aeiou][bdgmnprt]$/.test(low) && low.length <= 5) {
+      const last = low[low.length - 1];
+      list.push(`${low}${last}ing`, `${low}${last}ed`);
+    }
+  } else {
+    // Multi-word noun phrase plural on last word (e.g. "oak tree" -> "oak trees")
+    const parts = low.split(' ');
+    const last = parts[parts.length - 1];
+    parts[parts.length - 1] = `${last}s`;
+    list.push(parts.join(' '));
   }
-  return segs;
+  return Array.from(new Set(list));
 }
 
-function tokenizeSentenceForScramble(item) {
+function inflectEnglishPluralSimple(term) {
+  const clean = String(term || '').trim();
+  if (!clean) return clean;
+  const low = clean.toLowerCase();
+  const IRREG_PL = {
+    child: 'children', tooth: 'teeth', foot: 'feet', mouse: 'mice',
+    man: 'men', woman: 'women', person: 'people', goose: 'geese',
+    leaf: 'leaves', wolf: 'wolves', knife: 'knives', life: 'lives',
+    sheep: 'sheep', fish: 'fish', deer: 'deer', rice: 'rice',
+    milk: 'milk', water: 'water', juice: 'juice', bread: 'bread',
+    sugar: 'sugar', salt: 'salt', cheese: 'cheese', soup: 'soup',
+    meat: 'meat', music: 'music', homework: 'homework', weather: 'weather',
+    information: 'information', knowledge: 'knowledge', advice: 'advice'
+  };
+  if (IRREG_PL[low]) return IRREG_PL[low];
+  if (low.endsWith('s') || low.endsWith('x') || low.endsWith('z') || low.endsWith('ch') || low.endsWith('sh')) {
+    return `${clean}es`;
+  }
+  if (low.endsWith('o') && /(tomato|potato|mango|hero|volcano|echo)$/i.test(low)) {
+    return `${clean}es`;
+  }
+  if (low.endsWith('y') && low.length > 2 && !/[aeiou]y$/i.test(low)) {
+    return `${clean.slice(0, -1)}ies`;
+  }
+  return `${clean}s`;
+}
+
+function isPhraseBoundaryMergeSafeEn(left, right, lockedTermLow) {
+  const lWords = left.split(/\s+/);
+  const rWords = right.split(/\s+/);
+  const lFirst = lWords[0].toLowerCase().replace(/[^a-z']/g, '');
+  const lLast = lWords[lWords.length - 1].toLowerCase().replace(/[^a-z']/g, '');
+  const rFirst = rWords[0].toLowerCase().replace(/[^a-z']/g, '');
+  // Never merge across locked target term unless merging a determiner/preposition right before it
+  if (lockedTermLow && right.toLowerCase() === lockedTermLow) {
+    return EN_DETERMINERS.has(lLast) || EN_PREPS.has(lLast);
+  }
+  if (lockedTermLow && left.toLowerCase() === lockedTermLow) {
+    return false;
+  }
+  // Safe syntactic merges:
+  // 1. Determiner + Noun/Adj ("The" + "blue", "a" + "strong")
+  if (EN_DETERMINERS.has(lLast) && !EN_AUX_MODALS.has(rFirst) && !EN_PREPS.has(rFirst) && !EN_LINKERS.has(rFirst)) return true;
+  // 2. Preposition + Determiner/NP ("in" + "the ocean", "with" + "a spoon")
+  if (EN_PREPS.has(lLast) && !EN_AUX_MODALS.has(rFirst) && !EN_LINKERS.has(rFirst)) return true;
+  // 3. Aux/Modal/Infinitive "to" + Verb ("can" + "live", "to" + "learn", "is" + "glowing")
+  if (EN_AUX_MODALS.has(lLast) && !EN_DETERMINERS.has(rFirst) && !EN_PREPS.has(rFirst)) return true;
+  // 4. Adverb + Adj/Verb ("very" + "smart", "always" + "points")
+  if (EN_ADVERBS.has(lLast) && lWords.length === 1) return true;
+  // 5. Existing Det+Adj phrase + Noun ("The blue" + "whale" — ONLY when right is NOT a verb/modal/prep!)
+  if (EN_DETERMINERS.has(lFirst) && lWords.length === 2 && !EN_AUX_MODALS.has(rFirst) && !EN_PREPS.has(rFirst) && !EN_LINKERS.has(rFirst) && !/(s|ed|ing)$/.test(rFirst)) return true;
+  return false;
+}
+
+function segmentChineseCleanPhrase(text) {
+  const clean = String(text || '').trim();
+  if (!clean) return [];
+  const expectedChars = Array.from(clean);
+  if (expectedChars.length <= 1) return expectedChars;
+
+  if (zhWordSegmenter) {
+    try {
+      const parts = Array.from(zhWordSegmenter.segment(clean))
+        .map((s) => String(s?.segment || '').trim())
+        .filter(Boolean);
+      if (parts.length >= 1 && parts.join('') === clean) return parts;
+    } catch {}
+  }
+  try {
+    const tokens = segmentChineseSentence(clean);
+    if (Array.isArray(tokens) && tokens.length >= 1) {
+      const surfaces = tokens
+        .map((t) => (typeof t === 'string' ? t : t?.surface || t?.hanzi || t?.text || ''))
+        .map((s) => String(s).trim())
+        .filter(Boolean);
+      if (surfaces.join('') === clean) return surfaces;
+    }
+  } catch {}
+  if (expectedChars.length <= 5) return expectedChars;
+  const pairs = [];
+  for (let i = 0; i < expectedChars.length; i += 2) {
+    pairs.push(expectedChars.slice(i, i + 2).join(''));
+  }
+  return pairs;
+}
+
+/**
+ * Syntactic Phrase-Aware Tokenizer:
+ * - Preserves apostrophes & contractions (don't, children's, Rubik's)
+ * - Keeps the target vocabulary word/compound intact as 1 unbroken semantic unit
+ * - Merges long sentences ONLY along natural grammatical phrase boundaries (never "The polar" + "bear walks"!)
+ */
+export function tokenizeSentenceForScramble(item) {
   if (item.lang === 'zh') {
     const clean = String(item.sentence || '')
       .replace(/[，。！？、；：""''（）《》,.!?;:()…—\-\s]/g, '')
       .trim();
-    const expectedChars = Array.from(clean);
-    let segs = [];
+    const target = String(item.term || '').trim();
+    let rawSegs = [];
 
-    // 1. Prefer built-in Intl.Segmenter('zh') for natural word boundaries without dropping ANY character
-    if (zhWordSegmenter && expectedChars.length >= 2) {
-      try {
-        const parts = Array.from(zhWordSegmenter.segment(clean))
-          .map((s) => String(s?.segment || '').trim())
-          .filter(Boolean);
-        if (parts.length >= 2 && parts.join('') === clean) {
-          segs = parts;
-        }
-      } catch {}
+    // Lock the target vocabulary word intact inside the sentence!
+    const tIdx = target && Array.from(target).length >= 2 ? clean.indexOf(target) : -1;
+    if (tIdx >= 0) {
+      const before = clean.slice(0, tIdx);
+      const after = clean.slice(tIdx + target.length);
+      rawSegs = [
+        ...segmentChineseCleanPhrase(before),
+        target,
+        ...segmentChineseCleanPhrase(after)
+      ].filter(Boolean);
+    } else {
+      rawSegs = segmentChineseCleanPhrase(clean);
     }
 
-    // 2. Fallback to dictionary segmenter using `.surface` ONLY when zero characters are dropped
-    if (segs.length < 2) {
-      try {
-        const tokens = segmentChineseSentence(clean);
-        if (Array.isArray(tokens) && tokens.length >= 2) {
-          const surfaces = tokens
-            .map((t) => (typeof t === 'string' ? t : t?.surface || t?.hanzi || t?.text || ''))
-            .map((s) => String(s).trim())
-            .filter(Boolean);
-          if (surfaces.length >= 2 && surfaces.join('') === clean) {
-            segs = surfaces;
-          }
-        }
-      } catch {}
-    }
-
-    // 3. Guaranteed lossless character-group fallback
-    if (segs.length < 2) {
-      if (expectedChars.length <= 6) {
-        segs = expectedChars;
+    // Attach single-character grammatical particles (的, 了, 着, 过, 吗, 呢, 吧) onto their preceding head
+    const glued = [];
+    for (const seg of rawSegs) {
+      if (
+        glued.length > 0 &&
+        seg.length === 1 &&
+        ZH_PARTICLES_ATTACH_PREV.has(seg) &&
+        glued[glued.length - 1] !== target &&
+        Array.from(glued[glued.length - 1]).length <= 3
+      ) {
+        glued[glued.length - 1] += seg;
       } else {
-        for (let i = 0; i < expectedChars.length; i += 2) {
-          segs.push(expectedChars.slice(i, i + 2).join(''));
-        }
+        glued.push(seg);
       }
     }
 
-    const balanced = balanceMergeTokens(segs, 7, '');
-    return balanced.length >= 2 ? balanced : Array.from(String(item.term || ''));
+    // Smoothly balance down to at most 7 chunks without breaking the locked target word
+    const segs = [...glued];
+    while (segs.length > 7) {
+      let bestIdx = -1;
+      let bestScore = Infinity;
+      for (let i = 0; i < segs.length - 1; i += 1) {
+        const involvesTarget = segs[i] === target || segs[i + 1] === target;
+        const len = Array.from(segs[i]).length + Array.from(segs[i + 1]).length;
+        const score = len + (involvesTarget ? 10 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx < 0) break;
+      segs[bestIdx] = `${segs[bestIdx]}${segs[bestIdx + 1]}`;
+      segs.splice(bestIdx + 1, 1);
+    }
+    return segs.length >= 2 ? segs : Array.from(target || clean);
   }
 
-  // English sentence tokenization (balanced merge for long sentences)
+  // English: preserve inner apostrophes (don't, children's) & hyphens, strip outer punctuation only
   const cleanEn = String(item.sentence || '')
-    .replace(/[.!?;:,"()]/g, '')
+    .replace(/[“”""«»]/g, '')
+    .replace(/[.!?;:,()—–]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  const words = cleanEn.split(' ').filter(Boolean);
-  const balancedEn = balanceMergeTokens(words, 8, ' ');
-  return balancedEn.length >= 2 ? balancedEn : [String(item.term || ''), 'is', 'here'].filter(Boolean);
+
+  // Lock multi-word target phrase (e.g. "polar bear", "bubble tea", "piece of cake") as one atomic chunk!
+  const termClean = String(item.term || '').trim();
+  const termLow = termClean.toLowerCase();
+  let tokens = [];
+
+  if (termClean.includes(' ')) {
+    const escaped = termClean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`\\b${escaped}s?\\b`, 'i');
+    const match = cleanEn.match(re);
+    if (match && typeof match.index === 'number') {
+      const before = cleanEn.slice(0, match.index).trim();
+      const matchedPhrase = match[0].trim();
+      const after = cleanEn.slice(match.index + match[0].length).trim();
+      tokens = [
+        ...(before ? before.split(' ') : []),
+        matchedPhrase,
+        ...(after ? after.split(' ') : [])
+      ].filter(Boolean);
+    }
+  }
+  if (tokens.length === 0) {
+    tokens = cleanEn.split(' ').filter(Boolean);
+  }
+
+  // Syntactic phrase chunking when > 7 tiles: ONLY merge grammatically valid constituents first!
+  const maxTiles = 7;
+  let guard = 0;
+  while (tokens.length > maxTiles && guard < 24) {
+    guard += 1;
+    let bestIdx = -1;
+    let bestLen = Infinity;
+    for (let i = 0; i < tokens.length - 1; i += 1) {
+      if (isPhraseBoundaryMergeSafeEn(tokens[i], tokens[i + 1], termLow)) {
+        const combLen = tokens[i].length + tokens[i + 1].length;
+        if (combLen < bestLen) {
+          bestLen = combLen;
+          bestIdx = i;
+        }
+      }
+    }
+    if (bestIdx >= 0) {
+      tokens[bestIdx] = `${tokens[bestIdx]} ${tokens[bestIdx + 1]}`;
+      tokens.splice(bestIdx + 1, 1);
+    } else {
+      // Secondary fallback: merge shortest pair that does NOT touch the locked target phrase
+      let fbIdx = 0;
+      let fbScore = Infinity;
+      for (let i = 0; i < tokens.length - 1; i += 1) {
+        const touchesLocked =
+          termLow && (tokens[i].toLowerCase() === termLow || tokens[i + 1].toLowerCase() === termLow);
+        const sc = tokens[i].length + tokens[i + 1].length + (touchesLocked ? 40 : 0);
+        if (sc < fbScore) {
+          fbScore = sc;
+          fbIdx = i;
+        }
+      }
+      tokens[fbIdx] = `${tokens[fbIdx]} ${tokens[fbIdx + 1]}`;
+      tokens.splice(fbIdx + 1, 1);
+    }
+  }
+
+  return tokens.length >= 2 ? tokens : [termClean || 'word', 'is', 'ready'];
 }
 
-function buildClozeSentence(item) {
-  const sent = String(item.sentence || '');
-  const escaped = item.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = item.lang === 'zh' ? new RegExp(escaped) : new RegExp(`\\b${escaped}\\b`, 'i');
-  if (re.test(sent)) {
-    return sent.replace(re, '______');
+function buildClozeData(item) {
+  const sent = String(item.sentence || '').trim();
+  if (!sent || !item.term) return null;
+
+  if (item.lang === 'zh') {
+    const escaped = item.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(escaped);
+    if (re.test(sent)) {
+      return {
+        blankedSentence: sent.replace(re, '______'),
+        matchedSurface: item.term,
+        isPluralInflected: false,
+        inflectionNote: ''
+      };
+    }
+    return null;
+  }
+
+  // English: try exact term first, then inflected forms
+  const candidates = buildInflectionCandidatesEn(item.term);
+  for (let i = 0; i < candidates.length; i += 1) {
+    const cand = candidates[i];
+    const escaped = cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`\\b${escaped}\\b`, 'i');
+    const m = sent.match(re);
+    if (m) {
+      const surface = m[0];
+      const exactMatch = surface.toLowerCase() === item.term.toLowerCase();
+      const posBucket = classifyPosBucket(item);
+      const isPluralNoun =
+        !exactMatch &&
+        posBucket === 'NOUN' &&
+        (surface.toLowerCase() === inflectEnglishPluralSimple(item.term).toLowerCase() || surface.toLowerCase().endsWith('s'));
+      return {
+        blankedSentence: sent.replace(re, '______'),
+        matchedSurface: surface,
+        isExact: exactMatch,
+        isPluralInflected: isPluralNoun,
+        inflectionNote: exactMatch
+          ? ''
+          : isPluralNoun
+            ? 'Lưu ý ngữ pháp: cần điền dạng Danh từ số nhiều'
+            : 'Lưu ý ngữ pháp: cần chọn đúng dạng từ theo cấu trúc câu'
+      };
+    }
   }
   return null;
 }
 
+function maskTermLeakInHint(viHint, term, matchedSurface = '') {
+  let out = String(viHint || '').trim();
+  if (!out) return '';
+  for (const raw of [term, matchedSurface]) {
+    const t = String(raw || '').trim();
+    if (!t || t.length < 2) continue;
+    const escaped = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = /[\u4e00-\u9fff]/.test(t) ? new RegExp(escaped, 'g') : new RegExp(`\\b${escaped}\\b`, 'gi');
+    if (re.test(out)) {
+      out = out.replace(re, '___');
+    }
+  }
+  return out;
+}
+
 /**
- * Generates one rich, verified interactive exercise object from a catalog slot.
+ * True Linguistic Structure & Role Analyzer for EVERY English & Chinese Sentence.
+ * Accurately identifies clause pattern, formula, Vietnamese phonetic reading (ZH),
+ * and per-chunk grammatical roles (never mislabeling imperative verbs as Subjects!).
  */
-function buildAuthenticStructure(item, tokens) {
+export function buildAuthenticStructure(item, tokens) {
+  const sent = String(item.sentence || '').trim();
+
   if (item.lang === 'zh') {
-    const sent = String(item.sentence || '');
-    let pattern = 'Chủ ngữ + Trạng ngữ + Động từ + Tân ngữ';
-    if (/被/.test(sent)) pattern = 'Câu bị động chữ 被 (Chủ thể + 被 + Tác nhân + Động từ)';
-    else if (/把/.test(sent)) pattern = 'Câu chữ 把 (Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả)';
-    else if (/虽然.*但是|虽然.*却/.test(sent)) pattern = 'Câu phức nhượng bộ (虽然…但是/却… — Tuy… nhưng…)';
-    else if (/因为.*所以/.test(sent)) pattern = 'Câu phức nhân quả (因为…所以… — Vì… nên…)';
-    else if (/如果.*就/.test(sent)) pattern = 'Câu điều kiện (如果…就… — Nếu… thì…)';
-    else if (/是/.test(sent) && !/是不是/.test(sent)) pattern = 'Câu phán đoán chữ 是 (A + 是 + B)';
-    else if (/在.*里|在.*上|在.*下|正在/.test(sent)) pattern = 'Cụm vị trí / Tiếp diễn với 在 (Chủ ngữ + 在 + …)';
-    else if (/很|非常|太.*了/.test(sent)) pattern = 'Câu vị ngữ tính từ (Chủ ngữ + 很/非常 + Tính từ)';
-    else if (/Thành ngữ|Tục ngữ/.test(item.pos)) pattern = 'Thành ngữ / Ngữ cố định cô đọng (4 chữ / Quán dụng ngữ)';
+    const sentPy = String(item.sentencePhonetic || '').trim();
+    const viPhonetic =
+      item.viPhonetic ||
+      (item.phonetic ? convertPinyinSentenceToVi(item.phonetic, { hanziContext: item.term || '' }) : '');
+    const sentenceViPhonetic =
+      item.sentenceViPhonetic ||
+      (sentPy ? convertPinyinSentenceToVi(sentPy, { hanziContext: sent }) : '');
+
+    let grammarPatternName = 'Câu trần thuật chuẩn SVO';
+    let grammarFormula = 'Chủ ngữ (S) + Động từ (V) + Tân ngữ (O)';
+
+    if (/被/.test(sent)) {
+      grammarPatternName = 'Câu bị động chữ 被';
+      grammarFormula = 'Chủ thể chịu tác động + 被 + (Tác nhân) + Động từ + Thành phần khác';
+    } else if (/把/.test(sent)) {
+      grammarPatternName = 'Câu xử trí chữ 把';
+      grammarFormula = 'Chủ ngữ + 把 + Tân ngữ + Động từ + Bổ ngữ kết quả';
+    } else if (/虽然.*(但是|却|可是)/.test(sent)) {
+      grammarPatternName = 'Câu phức nhượng bộ (虽然…但是…)';
+      grammarFormula = '虽然 + [Mệnh đề 1], 但是/却 + [Mệnh đề tương phản]';
+    } else if (/因为.*所以/.test(sent)) {
+      grammarPatternName = 'Câu phức nhân quả (因为…所以…)';
+      grammarFormula = '因为 + [Nguyên nhân], 所以 + [Kết quả]';
+    } else if (/(如果|要是).*就/.test(sent)) {
+      grammarPatternName = 'Câu điều kiện giả thiết (如果…就…)';
+      grammarFormula = '如果 + [Điều kiện], 就 + [Kết quả]';
+    } else if (/只要.*就/.test(sent)) {
+      grammarPatternName = 'Câu điều kiện đủ (只要…就…)';
+      grammarFormula = '只要 + [Điều kiện cần], 就 + [Kết quả tất yếu]';
+    } else if (/不但.*而且/.test(sent)) {
+      grammarPatternName = 'Câu phức tăng tiến (不但…而且…)';
+      grammarFormula = '不但 + [Ý 1], 而且 + [Ý nâng cao 2]';
+    } else if (/比/.test(sent) && !/比赛|比较|比例/.test(sent)) {
+      grammarPatternName = 'Câu so sánh chữ 比';
+      grammarFormula = 'A + 比 + B + Tính từ / Mức độ';
+    } else if (/[？?]$|吗[？?]?$|呢[？?]?$|什么|怎么|哪里|哪儿|多少|几/.test(sent)) {
+      grammarPatternName = 'Câu nghi vấn tiếng Trung';
+      grammarFormula = 'Giữ nguyên trật tự câu kể + từ hỏi (什么/哪/怎么) hoặc 吗 cuối câu';
+    } else if (/^请/.test(sent)) {
+      grammarPatternName = 'Câu đề nghị lịch sự (请 + V)';
+      grammarFormula = '请 (Xin vui lòng) + Động từ + Tân ngữ';
+    } else if (/不要|别/.test(sent)) {
+      grammarPatternName = 'Câu khuyên ngăn / Cấm đoán';
+      grammarFormula = '不要 / 别 + Động từ + Tân ngữ';
+    } else if (/的时候/.test(sent)) {
+      grammarPatternName = 'Mệnh đề thời gian (…的时候)';
+      grammarFormula = '[Hành động / Thời điểm] + 的时候 + Chủ ngữ + Vị ngữ';
+    } else if (/正在|在.{1,6}(里|上|下|中|看|学|吃|做|玩|工作)/.test(sent)) {
+      grammarPatternName = 'Cấu trúc vị trí / Đang diễn ra với 在';
+      grammarFormula = 'Chủ ngữ + 在 + [Địa điểm / Trạng thái] + Động từ + Tân ngữ';
+    } else if (/没有|有/.test(sent) && !/有趣|有用|有名|有效|有时/.test(sent)) {
+      grammarPatternName = 'Câu sở hữu / Tồn tại chữ 有';
+      grammarFormula = 'Chủ ngữ / Nơi chốn + 有 / 没有 + Danh từ';
+    } else if (/是/.test(sent) && !/但是|可是|还是|总是|只是|不是.*而是/.test(sent)) {
+      grammarPatternName = 'Câu phán đoán chữ 是';
+      grammarFormula = 'Chủ ngữ (A) + 是 (là) + Định danh / Đặc điểm (B)';
+    } else if (/(很|非常|特别|真|太).{1,4}(了|。|！)?/.test(sent)) {
+      grammarPatternName = 'Câu vị ngữ tính từ';
+      grammarFormula = 'Chủ ngữ + Phó từ mức độ (很/非常/太) + Tính từ';
+    } else if (/(会|能|可以|想|要|应该|必须)/.test(sent)) {
+      grammarPatternName = 'Câu với Động từ năng nguyện';
+      grammarFormula = 'Chủ ngữ + 会/能/可以/想/应该 + Động từ chính + Tân ngữ';
+    } else if (/Thành ngữ|Tục ngữ|成语/.test(item.pos)) {
+      grammarPatternName = 'Thành ngữ / Ngữ cố định 4 chữ';
+      grammarFormula = 'Cụm cố định mang nghĩa ẩn dụ — không đảo trật tự chữ';
+    }
 
     const extraUsage = item.raw?.usageNote
-      ? ` • ${String(item.raw.usageNote).replace(/^💡\s*/, '').slice(0, 120)}`
+      ? ` • ${String(item.raw.usageNote).replace(/^💡\s*/, '').slice(0, 115)}`
       : '';
-    const structureTip = `${pattern} • Từ khóa "${item.term}" (${item.pos}${item.hanViet ? `, Hán–Việt: ${item.hanViet}` : ''}${item.radical ? `, Bộ: ${item.radical.split('(')[0].trim()}` : ''})${extraUsage}`;
+    const structureTip = `${grammarPatternName} (${grammarFormula}) • Từ khóa "${item.term}" (${item.pos}${viPhonetic ? ` • Đọc Việt: ${viPhonetic}` : ''}${item.hanViet ? ` • Hán–Việt: ${item.hanViet}` : ''})${extraUsage}`;
 
-    const breakdown = Array.isArray(item.wordBreakdown) && item.wordBreakdown.length
-      ? item.wordBreakdown
-      : Array.isArray(item.raw?.wordBreakdown) && item.raw.wordBreakdown.length
-        ? item.raw.wordBreakdown
-        : null;
+    const breakdown =
+      (Array.isArray(item.wordBreakdown) && item.wordBreakdown.length
+        ? item.wordBreakdown
+        : Array.isArray(item.raw?.wordBreakdown) && item.raw.wordBreakdown.length
+          ? item.raw.wordBreakdown
+          : item.phonetic
+            ? getCharacterReadingBreakdown(item.term, item.phonetic)
+            : null);
 
+    const hvParts = String(item.hanViet || '').split(/[\s-]+/).filter(Boolean);
     const keywordChips = breakdown
-      ? breakdown.slice(0, 6).map((b) => ({
+      ? breakdown.slice(0, 6).map((b, idx) => ({
           label: b.char || b.hanzi || b,
-          note: [b.pinyin, b.hanViet ? `HV:${b.hanViet}` : '', b.meaning || ''].filter(Boolean).join(' • ') || 'Ký tự Hán'
+          note: [
+            b.pinyin,
+            b.spokenVi || b.vi ? `🗣️ ${b.spokenVi || b.vi}` : '',
+            hvParts[idx] ? `HV:${hvParts[idx]}` : ''
+          ]
+            .filter(Boolean)
+            .join(' • ') || 'Ký tự Hán'
         }))
       : Array.from(item.term).map((ch, i) => ({
           label: ch,
-          note: `Tự tố #${i + 1}${item.hanViet ? ` (${item.hanViet.split(/\s+/)[i] || ''})` : ''}`
+          note: `Tự tố #${i + 1}${hvParts[i] ? ` (HV:${hvParts[i]})` : ''}`
         }));
 
-    return { structureTip, keywordChips };
+    const explanationWhy = `"${item.term}" (${item.phonetic}${viPhonetic ? ` → 🗣️ ${viPhonetic}` : ''}) là ${item.pos}, mang nghĩa "${item.meaning}". Câu mẫu áp dụng ${grammarPatternName.toLowerCase()}: ${grammarFormula}.`;
+
+    return {
+      grammarPatternName,
+      grammarFormula,
+      structureTip,
+      keywordChips,
+      viPhonetic,
+      sentenceViPhonetic,
+      explanationWhy
+    };
   }
 
-  // English grammatical pattern analysis
-  const sent = String(item.sentence || '').trim();
-  const termLow = String(item.term || '').toLowerCase();
+  // ── ENGLISH TRUE GRAMMATICAL PATTERN & CONSTITUENT ANALYSIS ──
   const posLow = String(item.pos || '').toLowerCase();
-  let pattern = 'Subject + Verb + Object / Complement';
-  if (/Cụm từ|Idiom/i.test(item.pos)) {
-    pattern = `Thành ngữ / Cụm cố định ("${item.term}" dùng nguyên cụm)`;
-  } else if (/^(Look|Tell|Use|Finish|Think|Keep|Remember|Practice|Compare|Describe|Explain|Observe|Predict|Create)\b/i.test(sent)) {
-    pattern = 'Câu mệnh lệnh / Khuyên bảo (Imperative: V(nguyên thể) + Object)';
-  } else if (/\b(can|could|will|would|should|must|may|might)\b/i.test(sent)) {
-    pattern = 'Động từ khuyết thiếu (Subject + Modal + V-inf)';
+  const posBucket = classifyPosBucket(item);
+  const words = sent.replace(/[.!?;:,()]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const firstLow = (words[0] || '').toLowerCase();
+  const isQuestion = /\?$/.test(sent) || /^(what|where|when|why|who|how|do|does|did|can|could|will|would|is|are|am|have|has)\b/i.test(sent);
+  const isThereExist = /^there\s+(is|are|was|were)\b/i.test(sent);
+  const isLetImperative = /^(let's|let\s+us|please|don't|do\s+not|always|never)\b/i.test(sent);
+  const isBareVerbImperative =
+    !isQuestion &&
+    !isThereExist &&
+    !EN_DETERMINERS.has(firstLow) &&
+    !EN_SUBJECT_PRONOUNS.has(firstLow) &&
+    /^(look|touch|check|hold|go|turn|open|close|read|write|eat|drink|use|put|cut|boil|fry|wipe|leave|print|clean|attend|practice|solve|learn|study|listen|watch|draw|paint|sing|play|run|jump|walk|sit|stand|stay|keep|remember|think|imagine|classify|calculate|reply|answer|complete|report|compare|describe|explain|observe|predict|create|make|take|give|help|share|protect|save|respect|obey|vote|volunteer|fight|treat|show|ensure|speak|master|reach|pass|track|expand|install|backup|submit|manage|remove|grasp|promote|reduce|facilitate|enjoy|visit|discover|explore|build|carve|mix|hang|wash|brush|count|follow|join|try|ask|smile|clap|wave|wait|stop|start|begin|finish|find|choose|decide|agree|work|care|support|donate|recycle|reuse)$/i.test(firstLow);
+  const isImperative = isLetImperative || isBareVerbImperative;
+
+  let grammarPatternName = 'Câu trần thuật hành động (SVO)';
+  let grammarFormula = 'Subject (Chủ ngữ) + Verb (Động từ) + Object / Adverbial';
+
+  if (posBucket === 'IDIOM') {
+    grammarPatternName = 'Thành ngữ / Cụm cố định (Idiom / Fixed Phrase)';
+    grammarFormula = `Giữ nguyên cụm "${item.term}" trong cấu trúc câu hoàn chỉnh`;
+  } else if (isQuestion) {
+    grammarPatternName = 'Câu nghi vấn (Question)';
+    grammarFormula = '(Wh-word) + Auxiliary/Modal + Subject + Main Verb + ...?';
+  } else if (isThereExist) {
+    grammarPatternName = 'Câu tồn tại (Existential There)';
+    grammarFormula = 'There + is / are + Danh từ + Trạng ngữ nơi chốn';
+  } else if (isImperative) {
+    grammarPatternName = 'Câu mệnh lệnh / Khuyên bảo (Imperative)';
+    grammarFormula = '(Please / Let\'s) + V(nguyên thể) + Tân ngữ + Trạng ngữ';
+  } else if (/\b(am|is|are|was|were)\s+[a-z]+(ed|en)\b/i.test(sent) && !/\b(is|are|was|were)\s+(excited|interested|tired|worried|surprised|pleased|prepared|connected|balanced|endangered)\b/i.test(sent)) {
+    grammarPatternName = 'Câu bị động (Passive Voice)';
+    grammarFormula = 'Subject + be + V3/ed (+ by Agent)';
+  } else if (/\b(can|could|will|would|should|must|may|might)\s+[a-z]+/i.test(sent)) {
+    grammarPatternName = 'Câu với Động từ khuyết thiếu (Modal Verb)';
+    grammarFormula = 'Subject + Modal (can/must/should/will) + V(nguyên thể) + Object';
+  } else if (/\b(am|is|are|was|were)\s+[a-z]+ing\b/i.test(sent)) {
+    grammarPatternName = 'Câu thì Tiếp diễn (Continuous)';
+    grammarFormula = 'Subject + be + V-ing + Object / Adverbial';
   } else if (/\b(am|is|are|was|were)\b/i.test(sent)) {
-    pattern = posLow.includes('tính từ')
-      ? 'Mô tả tính chất với "to be" (Subject + be + Adjective)'
-      : 'Câu định danh / trạng thái (Subject + be + Complement)';
-  } else if (/^Tính từ/i.test(item.pos)) {
-    pattern = 'Tính từ bổ nghĩa đứng trước Danh từ hoặc sau "to be" (Adj + Noun / be + Adj)';
-  } else if (/^Động từ/i.test(item.pos)) {
-    pattern = 'Câu hành động (Subject + Action Verb + Object/Adverbial)';
-  } else if (/^Số/i.test(item.pos)) {
-    pattern = 'Số từ / Số thứ tự đứng trước Danh từ đếm được (Number + Noun)';
+    if (posBucket === 'ADJ' || posBucket === 'COLOR' || posLow.includes('tính từ')) {
+      grammarPatternName = 'Câu mô tả tính chất với "to be"';
+      grammarFormula = 'Subject + be (am/is/are/was/were) + Adjective';
+    } else {
+      grammarPatternName = 'Câu định danh / Trạng thái với "to be"';
+      grammarFormula = 'Subject + be + Noun Phrase / Complement';
+    }
+  } else if (posBucket === 'NUM') {
+    grammarPatternName = 'Số từ / Số thứ tự trong câu';
+    grammarFormula = 'Number / Ordinal + Noun (đếm được) trong mệnh đề chuẩn';
   }
 
-  const structureTip = `${pattern} • Từ khóa "${item.term}" (${item.pos}${item.phonetic ? `, ${item.phonetic}` : ''}${item.subPhonetic ? ` • Đọc: ${item.subPhonetic}` : ''}).`;
+  const targetFormsSet = new Set(buildInflectionCandidatesEn(item.term).map((x) => x.toLowerCase()));
+  const termWordsSet = new Set(String(item.term || '').toLowerCase().split(/\s+/).filter(Boolean));
+  let mainVerbTagged = false;
 
-  const ARTICLES = new Set(['a', 'an', 'the', 'this', 'that', 'these', 'those', 'my', 'your', 'our', 'their', 'his', 'her']);
-  const PREPS = new Set(['in', 'on', 'at', 'to', 'for', 'of', 'with', 'from', 'by', 'near', 'under', 'after', 'before', 'into', 'over', 'through']);
-  const LINKERS = new Set(['and', 'or', 'but', 'because', 'if', 'when', 'while', 'than']);
-  const MODALS_BE = new Set(['is', 'are', 'am', 'was', 'were', 'can', 'will', 'must', 'should', 'have', 'has', 'do', 'does']);
+  const keywordChips = tokens.slice(0, 7).map((tok, idx) => {
+    const tokLow = String(tok).trim().toLowerCase();
+    const tokWords = tokLow.split(/\s+/).map((w) => w.replace(/[^a-z0-9'-]/g, '')).filter(Boolean);
+    const matchesTarget =
+      targetFormsSet.has(tokLow) ||
+      tokWords.some((w) => targetFormsSet.has(w) || (termWordsSet.size === 1 && termWordsSet.has(w)));
 
-  const keywordChips = tokens.slice(0, 6).map((w, i) => {
-    const cleanW = String(w).replace(/[^A-Za-z0-9'-]/g, '').toLowerCase();
-    let note = i === 0 ? 'Mở câu / Chủ ngữ' : `Thành phần #${i + 1}`;
-    if (cleanW && termLow.split(/\s+/).includes(cleanW)) {
+    let note = '';
+    if (matchesTarget) {
       note = `🎯 Từ khóa (${item.pos})`;
-    } else if (ARTICLES.has(cleanW)) {
-      note = 'Mạo từ / Từ hạn định';
-    } else if (PREPS.has(cleanW)) {
-      note = 'Giới từ nối';
-    } else if (LINKERS.has(cleanW)) {
-      note = 'Liên từ nối mệnh đề';
-    } else if (MODALS_BE.has(cleanW)) {
-      note = 'Trợ ĐT / Động từ to be';
+      if (idx === 0 && isImperative) mainVerbTagged = true;
+    } else if (idx === 0 && isImperative) {
+      if (firstLow === 'please' || firstLow === "let's" || firstLow === 'always' || firstLow === 'never') {
+        note = 'Từ mở đầu mệnh lệnh';
+      } else {
+        note = 'Động từ mệnh lệnh (V-imp)';
+        mainVerbTagged = true;
+      }
+    } else if (idx === 0 && !isQuestion) {
+      note = 'Chủ ngữ (S)';
+    } else if (tokWords.length === 1 && EN_AUX_MODALS.has(tokWords[0])) {
+      note = 'Trợ ĐT / To be';
+    } else if (tokWords.length >= 2 && EN_AUX_MODALS.has(tokWords[0])) {
+      note = 'Cụm Động từ (VP)';
+      mainVerbTagged = true;
+    } else if (EN_PREPS.has(tokWords[0])) {
+      note = tokWords.length > 1 ? 'Cụm Giới từ (PP)' : 'Giới từ (Prep)';
+    } else if (tokWords.length === 1 && EN_LINKERS.has(tokWords[0])) {
+      note = 'Liên từ nối (Conj)';
+    } else if (tokWords.length === 1 && EN_DETERMINERS.has(tokWords[0])) {
+      note = 'Mạo từ / Hạn định';
+    } else if (tokWords.length === 1 && EN_ADVERBS.has(tokWords[0])) {
+      note = 'Trạng từ (Adv)';
+    } else if (!mainVerbTagged && idx >= 1 && idx <= 2 && !EN_DETERMINERS.has(tokWords[0])) {
+      note = 'Động từ chính (V)';
+      mainVerbTagged = true;
+    } else {
+      note = mainVerbTagged ? 'Tân ngữ / Bổ ngữ (O/C)' : 'Cụm Danh từ (NP)';
     }
-    return { label: w, note };
+    return { label: tok, note };
   });
 
-  return { structureTip, keywordChips };
+  const structureTip = `${grammarPatternName} (${grammarFormula}) • Từ khóa "${item.term}" (${item.pos}${item.phonetic ? `, ${item.phonetic}` : ''}${item.subPhonetic ? ` • Đọc: ${item.subPhonetic}` : ''}).`;
+  const explanationWhy = `"${item.term}" (${item.phonetic || item.pos}) là ${item.pos}, nghĩa là "${item.meaning}". Câu sử dụng ${grammarPatternName}: ${grammarFormula}.`;
+
+  return {
+    grammarPatternName,
+    grammarFormula,
+    structureTip,
+    keywordChips,
+    viPhonetic: item.subPhonetic || '',
+    sentenceViPhonetic: '',
+    explanationWhy
+  };
 }
 
 /**
@@ -802,6 +1358,7 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
   const { bankIdx, variant, item } = slot;
   const pool = getNormalizedBilingualPool();
   const sameLangPool = item.lang === 'zh' ? pool.zh : pool.en;
+  const poolIndex = item.lang === 'zh' ? pool.index.zh : pool.index.en;
   const exerciseId = `${mode}:${item.lang}:${bankIdx}:v${variant}`;
   const rng = mulberry32(hashStr(`${exerciseId}:${seedEntropy}`));
 
@@ -812,7 +1369,15 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
       : `${termChars[0]}${' _'.repeat(Math.min(6, termChars.length - 2))} ${termChars[termChars.length - 1]} (${termChars.length} ký tự)`;
 
   const baseTokens = tokenizeSentenceForScramble(item);
-  const { structureTip, keywordChips } = buildAuthenticStructure(item, baseTokens);
+  const {
+    grammarPatternName,
+    grammarFormula,
+    structureTip,
+    keywordChips,
+    viPhonetic,
+    sentenceViPhonetic,
+    explanationWhy
+  } = buildAuthenticStructure(item, baseTokens);
 
   const baseMeta = {
     exerciseId,
@@ -825,11 +1390,14 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
     term: item.term,
     phonetic: item.phonetic,
     subPhonetic: item.subPhonetic,
+    viPhonetic,
     meaning: item.meaning,
     pos: item.pos,
+    posBucket: classifyPosBucket(item),
     topic: item.topic,
     sentence: item.sentence,
     sentencePhonetic: item.sentencePhonetic,
+    sentenceViPhonetic,
     sentenceVi: item.sentenceVi,
     emoji: item.emoji,
     icon3dUrl: item.icon3dUrl,
@@ -839,54 +1407,81 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
     hanViet: item.hanViet,
     charCount: termChars.length,
     letterHint,
+    grammarPatternName,
+    grammarFormula,
     structureTip,
+    explanationWhy,
     keywordChips
   };
 
-  // 1. MCQ (variant 0: Term -> Meaning; variant 1: Cloze Sentence or Meaning -> Term)
+  // 1. MCQ (v0: Term -> Meaning; v1: Inflection-Aware Cloze Sentence; v2: Meaning + Usage -> Exact Term)
   if (mode === 'mcq') {
-    const cloze = variant === 1 ? buildClozeSentence(item) : null;
-    if (cloze) {
-      const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.term);
-      const options = shuffleWithRng([item, ...dists], rng).map((o) => ({
-        id: o.uid,
-        label: o.term,
-        sub: o.phonetic,
-        isCorrect: o.uid === item.uid
-      }));
+    const clozeData = variant === 1 ? buildClozeData(item) : null;
+    if (clozeData && (clozeData.isExact || clozeData.isPluralInflected || item.lang === 'zh')) {
+      const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.term, {
+        matchPos: true,
+        matchDomain: true,
+        poolIndex
+      });
+      const usePluralLabel = Boolean(item.lang === 'en' && clozeData.isPluralInflected);
+      const formatOptLabel = (o) => {
+        if (o.uid === item.uid) return clozeData.matchedSurface;
+        return usePluralLabel ? inflectEnglishPluralSimple(o.term) : o.term;
+      };
+      const options = shuffleWithRng([item, ...dists], rng).map((o) => {
+        const oVi = o.lang === 'zh' ? (o.viPhonetic || convertPinyinSentenceToVi(o.phonetic || '', { hanziContext: o.term })) : '';
+        return {
+          id: o.uid,
+          label: formatOptLabel(o),
+          sub: o.lang === 'zh' && oVi ? `${o.phonetic} • 🗣️ ${oVi}` : o.phonetic,
+          isCorrect: o.uid === item.uid
+        };
+      });
+      const safeHintVi = maskTermLeakInHint(item.sentenceVi, item.term, clozeData.matchedSurface);
       return {
         ...baseMeta,
         interaction: 'choice',
-        badge: '🎯 Điền từ đúng vào câu',
-        prompt: cloze,
-        promptSub: `Nghĩa câu: "${item.sentenceVi}"`,
+        badge: '🎯 Điền từ đúng vào cấu trúc câu',
+        prompt: clozeData.blankedSentence,
+        promptSub: `Nghĩa câu: "${safeHintVi}"${clozeData.inflectionNote ? ` • ${clozeData.inflectionNote}` : ''}`,
         audioText: item.sentence,
         options,
-        answerDisplay: `${item.term} (${item.phonetic}) — ${item.meaning}`
+        answerDisplay: `${clozeData.matchedSurface} (${item.phonetic}${viPhonetic && item.lang === 'zh' ? ` • 🗣️ ${viPhonetic}` : ''}) — ${item.meaning}`
       };
     }
 
-    if (variant === 1) {
-      const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.term);
-      const options = shuffleWithRng([item, ...dists], rng).map((o) => ({
-        id: o.uid,
-        label: o.term,
-        sub: o.phonetic,
-        isCorrect: o.uid === item.uid
-      }));
+    if (variant === 1 || variant === 2) {
+      const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.term, {
+        matchPos: true,
+        matchDomain: true,
+        poolIndex
+      });
+      const options = shuffleWithRng([item, ...dists], rng).map((o) => {
+        const oVi = o.lang === 'zh' ? (o.viPhonetic || convertPinyinSentenceToVi(o.phonetic || '', { hanziContext: o.term })) : '';
+        return {
+          id: o.uid,
+          label: o.term,
+          sub: o.lang === 'zh' && oVi ? `${o.phonetic} • 🗣️ ${oVi}` : o.phonetic,
+          isCorrect: o.uid === item.uid
+        };
+      });
       return {
         ...baseMeta,
         interaction: 'choice',
-        badge: item.lang === 'zh' ? '🎯 Chọn đúng Chữ Hán' : '🎯 Chọn đúng từ Tiếng Anh',
+        badge: item.lang === 'zh' ? '🎯 Chọn đúng Chữ Hán theo nghĩa & từ loại' : '🎯 Chọn đúng từ Tiếng Anh theo nghĩa & từ loại',
         prompt: item.meaning,
-        promptSub: item.hanViet ? `Hán–Việt: ${item.hanViet} • ${item.pos}` : item.pos,
+        promptSub: `${item.pos}${item.hanViet ? ` • Hán–Việt: ${item.hanViet}` : ''}${item.topic ? ` • Chủ đề: ${item.topic}` : ''}`,
         audioText: item.term,
         options,
-        answerDisplay: `${item.term} (${item.phonetic})`
+        answerDisplay: `${item.term} (${item.phonetic}${viPhonetic && item.lang === 'zh' ? ` • 🗣️ ${viPhonetic}` : ''})`
       };
     }
 
-    const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.meaning);
+    const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.meaning, {
+      matchPos: true,
+      matchDomain: true,
+      poolIndex
+    });
     const options = shuffleWithRng([item, ...dists], rng).map((o) => ({
       id: o.uid,
       label: o.meaning,
@@ -896,32 +1491,40 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
     return {
       ...baseMeta,
       interaction: 'choice',
-      badge: '🎯 Chọn đáp án đúng',
+      badge: '🎯 Chọn nghĩa chuẩn xác nhất',
       prompt: item.term,
-      promptSub: item.phonetic + (item.hanViet ? ` • Hán–Việt: ${item.hanViet}` : ''),
+      promptSub:
+        item.lang === 'zh'
+          ? `${item.phonetic}${viPhonetic ? ` • 🗣️ ${viPhonetic}` : ''}${item.hanViet ? ` • HV: ${item.hanViet}` : ''}`
+          : `${item.phonetic}${item.pos ? ` • ${item.pos}` : ''}`,
       audioText: item.term,
       options,
       answerDisplay: item.meaning
     };
   }
 
-  // 2. TRANSLATE (Pick the most accurate Vietnamese translation of a real sentence)
+  // 2. TRANSLATE (Length- & Tier-matched realistic sentence translation!)
   if (mode === 'translate') {
-    const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.sentenceVi);
+    const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.sentenceVi, {
+      matchPos: false,
+      matchDomain: false,
+      matchLength: true,
+      poolIndex
+    });
     if (variant === 1) {
-      // Reverse: Vietnamese sentence -> pick exact EN/ZH sentence
+      // Reverse: Vietnamese sentence -> pick exact EN/ZH sentence (do NOT leak answer in `sub`!)
       const options = shuffleWithRng([item, ...dists], rng).map((o) => ({
         id: o.uid,
         label: o.sentence,
-        sub: o.sentencePhonetic || o.term,
+        sub: o.lang === 'zh' && o.sentencePhonetic ? o.sentencePhonetic : '',
         isCorrect: o.uid === item.uid
       }));
       return {
         ...baseMeta,
         interaction: 'choice',
-        badge: item.lang === 'zh' ? '🌐 Chọn câu Tiếng Trung dịch đúng nhất' : '🌐 Chọn câu Tiếng Anh dịch đúng nhất',
+        badge: item.lang === 'zh' ? '🌐 Chọn câu Tiếng Trung dịch đúng cấu trúc nhất' : '🌐 Chọn câu Tiếng Anh dịch đúng cấu trúc nhất',
         prompt: item.sentenceVi,
-        promptSub: `Từ khóa trọng tâm: ${item.meaning}`,
+        promptSub: `Từ khóa trọng tâm: "${item.meaning}" (${item.pos}) • ${grammarPatternName}`,
         audioText: item.sentence,
         options,
         answerDisplay: item.sentence
@@ -936,32 +1539,37 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
     return {
       ...baseMeta,
       interaction: 'choice',
-      badge: '🌐 Dịch nghĩa đúng nhất của câu',
+      badge: '🌐 Dịch nghĩa tự nhiên & sát cấu trúc nhất',
       prompt: item.sentence,
-      promptSub: item.sentencePhonetic || `${item.term} (${item.phonetic})`,
+      promptSub:
+        item.lang === 'zh'
+          ? `${item.sentencePhonetic || item.phonetic}${sentenceViPhonetic ? ` • 🗣️ ${sentenceViPhonetic}` : ''}`
+          : `Từ trọng tâm: ${item.term} (${item.phonetic || item.pos})`,
       audioText: item.sentence,
       options,
       answerDisplay: item.sentenceVi
     };
   }
 
-  // 3. SCRAMBLE (Order shuffled words / Chinese chunks into a complete sentence)
+  // 3. SCRAMBLE (Syntactically clean phrase tiles -> complete sentence)
   if (mode === 'scramble') {
-    const tokens = tokenizeSentenceForScramble(item);
+    const tokens = baseTokens;
     let shuffled = shuffleWithRng(
       tokens.map((t, i) => ({ id: `t_${i}`, text: t })),
       rng
     );
-    // Guarantee shuffled order isn't already identical to answer when >= 2 distinct tokens
     if (shuffled.length >= 2 && shuffled.every((x, idx) => x.text === tokens[idx])) {
       [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
     }
     return {
       ...baseMeta,
       interaction: 'tile_order',
-      badge: item.lang === 'zh' ? '🧩 Sắp xếp cụm Hán tự thành câu chuẩn' : '🧩 Sắp xếp từ thành câu Tiếng Anh chuẩn',
+      badge: item.lang === 'zh' ? '🧩 Sắp xếp cụm Hán tự đúng cấu trúc câu' : '🧩 Sắp xếp cụm từ đúng cấu trúc câu Tiếng Anh',
       prompt: `Sắp xếp thành câu có nghĩa: "${item.sentenceVi}"`,
-      promptSub: item.sentencePhonetic ? `Gợi ý Pinyin: ${item.sentencePhonetic}` : `Từ trọng tâm: ${item.term} (${item.phonetic})`,
+      promptSub:
+        item.lang === 'zh' && item.sentencePhonetic
+          ? `Pinyin: ${item.sentencePhonetic}${sentenceViPhonetic ? ` • 🗣️ ${sentenceViPhonetic}` : ''}`
+          : `Cấu trúc: ${grammarPatternName} • Từ khóa: ${item.term}`,
       audioText: item.sentence,
       targetTokens: tokens,
       shuffledTiles: shuffled,
@@ -970,28 +1578,38 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
     };
   }
 
-  // 4. VI_TO_BUILD (Read Vietnamese prompt -> build complete EN or ZH sentence + 2 distractor tiles for higher tiers!)
+  // 4. VI_TO_BUILD (Vietnamese sentence -> construct complete EN/ZH sentence with smart same-POS decoys)
   if (mode === 'vi_to_build') {
-    const tokens = tokenizeSentenceForScramble(item);
+    const tokens = baseTokens;
     const extraCount = item.tier >= 4 ? 2 : item.tier >= 2 ? 1 : 0;
-    const distractorItems = extraCount > 0 ? pickDistinctDistractors(item, sameLangPool, extraCount, rng, (x) => x.term) : [];
+    const distractorItems =
+      extraCount > 0
+        ? pickDistinctDistractors(item, sameLangPool, extraCount, rng, (x) => x.term, {
+            matchPos: true,
+            matchDomain: true,
+            poolIndex
+          })
+        : [];
     const extraTiles = distractorItems
       .map((d, idx) => ({ id: `x_${idx}`, text: d.term, isDecoy: true }))
-      .filter((x) => !tokens.includes(x.text));
+      .filter((x) => !tokens.some((tok) => tok.toLowerCase() === x.text.toLowerCase()));
 
-    const allTiles = shuffleWithRng(
+    let allTiles = shuffleWithRng(
       [...tokens.map((t, i) => ({ id: `t_${i}`, text: t, isDecoy: false })), ...extraTiles],
       rng
     );
+    if (allTiles.length >= 2 && allTiles.slice(0, tokens.length).every((x, idx) => x.text === tokens[idx])) {
+      [allTiles[0], allTiles[allTiles.length - 1]] = [allTiles[allTiles.length - 1], allTiles[0]];
+    }
     return {
       ...baseMeta,
       interaction: 'tile_order',
-      badge: item.lang === 'zh' ? '⚡ Đề Tiếng Việt → Ghép Câu Tiếng Trung' : '⚡ Đề Tiếng Việt → Ghép Câu Tiếng Anh',
+      badge: item.lang === 'zh' ? '⚡ Đề Tiếng Việt → Ghép Câu Tiếng Trung Chuẩn' : '⚡ Đề Tiếng Việt → Ghép Câu Tiếng Anh Chuẩn',
       prompt: item.sentenceVi,
       promptSub:
         extraTiles.length > 0
-          ? `Ghép câu hoàn chỉnh (cẩn thận có ${extraTiles.length} từ gây nhiễu!)`
-          : 'Chọn lần lượt từng mảnh để ghép câu hoàn chỉnh',
+          ? `Cấu trúc: ${grammarPatternName} • Ghép ${tokens.length} cụm chuẩn (có ${extraTiles.length} mảnh nhiễu!)`
+          : `Cấu trúc: ${grammarPatternName} • Chọn lần lượt ${tokens.length} cụm đúng trật tự`,
       audioText: item.sentence,
       targetTokens: tokens,
       shuffledTiles: allTiles,
@@ -1000,11 +1618,15 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
     };
   }
 
-  // 5. WRITE_HANZI (ZH: write/compose exact Hanzi characters + stroke/radical cue; EN: spell word cleanly)
+  // 5. WRITE_HANZI (ZH: write/compose exact Hanzi + Pinyin + 🗣️ Đọc Việt + radical; EN: spell word cleanly)
   if (mode === 'write_hanzi') {
     if (item.lang === 'zh') {
       const targetChars = Array.from(item.term).filter((c) => c.trim().length > 0);
-      const dists = pickDistinctDistractors(item, sameLangPool, 4, rng, (x) => x.term);
+      const dists = pickDistinctDistractors(item, sameLangPool, 4, rng, (x) => x.term, {
+        matchPos: true,
+        matchDomain: false,
+        poolIndex
+      });
       const decoyChars = [];
       for (const d of dists) {
         for (const ch of Array.from(d.term)) {
@@ -1026,18 +1648,17 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
         interaction: 'write_construct',
         badge: '✍️ Viết đúng Chữ Hán (Hán tự)',
         prompt: item.meaning,
-        promptSub: `Pinyin: ${item.phonetic}${item.hanViet ? ` • Hán–Việt: ${item.hanViet}` : ''}${item.strokes ? ` • ${item.strokes} nét` : ''}`,
+        promptSub: `Pinyin: ${item.phonetic}${viPhonetic ? ` • 🗣️ Đọc: ${viPhonetic}` : ''}${item.hanViet ? ` • HV: ${item.hanViet}` : ''}${item.strokes ? ` • ${item.strokes} nét` : ''}`,
         hintExtra: item.radical ? `Bộ thủ: ${item.radical}` : '',
         audioText: item.term,
         expectedText: item.term,
         targetTokens: targetChars,
         shuffledTiles: charTiles,
         joiner: '',
-        answerDisplay: `${item.term} (${item.phonetic})`
+        answerDisplay: `${item.term} (${item.phonetic}${viPhonetic ? ` • 🗣️ ${viPhonetic}` : ''})`
       };
     }
 
-    // English spelling construction (strip spaces so multi-word phrases never emit blank tiles!)
     const letters = Array.from(item.term.toLowerCase()).filter((c) => c.trim().length > 0);
     const alpha = 'aeiourstlnmdcbpgkfhvwy';
     const decoys = [];
@@ -1054,13 +1675,14 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
       ],
       rng
     );
+    const clozeHint = buildClozeData(item);
     return {
       ...baseMeta,
       interaction: 'write_construct',
       badge: '✍️ Đánh vần đúng từ Tiếng Anh',
       prompt: item.meaning,
       promptSub: `IPA: ${item.phonetic || '—'} • ${item.pos}`,
-      hintExtra: `Câu ví dụ: ${buildClozeSentence(item) || item.sentenceVi}`,
+      hintExtra: `Câu ngữ cảnh: ${clozeHint ? clozeHint.blankedSentence : item.sentenceVi}`,
       audioText: item.term,
       expectedText: item.term,
       targetTokens: letters,
@@ -1070,15 +1692,26 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
     };
   }
 
-  // 6. IMAGE_GUESS (Look at 3D illustration / crystal color orb / emoji -> identify exact word & meaning)
-  const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.term);
-  const options = shuffleWithRng([item, ...dists], rng).map((o) => ({
-    id: o.uid,
-    label: variant === 1 ? o.meaning : `${o.term}`,
-    sub: variant === 1 ? `${o.term}${o.phonetic ? ` (${o.phonetic})` : ''}` : `${o.phonetic ? `${o.phonetic} • ` : ''}${o.meaning}`,
-    isCorrect: o.uid === item.uid
-  }));
+  // 6. IMAGE_GUESS (Peer-category distractors: Colors vs Colors, Animals vs Animals, Food vs Food!)
   const isColorVisual = Boolean(item.colorHex);
+  const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.term, {
+    matchPos: true,
+    matchDomain: true,
+    strictColor: isColorVisual,
+    poolIndex
+  });
+  const options = shuffleWithRng([item, ...dists], rng).map((o) => {
+    const oVi = o.lang === 'zh' ? (o.viPhonetic || convertPinyinSentenceToVi(o.phonetic || '', { hanziContext: o.term })) : '';
+    return {
+      id: o.uid,
+      label: variant === 1 ? o.meaning : `${o.term}`,
+      sub:
+        variant === 1
+          ? `${o.term}${o.phonetic ? ` (${o.phonetic}${oVi ? ` • ${oVi}` : ''})` : ''}`
+          : `${o.phonetic ? `${o.phonetic}${oVi ? ` • ${oVi}` : ''} • ` : ''}${o.meaning}`,
+      isCorrect: o.uid === item.uid
+    };
+  });
   return {
     ...baseMeta,
     interaction: 'image_choice',
@@ -1090,10 +1723,10 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
       : variant === 1
         ? 'Hình minh họa 3D này mang ý nghĩa nào?'
         : 'Hình minh họa 3D này tương ứng với từ nào?',
-    promptSub: item.lang === 'zh' ? `${item.pos} • ${item.topic}` : `${item.pos} • ${item.topic}`,
+    promptSub: `${item.pos} • ${item.topic}`,
     audioText: item.term,
     options,
-    answerDisplay: `${item.term} (${item.phonetic}) — ${item.meaning}`
+    answerDisplay: `${item.term} (${item.phonetic}${viPhonetic && item.lang === 'zh' ? ` • 🗣️ ${viPhonetic}` : ''}) — ${item.meaning}`
   };
 }
 

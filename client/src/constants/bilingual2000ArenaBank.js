@@ -16,6 +16,7 @@ import { VOCABULARY_DATABASE } from './kidsVocabularyDatabase.js';
 import { CHINESE_DICTIONARY_DATABASE } from './chineseDictionaryDatabase.js';
 import { getVocabIconUrl } from './vocabIcons.js';
 import { getFluent3DEmojiUrl } from '../data/fluent3dEmojiMap.js';
+import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
 
 export const ACADEMIC_2000_PER_TIER = 250;
 export const ACADEMIC_2000_TOTAL = 2000;
@@ -244,18 +245,26 @@ function normalizeAnchorItem(a, idx) {
     a.lang === 'en'
       ? getVocabIconUrl({ word: a.term }, a.term) || getFluent3DEmojiUrl(emoji) || ''
       : getFluent3DEmojiUrl(emoji) || '';
+  const viPh = a.lang === 'zh'
+    ? convertPinyinSentenceToVi(a.phonetic || '', { hanziContext: a.term || '' })
+    : '';
+  const sentViPh = a.lang === 'zh' && a.sentencePhonetic
+    ? convertPinyinSentenceToVi(a.sentencePhonetic, { hanziContext: a.sentence || '' })
+    : '';
   return {
     uid: `acad_anchor:${a.lang}:${a.level}:${idx}`,
     lang: a.lang,
     tier: a.level,
     term: a.term,
     phonetic: a.phonetic || '',
-    subPhonetic: a.hanViet || '',
+    subPhonetic: viPh || a.hanViet || '',
+    viPhonetic: viPh,
     meaning: a.meaning,
     pos: normalizePosLabel(a.pos, a.lang),
     topic: `Cấp ${a.level} • ${ACADEMIC_LEVEL_LADDER[a.level - 1]?.name || ''}`,
     sentence: a.sentence,
     sentencePhonetic: a.sentencePhonetic || '',
+    sentenceViPhonetic: sentViPh,
     sentenceVi: a.sentenceVi,
     emoji,
     icon3dUrl,
@@ -315,18 +324,23 @@ function normalizeDictZh(w, idx) {
   const icon3dUrl = String(w.icon3dUrl || getFluent3DEmojiUrl(emoji) || '').trim();
   const sentence = String(w.exampleZh || w.example || '').trim();
   if (!sentence) return null;
+  const viPh = w.viPhonetic || convertPinyinSentenceToVi(w.pinyin || '', { hanziContext: term });
+  const sentPy = String(w.examplePinyin || '').trim();
+  const sentViPh = w.exampleViPhonetic || (sentPy ? convertPinyinSentenceToVi(sentPy, { hanziContext: sentence }) : '');
   return {
     uid: String(w.id || `acad_zh:${term}:${idx}`),
     lang: 'zh',
     tier,
     term,
     phonetic: String(w.pinyin || '').trim(),
-    subPhonetic: String(w.viPhonetic || w.hanViet || '').trim(),
+    subPhonetic: viPh || String(w.hanViet || '').trim(),
+    viPhonetic: viPh,
     meaning,
     pos: String(w.pos || 'Danh từ (名词)').trim(),
     topic: String(w.topic || `HSK ${hsk}`).trim(),
     sentence,
-    sentencePhonetic: String(w.examplePinyin || w.pinyin || '').trim(),
+    sentencePhonetic: sentPy,
+    sentenceViPhonetic: sentViPh,
     sentenceVi: String(w.exampleVi || `${term}: ${meaning}`).trim(),
     emoji,
     icon3dUrl,

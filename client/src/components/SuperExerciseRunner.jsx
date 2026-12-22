@@ -149,7 +149,19 @@ export default function SuperExerciseRunner({
   const academicSnap = useMemo(() => {
     if (!current || !feedback) return null;
     try {
+      const posRaw = String(current.pos || '').toLowerCase();
       if (current.lang === 'zh') {
+        const zhPosKey = /thành ngữ|成语/.test(posRaw)
+          ? 'idiom'
+          : /lượng từ|量词/.test(posRaw)
+            ? 'measure'
+            : /động từ|动词/.test(posRaw)
+              ? 'verb'
+              : /tính từ|形容词/.test(posRaw)
+                ? 'adjective'
+                : /phó từ|trạng từ|副词/.test(posRaw)
+                  ? 'adverb'
+                  : 'noun';
         return buildChineseAcademicProfile(
           {
             hanzi: current.term,
@@ -159,16 +171,29 @@ export default function SuperExerciseRunner({
             radical: current.radical || '',
             strokes: current.strokes || 0
           },
-          current.pos || 'noun',
+          zhPosKey,
           current.term || '',
           current.phonetic || '',
           current.meaning || ''
         );
       }
+      const enPosKey = /cụm từ|idiom|phrase/.test(posRaw)
+        ? 'phrase'
+        : /động từ|verb/.test(posRaw)
+          ? 'verb'
+          : /tính từ|adjective/.test(posRaw)
+            ? 'adjective'
+            : /phó từ|trạng từ|adverb/.test(posRaw)
+              ? 'adverb'
+              : /giới từ|preposition/.test(posRaw)
+                ? 'preposition'
+                : /số/.test(posRaw)
+                  ? 'number'
+                  : 'countable_noun';
       const mappedLv = tier <= 1 ? 'L1' : tier === 2 ? 'L2' : tier === 3 ? 'L3' : tier === 4 ? 'L4' : tier === 5 ? 'L5' : 'L6';
       return buildEnglishAcademicProfile(
         { word: current.term || '', ipa: current.phonetic || '', level: mappedLv },
-        current.pos || 'countable_noun',
+        enPosKey,
         current.meaning || ''
       );
     } catch {
@@ -661,6 +686,9 @@ export default function SuperExerciseRunner({
                   <div className="font-black break-words">
                     {h.isCorrect ? '✅' : '❌'} <span className="text-white">{h.exercise.term}</span>{' '}
                     {h.exercise.phonetic && <span className="text-cyan-300 font-semibold">({h.exercise.phonetic})</span>}
+                    {h.exercise.lang === 'zh' && h.exercise.viPhonetic && (
+                      <span className="text-pink-300 font-bold ml-1">🗣️ {h.exercise.viPhonetic}</span>
+                    )}
                     {' — '}
                     <span className="text-amber-200">{h.exercise.meaning}</span>
                     {h.elapsedSec > 0 && <span className="ml-1.5 text-[10px] text-slate-400 font-bold">⚡{h.elapsedSec}s</span>}
@@ -671,7 +699,8 @@ export default function SuperExerciseRunner({
                     </div>
                   )}
                   <div className="text-[11px] text-slate-300 line-clamp-2">
-                    {h.exercise.sentence} → {h.exercise.sentenceVi}
+                    {h.exercise.sentence}
+                    {h.exercise.lang === 'zh' && h.exercise.sentenceViPhonetic ? ` (${h.exercise.sentenceViPhonetic})` : ''} → {h.exercise.sentenceVi}
                   </div>
                 </div>
                 <button
@@ -921,6 +950,7 @@ export default function SuperExerciseRunner({
             {hintLevel >= 3 && (
               <span className="px-3 py-1 rounded-xl bg-pink-500/20 border border-pink-400/35 text-pink-100">
                 3️⃣ Phiên âm: <strong>{current.phonetic || '—'}</strong>
+                {current.lang === 'zh' && current.viPhonetic ? ` • 🗣️ ${current.viPhonetic}` : ''}
                 {current.radical ? ` • Bộ thủ: ${current.radical}` : ''}
               </span>
             )}
@@ -1253,7 +1283,7 @@ export default function SuperExerciseRunner({
               )}
             </div>
 
-            <div className="text-xs sm:text-sm space-y-1 text-white/95">
+            <div className="text-xs sm:text-sm space-y-2 text-white/95">
               <div>
                 <span className="text-slate-300">Đáp án chuẩn: </span>
                 <strong className="text-amber-200">{feedback.expectedDisplay}</strong>
@@ -1262,18 +1292,43 @@ export default function SuperExerciseRunner({
                 <span className="text-slate-300">Từ vựng gốc: </span>
                 <strong>{current.term}</strong>{' '}
                 {current.phonetic && <span className="text-cyan-200">({current.phonetic})</span>}
-                {current.hanViet && <span className="text-pink-200"> • Hán–Việt: {current.hanViet}</span>}
+                {current.lang === 'zh' && current.viPhonetic && (
+                  <span className="ml-1.5 px-2 py-0.5 rounded-md bg-pink-500/20 border border-pink-400/40 text-pink-200 font-black text-xs">
+                    🗣️ {current.viPhonetic}
+                  </span>
+                )}
+                {current.hanViet && <span className="text-amber-200"> • Hán–Việt: {current.hanViet}</span>}
                 {' — '}
                 <span className="text-emerald-200">{current.meaning}</span>
               </div>
-              {current.structureTip && (
-                <div className="text-xs text-indigo-200/95">🧠 {current.structureTip}</div>
+
+              {/* Structural Grammar Blueprint & Why-Explanation Box */}
+              {(current.grammarPatternName || current.structureTip) && (
+                <div className="rounded-xl bg-indigo-950/60 border border-indigo-400/35 px-3 py-2 space-y-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-md bg-indigo-500/30 border border-indigo-300/40 font-black text-indigo-100 text-[11px]">
+                      📐 {current.grammarPatternName || 'Cấu trúc câu chuẩn'}
+                    </span>
+                    {current.grammarFormula && (
+                      <span className="font-mono-code font-bold text-cyan-200 text-[11px]">
+                        {current.grammarFormula}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-slate-200 leading-relaxed">
+                    💡 {current.explanationWhy || current.structureTip}
+                  </div>
+                </div>
               )}
+
               {current.sentence && (
-                <div className="text-xs sm:text-sm text-slate-200 bg-black/30 rounded-xl px-3 py-2 mt-2 flex items-start justify-between gap-2">
+                <div className="text-xs sm:text-sm text-slate-200 bg-black/30 rounded-xl px-3 py-2 flex items-start justify-between gap-2">
                   <div className="min-w-0 space-y-0.5">
                     <div className="break-words">📌 <strong>{current.sentence}</strong></div>
                     {current.sentencePhonetic && <div className="text-cyan-300 text-xs">{current.sentencePhonetic}</div>}
+                    {current.lang === 'zh' && current.sentenceViPhonetic && (
+                      <div className="text-pink-300 text-xs font-bold">🗣️ Đọc Việt: {current.sentenceViPhonetic}</div>
+                    )}
                     <div className="text-amber-200/95">👉 {current.sentenceVi}</div>
                   </div>
                   <div className="flex flex-col gap-1 shrink-0">
@@ -1297,12 +1352,27 @@ export default function SuperExerciseRunner({
                 </div>
               )}
               {Array.isArray(current.keywordChips) && current.keywordChips.length > 1 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {current.keywordChips.map((chip, cIdx) => (
-                    <span key={cIdx} className="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 text-[11px] font-bold text-cyan-100">
-                      {chip.label} <span className="text-slate-400">({chip.note})</span>
-                    </span>
-                  ))}
+                <div className="space-y-1 pt-0.5">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                    🧩 Phân Tích Thành Phần Câu &amp; Từ Khóa:
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {current.keywordChips.map((chip, cIdx) => {
+                      const isKey = String(chip.note || '').includes('Từ khóa');
+                      return (
+                        <span
+                          key={cIdx}
+                          className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold ${
+                            isKey
+                              ? 'bg-amber-500/25 border-amber-400/55 text-amber-100'
+                              : 'bg-white/10 border-white/15 text-cyan-100'
+                          }`}
+                        >
+                          {chip.label} <span className={isKey ? 'text-amber-200' : 'text-slate-300'}>({chip.note})</span>
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 

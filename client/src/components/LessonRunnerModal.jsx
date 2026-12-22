@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -31,12 +31,106 @@ import { getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.j
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
 const DEFAULT_LESSON_WORDS = [
-  { id: 'w1', word: 'Cat', meaning: 'Con mèo', ipa: '/kæt/', image: '🐱', example: 'This is a cat.', hint: 'Động vật kêu meo meo' },
-  { id: 'w2', word: 'Dog', meaning: 'Con chó', ipa: '/dɒɡ/', image: '🐶', example: 'The dog is happy.', hint: 'Động vật trung thành' },
-  { id: 'w3', word: 'Apple', meaning: 'Quả táo', ipa: '/ˈæp.əl/', image: '🍎', example: 'I like red apples.', hint: 'Trái cây màu đỏ' },
-  { id: 'w4', word: 'Sun', meaning: 'Mặt trời', ipa: '/sʌn/', image: '☀️', example: 'The sun is bright.', hint: 'Tỏa sáng ban ngày' },
-  { id: 'w5', word: 'Star', meaning: 'Ngôi sao', ipa: '/stɑːr/', image: '⭐', example: 'Twinkle twinkle little star.', hint: 'Lấp lánh trên trời' }
+  { id: 'w1', word: 'Cat', meaning: 'Con mèo', type: 'Danh từ', ipa: '/kæt/', image: '🐱', example: 'This cute cat loves sleeping on the sofa.', exampleVi: 'Chú mèo dễ thương này thích ngủ trên ghế sofa.', hint: 'Động vật kêu meo meo' },
+  { id: 'w2', word: 'Dog', meaning: 'Con chó', type: 'Danh từ', ipa: '/dɒɡ/', image: '🐶', example: 'The friendly dog plays happily in the yard.', exampleVi: 'Chú chó thân thiện chơi vui vẻ ngoài sân.', hint: 'Động vật trung thành' },
+  { id: 'w3', word: 'Apple', meaning: 'Quả táo', type: 'Danh từ', ipa: '/ˈæp.əl/', image: '🍎', example: 'I eat a crisp red apple every morning.', exampleVi: 'Bé ăn một quả táo đỏ giòn mỗi buổi sáng.', hint: 'Trái cây màu đỏ' },
+  { id: 'w4', word: 'Sun', meaning: 'Mặt trời', type: 'Danh từ', ipa: '/sʌn/', image: '☀️', example: 'The warm sun shines brightly in the morning sky.', exampleVi: 'Mặt trời ấm áp chiếu sáng rực rỡ trên bầu trời sáng.', hint: 'Tỏa sáng ban ngày' },
+  { id: 'w5', word: 'Star', meaning: 'Ngôi sao', type: 'Danh từ', ipa: '/stɑːr/', image: '⭐', example: 'A bright star twinkles high in the night sky.', exampleVi: 'Một ngôi sao sáng lấp lánh trên bầu trời đêm.', hint: 'Lấp lánh trên trời' }
 ];
+
+function deterministicShuffle(arr, seed) {
+  const out = [...arr];
+  let s = (Number(seed) || 1) >>> 0;
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function buildLessonDialogue(wordObj) {
+  const w = String(wordObj?.word || 'word').trim();
+  const low = w.toLowerCase();
+  const meaning = String(wordObj?.meaning || '').trim();
+  const pos = String(wordObj?.type || 'Danh từ').toLowerCase();
+  const example = String(wordObj?.example || '').trim();
+  const exampleVi = String(wordObj?.exampleVi || '').trim();
+
+  if (pos.includes('động từ')) {
+    return {
+      aiPrompt: `Hi friend! What action means "${meaning}" in English?`,
+      aiPromptVi: `Chào bạn! Hành động nào trong tiếng Anh có nghĩa là "${meaning}"?`,
+      correctReply: example || `We can ${low} together every day!`,
+      correctReplyVi: exampleVi || `Chúng ta có thể ${meaning} cùng nhau mỗi ngày!`,
+      aiCheer: `Spot on! "${w}" is a great action verb! 🌟`
+    };
+  }
+  if (pos.includes('tính từ')) {
+    return {
+      aiPrompt: `Let's describe things! Which word means "${meaning}"?`,
+      aiPromptVi: `Cùng miêu tả nhé! Tính từ nào mang nghĩa "${meaning}"?`,
+      correctReply: example || `It looks really ${low} today!`,
+      correctReplyVi: exampleVi || `Hôm nay trông thật ${meaning}!`,
+      aiCheer: `Wonderful adjective usage for "${w}"! ✨`
+    };
+  }
+  if (pos.includes('cụm từ')) {
+    return {
+      aiPrompt: `Can you use the expression "${w}" (${meaning}) in a real sentence?`,
+      aiPromptVi: `Bạn hãy dùng cụm từ "${w}" (${meaning}) vào một câu tự nhiên nhé!`,
+      correctReply: example || `I learned the phrase "${low}" today!`,
+      correctReplyVi: exampleVi || `Hôm nay mình đã học cụm "${meaning}"!`,
+      aiCheer: `Natural and fluent! Great mastery of "${w}"! 🏆`
+    };
+  }
+  const article = /^[aeiou]/i.test(low) ? 'an' : 'a';
+  return {
+    aiPrompt: `Look closely! Can you tell me a sentence about "${meaning}"?`,
+    aiPromptVi: `Hãy nói một câu tiếng Anh thật chuẩn có từ "${meaning}" nhé!`,
+    correctReply: example || `This is ${article} ${low}.`,
+    correctReplyVi: exampleVi || `Đây là ${meaning}.`,
+    aiCheer: `Awesome sentence with "${w}"! You nailed the grammar! 🌟`
+  };
+}
+
+function buildContextualMicroStory(wordObj) {
+  const w = String(wordObj?.word || 'word').trim();
+  const meaning = String(wordObj?.meaning || '').trim();
+  const pos = String(wordObj?.type || 'Danh từ').trim();
+  const example = String(wordObj?.example || '').trim();
+  const exampleVi = String(wordObj?.exampleVi || '').trim();
+  const posLow = pos.toLowerCase();
+
+  if (posLow.includes('động từ')) {
+    return {
+      title: `Câu Chuyện Hành Động: "${w}" (${meaning})`,
+      sentences: [
+        { en: `Today in class, we practice how to use the verb "${w}".`, vi: `Hôm nay trên lớp, chúng ta luyện cách dùng động từ "${w}" (${meaning}).` },
+        { en: example || `Every day, students ${w.toLowerCase()} with joy and confidence.`, vi: exampleVi || `Mỗi ngày, học sinh đều ${meaning} đầy tự tin và vui vẻ.` },
+        { en: `Using "${w}" in real conversations helps us speak English naturally!`, vi: `Áp dụng "${w}" trong giao tiếp thực tế giúp chúng ta nói tiếng Anh tự nhiên hơn!` }
+      ]
+    };
+  }
+  if (posLow.includes('tính từ')) {
+    return {
+      title: `Câu Chuyện Miêu Tả: "${w}" (${meaning})`,
+      sentences: [
+        { en: `Look around our bright world and notice something ${w.toLowerCase()}.`, vi: `Hãy nhìn quanh thế giới rực rỡ và nhận ra điều thật ${meaning}.` },
+        { en: example || `Everyone smiles when they see something so ${w.toLowerCase()}.`, vi: exampleVi || `Ai cũng mỉm cười khi thấy điều ${meaning} như vậy.` },
+        { en: `Great storytellers choose vivid adjectives like "${w}" to bring scenes to life!`, vi: `Những người kể chuyện giỏi luôn chọn tính từ sinh động như "${w}" để làm khung cảnh sống động!` }
+      ]
+    };
+  }
+  return {
+    title: `Truyện Ngắn Ngữ Cảnh: "${w}" (${meaning})`,
+    sentences: [
+      { en: `During our bilingual adventure today, we discovered the word "${w}".`, vi: `Trong chuyến phiêu lưu song ngữ hôm nay, chúng ta đã khám phá từ "${w}" (${meaning}).` },
+      { en: example || `We saw "${w}" right in front of us and smiled brightly.`, vi: exampleVi || `Chúng ta nhìn thấy "${meaning}" ngay trước mắt và mỉm cười rạng rỡ.` },
+      { en: `Now we can read, pronounce, and use "${w}" accurately in any sentence!`, vi: `Giờ chúng ta đã có thể đọc, phát âm và dùng "${w}" chuẩn xác trong mọi câu!` }
+    ]
+  };
+}
 
 export default function LessonRunnerModal({
   isOpen,
@@ -115,18 +209,22 @@ export default function LessonRunnerModal({
   const [speechResult, setSpeechResult] = useState('');
   const [speechScore, setSpeechScore] = useState(null); // 'excellent' | 'good' | 'retry'
 
-  // State for Step 5: Spelling
+  // State for Step 5: Spelling (tracks tile objects { id, ch } so each letter is used once!)
   const [spellingInput, setSpellingInput] = useState([]);
   const [spellingTiles, setSpellingTiles] = useState([]);
 
-  // State for Step 6: Sentence Builder
+  // State for Step 6: Sentence Builder (tracks tile objects { id, text } + full validation feedback!)
   const [sentenceInput, setSentenceInput] = useState([]);
   const [sentenceTiles, setSentenceTiles] = useState([]);
+  const [sentenceTargetWords, setSentenceTargetWords] = useState([]);
+  const [sentenceFeedback, setSentenceFeedback] = useState(null); // null | 'correct' | 'wrong'
 
-  // State for Step 7: Mini Conversation
-  const [chatHistory, setChatHistory] = useState([
-    { sender: 'ai', text: `Hello! What is this animal? 🐱`, word: 'cat' }
-  ]);
+  // State for Step 7: Mini Conversation (POS-aware & contextual!)
+  const [chatHistory, setChatHistory] = useState([]);
+  const [chatReplied, setChatReplied] = useState(false);
+
+  // State for Step 9: Balloon Mini-Game
+  const [balloonPicked, setBalloonPicked] = useState(null);
 
   // State for Step 8: Story Karaoke
   const [karaokeActiveIndex, setKaraokeActiveIndex] = useState(-1);
@@ -136,22 +234,96 @@ export default function LessonRunnerModal({
   const [hintTier, setHintTier] = useState(0); // 0 = none, 1 = replay audio, 2 = eliminate 2 options, 3 = highlight answer
   const [eliminatedOptions, setEliminatedOptions] = useState([]);
 
-  // Initialize Spelling & Sentence tiles on word change
+  // Guaranteed 4 distinct shuffled options that ALWAYS include currentWord!
+  const quizOptions = useMemo(() => {
+    if (!currentWord) return [];
+    const pool = [...lessonWords, ...DEFAULT_LESSON_WORDS];
+    const distractors = [];
+    const seen = new Set([String(currentWord.word || '').toLowerCase()]);
+    for (const cand of pool) {
+      const k = String(cand?.word || '').toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      distractors.push(cand);
+      if (distractors.length >= 3) break;
+    }
+    return deterministicShuffle([currentWord, ...distractors], (currentStepIndex + 1) * 97 + String(currentWord.word || '').length);
+  }, [currentWord, lessonWords, currentStepIndex]);
+
+  const balloonOptions = useMemo(() => {
+    if (!currentWord) return [];
+    const pool = [...lessonWords, ...DEFAULT_LESSON_WORDS];
+    const distractors = [];
+    const seen = new Set([String(currentWord.word || '').toLowerCase()]);
+    for (const cand of pool) {
+      const k = String(cand?.word || '').toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      distractors.push(cand);
+      if (distractors.length >= 2) break;
+    }
+    return deterministicShuffle([currentWord, ...distractors], (currentStepIndex + 3) * 131 + String(currentWord.word || '').length);
+  }, [currentWord, lessonWords, currentStepIndex]);
+
+  const activeDialogue = useMemo(() => buildLessonDialogue(currentWord), [currentWord]);
+  const dialogueChoices = useMemo(() => {
+    if (!currentWord) return [];
+    const pool = [...lessonWords, ...DEFAULT_LESSON_WORDS];
+    const distractors = [];
+    const seen = new Set([String(currentWord.word || '').toLowerCase()]);
+    for (const cand of pool) {
+      const k = String(cand?.word || '').toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      const d = buildLessonDialogue(cand);
+      distractors.push({ id: `dlg_${k}`, text: d.correctReply, vi: d.correctReplyVi, isCorrect: false, word: cand.word });
+      if (distractors.length >= 2) break;
+    }
+    return deterministicShuffle(
+      [
+        { id: `dlg_ok_${currentWord.word}`, text: activeDialogue.correctReply, vi: activeDialogue.correctReplyVi, isCorrect: true, word: currentWord.word },
+        ...distractors
+      ],
+      (currentStepIndex + 5) * 89 + String(currentWord.word || '').length
+    );
+  }, [currentWord, lessonWords, activeDialogue, currentStepIndex]);
+  const activeStory = useMemo(() => buildContextualMicroStory(currentWord), [currentWord]);
+
+  // Initialize Spelling, Sentence, Conversation & Balloon state on word/step change
   useEffect(() => {
     if (currentWord) {
-      // Spelling tiles
-      const w = currentWord.word.toUpperCase();
-      const letters = w.split('');
-      const shuffled = [...letters].sort(() => Math.random() - 0.5);
-      setSpellingTiles(shuffled);
+      const cleanLetters = Array.from(String(currentWord.word || '').toUpperCase()).filter((c) => /[A-Z0-9-]/.test(c));
+      const rawLetterObjs = cleanLetters.map((ch, i) => ({ id: `sp_${i}_${ch}`, ch }));
+      let shuffledLetters = deterministicShuffle(rawLetterObjs, currentStepIndex * 43 + cleanLetters.length * 17);
+      if (shuffledLetters.length >= 2 && shuffledLetters.every((o, i) => o.ch === cleanLetters[i])) {
+        [shuffledLetters[0], shuffledLetters[1]] = [shuffledLetters[1], shuffledLetters[0]];
+      }
+      setSpellingTiles(shuffledLetters);
       setSpellingInput([]);
 
-      // Sentence tiles
-      const targetSentence = currentWord.example || `This is a ${currentWord.word.toLowerCase()}.`;
-      const words = targetSentence.replace(/[.,/#!$%^&*;:{}=\-_`~()]/g, '').split(' ');
-      const shuffledWords = [...words].sort(() => Math.random() - 0.5);
+      // Sentence tiles: preserve apostrophes (don't, children's), strip outer punctuation cleanly
+      const targetSentence = String(currentWord.example || `This is ${currentWord.word.toLowerCase()}.`).trim();
+      const words = targetSentence
+        .replace(/[.,/#!$%^&*;:{}=_`~()?"“”]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .split(' ')
+        .filter(Boolean);
+      const wordObjs = words.map((text, i) => ({ id: `sw_${i}`, text }));
+      let shuffledWords = deterministicShuffle(wordObjs, currentStepIndex * 71 + words.length * 29);
+      if (shuffledWords.length >= 2 && shuffledWords.every((o, i) => o.text === words[i])) {
+        [shuffledWords[0], shuffledWords[1]] = [shuffledWords[1], shuffledWords[0]];
+      }
+      setSentenceTargetWords(words);
       setSentenceTiles(shuffledWords);
       setSentenceInput([]);
+      setSentenceFeedback(null);
+
+      // Reset POS-accurate mini dialogue
+      const dlg = buildLessonDialogue(currentWord);
+      setChatHistory([{ sender: 'ai', text: dlg.aiPrompt, vi: dlg.aiPromptVi }]);
+      setChatReplied(false);
+      setBalloonPicked(null);
 
       setQuizSelected(null);
       setQuizAnswered(false);
@@ -161,6 +333,7 @@ export default function LessonRunnerModal({
       setSpeechResult('');
       setSpeechScore(null);
       setIsAutoAdvancing(false);
+      setKaraokeActiveIndex(-1);
     }
   }, [currentStepIndex, currentWord?.id, currentWord?.word]);
 
@@ -649,60 +822,70 @@ export default function LessonRunnerModal({
           {currentStepIndex === 3 && (
             <div className="text-center space-y-5 animate-fadeIn">
               <div className="text-xs font-black text-cyan-300 uppercase tracking-widest">
-                Bước 4: Phản Xạ Nghe Âm Thanh & Chọn Đúng Từ Vựng
+                Bước 4: Nghe Phát Âm &amp; Chọn Đúng Nghĩa / Hình Ảnh Tương Ứng
               </div>
 
-              <div className="flex justify-center">
+              <div className="flex flex-col items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => playAudio(currentWord.word)}
                   className="px-6 py-3 rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-black text-sm shadow-xl flex items-center gap-2 hover:scale-105 transition cursor-pointer"
                 >
-                  <Volume2 className="h-5 w-5 text-yellow-300 animate-pulse" />
+                  <Volume2 className="h-5 w-5 text-yellow-300" />
                   <span>Nghe Từ Vựng (Bấm Nghe Lại)</span>
                 </button>
+                <div className="text-xs text-slate-300 font-semibold">
+                  Nghe thật kỹ phát âm rồi chọn đáp án khớp đúng nghĩa (từ gốc sẽ hiện sau khi trả lời!)
+                </div>
               </div>
 
               <div className="max-w-md mx-auto grid grid-cols-2 gap-4">
-                {lessonWords.slice(0, 4).map((wOption) => {
+                {quizOptions.map((wOption) => {
                   const isEliminated = eliminatedOptions.includes(wOption.word);
                   if (isEliminated) return null;
+                  const isCorrectOpt = wOption.word === currentWord.word;
 
                   return (
                     <button
-                      key={wOption.id}
+                      type="button"
+                      key={wOption.id || wOption.word}
                       disabled={isAutoAdvancing}
                       onClick={() => {
                         if (isAutoAdvancing) return;
                         setQuizSelected(wOption.word);
                         setQuizAnswered(true);
-                        if (wOption.word === currentWord.word) {
+                        if (isCorrectOpt) {
                           setIsAutoAdvancing(true);
                           playAudio('Correct! Excellent!');
                           setEarnedXp((prev) => prev + 5);
                           setEarnedStars((prev) => prev + 1);
-                          addToast?.('🎉 ĐÁP ÁN CHÍNH XÁC! Tự động chuyển bài học tiếp theo...', 'success');
+                          addToast?.(`🎉 Chính xác: "${currentWord.word}" = ${currentWord.meaning}!`, 'success');
                           if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
                           stepAdvanceTimerRef.current = setTimeout(() => {
                             stepAdvanceTimerRef.current = null;
                             handleNextStep();
-                          }, 800);
+                          }, 950);
                         } else {
-                          playAudio('Oops, try again!');
+                          playAudio('Oops, listen carefully and try again!');
                           setLives((l) => Math.max(1, l - 1));
-                          addToast?.('❌ Chưa đúng! Bé hãy thử chọn lại nhé!', 'warning');
+                          addToast?.('❌ Chưa đúng! Bấm loa nghe lại và chọn đáp án khác nhé!', 'warning');
                         }
                       }}
                       className={`p-4 rounded-3xl border-2 text-center transition-all duration-300 space-y-2 cursor-pointer shadow-lg ${
-                        quizAnswered && wOption.word === currentWord.word
+                        quizAnswered && isCorrectOpt
                           ? 'border-emerald-400 bg-emerald-950/80 ring-4 ring-emerald-500/50 scale-105'
-                          : quizSelected === wOption.word && wOption.word !== currentWord.word
-                          ? 'border-rose-500 bg-rose-950/80'
-                          : 'border-slate-800 bg-slate-900 hover:border-cyan-400 hover:bg-slate-800'
+                          : quizSelected === wOption.word && !isCorrectOpt
+                            ? 'border-rose-500 bg-rose-950/80'
+                            : 'border-slate-800 bg-slate-900 hover:border-cyan-400 hover:bg-slate-800'
                       }`}
                     >
                       <VocabSmartIcon item={wOption} className="w-16 h-16 mx-auto text-6xl" animate={false} />
-                      <div className="font-extrabold text-sm text-white">{wOption.word}</div>
-                      <div className="text-xs text-amber-300 font-medium">"{wOption.meaning}"</div>
+                      <div className="text-sm text-amber-200 font-black leading-snug">"{wOption.meaning}"</div>
+                      {quizAnswered && (
+                        <div className="font-extrabold text-xs text-cyan-300">
+                          {wOption.word} {wOption.ipa || ''}
+                        </div>
+                      )}
                     </button>
                   );
                 })}
@@ -762,252 +945,422 @@ export default function LessonRunnerModal({
             </div>
           )}
 
-          {/* STEP 5: SPELLING */}
-          {currentStepIndex === 5 && (
+          {/* STEP 5: SPELLING (Index-tracked tiles, multi-word safe!) */}
+          {currentStepIndex === 5 && (() => {
+            const expectedLetters = Array.from(String(currentWord.word || '').toUpperCase()).filter((c) => /[A-Z0-9-]/.test(c));
+            const usedIds = new Set(spellingInput.map((o) => o.id));
+            return (
             <div className="text-center space-y-5 animate-fadeIn">
               <div className="text-xs font-black text-teal-300 uppercase tracking-widest">
-                Bước 6: Trò Chơi Ghép Chữ Cái Thành Từ Vựng
+                Bước 6: Ghép Chữ Cái Đánh Vần Đúng Từ Vựng
               </div>
 
               <div className="max-w-md mx-auto p-6 rounded-3xl border border-slate-800 bg-slate-900 space-y-5 shadow-2xl">
                 <div className="flex justify-center">
                   <VocabSmartIcon item={currentWord} className="w-20 h-20 text-6xl" />
                 </div>
-                <div className="text-sm font-extrabold text-amber-300">"{currentWord.meaning}"</div>
+                <div className="space-y-1">
+                  <div className="text-base font-extrabold text-amber-300">"{currentWord.meaning}"</div>
+                  {currentWord.ipa && <div className="text-xs font-mono-code text-cyan-300">{currentWord.ipa}</div>}
+                </div>
 
                 {/* Target Letter Slot Boxes */}
-                <div className="flex justify-center gap-2">
-                  {currentWord.word.split('').map((char, idx) => (
-                    <div
-                      key={idx}
-                      className="w-12 h-14 rounded-2xl border-2 border-dashed border-teal-400 bg-slate-950 flex items-center justify-center text-2xl font-black font-mono-code text-cyan-300 shadow-inner"
-                    >
-                      {spellingInput[idx] || '_'}
-                    </div>
-                  ))}
+                <div className="flex justify-center gap-1.5 flex-wrap">
+                  {expectedLetters.map((_, slotIdx) => {
+                    const placed = spellingInput[slotIdx];
+                    return (
+                      <button
+                        type="button"
+                        key={slotIdx}
+                        disabled={!placed || isAutoAdvancing}
+                        onClick={() => setSpellingInput((prev) => prev.filter((_, i) => i !== slotIdx))}
+                        className="w-11 h-12 rounded-2xl border-2 border-dashed border-teal-400 bg-slate-950 flex items-center justify-center text-xl font-black font-mono-code text-cyan-300 shadow-inner cursor-pointer disabled:cursor-default"
+                      >
+                        {placed?.ch || '_'}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Available Scrambled Letter Tiles */}
                 <div className="flex justify-center gap-2 flex-wrap pt-2">
-                  {spellingTiles.map((char, idx) => (
-                    <button
-                      key={idx}
-                      disabled={isAutoAdvancing}
-                      onClick={() => {
-                        if (isAutoAdvancing) return;
-                        if (spellingInput.length < currentWord.word.length) {
-                          const next = [...spellingInput, char];
-                          setSpellingInput(next);
-                          playAudio(char);
+                  {spellingTiles.map((tileObj) => {
+                    const isUsed = usedIds.has(tileObj.id);
+                    return (
+                      <button
+                        type="button"
+                        key={tileObj.id}
+                        disabled={isAutoAdvancing || isUsed}
+                        onClick={() => {
+                          if (isAutoAdvancing || isUsed) return;
+                          if (spellingInput.length < expectedLetters.length) {
+                            const next = [...spellingInput, tileObj];
+                            setSpellingInput(next);
+                            playAudio(tileObj.ch);
 
-                          if (next.length === currentWord.word.length) {
-                            if (next.join('').toUpperCase() === currentWord.word.toUpperCase()) {
-                              setIsAutoAdvancing(true);
-                              playAudio('Awesome spelling!');
-                              setEarnedXp((prev) => prev + 5);
-                              setEarnedStars((prev) => prev + 1);
-                              addToast?.('🎉 ĐÁP ÁN CHÍNH XÁC! Tự động chuyển bài tiếp theo...', 'success');
-                              if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
-                              stepAdvanceTimerRef.current = setTimeout(() => {
-                                stepAdvanceTimerRef.current = null;
-                                handleNextStep();
-                              }, 800);
-                            } else {
-                              playAudio('Oops, try spelling again!');
-                              setLives((l) => Math.max(1, l - 1));
-                              addToast?.('❌ Chưa chính xác! Hệ thống xóa làm lại...', 'warning');
-                              if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
-                              stepAdvanceTimerRef.current = setTimeout(() => {
-                                stepAdvanceTimerRef.current = null;
-                                setSpellingInput([]);
-                              }, 600);
+                            if (next.length === expectedLetters.length) {
+                              if (next.map((o) => o.ch).join('') === expectedLetters.join('')) {
+                                setIsAutoAdvancing(true);
+                                playAudio(currentWord.word);
+                                setEarnedXp((prev) => prev + 5);
+                                setEarnedStars((prev) => prev + 1);
+                                addToast?.(`🎉 Đánh vần chuẩn xác "${currentWord.word}"!`, 'success');
+                                if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+                                stepAdvanceTimerRef.current = setTimeout(() => {
+                                  stepAdvanceTimerRef.current = null;
+                                  handleNextStep();
+                                }, 900);
+                              } else {
+                                playAudio('Oops, try spelling again!');
+                                setLives((l) => Math.max(1, l - 1));
+                                addToast?.('❌ Chưa chính xác thứ tự chữ cái! Thử ghép lại nhé.', 'warning');
+                                if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+                                stepAdvanceTimerRef.current = setTimeout(() => {
+                                  stepAdvanceTimerRef.current = null;
+                                  setSpellingInput([]);
+                                }, 650);
+                              }
                             }
                           }
-                        }
-                      }}
-                      className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white font-black text-xl shadow-lg hover:scale-110 transition cursor-pointer"
-                    >
-                      {char}
-                    </button>
-                  ))}
+                        }}
+                        className={`w-11 h-11 rounded-2xl font-black text-lg shadow-lg transition cursor-pointer ${
+                          isUsed
+                            ? 'bg-slate-800/50 text-slate-600 opacity-35 cursor-default'
+                            : 'bg-gradient-to-br from-teal-500 to-emerald-600 text-white hover:scale-110'
+                        }`}
+                      >
+                        {tileObj.ch}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {spellingInput.length > 0 && (
                   <button
+                    type="button"
                     onClick={() => setSpellingInput([])}
-                    className="text-xs text-rose-400 underline font-bold"
+                    className="text-xs text-rose-400 underline font-bold cursor-pointer"
                   >
                     🔄 Xóa ghép lại
                   </button>
                 )}
               </div>
             </div>
-          )}
+            );
+          })()}
 
-          {/* STEP 6: SENTENCE BUILDER */}
-          {currentStepIndex === 6 && (
+          {/* STEP 6: SENTENCE BUILDER (Full real validation + Vietnamese context + structure feedback!) */}
+          {currentStepIndex === 6 && (() => {
+            const usedWordIds = new Set(sentenceInput.map((o) => o.id));
+            const handleVerifySentence = () => {
+              const userSent = sentenceInput.map((o) => o.text).join(' ').toLowerCase().trim();
+              const targetSent = sentenceTargetWords.join(' ').toLowerCase().trim();
+              if (userSent === targetSent) {
+                setSentenceFeedback('correct');
+                setIsAutoAdvancing(true);
+                playAudio(currentWord.example || sentenceTargetWords.join(' '));
+                setEarnedXp((prev) => prev + 6);
+                setEarnedStars((prev) => prev + 1);
+                addToast?.('🎉 Ghép câu chuẩn ngữ pháp 100%!', 'success');
+                if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+                stepAdvanceTimerRef.current = setTimeout(() => {
+                  stepAdvanceTimerRef.current = null;
+                  handleNextStep();
+                }, 1100);
+              } else {
+                setSentenceFeedback('wrong');
+                playAudio('Almost! Check the word order and try again.');
+                setLives((l) => Math.max(1, l - 1));
+                addToast?.('❌ Thứ tự từ chưa đúng cấu trúc câu! Hãy xem gợi ý nghĩa Việt và thử lại.', 'warning');
+              }
+            };
+            return (
             <div className="text-center space-y-5 animate-fadeIn">
               <div className="text-xs font-black text-emerald-300 uppercase tracking-widest">
-                Bước 7: Sắp Xếp Từ Ghép Thành Câu Hoàn Chỉnh
+                Bước 7: Sắp Xếp Từ Thành Câu Đúng Ngữ Pháp &amp; Ý Nghĩa
               </div>
 
               <div className="max-w-lg mx-auto p-6 rounded-3xl border border-slate-800 bg-slate-900 space-y-4 shadow-2xl">
-                <div className="text-sm font-bold text-slate-300">
-                  Hãy xếp các từ bên dưới thành câu ví dụ chuẩn:
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-slate-300">
+                    Xếp đúng trật tự câu Tiếng Anh có nghĩa là:
+                  </div>
+                  <div className="text-sm sm:text-base font-black text-amber-200">
+                    “{currentWord.exampleVi || `Câu mẫu với từ "${currentWord.word}" (${currentWord.meaning})`}”
+                  </div>
                 </div>
 
                 {/* Assembled Sentence Box */}
-                <div className="min-h-[60px] p-3 rounded-2xl border-2 border-emerald-500/50 bg-slate-950 flex flex-wrap items-center justify-center gap-2">
+                <div className={`min-h-[64px] p-3 rounded-2xl border-2 flex flex-wrap items-center justify-center gap-2 ${
+                  sentenceFeedback === 'correct'
+                    ? 'border-emerald-400 bg-emerald-950/40'
+                    : sentenceFeedback === 'wrong'
+                      ? 'border-rose-400 bg-rose-950/35'
+                      : 'border-emerald-500/50 bg-slate-950'
+                }`}>
                   {sentenceInput.length === 0 ? (
-                    <span className="text-xs text-slate-500 font-mono-code">Bấm vào các từ bên dưới để ghép câu...</span>
+                    <span className="text-xs text-slate-400 font-mono-code">Bấm từng từ bên dưới để lắp câu hoàn chỉnh (bấm lại từ đã chọn để bỏ)...</span>
                   ) : (
-                    sentenceInput.map((w, idx) => (
-                      <span key={idx} className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black text-sm shadow">
-                        {w}
-                      </span>
+                    sentenceInput.map((wObj, pos) => (
+                      <button
+                        type="button"
+                        key={`${wObj.id}_${pos}`}
+                        disabled={isAutoAdvancing}
+                        onClick={() => {
+                          setSentenceFeedback(null);
+                          setSentenceInput((prev) => prev.filter((_, i) => i !== pos));
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow cursor-pointer"
+                      >
+                        {wObj.text}
+                      </button>
                     ))
                   )}
                 </div>
 
                 {/* Scrambled Word Blocks */}
-                <div className="flex justify-center gap-2 flex-wrap pt-2">
-                  {sentenceTiles.map((wBlock, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => {
-                        setSentenceInput([...sentenceInput, wBlock]);
-                        playAudio(wBlock);
-                      }}
-                      className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-emerald-300 font-extrabold text-sm hover:bg-slate-700 shadow cursor-pointer"
-                    >
-                      {wBlock}
-                    </button>
-                  ))}
+                <div className="flex justify-center gap-2 flex-wrap pt-1">
+                  {sentenceTiles.map((wObj) => {
+                    const used = usedWordIds.has(wObj.id);
+                    return (
+                      <button
+                        type="button"
+                        key={wObj.id}
+                        disabled={used || isAutoAdvancing}
+                        onClick={() => {
+                          setSentenceFeedback(null);
+                          setSentenceInput((prev) => [...prev, wObj]);
+                          playAudio(wObj.text);
+                        }}
+                        className={`px-3.5 py-2 rounded-xl border font-extrabold text-sm shadow transition cursor-pointer ${
+                          used
+                            ? 'bg-slate-900 border-slate-800 text-slate-600 opacity-35 cursor-default'
+                            : 'bg-slate-800 border-slate-700 text-emerald-300 hover:bg-slate-700'
+                        }`}
+                      >
+                        {wObj.text}
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {sentenceInput.length > 0 && (
-                  <button
-                    onClick={() => setSentenceInput([])}
-                    className="text-xs text-rose-400 underline font-bold"
-                  >
-                    🔄 Xóa xếp lại câu
-                  </button>
+                {sentenceFeedback === 'wrong' && (
+                  <div className="p-2.5 rounded-xl bg-rose-950/50 border border-rose-400/40 text-xs text-rose-200 font-bold">
+                    💡 Gợi ý từ mở đầu câu: <strong className="text-amber-200">"{sentenceTargetWords[0]}"</strong> ({sentenceTargetWords.length} từ tất cả).
+                  </div>
                 )}
+
+                <div className="flex items-center justify-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    disabled={sentenceInput.length === 0 || isAutoAdvancing}
+                    onClick={() => { setSentenceInput([]); setSentenceFeedback(null); }}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-rose-300 font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    🔄 Xếp lại
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sentenceInput.length === 0 || isAutoAdvancing}
+                    onClick={handleVerifySentence}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-black shadow-lg disabled:opacity-40 cursor-pointer"
+                  >
+                    ✅ Kiểm Tra Câu ({sentenceInput.length}/{sentenceTargetWords.length})
+                  </button>
+                </div>
               </div>
             </div>
-          )}
+            );
+          })()}
 
-          {/* STEP 7: MINI CONVERSATION & ROLE PLAY */}
+          {/* STEP 7: MINI CONVERSATION & ROLE PLAY (POS-aware, zero hardcoded animal nonsense!) */}
           {currentStepIndex === 7 && (
             <div className="text-center space-y-5 animate-fadeIn">
               <div className="text-xs font-black text-cyan-300 uppercase tracking-widest">
-                Bước 8: Hội Thoại Mini Role-Play Cùng Nhân Vật Mascot Lumi
+                Bước 8: Hội Thoại Giao Tiếp Theo Ngữ Cảnh Từ "{currentWord.word}"
               </div>
 
               <div className="max-w-md mx-auto p-5 rounded-3xl border border-slate-800 bg-slate-950 space-y-4 shadow-2xl">
-                <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-                  <div className="text-4xl">🦄</div>
-                  <div className="text-left">
-                    <div className="text-xs font-black text-cyan-300">Lumi Mascot</div>
-                    <div className="text-[10px] text-slate-400">Bạn đồng hành Tiếng Anh</div>
+                <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="text-4xl">🦄</div>
+                    <div className="text-left">
+                      <div className="text-xs font-black text-cyan-300">Lumi Mascot</div>
+                      <div className="text-[10px] text-slate-400">Hội thoại thực hành ngữ cảnh</div>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => playAudio(activeDialogue.aiPrompt)}
+                    className="px-2.5 py-1 rounded-xl bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 text-xs font-bold cursor-pointer"
+                  >
+                    🔊 Nghe Lumi
+                  </button>
                 </div>
 
                 {/* Dialogue History */}
                 <div className="space-y-3 text-left">
-                  {chatHistory.map((msg, idx) => (
-                    <div key={idx} className={`flex items-start gap-2 ${msg.sender === 'user' ? 'flex-row-reverse' : ''}`}>
-                      <div className={`p-3 rounded-2xl text-xs font-bold leading-relaxed max-w-[80%] ${
+                  {chatHistory.map((msg, mIdx) => (
+                    <div key={mIdx} className={`flex items-start gap-2 ${msg.sender === 'user' ? 'flex-row-reverse' : ''}`}>
+                      <div className={`p-3 rounded-2xl text-xs font-bold leading-relaxed max-w-[85%] space-y-0.5 ${
                         msg.sender === 'user'
                           ? 'bg-cyan-600 text-white rounded-tr-none'
-                          : 'bg-slate-900 border border-slate-800 text-slate-200 rounded-tl-none'
+                          : 'bg-slate-900 border border-slate-800 text-slate-100 rounded-tl-none'
                       }`}>
-                        {msg.text}
+                        <div>{msg.text}</div>
+                        {msg.vi && <div className="text-[11px] opacity-80 font-medium">👉 {msg.vi}</div>}
                       </div>
                     </div>
                   ))}
                 </div>
 
-                {/* Suggested User Dialogue Responses */}
-                <div className="space-y-2 pt-2">
-                  <button
-                    onClick={() => {
-                      setChatHistory([
-                        ...chatHistory,
-                        { sender: 'user', text: `It is a ${currentWord.word.toLowerCase()}! 🐱` },
-                        { sender: 'ai', text: `Awesome! You are very smart! 🌟` }
-                      ]);
-                      playAudio(`It is a ${currentWord.word}`);
-                    }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-cyan-950 border border-cyan-500/50 text-cyan-300 text-xs font-black hover:bg-cyan-900 transition text-left cursor-pointer"
-                  >
-                    💬 "It is a {currentWord.word.toLowerCase()}!"
-                  </button>
-                </div>
+                {/* Contextual Dialogue Reply Choices (3 shuffled realistic options!) */}
+                {!chatReplied && (
+                  <div className="space-y-2 pt-2">
+                    <div className="text-[11px] font-bold text-slate-400 text-left">Chọn câu trả lời đúng ngữ cảnh nhất:</div>
+                    {dialogueChoices.map((ch) => (
+                      <button
+                        type="button"
+                        key={ch.id}
+                        onClick={() => {
+                          if (ch.isCorrect) {
+                            setChatReplied(true);
+                            setChatHistory((prev) => [
+                              ...prev,
+                              { sender: 'user', text: ch.text, vi: ch.vi },
+                              { sender: 'ai', text: activeDialogue.aiCheer }
+                            ]);
+                            setEarnedXp((prev) => prev + 5);
+                            playAudio(ch.text);
+                            addToast?.('💬 Phản xạ hội thoại chuẩn xác! (+5 XP)', 'success');
+                          } else {
+                            setLives((l) => Math.max(1, l - 1));
+                            playAudio('Hmm, that is about another word. Try again!');
+                            addToast?.(`❌ Câu đó nói về "${ch.word}", hãy chọn câu đúng với "${currentWord.meaning}" nhé!`, 'warning');
+                          }
+                        }}
+                        className="w-full py-2.5 px-4 rounded-xl bg-cyan-950/80 border border-cyan-500/45 text-cyan-200 text-xs font-black hover:bg-cyan-900 transition text-left cursor-pointer space-y-0.5"
+                      >
+                        <div>💬 “{ch.text}”</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
 
-          {/* STEP 8: STORY MODE & KARAOKE READING */}
+          {/* STEP 8: STORY MODE & KARAOKE READING (Real POS-accurate micro-story!) */}
           {currentStepIndex === 8 && (
             <div className="text-center space-y-5 animate-fadeIn">
               <div className="text-xs font-black text-yellow-300 uppercase tracking-widest">
-                Bước 9: Đọc Truyện Karaoke Theo Từng Từ Vựng
+                Bước 9: Đọc Truyện Ngắn Ngữ Cảnh Theo Từ Vựng
               </div>
 
-              <div className="max-w-lg mx-auto p-6 rounded-3xl border-2 border-yellow-400/50 bg-slate-950 space-y-5 shadow-2xl">
-                <div className="text-6xl animate-pulse">📖</div>
-                <h4 className="text-lg font-black text-amber-300">Truyện Ngắn: The Little {currentWord.word}</h4>
+              <div className="max-w-lg mx-auto p-6 rounded-3xl border-2 border-yellow-400/50 bg-slate-950 space-y-4 shadow-2xl">
+                <div className="flex justify-center">
+                  <VocabSmartIcon item={currentWord} className="w-20 h-20 text-6xl" />
+                </div>
+                <h4 className="text-base sm:text-lg font-black text-amber-300">{activeStory.title}</h4>
 
-                <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-base font-extrabold text-white leading-loose tracking-wide font-heading">
-                  Once upon a time, there was a little <span className="text-yellow-300 underline font-black">{currentWord.word}</span>. It loved to run and play under the sun.
+                <div className="space-y-2.5 text-left">
+                  {activeStory.sentences.map((st, sIdx) => (
+                    <button
+                      type="button"
+                      key={sIdx}
+                      onClick={() => {
+                        setKaraokeActiveIndex(sIdx);
+                        playAudio(st.en);
+                      }}
+                      className={`w-full p-3.5 rounded-2xl border text-left transition cursor-pointer space-y-1 ${
+                        karaokeActiveIndex === sIdx
+                          ? 'bg-amber-500/20 border-amber-400 text-white'
+                          : 'bg-slate-900 border-slate-800 text-slate-100 hover:border-amber-400/50'
+                      }`}
+                    >
+                      <div className="text-sm sm:text-base font-extrabold leading-relaxed">{st.en}</div>
+                      <div className="text-xs text-amber-200/90 font-medium">👉 {st.vi}</div>
+                    </button>
+                  ))}
                 </div>
 
                 <div className="flex justify-center gap-3">
                   <button
-                    onClick={() => playAudio(`Once upon a time, there was a little ${currentWord.word}. It loved to run and play under the sun.`)}
+                    type="button"
+                    onClick={() => {
+                      setKaraokeActiveIndex(1);
+                      playAudio(activeStory.sentences.map((s) => s.en).join(' '));
+                    }}
                     className="px-5 py-2.5 rounded-2xl bg-yellow-500 text-slate-950 font-black text-xs shadow-lg flex items-center gap-2 cursor-pointer"
                   >
-                    <Play className="h-4 w-4" /> Bật Đọc Karaoke
+                    <Play className="h-4 w-4" /> Đọc Cả Đoạn Truyện
                   </button>
                 </div>
               </div>
             </div>
           )}
 
-          {/* STEP 9: MINI GAME CHALLENGE */}
+          {/* STEP 9: MINI GAME CHALLENGE (Shuffled balloons + no spoiled answer in prompt!) */}
           {currentStepIndex === 9 && (
             <div className="text-center space-y-5 animate-fadeIn">
               <div className="text-xs font-black text-pink-300 uppercase tracking-widest">
-                Bước 10: Thử Thách Trò Chơi Đập Bóng Búp Bê
+                Bước 10: Thử Thách Đập Bóng Bay Đúng Nghĩa &amp; Phát Âm
               </div>
 
               <div className="max-w-md mx-auto p-6 rounded-3xl border border-slate-800 bg-slate-900 space-y-4 shadow-2xl">
-                <div className="text-xs text-slate-300 font-bold">
-                  Bé hãy bấm vào quả bóng bay chứa từ đúng với phát âm <strong className="text-cyan-300">"{currentWord.word}"</strong> nhé!
+                <div className="space-y-2">
+                  <div className="text-xs text-slate-300 font-bold">
+                    Bấm quả bóng chứa từ Tiếng Anh đúng nghĩa là:
+                  </div>
+                  <div className="text-lg font-black text-amber-300">“{currentWord.meaning}”</div>
+                  <button
+                    type="button"
+                    onClick={() => playAudio(currentWord.word)}
+                    className="px-3.5 py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" /> Nghe Gợi Ý Phát Âm
+                  </button>
                 </div>
 
-                <div className="flex justify-center gap-4 py-4">
-                  {(() => {
-                    const distractors = lessonWords.filter((w) => w.word !== currentWord.word).slice(0, 2);
-                    const balloonOptions = [currentWord, ...distractors];
-                    return balloonOptions.map((w, idx) => (
+                <div className="flex justify-center gap-4 py-3 flex-wrap">
+                  {balloonOptions.map((w, bIdx) => {
+                    const isRight = w.word === currentWord.word;
+                    const isPicked = balloonPicked === w.word;
+                    return (
                       <button
-                        key={w.id || idx}
+                        type="button"
+                        key={w.id || bIdx}
+                        disabled={isAutoAdvancing}
                         onClick={() => {
+                          setBalloonPicked(w.word);
                           playAudio(w.word);
-                          if (w.word === currentWord.word) {
-                            addToast?.('🎈 Đập bóng thành công! (+10 XP)', 'success');
+                          if (isRight) {
+                            setIsAutoAdvancing(true);
+                            addToast?.(`🎈 Đập bóng chuẩn xác: "${w.word}" (${w.meaning})! +10 XP`, 'success');
                             setEarnedXp((prev) => prev + 10);
+                            if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+                            stepAdvanceTimerRef.current = setTimeout(() => {
+                              stepAdvanceTimerRef.current = null;
+                              handleNextStep();
+                            }, 900);
+                          } else {
+                            setLives((l) => Math.max(1, l - 1));
+                            addToast?.(`❌ "${w.word}" nghĩa là "${w.meaning}". Thử chọn quả bóng khác nhé!`, 'warning');
                           }
                         }}
-                        className="w-24 h-28 rounded-full bg-gradient-to-t from-pink-600 to-purple-500 text-white font-black text-sm shadow-2xl flex flex-col items-center justify-center hover:scale-110 transition cursor-pointer animate-bounce"
+                        className={`w-28 h-28 rounded-full text-white font-black text-sm shadow-2xl flex flex-col items-center justify-center gap-1 transition cursor-pointer px-2 ${
+                          isPicked && isRight
+                            ? 'bg-gradient-to-t from-emerald-600 to-teal-400 ring-4 ring-emerald-300 scale-110'
+                            : isPicked && !isRight
+                              ? 'bg-gradient-to-t from-rose-700 to-rose-500 opacity-60'
+                              : 'bg-gradient-to-t from-pink-600 to-purple-500 hover:scale-105'
+                        }`}
                       >
-                        <VocabSmartIcon item={w} className="w-11 h-11 text-2xl" animate={false} />
-                        <span>{w.word}</span>
+                        <VocabSmartIcon item={w} className="w-10 h-10 text-2xl" animate={false} />
+                        <span className="truncate max-w-full">{w.word}</span>
                       </button>
-                    ));
-                  })()}
+                    );
+                  })}
                 </div>
               </div>
             </div>
