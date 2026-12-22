@@ -270,11 +270,11 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', optio
   const mods = isPureOpsOrPlan
     ? {}
     : await loadRagKnowledgeModules({
-        en: hasAsciiWords,
-        zh: hanziChars.length > 0 || /hsk|pinyin|bộ|trung|lượng từ|thành ngữ|hán/i.test(searchSource),
-        radicals: hanziChars.length > 0 || /bộ thủ|chiết tự|khang hy|radical/i.test(searchSource),
-        theory: mode === 'tutor' || mode === 'grammar_fix' || mode === 'exercise_coach' || /ngữ pháp|thì |công thức|câu điều kiện|đảo ngữ|phân biệt|把|被|了/i.test(searchSource)
-      });
+      en: hasAsciiWords,
+      zh: hanziChars.length > 0 || /hsk|pinyin|bộ|trung|lượng từ|thành ngữ|hán/i.test(searchSource),
+      radicals: hanziChars.length > 0 || /bộ thủ|chiết tự|khang hy|radical/i.test(searchSource),
+      theory: mode === 'tutor' || mode === 'grammar_fix' || mode === 'exercise_coach' || /ngữ pháp|thì |công thức|câu điều kiện|đảo ngữ|phân biệt|把|被|了/i.test(searchSource)
+    });
 
   const radicals = mods.radicals || [];
   const zhDb = mods.zhDb || [];
@@ -521,6 +521,22 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
   const reminders = rag?.reminders || evaluateSmartReminders(snapshot, getAiCoachPrefs());
 
   const allowPlanner = Boolean(snapshot?.planner?.enabled ?? isCurrentUserMinhAnhPlanner());
+
+  if (/google\s*dịch|mở\s*dịch|dịch\s*(?:tiếng\s*)?armenia|armenia.*việt|hy\s*[-–→↔]\s*vi/i.test(qLower)) {
+    sections.push(`🌐 **Trình Dịch Đa Ngôn Ngữ & Google Dịch (Armenia hy ↔ Việt vi):**`);
+    sections.push(
+      `Đã tích hợp sẵn **15 ngôn ngữ** (ưu tiên **🇦🇲 Tiếng Armenia \`hy\` ↔ 🇻🇳 Tiếng Việt \`vi\`**), 16 cụm từ Armenia–Việt dùng offline và nút mở thẳng Google Dịch giữ nguyên văn bản.`
+    );
+    sections.push(
+      `:::system_action\n${JSON.stringify({
+        type: 'DICT_LOOKUP',
+        label: '🌐 Mở Dịch Đa Ngôn Ngữ (Armenia hy ↔ Việt vi)',
+        summary: 'Mở tab Dịch Đa Ngôn Ngữ kèm 16 cụm từ Armenia–Việt & link Google Dịch trực tiếp',
+        payload: { tab: 'translate', sl: 'hy', tl: 'vi', term: '' }
+      }, null, 2)}\n:::`
+    );
+    return sections.join('\n\n');
+  }
 
   if (/^(?:tra từ điển|mở từ điển|tra từ|từ điển)\s+/i.test(qLower)) {
     const targetWord = String(query || '')

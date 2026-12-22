@@ -348,17 +348,34 @@ export function AppLauncherDrawer({
               )}
 
               {onOpenLongman && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenLongman();
-                  }}
-                  className="p-2 rounded-xl bg-slate-900 border border-cyan-400/30 text-cyan-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Search className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Tra Từ Anh</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenLongman();
+                    }}
+                    className="p-2 rounded-xl bg-slate-900 border border-cyan-400/30 text-cyan-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Search className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Từ Điển AI</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      window.dispatchEvent(
+                        new CustomEvent('kids-open-bilingual-dict', {
+                          detail: { term: '', tab: 'translate', sl: 'hy', tl: 'vi' }
+                        })
+                      );
+                    }}
+                    className="p-2 rounded-xl bg-slate-900 border border-emerald-400/30 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span aria-hidden="true">🇦🇲</span>
+                    <span className="truncate">Dịch hy↔vi</span>
+                  </button>
+                </>
               )}
 
               <button

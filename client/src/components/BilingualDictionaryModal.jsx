@@ -16,7 +16,8 @@ import {
   Wand2,
   X,
   PlusCircle,
-  ExternalLink
+  ExternalLink,
+  Globe
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { VocabDeepExamplesPanel } from './VocabDeepExamplesPanel.jsx';
@@ -24,6 +25,9 @@ import CopyVocabButton from './CopyVocabButton.jsx';
 import {
   LongmanEngine,
   LONGMAN_CORE_DICTIONARY,
+  TRANSLATOR_LANGUAGES,
+  ARMENIAN_VI_STARTER_DICT,
+  buildGoogleTranslateUrl,
   preloadLocalBilingualDatabases,
   detectQueryLanguage
 } from '../services/longmanDictionary.js';
@@ -54,12 +58,15 @@ function isAdminUser(user) {
 export default function BilingualDictionaryModal({
   isOpen,
   initialTerm = 'love',
+  initialTab = 'lookup',
+  initialSourceLang = 'hy',
+  initialTargetLang = 'vi',
   currentUser = null,
   onClose,
   addToast
 }) {
   const isAdmin = isAdminUser(currentUser);
-  const [activeTab, setActiveTab] = useState('lookup'); // lookup | ai | manager | history
+  const [activeTab, setActiveTab] = useState(initialTab || 'lookup'); // lookup | translate | ai | manager | history
   const [searchInput, setSearchInput] = useState(initialTerm || 'love');
   const [activeTerm, setActiveTerm] = useState(initialTerm || 'love');
   const [detail, setDetail] = useState(null);
@@ -67,6 +74,14 @@ export default function BilingualDictionaryModal({
   const [suggestions, setSuggestions] = useState([]);
   const [recentHistory, setRecentHistory] = useState([]);
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
+
+  // Multi-language Google Translate Hub state (defaults to Armenian hy -> Vietnamese vi)
+  const [trSourceLang, setTrSourceLang] = useState(initialSourceLang || 'hy');
+  const [trTargetLang, setTrTargetLang] = useState(initialTargetLang || 'vi');
+  const [trInput, setTrInput] = useState('');
+  const [trResult, setTrResult] = useState(null);
+  const [trError, setTrError] = useState('');
+  const [isTranslating, setIsTranslating] = useState(false);
 
   // AI Analyze state
   const [aiMode, setAiMode] = useState('enrich');
@@ -105,12 +120,45 @@ export default function BilingualDictionaryModal({
   }, []);
 
   useEffect(() => {
-    if (isOpen && initialTerm && initialTerm.trim()) {
+    if (!isOpen) return;
+    if (initialTab) setActiveTab(initialTab);
+    if (initialSourceLang) setTrSourceLang(initialSourceLang);
+    if (initialTargetLang) setTrTargetLang(initialTargetLang);
+    if (initialTerm && initialTerm.trim()) {
       setSearchInput(initialTerm.trim());
       setActiveTerm(initialTerm.trim());
-      setActiveTab('lookup');
+      if (initialTab === 'translate' && initialTerm.trim() !== 'love') {
+        setTrInput(initialTerm.trim());
+      }
     }
-  }, [isOpen, initialTerm]);
+  }, [isOpen, initialTerm, initialTab, initialSourceLang, initialTargetLang]);
+
+  const handleRunTranslate = useCallback(async (textOverride = null, slOverride = null, tlOverride = null) => {
+    const text = String(textOverride !== null ? textOverride : trInput).trim();
+    const sl = slOverride || trSourceLang;
+    const tl = tlOverride || trTargetLang;
+    if (!text) {
+      setTrError('Vui lòng nhập từ hoặc câu cần dịch.');
+      return;
+    }
+    setIsTranslating(true);
+    setTrError('');
+    try {
+      const res = await LongmanEngine.translateText(text, { sl, tl });
+      setTrResult(res);
+      if (res.provider === 'offline-hy-vi-starter') {
+        addToast?.('⚡ Đã dịch nhanh từ bộ Armenia–Việt nội bộ!', 'success');
+      } else {
+        addToast?.('🌐 Đã dịch xong bằng AI đa ngôn ngữ!', 'success');
+      }
+    } catch (err) {
+      const msg = err?.message || 'Chưa dịch được bằng AI. Bạn có thể bấm nút "Mở Google Dịch" bên dưới.';
+      setTrError(msg);
+      addToast?.(msg, 'error');
+    } finally {
+      setIsTranslating(false);
+    }
+  }, [trInput, trSourceLang, trTargetLang, addToast]);
 
   const performLookup = useCallback(async (rawTerm) => {
     const clean = String(rawTerm || '').trim();
@@ -461,9 +509,10 @@ export default function BilingualDictionaryModal({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-800">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-800">
           {[
             { id: 'lookup', label: 'Tra Cứu', icon: BookOpen },
+            { id: 'translate', label: 'Dịch (HY↔VI)', icon: Globe },
             { id: 'ai', label: 'AI Phân Tích', icon: Sparkles },
             { id: 'manager', label: isAdmin ? 'AI Quản Trị' : 'Kiểm Duyệt', icon: ShieldCheck },
             { id: 'history', label: `Lịch Sử (${recentHistory.length})`, icon: History }
@@ -857,7 +906,281 @@ export default function BilingualDictionaryModal({
           </div>
         )}
 
-        {/* TAB 2: AI ANALYZE, COMPARE & MNEMONIC */}
+        {/* TAB 2: MULTI-LANGUAGE TRANSLATOR & ARMENIAN (hy <-> vi) HUB */}
+        {activeTab === 'translate' && (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-slate-950/80 border border-emerald-500/35 p-4 space-y-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-white flex items-center gap-1.5">
+                    <Globe className="h-4 w-4 text-emerald-400" />
+                    Trình Dịch Đa Ngôn Ngữ &amp; Liên Kết Google Dịch
+                  </h3>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Tích hợp sẵn cặp <strong className="text-emerald-300">🇦🇲 Armenia (hy) ↔ 🇻🇳 Tiếng Việt (vi)</strong> cùng 15 ngôn ngữ. Google Dịch chặn nhúng <code>&lt;iframe&gt;</code> nên hệ thống dịch trực tiếp bằng AI + mở thẳng Google Dịch 1 chạm.
+                  </p>
+                </div>
+                <a
+                  href={buildGoogleTranslateUrl(trInput, trSourceLang, trTargetLang)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/45 text-blue-200 font-bold text-xs inline-flex items-center gap-1.5 shrink-0"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Mở Google Dịch
+                </a>
+              </div>
+
+              {/* Quick Language Presets */}
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: '🇦🇲 Armenia → 🇻🇳 Việt', sl: 'hy', tl: 'vi' },
+                  { label: '🇻🇳 Việt → 🇦🇲 Armenia', sl: 'vi', tl: 'hy' },
+                  { label: '🇬🇧 Anh → 🇻🇳 Việt', sl: 'en', tl: 'vi' },
+                  { label: '🇨🇳 Trung → 🇻🇳 Việt', sl: 'zh-CN', tl: 'vi' },
+                  { label: '🌐 Tự phát hiện → 🇻🇳 Việt', sl: 'auto', tl: 'vi' }
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setTrSourceLang(preset.sl);
+                      setTrTargetLang(preset.tl);
+                      setTrResult(null);
+                      setTrError('');
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition ${
+                      trSourceLang === preset.sl && trTargetLang === preset.tl
+                        ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100'
+                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-emerald-400/40'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Language Selectors & Swap */}
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-center">
+                <select
+                  aria-label="Ngôn ngữ nguồn"
+                  value={trSourceLang}
+                  onChange={(e) => setTrSourceLang(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white"
+                >
+                  {TRANSLATOR_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.flag} {l.label} ({l.native})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (trSourceLang === 'auto') {
+                      setTrSourceLang(trTargetLang);
+                      setTrTargetLang('vi');
+                    } else {
+                      const prevSl = trSourceLang;
+                      setTrSourceLang(trTargetLang);
+                      setTrTargetLang(prevSl);
+                    }
+                    if (trResult?.translatedText) {
+                      setTrInput(trResult.translatedText);
+                    }
+                    setTrResult(null);
+                  }}
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-bold flex items-center justify-center cursor-pointer"
+                  title="Đảo chiều ngôn ngữ"
+                >
+                  <ArrowRightLeft className="h-4 w-4" />
+                </button>
+                <select
+                  aria-label="Ngôn ngữ đích"
+                  value={trTargetLang}
+                  onChange={(e) => setTrTargetLang(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white"
+                >
+                  {TRANSLATOR_LANGUAGES.filter((l) => l.code !== 'auto').map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.flag} {l.label} ({l.native})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Dual Translation Boxes */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <textarea
+                    rows={4}
+                    value={trInput}
+                    onChange={(e) => setTrInput(e.target.value)}
+                    placeholder={
+                      trSourceLang === 'hy'
+                        ? 'Nhập tiếng Armenia (VD: Բարև, Շնորհակալություն)...'
+                        : 'Nhập văn bản cần dịch (tối đa 1,500 ký tự)...'
+                    }
+                    className="w-full p-3 rounded-2xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 resize-none"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] text-slate-500">{trInput.length}/1500 ký tự</span>
+                    <div className="flex items-center gap-1.5">
+                      {trInput && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTrInput('');
+                            setTrResult(null);
+                            setTrError('');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-300 cursor-pointer"
+                        >
+                          Xóa
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isTranslating}
+                        onClick={() => handleRunTranslate()}
+                        className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        {isTranslating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Globe className="h-3.5 w-3.5" />}
+                        Dịch Ngay
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-slate-900/90 border border-slate-800 p-3 flex flex-col justify-between min-h-[120px] space-y-2">
+                  {isTranslating ? (
+                    <div className="flex items-center justify-center gap-2 text-xs text-emerald-300 font-bold h-full py-6">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Đang dịch...
+                    </div>
+                  ) : trError ? (
+                    <div className="text-xs text-rose-200 space-y-2">
+                      <p>{trError}</p>
+                      <a
+                        href={buildGoogleTranslateUrl(trInput, trSourceLang, trTargetLang)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-blue-300 font-bold hover:underline"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Mở ngay trên Google Dịch (giữ nguyên văn bản)
+                      </a>
+                    </div>
+                  ) : trResult ? (
+                    <>
+                      <div className="space-y-1.5">
+                        <div className="text-base font-black text-white leading-snug break-words">
+                          {trResult.translatedText}
+                        </div>
+                        {trResult.sourceRomanization && (
+                          <div className="text-[11px] text-cyan-300 font-mono">
+                            Đọc gốc: {trResult.sourceRomanization}
+                          </div>
+                        )}
+                        {trResult.targetRomanization && (
+                          <div className="text-[11px] text-emerald-300 font-mono">
+                            Đọc dịch: {trResult.targetRomanization}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                        <span className="text-[10px] text-slate-400">
+                          Nguồn: {trResult.model}
+                        </span>
+                        <CopyVocabButton
+                          text={trResult.translatedText}
+                          addToast={addToast}
+                          label="Chép bản dịch"
+                          copiedLabel="Đã chép!"
+                          className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                          iconClassName="h-3 w-3"
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-xs text-slate-500 my-auto text-center py-6">
+                      Bản dịch, phiên âm cách đọc &amp; phân tích từng từ sẽ hiển thị tại đây.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Word-by-word breakdown / Alternatives / Notes */}
+              {trResult && (trResult.wordBreakdown?.length > 0 || trResult.alternatives?.length > 0 || trResult.notes?.length > 0) && (
+                <div className="space-y-2 pt-2 border-t border-slate-800 text-xs">
+                  {trResult.wordBreakdown?.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-black text-cyan-300 uppercase">Tách Từ &amp; Nghĩa Từng Chữ</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {trResult.wordBreakdown.map((w, i) => (
+                          <span key={i} className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px]">
+                            <strong className="text-white">{w.token}</strong>
+                            {w.romanization && <span className="text-cyan-300 font-mono ml-1">({w.romanization})</span>}
+                            <span className="text-amber-200 ml-1">= {w.meaningVi}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {trResult.alternatives?.length > 0 && (
+                    <div className="text-[11px] text-slate-300">
+                      <strong className="text-purple-300">Cách diễn đạt khác:</strong> {trResult.alternatives.join(' • ')}
+                    </div>
+                  )}
+                  {trResult.notes?.length > 0 && (
+                    <div className="text-[11px] text-amber-200 space-y-0.5">
+                      {trResult.notes.map((n, i) => <div key={i}>• {n}</div>)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Armenian <-> Vietnamese Quick Pocket Dictionary (16 verified offline phrases) */}
+            <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs sm:text-sm font-black text-white">
+                  🇦🇲 Từ Điển Bỏ Túi Armenia (Հայերեն) ↔ 🇻🇳 Tiếng Việt (16 Cụm Dùng Offline Ngay)
+                </h4>
+                <a
+                  href="https://translate.google.com/?hl=vi&sl=hy&tl=vi&op=translate"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-bold text-blue-300 hover:underline inline-flex items-center gap-1"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  Link gốc hy → vi
+                </a>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {ARMENIAN_VI_STARTER_DICT.map((item) => (
+                  <button
+                    key={item.hy}
+                    type="button"
+                    onClick={() => {
+                      setTrSourceLang('hy');
+                      setTrTargetLang('vi');
+                      setTrInput(item.hy);
+                      handleRunTranslate(item.hy, 'hy', 'vi');
+                    }}
+                    className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-400/45 text-left transition cursor-pointer"
+                  >
+                    <div className="text-xs font-black text-white truncate">{item.hy}</div>
+                    <div className="text-[10px] font-mono text-cyan-300 truncate">{item.roman}</div>
+                    <div className="text-[11px] text-amber-200 font-semibold truncate">{item.vi}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: AI ANALYZE, COMPARE & MNEMONIC */}
         {activeTab === 'ai' && (
           <div className="space-y-3">
             <div className="rounded-2xl bg-slate-950/80 border border-fuchsia-500/35 p-4 space-y-3">

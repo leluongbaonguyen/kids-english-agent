@@ -529,9 +529,57 @@ export async function preloadLocalBilingualDatabases() {
   return loadPromise;
 }
 
+export const TRANSLATOR_LANGUAGES = [
+  { code: 'auto', label: 'Tự động phát hiện', native: 'Auto', flag: '🌐' },
+  { code: 'hy', label: 'Tiếng Armenia', native: 'Հայերեն', flag: '🇦🇲' },
+  { code: 'vi', label: 'Tiếng Việt', native: 'Tiếng Việt', flag: '🇻🇳' },
+  { code: 'en', label: 'Tiếng Anh', native: 'English', flag: '🇬🇧' },
+  { code: 'zh-CN', label: 'Trung (Giản thể)', native: '中文简体', flag: '🇨🇳' },
+  { code: 'zh-TW', label: 'Trung (Phồn thể)', native: '中文繁體', flag: '🇹🇼' },
+  { code: 'ja', label: 'Tiếng Nhật', native: '日本語', flag: '🇯🇵' },
+  { code: 'ko', label: 'Tiếng Hàn', native: '한국어', flag: '🇰🇷' },
+  { code: 'fr', label: 'Tiếng Pháp', native: 'Français', flag: '🇫🇷' },
+  { code: 'de', label: 'Tiếng Đức', native: 'Deutsch', flag: '🇩🇪' },
+  { code: 'es', label: 'Tiếng Tây Ban Nha', native: 'Español', flag: '🇪🇸' },
+  { code: 'ru', label: 'Tiếng Nga', native: 'Русский', flag: '🇷🇺' },
+  { code: 'th', label: 'Tiếng Thái', native: 'ไทย', flag: '🇹🇭' },
+  { code: 'lo', label: 'Tiếng Lào', native: 'ລາວ', flag: '🇱🇦' },
+  { code: 'km', label: 'Tiếng Khmer', native: 'ខ្មែរ', flag: '🇰🇭' }
+];
+
+const ALLOWED_TRANSLATE_CODES = new Set(TRANSLATOR_LANGUAGES.map((l) => l.code));
+
+export const ARMENIAN_VI_STARTER_DICT = [
+  { hy: 'Բարև', roman: 'Barev', vi: 'Xin chào', pos: 'Lời chào', exampleHy: 'Բարև, ինչպե՞ս ես։', exampleVi: 'Chào bạn, bạn khỏe không?' },
+  { hy: 'Բարև ձեզ', roman: 'Barev dzez', vi: 'Xin chào (lịch sự)', pos: 'Lời chào', exampleHy: 'Բարև ձեզ, ուրախ եմ ծանոթանալ։', exampleVi: 'Xin chào ông/bà, rất vui được làm quen.' },
+  { hy: 'Շնորհակալություն', roman: 'Shnorhakalut’yun', vi: 'Cảm ơn', pos: 'Biểu cảm', exampleHy: 'Շնորհակալություն օգնության համար։', exampleVi: 'Cảm ơn vì sự giúp đỡ.' },
+  { hy: 'Խնդրեմ', roman: 'Khndrem', vi: 'Không có chi / Xin mời', pos: 'Biểu cảm', exampleHy: 'Խնդրեմ, նստեք։', exampleVi: 'Xin mời ngồi.' },
+  { hy: 'Այո', roman: 'Ayo', vi: 'Vâng / Có', pos: 'Khẳng định', exampleHy: 'Այո, ես հասկանում եմ։', exampleVi: 'Vâng, tôi hiểu.' },
+  { hy: 'Ոչ', roman: 'Voch', vi: 'Không', pos: 'Phủ định', exampleHy: 'Ոչ, շնորհակալություն։', exampleVi: 'Không, cảm ơn.' },
+  { hy: 'Ներեցեք', roman: 'Neretsek’', vi: 'Xin lỗi', pos: 'Biểu cảm', exampleHy: 'Ներեցեք ուշանալու համար։', exampleVi: 'Xin lỗi vì đến muộn.' },
+  { hy: 'Ինչպե՞ս եք', roman: 'Inch’pes ek’', vi: 'Bạn khỏe không? (lịch sự)', pos: 'Câu giao tiếp', exampleHy: 'Բարև ձեզ, ինչպե՞ս եք։', exampleVi: 'Xin chào, anh/chị khỏe không?' },
+  { hy: 'Սեր', roman: 'Ser', vi: 'Tình yêu', pos: 'Danh từ', exampleHy: 'Սերը բոլորին միավորում է։', exampleVi: 'Tình yêu gắn kết mọi người.' },
+  { hy: 'Ընտանիք', roman: 'Ynt’anik’', vi: 'Gia đình', pos: 'Danh từ', exampleHy: 'Իմ ընտանիքը շատ մեծ է։', exampleVi: 'Gia đình tôi rất lớn.' },
+  { hy: 'Ընկեր', roman: 'Ynker', vi: 'Bạn bè', pos: 'Danh từ', exampleHy: 'Նա իմ լավ ընկերն է։', exampleVi: 'Anh ấy là người bạn tốt của tôi.' },
+  { hy: 'Ջուր', roman: 'Jur', vi: 'Nước', pos: 'Danh từ', exampleHy: 'Կարո՞ղ եմ մի բաժակ ջուր խնդրել։', exampleVi: 'Tôi có thể xin một cốc nước được không?' },
+  { hy: 'Հաց', roman: 'Hats’', vi: 'Bánh mì', pos: 'Danh từ', exampleHy: 'Թարմ հացը շատ համեղ է։', exampleVi: 'Bánh mì tươi rất ngon.' },
+  { hy: 'Գիրք', roman: 'Girk’', vi: 'Quyển sách', pos: 'Danh từ', exampleHy: 'Ես կարդում եմ հետաքրքիր գիրք։', exampleVi: 'Tôi đang đọc một cuốn sách thú vị.' },
+  { hy: 'Դպրոց', roman: 'Dprots’', vi: 'Trường học', pos: 'Danh từ', exampleHy: 'Երեխաները գնում են դպրոց։', exampleVi: 'Trẻ em đi đến trường.' },
+  { hy: 'Խաղաղություն', roman: 'Khaghaghut’yun', vi: 'Hòa bình', pos: 'Danh từ', exampleHy: 'Մենք ուզում ենք խաղաղություն։', exampleVi: 'Chúng tôi mong muốn hòa bình.' }
+];
+
+export function buildGoogleTranslateUrl(text = '', sl = 'hy', tl = 'vi') {
+  const safeSl = ALLOWED_TRANSLATE_CODES.has(sl) ? sl : 'hy';
+  const safeTl = ALLOWED_TRANSLATE_CODES.has(tl) && tl !== 'auto' ? tl : 'vi';
+  const base = `https://translate.google.com/?hl=vi&sl=${encodeURIComponent(safeSl)}&tl=${encodeURIComponent(safeTl)}`;
+  const clean = String(text || '').trim();
+  return clean ? `${base}&text=${encodeURIComponent(clean.slice(0, 1500))}&op=translate` : `${base}&op=translate`;
+}
+
 export function detectQueryLanguage(raw = '') {
   const q = String(raw || '').trim();
   if (!q) return 'empty';
+  if (/[\u0530-\u058F]/.test(q)) return 'hy';
   if (/[\u4e00-\u9fff]/.test(q)) return 'zh';
   // Uniquely Vietnamese letters/tone marks (never appear in Hanyu Pinyin)
   if (/[ăâđêôơưảãạắằẳẵặấầẩẫậẻẽẹếềểễệỉĩịỏõọốồổỗộớờởỡợủũụứừửữựỳýỷỹỵ]/i.test(q)) return 'vi';
@@ -741,6 +789,58 @@ export class LongmanEngine {
       const coreHit = LONGMAN_CORE_DICTIONARY[cleanTerm] || null;
       const built = buildEntryFromEn(vOv, coreHit, '👑 Admin Live Override (Cloudflare SQLite)');
       return { ...built, isLiveOverride: true, completenessScore: computeCompletenessScore(built) };
+    }
+
+    // 1.5 Armenian (hy) <-> Vietnamese starter index
+    if (detectedLang === 'hy') {
+      const hyHit = ARMENIAN_VI_STARTER_DICT.find((item) => item.hy.toLowerCase() === cleanTerm);
+      if (hyHit) {
+        const built = {
+          isFound: true,
+          isLongmanVerified: true,
+          lang: 'hy',
+          word: hyHit.hy,
+          ipa: hyHit.roman,
+          viPhonetic: `Phiên âm Latin: ${hyHit.roman}`,
+          meaning: hyHit.vi,
+          type: hyHit.pos,
+          cefr: 'Armenian (hy)',
+          longmanDefinition: `Từ vựng tiếng Armenia (Հայերեն) • Phiên âm: ${hyHit.roman}.`,
+          senses: [],
+          collocations: [],
+          synonyms: [],
+          antonyms: [],
+          wordFamily: [],
+          example: hyHit.exampleHy,
+          exampleVi: hyHit.exampleVi,
+          hint: 'Bấm tab "Dịch (HY↔VI)" để dịch câu dài hoặc mở trực tiếp Google Dịch Armenia ↔ Việt.',
+          source: 'Từ Điển Bỏ Túi Armenia – Việt (Nội Bộ)',
+          sourceUrls: [buildGoogleTranslateUrl(hyHit.hy, 'hy', 'vi')]
+        };
+        return { ...built, completenessScore: computeCompletenessScore(built) };
+      }
+      return {
+        isFound: false,
+        isLongmanVerified: false,
+        lang: 'hy',
+        word: rawTrimmed,
+        ipa: '',
+        meaning: '',
+        type: '',
+        cefr: 'Armenian (hy)',
+        longmanDefinition: '',
+        senses: [],
+        collocations: [],
+        synonyms: [],
+        antonyms: [],
+        wordFamily: [],
+        example: '',
+        exampleVi: '',
+        hint: 'Chuyển sang tab "Dịch (HY↔VI)" để dịch tự động bằng AI hoặc mở Google Dịch.',
+        completenessScore: 0,
+        source: 'Chưa có trong từ điển bỏ túi Armenia offline',
+        sourceUrls: [buildGoogleTranslateUrl(rawTrimmed, 'hy', 'vi')]
+      };
     }
 
     // 2. Chinese / Pinyin local DB match (falls through to reverse VI on ambiguous single words like "táo")
@@ -995,6 +1095,79 @@ export class LongmanEngine {
     setBounded(aiAnalyzeCache, cacheKey, wrapped);
     setBounded(aiAnalyzeCache, clean.toLowerCase(), wrapped);
     return wrapped;
+  }
+
+  /**
+   * Calls Worker AI Multi-Language Translator (incl. Armenian hy <-> Vietnamese vi)
+   * with instant offline fallback for curated starter phrases.
+   */
+  static async translateText(text, { sl = 'hy', tl = 'vi' } = {}) {
+    const clean = String(text || '').trim();
+    if (!clean) throw new Error('Vui lòng nhập văn bản cần dịch.');
+    const safeSl = ALLOWED_TRANSLATE_CODES.has(sl) ? sl : 'hy';
+    const safeTl = ALLOWED_TRANSLATE_CODES.has(tl) && tl !== 'auto' ? tl : 'vi';
+    const googleTranslateUrl = buildGoogleTranslateUrl(clean, safeSl, safeTl);
+
+    // Instant offline match for Armenian <-> Vietnamese starter dictionary
+    if ((safeSl === 'hy' || safeSl === 'auto') && safeTl === 'vi') {
+      const hyMatch = ARMENIAN_VI_STARTER_DICT.find((x) => x.hy.toLowerCase() === clean.toLowerCase());
+      if (hyMatch) {
+        return {
+          sourceText: clean,
+          sl: 'hy',
+          tl: 'vi',
+          translatedText: hyMatch.vi,
+          detectedSourceLang: 'hy',
+          sourceRomanization: hyMatch.roman,
+          targetRomanization: '',
+          literalMeaning: hyMatch.pos,
+          alternatives: [],
+          notes: [`Ví dụ: ${hyMatch.exampleHy} → ${hyMatch.exampleVi}`],
+          wordBreakdown: [{ token: hyMatch.hy, romanization: hyMatch.roman, meaningVi: hyMatch.vi }],
+          googleTranslateUrl,
+          provider: 'offline-hy-vi-starter',
+          model: 'Armenian–Vietnamese Core Pack'
+        };
+      }
+    }
+    if (safeSl === 'vi' && safeTl === 'hy') {
+      const viMatch = ARMENIAN_VI_STARTER_DICT.find((x) => normVi(x.vi) === normVi(clean));
+      if (viMatch) {
+        return {
+          sourceText: clean,
+          sl: 'vi',
+          tl: 'hy',
+          translatedText: viMatch.hy,
+          detectedSourceLang: 'vi',
+          sourceRomanization: '',
+          targetRomanization: viMatch.roman,
+          literalMeaning: viMatch.pos,
+          alternatives: [],
+          notes: [`Ví dụ: ${viMatch.exampleHy} → ${viMatch.exampleVi}`],
+          wordBreakdown: [{ token: viMatch.hy, romanization: viMatch.roman, meaningVi: viMatch.vi }],
+          googleTranslateUrl,
+          provider: 'offline-hy-vi-starter',
+          model: 'Armenian–Vietnamese Core Pack'
+        };
+      }
+    }
+
+    const { data } = await apiRequest('/api/v1/dictionary/translate', {
+      method: 'POST',
+      timeoutMs: 18000,
+      retries: 0,
+      body: JSON.stringify({ text: clean.slice(0, 1500), sl: safeSl, tl: safeTl })
+    });
+
+    if (!data?.ok || !data?.data) {
+      throw new Error(data?.error || 'Không thể dịch văn bản lúc này.');
+    }
+    return {
+      ...data.data,
+      googleTranslateUrl: data.data.googleTranslateUrl || googleTranslateUrl,
+      provider: data.provider || 'cloudflare-workers-ai',
+      model: data.model || 'cloudflare-workers-ai'
+    };
   }
 
   /**

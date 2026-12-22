@@ -1985,6 +1985,169 @@ export default {
       }
     }
 
+    // 6.4 Authenticated Multi-Language Translator (incl. Armenian hy <-> Vietnamese vi)
+    if (url.pathname === '/api/v1/dictionary/translate') {
+      if (method !== 'POST') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const rl = checkRateLimit(request, 'dict-translate', 60, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Bạn dịch quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      if (!token || !env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để dùng Trình Dịch Đa Ngôn Ngữ (401)' }, 401, reqHeaders);
+      }
+      const actor = await getAdminStub().verifyToken(token).catch(() => null);
+      if (!actor) {
+        return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+      }
+      const pwdBlockTr = passwordChangeBlockedResponse(actor);
+      if (pwdBlockTr) return pwdBlockTr;
+
+      if (!env.AI || typeof env.AI.run !== 'function') {
+        return jsonResponse({ ok: false, error: 'Workers AI chưa được kích hoạt trong môi trường này.' }, 503, reqHeaders);
+      }
+
+      const ALLOWED_LANGS = {
+        auto: 'Tự động phát hiện',
+        hy: 'Armenian (Հայերեն / Tiếng Armenia)',
+        vi: 'Vietnamese (Tiếng Việt)',
+        en: 'English (Tiếng Anh)',
+        'zh-CN': 'Simplified Chinese (中文简体)',
+        'zh-TW': 'Traditional Chinese (中文繁體)',
+        ja: 'Japanese (日本語)',
+        ko: 'Korean (한국어)',
+        fr: 'French (Français)',
+        de: 'German (Deutsch)',
+        es: 'Spanish (Español)',
+        ru: 'Russian (Русский)',
+        th: 'Thai (ไทย)',
+        lo: 'Lao (ລາວ)',
+        km: 'Khmer (ខ្មែរ)'
+      };
+
+      try {
+        const liveBootstrap = await getAdminStub().getPublicBootstrap();
+        const liveCfg = liveBootstrap?.systemConfig || {};
+        const aiFlag = Array.isArray(liveBootstrap?.featureFlags)
+          ? liveBootstrap.featureFlags.find((f) => String(f.flagKey || f.flag_key || '').toUpperCase() === 'ENABLE_AI_COPILOT')
+          : null;
+        if (liveCfg.aiEnabled === false || (aiFlag && !aiFlag.enabled)) {
+          return jsonResponse({ ok: false, error: 'Tính năng AI dịch hiện đang tạm tắt bởi Quản trị viên.' }, 503, reqHeaders);
+        }
+
+        const body = await safeReadBody(request, 16384);
+        const text = String(body?.text || '').trim().slice(0, 1500);
+        if (!text) {
+          return jsonResponse({ ok: false, error: 'Vui lòng nhập văn bản cần dịch.' }, 400, reqHeaders);
+        }
+        const sl = Object.prototype.hasOwnProperty.call(ALLOWED_LANGS, body?.sl) ? body.sl : 'auto';
+        const tl = Object.prototype.hasOwnProperty.call(ALLOWED_LANGS, body?.tl) && body?.tl !== 'auto' ? body.tl : 'vi';
+
+        const googleTranslateUrl = `https://translate.google.com/?hl=vi&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&text=${encodeURIComponent(text)}&op=translate`;
+
+        const systemPrompt = [
+          'Bạn là biên dịch viên đa ngôn ngữ học thuật chuyên nghiệp (thành thạo Armenian Հայերեն, Tiếng Việt, Anh, Trung, Nhật, Hàn, Pháp, Đức, Nga, Thái...).',
+          'Nhiệm vụ: CHỈ trả về DUY NHẤT MỘT JSON object hợp lệ (không bọc markdown ```, không giải thích ngoài JSON).',
+          'Schema:',
+          '{"translatedText":"","detectedSourceLang":"","sourceRomanization":"","targetRomanization":"","literalMeaning":"","alternatives":[""],"notes":[""],"wordBreakdown":[{"token":"","romanization":"","meaningVi":""}]}',
+          'Quy tắc: dịch tự nhiên, chính xác sắc thái; nếu có chữ Armenia/Trung/Nhật/Hàn/Nga/Thái thì cung cấp phiên âm Latin rõ ràng vào sourceRomanization / targetRomanization; wordBreakdown tối đa 10 từ quan trọng cho câu ngắn.'
+        ].join('\n');
+
+        const userPrompt = `Dịch từ: ${ALLOWED_LANGS[sl]} [${sl}]\nSang: ${ALLOWED_LANGS[tl]} [${tl}]\nVăn bản gốc:\n${text}`;
+
+        const modelCandidates = Array.from(
+          new Set([
+            liveCfg.aiPrimaryModel || '@cf/qwen/qwen3-30b-a3b-fp8',
+            '@cf/qwen/qwen3-30b-a3b-fp8',
+            '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+          ])
+        );
+
+        let rawText = '';
+        let modelUsed = modelCandidates[0];
+        let lastErr = null;
+        for (const candidate of modelCandidates) {
+          try {
+            const res = await env.AI.run(candidate, {
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+              ],
+              max_tokens: 1100,
+              temperature: 0.2
+            });
+            const t = String(res?.response || res?.choices?.[0]?.message?.content || (typeof res === 'string' ? res : '')).trim();
+            if (t) {
+              rawText = t;
+              modelUsed = candidate;
+              break;
+            }
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (!rawText) throw lastErr || new Error('No AI translate response');
+
+        const stripped = rawText
+          .replace(/<think>[\s\S]*?<\/think>/gi, '')
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/```$/i, '')
+          .trim();
+        const jsonStart = stripped.indexOf('{');
+        const jsonEnd = stripped.lastIndexOf('}');
+        if (jsonStart < 0 || jsonEnd <= jsonStart) {
+          return jsonResponse({ ok: false, error: 'AI dịch trả về định dạng chưa chuẩn JSON. Hãy thử lại.' }, 502, reqHeaders);
+        }
+        let parsed;
+        try {
+          parsed = JSON.parse(stripped.slice(jsonStart, jsonEnd + 1));
+        } catch {
+          return jsonResponse({ ok: false, error: 'Không đọc được JSON bản dịch AI. Hãy thử lại.' }, 502, reqHeaders);
+        }
+
+        const asStr = (v, max = 1600) => String(v || '').trim().slice(0, max);
+        const asArr = (v, maxItems = 6, maxLen = 240) =>
+          (Array.isArray(v) ? v : []).map((x) => asStr(x, maxLen)).filter(Boolean).slice(0, maxItems);
+
+        return jsonResponse(
+          {
+            ok: true,
+            provider: 'cloudflare-workers-ai',
+            model: modelUsed,
+            data: {
+              sourceText: text,
+              sl,
+              tl,
+              translatedText: asStr(parsed.translatedText, 1800),
+              detectedSourceLang: asStr(parsed.detectedSourceLang || sl, 40),
+              sourceRomanization: asStr(parsed.sourceRomanization, 1200),
+              targetRomanization: asStr(parsed.targetRomanization, 1200),
+              literalMeaning: asStr(parsed.literalMeaning, 500),
+              alternatives: asArr(parsed.alternatives, 5, 220),
+              notes: asArr(parsed.notes, 5, 260),
+              wordBreakdown: (Array.isArray(parsed.wordBreakdown) ? parsed.wordBreakdown : [])
+                .map((w) => ({
+                  token: asStr(w?.token, 60),
+                  romanization: asStr(w?.romanization, 80),
+                  meaningVi: asStr(w?.meaningVi, 120)
+                }))
+                .filter((w) => w.token && w.meaningVi)
+                .slice(0, 10),
+              googleTranslateUrl
+            }
+          },
+          200,
+          reqHeaders
+        );
+      } catch (err) {
+        const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
+        return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'Dịch vụ AI dịch tạm thời lỗi.' }, status, reqHeaders);
+      }
+    }
+
     // 6.5 Strict API 404 Catch-All (NEVER fall through to SPA HTML on /api/* paths!)
     return jsonResponse({ ok: false, success: false, error: `API endpoint not found: ${method} ${url.pathname}` }, 404, reqHeaders);
       } catch (err) {

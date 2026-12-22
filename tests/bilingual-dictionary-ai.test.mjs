@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 import {
   LongmanEngine,
   LONGMAN_CORE_DICTIONARY,
+  TRANSLATOR_LANGUAGES,
+  ARMENIAN_VI_STARTER_DICT,
+  buildGoogleTranslateUrl,
   preloadLocalBilingualDatabases,
   detectQueryLanguage
 } from '../client/src/services/longmanDictionary.js';
@@ -119,4 +122,49 @@ test('AI Copilot canonical actions and Worker dictionary endpoints are wired sec
   const dashSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/KidsEnglishDashboard.jsx'), 'utf8');
   assert.ok(dashSrc.includes('BilingualDictionaryModal') && dashSrc.includes('kids-open-bilingual-dict'));
   assert.ok(!/MẸO GHI NHỚ LONGMAN CHO MINH ANH/i.test(dashSrc));
+});
+
+test('Multi-language Google Translate Hub & Armenian (hy <-> vi) dictionary pack work end-to-end', async () => {
+  assert.ok(TRANSLATOR_LANGUAGES.length >= 15);
+  assert.ok(TRANSLATOR_LANGUAGES.some((l) => l.code === 'hy'));
+  assert.ok(ARMENIAN_VI_STARTER_DICT.length >= 16);
+
+  assert.equal(
+    buildGoogleTranslateUrl('', 'hy', 'vi'),
+    'https://translate.google.com/?hl=vi&sl=hy&tl=vi&op=translate'
+  );
+  assert.equal(
+    buildGoogleTranslateUrl('Բարև', 'hy', 'vi'),
+    `https://translate.google.com/?hl=vi&sl=hy&tl=vi&text=${encodeURIComponent('Բարև')}&op=translate`
+  );
+  // Invalid lang codes safely default to hy -> vi
+  assert.equal(
+    buildGoogleTranslateUrl('', 'javascript:alert(1)', 'auto'),
+    'https://translate.google.com/?hl=vi&sl=hy&tl=vi&op=translate'
+  );
+
+  assert.equal(detectQueryLanguage('Բարև'), 'hy');
+  const hyHello = LongmanEngine.lookup('Բարև');
+  assert.ok(hyHello?.isFound && hyHello.lang === 'hy' && hyHello.meaning === 'Xin chào');
+
+  const trHyToVi = await LongmanEngine.translateText('Բարև', { sl: 'hy', tl: 'vi' });
+  assert.equal(trHyToVi.translatedText, 'Xin chào');
+  assert.equal(trHyToVi.provider, 'offline-hy-vi-starter');
+
+  const trViToHy = await LongmanEngine.translateText('Cảm ơn', { sl: 'vi', tl: 'hy' });
+  assert.equal(trViToHy.translatedText, 'Շնորհակալություն');
+
+  const workerSrc = fs.readFileSync(path.join(rootDir, 'worker/index.js'), 'utf8');
+  assert.ok(workerSrc.includes("'/api/v1/dictionary/translate'"));
+  assert.ok(workerSrc.includes("hy: 'Armenian"));
+
+  const modalSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/BilingualDictionaryModal.jsx'), 'utf8');
+  assert.ok(modalSrc.includes("activeTab === 'translate'") && modalSrc.includes('ARMENIAN_VI_STARTER_DICT'));
+  assert.ok(modalSrc.includes('https://translate.google.com/?hl=vi&sl=hy&tl=vi&op=translate'));
+
+  const palSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/GlobalCommandPalette.jsx'), 'utf8');
+  assert.ok(palSrc.includes('act_google_translate'));
+
+  const launcherSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/AppLauncherDrawer.jsx'), 'utf8');
+  assert.ok(launcherSrc.includes('Dịch hy↔vi'));
 });

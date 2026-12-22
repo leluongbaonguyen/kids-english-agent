@@ -154,6 +154,21 @@ export default function GlobalCommandPalette({
     },
     {
       kind: 'action',
+      id: 'act_google_translate',
+      icon: '🌐',
+      title: 'Dịch Đa Ngôn Ngữ (Armenia hy ↔ Việt vi • Google Dịch)',
+      subtitle: 'Dịch AI 15 ngôn ngữ, từ điển bỏ túi Armenia–Việt & mở nhanh Google Dịch',
+      badge: 'Dịch AI',
+      run: () => {
+        window.dispatchEvent(
+          new CustomEvent('kids-open-bilingual-dict', {
+            detail: { term: '', tab: 'translate', sl: 'hy', tl: 'vi' }
+          })
+        );
+      }
+    },
+    {
+      kind: 'action',
       id: 'act_profile',
       icon: '👤',
       title: 'Hồ Sơ Tài Khoản & Bảo Mật',

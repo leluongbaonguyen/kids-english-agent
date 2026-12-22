@@ -1049,10 +1049,16 @@ export function KidsEnglishDashboard({
   // Bilingual Super-Detailed Dictionary & AI Manager Modal State
   const [showLongmanModal, setShowLongmanModal] = useState(false);
   const [longmanSearchTerm, setLongmanSearchTerm] = useState('love');
+  const [dictModalTab, setDictModalTab] = useState('lookup');
+  const [dictSourceLang, setDictSourceLang] = useState('hy');
+  const [dictTargetLang, setDictTargetLang] = useState('vi');
 
-  const handleOpenLongmanModal = (term) => {
+  const handleOpenLongmanModal = (term, opts = {}) => {
     const target = (typeof term === 'string' && term.trim()) ? term.trim() : 'love';
     setLongmanSearchTerm(target);
+    setDictModalTab(opts.tab || 'lookup');
+    if (opts.sl) setDictSourceLang(opts.sl);
+    if (opts.tl) setDictTargetLang(opts.tl);
     setShowLongmanModal(true);
   };
 
@@ -1065,8 +1071,12 @@ export function KidsEnglishDashboard({
 
   useEffect(() => {
     const onExternalDictOpen = (ev) => {
-      const requested = String(ev?.detail?.term || ev?.detail?.word || 'love').trim() || 'love';
+      const d = ev?.detail || {};
+      const requested = String(d.term || d.word || 'love').trim() || 'love';
       setLongmanSearchTerm(requested);
+      setDictModalTab(d.tab || 'lookup');
+      if (d.sl) setDictSourceLang(d.sl);
+      if (d.tl) setDictTargetLang(d.tl);
       setShowLongmanModal(true);
     };
     window.addEventListener('kids-open-bilingual-dict', onExternalDictOpen);
@@ -6626,6 +6636,9 @@ export function KidsEnglishDashboard({
           <BilingualDictionaryModal
             isOpen={showLongmanModal}
             initialTerm={longmanSearchTerm}
+            initialTab={dictModalTab}
+            initialSourceLang={dictSourceLang}
+            initialTargetLang={dictTargetLang}
             currentUser={currentUserProps}
             onClose={() => setShowLongmanModal(false)}
             addToast={addToast}

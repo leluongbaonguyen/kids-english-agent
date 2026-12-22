@@ -422,11 +422,18 @@ export default function GlobalAiCopilotDrawer({
         case 'DICT_LOOKUP':
           window.dispatchEvent(
             new CustomEvent('kids-open-bilingual-dict', {
-              detail: { term: payload.term || payload.word || 'love' }
+              detail: {
+                term: payload.term || payload.word || '',
+                tab: payload.tab || 'lookup',
+                sl: payload.sl || 'hy',
+                tl: payload.tl || 'vi'
+              }
             })
           );
           onClose?.();
-          resultMsg = `📖 Đã mở Từ Điển Song Ngữ cho "${payload.term || payload.word || 'love'}"!`;
+          resultMsg = payload.tab === 'translate'
+            ? '🌐 Đã mở Trình Dịch Đa Ngôn Ngữ (Armenia hy ↔ Việt vi)!'
+            : `📖 Đã mở Từ Điển Song Ngữ cho "${payload.term || payload.word || 'love'}"!`;
           break;
         case 'DICT_AUDIT': {
           const { LongmanEngine, preloadLocalBilingualDatabases } = await import('../services/longmanDictionary.js');
