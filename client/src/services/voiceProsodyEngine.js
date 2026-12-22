@@ -925,24 +925,92 @@ export function scoreChineseVoice(voice, targetRegion = 'zh-CN', persona = null)
 }
 
 // ============================================================================
-// 6. AUTHENTIC PROSODY & INTONATION CLAUSE PLANNER
+// 6. AUTHENTIC PROSODY, PHONETIC NORMALIZER & INTONATION CLAUSE PLANNER
 // ============================================================================
 
-export function cleanTextForSpeech(text) {
-  const raw = String(text || '');
-  const cleaned = raw
+const ABBR_DOT_PLACEHOLDER = '∯';
+
+const EN_ABBREVIATIONS = [
+  [/\bDr\./g, `Doctor`],
+  [/\bMr\./g, `Mister`],
+  [/\bMrs\./g, `Missus`],
+  [/\bMs\./g, `Miss`],
+  [/\bProf\./g, `Professor`],
+  [/\bSt\./g, `Saint`],
+  [/\bJr\./g, `Junior`],
+  [/\bSr\./g, `Senior`],
+  [/\be\.g\./gi, 'for example'],
+  [/\bi\.e\./gi, 'that is'],
+  [/\betc\./gi, 'et cetera'],
+  [/\bvs\./gi, 'versus'],
+  [/\bU\.S\.A?\./g, 'United States'],
+  [/\bU\.K\./g, 'United Kingdom'],
+  [/\ba\.m\./gi, `A M`],
+  [/\bp\.m\./gi, `P M`],
+  [/\bNo\.\s*(?=\d)/g, 'number ']
+];
+
+/**
+ * Phonetic pre-processor: expands symbols/abbreviations so TTS voices
+ * never pause weirdly or read literal slashes/units (works for EN & ZH).
+ */
+export function normalizePhoneticText(text, lang = 'auto') {
+  let s = String(text || '')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
     .replace(/[*_`~#]+/g, '')
     .replace(/\s*[•|→]\s*/g, ', ')
-    .replace(/\s+/g, ' ')
     .trim();
+  if (!s) return '';
+
+  const hasZh = /[\u4E00-\u9FFF]/.test(s);
+  const effLang = lang === 'zh' ? 'zh' : lang === 'en' ? 'en' : (hasZh ? 'zh' : 'en');
+
+  if (effLang === 'zh') {
+    // Strip inline parenthetical Pinyin hints when Hanzi is present so Chinese TTS reads pure Mandarin
+    if (hasZh) {
+      s = s.replace(/\s*[（(][A-Za-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü\s'’\-0-9.,!?]+[)）]/g, '');
+    }
+    s = s
+      .replace(/(-?\d+(?:\.\d+)?)\s*°C/gi, '$1摄氏度')
+      .replace(/(-?\d+(?:\.\d+)?)\s*°F/gi, '$1华氏度')
+      .replace(/(\d+(?:\.\d+)?)\s*%/g, '百分之$1')
+      .replace(/\s*&\s*/g, '和');
+  } else {
+    // Strip inline IPA /.../ transcriptions when accompanied by English words
+    if (/[A-Za-z]/.test(s)) {
+      s = s.replace(/\s*\/[ˈˌa-zæɑɒɔəɜɛɪʊʌθðʃʒŋɾɹɫː.\-]+\//gi, ' ');
+    }
+    for (const [re, rep] of EN_ABBREVIATIONS) {
+      s = s.replace(re, rep);
+    }
+    s = s
+      .replace(/\bw\/o\b/gi, 'without')
+      .replace(/\bw\//gi, 'with ')
+      .replace(/(-?\d+(?:\.\d+)?)\s*°C/gi, '$1 degrees Celsius')
+      .replace(/(-?\d+(?:\.\d+)?)\s*°F/gi, '$1 degrees Fahrenheit')
+      .replace(/(\d+(?:\.\d+)?)\s*%/g, '$1 percent')
+      .replace(/\$(\d+(?:\.\d+)?)/g, '$1 dollars')
+      .replace(/\s*&\s*/g, ' and ');
+  }
+
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+export function cleanTextForSpeech(text, lang = 'auto') {
+  const raw = String(text || '');
+  const cleaned = normalizePhoneticText(raw, lang);
   return cleaned || raw.trim();
 }
 
 const EN_WH_REGEX = /^(who|whom|whose|what|which|where|when|why|how)\b/i;
+const EN_WH_AFTER_INTRO_REGEX = /^(?:so|well|now|hey|oh|actually|wait|excuse me|by the way|tell me|and|but|please|sorry)[,!]?\s+(?:who|whom|whose|what|which|where|when|why|how)\b/i;
+const EN_TAG_QUESTION_REGEX = /,\s*(?:isn't|aren't|wasn't|weren't|don't|doesn't|didn't|won't|wouldn't|can't|couldn't|shouldn't|haven't|hasn't|hadn't|is|are|was|were|do|does|did|will|would|can|could|should|have|has|had|shall)\s+(?:i|you|he|she|it|we|they|there)\s*\?$/i;
+const EN_ALT_QUESTION_REGEX = /\b(?:or)\s+[a-z][a-z\s'-]{0,28}\?$/i;
+
+const ZH_A_NOT_A_REGEX = /(是不是|有没有|能不能|可不可以|好不好|对不对|行不行|去不去|来不来|想不想|要不要|喜欢不喜欢|知道不知道|还是)/;
 
 function splitClauses(text, lang) {
-  const normalized = cleanTextForSpeech(text);
+  const normalized = cleanTextForSpeech(text, lang);
   if (!normalized) return [];
 
   if (lang === 'zh') {
@@ -963,8 +1031,12 @@ function splitClauses(text, lang) {
     return merged;
   }
 
-  // English: split on hard punctuation, or commas once clause is substantial
-  const tokens = normalized.split(/(?<=[.!?;:,\u2026])\s+/).map((s) => s.trim()).filter(Boolean);
+  // Protect decimal dots & stray abbreviations before clause splitting
+  const shielded = normalized.replace(/(\d)\.(\d)/g, `$1${ABBR_DOT_PLACEHOLDER}$2`);
+  const tokens = shielded
+    .split(/(?<=[.!?;:,\u2026])\s+/)
+    .map((s) => s.replaceAll(ABBR_DOT_PLACEHOLDER, '.').trim())
+    .filter(Boolean);
   if (tokens.length <= 1) return [normalized];
   const minCommaLen = 24;
   const merged = [];
@@ -980,6 +1052,86 @@ function splitClauses(text, lang) {
   }
   if (buf) merged.push(buf);
   return merged;
+}
+
+/**
+ * Pure phonological & tone-sandhi analyzer for live Voice Studio diagnostics.
+ * Returns concise, accurate tips tailored to the selected country/region.
+ */
+export function analyzePhoneticAndToneHints(text, config = {}) {
+  const raw = String(text || '').trim();
+  if (!raw) return [];
+  const hasZh = /[\u4E00-\u9FFF]/.test(raw);
+  const lang = config.lang === 'zh' ? 'zh' : config.lang === 'en' ? 'en' : (hasZh ? 'zh' : 'en');
+  const hints = [];
+
+  if (lang === 'en') {
+    const accent = ACCENT_PROFILES[config.accent] ? config.accent : 'US';
+    const lower = raw.toLowerCase();
+    const flapWords = lower.match(/\b(water|better|city|little|butter|pretty|letter|bottle|started|getting|later|butter)\b/g);
+    if (flapWords?.length) {
+      const uniq = Array.from(new Set(flapWords)).slice(0, 3).join(', ');
+      hints.push(
+        accent === 'UK'
+          ? { tag: 'Âm /t/ Anh RP', tone: 'cyan', text: `Bật rõ /t/ sắc gọn ở: ${uniq} (không lướt /ɾ/ kiểu Mỹ).` }
+          : accent === 'IE'
+            ? { tag: 'Slit-t Ireland', tone: 'cyan', text: `Đọc /t/ răng mềm nhẹ hơi ở: ${uniq}.` }
+            : { tag: 'Flap /ɾ/', tone: 'cyan', text: `Âm /t/ giữa 2 nguyên âm lướt nhẹ gần /d/ (flap /ɾ/) ở: ${uniq}.` }
+      );
+    }
+    const bathWords = lower.match(/\b(bath|dance|class|fast|ask|pass|can't|half|glass|laugh|schedule)\b/g);
+    if (bathWords?.length) {
+      const uniq = Array.from(new Set(bathWords)).slice(0, 3).join(', ');
+      hints.push(
+        accent === 'UK'
+          ? { tag: 'TRAP–BATH (UK)', tone: 'amber', text: `Kéo dài nguyên âm /ɑː/ sang trọng (schedule /ˈʃedʒ.uːl/) ở: ${uniq}.` }
+          : { tag: 'Nguyên âm (US/AU)', tone: 'amber', text: `Mở âm /æ/ gọn (schedule /ˈskedʒ.uːl/ kiểu Mỹ) ở: ${uniq}.` }
+      );
+    }
+    if (/\b[a-z]*(?:er|ar|or|ir|ur)\b/i.test(lower)) {
+      hints.push(
+        accent === 'US' || accent === 'IE'
+          ? { tag: 'Rhotic /r/', tone: 'emerald', text: 'Cong lưỡi giữ rõ âm /r/ cuối âm tiết (chuẩn rhotic).' }
+          : { tag: 'Non-rhotic', tone: 'emerald', text: 'Lược /r/ cuối âm tiết trước phụ âm/cuối câu, kéo nhẹ nguyên âm trước.' }
+      );
+    }
+    if (/\b(kn|wr|gn)[a-z]+|\b[a-z]+mb\b/i.test(lower)) {
+      hints.push({ tag: 'Âm câm', tone: 'rose', text: 'Chú ý chữ câm (kn-/wr-/gn- hoặc -mb cuối) — không đọc thành âm tiếng Việt.' });
+    }
+    if (/th/.test(lower)) {
+      hints.push({ tag: 'Âm th /θ,ð/', tone: 'purple', text: 'Đặt đầu lưỡi chạm nhẹ răng trên khi phát âm "th" (tránh đọc /t/ hoặc /d/).' });
+    }
+    if (/[a-z]+ed\b/i.test(lower)) {
+      hints.push({ tag: 'Đuôi -ed', tone: 'indigo', text: 'Sau t/d đọc /ɪd/; sau âm vô thanh (p,k,f,s,sh,ch) đọc /t/; còn lại đọc /d/.' });
+    }
+  } else {
+    const region = CHINESE_REGIONS[config.region] ? config.region : 'zh-CN';
+    const sandhi33 = raw.match(/(你好|很好|可以|水果|小姐|手表|所以|我也|你很|买水|洗脸|老虎|广场|表演|演讲|展览|理解|永远|影响|管理)/g);
+    if (sandhi33?.length) {
+      hints.push({ tag: 'Biến điệu 3+3', tone: 'amber', text: `Hai thanh 3 liền nhau (${Array.from(new Set(sandhi33)).slice(0, 3).join(', ')}) → chữ đầu đọc nâng lên gần thanh 2.` });
+    }
+    if (/一[^\s，。！？,.!?]/.test(raw)) {
+      hints.push({ tag: 'Biến điệu 一 (yī)', tone: 'cyan', text: 'Trước thanh 4 đọc yì (一定, 一样); trước thanh 1/2/3 đọc yí (一天, 一起, 一般).' });
+    }
+    if (/不[^\s，。！？,.!?]/.test(raw)) {
+      hints.push({ tag: 'Biến điệu 不 (bù)', tone: 'rose', text: 'Trước thanh 4 đọc bú (不是, 不去, 不对, 不客气); giữ bù trước thanh 1/2/3.' });
+    }
+    if (/[十是吃说长山师中真]|\b(?:zh|ch|sh)/i.test(raw)) {
+      hints.push(
+        region === 'zh-TW'
+          ? { tag: 'Cuốn lưỡi Đài Loan', tone: 'emerald', text: 'Giọng Đài Loan (zh-TW) phát âm zh/ch/sh mềm và nhẹ hơn Bắc Kinh.' }
+          : { tag: 'Cuốn lưỡi zh/ch/sh', tone: 'emerald', text: 'Phân biệt rõ cuốn lưỡi zh/ch/sh (十 shí) với thẳng lưỡi z/c/s (四 sì).' }
+      );
+    }
+    if (/[去学句举女绿鱼]|(?:[jqx][uǖǘǚǜ])/i.test(raw)) {
+      hints.push({ tag: 'Âm tròn môi ü', tone: 'purple', text: 'Sau j / q / x luôn đọc âm tròn môi ü (tuy viết bỏ hai dấu chấm).' });
+    }
+    if (ZH_A_NOT_A_REGEX.test(raw)) {
+      hints.push({ tag: 'Câu hỏi A-không-A', tone: 'indigo', text: 'Câu hỏi lựa chọn/chính phản giữ cuối câu cân bằng, không kéo cao đột ngột như tiếng Anh.' });
+    }
+  }
+
+  return hints.slice(0, 5);
 }
 
 /**
@@ -1000,7 +1152,7 @@ export function buildProsodyPlan(text, config = {}) {
     pauseMultiplier = 1.0
   } = config;
 
-  const cleaned = cleanTextForSpeech(text);
+  const cleaned = cleanTextForSpeech(text, lang);
   if (!cleaned) return [];
   const clauses = expressive ? splitClauses(cleaned, lang) : [cleaned];
   const span = Number(persona?.intonationSpan) || 1.0;
@@ -1023,10 +1175,24 @@ export function buildProsodyPlan(text, config = {}) {
       if (lang === 'en') {
         const reg = ACCENT_PROFILES[accent]?.prosody || ACCENT_PROFILES.US.prosody;
         if (isQ) {
-          const isWh = EN_WH_REGEX.test(clause);
-          kind = isWh ? 'wh_question' : 'yesno_question';
-          pitchDelta = (isWh ? reg.whQuestionDrop : reg.yesNoRise) * span;
-          if (!isWh) rateDelta = 0.01;
+          const isTag = EN_TAG_QUESTION_REGEX.test(clause);
+          const isWh = EN_WH_REGEX.test(clause) || EN_WH_AFTER_INTRO_REGEX.test(clause);
+          const isAlt = !isWh && !isTag && EN_ALT_QUESTION_REGEX.test(clause);
+          if (isWh) {
+            kind = 'wh_question';
+            pitchDelta = reg.whQuestionDrop * span;
+          } else if (isTag) {
+            kind = 'tag_question';
+            pitchDelta = reg.yesNoRise * 0.55 * span;
+          } else if (isAlt) {
+            kind = 'alternative_question';
+            pitchDelta = reg.statementDrop * 0.65 * span;
+            rateDelta = -0.015;
+          } else {
+            kind = 'yesno_question';
+            pitchDelta = reg.yesNoRise * span;
+            rateDelta = 0.01;
+          }
         } else if (isExc) {
           kind = 'exclamation';
           pitchDelta = reg.exclamationLift * span;
@@ -1049,9 +1215,15 @@ export function buildProsodyPlan(text, config = {}) {
         const stability = Number(persona?.toneStability) || 0.92;
         const cap = 0.032 * (1.25 - stability * 0.45);
         if (isQ) {
-          kind = 'question';
-          const hasParticle = /[吗嗎呢吧啊嗎][？?]?$/.test(clause);
-          pitchDelta = Math.min(cap, (hasParticle ? reg.questionLift : reg.questionLift * 0.55));
+          const hasParticle = /[吗嗎呢吧啊呀哇啦哦嘛呐][？?]?$/.test(clause);
+          const isANotA = ZH_A_NOT_A_REGEX.test(clause);
+          if (isANotA && !hasParticle) {
+            kind = 'a_not_a_question';
+            pitchDelta = Math.min(cap, reg.questionLift * 0.2);
+          } else {
+            kind = 'question';
+            pitchDelta = Math.min(cap, (hasParticle ? reg.questionLift : reg.questionLift * 0.55));
+          }
         } else if (isExc) {
           kind = 'exclamation';
           pitchDelta = Math.min(cap, 0.024);

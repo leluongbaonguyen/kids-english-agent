@@ -32,7 +32,9 @@ import {
   scoreEnglishVoice,
   classifyChineseVoice,
   scoreChineseVoice,
+  normalizePhoneticText,
   cleanTextForSpeech,
+  analyzePhoneticAndToneHints,
   buildProsodyPlan,
   getAllowedCloudTtsVoice
 } from './voiceProsodyEngine.js';
@@ -58,7 +60,9 @@ export {
   scoreEnglishVoice,
   classifyChineseVoice,
   scoreChineseVoice,
+  normalizePhoneticText,
   cleanTextForSpeech,
+  analyzePhoneticAndToneHints,
   buildProsodyPlan,
   getAllowedCloudTtsVoice
 };
@@ -754,10 +758,14 @@ function playAudioUrl(url, rate, volume, myToken) {
 }
 
 function chunkTextForCloudTts(text, maxLen = 380) {
-  const cleaned = cleanTextForSpeech(text);
+  const cleaned = cleanTextForSpeech(text, 'en');
   if (!cleaned) return [];
   if (cleaned.length <= maxLen) return [cleaned];
-  const sentences = cleaned.split(/(?<=[.!?…;:])\s+/).filter(Boolean);
+  const shielded = cleaned.replace(/(\d)\.(\d)/g, '$1∯$2');
+  const sentences = shielded
+    .split(/(?<=[.!?…;:])\s+/)
+    .map((s) => s.replaceAll('∯', '.').trim())
+    .filter(Boolean);
   const chunks = [];
   let buf = '';
   for (const s of sentences) {

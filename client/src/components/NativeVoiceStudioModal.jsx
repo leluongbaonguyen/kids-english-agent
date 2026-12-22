@@ -47,8 +47,82 @@ import {
   CHINESE_REGIONS,
   CHINESE_VOICE_PERSONAS,
   CHINESE_READING_MODES,
-  CHINESE_SAMPLE_PHRASES
+  CHINESE_SAMPLE_PHRASES,
+  buildProsodyPlan,
+  analyzePhoneticAndToneHints
 } from '../services/nativeSpeechEngine.js';
+
+const CONTOUR_BADGE_MAP = {
+  wh_question: { label: '↘ Wh-Question', cls: 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200' },
+  yesno_question: { label: '↗ Yes/No', cls: 'bg-pink-500/20 border-pink-400/40 text-pink-200' },
+  alternative_question: { label: '↘ Chọn A/B', cls: 'bg-indigo-500/20 border-indigo-400/40 text-indigo-200' },
+  tag_question: { label: '↗ Câu hỏi đuôi', cls: 'bg-purple-500/20 border-purple-400/40 text-purple-200' },
+  question: { label: '↗ Câu hỏi', cls: 'bg-pink-500/20 border-pink-400/40 text-pink-200' },
+  a_not_a_question: { label: '≈ Chính phản', cls: 'bg-indigo-500/20 border-indigo-400/40 text-indigo-200' },
+  exclamation: { label: '↗ Cảm thán', cls: 'bg-amber-500/20 border-amber-400/40 text-amber-200' },
+  continuation: { label: '→ Nối vế', cls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' },
+  statement: { label: '↘ Trần thuật', cls: 'bg-slate-800 border-slate-600 text-slate-200' }
+};
+
+const PHONETIC_TONE_CLS = {
+  cyan: 'bg-cyan-500/15 border-cyan-400/35 text-cyan-100',
+  amber: 'bg-amber-500/15 border-amber-400/35 text-amber-100',
+  emerald: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-100',
+  rose: 'bg-rose-500/15 border-rose-400/35 text-rose-100',
+  purple: 'bg-purple-500/15 border-purple-400/35 text-purple-100',
+  indigo: 'bg-indigo-500/15 border-indigo-400/35 text-indigo-100'
+};
+
+function ProsodyDiagnosticStrip({ text, lang, accent, region, persona, baseRate, basePitch, warmth, breathPauseMs, expressive }) {
+  const plan = useMemo(
+    () => buildProsodyPlan(text, { lang, accent, region, persona, baseRate, basePitch, warmth, breathPauseMs, expressive }),
+    [text, lang, accent, region, persona, baseRate, basePitch, warmth, breathPauseMs, expressive]
+  );
+  const hints = useMemo(
+    () => analyzePhoneticAndToneHints(text, { lang, accent, region }),
+    [text, lang, accent, region]
+  );
+  if (!plan.length && !hints.length) return null;
+
+  return (
+    <div className="rounded-xl bg-slate-950/75 border border-white/10 p-3 space-y-2 text-[11px]">
+      <div className="text-[10px] font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+        <Waves className="h-3.5 w-3.5" />
+        Bản Đồ Ngữ Điệu &amp; Phân Tích Ngữ Âm Trực Tiếp
+      </div>
+      {plan.length > 0 && (
+        <div className="space-y-1">
+          {plan.slice(0, 5).map((step, i) => {
+            const b = CONTOUR_BADGE_MAP[step.kind] || CONTOUR_BADGE_MAP.statement;
+            return (
+              <div key={`${i}-${step.text.slice(0, 12)}`} className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-white/5">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-black shrink-0 ${b.cls}`}>
+                    {b.label}
+                  </span>
+                  <span className="text-slate-100 font-semibold truncate">{step.text}</span>
+                </div>
+                <div className="font-mono-code text-[9.5px] text-slate-400 shrink-0">
+                  P:{step.pitch} • R:{step.rate}{step.pauseAfterMs > 0 ? ` • ⏸${step.pauseAfterMs}ms` : ''}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {hints.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {hints.map((h, i) => (
+            <div key={i} className={`px-2 py-1 rounded-lg border text-[10px] leading-snug ${PHONETIC_TONE_CLS[h.tone] || PHONETIC_TONE_CLS.cyan}`}>
+              <strong className="mr-1">{h.tag}:</strong>
+              {h.text}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const QUICK_RATES_ZH = [0.65, 0.8, 0.9, 1.0, 1.15];
 
@@ -183,7 +257,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       setLastSource(getLastPlaybackSource());
       setVoicesVersion((v) => v + 1);
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try { window.speechSynthesis.getVoices(); } catch {}
+        try { window.speechSynthesis.getVoices(); } catch { }
       }
     }
   }, [isOpen, initialLangTab]);
@@ -233,7 +307,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
 
   const rescanVoices = () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try { window.speechSynthesis.getVoices(); } catch {}
+      try { window.speechSynthesis.getVoices(); } catch { }
     }
     setVoicesVersion((v) => v + 1);
   };
@@ -347,11 +421,10 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/10 bg-slate-900/95 shrink-0">
           <div className="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className={`p-2 sm:p-2.5 rounded-2xl text-white shadow-lg border border-white/20 shrink-0 ${
-                studioLang === 'zh'
-                  ? 'bg-gradient-to-tr from-rose-500 via-red-500 to-amber-500'
-                  : 'bg-gradient-to-tr from-pink-500 via-purple-600 to-cyan-500'
-              }`}>
+              <div className={`p-2 sm:p-2.5 rounded-2xl text-white shadow-lg border border-white/20 shrink-0 ${studioLang === 'zh'
+                ? 'bg-gradient-to-tr from-rose-500 via-red-500 to-amber-500'
+                : 'bg-gradient-to-tr from-pink-500 via-purple-600 to-cyan-500'
+                }`}>
                 <Volume2 className="h-5 w-5" />
               </div>
               <div className="min-w-0">
@@ -388,9 +461,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                   key={t.id}
                   type="button"
                   onClick={() => setStudioLang(t.id)}
-                  className={`flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg text-[10.5px] sm:text-[11px] font-black cursor-pointer transition whitespace-nowrap ${
-                    studioLang === t.id ? `${t.activeCls} shadow` : 'text-slate-300 hover:text-white'
-                  }`}
+                  className={`flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg text-[10.5px] sm:text-[11px] font-black cursor-pointer transition whitespace-nowrap ${studioLang === t.id ? `${t.activeCls} shadow` : 'text-slate-300 hover:text-white'
+                    }`}
                 >
                   {t.label}
                 </button>
@@ -514,11 +586,10 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                           setTestInput(acc.greetingSample);
                           playEnglishPreview(acc.greetingSample, next);
                         }}
-                        className={`p-2.5 rounded-2xl border text-left transition cursor-pointer ${
-                          selected
-                            ? 'bg-gradient-to-br from-cyan-950/90 via-slate-900 to-indigo-950 border-cyan-400 shadow-[0_0_18px_rgba(6,182,212,0.3)]'
-                            : 'bg-slate-900/75 hover:bg-slate-800/90 border-white/10 text-slate-300'
-                        }`}
+                        className={`p-2.5 rounded-2xl border text-left transition cursor-pointer ${selected
+                          ? 'bg-gradient-to-br from-cyan-950/90 via-slate-900 to-indigo-950 border-cyan-400 shadow-[0_0_18px_rgba(6,182,212,0.3)]'
+                          : 'bg-slate-900/75 hover:bg-slate-800/90 border-white/10 text-slate-300'
+                          }`}
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-xl">{acc.flag}</span>
@@ -575,11 +646,10 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                           playEnglishPreview(vp.signatureLine, next);
                         }}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
-                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                          active
-                            ? 'bg-gradient-to-br from-amber-950/75 via-slate-900 to-indigo-950 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
-                            : 'bg-slate-900/75 hover:bg-slate-800/90 border-white/10 text-slate-300'
-                        }`}
+                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${active
+                          ? 'bg-gradient-to-br from-amber-950/75 via-slate-900 to-indigo-950 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
+                          : 'bg-slate-900/75 hover:bg-slate-800/90 border-white/10 text-slate-300'
+                          }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-start gap-2.5 min-w-0">
@@ -587,11 +657,10 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="text-xs sm:text-sm font-black text-white">{vp.title}</span>
-                                <span className={`px-1.5 py-0.5 rounded-full text-[8.5px] font-black border ${
-                                  vp.cloudSpeaker
-                                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
-                                    : 'bg-slate-800 text-slate-300 border-white/10'
-                                }`}>
+                                <span className={`px-1.5 py-0.5 rounded-full text-[8.5px] font-black border ${vp.cloudSpeaker
+                                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                                  : 'bg-slate-800 text-slate-300 border-white/10'
+                                  }`}>
                                   {vp.cloudSpeaker ? '☁️ Cloud HD' : '🖥️ Máy'}
                                 </span>
                               </div>
@@ -665,9 +734,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                     <button
                       type="button"
                       onClick={() => updateSetting('expressive', !(settings.expressive !== false))}
-                      className={`p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${
-                        settings.expressive !== false ? 'bg-pink-500/20 border-pink-400/60 text-pink-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
-                      }`}
+                      className={`p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${settings.expressive !== false ? 'bg-pink-500/20 border-pink-400/60 text-pink-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
+                        }`}
                     >
                       <span>Ngữ điệu Wh- xuống / Yes-No lên</span>
                       <span className="px-2 py-0.5 rounded-full bg-black/35 text-[9px] font-black">{settings.expressive !== false ? 'BẬT' : 'TẮT'}</span>
@@ -675,9 +743,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                     <button
                       type="button"
                       onClick={() => updateSetting('enSmartPitch', !(settings.enSmartPitch !== false))}
-                      className={`p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${
-                        settings.enSmartPitch !== false ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
-                      }`}
+                      className={`p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${settings.enSmartPitch !== false ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
+                        }`}
                     >
                       <span>Tự chỉnh tông khi máy thiếu đúng giới tính</span>
                       <span className="px-2 py-0.5 rounded-full bg-black/35 text-[9px] font-black">{settings.enSmartPitch !== false ? 'BẬT' : 'TẮT'}</span>
@@ -706,9 +773,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                             const next = updateSetting('rate', sp.value);
                             playEnglishPreview(testInput, next);
                           }}
-                          className={`px-2 py-0.5 rounded-lg text-[9.5px] font-mono-code font-black border cursor-pointer ${
-                            Math.abs((settings.rate ?? 0.92) - sp.value) < 0.03 ? 'bg-pink-500 text-white border-pink-300' : 'bg-slate-950 text-slate-300 border-slate-800'
-                          }`}
+                          className={`px-2 py-0.5 rounded-lg text-[9.5px] font-mono-code font-black border cursor-pointer ${Math.abs((settings.rate ?? 0.92) - sp.value) < 0.03 ? 'bg-pink-500 text-white border-pink-300' : 'bg-slate-950 text-slate-300 border-slate-800'
+                            }`}
                         >
                           {sp.value}x
                         </button>
@@ -733,9 +799,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                         key={rm.id}
                         type="button"
                         onClick={() => updateSetting('enMode', rm.id)}
-                        className={`p-2 rounded-xl border text-left cursor-pointer ${
-                          (settings.enMode || 'natural') === rm.id ? 'bg-cyan-500/20 border-cyan-400 text-white' : 'bg-slate-950/60 border-white/5 text-slate-300'
-                        }`}
+                        className={`p-2 rounded-xl border text-left cursor-pointer ${(settings.enMode || 'natural') === rm.id ? 'bg-cyan-500/20 border-cyan-400 text-white' : 'bg-slate-950/60 border-white/5 text-slate-300'
+                          }`}
                       >
                         <div className="text-[10px] font-black truncate">{rm.icon} {rm.title}</div>
                         <div className="text-[8.5px] text-slate-400 line-clamp-1 mt-0.5">{rm.desc}</div>
@@ -756,9 +821,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                           const next = applyPatch({ mode: m.id, enVoiceURI: m.id === 'cloud_neural' ? '' : settings.enVoiceURI });
                           playEnglishPreview(activeEnPersona.signatureLine, next);
                         }}
-                        className={`py-1.5 px-1 rounded-xl border text-[10px] font-black cursor-pointer ${
-                          (settings.mode || 'cloud_neural') === m.id ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100' : 'bg-slate-950 border-white/10 text-slate-400'
-                        }`}
+                        className={`py-1.5 px-1 rounded-xl border text-[10px] font-black cursor-pointer ${(settings.mode || 'cloud_neural') === m.id ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100' : 'bg-slate-950 border-white/10 text-slate-400'
+                          }`}
                       >
                         {m.label}
                       </button>
@@ -780,9 +844,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                         key={n}
                         type="button"
                         onClick={() => updateSetting('repeatCount', n)}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-black border cursor-pointer ${
-                          (settings.repeatCount || 1) === n ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900 text-slate-400 border-white/10'
-                        }`}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-black border cursor-pointer ${(settings.repeatCount || 1) === n ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900 text-slate-400 border-white/10'
+                          }`}
                         title={`Lặp ${n} lần khi bấm đọc từ`}
                       >
                         {n}x
@@ -813,9 +876,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                         setTestInput(w.word);
                         playEnglishPreview(w.word);
                       }}
-                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
-                        testInput === w.word ? 'bg-pink-600 border-white text-white shadow' : 'bg-slate-900 border-white/10 text-slate-200 hover:border-pink-400/50'
-                      }`}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition ${testInput === w.word ? 'bg-pink-600 border-white text-white shadow' : 'bg-slate-900 border-white/10 text-slate-200 hover:border-pink-400/50'
+                        }`}
                       title={`${w.ipa} — ${w.meaning}`}
                     >
                       {w.emoji} {w.meaning}
@@ -844,6 +906,17 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                     <span>Nghe {activeEnPersona.shortTitle}</span>
                   </button>
                 </div>
+                <ProsodyDiagnosticStrip
+                  text={testInput}
+                  lang="en"
+                  accent={activeAccent.id}
+                  persona={activeEnPersona}
+                  baseRate={settings.rate ?? 0.92}
+                  basePitch={settings.pitch ?? activeEnPersona.pitch ?? 1.0}
+                  warmth={settings.enWarmth ?? activeEnPersona.warmth ?? 0.65}
+                  breathPauseMs={settings.enBreathPauseMs ?? activeEnPersona.breathPauseMs ?? 165}
+                  expressive={settings.expressive !== false}
+                />
               </div>
             </div>
           )}
@@ -901,9 +974,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                           });
                           playChinesePreview(defP.signatureLine, next, 'natural');
                         }}
-                        className={`p-2.5 rounded-2xl border text-left transition cursor-pointer ${
-                          active ? 'bg-gradient-to-br from-rose-950/90 to-amber-950/50 border-rose-400 shadow-lg' : 'bg-slate-900/80 border-white/10 hover:border-rose-400/50 text-slate-300'
-                        }`}
+                        className={`p-2.5 rounded-2xl border text-left transition cursor-pointer ${active ? 'bg-gradient-to-br from-rose-950/90 to-amber-950/50 border-rose-400 shadow-lg' : 'bg-slate-900/80 border-white/10 hover:border-rose-400/50 text-slate-300'
+                          }`}
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-xl">{reg.flag}</span>
@@ -950,9 +1022,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                           playChinesePreview(vp.signatureLine, next, 'natural');
                         }}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
-                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                          active ? 'bg-gradient-to-br from-amber-950/80 to-rose-950/60 border-amber-400 shadow-lg' : 'bg-slate-900/80 border-white/10 hover:border-amber-400/50 text-slate-300'
-                        }`}
+                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${active ? 'bg-gradient-to-br from-amber-950/80 to-rose-950/60 border-amber-400 shadow-lg' : 'bg-slate-900/80 border-white/10 hover:border-amber-400/50 text-slate-300'
+                          }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-start gap-2.5 min-w-0">
@@ -1007,9 +1078,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                           key={r}
                           type="button"
                           onClick={() => updateSetting('zhRate', r)}
-                          className={`px-2 py-0.5 rounded-lg text-[9.5px] font-mono-code font-black border cursor-pointer ${
-                            Math.abs((settings.zhRate ?? 0.9) - r) < 0.03 ? 'bg-rose-500 text-white border-rose-300' : 'bg-slate-950 text-slate-300 border-slate-800'
-                          }`}
+                          className={`px-2 py-0.5 rounded-lg text-[9.5px] font-mono-code font-black border cursor-pointer ${Math.abs((settings.zhRate ?? 0.9) - r) < 0.03 ? 'bg-rose-500 text-white border-rose-300' : 'bg-slate-950 text-slate-300 border-slate-800'
+                            }`}
                         >
                           {r.toFixed(2)}x
                         </button>
@@ -1043,9 +1113,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                   <button
                     type="button"
                     onClick={() => updateSetting('zhSmartPitch', !(settings.zhSmartPitch !== false))}
-                    className={`w-full p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${
-                      settings.zhSmartPitch !== false ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
-                    }`}
+                    className={`w-full p-2 rounded-xl border flex items-center justify-between text-[10.5px] cursor-pointer ${settings.zhSmartPitch !== false ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-bold' : 'bg-slate-950/60 border-white/10 text-slate-400'
+                      }`}
                   >
                     <span>Tự hạ/nâng tông khi máy thiếu đúng giới tính</span>
                     <span className="px-2 py-0.5 rounded-full bg-black/35 text-[9px] font-black">{settings.zhSmartPitch !== false ? 'BẬT' : 'TẮT'}</span>
@@ -1074,9 +1143,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                       key={rm.id}
                       type="button"
                       onClick={() => updateSetting('zhMode', rm.id)}
-                      className={`w-full p-2.5 rounded-xl border text-left flex items-start gap-2 cursor-pointer transition ${
-                        (settings.zhMode || 'natural') === rm.id ? 'bg-rose-500/20 border-rose-400 text-white' : 'bg-slate-950/60 border-white/5 text-slate-300'
-                      }`}
+                      className={`w-full p-2.5 rounded-xl border text-left flex items-start gap-2 cursor-pointer transition ${(settings.zhMode || 'natural') === rm.id ? 'bg-rose-500/20 border-rose-400 text-white' : 'bg-slate-950/60 border-white/5 text-slate-300'
+                        }`}
                     >
                       <span className="text-base">{rm.icon}</span>
                       <div>
@@ -1119,9 +1187,8 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                         setZhTestInput(sp.zh);
                         playChinesePreview(sp.zh, null, 'natural');
                       }}
-                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
-                        zhTestInput === sp.zh ? 'bg-rose-600 border-white text-white' : 'bg-slate-900 border-white/10 text-slate-200 hover:border-rose-400/50'
-                      }`}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition ${zhTestInput === sp.zh ? 'bg-rose-600 border-white text-white' : 'bg-slate-900 border-white/10 text-slate-200 hover:border-rose-400/50'
+                        }`}
                       title={`${sp.pinyin} — ${sp.vi}`}
                     >
                       {sp.icon} {sp.zh}
@@ -1146,6 +1213,16 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                     <Play className="h-3.5 w-3.5 fill-current" /> Đọc Chuẩn
                   </button>
                 </div>
+                <ProsodyDiagnosticStrip
+                  text={zhTestInput}
+                  lang="zh"
+                  region={activeZhRegion.id}
+                  persona={activeZhPersona}
+                  baseRate={settings.zhRate ?? 0.9}
+                  basePitch={settings.zhPitch ?? activeZhPersona.pitch ?? 1.02}
+                  breathPauseMs={settings.zhBreathPauseMs ?? activeZhPersona.breathPauseMs ?? 155}
+                  expressive={true}
+                />
               </div>
             </div>
           )}

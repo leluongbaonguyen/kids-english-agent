@@ -12,6 +12,8 @@ import {
   resolveEnglishPersona,
   scoreEnglishVoice,
   scoreChineseVoice,
+  normalizePhoneticText,
+  analyzePhoneticAndToneHints,
   buildProsodyPlan,
   getAllowedCloudTtsVoice
 } from '../client/src/services/voiceProsodyEngine.js';
@@ -164,4 +166,59 @@ test('buildProsodyPlan produces authentic EN Wh- vs Yes/No intonation, tonal-saf
   assert.equal(resolveEnglishPersona({ accent: 'UK', gender: 'male' }).id, 'en_gb_draco');
   assert.equal(resolveEnglishPersona({ accent: 'AU', gender: 'female' }).id, 'en_au_theia');
   assert.equal(DEFAULT_VOICE_SETTINGS.mode, 'cloud_neural');
+});
+
+test('normalizePhoneticText expands abbreviations/units safely & prevents broken Dr./decimal splits', () => {
+  const enNorm = normalizePhoneticText('Dr. Smith checked 20°C & 75% (e.g., water /ˈwɔː.tər/).', 'en');
+  assert.ok(enNorm.includes('Doctor Smith'), `Expected Doctor expansion, got: ${enNorm}`);
+  assert.ok(enNorm.includes('20 degrees Celsius') && enNorm.includes('75 percent') && enNorm.includes('for example'));
+  assert.ok(!enNorm.includes('/ˈwɔː.tər/'), 'Embedded IPA slashes should be stripped for clean TTS');
+
+  const zhNorm = normalizePhoneticText('你好 (nǐ hǎo)，今天25°C，完成率80%。', 'zh');
+  assert.ok(!zhNorm.includes('nǐ hǎo'), 'Embedded Pinyin inside Hanzi text must be stripped for Mandarin TTS');
+  assert.ok(zhNorm.includes('25摄氏度') && zhNorm.includes('百分之80'));
+
+  // Decimal numbers & Dr. must NOT break into separate broken utterances
+  const plan = buildProsodyPlan('Dr. Smith said the score is 3.5 today. Ready to go?', {
+    lang: 'en', accent: 'US', persona: ENGLISH_VOICE_PERSONAS.en_us_thalia, expressive: true
+  });
+  assert.equal(plan.length, 2);
+  assert.ok(plan[0].text.includes('Doctor Smith') && plan[0].text.includes('3.5'));
+});
+
+test('buildProsodyPlan classifies intro Wh-, tag, alternative Or-, and Mandarin A-not-A contours accurately', () => {
+  const en = buildProsodyPlan(
+    'Excuse me, where is the station? Coffee or tea? You like tea, don\'t you?',
+    { lang: 'en', accent: 'US', persona: ENGLISH_VOICE_PERSONAS.en_us_thalia, basePitch: 1.0, expressive: true }
+  );
+  assert.equal(en.length, 3);
+  assert.equal(en[0].kind, 'wh_question');
+  assert.ok(en[0].pitch < 1.0, 'Introductory Wh-question must still fall at end');
+  assert.equal(en[1].kind, 'alternative_question');
+  assert.ok(en[1].pitch < 1.0, 'Alternative or-question should fall cleanly');
+  assert.equal(en[2].kind, 'tag_question');
+
+  const zh = buildProsodyPlan('你去不去？太好了呀？', {
+    lang: 'zh', region: 'zh-CN', persona: CHINESE_VOICE_PERSONAS.xiaoxiao, basePitch: 1.0, expressive: true
+  });
+  assert.equal(zh.length, 2);
+  assert.equal(zh[0].kind, 'a_not_a_question');
+  assert.equal(zh[1].kind, 'question');
+  for (const step of zh) {
+    assert.ok(Math.abs(step.pitch - 1.0) <= 0.04, `Mandarin pitch shift exceeded tonal-safe cap: ${step.pitch}`);
+  }
+});
+
+test('analyzePhoneticAndToneHints returns accurate accent-specific EN tips & ZH tone sandhi alerts', () => {
+  const enUs = analyzePhoneticAndToneHints('Pass the water and know the answer.', { lang: 'en', accent: 'US' });
+  const enUk = analyzePhoneticAndToneHints('Pass the water and know the answer.', { lang: 'en', accent: 'UK' });
+  assert.ok(enUs.some((h) => h.tag.includes('Flap')));
+  assert.ok(enUk.some((h) => h.tag.includes('RP')));
+  assert.ok(enUs.some((h) => h.tag === 'Âm câm'));
+
+  const zhHints = analyzePhoneticAndToneHints('你好，我一定不去学校。', { lang: 'zh', region: 'zh-CN' });
+  assert.ok(zhHints.some((h) => h.tag.includes('3+3')));
+  assert.ok(zhHints.some((h) => h.tag.includes('一')));
+  assert.ok(zhHints.some((h) => h.tag.includes('不')));
+  assert.ok(zhHints.some((h) => h.tag.includes('ü')));
 });
