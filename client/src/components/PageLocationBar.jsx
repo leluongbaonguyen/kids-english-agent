@@ -14,7 +14,7 @@ export const ROUTE_MAP = {
   'poster': { slug: 'khoa-hoc', title: 'Khóa Học & 18 Poster Minh Họa', icon: '🎨', path: '18 Poster', badge: '50 Từ/Trang' },
   'quiz': { slug: 'bai-tap-game', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena' },
   'games': { slug: 'games', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena' },
-  'super_arena': { slug: 'sieu-tri-tue', title: 'Siêu Bài Tập (3,000/Dạng) & 7 Siêu Game Trí Tuệ 3D Anh – Trung', icon: '🧠', path: 'Siêu Trí Tuệ', badge: '21,000+ Bài' },
+  'super_arena': { slug: 'sieu-tri-tue', title: 'Đấu Trường 300 Ải & 8 Siêu Game Song Ngữ 3D', icon: '🧠', path: 'Siêu Trí Tuệ', badge: '26,000+ Bài • 300 Ải' },
   'memory_game': { slug: 'game-lat-the', title: 'Siêu Game Lật Thẻ Trí Nhớ 3D', icon: '🃏', path: 'Lật Thẻ 3D', badge: '10 Cấp' },
   'phonetics': { slug: 'bang-phien-am', title: '2 Bảng Phiên Âm Anh (44 IPA) & Trung (Pinyin)', icon: '🗣️', path: 'Bảng Phiên Âm', badge: 'IPA + Pinyin' },
   'english_theory': { slug: 'ly-thuyet-tieng-anh', title: 'Bách Khoa Lý Thuyết Tiếng Anh Toàn Tập (A0 → C2)', icon: '📖', path: 'Lý Thuyết Anh', badge: 'A0 → C2' },

@@ -998,7 +998,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
                       Siêu Trí Tuệ &amp; 8 Siêu Game 3D
                     </div>
                     <div className="text-xs text-slate-400">
-                      Cùng chinh phục 26,000+ bài tập Anh – Trung, Cờ Tỉ Phú &amp; Đấu Trường 40 ải.
+                      Cùng chinh phục 26,000+ bài tập Anh – Trung, Cờ Tỉ Phú &amp; Đấu Trường 300 ải.
                     </div>
                   </button>
                 </div>

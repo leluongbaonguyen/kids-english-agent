@@ -12,6 +12,9 @@ import {
 } from 'lucide-react';
 import {
   ARENA_TIERS,
+  TOTAL_TIERS,
+  STAGES_PER_TIER,
+  TOTAL_STAGES,
   EXERCISE_MODES,
   BRAIN_GAMES,
   makeStageKey
@@ -51,6 +54,7 @@ export default function AdminArenaControlPanel({
   }));
   const [scopeId, setScopeId] = useState('global');
   const [subSection, setSubSection] = useState('matrix'); // matrix | rules | users
+  const [activeMatrixTier, setActiveMatrixTier] = useState(1);
   const [editUserId, setEditUserId] = useState(() => usersList[0]?.id || '');
   const [userForm, setUserForm] = useState({
     addXp: '',
@@ -99,7 +103,7 @@ export default function AdminArenaControlPanel({
   const setWholeTierState = (tier, mode) => {
     const nextUn = new Set(unlockedSet);
     const nextLk = new Set(lockedSet);
-    for (let s = 1; s <= 5; s += 1) {
+    for (let s = 1; s <= STAGES_PER_TIER; s += 1) {
       const k = makeStageKey(tier, s);
       nextUn.delete(k);
       nextLk.delete(k);
@@ -126,7 +130,7 @@ export default function AdminArenaControlPanel({
   const handleSaveGlobalConfig = () => {
     runLiveMutation(
       () => adminApi.updateArenaConfig(draft),
-      '✅ Đã lưu cấu hình Siêu Game & 40 Ải và phát LIVE tới toàn bộ hệ thống!'
+      `✅ Đã lưu cấu hình Siêu Game & ${TOTAL_STAGES} Ải và phát LIVE tới toàn bộ hệ thống!`
     );
   };
 
@@ -140,11 +144,12 @@ export default function AdminArenaControlPanel({
           targetId: scopeId,
           unlock,
           includeLevelsL1L6: true,
+          includeArena300: true,
           includeArena40: true,
           includeMemory10: true
         }),
       unlock
-        ? `🔓 Đã MỞ TẤT CẢ (L1–L6 + 40/40 ải Arena + 10 cấp Lật Thẻ + ${BRAIN_GAMES.length} Game) cho ${label}!`
+        ? `🔓 Đã MỞ TẤT CẢ (L1–L6 + ${TOTAL_STAGES}/${TOTAL_STAGES} ải Arena + 10 cấp Lật Thẻ + ${BRAIN_GAMES.length} Game) cho ${label}!`
         : `🔒 Đã KHÓA LẠI theo lộ trình mặc định cho ${label}!`
     );
   };
@@ -174,7 +179,7 @@ export default function AdminArenaControlPanel({
   };
 
   const handleResetUserArena = (uid, displayName) => {
-    if (!window.confirm(`Xác nhận đặt lại (RESET) toàn bộ tiến độ Siêu Game & 40 Ải của ${displayName}?`)) return;
+    if (!window.confirm(`Xác nhận đặt lại (RESET) toàn bộ tiến độ Siêu Game & ${TOTAL_STAGES} Ải của ${displayName}?`)) return;
     runLiveMutation(
       () => adminApi.editUserArenaState(uid, { resetAll: true, xp: 0, coins: 120, highestTier: 1 }),
       `♻️ Đã reset toàn bộ tiến độ Đấu Trường của ${displayName}!`
@@ -197,7 +202,7 @@ export default function AdminArenaControlPanel({
               🎮 Quản Lý, Chỉnh Sửa & Mở Khóa Toàn Bộ Game & Bài Tập
             </h2>
             <p className="text-xs text-slate-300">
-              Điều khiển 1 chạm toàn bộ <strong>L1–L6</strong>, <strong>40 Ải Siêu Trí Tuệ (8 Cấp)</strong>, <strong>10 Cấp Lật Thẻ 3D</strong>, {BRAIN_GAMES.length} Game & {EXERCISE_MODES.length} Dạng Bài Tập!
+              Điều khiển 1 chạm toàn bộ <strong>L1–L6</strong>, <strong>{TOTAL_STAGES} Ải Siêu Trí Tuệ ({TOTAL_TIERS} Đại Cõi × {STAGES_PER_TIER} Ải)</strong>, <strong>10 Cấp Lật Thẻ 3D</strong>, {BRAIN_GAMES.length} Game & {EXERCISE_MODES.length} Dạng Bài Tập!
             </p>
           </div>
           <button
@@ -213,9 +218,9 @@ export default function AdminArenaControlPanel({
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
           <div className="rounded-2xl bg-slate-950/70 border border-white/10 p-3">
-            <div className="text-[10px] text-slate-400">40 Ải Siêu Trí Tuệ</div>
+            <div className="text-[10px] text-slate-400">{TOTAL_STAGES} Ải Siêu Trí Tuệ</div>
             <div className={`text-sm font-black mt-0.5 ${draft.unlockAllArenaStages ? 'text-emerald-300' : 'text-amber-300'}`}>
-              {draft.unlockAllArenaStages ? '🔓 ĐANG MỞ FULL 40/40' : `🔒 Mở sẵn ≤ Cấp ${draft.unlockedMaxTier}`}
+              {draft.unlockAllArenaStages ? `🔓 ĐANG MỞ FULL ${TOTAL_STAGES}/${TOTAL_STAGES}` : `🔒 Mở sẵn ≤ Cấp ${draft.unlockedMaxTier}/${TOTAL_TIERS}`}
             </div>
           </div>
           <div className="rounded-2xl bg-slate-950/70 border border-white/10 p-3">
@@ -256,7 +261,7 @@ export default function AdminArenaControlPanel({
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-50"
           >
             <Unlock className="w-4 h-4" />
-            <span>MỞ TẤT CẢ CẤP KHÓA (L1–L6 + 40 Ải + 10 Lật Thẻ)</span>
+            <span>MỞ TẤT CẢ CẤP KHÓA (L1–L6 + {TOTAL_STAGES} Ải + 10 Lật Thẻ)</span>
           </button>
 
           <button
@@ -273,7 +278,7 @@ export default function AdminArenaControlPanel({
         {/* Sub-Section Tabs */}
         <div className="flex flex-wrap gap-2">
           {[
-            { id: 'matrix', icon: ShieldCheck, label: 'Ma Trận 8 Cấp × 5 Ải (40 Ải)' },
+            { id: 'matrix', icon: ShieldCheck, label: `Ma Trận ${TOTAL_TIERS} Cõi × ${STAGES_PER_TIER} Ải (${TOTAL_STAGES} Ải)` },
             { id: 'rules', icon: Sliders, label: `${BRAIN_GAMES.length} Game, ${EXERCISE_MODES.length} Bài Tập & Luật Chơi` },
             { id: 'users', icon: Users, label: 'Chỉnh Sửa Từng Học Viên' }
           ].map((t) => {
@@ -297,7 +302,7 @@ export default function AdminArenaControlPanel({
         </div>
       </div>
 
-      {/* SECTION A: 8-TIER × 5-STAGE MATRIX + EDITABLE TIER PARAMS */}
+      {/* SECTION A: 10-REALM × 30-STAGE (300-STAGE) MATRIX + EDITABLE TIER PARAMS */}
       {subSection === 'matrix' && (
         <div className="rounded-3xl border border-white/15 bg-slate-900 p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
@@ -309,7 +314,7 @@ export default function AdminArenaControlPanel({
                   onChange={(e) => setDraft((p) => ({ ...p, unlockAllArenaStages: e.target.checked }))}
                   className="w-4 h-4 accent-emerald-500"
                 />
-                <span>Mở tự do toàn bộ 40/40 ải</span>
+                <span>Mở tự do toàn bộ {TOTAL_STAGES}/{TOTAL_STAGES} ải</span>
               </label>
 
               <label className="inline-flex items-center gap-2 font-black text-cyan-200 cursor-pointer">
@@ -325,7 +330,7 @@ export default function AdminArenaControlPanel({
 
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="font-bold text-slate-300">Mở sẵn tới Cấp:</span>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+              {Array.from({ length: TOTAL_TIERS }, (_, idx) => idx + 1).map((n) => (
                 <button
                   key={n}
                   type="button"
@@ -343,104 +348,138 @@ export default function AdminArenaControlPanel({
           </div>
 
           <div className="text-[11px] text-slate-400">
-            Mẹo: Bấm vào từng ô ải để xoay vòng trạng thái: <strong className="text-emerald-300">🔓 Ép Mở</strong> → <strong className="text-rose-300">🔒 Ép Khóa</strong> → <strong className="text-slate-200">⚙️ Mặc định</strong>. Sau khi chỉnh xong bấm <strong>“Lưu & Phát Live Ngay”</strong>.
+            Chọn Đại Cõi (1–10) bên dưới rồi bấm vào từng ải (1–30) để xoay vòng: <strong className="text-emerald-300">🔓 Ép Mở</strong> → <strong className="text-rose-300">🔒 Ép Khóa</strong> → <strong className="text-slate-200">⚙️ Mặc định</strong>. Xong bấm <strong>“Lưu & Phát Live Ngay”</strong>.
           </div>
 
-          <div className="space-y-3">
+          {/* 10-Realm Switcher Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {ARENA_TIERS.map((t) => {
-              const ov = draft.tierOverrides?.[String(t.tier)] || {};
+              const startN = (t.tier - 1) * STAGES_PER_TIER + 1;
+              const endN = t.tier * STAGES_PER_TIER;
+              const active = activeMatrixTier === t.tier;
               return (
-                <div key={t.tier} className="rounded-2xl border border-white/15 bg-slate-950/75 p-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2.5 py-1 rounded-xl bg-gradient-to-r ${t.gradient} text-xs font-black text-white`}>
-                        {t.emoji} Cấp {t.tier}
-                      </span>
-                      <span className="text-xs text-slate-400">{t.subtitle}</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 text-[11px]">
-                      <button type="button" onClick={() => setWholeTierState(t.tier, 'unlock')} className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold cursor-pointer">🔓 Mở 5 ải</button>
-                      <button type="button" onClick={() => setWholeTierState(t.tier, 'lock')} className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold cursor-pointer">🔒 Khóa 5 ải</button>
-                      <button type="button" onClick={() => setWholeTierState(t.tier, 'default')} className="px-2 py-1 rounded-lg bg-white/10 text-slate-300 font-bold cursor-pointer">↺ Mặc định</button>
-                    </div>
+                <button
+                  key={t.tier}
+                  type="button"
+                  onClick={() => setActiveMatrixTier(t.tier)}
+                  className={`rounded-2xl border p-2.5 text-left cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-indigo-950/90 border-cyan-400 text-white shadow-lg'
+                      : 'bg-slate-950/75 border-white/10 text-slate-300 hover:border-white/25'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-sm font-black">{t.emoji} Cấp {t.tier}</span>
+                    <span className="text-[10px] font-bold text-amber-300">#{startN}–{endN}</span>
                   </div>
-
-                  {/* 5 Stage Toggles */}
-                  <div className="grid grid-cols-5 gap-2">
-                    {[1, 2, 3, 4, 5].map((s) => {
-                      const key = makeStageKey(t.tier, s);
-                      const isUn = unlockedSet.has(key);
-                      const isLk = lockedSet.has(key);
-                      const autoOpen = draft.unlockAllArenaStages || (Number(draft.unlockedMaxTier) > 1 && t.tier <= Number(draft.unlockedMaxTier));
-                      const cls = isLk
-                        ? 'bg-rose-500/25 border-rose-400 text-rose-100'
-                        : isUn || autoOpen
-                        ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-100'
-                        : 'bg-slate-900 border-white/15 text-slate-300';
-                      const label = isLk ? '🔒 Ép Khóa' : isUn ? '🔓 Ép Mở' : autoOpen ? '🔓 Mở Global' : '⚙️ Mặc định';
-                      return (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => cycleStage(t.tier, s)}
-                          className={`rounded-xl border p-2 text-center cursor-pointer transition-colors ${cls}`}
-                        >
-                          <div className="text-xs font-black">{s === 5 ? '👑 BOSS 5' : `Ải ${s}`}</div>
-                          <div className="text-[10px] font-bold mt-0.5">{label}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Editable Tier Metadata */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">Tên Cấp</span>
-                      <input
-                        type="text"
-                        value={ov.name ?? t.name}
-                        onChange={(e) => updateTierField(t.tier, 'name', e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-white font-bold text-xs"
-                      />
-                    </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">Số câu / ải</span>
-                      <input
-                        type="number"
-                        min={3}
-                        max={25}
-                        value={ov.questionsPerStage ?? t.questionsPerStage}
-                        onChange={(e) => updateTierField(t.tier, 'questionsPerStage', Number(e.target.value))}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-cyan-200 font-bold text-xs"
-                      />
-                    </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">XP / câu đúng</span>
-                      <input
-                        type="number"
-                        min={5}
-                        max={500}
-                        value={ov.xpPerCorrect ?? t.xpPerCorrect}
-                        onChange={(e) => updateTierField(t.tier, 'xpPerCorrect', Number(e.target.value))}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-amber-200 font-bold text-xs"
-                      />
-                    </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">Thưởng XP qua ải</span>
-                      <input
-                        type="number"
-                        min={10}
-                        max={5000}
-                        value={ov.stageBonusXp ?? t.stageBonusXp}
-                        onChange={(e) => updateTierField(t.tier, 'stageBonusXp', Number(e.target.value))}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-emerald-200 font-bold text-xs"
-                      />
-                    </label>
-                  </div>
-                </div>
+                  <div className="text-[11px] font-bold truncate mt-0.5">{t.name}</div>
+                </button>
               );
             })}
           </div>
+
+          {/* Active Realm 30-Stage Matrix & Editable Metadata */}
+          {(() => {
+            const t = ARENA_TIERS.find((x) => x.tier === activeMatrixTier) || ARENA_TIERS[0];
+            const ov = draft.tierOverrides?.[String(t.tier)] || {};
+            return (
+              <div className="rounded-2xl border border-white/15 bg-slate-950/75 p-3.5 sm:p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2.5 py-1 rounded-xl bg-gradient-to-r ${t.gradient} text-xs font-black text-white`}>
+                      {t.emoji} Đại Cõi {t.tier} • Ải {(t.tier - 1) * STAGES_PER_TIER + 1}–{t.tier * STAGES_PER_TIER}
+                    </span>
+                    <span className="text-xs text-slate-400">{t.subtitle}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    <button type="button" onClick={() => setWholeTierState(t.tier, 'unlock')} className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold cursor-pointer">🔓 Mở 30 ải</button>
+                    <button type="button" onClick={() => setWholeTierState(t.tier, 'lock')} className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold cursor-pointer">🔒 Khóa 30 ải</button>
+                    <button type="button" onClick={() => setWholeTierState(t.tier, 'default')} className="px-2.5 py-1 rounded-lg bg-white/10 text-slate-300 font-bold cursor-pointer">↺ Mặc định</button>
+                  </div>
+                </div>
+
+                {/* 30 Stage Toggles (5×6 symmetric grid on desktop, 3×10 on mobile) */}
+                <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2">
+                  {Array.from({ length: STAGES_PER_TIER }, (_, idx) => idx + 1).map((s) => {
+                    const key = makeStageKey(t.tier, s);
+                    const globalN = (t.tier - 1) * STAGES_PER_TIER + s;
+                    const isUn = unlockedSet.has(key);
+                    const isLk = lockedSet.has(key);
+                    const autoOpen = draft.unlockAllArenaStages || (Number(draft.unlockedMaxTier) > 1 && t.tier <= Number(draft.unlockedMaxTier));
+                    const isGrandBoss = s === STAGES_PER_TIER;
+                    const isMidBoss = !isGrandBoss && s % 5 === 0;
+                    const cls = isLk
+                      ? 'bg-rose-500/25 border-rose-400 text-rose-100'
+                      : isUn || autoOpen
+                        ? isGrandBoss
+                          ? 'bg-amber-500/25 border-amber-300 text-amber-100'
+                          : 'bg-emerald-500/20 border-emerald-400/70 text-emerald-100'
+                        : 'bg-slate-900 border-white/15 text-slate-300';
+                    const label = isLk ? '🔒 Ép Khóa' : isUn ? '🔓 Ép Mở' : autoOpen ? '🔓 Global' : '⚙️ Mặc định';
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => cycleStage(t.tier, s)}
+                        className={`rounded-xl border p-2 text-center cursor-pointer transition-colors ${cls}`}
+                      >
+                        <div className="text-[11px] font-black">
+                          {isGrandBoss ? `👑 #${globalN}` : isMidBoss ? `⚔️ #${globalN}` : `#${globalN} (Ải ${s})`}
+                        </div>
+                        <div className="text-[9.5px] font-bold mt-0.5">{label}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Editable Tier Metadata */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-2 border-t border-white/10">
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-slate-400">Tên Đại Cõi</span>
+                    <input
+                      type="text"
+                      value={ov.name ?? t.name}
+                      onChange={(e) => updateTierField(t.tier, 'name', e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-white font-bold text-xs"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-slate-400">Số câu cơ bản / ải</span>
+                    <input
+                      type="number"
+                      min={3}
+                      max={25}
+                      value={ov.questionsPerStage ?? t.questionsPerStage}
+                      onChange={(e) => updateTierField(t.tier, 'questionsPerStage', Number(e.target.value))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-cyan-200 font-bold text-xs"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-slate-400">XP / câu đúng</span>
+                    <input
+                      type="number"
+                      min={5}
+                      max={500}
+                      value={ov.xpPerCorrect ?? t.xpPerCorrect}
+                      onChange={(e) => updateTierField(t.tier, 'xpPerCorrect', Number(e.target.value))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-amber-200 font-bold text-xs"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-slate-400">Thưởng XP qua ải</span>
+                    <input
+                      type="number"
+                      min={10}
+                      max={5000}
+                      value={ov.stageBonusXp ?? t.stageBonusXp}
+                      onChange={(e) => updateTierField(t.tier, 'stageBonusXp', Number(e.target.value))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-emerald-200 font-bold text-xs"
+                    />
+                  </label>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -507,7 +546,7 @@ export default function AdminArenaControlPanel({
                   <input type="number" min={30} max={100} value={draft.stagePassPct} onChange={(e) => setDraft((p) => ({ ...p, stagePassPct: Number(e.target.value) }))} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 font-black text-emerald-300" />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-300">% Đậu Boss Ải 5</span>
+                  <span className="text-[11px] text-slate-300">% Đậu Boss Đại Cõi</span>
                   <input type="number" min={30} max={100} value={draft.bossPassPct} onChange={(e) => setDraft((p) => ({ ...p, bossPassPct: Number(e.target.value) }))} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 font-black text-rose-300" />
                 </label>
                 <label className="space-y-1">
@@ -587,9 +626,9 @@ export default function AdminArenaControlPanel({
                 <input type="number" placeholder="VD: 300" value={userForm.addCoins} onChange={(e) => setUserForm((f) => ({ ...f, addCoins: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-yellow-200 font-bold" />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-300">Mở khóa tới Cấp (1–8)</span>
+                <span className="text-slate-300">Mở khóa tới Cấp (1–{TOTAL_TIERS})</span>
                 <select value={userForm.unlockUpToTier} onChange={(e) => setUserForm((f) => ({ ...f, unlockUpToTier: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-emerald-200 font-bold">
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Mở tới Cấp {n}</option>)}
+                  {Array.from({ length: TOTAL_TIERS }, (_, idx) => idx + 1).map((n) => <option key={n} value={n}>Mở tới Cấp {n}</option>)}
                 </select>
               </label>
               <label className="space-y-1">
@@ -627,17 +666,17 @@ export default function AdminArenaControlPanel({
                         {u.displayName} <span className="text-slate-400 font-normal">@{u.username}</span>
                       </div>
                       <div className="text-[10.5px] text-cyan-300">
-                        {ov?.unlockAllArenaStages ? '🔓 Đang mở full 40 ải (riêng)' : ov?.unlockedMaxTier > 1 ? `🔓 Mở tới Cấp ${ov.unlockedMaxTier}` : '⚙️ Theo cấu hình chung'}
+                        {ov?.unlockAllArenaStages ? `🔓 Đang mở full ${TOTAL_STAGES} ải (riêng)` : ov?.unlockedMaxTier > 1 ? `🔓 Mở tới Cấp ${ov.unlockedMaxTier}/${TOTAL_TIERS}` : '⚙️ Theo cấu hình chung'}
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
                         disabled={isSaving}
-                        onClick={() => runLiveMutation(() => adminApi.unlockAllArenaContent({ targetId: u.id, unlock: true }), `🔓 Đã mở full 40 ải cho ${u.displayName}!`)}
+                        onClick={() => runLiveMutation(() => adminApi.unlockAllArenaContent({ targetId: u.id, unlock: true, includeArena300: true }), `🔓 Đã mở full ${TOTAL_STAGES} ải cho ${u.displayName}!`)}
                         className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold text-[11px] cursor-pointer"
                       >
-                        🔓 Full 40 ải
+                        🔓 Full {TOTAL_STAGES} ải
                       </button>
                       <button
                         type="button"

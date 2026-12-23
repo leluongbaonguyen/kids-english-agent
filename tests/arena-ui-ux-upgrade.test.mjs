@@ -7,14 +7,16 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
-test('SuperArenaPage: accurate 26,000+ & 8 Siêu Game labels, filters, frontier highlight, weakness coach & Dino stats', () => {
+test('SuperArenaPage: accurate 300-stage, 26,000+ & 8 Siêu Game labels, filters, frontier highlight, weakness coach & Dino stats', () => {
   const src = fs.readFileSync(path.join(rootDir, 'client/src/components/SuperArenaPage.jsx'), 'utf8');
+  const campSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/Campaign300MapPanel.jsx'), 'utf8');
 
   assert.ok(!/7 Siêu Game Vũ Trụ 3D/.test(src), 'Hero heading must not still say "7 Siêu Game Vũ Trụ 3D"');
   assert.ok(src.includes('26,000+'), 'Hero must reflect full 26,000+ exercise count');
-  assert.ok(src.includes('arena-frontier-card'), 'Active frontier tier must be visually highlighted');
-  assert.ok(src.includes('Đang chinh phục'), 'Frontier badge text missing');
-  assert.ok(src.includes('setTierFilter'), 'Campaign tier filter pills missing');
+  assert.ok(src.includes('300 Ải'), 'Hero and campaign tab must reflect 300 stages');
+  assert.ok(src.includes('<Campaign300MapPanel'), 'SuperArenaPage must mount Campaign300MapPanel');
+  assert.ok(campSrc.includes('campaign-stage-frontier'), 'Active frontier stage must be visually highlighted');
+  assert.ok(campSrc.includes('setStageFilter') && campSrc.includes('setChapterTab'), '300-stage chapter and status filter pills missing');
   assert.ok(src.includes('setGameCategory'), 'Game genre filter pills missing');
   assert.ok(src.includes('weakestModeObj'), 'Smart weakness AI coach strip missing');
   assert.ok(src.includes('kids_dino_runner_upgrades_v1'), 'Dino Runner card must read real saved stats');

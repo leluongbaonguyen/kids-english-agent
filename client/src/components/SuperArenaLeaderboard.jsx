@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ARENA_TIERS,
+  TOTAL_TIERS,
+  TOTAL_STAGES,
   getPetEvolution,
   getRankTitleForTier,
   computeUnlockedAchievements
@@ -106,12 +108,12 @@ export default function SuperArenaLeaderboard({ arenaState }) {
             <div className="text-lg font-black text-amber-300">{(arenaState?.xp || 0).toLocaleString()}</div>
           </div>
           <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
-            <div className="text-[11px] text-slate-300">Cấp Mở Khóa</div>
-            <div className="text-lg font-black text-pink-300">Cấp {arenaState?.highestTier || 1}/8</div>
+            <div className="text-[11px] text-slate-300">Đại Cõi Mở Khóa</div>
+            <div className="text-lg font-black text-pink-300">Cấp {arenaState?.highestTier || 1}/{TOTAL_TIERS}</div>
           </div>
           <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
             <div className="text-[11px] text-slate-300">Ải Đã Vượt</div>
-            <div className="text-lg font-black text-emerald-300">{myStagesCleared}/40</div>
+            <div className="text-lg font-black text-emerald-300">{myStagesCleared}/{TOTAL_STAGES}</div>
           </div>
           <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
             <div className="text-[11px] text-slate-300">Độ Chính Xác</div>
@@ -173,7 +175,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
                   </div>
                   <div className="rounded-xl bg-black/30 py-1.5 px-1">
                     <div className="text-[10px] text-slate-300">Ải</div>
-                    <div className="text-xs font-black text-emerald-300">{e.stagesCleared}/40</div>
+                    <div className="text-xs font-black text-emerald-300">{e.stagesCleared}/{TOTAL_STAGES}</div>
                   </div>
                   <div className="rounded-xl bg-black/30 py-1.5 px-1">
                     <div className="text-[10px] text-slate-300">Chính xác</div>
@@ -253,7 +255,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
                       </div>
                     </div>
                     <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
-                      <div className="rounded-lg bg-white/5 py-1 px-1"><div className="text-slate-400">Cấp/Ải</div><div className="font-black text-indigo-200">{tMeta.emoji}{row.stagesCleared}/40</div></div>
+                      <div className="rounded-lg bg-white/5 py-1 px-1"><div className="text-slate-400">Cấp/Ải</div><div className="font-black text-indigo-200">{tMeta.emoji}{row.stagesCleared}/{TOTAL_STAGES}</div></div>
                       <div className="rounded-lg bg-white/5 py-1 px-1"><div className="text-slate-400">Chính xác</div><div className="font-black text-emerald-300">{row.accuracyPct}%</div></div>
                       <div className="rounded-lg bg-white/5 py-1 px-1"><div className="text-slate-400">Chuỗi</div><div className="font-black text-orange-300">🔥{row.bestStreak}</div></div>
                       <div className="rounded-lg bg-white/5 py-1 px-1"><div className="text-slate-400">Huy hiệu</div><div className="font-black text-yellow-300">🏅{row.badgesCount}</div></div>
@@ -316,7 +318,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
                       </td>
                       <td className="py-2.5 px-2 text-center whitespace-nowrap">
                         <span className="px-2 py-0.5 rounded-lg bg-indigo-500/25 text-indigo-200 font-bold text-xs">
-                          {tMeta.emoji} T{row.highestTier} • {row.stagesCleared}/40
+                          {tMeta.emoji} T{row.highestTier} • {row.stagesCleared}/{TOTAL_STAGES}
                         </span>
                       </td>
                       <td className="py-2.5 px-2 text-center whitespace-nowrap">

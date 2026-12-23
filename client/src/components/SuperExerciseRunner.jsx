@@ -90,6 +90,8 @@ export default function SuperExerciseRunner({
   subtitle = '',
   tier = 1,
   stage = null,
+  stageBlueprint = null,
+  passPctOverride = null,
   maxHearts = 0,
   secondsPerQuestion = 0,
   singleQuestionMode = false,
@@ -99,6 +101,7 @@ export default function SuperExerciseRunner({
   onComplete,
   onCancel,
   onReplayNew,
+  onNextStage,
   onReviewMissed
 }) {
   const [idx, setIdx] = useState(0);
@@ -537,7 +540,9 @@ export default function SuperExerciseRunner({
   // DETAILED COMPLETION & PER-QUESTION REVIEW SCREEN
   if (finished && !singleQuestionMode) {
     const pct = solvedCount > 0 ? Math.round((correctCount / solvedCount) * 100) : 0;
-    const reqPct = stage === STAGES_PER_TIER ? BOSS_PASS_PCT : STAGE_PASS_PCT;
+    const reqPct =
+      passPctOverride ||
+      (stageBlueprint ? stageBlueprint.passPct : stage === STAGES_PER_TIER ? BOSS_PASS_PCT : STAGE_PASS_PCT);
     const passed = stage ? pct >= reqPct && solvedCount >= 3 && !(maxHearts > 0 && hearts <= 0) : pct >= 70;
     const earnedStars = pct >= 95 ? 3 : pct >= 85 ? 2 : passed ? 1 : 0;
     const grade = pct >= 98 ? 'S+' : pct >= 90 ? 'S' : pct >= 80 ? 'A' : pct >= 65 ? 'B' : 'C';
@@ -572,14 +577,24 @@ export default function SuperExerciseRunner({
           </div>
           <h3 className="text-xl sm:text-3xl font-black bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300 bg-clip-text text-transparent">
             {passed
-              ? stage
-                ? `Vượt Ải ${tierMeta.emoji} Cấp ${tier} – Ải ${stage} Thành Công!`
-                : 'Hoàn Thành Phiên Luyện Siêu Đẳng!'
+              ? stageBlueprint
+                ? `Vượt Ải #${stageBlueprint.globalNumber}/300 — ${stageBlueprint.title} Thành Công!`
+                : stage
+                  ? `Vượt Ải ${tierMeta.emoji} Cấp ${tier} – Ải ${stage} Thành Công!`
+                  : 'Hoàn Thành Phiên Luyện Siêu Đẳng!'
               : 'Chưa Đủ Điểm Đạt — Ôn Câu Sai & Thử Lại Nhé!'}
           </h3>
           <p className="text-xs sm:text-sm text-slate-300 mt-1">
             {stage
-              ? `Điều kiện mở khóa ải kế tiếp: ≥ ${reqPct}% đúng (${stage === STAGES_PER_TIER ? 'Ải Boss Thăng Cấp' : 'Ải Chuẩn'})`
+              ? `Điều kiện mở khóa ải kế tiếp: ≥ ${reqPct}% đúng (${
+                  stageBlueprint?.isRealmBoss || stage === STAGES_PER_TIER
+                    ? '👑 Boss Đại Cõi Thăng Cấp'
+                    : stageBlueprint?.isChapterBoss
+                      ? '⚔️ Boss Chương'
+                      : stageBlueprint?.isMiniBoss
+                        ? '🛡️ Thủ Vệ Tinh Anh'
+                        : 'Ải Chiến Dịch'
+                })`
               : 'Đã tự động cộng XP, Sao, Xu Đấu Trường & đồng bộ lên Bảng Xếp Hạng!'}
             {missedCount > 0 && ` • Đã lưu ${missedCount} câu sai vào 📓 Sổ Lỗi Sai!`}
           </p>
@@ -612,6 +627,16 @@ export default function SuperExerciseRunner({
           </div>
 
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center justify-center gap-2 sm:gap-3 mt-5">
+            {passed && stage && onNextStage && (
+              <button
+                type="button"
+                data-sparkle-click="true"
+                onClick={onNextStage}
+                className="arena-tactile-btn arena-btn-3d min-h-[44px] px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-500 text-slate-950 font-black text-xs sm:text-sm shadow-lg cursor-pointer"
+              >
+                ▶ Qua Ải Kế Tiếp {stageBlueprint ? `(#${stageBlueprint.globalNumber + 1}/300)` : ''}
+              </button>
+            )}
             {missedCount > 0 && onReviewMissed && (
               <button
                 type="button"

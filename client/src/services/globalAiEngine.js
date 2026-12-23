@@ -30,7 +30,7 @@ export const GEMINI_KEY_STORAGE = 'kids_gemini_api_key_v1';
 // Exact 6 symmetric modes -> balanced 3×2 on mobile & desktop (zero orphan row)
 export const AI_MODES = [
   { id: 'tutor', label: '🧠 Gia Sư', desc: 'Giải thích mọi câu hỏi Anh – Trung – Lý thuyết' },
-  { id: 'exercise_coach', label: '🎯 Giải Bài & Ải', desc: 'Gợi ý từng bước bài tập, vượt 40 ải & mẹo 7 siêu game' },
+  { id: 'exercise_coach', label: '🎯 Giải Bài & Ải', desc: 'Gợi ý từng bước bài tập, vượt 300 ải & mẹo 8 siêu game' },
   { id: 'grammar_fix', label: '✍️ Sửa Câu', desc: 'Sửa lỗi ngữ pháp, gợi ý viết IELTS 8.0 / HSK 6' },
   { id: 'hanzi_decompose', label: '🀄 Chiết Tự', desc: 'Tách bộ thủ 214, âm Hán-Việt, bút thuận & mẹo nhớ' },
   { id: 'study_plan', label: '📊 Phân Tích', desc: 'Phân tích dữ liệu thật toàn web, nhắc nhở & lập lịch' },
@@ -178,7 +178,7 @@ export function getContextPresetPrompts(activeTab, mode = 'tutor', liveCtx = nul
   if (mode === 'admin_ops' || activeTab === 'admin' || activeTab === '__admin_crud__') {
     const prompts = [
       '⚡ Quét lỗi, tối ưu hóa & chữa lành toàn hệ thống (Omni Auto-Fix)',
-      '🔓 Mở khóa toàn bộ 40 ải Arena & 7 Siêu Game (Global)',
+      '🔓 Mở khóa toàn bộ 300 ải Arena & 8 Siêu Game (Global)',
       '🔍 Chẩn đoán sức khỏe Cloudflare SQLite, module & lỗi mở',
       '📦 Xuất bản sao lưu dự phòng toàn hệ sinh thái JSON'
     ];
@@ -200,7 +200,7 @@ export function getContextPresetPrompts(activeTab, mode = 'tutor', liveCtx = nul
     } else {
       prompts.push(
         '🎯 Lập lộ trình 20 phút luyện Anh 3D & HSK 3.0 hôm nay',
-        '🏆 Chiến thuật leo 40 ải Siêu Trí Tuệ & tăng hạng nhanh'
+        '🏆 Chiến thuật leo 300 ải Siêu Trí Tuệ & tăng hạng nhanh'
       );
     }
     return prompts;
@@ -208,7 +208,7 @@ export function getContextPresetPrompts(activeTab, mode = 'tutor', liveCtx = nul
   if (activeTab === 'super_arena') {
     return [
       'Chiến thuật thắng Cờ Tỉ Phú Vũ Trụ 3D & gom 3 Kỳ Quan Lv3',
-      'Hướng dẫn vượt ải kế tiếp trong 40 Ải Siêu Trí Tuệ',
+      'Hướng dẫn vượt ải kế tiếp trong 300 Ải Siêu Trí Tuệ',
       'Phân tích Sổ Lỗi Sai & dạng bài mình yếu nhất',
       'Mẹo bật Ngôi Sao Hy Vọng ×2 trong Gameshow 5 vòng'
     ];
@@ -577,10 +577,10 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
     /chẩn đoán|sức khỏe hệ thống|quản trị|autofix|tối ưu|chữa lành|mở khóa tất cả|mở full/i.test(qLower)
   ) {
     if (qLower.includes('mở khóa tất cả') || qLower.includes('mở full')) {
-      sections.push(`👑 **Mở Khóa Toàn Bộ 40 Ải Arena, 10 Cấp Lật Thẻ & 7 Siêu Game (Global):**`);
+      sections.push(`👑 **Mở Khóa Toàn Bộ 300 Ải Arena, 10 Cấp Lật Thẻ & 8 Siêu Game (Global):**`);
       sections.push(`Chỉ tài khoản **Quản trị viên (Admin)** mới thực thi được lệnh này vào Cloudflare SQLite.`);
       sections.push(
-        `:::system_action\n{\n  "type": "ARENA_UNLOCK_ALL",\n  "label": "🔓 Mở Full 40 Ải & 7 Siêu Game",\n  "summary": "Mở khóa toàn bộ L1–L6, 40/40 ải Siêu Trí Tuệ, 10 cấp Lật Thẻ 3D & 7 Siêu Game",\n  "payload": { "targetId": "global", "unlock": true, "includeLevelsL1L6": true, "includeArena40": true, "includeMemory10": true }\n}\n:::`
+        `:::system_action\n{\n  "type": "ARENA_UNLOCK_ALL",\n  "label": "🔓 Mở Full 300 Ải & 8 Siêu Game",\n  "summary": "Mở khóa toàn bộ L1–L6, 300/300 ải Siêu Trí Tuệ (10 Đại Cõi), 10 cấp Lật Thẻ 3D & 8 Siêu Game",\n  "payload": { "targetId": "global", "unlock": true, "includeLevelsL1L6": true, "includeArena300": true, "includeArena40": true, "includeMemory10": true }\n}\n:::`
       );
       return sections.join('\n\n');
     }
@@ -735,8 +735,8 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
     const ns = snapshot.arena.nextStage;
     sections.push(`⚔️ **Lộ Trình Vượt Ải & Dạng Bài Cần Củng Cố:**`);
     sections.push(
-      `• Tiến độ: **${snapshot.arena.stagesCleared}/40 ải** (Cấp **${snapshot.arena.highestTier}/8**) • Độ chính xác: **${snapshot.arena.accuracyPct}%**\n` +
-      `• Mục tiêu kế tiếp: **Cấp ${ns.tier} – Ải ${ns.stage}${ns.isBoss ? ' (BOSS ≥ 80%, 3 tim, 25s/câu)' : ' (≥ 75%)'}**\n` +
+      `• Tiến độ: **${snapshot.arena.stagesCleared}/300 ải** (Cấp **${snapshot.arena.highestTier}/10**) • Độ chính xác: **${snapshot.arena.accuracyPct}%**\n` +
+      `• Mục tiêu kế tiếp: **Cấp ${ns.tier} – Ải ${ns.stage}${ns.isBoss ? ' (BOSS ĐẠI CÕI ≥ 80%, 3 tim)' : ' (≥ 75%)'}**\n` +
       `• Dạng bài nên luyện thêm: **${snapshot.arena.weakestMode?.label}** (mới đúng ${snapshot.arena.weakestMode?.solved || 0} câu)`
     );
     sections.push(
@@ -752,7 +752,7 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
       `• Hạng: **${snapshot.rankInfo.icon} ${snapshot.rankInfo.title}** • **${prog.stars} ⭐** • Chuỗi: **${prog.streakDays} ngày**\n` +
       `• 5 Trục năng lực: ${snapshot.radarAxes.map((a) => `**${a.label}** ${a.value}%`).join(' • ')}\n` +
       `• Từ vựng: Anh 3D **${snapshot.enMastered}/${EN_VOCAB_TOTAL.toLocaleString()}** • Trung dict **${snapshot.zhMastered}/${ZH_DICT_TOTAL.toLocaleString()}** • HSK 3.0 **${snapshot.hsk30MasteredTotal.toLocaleString()}/11,000** (${snapshot.hsk30DueCount} ôn SRS)\n` +
-      `• Siêu Trí Tuệ V5.0: **${arena.stagesCleared}/40 ải** (${arena.accuracyPct}% đúng) • Sổ sai: **${arena.wrongBookCount}** • Cờ Tỉ Phú 3D: **${arena.games.monopolyWins} thắng** (${arena.games.monopolySeen}/3,000 bài)\n` +
+      `• Siêu Trí Tuệ V6.0: **${arena.stagesCleared}/300 ải** (${arena.accuracyPct}% đúng) • Sổ sai: **${arena.wrongBookCount}** • Cờ Tỉ Phú 3D: **${arena.games.monopolyWins} thắng** (${arena.games.monopolySeen}/3,000 bài)\n` +
       `• Viết & Video: **${writingCount} chữ Hán** • **${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD**` +
       (planner?.enabled
         ? `\n• Kế hoạch hôm nay: **${planner.doneToday}/${planner.totalToday}** (${planner.planPct}%) • Nước: **${planner.waterMl}/${planner.waterGoalMl}ml**${planner.bmi ? ` • BMI: **${planner.bmi.bmi}**` : ''}`
@@ -887,8 +887,8 @@ export async function askGlobalAiTutor({
   let promptIntro = [
     'Bạn là Siêu Gia Sư & Cố Vấn Toàn Hệ Thống AI V21.0 (Anh – Trung – Việt) của KIDS ACADEMY PRO.',
     allowPlannerPrompt
-      ? 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, Ôn SRS SM-2, 100 Video HD + Soạn thảo Video, Kế Hoạch Ngày + BMI + Chuông 6 giai điệu, Siêu Trí Tuệ V5.0 (40 ải khóa, 6 bài tập × 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D/TQ và Học 2 Máy P2P.'
-      : 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, Ôn SRS SM-2, 100 Video HD + Soạn thảo Video, Siêu Trí Tuệ V5.0 (40 ải khóa, 6 bài tập × 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D/TQ và Học 2 Máy P2P.',
+      ? 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, 100 Video HD + Soạn thảo Video, Kế Hoạch Ngày + BMI + Chuông 6 giai điệu, Siêu Trí Tuệ V6.0 (300 ải khóa gồm 10 đại cõi × 30 ải, 6 bài tập × 3,000 câu, 8 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Khủng Long 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D và Học 2 Máy P2P.'
+      : 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, 100 Video HD + Soạn thảo Video, Siêu Trí Tuệ V6.0 (300 ải khóa gồm 10 đại cõi × 30 ải, 6 bài tập × 3,000 câu, 8 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Khủng Long 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D và Học 2 Máy P2P.',
     allowPlannerPrompt
       ? 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, tra từ điển song ngữ, ôn sổ sai, nhận thưởng, thu hoạch vườn, uống nước, thêm lịch, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_ADD_WATER, PLANNER_TOGGLE_DONE, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, OPEN_HANZI_STUDIO, TEST_CUTE_BELL.'
       : 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, tra từ điển song ngữ, ôn sổ sai, nhận thưởng, thu hoạch vườn, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO.'

@@ -134,7 +134,7 @@ test('aiCoachHub: collectSystemAnalyticsSnapshot aggregates all web modules accu
       assert.equal(snap.writingCount, 3);
       assert.equal(snap.watchedVideosCount, 2);
       assert.equal(snap.arena.stagesCleared, 6);
-      assert.deepEqual(snap.arena.nextStage, { tier: 2, stage: 2, isBoss: false });
+      assert.deepEqual(snap.arena.nextStage, { tier: 1, stage: 6, isBoss: false });
       assert.equal(snap.arena.accuracyPct, 80);
       assert.equal(snap.arena.wrongBookTop[0].term, 'apple');
       assert.equal(snap.arena.games.monopolyWins, 1);

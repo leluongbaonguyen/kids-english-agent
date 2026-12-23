@@ -52,9 +52,9 @@ const LIVE_CONTEXT_TTL_MS = 15 * 60 * 1000;
 export const EN_VOCAB_TOTAL = 1500;
 export const ZH_DICT_TOTAL = 2330;
 export const VIDEO_TOTAL = 100;
-export const ARENA_TOTAL_STAGES = 40;
-export const ARENA_STAGES_PER_TIER = 5;
-export const ARENA_TOTAL_TIERS = 8;
+export const ARENA_TOTAL_STAGES = 300;
+export const ARENA_STAGES_PER_TIER = 30;
+export const ARENA_TOTAL_TIERS = 10;
 
 const ARENA_MISSION_TARGETS = [
   { id: 'solve_10', metric: 'solvedToday', target: 10, title: 'Khởi động 10 câu' },
@@ -553,11 +553,11 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
     {
       id: 'super_arena_campaign',
       icon: '🗺️',
-      label: 'Vượt Ải (40 Ải)',
+      label: 'Vượt Ải (300 Ải)',
       tab: 'super_arena',
       arenaCmd: { subTab: 'campaign' },
-      metric: `${stagesCleared}/40 ải • C${highestTier}/8`,
-      status: arenaChestReady || arenaMissionsReady.length > 0 ? 'ready' : stagesCleared >= 40 ? 'done' : 'active'
+      metric: `${stagesCleared}/300 ải • C${highestTier}/10`,
+      status: arenaChestReady || arenaMissionsReady.length > 0 ? 'ready' : stagesCleared >= ARENA_TOTAL_STAGES ? 'done' : 'active'
     },
     {
       id: 'monopoly_3d',
@@ -857,7 +857,7 @@ export function evaluateSmartReminders(snapshot, prefs = getAiCoachPrefs(), now 
       icon: ns.isBoss ? '👑' : '⚔️',
       category: 'Vượt ải',
       title: `Chinh phục Cấp ${ns.tier} – Ải ${ns.stage}${ns.isBoss ? ' (BOSS)' : ''}`,
-      detail: `Hôm nay đã giải ${arena.dailyArena.solvedToday}/10 câu • Tiến độ tổng: ${arena.stagesCleared}/40 ải.`,
+      detail: `Hôm nay đã giải ${arena.dailyArena.solvedToday}/10 câu • Tiến độ tổng: ${arena.stagesCleared}/${ARENA_TOTAL_STAGES} ải.`,
       cta: 'Vào ải ngay',
       action: { type: 'ARENA_OPEN', payload: { subTab: 'campaign', launchNextStage: true } }
     });
@@ -1181,8 +1181,8 @@ export function formatAnalyticsGroundingBlock(snapshot, liveCtx = null, reminder
     `- 5 Trục: ${snapshot.radarAxes.map((a) => `${a.label} ${a.value}%`).join(' | ')}`,
     `- Từ vựng: Anh 3D ${snapshot.enMastered}/${EN_VOCAB_TOTAL} | Trung dict ${snapshot.zhMastered}/${ZH_DICT_TOTAL} | HSK 3.0 ${snapshot.hsk30MasteredTotal}/${HSK30_TOTAL_WORDS} (đến hạn SRS: ${snapshot.hsk30DueCount})`,
     `- Viết & Video: ${snapshot.writingCount} chữ Hán đã luyện | ${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD | ${snapshot.hskExamsTaken} đề HSK đã thi`,
-    `- Siêu Trí Tuệ V5.0: ${arena.stagesCleared}/${ARENA_TOTAL_STAGES} ải (Cấp ${arena.highestTier}/8, kế tiếp C${arena.nextStage.tier}-Ải ${arena.nextStage.stage}) | Giải ${arena.totalSolved} câu (${arena.accuracyPct}% đúng, chuỗi max ${arena.bestStreak}) | Sổ sai: ${arena.wrongBookCount} Arena + ${snapshot.hskWrongCount} HSK | Dạng yếu nhất: ${arena.weakestMode?.label}`,
-    `- 7 Siêu Game: Cờ Tỉ Phú 3D (${arena.games.monopolyWins} thắng, đỉnh $${arena.games.monopolyBestWealth}, ${arena.games.monopolySeen}/3,000 bài) | Tháp T${arena.games.towerBestFloor}/10 | Mê cung ${arena.games.mazesEscaped} | Kho báu ${arena.games.treasuresFound} | Show ${arena.games.sprintBestScore}đ | Thú ${arena.pet.name} (no ${arena.pet.hunger}%, vui ${arena.pet.happiness}%) | Vườn (${arena.garden.readyCount} chín, ${arena.garden.emptyCount} trống, ${arena.garden.harvestedTrees} đã thu)`
+    `- Siêu Trí Tuệ V6.0: ${arena.stagesCleared}/${ARENA_TOTAL_STAGES} ải (Cấp ${arena.highestTier}/${ARENA_TOTAL_TIERS}, kế tiếp C${arena.nextStage.tier}-Ải ${arena.nextStage.stage}) | Giải ${arena.totalSolved} câu (${arena.accuracyPct}% đúng, chuỗi max ${arena.bestStreak}) | Sổ sai: ${arena.wrongBookCount} Arena + ${snapshot.hskWrongCount} HSK | Dạng yếu nhất: ${arena.weakestMode?.label}`,
+    `- 8 Siêu Game: Cờ Tỉ Phú 3D (${arena.games.monopolyWins} thắng, đỉnh $${arena.games.monopolyBestWealth}, ${arena.games.monopolySeen}/3,000 bài) | Khủng Long 3D | Tháp T${arena.games.towerBestFloor}/10 | Mê cung ${arena.games.mazesEscaped} | Kho báu ${arena.games.treasuresFound} | Show ${arena.games.sprintBestScore}đ | Thú ${arena.pet.name} (no ${arena.pet.hunger}%, vui ${arena.pet.happiness}%) | Vườn (${arena.garden.readyCount} chín, ${arena.garden.emptyCount} trống, ${arena.garden.harvestedTrees} đã thu)`
   ];
   if (planner?.enabled) {
     lines.push(`- Kế Hoạch Ngày: ${planner.doneToday}/${planner.totalToday} xong (${planner.planPct}%) | Trễ hạn: ${planner.overdueItems.length} | Nước: ${planner.waterMl}/${planner.waterGoalMl}ml${planner.bmi ? ` | BMI: ${planner.bmi.bmi} (${planner.bmi.weightKg}kg)` : ''}`);

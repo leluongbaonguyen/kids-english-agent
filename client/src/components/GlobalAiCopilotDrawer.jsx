@@ -237,13 +237,13 @@ export default function GlobalAiCopilotDrawer({
         providerLabel: '⚡ Siêu Gia Sư & Cố Vấn AI Toàn Diện V21.0',
         content:
           'Xin chào! Mình là **Siêu Gia Sư AI V21.0** — đồng hành xuyên suốt mọi hoạt động trên **Kids Academy Pro**.\n\n' +
-          '• **📊 Phân tích:** Xem điểm sẵn sàng 5 trục, tiến độ Anh 3D / HSK 1–9 (11,000 từ), 40 ải Arena, 7 siêu game & Sổ lỗi sai.\n' +
-          '• **🎯 Giải bài & Ải:** Gợi ý từng bước (chưa lộ đáp án) cho câu đang làm + chiến thuật thắng **Cờ Tỉ Phú 3D** & 6 siêu game.\n' +
+          '• **📊 Phân tích:** Xem điểm sẵn sàng 5 trục, tiến độ Anh 3D / HSK 1–9 (11,000 từ), 300 ải Arena (10 Đại Cõi), 8 siêu game & Sổ lỗi sai.\n' +
+          '• **🎯 Giải bài & Ải:** Gợi ý từng bước (chưa lộ đáp án) cho câu đang làm + chiến thuật thắng **Cờ Tỉ Phú 3D** & 7 siêu game.\n' +
           (canUseDailyPlanner
             ? '• **🔔 Nhắc nhở:** Tự động gom lịch kế hoạch, nhiệm vụ có quà, cây chín, HSK SRS, thú cưng, nước uống & thực thi 1 chạm.\n' +
-              '• **⚡ Quản trị (Admin):** Chẩn đoán Cloudflare SQLite, Auto-Fix, mở khóa 40 ải & lập lịch trực tiếp.'
+              '• **⚡ Quản trị (Admin):** Chẩn đoán Cloudflare SQLite, Auto-Fix, mở khóa 300 ải & lập lịch trực tiếp.'
             : '• **🔔 Nhắc nhở:** Tự động gom nhiệm vụ có quà, cây chín, HSK SRS, thú cưng & thực thi 1 chạm.\n' +
-              '• **⚡ Quản trị (Admin):** Chẩn đoán Cloudflare SQLite, Auto-Fix & mở khóa 40 ải trực tiếp.'),
+              '• **⚡ Quản trị (Admin):** Chẩn đoán Cloudflare SQLite, Auto-Fix & mở khóa 300 ải trực tiếp.'),
         ts: Date.now()
       }
     ];
@@ -519,12 +519,13 @@ export default function GlobalAiCopilotDrawer({
             targetId: payload.targetId || 'global',
             unlock: payload.unlock !== undefined ? Boolean(payload.unlock) : true,
             includeLevelsL1L6: payload.includeLevelsL1L6 !== false,
+            includeArena300: payload.includeArena300 !== false && payload.includeArena40 !== false,
             includeArena40: payload.includeArena40 !== false,
             includeMemory10: payload.includeMemory10 !== false
           });
           resultMsg = payload.unlock === false
             ? '🔒 Admin: Đã khóa lại toàn bộ theo lộ trình mặc định!'
-            : '🔓 Admin: Đã mở khóa full 40 ải & 7 Siêu Game!';
+            : '🔓 Admin: Đã mở khóa full 300 ải & 8 Siêu Game!';
           break;
         case 'BACKUP_SYSTEM': {
           const backupData = await adminApi.exportBackup();
@@ -1150,12 +1151,12 @@ export default function GlobalAiCopilotDrawer({
                 <div className="text-[10px] text-slate-400 mt-0.5">SRS đến hạn: <strong className="text-amber-300">{snapshot.hsk30DueCount}</strong></div>
               </div>
               <div className="rounded-2xl bg-slate-900 border border-white/10 p-3">
-                <div className="text-[10px] text-slate-400">🗺️ Siêu Arena V5.0</div>
+                <div className="text-[10px] text-slate-400">🗺️ Siêu Arena V6.0</div>
                 <div className="text-sm font-black text-fuchsia-300 mt-0.5">
-                  {snapshot.arena.stagesCleared}/40 ải • {snapshot.arena.accuracyPct}% đúng
+                  {snapshot.arena.stagesCleared}/300 ải • {snapshot.arena.accuracyPct}% đúng
                 </div>
                 <div className="text-[10px] text-slate-400 mt-0.5">
-                  Cấp {snapshot.arena.highestTier}/8 • Chuỗi max <strong className="text-orange-300">{snapshot.arena.bestStreak}</strong>
+                  Cấp {snapshot.arena.highestTier}/10 • Chuỗi max <strong className="text-orange-300">{snapshot.arena.bestStreak}</strong>
                 </div>
               </div>
               {canUseDailyPlanner ? (
@@ -1210,9 +1211,9 @@ export default function GlobalAiCopilotDrawer({
               </div>
             </div>
 
-            {/* 7 Games Snapshot */}
+            {/* 8 Games Snapshot */}
             <div className="rounded-2xl bg-slate-900 border border-white/10 p-3 space-y-2">
-              <div className="text-[11px] font-black text-amber-300">🎮 Thành Tích 7 Siêu Game Vũ Trụ</div>
+              <div className="text-[11px] font-black text-amber-300">🎮 Thành Tích 8 Siêu Game Vũ Trụ</div>
               <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
                 <div className="rounded-xl bg-slate-950 border border-amber-400/30 px-2.5 py-1.5 col-span-2 flex items-center justify-between">
                   <span className="font-black text-amber-200">🎲 Cờ Tỉ Phú 3D</span>
@@ -1338,7 +1339,7 @@ export default function GlobalAiCopilotDrawer({
               <div className="rounded-2xl border border-indigo-400/30 bg-slate-900 p-3 text-xs text-slate-300 space-y-1">
                 <div className="font-black text-cyan-300">🎯 Gợi ý bài tập tự động theo thời gian thực</div>
                 <p className="text-[11px]">
-                  Khi bạn đang làm bất kỳ câu nào trong <strong>6 Siêu Bài Tập</strong>, <strong>40 Ải</strong> hoặc <strong>7 Siêu Game</strong>, bấm nút <strong>🤖 Hỏi AI</strong> ngay trên đề bài để mở bộ gợi ý 3 bước thông minh!
+                  Khi bạn đang làm bất kỳ câu nào trong <strong>6 Siêu Bài Tập</strong>, <strong>300 Ải</strong> hoặc <strong>8 Siêu Game</strong>, bấm nút <strong>🤖 Hỏi AI</strong> ngay trên đề bài để mở bộ gợi ý 3 bước thông minh!
                 </p>
               </div>
             )}
@@ -1346,7 +1347,7 @@ export default function GlobalAiCopilotDrawer({
             {/* Next Stage Spotlight */}
             <div className="rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-950/40 via-slate-900 to-indigo-950/50 p-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[10px] font-black uppercase text-amber-300">Ải Kế Tiếp Trong 40 Ải</div>
+                <div className="text-[10px] font-black uppercase text-amber-300">Ải Kế Tiếp Trong 300 Ải</div>
                 <div className="text-sm font-black text-white">
                   {snapshot.arena.nextStage.isBoss ? '👑 ' : '⚔️ '}
                   Cấp {snapshot.arena.nextStage.tier} – Ải {snapshot.arena.nextStage.stage}

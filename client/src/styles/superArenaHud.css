@@ -850,3 +850,113 @@
 .arena-filter-strip::-webkit-scrollbar {
   display: none;
 }
+
+/* ============================================================================
+   V6.0 AAA 300-STAGE CAMPAIGN STUDIO UI (60 FPS, ZERO BLUR, ZERO ENDLESS LOOPS)
+   ============================================================================ */
+
+.campaign-studio-surface {
+  position: relative;
+  background: linear-gradient(165deg, rgba(19, 17, 45, 0.985) 0%, rgba(10, 9, 25, 0.995) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 18px 36px -14px rgba(0, 0, 0, 0.78);
+}
+
+.arena-hero-flagship {
+  position: relative;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(244, 114, 182, 0.16), transparent 38%),
+    radial-gradient(circle at 8% 92%, rgba(34, 211, 238, 0.14), transparent 40%),
+    linear-gradient(150deg, rgba(28, 22, 64, 0.985) 0%, rgba(11, 10, 29, 0.995) 100%);
+  border: 1px solid rgba(192, 132, 252, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 22px 46px -16px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(56, 189, 248, 0.12);
+}
+
+.campaign-realm-card {
+  position: relative;
+  border-width: 1px;
+  border-style: solid;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 160ms ease, background-color 140ms ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px -8px rgba(0, 0, 0, 0.65);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .campaign-realm-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.campaign-realm-active {
+  background: linear-gradient(155deg, rgba(35, 30, 82, 0.98) 0%, rgba(15, 19, 52, 0.99) 100%);
+  border-color: rgba(34, 211, 238, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 24px -10px rgba(34, 211, 238, 0.42),
+    0 0 0 1px rgba(34, 211, 238, 0.28);
+}
+
+.campaign-stage-node {
+  position: relative;
+  border-width: 1.5px;
+  border-style: solid;
+  min-height: 98px;
+  transition: transform 130ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 4px 0 rgba(6, 5, 18, 0.86);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .campaign-stage-node:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.campaign-stage-node:active {
+  transform: translateY(1px);
+}
+
+.campaign-stage-open {
+  background: linear-gradient(165deg, rgba(28, 35, 86, 0.96) 0%, rgba(15, 19, 51, 0.98) 100%);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.campaign-stage-frontier {
+  background: linear-gradient(160deg, rgba(14, 58, 72, 0.98) 0%, rgba(16, 30, 68, 0.98) 100%);
+  border-color: rgba(52, 211, 153, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.28),
+    0 4px 0 rgba(6, 5, 18, 0.88),
+    0 10px 24px -8px rgba(16, 185, 129, 0.48);
+}
+
+.campaign-stage-cleared {
+  background: linear-gradient(165deg, rgba(11, 45, 39, 0.96) 0%, rgba(8, 28, 29, 0.98) 100%);
+  border-color: rgba(52, 211, 153, 0.55);
+}
+
+.campaign-stage-boss {
+  background: linear-gradient(160deg, rgba(72, 24, 92, 0.97) 0%, rgba(30, 15, 58, 0.98) 100%);
+  border-color: rgba(232, 121, 249, 0.72);
+}
+
+.campaign-stage-realm-boss {
+  background: linear-gradient(155deg, rgba(105, 42, 20, 0.97) 0%, rgba(62, 14, 48, 0.98) 100%);
+  border-color: rgba(251, 191, 36, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 240, 138, 0.3),
+    0 4px 0 rgba(6, 5, 18, 0.88),
+    0 12px 26px -10px rgba(245, 158, 11, 0.45);
+}
+
+.campaign-stage-locked {
+  background: rgba(10, 9, 24, 0.88);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.18);
+  opacity: 0.72;
+}

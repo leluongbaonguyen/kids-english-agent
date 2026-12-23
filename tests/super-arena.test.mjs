@@ -26,9 +26,12 @@ registerHooks({
 
 const {
   BANK_TARGET_PER_MODE,
+  TOTAL_TIERS,
   STAGES_PER_TIER,
   TOTAL_STAGES,
+  MAX_CAMPAIGN_STARS,
   ARENA_TIERS,
+  CAMPAIGN_REALMS,
   EXERCISE_MODES,
   BRAIN_GAMES,
   PET_EVOLUTIONS,
@@ -45,6 +48,9 @@ const {
   buildExerciseFromSlot,
   getNextUniqueExerciseBatch,
   getExerciseTierStats,
+  getCampaignStageBlueprint,
+  buildAll300StageBlueprints,
+  getRealmMilestones,
   generatePlayableMaze,
   findShortestMazePath,
   generateTreasureIsland,
@@ -116,11 +122,15 @@ test('SuperArenaEngine: bilingual pool and exact 3,000 unique exercises per mode
   assert.ok(pool.en.length >= 1500, `Expected >= 1500 EN items, got ${pool.en.length}`);
   assert.ok(pool.zh.length >= 2300, `Expected >= 2300 ZH items, got ${pool.zh.length}`);
   assert.equal(BANK_TARGET_PER_MODE, 3000);
-  assert.equal(ARENA_TIERS.length, 8);
+  assert.equal(TOTAL_TIERS, 10);
+  assert.equal(STAGES_PER_TIER, 30);
+  assert.equal(ARENA_TIERS.length, 10);
+  assert.equal(CAMPAIGN_REALMS.length, 10);
   assert.equal(EXERCISE_MODES.length, 6);
   assert.equal(BRAIN_GAMES.length, 8);
   assert.equal(PET_EVOLUTIONS.length, 5);
-  assert.equal(TOTAL_STAGES, 40);
+  assert.equal(TOTAL_STAGES, 300);
+  assert.equal(MAX_CAMPAIGN_STARS, 900);
 
   for (const langFilter of ['both', 'en', 'zh']) {
     for (const mode of EXERCISE_MODES) {
@@ -165,7 +175,7 @@ test('SuperArenaEngine: bilingual pool and exact 3,000 unique exercises per mode
   }
 });
 
-test('SuperArenaEngine: non-repeating sessions across consecutive rounds & strict 40-stage locks', () => {
+test('SuperArenaEngine: non-repeating sessions across consecutive rounds & strict 300-stage locks + blueprints', () => {
   const round1 = getNextUniqueExerciseBatch({
     mode: 'mcq',
     langFilter: 'both',
@@ -190,12 +200,46 @@ test('SuperArenaEngine: non-repeating sessions across consecutive rounds & stric
   const overlap = round2.filter((e) => ids1.includes(e.exerciseId));
   assert.equal(overlap.length, 0, 'Consecutive session must not repeat previously seen exercises!');
 
-  // Strict stage locking verification
+  // Verify ALL 300 curated stage blueprints (10 Realms × 3 Chapters × 10 Stages)
+  const all300 = buildAll300StageBlueprints();
+  assert.equal(all300.length, 300);
+  const keySet = new Set();
+  const globalSet = new Set();
+  let grandBossCount = 0;
+  let chapterBossCount = 0;
+  let miniBossCount = 0;
+  for (const bp of all300) {
+    assert.ok(!keySet.has(bp.key), `Duplicate stage key ${bp.key}`);
+    assert.ok(!globalSet.has(bp.globalNumber), `Duplicate global number ${bp.globalNumber}`);
+    keySet.add(bp.key);
+    globalSet.add(bp.globalNumber);
+    assert.ok(bp.title && bp.title.trim().length > 0, `Empty title at ${bp.key}`);
+    assert.ok(bp.subtitle && bp.subtitle.trim().length > 0, `Empty subtitle at ${bp.key}`);
+    assert.ok(bp.questionCount >= 6 && bp.questionCount <= 15);
+    if (bp.isRealmBoss) grandBossCount += 1;
+    else if (bp.isChapterBoss) chapterBossCount += 1;
+    else if (bp.isMiniBoss) miniBossCount += 1;
+  }
+  assert.equal(grandBossCount, 10);
+  assert.equal(chapterBossCount, 20);
+  assert.equal(miniBossCount, 30);
+  assert.equal(getCampaignStageBlueprint(10, 30).globalNumber, 300);
+  assert.equal(getCampaignStageBlueprint(10, 30).isRealmBoss, true);
+
+  // Verify every single tier 1..10 produces full batches & non-zero telemetry
+  const tStats = getExerciseTierStats('both');
+  for (let t = 1; t <= 10; t += 1) {
+    assert.ok((tStats[t] || 0) > 0, `Tier ${t} must have >0 vocabulary items`);
+    const sample = getNextUniqueExerciseBatch({ mode: 'mcq', langFilter: 'both', tier: t, count: 6, sessionSalt: 500 + t });
+    assert.equal(sample.length, 6, `Tier ${t} must return 6 exercises`);
+  }
+
+  // Strict stage locking verification across 300 stages
   const emptyProgress = { clearedStages: {} };
   assert.equal(isStageUnlocked(emptyProgress, 1, 1), true);
   assert.equal(isStageUnlocked(emptyProgress, 1, 2), false);
   assert.equal(isStageUnlocked(emptyProgress, 2, 1), false);
-  assert.equal(isStageUnlocked(emptyProgress, 8, 5), false);
+  assert.equal(isStageUnlocked(emptyProgress, 10, 30), false);
 
   const afterS1 = { clearedStages: { [makeStageKey(1, 1)]: { passed: true, stars: 3 } } };
   assert.equal(isStageUnlocked(afterS1, 1, 2), true);
@@ -204,16 +248,23 @@ test('SuperArenaEngine: non-repeating sessions across consecutive rounds & stric
 
   const afterT1Boss = {
     clearedStages: {
-      [makeStageKey(1, 1)]: { passed: true },
-      [makeStageKey(1, 2)]: { passed: true },
-      [makeStageKey(1, 3)]: { passed: true },
-      [makeStageKey(1, 4)]: { passed: true },
-      [makeStageKey(1, STAGES_PER_TIER)]: { passed: true }
+      [makeStageKey(1, STAGES_PER_TIER)]: { passed: true, stars: 3 }
     }
   };
   assert.equal(isStageUnlocked(afterT1Boss, 2, 1), true);
   assert.equal(isStageUnlocked(afterT1Boss, 2, 2), false);
   assert.equal(computeHighestUnlockedTier(afterT1Boss.clearedStages), 2);
+
+  // Backward compatibility: legacy users who already reached highestTier 3 keep T3_S1 unlocked
+  const legacyUser = { highestTier: 3, clearedStages: { T1_S5: { passed: true } } };
+  assert.equal(isStageUnlocked(legacyUser, 3, 1), true);
+  assert.equal(isStageUnlocked(legacyUser, 3, 2), false);
+
+  // Realm milestone chest telemetry
+  const ms = getRealmMilestones(1, { T1_S1: { passed: true, stars: 3 }, T1_S30: { passed: true, stars: 2 } });
+  assert.equal(ms.clearedCount, 2);
+  assert.equal(ms.starsCount, 5);
+  assert.equal(ms.bossDefeated, true);
 });
 
 test('SuperArenaEngine: playable 2D maze generator, pet evolution & 18 achievements', () => {
@@ -258,6 +309,8 @@ test('SuperArena sync key, zero Vietnamese TTS, and SystemAdminDO multi-account 
   const arenaFiles = [
     'client/src/services/superArenaEngine.js',
     'client/src/services/superArenaStorage.js',
+    'client/src/constants/campaign300Blueprints.js',
+    'client/src/components/Campaign300MapPanel.jsx',
     'client/src/components/HanziScratchPad.jsx',
     'client/src/components/SuperExerciseRunner.jsx',
     'client/src/components/SuperBrainGames.jsx',
@@ -452,17 +505,19 @@ test('SuperArena V3 Studio HUD invariants: all 7 games expose GameTopBar + rules
     assert.ok(src.includes('rules='), `${rel} must expose transparent rules & math logic`);
     assert.ok(!src.includes('backdrop-blur'), `${rel} must avoid backdrop-blur on game surfaces`);
   }
+  const campSrc = fs.readFileSync(path.resolve('client/src/components/Campaign300MapPanel.jsx'), 'utf8');
+  assert.ok(!campSrc.includes('backdrop-blur'), 'Campaign300MapPanel.jsx must stay 60 FPS without backdrop-blur');
 });
 
 test('Admin Arena Control: global unlock-all, per-user vault push, stage override matrix, privacy & leaderboard sync', async () => {
-  // 1. Policy-aware isStageUnlocked & lockedStages precedence
+  // 1. Policy-aware isStageUnlocked & lockedStages precedence (10 Realms × 30 Stages)
   const empty = { clearedStages: {} };
-  assert.equal(isStageUnlocked(empty, 8, 5, null), false);
-  assert.equal(isStageUnlocked(empty, 8, 5, { unlockAllArenaStages: true }), true);
-  assert.equal(isStageUnlocked(empty, 8, 5, { unlockAllArenaStages: true, lockedStages: ['T8_S5'] }), false);
-  assert.equal(isStageUnlocked(empty, 3, 2, { unlockedMaxTier: 3 }), true);
+  assert.equal(isStageUnlocked(empty, 10, 30, null), false);
+  assert.equal(isStageUnlocked(empty, 10, 30, { unlockAllArenaStages: true }), true);
+  assert.equal(isStageUnlocked(empty, 10, 30, { unlockAllArenaStages: true, lockedStages: ['T10_S30'] }), false);
+  assert.equal(isStageUnlocked(empty, 3, 18, { unlockedMaxTier: 3 }), true);
   assert.equal(isStageUnlocked(empty, 4, 1, { unlockedMaxTier: 3 }), false);
-  assert.equal(isStageUnlocked(empty, 5, 3, { unlockedStages: ['T5_S3'] }), true);
+  assert.equal(isStageUnlocked(empty, 9, 25, { unlockedStages: ['T9_S25'] }), true);
 
   const merged = getMergedArenaTiers({ tierOverrides: { '1': { name: 'Tùy Chỉnh T1', questionsPerStage: 9 } } });
   assert.equal(merged[0].name, 'Tùy Chỉnh T1');
@@ -488,12 +543,12 @@ test('Admin Arena Control: global unlock-all, per-user vault push, stage overrid
   assert.equal(pol1.policy.unlockAllArenaStages, true);
   assert.equal(pol2.policy.unlockAllArenaStages, false);
 
-  // Verify user_vault_state received both 40-stage arena state and 10-stage memory campaign unlock
+  // Verify user_vault_state received both 300-stage arena state and 10-stage memory campaign unlock
   const vault1 = await doInstance.getUserVault(s1.user.id, 0);
   const arenaEntry = vault1.entries.find((e) => e.key === 'kids_super_arena_state_v1');
   const memEntry = vault1.entries.find((e) => e.key === 'kids_memory_campaign_v1');
-  assert.ok(arenaEntry && JSON.parse(arenaEntry.value).highestTier === 8);
-  assert.equal(Object.keys(JSON.parse(arenaEntry.value).clearedStages).length, 40);
+  assert.ok(arenaEntry && JSON.parse(arenaEntry.value).highestTier === 10);
+  assert.equal(Object.keys(JSON.parse(arenaEntry.value).clearedStages).length, 300);
   assert.ok(memEntry && JSON.parse(memEntry.value).unlockAll === true && JSON.parse(memEntry.value).unlockedStage === 10);
 
   // Admin direct edit of student XP/coins/pet/tier & leaderboard sync
@@ -511,6 +566,26 @@ test('Admin Arena Control: global unlock-all, per-user vault push, stage overrid
   const lb = await doInstance.getArenaLeaderboard(s1.user.id, 'xp');
   assert.equal(lb.entries[0].username, 'vip_student');
   assert.equal(lb.entries[0].arenaXp, 750);
+
+  // Verify 300-stage stage key validation & high-stage leaderboard reporting (up to 300 / Tier 10)
+  const cfgSave = doInstance.updateArenaAdminConfig({
+    unlockedStages: ['T10_S30', 'T1_S15', 'T11_S1', 'T1_S31'],
+    unlockedMaxTier: 10
+  }, 'Super Admin');
+  assert.deepEqual(cfgSave.arenaConfig.unlockedStages, ['T10_S30', 'T1_S15']);
+  assert.equal(cfgSave.arenaConfig.unlockedMaxTier, 10);
+
+  await doInstance.reportArenaStats(s2.user.id, {
+    arenaXp: 9900,
+    highestTier: 10,
+    stagesCleared: 285,
+    totalSolved: 500,
+    totalCorrect: 480
+  });
+  const lbCheck = await doInstance.getArenaLeaderboard(s2.user.id, 'stages');
+  const s2Entry = lbCheck.entries.find((e) => e.username === 'normal_student');
+  assert.equal(s2Entry.highestTier, 10);
+  assert.equal(s2Entry.stagesCleared, 285);
 
   // Global unlock-all & lock-back
   const gUnlock = await doInstance.adminUnlockAllContent({ targetId: 'global', unlock: true }, 'Super Admin');
@@ -641,7 +716,7 @@ test('SuperArena V5.0 Cờ Tỉ Phú 3D & 3D FX Engine: 28-tile board, 3,000 ban
   assert.equal(MONOPOLY_CARDS.length, 12);
   assert.equal(MONOPOLY_CARDS.filter((c) => c.deck === 'chance').length, 6);
   assert.equal(MONOPOLY_CARDS.filter((c) => c.deck === 'chest').length, 6);
-  assert.equal(ARENA_ACHIEVEMENTS.length, 18);
+  assert.equal(ARENA_ACHIEVEMENTS.length, 22);
 
   const coords = new Set();
   for (const t of MONOPOLY_BOARD_TILES) {

@@ -13,8 +13,10 @@ import {
   PET_HABITATS,
   STAGE_PASS_PCT,
   STAGES_PER_TIER,
+  TOTAL_TIERS,
   computeHighestUnlockedTier,
   computeUnlockedAchievements,
+  getCampaignStageBlueprint,
   getPetEvolution,
   getRankTitleForTier,
   makeStageKey
@@ -123,7 +125,10 @@ function normalizeArenaState(raw) {
   const def = createDefaultArenaState();
   if (!raw || typeof raw !== 'object') return def;
   const clearedStages = raw.clearedStages && typeof raw.clearedStages === 'object' ? raw.clearedStages : {};
-  const highestTier = Math.max(1, Number(raw.highestTier) || 1, computeHighestUnlockedTier(clearedStages));
+  const highestTier = Math.min(
+    TOTAL_TIERS,
+    Math.max(1, Number(raw.highestTier) || 1, computeHighestUnlockedTier(clearedStages))
+  );
   const plots = Array.isArray(raw.garden?.plots) && raw.garden.plots.length === GARDEN_PLOT_COUNT
     ? raw.garden.plots
     : def.garden.plots;
@@ -595,8 +600,17 @@ export function recordArenaSessionResult({
   let tierPromotedTo = null;
 
   const clearedStages = { ...cur.clearedStages };
-  if (stage !== null && stage >= 1 && stage <= STAGES_PER_TIER) {
-    const reqPct = stage === STAGES_PER_TIER ? cfgBossPass : cfgStagePass;
+  const stageBlueprint =
+    stage !== null && stage >= 1 && stage <= STAGES_PER_TIER
+      ? getCampaignStageBlueprint(tier, stage)
+      : null;
+
+  if (stageBlueprint) {
+    const reqPct = stageBlueprint.isRealmBoss
+      ? cfgBossPass
+      : stageBlueprint.isChapterBoss
+        ? Math.max(cfgStagePass, Math.min(cfgBossPass, stageBlueprint.passPct))
+        : cfgStagePass;
     if (pct >= reqPct && safeSolved >= 3) {
       stagePassed = true;
       const key = makeStageKey(tier, stage);
@@ -609,17 +623,22 @@ export function recordArenaSessionResult({
         clearedAt: new Date().toISOString()
       };
       if (!prev?.passed) {
-        xpGain += tierMeta.stageBonusXp;
-        starsGain += stage === STAGES_PER_TIER ? 30 : 15;
+        xpGain += Math.round(stageBlueprint.xpBonus * xpMult);
+        starsGain += stageBlueprint.starsBonus;
+        coinsGain += Math.round(stageBlueprint.coinsBonus * coinsMult);
       }
     }
   }
 
-  const nextHighestTier = Math.max(cur.highestTier, computeHighestUnlockedTier(clearedStages));
+  const nextHighestTier = Math.min(
+    TOTAL_TIERS,
+    Math.max(cur.highestTier, computeHighestUnlockedTier(clearedStages))
+  );
   if (nextHighestTier > cur.highestTier) {
     tierPromotedTo = nextHighestTier;
-    xpGain += 250;
-    starsGain += 50;
+    xpGain += 350;
+    starsGain += 60;
+    coinsGain += 150;
   }
 
   // Merge non-repeating seen IDs per mode cleanly (ring-buffered; 3,000 cap for Monopoly, 2,000 for Academic)
@@ -737,7 +756,8 @@ export function recordArenaSessionResult({
     coinsGain,
     pct,
     stagePassed,
-    tierPromotedTo
+    tierPromotedTo,
+    stageBlueprint
   };
 }
 

@@ -83,7 +83,7 @@ const NAV_GROUPS = [
       { key: 'users', label: 'Tài Khoản & Cấp Phát', icon: Users },
       { key: 'sessions_security', label: 'Thiết Bị & Lịch Sử', icon: Smartphone },
       { key: 'level_controls', label: 'Khóa Cấp Độ L1–L6', icon: ShieldCheck },
-      { key: 'arena_control', label: 'Quản Lý Game & 40 Ải', icon: Gamepad2 },
+      { key: 'arena_control', label: 'Quản Lý Game & 300 Ải', icon: Gamepad2 },
       { key: 'homework', label: 'Bài Tập & Chấm Điểm', icon: FileText }
     ]
   },
@@ -1480,7 +1480,7 @@ export default function AdminDashboardView({
                       className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-indigo-600 hover:brightness-110 text-white font-black text-xs cursor-pointer flex items-center gap-1.5 shadow"
                     >
                       <Gamepad2 className="h-3.5 w-3.5" />
-                      <span>Mở Quản Lý 40 Ải & 7 Siêu Game →</span>
+                      <span>Mở Quản Lý 300 Ải & 8 Siêu Game →</span>
                     </button>
 
                     <button

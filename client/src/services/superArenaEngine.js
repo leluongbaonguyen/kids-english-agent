@@ -28,6 +28,18 @@ import {
   getAcademic2000Summary,
   hasAuthenticVisual
 } from '../constants/bilingual2000ArenaBank.js';
+import {
+  CAMPAIGN_REALMS,
+  CAMPAIGN_TOTAL_REALMS,
+  CAMPAIGN_STAGES_PER_REALM,
+  CAMPAIGN_TOTAL_STAGES,
+  CAMPAIGN_MAX_STARS,
+  getRealmBlueprint,
+  getCampaignStageBlueprint,
+  buildAll300StageBlueprints,
+  getRealmMilestones,
+  findNextCampaignStage
+} from '../constants/campaign300Blueprints.js';
 
 export {
   ACADEMIC_LEVEL_LADDER,
@@ -35,129 +47,50 @@ export {
   ACADEMIC_2000_TOTAL,
   buildAcademic2000Catalog,
   getAcademic2000Summary,
-  hasAuthenticVisual
+  hasAuthenticVisual,
+  CAMPAIGN_REALMS,
+  CAMPAIGN_TOTAL_REALMS,
+  CAMPAIGN_STAGES_PER_REALM,
+  CAMPAIGN_TOTAL_STAGES,
+  CAMPAIGN_MAX_STARS,
+  getRealmBlueprint,
+  getCampaignStageBlueprint,
+  buildAll300StageBlueprints,
+  getRealmMilestones,
+  findNextCampaignStage
 };
 
 export const BANK_TARGET_PER_MODE = 3000;
-export const STAGES_PER_TIER = 5;
-export const TOTAL_STAGES = 8 * STAGES_PER_TIER; // 40 locked stages
+export const TOTAL_TIERS = CAMPAIGN_TOTAL_REALMS; // 10 Realms
+export const STAGES_PER_TIER = CAMPAIGN_STAGES_PER_REALM; // 30 stages/realm
+export const TOTAL_STAGES = CAMPAIGN_TOTAL_STAGES; // 300 locked stages
+export const MAX_CAMPAIGN_STARS = CAMPAIGN_MAX_STARS; // 900 stars
 export const STAGE_PASS_PCT = 75;
 export const BOSS_PASS_PCT = 80;
 
-export const ARENA_TIERS = [
-  {
-    tier: 1,
-    code: 'T1',
-    name: 'Khởi Nguyên',
-    rankTitle: 'Tân Binh Tri Thức',
-    subtitle: 'Cơ bản • A0–A1 • HSK 1',
-    emoji: '🌱',
-    gradient: 'from-emerald-400 via-teal-500 to-cyan-500',
-    badgeCls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45',
-    questionsPerStage: 6,
-    xpPerCorrect: 15,
-    stageBonusXp: 60,
-    mazeSize: 5
-  },
-  {
-    tier: 2,
-    code: 'T2',
-    name: 'Tập Sự',
-    rankTitle: 'Học Giả Tập Sự',
-    subtitle: 'Sơ cấp • A1–A2 • HSK 2',
-    emoji: '⭐',
-    gradient: 'from-sky-400 via-blue-500 to-indigo-500',
-    badgeCls: 'bg-sky-500/20 text-sky-200 border-sky-400/45',
-    questionsPerStage: 7,
-    xpPerCorrect: 20,
-    stageBonusXp: 90,
-    mazeSize: 5
-  },
-  {
-    tier: 3,
-    code: 'T3',
-    name: 'Chiến Binh',
-    rankTitle: 'Chiến Binh Song Ngữ',
-    subtitle: 'Trung cấp 1 • A2–B1 • HSK 3',
-    emoji: '🔥',
-    gradient: 'from-amber-400 via-orange-500 to-rose-500',
-    badgeCls: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
-    questionsPerStage: 8,
-    xpPerCorrect: 25,
-    stageBonusXp: 130,
-    mazeSize: 6
-  },
-  {
-    tier: 4,
-    code: 'T4',
-    name: 'Học Giả',
-    rankTitle: 'Học Giả Tinh Anh',
-    subtitle: 'Trung cấp 2 • B1 • HSK 4',
-    emoji: '💎',
-    gradient: 'from-cyan-400 via-indigo-500 to-purple-600',
-    badgeCls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/45',
-    questionsPerStage: 8,
-    xpPerCorrect: 32,
-    stageBonusXp: 180,
-    mazeSize: 6
-  },
-  {
-    tier: 5,
-    code: 'T5',
-    name: 'Cao Thủ',
-    rankTitle: 'Cao Thủ Ngôn Ngữ',
-    subtitle: 'Nâng cao • B2 • HSK 5',
-    emoji: '👑',
-    gradient: 'from-fuchsia-500 via-purple-600 to-pink-500',
-    badgeCls: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/45',
-    questionsPerStage: 9,
-    xpPerCorrect: 40,
-    stageBonusXp: 240,
-    mazeSize: 7
-  },
-  {
-    tier: 6,
-    code: 'T6',
-    name: 'Đại Sư',
-    rankTitle: 'Đại Sư Trí Tuệ',
-    subtitle: 'Chuyên sâu • C1 • HSK 6',
-    emoji: '🚀',
-    gradient: 'from-violet-500 via-fuchsia-600 to-rose-500',
-    badgeCls: 'bg-violet-500/20 text-violet-200 border-violet-400/45',
-    questionsPerStage: 10,
-    xpPerCorrect: 50,
-    stageBonusXp: 320,
-    mazeSize: 7
-  },
-  {
-    tier: 7,
-    code: 'T7',
-    name: 'Huyền Thoại',
-    rankTitle: 'Huyền Thoại Song Ngữ',
-    subtitle: 'Thần đồng • C1–C2 • HSK 7–8',
-    emoji: '🌌',
-    gradient: 'from-pink-500 via-rose-500 to-amber-400',
-    badgeCls: 'bg-rose-500/20 text-rose-200 border-rose-400/45',
-    questionsPerStage: 10,
-    xpPerCorrect: 65,
-    stageBonusXp: 420,
-    mazeSize: 8
-  },
-  {
-    tier: 8,
-    code: 'T8',
-    name: 'Siêu Cấp Vũ Trụ',
-    rankTitle: 'Bá Chủ Vũ Trụ Song Ngữ',
-    subtitle: 'Cosmic Grandmaster • C2 • HSK 9',
-    emoji: '👑✨',
-    gradient: 'from-amber-300 via-pink-500 to-cyan-400',
-    badgeCls: 'bg-amber-400/25 text-amber-100 border-amber-300/60',
-    questionsPerStage: 12,
-    xpPerCorrect: 85,
-    stageBonusXp: 600,
-    mazeSize: 9
-  }
-];
+export const ARENA_TIERS = CAMPAIGN_REALMS.map((r) => ({
+  tier: r.tier,
+  code: r.code,
+  name: r.name,
+  realmTitle: r.realmTitle,
+  rankTitle: r.rankTitle,
+  subtitle: r.subtitle,
+  biome: r.biome,
+  lore: r.lore,
+  emoji: r.emoji,
+  accentHex: r.accentHex,
+  gradient: r.gradient,
+  surfaceGlow: r.surfaceGlow,
+  badgeCls: r.badgeCls,
+  questionsPerStage: r.questionsPerStage,
+  xpPerCorrect: r.xpPerCorrect,
+  stageBonusXp: r.stageBonusXp,
+  mazeSize: r.mazeSize,
+  stageStart: (r.tier - 1) * STAGES_PER_TIER + 1,
+  stageEnd: r.tier * STAGES_PER_TIER,
+  chapterNames: r.chapterNames,
+  grandBoss: r.grandBoss
+}));
 
 export const EXERCISE_MODES = [
   {
@@ -309,7 +242,11 @@ export const ARENA_ACHIEVEMENTS = [
   { id: 'tier_2', emoji: '⭐', title: 'Thăng Cấp Tập Sự', desc: 'Mở khóa Cấp 2 (Tập Sự)', check: (s) => s.highestTier >= 2 },
   { id: 'tier_4', emoji: '💎', title: 'Chạm Đỉnh Học Giả', desc: 'Mở khóa Cấp 4 (Học Giả)', check: (s) => s.highestTier >= 4 },
   { id: 'tier_6', emoji: '🚀', title: 'Chinh Phục Đại Sư', desc: 'Mở khóa Cấp 6 (Đại Sư)', check: (s) => s.highestTier >= 6 },
-  { id: 'tier_8', emoji: '🌌', title: 'Siêu Cấp Vũ Trụ', desc: 'Mở khóa Cấp 8 (Siêu Cấp Vũ Trụ)', check: (s) => s.highestTier >= 8 },
+  { id: 'tier_8', emoji: '⚡', title: 'Chạm Đỉnh Thần Đồng', desc: 'Mở khóa Cấp 8 (Thần Đồng)', check: (s) => s.highestTier >= 8 },
+  { id: 'tier_10', emoji: '👑✨', title: 'Siêu Cấp Vũ Trụ', desc: 'Mở khóa Cấp 10 (Ngai Vàng Toàn Tri)', check: (s) => s.highestTier >= 10 },
+  { id: 'stages_30', emoji: '🏅', title: 'Bình Minh Toàn Thắng', desc: 'Vượt qua 30 ải chiến dịch đầu tiên', check: (s) => Object.values(s.clearedStages || {}).filter((x) => x?.passed).length >= 30 },
+  { id: 'stages_100', emoji: '🏆', title: 'Bách Chiến Bách Thắng', desc: 'Vượt qua 100 ải chiến dịch song ngữ', check: (s) => Object.values(s.clearedStages || {}).filter((x) => x?.passed).length >= 100 },
+  { id: 'stages_300', emoji: '🌌', title: 'Hoàng Đế 300 Ải', desc: 'Chinh phục trọn vẹn 300/300 ải Vũ Trụ', check: (s) => Object.values(s.clearedStages || {}).filter((x) => x?.passed).length >= 300 },
   { id: 'tower_10', emoji: '🏰', title: 'Chinh Phục Tháp', desc: 'Leo đạt tầng 10 của Tháp Trí Tuệ', check: (s) => (s.games?.towerBestFloor || 0) >= 10 },
   { id: 'maze_3', emoji: '🧭', title: 'Bậc Thầy Mê Cung', desc: 'Thoát khỏi 3 Mê Cung Song Ngữ', check: (s) => (s.games?.mazesEscaped || 0) >= 3 },
   { id: 'treasure_3', emoji: '🏴‍☠️', title: 'Thợ Săn Kho Báu', desc: 'Mở được 3 Rương Kho Báu Vũ Trụ', check: (s) => (s.games?.treasuresFound || 0) >= 3 },
@@ -334,8 +271,8 @@ export function getPetEvolution(xp = 0) {
 }
 
 export function getRankTitleForTier(highestTier = 1, xp = 0) {
-  const tierObj = ARENA_TIERS.find((t) => t.tier === Math.max(1, Math.min(8, Number(highestTier) || 1))) || ARENA_TIERS[0];
-  if (xp >= 15000 && highestTier >= 8) return '👑✨ Bá Chủ Vũ Trụ Song Ngữ';
+  const tierObj = ARENA_TIERS.find((t) => t.tier === Math.max(1, Math.min(TOTAL_TIERS, Number(highestTier) || 1))) || ARENA_TIERS[0];
+  if (xp >= 25000 && highestTier >= TOTAL_TIERS) return '👑✨ Bá Chủ Vũ Trụ Toàn Tri';
   return `${tierObj.emoji} ${tierObj.rankTitle}`;
 }
 
@@ -352,16 +289,16 @@ function mapEnglishLevelToTier(item, idx) {
   if (lv === 'L1' || lv === 'COLOR' || lv === 'NUM') return wordLen >= 7 ? 2 : 1;
   if (lv === 'L2' || lv === 'BIO') return wordLen >= 8 ? 3 : 2;
   if (lv === 'L3') return sentLen >= 9 ? 4 : 3;
-  if (lv === 'L4') return sentLen >= 10 ? 5 : 4;
-  if (lv === 'L5') return sentLen >= 11 ? 6 : 5;
-  if (lv === 'L6') return sentLen >= 11 || wordLen >= 10 ? 7 : 6;
-  // ENC (World Encyclopedia): spread across Tiers 6, 7, 8 by complexity
+  if (lv === 'L4') return sentLen >= 10 || wordLen >= 9 ? 6 : 5;
+  if (lv === 'L5') return sentLen >= 11 || wordLen >= 10 ? 7 : 6;
+  if (lv === 'L6') return sentLen >= 12 || wordLen >= 10 ? 8 : 7;
+  // ENC (World Encyclopedia): spread cleanly across Tiers 8, 9, 10 by lexical complexity
   if (lv === 'ENC') {
-    if (wordLen >= 11 || sentLen >= 12 || idx % 3 === 0) return 8;
-    if (wordLen >= 8 || idx % 2 === 0) return 7;
-    return 6;
+    if (wordLen >= 12 || sentLen >= 13 || idx % 3 === 0) return 10;
+    if (wordLen >= 9 || sentLen >= 11 || idx % 2 === 0) return 9;
+    return 8;
   }
-  return Math.max(1, Math.min(8, (idx % 8) + 1));
+  return Math.max(1, Math.min(TOTAL_TIERS, (idx % TOTAL_TIERS) + 1));
 }
 
 function mapChineseHskToTier(item) {
@@ -369,14 +306,14 @@ function mapChineseHskToTier(item) {
   const strokes = Number(item.strokes) || 8;
   const chars = Number(item.charCount) || String(item.hanziClean || item.hanzi || '').length || 1;
   if (hsk <= 1) return 1;
-  if (hsk === 2) return 2;
-  if (hsk === 3) return chars >= 3 ? 4 : 3;
-  if (hsk === 4) return strokes >= 26 ? 5 : 4;
-  if (hsk === 5) return strokes >= 28 || chars >= 4 ? 6 : 5;
-  // HSK 6: spread into Tiers 6, 7, 8 by character count & stroke complexity
-  if (chars >= 4 || strokes >= 34) return 8;
-  if (strokes >= 24 || chars >= 3) return 7;
-  return 6;
+  if (hsk === 2) return strokes >= 18 ? 3 : 2;
+  if (hsk === 3) return chars >= 3 || strokes >= 22 ? 4 : 3;
+  if (hsk === 4) return strokes >= 26 ? 6 : 5;
+  if (hsk === 5) return strokes >= 28 || chars >= 4 ? 7 : 6;
+  // HSK 6+: spread across Tiers 8, 9, 10 by character count & stroke complexity
+  if (chars >= 4 || strokes >= 36) return 10;
+  if (strokes >= 28 || chars >= 3) return 9;
+  return 8;
 }
 
 function cleanMeaningShort(raw) {
@@ -1906,7 +1843,15 @@ export function getNextUniqueExerciseBatch({
   const catalog = buildModeCatalog(mode, langFilter);
   const exactTier = catalog.filter((s) => s.item.tier === tier);
   const nearTier = catalog.filter((s) => Math.abs(s.item.tier - tier) <= 1);
-  const targetPool = exactTier.length >= count * 2 ? exactTier : nearTier.length >= count ? nearTier : catalog;
+  const wideTier = catalog.filter((s) => Math.abs(s.item.tier - tier) <= 2);
+  const targetPool =
+    exactTier.length >= count * 2
+      ? exactTier
+      : nearTier.length >= count
+        ? nearTier
+        : wideTier.length >= count
+          ? wideTier
+          : catalog;
 
   const isSlotSeen = (s) => seenSet.has(`${mode}:${s.item.lang}:${s.bankIdx}:v${s.variant}`);
   const unseen = shuffleWithRng(targetPool.filter((s) => !isSlotSeen(s)), rng);
@@ -2067,8 +2012,12 @@ export function isStageUnlocked(progress, tier, stage, policy = null) {
   if (stage > 1) {
     return Boolean(cleared[makeStageKey(tier, stage - 1)]?.passed);
   }
-  // Stage 1 of Tier N requires passing Boss Stage 5 of Tier N - 1!
-  return Boolean(cleared[makeStageKey(tier - 1, STAGES_PER_TIER)]?.passed);
+  // Stage 1 of Tier N requires passing Boss Stage 30 of Tier N - 1,
+  // while preserving backward compatibility if user already earned highestTier >= tier.
+  return Boolean(
+    cleared[makeStageKey(tier - 1, STAGES_PER_TIER)]?.passed ||
+    Number(progress?.highestTier || 1) >= tier
+  );
 }
 
 export function getMergedArenaTiers(policy = null) {
@@ -2327,13 +2276,14 @@ export function buildFlashMemoryRound(tier = 1, langFilter = 'both', pairCount =
 }
 
 /**
- * Counts how many of the 3,000 catalog items fall into each tier (1..8).
+ * Counts how many of the 3,000 catalog items fall into each tier (1..10).
  */
 export function getExerciseTierStats(langFilter = 'both') {
   const catalog = buildModeCatalog('mcq', langFilter);
-  const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0 };
+  const counts = {};
+  for (let t = 1; t <= TOTAL_TIERS; t += 1) counts[t] = 0;
   for (const slot of catalog) {
-    const t = Math.max(1, Math.min(8, Number(slot.item?.tier) || 1));
+    const t = Math.max(1, Math.min(TOTAL_TIERS, Number(slot.item?.tier) || 1));
     counts[t] = (counts[t] || 0) + 1;
   }
   return counts;

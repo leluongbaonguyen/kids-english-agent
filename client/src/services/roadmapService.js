@@ -276,7 +276,7 @@ export function buildSmartNextSteps({
       id: 'next_arena',
       icon: '⚔️',
       badge: 'THỰC CHIẾN',
-      title: 'Luyện 40 Ải Siêu Trí Tuệ',
+      title: 'Luyện 300 Ải Siêu Trí Tuệ',
       detail: 'Chuyển kiến thức lộ trình thành phản xạ qua 6 dạng bài & 8 siêu game 3D.',
       cta: 'Vào Siêu Trí Tuệ',
       targetTab: 'super_arena',

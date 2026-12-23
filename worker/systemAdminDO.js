@@ -3790,8 +3790,8 @@ export class SystemAdminDO extends DurableObject {
 
     const arenaXp = clampInt(payload.arenaXp, 0, 50_000_000, 0);
     const arenaStars = clampInt(payload.arenaStars, 0, 5_000_000, 0);
-    const highestTier = clampInt(payload.highestTier, 1, 8, 1);
-    const stagesCleared = clampInt(payload.stagesCleared, 0, 40, 0);
+    const highestTier = clampInt(payload.highestTier, 1, 10, 1);
+    const stagesCleared = clampInt(payload.stagesCleared, 0, 300, 0);
     const totalSolved = clampInt(payload.totalSolved, 0, 5_000_000, 0);
     const totalCorrect = clampInt(payload.totalCorrect, 0, totalSolved, 0);
     const accuracyPct = totalSolved > 0
@@ -3945,7 +3945,7 @@ export class SystemAdminDO extends DurableObject {
   }
 
   // =========================================================================
-  // ADMIN SUPER ARENA CONTROL (UNLOCK ALL, 40-STAGE MATRIX, RULES & USER EDIT)
+  // ADMIN SUPER ARENA CONTROL (UNLOCK ALL, 300-STAGE MATRIX, RULES & USER EDIT)
   // =========================================================================
 
   _defaultArenaAdminConfig() {
@@ -3993,7 +3993,7 @@ export class SystemAdminDO extends DurableObject {
       const n = Number(v);
       return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fb;
     };
-    const validStageKey = (k) => /^T[1-8]_S[1-5]$/.test(String(k || ''));
+    const validStageKey = (k) => /^T(?:[1-9]|10)_S(?:[1-9]|[12]\d|30)$/.test(String(k || ''));
     const cleanStageArr = (arr, fb = []) =>
       Array.isArray(arr) ? Array.from(new Set(arr.map(String).filter(validStageKey))) : fb;
 
@@ -4010,7 +4010,7 @@ export class SystemAdminDO extends DurableObject {
     const tierOverrides = {};
     const srcTiers = raw.tierOverrides && typeof raw.tierOverrides === 'object' ? raw.tierOverrides : def.tierOverrides;
     if (srcTiers && typeof srcTiers === 'object') {
-      for (const tKey of ['1', '2', '3', '4', '5', '6', '7', '8']) {
+      for (const tKey of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']) {
         const ov = srcTiers[tKey];
         if (!ov || typeof ov !== 'object') continue;
         tierOverrides[tKey] = {
@@ -4030,7 +4030,7 @@ export class SystemAdminDO extends DurableObject {
         userOverrides[String(uid).slice(0, 80)] = {
           unlockAllArenaStages: Boolean(ov.unlockAllArenaStages),
           unlockAllMemoryStages: Boolean(ov.unlockAllMemoryStages),
-          unlockedMaxTier: Math.round(clampNum(ov.unlockedMaxTier, 1, 8, 1)),
+          unlockedMaxTier: Math.round(clampNum(ov.unlockedMaxTier, 1, 10, 1)),
           unlockedStages: cleanStageArr(ov.unlockedStages, []),
           lockedStages: cleanStageArr(ov.lockedStages, [])
         };
@@ -4040,7 +4040,7 @@ export class SystemAdminDO extends DurableObject {
     return {
       unlockAllArenaStages: raw.unlockAllArenaStages !== undefined ? Boolean(raw.unlockAllArenaStages) : def.unlockAllArenaStages,
       unlockAllMemoryStages: raw.unlockAllMemoryStages !== undefined ? Boolean(raw.unlockAllMemoryStages) : def.unlockAllMemoryStages,
-      unlockedMaxTier: Math.round(clampNum(raw.unlockedMaxTier, 1, 8, def.unlockedMaxTier)),
+      unlockedMaxTier: Math.round(clampNum(raw.unlockedMaxTier, 1, 10, def.unlockedMaxTier)),
       unlockedStages: cleanStageArr(raw.unlockedStages, def.unlockedStages),
       lockedStages: cleanStageArr(raw.lockedStages, def.lockedStages),
       enabledGames: cleanBoolMap(raw.enabledGames, def.enabledGames),
@@ -4130,14 +4130,14 @@ export class SystemAdminDO extends DurableObject {
     const targetId = String(payload.targetId || 'global').trim();
     const unlock = Boolean(payload.unlock !== false);
     const includeLevels = payload.includeLevelsL1L6 !== false;
-    const includeArena = payload.includeArena40 !== false;
+    const includeArena = payload.includeArena300 !== false && payload.includeArena40 !== false;
     const includeMemory = payload.includeMemory10 !== false;
     const now = new Date().toISOString();
     const curCfg = this.getArenaAdminConfig();
 
     const allStages = [];
-    for (let t = 1; t <= 8; t += 1) {
-      for (let s = 1; s <= 5; s += 1) allStages.push(`T${t}_S${s}`);
+    for (let t = 1; t <= 10; t += 1) {
+      for (let s = 1; s <= 30; s += 1) allStages.push(`T${t}_S${s}`);
     }
 
     if (targetId === 'global') {
@@ -4149,11 +4149,11 @@ export class SystemAdminDO extends DurableObject {
       }
       const nextCfg = this.updateArenaAdminConfig(
         {
-          ...(includeArena ? { unlockAllArenaStages: unlock, unlockedMaxTier: unlock ? 8 : 1, lockedStages: unlock ? [] : curCfg.lockedStages } : {}),
+          ...(includeArena ? { unlockAllArenaStages: unlock, unlockedMaxTier: unlock ? 10 : 1, lockedStages: unlock ? [] : curCfg.lockedStages } : {}),
           ...(includeMemory ? { unlockAllMemoryStages: unlock } : {}),
           ...(unlock
             ? {
-                enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true, monopoly: true },
+                enabledGames: { tower: true, maze: true, treasure: true, pet: true, garden: true, brain_sprint: true, monopoly: true, dino_runner: true },
                 enabledModes: { mcq: true, scramble: true, translate: true, write_hanzi: true, vi_to_build: true, image_guess: true }
               }
             : {})
@@ -4179,7 +4179,7 @@ export class SystemAdminDO extends DurableObject {
       [targetId]: {
         unlockAllArenaStages: includeArena ? unlock : Boolean(curCfg.userOverrides?.[targetId]?.unlockAllArenaStages),
         unlockAllMemoryStages: includeMemory ? unlock : Boolean(curCfg.userOverrides?.[targetId]?.unlockAllMemoryStages),
-        unlockedMaxTier: includeArena ? (unlock ? 8 : 1) : (curCfg.userOverrides?.[targetId]?.unlockedMaxTier || 1),
+        unlockedMaxTier: includeArena ? (unlock ? 10 : 1) : (curCfg.userOverrides?.[targetId]?.unlockedMaxTier || 1),
         unlockedStages: includeArena && unlock ? allStages : [],
         lockedStages: []
       }
@@ -4203,7 +4203,7 @@ export class SystemAdminDO extends DurableObject {
       }
       const nextArena = {
         ...prevArena,
-        highestTier: unlock ? 8 : 1,
+        highestTier: unlock ? 10 : 1,
         clearedStages,
         updatedAt: Date.now()
       };
@@ -4253,14 +4253,14 @@ export class SystemAdminDO extends DurableObject {
     const nextXp = edits.xp !== undefined ? clampInt(edits.xp, 0, 50_000_000, prev.xp || 0) : (prev.xp || 0) + clampInt(edits.addXp, -1_000_000, 1_000_000, 0);
     const nextCoins = edits.coins !== undefined ? clampInt(edits.coins, 0, 50_000_000, prev.coins ?? 120) : (prev.coins ?? 120) + clampInt(edits.addCoins, -1_000_000, 1_000_000, 0);
     const nextStars = edits.starsEarned !== undefined ? clampInt(edits.starsEarned, 0, 5_000_000, prev.starsEarned || 0) : (prev.starsEarned || 0);
-    const nextTier = edits.highestTier !== undefined ? clampInt(edits.highestTier, 1, 8, prev.highestTier || 1) : (prev.highestTier || 1);
+    const nextTier = edits.highestTier !== undefined ? clampInt(edits.highestTier, 1, 10, prev.highestTier || 1) : (prev.highestTier || 1);
 
     const clearedStages = { ...(prev.clearedStages || {}) };
     if (edits.unlockUpToTier !== undefined) {
-      const upto = clampInt(edits.unlockUpToTier, 1, 8, 1);
+      const upto = clampInt(edits.unlockUpToTier, 1, 10, 1);
       const now = new Date().toISOString();
       for (let t = 1; t < upto; t += 1) {
-        for (let s = 1; s <= 5; s += 1) {
+        for (let s = 1; s <= 30; s += 1) {
           const k = `T${t}_S${s}`;
           if (!clearedStages[k]?.passed) {
             clearedStages[k] = { passed: true, stars: 3, bestPct: 100, clearedAt: now, unlockedByAdmin: true };
@@ -4292,7 +4292,7 @@ export class SystemAdminDO extends DurableObject {
       xp: Math.max(0, nextXp),
       coins: Math.max(0, nextCoins),
       starsEarned: Math.max(0, nextStars),
-      highestTier: edits.unlockUpToTier !== undefined ? clampInt(edits.unlockUpToTier, 1, 8, 1) : nextTier,
+      highestTier: edits.unlockUpToTier !== undefined ? clampInt(edits.unlockUpToTier, 1, 10, 1) : nextTier,
       clearedStages,
       pet: nextPet,
       garden: nextGarden,
@@ -4325,7 +4325,7 @@ export class SystemAdminDO extends DurableObject {
       } else {
         nextUov[uid] = {
           ...(nextUov[uid] || {}),
-          unlockAllArenaStages: nextArena.highestTier >= 8,
+          unlockAllArenaStages: nextArena.highestTier >= 10,
           unlockedMaxTier: nextArena.highestTier
         };
       }
