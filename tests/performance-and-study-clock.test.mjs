@@ -101,6 +101,10 @@ test('Multi-user scalability: Worker edge cache coalescing, static asset caching
 
   const swSrc = fs.readFileSync(path.resolve('client/public/sw.js'), 'utf8');
   assert.ok(swSrc.includes("url.pathname.startsWith('/audio/')"), 'Service Worker must cache audio assets');
+
+  const headersSrc = fs.readFileSync(path.resolve('client/public/_headers'), 'utf8');
+  assert.ok(headersSrc.includes('/icons/*') && headersSrc.includes('max-age=604800'), 'Workers Assets _headers must long-cache /icons/*');
+  assert.ok(headersSrc.includes('/images/*') && headersSrc.includes('/body3d/*') && headersSrc.includes('/data/*'), 'Workers Assets _headers must cache static media & data folders');
 });
 
 test('SystemAdminDO: SQLite hot-path indexes, HMAC key cache, bootstrap cache invalidation & __PING__ hibernation', async () => {
