@@ -179,3 +179,30 @@ test('Universal Cross-Device Fullscreen: all 8 Arena games, Dino Runner & Memory
   assert.ok(cssSrc.includes('100dvh') && cssSrc.includes('safe-area-inset-top') && cssSrc.includes('.dino-stage-fullscreen'));
   assert.ok(cssSrc.includes('display: none !important') && cssSrc.includes('.app-workspace-layer'));
 });
+
+test('Dino Runner Answer FX: blinking cloud-vein border on correct & alarm shake + siren on wrong (zero blur)', () => {
+  const fxCss = fs.readFileSync(path.resolve('client/src/styles/dinoFeedbackFx.css'), 'utf8');
+  const fxCmp = fs.readFileSync(path.resolve('client/src/components/games/DinoAnswerFeedbackOverlay.jsx'), 'utf8');
+  const dinoSrc = fs.readFileSync(path.resolve('client/src/components/games/DinoRunnerArenaGame.jsx'), 'utf8');
+  const runnerSrc = fs.readFileSync(path.resolve('client/src/components/SuperExerciseRunner.jsx'), 'utf8');
+  const rendererSrc = fs.readFileSync(path.resolve('client/src/components/games/dinoCanvasRenderer.js'), 'utf8');
+  const audioSrc = fs.readFileSync(path.resolve('client/src/utils/gameAudio.js'), 'utf8');
+
+  // Zero backdrop-blur & zero Vietnamese TTS constraints preserved
+  assert.ok(!fxCss.includes('backdrop-filter') && !fxCmp.includes('backdrop-blur'));
+  assert.ok(!dinoSrc.includes('backdrop-blur') && !dinoSrc.includes('speakVietnamese'));
+
+  // Correct blinking border & ornate auspicious cloud veins
+  assert.ok(fxCss.includes('dinoCorrectBorderBlink') && fxCss.includes('dinoCloudCornerBloom'));
+  assert.ok(fxCmp.includes('AuspiciousCloudCorner') && fxCmp.includes('CloudVeinRibbon'));
+  assert.ok(fxCmp.includes('data-dino-answer-fx="correct"'));
+
+  // Wrong seismic alarm shake, hazard rails, siren beacons & WebAudio alarm siren
+  assert.ok(fxCss.includes('dinoAlarmShake') && fxCss.includes('dinoAlarmBorderStrobe') && fxCss.includes('dino-hazard-rail'));
+  assert.ok(fxCmp.includes('AlarmBeaconIcon') && fxCmp.includes('data-dino-answer-fx="wrong"'));
+  assert.ok(audioSrc.includes('export function playAlarmWrongSound'));
+  assert.ok(dinoSrc.includes('playAlarmWrongSound') && dinoSrc.includes('onAnswerResult={handleExerciseAnswerResult}'));
+  assert.ok(dinoSrc.includes('DinoAnswerFeedbackOverlay') && dinoSrc.includes('data-dino-fx-state={answerFx?.kind || \'none\'}'));
+  assert.ok(runnerSrc.includes('onAnswerResult'));
+  assert.ok(rendererSrc.includes('e.fxSec > 0 && e.fxKind'));
+});

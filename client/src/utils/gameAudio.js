@@ -539,6 +539,46 @@ export function playTurnAlertSound() {
 }
 
 /**
+ * 12b. Wrong Answer Alarm Siren (Distinct warning dual-pulse siren for Dino Runner quiz mistakes)
+ */
+export function playAlarmWrongSound() {
+  if (!soundSettings.sfx) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1600, now);
+    filter.connect(ctx.destination);
+
+    // 3 crisp urgent warning siren pulses (safe loudness for kids, unmistakable alarm feel)
+    [0, 0.19, 0.38].forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      const hi = idx === 1 ? 660 : 760;
+      const lo = idx === 1 ? 370 : 410;
+      osc.frequency.setValueAtTime(hi, t);
+      osc.frequency.exponentialRampToValueAtTime(lo, t + 0.14);
+
+      gain.gain.setValueAtTime(0.005, t);
+      gain.gain.linearRampToValueAtTime(0.16, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+
+      osc.connect(gain);
+      gain.connect(filter);
+      osc.start(t);
+      osc.stop(t + 0.17);
+    });
+  } catch (e) {
+    console.warn('Alarm wrong sound error', e);
+  }
+}
+
+/**
  * Master Native Speech Engine
  * Pronounces English words clearly with 100% native accent, studio audio & granular speed controls
  */

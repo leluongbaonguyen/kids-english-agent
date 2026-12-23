@@ -722,4 +722,53 @@ export function renderDinoFrame(canvas, engineState, species, accessoryId, { cal
     ctx.fillText(`🔥 ×${e.combo} • ∞${loopCount}`, CANVAS_W - 74, 28);
   }
   ctx.restore();
+
+  // 9. World-Integrated Quiz Answer Feedback FX (Auspicious Cloud-Veins when RIGHT / Alarm Strobe when WRONG!)
+  if (e.fxSec > 0 && e.fxKind) {
+    const ratio = Math.min(1, e.fxSec / Math.max(0.1, e.fxMaxSec || 2.0));
+    const pulse = Math.sin(tick * 0.55) > 0;
+    ctx.save();
+    if (e.fxKind === 'correct') {
+      // Layered swirling auspicious cloud puffs trailing around Dino + blinking emerald/gold inner frame
+      ctx.globalAlpha = Math.min(0.95, ratio * 1.4);
+      const cxBase = DINO_X - 6;
+      const cyBase = e.y - 26;
+      for (let i = 0; i < 4; i += 1) {
+        const px = cxBase - i * 24 + Math.sin(tick * 0.25 + i) * 5;
+        const py = cyBase + Math.cos(tick * 0.2 + i * 1.4) * 14;
+        const pr = 12 - i * 1.6;
+        ctx.fillStyle = i % 2 === 0 ? '#fef9c3' : '#a7f3d0';
+        ctx.strokeStyle = i % 2 === 0 ? '#34d399' : '#38bdf8';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.arc(px + pr * 0.72, py + 2, pr * 0.72, 0, Math.PI * 2);
+        ctx.arc(px - pr * 0.65, py + 3, pr * 0.64, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Delicate spiral inner cloud-vein curl
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(px, py, pr * 0.42, 0.3, Math.PI * 1.45);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = pulse ? '#fde047' : '#34d399';
+      ctx.lineWidth = pulse ? 6 : 4;
+      ctx.strokeRect(3, 3, CANVAS_W - 6, CANVAS_H - 6);
+      ctx.strokeStyle = pulse ? '#38bdf8' : '#f9a8d4';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(8, 8, CANVAS_W - 16, CANVAS_H - 16);
+    } else if (e.fxKind === 'wrong') {
+      // Flashing red/amber warning alarm border + overhead warning cloud puff
+      ctx.globalAlpha = Math.min(0.95, ratio * 1.5);
+      ctx.strokeStyle = pulse ? '#ef4444' : '#facc15';
+      ctx.lineWidth = pulse ? 8 : 5;
+      ctx.strokeRect(4, 4, CANVAS_W - 8, CANVAS_H - 8);
+      ctx.fillStyle = pulse ? 'rgba(220,38,38,0.22)' : 'rgba(250,204,21,0.12)';
+      ctx.fillRect(0, 0, CANVAS_W, 18);
+      ctx.fillRect(0, CANVAS_H - 18, CANVAS_W, 18);
+    }
+    ctx.restore();
+  }
 }

@@ -98,6 +98,7 @@ export default function SuperExerciseRunner({
   petStage,
   petAccessory,
   petName,
+  onAnswerResult,
   onComplete,
   onCancel,
   onReplayNew,
@@ -369,6 +370,12 @@ export default function SuperExerciseRunner({
         playMismatchSound();
       }
 
+      if (typeof onAnswerResult === 'function') {
+        try {
+          onAnswerResult({ isCorrect, chosenLabel: entry.chosenLabel, exercise: current });
+        } catch {}
+      }
+
       setFeedback({
         isCorrect,
         elapsedSec,
@@ -383,7 +390,7 @@ export default function SuperExerciseRunner({
         }, 900);
       }
     },
-    [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession]
+    [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession, onAnswerResult]
   );
 
   // Optional countdown timer for Speed / Reflex / Gameshow modes

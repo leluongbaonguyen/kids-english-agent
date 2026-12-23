@@ -1,0 +1,351 @@
+/* ============================================================================
+   DINO RUNNER ULTRA-DETAILED ANSWER FEEDBACK FX (60 FPS, ZERO BLUR)
+   - Correct: Multi-layer blinking celestial border + 4 ornate auspicious
+     cloud-vein corner medallions + sweeping silk cloud ribbons + star sparkles
+   - Wrong: Seismic alarm shake + pulsing crimson-amber siren beacon border +
+     diagonal caution hazard rails + 4 opposing-phase corner siren beacons
+   Mounts ONLY during active 1.9–2.8s bursts (0 idle cost during normal play).
+   Explicitly keeps all ornaments at opacity: 1 under prefers-reduced-motion!
+   ============================================================================ */
+
+/* ---------- 1. CORRECT: Blinking Multi-Layer Luminous Border ---------- */
+@keyframes dinoCorrectBorderBlink {
+  0%, 100% {
+    border-color: #34d399;
+    box-shadow:
+      inset 0 0 0 2.5px rgba(254, 240, 138, 0.96),
+      inset 0 0 26px rgba(52, 211, 153, 0.48),
+      0 0 0 2.5px rgba(56, 189, 248, 0.95),
+      0 0 26px rgba(52, 211, 153, 0.85),
+      0 0 48px rgba(250, 204, 21, 0.5);
+  }
+  25% {
+    border-color: #fde047;
+    box-shadow:
+      inset 0 0 0 3px rgba(255, 255, 255, 0.98),
+      inset 0 0 34px rgba(253, 224, 71, 0.52),
+      0 0 0 3px rgba(52, 211, 153, 0.96),
+      0 0 34px rgba(253, 224, 71, 0.88),
+      0 0 58px rgba(56, 189, 248, 0.58);
+  }
+  50% {
+    border-color: #38bdf8;
+    box-shadow:
+      inset 0 0 0 2.5px rgba(249, 168, 212, 0.95),
+      inset 0 0 28px rgba(56, 189, 248, 0.48),
+      0 0 0 2.5px rgba(253, 224, 71, 0.95),
+      0 0 28px rgba(56, 189, 248, 0.88),
+      0 0 52px rgba(244, 114, 182, 0.48);
+  }
+  75% {
+    border-color: #f9a8d4;
+    box-shadow:
+      inset 0 0 0 3px rgba(110, 231, 183, 0.96),
+      inset 0 0 32px rgba(249, 168, 212, 0.44),
+      0 0 0 3px rgba(255, 255, 255, 0.96),
+      0 0 34px rgba(244, 114, 182, 0.82),
+      0 0 60px rgba(52, 211, 153, 0.58);
+  }
+}
+
+@keyframes dinoFiligreePulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.996);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dinoBorderDashSlide {
+  0% {
+    opacity: 0.65;
+    transform: translateX(-18px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0.65;
+    transform: translateX(18px);
+  }
+}
+
+.dino-correct-frame {
+  border: 3.5px solid #34d399;
+  box-shadow:
+    inset 0 0 0 2.5px rgba(254, 240, 138, 0.95),
+    0 0 0 2.5px rgba(56, 189, 248, 0.9),
+    0 0 26px rgba(52, 211, 153, 0.82);
+  animation: dinoCorrectBorderBlink 0.44s steps(2, jump-none) 6 both;
+}
+
+.dino-correct-inner-filigree {
+  inset: 5px;
+  border: 2px dashed rgba(254, 240, 138, 0.95);
+  animation: dinoFiligreePulse 0.36s ease-in-out 7 both;
+}
+
+.dino-correct-sub-rim {
+  inset: 10px;
+  border: 1.5px solid rgba(125, 211, 252, 0.82);
+  animation: dinoFiligreePulse 0.36s ease-in-out 0.14s 7 both;
+}
+
+/* Flowing top/bottom shimmering cloud-vein silk ribbons */
+@keyframes dinoCloudRibbonLeft {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(-18px, -2px, 0) scale(0.95);
+  }
+  20%, 88% {
+    opacity: 1;
+    transform: translate3d(6px, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0.95;
+    transform: translate3d(14px, 0, 0) scale(1.01);
+  }
+}
+
+@keyframes dinoCloudRibbonRight {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(18px, 2px, 0) scale(0.95);
+  }
+  20%, 88% {
+    opacity: 1;
+    transform: translate3d(-6px, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0.95;
+    transform: translate3d(-14px, 0, 0) scale(1.01);
+  }
+}
+
+.dino-cloud-ribbon-top {
+  opacity: 1;
+  animation: dinoCloudRibbonLeft 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.dino-cloud-ribbon-bottom {
+  opacity: 1;
+  animation: dinoCloudRibbonRight 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Corner auspicious cloud medallion bloom & gentle sway (ends visible — React unmounts cleanly!) */
+@keyframes dinoCloudCornerBloom {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.75) rotate(-6deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.08) rotate(2deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(0.98) rotate(-1deg);
+  }
+  75%, 100% {
+    opacity: 1;
+    transform: scale(1.02) rotate(0deg);
+  }
+}
+
+.dino-cloud-corner {
+  opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.65));
+  animation: dinoCloudCornerBloom 2.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dino-cloud-corner-d1 {
+  animation-delay: 0.05s;
+}
+
+.dino-cloud-corner-d2 {
+  animation-delay: 0.1s;
+}
+
+.dino-cloud-corner-d3 {
+  animation-delay: 0.15s;
+}
+
+/* Twinkling 4-point celestial stars around the frame */
+@keyframes dinoStarTwinkle {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.75) rotate(0deg);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.22) rotate(22deg);
+  }
+  65% {
+    opacity: 0.85;
+    transform: scale(0.92) rotate(50deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.08) rotate(80deg);
+  }
+}
+
+.dino-star-twinkle {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px rgba(254, 240, 138, 0.9));
+  animation: dinoStarTwinkle 1.05s ease-in-out 2 both;
+}
+
+.dino-chase-beam {
+  opacity: 1;
+  animation: dinoBorderDashSlide 0.5s ease-in-out 5 both;
+}
+
+/* Celebratory / Alarm banner pill pop (stays crisp & visible until React unmounts!) */
+@keyframes dinoBannerPop {
+  0% {
+    opacity: 0.5;
+    transform: translate(-50%, -10px) scale(0.88);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.06);
+  }
+  28%, 100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.dino-fx-banner-pop {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  animation: dinoBannerPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ---------- 2. WRONG: Seismic Alarm Shake & Flashing Siren Border ---------- */
+@keyframes dinoAlarmShake {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  7% { transform: translate3d(-8px, -2px, 0) rotate(-0.75deg); }
+  14% { transform: translate3d(8px, 2px, 0) rotate(0.75deg); }
+  21% { transform: translate3d(-7px, 2px, 0) rotate(-0.6deg); }
+  28% { transform: translate3d(7px, -2px, 0) rotate(0.6deg); }
+  36% { transform: translate3d(-6px, -1px, 0) rotate(-0.45deg); }
+  44% { transform: translate3d(6px, 1px, 0) rotate(0.45deg); }
+  52% { transform: translate3d(-4px, 1px, 0) rotate(-0.3deg); }
+  62% { transform: translate3d(4px, -1px, 0) rotate(0.3deg); }
+  72% { transform: translate3d(-2px, 0, 0) rotate(-0.15deg); }
+  84% { transform: translate3d(2px, 0, 0) rotate(0.15deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+.dino-alarm-shake {
+  animation: dinoAlarmShake 0.72s cubic-bezier(0.36, 0.07, 0.19, 0.97) 2 both;
+}
+
+@keyframes dinoAlarmBorderStrobe {
+  0%, 100% {
+    border-color: #ef4444;
+    box-shadow:
+      inset 0 0 0 3px rgba(251, 113, 133, 0.94),
+      inset 0 0 36px rgba(239, 68, 68, 0.48),
+      0 0 0 3px rgba(250, 204, 21, 0.9),
+      0 0 30px rgba(239, 68, 68, 0.92);
+  }
+  50% {
+    border-color: #facc15;
+    box-shadow:
+      inset 0 0 0 3px rgba(250, 204, 21, 0.98),
+      inset 0 0 28px rgba(249, 115, 22, 0.38),
+      0 0 0 3px rgba(239, 68, 68, 0.96),
+      0 0 34px rgba(250, 204, 21, 0.85);
+  }
+}
+
+.dino-wrong-alarm-frame {
+  border: 4px solid #ef4444;
+  box-shadow:
+    inset 0 0 0 3px rgba(251, 113, 133, 0.94),
+    0 0 0 3px rgba(250, 204, 21, 0.9),
+    0 0 28px rgba(239, 68, 68, 0.9);
+  animation: dinoAlarmBorderStrobe 0.32s steps(2, jump-none) 6 both;
+}
+
+@keyframes dinoAlarmVignettePulse {
+  0%, 100% { opacity: 0.34; }
+  50% { opacity: 0.14; }
+}
+
+.dino-alarm-vignette {
+  opacity: 0.28;
+  background: radial-gradient(circle at center, transparent 52%, rgba(220, 38, 38, 0.78) 100%);
+  animation: dinoAlarmVignettePulse 0.34s ease-in-out 5 both;
+}
+
+@keyframes dinoHazardScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-32px); }
+}
+
+.dino-hazard-rail {
+  height: 7px;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #ef4444 0px,
+    #ef4444 10px,
+    #facc15 10px,
+    #facc15 20px
+  );
+  background-size: 28px 28px;
+}
+
+.dino-hazard-strip-inner {
+  width: calc(100% + 48px);
+  height: 100%;
+  animation: dinoHazardScroll 0.45s linear 4 both;
+}
+
+@keyframes dinoBeaconFlashA {
+  0%, 49% { opacity: 1; transform: scale(1.1); }
+  50%, 100% { opacity: 0.65; transform: scale(0.94); }
+}
+
+@keyframes dinoBeaconFlashB {
+  0%, 49% { opacity: 0.65; transform: scale(0.94); }
+  50%, 100% { opacity: 1; transform: scale(1.1); }
+}
+
+.dino-beacon-a {
+  opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.92));
+  animation: dinoBeaconFlashA 0.34s steps(1, end) 5 both;
+}
+
+.dino-beacon-b {
+  opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.92));
+  animation: dinoBeaconFlashB 0.34s steps(1, end) 5 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dino-alarm-shake,
+  .dino-hazard-strip-inner,
+  .dino-chase-beam,
+  .dino-cloud-ribbon-top,
+  .dino-cloud-ribbon-bottom,
+  .dino-cloud-corner,
+  .dino-star-twinkle,
+  .dino-fx-banner-pop,
+  .dino-beacon-a,
+  .dino-beacon-b {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  .dino-fx-banner-pop {
+    transform: translate(-50%, 0) !important;
+  }
+}

@@ -56,12 +56,15 @@ import {
   buildBossMiniWave
 } from '../../services/dinoRunnerEngine.js';
 import { renderDinoFrame } from './dinoCanvasRenderer.js';
+import DinoAnswerFeedbackOverlay from './DinoAnswerFeedbackOverlay.jsx';
+import '../../styles/dinoFeedbackFx.css';
 import {
   playClickSound,
   playMatchSound,
   playMismatchSound,
   playVictorySound,
-  playHintSound
+  playHintSound,
+  playAlarmWrongSound
 } from '../../utils/gameAudio.js';
 
 const DINO_RULES = [
@@ -122,6 +125,9 @@ function createInitialEngine(save) {
     dashSec: 0,
     dashCd: 0,
     happySec: 0,
+    fxKind: null,
+    fxSec: 0,
+    fxMaxSec: 0,
     combo: 0,
     maxCombo: 0,
     dodgedCount: 0,
@@ -169,6 +175,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   }, [isFullscreen]);
   const [bossAlert, setBossAlert] = useState(null);
   const [bannerTip, setBannerTip] = useState('');
+  const [answerFx, setAnswerFx] = useState(null); // { id, kind: 'correct'|'wrong', label }
+  const answerFxTimerRef = useRef(null);
 
   const canvasRef = useRef(null);
   const workshopAnchorRef = useRef(null);
@@ -301,9 +309,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     };
   }, [runStatus]);
 
-  // Flush unsaved coins if user navigates away mid-run
+  // Flush unsaved coins if user navigates away mid-run & clear FX timers
   useEffect(() => {
     return () => {
+      if (answerFxTimerRef.current) clearTimeout(answerFxTimerRef.current);
       const eng = engineRef.current;
       if (eng?.pendingCoins > 0) {
         const cur = loadDinoSave();
@@ -346,6 +355,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
   const drawExerciseForDino = useCallback(
     (kind = 'gate') => {
+      if (answerFxTimerRef.current) clearTimeout(answerFxTimerRef.current);
+      setAnswerFx(null);
       saltRef.current += 31;
       const seenPool = Array.from(new Set([...persistedSeen, ...sessionSeenRef.current]));
       const batch = getNextUniqueExerciseBatch({
@@ -379,6 +390,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       setKilledByMeta(null);
       setReviveUsed(0);
       setBossAlert(null);
+      if (answerFxTimerRef.current) clearTimeout(answerFxTimerRef.current);
+      setAnswerFx(null);
       setActiveChallenge(null);
       setRunStatus(autoStart ? 'running' : 'idle');
       syncLiveHudDom(fresh, saveRef.current.coins);
@@ -546,7 +559,16 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           shouldRender = true;
         }
       } else if (!running) {
-        const sig = `${statusNow}_${eng.isDead ? 'dead' : 'ok'}_${curSave.evoLv}_${curSave.accessoryId}_${Math.floor(eng.dist)}_${eng.shields}_${isCalm}`;
+        if ((eng.fxSec || 0) > 0) {
+          eng.fxSec = Math.max(0, eng.fxSec - dt);
+          if (eng.fxSec <= 0) eng.fxKind = null;
+          if (now - lastIdlePaint >= 33) {
+            lastIdlePaint = now;
+            eng.frameTick += 1;
+            shouldRender = true;
+          }
+        }
+        const sig = `${statusNow}_${eng.isDead ? 'dead' : 'ok'}_${curSave.evoLv}_${curSave.accessoryId}_${Math.floor(eng.dist)}_${eng.shields}_${isCalm}_${eng.fxKind || ''}`;
         // Gentle 15 FPS KO dizzy-star spin when crashed so death looks lively!
         if (statusNow === 'crashed' && eng.isDead) {
           if (now - lastIdlePaint >= 66) {
@@ -563,6 +585,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       }
 
       if (running) {
+        if ((eng.fxSec || 0) > 0) {
+          eng.fxSec = Math.max(0, eng.fxSec - dt);
+          if (eng.fxSec <= 0) eng.fxKind = null;
+        }
         eng.turboSec = Math.max(0, eng.turboSec - dt);
         eng.feverSec = Math.max(0, eng.feverSec - dt);
         eng.magnetSec = Math.max(0, eng.magnetSec - dt);
@@ -870,6 +896,50 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     }
   };
 
+  const triggerAnswerFx = useCallback(
+    (isCorrect, customLabel = '') => {
+      if (answerFxTimerRef.current) clearTimeout(answerFxTimerRef.current);
+      const durationMs = isCorrect ? 2800 : 1950;
+      const durationSec = durationMs / 1000;
+      const kind = isCorrect ? 'correct' : 'wrong';
+      const label = customLabel || (isCorrect ? 'CHÍNH XÁC • VÂN MÂY CÁT TƯỜNG!' : 'BÁO ĐỘNG • TRẢ LỜI SAI!');
+
+      setAnswerFx({ id: Date.now() + Math.random(), kind, label });
+      const eng = engineRef.current;
+      eng.fxKind = kind;
+      eng.fxSec = durationSec;
+      eng.fxMaxSec = durationSec;
+
+      if (isCorrect) {
+        eng.happySec = Math.max(eng.happySec || 0, 2.2);
+        spawnBurst(eng, DINO_X + 26, eng.y - 34, '#fde047', 8, 125);
+        spawnBurst(eng, DINO_X + 26, eng.y - 34, '#34d399', 6, 95);
+      } else {
+        safeSfx(playAlarmWrongSound);
+        try {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate([90, 45, 90, 45, 140]);
+          }
+        } catch {}
+      }
+
+      answerFxTimerRef.current = setTimeout(() => {
+        setAnswerFx(null);
+      }, durationMs);
+    },
+    [spawnBurst]
+  );
+
+  const handleExerciseAnswerResult = useCallback(
+    ({ isCorrect }) => {
+      triggerAnswerFx(
+        Boolean(isCorrect),
+        isCorrect ? 'CHÍNH XÁC • VÂN MÂY CÁT TƯỜNG!' : 'BÁO ĐỘNG • TRẢ LỜI SAI!'
+      );
+    },
+    [triggerAnswerFx]
+  );
+
   const handleExerciseComplete = useCallback(
     (result) => {
       const ok = (result?.correct || 0) >= 1;
@@ -904,7 +974,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         eng.feverPct = Math.min(100, eng.feverPct + 28);
         eng.score += 180;
         eng.coins += coinBonus;
-        eng.happySec = 1.4;
+        eng.happySec = 2.0;
         if (curSave.shieldLv >= 3 && eng.shields < maxShieldsCap) {
           eng.shields += 1;
         }
@@ -915,8 +985,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           setReviveUsed((r) => r + 1);
           setKilledByMeta(null);
           setBannerTip(`❤️‍🔥 Cứu mạng thành công (đã dùng 1/${MAX_REVIVES_PER_RUN} lượt)! +${coinBonus} 🪙 Xu & 2s an toàn!`);
+          triggerAnswerFx(true, `CỨU MẠNG THÀNH CÔNG • +${coinBonus} XU!`);
         } else {
           setBannerTip(`⛩️ Vượt Cổng Tri Thức! +180 điểm, +${coinBonus} 🪙 Xu & 2s an toàn!`);
+          triggerAnswerFx(true, `CHÍNH XÁC • VÂN MÂY +${coinBonus} XU!`);
         }
         setRunStatus('running');
       } else {
@@ -931,7 +1003,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         }
       }
     },
-    [activeChallenge, tier, onStateUpdated, commitSave, syncLiveHudDom]
+    [activeChallenge, tier, onStateUpdated, commitSave, syncLiveHudDom, triggerAnswerFx]
   );
 
   const handleBuyUpgrade = (track) => {
@@ -1004,8 +1076,13 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const challengePortal =
     activeChallenge?.exercise && typeof document !== 'undefined'
       ? createPortal(
-          <div className="fixed inset-0 z-[99980] bg-slate-950/92 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-            <div className="w-full max-w-2xl arena-pop-once space-y-2.5 my-auto">
+          <div className="fixed inset-0 z-[99980] bg-slate-950/92 flex items-center justify-center p-2 sm:p-4 overflow-y-auto overflow-x-clip">
+            <div
+              className={`relative w-full max-w-2xl arena-pop-once space-y-2.5 my-auto rounded-[26px] p-1 ${
+                answerFx?.kind === 'wrong' ? 'dino-alarm-shake' : ''
+              }`}
+            >
+              <DinoAnswerFeedbackOverlay fx={answerFx} compact />
               <div className="rounded-2xl bg-gradient-to-r from-emerald-950/95 via-slate-900 to-cyan-950/95 border border-emerald-400/50 p-3 flex items-center justify-between gap-2 text-xs text-white">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xl">{activeSpecies.emoji}</span>
@@ -1037,6 +1114,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 singleQuestionMode
                 petStage={petEvo.stage}
                 petAccessory={pet.equippedAccessory}
+                onAnswerResult={handleExerciseAnswerResult}
                 onComplete={handleExerciseComplete}
                 onClose={() => {
                   setActiveChallenge(null);
@@ -1123,10 +1201,12 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       {/* SOLID OPAQUE 60FPS STAGE (Expands edge-to-edge full viewport on EVERY device when Fullscreen!) */}
       <div
         data-dino-stage="true"
-        className={`${
+        data-dino-fx-state={answerFx?.kind || 'none'}
+        className={`relative ${
           isFullscreen ? 'dino-stage-fullscreen' : 'rounded-[26px] p-2.5 sm:p-3.5 border-2 border-[#4f46e5] border-b-[5px] border-b-[#1e1b4b] shadow-2xl'
-        } space-y-2.5 bg-[#161a36]`}
+        } space-y-2.5 bg-[#161a36] ${answerFx?.kind === 'wrong' ? 'dino-alarm-shake' : ''}`}
       >
+        <DinoAnswerFeedbackOverlay fx={answerFx} fullscreen={isFullscreen} />
         {/* Clean Single-Row Live Telemetry Bar (Direct DOM Refs -> 0 React Re-Renders!) */}
         <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
