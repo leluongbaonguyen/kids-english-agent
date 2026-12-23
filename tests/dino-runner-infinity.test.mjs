@@ -16,6 +16,8 @@ import {
   DINO_UPGRADE_TRACKS,
   DINO_ACCESSORIES,
   DINO_MILESTONES,
+  DINO_MASCOTS,
+  getMascotById,
   getSceneryAtDistance,
   getObstacleMetaById,
   getEffectiveSpecies,
@@ -145,16 +147,23 @@ test('Dino Runner: cute renderer, 42 obstacle painters, 50 scenery painters, mor
   assert.ok(frostCss.includes('[data-dino-stage="true"]') && frostCss.includes('background-color: #161a36 !important'));
   assert.ok(frostCss.includes('backdrop-filter: none !important'));
 
-  // Renderer checks: ultra-cute plush dino, solid opaque track, cached scenery
-  assert.ok(rendererSrc.includes('drawCuteDino') && rendererSrc.includes('drawCuteObstacle') && rendererSrc.includes('drawSolidCuteTrack'));
+  // Renderer checks: restored classic V1 T-Rex + 5 ultra-cute companion beasts, solid opaque track, cached scenery
+  assert.ok(rendererSrc.includes('drawClassicMascot') && rendererSrc.includes('drawCuteObstacle') && rendererSrc.includes('drawSolidCuteTrack'));
   assert.ok(scenerySrc.includes('skyCacheMap') && scenerySrc.includes('drawSolidCuteTrack') && scenerySrc.includes('drawSkyBackdropCached'));
+
+  const mascotRendererSrc = fs.readFileSync(path.resolve('client/src/components/games/dinoMascotRenderer.js'), 'utf8');
+  assert.equal(DINO_MASCOTS.length, 6, 'Must include 1 original V1 T-Rex + 5 ultra-cute companion beasts (6 total)');
+  assert.equal(getMascotById('fox').id, 'fox');
+  for (const m of DINO_MASCOTS) {
+    assert.ok(mascotRendererSrc.includes(`case '${m.id}':`), `Mascot renderer missing case for ${m.id}`);
+  }
 
   // Every single one of the 42 obstacles has its own dedicated case painter!
   for (const obs of DINO_OBSTACLES) {
     assert.ok(obsRendererSrc.includes(`case '${obs.id}':`), `Obstacle renderer missing case for ${obs.id}`);
   }
   for (const acc of DINO_ACCESSORIES.filter((a) => a.id !== 'none')) {
-    assert.ok(rendererSrc.includes(`'${acc.id}'`), `Renderer missing accessory ${acc.id}`);
+    assert.ok(mascotRendererSrc.includes(`'${acc.id}'`), `Mascot renderer missing accessory ${acc.id}`);
   }
 });
 
@@ -169,10 +178,13 @@ test('Universal Cross-Device Fullscreen: all 8 Arena games, Dino Runner & Memory
   const appSrc = fs.readFileSync(path.resolve('client/src/App.jsx'), 'utf8');
 
   assert.ok(fsUtilSrc.includes('requestFullscreen') && fsUtilSrc.includes('webkitRequestFullscreen') && fsUtilSrc.includes('data-game-fullscreen') === false);
+  assert.ok(fsUtilSrc.includes('document.documentElement') && fsUtilSrc.includes('portalTarget'), 'Native fullscreen must mount on documentElement so quiz portals stay inside Top Layer');
   assert.ok(fsUtilSrc.includes('dataset.gameFullscreen') && fsUtilSrc.includes("e.key === 'Escape'"));
   assert.ok(hudSrc.includes('useActiveGameFullscreen') && hudSrc.includes('data-game-fullscreen-btn="true"'));
   assert.ok(arenaSrc.includes('GameFullscreenContext.Provider') && arenaSrc.includes('game-fullscreen-host'));
-  assert.ok(dinoSrc.includes('useActiveGameFullscreen') && dinoSrc.includes('dino-stage-fullscreen'));
+  assert.ok(dinoSrc.includes('useActiveGameFullscreen') && dinoSrc.includes('dino-stage-fullscreen') && dinoSrc.includes('portalTarget || document.body'));
+  const monoSrc = fs.readFileSync(path.resolve('client/src/components/games/MonopolyArenaGame.jsx'), 'utf8');
+  assert.ok(monoSrc.includes('portalTarget || document.body'), 'Monopoly eventPortal must mount inside fullscreen Top Layer');
   assert.ok(memSrc.includes('useGameFullscreen') && memSrc.includes('data-memory-game-host="true"'));
   assert.ok(indexCssSrc.includes('./styles/gameFullscreen.css'), 'gameFullscreen.css must be loaded globally via index.css');
   assert.ok(appSrc.includes('app-workspace-layer'), 'App.jsx workspace wrapper must support fullscreen z-index lift');

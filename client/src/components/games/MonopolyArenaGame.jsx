@@ -21,6 +21,7 @@ import {
   X
 } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
+import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
 import {
   GameTopBar,
   KawaiiPetAvatar,
@@ -162,6 +163,7 @@ export default function MonopolyArenaGame({
 }) {
   const pet = arenaState?.pet || { name: 'Bông Sao', xp: 0, equippedAccessory: 'none' };
   const petEvo = getPetEvolution(pet.xp || 0);
+  const { portalTarget } = useActiveGameFullscreen();
   const modeLabelsForLang = useMemo(() => getMonopolyModeLabels(langFilter), [langFilter]);
   const persistedSeen = useMemo(() => arenaState?.seenByMode?.monopoly || [], [arenaState?.seenByMode?.monopoly]);
 
@@ -2262,7 +2264,7 @@ export default function MonopolyArenaGame({
               );
             })()}
           </div>,
-          document.body
+          portalTarget || document.body
         )
       : null;
 

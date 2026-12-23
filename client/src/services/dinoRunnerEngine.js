@@ -19,6 +19,96 @@ export const BOSS_WAVE_INTERVAL_M = 600;
 export const MAX_REVIVES_PER_RUN = 1; // Strictly 1 bilingual rescue per run -> Dino truly dies & restarts cleanly!
 
 /**
+ * 6 EVEN Playable Classic Pixel-Chibi Mascots:
+ * 1 Original V1 Pixel T-Rex + 5 Ultra-Cute Matching Companion Beasts (5 Linh Thú)!
+ * All 6 are unlocked immediately so players can switch freely with 1 tap.
+ */
+export const DINO_MASCOTS = [
+  {
+    id: 'dino',
+    name: 'Khủng Long T-Rex',
+    shortName: 'T-Rex Gốc',
+    emoji: '🦖',
+    title: 'Bản Đầu Tiên',
+    body: '#10b981',
+    belly: '#d1fae5',
+    crest: '#059669',
+    accent: '#34d399',
+    scarf: '#fb7185',
+    perk: 'Khủng Long vuông pixel bản đầu siêu dễ thương!'
+  },
+  {
+    id: 'fox',
+    name: 'Cáo Sao Cam',
+    shortName: 'Cáo Sao',
+    emoji: '🦊',
+    title: 'Linh Thú Lửa',
+    body: '#f97316',
+    belly: '#fff7ed',
+    crest: '#c2410c',
+    accent: '#fdba74',
+    scarf: '#38bdf8',
+    perk: 'Đuôi cáo bông trắng + tai nhọn tinh nghịch!'
+  },
+  {
+    id: 'bunny',
+    name: 'Thỏ Mây Hồng',
+    shortName: 'Thỏ Mây',
+    emoji: '🐰',
+    title: 'Linh Thú Trăng',
+    body: '#f9a8d4',
+    belly: '#fff1f2',
+    crest: '#ec4899',
+    accent: '#fbcfe8',
+    scarf: '#fde047',
+    perk: 'Tai thỏ dài nhún nhảy + đuôi bông gòn!'
+  },
+  {
+    id: 'panda',
+    name: 'Gấu Trúc Bông',
+    shortName: 'Gấu Trúc',
+    emoji: '🐼',
+    title: 'Linh Thú Tre',
+    body: '#f8fafc',
+    belly: '#ffffff',
+    crest: '#1e293b',
+    accent: '#4ade80',
+    scarf: '#ef4444',
+    perk: 'Mắt gấu trúc tròn xinh + lá tre xanh!'
+  },
+  {
+    id: 'unicorn',
+    name: 'Kỳ Lân Cầu Vồng',
+    shortName: 'Kỳ Lân',
+    emoji: '🦄',
+    title: 'Linh Thú Sao',
+    body: '#e9d5ff',
+    belly: '#fdf4ff',
+    crest: '#f472b6',
+    accent: '#fde047',
+    scarf: '#38bdf8',
+    perk: 'Sừng vàng lấp lánh + bờm & đuôi cầu vồng!'
+  },
+  {
+    id: 'dragon',
+    name: 'Bé Rồng Mây Xanh',
+    shortName: 'Rồng Mây',
+    emoji: '🐉',
+    title: 'Linh Thú Trời',
+    body: '#06b6d4',
+    belly: '#ecfeff',
+    crest: '#fde047',
+    accent: '#67e8f9',
+    scarf: '#f43f5e',
+    perk: 'Sừng hươu hoàng kim + cánh nhỏ bay trên mây!'
+  }
+];
+
+export function getMascotById(mascotId = 'dino') {
+  return DINO_MASCOTS.find((m) => m.id === mascotId) || DINO_MASCOTS[0];
+}
+
+/**
  * 8 EVEN Kawaii Dino Evolution Species (Lv1..Lv8) + Infinite Prestige scaling (Lv9+ ∞).
  */
 export const DINO_SPECIES = [
@@ -660,6 +750,7 @@ export function getDefaultDinoSave() {
     luckLv: 1,
     accessoryId: 'none',
     ownedAccessories: ['none'],
+    mascotId: 'dino',
     claimedMilestones: [],
     totalObstaclesDodged: 0,
     maxCombo: 0,
@@ -677,6 +768,7 @@ export function loadDinoSave() {
       ? Array.from(new Set(['none', ...raw.ownedAccessories.map(String)]))
       : ['none'];
     const acc = owned.includes(raw.accessoryId) ? raw.accessoryId : 'none';
+    const validMascot = DINO_MASCOTS.some((m) => m.id === raw.mascotId) ? raw.mascotId : 'dino';
     return {
       coins: Math.max(0, Number(raw.coins) || 0),
       bestDist: Math.max(0, Number(raw.bestDist) || 0),
@@ -691,6 +783,7 @@ export function loadDinoSave() {
       luckLv: Math.max(1, Math.floor(Number(raw.luckLv) || 1)),
       accessoryId: acc,
       ownedAccessories: owned,
+      mascotId: validMascot,
       claimedMilestones: Array.isArray(raw.claimedMilestones) ? raw.claimedMilestones.map(String) : [],
       totalObstaclesDodged: Math.max(0, Number(raw.totalObstaclesDodged) || 0),
       maxCombo: Math.max(0, Number(raw.maxCombo) || 0),

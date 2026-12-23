@@ -40,6 +40,8 @@ import {
   DINO_UPGRADE_TRACKS,
   DINO_ACCESSORIES,
   DINO_MILESTONES,
+  DINO_MASCOTS,
+  getMascotById,
   getSceneryAtDistance,
   getObstacleMetaById,
   getEffectiveSpecies,
@@ -167,7 +169,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const [workshopTab, setWorkshopTab] = useState('upgrades'); // 'upgrades' | 'wardrobe'
   const [calmMode, setCalmMode] = useState(false); // Default OFF so all 50 super-cute scenes shine vibrantly!
   const [focusStage, setFocusStage] = useState(false); // Hides extra top HUD while running for zero distractions
-  const { isFullscreen, toggleFullscreen, exitFullscreen } = useActiveGameFullscreen();
+  const { isFullscreen, portalTarget, toggleFullscreen, exitFullscreen } = useActiveGameFullscreen();
 
   // Keep GameTopBar back button automatically restored whenever fullscreen exits (button or Esc)
   useEffect(() => {
@@ -212,6 +214,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const activeAccessoryObj = useMemo(
     () => DINO_ACCESSORIES.find((a) => a.id === dinoSave.accessoryId) || DINO_ACCESSORIES[0],
     [dinoSave.accessoryId]
+  );
+  const activeMascotObj = useMemo(
+    () => getMascotById(dinoSave.mascotId || 'dino'),
+    [dinoSave.mascotId]
   );
 
   const activeExercises = useMemo(
@@ -877,7 +883,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       }
 
       if (shouldRender && canvasRef.current) {
-        renderDinoFrame(canvasRef.current, eng, species, curSave.accessoryId, { calmMode: isCalm });
+        renderDinoFrame(canvasRef.current, eng, species, curSave.accessoryId, {
+          calmMode: isCalm,
+          mascotId: curSave.mascotId || 'dino'
+        });
       }
 
       rafId = requestAnimationFrame(tick);
@@ -1023,6 +1032,12 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     setBannerTip(`✨ Đã nâng ${track.name} lên Lv${curLv + 1} ∞!`);
   };
 
+  const handleSelectMascot = (mascot) => {
+    safeSfx(playClickSound);
+    commitSave((prev) => ({ ...prev, mascotId: mascot.id }));
+    setBannerTip(`✨ Đã đổi sang ${mascot.emoji} ${mascot.name} (${mascot.title})!`);
+  };
+
   const handleSelectOrBuyAccessory = (acc) => {
     const owned = (dinoSave.ownedAccessories || ['none']).includes(acc.id);
     if (owned) {
@@ -1123,7 +1138,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               />
             </div>
           </div>,
-          document.body
+          portalTarget || document.body
         )
       : null;
 
@@ -1147,8 +1162,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           compact
           badge={`CUTE DINO PRO • ${activeSpecies.badge.toUpperCase()}`}
           badgeCls="bg-emerald-500/25 text-emerald-200 border-emerald-400/45"
-          title="🦖 Bé Khủng Long Siêu Cute"
-          subtitle={`Kỷ lục: ${dinoSave.bestDist.toLocaleString()}m (∞${dinoSave.bestLoop || 1}) • ${activeSpecies.emoji} Lv${dinoSave.evoLv} ${activeSpecies.name} • Đã giải ${correctCount}/${solvedCount} câu`}
+          title={`${activeMascotObj.emoji} ${activeMascotObj.name} • Đường Chạy Vô Cực`}
+          subtitle={`Kỷ lục: ${dinoSave.bestDist.toLocaleString()}m (∞${dinoSave.bestLoop || 1}) • ${activeMascotObj.title} • Lv${dinoSave.evoLv} ${activeSpecies.name} • Đã giải ${correctCount}/${solvedCount} câu`}
           objective="Đường chạy đặc 100% siêu cute qua 50 cảnh & 42 chướng ngại — va chạm sẽ CHẾT & bấm Space để chạy lại ngay!"
           accentGrad="from-emerald-950 via-slate-900 to-indigo-950"
           onClose={onClose}
@@ -1511,6 +1526,35 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             <span>Xưởng ({dinoSave.coins} 🪙)</span>
           </button>
         </div>
+
+        {/* Compact 1-Tap Switcher: Classic V1 T-Rex + 5 Ultra-Cute Companion Beasts (hidden inside Fullscreen!) */}
+        {!isFullscreen && (
+          <div
+            data-dino-mascot-bar="true"
+            className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-0.5"
+          >
+            {DINO_MASCOTS.map((m) => {
+              const selected = (dinoSave.mascotId || 'dino') === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  data-dino-mascot-btn={m.id}
+                  onClick={() => handleSelectMascot(m)}
+                  className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer select-none transition ${
+                    selected
+                      ? 'bg-[#34d399] border-[#d1fae5] text-[#052e16] shadow-md'
+                      : 'bg-[#0f1329] hover:bg-[#1e264a] border-white/15 text-slate-200'
+                  }`}
+                  title={`${m.name} (${m.title}) — ${m.perk}`}
+                >
+                  <span className="text-sm leading-none">{m.emoji}</span>
+                  <span className="truncate">{m.shortName}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* FOLDABLE SUPER WORKSHOP — Starts folded cleanly so screen stays 100% uncluttered while playing! */}
