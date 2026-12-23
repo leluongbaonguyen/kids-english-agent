@@ -62,7 +62,7 @@ export function getInitialSidebarDesktopMode() {
     if (saved === 'expanded' || saved === 'collapsed' || saved === 'hidden') {
       return saved;
     }
-    if (typeof window !== 'undefined' && window.innerWidth >= 1280) {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
       return 'expanded';
     }
   } catch { }

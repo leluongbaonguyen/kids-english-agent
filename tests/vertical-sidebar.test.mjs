@@ -100,6 +100,10 @@ test('App.jsx, Header.jsx, KidsEnglishDashboard.jsx & index.css integrate System
   assert.ok(appSrc.includes("keyLower === 'm'") && appSrc.includes('e.altKey'), 'App.jsx must bind Alt+M toggle shortcut');
   assert.ok(appSrc.includes('min-w-0 flex-1 flex flex-col items-stretch'), 'App.jsx main column must use min-w-0 flex-1 to prevent horizontal overflow');
   assert.ok(headerSrc.includes('data-sidebar-header-toggle="true"'), 'Header.jsx must render the vertical sidebar toggle button');
+  assert.ok(
+    !headerSrc.includes('aria-label="Điều hướng chính"') && !headerSrc.includes('visiblePrimaryNavItems'),
+    'Header.jsx must NOT render the removed horizontal primary navigation bar'
+  );
   assert.ok(headerSrc.includes('kids-open-voice-studio'), 'Header.jsx must handle kids-open-voice-studio event');
   assert.ok(dashSrc.includes('extraModalReq'), 'KidsEnglishDashboard.jsx must support extraModalReq for Vocab Book / Avatar Pet / Parent Report');
   assert.ok(

@@ -2,7 +2,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
-import { ROUTE_MAP, PRIMARY_NAV_ITEMS } from './PageLocationBar.jsx';
+import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { getAppUpdateState, subscribeAppUpdate } from '../services/appUpdateService.js';
 import {
@@ -45,13 +45,6 @@ export function Header({
   addToast
 }) {
   const isMinhAnh = Boolean(canUseDailyPlanner);
-  const visiblePrimaryNavItems = canUseDailyPlanner
-    ? PRIMARY_NAV_ITEMS
-    : PRIMARY_NAV_ITEMS.map((item) =>
-        item.id === 'daily_planner'
-          ? { id: 'super_arena', label: 'Siêu Game', icon: '🧠' }
-          : item
-      );
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
   const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState(false);
   const [voiceStudioTab, setVoiceStudioTab] = useState(null);
@@ -128,8 +121,8 @@ export function Header({
 
   return (
     <>
-      <header className="mobile-top-header w-full mx-auto rounded-none sm:rounded-[24px] px-3 sm:px-4 py-2 border-b sm:border border-pink-200/15 sm:border-pink-200/25 bg-[#0f0b24]/92 sm:bg-gradient-to-r sm:from-[#191233]/94 sm:via-[#1e153d]/94 sm:to-[#141a3a]/94 sm:shadow-[0_10px_32px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md sm:mb-1.5 select-none transition-colors duration-200">
-        {/* Tier 1: Ultra-Clean Native Mobile Bar (< md) + Full Desktop Strip (md+) */}
+      <header className="mobile-top-header w-full mx-auto rounded-none sm:rounded-[24px] px-3 sm:px-4 py-2 sm:py-2.5 border-b sm:border border-pink-200/15 sm:border-pink-200/25 bg-[#0f0b24]/92 sm:bg-gradient-to-r sm:from-[#191233]/94 sm:via-[#1e153d]/94 sm:to-[#141a3a]/94 sm:shadow-[0_10px_32px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md sm:mb-1.5 select-none transition-colors duration-200">
+        {/* Clean Single-Row Top Bar (Horizontal nav rail removed in favor of Collapsible Vertical Sidebar) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
           {/* Left: Vertical Sidebar Toggle + Dynamic Back/Route Title or Brand Emblem */}
           <div className="flex items-center gap-2 min-w-0 shrink">
@@ -139,10 +132,10 @@ export function Header({
                 data-sidebar-header-toggle="true"
                 onClick={onToggleVerticalSidebar}
                 aria-expanded={sidebarDesktopMode !== 'hidden' || isMobileSidebarOpen}
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border transition cursor-pointer active:scale-95 touch-manipulation ${
+                className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-2xl border text-[11px] font-black transition cursor-pointer active:scale-95 touch-manipulation whitespace-nowrap ${
                   sidebarDesktopMode !== 'hidden'
-                    ? 'lg:bg-pink-500/22 lg:border-pink-300/55 lg:text-pink-100 bg-slate-900/90 border-pink-300/30 text-pink-200 hover:border-pink-300/70'
-                    : 'bg-slate-900/90 border-pink-300/30 text-pink-200 hover:text-white hover:border-pink-300/70'
+                    ? 'w-9 lg:bg-pink-500/22 lg:border-pink-300/55 lg:text-pink-100 bg-slate-900/90 border-pink-300/30 text-pink-200 hover:border-pink-300/70'
+                    : 'w-9 lg:w-auto lg:px-2.5 bg-slate-900/90 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/75'
                 }`}
                 title={
                   sidebarDesktopMode !== 'hidden'
@@ -161,7 +154,10 @@ export function Header({
                     </span>
                   </>
                 ) : (
-                  <PanelLeftOpen className="h-4 w-4 shrink-0" />
+                  <>
+                    <PanelLeftOpen className="h-4 w-4 shrink-0" />
+                    <span className="hidden lg:inline">Menu Dọc</span>
+                  </>
                 )}
               </button>
             )}
@@ -391,37 +387,6 @@ export function Header({
             </button>
           </div>
         </div>
-
-        {/* Tier 2: Compact Single-Row Navigation Rail (Adapts smoothly when Vertical Sidebar is expanded) */}
-        <nav
-          aria-label="Điều hướng chính"
-          className={`hidden md:flex ${
-            sidebarDesktopMode === 'expanded' ? '2xl:grid 2xl:grid-cols-10' : 'xl:grid xl:grid-cols-10'
-          } items-center gap-1.5 mt-2 pt-2 border-t border-pink-200/[0.08] w-full overflow-x-auto no-scrollbar`}
-        >
-          {visiblePrimaryNavItems.map((item) => {
-            const isActive =
-              activeTab === item.id ||
-              (item.id === 'memory_game' && (activeTab === 'games' || activeTab === 'quiz'));
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigateSafe(item.id)}
-                className={`shrink-0 ${
-                  sidebarDesktopMode === 'expanded' ? '2xl:w-full px-2.5 2xl:px-1.5' : 'xl:w-full px-2.5 xl:px-1.5'
-                } py-1.5 rounded-2xl text-[11px] font-extrabold transition-all duration-200 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 ${isActive
-                  ? 'bg-gradient-to-r from-pink-500/45 via-fuchsia-500/35 to-cyan-500/45 text-white border border-pink-200/80 shadow-[0_4px_14px_rgba(244,114,182,0.3)] -translate-y-[1px]'
-                  : 'bg-white/[0.04] text-pink-100/80 hover:text-white hover:bg-pink-400/15 border border-transparent hover:border-pink-200/25'
-                  }`}
-                title={item.label}
-              >
-                <span className="text-xs shrink-0">{item.icon}</span>
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
       </header>
 
       <Suspense fallback={null}>
