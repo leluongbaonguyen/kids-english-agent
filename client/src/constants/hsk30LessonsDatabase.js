@@ -89,7 +89,7 @@ const RAW_HSK30_LESSONS = [
         "typeLabel": "🎧 Nghe & Nhận Diện",
         "instruction": "Nghe âm thanh điệu và chọn chữ mang Thanh 3 (giọng trầm uốn nhẹ):",
         "promptZh": "🔊 Bấm loa nghe âm mẫu",
-        "promptPinyin": "",
+        "promptPinyin": "Nghe kỹ cao độ giọng trầm uốn nhẹ (Thanh 3)",
         "audioText": "马",
         "options": [
           {
