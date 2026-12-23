@@ -29,11 +29,13 @@ import {
   DINO_X,
   GATE_INTERVAL_M,
   BOSS_WAVE_INTERVAL_M,
+  MAX_REVIVES_PER_RUN,
   DINO_BIOMES,
   DINO_OBSTACLES,
   DINO_UPGRADE_TRACKS,
   DINO_ACCESSORIES,
   DINO_MILESTONES,
+  getObstacleMetaById,
   getEffectiveSpecies,
   getInfiniteBiomeAtDistance,
   getUpgradeCost,
@@ -58,19 +60,19 @@ import {
 
 const DINO_RULES = [
   {
-    title: 'Chạy Vô Cực ∞ — 8 Vùng Đất & 12 Chướng Ngại Rõ Nét',
+    title: 'Đường Chạy Vô Cực • Khủng Long Hình Hộp Có Thể Chết & Chạy Lại',
     detail:
-      'Đường chạy không điểm cuối (0m → ∞), luân chuyển 8 vùng đất dịu mắt mỗi 350m theo Vòng Vô Cực (∞1, ∞2, ∞3...). Nền tối dịu tách lớp tương phản cao giúp nhìn rõ mọi chướng ngại không rối mắt.'
+      'Đường chạy kéo dài vô cực qua 8 vùng đất dịu mắt không có vạch đích — nhưng Khủng Long CÓ THỂ CHẾT ngay khi va chướng ngại (hết khiên)! Khi chết, bấm Space / Enter / R hoặc nút Chạy Lại để bắt đầu chặng mới từ 0m.'
   },
   {
     title: 'Điều Khiển Nhảy ×2/×3, Cúi Né & ⚡ Lướt Xung Kích',
     detail:
-      'Space / ↑ / W (hoặc chạm màn hình) để Nhảy Đôi (Lò Xo Lv4 mở NHẢY 3 BẬC!). ↓ / S (hoặc vuốt xuống) để Cúi chui dưới tia Laser. Shift / E để ⚡ Lướt Xung Kích xuyên phá chướng ngại! Đạp lên Nấm 🍄 để bật siêu cao ăn Ngọc!'
+      'Space / ↑ / W (hoặc chạm màn hình) để Nhảy (Lò Xo Lv4 mở Nhảy 3 Bậc!). ↓ / S (hoặc vuốt xuống) để Cúi chui dưới tia Laser. Shift / E để ⚡ Lướt Xung Kích vượt qua 1 vật cản! Đạp Nấm 🍄 bật siêu cao ăn Ngọc!'
   },
   {
-    title: '🌈 Siêu Fever ×3, Cổng Tri Thức & Nâng Cấp Vô Cực ∞',
+    title: 'Cứu Mạng Giới Hạn (Tối Đa 1 Lần/Chặng) & Cổng Tri Thức 250m',
     detail:
-      'Ăn Sao ⭐, Ngọc 💎 và vượt chướng ngại để đầy thanh Fever → Bất Tử ×3 điểm! Mỗi 250m qua Cổng Tri Thức giải 1 câu song ngữ nhận Xu & Turbo; va chạm có thể giải 1 câu để HỒI SINH VÔ HẠN!'
+      'Mỗi chặng chạy có tối đa 1 lần giải 1 câu song ngữ để cứu mạng; nếu chết lần 2 sẽ kết thúc chặng và chạy lại từ 0m để phá kỷ lục! Mỗi 250m gặp Cổng Tri Thức thưởng Xu nâng cấp Khủng Long Hình Hộp.'
   }
 ];
 
@@ -91,7 +93,7 @@ function setTextFast(el, text) {
 }
 
 function createInitialEngine(save) {
-  const startShields = Math.min(6, Math.max(0, (save?.shieldLv || 1) - 1));
+  const startShields = Math.min(3, Math.max(0, (save?.shieldLv || 1) - 1));
   return {
     y: GROUND_Y,
     vy: 0,
@@ -99,6 +101,8 @@ function createInitialEngine(save) {
     coyoteSec: 0,
     jumpBufferSec: 0,
     ducking: false,
+    isDead: false,
+    deadAtMs: 0,
     dist: 0,
     scrollPx: 0,
     score: 0,
@@ -142,6 +146,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const [summaryScore, setSummaryScore] = useState(0);
   const [summaryCoins, setSummaryCoins] = useState(0);
   const [summaryDodged, setSummaryDodged] = useState(0);
+  const [killedByMeta, setKilledByMeta] = useState(null);
   const [reviveUsed, setReviveUsed] = useState(0);
   const [solvedCount, setSolvedCount] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -359,6 +364,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       setSummaryScore(0);
       setSummaryCoins(0);
       setSummaryDodged(0);
+      setKilledByMeta(null);
       setReviveUsed(0);
       setBossAlert(null);
       setActiveChallenge(null);
@@ -426,7 +432,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     if (eng.dashCd > 0 || eng.dashSec > 0) return;
 
     const cd = computeDashCooldownSec(saveRef.current.dashLv);
-    eng.dashSec = 0.6;
+    eng.dashSec = 0.45;
     eng.dashCd = cd;
     eng.vy = Math.min(0, eng.vy * 0.2);
     eng.ducking = false;
@@ -460,7 +466,18 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       if (tag === 'input' || tag === 'textarea') return;
       if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
+        if (runStatusRef.current === 'crashed') {
+          if (performance.now() - (engineRef.current.deadAtMs || 0) > 420) {
+            resetRunState(true);
+          }
+          return;
+        }
         triggerJump();
+      } else if (e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
+        if (runStatusRef.current === 'crashed' || runStatusRef.current === 'idle') {
+          e.preventDefault();
+          resetRunState(true);
+        }
       } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         e.preventDefault();
         setDucking(true);
@@ -517,8 +534,15 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           shouldRender = true;
         }
       } else if (!running) {
-        const sig = `${statusNow}_${curSave.evoLv}_${curSave.accessoryId}_${Math.floor(eng.dist)}_${eng.shields}_${isCalm}`;
-        if (sig !== lastStaticSignature) {
+        const sig = `${statusNow}_${eng.isDead ? 'dead' : 'ok'}_${curSave.evoLv}_${curSave.accessoryId}_${Math.floor(eng.dist)}_${eng.shields}_${isCalm}`;
+        // Gentle 15 FPS KO dizzy-star spin when crashed so death looks lively!
+        if (statusNow === 'crashed' && eng.isDead) {
+          if (now - lastIdlePaint >= 66) {
+            lastIdlePaint = now;
+            eng.frameTick += 1;
+            shouldRender = true;
+          }
+        } else if (sig !== lastStaticSignature) {
           lastStaticSignature = sig;
           shouldRender = true;
         }
@@ -545,7 +569,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         eng.scrollPx += dx;
         eng.dist += dx / 18;
 
-        const feverMult = eng.feverSec > 0 ? 3.0 : 1.0;
+        const feverMult = eng.feverSec > 0 ? 2.0 : 1.0;
         const comboMult = 1 + Math.min(2.0, eng.combo * 0.1);
         eng.score += (dx / 10) * species.mult * feverMult * comboMult;
 
@@ -619,7 +643,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         const dinoCy = eng.y - (eng.ducking ? 18 : 30);
         const coinMult = computeCoinMultiplier(curSave.greedLv);
         const feverChargeBoost = 1 + (curSave.feverLv - 1) * 0.14;
-        const maxShieldsCap = Math.min(8, 3 + curSave.shieldLv);
+        const maxShieldsCap = Math.min(4, 1 + Math.floor(curSave.shieldLv / 2));
 
         for (const c of eng.collectibles) {
           if (c.taken) continue;
@@ -693,13 +717,14 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         }
         eng.collectibles = eng.collectibles.filter((c) => !c.taken && c.x > -60);
 
-        // Obstacles & Fair Hitboxes
+        // Obstacles & Fair Mortal Hitboxes (Fever multiplies score x2 without making Dino immortal!)
         const dLeft = DINO_X + 10;
-        const dRight = DINO_X + (eng.ducking ? 48 : 37);
+        const dRight = DINO_X + (eng.ducking ? 48 : 38);
         const dBottom = eng.y - 4;
-        const dTop = eng.y - (eng.ducking ? 29 : 49);
-        const invincible = eng.feverSec > 0 || eng.turboSec > 0 || eng.dashSec > 0;
+        const dTop = eng.y - (eng.ducking ? 29 : 50);
+        const invincible = eng.turboSec > 0 || eng.dashSec > 0;
         let crashed = false;
+        let killerObstacleType = null;
 
         for (const ob of eng.obstacles) {
           ob.x -= dx * (ob.speedFactor || 1.0);
@@ -748,6 +773,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               safeSfx(playHintSound);
             } else {
               crashed = true;
+              killerObstacleType = ob.type;
               break;
             }
           } else if (!ob.passed && oRight < dLeft) {
@@ -760,7 +786,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               eng.feverPct = 0;
               eng.feverSec = computeFeverDurationSec(curSave.feverLv);
               eng.happySec = eng.feverSec;
-              addPopup(eng, DINO_X + 82, 98, '🌈 SIÊU FEVER ×3!', '#fde047');
+              addPopup(eng, DINO_X + 82, 98, '🌈 FEVER ×2 ĐIỂM!', '#fde047');
               safeSfx(playVictorySound);
             }
           }
@@ -795,6 +821,11 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
         if (crashed) {
           safeSfx(playMismatchSound);
+          eng.isDead = true;
+          eng.deadAtMs = performance.now();
+          eng.ducking = false;
+          spawnBurst(eng, DINO_X + 24, eng.y - 26, '#fb7185', 8, 130);
+          setKilledByMeta(getObstacleMetaById(killerObstacleType));
           flushRunToStorage(true);
           setRunStatus('crashed');
         }
@@ -819,6 +850,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   }, [drawExerciseForDino, executeJumpNow, flushRunToStorage, spawnBurst, addPopup, syncLiveHudDom]);
 
   const handleOpenReviveExercise = () => {
+    if (reviveUsed >= MAX_REVIVES_PER_RUN) return;
     const chal = drawExerciseForDino('revive');
     if (chal) {
       safeSfx(playClickSound);
@@ -852,14 +884,15 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         safeSfx(playVictorySound);
         const curSave = saveRef.current;
         const coinBonus = Math.round(25 * computeCoinMultiplier(curSave.greedLv));
-        const maxShieldsCap = Math.min(8, 3 + curSave.shieldLv);
+        const maxShieldsCap = Math.min(4, 1 + Math.floor(curSave.shieldLv / 2));
         const eng = engineRef.current;
+        eng.isDead = false;
         eng.obstacles = [];
-        eng.turboSec = Math.max(eng.turboSec, 4.8);
-        eng.feverPct = Math.min(100, eng.feverPct + 35);
+        eng.turboSec = Math.max(eng.turboSec, 2.0);
+        eng.feverPct = Math.min(100, eng.feverPct + 28);
         eng.score += 180;
         eng.coins += coinBonus;
-        eng.happySec = 1.6;
+        eng.happySec = 1.4;
         if (curSave.shieldLv >= 3 && eng.shields < maxShieldsCap) {
           eng.shields += 1;
         }
@@ -868,9 +901,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
         if (kind === 'revive') {
           setReviveUsed((r) => r + 1);
-          setBannerTip(`🎉 Hồi sinh thành công! +${coinBonus} 🪙 Xu & Bất Tử 4.8s!`);
+          setKilledByMeta(null);
+          setBannerTip(`❤️‍🔥 Cứu mạng thành công (đã dùng 1/${MAX_REVIVES_PER_RUN} lượt)! +${coinBonus} 🪙 Xu & 2s an toàn!`);
         } else {
-          setBannerTip(`⛩️ Vượt Cổng Tri Thức! +180 điểm, +${coinBonus} 🪙 Xu & Bất Tử 4.8s!`);
+          setBannerTip(`⛩️ Vượt Cổng Tri Thức! +180 điểm, +${coinBonus} 🪙 Xu & 2s an toàn!`);
         }
         setRunStatus('running');
       } else {
@@ -1021,11 +1055,11 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       {!focusStage && (
         <GameTopBar
           compact
-          badge={`DINO INFINITY ∞ • ${activeSpecies.badge.toUpperCase()}`}
+          badge={`VOXEL DINO 3D • ${activeSpecies.badge.toUpperCase()}`}
           badgeCls="bg-emerald-500/25 text-emerald-200 border-emerald-400/45"
-          title="🦖 Khủng Long Vô Cực ∞"
+          title="🦖 Khủng Long Hình Hộp — Đường Chạy Vô Cực"
           subtitle={`Kỷ lục: ${dinoSave.bestDist.toLocaleString()}m (∞${dinoSave.bestLoop || 1}) • ${activeSpecies.emoji} Lv${dinoSave.evoLv} ${activeSpecies.name} • Đã giải ${correctCount}/${solvedCount} câu`}
-          objective="Đường chạy 60FPS dịu mắt không điểm cuối: Space/Chạm Nhảy • ↓ Cúi • Shift/E ⚡ Lướt • Đạp 🍄 Bật Cao!"
+          objective="Đường chạy vô cực không vạch đích — Khủng Long Hình Hộp sẽ CHẾT khi va chướng ngại & bấm Space/Chạm để chạy lại ngay!"
           accentGrad="from-emerald-950 via-slate-900 to-indigo-950"
           onClose={onClose}
           stats={[
@@ -1219,11 +1253,11 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 <span>{activeAccessoryObj.icon} {activeAccessoryObj.name}</span>
               </div>
               <h3 className="text-xs sm:text-2xl font-black text-white leading-tight">
-                Khủng Long Vô Cực ∞ — Siêu Mượt & Dịu Mắt
+                Khủng Long Hình Hộp 3D — Đường Chạy Vô Cực
               </h3>
               <p className="hidden sm:block text-xs sm:text-sm text-cyan-100 max-w-xl mt-1">
-                Chạy mãi không điểm cuối qua 8 vùng đất! Đạp <strong>Nấm 🍄</strong> bật cao, <strong>Cúi ↓</strong> chui Laser,{' '}
-                <strong>⚡ Lướt Xung Kích</strong> xuyên phá chướng ngại & gom <strong>🌈 Fever ×3</strong>!
+                Đường chạy kéo dài vô cực qua 8 vùng đất — né 12 chướng ngại để sống sót lâu nhất! Va chạm sẽ{' '}
+                <strong className="text-rose-300">CHẾT</strong> và bấm <strong>Space / Chạy Lại</strong> để đua kỷ lục mới!
               </p>
               <button
                 type="button"
@@ -1233,7 +1267,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 }}
                 className="arena-tactile-btn arena-btn-3d mt-2 sm:mt-4 px-4 sm:px-7 py-1.5 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-400 text-slate-950 font-black text-xs sm:text-base shadow-xl cursor-pointer"
               >
-                🚀 Bắt Đầu Chạy Vô Cực ∞
+                🚀 Bắt Đầu Chạy Ngay
               </button>
             </div>
           )}
@@ -1263,47 +1297,59 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             </div>
           )}
 
-          {/* Crashed Overlay */}
+          {/* Crashed / Game Over Overlay -> Crisp Death Cause + Instant Restart + Max 1 Rescue */}
           {runStatus === 'crashed' && !activeChallenge && (
-            <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-2 sm:p-4 text-center gap-1.5 sm:gap-2.5">
+            <div
+              data-dino-gameover="true"
+              className="absolute inset-0 bg-slate-950/82 flex flex-col items-center justify-center p-2 sm:p-4 text-center gap-1.5 sm:gap-2.5"
+            >
               <div className="text-xs sm:text-2xl font-black text-rose-300 leading-tight">
-                💥 Va Chạm tại {summaryDist.toLocaleString()}m (∞{activeBiomeInfo.loopCount})!
+                💀 Khủng Long Đã Chết tại {summaryDist.toLocaleString()}m!
+                {killedByMeta ? ` (Va ${killedByMeta.icon} ${killedByMeta.name})` : ''}
               </div>
               <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 text-[9.5px] sm:text-xs text-slate-200">
                 <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
                   Điểm: <strong className="text-cyan-300">{summaryScore.toLocaleString()}</strong>
                 </span>
                 <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
+                  Kỷ lục: <strong className="text-emerald-300">{Math.max(dinoSave.bestDist, summaryDist).toLocaleString()}m</strong>
+                </span>
+                <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
                   Xu: <strong className="text-amber-300">+{summaryCoins} 🪙</strong>
                 </span>
                 <span className="hidden sm:inline-block px-2.5 py-1 rounded-xl bg-slate-900 border border-white/15">
-                  Né được: <strong className="text-emerald-300">{summaryDodged}</strong> chướng ngại
-                </span>
-                <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
-                  Hồi sinh: <strong className="text-fuchsia-300">{reviveUsed}</strong>
+                  Né được: <strong className="text-fuchsia-300">{summaryDodged}</strong> vật cản
                 </span>
               </div>
               <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mt-0.5 sm:mt-1">
                 <button
                   type="button"
-                  onClick={handleOpenReviveExercise}
-                  className="arena-tactile-btn arena-btn-3d px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-teal-300 text-slate-950 font-black text-[10.5px] sm:text-sm cursor-pointer shadow-lg"
-                >
-                  🧠 Giải 1 Câu HỒI SINH NGAY!
-                </button>
-                <button
-                  type="button"
+                  data-dino-restart-btn="true"
                   onClick={() => resetRunState(true)}
-                  className="arena-tactile-btn px-2.5 sm:px-4 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-100 font-black text-[10.5px] sm:text-sm cursor-pointer"
+                  className="arena-tactile-btn arena-btn-3d px-4 sm:px-6 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-teal-300 text-slate-950 font-black text-[11px] sm:text-sm cursor-pointer shadow-lg"
                 >
-                  🔄 Chạy Mới
+                  🔄 Chạy Lại Ngay (Từ 0m • Space)
                 </button>
+                {reviveUsed < MAX_REVIVES_PER_RUN ? (
+                  <button
+                    type="button"
+                    data-dino-revive-btn="true"
+                    onClick={handleOpenReviveExercise}
+                    className="arena-tactile-btn px-3 sm:px-4 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/55 text-amber-100 font-black text-[10.5px] sm:text-sm cursor-pointer"
+                  >
+                    🧠 Giải 1 Câu Cứu Mạng (Còn {MAX_REVIVES_PER_RUN - reviveUsed}/{MAX_REVIVES_PER_RUN})
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-rose-950/80 border border-rose-400/40 text-rose-200 font-bold text-[10px] sm:text-xs">
+                    Hết lượt cứu mạng (1/1) — Hãy Chạy Lại!
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={jumpToWorkshop}
-                  className="hidden sm:inline-flex arena-tactile-btn px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-black text-xs sm:text-sm cursor-pointer"
+                  className="hidden sm:inline-flex arena-tactile-btn px-3.5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-black text-xs sm:text-sm cursor-pointer"
                 >
-                  🔧 Xưởng ∞ ({dinoSave.coins} 🪙)
+                  🔧 Xưởng ({dinoSave.coins} 🪙)
                 </button>
               </div>
             </div>

@@ -14,6 +14,7 @@ export const DINO_X = 118;
 export const BIOME_SPAN_M = 350;
 export const GATE_INTERVAL_M = 250;
 export const BOSS_WAVE_INTERVAL_M = 600;
+export const MAX_REVIVES_PER_RUN = 1; // Strictly 1 bilingual rescue per run -> Dino truly dies & restarts cleanly!
 
 /**
  * 8 EVEN Kawaii Dino Evolution Species (Lv1..Lv8) + Infinite Prestige scaling (Lv9+ ∞).
@@ -507,6 +508,10 @@ export const DINO_OBSTACLES = [
   }
 ];
 
+export function getObstacleMetaById(id) {
+  return DINO_OBSTACLES.find((o) => o.id === id) || DINO_OBSTACLES[0];
+}
+
 /**
  * 6 EVEN Collectibles & Power-Ups.
  */
@@ -546,12 +551,12 @@ export const DINO_UPGRADE_TRACKS = [
   },
   {
     key: 'shieldLv',
-    name: 'Giáp Bong Bóng',
+    name: 'Giáp Hộp Bảo Vệ',
     icon: '🛡️',
     baseCost: 30,
     growth: 1.58,
-    desc: 'Khởi đầu đường chạy có sẵn nhiều lớp Khiên chống va chạm',
-    formatEffect: (lv) => `Khởi đầu ${Math.min(6, Math.max(0, lv - 1))} 🛡️ • Tối đa ${Math.min(8, 3 + lv)} khiên`
+    desc: 'Khởi đầu đường chạy có 0–3 lớp Khiên đỡ đòn; hết khiên va chạm sẽ chết & chạy lại',
+    formatEffect: (lv) => `Khởi đầu ${Math.min(3, Math.max(0, lv - 1))} 🛡️ • Tối đa ${Math.min(4, 1 + Math.floor(lv / 2))} khiên`
   },
   {
     key: 'magnetLv',

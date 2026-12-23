@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   DINO_UPGRADE_STORAGE_KEY,
   BIOME_SPAN_M,
+  MAX_REVIVES_PER_RUN,
   DINO_SPECIES,
   DINO_BIOMES,
   DINO_OBSTACLES,
@@ -12,6 +13,7 @@ import {
   DINO_UPGRADE_TRACKS,
   DINO_ACCESSORIES,
   DINO_MILESTONES,
+  getObstacleMetaById,
   getEffectiveSpecies,
   getInfiniteBiomeAtDistance,
   getUpgradeCost,
@@ -157,6 +159,10 @@ test('Dino Runner Infinity: component invariants (zero backdrop-blur, zero vi-VN
   assert.ok(gameSrc.includes('pendingCoins') && gameSrc.includes('syncLiveHudDom'));
   assert.ok(gameSrc.includes('calmMode') && gameSrc.includes('focusStage'));
   assert.ok(rendererSrc.includes('skyCacheCanvas') && rendererSrc.includes('getOrBuildSkyCache'));
+  assert.ok(rendererSrc.includes('drawBox3D') && rendererSrc.includes('drawBoxyDino') && rendererSrc.includes('isDead'));
+  assert.equal(MAX_REVIVES_PER_RUN, 1, 'Revive must be limited to 1 per run so Dino can truly die and restart');
+  assert.equal(getObstacleMetaById('cactus_cute').name, 'Xương Rồng Nở Hoa');
+  assert.ok(gameSrc.includes('data-dino-gameover="true"') && gameSrc.includes('data-dino-restart-btn="true"') && gameSrc.includes('MAX_REVIVES_PER_RUN'));
   const frostCss = fs.readFileSync(path.resolve('client/src/styles/cloudFrostTheme.css'), 'utf8');
   assert.ok(frostCss.includes('[data-dino-canvas-box="true"]') && frostCss.includes('backdrop-filter: none !important'));
 

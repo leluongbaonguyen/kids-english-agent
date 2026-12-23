@@ -98,7 +98,7 @@ const GAME_META_V3 = {
   garden: { genre: 'QUẢN LÝ NÔNG TRẠI', difficulty: 2, tactic: 4, reward: 5, pace: 3, cta: 'Vào Nông Trại' },
   brain_sprint: { genre: 'GAMESHOW IQ 5 VÒNG', difficulty: 5, tactic: 5, reward: 5, pace: 5, cta: 'Bắt Đầu Show' },
   monopoly: { genre: 'BOARDGAME TỈ PHÚ 3D', difficulty: 4, tactic: 5, reward: 5, pace: 4, cta: 'Tung Xúc Xắc 3D' },
-  dino_runner: { genre: 'CHẠY VÔ CỰC ∞ • KAWAII 60FPS', difficulty: 4, tactic: 5, reward: 5, pace: 5, cta: 'Chạy Vô Cực ∞' }
+  dino_runner: { genre: 'KHỦNG LONG HÌNH HỘP • ĐƯỜNG CHẠY VÔ CỰC', difficulty: 4, tactic: 5, reward: 5, pace: 5, cta: 'Chạy Ngay' }
 };
 
 const GAME_FEATURES = {
@@ -109,7 +109,7 @@ const GAME_FEATURES = {
   garden: ['🌻 6 loài cây hiếm', '🌈 Thời tiết động +XP', '🐛 Bắt sâu & ✨ Phân bón'],
   brain_sprint: ['🎬 Gameshow 5 vòng', '👁️ Vòng 2 Flash Memory', '📊 Biểu đồ 5 năng lực IQ'],
   monopoly: ['🌍 4×30 (120 QG) + 300 Ô + 28 Ô 3D', '📚 3,000 bài tập riêng', '🐉 40 chướng ngại & 3 AI', '🏰 160 kỳ quan song ngữ'],
-  dino_runner: ['🦖 Chạy Vô Cực ∞ • 8 Loài & 6 Phụ Kiện', '🌌 8 Vùng Đất • 12 Chướng Ngại & Boss UFO', '🌈 Fever ×3 • Lướt Xung Kích ⚡ • 8 Nâng Cấp ∞']
+  dino_runner: ['🦖 Khủng Long Hình Hộp 3D • 8 Loài & 6 Phụ Kiện', '🌌 Đường Chạy Vô Cực • 12 Chướng Ngại & Boss UFO', '💀 Có Thể Chết & Chạy Lại Ngay • 8 Nâng Cấp ∞']
 };
 
 const COUNT_OPTIONS = [5, 10, 15, 20];

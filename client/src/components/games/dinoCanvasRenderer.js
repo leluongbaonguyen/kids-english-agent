@@ -747,246 +747,304 @@ function drawCollectible(ctx, c, tick) {
   ctx.restore();
 }
 
-function drawAccessoryOnDino(ctx, accessoryId, headX, headY, tick) {
+function drawBox3D(ctx, x, y, w, h, mainCol, topCol, sideCol, outline = 'rgba(15,23,42,0.72)') {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.max(2, Math.round(w));
+  const rh = Math.max(2, Math.round(h));
+  const bevel = Math.min(3, Math.max(1.5, Math.floor(Math.min(rw, rh) * 0.2)));
+
+  // Main front cube face
+  ctx.fillStyle = mainCol;
+  ctx.fillRect(rx, ry, rw, rh);
+
+  // Top light bevel face
+  if (topCol) {
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, bevel);
+  }
+
+  // Right & bottom shadow depth bevel
+  if (sideCol) {
+    ctx.fillStyle = sideCol;
+    ctx.fillRect(rx + rw - bevel, ry + bevel, bevel, rh - bevel);
+    ctx.fillRect(rx + bevel, ry + rh - bevel, rw - bevel, bevel);
+  }
+
+  // Crisp subtle voxel border
+  if (outline) {
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+  }
+}
+
+function drawVoxelAccessory(ctx, accessoryId, hx, hy, tick) {
   if (!accessoryId || accessoryId === 'none') return;
   ctx.save();
   if (accessoryId === 'crown') {
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.moveTo(headX - 10, headY - 12);
-    ctx.lineTo(headX - 8, headY - 23);
-    ctx.lineTo(headX - 3, headY - 17);
-    ctx.lineTo(headX + 2, headY - 25);
-    ctx.lineTo(headX + 7, headY - 17);
-    ctx.lineTo(headX + 11, headY - 22);
-    ctx.lineTo(headX + 10, headY - 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
+    // 3-prong stepped 3D gold voxel crown with ruby & cyan gem pixels
+    drawBox3D(ctx, hx + 4, hy - 7, 20, 7, '#f59e0b', '#fef08a', '#b45309');
+    drawBox3D(ctx, hx + 4, hy - 12, 5, 5, '#facc15', '#fef9c3', '#b45309');
+    drawBox3D(ctx, hx + 11.5, hy - 14, 5, 7, '#facc15', '#fef9c3', '#b45309');
+    drawBox3D(ctx, hx + 19, hy - 12, 5, 5, '#facc15', '#fef9c3', '#b45309');
     ctx.fillStyle = '#f43f5e';
-    ctx.beginPath();
-    ctx.arc(headX + 2, headY - 16, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(Math.round(hx + 12.5), Math.round(hy - 5), 3, 3);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(Math.round(hx + 6), Math.round(hy - 5), 2.5, 2.5);
+    ctx.fillRect(Math.round(hx + 19.5), Math.round(hy - 5), 2.5, 2.5);
   } else if (accessoryId === 'bow') {
-    ctx.fillStyle = '#f472b6';
-    ctx.beginPath();
-    ctx.ellipse(headX - 8, headY - 15, 6.8, 4.2, -0.3, 0, Math.PI * 2);
-    ctx.ellipse(headX + 7, headY - 15, 6.8, 4.2, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fce7f3';
-    ctx.beginPath();
-    ctx.arc(headX - 0.5, headY - 15, 3.2, 0, Math.PI * 2);
-    ctx.fill();
+    drawBox3D(ctx, hx + 2, hy - 9, 8, 7, '#f472b6', '#fbcfe8', '#be185d');
+    drawBox3D(ctx, hx + 16, hy - 9, 8, 7, '#f472b6', '#fbcfe8', '#be185d');
+    drawBox3D(ctx, hx + 10, hy - 8, 6, 6, '#fce7f3', '#ffffff', '#db2777');
   } else if (accessoryId === 'goggles') {
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.2;
-    ctx.fillStyle = 'rgba(103,232,249,0.55)';
-    ctx.beginPath();
-    ctx.arc(headX + 4, headY - 8, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(headX - 13, headY - 9);
-    ctx.lineTo(headX - 2, headY - 9);
-    ctx.stroke();
+    drawBox3D(ctx, hx - 1, hy + 3, 18, 4, '#334155', '#64748b', '#0f172a');
+    drawBox3D(ctx, hx + 14, hy + 1, 11, 8, '#0284c7', '#7dd3fc', '#0369a1');
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(Math.round(hx + 16), Math.round(hy + 2.5), 4, 2);
   } else if (accessoryId === 'bunny') {
-    const wiggle = Math.sin(tick * 0.2) * 1.8;
-    ctx.fillStyle = '#fff1f2';
-    ctx.beginPath();
-    ctx.ellipse(headX - 6, headY - 24 + wiggle * 0.4, 4.5, 11, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(headX + 4, headY - 25 - wiggle * 0.4, 4.5, 11, 0.14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fda4af';
-    ctx.beginPath();
-    ctx.ellipse(headX - 6, headY - 24 + wiggle * 0.4, 2.2, 7, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(headX + 4, headY - 25 - wiggle * 0.4, 2.2, 7, 0.14, 0, Math.PI * 2);
-    ctx.fill();
+    const hop = Math.sin(tick * 0.22) * 1.5;
+    drawBox3D(ctx, hx + 5, hy - 16 + hop, 6, 16, '#fff1f2', '#ffffff', '#fecdd3');
+    ctx.fillStyle = '#fb7185';
+    ctx.fillRect(Math.round(hx + 7), Math.round(hy - 13 + hop), 2, 10);
+    drawBox3D(ctx, hx + 14, hy - 17 - hop, 6, 17, '#fff1f2', '#ffffff', '#fecdd3');
+    ctx.fillStyle = '#fb7185';
+    ctx.fillRect(Math.round(hx + 16), Math.round(hy - 14 - hop), 2, 11);
   } else if (accessoryId === 'halo') {
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.ellipse(headX, headY - 23, 14, 4.2, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    const bob = Math.sin(tick * 0.14) * 1.6;
+    drawBox3D(ctx, hx + 3, hy - 14 + bob, 22, 4, '#facc15', '#fef9c3', '#ca8a04', 'rgba(254,240,138,0.85)');
   }
   ctx.restore();
 }
 
-function drawKawaiiDino(ctx, e, species, accessoryId, tick) {
-  const ducking = Boolean(e.ducking);
+/**
+ * Super-Detailed 3D Boxy / Voxel Kawaii T-Rex Renderer:
+ * Multi-block articulated voxel dinosaur with 3D beveled cubes, hinged blocky jaw & tiny white teeth,
+ * stepped dorsal plates, cream chest armor stripes, blocky T-Rex arms with white claws,
+ * articulated stompy legs, stepped scarf, voxel wings (Lv5+), 6 voxel accessories,
+ * and expressive KO dizzy-star death state (`e.isDead`)!
+ */
+function drawBoxyDino(ctx, e, species, accessoryId, tick) {
+  const ducking = Boolean(e.ducking) && !e.isDead;
+  const isDead = Boolean(e.isDead);
   const inAir = e.y < GROUND_Y - 2;
-  const isFever = e.feverSec > 0;
-  const isTurbo = e.turboSec > 0;
-  const isDashing = e.dashSec > 0;
+  const isFever = !isDead && e.feverSec > 0;
+  const isTurbo = !isDead && e.turboSec > 0;
+  const isDashing = !isDead && e.dashSec > 0;
   const isPowered = isFever || isTurbo || isDashing;
 
-  const dinoH = ducking ? 34 : 58;
   const baseX = DINO_X;
   const baseY = e.y;
 
-  // Ground shadow
+  // Ground contact shadow (shrinks smoothly while airborne)
   const airRatio = Math.max(0.28, 1 - (GROUND_Y - baseY) / 210);
-  ctx.fillStyle = 'rgba(2,6,23,0.45)';
-  ctx.beginPath();
-  ctx.ellipse(baseX + 22, GROUND_Y + 2, 23 * airRatio, 5.5 * airRatio, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = 'rgba(2,6,23,0.48)';
+  ctx.fillRect(
+    Math.round(baseX + 4 + (1 - airRatio) * 16),
+    Math.round(GROUND_Y - 1),
+    Math.round(44 * airRatio),
+    5
+  );
 
-  // Single sleek speed ribbon behind Dino when powered (clean — ZERO double-ghost visual clutter!)
+  // Sleek horizontal speed ribbon ONLY during Dash / Turbo / Fever
   if (isPowered) {
-    ctx.fillStyle = isFever ? 'rgba(253,224,71,0.34)' : isDashing ? 'rgba(34,211,238,0.42)' : 'rgba(244,114,182,0.34)';
-    drawRoundedRect(ctx, baseX - 54, baseY - dinoH * 0.56, 56, 12, 6);
-    ctx.fill();
+    ctx.fillStyle = isDashing
+      ? 'rgba(34,211,238,0.42)'
+      : isFever
+        ? 'rgba(253,224,71,0.36)'
+        : 'rgba(244,114,182,0.34)';
+    ctx.fillRect(Math.round(baseX - 46), Math.round(baseY - (ducking ? 24 : 38)), 44, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(Math.round(baseX - 38), Math.round(baseY - (ducking ? 22 : 36)), 32, 3);
   }
 
   ctx.save();
-  const bounceY = inAir ? 0 : Math.abs(Math.sin(tick * 0.3)) * -2.8;
-  const tilt = isDashing ? 0.12 : inAir ? Math.max(-0.14, Math.min(0.14, e.vy * 0.00022)) : 0;
-  ctx.translate(baseX + 22, baseY - dinoH / 2 + bounceY);
-  ctx.rotate(tilt);
+  const runBounce = isDead || inAir ? 0 : Math.abs(Math.sin(tick * 0.34)) * -2.5;
+  const pivotX = baseX + 24;
+  const pivotY = baseY - (ducking ? 18 : 28) + runBounce;
+  ctx.translate(pivotX, pivotY);
 
-  const bodyW = ducking ? 54 : 38;
-  const bodyH = ducking ? 26 : 34;
-
-  // Serene soft halo during Fever / Lv8+ (zero strobing)
-  if (species.hasPrismAura || isFever) {
-    ctx.fillStyle = isFever ? 'rgba(253,224,71,0.18)' : 'rgba(244,114,182,0.12)';
-    ctx.beginPath();
-    ctx.arc(0, -2, 38, 0, Math.PI * 2);
-    ctx.fill();
+  if (isDead) {
+    ctx.rotate(-0.22); // Cute knocked-back KO tilt!
+  } else if (isDashing) {
+    ctx.rotate(0.11);
+  } else if (inAir) {
+    ctx.rotate(Math.max(-0.12, Math.min(0.12, e.vy * 0.0002)));
   }
 
-  // Cute wagging tail
-  const tailWag = Math.sin(tick * 0.24) * 3;
-  ctx.fillStyle = species.body;
-  ctx.beginPath();
-  ctx.moveTo(-bodyW * 0.42, 4);
-  ctx.quadraticCurveTo(-bodyW * 0.84, -2 + tailWag, -bodyW * 0.94, -7 + tailWag);
-  ctx.quadraticCurveTo(-bodyW * 0.76, 12 + tailWag * 0.5, -bodyW * 0.32, 13);
-  ctx.closePath();
-  ctx.fill();
+  const stride = isDead ? 0 : inAir ? 0.55 : Math.sin(tick * 0.38);
+  const tailWag = isDead ? 0 : Math.sin(tick * 0.25) * 2.5;
 
-  // Cute flapping chibi wing (Lv5+ or Wing Boost / Fever)
+  // 1. Stepped 3-Segment Boxy Voxel Tail (tapered behind torso)
+  const tailY = ducking ? -2 : 4;
+  drawBox3D(ctx, -25, tailY, 12, 11, species.body, species.bodyLight, species.crest);
+  drawBox3D(ctx, -34, tailY - 2 + tailWag * 0.5, 10, 8, species.body, species.bodyLight, species.crest);
+  drawBox3D(ctx, -40, tailY - 4 + tailWag, 7, 6, species.bodyLight, species.belly, species.body);
+  // Mini dorsal spine block on tail
+  drawBox3D(ctx, -23, tailY - 4, 5, 4, species.crest, species.bodyLight, '#0f172a');
+  if (species.level >= 3) {
+    // Glowing golden voxel star cube at tail tip!
+    drawBox3D(ctx, -42, tailY - 6 + tailWag, 5, 5, '#facc15', '#fef9c3', '#b45309');
+  }
+
+  // 2. Back Articulated Boxy Leg + Toe Claws
+  const backLegX = -8 + stride * 6;
+  const legTopY = ducking ? 5 : 13;
+  const legH = ducking ? 11 : 15;
+  drawBox3D(ctx, backLegX, legTopY, 9, legH - 4, species.crest, species.body, '#0f172a');
+  drawBox3D(ctx, backLegX - 1, legTopY + legH - 5, 13, 5, species.crest, species.bodyLight, '#0f172a');
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(Math.round(backLegX + 10), Math.round(legTopY + legH - 3), 3, 2.5);
+
+  // 3. Stepped Voxel Chibi Wings (Lv5+ or Fever/Turbo)
   if (species.hasWings || isFever || isTurbo) {
-    const wingFlap = Math.sin(tick * 0.36) * 7;
-    ctx.fillStyle = isFever ? '#fae8ff' : species.belly;
-    ctx.beginPath();
-    ctx.ellipse(-8, -8 + wingFlap * 0.35, 14, 6.5, -0.5 + wingFlap * 0.03, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = species.crest;
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
+    const flap = isDead ? 0 : Math.sin(tick * 0.38) * 5;
+    drawBox3D(ctx, -18, -10 + flap * 0.4, 13, 6, species.belly, '#ffffff', species.crest);
+    drawBox3D(ctx, -23, -14 + flap * 0.65, 11, 5, species.bodyLight, '#ffffff', species.crest);
   }
 
-  // Cute rounded back spikes
-  ctx.fillStyle = species.crest;
+  // 4. Chunky 3D Boxy T-Rex Torso Cube
+  const bodyX = ducking ? -16 : -14;
+  const bodyY = ducking ? -8 : -9;
+  const bodyW = ducking ? 34 : 26;
+  const bodyH = ducking ? 17 : 25;
+  drawBox3D(ctx, bodyX, bodyY, bodyW, bodyH, species.body, species.bodyLight, species.crest);
+
+  // Layered stepped cream belly armor plates (3 horizontal chest ribs!)
+  const bellyX = bodyX + bodyW - 11;
+  drawBox3D(ctx, bellyX, bodyY + 3, 10, 5, species.belly, '#ffffff', species.bodyLight, 'rgba(15,23,42,0.32)');
+  drawBox3D(ctx, bellyX, bodyY + 9, 10, 5, species.belly, '#ffffff', species.bodyLight, 'rgba(15,23,42,0.32)');
+  if (!ducking) {
+    drawBox3D(ctx, bellyX, bodyY + 15, 10, 5, species.belly, '#ffffff', species.bodyLight, 'rgba(15,23,42,0.32)');
+  }
+
+  // Cute pixel scale studs on flank (or glowing energy core cube for Lv4+)
+  if (species.level >= 4) {
+    drawBox3D(ctx, bodyX + 5, bodyY + 7, 6, 6, '#38bdf8', '#e0f2fe', '#0284c7');
+  } else {
+    ctx.fillStyle = species.bodyLight;
+    ctx.fillRect(Math.round(bodyX + 5), Math.round(bodyY + 6), 4, 4);
+    ctx.fillRect(Math.round(bodyX + 7), Math.round(bodyY + 13), 3, 3);
+  }
+
+  // 3 Stepped 3D Boxy Dorsal Spine Plates on back edge!
   for (let sp = 0; sp < 3; sp += 1) {
-    ctx.beginPath();
-    ctx.arc(-13 + sp * 7, -bodyH * 0.42 + sp * 2, 4, 0, Math.PI * 2);
-    ctx.fill();
+    const sx = bodyX - 3 + (ducking ? sp * 9 : 0);
+    const sy = ducking ? bodyY - 4 : bodyY + 2 + sp * 7;
+    drawBox3D(ctx, sx, sy, 5, 5, species.crest, species.bodyLight, '#0f172a');
   }
 
-  // Back leg
-  const legPhase = inAir ? 0.5 : Math.sin(tick * 0.34);
-  ctx.fillStyle = species.crest;
-  drawRoundedRect(ctx, -9 + legPhase * 5.5, bodyH * 0.34, 10, 12, 5);
-  ctx.fill();
+  // 5. Front Articulated Boxy Leg + White Claws
+  const frontLegX = 1 - stride * 6;
+  drawBox3D(ctx, frontLegX, legTopY, 9, legH - 4, species.body, species.bodyLight, species.crest);
+  drawBox3D(ctx, frontLegX - 1, legTopY + legH - 5, 13, 5, species.bodyLight, species.belly, species.crest);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(Math.round(frontLegX + 10), Math.round(legTopY + legH - 3), 3, 2.5);
 
-  // Crisp round Kawaii body with subtle rim highlight
-  ctx.fillStyle = species.body;
-  ctx.beginPath();
-  ctx.ellipse(0, 2, bodyW * 0.5, bodyH * 0.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  // 6. Cute Blocky T-Rex Forearm & Tiny Claws
+  const armY = ducking ? 1 : 0;
+  drawBox3D(ctx, bodyX + bodyW - 2, armY, 10, 5, species.bodyLight, species.belly, species.crest);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(Math.round(bodyX + bodyW + 7), Math.round(armY + 1), 2.5, 1.5);
+  ctx.fillRect(Math.round(bodyX + bodyW + 7), Math.round(armY + 3.2), 2.5, 1.5);
 
-  // Soft cream belly patch
-  ctx.fillStyle = species.belly;
-  ctx.beginPath();
-  ctx.ellipse(6, 6, bodyW * 0.27, bodyH * 0.33, 0.14, 0, Math.PI * 2);
-  ctx.fill();
+  // 7. Fluttering Stepped Voxel Cloth Scarf around neck
+  const scarfWave = isDead ? 0 : Math.sin(tick * 0.28) * 2.5;
+  drawBox3D(ctx, bodyX + 2, bodyY - 3, 20, 5, species.scarf, '#ffffff', 'rgba(15,23,42,0.35)');
+  drawBox3D(ctx, bodyX - 10, bodyY - 2 + scarfWave * 0.5, 12, 4, species.scarf, '#ffffff', 'rgba(15,23,42,0.35)');
+  drawBox3D(ctx, bodyX - 18, bodyY + scarfWave, 9, 4, species.scarf, '#ffffff', 'rgba(15,23,42,0.35)');
 
-  // Front leg & tiny waving arm
-  ctx.fillStyle = species.bodyLight;
-  drawRoundedRect(ctx, 2 - legPhase * 5.5, bodyH * 0.34, 10, 12, 5);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(15, 3, 6.2, 3.4, 0.35, 0, Math.PI * 2);
-  ctx.fill();
+  // 8. Hero 3D Boxy T-Rex Head Cube (Snout + Brow + Hinged Jaw + Tiny White Teeth!)
+  const hx = ducking ? 10 : -5;
+  const hy = ducking ? -14 : -32;
+  const hw = 30;
+  const hh = 18;
 
-  // Fluttering cloth scarf
-  const scarfWave = Math.sin(tick * 0.26) * 3;
-  ctx.fillStyle = species.scarf;
-  ctx.beginPath();
-  ctx.moveTo(-4, ducking ? -6 : -10);
-  ctx.quadraticCurveTo(-22, -13 + scarfWave, -33, -6 + scarfWave);
-  ctx.lineTo(-30, 1.5 + scarfWave);
-  ctx.quadraticCurveTo(-16, -4 + scarfWave * 0.5, 8, ducking ? -2 : -5);
-  ctx.closePath();
-  ctx.fill();
+  // Raised blocky head-crest studs
+  drawBox3D(ctx, hx + 2, hy - 4, 6, 4, species.crest, species.bodyLight, '#0f172a');
+  drawBox3D(ctx, hx + 10, hy - 3, 5, 3, species.crest, species.bodyLight, '#0f172a');
 
-  // Round adorable Kawaii Head
-  const headX = ducking ? 20 : 10;
-  const headY = ducking ? -6 : -19;
-  ctx.fillStyle = species.bodyLight;
-  ctx.beginPath();
-  ctx.ellipse(headX, headY, 18, 15, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.42)';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
+  // Main upper cranium & boxy snout cube
+  drawBox3D(ctx, hx, hy, hw, hh, species.bodyLight, species.belly, species.body);
 
-  // Sparkling expressive eye
-  const blinking = !isPowered && tick % 190 > 183;
-  const eyeX = headX + 7;
-  const eyeY = headY - 2;
-  if (isFever || e.happySec > 0) {
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2.3;
-    ctx.lineCap = 'round';
+  // Cute blocky nostril dot near front snout edge
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(Math.round(hx + hw - 5), Math.round(hy + 4), 2.5, 2.5);
+
+  // Lower hinged boxy jaw + 3 crisp tiny white teeth!
+  const jawDrop = isDead ? 3 : isPowered ? 2 : 0.8;
+  drawBox3D(ctx, hx + 4, hy + hh - 1 + jawDrop, 23, 6, species.body, species.bodyLight, species.crest);
+  // Crisp cute white voxel teeth peeking down from upper snout!
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(Math.round(hx + 16), Math.round(hy + hh - 1), 3, 3);
+  ctx.fillRect(Math.round(hx + 21), Math.round(hy + hh - 1), 3, 3);
+  ctx.fillRect(Math.round(hx + 26), Math.round(hy + hh - 1), 2.5, 2.5);
+
+  // Super-Expressive Boxy Pixel Kawaii Eye
+  const ex = Math.round(hx + 13);
+  const ey = Math.round(hy + 4);
+  const blinking = !isDead && !isPowered && tick % 185 > 179;
+
+  if (isDead) {
+    // Crisp Pixel X-Eye for unmistakable KO / Death!
+    ctx.fillStyle = '#fef2f2';
+    ctx.fillRect(ex - 1, ey - 1, 9, 9);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(eyeX, eyeY + 1, 4, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.moveTo(ex + 0.5, ey + 0.5);
+    ctx.lineTo(ex + 6.5, ey + 6.5);
+    ctx.moveTo(ex + 6.5, ey + 0.5);
+    ctx.lineTo(ex + 0.5, ey + 6.5);
+    ctx.stroke();
+  } else if (isFever || e.happySec > 0) {
+    // Joyful upturned pixel smile eye ^ ^
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(ex, ey + 5);
+    ctx.lineTo(ex + 3.5, ey + 1.5);
+    ctx.lineTo(ex + 7, ey + 5);
     ctx.stroke();
   } else if (blinking) {
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2.1;
-    ctx.beginPath();
-    ctx.moveTo(eyeX - 4, eyeY);
-    ctx.lineTo(eyeX + 4, eyeY);
-    ctx.stroke();
-  } else {
     ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(eyeX, eyeY, 4.4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(ex, ey + 4, 7, 2);
+  } else {
+    // Glossy voxel square Kawaii eye with double specular highlight pixels!
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(eyeX + 1.4, eyeY - 1.5, 1.7, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(ex - 1, ey - 1, 9, 9);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ex + 1, ey + 0.5, 6, 6.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ex + 4.5, ey + 1.5, 2.2, 2.2);
+    ctx.fillRect(ex + 2, ey + 5, 1.3, 1.3);
   }
 
-  // Rosy Kawaii blush & tiny smile
-  ctx.fillStyle = 'rgba(251,113,133,0.62)';
-  ctx.beginPath();
-  ctx.ellipse(headX + 2, headY + 4.5, 4, 2.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#064e3b';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(headX + 10.5, headY + 3.5, 3, 0.15, Math.PI * 0.85);
-  ctx.stroke();
+  // Cute square pixel rosy blush cheek!
+  ctx.fillStyle = 'rgba(251,113,133,0.75)';
+  ctx.fillRect(Math.round(hx + 8), Math.round(hy + 12), 5, 3);
 
-  // Equipped Wearable Accessory
-  drawAccessoryOnDino(ctx, accessoryId, headX, headY, tick);
+  // Equipped Wearable Voxel Accessory on Head!
+  drawVoxelAccessory(ctx, accessoryId, hx, hy, tick);
 
-  // Clean subtle Bubble Shield ring
-  if (e.shields > 0) {
-    ctx.strokeStyle = 'rgba(103,232,249,0.78)';
-    ctx.lineWidth = 2.2;
-    ctx.fillStyle = 'rgba(56,189,248,0.1)';
-    ctx.beginPath();
-    ctx.arc(2, -4, 34, 0, Math.PI * 2);
+  // Spinning golden dizzy stars above head when Dino is KO'd / dead!
+  if (isDead) {
+    for (let s = 0; s < 3; s += 1) {
+      const ang = tick * 0.09 + (s * Math.PI * 2) / 3;
+      const sx = hx + 14 + Math.cos(ang) * 16;
+      const sy = hy - 14 + Math.sin(ang) * 4;
+      ctx.fillStyle = s % 2 === 0 ? '#fde047' : '#fb7185';
+      drawStarShape(ctx, sx, sy, 4.5, 2, 4);
+      ctx.fill();
+    }
+  }
+
+  // Clean subtle Boxy Energy Shield Frame when shields > 0 and alive!
+  if (!isDead && e.shields > 0) {
+    ctx.strokeStyle = 'rgba(103,232,249,0.82)';
+    ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(56,189,248,0.09)';
+    drawRoundedRect(ctx, -34, -38, 72, 68, 12);
     ctx.fill();
     ctx.stroke();
   }
@@ -1065,8 +1123,8 @@ export function renderDinoFrame(canvas, engineState, species, accessoryId, { cal
     drawObstacle(ctx, o, tick);
   }
 
-  // 7. Crisp Kawaii Chibi Dino
-  drawKawaiiDino(ctx, e, species, accessoryId, tick);
+  // 7. Super-Detailed 3D Boxy / Voxel Kawaii T-Rex
+  drawBoxyDino(ctx, e, species, accessoryId, tick);
 
   // 8. Small clean feedback particles (capped <= 14)
   for (const p of e.particles || []) {
