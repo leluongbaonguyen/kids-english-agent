@@ -1182,7 +1182,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
       {/* Auto-Responsive Full-Viewport Application Shell (Symmetric Docked Vertical Sidebar + Main Workspace) */}
       <div
-        className={`relative z-10 w-full mx-auto flex items-start ${!isChildLocked && sidebarDesktopMode !== 'hidden'
+        className={`app-workspace-layer relative z-10 w-full mx-auto flex items-start ${!isChildLocked && sidebarDesktopMode !== 'hidden'
           ? 'px-0 sm:px-3 lg:px-3 xl:px-4 lg:gap-3 xl:gap-4'
           : 'px-0 sm:px-3 lg:px-4 xl:px-5'
           }`}

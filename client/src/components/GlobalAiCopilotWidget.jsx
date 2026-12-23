@@ -219,6 +219,7 @@ export default function GlobalAiCopilotWidget({
       {!isOpen && (
         <div
           ref={aiFloat.containerRef}
+          data-ai-copilot-fab="true"
           data-free-pos={aiFloat.hasCustomPos ? 'true' : 'false'}
           {...aiFloat.dragHandlers}
           onDoubleClick={(e) => {

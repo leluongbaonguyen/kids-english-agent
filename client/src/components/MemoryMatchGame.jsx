@@ -24,8 +24,11 @@ import {
   Globe,
   Bot,
   Lock,
-  Unlock
+  Unlock,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
+import { useGameFullscreen } from '../utils/gameFullscreen.js';
 import { COURSE_LEVELS, VOCAB_CATEGORIES, VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
 import {
   MEMORY_CAMPAIGN_STAGES,
@@ -393,6 +396,8 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   const [cards, setCards] = useState([]);
   const [flippedIndices, setFlippedIndices] = useState([]);
   const [matchedPairIds, setMatchedPairIds] = useState(new Set());
+  const memoryFullscreenRef = useRef(null);
+  const { isFullscreen: isMemoryFullscreen, toggleFullscreen: toggleMemoryFullscreen } = useGameFullscreen(memoryFullscreenRef);
   const [mismatchedIndices, setMismatchedIndices] = useState([]);
   const [isChecking, setIsChecking] = useState(false);
   const [moves, setMoves] = useState(0);
@@ -1893,7 +1898,13 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   }, [cards]);
 
   return (
-    <div className="cq-container w-full mx-auto py-2 sm:py-3 select-none relative">
+    <div
+      ref={memoryFullscreenRef}
+      data-memory-game-host="true"
+      className={`cq-container w-full mx-auto py-2 sm:py-3 select-none relative game-fullscreen-host ${
+        isMemoryFullscreen ? 'is-fullscreen' : ''
+      }`}
+    >
       {/* Confetti Overlay (Portaled to document.body so it always covers the full viewport) */}
       <ViewportFixedPortal>
         <canvas
@@ -1992,6 +2003,26 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             >
               <Trophy className="h-3.5 w-3.5 text-yellow-400" />
               <span className="hidden sm:inline">Kỷ Lục</span>
+            </button>
+
+            {/* Universal Cross-Device Fullscreen Button */}
+            <button
+              type="button"
+              data-game-fullscreen-btn="true"
+              aria-pressed={isMemoryFullscreen}
+              onClick={() => {
+                playClickSound();
+                toggleMemoryFullscreen();
+              }}
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black transition flex items-center gap-1 cursor-pointer border ${
+                isMemoryFullscreen
+                  ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                  : 'bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border-cyan-400/50'
+              }`}
+              title={isMemoryFullscreen ? 'Thu nhỏ game về màn hình thường (Esc)' : 'Mở rộng game toàn màn hình trên mọi thiết bị'}
+            >
+              {isMemoryFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              <span>{isMemoryFullscreen ? 'Thu Nhỏ' : 'Full Màn'}</span>
             </button>
           </div>
         </div>

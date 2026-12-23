@@ -18,6 +18,7 @@ import {
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import FoldableSection from '../FoldableSection.jsx';
 import { GameTopBar } from './GameStudioHud.jsx';
+import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
 import { broadcastBulkFold, setSectionFolded } from '../../services/systemFoldEngine.js';
 import { getNextUniqueExerciseBatch, getPetEvolution } from '../../services/superArenaEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
@@ -160,6 +161,12 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const [workshopTab, setWorkshopTab] = useState('upgrades'); // 'upgrades' | 'wardrobe'
   const [calmMode, setCalmMode] = useState(false); // Default OFF so all 50 super-cute scenes shine vibrantly!
   const [focusStage, setFocusStage] = useState(false); // Hides extra top HUD while running for zero distractions
+  const { isFullscreen, toggleFullscreen, exitFullscreen } = useActiveGameFullscreen();
+
+  // Keep GameTopBar back button automatically restored whenever fullscreen exits (button or Esc)
+  useEffect(() => {
+    if (!isFullscreen) setFocusStage(false);
+  }, [isFullscreen]);
   const [bossAlert, setBossAlert] = useState(null);
   const [bannerTip, setBannerTip] = useState('');
 
@@ -1113,10 +1120,12 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         </div>
       )}
 
-      {/* SOLID OPAQUE 60FPS STAGE (100% NON-TRANSPARENT, Zero backdrop-filter, Zero React re-renders while running!) */}
+      {/* SOLID OPAQUE 60FPS STAGE (Expands edge-to-edge full viewport on EVERY device when Fullscreen!) */}
       <div
         data-dino-stage="true"
-        className="rounded-[26px] p-2.5 sm:p-3.5 space-y-2.5 border-2 border-[#4f46e5] border-b-[5px] border-b-[#1e1b4b] bg-[#161a36] shadow-2xl"
+        className={`${
+          isFullscreen ? 'dino-stage-fullscreen' : 'rounded-[26px] p-2.5 sm:p-3.5 border-2 border-[#4f46e5] border-b-[5px] border-b-[#1e1b4b] shadow-2xl'
+        } space-y-2.5 bg-[#161a36]`}
       >
         {/* Clean Single-Row Live Telemetry Bar (Direct DOM Refs -> 0 React Re-Renders!) */}
         <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
@@ -1179,23 +1188,24 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               <span className="hidden sm:inline">{calmMode ? 'Dịu Mắt' : 'Nền Đầy Đủ'}</span>
             </button>
 
-            {/* Focus Mode Toggle (hides header/HUD above canvas) */}
+            {/* Fullscreen Mode Toggle (True Full Viewport on Desktop, iPad, Android & iPhone!) */}
             <button
               type="button"
               data-dino-focus-btn="true"
               onClick={() => {
                 safeSfx(playClickSound);
-                setFocusStage((v) => !v);
+                setFocusStage(!isFullscreen);
+                toggleFullscreen();
               }}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer ${
-                focusStage
-                  ? 'bg-cyan-500/25 border-cyan-300/50 text-cyan-100'
-                  : 'bg-slate-900 border-white/15 text-slate-300'
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-black cursor-pointer ${
+                isFullscreen || focusStage
+                  ? 'bg-[#34d399] border-[#d1fae5] text-[#052e16]'
+                  : 'bg-[#0ea5e9] hover:bg-[#38bdf8] border-[#bae6fd] text-[#082f49]'
               }`}
-              title="Thu gọn thanh trên để tập trung tối đa vào đường chạy"
+              title={isFullscreen ? 'Thu nhỏ game về màn hình thường (Esc)' : 'Mở rộng game toàn màn hình trên mọi thiết bị'}
             >
-              {focusStage ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{focusStage ? 'Hiện HUD' : 'Tập Trung'}</span>
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{isFullscreen ? 'Thu Nhỏ' : 'Full Màn'}</span>
             </button>
 
             {runStatus === 'running' ? (
@@ -1411,7 +1421,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
           <button
             type="button"
-            onClick={jumpToWorkshop}
+            onClick={() => {
+              if (isFullscreen) exitFullscreen();
+              jumpToWorkshop();
+            }}
             className="arena-tactile-btn min-h-[48px] px-3 py-2 rounded-2xl bg-[#facc15] hover:bg-[#fde047] border-2 border-[#fef9c3] border-b-[4px] border-b-[#a16207] text-[#422006] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shadow"
           >
             <Wrench className="w-4 h-4 shrink-0" />

@@ -5,6 +5,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Fullscreen rules live globally in ./gameFullscreen.css (loaded via index.css for every route). */
+
 .arena-grid-bg {
   background-color: #0b091a;
   background-image:

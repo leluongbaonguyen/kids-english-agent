@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
+import { GameFullscreenContext, useGameFullscreen } from '../utils/gameFullscreen.js';
 import FoldableSection from './FoldableSection.jsx';
 import {
   BANK_TARGET_PER_MODE,
@@ -142,6 +143,8 @@ export default function SuperArenaPage() {
   const [showDailyBar, setShowDailyBar] = useState(true);
   const [arenaPolicy, setArenaPolicy] = useState(() => getLiveSystemSnapshot()?.arenaConfig || null);
   const [isAdminUser, setIsAdminUser] = useState(false);
+  const gameStageRef = useRef(null);
+  const gameFullscreen = useGameFullscreen(gameStageRef, { active: Boolean(activeGame) });
 
   const loadPolicy = useCallback(async () => {
     const res = await fetchMyArenaPolicy();
@@ -1061,45 +1064,53 @@ export default function SuperArenaPage() {
             onReviewMissed={launchMissedSubset}
           />
         ) : activeGame ? (
-          <Suspense fallback={GameLoadingFallback}>
-            {activeGame === 'tower' && (
-              <TowerArenaGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
-            )}
-            {activeGame === 'maze' && (
-              <MazeArenaGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
-            )}
-            {activeGame === 'treasure' && (
-              <TreasureArenaGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
-            )}
-            {activeGame === 'pet' && (
-              <PetSanctuaryGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
-            )}
-            {activeGame === 'garden' && (
-              <KnowledgeGardenGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
-            )}
-            {activeGame === 'brain_sprint' && (
-              <SuperBrainShowGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
-            )}
-            {activeGame === 'monopoly' && (
-              <MonopolyArenaGame
-                tier={safeGameTier}
-                langFilter={langFilter}
-                arenaState={arenaState}
-                defaultEdition={arenaPolicy?.monopolyDefaultEdition || 'world4x30'}
-                onClose={() => setActiveGame(null)}
-                onStateUpdated={handleGameStateUpdated}
-              />
-            )}
-            {activeGame === 'dino_runner' && (
-              <DinoRunnerArenaGame
-                tier={safeGameTier}
-                langFilter={langFilter}
-                arenaState={arenaState}
-                onClose={() => setActiveGame(null)}
-                onStateUpdated={handleGameStateUpdated}
-              />
-            )}
-          </Suspense>
+          <GameFullscreenContext.Provider value={gameFullscreen}>
+            <div
+              ref={gameStageRef}
+              data-arena-game-host="true"
+              className={`game-fullscreen-host ${gameFullscreen.isFullscreen ? 'is-fullscreen' : ''}`}
+            >
+              <Suspense fallback={GameLoadingFallback}>
+                {activeGame === 'tower' && (
+                  <TowerArenaGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
+                )}
+                {activeGame === 'maze' && (
+                  <MazeArenaGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
+                )}
+                {activeGame === 'treasure' && (
+                  <TreasureArenaGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
+                )}
+                {activeGame === 'pet' && (
+                  <PetSanctuaryGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
+                )}
+                {activeGame === 'garden' && (
+                  <KnowledgeGardenGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
+                )}
+                {activeGame === 'brain_sprint' && (
+                  <SuperBrainShowGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
+                )}
+                {activeGame === 'monopoly' && (
+                  <MonopolyArenaGame
+                    tier={safeGameTier}
+                    langFilter={langFilter}
+                    arenaState={arenaState}
+                    defaultEdition={arenaPolicy?.monopolyDefaultEdition || 'world4x30'}
+                    onClose={() => setActiveGame(null)}
+                    onStateUpdated={handleGameStateUpdated}
+                  />
+                )}
+                {activeGame === 'dino_runner' && (
+                  <DinoRunnerArenaGame
+                    tier={safeGameTier}
+                    langFilter={langFilter}
+                    arenaState={arenaState}
+                    onClose={() => setActiveGame(null)}
+                    onStateUpdated={handleGameStateUpdated}
+                  />
+                )}
+              </Suspense>
+            </div>
+          </GameFullscreenContext.Provider>
         ) : (
           <>
             {/* TAB 1: 10-REALM × 30-STAGE (300-STAGE) LOCKED CAMPAIGN */}

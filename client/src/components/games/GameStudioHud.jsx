@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useId } from 'react';
-import { ArrowLeft, BookOpen, X, Shield, Sparkles, Bot } from 'lucide-react';
+import { ArrowLeft, BookOpen, X, Shield, Sparkles, Bot, Maximize2, Minimize2 } from 'lucide-react';
 import { setAiLiveContext, clearAiLiveContext, openAiCopilot, inferGameIdFromText } from '../../services/aiCoachHub.js';
+import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
 
 /**
  * Unified AAA Studio Top HUD Bar with telemetry pills, mission objective strip,
@@ -22,6 +23,7 @@ export function GameTopBar({
   compact = false
 }) {
   const [showRules, setShowRules] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useActiveGameFullscreen();
   const resolvedGameId = gameId || inferGameIdFromText(title, badge);
 
   useEffect(() => {
@@ -85,6 +87,21 @@ export function GameTopBar({
               >
                 <Bot className="w-3 h-3 text-cyan-300" />
                 <span>Gia Sư AI</span>
+              </button>
+              <button
+                type="button"
+                data-game-fullscreen-btn="true"
+                aria-pressed={isFullscreen}
+                onClick={toggleFullscreen}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[9.5px] sm:text-[10px] font-black cursor-pointer transition ${
+                  isFullscreen
+                    ? 'bg-emerald-400 border-emerald-200 text-slate-950'
+                    : 'bg-cyan-500/25 hover:bg-cyan-500/35 border-cyan-300/45 text-cyan-100'
+                }`}
+                title={isFullscreen ? 'Thu nhỏ game về màn hình thường (Esc)' : 'Mở rộng game toàn màn hình trên mọi thiết bị'}
+              >
+                {isFullscreen ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+                <span>{isFullscreen ? 'Thu Nhỏ' : 'Full Màn'}</span>
               </button>
             </div>
             <h2 className={`${compact ? 'text-sm sm:text-base' : 'text-[15px] sm:text-xl'} font-black text-white truncate mt-0.5 leading-tight`}>{title}</h2>

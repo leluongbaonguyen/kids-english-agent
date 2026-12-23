@@ -157,3 +157,25 @@ test('Dino Runner: cute renderer, 42 obstacle painters, 50 scenery painters, mor
     assert.ok(rendererSrc.includes(`'${acc.id}'`), `Renderer missing accessory ${acc.id}`);
   }
 });
+
+test('Universal Cross-Device Fullscreen: all 8 Arena games, Dino Runner & Memory Match support Desktop + iPhone/Android fullscreen', () => {
+  const fsUtilSrc = fs.readFileSync(path.resolve('client/src/utils/gameFullscreen.js'), 'utf8');
+  const hudSrc = fs.readFileSync(path.resolve('client/src/components/games/GameStudioHud.jsx'), 'utf8');
+  const arenaSrc = fs.readFileSync(path.resolve('client/src/components/SuperArenaPage.jsx'), 'utf8');
+  const dinoSrc = fs.readFileSync(path.resolve('client/src/components/games/DinoRunnerArenaGame.jsx'), 'utf8');
+  const memSrc = fs.readFileSync(path.resolve('client/src/components/MemoryMatchGame.jsx'), 'utf8');
+  const indexCssSrc = fs.readFileSync(path.resolve('client/src/index.css'), 'utf8');
+  const cssSrc = fs.readFileSync(path.resolve('client/src/styles/gameFullscreen.css'), 'utf8');
+  const appSrc = fs.readFileSync(path.resolve('client/src/App.jsx'), 'utf8');
+
+  assert.ok(fsUtilSrc.includes('requestFullscreen') && fsUtilSrc.includes('webkitRequestFullscreen') && fsUtilSrc.includes('data-game-fullscreen') === false);
+  assert.ok(fsUtilSrc.includes('dataset.gameFullscreen') && fsUtilSrc.includes("e.key === 'Escape'"));
+  assert.ok(hudSrc.includes('useActiveGameFullscreen') && hudSrc.includes('data-game-fullscreen-btn="true"'));
+  assert.ok(arenaSrc.includes('GameFullscreenContext.Provider') && arenaSrc.includes('game-fullscreen-host'));
+  assert.ok(dinoSrc.includes('useActiveGameFullscreen') && dinoSrc.includes('dino-stage-fullscreen'));
+  assert.ok(memSrc.includes('useGameFullscreen') && memSrc.includes('data-memory-game-host="true"'));
+  assert.ok(indexCssSrc.includes('./styles/gameFullscreen.css'), 'gameFullscreen.css must be loaded globally via index.css');
+  assert.ok(appSrc.includes('app-workspace-layer'), 'App.jsx workspace wrapper must support fullscreen z-index lift');
+  assert.ok(cssSrc.includes('100dvh') && cssSrc.includes('safe-area-inset-top') && cssSrc.includes('.dino-stage-fullscreen'));
+  assert.ok(cssSrc.includes('display: none !important') && cssSrc.includes('.app-workspace-layer'));
+});

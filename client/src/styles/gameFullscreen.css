@@ -1,0 +1,94 @@
+/* ============================================================================
+   UNIVERSAL CROSS-DEVICE FULLSCREEN MODE (Desktop, Android, iPad & iPhone iOS)
+   Loaded globally via index.css so ALL routes (all 8 Arena games, Dino Runner,
+   and cold-loaded #/game-lat-the Memory Match) work without lazy CSS gaps.
+   ============================================================================ */
+
+html[data-game-fullscreen="true"],
+html[data-game-fullscreen="true"] body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+/* Lift workspace wrapper above body-level floating widgets (z-45/47) during fullscreen,
+   while keeping GlobalAiCopilotDrawer (99994/99995), modals (999930+) & ChildLock above games. */
+html[data-game-fullscreen="true"] .app-workspace-layer {
+  z-index: 99930 !important;
+  transition: none !important;
+}
+
+/* Completely hide & un-paint outer chrome and floating bubbles during game fullscreen */
+html[data-game-fullscreen="true"] header.mobile-top-header,
+html[data-game-fullscreen="true"] .mobile-bottom-bar,
+html[data-game-fullscreen="true"] .system-vsidebar,
+html[data-game-fullscreen="true"] .music-player-anchor,
+html[data-game-fullscreen="true"] .floating-music-widget,
+html[data-game-fullscreen="true"] [data-ai-copilot-fab="true"],
+html[data-game-fullscreen="true"] nav[aria-label="Đường dẫn trang hiện tại"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
+
+.game-fullscreen-host.is-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  z-index: 99930 !important;
+  background-color: #0c1026 !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  contain: layout style paint;
+  transition: none !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)) !important;
+  box-sizing: border-box !important;
+}
+
+/* Dino Runner Edge-to-Edge Full Viewport Stage on Desktop, Tablet & Mobile */
+[data-dino-stage="true"].dino-stage-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border-width: 0 !important;
+  z-index: 99935 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)) !important;
+  background-color: #161a36 !important;
+  transition: none !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+[data-dino-stage="true"].dino-stage-fullscreen [data-dino-canvas-box="true"] {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background-color: #0b132b !important;
+}
+
+[data-dino-stage="true"].dino-stage-fullscreen [data-dino-canvas-box="true"] canvas {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+}
