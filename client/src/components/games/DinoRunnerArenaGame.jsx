@@ -10,11 +10,15 @@ import {
   Wrench,
   Sparkles,
   Crown,
-  Gift
+  Gift,
+  Eye,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import FoldableSection from '../FoldableSection.jsx';
 import { GameTopBar } from './GameStudioHud.jsx';
+import { broadcastBulkFold, setSectionFolded } from '../../services/systemFoldEngine.js';
 import { getNextUniqueExerciseBatch, getPetEvolution } from '../../services/superArenaEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
 import {
@@ -54,19 +58,19 @@ import {
 
 const DINO_RULES = [
   {
-    title: 'Chạy Vô Cực ∞ — 8 Vùng Đất & 12 Chướng Ngại',
+    title: 'Chạy Vô Cực ∞ — 8 Vùng Đất & 12 Chướng Ngại Rõ Nét',
     detail:
-      'Đường chạy không điểm cuối (0m → ∞), luân chuyển 8 vùng đất tuyệt đẹp mỗi 350m theo Vòng Vô Cực (∞1, ∞2, ∞3...). Tốc độ tăng mượt mà theo đường cong giới hạn để luôn né được công bằng dù ở 10,000m+!'
+      'Đường chạy không điểm cuối (0m → ∞), luân chuyển 8 vùng đất dịu mắt mỗi 350m theo Vòng Vô Cực (∞1, ∞2, ∞3...). Nền tối dịu tách lớp tương phản cao giúp nhìn rõ mọi chướng ngại không rối mắt.'
   },
   {
     title: 'Điều Khiển Nhảy ×2/×3, Cúi Né & ⚡ Lướt Xung Kích',
     detail:
-      'Space / ↑ / W (hoặc chạm màn hình) để Nhảy Đôi (lên Lò Xo Lv4 mở NHẢY 3 BẬC!). ↓ / S (hoặc vuốt xuống) để Cúi chui dưới tia Laser. Shift / E để ⚡ Lướt Xung Kích xuyên phá chướng ngại! Đạp lên Nấm 🍄 để bật siêu cao ăn Ngọc!'
+      'Space / ↑ / W (hoặc chạm màn hình) để Nhảy Đôi (Lò Xo Lv4 mở NHẢY 3 BẬC!). ↓ / S (hoặc vuốt xuống) để Cúi chui dưới tia Laser. Shift / E để ⚡ Lướt Xung Kích xuyên phá chướng ngại! Đạp lên Nấm 🍄 để bật siêu cao ăn Ngọc!'
   },
   {
-    title: '🌈 Siêu Fever Cầu Vồng ×3, Cổng Tri Thức & Nâng Cấp Vô Cực ∞',
+    title: '🌈 Siêu Fever ×3, Cổng Tri Thức & Nâng Cấp Vô Cực ∞',
     detail:
-      'Ăn Sao ⭐, Ngọc 💎 và né đỉnh để đầy thanh Fever → tự kích hoạt Bất Tử Cầu Vồng ×3 điểm! Mỗi 250m qua Cổng Tri Thức giải 1 câu song ngữ nhận Xu & Turbo; va chạm có thể giải 1 câu để HỒI SINH VÔ HẠN!'
+      'Ăn Sao ⭐, Ngọc 💎 và vượt chướng ngại để đầy thanh Fever → Bất Tử ×3 điểm! Mỗi 250m qua Cổng Tri Thức giải 1 câu song ngữ nhận Xu & Turbo; va chạm có thể giải 1 câu để HỒI SINH VÔ HẠN!'
   }
 ];
 
@@ -74,6 +78,16 @@ function safeSfx(fn) {
   try {
     fn?.();
   } catch {}
+}
+
+function setTextFast(el, text) {
+  if (!el) return;
+  const next = String(text);
+  if (el.childNodes.length === 1 && el.firstChild.nodeType === 3) {
+    if (el.firstChild.nodeValue !== next) el.firstChild.nodeValue = next;
+  } else {
+    el.textContent = next;
+  }
 }
 
 function createInitialEngine(save) {
@@ -89,6 +103,7 @@ function createInitialEngine(save) {
     scrollPx: 0,
     score: 0,
     coins: 0,
+    pendingCoins: 0, // Flushed to localStorage ONLY on pause/gate/crash -> ZERO disk/React jank mid-run!
     shields: startShields,
     turboSec: 0,
     feverPct: 0,
@@ -97,17 +112,16 @@ function createInitialEngine(save) {
     dashSec: 0,
     dashCd: 0,
     happySec: 0,
-    shakeSec: 0,
     combo: 0,
     maxCombo: 0,
     dodgedCount: 0,
-    speed: 335,
+    speed: 310,
     nextGateDist: GATE_INTERVAL_M,
     nextBossDist: BOSS_WAVE_INTERVAL_M,
     nextChestDist: 500,
     bossWaveIdx: 0,
     lastBiomeIdx: 0,
-    spawnCooldown: 0.85,
+    spawnCooldown: 0.95,
     obstacles: [],
     collectibles: [],
     particles: [],
@@ -123,31 +137,42 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
   const [dinoSave, setDinoSave] = useState(() => loadDinoSave());
   const [runStatus, setRunStatus] = useState('idle'); // 'idle' | 'running' | 'paused' | 'gate' | 'crashed'
-  const [distance, setDistance] = useState(0);
-  const [score, setScore] = useState(0);
-  const [runCoins, setRunCoins] = useState(0);
-  const [shields, setShields] = useState(() => Math.min(6, Math.max(0, dinoSave.shieldLv - 1)));
-  const [feverPct, setFeverPct] = useState(0);
-  const [feverLeft, setFeverLeft] = useState(0);
-  const [turboLeft, setTurboLeft] = useState(0);
-  const [magnetLeft, setMagnetLeft] = useState(0);
-  const [dashCdLeft, setDashCdLeft] = useState(0);
-  const [combo, setCombo] = useState(0);
-  const [dodgedRun, setDodgedRun] = useState(0);
+  // Discrete snapshot values synced on pause/gate/crash (ZERO 60fps setState spam while running!)
+  const [summaryDist, setSummaryDist] = useState(0);
+  const [summaryScore, setSummaryScore] = useState(0);
+  const [summaryCoins, setSummaryCoins] = useState(0);
+  const [summaryDodged, setSummaryDodged] = useState(0);
   const [reviveUsed, setReviveUsed] = useState(0);
   const [solvedCount, setSolvedCount] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [sessionSeenIds, setSessionSeenIds] = useState([]);
   const [activeChallenge, setActiveChallenge] = useState(null); // { kind: 'gate' | 'revive', exercise }
   const [workshopTab, setWorkshopTab] = useState('upgrades'); // 'upgrades' | 'wardrobe'
-  const [bossAlert, setBossAlert] = useState(null); // { title, subtitle }
+  const [calmMode, setCalmMode] = useState(true); // Default ON: ultra-clean eye-comfort contrast!
+  const [focusStage, setFocusStage] = useState(false); // Hides extra top HUD while running for zero distractions
+  const [bossAlert, setBossAlert] = useState(null);
   const [bannerTip, setBannerTip] = useState('');
 
   const canvasRef = useRef(null);
   const workshopAnchorRef = useRef(null);
   const touchStartYRef = useRef(null);
+
+  // Direct lightweight DOM refs updated at ~10Hz during gameplay -> ZERO React re-renders!
+  const hudDistRef = useRef(null);
+  const hudScoreRef = useRef(null);
+  const hudCoinsRef = useRef(null);
+  const hudShieldRef = useRef(null);
+  const hudGateRef = useRef(null);
+  const hudFeverTextRef = useRef(null);
+  const hudFeverBarRef = useRef(null);
+  const hudDashBtnRef = useRef(null);
+  const hudDashLabelRef = useRef(null);
+  const hudBoostBadgeRef = useRef(null);
+
   const saveRef = useRef(dinoSave);
   saveRef.current = dinoSave;
+  const calmModeRef = useRef(calmMode);
+  calmModeRef.current = calmMode;
 
   const engineRef = useRef(createInitialEngine(dinoSave));
   const runStatusRef = useRef(runStatus);
@@ -157,7 +182,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const saltRef = useRef(Date.now());
 
   const activeSpecies = useMemo(() => getEffectiveSpecies(dinoSave.evoLv), [dinoSave.evoLv]);
-  const activeBiomeInfo = useMemo(() => getInfiniteBiomeAtDistance(distance), [distance]);
+  const activeBiomeInfo = useMemo(() => getInfiniteBiomeAtDistance(summaryDist), [summaryDist]);
   const maxJumps = useMemo(() => computeMaxJumps(dinoSave.jumpLv), [dinoSave.jumpLv]);
   const activeAccessoryObj = useMemo(
     () => DINO_ACCESSORIES.find((a) => a.id === dinoSave.accessoryId) || DINO_ACCESSORIES[0],
@@ -177,25 +202,129 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     });
   }, []);
 
-  const spawnBurst = useCallback((eng, x, y, color, count = 10, spread = 140) => {
-    for (let i = 0; i < count; i += 1) {
-      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-      const spd = 55 + Math.random() * spread;
+  // Push live telemetry directly to DOM TextNodes with ZERO React reconciliation & ZERO node allocations!
+  const syncLiveHudDom = useCallback((eng, baseCoins) => {
+    const distM = Math.floor(eng.dist);
+    const sc = Math.floor(eng.score);
+    const totalCoins = (baseCoins || 0) + (eng.pendingCoins || 0);
+    setTextFast(hudDistRef.current, `${distM.toLocaleString()}m`);
+    setTextFast(hudScoreRef.current, sc.toLocaleString());
+    setTextFast(hudCoinsRef.current, `${totalCoins.toLocaleString()} 🪙`);
+    setTextFast(hudShieldRef.current, `🛡️×${eng.shields}`);
+    setTextFast(hudGateRef.current, `⛩️ Cổng: ${eng.nextGateDist}m`);
+    setTextFast(
+      hudFeverTextRef.current,
+      eng.feverSec > 0 ? `🌈 FEVER ${eng.feverSec.toFixed(1)}s` : `🌈 Fever ${Math.round(eng.feverPct)}%`
+    );
+    if (hudFeverBarRef.current) {
+      const wStr = `${eng.feverSec > 0 ? 100 : Math.max(4, Math.round(eng.feverPct))}%`;
+      if (hudFeverBarRef.current.style.width !== wStr) hudFeverBarRef.current.style.width = wStr;
+    }
+    setTextFast(
+      hudDashLabelRef.current,
+      eng.dashCd > 0 ? `Lướt (${eng.dashCd.toFixed(1)}s)` : 'Lướt Xung Kích ⚡'
+    );
+    if (hudDashBtnRef.current) {
+      const cooling = eng.dashCd > 0 && runStatusRef.current === 'running';
+      hudDashBtnRef.current.disabled = cooling;
+      hudDashBtnRef.current.style.opacity = cooling ? '0.58' : '1';
+    }
+    if (hudBoostBadgeRef.current) {
+      if (eng.turboSec > 0) {
+        setTextFast(hudBoostBadgeRef.current, `🪽 Bất Tử ${eng.turboSec.toFixed(1)}s`);
+        hudBoostBadgeRef.current.style.display = 'inline-flex';
+      } else if (eng.magnetSec > 0) {
+        setTextFast(hudBoostBadgeRef.current, `🧲 Nam Châm ${eng.magnetSec.toFixed(1)}s`);
+        hudBoostBadgeRef.current.style.display = 'inline-flex';
+      } else {
+        hudBoostBadgeRef.current.style.display = 'none';
+      }
+    }
+  }, []);
+
+  // Flush accumulated coins & records safely ONLY when paused, crashed, at gate, or unmounting
+  const flushRunToStorage = useCallback(
+    (includeRecords = false) => {
+      const eng = engineRef.current;
+      const pending = eng.pendingCoins || 0;
+      const distM = Math.floor(eng.dist);
+      const sc = Math.floor(eng.score);
+      setSummaryDist(distM);
+      setSummaryScore(sc);
+      setSummaryCoins(eng.coins);
+      setSummaryDodged(eng.dodgedCount);
+
+      if (pending > 0 || includeRecords) {
+        eng.pendingCoins = 0;
+        const loopNow = getInfiniteBiomeAtDistance(eng.dist).loopCount;
+        commitSave((p) => ({
+          ...p,
+          coins: p.coins + pending,
+          bestDist: Math.max(p.bestDist, distM),
+          bestScore: Math.max(p.bestScore, sc),
+          maxCombo: Math.max(p.maxCombo || 0, eng.maxCombo),
+          bestLoop: Math.max(p.bestLoop || 1, loopNow),
+          totalObstaclesDodged: includeRecords ? (p.totalObstaclesDodged || 0) + eng.dodgedCount : p.totalObstaclesDodged || 0
+        }));
+      }
+    },
+    [commitSave]
+  );
+
+  // Pause viewport-wide backdrop-filter blurs ONLY while actively running -> locked 60FPS on phones/laptops!
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    if (runStatus === 'running') {
+      document.documentElement.dataset.dinoActive = 'true';
+    } else {
+      delete document.documentElement.dataset.dinoActive;
+    }
+    return () => {
+      delete document.documentElement.dataset.dinoActive;
+    };
+  }, [runStatus]);
+
+  // Flush unsaved coins if user navigates away mid-run
+  useEffect(() => {
+    return () => {
+      const eng = engineRef.current;
+      if (eng?.pendingCoins > 0) {
+        const cur = loadDinoSave();
+        persistDinoSave({
+          ...cur,
+          coins: cur.coins + eng.pendingCoins,
+          bestDist: Math.max(cur.bestDist, Math.floor(eng.dist)),
+          bestScore: Math.max(cur.bestScore, Math.floor(eng.score))
+        });
+      }
+    };
+  }, []);
+
+  const spawnBurst = useCallback((eng, x, y, color, count = 6, spread = 110) => {
+    const cap = Math.min(count, 8);
+    for (let i = 0; i < cap; i += 1) {
+      const ang = (Math.PI * 2 * i) / cap + Math.random() * 0.35;
+      const spd = 45 + Math.random() * spread;
       eng.particles.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 45,
+        vy: Math.sin(ang) * spd - 35,
         color,
-        size: 2.6 + Math.random() * 2.8,
-        life: 0.45 + Math.random() * 0.3
+        size: 2.4 + Math.random() * 2,
+        life: 0.32 + Math.random() * 0.14
       });
+    }
+    if (eng.particles.length > 14) {
+      eng.particles.splice(0, eng.particles.length - 14);
     }
   }, []);
 
   const addPopup = useCallback((eng, x, y, text, color = '#fde047') => {
-    eng.popups.push({ x, y, text, color, vy: -52, life: 0.95 });
-    if (eng.popups.length > 10) eng.popups.shift();
+    // Keep popups high & clean (max 2 at once) so they NEVER block incoming obstacles!
+    const safeY = Math.min(y, 132);
+    eng.popups.push({ x: Math.max(85, Math.min(CANVAS_W - 85, x)), y: safeY, text, color, vy: -34, life: 0.85 });
+    if (eng.popups.length > 2) eng.popups.shift();
   }, []);
 
   const drawExerciseForDino = useCallback(
@@ -218,26 +347,31 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     [langFilter, tier, persistedSeen]
   );
 
-  const resetRunState = useCallback((autoStart = true) => {
-    safeSfx(playClickSound);
-    const fresh = createInitialEngine(saveRef.current);
-    engineRef.current = fresh;
-    setDistance(0);
-    setScore(0);
-    setRunCoins(0);
-    setShields(fresh.shields);
-    setFeverPct(0);
-    setFeverLeft(0);
-    setTurboLeft(0);
-    setMagnetLeft(0);
-    setDashCdLeft(0);
-    setCombo(0);
-    setDodgedRun(0);
-    setReviveUsed(0);
-    setBossAlert(null);
-    setActiveChallenge(null);
-    setRunStatus(autoStart ? 'running' : 'idle');
-  }, []);
+  const resetRunState = useCallback(
+    (autoStart = true) => {
+      safeSfx(playClickSound);
+      if (engineRef.current.pendingCoins > 0) {
+        flushRunToStorage(false);
+      }
+      const fresh = createInitialEngine(saveRef.current);
+      engineRef.current = fresh;
+      setSummaryDist(0);
+      setSummaryScore(0);
+      setSummaryCoins(0);
+      setSummaryDodged(0);
+      setReviveUsed(0);
+      setBossAlert(null);
+      setActiveChallenge(null);
+      setRunStatus(autoStart ? 'running' : 'idle');
+      syncLiveHudDom(fresh, saveRef.current.coins);
+    },
+    [flushRunToStorage, syncLiveHudDom]
+  );
+
+  const pauseRunCleanly = useCallback(() => {
+    flushRunToStorage(false);
+    setRunStatus('paused');
+  }, [flushRunToStorage]);
 
   const executeJumpNow = useCallback(
     (eng) => {
@@ -253,14 +387,11 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       eng.coyoteSec = 0;
       eng.jumpBufferSec = 0;
       eng.ducking = false;
-      spawnBurst(eng, DINO_X + 20, eng.y - 4, eng.jumpsUsed >= 3 ? '#e879f9' : '#67e8f9', 8, 95);
-      if (eng.jumpsUsed === 3) {
-        addPopup(eng, DINO_X + 32, eng.y - 54, '✨ NHẢY 3 BẬC!', '#e879f9');
-      }
+      spawnBurst(eng, DINO_X + 20, eng.y - 4, eng.jumpsUsed >= 3 ? '#e879f9' : '#67e8f9', 5, 75);
       safeSfx(playClickSound);
       return true;
     },
-    [spawnBurst, addPopup]
+    [spawnBurst]
   );
 
   const triggerJump = useCallback(() => {
@@ -272,7 +403,6 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     if (st !== 'running') return;
     const eng = engineRef.current;
     if (!executeJumpNow(eng)) {
-      // Queue short jump buffer so pressing right before landing feels ultra-crisp!
       eng.jumpBufferSec = 0.12;
     }
   }, [resetRunState, executeJumpNow]);
@@ -296,26 +426,33 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     if (eng.dashCd > 0 || eng.dashSec > 0) return;
 
     const cd = computeDashCooldownSec(saveRef.current.dashLv);
-    eng.dashSec = 0.62;
+    eng.dashSec = 0.6;
     eng.dashCd = cd;
     eng.vy = Math.min(0, eng.vy * 0.2);
     eng.ducking = false;
     eng.happySec = 0.65;
-    spawnBurst(eng, DINO_X + 18, eng.y - 26, '#22d3ee', 14, 175);
-    addPopup(eng, DINO_X + 46, eng.y - 62, '⚡ LƯỚT XUNG KÍCH!', '#22d3ee');
-    setDashCdLeft(cd);
+    spawnBurst(eng, DINO_X + 18, eng.y - 26, '#22d3ee', 8, 120);
+    addPopup(eng, DINO_X + 46, 118, '⚡ LƯỚT XUNG KÍCH!', '#22d3ee');
+    syncLiveHudDom(eng, saveRef.current.coins);
     safeSfx(playMatchSound);
-  }, [resetRunState, spawnBurst, addPopup]);
+  }, [resetRunState, spawnBurst, addPopup, syncLiveHudDom]);
 
   const jumpToWorkshop = useCallback(() => {
     safeSfx(playClickSound);
     if (runStatusRef.current === 'running') {
-      setRunStatus('paused');
+      pauseRunCleanly();
+    } else {
+      flushRunToStorage(false);
     }
-    workshopAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+    // Expand the Workshop cleanly when the player clicks the Workshop button
+    setSectionFolded('dino_infinite_workshop', false);
+    broadcastBulkFold('dino_workshop', false, ['dino_infinite_workshop']);
+    setTimeout(() => {
+      workshopAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }, [pauseRunCleanly, flushRunToStorage]);
 
-  // Keyboard controls (Space/Up/W Jump, Down/S Duck, Shift/E Air Dash, P Pause)
+  // Keyboard controls
   useEffect(() => {
     const onKeyDown = (e) => {
       if (activeChallenge) return;
@@ -331,7 +468,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         e.preventDefault();
         triggerAirDash();
       } else if (e.key === 'p' || e.key === 'P') {
-        setRunStatus((prev) => (prev === 'running' ? 'paused' : prev === 'paused' ? 'running' : prev));
+        if (runStatusRef.current === 'running') pauseRunCleanly();
+        else if (runStatusRef.current === 'paused') setRunStatus('running');
       }
     };
     const onKeyUp = (e) => {
@@ -345,36 +483,41 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [activeChallenge, triggerJump, setDucking, triggerAirDash]);
+  }, [activeChallenge, triggerJump, setDucking, triggerAirDash, pauseRunCleanly]);
 
-  // Main 60FPS Infinite Physics Loop & Smart Battery-Aware HiDPI Kawaii Canvas Renderer
+  // Sync live DOM counters whenever save coins change outside a run
+  useEffect(() => {
+    syncLiveHudDom(engineRef.current, dinoSave.coins);
+  }, [dinoSave.coins, dinoSave.shieldLv, syncLiveHudDom]);
+
+  // Main Silky-Smooth 60FPS Physics & Zero-React-Render Loop!
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
     let lastIdlePaint = 0;
+    let lastHudSync = 0;
     let lastStaticSignature = '';
 
     const tick = (now) => {
-      const dt = Math.min(0.045, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = Math.min(0.04, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const eng = engineRef.current;
       const curSave = saveRef.current;
       const species = getEffectiveSpecies(curSave.evoLv);
       const statusNow = runStatusRef.current;
       const running = statusNow === 'running';
+      const isCalm = calmModeRef.current;
       let shouldRender = running;
 
-      // In idle mode, gently animate clouds/Dino at ~24 FPS to save phone battery.
-      // In paused/crashed/gate mode, paint once (or when species/accessory changes) -> 0% idle GPU load!
       if (statusNow === 'idle') {
-        if (now - lastIdlePaint >= 42) {
+        if (now - lastIdlePaint >= 50) {
           lastIdlePaint = now;
           eng.frameTick += 1;
-          eng.scrollPx += 1.6;
+          eng.scrollPx += 1.1;
           shouldRender = true;
         }
       } else if (!running) {
-        const sig = `${statusNow}_${curSave.evoLv}_${curSave.accessoryId}_${Math.floor(eng.dist)}_${eng.shields}`;
+        const sig = `${statusNow}_${curSave.evoLv}_${curSave.accessoryId}_${Math.floor(eng.dist)}_${eng.shields}_${isCalm}`;
         if (sig !== lastStaticSignature) {
           lastStaticSignature = sig;
           shouldRender = true;
@@ -384,18 +527,15 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       }
 
       if (running) {
-        // 1. Update timers
         eng.turboSec = Math.max(0, eng.turboSec - dt);
         eng.feverSec = Math.max(0, eng.feverSec - dt);
         eng.magnetSec = Math.max(0, eng.magnetSec - dt);
         eng.dashSec = Math.max(0, eng.dashSec - dt);
         eng.dashCd = Math.max(0, eng.dashCd - dt);
         eng.happySec = Math.max(0, eng.happySec - dt);
-        eng.shakeSec = Math.max(0, eng.shakeSec - dt);
         eng.coyoteSec = Math.max(0, eng.coyoteSec - dt);
         eng.jumpBufferSec = Math.max(0, eng.jumpBufferSec - dt);
 
-        // 2. Smooth Infinite Speed & Distance
         eng.speed = computeInfiniteSpeed(eng.dist, {
           turbo: eng.turboSec > 0,
           fever: eng.feverSec > 0,
@@ -403,40 +543,33 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         });
         const dx = eng.speed * dt;
         eng.scrollPx += dx;
-        eng.dist += dx / 18; // ~18px per meter -> crisp readable progression to infinity!
+        eng.dist += dx / 18;
 
         const feverMult = eng.feverSec > 0 ? 3.0 : 1.0;
         const comboMult = 1 + Math.min(2.0, eng.combo * 0.1);
         eng.score += (dx / 10) * species.mult * feverMult * comboMult;
 
-        // Biome transition celebration popup!
         const biomeNow = getInfiniteBiomeAtDistance(eng.dist);
         if (biomeNow.biomeIdx !== eng.lastBiomeIdx) {
           eng.lastBiomeIdx = biomeNow.biomeIdx;
-          addPopup(
-            eng,
-            CANVAS_W / 2,
-            104,
-            `${biomeNow.biome.emoji} ${biomeNow.biome.name.toUpperCase()} • VÒNG ∞${biomeNow.loopCount}!`,
-            biomeNow.biome.accent
-          );
+          addPopup(eng, CANVAS_W / 2, 76, `${biomeNow.biome.emoji} ${biomeNow.biome.name} • ∞${biomeNow.loopCount}`, biomeNow.biome.accent);
           safeSfx(playHintSound);
         }
 
-        // Auto-repeating Endless 500m Coin Chest!
+        // Auto-repeating Endless 500m Coin Chest (queued in pendingCoins -> ZERO localStorage jank!)
         if (eng.dist >= eng.nextChestDist) {
           const coinBonus = Math.round(30 * computeCoinMultiplier(curSave.greedLv));
           eng.nextChestDist += 500;
           eng.coins += coinBonus;
+          eng.pendingCoins += coinBonus;
           eng.score += 200;
-          eng.happySec = 1.2;
-          commitSave((p) => ({ ...p, coins: p.coins + coinBonus }));
-          addPopup(eng, DINO_X + 60, eng.y - 76, `🎁 RƯƠNG ${Math.floor(eng.dist)}m +${coinBonus}🪙!`, '#fde047');
-          spawnBurst(eng, DINO_X + 24, eng.y - 36, '#fde047', 16, 170);
+          eng.happySec = 1.0;
+          addPopup(eng, DINO_X + 75, 108, `🎁 RƯƠNG +${coinBonus}🪙`, '#fde047');
+          spawnBurst(eng, DINO_X + 24, eng.y - 34, '#fde047', 8, 120);
           safeSfx(playVictorySound);
         }
 
-        // 3. Dino Vertical Physics (low-gravity suspension during Air Dash!)
+        // Vertical Physics
         const wasOnGround = eng.y >= GROUND_Y - 1;
         const gravity = eng.dashSec > 0 ? 320 : eng.ducking ? 2650 : 1720;
         eng.vy += gravity * dt;
@@ -448,7 +581,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           eng.jumpsUsed = 0;
           eng.coyoteSec = 0.095;
           if (!wasOnGround) {
-            spawnBurst(eng, DINO_X + 18, GROUND_Y - 2, biomeNow.biome.railColor, 5, 70);
+            spawnBurst(eng, DINO_X + 18, GROUND_Y - 2, biomeNow.biome.railColor, 4, 55);
           }
           if (eng.jumpBufferSec > 0) {
             executeJumpNow(eng);
@@ -457,7 +590,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           eng.coyoteSec = 0.095;
         }
 
-        // 4. Spawn Boss Mini-Waves every 600m OR Procedural Fair Obstacle Waves
+        // Boss Mini-Waves every 600m OR Procedural Fair Waves
         if (eng.dist >= eng.nextBossDist) {
           eng.nextBossDist += BOSS_WAVE_INTERVAL_M;
           eng.bossWaveIdx += 1;
@@ -466,7 +599,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           eng.collectibles.push(...bossWave.collectibles);
           eng.spawnCooldown = bossWave.cooldownSec;
           setBossAlert({ title: bossWave.title, subtitle: bossWave.subtitle });
-          setTimeout(() => setBossAlert(null), 4200);
+          setTimeout(() => setBossAlert(null), 3600);
           safeSfx(playHintSound);
         } else {
           eng.spawnCooldown -= dt;
@@ -478,9 +611,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           }
         }
 
-        // 5. Move & Collect Loot (Magnet Pull + Fever Gauge Charge!)
+        // Collectibles (ZERO localStorage / setState calls here!)
         const baseMagnetR = 95 + (curSave.magnetLv - 1) * 48;
-        const activeMagnetR = eng.magnetSec > 0 || eng.feverSec > 0 ? 520 : baseMagnetR;
+        const activeMagnetR = eng.magnetSec > 0 || eng.feverSec > 0 ? 480 : baseMagnetR;
+        const activeMagnetRSq = activeMagnetR * activeMagnetR;
         const dinoCx = DINO_X + 24;
         const dinoCy = eng.y - (eng.ducking ? 18 : 30);
         const coinMult = computeCoinMultiplier(curSave.greedLv);
@@ -490,81 +624,80 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         for (const c of eng.collectibles) {
           if (c.taken) continue;
           c.x -= dx;
-          const distToDino = Math.hypot(c.x - dinoCx, c.y - dinoCy);
-          if (distToDino < activeMagnetR) {
-            const pull = eng.magnetSec > 0 || eng.feverSec > 0 ? 640 : 380;
-            c.x += ((dinoCx - c.x) / Math.max(12, distToDino)) * pull * dt;
-            c.y += ((dinoCy - c.y) / Math.max(12, distToDino)) * pull * dt;
+          const ddx = dinoCx - c.x;
+          const ddy = dinoCy - c.y;
+          const distSq = ddx * ddx + ddy * ddy;
+
+          if (distSq < activeMagnetRSq) {
+            const d = Math.max(12, Math.sqrt(distSq));
+            const pull = eng.magnetSec > 0 || eng.feverSec > 0 ? 620 : 360;
+            c.x += (ddx / d) * pull * dt;
+            c.y += (ddy / d) * pull * dt;
           }
 
-          if (Math.hypot(c.x - dinoCx, c.y - dinoCy) < 34) {
+          if (distSq < 1156) { // 34^2
             c.taken = true;
             if (c.kind === 'coin') {
               const gain = Math.max(1, Math.round(2 * coinMult));
               eng.coins += gain;
+              eng.pendingCoins += gain;
               eng.score += 18 * species.mult * feverMult;
               eng.feverPct = Math.min(100, eng.feverPct + 4 * feverChargeBoost);
-              commitSave((p) => ({ ...p, coins: p.coins + gain }));
-              spawnBurst(eng, c.x, c.y, '#fbbf24', 6, 95);
               safeSfx(playMatchSound);
             } else if (c.kind === 'gem') {
               const gain = Math.max(3, Math.round(6 * coinMult));
               eng.coins += gain;
+              eng.pendingCoins += gain;
               eng.score += 70 * species.mult * feverMult;
               eng.feverPct = Math.min(100, eng.feverPct + 11 * feverChargeBoost);
-              eng.happySec = 0.7;
-              commitSave((p) => ({ ...p, coins: p.coins + gain }));
-              addPopup(eng, c.x, c.y - 12, `💎 +${gain}🪙`, '#38bdf8');
-              spawnBurst(eng, c.x, c.y, '#38bdf8', 12, 135);
+              eng.happySec = 0.65;
+              addPopup(eng, DINO_X + 54, 118, `💎 +${gain}🪙`, '#38bdf8');
+              spawnBurst(eng, c.x, c.y, '#38bdf8', 6, 100);
               safeSfx(playVictorySound);
             } else if (c.kind === 'star') {
               const gain = Math.max(2, Math.round(3 * coinMult));
               eng.coins += gain;
+              eng.pendingCoins += gain;
               eng.score += 48 * species.mult * feverMult;
               eng.feverPct = Math.min(100, eng.feverPct + 18 * feverChargeBoost);
-              commitSave((p) => ({ ...p, coins: p.coins + gain }));
-              addPopup(eng, c.x, c.y - 12, '⭐ +FEVER!', '#fde047');
-              spawnBurst(eng, c.x, c.y, '#fde047', 10, 120);
+              spawnBurst(eng, c.x, c.y, '#fde047', 6, 95);
               safeSfx(playMatchSound);
             } else if (c.kind === 'shield') {
               eng.shields = Math.min(maxShieldsCap, eng.shields + 1);
               eng.score += 35;
-              setShields(eng.shields);
-              addPopup(eng, c.x, c.y - 14, `🛡️ KHIÊN ×${eng.shields}`, '#34d399');
-              spawnBurst(eng, c.x, c.y, '#34d399', 12, 130);
+              addPopup(eng, DINO_X + 54, 118, `🛡️ KHIÊN ×${eng.shields}`, '#34d399');
+              spawnBurst(eng, c.x, c.y, '#34d399', 6, 95);
               safeSfx(playHintSound);
             } else if (c.kind === 'magnet') {
               eng.magnetSec = Math.max(eng.magnetSec, 8.0);
-              addPopup(eng, c.x, c.y - 14, '🧲 SIÊU NAM CHÂM 8s!', '#fb7185');
-              spawnBurst(eng, c.x, c.y, '#fb7185', 12, 130);
+              addPopup(eng, DINO_X + 64, 118, '🧲 NAM CHÂM 8s', '#fb7185');
               safeSfx(playHintSound);
             } else if (c.kind === 'wing_boost') {
               eng.turboSec = Math.max(eng.turboSec, 5.5);
               eng.feverPct = Math.min(100, eng.feverPct + 24 * feverChargeBoost);
-              eng.happySec = 2.0;
-              addPopup(eng, c.x, c.y - 16, '🪽 CÁNH THIÊN THẦN 5.5s!', '#e879f9');
-              spawnBurst(eng, c.x, c.y, '#e879f9', 16, 165);
+              eng.happySec = 1.8;
+              addPopup(eng, DINO_X + 68, 112, '🪽 BẤT TỬ 5.5s', '#e879f9');
+              spawnBurst(eng, c.x, c.y, '#e879f9', 8, 110);
               safeSfx(playVictorySound);
             }
 
-            // Trigger Rainbow Fever Overdrive at 100%!
             if (eng.feverPct >= 100 && eng.feverSec <= 0) {
               eng.feverPct = 0;
               eng.feverSec = computeFeverDurationSec(curSave.feverLv);
               eng.happySec = eng.feverSec;
-              addPopup(eng, DINO_X + 70, eng.y - 84, `🌈 SIÊU FEVER ×3 (${eng.feverSec.toFixed(1)}s)!`, '#fde047');
-              spawnBurst(eng, dinoCx, dinoCy, '#f472b6', 20, 210);
+              addPopup(eng, DINO_X + 82, 98, '🌈 SIÊU FEVER ×3!', '#fde047');
+              spawnBurst(eng, dinoCx, dinoCy, '#fde047', 8, 130);
               safeSfx(playVictorySound);
             }
           }
         }
         eng.collectibles = eng.collectibles.filter((c) => !c.taken && c.x > -60);
 
-        // 6. Move Obstacles & Fair Hitbox Collision + Mushroom Trampoline + Near-Miss Combo!
+        // Obstacles & Fair Hitboxes
         const dLeft = DINO_X + 10;
-        const dRight = DINO_X + (eng.ducking ? 50 : 38);
+        const dRight = DINO_X + (eng.ducking ? 48 : 37);
         const dBottom = eng.y - 4;
-        const dTop = eng.y - (eng.ducking ? 30 : 50);
+        const dTop = eng.y - (eng.ducking ? 29 : 49);
         const invincible = eng.feverSec > 0 || eng.turboSec > 0 || eng.dashSec > 0;
         let crashed = false;
 
@@ -573,9 +706,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           if (ob.bounceAnim > 0) ob.bounceAnim = Math.max(0, ob.bounceAnim - dt * 3);
 
           if (ob.kind === 'air_sine') {
-            ob.yOffset = (ob.baseYOffset || 72) + Math.sin(eng.frameTick * 0.08 + (ob.phase || 0)) * (ob.amp || 22);
+            ob.yOffset = (ob.baseYOffset || 72) + Math.sin(eng.frameTick * 0.06 + (ob.phase || 0)) * (ob.amp || 12);
           } else if (ob.kind === 'meteor') {
-            ob.yOffset = Math.max(0, (ob.yOffset || 0) - (ob.vy || 200) * dt);
+            ob.yOffset = Math.max(0, (ob.yOffset || 0) - (ob.vy || 185) * dt);
           }
 
           const oLeft = ob.x + 6;
@@ -584,18 +717,16 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           const oTop = GROUND_Y - (ob.yOffset || 0) - ob.h + 6;
 
           const hit = dRight > oLeft && dLeft < oRight && dBottom > oTop && dTop < oBottom;
-
           if (hit) {
-            // Forgiving Bouncy Mushroom Trampoline: landing on top launches Dino sky-high!
             if (ob.isTrampoline && (eng.vy >= -40 || dBottom <= oTop + 20)) {
-              eng.vy = -790;
+              eng.vy = -785;
               eng.jumpsUsed = 1;
-              eng.happySec = 1.1;
+              eng.happySec = 1.0;
               ob.bounceAnim = 1;
               eng.score += 55 * species.mult * feverMult;
               eng.feverPct = Math.min(100, eng.feverPct + 10 * feverChargeBoost);
-              addPopup(eng, ob.x + ob.w / 2, oTop - 16, '🍄 BẬT SIÊU CAO +55!', '#fb7185');
-              spawnBurst(eng, ob.x + ob.w / 2, oTop, '#fb7185', 14, 150);
+              addPopup(eng, DINO_X + 60, 114, '🍄 BẬT SIÊU CAO!', '#fb7185');
+              spawnBurst(eng, ob.x + ob.w / 2, oTop, '#fb7185', 7, 110);
               safeSfx(playVictorySound);
               continue;
             }
@@ -606,20 +737,15 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               eng.combo += 1;
               eng.maxCombo = Math.max(eng.maxCombo, eng.combo);
               eng.dodgedCount += 1;
-              eng.shakeSec = 0.14;
-              addPopup(eng, ob.x + ob.w / 2, oTop - 10, `💥 PHÁ +${smashBonus}!`, '#fde047');
-              spawnBurst(eng, ob.x + ob.w / 2, (oTop + oBottom) / 2, '#f472b6', 14, 185);
+              spawnBurst(eng, ob.x + ob.w / 2, (oTop + oBottom) / 2, '#fde047', 7, 120);
               ob.x = -999;
               safeSfx(playMatchSound);
             } else if (eng.shields > 0) {
               eng.shields -= 1;
-              eng.shakeSec = 0.22;
-              setShields(eng.shields);
-              addPopup(eng, DINO_X + 36, eng.y - 68, '🛡️ KHIÊN ĐỠ!', '#67e8f9');
-              spawnBurst(eng, ob.x + ob.w / 2, (oTop + oBottom) / 2, '#67e8f9', 16, 175);
+              addPopup(eng, DINO_X + 54, 116, '🛡️ KHIÊN ĐỠ!', '#67e8f9');
+              spawnBurst(eng, ob.x + ob.w / 2, (oTop + oBottom) / 2, '#67e8f9', 8, 120);
               ob.x = -999;
               safeSfx(playHintSound);
-              setBannerTip(`🛡️ Giáp Bong Bóng đã đỡ 1 va chạm! Còn ${eng.shields} khiên.`);
             } else {
               crashed = true;
               break;
@@ -630,30 +756,21 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             eng.combo += 1;
             eng.maxCombo = Math.max(eng.maxCombo, eng.combo);
             eng.feverPct = Math.min(100, eng.feverPct + 4 * feverChargeBoost);
-
-            // Detect Close-Call Perfect Dodge!
-            const nearVertical = Math.abs(dBottom - oTop) < 38 || Math.abs(dTop - oBottom) < 28;
-            if (nearVertical && !ob.isTrampoline) {
-              eng.score += 35 * species.mult * feverMult;
-              eng.feverPct = Math.min(100, eng.feverPct + 6 * feverChargeBoost);
-              addPopup(eng, DINO_X + 42, eng.y - 64, '✨ NÉ ĐỈNH +35!', '#34d399');
-            }
             if (eng.feverPct >= 100 && eng.feverSec <= 0) {
               eng.feverPct = 0;
               eng.feverSec = computeFeverDurationSec(curSave.feverLv);
               eng.happySec = eng.feverSec;
-              addPopup(eng, DINO_X + 70, eng.y - 84, `🌈 SIÊU FEVER ×3!`, '#fde047');
+              addPopup(eng, DINO_X + 82, 98, '🌈 SIÊU FEVER ×3!', '#fde047');
               safeSfx(playVictorySound);
             }
           }
         }
         eng.obstacles = eng.obstacles.filter((ob) => ob.x > -110);
 
-        // 7. Update Particles & Floating Score Popups
         for (const p of eng.particles) {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
-          p.vy += 320 * dt;
+          p.vy += 280 * dt;
           p.life -= dt;
         }
         eng.particles = eng.particles.filter((p) => p.life > 0);
@@ -664,9 +781,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         }
         eng.popups = eng.popups.filter((pop) => pop.life > 0);
 
-        // 8. Check Infinite Knowledge Gate every 250m
+        // Knowledge Gate every 250m
         if (!crashed && eng.dist >= eng.nextGateDist) {
           eng.nextGateDist += GATE_INTERVAL_M;
+          flushRunToStorage(false);
           const chal = drawExerciseForDino('gate');
           if (chal) {
             setRunStatus('gate');
@@ -677,35 +795,20 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
         if (crashed) {
           safeSfx(playMismatchSound);
-          const finalLoop = getInfiniteBiomeAtDistance(eng.dist).loopCount;
-          commitSave((p) => ({
-            ...p,
-            bestDist: Math.max(p.bestDist, Math.floor(eng.dist)),
-            bestScore: Math.max(p.bestScore, Math.floor(eng.score)),
-            maxCombo: Math.max(p.maxCombo || 0, eng.maxCombo),
-            bestLoop: Math.max(p.bestLoop || 1, finalLoop),
-            totalObstaclesDodged: (p.totalObstaclesDodged || 0) + eng.dodgedCount
-          }));
+          flushRunToStorage(true);
           setRunStatus('crashed');
         }
 
         eng.frameTick += 1;
-        if (eng.frameTick % 4 === 0 || crashed) {
-          setDistance(Math.floor(eng.dist));
-          setScore(Math.floor(eng.score));
-          setRunCoins(eng.coins);
-          setFeverPct(Math.round(eng.feverPct));
-          setFeverLeft(Number(eng.feverSec.toFixed(1)));
-          setTurboLeft(Number(eng.turboSec.toFixed(1)));
-          setMagnetLeft(Number(eng.magnetSec.toFixed(1)));
-          setDashCdLeft(Number(eng.dashCd.toFixed(1)));
-          setCombo(eng.combo);
-          setDodgedRun(eng.dodgedCount);
+        // Direct lightweight DOM text patch at ~10Hz -> 0 React re-renders during gameplay!
+        if (now - lastHudSync >= 100 || crashed) {
+          lastHudSync = now;
+          syncLiveHudDom(eng, curSave.coins);
         }
       }
 
       if (shouldRender && canvasRef.current) {
-        renderDinoFrame(canvasRef.current, eng, species, curSave.accessoryId);
+        renderDinoFrame(canvasRef.current, eng, species, curSave.accessoryId, { calmMode: isCalm });
       }
 
       rafId = requestAnimationFrame(tick);
@@ -713,7 +816,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [commitSave, drawExerciseForDino, executeJumpNow, spawnBurst, addPopup]);
+  }, [drawExerciseForDino, executeJumpNow, flushRunToStorage, spawnBurst, addPopup, syncLiveHudDom]);
 
   const handleOpenReviveExercise = () => {
     const chal = drawExerciseForDino('revive');
@@ -728,11 +831,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       const ok = (result?.correct || 0) >= 1;
       const kind = activeChallenge?.kind || 'gate';
       const exId = activeChallenge?.exercise?.exerciseId;
-      const nextSolved = solvedCount + 1;
-      const nextCorrect = correctCount + (ok ? 1 : 0);
-
-      setSolvedCount(nextSolved);
-      setCorrectCount(nextCorrect);
+      setSolvedCount((v) => v + 1);
+      setCorrectCount((v) => v + (ok ? 1 : 0));
       setActiveChallenge(null);
 
       try {
@@ -759,22 +859,18 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         eng.feverPct = Math.min(100, eng.feverPct + 35);
         eng.score += 180;
         eng.coins += coinBonus;
-        eng.happySec = 2.0;
+        eng.happySec = 1.6;
         if (curSave.shieldLv >= 3 && eng.shields < maxShieldsCap) {
           eng.shields += 1;
-          setShields(eng.shields);
         }
-        setTurboLeft(Number(eng.turboSec.toFixed(1)));
-        setFeverPct(Math.round(eng.feverPct));
-        setScore(Math.floor(eng.score));
-        setRunCoins(eng.coins);
         commitSave((p) => ({ ...p, coins: p.coins + coinBonus }));
+        syncLiveHudDom(eng, curSave.coins + coinBonus);
 
         if (kind === 'revive') {
           setReviveUsed((r) => r + 1);
-          setBannerTip(`🎉 Hồi sinh Vô Cực thành công! +${coinBonus} 🪙 Xu & Siêu Xung Kích 4.8s!`);
+          setBannerTip(`🎉 Hồi sinh thành công! +${coinBonus} 🪙 Xu & Bất Tử 4.8s!`);
         } else {
-          setBannerTip(`⛩️ Vượt Cổng Tri Thức! +180 điểm, +${coinBonus} 🪙 Xu, +35% Fever & Turbo 4.8s!`);
+          setBannerTip(`⛩️ Vượt Cổng Tri Thức! +180 điểm, +${coinBonus} 🪙 Xu & Bất Tử 4.8s!`);
         }
         setRunStatus('running');
       } else {
@@ -789,7 +885,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         }
       }
     },
-    [activeChallenge, solvedCount, correctCount, tier, onStateUpdated, commitSave]
+    [activeChallenge, tier, onStateUpdated, commitSave, syncLiveHudDom]
   );
 
   const handleBuyUpgrade = (track) => {
@@ -814,12 +910,12 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     if (owned) {
       safeSfx(playClickSound);
       commitSave((prev) => ({ ...prev, accessoryId: acc.id }));
-      setBannerTip(`🎀 Đã trang bị ${acc.icon} ${acc.name} cho Khủng Long!`);
+      setBannerTip(`🎀 Đã đeo ${acc.icon} ${acc.name} cho Khủng Long!`);
       return;
     }
     if (dinoSave.coins < acc.cost) {
       safeSfx(playMismatchSound);
-      setBannerTip(`Cần ${acc.cost} 🪙 Xu Khủng Long để mở khóa ${acc.icon} ${acc.name}!`);
+      setBannerTip(`Cần ${acc.cost} 🪙 Xu để mở khóa ${acc.icon} ${acc.name}!`);
       return;
     }
     safeSfx(playVictorySound);
@@ -834,38 +930,27 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
   const handleClaimMilestone = (ms) => {
     const already = (dinoSave.claimedMilestones || []).includes(ms.id);
-    if (already || Math.max(dinoSave.bestDist, distance) < ms.dist) return;
+    if (already || Math.max(dinoSave.bestDist, summaryDist) < ms.dist) return;
     safeSfx(playVictorySound);
     commitSave((prev) => ({
       ...prev,
       coins: prev.coins + ms.rewardCoins,
       claimedMilestones: Array.from(new Set([...(prev.claimedMilestones || []), ms.id]))
     }));
-    setBannerTip(`🎁 Nhận thưởng mốc ${ms.title}: +${ms.rewardCoins} 🪙 Xu Khủng Long!`);
+    setBannerTip(`🎁 Nhận thưởng mốc ${ms.title}: +${ms.rewardCoins} 🪙 Xu!`);
   };
 
   const handleCanvasTouchStart = (e) => {
-    if (e.touches?.[0]) {
-      touchStartYRef.current = e.touches[0].clientY;
-    }
+    if (e.touches?.[0]) touchStartYRef.current = e.touches[0].clientY;
   };
-
   const handleCanvasTouchMove = (e) => {
     if (touchStartYRef.current == null || !e.touches?.[0]) return;
-    const dy = e.touches[0].clientY - touchStartYRef.current;
-    if (dy > 28) {
-      setDucking(true);
-    }
+    if (e.touches[0].clientY - touchStartYRef.current > 28) setDucking(true);
   };
-
   const handleCanvasTouchEnd = (e) => {
     if (touchStartYRef.current != null && e.changedTouches?.[0]) {
-      const dy = e.changedTouches[0].clientY - touchStartYRef.current;
-      if (dy > 28) {
-        setDucking(false);
-      } else {
-        triggerJump();
-      }
+      if (e.changedTouches[0].clientY - touchStartYRef.current > 28) setDucking(false);
+      else triggerJump();
     }
     touchStartYRef.current = null;
   };
@@ -882,10 +967,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                     <div className="font-black text-emerald-300">
                       {activeChallenge.kind === 'revive'
                         ? '❤️‍🔥 Giải 1 Câu Đúng Để HỒI SINH VÔ CỰC!'
-                        : '⛩️ Cổng Tri Thức Vô Cực — Giải Đúng Nhận Xu, +35% Fever & Turbo!'}
+                        : '⛩️ Cổng Tri Thức Vô Cực — Giải Đúng Nhận Xu & Bất Tử 4.8s!'}
                     </div>
                     <div className="text-[11px] text-slate-300 truncate">
-                      Quãng đường: {distance}m • Vòng ∞{activeBiomeInfo.loopCount} • Điểm: {score.toLocaleString()}
+                      Quãng đường: {summaryDist}m • Vòng ∞{activeBiomeInfo.loopCount} • Điểm: {summaryScore.toLocaleString()}
                     </div>
                   </div>
                 </div>
@@ -898,7 +983,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 key={activeChallenge?.exercise?.exerciseId || 'dino_ex'}
                 exercises={activeExercises}
                 title={activeChallenge?.kind === 'revive' ? '❤️‍🔥 Giải Cứu Khủng Long Vô Cực' : '⛩️ Cổng Tri Thức Vô Cực'}
-                subtitle="Trả lời đúng để kích hoạt Siêu Xung Kích bất tử 4.8s, +35% Fever & nhận Xu nâng cấp!"
+                subtitle="Trả lời đúng để kích hoạt Bất Tử 4.8s, +35% Fever & nhận Xu nâng cấp!"
                 tier={tier}
                 stage={null}
                 maxHearts={0}
@@ -919,50 +1004,52 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       : null;
 
   const unlockedObstaclesCount = useMemo(
-    () => DINO_OBSTACLES.filter((o) => Math.max(dinoSave.bestDist, distance) >= o.minDist).length,
-    [dinoSave.bestDist, distance]
+    () => DINO_OBSTACLES.filter((o) => Math.max(dinoSave.bestDist, summaryDist) >= o.minDist).length,
+    [dinoSave.bestDist, summaryDist]
   );
 
   return (
-    <div className="space-y-3.5" data-dino-storage-key={DINO_UPGRADE_STORAGE_KEY}>
+    <div
+      className="space-y-3"
+      data-dino-root="true"
+      data-dino-running={runStatus === 'running' ? 'true' : 'false'}
+      data-dino-storage-key={DINO_UPGRADE_STORAGE_KEY}
+    >
       {challengePortal}
 
-      {/* Unified Studio Top HUD Bar with 4 EVEN Telemetry Stats */}
-      <GameTopBar
-        badge={`DINO INFINITY ∞ • ${activeSpecies.badge.toUpperCase()}`}
-        badgeCls="bg-emerald-500/25 text-emerald-200 border-emerald-400/45"
-        title="🦖 Khủng Long Vô Cực ∞"
-        subtitle={`Kỷ lục: ${dinoSave.bestDist.toLocaleString()}m (Vòng ∞${dinoSave.bestLoop || 1}) • ${activeSpecies.emoji} Lv${dinoSave.evoLv} ${activeSpecies.name} • Đã giải ${correctCount}/${solvedCount} câu`}
-        objective="Chạy không điểm cuối qua 8 vùng đất vũ trụ, né 12 chướng ngại, đạp Nấm bật cao, kích hoạt Fever ×3 & Lướt Xung Kích ⚡!"
-        accentGrad="from-emerald-950 via-slate-900 to-indigo-950"
-        onClose={onClose}
-        stats={[
-          { label: `Quãng Đường (∞${activeBiomeInfo.loopCount})`, value: `${distance.toLocaleString()}m`, tone: 'border-cyan-400/35 text-cyan-200' },
-          { label: 'Điểm Vô Cực', value: score.toLocaleString(), tone: 'border-fuchsia-400/35 text-fuchsia-200' },
-          { label: 'Xu Khủng Long', value: `${dinoSave.coins.toLocaleString()} 🪙`, tone: 'border-amber-400/40 text-amber-200' },
-          { label: 'Khiên • Combo', value: `🛡️×${shields} • 🔥${combo}`, tone: 'border-emerald-400/35 text-emerald-200' }
-        ]}
-        rules={DINO_RULES}
-        shortcuts={[
-          { key: 'Space / ↑', label: `Nhảy ×${maxJumps}` },
-          { key: '↓ / S', label: 'Cúi né' },
-          { key: 'Shift / E', label: '⚡ Lướt phá' },
-          { key: 'P', label: 'Tạm dừng' }
-        ]}
-        rightExtra={
-          <button
-            type="button"
-            onClick={jumpToWorkshop}
-            className="arena-tactile-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs shadow cursor-pointer"
-          >
-            <Wrench className="w-3.5 h-3.5" />
-            <span>Xưởng Vô Cực ∞ ({dinoSave.coins} 🪙)</span>
-          </button>
-        }
-      />
+      {/* Top Studio Bar — automatically hidden in Focus Mode so the eye sees ONLY the track! */}
+      {!focusStage && (
+        <GameTopBar
+          compact
+          badge={`DINO INFINITY ∞ • ${activeSpecies.badge.toUpperCase()}`}
+          badgeCls="bg-emerald-500/25 text-emerald-200 border-emerald-400/45"
+          title="🦖 Khủng Long Vô Cực ∞"
+          subtitle={`Kỷ lục: ${dinoSave.bestDist.toLocaleString()}m (∞${dinoSave.bestLoop || 1}) • ${activeSpecies.emoji} Lv${dinoSave.evoLv} ${activeSpecies.name} • Đã giải ${correctCount}/${solvedCount} câu`}
+          objective="Đường chạy 60FPS dịu mắt không điểm cuối: Space/Chạm Nhảy • ↓ Cúi • Shift/E ⚡ Lướt • Đạp 🍄 Bật Cao!"
+          accentGrad="from-emerald-950 via-slate-900 to-indigo-950"
+          onClose={onClose}
+          stats={[
+            { label: 'Kỷ Lục', value: `${dinoSave.bestDist.toLocaleString()}m`, tone: 'border-cyan-400/35 text-cyan-200' },
+            { label: 'Điểm Cao', value: dinoSave.bestScore.toLocaleString(), tone: 'border-fuchsia-400/35 text-fuchsia-200' },
+            { label: 'Xu Khủng Long', value: `${dinoSave.coins.toLocaleString()} 🪙`, tone: 'border-amber-400/40 text-amber-200' },
+            { label: 'Loài Hiện Tại', value: `${activeSpecies.emoji} Lv${dinoSave.evoLv}`, tone: 'border-emerald-400/35 text-emerald-200' }
+          ]}
+          rules={DINO_RULES}
+          rightExtra={
+            <button
+              type="button"
+              onClick={jumpToWorkshop}
+              className="arena-tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs shadow cursor-pointer"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              <span>Xưởng ∞ ({dinoSave.coins} 🪙)</span>
+            </button>
+          }
+        />
+      )}
 
       {bannerTip && (
-        <div className="rounded-2xl bg-emerald-950/85 border border-emerald-400/40 px-3.5 py-2 text-xs font-bold text-emerald-100 flex items-center justify-between gap-2">
+        <div className="rounded-2xl bg-emerald-950/90 border border-emerald-400/40 px-3.5 py-2 text-xs font-bold text-emerald-100 flex items-center justify-between gap-2">
           <span>{bannerTip}</span>
           <button
             type="button"
@@ -975,80 +1062,124 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         </div>
       )}
 
-      {/* Boss Mini-Wave Dynamic Alert Banner */}
       {bossAlert && (
-        <div className="rounded-2xl bg-gradient-to-r from-fuchsia-950/95 via-rose-950/95 to-amber-950/95 border border-amber-300/60 px-4 py-2.5 flex items-center justify-between gap-2 animate-pulse">
+        <div className="rounded-2xl bg-gradient-to-r from-fuchsia-950 via-rose-950 to-amber-950 border border-amber-300/60 px-3.5 py-2 flex items-center justify-between gap-2">
           <div>
             <div className="text-xs sm:text-sm font-black text-amber-200">{bossAlert.title}</div>
             <div className="text-[11px] text-rose-100 font-semibold">{bossAlert.subtitle}</div>
           </div>
-          <span className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-[10px] font-black shrink-0">
-            SÓNG BOSS!
+          <span className="px-2.5 py-0.5 rounded-xl bg-amber-400 text-slate-950 text-[10px] font-black shrink-0">
+            SÓNG BOSS
           </span>
         </div>
       )}
 
-      {/* MAIN INFINITE KAWAII RUNNER STAGE */}
-      <div className="arena-panel rounded-[26px] p-3 sm:p-4 space-y-3 border border-cyan-400/35 bg-[#0b1024]/92">
-        {/* Live Biome + Fever Gauge + Status Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      {/* HARDWARE-ISOLATED 60FPS STAGE (Zero backdrop-filter, Zero React re-renders while running!) */}
+      <div
+        data-dino-stage="true"
+        className="rounded-[24px] p-2.5 sm:p-3.5 space-y-2.5 border border-cyan-400/35 bg-[#0b1022] shadow-2xl"
+      >
+        {/* Clean Single-Row Live Telemetry Bar (Direct DOM Refs -> 0 React Re-Renders!) */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-2.5 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 font-black">
-              {activeSpecies.emoji} Lv{dinoSave.evoLv} • {activeSpecies.name}
+            <span className="px-2.5 py-1 rounded-xl bg-slate-900 border border-cyan-400/35 text-cyan-200 font-black tabular-nums">
+              🏁 <span ref={hudDistRef}>{`${summaryDist.toLocaleString()}m`}</span>
             </span>
-            <span className="px-2.5 py-1 rounded-xl bg-indigo-500/25 border border-indigo-300/40 text-indigo-100 font-bold">
-              {activeBiomeInfo.biome.emoji} {activeBiomeInfo.biome.name} (∞{activeBiomeInfo.loopCount})
+            <span className="px-2.5 py-1 rounded-xl bg-slate-900 border border-fuchsia-400/35 text-fuchsia-200 font-black tabular-nums">
+              ⭐ <span ref={hudScoreRef}>{summaryScore.toLocaleString()}</span>
             </span>
-            <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold">
-              ⛩️ Cổng kế: {engineRef.current.nextGateDist}m
+            <span className="px-2.5 py-1 rounded-xl bg-slate-900 border border-amber-400/35 text-amber-200 font-black tabular-nums">
+              <span ref={hudCoinsRef}>{`${dinoSave.coins.toLocaleString()} 🪙`}</span>
             </span>
-            {turboLeft > 0 && (
-              <span className="px-2.5 py-1 rounded-xl bg-fuchsia-500/30 border border-fuchsia-300/60 text-fuchsia-100 font-black">
-                🪽 Bất Tử {turboLeft}s
-              </span>
-            )}
-            {magnetLeft > 0 && (
-              <span className="px-2.5 py-1 rounded-xl bg-rose-500/25 border border-rose-300/50 text-rose-100 font-black">
-                🧲 Nam Châm {magnetLeft}s
-              </span>
-            )}
+            <span className="px-2 py-1 rounded-xl bg-slate-900 border border-emerald-400/35 text-emerald-200 font-black">
+              <span ref={hudShieldRef}>{`🛡️×${engineRef.current.shields}`}</span>
+            </span>
+            <span
+              ref={hudGateRef}
+              className="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-slate-900 border border-white/15 text-slate-200 font-bold"
+            >
+              {`⛩️ Cổng: ${engineRef.current.nextGateDist}m`}
+            </span>
+            <span
+              ref={hudBoostBadgeRef}
+              style={{ display: 'none' }}
+              className="px-2.5 py-1 rounded-xl bg-fuchsia-600/30 border border-fuchsia-300/60 text-fuchsia-100 font-black"
+            />
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
-            {/* Compact Rainbow Fever Gauge */}
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-950/85 border border-pink-400/35">
-              <span className="text-[10.5px] font-black text-pink-200">
-                {feverLeft > 0 ? `🌈 FEVER ${feverLeft}s` : `🌈 Fever ${feverPct}%`}
+          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+            {/* Compact Fever Gauge (DOM-ref driven!) */}
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900 border border-pink-400/35">
+              <span ref={hudFeverTextRef} className="text-[10.5px] font-black text-pink-200 tabular-nums">
+                🌈 Fever 0%
               </span>
-              <div className="w-16 sm:w-20 h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div className="w-12 sm:w-16 h-2 rounded-full bg-slate-800 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-300 transition-all duration-150"
-                  style={{ width: `${feverLeft > 0 ? 100 : Math.max(4, feverPct)}%` }}
+                  ref={hudFeverBarRef}
+                  className="h-full rounded-full bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-300"
+                  style={{ width: '4%' }}
                 />
               </div>
             </div>
 
+            {/* Eye-Comfort Calm Background Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                safeSfx(playClickSound);
+                setCalmMode((v) => !v);
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                calmMode
+                  ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
+                  : 'bg-slate-900 border-white/15 text-slate-300'
+              }`}
+              title="Bật nền tối dịu ít chi tiết để nhìn rõ chướng ngại hơn"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{calmMode ? 'Dịu Mắt' : 'Nền Đầy Đủ'}</span>
+            </button>
+
+            {/* Focus Mode Toggle (hides header/HUD above canvas) */}
+            <button
+              type="button"
+              data-dino-focus-btn="true"
+              onClick={() => {
+                safeSfx(playClickSound);
+                setFocusStage((v) => !v);
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                focusStage
+                  ? 'bg-cyan-500/25 border-cyan-300/50 text-cyan-100'
+                  : 'bg-slate-900 border-white/15 text-slate-300'
+              }`}
+              title="Thu gọn thanh trên để tập trung tối đa vào đường chạy"
+            >
+              {focusStage ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{focusStage ? 'Hiện HUD' : 'Tập Trung'}</span>
+            </button>
+
             {runStatus === 'running' ? (
               <button
                 type="button"
-                onClick={() => setRunStatus('paused')}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold cursor-pointer"
+                onClick={pauseRunCleanly}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold cursor-pointer"
               >
-                <Pause className="w-3.5 h-3.5" /> Tạm dừng
+                <Pause className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Tạm dừng</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => (runStatus === 'paused' ? setRunStatus('running') : resetRunState(true))}
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black cursor-pointer shadow"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black cursor-pointer"
               >
-                <Play className="w-3.5 h-3.5" /> {runStatus === 'paused' ? 'Tiếp tục' : 'Chạy Vô Cực'}
+                <Play className="w-3.5 h-3.5" /> {runStatus === 'paused' ? 'Tiếp tục' : 'Chạy ∞'}
               </button>
             )}
             <button
               type="button"
               onClick={() => resetRunState(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 font-bold cursor-pointer"
+              className="inline-flex items-center justify-center p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 cursor-pointer"
               title="Chạy lượt mới"
               aria-label="Chạy lượt mới"
             >
@@ -1057,9 +1188,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           </div>
         </div>
 
-        {/* HiDPI Kawaii Interactive Canvas Stage */}
+        {/* Dedicated GPU-Composited Crisp Canvas Box */}
         <div
-          className="relative rounded-[22px] overflow-hidden border-2 border-cyan-400/40 bg-slate-950 select-none shadow-2xl"
+          data-dino-canvas-box="true"
+          className="relative rounded-[18px] overflow-hidden border-2 border-cyan-400/35 bg-[#0b132b] select-none"
           style={{ touchAction: 'none' }}
           onPointerDown={(e) => {
             if (e.pointerType === 'mouse' && e.button === 0 && runStatus === 'running') {
@@ -1078,7 +1210,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}
           />
 
-          {/* Idle Start Overlay (Crisp solid rgba) */}
+          {/* Idle Start Overlay */}
           {runStatus === 'idle' && (
             <div className="absolute inset-0 bg-slate-950/72 flex flex-col items-center justify-center p-2 sm:p-4 text-center">
               <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-emerald-500/25 border border-emerald-300/45 text-[9.5px] sm:text-[11px] font-black text-emerald-100 mb-1 sm:mb-2">
@@ -1086,11 +1218,11 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 <span>•</span>
                 <span>{activeAccessoryObj.icon} {activeAccessoryObj.name}</span>
               </div>
-              <h3 className="text-xs sm:text-2xl font-black text-white drop-shadow leading-tight">
-                Khủng Long Vô Cực ∞ — 8 Vùng Đất • 12 Chướng Ngại
+              <h3 className="text-xs sm:text-2xl font-black text-white leading-tight">
+                Khủng Long Vô Cực ∞ — Siêu Mượt & Dịu Mắt
               </h3>
               <p className="hidden sm:block text-xs sm:text-sm text-cyan-100 max-w-xl mt-1">
-                Chạy mãi không điểm cuối! Đạp <strong>Nấm 🍄</strong> bật siêu cao, <strong>Cúi ↓</strong> chui Laser, bấm{' '}
+                Chạy mãi không điểm cuối qua 8 vùng đất! Đạp <strong>Nấm 🍄</strong> bật cao, <strong>Cúi ↓</strong> chui Laser,{' '}
                 <strong>⚡ Lướt Xung Kích</strong> xuyên phá chướng ngại & gom <strong>🌈 Fever ×3</strong>!
               </p>
               <button
@@ -1108,9 +1240,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
           {/* Paused Overlay */}
           {runStatus === 'paused' && (
-            <div className="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center p-2 sm:p-4 text-center gap-1.5 sm:gap-3">
+            <div className="absolute inset-0 bg-slate-950/82 flex flex-col items-center justify-center p-2 sm:p-4 text-center gap-1.5 sm:gap-3">
               <div className="text-sm sm:text-2xl font-black text-white leading-tight">
-                ⏸️ Tạm Dừng tại {distance}m
+                ⏸️ Tạm Dừng tại {summaryDist.toLocaleString()}m
               </div>
               <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
                 <button
@@ -1131,21 +1263,21 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             </div>
           )}
 
-          {/* Crashed Overlay -> Infinite Revive via Bilingual Question */}
+          {/* Crashed Overlay */}
           {runStatus === 'crashed' && !activeChallenge && (
             <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-2 sm:p-4 text-center gap-1.5 sm:gap-2.5">
               <div className="text-xs sm:text-2xl font-black text-rose-300 leading-tight">
-                💥 Va Chạm tại {distance.toLocaleString()}m (∞{activeBiomeInfo.loopCount})!
+                💥 Va Chạm tại {summaryDist.toLocaleString()}m (∞{activeBiomeInfo.loopCount})!
               </div>
               <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 text-[9.5px] sm:text-xs text-slate-200">
                 <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
-                  Điểm: <strong className="text-cyan-300">{score.toLocaleString()}</strong>
+                  Điểm: <strong className="text-cyan-300">{summaryScore.toLocaleString()}</strong>
                 </span>
                 <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
-                  Xu: <strong className="text-amber-300">+{runCoins} 🪙</strong>
+                  Xu: <strong className="text-amber-300">+{summaryCoins} 🪙</strong>
                 </span>
                 <span className="hidden sm:inline-block px-2.5 py-1 rounded-xl bg-slate-900 border border-white/15">
-                  Né được: <strong className="text-emerald-300">{dodgedRun}</strong> chướng ngại
+                  Né được: <strong className="text-emerald-300">{summaryDodged}</strong> chướng ngại
                 </span>
                 <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
                   Hồi sinh: <strong className="text-fuchsia-300">{reviveUsed}</strong>
@@ -1178,7 +1310,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           )}
         </div>
 
-        {/* 4 EVEN Ergonomic Arcade Control Buttons (2×2 Mobile / 4×1 Desktop) */}
+        {/* 4 EVEN Ergonomic Arcade Controls (Zero re-render during gameplay!) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button
             type="button"
@@ -1186,7 +1318,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               e.preventDefault();
               triggerJump();
             }}
-            className="arena-tactile-btn min-h-[48px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500/25 to-emerald-500/25 hover:from-cyan-500/35 hover:to-emerald-500/35 border border-cyan-400/45 text-cyan-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none"
+            className="arena-tactile-btn min-h-[46px] px-3 py-2 rounded-2xl bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-400/45 text-cyan-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none"
           >
             <ArrowUp className="w-4 h-4 shrink-0" />
             <span>Nhảy (×{maxJumps})</span>
@@ -1201,33 +1333,29 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             onPointerUp={() => setDucking(false)}
             onPointerLeave={() => setDucking(false)}
             onPointerCancel={() => setDucking(false)}
-            className="arena-tactile-btn min-h-[48px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-500/25 to-purple-500/25 hover:from-fuchsia-500/35 hover:to-purple-500/35 border border-fuchsia-400/45 text-fuchsia-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none"
+            className="arena-tactile-btn min-h-[46px] px-3 py-2 rounded-2xl bg-fuchsia-950/85 hover:bg-fuchsia-900 border border-fuchsia-400/45 text-fuchsia-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none"
           >
             <ArrowDown className="w-4 h-4 shrink-0" />
             <span>Cúi Né / Trượt</span>
           </button>
 
           <button
+            ref={hudDashBtnRef}
             type="button"
             onPointerDown={(e) => {
               e.preventDefault();
               triggerAirDash();
             }}
-            disabled={runStatus === 'running' && dashCdLeft > 0}
-            className={`arena-tactile-btn min-h-[48px] px-3 py-2.5 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 border select-none ${
-              dashCdLeft > 0
-                ? 'bg-slate-900/90 border-slate-700 text-slate-400 cursor-not-allowed'
-                : 'bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 border-amber-200/60 text-slate-950 cursor-pointer shadow'
-            }`}
+            className="arena-tactile-btn min-h-[46px] px-3 py-2 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 border border-amber-200/60 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none shadow"
           >
             <Zap className="w-4 h-4 shrink-0" />
-            <span>{dashCdLeft > 0 ? `Lướt (${dashCdLeft}s)` : 'Lướt Xung Kích ⚡'}</span>
+            <span ref={hudDashLabelRef}>Lướt Xung Kích ⚡</span>
           </button>
 
           <button
             type="button"
             onClick={jumpToWorkshop}
-            className="arena-tactile-btn min-h-[48px] px-3 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-amber-200 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+            className="arena-tactile-btn min-h-[46px] px-3 py-2 rounded-2xl bg-amber-950/85 hover:bg-amber-900 border border-amber-400/45 text-amber-200 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Wrench className="w-4 h-4 shrink-0" />
             <span>Xưởng ∞ ({dinoSave.coins} 🪙)</span>
@@ -1235,16 +1363,16 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         </div>
       </div>
 
-      {/* FOLDABLE SUPER INFINITE WORKSHOP & COSMIC CODEX */}
+      {/* FOLDABLE SUPER WORKSHOP — Starts folded cleanly so screen stays 100% uncluttered while playing! */}
       <div ref={workshopAnchorRef}>
         <FoldableSection
           id="dino_infinite_workshop"
-          scope="arena"
+          scope="dino_workshop"
           accent="amber"
-          defaultOpen={true}
+          defaultOpen={false}
           icon="🔧"
           title="Xưởng Tiến Hóa Vô Cực ∞ • Phụ Kiện Kawaii & Bách Khoa Chướng Ngại"
-          subtitle="Nâng cấp không giới hạn cấp độ (Lv1 → ∞), đeo phụ kiện trực tiếp lên Khủng Long & nhận rương mốc vô cực"
+          subtitle="Bấm 'Mở' để nâng cấp không giới hạn cấp độ (Lv1 → ∞), đeo 6 phụ kiện & xem 12 chướng ngại"
           badge="8 NÂNG CẤP ∞ • 6 PHỤ KIỆN"
           summaryChips={[
             `${activeSpecies.emoji} Lv${dinoSave.evoLv} ${activeSpecies.name}`,
@@ -1292,7 +1420,6 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
             {workshopTab === 'upgrades' ? (
               <div className="space-y-4">
-                {/* 8 EVEN Infinite Upgrade Cards (2×4 Desktop / 4×2 Tablet) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {DINO_UPGRADE_TRACKS.map((tr) => {
                     const curLv = dinoSave[tr.key] || 1;
@@ -1301,7 +1428,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                     return (
                       <div
                         key={tr.key}
-                        className="rounded-2xl border border-white/15 bg-slate-950/78 p-3.5 flex flex-col justify-between gap-2.5"
+                        className="rounded-2xl border border-white/15 bg-slate-950/80 p-3.5 flex flex-col justify-between gap-2.5"
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2 mb-1">
@@ -1339,11 +1466,11 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                     <span className="inline-flex items-center gap-1.5">
                       <Gift className="w-4 h-4" /> 4 Rương Mốc Vô Cực (+ Tự động tặng Rương mỗi 500m khi chạy!)
                     </span>
-                    <span className="text-slate-400">Kỷ lục: {Math.max(dinoSave.bestDist, distance).toLocaleString()}m</span>
+                    <span className="text-slate-400">Kỷ lục: {Math.max(dinoSave.bestDist, summaryDist).toLocaleString()}m</span>
                   </div>
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                     {DINO_MILESTONES.map((ms) => {
-                      const reached = Math.max(dinoSave.bestDist, distance) >= ms.dist;
+                      const reached = Math.max(dinoSave.bestDist, summaryDist) >= ms.dist;
                       const claimed = (dinoSave.claimedMilestones || []).includes(ms.id);
                       return (
                         <div
@@ -1353,14 +1480,12 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                               ? 'bg-emerald-950/45 border-emerald-400/35'
                               : reached
                                 ? 'bg-amber-950/55 border-amber-300/60'
-                                : 'bg-slate-950/70 border-white/10'
+                                : 'bg-slate-950/75 border-white/10'
                           }`}
                         >
-                          <div>
-                            <div className="flex items-center justify-between text-xs font-black">
-                              <span className="text-white">{ms.icon} {ms.title}</span>
-                              <span className="text-amber-300">+{ms.rewardCoins}🪙</span>
-                            </div>
+                          <div className="flex items-center justify-between text-xs font-black">
+                            <span className="text-white">{ms.icon} {ms.title}</span>
+                            <span className="text-amber-300">+{ms.rewardCoins}🪙</span>
                           </div>
                           <button
                             type="button"
@@ -1384,7 +1509,6 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               </div>
             ) : (
               <div className="space-y-4">
-                {/* 6 EVEN Kawaii Accessories Wardrobe */}
                 <div className="space-y-2">
                   <div className="text-xs font-black text-pink-200">
                     🎀 6 Phụ Kiện Kawaii (Đeo trực tiếp lên Khủng Long trên đường chạy!)
@@ -1428,7 +1552,6 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   </div>
                 </div>
 
-                {/* 8 EVEN Infinite Cosmic Biomes */}
                 <div className="space-y-2">
                   <div className="text-xs font-black text-cyan-200">
                     🌌 8 Vùng Đất Vô Cực (Luân chuyển mỗi 350m — lặp vô hạn Vòng ∞1, ∞2, ∞3...)
@@ -1440,9 +1563,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                         <div
                           key={bm.id}
                           className={`rounded-2xl border p-2.5 flex items-center gap-2 ${
-                            isActive
-                              ? 'bg-cyan-950/60 border-cyan-300/70'
-                              : 'bg-slate-950/75 border-white/10'
+                            isActive ? 'bg-cyan-950/60 border-cyan-300/70' : 'bg-slate-950/75 border-white/10'
                           }`}
                         >
                           <span
@@ -1461,14 +1582,13 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   </div>
                 </div>
 
-                {/* 12 EVEN Obstacles Codex */}
                 <div className="space-y-2">
                   <div className="text-xs font-black text-rose-200">
                     ⚡ Bách Khoa 12 Chướng Ngại & Mẹo Phản Xạ ({unlockedObstaclesCount}/12 đã gặp)
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                     {DINO_OBSTACLES.map((ob) => {
-                      const seen = Math.max(dinoSave.bestDist, distance) >= ob.minDist;
+                      const seen = Math.max(dinoSave.bestDist, summaryDist) >= ob.minDist;
                       return (
                         <div
                           key={ob.id}

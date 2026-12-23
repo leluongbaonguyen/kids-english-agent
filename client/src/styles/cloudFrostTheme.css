@@ -161,8 +161,8 @@ main > div > section[class*="rounded-"],
 }
 
 /* Translucent Frosted + Cloud-Vein styling for dark neutral inner frames across ALL pages */
-main div[class*="rounded-3xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]),
-main div[class*="rounded-2xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]) {
+main div[class*="rounded-3xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]),
+main div[class*="rounded-2xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]) {
   background-color: rgba(13, 18, 42, 0.48);
   background-image:
     var(--cloud-card-vein),
@@ -173,6 +173,31 @@ main div[class*="rounded-2xl"][class*="border"]:not([data-hanzi-ink-stage="true"
   backdrop-filter: var(--frost-blur-card);
   -webkit-backdrop-filter: var(--frost-blur-card);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px -6px rgba(2, 6, 23, 0.42);
+}
+
+/* 60FPS Hardware-Isolated Game Canvas Stage: ZERO backdrop-filter recompositing overhead while running! */
+[data-dino-stage="true"],
+[data-dino-canvas-box="true"],
+[data-dino-root="true"][data-dino-running="true"] *,
+html[data-dino-active="true"] header.mobile-top-header,
+html[data-dino-active="true"] .system-vsidebar,
+html[data-dino-active="true"] nav[aria-label="Đường dẫn trang hiện tại"],
+html[data-dino-active="true"] .mobile-bottom-bar > div,
+html[data-dino-active="true"] [data-fold-section],
+html[data-dino-active="true"] main div[class*="rounded-"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-dino-stage="true"]::after,
+[data-dino-canvas-box="true"]::after,
+[data-dino-root="true"][data-dino-running="true"] button::after {
+  display: none !important;
+}
+
+[data-dino-canvas-box="true"] {
+  contain: layout style paint;
+  transform: translateZ(0);
 }
 
 /* Tinted-gradient inner cards & ALL interactive feature buttons: preserve vibrant gradient + add frosted glass & cloud-vein overlay! */

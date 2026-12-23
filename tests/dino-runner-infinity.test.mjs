@@ -103,9 +103,9 @@ test('Dino Runner Infinity: asymptotic fair speed curve, triple jump, procedural
   const s0 = computeInfiniteSpeed(0);
   const s1000 = computeInfiniteSpeed(1000);
   const s50000 = computeInfiniteSpeed(50000);
-  assert.equal(s0, 335);
+  assert.equal(s0, 310);
   assert.ok(s1000 > s0);
-  assert.ok(s50000 >= s1000 && s50000 <= 650, `Asymptotic base speed must stay fair & bounded (got ${s50000})`);
+  assert.ok(s50000 >= s1000 && s50000 <= 580, `Asymptotic base speed must stay fair & readable (got ${s50000})`);
 
   const feverSpd = computeInfiniteSpeed(2000, { fever: true, dash: true });
   assert.ok(feverSpd > computeInfiniteSpeed(2000));
@@ -151,6 +151,14 @@ test('Dino Runner Infinity: component invariants (zero backdrop-blur, zero vi-VN
   assert.ok(gameSrc.includes('onStateUpdated?.(res)'));
   assert.ok(!gameSrc.includes('backdrop-blur'), 'DinoRunnerArenaGame must not contain backdrop-blur');
   assert.ok(!gameSrc.includes('speakVietnamese') && !gameSrc.includes("'vi-VN'"), 'DinoRunnerArenaGame must not contain Vietnamese TTS');
+
+  // Performance & Anti-Lag Invariants: offscreen sky cache, GPU isolation, pendingCoins deferred flush, calmMode
+  assert.ok(gameSrc.includes('data-dino-stage="true"') && gameSrc.includes('data-dino-canvas-box="true"'));
+  assert.ok(gameSrc.includes('pendingCoins') && gameSrc.includes('syncLiveHudDom'));
+  assert.ok(gameSrc.includes('calmMode') && gameSrc.includes('focusStage'));
+  assert.ok(rendererSrc.includes('skyCacheCanvas') && rendererSrc.includes('getOrBuildSkyCache'));
+  const frostCss = fs.readFileSync(path.resolve('client/src/styles/cloudFrostTheme.css'), 'utf8');
+  assert.ok(frostCss.includes('[data-dino-canvas-box="true"]') && frostCss.includes('backdrop-filter: none !important'));
 
   // Verify HiDPI DPR renderer handles all 12 obstacles and 6 accessories
   for (const obs of DINO_OBSTACLES) {

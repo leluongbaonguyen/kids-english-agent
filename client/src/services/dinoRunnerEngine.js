@@ -698,13 +698,13 @@ export function persistDinoSave(save) {
 }
 
 /**
- * Smooth asymptotic infinite speed curve (335 px/s -> 645 px/s asymptotically).
- * Guarantees fair jump spacing even at 50,000m+!
+ * Smooth asymptotic infinite speed curve (310 px/s -> 565 px/s asymptotically).
+ * Rhythmic, comfortable to read, and mathematically fair even at 50,000m+!
  */
 export function computeInfiniteSpeed(distMeters = 0, { turbo = false, fever = false, dash = false } = {}) {
   const safeDist = Math.max(0, Number(distMeters) || 0);
-  const base = 335 + 310 * (1 - Math.exp(-safeDist / 2600));
-  const boost = (turbo ? 105 : 0) + (fever ? 125 : 0) + (dash ? 225 : 0);
+  const base = 310 + 255 * (1 - Math.exp(-safeDist / 3000));
+  const boost = (turbo ? 85 : 0) + (fever ? 95 : 0) + (dash ? 185 : 0);
   return Math.round(base + boost);
 }
 
@@ -824,7 +824,7 @@ export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rn
     yOffset = levels[Math.floor(rng() * levels.length)];
   } else if (spec.kind === 'air_sine') {
     yOffset = 72;
-    extraProps = { baseYOffset: 72, amp: 24 };
+    extraProps = { baseYOffset: 72, amp: 12 };
   } else if (spec.kind === 'air_zap') {
     yOffset = 76;
     extraProps = { zapPhase: rng() * Math.PI * 2 };
@@ -885,10 +885,10 @@ export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rn
     });
   }
 
-  // Mathematically fair minimum gap scaling with speed (never impossible even at 645 px/s!)
-  const minGapPx = 310 + Math.min(180, (safeSpeed - 335) * 0.55);
-  const randExtraPx = rng() * 175;
-  const cooldownSec = Math.max(0.76, (minGapPx + randExtraPx) / safeSpeed);
+  // Generous rhythmic spacing so the player's eyes always have clear anticipation time!
+  const minGapPx = 375 + Math.min(185, (safeSpeed - 310) * 0.6);
+  const randExtraPx = rng() * 195;
+  const cooldownSec = Math.max(0.95, (minGapPx + randExtraPx) / safeSpeed);
 
   return { obstacles, collectibles, cooldownSec };
 }
