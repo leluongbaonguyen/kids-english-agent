@@ -95,11 +95,11 @@ export default function FoldableSection({
       data-fold-section={id || ''}
       data-fold-scope={scope}
       data-folded={isFolded ? 'true' : 'false'}
-      className={`w-full rounded-[24px] sm:rounded-[28px] border ${theme.border} bg-[#0e1328] overflow-hidden shadow-xl transition-colors ${className}`}
+      className={`cloud-frost-section w-full rounded-[24px] sm:rounded-[28px] border ${theme.border} bg-[#0e1328]/60 overflow-hidden shadow-xl transition-colors ${className}`}
     >
       {/* Crisp Clickable Collapsible Header Bar */}
       <div
-        className={`${theme.headerBg} ${
+        className={`cloud-frost-header ${theme.headerBg} ${
           compactHeader ? 'px-3.5 py-2.5' : 'px-4 sm:px-5 py-3 sm:py-3.5'
         } flex flex-wrap items-center justify-between gap-2.5 ${
           isFolded ? '' : 'border-b border-white/10'

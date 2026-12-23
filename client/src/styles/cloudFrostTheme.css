@@ -1,0 +1,301 @@
+/* ============================================================================
+   CLOUD-SILK FROSTED GLASS & AUSPICIOUS CLOUD-VEIN DESIGN SYSTEM (V23.0)
+   "Nền Mờ Toàn Bộ Chức Năng Hệ Thống + Vân Mây Tường Vân Cho Mọi Khung & Chức Năng"
+
+   - 100% Inline Vector SVG Cloud-Vein Filigree (0 KB network, crisp 4K Retina)
+   - Translucent Frosted Glass (backdrop-filter blur + saturate) across ALL features,
+     frames, headers, vertical sidebar, mobile bottom dock, foldable panels, cards & modals
+   - Preserves razor-sharp WCAG AAA dark-mode readability & active button vibrancy
+   - Performance-tier adaptive (ultra / balanced / lite) — zero lag on weak devices
+   ============================================================================ */
+
+:root {
+  /* 1. Seamless Tiled Silk Cloud-Vein Texture (280x180 — Tường Vân & Dải Mây Lụa) */
+  --cloud-vein-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='180' viewBox='0 0 280 180' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 52 C28 32, 62 32, 76 48 C88 38, 110 40, 118 52 C126 62, 114 74, 98 72 C84 70, 74 62, 60 64 C44 66, 26 70, 14 60 Z' fill='%23f8fafc' fill-opacity='0.022' stroke='%23e2e8f0' stroke-opacity='0.115' stroke-width='1.15'/%3E%3Cpath d='M26 52 C38 42, 58 43, 68 52 C78 46, 94 47, 102 55' stroke='%23f9a8d4' stroke-opacity='0.14' stroke-width='0.95'/%3E%3Cpath d='M6 68 Q44 58, 86 68 T166 64' stroke='%237dd3fc' stroke-opacity='0.10' stroke-width='0.9'/%3E%3Cpath d='M162 126 C178 104, 214 104, 230 120 C244 110, 266 114, 272 128 C276 140, 260 148, 244 146 C228 144, 214 136, 198 140 C180 144, 160 142, 156 132 Z' fill='%23c4b5fd' fill-opacity='0.025' stroke='%23c4b5fd' stroke-opacity='0.12' stroke-width='1.15'/%3E%3Cpath d='M178 127 C192 115, 212 117, 224 127 C236 120, 250 122, 258 130' stroke='%237dd3fc' stroke-opacity='0.13' stroke-width='0.95'/%3E%3Cpath d='M116 148 Q168 134, 220 148 T280 140' stroke='%23f9a8d4' stroke-opacity='0.095' stroke-width='0.9'/%3E%3Cpath d='M196 34 C208 22, 228 22, 238 33 C246 27, 260 30, 262 39 C264 47, 252 51, 240 49 C226 47, 212 49, 198 43' stroke='%23e0f2fe' stroke-opacity='0.105' stroke-width='1'/%3E%3Cpath d='M28 138 C40 126, 62 126, 72 136 C82 130, 96 134, 98 143 C99 151, 86 155, 74 152' stroke='%23fbcfe8' stroke-opacity='0.105' stroke-width='1'/%3E%3Ccircle cx='144' cy='38' r='1.2' fill='%23fde68a' fill-opacity='0.22'/%3E%3Ccircle cx='134' cy='112' r='1.1' fill='%237dd3fc' fill-opacity='0.24'/%3E%3Ccircle cx='252' cy='82' r='1.2' fill='%23f9a8d4' fill-opacity='0.22'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* 2. Top-Left Auspicious Cloud Crest Filigree (240x110 — Vân Mây Cuộn Góc Trên-Trái) */
+  --cloud-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='110' viewBox='0 0 240 110' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M-8 38 C16 10, 56 8, 76 28 C94 14, 128 16, 144 34 C162 24, 188 28, 196 42 C202 54, 186 64, 166 60 C148 56, 134 62, 114 64 C88 66, 64 56, 38 64 C16 70, -4 62, -8 48 Z' fill='%23ffffff' fill-opacity='0.042' stroke='%23f9a8d4' stroke-opacity='0.22' stroke-width='1.25'/%3E%3Cpath d='M8 40 C26 22, 54 22, 70 36 C86 24, 112 26, 126 39 C140 31, 160 34, 168 44' stroke='%237dd3fc' stroke-opacity='0.24' stroke-width='1.1'/%3E%3Cpath d='M18 52 C44 46, 72 52, 98 49 C124 46, 152 54, 182 48' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='0.95'/%3E%3Cpath d='M-4 76 Q38 64, 82 74 T168 68' stroke='%23c4b5fd' stroke-opacity='0.14' stroke-width='0.9'/%3E%3Ccircle cx='182' cy='22' r='1.8' fill='%23fde68a' fill-opacity='0.35'/%3E%3Ccircle cx='212' cy='38' r='1.3' fill='%237dd3fc' fill-opacity='0.32'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* 3. Bottom-Right Auspicious Cloud Scroll Filigree (240x110 — Vân Mây Cuộn Góc Dưới-Phải) */
+  --cloud-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='110' viewBox='0 0 240 110' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M248 72 C224 100, 184 102, 164 82 C146 96, 112 94, 96 76 C78 86, 52 82, 44 68 C38 56, 54 46, 74 50 C92 54, 106 48, 126 46 C152 44, 176 54, 202 46 C224 40, 244 48, 248 62 Z' fill='%237dd3fc' fill-opacity='0.04' stroke='%237dd3fc' stroke-opacity='0.22' stroke-width='1.25'/%3E%3Cpath d='M232 70 C214 88, 186 88, 170 74 C154 86, 128 84, 114 71 C100 79, 80 76, 72 66' stroke='%23f9a8d4' stroke-opacity='0.24' stroke-width='1.1'/%3E%3Cpath d='M222 58 C196 64, 168 58, 142 61 C116 64, 88 56, 58 62' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='0.95'/%3E%3Cpath d='M244 34 Q202 46, 158 36 T72 42' stroke='%23f9a8d4' stroke-opacity='0.14' stroke-width='0.9'/%3E%3Ccircle cx='58' cy='88' r='1.8' fill='%23fde68a' fill-opacity='0.34'/%3E%3Ccircle cx='30' cy='72' r='1.3' fill='%23f9a8d4' fill-opacity='0.30'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* 4. Miniature Cloud Ribbon for Feature Cards & Interactive Tiles (168x76) */
+  --cloud-card-vein: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='76' viewBox='0 0 168 76' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M78 58 C90 42, 114 42, 126 52 C136 44, 154 47, 162 58 C166 66, 154 73, 140 71 C124 69, 102 72, 82 66 Z' fill='%23ffffff' fill-opacity='0.032' stroke='%23e2e8f0' stroke-opacity='0.16' stroke-width='1.05'/%3E%3Cpath d='M92 59 C102 50, 118 51, 128 58 C138 53, 149 55, 154 61' stroke='%23f9a8d4' stroke-opacity='0.18' stroke-width='0.9'/%3E%3Cpath d='M12 22 C24 11, 44 12, 52 21 C60 15, 74 18, 76 26 C77 32, 66 36, 54 34' stroke='%237dd3fc' stroke-opacity='0.13' stroke-width='0.9'/%3E%3C/g%3E%3C/svg%3E");
+
+  --frost-blur-primary: blur(13px) saturate(148%);
+  --frost-blur-card: blur(9px) saturate(136%);
+  --frost-blur-shell: blur(15px) saturate(155%);
+  --frost-rim-light: rgba(255, 255, 255, 0.24);
+  --frost-rim-pink: rgba(249, 168, 212, 0.34);
+  --frost-rim-cyan: rgba(125, 211, 252, 0.30);
+}
+
+/* ============================================================================
+   1. APP SHELL: TOP HEADER, VERTICAL SIDEBAR, BREADCRUMB & MOBILE BOTTOM DOCK
+   ============================================================================ */
+html body header.mobile-top-header {
+  background-color: rgba(15, 13, 38, 0.58) !important;
+  background-image:
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    linear-gradient(96deg, rgba(28, 19, 62, 0.62) 0%, rgba(22, 18, 52, 0.56) 52%, rgba(16, 26, 58, 0.60) 100%) !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 190px auto, 190px auto, cover !important;
+  backdrop-filter: var(--frost-blur-shell) !important;
+  -webkit-backdrop-filter: var(--frost-blur-shell) !important;
+  border-color: rgba(249, 168, 212, 0.36) !important;
+  box-shadow:
+    0 12px 32px rgba(4, 7, 20, 0.48),
+    0 0 24px rgba(192, 132, 252, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(125, 211, 252, 0.16) !important;
+}
+
+.system-vsidebar {
+  background-color: rgba(15, 13, 38, 0.58) !important;
+  background-image:
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    var(--cloud-vein-tile),
+    linear-gradient(172deg, rgba(26, 17, 58, 0.64) 0%, rgba(15, 15, 42, 0.58) 54%, rgba(12, 20, 48, 0.64) 100%) !important;
+  background-position: left top, right bottom, center top, center !important;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat !important;
+  background-size: 210px auto, 210px auto, 260px 168px, cover !important;
+  backdrop-filter: var(--frost-blur-shell) !important;
+  -webkit-backdrop-filter: var(--frost-blur-shell) !important;
+  border-color: rgba(249, 168, 212, 0.30) !important;
+  box-shadow:
+    0 18px 42px -10px rgba(2, 6, 23, 0.56),
+    0 0 0 1px rgba(249, 168, 212, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+nav[aria-label="Đường dẫn trang hiện tại"] {
+  background-color: rgba(18, 15, 44, 0.52) !important;
+  background-image:
+    var(--cloud-card-vein),
+    linear-gradient(90deg, rgba(24, 18, 54, 0.56) 0%, rgba(16, 24, 54, 0.54) 100%) !important;
+  background-position: right center, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 150px auto, cover !important;
+  backdrop-filter: var(--frost-blur-primary) !important;
+  -webkit-backdrop-filter: var(--frost-blur-primary) !important;
+  border-color: rgba(249, 168, 212, 0.28) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 6px 20px rgba(4, 7, 20, 0.34) !important;
+}
+
+html body .mobile-bottom-bar > div {
+  background-color: rgba(16, 13, 40, 0.62) !important;
+  background-image:
+    var(--cloud-card-vein),
+    linear-gradient(90deg, rgba(24, 16, 54, 0.66) 0%, rgba(15, 22, 48, 0.64) 100%) !important;
+  background-position: center bottom, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 220px auto, cover !important;
+  backdrop-filter: var(--frost-blur-shell) !important;
+  -webkit-backdrop-filter: var(--frost-blur-shell) !important;
+  border-color: rgba(249, 168, 212, 0.36) !important;
+}
+
+/* ============================================================================
+   2. PRIMARY FEATURE PANELS, FOLDABLE SECTIONS & ALL WORKSPACE FRAMES
+   ============================================================================ */
+.studio-surface,
+.glass-panel,
+.kawaii-hero-card,
+[data-fold-section],
+main section[class*="rounded-"],
+main > div > section[class*="rounded-"],
+.cloud-frost-section {
+  background-color: rgba(14, 18, 42, 0.54) !important;
+  background-image:
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    var(--cloud-vein-tile),
+    linear-gradient(150deg, rgba(28, 20, 62, 0.58) 0%, rgba(14, 19, 44, 0.52) 52%, rgba(16, 26, 56, 0.58) 100%) !important;
+  background-position: left top, right bottom, center top, center !important;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat !important;
+  background-size: 230px auto, 230px auto, 280px 180px, cover !important;
+  backdrop-filter: var(--frost-blur-primary) !important;
+  -webkit-backdrop-filter: var(--frost-blur-primary) !important;
+  border-color: rgba(249, 168, 212, 0.32) !important;
+  box-shadow:
+    0 18px 42px -12px rgba(4, 7, 22, 0.56),
+    0 0 28px -10px rgba(192, 132, 252, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(125, 211, 252, 0.14) !important;
+}
+
+/* Foldable Section Header: Crisp Translucent Cloud-Crest Ribbon */
+[data-fold-section] > .cloud-frost-header {
+  background-color: rgba(20, 17, 48, 0.44) !important;
+  background-image:
+    var(--cloud-card-vein),
+    linear-gradient(95deg, rgba(244, 114, 182, 0.10) 0%, rgba(56, 189, 248, 0.08) 55%, rgba(168, 85, 247, 0.10) 100%) !important;
+  background-position: right center, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 190px auto, cover !important;
+}
+
+/* ============================================================================
+   3. FEATURE CARDS, INNER FRAMES, KPI TILES & INTERACTIVE MODULE BUTTONS
+   (Excludes solid bright CTA/active buttons & Hanzi ink drawing stage)
+   ============================================================================ */
+.studio-card,
+.glass-card,
+.card-3d-tilt {
+  background-color: rgba(16, 20, 46, 0.56) !important;
+  background-image:
+    var(--cloud-card-vein),
+    linear-gradient(148deg, rgba(30, 22, 64, 0.60) 0%, rgba(14, 20, 46, 0.56) 100%) !important;
+  background-position: right bottom, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 168px auto, cover !important;
+  backdrop-filter: var(--frost-blur-card) !important;
+  -webkit-backdrop-filter: var(--frost-blur-card) !important;
+  border-color: rgba(249, 168, 212, 0.30) !important;
+  box-shadow:
+    0 10px 26px -8px rgba(4, 7, 22, 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Translucent Frosted + Cloud-Vein styling for dark neutral inner frames across ALL pages */
+main div[class*="rounded-3xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]),
+main div[class*="rounded-2xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]) {
+  background-color: rgba(13, 18, 42, 0.48);
+  background-image:
+    var(--cloud-card-vein),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(15, 23, 42, 0.30) 100%);
+  background-position: right bottom, center;
+  background-repeat: no-repeat, no-repeat;
+  background-size: 156px auto, cover;
+  backdrop-filter: var(--frost-blur-card);
+  -webkit-backdrop-filter: var(--frost-blur-card);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px -6px rgba(2, 6, 23, 0.42);
+}
+
+/* Tinted-gradient inner cards & ALL interactive feature buttons: preserve vibrant gradient + add frosted glass & cloud-vein overlay! */
+main div[class*="rounded-3xl"][class*="border"][class*="bg-gradient-"]:not([data-hanzi-ink-stage="true"]),
+main div[class*="rounded-2xl"][class*="border"][class*="bg-gradient-"]:not([data-hanzi-ink-stage="true"]),
+main button[class*="rounded-2xl"][class*="border"]:not(.btn-3d-kawaii):not(.shimmer-sweep),
+main button[class*="rounded-3xl"][class*="border"]:not(.btn-3d-kawaii):not(.shimmer-sweep) {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: var(--frost-blur-card);
+  -webkit-backdrop-filter: var(--frost-blur-card);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px -6px rgba(2, 6, 23, 0.38);
+}
+
+main div[class*="rounded-3xl"][class*="border"][class*="bg-gradient-"]:not([data-hanzi-ink-stage="true"]):not(.studio-card):not(.glass-card):not(.card-3d-tilt)::after,
+main div[class*="rounded-2xl"][class*="border"][class*="bg-gradient-"]:not([data-hanzi-ink-stage="true"]):not(.studio-card):not(.glass-card):not(.card-3d-tilt)::after,
+main button[class*="rounded-2xl"][class*="border"]:not(.btn-3d-kawaii):not(.shimmer-sweep):not(.studio-card):not(.glass-card):not(.card-3d-tilt)::after,
+main button[class*="rounded-3xl"][class*="border"]:not(.btn-3d-kawaii):not(.shimmer-sweep):not(.studio-card):not(.glass-card):not(.card-3d-tilt)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: var(--cloud-card-vein);
+  background-position: right bottom;
+  background-repeat: no-repeat;
+  background-size: 148px auto;
+  opacity: 0.92;
+}
+
+main button[class*="rounded-2xl"][class*="border"]:not(:disabled):hover,
+main button[class*="rounded-3xl"][class*="border"]:not(:disabled):hover,
+.studio-card:hover,
+.glass-card:hover {
+  border-color: rgba(249, 168, 212, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 12px 28px -8px rgba(236, 72, 153, 0.32),
+    0 0 20px -6px rgba(125, 211, 252, 0.26);
+}
+
+/* ============================================================================
+   4. ALL MODALS, 3D STUDY CLOCK, AI COPILOT DRAWER & DICTIONARY OVERLAYS
+   ============================================================================ */
+.viewport-modal-backdrop {
+  background-color: rgba(6, 9, 24, 0.62) !important;
+  backdrop-filter: blur(8px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(135%) !important;
+}
+
+.viewport-modal-panel,
+[data-clock-running],
+aside[aria-label*="Gia Sư AI"],
+div[role="dialog"] > div[class*="rounded-"] {
+  background-color: rgba(14, 18, 42, 0.68) !important;
+  background-image:
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    var(--cloud-vein-tile),
+    linear-gradient(152deg, rgba(24, 18, 56, 0.72) 0%, rgba(12, 16, 38, 0.70) 100%) !important;
+  background-position: left top, right bottom, center top, center !important;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat !important;
+  background-size: 240px auto, 240px auto, 280px 180px, cover !important;
+  backdrop-filter: blur(16px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(155%) !important;
+  border-color: rgba(125, 211, 252, 0.36) !important;
+  box-shadow:
+    0 24px 64px rgba(2, 6, 23, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+/* Floating Widgets & Pills: Translucent Cloud Frost */
+.study-clock-mini-pill,
+.music-player-anchor > div,
+.music-player-anchor > button {
+  background-color: rgba(15, 19, 44, 0.64) !important;
+  background-image:
+    var(--cloud-card-vein),
+    linear-gradient(135deg, rgba(30, 22, 64, 0.68) 0%, rgba(12, 18, 44, 0.66) 100%) !important;
+  background-position: right bottom, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 120px auto, cover !important;
+  backdrop-filter: var(--frost-blur-primary) !important;
+  -webkit-backdrop-filter: var(--frost-blur-primary) !important;
+}
+
+/* Keep interactive Hanzi calligraphy canvas crisp dark obsidian for maximum ink visibility */
+[data-hanzi-ink-stage="true"] {
+  background-color: #0b1120 !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ============================================================================
+   5. SMART PERFORMANCE-TIER PROTECTION (60 FPS ON EVERY DEVICE)
+   - Ultra: full 13–16px frosted glass + all cloud veins
+   - Balanced: crisp 8–10px frosted glass on shell/sections/modals + full cloud veins
+   - Lite / Eco: translucent frosted glass tint + full vector cloud veins (0px blur = 0% lag)
+   ============================================================================ */
+[data-perf-tier="balanced"] {
+  --frost-blur-primary: blur(10px) saturate(140%);
+  --frost-blur-card: blur(6px) saturate(128%);
+  --frost-blur-shell: blur(12px) saturate(145%);
+}
+
+/* Lite tier keeps light 7px blur on primary frosted frames over 100% static backdrop; Eco mode turns blur off completely */
+[data-perf-tier="lite"] {
+  --frost-blur-primary: blur(7px) saturate(130%);
+  --frost-blur-card: none;
+  --frost-blur-shell: blur(8px) saturate(132%);
+}
+
+[data-eco-mode="eco"] {
+  --frost-blur-primary: none;
+  --frost-blur-card: none;
+  --frost-blur-shell: none;
+}
+
+[data-eco-mode="eco"] .viewport-modal-backdrop,
+[data-eco-mode="eco"] .viewport-modal-panel,
+[data-eco-mode="eco"] [data-clock-running] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-color: rgba(14, 18, 42, 0.84) !important;
+}

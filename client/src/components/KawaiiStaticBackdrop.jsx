@@ -1073,6 +1073,52 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
         }
       />
 
+      {/* Layer 2B: 100% Static Atmospheric Silk Cloud-Vein Veil (0% CPU, refracts cleanly through frosted frames) */}
+      <svg
+        className="kawaii-backdrop-svg kawaii-cloud-vein-veil"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M-40 165 C110 105, 290 112, 420 168 C535 128, 700 135, 815 182 C945 122, 1140 120, 1290 174 C1365 152, 1420 156, 1480 172"
+            stroke={preset.palette?.accentA || '#f9a8d4'}
+            strokeOpacity="0.16"
+            strokeWidth="2.2"
+          />
+          <path
+            d="M40 185 C175 138, 330 146, 448 188 C575 150, 728 158, 840 198 C972 146, 1152 148, 1310 192"
+            stroke={preset.palette?.accentB || '#7dd3fc'}
+            strokeOpacity="0.13"
+            strokeWidth="1.4"
+          />
+          <path
+            d="M-30 430 C95 380, 230 388, 335 426 C420 392, 540 400, 610 438 C590 468, 495 478, 395 466 C270 452, 120 478, -30 456 Z"
+            fill="#ffffff"
+            fillOpacity="0.025"
+            stroke={preset.palette?.accentB || '#7dd3fc'}
+            strokeOpacity="0.14"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M840 365 C955 312, 1110 314, 1220 358 C1310 326, 1410 338, 1475 372 L1475 408 C1365 422, 1230 404, 1105 416 C985 428, 860 408, 840 382 Z"
+            fill="#f9a8d4"
+            fillOpacity="0.024"
+            stroke={preset.palette?.accentA || '#f9a8d4'}
+            strokeOpacity="0.15"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M90 650 C220 600, 390 610, 520 652 C660 606, 860 612, 995 658 C1130 614, 1295 616, 1465 654"
+            stroke="#e2e8f0"
+            strokeOpacity="0.11"
+            strokeWidth="1.6"
+          />
+        </g>
+      </svg>
+
       {/* Layer 3: Crisp Static Kawaii Studio Vector Art */}
       {isAdmin ? (
         <svg

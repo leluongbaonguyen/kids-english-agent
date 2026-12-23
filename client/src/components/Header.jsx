@@ -279,7 +279,7 @@ export function Header({
                       </span>
                     </span>
                   )}
-                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'inline'} text-[14px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
+                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'hidden sm:inline'} text-[14px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
                     Kids Academy ✨
                   </span>
                 </div>

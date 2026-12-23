@@ -2043,6 +2043,7 @@ export default function ChineseWritingStudio({
             {/* Square 280x280 High-Precision Calligraphy Grid Stage */}
             <div
               ref={boardStageRef}
+              data-hanzi-ink-stage="true"
               className="relative w-full max-w-[280px] aspect-square rounded-2xl bg-[#0b1120] border-2 border-amber-400/55 shadow-[0_0_32px_rgba(245,158,11,0.2)] overflow-hidden select-none touch-none"
             >
               {/* Mi-Grid / Nine-Palace / Tian-Grid SVG */}
