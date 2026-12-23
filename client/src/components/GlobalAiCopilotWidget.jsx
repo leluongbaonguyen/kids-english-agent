@@ -5,6 +5,7 @@ import { getEcoMode, putSubsystemToSleep } from '../services/resourceLifecycleMa
 import { getEffectivePerfTier } from '../services/devicePerformanceEngine.js';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { playEmotePopSound, playClickSound } from '../utils/gameAudio.js';
+import { useFreeFloatingPosition } from '../hooks/useFreeFloatingPosition.js';
 import {
   AI_OPEN_COPILOT_EVENT,
   AI_REMINDER_COUNT_EVENT,
@@ -19,7 +20,7 @@ import {
 // True On-Demand Lazy Drawer with stale-chunk auto-recovery
 const GlobalAiCopilotDrawer = lazyWithRetry(() => import('./GlobalAiCopilotDrawer.jsx'));
 
-const BUBBLE_STORAGE_KEY = 'kids_ai_bubble_pos_v10';
+const BUBBLE_STORAGE_KEY = 'kids_float_pos_ai_v1';
 
 export default function GlobalAiCopilotWidget({
   activeTab = 'home',
@@ -42,23 +43,11 @@ export default function GlobalAiCopilotWidget({
   const [isBlinking, setIsBlinking] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
-  // Dragging physics & positioning
-  const [customPos, setCustomPos] = useState(() => {
-    try {
-      const saved = sessionStorage.getItem(BUBBLE_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-          return parsed;
-        }
-      }
-    } catch {}
-    return null;
+  // Free-floating persistent dragging physics (localStorage + viewport auto-clamp)
+  const aiFloat = useFreeFloatingPosition({
+    storageKey: BUBBLE_STORAGE_KEY,
+    margins: { left: 8, right: 8, top: 8, bottom: 8 }
   });
-
-  const [isDragging, setIsDragging] = useState(false);
-  const dragRef = useRef({ startX: 0, startY: 0, initialX: 0, initialY: 0, hasMoved: false });
-  const bubbleRef = useRef(null);
   const blinkTimeoutRef = useRef(null);
   const nudgeTimerRef = useRef(null);
   const evalDebounceRef = useRef(null);
@@ -216,85 +205,43 @@ export default function GlobalAiCopilotWidget({
     return () => clearTimeout(tid);
   }, [isOpen]);
 
-  // Pointer drag handlers
-  const handlePointerDown = (e) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const elem = bubbleRef.current;
-    if (!elem) return;
-    const rect = elem.getBoundingClientRect();
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      initialX: rect.left,
-      initialY: rect.top,
-      hasMoved: false
-    };
-    setIsDragging(true);
-    elem.setPointerCapture(e.pointerId);
-  };
-
-  const handlePointerMove = (e) => {
-    if (!isDragging) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    if (Math.hypot(dx, dy) > 5) dragRef.current.hasMoved = true;
-
-    const bubbleW = bubbleRef.current?.offsetWidth || 60;
-    const bubbleH = bubbleRef.current?.offsetHeight || 60;
-    const newX = Math.max(10, Math.min(window.innerWidth - bubbleW - 10, dragRef.current.initialX + dx));
-    const newY = Math.max(50, Math.min(window.innerHeight - bubbleH - 74, dragRef.current.initialY + dy));
-    setCustomPos({ x: newX, y: newY });
-  };
-
-  const handlePointerUp = (e) => {
-    if (!isDragging) return;
-    setIsDragging(false);
-    try { bubbleRef.current?.releasePointerCapture(e.pointerId); } catch {}
-    if (dragRef.current.hasMoved) {
-      if (customPos) {
-        try { sessionStorage.setItem(BUBBLE_STORAGE_KEY, JSON.stringify(customPos)); } catch {}
-      }
-    } else {
-      openWith({ view: hasLiveContext ? 'coach' : 'chat', mode: hasLiveContext ? 'exercise_coach' : 'tutor' });
-    }
-  };
-
   const handleOpenClick = () => {
-    if (dragRef.current.hasMoved) return;
+    if (aiFloat.consumeWasDragged()) return;
     openWith({ view: hasLiveContext ? 'coach' : 'chat', mode: hasLiveContext ? 'exercise_coach' : 'tutor' });
   };
+
+  // Smart-flip nudge quadrant so reminder card NEVER clips off screen regardless of where bubble is dragged
+  const nudgeAlignRight = !aiFloat.pos || (typeof window !== 'undefined' && aiFloat.pos.x > window.innerWidth / 2);
+  const nudgeOpenUp = !aiFloat.pos || (typeof window !== 'undefined' && aiFloat.pos.y > window.innerHeight / 2);
 
   const ui = (
     <>
       {!isOpen && (
         <div
-          ref={bubbleRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          ref={aiFloat.containerRef}
+          data-free-pos={aiFloat.hasCustomPos ? 'true' : 'false'}
+          {...aiFloat.dragHandlers}
+          onDoubleClick={(e) => {
+            if (e.target?.closest?.('[data-no-drag="true"]')) return;
+            aiFloat.resetPosition();
+          }}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
           style={
-            customPos
-              ? {
-                  position: 'fixed',
-                  left: `${customPos.x}px`,
-                  top: `${customPos.y}px`,
-                  zIndex: 47,
-                  touchAction: 'none'
-                }
-              : undefined
+            aiFloat.hasCustomPos
+              ? { ...aiFloat.floatingStyle, zIndex: 47 }
+              : { touchAction: 'none' }
           }
           className={`no-print select-none touch-none hidden md:block ${
-            customPos ? '' : 'fixed md:bottom-5 md:right-5 z-[47]'
+            aiFloat.hasCustomPos ? '' : 'fixed md:bottom-5 md:right-5 z-[47]'
           }`}
         >
-          {/* Proactive Smart Reminder Nudge Bubble (desktop, session-deduplicated) */}
+          {/* Proactive Smart Reminder Nudge Bubble (auto-flips quadrant cleanly, never clips!) */}
           {activeNudge && (
             <div
+              data-no-drag="true"
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute bottom-14 right-0 w-72 p-3 rounded-2xl bg-[#100d24] border-2 border-fuchsia-400/75 shadow-[0_12px_34px_rgba(0,0,0,0.78)] space-y-2 animate-fadeIn"
+              className={`absolute ${nudgeOpenUp ? 'bottom-14' : 'top-14'} ${nudgeAlignRight ? 'right-0' : 'left-0'} w-72 p-3 rounded-2xl bg-[#100d24] border-2 border-fuchsia-400/75 shadow-[0_12px_34px_rgba(0,0,0,0.78)] space-y-2 animate-fadeIn`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2 min-w-0">
@@ -347,7 +294,7 @@ export default function GlobalAiCopilotWidget({
                   <Clock className="w-3 h-3" /> 30p
                 </button>
               </div>
-              <div className="absolute -bottom-1.5 right-5 w-3 h-3 bg-[#100d24] border-r-2 border-b-2 border-fuchsia-400/75 rotate-45" />
+              <div className={`absolute ${nudgeOpenUp ? '-bottom-1.5 border-r-2 border-b-2' : '-top-1.5 border-l-2 border-t-2'} ${nudgeAlignRight ? 'right-5' : 'left-5'} w-3 h-3 bg-[#100d24] border-fuchsia-400/75 rotate-45`} />
             </div>
           )}
 
@@ -355,8 +302,8 @@ export default function GlobalAiCopilotWidget({
           <button
             type="button"
             onClick={handleOpenClick}
-            className={`group relative flex items-center justify-center w-12 h-12 rounded-full p-0.5 border border-white/60 shadow-[0_5px_0_rgba(15,10,40,0.85),0_12px_26px_rgba(168,85,247,0.45)] cursor-pointer opacity-95 hover:opacity-100 transition-transform duration-150 ${
-              isDragging ? 'scale-105 cursor-grabbing opacity-100' : 'hover:-translate-y-0.5 active:translate-y-0.5'
+            className={`group relative flex items-center justify-center w-12 h-12 rounded-full p-0.5 border border-white/60 shadow-[0_5px_0_rgba(15,10,40,0.85),0_12px_26px_rgba(168,85,247,0.45)] opacity-95 hover:opacity-100 transition-transform duration-150 ${
+              aiFloat.isDragging ? 'scale-105 cursor-grabbing opacity-100' : 'cursor-grab hover:-translate-y-0.5 active:translate-y-0.5'
             }`}
             style={{
               background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 48%, #06b6d4 100%)'

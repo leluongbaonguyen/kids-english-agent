@@ -229,34 +229,42 @@
   100% { transform: scale(1.38); opacity: 0; }
 }
 
-/* Floating Minimized 3D Mini-Chronometer Pill */
+/* Free-Floating Draggable 3D Mini-Chronometer Pill — Safe Default Top-Right (Zero Sidebar/Music Overlap) */
 .study-clock-mini-pill {
   position: fixed;
   z-index: 48;
-  left: 14px;
-  bottom: 84px;
+  top: 66px;
+  right: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 13px;
+  gap: 7px;
+  padding: 6px 11px;
   border-radius: 9999px;
   background: linear-gradient(135deg, #131836 0%, #1c1336 100%);
-  border: 1.5px solid rgba(34, 211, 238, 0.55);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 16px rgba(34, 211, 238, 0.22);
+  border: 1.5px solid rgba(34, 211, 238, 0.62);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56), 0 0 16px rgba(34, 211, 238, 0.24);
   color: #ffffff;
-  cursor: pointer;
-  transition: transform 0.18s ease, border-color 0.18s ease;
+  cursor: grab;
+  touch-action: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .study-clock-mini-pill:hover {
-  transform: translateY(-2px);
-  border-color: rgba(244, 114, 182, 0.85);
+  border-color: rgba(244, 114, 182, 0.88);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62), 0 0 20px rgba(244, 114, 182, 0.34);
+}
+
+.study-clock-mini-pill.is-dragging {
+  cursor: grabbing;
+  border-color: rgba(251, 191, 36, 0.92);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.72), 0 0 26px rgba(244, 114, 182, 0.5);
+  transition: none;
 }
 
 @media (min-width: 1024px) {
   .study-clock-mini-pill {
-    bottom: 24px;
-    left: 20px;
+    top: 78px;
+    right: 20px;
   }
 }
 

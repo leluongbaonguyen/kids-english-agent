@@ -250,7 +250,7 @@ test('StudyClock3D: EVEN grids, super-loud alarm config, AI Coach 4 plans, wall-
   }
 });
 
-test('Anti-crash & EVEN UI layout guards across core components', () => {
+test('Anti-crash, free-floating drag & EVEN UI layout guards across core components', async () => {
   const errSrc = fs.readFileSync(path.resolve('client/src/components/SectionErrorBoundary.jsx'), 'utf8');
   assert.ok(errSrc.includes('export function sanitizeCorruptedLocalState'), 'SectionErrorBoundary must export self-healing sanitizer');
 
@@ -265,4 +265,15 @@ test('Anti-crash & EVEN UI layout guards across core components', () => {
 
   const cssIdx = fs.readFileSync(path.resolve('client/src/index.css'), 'utf8');
   assert.ok(cssIdx.includes('ANTI-LAYOUT-BREAK & CENTERED SYMMETRY SHIELD'), 'index.css must include anti-layout-break guards');
+  assert.ok(cssIdx.includes(':not([data-free-pos="true"])'), 'Sidebar music offset must yield when user drags Music Player freely');
+
+  // Verify ALL 3 floating widgets support free-floating dragging (zero overlap!)
+  const { clampFloatingCoords } = await import('../client/src/hooks/useFreeFloatingPosition.js');
+  assert.deepEqual(clampFloatingCoords(-50, 9999, 120, 44, 1440, 900, { left: 8, right: 8, top: 8, bottom: 8 }), { x: 8, y: 848 });
+  assert.deepEqual(clampFloatingCoords(500, 300, 120, 44, 1440, 900, { left: 8, right: 8, top: 8, bottom: 8 }), { x: 500, y: 300 });
+  assert.ok(clockSrc.includes('useFreeFloatingPosition'), 'StudyClock3DStudio mini-pill must support free-floating drag');
+  const bgmSrc = fs.readFileSync(path.resolve('client/src/components/BackgroundMusicPlayer.jsx'), 'utf8');
+  assert.ok(bgmSrc.includes('useFreeFloatingPosition'), 'BackgroundMusicPlayer must support free-floating drag');
+  const aiWidgetSrc = fs.readFileSync(path.resolve('client/src/components/GlobalAiCopilotWidget.jsx'), 'utf8');
+  assert.ok(aiWidgetSrc.includes('useFreeFloatingPosition'), 'GlobalAiCopilotWidget must support free-floating persistent drag');
 });

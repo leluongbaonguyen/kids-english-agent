@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { Music, Play, Pause, Volume2, VolumeX, SkipBack, SkipForward, ListMusic, Plus, Trash2, Settings, Sparkles, Upload, Shield, X, ChevronDown } from 'lucide-react';
+import { Music, Play, Pause, Volume2, VolumeX, SkipBack, SkipForward, ListMusic, Plus, Trash2, Settings, Sparkles, Upload, Shield, X, ChevronDown, GripVertical, RotateCcw } from 'lucide-react';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
+import { useFreeFloatingPosition } from '../hooks/useFreeFloatingPosition.js';
 
 const DEFAULT_CUTE_TRACKS = [
   // === 🇬🇧 ENGLISH CHILL & LOFI STUDY TRACKS ===
@@ -210,14 +211,14 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
       window.removeEventListener('kids-speaking-state-changed', onSpeechState);
     };
   }, []);
-  const [showWidget, setShowWidget] = useState(() => {
-    try {
-      return typeof window !== 'undefined' && window.innerWidth >= 640;
-    } catch {
-      return false;
-    }
-  });
+  // Default collapsed to compact 3D Music Orb so it NEVER overlaps page cards; drag freely anywhere!
+  const [showWidget, setShowWidget] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
+
+  const musicFloat = useFreeFloatingPosition({
+    storageKey: 'kids_float_pos_music_v1',
+    margins: { left: 8, right: 8, top: 8, bottom: 8 }
+  });
 
   // Form states for adding tracks
   const [trackForm, setTrackForm] = useState({ title: '', url: '', artist: 'Bé Minh Anh & Ba' });
@@ -552,11 +553,16 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
     <>
       <audio ref={audioElemRef} loop />
 
-      {/* Floating BGM Music Player Widget (On mobile, stays hidden until playing or opened from Menu so screen stays 100% uncluttered) */}
-      <div className={`music-player-anchor transition-[left] duration-200 ease-out no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+80px)] left-2.5 md:bottom-5 md:left-5 z-[46] select-none font-sans touch-manipulation ${!showWidget && !isPlaying ? 'hidden md:block' : 'block'}`}>
+      {/* Free-Floating Draggable BGM Music Player Widget (Never blocks content; drag freely anywhere!) */}
+      <div
+        ref={musicFloat.containerRef}
+        data-free-pos={musicFloat.hasCustomPos ? 'true' : 'false'}
+        style={musicFloat.floatingStyle}
+        className={`music-player-anchor ${musicFloat.isDragging ? '' : 'transition-[left] duration-200 ease-out'} no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+80px)] left-2.5 md:bottom-5 md:left-5 z-[46] select-none font-sans ${!showWidget && !isPlaying ? 'hidden md:block' : 'block'}`}
+      >
         {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
         {showWidget && showPlaylist && (
-          <div className="music-player-popover mb-2.5 w-[308px] sm:w-[356px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/50 bg-slate-950/95 backdrop-blur-2xl shadow-[0_18px_45px_-10px_rgba(236,72,153,0.45)] p-3 space-y-2.5 animate-fadeIn">
+          <div className="music-player-popover mb-2.5 w-[308px] sm:w-[356px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/50 bg-[#0d0a1f]/98 shadow-[0_18px_45px_-10px_rgba(236,72,153,0.45)] p-3 space-y-2.5 animate-fadeIn">
             <div className="flex items-center justify-between border-b border-slate-800/90 pb-2">
               <span className="text-xs font-black text-pink-200 flex items-center gap-1.5">
                 <ListMusic className="h-3.5 w-3.5 text-pink-400" />
@@ -632,11 +638,17 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
         )}
 
         {showWidget ? (
-          <div className="music-player-dock w-[308px] sm:w-[356px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/55 bg-slate-950/95 shadow-[0_16px_42px_-10px_rgba(236,72,153,0.42),0_0_0_1px_rgba(255,255,255,0.06)] backdrop-blur-2xl p-2.5 sm:p-3 space-y-2.5 animate-fadeIn">
-            {/* Row 1: Artwork Disc + Readable Track Info + Quick Collapse/Admin */}
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className={`music-player-dock w-[308px] sm:w-[356px] max-w-[calc(100vw-20px)] rounded-2xl border ${musicFloat.isDragging ? 'border-amber-300 shadow-[0_20px_50px_rgba(0,0,0,0.75)]' : 'border-pink-400/55 shadow-[0_16px_42px_-10px_rgba(236,72,153,0.42),0_0_0_1px_rgba(255,255,255,0.06)]'} bg-[#0d0a1f]/98 p-2.5 sm:p-3 space-y-2.5 animate-fadeIn`}>
+            {/* Row 1: Free-Drag Handle Header + Artwork Disc + Track Info + Controls */}
+            <div
+              {...musicFloat.dragHandlers}
+              className={`flex items-center gap-2 min-w-0 touch-none ${musicFloat.isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+              title="Giữ và kéo thanh này để di chuyển trình phát nhạc tự do khắp màn hình"
+            >
+              <GripVertical className="h-4 w-4 text-slate-400 shrink-0 -ml-0.5" aria-hidden="true" />
               <button
                 type="button"
+                data-no-drag="true"
                 onClick={() => {
                   setShowWidget(false);
                   setShowPlaylist(false);
@@ -673,7 +685,18 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-1 shrink-0" data-no-drag="true">
+                {musicFloat.hasCustomPos && (
+                  <button
+                    type="button"
+                    onClick={() => musicFloat.resetPosition()}
+                    className="h-7 w-7 shrink-0 flex items-center justify-center rounded-lg bg-slate-800/90 border border-slate-700/80 text-cyan-300 hover:text-white hover:bg-slate-700 transition cursor-pointer"
+                    title="Đưa về góc mặc định"
+                    aria-label="Đặt lại vị trí trình phát nhạc"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </button>
+                )}
                 {currentActor === 'bao_nguyen' && (
                   <button
                     type="button"
@@ -794,12 +817,17 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
         ) : (
           <button
             type="button"
-            onClick={() => setShowWidget(true)}
-            className="music-collapse-orb group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border border-pink-400/80 shadow-[0_8px_24px_rgba(236,72,153,0.42)] cursor-pointer opacity-95 hover:opacity-100 hover:scale-105 active:scale-95 transition-all duration-200"
+            {...musicFloat.dragHandlers}
+            onClick={() => {
+              if (musicFloat.consumeWasDragged()) return;
+              setShowWidget(true);
+            }}
+            onDoubleClick={() => musicFloat.resetPosition()}
+            className={`music-collapse-orb group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border ${musicFloat.isDragging ? 'border-amber-300 scale-105 cursor-grabbing' : 'border-pink-400/80 hover:scale-105 active:scale-95 cursor-grab'} shadow-[0_8px_24px_rgba(236,72,153,0.42)] opacity-95 hover:opacity-100 transition-transform duration-150 touch-none`}
             style={{
               background: 'radial-gradient(circle at 35% 35%, #231434 0%, #0b0618 70%, #04020a 100%)'
             }}
-            title="Nhạc nền thư giãn (Bấm để mở bảng điều khiển)"
+            title="Kéo tự do khắp màn hình • Bấm để mở bảng điều khiển nhạc • Nhấp đúp để về góc mặc định"
             aria-label="Mở trình phát nhạc chill"
           >
             <div

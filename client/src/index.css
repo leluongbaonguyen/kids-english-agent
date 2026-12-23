@@ -2682,23 +2682,23 @@ body,
   animation: vSidebarSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Auto-offset Floating Music Dock cleanly beside Desktop Vertical Sidebar (Zero Footer Overlap) */
+/* Auto-offset Floating Music Dock cleanly beside Desktop Vertical Sidebar ONLY when not dragged freely */
 @media (min-width: 1024px) {
-  .app-root-shell[data-vsidebar-mode="expanded"] .music-player-anchor {
+  .app-root-shell[data-vsidebar-mode="expanded"] .music-player-anchor:not([data-free-pos="true"]) {
     left: 300px !important;
   }
 
-  .app-root-shell[data-vsidebar-mode="collapsed"] .music-player-anchor {
+  .app-root-shell[data-vsidebar-mode="collapsed"] .music-player-anchor:not([data-free-pos="true"]) {
     left: 98px !important;
   }
 }
 
 @media (min-width: 1280px) {
-  .app-root-shell[data-vsidebar-mode="expanded"] .music-player-anchor {
+  .app-root-shell[data-vsidebar-mode="expanded"] .music-player-anchor:not([data-free-pos="true"]) {
     left: 308px !important;
   }
 
-  .app-root-shell[data-vsidebar-mode="collapsed"] .music-player-anchor {
+  .app-root-shell[data-vsidebar-mode="collapsed"] .music-player-anchor:not([data-free-pos="true"]) {
     left: 106px !important;
   }
 }

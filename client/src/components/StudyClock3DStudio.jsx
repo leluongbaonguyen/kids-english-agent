@@ -24,9 +24,11 @@ import {
   Bot,
   MessageSquare,
   Zap,
-  ShieldCheck
+  ShieldCheck,
+  GripVertical
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
+import { useFreeFloatingPosition } from '../hooks/useFreeFloatingPosition.js';
 import {
   STUDY_SUBJECTS,
   STUDY_MODES,
@@ -111,6 +113,11 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
   const lastTickSecRef = useRef(-1);
   const finishingLockRef = useRef(false);
   const bodyScrollRef = useRef(null);
+
+  const pillFloat = useFreeFloatingPosition({
+    storageKey: 'kids_float_pos_clock_v1',
+    margins: { left: 8, right: 8, top: 8, bottom: 8 }
+  });
 
   // Sync external updates across tabs or account switch
   useEffect(() => {
@@ -628,29 +635,76 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
 
   return (
     <>
-      {/* FLOATING MINIMIZED 3D MINI-CHRONOMETER PILL (when running/paused in background) */}
+      {/* FREE-FLOATING DRAGGABLE 3D MINI-CHRONOMETER PILL (Move freely anywhere, never blocks layout!) */}
       {showFloatingMiniPill && (
-        <button
-          type="button"
-          onClick={onOpen}
-          className="study-clock-mini-pill"
-          title="Mở Đồng Hồ Đếm Giờ Học Tập Siêu 3D"
+        <div
+          ref={pillFloat.containerRef}
+          data-free-pos={pillFloat.hasCustomPos ? 'true' : 'false'}
+          style={pillFloat.floatingStyle}
+          {...pillFloat.dragHandlers}
+          onClick={() => {
+            if (pillFloat.consumeWasDragged()) return;
+            onOpen?.();
+          }}
+          onDoubleClick={(e) => {
+            if (e.target?.closest?.('[data-no-drag="true"]')) return;
+            pillFloat.resetPosition();
+          }}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpen?.();
+            }
+          }}
+          className={`study-clock-mini-pill select-none ${pillFloat.isDragging ? 'is-dragging' : ''}`}
+          title="Kéo tự do đến bất kỳ vị trí nào • Chạm để mở Đồng Hồ 3D • Nhấp đúp để về góc mặc định"
         >
+          <GripVertical className="h-3.5 w-3.5 text-slate-400 shrink-0 -ml-1" aria-hidden="true" />
           <span
-            className="study-clock-live-dot"
+            className="study-clock-live-dot shrink-0"
             style={{
               background: isRunning ? skin.accent : '#fbbf24',
               boxShadow: `0 0 10px ${isRunning ? skin.accent : '#fbbf24'}`
             }}
           />
-          <span className="text-base leading-none">{subject.emoji}</span>
-          <span className="font-mono-code font-black text-sm tracking-wide tabular-nums">
+          <span className="text-sm sm:text-base leading-none shrink-0">{subject.emoji}</span>
+          <span className="font-mono-code font-black text-sm tracking-wide tabular-nums shrink-0">
             {clock.parts.compact}
           </span>
-          <span className="text-[10px] font-bold text-cyan-200 hidden sm:inline">
+          <span className="text-[10px] font-bold text-cyan-200 hidden sm:inline shrink-0">
             {isRunning ? subject.short : 'Tạm dừng'}
           </span>
-        </button>
+          <button
+            type="button"
+            data-no-drag="true"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleStartOrPause();
+            }}
+            className="ml-0.5 w-6 h-6 rounded-full bg-white/10 hover:bg-cyan-400/30 border border-white/15 flex items-center justify-center text-cyan-200 hover:text-white cursor-pointer shrink-0 transition"
+            title={isRunning ? 'Tạm dừng nhanh' : 'Chạy tiếp nhanh'}
+            aria-label={isRunning ? 'Tạm dừng đồng hồ' : 'Tiếp tục đồng hồ'}
+          >
+            {isRunning ? <Pause className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
+          </button>
+          {pillFloat.hasCustomPos && (
+            <button
+              type="button"
+              data-no-drag="true"
+              onClick={(e) => {
+                e.stopPropagation();
+                pillFloat.resetPosition();
+              }}
+              className="w-5 h-5 rounded-full bg-white/10 hover:bg-pink-500/30 border border-white/15 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0 transition"
+              title="Đưa về góc mặc định"
+              aria-label="Đặt lại vị trí đồng hồ"
+            >
+              <RotateCcw className="h-2.5 w-2.5" />
+            </button>
+          )}
+        </div>
       )}
 
       {/* MAIN SUPER-DETAILED 3D STUDY CHRONOMETER STUDIO MODAL */}
