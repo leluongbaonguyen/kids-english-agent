@@ -103,7 +103,7 @@ export function evaluateBuildComparison(localBuildId, remoteMeta, swWaiting = fa
 export async function checkForAppUpdate({ force = false, silent = false } = {}) {
   if (typeof window === 'undefined') return getAppUpdateState();
   const now = Date.now();
-  if (!force && now - lastCheckAt < 25000) {
+  if (!force && now - lastCheckAt < 90000) {
     return getAppUpdateState();
   }
   lastCheckAt = now;
@@ -344,10 +344,10 @@ export function initAppUpdateMonitor() {
     checkForAppUpdate({ force: true, silent: true }).catch(() => {});
   });
 
-  // Periodic background check every 90s while visible
+  // Periodic background check every 5 minutes while visible (reduces multi-user edge traffic)
   setInterval(() => {
     if (document.visibilityState === 'visible') {
       checkForAppUpdate({ force: false, silent: true }).catch(() => {});
     }
-  }, 90000);
+  }, 300000);
 }

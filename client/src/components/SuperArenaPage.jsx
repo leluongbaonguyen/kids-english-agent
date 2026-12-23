@@ -152,16 +152,17 @@ export default function SuperArenaPage() {
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       if (snap?.arenaConfig) setArenaPolicy((prev) => ({ ...(prev || {}), ...snap.arenaConfig }));
     });
-    const timer = setInterval(() => {
+    const onVaultStatus = () => {
       const next = getCloudSyncStatus();
       setSyncBadge((prev) => (prev?.connected === next?.connected ? prev : next));
-    }, 3000);
+    };
+    window.addEventListener('kids-vault-updated', onVaultStatus);
     loadPolicy();
     reportArenaStatsToServer(getSuperArenaState()).catch(() => { });
     return () => {
       unsub();
       unsubLive();
-      clearInterval(timer);
+      window.removeEventListener('kids-vault-updated', onVaultStatus);
     };
   }, [loadPolicy]);
 

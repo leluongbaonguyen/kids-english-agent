@@ -35,8 +35,8 @@ test('userStateVault eliminates idle localStorage/IDB/scroll storms while keepin
     'Cloud metadata, dirty map, and password-change flag must be cached in memory'
   );
   assert.ok(
-    src.includes('if (syncTickCount % 15 === 0)'),
-    'Full localStorage diff scan must run as a periodic 15s safety net, not every 1s'
+    /if\s*\(syncTickCount\s*%\s*(?:15|18)\s*===\s*0\)/.test(src),
+    'Full localStorage diff scan must run as a periodic safety net (>=15 ticks), not every tick'
   );
   assert.ok(
     src.includes('if (hasEntries || !hasCompletedInitialReconcile)'),

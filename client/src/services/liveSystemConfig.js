@@ -112,7 +112,7 @@ export function getLiveSystemSnapshot() {
   return currentSnapshot;
 }
 
-export async function refreshLiveSystemSnapshot(force = false) {
+export async function refreshLiveSystemSnapshot(force = false, minRevision = 0) {
   if (typeof window === 'undefined') return currentSnapshot;
   if (inflightPromise && !force) return inflightPromise;
 
@@ -126,9 +126,14 @@ export async function refreshLiveSystemSnapshot(force = false) {
     headers['If-None-Match'] = candidateEtag;
   }
 
+  const reqUrl =
+    minRevision > 0
+      ? `/api/v1/public/bootstrap?rev=${encodeURIComponent(String(minRevision))}`
+      : '/api/v1/public/bootstrap';
+
   const reqPromise = (async () => {
     try {
-      const res = await fetch('/api/v1/public/bootstrap', {
+      const res = await fetch(reqUrl, {
         method: 'GET',
         cache: 'no-cache',
         signal: controller.signal,
@@ -191,27 +196,43 @@ export async function refreshLiveSystemSnapshot(force = false) {
 export function installLiveSystemSync() {
   if (typeof window === 'undefined' || autoRefreshInstalled) return () => { };
   autoRefreshInstalled = true;
-  refreshLiveSystemSnapshot(true);
+  refreshLiveSystemSnapshot(false);
 
   let lastFocusFetchAt = 0;
+  let jitterTimer = null;
   const onFocus = () => {
     if (document.hidden) return;
     const now = Date.now();
-    if (now - lastFocusFetchAt < 5000) return; // Dedupe simultaneous focus + visibilitychange events
+    if (now - lastFocusFetchAt < 30000) return; // 30s dedupe avoids focus/visibility spam
     lastFocusFetchAt = now;
     refreshLiveSystemSnapshot(false);
   };
-  const onConfigUpdated = () => refreshLiveSystemSnapshot(true);
+  const onConfigUpdated = (ev) => {
+    const rev = Number(ev?.detail?.revision) || 0;
+    const isWsBroadcast = ev?.detail?.source === 'ws_broadcast';
+    if (isWsBroadcast) {
+      // Spread simultaneous multi-user broadcast refreshes across 0..700ms jitter
+      if (jitterTimer) clearTimeout(jitterTimer);
+      jitterTimer = setTimeout(() => {
+        jitterTimer = null;
+        refreshLiveSystemSnapshot(true, rev);
+      }, Math.floor(Math.random() * 700));
+    } else {
+      refreshLiveSystemSnapshot(true, rev);
+    }
+  };
 
   window.addEventListener('focus', onFocus);
   document.addEventListener('visibilitychange', onFocus);
   window.addEventListener('kids-system-config-updated', onConfigUpdated);
+  // 180s gentle fallback poll (real-time admin updates arrive instantly via WebSocket broadcast)
   const timer = setInterval(() => {
     if (!document.hidden) refreshLiveSystemSnapshot(false);
-  }, 45000);
+  }, 180000);
 
   return () => {
     autoRefreshInstalled = false;
+    if (jitterTimer) clearTimeout(jitterTimer);
     window.removeEventListener('focus', onFocus);
     document.removeEventListener('visibilitychange', onFocus);
     window.removeEventListener('kids-system-config-updated', onConfigUpdated);

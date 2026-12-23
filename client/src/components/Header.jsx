@@ -1,5 +1,5 @@
 import { useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
@@ -15,6 +15,59 @@ import {
 } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
+import {
+  getStudyTimerState,
+  subscribeStudyTimerUpdates,
+  computeDisplayClock,
+  openStudyClockStudio
+} from '../services/studyTimerService.js';
+
+function HeaderStudyClockButton() {
+  const [st, setSt] = useState(() => getStudyTimerState());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => subscribeStudyTimerUpdates((next) => {
+    setSt(next);
+    setNowMs(Date.now());
+  }), []);
+
+  const status = st?.active?.status || 'idle';
+  useEffect(() => {
+    if (status !== 'running') return undefined;
+    const id = setInterval(() => {
+      if (!document.hidden) setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(id);
+  }, [status]);
+
+  const isRunning = status === 'running';
+  const isPaused = status === 'paused';
+  const liveCompact = isRunning || isPaused ? computeDisplayClock(st.active, nowMs).parts.compact : '';
+
+  return (
+    <button
+      type="button"
+      data-study-clock-btn="true"
+      onClick={() => openStudyClockStudio()}
+      className={`inline-flex h-9 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+        isRunning
+          ? 'px-2.5 bg-gradient-to-r from-emerald-500/30 via-cyan-500/30 to-indigo-500/30 border-emerald-300/75 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
+          : isPaused
+            ? 'px-2.5 bg-amber-500/20 border-amber-300/60 text-amber-100'
+            : 'w-9 lg:w-auto lg:px-2.5 bg-slate-900/90 border-fuchsia-400/35 text-fuchsia-200 hover:text-white hover:border-fuchsia-400/75'
+      }`}
+      title="Mở Đồng Hồ Đếm Giờ Học Tập Siêu 3D Động"
+      aria-label="Đồng hồ đếm giờ học tập 3D"
+    >
+      <Timer className={`h-4 w-4 lg:h-3.5 lg:w-3.5 shrink-0 ${isRunning ? 'text-emerald-300' : 'text-fuchsia-300'}`} />
+      {liveCompact ? (
+        <span className="font-mono tracking-tight">{liveCompact}</span>
+      ) : (
+        <span className="hidden lg:inline">Giờ Học 3D</span>
+      )}
+    </button>
+  );
+}
 
 const NativeVoiceStudioModal = lazyWithRetry(() => import('./NativeVoiceStudioModal.jsx'));
 const GlobalSpeechControlBar = lazyWithRetry(() => import('./GlobalSpeechControlBar.jsx'));
@@ -211,6 +264,9 @@ export function Header({
                 </span>
               )}
             </button>
+
+            {/* 1-Tap Super 3D Study Timer Clock Button */}
+            <HeaderStudyClockButton />
 
             {/* Global Command Palette (Ctrl+K) */}
             {onOpenCommandPalette && (

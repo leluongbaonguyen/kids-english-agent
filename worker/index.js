@@ -126,6 +126,142 @@ function checkRateLimit(request, scope, maxRequests, windowMs) {
   return { allowed: true, retryAfterSec: 0 };
 }
 
+// ============================================================================
+// HIGH-CONCURRENCY WORKER EDGE CACHE & IN-FLIGHT REQUEST COALESCING
+// Protects single-instance SystemAdminDO from multi-user thundering herds
+// (thousands of concurrent students share 1 DO RPC per PoP per TTL window).
+// ============================================================================
+const EDGE_BOOTSTRAP_TTL_MS = 25000;
+const EDGE_SETTINGS_TTL_MS = 30000;
+const EDGE_LEADERBOARD_TTL_MS = 12000;
+
+const edgeBootstrapCache = {
+  data: null,
+  jsonText: '',
+  etag: '',
+  revision: 0,
+  expiresAt: 0,
+  inflight: null
+};
+
+const edgeSettingsCache = {
+  data: null,
+  expiresAt: 0,
+  inflight: null
+};
+
+const edgeLeaderboardCache = new Map(); // sortBy -> { data, expiresAt, inflight }
+
+function invalidateWorkerEdgeCaches({ bootstrap = false, leaderboard = false } = {}) {
+  if (bootstrap) {
+    edgeBootstrapCache.expiresAt = 0;
+    edgeSettingsCache.expiresAt = 0;
+  }
+  if (leaderboard) {
+    edgeLeaderboardCache.clear();
+  }
+}
+
+async function getCoalescedPublicBootstrap(getAdminStub, minRevision = 0) {
+  const now = Date.now();
+  const needFresh = minRevision > 0 && edgeBootstrapCache.revision < minRevision;
+  if (!needFresh && edgeBootstrapCache.data && now < edgeBootstrapCache.expiresAt) {
+    return { ...edgeBootstrapCache, cacheStatus: 'HIT' };
+  }
+  if (edgeBootstrapCache.inflight && !needFresh) {
+    const res = await edgeBootstrapCache.inflight;
+    return { ...res, cacheStatus: 'COALESCED' };
+  }
+  const job = (async () => {
+    const data = await getAdminStub().getPublicBootstrap();
+    const revision = Number(data?.revision) || 1;
+    const etag = `"rev-${revision}"`;
+    const jsonText = JSON.stringify(data);
+    edgeBootstrapCache.data = data;
+    edgeBootstrapCache.jsonText = jsonText;
+    edgeBootstrapCache.etag = etag;
+    edgeBootstrapCache.revision = revision;
+    edgeBootstrapCache.expiresAt = Date.now() + EDGE_BOOTSTRAP_TTL_MS;
+    return { data, jsonText, etag, revision };
+  })();
+  edgeBootstrapCache.inflight = job;
+  try {
+    const res = await job;
+    return { ...res, cacheStatus: 'MISS' };
+  } finally {
+    if (edgeBootstrapCache.inflight === job) {
+      edgeBootstrapCache.inflight = null;
+    }
+  }
+}
+
+async function getCoalescedGlobalSettings(getAdminStub) {
+  const now = Date.now();
+  if (edgeSettingsCache.data && now < edgeSettingsCache.expiresAt) {
+    return edgeSettingsCache.data;
+  }
+  if (edgeSettingsCache.inflight) return edgeSettingsCache.inflight;
+  const job = (async () => {
+    const cfg = await getAdminStub().getGlobalSettings();
+    edgeSettingsCache.data = cfg;
+    edgeSettingsCache.expiresAt = Date.now() + EDGE_SETTINGS_TTL_MS;
+    return cfg;
+  })();
+  edgeSettingsCache.inflight = job;
+  try {
+    return await job;
+  } finally {
+    if (edgeSettingsCache.inflight === job) edgeSettingsCache.inflight = null;
+  }
+}
+
+async function getCoalescedArenaLeaderboard(getAdminStub, sortBy = 'xp', currentUserId = '') {
+  const safeSort = ['xp', 'stages', 'accuracy', 'streak', 'solved'].includes(String(sortBy))
+    ? String(sortBy)
+    : 'xp';
+  const now = Date.now();
+  let slot = edgeLeaderboardCache.get(safeSort);
+  let baseResult = null;
+  let cacheStatus = 'MISS';
+
+  if (slot?.data && now < slot.expiresAt) {
+    baseResult = slot.data;
+    cacheStatus = 'HIT';
+  } else if (slot?.inflight) {
+    baseResult = await slot.inflight;
+    cacheStatus = 'COALESCED';
+  } else {
+    const job = (async () => {
+      const raw = await getAdminStub().getArenaLeaderboard('', safeSort);
+      edgeLeaderboardCache.set(safeSort, { data: raw, expiresAt: Date.now() + EDGE_LEADERBOARD_TTL_MS, inflight: null });
+      return raw;
+    })();
+    edgeLeaderboardCache.set(safeSort, { data: slot?.data || null, expiresAt: 0, inflight: job });
+    try {
+      baseResult = await job;
+    } catch (err) {
+      edgeLeaderboardCache.delete(safeSort);
+      throw err;
+    }
+  }
+
+  const uid = String(currentUserId || '');
+  const entries = (baseResult?.entries || []).map((e) => ({
+    ...e,
+    isMe: Boolean(uid && String(e.userId) === uid)
+  }));
+  const myEntry = entries.find((e) => e.isMe) || null;
+  return {
+    result: {
+      ...baseResult,
+      entries,
+      myRank: myEntry ? myEntry.rank : null,
+      myEntry
+    },
+    cacheStatus
+  };
+}
+
 /**
  * CoStudyRoomDO — Cloudflare Durable Object (WebSocket Hibernation API, V20.0 Hardened)
  * Relays real-time Co-Study & Multiplayer Game messages between 2–12 devices with bounded payload & peer limits.
@@ -315,7 +451,7 @@ export default {
 
     if (url.pathname === '/api/v1/health/ready') {
       try {
-        const cfg = env.SYSTEM_ADMIN ? await getAdminStub().getGlobalSettings() : null;
+        const cfg = env.SYSTEM_ADMIN ? await getCoalescedGlobalSettings(getAdminStub) : null;
         return jsonResponse({
           ok: Boolean(cfg),
           status: cfg ? 'ready' : 'degraded',
@@ -337,7 +473,7 @@ export default {
     }
 
     if (url.pathname === '/api/ai/health') {
-      const cfg = env.SYSTEM_ADMIN ? await getAdminStub().getGlobalSettings() : {};
+      const cfg = env.SYSTEM_ADMIN ? await getCoalescedGlobalSettings(getAdminStub) : {};
       const hasAi = Boolean(env.AI && typeof env.AI.run === 'function');
       return jsonResponse({
         ok: true,
@@ -349,15 +485,15 @@ export default {
         primaryModel: cfg.aiPrimaryModel || '@cf/qwen/qwen3-30b-a3b-fp8',
         fallbackModel: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
         timestamp: new Date().toISOString()
-      }, 200, reqHeaders);
+      }, 200, { ...reqHeaders, 'Cache-Control': 'public, max-age=15, stale-while-revalidate=45' });
     }
 
     if (url.pathname === '/api/v1/public/bootstrap') {
       if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       try {
-        const started = Date.now();
-        const data = await getAdminStub().getPublicBootstrap();
-        const etag = `"rev-${data.revision || 1}"`;
+        const minRev = Math.max(0, Number(url.searchParams.get('rev') || 0));
+        const cached = await getCoalescedPublicBootstrap(getAdminStub, minRev);
+        const etag = cached.etag;
         const ifNoneMatch = request.headers.get('If-None-Match') || '';
         const etagMatched = ifNoneMatch
           .split(',')
@@ -365,17 +501,32 @@ export default {
             const trimmed = tag.trim();
             return trimmed === '*' || trimmed.replace(/^W\//i, '') === etag;
           });
+        const cacheControl = 'public, max-age=10, s-maxage=25, stale-while-revalidate=120';
         if (etagMatched) {
           return new Response(null, {
             status: 304,
-            headers: { ...CORS_HEADERS, ...SECURITY_HEADERS, ...reqHeaders, ETag: etag, 'Cache-Control': 'public, max-age=5, stale-while-revalidate=30' }
+            headers: {
+              ...CORS_HEADERS,
+              ...SECURITY_HEADERS,
+              ...reqHeaders,
+              ETag: etag,
+              'Cache-Control': cacheControl,
+              'X-Edge-Cache': cached.cacheStatus
+            }
           });
         }
-        return jsonResponse(
-          { ...data, edgeLatencyMs: Date.now() - started },
-          200,
-          { ...reqHeaders, ETag: etag, 'Cache-Control': 'public, max-age=5, stale-while-revalidate=30' }
-        );
+        return new Response(cached.jsonText, {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            ...SECURITY_HEADERS,
+            ...reqHeaders,
+            'Content-Type': 'application/json; charset=utf-8',
+            ETag: etag,
+            'Cache-Control': cacheControl,
+            'X-Edge-Cache': cached.cacheStatus
+          }
+        });
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.message || 'Bootstrap failed' }, 500, reqHeaders);
       }
@@ -786,7 +937,7 @@ export default {
       return jsonResponse({ ok: true, success: true, data: result }, 200, reqHeaders);
     }
 
-    // 4A. Super Arena Multi-Account Achievements & Leaderboard Endpoints (Strictly Authenticated)
+    // 4A. Super Arena Multi-Account Achievements & Leaderboard Endpoints (Strictly Authenticated + Edge Coalesced)
     if (url.pathname === '/api/v1/arena/leaderboard') {
       if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       const token = extractBearerToken(request);
@@ -795,8 +946,8 @@ export default {
       const pwdBlockArena = passwordChangeBlockedResponse(user);
       if (pwdBlockArena) return pwdBlockArena;
       const sortBy = url.searchParams.get('sortBy') || 'xp';
-      const result = await getAdminStub().getArenaLeaderboard(user.id, sortBy);
-      return jsonResponse(result, 200, { ...reqHeaders, 'Cache-Control': 'no-store' });
+      const { result, cacheStatus } = await getCoalescedArenaLeaderboard(getAdminStub, sortBy, user.id);
+      return jsonResponse(result, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=8', 'X-Edge-Cache': cacheStatus });
     }
 
     if (url.pathname === '/api/v1/arena/report') {
@@ -808,6 +959,7 @@ export default {
       if (pwdBlockReport) return pwdBlockReport;
       const body = await safeReadBody(request, 16384);
       const result = await getAdminStub().reportArenaStats(user.id, body || {});
+      if (result?.ok) invalidateWorkerEdgeCaches({ leaderboard: true });
       return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
     }
 
@@ -964,6 +1116,9 @@ export default {
 
         const actorName = actorUser.displayName || actorUser.username || 'Super Admin';
         const subPath = url.pathname.slice('/api/v1/admin/'.length);
+        if (method !== 'GET' && method !== 'HEAD') {
+          invalidateWorkerEdgeCaches({ bootstrap: true, leaderboard: true });
+        }
 
         const decodeTail = (prefix) => {
           const dec = safeDecodeUriComponent(subPath.slice(prefix.length));
@@ -1595,7 +1750,7 @@ export default {
       }
 
       try {
-        const liveBootstrap = env.SYSTEM_ADMIN ? await getAdminStub().getPublicBootstrap() : {};
+        const liveBootstrap = env.SYSTEM_ADMIN ? (await getCoalescedPublicBootstrap(getAdminStub)).data : {};
         const liveCfg = liveBootstrap?.systemConfig || {};
         const aiFlag = Array.isArray(liveBootstrap?.featureFlags)
           ? liveBootstrap.featureFlags.find((f) => String(f.flagKey || f.flag_key || '').toUpperCase() === 'ENABLE_AI_COPILOT')
@@ -1968,7 +2123,7 @@ export default {
       }
 
       try {
-        const liveBootstrap = await getAdminStub().getPublicBootstrap();
+        const liveBootstrap = (await getCoalescedPublicBootstrap(getAdminStub)).data;
         const liveCfg = liveBootstrap?.systemConfig || {};
         const aiFlag = Array.isArray(liveBootstrap?.featureFlags)
           ? liveBootstrap.featureFlags.find((f) => String(f.flagKey || f.flag_key || '').toUpperCase() === 'ENABLE_AI_COPILOT')
@@ -2163,7 +2318,7 @@ export default {
       };
 
       try {
-        const liveBootstrap = await getAdminStub().getPublicBootstrap();
+        const liveBootstrap = (await getCoalescedPublicBootstrap(getAdminStub)).data;
         const liveCfg = liveBootstrap?.systemConfig || {};
         const aiFlag = Array.isArray(liveBootstrap?.featureFlags)
           ? liveBootstrap.featureFlags.find((f) => String(f.flagKey || f.flag_key || '').toUpperCase() === 'ENABLE_AI_COPILOT')
@@ -2322,6 +2477,36 @@ export default {
         status: assetRes.status,
         statusText: assetRes.statusText,
         headers: assetHeaders
+      });
+    }
+
+    // Long-term edge & browser caching for static icons, images, audio & manifest (saves huge repeated bandwidth)
+    if (
+      url.pathname.startsWith('/icons/') ||
+      url.pathname.startsWith('/images/') ||
+      url.pathname.startsWith('/audio/') ||
+      url.pathname.startsWith('/sounds/') ||
+      url.pathname === '/manifest.json'
+    ) {
+      const mediaHeaders = new Headers(assetRes.headers);
+      mediaHeaders.set('X-Content-Type-Options', 'nosniff');
+      mediaHeaders.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      return new Response(assetRes.body, {
+        status: assetRes.status,
+        statusText: assetRes.statusText,
+        headers: mediaHeaders
+      });
+    }
+
+    // Short edge cache for build-meta.json so multi-user version polls hit CDN edge instead of origin
+    if (url.pathname === '/build-meta.json') {
+      const metaHeaders = new Headers(assetRes.headers);
+      metaHeaders.set('X-Content-Type-Options', 'nosniff');
+      metaHeaders.set('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
+      return new Response(assetRes.body, {
+        status: assetRes.status,
+        statusText: assetRes.statusText,
+        headers: metaHeaders
       });
     }
 

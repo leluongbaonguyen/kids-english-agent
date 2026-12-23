@@ -1,0 +1,218 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { registerHooks } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === 'cloudflare:workers') {
+      return { shortCircuit: true, url: 'mock://cloudflare-workers-perf' };
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url === 'mock://cloudflare-workers-perf') {
+      return {
+        shortCircuit: true,
+        format: 'module',
+        source: 'export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }'
+      };
+    }
+    return nextLoad(url, context);
+  }
+});
+
+const { SystemAdminDO } = await import('../worker/systemAdminDO.js');
+const {
+  STUDY_TIMER_STORAGE_KEY,
+  STUDY_SUBJECTS,
+  STUDY_MODES,
+  STUDY_PRESETS,
+  STUDY_CLOCK_SKINS,
+  createDefaultStudyTimerState,
+  computeLiveElapsedMs,
+  computeDisplayClock,
+  formatClockParts,
+  recordCompletedStudySession,
+  computeTodayStudyStats,
+  compute7DayStudySeries,
+  computeSubjectBreakdown,
+  computeStudyStreak
+} = await import('../client/src/services/studyTimerService.js');
+
+function createMockDO(adminPassword = 'PerfAdmin!2026#99') {
+  const db = new DatabaseSync(':memory:');
+  const sqlAdapter = {
+    exec(query, ...params) {
+      const trimmed = query.trim();
+      const stmt = db.prepare(trimmed);
+      if (/^(SELECT|PRAGMA|WITH)/i.test(trimmed)) {
+        const rows = stmt.all(...params);
+        return { toArray: () => rows, one: () => rows[0] };
+      }
+      if (/CREATE\s+TABLE|CREATE\s+INDEX/i.test(trimmed) && params.length === 0) {
+        db.exec(trimmed);
+        return { toArray: () => [], one: () => undefined };
+      }
+      stmt.run(...params);
+      return { toArray: () => [], one: () => undefined };
+    }
+  };
+  let bootPromise = Promise.resolve();
+  let autoResponsePair = null;
+  const ctx = {
+    storage: { sql: sqlAdapter },
+    blockConcurrencyWhile(fn) {
+      bootPromise = Promise.resolve().then(fn);
+      return bootPromise;
+    },
+    getWebSockets: () => [],
+    setWebSocketAutoResponse: (pair) => { autoResponsePair = pair; }
+  };
+  const doInstance = new SystemAdminDO(ctx, { ADMIN_BOOTSTRAP_PASSWORD: adminPassword });
+  return { doInstance, db, ready: () => bootPromise, getAutoResponse: () => autoResponsePair };
+}
+
+test('Multi-user scalability: Worker edge cache coalescing, static asset caching & client anti-storm tuning', () => {
+  const workerSrc = fs.readFileSync(path.resolve('worker/index.js'), 'utf8');
+  assert.ok(workerSrc.includes('getCoalescedPublicBootstrap'), 'Worker must coalesce concurrent public bootstrap calls');
+  assert.ok(workerSrc.includes('getCoalescedGlobalSettings'), 'Worker must cache global settings at isolate edge');
+  assert.ok(workerSrc.includes('getCoalescedArenaLeaderboard'), 'Worker must coalesce leaderboard reads per sortBy');
+  assert.ok(workerSrc.includes('invalidateWorkerEdgeCaches'), 'Admin mutations & arena reports must invalidate Worker edge caches');
+  assert.ok(workerSrc.includes("url.pathname === '/build-meta.json'"), 'Worker must edge-cache build-meta.json');
+  assert.ok(workerSrc.includes("url.pathname.startsWith('/icons/')"), 'Worker must long-cache icons/images/audio');
+
+  const vaultSrc = fs.readFileSync(path.resolve('client/src/services/userStateVault.js'), 'utf8');
+  assert.ok(vaultSrc.includes('const SYNC_INTERVAL_MS = 2500'), 'Vault heartbeat must run at >=2500ms');
+  assert.ok(vaultSrc.includes("ws.send('__PING__')"), 'Vault WS must send raw __PING__ for zero-wakeup DO hibernation');
+  assert.ok(vaultSrc.includes('Math.random()'), 'WS reconnect must include jitter to avoid reconnect storms');
+
+  const liveCfgSrc = fs.readFileSync(path.resolve('client/src/services/liveSystemConfig.js'), 'utf8');
+  assert.ok(liveCfgSrc.includes('180000'), 'Bootstrap fallback poll should be 180s (3 min) since WS pushes live updates');
+  assert.ok(liveCfgSrc.includes('?rev='), 'WS config update must pass ?rev= to bypass edge cache cleanly');
+
+  const updSrc = fs.readFileSync(path.resolve('client/src/services/appUpdateService.js'), 'utf8');
+  assert.ok(updSrc.includes('300000'), 'Update check interval must be 300s (5 min)');
+
+  const arenaPageSrc = fs.readFileSync(path.resolve('client/src/components/SuperArenaPage.jsx'), 'utf8');
+  assert.ok(!arenaPageSrc.includes('setInterval(() => {\n      const next = getCloudSyncStatus'), 'SuperArenaPage must use event listener instead of 3s sync polling');
+
+  const swSrc = fs.readFileSync(path.resolve('client/public/sw.js'), 'utf8');
+  assert.ok(swSrc.includes("url.pathname.startsWith('/audio/')"), 'Service Worker must cache audio assets');
+});
+
+test('SystemAdminDO: SQLite hot-path indexes, HMAC key cache, bootstrap cache invalidation & __PING__ hibernation', async () => {
+  const { doInstance, db, ready } = createMockDO('PerfAdmin!2026#99');
+  await ready();
+
+  // Verify critical SQLite indexes exist
+  const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all().map((r) => r.name);
+  assert.ok(indexes.includes('idx_user_vault_owner_updated'), 'Missing covering index on user_vault_state(owner_id, updated_at)');
+  assert.ok(indexes.includes('idx_users_email_lower'), 'Missing index on users(LOWER(email))');
+  assert.ok(indexes.includes('idx_users_username_lower'), 'Missing index on users(LOWER(username))');
+  assert.ok(indexes.includes('idx_arena_leaderboard_stages'), 'Missing index on arena_leaderboard stages');
+
+  // Verify bootstrap cache warm & instant invalidation on revision bump
+  const b1 = doInstance.getPublicBootstrap();
+  assert.ok(doInstance._cachedPublicBootstrap, 'getPublicBootstrap must populate DO memory cache');
+  const b2 = doInstance.getPublicBootstrap();
+  assert.equal(b2.revision, b1.revision);
+
+  doInstance.updateGlobalConfig({ appName: 'KIDS PRO FAST' }, 'Admin');
+  const b3 = doInstance.getPublicBootstrap();
+  assert.equal(b3.systemConfig.appName, 'KIDS PRO FAST');
+  assert.ok(b3.revision > b1.revision);
+
+  // Verify cached HMAC CryptoKey works across sign & verify
+  const token = await doInstance._signToken({ sub: 'usr_03', exp: Math.floor(Date.now() / 1000) + 3600 });
+  assert.ok(token.split('.').length === 3);
+  assert.ok(doInstance._cachedHmacKey, 'HMAC CryptoKey must be cached in DO memory');
+
+  // Verify raw __PING__ replies __PONG__
+  let sent = null;
+  await doInstance.webSocketMessage({ send: (m) => { sent = m; }, deserializeAttachment: () => ({}) }, '__PING__');
+  assert.equal(sent, '__PONG__');
+});
+
+test('StudyClock3D: wall-clock drift-free math, Pomodoro 4-cycle progression, 7-day analytics, account scope & zero-blur CSS', () => {
+  assert.equal(STUDY_SUBJECTS.length, 7);
+  assert.equal(STUDY_MODES.length, 4);
+  assert.equal(STUDY_PRESETS.length, 5);
+  assert.equal(STUDY_CLOCK_SKINS.length, 4);
+
+  // Account isolation check
+  const acctSrc = fs.readFileSync(path.resolve('client/src/services/accountSessionEngine.js'), 'utf8');
+  assert.ok(acctSrc.includes(`'${STUDY_TIMER_STORAGE_KEY}'`), 'kids_study_timer_v1 must be in ACCOUNT_SCOPED_KEYS');
+
+  // CSS safety check: zero backdrop-filter, respects prefers-reduced-motion & lite tier
+  const cssSrc = fs.readFileSync(path.resolve('client/src/styles/studyClock3d.css'), 'utf8');
+  assert.ok(!cssSrc.includes('backdrop-filter'), 'studyClock3d.css must avoid expensive backdrop-filter');
+  assert.ok(cssSrc.includes('prefers-reduced-motion'), 'studyClock3d.css must respect prefers-reduced-motion');
+  assert.ok(cssSrc.includes('[data-perf-tier="lite"]'), 'studyClock3d.css must disable orbital spin on lite tier');
+
+  // Pure wall-clock math
+  const def = createDefaultStudyTimerState();
+  const t0 = new Date(2026, 11, 23, 10, 0, 0).getTime();
+  const runningActive = {
+    ...def.active,
+    mode: 'pomodoro',
+    phase: 'focus',
+    status: 'running',
+    targetDurationSec: 25 * 60,
+    startedAt: t0,
+    accumulatedMs: 5 * 60 * 1000
+  };
+  assert.equal(computeLiveElapsedMs(runningActive, t0 + 10 * 60 * 1000), 15 * 60 * 1000);
+  const disp = computeDisplayClock(runningActive, t0 + 10 * 60 * 1000);
+  assert.equal(disp.parts.mm, '10');
+  assert.equal(disp.parts.ss, '00');
+  assert.equal(Math.round(disp.progressPct), 60);
+  assert.equal(disp.isFinished, false);
+  assert.equal(formatClockParts(3661500).compact, '01:01:01');
+
+  // Record 25-min completed session -> transitions to short_break, awards stats & updates 7-day analytics
+  const store = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+  try {
+    const done1 = recordCompletedStudySession(
+      { ...def, active: { ...runningActive, subjectId: 'arena300', sessionLabel: 'Chinh phục Ải 1–10' } },
+      { nowMs: t0 + 20 * 60 * 1000, elapsedOverrideMs: 25 * 60 * 1000 }
+    );
+    assert.ok(done1.session, 'Completed 25m focus session must be recorded');
+    assert.equal(done1.session.durationSec, 1500);
+    assert.equal(done1.session.focusScore, 100);
+    assert.equal(done1.state.active.phase, 'short_break');
+    assert.equal(done1.state.active.completedCycles, 1);
+
+    // Cycle 4 completion must advance to long_break
+    const cycle4 = recordCompletedStudySession(
+      { ...done1.state, active: { ...done1.state.active, phase: 'focus', pomodoroCycle: 4 } },
+      { nowMs: t0 + 90 * 60 * 1000, elapsedOverrideMs: 25 * 60 * 1000 }
+    );
+    assert.equal(cycle4.state.active.phase, 'long_break');
+
+    const today = computeTodayStudyStats(cycle4.state, new Date(t0));
+    assert.equal(today.totalMin, 50);
+    assert.equal(today.sessionsCount, 2);
+    assert.equal(today.goalPct, 83);
+
+    const series = compute7DayStudySeries(cycle4.state, new Date(t0));
+    assert.equal(series.length, 7);
+    assert.equal(series[6].minutes, 50);
+
+    const breakdown = computeSubjectBreakdown(cycle4.state);
+    assert.equal(breakdown[0].id, 'arena300');
+    assert.equal(breakdown[0].pct, 100);
+    assert.equal(computeStudyStreak(cycle4.state, new Date(t0)), 1);
+  } finally {
+    if (prevLS === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLS;
+  }
+});

@@ -99,6 +99,7 @@ const LandingIntroHero = lazyWithRetry(() => import('./components/LandingIntroHe
 const AdminSuperCrudStudioModal = lazyWithRetry(() => import('./components/AdminSuperCrudStudioModal.jsx'));
 const AdminDashboardView = lazyWithRetry(() => import('./components/AdminDashboardView.jsx'));
 const DailyPlannerPage = lazyWithRetry(() => import('./components/DailyPlannerPage.jsx'));
+const StudyClock3DStudio = lazyWithRetry(() => import('./components/StudyClock3DStudio.jsx'));
 
 const STORAGE_KEY_SESSION_GUARD = 'kids_session_lock_guard';
 const STORAGE_KEY_LAST_TAB = 'kids_last_active_tab';
@@ -256,6 +257,25 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [ecoModalOpen, setEcoModalOpen] = useState(false);
+  const [studyClockOpen, setStudyClockOpen] = useState(false);
+  const [studyClockMounted, setStudyClockMounted] = useState(() => {
+    try {
+      const raw = localStorage.getItem('kids_study_timer_v1');
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return parsed?.active?.status === 'running' || parsed?.active?.status === 'paused';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    const onOpenClock = () => {
+      setStudyClockMounted(true);
+      setStudyClockOpen(true);
+    };
+    window.addEventListener('kids-open-study-clock', onOpenClock);
+    return () => window.removeEventListener('kids-open-study-clock', onOpenClock);
+  }, []);
   const [liveConfig, setLiveConfig] = useState(() => getLiveSystemSnapshot());
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState('');
   const allowIntroPeekRef = useRef(false);
@@ -1395,6 +1415,19 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </SectionErrorBoundary>
           )}
         </>
+      )}
+
+      {studyClockMounted && (
+        <SectionErrorBoundary sectionName="StudyClock3D" silentFallback>
+          <Suspense fallback={null}>
+            <StudyClock3DStudio
+              isOpen={studyClockOpen}
+              onOpen={() => setStudyClockOpen(true)}
+              onClose={() => setStudyClockOpen(false)}
+              addToast={addToast}
+            />
+          </Suspense>
+        </SectionErrorBoundary>
       )}
     </div>
   );

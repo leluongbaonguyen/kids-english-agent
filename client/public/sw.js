@@ -6,7 +6,7 @@
  * - Real iOS 16.4+ / Android / Desktop Web Push & deep-link click routing
  */
 
-const CACHE_VERSION = 'v22';
+const CACHE_VERSION = 'v23';
 const STATIC_CACHE = `kids-academy-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kids-academy-runtime-${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline.html';
@@ -78,11 +78,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Immutable hashed Vite bundles & static media/icons: Cache-first + background populate
+  // 2. Immutable hashed Vite bundles & static media/icons/audio: Cache-first + background populate
   if (
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/icons/') ||
-    url.pathname.startsWith('/images/')
+    url.pathname.startsWith('/images/') ||
+    url.pathname.startsWith('/audio/') ||
+    url.pathname.startsWith('/sounds/')
   ) {
     event.respondWith(
       caches.match(req).then((cached) => {

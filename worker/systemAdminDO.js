@@ -139,6 +139,16 @@ function safeJsonParse(raw, fallback) {
 export class SystemAdminDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    this._cachedHmacSecret = null;
+    this._cachedHmacKey = null;
+    this._cachedGlobalSettings = null;
+    this._cachedPublicBootstrap = null;
+    // Register edge-level WebSocket Hibernation auto-response so idle client pings never wake the DO
+    try {
+      if (typeof this.ctx?.setWebSocketAutoResponse === 'function' && typeof WebSocketRequestResponsePair !== 'undefined') {
+        this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('__PING__', '__PONG__'));
+      }
+    } catch {}
     this.ctx.blockConcurrencyWhile(async () => {
       this._initSchema();
       await this._seedDefaultsIfEmpty();
@@ -504,6 +514,11 @@ export class SystemAdminDO extends DurableObject {
       );
 
       CREATE INDEX IF NOT EXISTS idx_arena_leaderboard_xp ON arena_leaderboard(arena_xp DESC, stages_cleared DESC);
+      CREATE INDEX IF NOT EXISTS idx_arena_leaderboard_stages ON arena_leaderboard(stages_cleared DESC, highest_tier DESC, arena_xp DESC);
+      CREATE INDEX IF NOT EXISTS idx_user_vault_owner_updated ON user_vault_state(owner_id, updated_at);
+      CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users(LOWER(email));
+      CREATE INDEX IF NOT EXISTS idx_users_username_lower ON users(LOWER(username));
+      CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
     `);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
@@ -793,6 +808,9 @@ export class SystemAdminDO extends DurableObject {
       now,
       actor
     );
+    // Invalidate DO hot-read caches immediately on any config/content revision bump
+    this._cachedPublicBootstrap = null;
+    this._cachedGlobalSettings = null;
     this._broadcastSystemConfigUpdate(nextRev, actor);
     return nextRev;
   }
@@ -944,12 +962,16 @@ export class SystemAdminDO extends DurableObject {
   }
 
   _getHmacSecret() {
+    if (this._cachedHmacSecret) return this._cachedHmacSecret;
     const sql = this.ctx.storage.sql;
     const rows = sql.exec("SELECT value_json FROM system_config WHERE key = '_internal_hmac_secret'").toArray();
     if (rows.length > 0 && rows[0]?.value_json) {
       try {
         const parsed = JSON.parse(rows[0].value_json);
-        if (typeof parsed === 'string' && parsed.length >= 16) return parsed;
+        if (typeof parsed === 'string' && parsed.length >= 16) {
+          this._cachedHmacSecret = parsed;
+          return parsed;
+        }
       } catch {}
     }
     const fresh = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
@@ -958,21 +980,29 @@ export class SystemAdminDO extends DurableObject {
       JSON.stringify(fresh),
       new Date().toISOString()
     );
+    this._cachedHmacSecret = fresh;
     return fresh;
   }
 
-  async _signToken(payload) {
+  async _getHmacCryptoKey() {
+    if (this._cachedHmacKey) return this._cachedHmacKey;
     const secret = this._getHmacSecret();
-    const headerB64 = bytesToBase64Url(new TextEncoder().encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
-    const payloadB64 = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
-    const signingInput = `${headerB64}.${payloadB64}`;
     const key = await crypto.subtle.importKey(
       'raw',
       base64UrlToBytes(secret),
       { name: 'HMAC', hash: 'SHA-256' },
       false,
-      ['sign']
+      ['sign', 'verify']
     );
+    this._cachedHmacKey = key;
+    return key;
+  }
+
+  async _signToken(payload) {
+    const headerB64 = bytesToBase64Url(new TextEncoder().encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
+    const payloadB64 = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+    const signingInput = `${headerB64}.${payloadB64}`;
+    const key = await this._getHmacCryptoKey();
     const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(signingInput));
     return `${signingInput}.${bytesToBase64Url(new Uint8Array(sig))}`;
   }
@@ -985,15 +1015,8 @@ export class SystemAdminDO extends DurableObject {
       const header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[0])));
       if (header?.alg !== 'HS256') return null;
 
-      const secret = this._getHmacSecret();
       const signingInput = `${parts[0]}.${parts[1]}`;
-      const key = await crypto.subtle.importKey(
-        'raw',
-        base64UrlToBytes(secret),
-        { name: 'HMAC', hash: 'SHA-256' },
-        false,
-        ['verify']
-      );
+      const key = await this._getHmacCryptoKey();
       const sigBytes = base64UrlToBytes(parts[2]);
       const valid = await crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(signingInput));
       if (!valid) return null;
@@ -1093,16 +1116,19 @@ export class SystemAdminDO extends DurableObject {
   }
 
   getGlobalSettings() {
+    if (this._cachedGlobalSettings) return { ...this._cachedGlobalSettings };
     const row = this.ctx.storage.sql.exec("SELECT value_json FROM system_config WHERE key = 'global_settings'").toArray()[0];
     const stored = safeJsonParse(row?.value_json, {});
     const { theme3D: _dropTheme3D, bgOpacity: _dropBgOpacity, motionIntensity: _dropMotionIntensity, ...cleanStored } = stored;
-    return {
+    const resolved = {
       ...DEFAULT_SYSTEM_CONFIG,
       ...cleanStored,
       // Enforce non-bypassable policy invariants
       allowSelfRegistration: false,
       strictFailClosedAuth: true
     };
+    this._cachedGlobalSettings = resolved;
+    return { ...resolved };
   }
 
   // =========================================================================
@@ -1737,6 +1763,9 @@ export class SystemAdminDO extends DurableObject {
   // PUBLIC LIVE BOOTSTRAP (CONSUMED BY ALL STUDENTS ON WEB & IPHONE)
   // =========================================================================
   getPublicBootstrap() {
+    if (this._cachedPublicBootstrap) {
+      return { ...this._cachedPublicBootstrap, serverTime: new Date().toISOString() };
+    }
     const sql = this.ctx.storage.sql;
     const config = this.getGlobalSettings();
     const revRow = sql.exec("SELECT value_json FROM system_config WHERE key = '_revision'").toArray()[0];
@@ -1833,7 +1862,7 @@ export class SystemAdminDO extends DurableObject {
     // Strip sensitive admin-only configuration keys before public bootstrap broadcast
     const { defaultChildLockPin: _omitPin, aiCustomSystemPrompt: _omitPrompt, ...publicSystemConfig } = config;
 
-    return {
+    const result = {
       ok: true,
       revision,
       serverTime: new Date().toISOString(),
@@ -1849,6 +1878,8 @@ export class SystemAdminDO extends DurableObject {
       ageGroups,
       aiAgents
     };
+    this._cachedPublicBootstrap = result;
+    return result;
   }
 
   // =========================================================================
@@ -3738,6 +3769,10 @@ export class SystemAdminDO extends DurableObject {
 
   async webSocketMessage(ws, message) {
     try {
+      if (message === '__PING__') {
+        try { ws.send('__PONG__'); } catch {}
+        return;
+      }
       const att = ws.deserializeAttachment();
       if (!att || !att.userId) return;
       const data = typeof message === 'string' ? JSON.parse(message) : null;
