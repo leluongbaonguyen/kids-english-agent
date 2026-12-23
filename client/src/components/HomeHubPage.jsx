@@ -34,6 +34,8 @@ import {
 import { recordUserAction } from '../services/userStateVault.js';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
+import { openStudyClockStudio } from '../services/studyTimerService.js';
+import { openAiCopilot } from '../services/aiCoachHub.js';
 
 const BILINGUAL_SPOTLIGHT_PAIRS = [
   {
@@ -368,13 +370,21 @@ export default function HomeHubPage({
       subtitle: 'Quiz & Mini-Game tốc độ cao',
       accent: 'text-indigo-300 border-indigo-500/30 hover:border-indigo-400/65 bg-indigo-950/20'
     },
-    {
-      id: 'daily_planner',
-      icon: '📅',
-      title: 'Kế Hoạch Hằng Ngày & Chuông iPhone',
-      subtitle: 'Việc làm, học tập, ăn uống • Nạp Excel & Báo thức Cute',
-      accent: 'text-pink-200 border-pink-400/45 hover:border-pink-300 bg-pink-950/25'
-    },
+    canUseDailyPlanner
+      ? {
+          id: 'daily_planner',
+          icon: '📅',
+          title: 'Kế Hoạch Hằng Ngày & Chuông iPhone',
+          subtitle: 'Việc làm, học tập, ăn uống • Nạp Excel & Báo thức Cute',
+          accent: 'text-pink-200 border-pink-400/45 hover:border-pink-300 bg-pink-950/25'
+        }
+      : {
+          id: 'chinese_dict',
+          icon: '🀄',
+          title: 'Kho 10,896 Từ HSK 1–9 (200 Bài)',
+          subtitle: '0 từ trùng • 100% Icon, Phiên âm & Đọc tiếng Việt',
+          accent: 'text-rose-200 border-rose-400/45 hover:border-rose-300 bg-rose-950/25'
+        },
     {
       id: 'video_academy',
       icon: '🎬',
@@ -395,8 +405,24 @@ export default function HomeHubPage({
       title: 'Phòng Học & Chơi 2 Máy (P2P)',
       subtitle: 'Kết nối bạn học cùng thi đấu Real-Time',
       accent: 'text-cyan-300 border-cyan-500/25 hover:border-cyan-400/60 bg-cyan-950/15'
+    },
+    {
+      id: 'study_clock_3d',
+      icon: '⏱️',
+      title: 'Đồng Hồ Đếm Giờ Học Tập 3D',
+      subtitle: 'Pomodoro 3D, Chuông Siêu To & Gia Sư AI quản lý',
+      accent: 'text-cyan-200 border-cyan-400/45 hover:border-amber-300 bg-cyan-950/25',
+      action: () => openStudyClockStudio({ tab: 'clock' })
+    },
+    {
+      id: 'ai_copilot_hub',
+      icon: '🤖',
+      title: 'Gia Sư AI Song Ngữ Siêu Cấp',
+      subtitle: 'Giải bài từng bước, phân tích 5 trục & nhắc học',
+      accent: 'text-fuchsia-200 border-fuchsia-400/45 hover:border-cyan-300 bg-fuchsia-950/25',
+      action: () => openAiCopilot({ view: 'chat' })
     }
-  ].filter((t) => canUseDailyPlanner || t.id !== 'daily_planner');
+  ];
 
   const completedQuestsCount = dailyQuests.filter((q) => q.completed || q.claimed).length;
   const claimableQuestsCount = dailyQuests.filter((q) => q.completed && !q.claimed).length;
@@ -632,8 +658,8 @@ export default function HomeHubPage({
             <span className="text-[11px] text-slate-300">
               Tổng {attendanceInfo.totalDaysCheckedIn} ngày đã học • Tiến độ lưu tự động theo tài khoản <strong>{accountInfo.displayName}</strong>.
             </span>
-            <div className="grid grid-cols-7 gap-1.5 shrink-0">
-              {(attendanceInfo.days14 || []).slice(-7).map((d) => (
+            <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 shrink-0">
+              {(attendanceInfo.days14 || []).slice(-8).map((d) => (
                 <div
                   key={d.date}
                   title={`${d.date}${d.checkedIn ? ' • Đã điểm danh' : ' • Chưa điểm danh'}`}
@@ -830,7 +856,7 @@ export default function HomeHubPage({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -869,6 +895,13 @@ export default function HomeHubPage({
                   className="px-2 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/35 text-amber-200 text-[10.5px] font-black cursor-pointer truncate"
                 >
                   📝 100 Đề Thi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openStudyClockStudio({ tab: 'clock' })}
+                  className="px-2 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/35 text-cyan-200 text-[10.5px] font-black cursor-pointer truncate"
+                >
+                  ⏱️ Đồng Hồ 3D
                 </button>
               </div>
             </div>

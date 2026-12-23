@@ -149,7 +149,9 @@ test('aiCoachHub: collectSystemAnalyticsSnapshot aggregates all web modules accu
       assert.equal(snap.planner.bmi?.bmi, 20.8);
       assert.equal(snap.radarAxes.length, 5);
       assert.ok(snap.readinessScore >= 0 && snap.readinessScore <= 100);
-      assert.equal(snap.activities.length, 9);
+      assert.equal(snap.activities.length, 10);
+      assert.ok(snap.activities.some((a) => a.id === 'study_clock_3d'), 'Activities must include 10th EVEN Study Clock 3D item');
+      assert.ok(snap.studyClock && typeof snap.studyClock.goalMin === 'number');
 
       // Reminders priority, snooze & mute
       const res = evaluateSmartReminders(snap, getAiCoachPrefs(), now);

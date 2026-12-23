@@ -47,6 +47,7 @@ const MASTERED_TOPICS_KEY = 'kids_mastered_topics_v1';
 const HSK_CBT_HISTORY_KEY = 'kids_hsk_cbt_history_v1';
 const HSK_WRONG_BOOK_KEY = 'kids_hsk_wrong_book_v1';
 const WRITING_MASTERY_KEY = 'kids_zh_writing_mastery_v1';
+const STUDY_TIMER_KEY = 'kids_study_timer_v1';
 const LIVE_CONTEXT_TTL_MS = 15 * 60 * 1000;
 
 export const EN_VOCAB_TOTAL = 1500;
@@ -339,6 +340,23 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
     ? masteredTopicsRaw.length
     : (masteredTopicsRaw && typeof masteredTopicsRaw === 'object' ? Object.keys(masteredTopicsRaw).length : 0);
 
+  // C2. 3D Study Clock Telemetry (zero heavy import — direct localStorage vault read)
+  const rawClock = safeLocalGet(STUDY_TIMER_KEY, null) || {};
+  const clockDay = rawClock.dailyTotals?.[todayStr] || { totalSec: 0, sessionsCount: 0, focusScoreSum: 0 };
+  const clockGoalMin = Math.max(10, Number(rawClock.settings?.dailyGoalMin) || 60);
+  const clockTodaySec = Number(clockDay.totalSec) || 0;
+  const clockTodayMin = Math.round(clockTodaySec / 60);
+  const clockSessionsCount = Number(clockDay.sessionsCount) || 0;
+  const studyClock = {
+    todayMin: clockTodayMin,
+    goalMin: clockGoalMin,
+    goalPct: clampPct((clockTodaySec / (clockGoalMin * 60)) * 100),
+    sessionsCount: clockSessionsCount,
+    avgFocusScore: clockSessionsCount > 0 ? clampPct((Number(clockDay.focusScoreSum) || 0) / clockSessionsCount) : 100,
+    activeStatus: rawClock.active?.status || 'idle',
+    activeSubjectId: rawClock.active?.subjectId || 'english'
+  };
+
   // D. Super Arena V5.0 (read directly from localStorage for zero heavy import!)
   const rawArena = safeLocalGet(SUPER_ARENA_STATE_KEY, null) || {};
   const clearedStages = rawArena.clearedStages && typeof rawArena.clearedStages === 'object' ? rawArena.clearedStages : {};
@@ -600,6 +618,15 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
       tab: 'co_study',
       metric: `Lật thẻ C${Number(hub.memoryHighestStage) || 1}/10`,
       status: (Number(hub.memoryHighestStage) || 1) > 1 ? 'active' : 'pending'
+    },
+    {
+      id: 'study_clock_3d',
+      icon: '⏱️',
+      label: 'Đồng Hồ Học Tập 3D',
+      tab: 'home',
+      studyClockAction: { tab: 'ai_coach' },
+      metric: `${studyClock.todayMin}/${studyClock.goalMin}p (${studyClock.goalPct}%)`,
+      status: studyClock.activeStatus === 'running' ? 'active' : studyClock.goalPct >= 100 ? 'done' : studyClock.todayMin > 0 ? 'ready' : 'pending'
     }
   ];
 
@@ -664,6 +691,7 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
     },
     radarAxes,
     readinessScore,
+    studyClock,
     activities,
     recentActions: getRecentUserActions(8) || [],
     syncStatus: getCloudSyncStatus() || { connected: false }
@@ -1096,7 +1124,9 @@ const ACTION_TYPE_ALIASES = {
   SAVE_LESSON: 'ADD_LESSON',
   GRADE_HOMEWORK: 'ADD_HOMEWORK',
   AUTOFIX_ALL_ERRORS: 'ADMIN_HEALTH_AUTOFIX',
-  CREATE_RELEASE_SNAPSHOT: 'SAVE_RELEASE'
+  CREATE_RELEASE_SNAPSHOT: 'SAVE_RELEASE',
+  START_STUDY_TIMER: 'OPEN_STUDY_CLOCK',
+  START_POMODORO: 'OPEN_STUDY_CLOCK'
 };
 
 export const ADMIN_ONLY_ACTION_TYPES = new Set([
@@ -1133,6 +1163,7 @@ export const LEARNER_SAFE_ACTION_TYPES = new Set([
   'PLANNER_DELETE_ITEM',
   'PLANNER_ADD_WATER',
   'OPEN_HANZI_STUDIO',
+  'OPEN_STUDY_CLOCK',
   'TEST_CUTE_BELL'
 ]);
 
@@ -1181,6 +1212,7 @@ export function formatAnalyticsGroundingBlock(snapshot, liveCtx = null, reminder
     `- 5 Trục: ${snapshot.radarAxes.map((a) => `${a.label} ${a.value}%`).join(' | ')}`,
     `- Từ vựng: Anh 3D ${snapshot.enMastered}/${EN_VOCAB_TOTAL} | Trung dict ${snapshot.zhMastered}/${ZH_DICT_TOTAL} | HSK 3.0 ${snapshot.hsk30MasteredTotal}/${HSK30_TOTAL_WORDS} (đến hạn SRS: ${snapshot.hsk30DueCount})`,
     `- Viết & Video: ${snapshot.writingCount} chữ Hán đã luyện | ${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD | ${snapshot.hskExamsTaken} đề HSK đã thi`,
+    snapshot.studyClock ? `- Đồng Hồ Học Tập 3D: ${snapshot.studyClock.todayMin}/${snapshot.studyClock.goalMin}p (${snapshot.studyClock.goalPct}%) | ${snapshot.studyClock.sessionsCount} phiên | Tập trung ${snapshot.studyClock.avgFocusScore}% | Trạng thái: ${snapshot.studyClock.activeStatus}` : '',
     `- Siêu Trí Tuệ V6.0: ${arena.stagesCleared}/${ARENA_TOTAL_STAGES} ải (Cấp ${arena.highestTier}/${ARENA_TOTAL_TIERS}, kế tiếp C${arena.nextStage.tier}-Ải ${arena.nextStage.stage}) | Giải ${arena.totalSolved} câu (${arena.accuracyPct}% đúng, chuỗi max ${arena.bestStreak}) | Sổ sai: ${arena.wrongBookCount} Arena + ${snapshot.hskWrongCount} HSK | Dạng yếu nhất: ${arena.weakestMode?.label}`,
     `- 8 Siêu Game: Cờ Tỉ Phú 3D (${arena.games.monopolyWins} thắng, đỉnh $${arena.games.monopolyBestWealth}, ${arena.games.monopolySeen}/3,000 bài) | Khủng Long 3D | Tháp T${arena.games.towerBestFloor}/10 | Mê cung ${arena.games.mazesEscaped} | Kho báu ${arena.games.treasuresFound} | Show ${arena.games.sprintBestScore}đ | Thú ${arena.pet.name} (no ${arena.pet.hunger}%, vui ${arena.pet.happiness}%) | Vườn (${arena.garden.readyCount} chín, ${arena.garden.emptyCount} trống, ${arena.garden.harvestedTrees} đã thu)`
   ];

@@ -54,6 +54,7 @@ import {
 } from '../services/learningProgressHub.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
+import { openStudyClockStudio } from '../services/studyTimerService.js';
 import {
   getChineseVocabMasterDirectory,
   HSK30_DIFFICULTY_TIERS
@@ -796,6 +797,16 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         >
           <Volume2 className="h-4 w-4 text-amber-300 shrink-0" />
           <span className="truncate">Studio Giọng</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openStudyClockStudio({ subjectId: 'chinese', tab: 'clock' })}
+          className="w-full px-3 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 hover:from-cyan-500 hover:to-indigo-500 border border-cyan-400/50 text-cyan-200 hover:text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 text-center cursor-pointer transition touch-anchor-btn"
+          title="Bật Đồng Hồ Đếm Giờ Học Tập 3D cho môn Tiếng Trung HSK"
+        >
+          <span className="shrink-0">⏱️</span>
+          <span className="truncate">Đồng Hồ 3D</span>
         </button>
       </div>
 

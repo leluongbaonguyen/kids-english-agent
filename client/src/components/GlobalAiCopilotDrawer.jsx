@@ -66,6 +66,7 @@ import {
   parseAllSystemActions
 } from '../services/aiCoachHub.js';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { openStudyClockStudio } from '../services/studyTimerService.js';
 import {
   VAULT_AI_HISTORY_KEY,
   safeLocalGet,
@@ -452,6 +453,20 @@ export default function GlobalAiCopilotDrawer({
           onNavigateTab?.('chinese_writing');
           onClose?.();
           resultMsg = '✍️ Đang mở Studio Luyện Viết Chữ Hán!';
+          break;
+        case 'OPEN_STUDY_CLOCK':
+          openStudyClockStudio({
+            mode: payload.mode || 'pomodoro',
+            minutes: payload.minutes || undefined,
+            subjectId: payload.subjectId || undefined,
+            sessionLabel: payload.sessionLabel || '',
+            autoStart: Boolean(payload.autoStart),
+            tab: payload.tab || 'clock'
+          });
+          onClose?.();
+          resultMsg = payload.autoStart
+            ? `⏱️ AI đã khởi động Đồng Hồ 3D (${payload.minutes || 25} phút)!`
+            : '⏱️ Đã mở Đồng Hồ Học Tập Siêu 3D & Gia Sư AI!';
           break;
         case 'TEST_CUTE_BELL':
           if (!canUseDailyPlanner) throw new Error('Tính năng chuông nhắc Kế hoạch chỉ dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.');
@@ -1450,8 +1465,8 @@ export default function GlobalAiCopilotDrawer({
         {/* ==================== VIEW 4: REMINDERS & ALL ACTIVITIES ==================== */}
         {activeView === 'reminders' && (
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-white">
-            {/* Compact Preferences Toggle Bar */}
-            <div className="rounded-2xl bg-slate-900 border border-white/10 p-2.5 grid grid-cols-3 gap-1.5 text-[10px]">
+            {/* Compact Preferences Toggle Bar (EXACT 4 EVEN = 2x2) */}
+            <div className="rounded-2xl bg-slate-900 border border-white/10 p-2.5 grid grid-cols-2 gap-1.5 text-[10px]">
               <button
                 type="button"
                 onClick={() => updatePref({ enabled: !prefs.enabled })}
@@ -1479,6 +1494,13 @@ export default function GlobalAiCopilotDrawer({
                 title="Tắt bong bóng nhắc chủ động từ 23:00 đến 06:00"
               >
                 {prefs.quietEnabled ? '🌙 23h–6h: BẬT' : '🌙 23h–6h: TẮT'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExecuteAction('open_clock_ai', { type: 'OPEN_STUDY_CLOCK', payload: { tab: 'ai_coach' } })}
+                className="py-1.5 px-2 rounded-xl border font-black cursor-pointer bg-cyan-500/20 hover:bg-cyan-500/35 border-cyan-400/45 text-cyan-200"
+              >
+                ⏱️ Đồng Hồ 3D AI
               </button>
             </div>
 
@@ -1580,7 +1602,9 @@ export default function GlobalAiCopilotDrawer({
                       key={act.id}
                       type="button"
                       onClick={() => {
-                        if (act.arenaCmd) {
+                        if (act.studyClockAction) {
+                          handleExecuteAction(`act_${act.id}`, { type: 'OPEN_STUDY_CLOCK', payload: act.studyClockAction });
+                        } else if (act.arenaCmd) {
                           handleExecuteAction(`act_${act.id}`, { type: 'ARENA_OPEN', payload: act.arenaCmd });
                         } else {
                           handleExecuteAction(`act_${act.id}`, { type: 'NAVIGATE_TO_TAB', payload: { tab: act.tab } });

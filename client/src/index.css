@@ -2714,3 +2714,35 @@ body,
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================================
+   ANTI-LAYOUT-BREAK & CENTERED SYMMETRY SHIELD (320px .. 2560px)
+   Prevents horizontal blowout, orphan skew, and clipped flex/grid children
+   ============================================================================ */
+main,
+section,
+article {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cq-container {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.studio-surface,
+.kawaii-hero-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+img,
+video,
+canvas {
+  max-width: 100%;
+}

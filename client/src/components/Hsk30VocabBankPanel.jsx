@@ -650,12 +650,18 @@ export default function Hsk30VocabBankPanel({
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0">
             <div className="px-3 py-2.5 rounded-2xl bg-slate-950/85 border border-cyan-400/30 text-center">
               <div className="text-lg sm:text-xl font-black text-cyan-300 font-mono-code">
                 {HSK30_TOTAL_WORDS.toLocaleString('en-US')}
               </div>
               <div className="text-[10px] font-bold text-slate-400 uppercase">Từ Duy Nhất</div>
+            </div>
+            <div className="px-3 py-2.5 rounded-2xl bg-slate-950/85 border border-indigo-400/30 text-center">
+              <div className="text-lg sm:text-xl font-black text-indigo-300 font-mono-code">
+                200
+              </div>
+              <div className="text-[10px] font-bold text-slate-400 uppercase">Bài Luyện Đọc</div>
             </div>
             <div className="px-3 py-2.5 rounded-2xl bg-slate-950/85 border border-emerald-400/30 text-center">
               <div className="text-lg sm:text-xl font-black text-emerald-300 font-mono-code">
@@ -673,8 +679,8 @@ export default function Hsk30VocabBankPanel({
         </div>
       </div>
 
-      {/* 2. 7-TIER HSK 1–9 LADDER */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+      {/* 2. EXACT 8 EVEN HSK 1–9 LADDER (4x2 desktop / 2x4 mobile — ZERO ORPHAN) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {HSK30_LEVEL_META.map((m, idx) => {
           const active = !isShowingGlobal && selectedLevel === m.level;
           const done = levelMasteredCounts[idx] || 0;
@@ -719,6 +725,39 @@ export default function Hsk30VocabBankPanel({
             </button>
           );
         })}
+
+        {/* 8th EVEN Card: Global Cross-Level Search (10,896 Unique Words) */}
+        <button
+          type="button"
+          onClick={() => setGlobalSearch((v) => !v)}
+          className={`p-2.5 rounded-2xl border text-left cursor-pointer transition-colors ${
+            globalSearch
+              ? 'bg-gradient-to-br from-cyan-400 via-sky-400 to-indigo-400 text-slate-950 border-white/70 shadow-lg'
+              : 'bg-[#151224] text-slate-200 border-cyan-400/35 hover:border-cyan-400'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-xs font-black">🌐 Toàn Kho</span>
+            <span className={`text-[9.5px] font-mono-code font-bold ${globalSearch ? 'text-slate-900' : 'text-cyan-300'}`}>
+              HSK 1–9
+            </span>
+          </div>
+          <div className={`text-[11px] font-black mt-0.5 font-mono-code ${globalSearch ? 'text-slate-950' : 'text-white'}`}>
+            {HSK30_TOTAL_WORDS.toLocaleString('en-US')} từ
+            <span className={`text-[9.5px] font-semibold ml-1 ${globalSearch ? 'text-slate-800' : 'text-slate-400'}`}>
+              (0 trùng)
+            </span>
+          </div>
+          <div className={`mt-1.5 h-1.5 rounded-full overflow-hidden ${globalSearch ? 'bg-black/20' : 'bg-slate-800'}`}>
+            <div
+              className={`h-full rounded-full ${globalSearch ? 'bg-slate-950' : 'bg-cyan-400'}`}
+              style={{ width: `${Math.min(100, Math.round((totalMastered / HSK30_TOTAL_WORDS) * 100))}%` }}
+            />
+          </div>
+          <div className={`text-[9px] font-bold mt-0.5 ${globalSearch ? 'text-slate-900' : 'text-slate-400'}`}>
+            {globalSearch ? 'Đang tìm xuyên 9 cấp ✓' : 'Bấm tìm xuyên 9 cấp'}
+          </div>
+        </button>
       </div>
 
       {/* 3. FILTER, SEARCH & STUDY ACTIONS */}

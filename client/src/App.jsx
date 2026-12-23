@@ -30,7 +30,7 @@ import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
 import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
 import { AppShellSkeleton, DashboardTabSkeleton } from './components/LoadingSkeleton.jsx';
-import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
+import { SectionErrorBoundary, sanitizeCorruptedLocalState } from './components/SectionErrorBoundary.jsx';
 import {
   hydrateVaultOnBoot,
   installVaultLifecycleHooks,
@@ -1191,29 +1191,31 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           {!isChildLocked && (
             <div className="app-shell-header sticky top-0 z-30 w-full px-2 sm:px-0 pt-[max(env(safe-area-inset-top,0px),6px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 sm:pb-2 bg-transparent flex justify-center pointer-events-none">
               <div className="w-full pointer-events-auto">
-                <Header
-                  currentActor={currentActor}
-                  onSwitchActor={handleSafeSwitchActor}
-                  onLogout={handleSafeLogout}
-                  sessionLockEnabled={sessionLockEnabled}
-                  onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
-                  onOpenVault={() => setVaultModalOpen(true)}
-                  onOpenEcoSleep={() => setEcoModalOpen(true)}
-                  onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-                  isFullscreen={isFullscreen}
-                  onToggleFullscreen={handleToggleFullscreen}
-                  activeTab={effectiveActiveTab}
-                  setActiveTab={handleSafeSetActiveTab}
-                  onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
-                  onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
-                  onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
-                  onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
-                  canUseDailyPlanner={canUseDailyPlanner}
-                  sidebarDesktopMode={sidebarDesktopMode}
-                  isMobileSidebarOpen={mobileSidebarOpen}
-                  onToggleVerticalSidebar={handleToggleVerticalSidebar}
-                  addToast={addToast}
-                />
+                <SectionErrorBoundary sectionName="Header">
+                  <Header
+                    currentActor={currentActor}
+                    onSwitchActor={handleSafeSwitchActor}
+                    onLogout={handleSafeLogout}
+                    sessionLockEnabled={sessionLockEnabled}
+                    onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
+                    onOpenVault={() => setVaultModalOpen(true)}
+                    onOpenEcoSleep={() => setEcoModalOpen(true)}
+                    onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                    isFullscreen={isFullscreen}
+                    onToggleFullscreen={handleToggleFullscreen}
+                    activeTab={effectiveActiveTab}
+                    setActiveTab={handleSafeSetActiveTab}
+                    onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
+                    onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
+                    onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
+                    onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
+                    canUseDailyPlanner={canUseDailyPlanner}
+                    sidebarDesktopMode={sidebarDesktopMode}
+                    isMobileSidebarOpen={mobileSidebarOpen}
+                    onToggleVerticalSidebar={handleToggleVerticalSidebar}
+                    addToast={addToast}
+                  />
+                </SectionErrorBoundary>
               </div>
             </div>
           )}
@@ -1353,42 +1355,44 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </Suspense>
           </SectionErrorBoundary>
 
-          <Suspense fallback={null}>
-            {isAdmin && adminCrudOpen && (
-              <AdminSuperCrudStudioModal
-                isOpen={adminCrudOpen}
-                onClose={() => setAdminCrudOpen(false)}
-                addToast={addToast}
-              />
-            )}
-            {commandPaletteOpen && (
-              <GlobalCommandPalette
-                isOpen={commandPaletteOpen}
-                onClose={() => setCommandPaletteOpen(false)}
-                onNavigateTab={handleSafeSetActiveTab}
-                onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
-                onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
-                onOpenVault={() => setVaultModalOpen(true)}
-                onOpenEcoSleep={() => setEcoModalOpen(true)}
-                canUseDailyPlanner={canUseDailyPlanner}
-              />
-            )}
-            {vaultModalOpen && (
-              <UserVaultStatusModal
-                isOpen={vaultModalOpen}
-                onClose={() => setVaultModalOpen(false)}
-                onNavigateTab={handleSafeSetActiveTab}
-                addToast={addToast}
-              />
-            )}
-            {ecoModalOpen && (
-              <EcoSleepControlModal
-                isOpen={ecoModalOpen}
-                onClose={() => setEcoModalOpen(false)}
-                addToast={addToast}
-              />
-            )}
-          </Suspense>
+          <SectionErrorBoundary sectionName="UtilityModals" silentFallback>
+            <Suspense fallback={null}>
+              {isAdmin && adminCrudOpen && (
+                <AdminSuperCrudStudioModal
+                  isOpen={adminCrudOpen}
+                  onClose={() => setAdminCrudOpen(false)}
+                  addToast={addToast}
+                />
+              )}
+              {commandPaletteOpen && (
+                <GlobalCommandPalette
+                  isOpen={commandPaletteOpen}
+                  onClose={() => setCommandPaletteOpen(false)}
+                  onNavigateTab={handleSafeSetActiveTab}
+                  onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
+                  onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
+                  onOpenVault={() => setVaultModalOpen(true)}
+                  onOpenEcoSleep={() => setEcoModalOpen(true)}
+                  canUseDailyPlanner={canUseDailyPlanner}
+                />
+              )}
+              {vaultModalOpen && (
+                <UserVaultStatusModal
+                  isOpen={vaultModalOpen}
+                  onClose={() => setVaultModalOpen(false)}
+                  onNavigateTab={handleSafeSetActiveTab}
+                  addToast={addToast}
+                />
+              )}
+              {ecoModalOpen && (
+                <EcoSleepControlModal
+                  isOpen={ecoModalOpen}
+                  onClose={() => setEcoModalOpen(false)}
+                  addToast={addToast}
+                />
+              )}
+            </Suspense>
+          </SectionErrorBoundary>
 
           {isAiCopilotAllowed && (
             <SectionErrorBoundary sectionName="AiCopilot" silentFallback>
@@ -1469,14 +1473,25 @@ class GlobalRenderBoundary extends React.Component {
             <p className="text-xs text-slate-300 font-mono-code bg-slate-950 p-3 rounded-xl border border-slate-800 break-words">
               {this.state.errorMsg}
             </p>
-            <div className="flex items-center justify-center gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => {
+                  sanitizeCorruptedLocalState();
+                  this.setState({ hasError: false, errorMsg: '' });
+                }}
+                className="w-full px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer"
+              >
+                🛡️ Tự Sửa &amp; Phục Hồi Ngay
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sanitizeCorruptedLocalState();
                   window.location.hash = '#/trung-tam-hoc-tap';
                   window.location.reload();
                 }}
-                className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 font-black text-xs cursor-pointer"
+                className="w-full px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer"
               >
                 🏠 Về Trung Tâm &amp; Tải Lại
               </button>

@@ -31,6 +31,8 @@ const {
   STUDY_MODES,
   STUDY_PRESETS,
   STUDY_CLOCK_SKINS,
+  STUDY_ALARM_MELODIES,
+  DEFAULT_ALARM_PHRASE,
   createDefaultStudyTimerState,
   computeLiveElapsedMs,
   computeDisplayClock,
@@ -39,8 +41,10 @@ const {
   computeTodayStudyStats,
   compute7DayStudySeries,
   computeSubjectBreakdown,
-  computeStudyStreak
+  computeStudyStreak,
+  buildStudyClockAiCoachReport
 } = await import('../client/src/services/studyTimerService.js');
+const { parseAllSystemActions } = await import('../client/src/services/aiCoachHub.js');
 
 function createMockDO(adminPassword = 'PerfAdmin!2026#99') {
   const db = new DatabaseSync(':memory:');
@@ -140,11 +144,14 @@ test('SystemAdminDO: SQLite hot-path indexes, HMAC key cache, bootstrap cache in
   assert.equal(sent, '__PONG__');
 });
 
-test('StudyClock3D: wall-clock drift-free math, Pomodoro 4-cycle progression, 7-day analytics, account scope & zero-blur CSS', () => {
-  assert.equal(STUDY_SUBJECTS.length, 7);
+test('StudyClock3D: EVEN grids, super-loud alarm config, AI Coach 4 plans, wall-clock math, analytics & zero-blur CSS', () => {
+  // All Study Clock collections must be strictly EVEN for zero-orphan symmetric grids
+  assert.equal(STUDY_SUBJECTS.length, 8);
   assert.equal(STUDY_MODES.length, 4);
-  assert.equal(STUDY_PRESETS.length, 5);
+  assert.equal(STUDY_PRESETS.length, 6);
   assert.equal(STUDY_CLOCK_SKINS.length, 4);
+  assert.equal(STUDY_ALARM_MELODIES.length, 4);
+  assert.equal(DEFAULT_ALARM_PHRASE, 'Hết giờ rồi aaaaaaaaaaaaaaaaaaaaaaaa!');
 
   // Account isolation check
   const acctSrc = fs.readFileSync(path.resolve('client/src/services/accountSessionEngine.js'), 'utf8');
@@ -156,8 +163,20 @@ test('StudyClock3D: wall-clock drift-free math, Pomodoro 4-cycle progression, 7-
   assert.ok(cssSrc.includes('prefers-reduced-motion'), 'studyClock3d.css must respect prefers-reduced-motion');
   assert.ok(cssSrc.includes('[data-perf-tier="lite"]'), 'studyClock3d.css must disable orbital spin on lite tier');
 
+  // AI action protocol supports OPEN_STUDY_CLOCK and aliases safely
+  const parsedActions = parseAllSystemActions(
+    ':::system_action\n{"type":"START_POMODORO","label":"Học 25p","payload":{"minutes":25,"subjectId":"chinese","autoStart":true}}\n:::'
+  );
+  assert.equal(parsedActions.actions.length, 1);
+  assert.equal(parsedActions.actions[0].type, 'OPEN_STUDY_CLOCK');
+  assert.equal(parsedActions.actions[0].isSupported, true);
+  assert.equal(parsedActions.actions[0].isAdminAction, false);
+
   // Pure wall-clock math
   const def = createDefaultStudyTimerState();
+  assert.equal(def.settings.alarmPhrase, DEFAULT_ALARM_PHRASE);
+  assert.equal(def.settings.alarmVolume, 1.0);
+  assert.equal(def.settings.alarmVoiceEnabled, true);
   const t0 = new Date(2026, 11, 23, 10, 0, 0).getTime();
   const runningActive = {
     ...def.active,
@@ -215,8 +234,32 @@ test('StudyClock3D: wall-clock drift-free math, Pomodoro 4-cycle progression, 7-
     assert.equal(breakdown[0].id, 'arena300');
     assert.equal(breakdown[0].pct, 100);
     assert.equal(computeStudyStreak(cycle4.state, new Date(t0)), 1);
+
+    // AI Coach report must produce valid score, headline & 4 EVEN 1-tap plans
+    const aiRep = buildStudyClockAiCoachReport(cycle4.state, new Date(t0));
+    assert.ok(aiRep.aiScore >= 15 && aiRep.aiScore <= 100);
+    assert.equal(aiRep.recommendedPlans.length, 4);
+    assert.ok(aiRep.headline.includes('50/60'));
+    assert.ok(aiRep.weakestSubject.id !== 'arena300');
   } finally {
     if (prevLS === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = prevLS;
   }
+});
+
+test('Anti-crash & EVEN UI layout guards across core components', () => {
+  const errSrc = fs.readFileSync(path.resolve('client/src/components/SectionErrorBoundary.jsx'), 'utf8');
+  assert.ok(errSrc.includes('export function sanitizeCorruptedLocalState'), 'SectionErrorBoundary must export self-healing sanitizer');
+
+  const appSrc = fs.readFileSync(path.resolve('client/src/App.jsx'), 'utf8');
+  assert.ok(appSrc.includes('sectionName="Header"'), 'Header must be isolated by SectionErrorBoundary');
+  assert.ok(appSrc.includes('sectionName="UtilityModals"'), 'Utility modals must be isolated by SectionErrorBoundary');
+  assert.ok(appSrc.includes('sanitizeCorruptedLocalState'), 'GlobalRenderBoundary must run self-healing sanitizer');
+
+  const clockSrc = fs.readFileSync(path.resolve('client/src/components/StudyClock3DStudio.jsx'), 'utf8');
+  assert.ok(clockSrc.includes("id: 'ai_coach'"), 'StudyClock3DStudio must include 4th EVEN AI Coach tab');
+  assert.ok(clockSrc.includes('startSuperLoudStudyAlarm'), 'StudyClock3DStudio must wire super-loud WebAudio + voice alarm');
+
+  const cssIdx = fs.readFileSync(path.resolve('client/src/index.css'), 'utf8');
+  assert.ok(cssIdx.includes('ANTI-LAYOUT-BREAK & CENTERED SYMMETRY SHIELD'), 'index.css must include anti-layout-break guards');
 });
