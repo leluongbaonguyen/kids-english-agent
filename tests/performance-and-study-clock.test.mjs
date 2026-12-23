@@ -32,7 +32,7 @@ const {
   STUDY_PRESETS,
   STUDY_CLOCK_SKINS,
   STUDY_ALARM_MELODIES,
-  DEFAULT_ALARM_PHRASE,
+  DEFAULT_ALARM_TITLE,
   createDefaultStudyTimerState,
   computeLiveElapsedMs,
   computeDisplayClock,
@@ -151,7 +151,11 @@ test('StudyClock3D: EVEN grids, super-loud alarm config, AI Coach 4 plans, wall-
   assert.equal(STUDY_PRESETS.length, 6);
   assert.equal(STUDY_CLOCK_SKINS.length, 4);
   assert.equal(STUDY_ALARM_MELODIES.length, 4);
-  assert.equal(DEFAULT_ALARM_PHRASE, 'Hết giờ rồi aaaaaaaaaaaaaaaaaaaaaaaa!');
+  assert.equal(DEFAULT_ALARM_TITLE, 'Hết giờ rồi!');
+
+  const timerSrc = fs.readFileSync(path.resolve('client/src/services/studyTimerService.js'), 'utf8');
+  assert.ok(!timerSrc.includes('speakVietnamese'), 'Study Clock alarm must use pure WebAudio bell without spoken voice');
+  assert.ok(!timerSrc.includes('aaaaaa'), 'Removed "hết giờ rồi aaaaaa" alarm voice phrase');
 
   // Account isolation check
   const acctSrc = fs.readFileSync(path.resolve('client/src/services/accountSessionEngine.js'), 'utf8');
@@ -174,9 +178,8 @@ test('StudyClock3D: EVEN grids, super-loud alarm config, AI Coach 4 plans, wall-
 
   // Pure wall-clock math
   const def = createDefaultStudyTimerState();
-  assert.equal(def.settings.alarmPhrase, DEFAULT_ALARM_PHRASE);
   assert.equal(def.settings.alarmVolume, 1.0);
-  assert.equal(def.settings.alarmVoiceEnabled, true);
+  assert.equal(def.settings.alarmMelody, 'mega_bell');
   const t0 = new Date(2026, 11, 23, 10, 0, 0).getTime();
   const runningActive = {
     ...def.active,

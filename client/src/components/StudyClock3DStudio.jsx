@@ -33,7 +33,7 @@ import {
   STUDY_PRESETS,
   STUDY_CLOCK_SKINS,
   STUDY_ALARM_MELODIES,
-  DEFAULT_ALARM_PHRASE,
+  DEFAULT_ALARM_TITLE,
   FOCUS_MOTIVATION_QUOTES,
   OPEN_STUDY_CLOCK_EVENT,
   getStudyTimerState,
@@ -233,12 +233,11 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
     lastTickSecRef.current = sec;
   }, [isRunning, settings.tickSoundEnabled, clock.parts.totalSec]);
 
-  // Trigger super-loud alarm + overlay cleanly
+  // Trigger super-loud bell alarm + overlay cleanly (pure bell, no voice)
   const triggerAlarmExperience = useCallback(
     ({ summary = '', starsEarned = 0, isTest = false, nextPhase = 'focus', forceSound = false } = {}) => {
-      const phrase = String(settings.alarmPhrase || DEFAULT_ALARM_PHRASE).trim() || DEFAULT_ALARM_PHRASE;
       setAlarmBanner({
-        phrase,
+        title: DEFAULT_ALARM_TITLE,
         summary,
         starsEarned,
         isTest,
@@ -251,12 +250,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
         startSuperLoudStudyAlarm({
           melody: settings.alarmMelody,
           volume: settings.alarmVolume,
-          voiceEnabled: settings.alarmVoiceEnabled,
-          phrase,
-          durationSec: isTest ? 10 : settings.alarmRepeatSec,
-          onAutoStop: () => {
-            // Keep visual banner open until dismissed, just stop audio cleanly
-          }
+          durationSec: isTest ? 8 : settings.alarmRepeatSec
         });
       }
     },
@@ -313,7 +307,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
 
     if (wasFocus && res.session) {
       addToast?.(
-        `🔔 ${settings.alarmPhrase || DEFAULT_ALARM_PHRASE} +${res.session.starsEarned}⭐ (${formatDurationHuman(res.session.durationSec)})`,
+        `🔔 Hết giờ rồi! +${res.session.starsEarned}⭐ (${formatDurationHuman(res.session.durationSec)})`,
         'success'
       );
     } else {
@@ -336,7 +330,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
     window.setTimeout(() => {
       finishingLockRef.current = false;
     }, 600);
-  }, [clock.isFinished, clock.targetMs, timerState, active.mode, active.phase, subject.label, isOpen, onOpen, triggerAlarmExperience, settings.alarmPhrase, addToast]);
+  }, [clock.isFinished, clock.targetMs, timerState, active.mode, active.phase, subject.label, isOpen, onOpen, triggerAlarmExperience, addToast]);
 
   // Tab-switch distraction telemetry when running a focus session
   useEffect(() => {
@@ -588,7 +582,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
 
   const handleTestSuperLoudAlarm = useCallback(() => {
     triggerAlarmExperience({
-      summary: 'Chế độ nghe thử Chuông Siêu To & Giọng Đọc Hết Giờ 3D — âm lượng cực vang, rõ nét!',
+      summary: 'Chế độ nghe thử Chuông Siêu To 3D — âm thanh reng chuông vang rền, rõ nét!',
       starsEarned: 0,
       isTest: true,
       nextPhase: active.phase,
@@ -705,7 +699,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                       <span>{Math.round((settings.alarmVolume || 1) * 100)}% SIÊU TO</span>
                     </div>
                     <h3 className="text-xl sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-300 to-cyan-200 leading-snug break-words">
-                      🔔 {alarmBanner.phrase}
+                      🔔 {alarmBanner.title || DEFAULT_ALARM_TITLE}
                     </h3>
                     {alarmBanner.summary && (
                       <p className="text-xs sm:text-sm text-slate-200 leading-relaxed max-w-md mx-auto">
@@ -778,7 +772,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                   type="button"
                   onClick={handleTestSuperLoudAlarm}
                   className="px-2 sm:px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-black flex items-center gap-1.5 cursor-pointer transition"
-                  title="Nghe thử Chuông Siêu To & giọng hô Hết giờ rồi!"
+                  title="Nghe thử Chuông Siêu To 3D"
                 >
                   <BellRing className="h-3.5 w-3.5 shrink-0" />
                   <span className="hidden sm:inline">Thử Chuông To</span>
@@ -1066,15 +1060,16 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
 
                       <button
                         type="button"
-                        onClick={() => mutateState((p) => ({ ...p, settings: { ...p.settings, alarmVoiceEnabled: !p.settings.alarmVoiceEnabled } }))}
+                        onClick={() => mutateState((p) => ({ ...p, settings: { ...p.settings, autoStartBreak: !p.settings.autoStartBreak } }))}
                         className={`px-2.5 py-2 rounded-xl text-[11px] font-black border flex items-center justify-center gap-1 cursor-pointer transition ${
-                          settings.alarmVoiceEnabled
+                          settings.autoStartBreak
                             ? 'bg-pink-500/20 border-pink-400/45 text-pink-200'
                             : 'bg-slate-900 border-white/10 text-slate-400'
                         }`}
+                        title="Tự động chạy giờ nghỉ sau khi hoàn thành vòng Pomodoro"
                       >
-                        <span>🗣️</span>
-                        <span className="truncate">Hô Hết Giờ</span>
+                        <span>🔁</span>
+                        <span className="truncate">Tự Nghỉ</span>
                       </button>
 
                       <button
@@ -1270,8 +1265,8 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                             <BellRing className="h-3.5 w-3.5 text-amber-300" />
                             <span>Chuông Hết Giờ Siêu To (4 Kiểu)</span>
                           </span>
-                          <span className="text-[10px] font-black text-pink-200 truncate max-w-[180px]" title={settings.alarmPhrase}>
-                            🗣️ &ldquo;{settings.alarmPhrase}&rdquo;
+                          <span className="text-[10px] font-black text-amber-300 font-mono-code">
+                            🔊 {Math.round((settings.alarmVolume || 1) * 100)}% SIÊU TO
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -1562,19 +1557,19 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
               {/* ==================== TAB 4: HISTORY, ALARM STUDIO & SETTINGS ==================== */}
               {!zenMode && studioTab === 'settings' && (
                 <div className="space-y-5 max-w-5xl mx-auto">
-                  {/* SUPER-LOUD ALARM & VOICE STUDIO */}
+                  {/* SUPER-LOUD ALARM STUDIO (PURE WEBAUDIO BELL — ZERO VOICE) */}
                   <div className="rounded-3xl border border-amber-400/35 bg-gradient-to-b from-[#171434] to-[#111632] p-4 sm:p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-200 flex items-center gap-2">
                         <BellRing className="h-4 w-4 text-amber-300" />
-                        <span>🔔 Xưởng Chuông Báo Hết Giờ Siêu To &amp; Giọng Đọc Việt</span>
+                        <span>🔔 Xưởng Chuông Báo Hết Giờ Siêu To (4 Giai Điệu)</span>
                       </h3>
                       <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-[10px] font-black text-amber-200">
                         WebAudio Compressor • 0 KB Băng Thông
                       </span>
                     </div>
 
-                    {/* Volume Slider + Phrase */}
+                    {/* EXACT 2 EVEN SLIDERS: Volume + Ring Duration */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                       <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-white/10 space-y-2">
                         <div className="flex items-center justify-between text-xs font-black">
@@ -1606,27 +1601,30 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
 
                       <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-white/10 space-y-2">
                         <div className="flex items-center justify-between text-xs font-black">
-                          <span className="text-slate-200">🗣️ Câu Hô Khi Hết Giờ</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              mutateState((p) => ({ ...p, settings: { ...p.settings, alarmPhrase: DEFAULT_ALARM_PHRASE } }))
-                            }
-                            className="text-[10px] font-black text-cyan-300 hover:text-cyan-200 cursor-pointer"
-                          >
-                            Mặc định
-                          </button>
+                          <span className="text-slate-200">⏱️ Thời Lượng Reng Chuông</span>
+                          <span className="text-cyan-300 font-mono-code">
+                            {settings.alarmRepeatSec || 18} giây
+                          </span>
                         </div>
                         <input
-                          type="text"
-                          maxLength={140}
-                          value={settings.alarmPhrase}
+                          type="range"
+                          min={6}
+                          max={30}
+                          step={2}
+                          value={settings.alarmRepeatSec || 18}
                           onChange={(e) =>
-                            mutateState((p) => ({ ...p, settings: { ...p.settings, alarmPhrase: e.target.value } }))
+                            mutateState((p) => ({
+                              ...p,
+                              settings: { ...p.settings, alarmRepeatSec: Math.max(6, Math.min(30, Number(e.target.value) || 18)) }
+                            }))
                           }
-                          placeholder={DEFAULT_ALARM_PHRASE}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-400/40 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
+                          className="w-full accent-cyan-400 cursor-pointer"
                         />
+                        <div className="flex items-center justify-between text-[10px] text-slate-400 font-bold">
+                          <span>Ngắn (6s)</span>
+                          <span>Chuẩn (18s)</span>
+                          <span className="text-cyan-300">Kéo dài (30s)</span>
+                        </div>
                       </div>
                     </div>
 
@@ -1663,7 +1661,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                         className="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-rose-500 hover:brightness-110 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg"
                       >
                         <BellRing className="h-4 w-4 shrink-0" />
-                        <span>Nghe Thử Chuông Siêu To &amp; &ldquo;Hết giờ rồi...&rdquo;</span>
+                        <span>Nghe Thử Chuông Siêu To</span>
                       </button>
                       <button
                         type="button"

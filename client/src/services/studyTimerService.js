@@ -7,14 +7,13 @@
  */
 
 import { awardLearningStars } from './learningProgressHub.js';
-import { speakVietnamese, stopSpeaking } from './nativeSpeechEngine.js';
 
 export const STUDY_TIMER_STORAGE_KEY = 'kids_study_timer_v1';
 export const STUDY_TIMER_UPDATED_EVENT = 'kids-study-timer-updated';
 export const OPEN_STUDY_CLOCK_EVENT = 'kids-open-study-clock';
 export const PENDING_STUDY_CLOCK_CMD_KEY = 'kids_pending_study_clock_cmd_v1';
 
-export const DEFAULT_ALARM_PHRASE = 'Hết giờ rồi aaaaaaaaaaaaaaaaaaaaaaaa!';
+export const DEFAULT_ALARM_TITLE = 'Hết giờ rồi!';
 
 // Exact 8 EVEN subjects -> symmetric 4x2 (desktop) / 2x4 (mobile)
 export const STUDY_SUBJECTS = [
@@ -61,7 +60,7 @@ export const STUDY_ALARM_MELODIES = [
     label: 'Đại Hồng Chung Siêu To',
     short: 'Chuông Siêu To',
     emoji: '🔔',
-    desc: 'Chuông đồng đa âm tầng cực vang + giọng hô hết giờ'
+    desc: 'Chuông đồng đa âm tầng cực vang, rõ nét siêu lớn'
   },
   {
     id: 'cosmic_alarm',
@@ -130,8 +129,6 @@ export function createDefaultStudyTimerState() {
       clockSkin: 'cosmic_holo',
       alarmVolume: 1.0, // 0.2..1.0 (default 100% Super Loud)
       alarmMelody: 'mega_bell',
-      alarmVoiceEnabled: true,
-      alarmPhrase: DEFAULT_ALARM_PHRASE,
       alarmRepeatSec: 18
     },
     sessions: [], // latest 200 completed sessions
@@ -152,7 +149,6 @@ function normalizeStudyTimerState(raw) {
   const validSubject = STUDY_SUBJECTS.some((s) => s.id === act.subjectId) ? act.subjectId : 'english';
   const validSkin = STUDY_CLOCK_SKINS.some((s) => s.id === set.clockSkin) ? set.clockSkin : 'cosmic_holo';
   const validMelody = STUDY_ALARM_MELODIES.some((m) => m.id === set.alarmMelody) ? set.alarmMelody : 'mega_bell';
-  const rawPhrase = String(set.alarmPhrase ?? '').trim();
 
   return {
     version: 2,
@@ -183,8 +179,6 @@ function normalizeStudyTimerState(raw) {
       clockSkin: validSkin,
       alarmVolume: Math.max(0.2, Math.min(1.0, Number.isFinite(Number(set.alarmVolume)) ? Number(set.alarmVolume) : 1.0)),
       alarmMelody: validMelody,
-      alarmVoiceEnabled: set.alarmVoiceEnabled !== false,
-      alarmPhrase: rawPhrase ? rawPhrase.slice(0, 140) : DEFAULT_ALARM_PHRASE,
       alarmRepeatSec: Math.max(6, Math.min(30, Math.round(Number(set.alarmRepeatSec) || 18)))
     },
     sessions: Array.isArray(raw.sessions) ? raw.sessions.slice(0, 200) : [],
@@ -655,11 +649,10 @@ export function buildStudyClockAiCoachReport(state, now = new Date()) {
 }
 
 // ============================================================================
-// SUPER-LOUD WEBAUDIO SYNTHESIZED ALARM & VOICE ENGINE (0 KB BANDWIDTH!)
+// SUPER-LOUD WEBAUDIO SYNTHESIZED ALARM BELL ENGINE (0 KB BANDWIDTH, NO VOICE)
 // ============================================================================
 let studyAudioCtx = null;
 let alarmLoopTimer = null;
-let alarmVoiceTimer = null;
 let alarmAutoStopTimer = null;
 let alarmIsRinging = false;
 let activeAlarmNodes = [];
@@ -781,10 +774,6 @@ export function stopSuperLoudStudyAlarm() {
     clearInterval(alarmLoopTimer);
     alarmLoopTimer = null;
   }
-  if (alarmVoiceTimer) {
-    clearInterval(alarmVoiceTimer);
-    alarmVoiceTimer = null;
-  }
   if (alarmAutoStopTimer) {
     clearTimeout(alarmAutoStopTimer);
     alarmAutoStopTimer = null;
@@ -793,7 +782,6 @@ export function stopSuperLoudStudyAlarm() {
     try { osc.stop(); } catch {}
   }
   activeAlarmNodes = [];
-  try { stopSpeaking(); } catch {}
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(0);
@@ -804,34 +792,21 @@ export function stopSuperLoudStudyAlarm() {
 export function startSuperLoudStudyAlarm({
   melody = 'mega_bell',
   volume = 1.0,
-  voiceEnabled = true,
-  phrase = DEFAULT_ALARM_PHRASE,
   durationSec = 18,
   onAutoStop = null
 } = {}) {
   stopSuperLoudStudyAlarm();
   alarmIsRinging = true;
 
-  const cleanPhrase = String(phrase || DEFAULT_ALARM_PHRASE).trim() || DEFAULT_ALARM_PHRASE;
   const safeDurationMs = Math.max(4000, Math.min(30000, (Number(durationSec) || 18) * 1000));
 
-  // Immediate super-loud bell burst + vibration + optional voice shout
+  // Immediate super-loud bell burst + mobile vibration (pure bell, zero speech)
   playSuperLoudAlarmBurst(melody, volume);
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate([340, 110, 340, 110, 520]);
     }
   } catch {}
-
-  if (voiceEnabled) {
-    try {
-      speakVietnamese(cleanPhrase, {
-        rate: 1.04,
-        pitch: 1.1,
-        volume: Math.max(0.5, Math.min(1.0, Number(volume) || 1.0))
-      });
-    } catch {}
-  }
 
   // Repeat loud bell bursts cleanly until stopped
   alarmLoopTimer = setInterval(() => {
@@ -844,25 +819,11 @@ export function startSuperLoudStudyAlarm({
     } catch {}
   }, 2350);
 
-  // Repeat Vietnamese shout cleanly without cutting off mid-sentence
-  if (voiceEnabled) {
-    alarmVoiceTimer = setInterval(() => {
-      if (!alarmIsRinging) return;
-      try {
-        speakVietnamese(cleanPhrase, {
-          rate: 1.04,
-          pitch: 1.1,
-          volume: Math.max(0.5, Math.min(1.0, Number(volume) || 1.0))
-        });
-      } catch {}
-    }, 5200);
-  }
-
   // Browser notification fallback if permission granted
   try {
     if (typeof window !== 'undefined' && 'Notification' in window && window.Notification.permission === 'granted') {
       new window.Notification('🔔 Đồng Hồ Học Tập 3D — Hết Giờ Rồi!', {
-        body: cleanPhrase,
+        body: 'Đã hoàn thành phiên học tập — nghỉ ngơi hoặc tiếp tục chặng mới nhé!',
         silent: false
       });
     }
