@@ -2689,21 +2689,21 @@ body,
 /* Auto-offset Floating Music Dock cleanly beside Desktop Vertical Sidebar ONLY when not dragged freely */
 @media (min-width: 1024px) {
   .app-root-shell[data-vsidebar-mode="expanded"] .music-player-anchor:not([data-free-pos="true"]) {
-    left: 300px !important;
+    left: 270px !important;
   }
 
   .app-root-shell[data-vsidebar-mode="collapsed"] .music-player-anchor:not([data-free-pos="true"]) {
-    left: 98px !important;
+    left: 94px !important;
   }
 }
 
 @media (min-width: 1280px) {
   .app-root-shell[data-vsidebar-mode="expanded"] .music-player-anchor:not([data-free-pos="true"]) {
-    left: 308px !important;
+    left: 286px !important;
   }
 
   .app-root-shell[data-vsidebar-mode="collapsed"] .music-player-anchor:not([data-free-pos="true"]) {
-    left: 106px !important;
+    left: 100px !important;
   }
 }
 

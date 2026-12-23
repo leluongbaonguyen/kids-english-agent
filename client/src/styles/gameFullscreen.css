@@ -18,6 +18,8 @@ html[data-game-fullscreen="true"] .app-workspace-layer {
 }
 
 /* Completely hide & un-paint outer chrome and floating bubbles during game fullscreen */
+html[data-game-fullscreen="true"] .app-fixed-header,
+html[data-game-fullscreen="true"] .app-fixed-vsidebar,
 html[data-game-fullscreen="true"] header.mobile-top-header,
 html[data-game-fullscreen="true"] .mobile-bottom-bar,
 html[data-game-fullscreen="true"] .system-vsidebar,

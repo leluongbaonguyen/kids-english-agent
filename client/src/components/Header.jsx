@@ -69,7 +69,7 @@ function HeaderStudyClockButton() {
       {liveCompact ? (
         <span className="font-mono tracking-tight">{liveCompact}</span>
       ) : (
-        <span className="hidden lg:inline">Giờ Học 3D</span>
+        <span className="hidden xl:inline">Giờ Học 3D</span>
       )}
     </button>
   );
@@ -105,7 +105,7 @@ function HeaderSystemFoldButton() {
       ) : (
         <ChevronsDownUp className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-cyan-300 shrink-0" />
       )}
-      <span className="hidden lg:inline">{compactFold ? 'Mở Đủ' : 'Gấp Gọn'}</span>
+      <span className="hidden 2xl:inline">{compactFold ? 'Mở Đủ' : 'Gấp Gọn'}</span>
     </button>
   );
 }
@@ -213,7 +213,7 @@ export function Header({
 
   return (
     <>
-      <header className="mobile-top-header w-full mx-auto rounded-[22px] sm:rounded-[26px] px-3 sm:px-4 py-2 sm:py-2.5 border border-pink-200/25 bg-[#0f0b24]/95 sm:bg-gradient-to-r sm:from-[#191233]/96 sm:via-[#1e153d]/96 sm:to-[#141a3a]/96 shadow-[0_12px_32px_rgba(6,9,19,0.58),0_0_24px_rgba(244,114,182,0.14),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md select-none transition-colors duration-200">
+      <header className="mobile-top-header w-full mx-auto rounded-[20px] sm:rounded-[24px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 border border-pink-200/25 bg-[#0f0b24]/95 select-none transition-colors duration-200">
         {/* Clean Single-Row Top Bar (Horizontal nav rail removed in favor of Collapsible Vertical Sidebar) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
           {/* Left: Vertical Sidebar Toggle + Dynamic Back/Route Title or Brand Emblem */}
@@ -322,7 +322,7 @@ export function Header({
                 aria-label="Tìm nhanh"
               >
                 <Search className="h-4 w-4 lg:h-3.5 lg:w-3.5 shrink-0" />
-                <span className="hidden lg:inline">Tìm nhanh</span>
+                <span className="hidden 2xl:inline">Tìm nhanh</span>
               </button>
             )}
 
@@ -343,7 +343,7 @@ export function Header({
                 ) : (
                   <Volume2 className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-cyan-300 shrink-0" />
                 )}
-                <span className="hidden lg:inline font-mono-code">
+                <span className="hidden 2xl:inline font-mono-code">
                   {activeRateDisplay.toFixed(1)}x
                 </span>
               </button>
@@ -412,7 +412,7 @@ export function Header({
               aria-label="Cập nhật phiên bản mới nhất"
             >
               <DownloadCloud className="h-3.5 w-3.5 shrink-0" />
-              <span className={updateState.hasUpdate ? 'inline' : 'hidden xl:inline'}>
+              <span className={updateState.hasUpdate ? 'inline' : 'hidden 2xl:inline'}>
                 {updateState.hasUpdate ? 'Mới!' : 'Cập nhật'}
               </span>
               {updateState.hasUpdate && (
@@ -456,7 +456,7 @@ export function Header({
               title={isChildLocked ? 'Đang bật Khóa Trẻ Em' : 'Bật Khóa Trẻ Em an toàn'}
             >
               {isChildLocked ? <Lock className="h-3.5 w-3.5 shrink-0" /> : <ShieldCheck className="h-3.5 w-3.5 shrink-0" />}
-              <span className="hidden lg:inline">{isChildLocked ? 'Đã Khóa' : 'Khóa Bé'}</span>
+              <span className="hidden 2xl:inline">{isChildLocked ? 'Đã Khóa' : 'Khóa Bé'}</span>
             </button>
 
             {/* All-in-One App Launcher Button (Desktop/Tablet; Mobile uses the bottom tab bar's 'Tất Cả' button) */}

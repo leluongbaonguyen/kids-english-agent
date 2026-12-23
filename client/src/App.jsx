@@ -1148,18 +1148,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}
 
-      {/* Admin Student Preview Mode Alert Banner (Hidden in Child Lock Focus Mode) */}
-      {!isChildLocked && isAdmin && studentPreviewMode && (
-        <div className="sticky top-0 z-[99999] w-full bg-amber-500 text-slate-950 text-xs font-black pt-[max(env(safe-area-inset-top,0px),6px)] pb-1.5 px-3 sm:px-4 flex flex-wrap items-center justify-between gap-2 shadow-lg">
-          <span>👁️ Đang ở Chế Độ Xem Trước Giao Diện Học Sinh</span>
-          <button
-            onClick={() => setStudentPreviewMode(false)}
-            className="px-3 py-1 rounded-lg bg-slate-950 text-amber-300 font-bold hover:bg-slate-900 cursor-pointer shrink-0"
-          >
-            ⬅️ Quay Lại Admin
-          </button>
-        </div>
-      )}
+      {/* Admin Student Preview Mode Alert Banner (rendered below fixed header inside main flow) */}
 
       {/* Global Interactive 3D Tilt/Sparkle Engine (Static Clean Backdrop) */}
       <Global3DMotionEngine enabled={!isChildLocked && liveSysCfg.motion3dMode !== 'eco'} />
@@ -1180,14 +1169,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         />
       )}
 
-      {/* Auto-Responsive Full-Viewport Application Shell (Symmetric Docked Vertical Sidebar + Main Workspace) */}
+      {/* Auto-Responsive Full-Viewport Application Shell (Pinned Fixed Sidebar + Fixed Header + Main Workspace) */}
       <div
         className={`app-workspace-layer relative z-10 w-full mx-auto flex items-start ${!isChildLocked && sidebarDesktopMode !== 'hidden'
-          ? 'px-0 sm:px-3 lg:px-3 xl:px-4 lg:gap-3 xl:gap-4'
+          ? 'px-0 sm:px-3 lg:px-3 xl:px-4'
           : 'px-0 sm:px-3 lg:px-4 xl:px-5'
           }`}
       >
-        {/* Collapsible Full-System Vertical Sidebar Menu (Desktop Sticky Rail + Mobile Slide-In Drawer) */}
+        {/* Collapsible Full-System Vertical Sidebar Menu (Desktop Fixed Pinned Rail + Mobile Slide-In Drawer) */}
         {!isChildLocked && (
           <SystemVerticalSidebar
             desktopMode={sidebarDesktopMode}
@@ -1217,11 +1206,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           />
         )}
 
-        {/* Right Main Column (min-w-0 prevents horizontal flex overflow on wide grids/boards) */}
-        <div className="min-w-0 flex-1 flex flex-col items-stretch">
-          {/* Sticky Floating Rounded Navigation Header (Hidden completely when Child Lock is active) */}
+        {/* Right Main Column (exact left offset matches fixed sidebar width so ZERO content slides behind it) */}
+        <div className="app-main-col min-w-0 flex-1 flex flex-col items-stretch">
+          {/* Pinned Fixed Floating Rounded Navigation Header (NEVER drifts when scrolling!) */}
           {!isChildLocked && (
-            <div className="app-shell-header sticky top-0 z-30 w-full px-2 sm:px-0 pt-[max(env(safe-area-inset-top,0px),6px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 sm:pb-2 bg-transparent flex justify-center pointer-events-none">
+            <div className="app-shell-header app-fixed-header w-auto px-2 sm:px-3 pt-[max(env(safe-area-inset-top,0px),6px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 bg-transparent flex justify-center pointer-events-none">
               <div className="w-full pointer-events-auto">
                 <SectionErrorBoundary sectionName="Header">
                   <Header
@@ -1252,48 +1241,66 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </div>
           )}
 
-          {/* Live Global Announcement Banner Published by Admin */}
-          {!isChildLocked &&
-            liveSysCfg.announcementEnabled &&
-            String(liveSysCfg.announcementText || '').trim() &&
-            dismissedAnnouncement !== liveSysCfg.announcementText && (
-              <div
-                className={`w-[calc(100%-24px)] sm:w-full mx-auto mt-2 px-3.5 sm:px-4 py-2 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2 text-xs font-bold shadow-lg ${liveSysCfg.announcementType === 'warning'
-                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
-                  : liveSysCfg.announcementType === 'success'
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
-                    : liveSysCfg.announcementType === 'promo'
-                      ? 'bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border-pink-400/50 text-white'
-                      : 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
-                  }`}
-              >
-                <span>📢 {liveSysCfg.announcementText}</span>
+          {/* Main Learning Dashboard Workspace (Clear top pad for fixed header + safe bottom dock clearance) */}
+          <main
+            className={`app-main-scroll-pad w-full mx-auto flex flex-col items-stretch px-3 sm:px-0 pb-[calc(env(safe-area-inset-bottom,0px)+88px)] md:pb-12 ${
+              isChildLocked
+                ? 'pt-2'
+                : 'pt-[calc(env(safe-area-inset-top,0px)+66px)] sm:pt-[calc(env(safe-area-inset-top,0px)+74px)]'
+            }`}
+          >
+            {/* Admin Student Preview Mode Alert Banner */}
+            {!isChildLocked && isAdmin && studentPreviewMode && (
+              <div className="w-full mb-2.5 rounded-2xl bg-amber-500 text-slate-950 text-xs font-black py-1.5 px-3 sm:px-4 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+                <span>👁️ Đang ở Chế Độ Xem Trước Giao Diện Học Sinh</span>
                 <button
-                  type="button"
-                  onClick={() => setDismissedAnnouncement(liveSysCfg.announcementText)}
-                  className="px-2 py-0.5 rounded-lg bg-slate-950/60 hover:bg-slate-900 border border-white/15 text-[10px] font-black text-slate-200 cursor-pointer"
+                  onClick={() => setStudentPreviewMode(false)}
+                  className="px-3 py-1 rounded-lg bg-slate-950 text-amber-300 font-bold hover:bg-slate-900 cursor-pointer shrink-0"
                 >
-                  Ẩn
+                  ⬅️ Quay Lại Admin
                 </button>
               </div>
             )}
 
-          {/* Live Offline Status Pill when Internet Drops */}
-          {isOffline && !offlineScreenOpen && (
-            <div className="w-[calc(100%-24px)] sm:w-full mx-auto mt-2 px-3.5 sm:px-4 py-2 rounded-2xl border border-amber-400/50 bg-amber-500/20 text-amber-100 text-xs font-black flex flex-wrap items-center justify-center gap-2.5 shadow-lg">
-              <span>📡 Đang Mất Mạng (Chế Độ Học Offline)</span>
-              <button
-                type="button"
-                onClick={() => setOfflineScreenOpen(true)}
-                className="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer"
-              >
-                Thử Kết Nối Lại
-              </button>
-            </div>
-          )}
+            {/* Live Global Announcement Banner Published by Admin */}
+            {!isChildLocked &&
+              liveSysCfg.announcementEnabled &&
+              String(liveSysCfg.announcementText || '').trim() &&
+              dismissedAnnouncement !== liveSysCfg.announcementText && (
+                <div
+                  className={`w-full mb-2.5 px-3.5 sm:px-4 py-2 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2 text-xs font-bold shadow-lg ${liveSysCfg.announcementType === 'warning'
+                    ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
+                    : liveSysCfg.announcementType === 'success'
+                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                      : liveSysCfg.announcementType === 'promo'
+                        ? 'bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border-pink-400/50 text-white'
+                        : 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
+                    }`}
+                >
+                  <span>📢 {liveSysCfg.announcementText}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedAnnouncement(liveSysCfg.announcementText)}
+                    className="px-2 py-0.5 rounded-lg bg-slate-950/60 hover:bg-slate-900 border border-white/15 text-[10px] font-black text-slate-200 cursor-pointer"
+                  >
+                    Ẩn
+                  </button>
+                </div>
+              )}
 
-          {/* Main Learning Dashboard Workspace (Aligned flush with Header; safe bottom clearance on mobile) */}
-          <main className="w-full mx-auto flex flex-col items-stretch px-3 sm:px-0 pt-2.5 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+92px)] md:pb-14">
+            {/* Live Offline Status Pill when Internet Drops */}
+            {isOffline && !offlineScreenOpen && (
+              <div className="w-full mb-2.5 px-3.5 sm:px-4 py-2 rounded-2xl border border-amber-400/50 bg-amber-500/20 text-amber-100 text-xs font-black flex flex-wrap items-center justify-center gap-2.5 shadow-lg">
+                <span>📡 Đang Mất Mạng (Chế Độ Học Offline)</span>
+                <button
+                  type="button"
+                  onClick={() => setOfflineScreenOpen(true)}
+                  className="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer"
+                >
+                  Thử Kết Nối Lại
+                </button>
+              </div>
+            )}
             {offlineScreenOpen ? (
               <SystemStatusErrorScreen
                 mode="offline"

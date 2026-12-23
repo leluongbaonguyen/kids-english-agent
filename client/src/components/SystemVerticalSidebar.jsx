@@ -1008,14 +1008,14 @@ function SystemVerticalSidebarInner({
 
   return (
     <>
-      {/* DESKTOP DOCKED COLLAPSIBLE VERTICAL SIDEBAR (lg+) */}
+      {/* DESKTOP PINNED FIXED VERTICAL SIDEBAR (lg+ — rock-solid pinned, zero scroll drift) */}
       {isDesktopVisible && (
         <aside
           data-system-vertical-sidebar="desktop"
           data-sidebar-mode={desktopMode}
           aria-label="Thanh menu dọc toàn hệ thống"
-          className={`system-vsidebar no-print hidden lg:flex flex-col shrink-0 sticky top-2 h-[calc(100dvh-16px)] rounded-[24px] border border-pink-200/25 overflow-hidden transition-[width] duration-200 ease-out z-30 ${
-            isCompactRail ? 'w-[74px]' : 'w-[276px]'
+          className={`system-vsidebar app-fixed-vsidebar no-print hidden lg:flex flex-col shrink-0 rounded-[24px] border border-pink-200/25 overflow-hidden transition-[width] duration-200 ease-out ${
+            isCompactRail ? 'w-[68px] xl:w-[70px]' : 'w-[244px] xl:w-[256px]'
           }`}
         >
           {renderPanelContent({ isCompactRail, isMobileDrawer: false })}

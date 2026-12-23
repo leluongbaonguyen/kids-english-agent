@@ -298,9 +298,9 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT (Desktop) / Below Battle (Mobile): Vertical Connected Tower Stepper */}
-        <div className="order-3 lg:order-1 lg:col-span-3 arena-panel rounded-3xl p-3.5 space-y-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+        {/* LEFT (2XL) / Stacked inside Side Rail (<2XL): Vertical Connected Tower Stepper */}
+        <div className="order-3 lg:order-2 lg:col-span-4 xl:col-span-3 2xl:order-1 2xl:col-span-3 arena-panel rounded-3xl p-3 space-y-2">
           <div className="flex items-center justify-between pb-2 border-b border-white/10">
             <span className="text-[11px] font-black tracking-wider text-amber-300 uppercase">Lộ Trình Tháp</span>
             <span className="text-[10px] font-bold text-cyan-300">{Math.round(((floor - 1 + (status === 'won' ? 1 : 0)) / 10) * 100)}%</span>
@@ -337,8 +337,8 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
           </div>
         </div>
 
-        {/* CENTER (Desktop) / FIRST (Mobile): Tactical RPG Stage + Exercise */}
-        <div className="order-1 lg:order-2 lg:col-span-6 space-y-3 sm:space-y-4">
+        {/* CENTER (Desktop) / FIRST (Mobile): Wide Tactical RPG Stage + Exercise (plenty of room on 1280px laptops!) */}
+        <div className="order-1 lg:order-1 lg:col-span-8 xl:col-span-9 2xl:order-2 2xl:col-span-6 space-y-3 sm:space-y-4">
           {status === 'playing' ? (
             <>
               <div className="relative arena-panel-accent arena-grid-bg arena-reticle rounded-3xl p-3.5 sm:p-5 space-y-3 sm:space-y-4 overflow-hidden">
@@ -504,8 +504,8 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
           )}
         </div>
 
-        {/* RIGHT: Tactical Action Deck + Combat Log */}
-        <div className="order-2 lg:order-3 lg:col-span-3 space-y-4">
+        {/* RIGHT (2XL) / Side Action Deck & Log (lg/xl compact) */}
+        <div className="order-2 lg:order-3 lg:col-span-12 2xl:col-span-3 grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-1 gap-3 sm:gap-4">
           <div className="hidden lg:block arena-panel rounded-3xl p-4 space-y-2.5">
             <div className="text-[11px] font-black tracking-wider text-cyan-300 uppercase pb-1.5 border-b border-white/10">
               Bảng Kỹ Năng (Action Deck)
