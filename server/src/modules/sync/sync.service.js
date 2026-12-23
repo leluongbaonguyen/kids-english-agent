@@ -4,7 +4,6 @@
  */
 
 import { recordQuizAttemptTx } from '../assessment/assessment.service.js';
-import { computeSrsUpdate } from '../srs/srs.service.js';
 
 export async function processSyncBatchItem(pool, actorId, batchItem, writeProgressFn) {
   const idempotencyKey = batchItem.idempotencyKey || `batch_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
@@ -25,9 +24,6 @@ export async function processSyncBatchItem(pool, actorId, batchItem, writeProgre
       resultData.progress = await writeProgressFn(batchItem.payload);
     } else if (batchItem.type === 'quiz_attempt') {
       resultData.quiz = await recordQuizAttemptTx(pool, { ...batchItem.payload, learnerId: actorId });
-    } else if (batchItem.type === 'srs_evidence') {
-      const { vocabId, accuracy, interactionType } = batchItem.payload || {};
-      resultData.srs = await computeSrsUpdate(pool, actorId || 'minh_anh', vocabId, accuracy, interactionType);
     }
   } catch (e) {
     resultData.status = 'REJECTED';

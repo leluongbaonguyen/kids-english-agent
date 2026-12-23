@@ -984,21 +984,21 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
                   <button
                     type="button"
                     onClick={() => {
-                      navigateTogether('zh_flip_game', 'zh_memory', { label: 'Game Lật Thẻ Tiếng Trung HSK' });
+                      navigateTogether('super_arena', 'super_arena', { label: 'Siêu Trí Tuệ & 8 Siêu Game 3D' });
                     }}
                     className="p-4 rounded-2xl bg-slate-950/80 hover:bg-slate-800/90 border border-rose-400/30 text-left space-y-1.5 transition cursor-pointer group"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-2xl">🀄</span>
+                      <span className="text-2xl">🧠</span>
                       <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-black">
-                        PvP Tiếng Trung
+                        Đấu Trường Song Ngữ
                       </span>
                     </div>
                     <div className="font-black text-white text-sm group-hover:text-rose-300 transition">
-                      Lật Thẻ Tiếng Trung HSK 1–6
+                      Siêu Trí Tuệ &amp; 8 Siêu Game 3D
                     </div>
                     <div className="text-xs text-slate-400">
-                      Thi đấu ghép Hán Tự ↔ Pinyin ↔ Nghĩa Việt real-time 2 máy với bộ từ HSK 3.0.
+                      Cùng chinh phục 26,000+ bài tập Anh – Trung, Cờ Tỉ Phú &amp; Đấu Trường 40 ải.
                     </div>
                   </button>
                 </div>

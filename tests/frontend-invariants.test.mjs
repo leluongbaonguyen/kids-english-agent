@@ -62,16 +62,53 @@ test('Frontend architecture invariants: boot decoupling, no Dashboard tab-remoun
   assert.equal(navCount, 10, `PRIMARY_NAV_ITEMS must have exact 10 symmetric slots (found ${navCount})`);
 });
 
-test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese override norms, Planner empty delete & CoStudy HSK filter', async () => {
+test('Frontend bug-fix invariants: portal stack, retired SRS/Flip/Return-Intro removal, Chinese override norms, Planner empty delete & CoStudy HSK filter', async () => {
   const portalSrc = await readFile(path.join(rootDir, 'client/src/components/ViewportModalPortal.jsx'), 'utf8');
   assert.ok(portalSrc.includes('ACTIVE_MODAL_STACK'), 'ViewportModalPortal must enforce topmost-only keyboard stack');
 
   const dashSrc = await readFile(path.join(rootDir, 'client/src/components/KidsEnglishDashboard.jsx'), 'utf8');
   assert.ok(!dashSrc.includes('setZoomCard('), 'KidsEnglishDashboard must not call undefined setZoomCard()');
   assert.ok(dashSrc.includes('setZoomModalCard(null)'), 'KidsEnglishDashboard Escape handler must close zoomModalCard');
+  assert.ok(!dashSrc.includes('ReviewCyclesPage') && !dashSrc.includes('ChineseFlipCardGame'), 'KidsEnglishDashboard must not mount retired ReviewCyclesPage or ChineseFlipCardGame');
 
-  const srsCardSrc = await readFile(path.join(rootDir, 'client/src/components/SrsReviewCard.jsx'), 'utf8');
-  assert.ok(srsCardSrc.includes('function calculatePhonemeIPAScore('), 'SrsReviewCard must define calculatePhonemeIPAScore');
+  for (const retiredRel of [
+    'client/src/components/ChineseFlipCardGame.jsx',
+    'client/src/components/ReviewCyclesPage.jsx',
+    'client/src/components/SrsReviewCard.jsx',
+    'client/src/components/SrsSessionSummary.jsx',
+    'client/src/services/srsService.js',
+    'client/src/services/oop/FsrsMemoryEngine.js',
+    'server/src/modules/srs/srs.service.js'
+  ]) {
+    let exists = true;
+    try {
+      await readFile(path.join(rootDir, retiredRel), 'utf8');
+    } catch {
+      exists = false;
+    }
+    assert.equal(exists, false, `${retiredRel} must remain completely deleted`);
+  }
+
+  for (const introRel of [
+    'client/src/components/LandingIntroHero.jsx',
+    'client/src/components/SessionGuardModal.jsx',
+    'client/src/services/accountSessionEngine.js',
+    'client/src/App.jsx'
+  ]) {
+    const src = await readFile(path.join(rootDir, introRel), 'utf8');
+    assert.ok(
+      !/VỪA MỞ LẠI SAU KHI TẮT CHẠY NỀN|returnIntroNotice|evaluateBootLifecycle|onSimulateReturnIntro/.test(src),
+      `${introRel} must not contain removed background-kill return-to-intro banner or logic`
+    );
+  }
+
+  for (const backendRel of ['worker/index.js', 'server/src/index.js']) {
+    const src = await readFile(path.join(rootDir, backendRel), 'utf8');
+    assert.ok(
+      !src.includes('/api/v1/srs/due') && !src.includes('/api/v1/srs/evidence'),
+      `${backendRel} must not expose retired /api/v1/srs/* endpoints`
+    );
+  }
 
   const liveCfgSrc = await readFile(path.join(rootDir, 'client/src/services/liveSystemConfig.js'), 'utf8');
   assert.ok(liveCfgSrc.includes('Array.isArray(snap?.moduleControls)'), 'isModuleEnabled must guard against non-array moduleControls');
@@ -104,9 +141,6 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
 
   const localStoreSrc = await readFile(path.join(rootDir, 'client/src/services/localPersistentStore.js'), 'utf8');
   assert.ok(!localStoreSrc.includes('kidsVocabularyDatabase.js'), 'localPersistentStore.js must NOT statically import kidsVocabularyDatabase.js (1.1 MB boot bloat guard)');
-
-  const srsSvcSrc = await readFile(path.join(rootDir, 'client/src/services/srsService.js'), 'utf8');
-  assert.ok(!/^import .*kidsVocabularyDatabase/m.test(srsSvcSrc), 'srsService.js must lazily import kidsVocabularyDatabase.js instead of static top-level import');
 
   const motionSrc = await readFile(path.join(rootDir, 'client/src/components/Global3DMotionEngine.jsx'), 'utf8');
   assert.ok(!motionSrc.includes('MutationObserver'), 'Global3DMotionEngine must NOT attach a document.body MutationObserver');
@@ -168,8 +202,7 @@ test('Frontend bug-fix invariants: portal stack, SRS voice scorer, Chinese overr
 
   for (const relPath of [
     'client/src/utils/hanziWritingCatalog.js',
-    'client/src/utils/hsk30MasterTaxonomy.js',
-    'client/src/services/srsService.js'
+    'client/src/utils/hsk30MasterTaxonomy.js'
   ]) {
     const src = await readFile(path.join(rootDir, relPath), 'utf8');
     assert.ok(src.includes('registerSubsystem(') && src.includes('onSleep:'), `${relPath} must register route-scoped cache eviction via registerSubsystem + onSleep`);
@@ -219,8 +252,7 @@ test('Deep 20-examples & grammar structure engines cover 100% of EN (1500+) & ZH
   for (const rel of [
     'client/src/components/FullSystemVocabularyView.jsx',
     'client/src/components/KidsEnglishDashboard.jsx',
-    'client/src/components/ChineseDictionaryPage.jsx',
-    'client/src/components/ChineseFlipCardGame.jsx'
+    'client/src/components/ChineseDictionaryPage.jsx'
   ]) {
     const src = await readFile(path.join(rootDir, rel), 'utf8');
     assert.ok(src.includes('VocabDeepExamplesPanel'), `${rel} must mount VocabDeepExamplesPanel`);

@@ -62,7 +62,7 @@ export function Header({
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
   const coStudyRoom = useCoStudyRoom();
   const isCoStudyConnected = coStudyRoom?.isConnected;
-  const isZhRoute = activeTab === 'chinese_dict' || activeTab === 'zh_flip_game';
+  const isZhRoute = activeTab === 'chinese_dict' || activeTab === 'chinese_writing' || activeTab === 'chinese_theory';
   const activeRateDisplay = isZhRoute && voiceSettings.syncGlobalSpeech === false
     ? (voiceSettings.zhRate ?? 0.9)
     : (voiceSettings.rate ?? 0.92);

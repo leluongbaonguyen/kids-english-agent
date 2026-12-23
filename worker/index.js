@@ -774,54 +774,6 @@ export default {
       return jsonResponse({ ok: result.ok, success: result.ok, data: result }, result.ok ? 200 : (result.status || 400), reqHeaders);
     }
 
-    // Real SQLite-backed SRS Endpoints (V20.0 Parity with Express)
-    if (url.pathname === '/api/v1/srs/due') {
-      if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
-      const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
-      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
-      const pwdBlockDue = passwordChangeBlockedResponse(user);
-      if (pwdBlockDue) return pwdBlockDue;
-      const stage = url.searchParams.get('stage') || null;
-      const result = await getAdminStub().getSrsDue(user.id, stage);
-      return jsonResponse({ ok: true, success: true, data: result }, 200, reqHeaders);
-    }
-
-    if (url.pathname === '/api/v1/srs/stats') {
-      if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
-      const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
-      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
-      const pwdBlockStats = passwordChangeBlockedResponse(user);
-      if (pwdBlockStats) return pwdBlockStats;
-      const stats = await getAdminStub().getSrsStats(user.id);
-      return jsonResponse({ ok: true, success: true, data: stats }, 200, reqHeaders);
-    }
-
-    if (url.pathname === '/api/v1/srs/evidence') {
-      if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
-      const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
-      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
-      const pwdBlockEv = passwordChangeBlockedResponse(user);
-      if (pwdBlockEv) return pwdBlockEv;
-      const body = await safeReadBody(request, 32768);
-      const result = await getAdminStub().recordSrsEvidence(user.id, body);
-      return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
-    }
-
-    if (url.pathname === '/api/v1/srs/sessions') {
-      if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
-      const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
-      if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
-      return jsonResponse({
-        ok: true,
-        success: true,
-        data: { sessionId: `srs_${crypto.randomUUID().slice(0, 12)}`, status: 'active', startedAt: new Date().toISOString() }
-      }, 200, reqHeaders);
-    }
-
     if (url.pathname === '/api/v1/sync/batch') {
       if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       const token = extractBearerToken(request);
@@ -1226,17 +1178,6 @@ export default {
           const id = decodeTail('homework/');
           if (!id) return jsonResponse({ ok: false, error: 'Invalid homework id' }, 400, reqHeaders);
           const result = await adminStub.softDeleteEntity('HOMEWORK', id, actorName);
-          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
-        }
-
-        if (subPath === 'srs' && (method === 'POST' || method === 'PUT')) {
-          const body = await safeReadBody(request, 32768);
-          return jsonResponse(await adminStub.saveSrs(body, actorName), 200, reqHeaders);
-        }
-        if (subPath.startsWith('srs/') && method === 'DELETE') {
-          const id = decodeTail('srs/');
-          if (!id) return jsonResponse({ ok: false, error: 'Invalid srs id' }, 400, reqHeaders);
-          const result = await adminStub.softDeleteEntity('SRS', id, actorName);
           return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
         }
 
@@ -1701,8 +1642,8 @@ export default {
                   'Dữ liệu hiện trạng hệ sinh thái Cloudflare Workers & SQLite thời gian thực:',
                   `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} | Phiên bản: ${cfg.versionLabel || 'V20.0'} | Revision: #${snap.revision || 1}`,
                   `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'ĐANG BẬT' : 'Đang tắt'} | Hiệu ứng tương tác: ${cfg.motion3dMode}`,
-                  `- Module đang hoạt động: ${enabledMods.length}/${snap.modules?.length || 16} modules | Học viên: ${activeUsers.length} tài khoản | Thiết bị Push: ${pushCount}`,
-                  `- Kho Unit bài học: ${snap.lessons?.length || 0} | Bài tập về nhà: ${snap.homework?.length || 0} | Thẻ SRS: ${snap.srs?.length || 0}`,
+                  `- Module đang hoạt động: ${enabledMods.length}/${snap.modules?.length || 14} modules | Học viên: ${activeUsers.length} tài khoản | Thiết bị Push: ${pushCount}`,
+                  `- Kho Unit bài học: ${snap.lessons?.length || 0} | Bài tập về nhà: ${snap.homework?.length || 0}`,
                   `- Lỗi hệ thống chưa xử lý: ${openErrors.length} lỗi | Thùng rác: ${snap.trash?.length || 0} mục | Cờ tính năng: ${snap.featureFlags?.length || 0}`,
                   '',
                   'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG (OMNI ACTION PROTOCOL V21.0):',
@@ -1749,7 +1690,7 @@ export default {
           exercise_coach: 'Huấn luyện viên giải bài tập & vượt ải game (40 ải Siêu Trí Tuệ, 6 dạng bài 3,000 câu, 7 siêu game gồm Cờ Tỉ Phú 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng). Khi học viên CHƯA nộp bài, hướng dẫn sư phạm từng bước (từ khóa, ngữ pháp, loại trừ) và KHÔNG lộ thẳng đáp án trừ khi được yêu cầu rõ; khi đã nộp hoặc hỏi chiến thuật game, phân tích sâu kèm bước hành động cụ thể.',
           grammar_fix: 'Chuyên gia sửa lỗi ngữ pháp Anh/Hoa chi tiết: chỉ rõ lỗi, đưa câu sửa chuẩn, giải thích ngắn gọn và gợi ý cách diễn đạt nâng band.',
           hanzi_decompose: 'Chuyên gia chiết tự chữ Hán (214 Bộ thủ Khang Hy): phân tích cấu tạo bộ thủ, Pinyin, âm Hán Việt, bút thuận, mẹo nhớ và từ ghép.',
-          study_plan: 'Cố vấn phân tích dữ liệu học tập toàn diện & lộ trình (Anh A0–C2, HSK 1–9 11,000 từ, Siêu Trí Tuệ 40 ải & 7 game, SRS SM-2, 100 Video HD, Kế hoạch ngày & BMI). Dựa CHÍNH XÁC vào số liệu thật trong khối REF, chỉ rõ điểm mạnh, điểm yếu, nhắc nhở việc ưu tiên hôm nay và lập lịch hành động khả thi.',
+          study_plan: 'Cố vấn phân tích dữ liệu học tập toàn diện & lộ trình (Anh A0–C2, HSK 1–9 11,000 từ, Siêu Trí Tuệ 40 ải & 7 game, 100 Video HD, Kế hoạch ngày & BMI). Dựa CHÍNH XÁC vào số liệu thật trong khối REF, chỉ rõ điểm mạnh, điểm yếu, nhắc nhở việc ưu tiên hôm nay và lập lịch hành động khả thi.',
           video_study: 'Chuyên gia biên soạn giáo trình từ video học tiếng Anh & tiếng Trung. CHỈ phân tích chính xác nội dung transcript/ghi chú người dùng cung cấp (tuyệt đối không bịa lời thoại không có trong văn bản gốc). TRẢ VỀ DUY NHẤT MỘT OBJECT JSON HỢP LỆ (không kèm văn bản thừa ngoài JSON, không dùng :::system_action) theo schema: {"summary":"string","objectives":["string"],"keyPoints":["string"],"lines":[{"index":0,"phonetic":"IPA hoặc Pinyin","translation":"dịch tiếng Việt tự nhiên","note":"ghi chú ngắn"}],"vocabulary":[{"word":"từ/Hán tự","phonetic":"IPA/Pinyin","pos":"từ loại/Hán-Việt","meaning":"nghĩa tiếng Việt","example":"ví dụ"}],"grammar":[{"pattern":"cấu trúc","meaning":"nghĩa","explanation":"giải thích","example":"ví dụ"}],"quiz":[{"question":"câu hỏi","options":["A","B","C","D"],"answerIndex":0,"explanation":"giải thích"}]}.',
           admin_ops: 'Trợ lý vận hành, chẩn đoán & điều phối toàn hệ thống Kids Academy Pro V21.0.'
         };

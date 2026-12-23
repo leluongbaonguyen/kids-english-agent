@@ -149,7 +149,7 @@ test('aiCoachHub: collectSystemAnalyticsSnapshot aggregates all web modules accu
       assert.equal(snap.planner.bmi?.bmi, 20.8);
       assert.equal(snap.radarAxes.length, 5);
       assert.ok(snap.readinessScore >= 0 && snap.readinessScore <= 100);
-      assert.equal(snap.activities.length, 10);
+      assert.equal(snap.activities.length, 9);
 
       // Reminders priority, snooze & mute
       const res = evaluateSmartReminders(snap, getAiCoachPrefs(), now);
@@ -254,7 +254,7 @@ test('aiCoachHub: live exercise Socratic hint hides answer before reveal & 9-gam
   clearAiLiveContext('exercise_runner');
   assert.equal(getAiLiveContext(), null);
 
-  assert.equal(GAME_CATALOG_META.length, 10);
+  assert.equal(GAME_CATALOG_META.length, 9);
   for (const g of GAME_CATALOG_META) {
     const guide = buildGameStrategyGuide(g.id);
     assert.ok(guide.title && guide.tips.length >= 2 && guide.action?.type);

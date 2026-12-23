@@ -23,7 +23,7 @@ import {
   recordDailyActivity
 } from './services/learningProgressHub.js';
 import { DBSyncEngine } from './services/dbSyncEngine.js';
-import { flushOfflineSrsQueue } from './services/srsService.js';
+import { getSavedUiTheme, toggleUiTheme, subscribeUiTheme } from './services/themeEngine.js';
 import { applyUiTheme } from './services/themeEngine.js';
 import { resolveKawaiiBackdrop } from './constants/kawaiiBackdropsCatalog.js';
 
@@ -63,15 +63,12 @@ import {
   isModuleEnabled
 } from './services/liveSystemConfig.js';
 import {
-  evaluateBootLifecycle,
-  installAutoReturnIntroLifecycle,
+  installAccountPersistenceLifecycle,
   ensureCurrentAccountInitialized,
   activateAccountPartition,
   saveCurrentAccountPartition,
   clearWorkingSetKeys,
   checkInAccountAttendance,
-  clearLastReturnReason,
-  triggerManualReturnToIntroPreview,
   isMinhAnhPlannerAccount,
   isCurrentUserMinhAnhPlanner
 } from './services/accountSessionEngine.js';
@@ -106,9 +103,13 @@ const DailyPlannerPage = lazyWithRetry(() => import('./components/DailyPlannerPa
 
 const STORAGE_KEY_SESSION_GUARD = 'kids_session_lock_guard';
 const STORAGE_KEY_LAST_TAB = 'kids_last_active_tab';
+const REMOVED_LEGACY_TABS = new Set(['review_cycles', 'zh_flip_game', 'chu-ky-on-tap', 'game-lat-the-tieng-trung']);
 
-// V14.0 Evaluate Cold Start ("tắt chạy nền") & 3-Minute Away Return-to-Intro BEFORE first paint
-const INITIAL_BOOT_LIFECYCLE = evaluateBootLifecycle();
+const sanitizeResolvedTab = (tab) => {
+  if (!tab || REMOVED_LEGACY_TABS.has(tab)) return 'home';
+  if (tab === 'daily_planner' && !isCurrentUserMinhAnhPlanner()) return 'home';
+  return tab;
+};
 
 const isSessionGuardActive = () => {
   try {
@@ -137,37 +138,36 @@ const isExplicitAdminLoginRoute = (hashValue = '', pathnameValue = '') => {
   return ADMIN_LOGIN_SLUGS.has(cleanHash) || ADMIN_LOGIN_SLUGS.has(cleanPath);
 };
 
-const getTabFromHash = (respectBootIntroReturn = false) => {
+const getTabFromHash = () => {
   try {
     const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
     const hash = rawHash.split('?')[0].trim();
     const rawPath = window.location.pathname || '';
-    // Standalone Admin Login URL (/admin, /admin-login, #/admin, #/admin-login) bypasses cold-start intro redirect
     if (isExplicitAdminLoginRoute(hash, rawPath)) {
       return 'admin_login';
-    }
-    if (respectBootIntroReturn && INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
-      return 'intro';
     }
     const authed = isLocalAuthActive();
     const guardOn = isSessionGuardActive();
 
+    if (REMOVED_LEGACY_TABS.has(hash)) {
+      return authed ? 'home' : 'intro';
+    }
+
     if (!hash || hash === 'intro' || hash === 'gioi-thieu') {
-      // During an active live tab reload (F5 < 3 min), restore last learning tab if Session Guard is ON
-      if (authed && guardOn && !INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
+      if (authed && guardOn) {
         const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
         if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') {
-          return lastTab === 'daily_planner' && !isCurrentUserMinhAnhPlanner() ? 'home' : lastTab;
+          return sanitizeResolvedTab(lastTab);
         }
         return 'home';
       }
       return 'intro';
     }
     if (hash === 'auth' || hash === 'dang-nhap') {
-      if (authed && guardOn && !INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro) {
+      if (authed && guardOn) {
         const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
         if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') {
-          return lastTab === 'daily_planner' && !isCurrentUserMinhAnhPlanner() ? 'home' : lastTab;
+          return sanitizeResolvedTab(lastTab);
         }
         return 'home';
       }
@@ -175,14 +175,12 @@ const getTabFromHash = (respectBootIntroReturn = false) => {
     }
     for (const [tabKey, info] of Object.entries(ROUTE_MAP)) {
       if (info.slug === hash || tabKey === hash) {
-        if (tabKey === 'daily_planner' && !isCurrentUserMinhAnhPlanner()) return 'home';
-        return tabKey;
+        return sanitizeResolvedTab(tabKey);
       }
     }
     if (hash) return 'not_found';
     if (authed && guardOn) {
-      const last = localStorage.getItem(STORAGE_KEY_LAST_TAB) || 'home';
-      return last === 'daily_planner' && !isCurrentUserMinhAnhPlanner() ? 'home' : last;
+      return sanitizeResolvedTab(localStorage.getItem(STORAGE_KEY_LAST_TAB) || 'home');
     }
   } catch (e) { }
   return 'intro';
@@ -204,7 +202,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       setOfflineScreenOpen(false);
       resetBackendCircuitBreaker();
       DBSyncEngine.flushOfflineQueue().catch(() => { });
-      flushOfflineSrsQueue().catch(() => { });
       addToast?.('🟢 Đã kết nối lại Internet thành công & tự động đồng bộ tiến độ!', 'success');
     };
     window.addEventListener('offline', onOffline);
@@ -237,18 +234,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [currentAccountId, setCurrentAccountId] = useState(() =>
     ensureCurrentAccountInitialized(currentActor, currentUser)
   );
-  const [returnIntroNotice, setReturnIntroNotice] = useState(() =>
-    INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro ? INITIAL_BOOT_LIFECYCLE.reason : null
-  );
-  const [activeTab, setActiveTab] = useState(() => getTabFromHash(true));
+  const [activeTab, setActiveTab] = useState(() => getTabFromHash());
   const [pendingTargetTab, setPendingTargetTab] = useState(() => {
-    // Preserve deep-linked URL hashes / PWA shortcuts even across cold-start Intro screen
-    const rawTarget = getTabFromHash(false);
+    const rawTarget = getTabFromHash();
     return rawTarget && rawTarget !== 'intro' && rawTarget !== 'auth' && rawTarget !== 'not_found'
       ? rawTarget
       : null;
   });
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [uiTheme, setUiTheme] = useState(() => getSavedUiTheme());
   const [adminPreviewBackdropId, setAdminPreviewBackdropId] = useState('');
   const [longmanTrigger, setLongmanTrigger] = useState(0);
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
@@ -266,7 +260,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [ecoModalOpen, setEcoModalOpen] = useState(false);
   const [liveConfig, setLiveConfig] = useState(() => getLiveSystemSnapshot());
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState('');
-  const allowIntroPeekRef = useRef(Boolean(INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro));
+  const allowIntroPeekRef = useRef(false);
   const activeTabRef = useRef(activeTab);
   const isAuthenticatedRef = useRef(isAuthenticated);
   const isAdminWorkspaceRef = useRef(false);
@@ -294,8 +288,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     });
   }, []);
 
+  // Subscribe to global theme changes + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
   // Enforce Cosmic Dark-Only mode + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
   useEffect(() => {
+    const unsub = subscribeUiTheme((next) => setUiTheme(next));
     applyUiTheme('cosmic', false);
     const onGlobalKey = (e) => {
       if (isChildLocked || isAdminWorkspaceRef.current) return;
@@ -310,10 +306,21 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => {
+      unsub();
       window.removeEventListener('keydown', onGlobalKey);
     };
   }, [isChildLocked, handleToggleVerticalSidebar]);
 
+  const handleToggleTheme = useCallback(() => {
+    const next = toggleUiTheme();
+    setUiTheme(next);
+    addToast?.(
+      next === 'daylight'
+        ? '☀️ Đã chuyển sang Giao Diện Sáng Học Tập (Daylight Paper Pro)!'
+        : '🌌 Đã chuyển sang Giao Diện Cosmic 3D (Đêm Vũ Trụ)!',
+      'info'
+    );
+  }, [addToast]);
   // Keep browser address bar dark theme-color synced with the active Admin-selected Kawaii backdrop
   const activeKawaiiBackdropId = resolveKawaiiBackdrop(liveConfig?.systemConfig?.kawaiiBackdropId).id;
   useEffect(() => {
@@ -341,25 +348,12 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const cleanupPerf = installDevicePerformanceEngine();
     const cleanupEco = installResourceLifecycleHooks();
     const cleanupLive = installLiveSystemSync();
-    const cleanupAutoReturn = installAutoReturnIntroLifecycle({
+    const cleanupAccountPersist = installAccountPersistenceLifecycle({
       getActiveTab: () => activeTabRef.current,
       isAuthenticatedFn: () => isAuthenticatedRef.current
     });
 
-    if (INITIAL_BOOT_LIFECYCLE.shouldReturnToIntro && INITIAL_BOOT_LIFECYCLE.reason) {
-      const r = INITIAL_BOOT_LIFECYCLE.reason;
-      const reasonText = 'vừa mở lại sau khi tắt chạy nền / đóng ứng dụng';
-      recordUserAction(
-        'boot_return_intro',
-        `Tự động mở Màn hình Giới thiệu (${reasonText}) — giữ nguyên dữ liệu & điểm danh của ${r.accountName}`,
-        { important: true, tab: r.savedTab, code: r.code }
-      );
-      saveCurrentAccountPartition(r.accountId);
-      addToast(
-        `🛡️ Đã trở về Màn hình Giới thiệu (${reasonText}). Toàn bộ dữ liệu & điểm danh của ${r.accountName} đã được lưu nguyên vẹn!`,
-        'info'
-      );
-    } else if (isAuthenticatedRef.current) {
+    if (isAuthenticatedRef.current) {
       const acctId = ensureCurrentAccountInitialized(currentActor, currentUser);
       setCurrentAccountId(acctId);
       checkInAccountAttendance(acctId, { source: 'session_active_boot', tab: activeTabRef.current });
@@ -370,11 +364,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       setLiveConfig((prev) =>
-        prev?.revision === snap?.revision &&
-        prev?.connected === snap?.connected &&
-        prev?.systemConfig?.kawaiiBackdropId === snap?.systemConfig?.kawaiiBackdropId
-          ? prev
-          : snap
+        prev?.revision === snap?.revision && prev?.connected === snap?.connected ? prev : snap
       );
     });
 
@@ -389,7 +379,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     // Flush any queued offline mutations cleanly on boot when online
     if (typeof navigator === 'undefined' || navigator.onLine !== false) {
       DBSyncEngine.flushOfflineQueue().catch(() => { });
-      flushOfflineSrsQueue().catch(() => { });
     }
 
     return () => {
@@ -398,7 +387,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       cleanupPerf();
       cleanupEco();
       cleanupLive();
-      cleanupAutoReturn();
+      cleanupAccountPersist();
       unsubLive();
     };
   }, []);
@@ -495,8 +484,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     setIsAuthenticated(true);
     setCurrentActor(actorId);
     setCurrentUser(userObj);
-    setReturnIntroNotice(null);
-    clearLastReturnReason();
 
     try {
       localStorage.setItem('v5_user_info', JSON.stringify(userObj));
@@ -588,7 +575,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     setIsAuthenticated(false);
     setCurrentUser(null);
     setStudentPreviewMode(false);
-    setReturnIntroNotice(null);
     setGuardModal({ isOpen: false, mode: 'logout' });
     setActiveTab(targetAfterLogout);
     addToast(
@@ -681,6 +667,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }, []);
 
   const handleSafeSetActiveTab = useCallback((newTab) => {
+    if (REMOVED_LEGACY_TABS.has(newTab)) {
+      newTab = 'home';
+    }
     if (newTab === 'daily_planner' && !isMinhAnhPlannerAccount(currentUser)) {
       if (activeTabRef.current !== 'home') {
         setActiveTab('home');
@@ -852,23 +841,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             setActiveTab('intro');
             scrollToTop(true);
           }}
-          onSimulateReturnIntro={(code = 'background_killed') => {
-            const reason = triggerManualReturnToIntroPreview(code, 0);
-            setGuardModal({ isOpen: false, mode: 'logout' });
-            allowIntroPeekRef.current = true;
-            setReturnIntroNotice(reason);
-            setActiveTab('intro');
-            try {
-              window.history.replaceState(null, '', '#/gioi-thieu');
-            } catch { }
-            scrollToTop(true);
-            addToast(
-              code === 'background_killed'
-                ? '📱 Đã mô phỏng tắt chạy nền & trở về Màn hình Giới thiệu (giữ nguyên dữ liệu tài khoản)!'
-                : '⏱️ Đã mô phỏng rời hệ thống 3 phút & trở về Màn hình Giới thiệu (giữ nguyên dữ liệu tài khoản)!',
-              'info'
-            );
-          }}
           onConfirmLogout={() => handleLogout(currentUser?.role === 'admin' ? 'admin_login' : 'auth')}
           addToast={addToast}
         />
@@ -885,31 +857,25 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     </>
   );
 
-  // 1. FIRST RENDER: LANDING INTRO HERO PAGE (always shown on cold start / background kill / 3-min away return)
-  if (activeTab === 'intro' && (!isChildLocked || !isAuthenticated || Boolean(returnIntroNotice))) {
+  // 1. FIRST RENDER: LANDING INTRO HERO PAGE
+  if (activeTab === 'intro' && (!isChildLocked || !isAuthenticated)) {
     const introMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
+        <KawaiiStaticBackdrop variant="studio" />
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={introMotionMode !== 'eco'} />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
         <LandingIntroHero
-          returnIntroNotice={returnIntroNotice}
-          onDismissReturnNotice={() => {
-            setReturnIntroNotice(null);
-            clearLastReturnReason();
-          }}
           onEnterApp={() => {
-            setReturnIntroNotice(null);
-            clearLastReturnReason();
             if (isAuthenticated) {
               checkInAccountAttendance(currentAccountId, { source: 'resume_from_intro' });
               const backTab = (() => {
                 try {
                   const last = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-                  return last && last !== 'intro' && last !== 'auth' ? last : 'home';
+                  return last && last !== 'intro' && last !== 'auth' ? sanitizeResolvedTab(last) : 'home';
                 } catch {
                   return 'home';
                 }
@@ -921,14 +887,12 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             }
           }}
           onNavigateTab={(tab) => {
-            setReturnIntroNotice(null);
-            clearLastReturnReason();
             if (!isAuthenticated && tab !== 'intro') {
-              if (tab !== 'auth') setPendingTargetTab(tab);
+              if (tab !== 'auth') setPendingTargetTab(sanitizeResolvedTab(tab));
               allowIntroPeekRef.current = true;
               setActiveTab('auth');
             } else {
-              handleSafeSetActiveTab(tab);
+              handleSafeSetActiveTab(sanitizeResolvedTab(tab));
             }
           }}
           onOpenAuth={() => {
@@ -967,6 +931,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const adminAuthMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
+        <KawaiiStaticBackdrop variant="admin" />
         <KawaiiStaticBackdrop variant="admin" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={adminAuthMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -1002,6 +967,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const authMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
+        <KawaiiStaticBackdrop variant="studio" />
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -1023,6 +989,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isAuthenticated && currentUser?.mustChangePassword) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
+        <KawaiiStaticBackdrop variant="studio" />
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <div className="relative z-10">
@@ -1059,6 +1026,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isMaintenanceBlocked) {
     return (
       <div className="app-root-shell relative min-h-screen min-h-[100dvh] w-full bg-transparent text-white flex flex-col items-center justify-center p-4 text-center">
+        <KawaiiStaticBackdrop variant="studio" />
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <div className="relative z-10 w-full max-w-md rounded-3xl border border-amber-400/40 bg-slate-900/95 p-6 sm:p-8 shadow-2xl space-y-5 flex flex-col items-center">
           <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-3xl">
@@ -1100,6 +1068,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isAdmin && !studentPreviewMode && !isChildLocked) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent text-slate-100 font-sans overflow-x-clip">
+        <KawaiiStaticBackdrop variant="admin" />
         <KawaiiStaticBackdrop
           variant={adminPreviewBackdropId ? 'studio' : 'admin'}
           backdropId={adminPreviewBackdropId || activeKawaiiBackdropId}
@@ -1109,23 +1078,37 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
         <div className="relative z-10">
-        <SectionErrorBoundary sectionName="AdminDashboard">
-          <AdminDashboardView
-            currentActor={currentActor}
-            currentUser={currentUser}
-            onSwitchActor={handleSafeSwitchActor}
-            onLogout={handleSafeLogout}
-            addToast={addToast}
-            onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
-            previewBackdropId={adminPreviewBackdropId}
-            onPreviewBackdrop={setAdminPreviewBackdropId}
-            onOpenStudentPreview={() => {
-              setAdminPreviewBackdropId('');
-              refreshLiveSystemSnapshot(true);
-              setStudentPreviewMode(true);
-            }}
-          />
-        </SectionErrorBoundary>
+          <SectionErrorBoundary sectionName="AdminDashboard">
+            <AdminDashboardView
+              currentActor={currentActor}
+              currentUser={currentUser}
+              onSwitchActor={handleSafeSwitchActor}
+              onLogout={handleSafeLogout}
+              addToast={addToast}
+              onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
+              onOpenStudentPreview={() => {
+                refreshLiveSystemSnapshot(true);
+                setStudentPreviewMode(true);
+              }}
+            />
+          </SectionErrorBoundary>
+          <SectionErrorBoundary sectionName="AdminDashboard">
+            <AdminDashboardView
+              currentActor={currentActor}
+              currentUser={currentUser}
+              onSwitchActor={handleSafeSwitchActor}
+              onLogout={handleSafeLogout}
+              addToast={addToast}
+              onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
+              previewBackdropId={adminPreviewBackdropId}
+              onPreviewBackdrop={setAdminPreviewBackdropId}
+              onOpenStudentPreview={() => {
+                setAdminPreviewBackdropId('');
+                refreshLiveSystemSnapshot(true);
+                setStudentPreviewMode(true);
+              }}
+            />
+          </SectionErrorBoundary>
         </div>
       </div>
     );
@@ -1139,7 +1122,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         : 'pb-0'
         }`}
     >
-      <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
+      <KawaiiStaticBackdrop variant="studio" />
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}
@@ -1197,6 +1180,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             canUseDailyPlanner={canUseDailyPlanner}
             isAdminPreview={Boolean(isAdmin && studentPreviewMode)}
             onExitStudentPreview={() => setStudentPreviewMode(false)}
+            uiTheme={uiTheme}
+            onToggleTheme={handleToggleTheme}
             sessionLockEnabled={sessionLockEnabled}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
@@ -1215,34 +1200,64 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
         {/* Right Main Column (min-w-0 prevents horizontal flex overflow on wide grids/boards) */}
         <div className="min-w-0 flex-1 flex flex-col items-stretch">
-        {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
-        {!isChildLocked && (
-          <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
-            <Header
-              currentActor={currentActor}
-              onSwitchActor={handleSafeSwitchActor}
-              onLogout={handleSafeLogout}
-              sessionLockEnabled={sessionLockEnabled}
-              onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
-              onOpenVault={() => setVaultModalOpen(true)}
-              onOpenEcoSleep={() => setEcoModalOpen(true)}
-              onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-              isFullscreen={isFullscreen}
-              onToggleFullscreen={handleToggleFullscreen}
-              activeTab={effectiveActiveTab}
-              setActiveTab={handleSafeSetActiveTab}
-              onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
-              onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
-              onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
-              onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
-              canUseDailyPlanner={canUseDailyPlanner}
-              sidebarDesktopMode={sidebarDesktopMode}
-              isMobileSidebarOpen={mobileSidebarOpen}
-              onToggleVerticalSidebar={handleToggleVerticalSidebar}
-              addToast={addToast}
-            />
-          </div>
-        )}
+          {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
+          {!isChildLocked && (
+            <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
+              <Header
+                currentActor={currentActor}
+                onSwitchActor={handleSafeSwitchActor}
+                onLogout={handleSafeLogout}
+                sessionLockEnabled={sessionLockEnabled}
+                onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
+                onOpenVault={() => setVaultModalOpen(true)}
+                onOpenEcoSleep={() => setEcoModalOpen(true)}
+                onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                uiTheme={uiTheme}
+                onToggleTheme={handleToggleTheme}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={handleToggleFullscreen}
+                activeTab={effectiveActiveTab}
+                setActiveTab={handleSafeSetActiveTab}
+                onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
+                onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
+                onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
+                onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
+                canUseDailyPlanner={canUseDailyPlanner}
+                sidebarDesktopMode={sidebarDesktopMode}
+                isMobileSidebarOpen={mobileSidebarOpen}
+                onToggleVerticalSidebar={handleToggleVerticalSidebar}
+                addToast={addToast}
+              />
+            </div>
+          )}
+          {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
+          {!isChildLocked && (
+            <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
+              <Header
+                currentActor={currentActor}
+                onSwitchActor={handleSafeSwitchActor}
+                onLogout={handleSafeLogout}
+                sessionLockEnabled={sessionLockEnabled}
+                onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
+                onOpenVault={() => setVaultModalOpen(true)}
+                onOpenEcoSleep={() => setEcoModalOpen(true)}
+                onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={handleToggleFullscreen}
+                activeTab={effectiveActiveTab}
+                setActiveTab={handleSafeSetActiveTab}
+                onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
+                onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
+                onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
+                onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
+                canUseDailyPlanner={canUseDailyPlanner}
+                sidebarDesktopMode={sidebarDesktopMode}
+                isMobileSidebarOpen={mobileSidebarOpen}
+                onToggleVerticalSidebar={handleToggleVerticalSidebar}
+                addToast={addToast}
+              />
+            </div>
+          )}
 
           {/* Live Global Announcement Banner Published by Admin */}
           {!isChildLocked &&
@@ -1396,6 +1411,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
                 onOpenVault={() => setVaultModalOpen(true)}
                 onOpenEcoSleep={() => setEcoModalOpen(true)}
+                uiTheme={uiTheme}
+                onToggleTheme={handleToggleTheme}
                 canUseDailyPlanner={canUseDailyPlanner}
               />
             )}

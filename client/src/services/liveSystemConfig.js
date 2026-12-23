@@ -36,7 +36,6 @@ const DEFAULT_SNAPSHOT = {
     speechRateEn: 0.92,
     speechRateZh: 0.88,
     maxDailyWords: 15,
-    srsThreshold: 0.8,
     defaultChildLockPin: '1234',
     strictFailClosedAuth: true,
     sessionLockDefault: true,
@@ -268,14 +267,6 @@ export function getSystemSpeechDefaults(snap = currentSnapshot) {
     speechRateZh: Math.max(0.5, Math.min(1.6, Number(cfg.speechRateZh) || 0.88)),
     autoSpeakOnCard: cfg.autoSpeakOnCard !== false,
     soundEffectsEnabled: cfg.soundEffectsEnabled !== false
-  };
-}
-
-export function getSystemSrsPolicy(snap = currentSnapshot) {
-  const cfg = snap?.systemConfig || {};
-  return {
-    maxDailyWords: Math.max(3, Math.min(100, Number(cfg.maxDailyWords) || 15)),
-    srsThreshold: Math.max(0.4, Math.min(0.99, Number(cfg.srsThreshold) || 0.8))
   };
 }
 

@@ -307,13 +307,14 @@ test('Regression guards: progress merge preserves unlockedLevels, telemetry resi
   assert.equal(tel.status, 200);
   assert.equal(tel.body.ok, true);
 
-  const srs = await req('/api/v1/srs/evidence', {
+  const srsDue = await req('/api/v1/srs/due', { headers: auth });
+  assert.equal(srsDue.status, 404);
+  const srsEvidence = await req('/api/v1/srs/evidence', {
     method: 'POST',
     headers: auth,
-    body: JSON.stringify({ learnerId: 'victim_other_student', vocabId: 'L1_apple', rating: 'GOOD', accuracy: 0.9 })
+    body: JSON.stringify({ vocabId: 'L1_apple', rating: 'GOOD', accuracy: 0.9 })
   });
-  assert.equal(srs.status, 200);
-  assert.equal(srs.body.success, true);
+  assert.equal(srsEvidence.status, 404);
 
   const badAudio = await req('/api/v1/pronunciation/analyze', {
     method: 'POST',

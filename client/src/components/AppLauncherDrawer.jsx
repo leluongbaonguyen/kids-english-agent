@@ -34,19 +34,17 @@ const FEATURE_GROUPS = [
       { id: 'phonetics', icon: '🗣️', label: 'Bảng 44 Âm IPA', desc: 'Phiên âm chuẩn Anh–Mỹ' },
       { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp', desc: '140 Units bài bản' },
       { id: 'poster', icon: '🎨', label: '18 Poster Chủ Đề', desc: 'Tranh học trực quan' },
-      { id: 'review_cycles', icon: '🔁', label: 'Ôn Tập SRS SM-2', desc: 'Ghi nhớ giãn cách D1–D30' },
     ],
   },
   {
     id: 'zh',
     title: '🇨🇳 Thế Giới Tiếng Trung (HSK 1 → 9)',
     accent: 'border-rose-400/30 bg-rose-950/25',
-    gridCls: 'grid-cols-2 sm:grid-cols-4',
+    gridCls: 'grid-cols-2 sm:grid-cols-3',
     items: [
       { id: 'chinese_dict', icon: '🀄', label: 'Từ Điển HSK 3.0', desc: '2,310+ từ & du học TQ' },
       { id: 'chinese_theory', icon: '🏮', label: 'Lý Thuyết HSK 1–9', desc: 'Ngữ pháp & Pinyin chi tiết' },
       { id: 'chinese_writing', icon: '✍️', label: 'Tập Viết & 214 Bộ', desc: 'Bút thuận HanziWriter' },
-      { id: 'zh_flip_game', icon: '🎴', label: 'Lật Thẻ Tiếng Trung', desc: 'HSK 1–6 siêu vui' },
     ],
   },
   {

@@ -28,7 +28,7 @@ function ensureZhDeepLifecycle() {
     id: 'zh_deep_examples_cache',
     name: 'Bộ Sinh 20 Ví Dụ & Cấu Trúc Tiếng Trung HSK',
     category: 'data',
-    routeScope: ['chinese_dict', 'chinese_writing', 'zh_flip_game'],
+    routeScope: ['chinese_dict', 'chinese_writing'],
     estMemoryMB: 2.5,
     canHibernate: true,
     initialState: 'active',

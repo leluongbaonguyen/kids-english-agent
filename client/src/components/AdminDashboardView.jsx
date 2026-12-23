@@ -36,7 +36,6 @@ import {
 } from 'lucide-react';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
-import { FsrsMemoryEngine } from '../services/oop/FsrsMemoryEngine.js';
 import { ConfirmActionModal } from './ConfirmActionModal.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { adminApi } from '../services/adminApi.js';
@@ -94,7 +93,7 @@ const NAV_GROUPS = [
       { key: 'vocab_en', label: 'Từ Vựng Anh 3D', icon: Database },
       { key: 'vocab_zh', label: 'Từ Điển Trung HSK', icon: Sparkles },
       { key: 'videos', label: 'Học Viện Video HD', icon: Video },
-      { key: 'curriculum', label: 'Giáo Trình, SRS & Tuổi', icon: Map }
+      { key: 'curriculum', label: 'Giáo Trình & Độ Tuổi', icon: Map }
     ]
   },
   {
@@ -126,7 +125,7 @@ export default function AdminDashboardView({
   onPreviewBackdrop
 }) {
   const [activeTab, setActiveTab] = useState('overview');
-  const [curriculumSubTab, setCurriculumSubTab] = useState('lessons'); // 'lessons' | 'srs' | 'age'
+  const [curriculumSubTab, setCurriculumSubTab] = useState('lessons'); // 'lessons' | 'age'
   const [opsSubTab, setOpsSubTab] = useState('flags'); // 'flags' | 'releases' | 'audit' | 'trash_backup'
 
   // Live Production State
@@ -169,7 +168,6 @@ export default function AdminDashboardView({
     speechRateEn: 0.92,
     speechRateZh: 0.88,
     maxDailyWords: 15,
-    srsThreshold: 0.8,
     defaultChildLockPin: '',
     defaultMaxDevices: 5,
     sessionTtlDays: 14,
@@ -194,7 +192,6 @@ export default function AdminDashboardView({
   const [videoOverrides, setVideoOverrides] = useState([]);
   const [lessonsList, setLessonsList] = useState([]);
   const [homeworkList, setHomeworkList] = useState([]);
-  const [srsList, setSrsList] = useState([]);
   const [ageGroupEngine, setAgeGroupEngine] = useState([]);
   const [featureFlags, setFeatureFlags] = useState([]);
   const [agentsList, setAgentsList] = useState([]);
@@ -239,7 +236,6 @@ export default function AdminDashboardView({
   const [formUser, setFormUser] = useState({ username: '', displayName: '', email: '', password: '', role: 'student', age: 6, ageGroup: '3-6', className: '', stars: 0, level: 'L1', streak: 0, parentPhone: '', pinCode: '', status: 'active', maxDevices: 5, mustChangePassword: true, notes: '', expiresAt: '' });
   const [formLesson, setFormLesson] = useState({ unitId: 'U01', level: 'L1', title: '', ageGroup: '3-6', wordCount: 12, passingScore: 80, status: 'PUBLISHED', version: 'v1.0', description: '' });
   const [formHomework, setFormHomework] = useState({ studentName: '', level: 'L1', assignment: '', score: 95, feedback: '', status: 'graded' });
-  const [formSrs, setFormSrs] = useState({ word: '', user: 'Bé Nguyễn Ngọc Minh Anh', stage: 'Stage 1 (1 ngày)', next_review: '', recall_rate: 90, interval_days: 1, ease_factor: 2.5, status: 'Active' });
   const [formAgeGroup, setFormAgeGroup] = useState({ code: '', label: '', icon: '🌟', focus: '', wordTarget: 250 });
   const [formFlag, setFormFlag] = useState({ key: '', name: '', description: '', rollout: 100, enabled: true });
   const [formAgent, setFormAgent] = useState({ name: '', role: '', gender: 'Female', speed: 0.9, pitch: 1.0, systemPrompt: '', status: 'active' });
@@ -265,7 +261,6 @@ export default function AdminDashboardView({
       setVideoOverrides(data.videoOverrides || []);
       setLessonsList(data.lessons || []);
       setHomeworkList(data.homework || []);
-      setSrsList(data.srs || []);
       setAgeGroupEngine(data.ageGroups || []);
       setFeatureFlags(data.featureFlags || []);
       setAgentsList(data.agents || []);
@@ -2065,13 +2060,12 @@ export default function AdminDashboardView({
               </div>
             )}
 
-            {/* ══════════════════ TAB 10: CURRICULUM, SRS & AGE ENGINE ══════════════════ */}
+            {/* ══════════════════ TAB 10: CURRICULUM & AGE ENGINE ══════════════════ */}
             {activeTab === 'curriculum' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-3 gap-2 p-2 rounded-2xl bg-slate-900/90 border border-purple-500/30">
+                <div className="grid grid-cols-2 gap-2 p-2 rounded-2xl bg-slate-900/90 border border-purple-500/30">
                   {[
                     { id: 'lessons', label: `🗺️ Units Giáo Trình (${lessonsList.length})` },
-                    { id: 'srs', label: `🧠 Ôn Tập SRS (${srsList.length})` },
                     { id: 'age', label: `🎯 Nhóm Độ Tuổi (${ageGroupEngine.length})` }
                   ].map((st) => (
                     <button
@@ -2119,61 +2113,6 @@ export default function AdminDashboardView({
                           <div className="grid grid-cols-2 gap-2">
                             <button type="button" onClick={() => { setEditingItem(les); setFormLesson({ ...les }); setModalType('lesson'); }} className="py-2 rounded-xl bg-amber-500/20 text-amber-200 text-xs font-black cursor-pointer">✏️ Sửa</button>
                             <button type="button" onClick={() => runLiveMutation(() => adminApi.deleteLesson(les.id), '🗑️ Đã chuyển Unit vào Thùng Rác!')} className="py-2 rounded-xl bg-rose-500/20 text-rose-200 text-xs font-black cursor-pointer">🗑️ Xóa</button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {curriculumSubTab === 'srs' && (
-                  <div className="space-y-4">
-                    <div className="p-5 rounded-3xl bg-slate-900/90 border border-amber-500/35 text-center space-y-3">
-                      <div className="text-xs font-black text-amber-300 uppercase">
-                        ✨ Bộ Mô Phỏng Toán Học FSRS (Free Spaced Repetition Scheduler)
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {[
-                          { rating: 1, label: '1 - Again (Quên)', cls: 'bg-rose-600 hover:bg-rose-500' },
-                          { rating: 2, label: '2 - Hard (Khó)', cls: 'bg-amber-600 hover:bg-amber-500' },
-                          { rating: 3, label: '3 - Good (Tốt)', cls: 'bg-indigo-600 hover:bg-indigo-500' },
-                          { rating: 4, label: '4 - Easy (Dễ)', cls: 'bg-emerald-600 hover:bg-emerald-500' }
-                        ].map((b) => (
-                          <button
-                            key={b.rating}
-                            type="button"
-                            onClick={() => {
-                              const res = FsrsMemoryEngine.computeNextState({ stability: 2.5, difficulty: 4.8, repetition: 2 }, b.rating);
-                              addToast?.(`🧠 FSRS Rating ${b.rating}: Tỷ lệ nhớ ${res.retrievability}% • Chu kỳ kế tiếp: ${res.intervalDays} ngày`, 'success');
-                            }}
-                            className={`py-2.5 rounded-xl text-white font-black text-xs cursor-pointer shadow ${b.cls}`}
-                          >
-                            {b.label}
-                          </button>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingItem(null);
-                          setFormSrs({ word: '', user: 'Bé Nguyễn Ngọc Minh Anh', stage: 'Stage 1 (1 ngày)', next_review: new Date().toISOString().slice(0, 10), recall_rate: 90, interval_days: 1, ease_factor: 2.5, status: 'Active' });
-                          setModalType('srs');
-                        }}
-                        className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black text-xs cursor-pointer"
-                      >
-                        ➕ Thêm Mốc SRS Mới
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {srsList.map((s) => (
-                        <div key={s.id} className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 text-center space-y-2">
-                          <div className="text-base font-black text-white">{s.word}</div>
-                          <div className="text-xs font-bold text-cyan-300">{s.user} • {s.stage}</div>
-                          <div className="text-[11px] font-mono-code text-emerald-300">Ghi nhớ {s.recall_rate}% • EF {s.ease_factor} • {s.interval_days} ngày</div>
-                          <div className="grid grid-cols-2 gap-2 pt-1">
-                            <button type="button" onClick={() => { setEditingItem(s); setFormSrs({ ...s }); setModalType('srs'); }} className="py-1.5 rounded-xl bg-amber-500/20 text-amber-200 text-xs font-black cursor-pointer">✏️ Sửa</button>
-                            <button type="button" onClick={() => runLiveMutation(() => adminApi.deleteSrs(s.id), '🗑️ Đã xóa mốc SRS!')} className="py-1.5 rounded-xl bg-rose-500/20 text-rose-200 text-xs font-black cursor-pointer">🗑️ Xóa</button>
                           </div>
                         </div>
                       ))}
@@ -2777,12 +2716,6 @@ export default function AdminDashboardView({
         onSubmitHomework={(e) => {
           e.preventDefault();
           runLiveMutation(() => adminApi.saveHomework(formHomework), '📝 Đã lưu bài tập & điểm số!');
-        }}
-        formSrs={formSrs}
-        setFormSrs={setFormSrs}
-        onSubmitSrs={(e) => {
-          e.preventDefault();
-          runLiveMutation(() => adminApi.saveSrs(formSrs), '🧠 Đã lưu mốc SRS!');
         }}
         formAgeGroup={formAgeGroup}
         setFormAgeGroup={setFormAgeGroup}

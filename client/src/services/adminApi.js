@@ -135,12 +135,6 @@ export const adminApi = {
   deleteHomework: (id) =>
     adminRequest(`/homework/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  // SRS Records
-  saveSrs: (payload) =>
-    adminRequest('/srs', { method: 'POST', body: JSON.stringify(payload) }),
-  deleteSrs: (id) =>
-    adminRequest(`/srs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-
   // Age Groups
   saveAgeGroup: (payload) =>
     adminRequest('/age-groups', { method: 'POST', body: JSON.stringify(payload) }),

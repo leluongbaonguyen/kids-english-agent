@@ -546,78 +546,12 @@ app.get('/api/v1/learners/:id/today-plan', requireLearnerAccess((req) => req.par
       streakDays: Number(progress.streak || 7),
       dailyTargetMinutes: 15,
       completedMinutes: 10,
-      srsReviewDueCount: 5,
       newWordsCount: 10,
       recommendedLevel: 'L1',
       starsBalance: progress.stars || 120,
       unlockedLevels: progress.unlockedLevels || { L1: true }
     };
     return sendV1Success(res, plan);
-  } catch (err) {
-    return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
-  }
-});
-
-// ----------------------------------------------------
-// V20.0 SERVER-AUTHORITATIVE SRS ENDPOINTS
-// ----------------------------------------------------
-app.get('/api/v1/srs/due', requireLearnerAccess((req) => req.query.studentId || req.query.learnerId), async (req, res) => {
-  try {
-    const { getSrsDueItems } = await import('./modules/srs/srs.service.js');
-    const learnerId = req.query.studentId || req.query.learnerId || req.user.id || 'minh_anh';
-    const ageGroup = req.query.ageGroup || '4-6';
-    const stage = req.query.stage || null;
-
-    const result = await getSrsDueItems(pool, learnerId, ageGroup, stage);
-    return sendV1Success(res, result);
-  } catch (err) {
-    return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
-  }
-});
-
-app.get('/api/v1/srs/stats', requireLearnerAccess((req) => req.query.studentId || req.query.learnerId), async (req, res) => {
-  try {
-    const { getSrsStats } = await import('./modules/srs/srs.service.js');
-    const learnerId = req.query.studentId || req.query.learnerId || req.user.id || 'minh_anh';
-
-    const stats = await getSrsStats(pool, learnerId);
-    return sendV1Success(res, stats);
-  } catch (err) {
-    return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
-  }
-});
-
-app.post('/api/v1/srs/evidence', async (req, res) => {
-  try {
-    const { recordSrsEvidence } = await import('./modules/srs/srs.service.js');
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const authorizedLearnerId = req.user.role === 'admin' || req.user.role === 'parent'
-      ? (body.learnerId || body.studentId || req.user.id)
-      : req.user.id;
-    const payload = {
-      ...body,
-      learnerId: authorizedLearnerId,
-      studentId: authorizedLearnerId
-    };
-    if (!payload.vocabId) {
-      return sendV1Error(res, 'INVALID_INPUT', 'Thiếu thông tin vocabId!', 400);
-    }
-
-    const result = await recordSrsEvidence(pool, payload);
-    return sendV1Success(res, result);
-  } catch (err) {
-    return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
-  }
-});
-
-app.post('/api/v1/srs/sessions', async (req, res) => {
-  try {
-    const sessionId = `srs_sess_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    return sendV1Success(res, {
-      sessionId,
-      status: 'active',
-      startedAt: new Date().toISOString()
-    });
   } catch (err) {
     return sendV1Error(res, 'SERVER_ERROR', err.message, 500);
   }
@@ -890,9 +824,6 @@ let memoryFullAdminStore = {
     { id: 'usr_02', username: 'parent_user', displayName: 'Phụ Huynh Bé Minh Anh', email: 'parent@kidsenglish.edu.vn', role: 'parent', age: 34, ageGroup: '16+', stars: 0, level: 'L1', streak: 0, parentPhone: '0901234567', pinCode: '8888', status: 'active' },
     { id: 'usr_03', username: 'bao_nguyen', displayName: 'Bảo Nguyễn (Super Admin)', email: 'baonguyen@kidsenglish.edu.vn', role: 'admin', age: 28, ageGroup: '16+', stars: 9999, level: 'L6', streak: 100, parentPhone: '0988888888', pinCode: '9999', status: 'active' }
   ],
-  srsList: [
-    { id: 'srs_01', word: 'Apple', user: 'Bé Minh Anh', stage: 'Stage 3 (7 ngày)', next_review: '2026-08-20', recall_rate: 95, interval_days: 7, ease_factor: 2.5, status: 'Active' }
-  ],
   lessonsList: [
     { id: 'les_01', unitId: 'U01', level: 'L1', title: 'Unit 1: Colors & Shapes', ageGroup: '3-6', wordCount: 10, passingScore: 80, status: 'PUBLISHED', version: 'v1.2' }
   ],
@@ -907,7 +838,6 @@ app.get('/api/v1/admin/sync/full', async (req, res) => {
     return sendV1Success(res, {
       vocabulary: vocabList || [],
       users: memoryFullAdminStore.usersList,
-      srs: memoryFullAdminStore.srsList,
       lessons: memoryFullAdminStore.lessonsList,
       homework: memoryFullAdminStore.homeworkList,
       serverTime: new Date().toISOString(),
@@ -920,9 +850,8 @@ app.get('/api/v1/admin/sync/full', async (req, res) => {
 
 app.post('/api/v1/admin/sync/full', async (req, res) => {
   try {
-    const { users, srs, lessons, homework } = req.body || {};
+    const { users, lessons, homework } = req.body || {};
     if (users) memoryFullAdminStore.usersList = users;
-    if (srs) memoryFullAdminStore.srsList = srs;
     if (lessons) memoryFullAdminStore.lessonsList = lessons;
     if (homework) memoryFullAdminStore.homeworkList = homework;
 
@@ -1444,28 +1373,6 @@ app.delete('/api/admin/users/:id', async (req, res) => {
   try {
     const { deleteSystemUser } = await import('./store.js');
     const result = await deleteSystemUser(req.params.id);
-    res.json({ success: true, result });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// ADMIN SRS OVERRIDE
-app.get('/api/admin/srs', async (req, res) => {
-  try {
-    const { getAllSrsRecords } = await import('./store.js');
-    const records = await getAllSrsRecords();
-    res.json({ success: true, count: records.length, records });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-app.post('/api/admin/srs/override', async (req, res) => {
-  try {
-    const { overrideSrsRecord } = await import('./store.js');
-    const { studentId, vocabId, stageCode, nextDays } = req.body || {};
-    const result = await overrideSrsRecord(studentId, vocabId, stageCode, nextDays);
     res.json({ success: true, result });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });

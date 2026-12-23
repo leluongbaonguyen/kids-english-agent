@@ -18,7 +18,7 @@ function ensureEnDeepLifecycle() {
     id: 'en_deep_examples_cache',
     name: 'Bộ Sinh 20 Ví Dụ & Cấu Trúc Tiếng Anh',
     category: 'data',
-    routeScope: ['flashcards', 'detailed_path', 'poster', 'review_cycles', 'home'],
+    routeScope: ['flashcards', 'detailed_path', 'poster', 'home'],
     estMemoryMB: 2.0,
     canHibernate: true,
     initialState: 'active',

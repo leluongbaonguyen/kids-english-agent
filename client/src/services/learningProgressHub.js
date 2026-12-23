@@ -2,9 +2,9 @@
  * learningProgressHub.js — Trung Tâm Đồng Bộ Tiến Độ & Gamification Hợp Nhất (V8.0)
  *
  * Single Source of Truth kết nối liền mạch:
- * - Tiếng Anh 3D: Từ vựng, Lộ trình 6 Cấp, LessonRunner, SRS SM-2, Game Lật Thẻ 3D
+ * - Tiếng Anh 3D: Từ vựng, Lộ trình 6 Cấp, LessonRunner, Game Lật Thẻ 3D
  * - Tiếng Trung HSK 3.0: Từ Điển 2,310+ Từ, 100 Bài Giáo Trình 3.0, 100 Đề Thi,
- *   Cẩm Nang Du Học TQ, Game Lật Thẻ Tiếng Trung
+ *   Cẩm Nang Du Học TQ, Tập Viết Chữ Hán 214 Bộ Thủ
  * - Tự động ghi nhận Chuỗi Ngày Học (Daily Streak) & phát sự kiện realtime cho toàn app.
  */
 
@@ -540,21 +540,11 @@ export function getSmartStudyRecommendation(snap) {
       cta: 'Luyện Phát Âm'
     };
   }
-  if (snap.zhFlipGamesPlayed < 2) {
-    return {
-      badge: 'Phản Xạ Trí Nhớ 3D',
-      icon: '🎴',
-      title: 'Thử Sức Game Lật Thẻ Tiếng Trung',
-      desc: 'Ghép cặp Hán tự – Pinyin – Nghĩa Việt cùng AI Panda để nhớ sâu gấp 3 lần!',
-      targetTab: 'zh_flip_game',
-      cta: 'Chơi Lật Thẻ TQ'
-    };
-  }
   return {
     badge: 'Duy Trì Đỉnh Cao Song Ngữ',
     icon: '🎬',
     title: 'Xem 1 Bài Giảng Video HD Anh – Trung',
-    desc: 'Kết hợp nghe nhìn trực quan, luyện shadowing theo mẫu câu bản ngữ & củng cố SRS SM-2!',
+    desc: 'Kết hợp nghe nhìn trực quan, luyện shadowing theo mẫu câu bản ngữ & ghi nhớ lâu dài!',
     targetTab: 'video_academy',
     cta: 'Mở Học Viện Video'
   };

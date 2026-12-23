@@ -76,8 +76,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
     items: [
       { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: `Tổng quan tiến độ ${APP_VERSION}` },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch & Lịch Học', desc: 'Lịch trình, dinh dưỡng & chuông nhắc', minhAnhOnly: true },
-      { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp Độ', desc: '140 Units bài bản từ A0 → C2' },
-      { id: 'review_cycles', icon: '🔁', label: 'Ôn Tập Giãn Cách SRS', desc: 'Thuật toán SM-2 chống quên D1–D30' }
+      { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp Độ', desc: '140 Units bài bản từ A0 → C2' }
     ]
   },
   {
@@ -100,8 +99,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
     items: [
       { id: 'chinese_dict', icon: '🀄', label: 'Từ Điển Trung & HSK', desc: '11k từ, thi CBT & phiên âm Việt', badge: 'HSK 9' },
       { id: 'chinese_theory', icon: '🏮', label: 'Lý Thuyết HSK 1–9', desc: 'Ngữ pháp, thanh điệu & chiết tự' },
-      { id: 'chinese_writing', icon: '✍️', label: 'Tập Viết Hán Tự & Bộ', desc: '214 bộ thủ & phân tích viết câu' },
-      { id: 'zh_flip_game', icon: '🎴', label: 'Lật Thẻ Tiếng Trung', desc: 'Phản xạ Hán tự – Pinyin – Nghĩa' }
+      { id: 'chinese_writing', icon: '✍️', label: 'Tập Viết Hán Tự & Bộ', desc: '214 bộ thủ & phân tích viết câu' }
     ]
   },
   {
@@ -263,7 +261,7 @@ function SystemVerticalSidebarInner({
         run: () =>
           window.dispatchEvent(
             new CustomEvent('kids-open-voice-studio', {
-              detail: { langTab: activeTab === 'chinese_dict' || activeTab === 'zh_flip_game' ? 'zh' : 'en' }
+              detail: { langTab: activeTab === 'chinese_dict' ? 'zh' : 'en' }
             })
           )
       },

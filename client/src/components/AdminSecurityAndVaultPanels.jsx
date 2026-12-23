@@ -568,10 +568,10 @@ export function AdminUserInspectorModal({ userId, onClose, onRefreshSnapshot, on
                   <div className="text-[10px] text-rose-300">Sai MK liên tiếp: {user.failedLoginCount ?? 0}</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-slate-950 border border-white/10">
-                  <div className="text-[10px] text-slate-400">Tiến độ &amp; SRS</div>
+                  <div className="text-[10px] text-slate-400">Tiến độ học tập</div>
                   <div className="font-black text-white">{user.level} • ⭐ {user.stars} • 🔥 {user.streak}d</div>
                   <div className="text-[10px] text-slate-400">
-                    SRS: {detail.srsStats?.totalTracked || 0} từ
+                    Vault: {(detail.vaultEntries || []).length} khóa
                     {(detail.plannerItems || []).length > 0 ? ` • Lịch: ${detail.plannerItems.length}` : ''}
                   </div>
                 </div>

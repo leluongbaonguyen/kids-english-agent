@@ -312,13 +312,6 @@ export default function HomeHubPage({
       accent: 'text-pink-300 border-pink-500/25 hover:border-pink-400/60 bg-pink-950/15'
     },
     {
-      id: 'review_cycles',
-      icon: '🔁',
-      title: 'Ôn Tập Chu Kỳ SRS',
-      subtitle: 'Thuật toán trí nhớ SM-2',
-      accent: 'text-emerald-300 border-emerald-500/25 hover:border-emerald-400/60 bg-emerald-950/15'
-    },
-    {
       id: 'longman',
       icon: '📖',
       title: 'Tra Từ Điển Nhanh',
@@ -397,13 +390,6 @@ export default function HomeHubPage({
       accent: 'text-amber-200 border-amber-400/35 hover:border-amber-300/70 bg-amber-950/20'
     },
     {
-      id: 'zh_flip_game',
-      icon: '🎴',
-      title: 'Game Lật Thẻ Tiếng Trung HSK',
-      subtitle: '6 chế độ ghép thẻ, AI Panda & màu thanh',
-      accent: 'text-rose-300 border-rose-500/25 hover:border-rose-400/60 bg-rose-950/15'
-    },
-    {
       id: 'co_study',
       icon: '👥',
       title: 'Phòng Học & Chơi 2 Máy (P2P)',
@@ -462,7 +448,7 @@ export default function HomeHubPage({
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl mx-auto lg:mx-0 text-pretty">
                 <strong className="text-cyan-300">{totalEn.toLocaleString('en-US')} từ Anh 3D</strong> •{' '}
                 <strong className="text-rose-300">{totalZh.toLocaleString('en-US')} từ HSK 3.0</strong> •{' '}
-                <strong className="text-emerald-300">SRS thông minh</strong>
+                <strong className="text-emerald-300">Siêu Trí Tuệ 3D</strong>
               </p>
 
               {rankInfo.nextRank && (

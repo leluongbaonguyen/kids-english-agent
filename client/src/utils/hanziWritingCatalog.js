@@ -123,7 +123,7 @@ function ensureCatalogLifecycle() {
     id: 'hanzi_writing_catalog',
     name: 'Chỉ Mục 2,343 Chữ Hán & 214 Bộ Thủ',
     category: 'data',
-    routeScope: ['chinese_writing', 'chinese_dict', 'zh_flip_game'],
+    routeScope: ['chinese_writing', 'chinese_dict'],
     estMemoryMB: 6.5,
     canHibernate: true,
     initialState: 'active',

@@ -30,7 +30,7 @@ function ensureStrokeCacheLifecycle() {
     id: 'hanzi_stroke_memory_cache',
     name: 'Bộ Đệm SVG Nét Viết Chữ Hán (RAM)',
     category: 'data',
-    routeScope: ['chinese_writing', 'chinese_dict', 'zh_flip_game'],
+    routeScope: ['chinese_writing', 'chinese_dict'],
     estMemoryMB: 4.0,
     canHibernate: true,
     initialState: 'active',

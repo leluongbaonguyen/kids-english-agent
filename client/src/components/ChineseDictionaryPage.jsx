@@ -773,26 +773,6 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           <span className="truncate">Thi CBT HSK 1–9</span>
         </button>
 
-        {onNavigateTab && (
-          <button
-            type="button"
-            onClick={() => {
-              try {
-                sessionStorage.setItem(
-                  'kids_zh_flip_preset',
-                  JSON.stringify({ hsk: selectedHsk === 'all' ? 'all' : Number(selectedHsk) })
-                );
-              } catch {}
-              onNavigateTab('zh_flip_game');
-            }}
-            className="w-full px-3 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 text-center touch-anchor-btn bg-gradient-to-r from-pink-600/30 to-amber-500/30 hover:from-pink-500 hover:to-amber-500 text-amber-100 hover:text-slate-950 border border-amber-400/50 shadow-md"
-            title="Luyện trí nhớ với Game Lật Thẻ Tiếng Trung ngay theo bộ HSK đang chọn"
-          >
-            <span className="shrink-0">🎴</span>
-            <span className="truncate">Lật Thẻ TQ</span>
-          </button>
-        )}
-
         <button
           type="button"
           onClick={() => setShowZhVoiceStudio(true)}

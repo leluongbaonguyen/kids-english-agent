@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { ShieldCheck, Lock, LogOut, Sparkles, Home, X, AlertTriangle, Clock, Smartphone } from 'lucide-react';
+import { ShieldCheck, Lock, LogOut, Sparkles, Home, X, AlertTriangle, Clock } from 'lucide-react';
 import { getCurrentAccountInfo, getAccountAttendanceSummary } from '../services/accountSessionEngine.js';
 
 export default function SessionGuardModal({
@@ -10,7 +10,6 @@ export default function SessionGuardModal({
   onToggleSessionLock,
   onStayInApp,
   onConfirmViewIntro,
-  onSimulateReturnIntro,
   onConfirmLogout,
   addToast
 }) {
@@ -61,7 +60,7 @@ export default function SessionGuardModal({
                   ? 'Bảo Vệ Chống Đăng Xuất'
                   : mode === 'intro'
                   ? 'Chặn Ra Trang Giới Thiệu'
-                  : 'Quản Lý Phiên & Tự Về Intro'}
+                  : 'Quản Lý Bảo Vệ Phiên Học'}
               </h3>
               <p className="text-[11px] font-bold text-emerald-300">
                 {accountInfo.avatar} {accountInfo.displayName} • Chuỗi {attendanceInfo.streakDays} ngày 🔥
@@ -78,34 +77,21 @@ export default function SessionGuardModal({
           </button>
         </div>
 
-        {/* V14.0 Auto-Return-to-Intro & Per-Account Protection Rules */}
+        {/* Per-Account Protection Rules */}
         <div className="rounded-2xl bg-slate-950/90 border border-cyan-400/30 p-3.5 space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
             <span className="font-black text-cyan-200 flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
-              Cơ Chế Tự Về Giới Thiệu &amp; Lưu Riêng Tài Khoản
+              Bảo Toàn Phiên &amp; Lưu Riêng Tài Khoản
             </span>
             <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black shrink-0">
-              V14 LIVE
+              LIVE
             </span>
           </div>
           <ul className="space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
-            <li>📱 <strong>Tắt chạy nền / đóng ứng dụng mở lại</strong>: tự động nhận diện phiên mới, bảo toàn 100% dữ liệu &amp; mở <strong>Màn hình Giới thiệu</strong>.</li>
-            <li>✅ <strong>Giữ nguyên khi đang mở ứng dụng</strong>: chuyển app, khóa màn hình hoặc tải lại (F5) vẫn giữ nguyên đúng bài học đang mở — không tự văng theo thời gian.</li>
+            <li>✅ <strong>Giữ nguyên bài học liên tục</strong>: chuyển ứng dụng, khóa màn hình hoặc tải lại trang vẫn giữ nguyên đúng vị trí đang học.</li>
             <li>👤 <strong>Lưu riêng từng tài khoản</strong>: điểm danh hằng ngày, sao thưởng, bài đang học &amp; nhật ký thao tác tách biệt hoàn toàn.</li>
           </ul>
-          {onSimulateReturnIntro && (
-            <div className="pt-1.5">
-              <button
-                type="button"
-                onClick={() => onSimulateReturnIntro('background_killed')}
-                className="w-full px-3 py-2 rounded-xl bg-pink-500/15 hover:bg-pink-500/30 border border-pink-400/40 text-pink-200 text-[11px] font-black cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                <Smartphone className="h-3.5 w-3.5 shrink-0" />
-                <span>Test Quay Về Giới Thiệu (Khi Tắt Chạy Nền / Đóng Ứng Dụng)</span>
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Session Guard Toggle */}

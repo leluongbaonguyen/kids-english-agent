@@ -16,7 +16,6 @@ test('SystemVerticalSidebar covers 100% of learning routes, tools, system contro
     'home',
     'daily_planner',
     'detailed_path',
-    'review_cycles',
     'flashcards',
     'english_theory',
     'poster',
@@ -24,7 +23,6 @@ test('SystemVerticalSidebar covers 100% of learning routes, tools, system contro
     'chinese_dict',
     'chinese_theory',
     'chinese_writing',
-    'zh_flip_game',
     'super_arena',
     'memory_game',
     'games',
@@ -35,6 +33,8 @@ test('SystemVerticalSidebar covers 100% of learning routes, tools, system contro
   for (const routeId of requiredRouteIds) {
     assert.ok(src.includes(`id: '${routeId}'`), `SystemVerticalSidebar must include route "${routeId}"`);
   }
+  assert.ok(!src.includes("id: 'review_cycles'"), 'SystemVerticalSidebar must NOT include retired review_cycles');
+  assert.ok(!src.includes("id: 'zh_flip_game'"), 'SystemVerticalSidebar must NOT include retired zh_flip_game');
 
   // Strict privacy/isolation rule: daily_planner MUST be gated by minhAnhOnly & canUseDailyPlanner
   assert.ok(

@@ -1579,12 +1579,12 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
               </button>
               <button
                 type="button"
-                onClick={() => onNavigateTab('zh_flip_game')}
+                onClick={() => onNavigateTab('super_arena')}
                 className="p-4 rounded-2xl bg-amber-950/40 hover:bg-amber-900/50 border border-amber-500/40 text-left cursor-pointer transition flex items-center justify-between gap-2"
               >
                 <div>
-                  <div className="text-xs font-black text-amber-300">🎴 Luyện Phản Xạ Audio</div>
-                  <div className="text-sm font-black text-white">Game Lật Thẻ Trung V9.0</div>
+                  <div className="text-xs font-black text-amber-300">🧠 Luyện Phản Xạ Song Ngữ</div>
+                  <div className="text-sm font-black text-white">Siêu Trí Tuệ &amp; 8 Siêu Game</div>
                 </div>
                 <span className="text-xl">🎮</span>
               </button>

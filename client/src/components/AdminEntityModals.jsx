@@ -71,7 +71,6 @@ export function AdminEntityModals({
   formUser, setFormUser, onSubmitUser,
   formLesson, setFormLesson, onSubmitLesson,
   formHomework, setFormHomework, onSubmitHomework,
-  formSrs, setFormSrs, onSubmitSrs,
   formAgeGroup, setFormAgeGroup, onSubmitAgeGroup,
   formFlag, setFormFlag, onSubmitFlag,
   formAgent, setFormAgent, onSubmitAgent,
@@ -455,39 +454,6 @@ export function AdminEntityModals({
           <div className="sm:col-span-2">
             <label className={labelCls}>Nhận Xét Của Giảng Viên / Phụ Huynh</label>
             <textarea rows="3" value={formHomework.feedback} onChange={(e) => setFormHomework({ ...formHomework, feedback: e.target.value })} className={inputCls} />
-          </div>
-        </div>
-      </ModalFrame>
-    );
-  }
-
-  if (modalType === 'srs') {
-    return (
-      <ModalFrame title={editingItem ? '✏️ Chỉnh Sửa Mốc Ôn Tập SRS' : '➕ Tạo Mốc SRS Mới'} accent="border-amber-500/60" onClose={onClose} onSubmit={onSubmitSrs} isSaving={isSaving}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>Từ Vựng *</label>
-            <input type="text" required value={formSrs.word} onChange={(e) => setFormSrs({ ...formSrs, word: e.target.value })} className={inputCls} />
-          </div>
-          <div>
-            <label className={labelCls}>Học Viên *</label>
-            <input type="text" required value={formSrs.user} onChange={(e) => setFormSrs({ ...formSrs, user: e.target.value })} className={inputCls} />
-          </div>
-          <div>
-            <label className={labelCls}>Giai Đoạn (Stage)</label>
-            <input type="text" value={formSrs.stage} onChange={(e) => setFormSrs({ ...formSrs, stage: e.target.value })} className={inputCls} />
-          </div>
-          <div>
-            <label className={labelCls}>Tỷ Lệ Nhớ (%)</label>
-            <input type="number" min="0" max="100" value={formSrs.recall_rate} onChange={(e) => setFormSrs({ ...formSrs, recall_rate: Number(e.target.value) })} className={inputCls} />
-          </div>
-          <div>
-            <label className={labelCls}>Chu Kỳ Ngày (Interval)</label>
-            <input type="number" min="1" value={formSrs.interval_days} onChange={(e) => setFormSrs({ ...formSrs, interval_days: Number(e.target.value) })} className={inputCls} />
-          </div>
-          <div>
-            <label className={labelCls}>Hệ Số EF</label>
-            <input type="number" step="0.1" min="1.3" max="3.0" value={formSrs.ease_factor} onChange={(e) => setFormSrs({ ...formSrs, ease_factor: parseFloat(e.target.value) || 2.5 })} className={inputCls} />
           </div>
         </div>
       </ModalFrame>

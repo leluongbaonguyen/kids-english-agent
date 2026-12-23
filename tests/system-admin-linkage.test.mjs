@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 import {
   isFeatureFlagEnabled,
   getSystemSpeechDefaults,
-  getSystemSrsPolicy,
   getActiveAiPersonas,
   isModuleEnabled
 } from '../client/src/services/liveSystemConfig.js';
@@ -15,15 +14,14 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
-test('liveSystemConfig helpers enforce feature flags, rollout, speech/SRS defaults, AI personas & module gates', () => {
+test('liveSystemConfig helpers enforce feature flags, rollout, speech defaults, AI personas & module gates', () => {
   const snap = {
     systemConfig: {
       speechRateEn: 0.85,
       speechRateZh: 0.78,
       autoSpeakOnCard: false,
       soundEffectsEnabled: false,
-      maxDailyWords: 22,
-      srsThreshold: 0.86
+      maxDailyWords: 22
     },
     featureFlags: [
       { flagKey: 'ENABLE_AI_COPILOT', enabled: false, rollout: 100 },
@@ -57,15 +55,11 @@ test('liveSystemConfig helpers enforce feature flags, rollout, speech/SRS defaul
     autoSpeakOnCard: false,
     soundEffectsEnabled: false
   });
-  assert.deepEqual(getSystemSrsPolicy(snap), {
-    maxDailyWords: 22,
-    srsThreshold: 0.86
-  });
   assert.equal(getActiveAiPersonas(snap).length, 1);
   assert.equal(getActiveAiPersonas(snap)[0].id, 'ag_1');
 });
 
-test('Real-time Admin-to-Client broadcast spine connects DO -> WS -> Vault -> Audio/Speech/SRS/AI/UI', () => {
+test('Real-time Admin-to-Client broadcast spine connects DO -> WS -> Vault -> Audio/Speech/AI/UI', () => {
   const doSrc = fs.readFileSync(path.join(rootDir, 'worker/systemAdminDO.js'), 'utf8');
   assert.ok(doSrc.includes('_broadcastSystemConfigUpdate(nextRev, actor)'), 'DO _bumpRevision must broadcast live config updates');
   assert.ok(doSrc.includes("type: 'system_config_updated'"));
@@ -82,9 +76,6 @@ test('Real-time Admin-to-Client broadcast spine connects DO -> WS -> Vault -> Au
 
   const speechSrc = fs.readFileSync(path.join(rootDir, 'client/src/services/nativeSpeechEngine.js'), 'utf8');
   assert.ok(speechSrc.includes('getAdminBaselineVoiceDefaults') && speechSrc.includes('kids-live-config-updated'), 'Speech engine must seed uncustomized defaults from Admin config');
-
-  const srsSrc = fs.readFileSync(path.join(rootDir, 'client/src/services/srsService.js'), 'utf8');
-  assert.ok(srsSrc.includes('getSystemSrsPolicy()'), 'SRS service must honor Admin maxDailyWords and srsThreshold');
 
   const childLockSrc = fs.readFileSync(path.join(rootDir, 'client/src/contexts/ChildLockContext.jsx'), 'utf8');
   assert.ok(childLockSrc.includes('defaultChildLockPin') && childLockSrc.includes('ENABLE_CHILD_LOCK_KIOSK'), 'ChildLockContext must honor Admin default PIN and feature flag');

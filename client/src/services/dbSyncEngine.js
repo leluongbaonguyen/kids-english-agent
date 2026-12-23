@@ -4,7 +4,6 @@
  * - Server-Authoritative API-driven Sync with LocalStorage/IndexedDB Offline Mutation Queue
  * - Bearer Auth Token headers from LocalStorage ('v5_auth_token')
  * - Idempotent Batch Sync (/api/v1/sync/batch)
- * - Server SRS evidence recording (/api/v1/srs/evidence)
  * - Standardized API envelope response handling
  */
 
@@ -186,65 +185,7 @@ export class DBSyncEngine {
   }
 
   // -------------------------------------------------------------------------
-  // 4. SPACED REPETITION SYSTEM (SRS) & SERVER RECORDING
-  // -------------------------------------------------------------------------
-  static async recordSrsReview(vocabId, accuracy, interactionType = 'flashcard') {
-    if (shouldProbeBackendApi()) {
-      try {
-        const res = await fetchWithTimeout(`${API_V1_BASE}/srs/evidence`, {
-          method: 'POST',
-          headers: getAuthHeaders(),
-          body: JSON.stringify({ vocabId, accuracy, interactionType })
-        }, 8000);
-        const json = await safeJsonResponse(res);
-        if (json) return json.data || json;
-      } catch {
-        markBackendApiUnavailable();
-        DBSyncEngine.enqueueOfflineAttempt('srs_evidence', { vocabId, accuracy, interactionType });
-      }
-    }
-    return DBSyncEngine.calculateSRSNextReview({ seenCount: 1, correctCount: accuracy >= 0.8 ? 1 : 0 });
-  }
-
-  static calculateSRSNextReview(wordProgress = {}) {
-    const {
-      seenCount = 0,
-      correctCount = 0,
-      wrongCount = 0,
-      srsIntervalDays = 1,
-      easeFactor = 2.5
-    } = wordProgress;
-
-    const accuracy = seenCount > 0 ? correctCount / seenCount : 0;
-    let newInterval = srsIntervalDays;
-    let newEase = easeFactor;
-
-    if (accuracy >= 0.8) {
-      newInterval = Math.round(srsIntervalDays * easeFactor);
-      newEase = Math.min(3.0, easeFactor + 0.1);
-    } else {
-      newInterval = 1;
-      newEase = Math.max(1.3, easeFactor - 0.2);
-    }
-
-    const nextReviewDate = new Date();
-    nextReviewDate.setDate(nextReviewDate.getDate() + newInterval);
-
-    let status = 'LEARNING';
-    if (seenCount >= 5 && accuracy >= 0.9) status = 'MASTERED';
-    else if (seenCount >= 3 && accuracy >= 0.7) status = 'REMEMBERED';
-    else if (wrongCount > correctCount) status = 'WEAK';
-
-    return {
-      nextReviewAt: nextReviewDate.toISOString(),
-      srsIntervalDays: newInterval,
-      easeFactor: newEase,
-      status
-    };
-  }
-
-  // -------------------------------------------------------------------------
-  // 5. DB STATS & AUDIT LOGS INSPECTION
+  // 4. DB STATS & AUDIT LOGS INSPECTION
   // -------------------------------------------------------------------------
   static async fetchDbStats() {
     try {

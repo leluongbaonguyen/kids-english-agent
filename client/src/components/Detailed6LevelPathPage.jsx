@@ -262,7 +262,7 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
     { title: `Kho Từ Vựng Anh 3D (${VOCABULARY_DATABASE.length.toLocaleString('en-US')})`, desc: 'Lật thẻ 3D, nghe phát âm chuẩn & 20 ví dụ + Học Thuật.', icon: '🇬🇧', targetTab: 'flashcards', border: 'border-cyan-500/40' },
     { title: 'Từ Điển & HSK 3.0 (2,329+ Từ)', desc: 'Chiết tự bộ thủ, 4 thanh điệu, luyện thi HSK 1–9.', icon: '🇨🇳', targetTab: 'chinese_dict', border: 'border-pink-500/40' },
     { title: 'Siêu Trí Tuệ & 8 Siêu Game 3D', desc: '40 ải khóa, 26,000+ bài tập & Cờ Tỉ Phú 3D.', icon: '⚔️', targetTab: 'super_arena', border: 'border-amber-500/40' },
-    { title: 'Ôn Tập Giãn Cách SRS (D1–D30)', desc: 'Thuật toán trí nhớ 5 bước chống quên dài hạn.', icon: '🔁', targetTab: 'review_cycles', border: 'border-emerald-500/40' }
+    { title: 'Tập Viết Hán Tự & 214 Bộ Thủ', desc: 'Phân tích nét, câu chữ Hán & chấm bút thuận trực quan.', icon: '✍️', targetTab: 'chinese_writing', border: 'border-emerald-500/40' }
   ];
 
   const handleOpenDict = (term = 'love', tab = 'lookup') => {

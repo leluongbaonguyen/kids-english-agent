@@ -47,7 +47,6 @@ const MASTERED_TOPICS_KEY = 'kids_mastered_topics_v1';
 const HSK_CBT_HISTORY_KEY = 'kids_hsk_cbt_history_v1';
 const HSK_WRONG_BOOK_KEY = 'kids_hsk_wrong_book_v1';
 const WRITING_MASTERY_KEY = 'kids_zh_writing_mastery_v1';
-const SRS_OFFLINE_QUEUE_KEY = 'srs_offline_queue_v1';
 const LIVE_CONTEXT_TTL_MS = 15 * 60 * 1000;
 
 export const EN_VOCAB_TOTAL = 1500;
@@ -81,8 +80,7 @@ export const GAME_CATALOG_META = [
   { id: 'garden', tab: 'super_arena', name: 'Vườn Cây Kiến Thức', emoji: '🌻', badge: 'FARM', statKey: 'harvestedTrees' },
   { id: 'brain_sprint', tab: 'super_arena', name: 'Siêu Trí Tuệ 5 Vòng', emoji: '🎬', badge: 'SHOW IQ', statKey: 'sprintBestScore' },
   { id: 'dino_runner', tab: 'super_arena', name: 'Khủng Long Chạy Vũ Trụ', emoji: '🦖', badge: 'DINO 3D', statKey: 'xp' },
-  { id: 'memory_game', tab: 'memory_game', name: 'Game Lật Thẻ 3D (10 Cấp)', emoji: '🃏', badge: '3D', statKey: 'memoryHighestStage' },
-  { id: 'zh_flip_game', tab: 'zh_flip_game', name: 'Lật Thẻ Tiếng Trung HSK', emoji: '🀄', badge: 'HSK 1–6', statKey: 'zhFlipGamesPlayed' }
+  { id: 'memory_game', tab: 'memory_game', name: 'Game Lật Thẻ 3D (10 Cấp)', emoji: '🃏', badge: '3D', statKey: 'memoryHighestStage' }
 ];
 
 export const DEFAULT_AI_COACH_PREFS = {
@@ -115,7 +113,6 @@ export function inferGameIdFromText(title = '', badge = '') {
   if (hay.includes('vườn') || hay.includes('cây kiến thức') || hay.includes('garden')) return 'garden';
   if (hay.includes('siêu trí tuệ') || hay.includes('gameshow') || hay.includes('sprint')) return 'brain_sprint';
   if (hay.includes('khủng long') || hay.includes('dino')) return 'dino_runner';
-  if (hay.includes('lật thẻ tiếng trung')) return 'zh_flip_game';
   if (hay.includes('lật thẻ')) return 'memory_game';
   return '';
 }
@@ -129,7 +126,7 @@ export function setAiLiveContext(ctx) {
   if (hasWindow()) {
     try {
       window.dispatchEvent(new CustomEvent(AI_LIVE_CONTEXT_EVENT, { detail: activeLiveContext }));
-    } catch {}
+    } catch { }
   }
 }
 
@@ -140,7 +137,7 @@ export function clearAiLiveContext(sourceId = null) {
   if (hasWindow()) {
     try {
       window.dispatchEvent(new CustomEvent(AI_LIVE_CONTEXT_EVENT, { detail: null }));
-    } catch {}
+    } catch { }
   }
 }
 
@@ -161,7 +158,7 @@ export function openAiCopilot({ prompt = '', mode = 'tutor', view = 'chat', auto
         detail: { prompt, mode, view, autoSend, ts: Date.now() }
       })
     );
-  } catch {}
+  } catch { }
 }
 
 export function dispatchArenaCommand(cmd) {
@@ -169,10 +166,10 @@ export function dispatchArenaCommand(cmd) {
   const payload = { ...cmd, ts: Date.now() };
   try {
     window.sessionStorage?.setItem(PENDING_ARENA_CMD_KEY, JSON.stringify(payload));
-  } catch {}
+  } catch { }
   try {
     window.dispatchEvent(new CustomEvent(ARENA_COMMAND_EVENT, { detail: payload }));
-  } catch {}
+  } catch { }
 }
 
 export function consumePendingArenaCommand() {
@@ -201,10 +198,10 @@ export function openHanziStudioLightweight(text = '', preferredChar = '') {
     : { text: '', char: '', openOnly: true, ts: Date.now() };
   try {
     window.localStorage?.setItem(PENDING_HANZI_WRITE_KEY, JSON.stringify(payload));
-  } catch {}
+  } catch { }
   try {
     window.dispatchEvent(new CustomEvent(OPEN_HANZI_WRITING_EVENT, { detail: payload }));
-  } catch {}
+  } catch { }
 }
 
 // ============================================================================
@@ -322,7 +319,7 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
   let hsk30DueCount = 0;
   try {
     hsk30DueCount = getDueHsk30Count();
-  } catch {}
+  } catch { }
   const cbtHistoryRaw = safeLocalGet(HSK_CBT_HISTORY_KEY, []);
   const cbtHistory = Array.isArray(cbtHistoryRaw) ? cbtHistoryRaw : [];
   const hskWrongRaw = safeLocalGet(HSK_WRONG_BOOK_KEY, []);
@@ -341,8 +338,6 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
   const masteredTopicsCount = Array.isArray(masteredTopicsRaw)
     ? masteredTopicsRaw.length
     : (masteredTopicsRaw && typeof masteredTopicsRaw === 'object' ? Object.keys(masteredTopicsRaw).length : 0);
-  const srsQueueRaw = safeLocalGet(SRS_OFFLINE_QUEUE_KEY, []);
-  const srsOfflineQueueCount = Array.isArray(srsQueueRaw) ? srsQueueRaw.length : 0;
 
   // D. Super Arena V5.0 (read directly from localStorage for zero heavy import!)
   const rawArena = safeLocalGet(SUPER_ARENA_STATE_KEY, null) || {};
@@ -499,15 +494,15 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
   const planPct = allowPlanner && todayPlanItems.length > 0 ? clampPct((donePlanItems.length / todayPlanItems.length) * 100) : 0;
   const disciplineScore = allowPlanner
     ? clampPct(
-        planPct * 0.5 +
-        Math.min(25, (Number(hub.streakDays) || 0) * 2.5) +
-        Math.min(25, (waterMl / waterGoalMl) * 25)
-      )
+      planPct * 0.5 +
+      Math.min(25, (Number(hub.streakDays) || 0) * 2.5) +
+      Math.min(25, (waterMl / waterGoalMl) * 25)
+    )
     : clampPct(
-        (hub.activeToday !== false ? 30 : 0) +
-        Math.min(40, (Number(hub.streakDays) || 0) * 4) +
-        Math.min(30, dailyQuests.filter((q) => q.completed || q.claimed).length * 10)
-      );
+      (hub.activeToday !== false ? 30 : 0) +
+      Math.min(40, (Number(hub.streakDays) || 0) * 4) +
+      Math.min(30, dailyQuests.filter((q) => q.completed || q.claimed).length * 10)
+    );
 
   const radarAxes = [
     { id: 'en', label: 'Anh Ngữ', value: enScore, color: '#22d3ee' },
@@ -524,21 +519,21 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
   const activities = [
     allowPlanner
       ? {
-          id: 'daily_planner',
-          icon: '📅',
-          label: 'Kế Hoạch Ngày',
-          tab: 'daily_planner',
-          metric: `${donePlanItems.length}/${todayPlanItems.length} xong • ${waterMl}ml`,
-          status: overdueItems.length > 0 ? 'attention' : upcomingItem ? 'ready' : planPct >= 100 && todayPlanItems.length > 0 ? 'done' : 'pending'
-        }
+        id: 'daily_planner',
+        icon: '📅',
+        label: 'Kế Hoạch Ngày',
+        tab: 'daily_planner',
+        metric: `${donePlanItems.length}/${todayPlanItems.length} xong • ${waterMl}ml`,
+        status: overdueItems.length > 0 ? 'attention' : upcomingItem ? 'ready' : planPct >= 100 && todayPlanItems.length > 0 ? 'done' : 'pending'
+      }
       : {
-          id: 'phonetics',
-          icon: '🗣️',
-          label: 'Bảng 44 IPA & Pinyin',
-          tab: 'phonetics',
-          metric: `${Number(hub.phoneticsQuizCount) || 0} lượt luyện phát âm`,
-          status: (Number(hub.phoneticsQuizCount) || 0) > 0 ? 'active' : 'pending'
-        },
+        id: 'phonetics',
+        icon: '🗣️',
+        label: 'Bảng 44 IPA & Pinyin',
+        tab: 'phonetics',
+        metric: `${Number(hub.phoneticsQuizCount) || 0} lượt luyện phát âm`,
+        status: (Number(hub.phoneticsQuizCount) || 0) > 0 ? 'active' : 'pending'
+      },
     {
       id: 'flashcards',
       icon: '🇬🇧',
@@ -583,14 +578,6 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
       status: wrongBook.length > 0 || garden.readyCount > 0 ? 'attention' : 'done'
     },
     {
-      id: 'review_cycles',
-      icon: '🔁',
-      label: 'Ôn Tập SRS SM-2',
-      tab: 'review_cycles',
-      metric: `${hsk30DueCount + srsOfflineQueueCount} thẻ đến hạn`,
-      status: hsk30DueCount > 0 ? 'attention' : 'active'
-    },
-    {
       id: 'chinese_writing',
       icon: '✍️',
       label: 'Luyện Viết 214 Bộ',
@@ -612,7 +599,7 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
       label: 'Lật Thẻ & Học 2 Máy',
       tab: 'co_study',
       metric: `Lật thẻ C${Number(hub.memoryHighestStage) || 1}/10`,
-      status: (Number(hub.zhFlipGamesPlayed) || 0) > 0 ? 'active' : 'pending'
+      status: (Number(hub.memoryHighestStage) || 1) > 1 ? 'active' : 'pending'
     }
   ];
 
@@ -637,9 +624,7 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
     writingCount,
     watchedVideosCount,
     masteredTopicsCount,
-    srsOfflineQueueCount,
     memoryHighestStage: Number(hub.memoryHighestStage) || 1,
-    zhFlipGamesPlayed: Number(hub.zhFlipGamesPlayed) || 0,
     hubQuestsReady,
     hubQuestsRemaining,
     arena: {
@@ -1096,15 +1081,6 @@ export function buildGameStrategyGuide(gameId, snapshot = null) {
         'Duy trì chuỗi ghép đúng liên tiếp để nhân điểm combo.'
       ],
       action: { type: 'NAVIGATE_TO_TAB', label: '🃏 Mở Lật Thẻ 3D', payload: { tab: 'memory_game' } }
-    },
-    zh_flip_game: {
-      title: '🀄 Chiến Thuật Lật Thẻ Tiếng Trung HSK 1–6',
-      statLine: `Số ván đã chơi: ${snapshot?.zhFlipGamesPlayed || 0}`,
-      tips: [
-        'Gắn **bộ thủ nổi bật** của chữ Hán với âm Hán–Việt khi thẻ vừa lật để ghép cặp siêu nhanh.',
-        'Ôn lại các từ trong danh sách từ khó sau mỗi 2 ván để tăng tốc độ nhận mặt chữ.'
-      ],
-      action: { type: 'NAVIGATE_TO_TAB', label: '🀄 Mở Lật Thẻ TQ', payload: { tab: 'zh_flip_game' } }
     }
   };
   return guides[gameId] || guides.monopoly;

@@ -79,11 +79,9 @@ const ExcelImportWizardModal = lazyWithRetry(() =>
 );
 const HomeworkGradingStudioModal = lazyWithRetry(() => import('./HomeworkGradingStudioModal.jsx'));
 const Detailed6LevelPathPage = lazyWithRetry(() => import('./Detailed6LevelPathPage.jsx'));
-const ReviewCyclesPage = lazyWithRetry(() => import('./ReviewCyclesPage.jsx'));
 const FullSystemVocabularyView = lazyWithRetry(() => import('./FullSystemVocabularyView.jsx'));
 const MemoryMatchGame = lazyWithRetry(() => import('./MemoryMatchGame.jsx'));
 const ChineseDictionaryPage = lazyWithRetry(() => import('./ChineseDictionaryPage.jsx'));
-const ChineseFlipCardGame = lazyWithRetry(() => import('./ChineseFlipCardGame.jsx'));
 const PhoneticMasterChartsPage = lazyWithRetry(() => import('./PhoneticMasterChartsPage.jsx'));
 const CoStudyMultiplayerHub = lazyWithRetry(() => import('./CoStudyMultiplayerHub.jsx'));
 const EnglishTheoryMasterPage = lazyWithRetry(() => import('./EnglishTheoryMasterPage.jsx'));
@@ -2908,18 +2906,6 @@ export function KidsEnglishDashboard({
         )}
 
         {/* ============================================================== */}
-        {/* VIEW: GAME LẬT THẺ TIẾNG TRUNG HSK 1-6                        */}
-        {/* ============================================================== */}
-        {activeTab === 'zh_flip_game' && (
-          <Suspense fallback={TabSuspenseFallback}>
-            <ChineseFlipCardGame
-              addToast={addToast}
-              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-            />
-          </Suspense>
-        )}
-
-        {/* ============================================================== */}
         {/* VIEW: BÁCH KHOA LÝ THUYẾT TIẾNG ANH TOÀN TẬP (A0 → C2)         */}
         {/* ============================================================== */}
         {activeTab === 'english_theory' && (
@@ -3482,16 +3468,6 @@ export function KidsEnglishDashboard({
                 <span>Lật Thẻ Anh 3D</span>
               </button>
               <button
-                onClick={() => setGameSubTab('zh_flip')}
-                className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${gameSubTab === 'zh_flip'
-                  ? 'bg-gradient-to-r from-rose-600 via-amber-500 to-orange-500 text-white shadow-lg scale-102 border border-amber-300'
-                  : 'text-slate-400 hover:text-white'
-                  }`}
-              >
-                <span>🀄</span>
-                <span>Lật Thẻ Trung HSK</span>
-              </button>
-              <button
                 onClick={() => setGameSubTab('quiz')}
                 className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${gameSubTab === 'quiz'
                   ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg scale-102 border border-purple-300'
@@ -3513,10 +3489,6 @@ export function KidsEnglishDashboard({
             {gameSubTab === 'memory' ? (
               <Suspense fallback={TabSuspenseFallback}>
                 <MemoryMatchGame addToast={addToast} onNavigateTab={setActiveTab} />
-              </Suspense>
-            ) : gameSubTab === 'zh_flip' ? (
-              <Suspense fallback={TabSuspenseFallback}>
-                <ChineseFlipCardGame addToast={addToast} onNavigateTab={setActiveTab} />
               </Suspense>
             ) : (
               <div className="glass-panel max-w-3xl mx-auto rounded-3xl border-2 border-pink-400/50 bg-slate-900 p-4 sm:p-6 md:p-8 space-y-6 shadow-xl relative overflow-hidden mb-12 sm:mb-6">
@@ -4039,19 +4011,6 @@ export function KidsEnglishDashboard({
               </div>
             )}
           </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* VIEW: SPACED REPETITION REVIEW CYCLES (5 STEPS & 1-30 DAYS) */}
-        {/* ========================================================================= */}
-        {activeTab === 'review_cycles' && (
-          <Suspense fallback={TabSuspenseFallback}>
-            <ReviewCyclesPage
-              learnerId="minh_anh"
-              currentActor={currentActorProps || 'student'}
-              addToast={addToast}
-            />
-          </Suspense>
         )}
 
         {/* ========================================================================= */}

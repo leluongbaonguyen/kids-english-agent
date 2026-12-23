@@ -54,7 +54,6 @@ const DEFAULT_SYSTEM_CONFIG = {
   speechRateEn: 0.92,
   speechRateZh: 0.88,
   maxDailyWords: 15,
-  srsThreshold: 0.8,
   defaultChildLockPin: '',
   strictFailClosedAuth: true,
   requireLoginToLearn: true,
@@ -79,18 +78,16 @@ const DEFAULT_MODULES = [
   { module_key: 'flashcards', label: 'Kho Từ Vựng Anh 3D', group_name: 'english', enabled: 1, badge: '1,500+ Từ', min_role: 'student', sort_order: 2 },
   { module_key: 'detailed_path', label: 'Lộ Trình 6 Cấp Độ', group_name: 'english', enabled: 1, badge: 'L1–L6', min_role: 'student', sort_order: 3 },
   { module_key: 'poster', label: 'Khóa Học & 18 Poster', group_name: 'english', enabled: 1, badge: 'SGK', min_role: 'student', sort_order: 4 },
-  { module_key: 'review_cycles', label: 'Ôn Tập Chu Kỳ SRS', group_name: 'english', enabled: 1, badge: 'SM-2', min_role: 'student', sort_order: 5 },
-  { module_key: 'chinese_dict', label: 'Từ Điển & HSK 3.0', group_name: 'chinese', enabled: 1, badge: '2,310+ Từ', min_role: 'student', sort_order: 6 },
-  { module_key: 'zh_flip_game', label: 'Lật Thẻ Tiếng Trung', group_name: 'chinese', enabled: 1, badge: 'HSK Game', min_role: 'student', sort_order: 7 },
-  { module_key: 'chinese_writing', label: 'Tập Viết Chữ Hán', group_name: 'chinese', enabled: 1, badge: '214 Bộ', min_role: 'student', sort_order: 8 },
-  { module_key: 'video_academy', label: 'Học Viện Video HD', group_name: 'media', enabled: 1, badge: 'Anh–Trung', min_role: 'student', sort_order: 9 },
-  { module_key: 'phonetics', label: 'Bảng 44 IPA & Pinyin', group_name: 'theory', enabled: 1, badge: 'Phát Âm', min_role: 'student', sort_order: 10 },
-  { module_key: 'english_theory', label: 'Lý Thuyết Anh A0–C2', group_name: 'theory', enabled: 1, badge: 'IELTS', min_role: 'student', sort_order: 11 },
-  { module_key: 'chinese_theory', label: 'Lý Thuyết Trung HSK 1–9', group_name: 'theory', enabled: 1, badge: 'Ngữ Pháp', min_role: 'student', sort_order: 12 },
-  { module_key: 'memory_game', label: 'Đấu Trường Trí Nhớ 3D', group_name: 'play', enabled: 1, badge: '10 Màn', min_role: 'student', sort_order: 13 },
-  { module_key: 'co_study', label: 'Học & Chơi 2 Máy P2P', group_name: 'play', enabled: 1, badge: 'Realtime', min_role: 'student', sort_order: 14 },
-  { module_key: 'ai_copilot', label: 'Siêu Gia Sư AI Song Ngữ', group_name: 'ai', enabled: 1, badge: 'Omni V12', min_role: 'student', sort_order: 15 },
-  { module_key: 'daily_planner', label: 'Kế Hoạch Hằng Ngày & Báo Thức', group_name: 'core', enabled: 1, badge: 'iPhone Bell', min_role: 'student', sort_order: 16 }
+  { module_key: 'chinese_dict', label: 'Từ Điển & HSK 3.0', group_name: 'chinese', enabled: 1, badge: '2,310+ Từ', min_role: 'student', sort_order: 5 },
+  { module_key: 'chinese_writing', label: 'Tập Viết Chữ Hán', group_name: 'chinese', enabled: 1, badge: '214 Bộ', min_role: 'student', sort_order: 6 },
+  { module_key: 'video_academy', label: 'Học Viện Video HD', group_name: 'media', enabled: 1, badge: 'Anh–Trung', min_role: 'student', sort_order: 7 },
+  { module_key: 'phonetics', label: 'Bảng 44 IPA & Pinyin', group_name: 'theory', enabled: 1, badge: 'Phát Âm', min_role: 'student', sort_order: 8 },
+  { module_key: 'english_theory', label: 'Lý Thuyết Anh A0–C2', group_name: 'theory', enabled: 1, badge: 'IELTS', min_role: 'student', sort_order: 9 },
+  { module_key: 'chinese_theory', label: 'Lý Thuyết Trung HSK 1–9', group_name: 'theory', enabled: 1, badge: 'Ngữ Pháp', min_role: 'student', sort_order: 10 },
+  { module_key: 'memory_game', label: 'Đấu Trường Trí Nhớ 3D', group_name: 'play', enabled: 1, badge: '10 Màn', min_role: 'student', sort_order: 11 },
+  { module_key: 'co_study', label: 'Học & Chơi 2 Máy P2P', group_name: 'play', enabled: 1, badge: 'Realtime', min_role: 'student', sort_order: 12 },
+  { module_key: 'ai_copilot', label: 'Siêu Gia Sư AI Song Ngữ', group_name: 'ai', enabled: 1, badge: 'Omni V12', min_role: 'student', sort_order: 13 },
+  { module_key: 'daily_planner', label: 'Kế Hoạch Hằng Ngày & Báo Thức', group_name: 'core', enabled: 1, badge: 'iPhone Bell', min_role: 'student', sort_order: 14 }
 ];
 
 const DEFAULT_LESSONS = [
@@ -106,13 +103,6 @@ const DEFAULT_HOMEWORK = [
   { id: 'hw_01', student_id: 'usr_01', student_name: 'Bé Nguyễn Ngọc Minh Anh', level: 'L1', assignment: 'Ghi âm 5 từ vựng màu sắc (Red, Blue, Green, Yellow, Pink)', audio_url: '', score: 96, feedback: 'Phát âm rõ âm cuối, ngữ điệu tự nhiên rất tốt! ⭐', status: 'graded' },
   { id: 'hw_02', student_id: 'usr_04', student_name: 'Bé Gia Bảo', level: 'L3', assignment: 'Đọc đoạn văn ngắn chủ đề Nature & Science', audio_url: '', score: 88, feedback: 'Đọc trôi chảy, lưu ý nhấn trọng âm từ "environment".', status: 'graded' },
   { id: 'hw_03', student_id: 'usr_01', student_name: 'Bé Nguyễn Ngọc Minh Anh', level: 'L1', assignment: 'Luyện phát âm & ghép thẻ 10 từ HSK 1 cơ bản', audio_url: '', score: 0, feedback: '', status: 'pending' }
-];
-
-const DEFAULT_SRS = [
-  { id: 'srs_01', word: 'Apple', user_name: 'Bé Nguyễn Ngọc Minh Anh', stage: 'Stage 3 (7 ngày)', next_review: '2026-12-06', recall_rate: 95, interval_days: 7, ease_factor: 2.5, status: 'Active' },
-  { id: 'srs_02', word: 'Cat', user_name: 'Bé Nguyễn Ngọc Minh Anh', stage: 'Stage 1 (1 ngày)', next_review: '2026-11-30', recall_rate: 82, interval_days: 1, ease_factor: 2.2, status: 'Due Today' },
-  { id: 'srs_03', word: 'Elephant', user_name: 'Bé Gia Bảo', stage: 'Stage 4 (14 ngày)', next_review: '2026-12-12', recall_rate: 98, interval_days: 14, ease_factor: 2.7, status: 'Mastered' },
-  { id: 'srs_04', word: '你好 (nǐ hǎo)', user_name: 'Bé Nguyễn Ngọc Minh Anh', stage: 'Stage 2 (3 ngày)', next_review: '2026-12-02', recall_rate: 91, interval_days: 3, ease_factor: 2.4, status: 'Active' }
 ];
 
 const DEFAULT_AGE_GROUPS = [
@@ -131,8 +121,7 @@ const DEFAULT_FEATURE_FLAGS = [
 
 const DEFAULT_AI_AGENTS = [
   { id: 'agent_tts', name: 'Cô Giáo Mỹ Spacy (IPA Studio)', role: 'Phát Âm Chuẩn Anh-Mỹ & Luyện Khẩu Hình', gender: 'Female', speed: 0.88, pitch: 1.02, system_prompt: 'Giải thích dễ hiểu, thân thiện cho trẻ em, luôn kèm phiên âm IPA và mẹo đọc tiếng Việt.', status: 'active' },
-  { id: 'agent_zh', name: 'Lão Sư Tiểu Miêu (HSK 3.0)', role: 'Chiết Tự 214 Bộ Thủ & Thanh Điệu Pinyin', gender: 'Female', speed: 0.85, pitch: 1.0, system_prompt: 'Phân tích chữ Hán theo bộ thủ Khang Hy, âm Hán-Việt, Pinyin 4 thanh và ví dụ thực tế.', status: 'active' },
-  { id: 'agent_srs', name: 'Trợ Lý Trí Nhớ FSRS V9', role: 'Tối Ưu Chu Kỳ Ôn Tập Chống Quên', gender: 'Robot', speed: 1.0, pitch: 1.0, system_prompt: 'Đề xuất lịch ôn tập dựa trên điểm yếu và tiến độ học thật của học viên.', status: 'active' }
+  { id: 'agent_zh', name: 'Lão Sư Tiểu Miêu (HSK 3.0)', role: 'Chiết Tự 214 Bộ Thủ & Thanh Điệu Pinyin', gender: 'Female', speed: 0.85, pitch: 1.0, system_prompt: 'Phân tích chữ Hán theo bộ thủ Khang Hy, âm Hán-Việt, Pinyin 4 thanh và ví dụ thực tế.', status: 'active' }
 ];
 
 function randomId(prefix) {
@@ -612,7 +601,9 @@ export class SystemAdminDO extends DurableObject {
       );
     }
 
-    // 4. Module controls (ensure any new default module like daily_planner is seeded cleanly)
+    // 4. Module controls (ensure active modules exist & purge retired review_cycles/zh_flip_game rows)
+    sql.exec("DELETE FROM module_controls WHERE module_key IN ('review_cycles', 'zh_flip_game')");
+    sql.exec("DELETE FROM ai_agents WHERE id = 'agent_srs'");
     for (const m of DEFAULT_MODULES) {
       sql.exec(
         `INSERT OR IGNORE INTO module_controls (module_key, label, group_name, enabled, badge, min_role, sort_order, updated_at)
@@ -724,7 +715,7 @@ export class SystemAdminDO extends DurableObject {
       }
     }
 
-    // 6. Lessons, Homework, SRS, Age Groups, Feature Flags, AI Agents, Releases
+    // 6. Lessons, Homework, Age Groups, Feature Flags, AI Agents, Releases
     if (sql.exec('SELECT COUNT(*) AS cnt FROM lessons').one().cnt === 0) {
       for (const l of DEFAULT_LESSONS) {
         sql.exec(
@@ -741,16 +732,6 @@ export class SystemAdminDO extends DurableObject {
           `INSERT INTO homework (id, student_id, student_name, level, assignment, audio_url, score, feedback, status, submitted_at, graded_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           h.id, h.student_id, h.student_name, h.level, h.assignment, h.audio_url, h.score, h.feedback, h.status, now, h.status === 'graded' ? now : null
-        );
-      }
-    }
-
-    if (sql.exec('SELECT COUNT(*) AS cnt FROM srs_records').one().cnt === 0) {
-      for (const s of DEFAULT_SRS) {
-        sql.exec(
-          `INSERT INTO srs_records (id, word, user_name, stage, next_review, recall_rate, interval_days, ease_factor, status, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          s.id, s.word, s.user_name, s.stage, s.next_review, s.recall_rate, s.interval_days, s.ease_factor, s.status, now
         );
       }
     }
@@ -1706,216 +1687,8 @@ export class SystemAdminDO extends DurableObject {
   }
 
   // =========================================================================
-  // REAL SQLITE SRS & IDEMPOTENT SYNC ENGINE (V20.0 PRODUCTION PARITY)
+  // REAL SQLITE IDEMPOTENT SYNC ENGINE (V20.0 PRODUCTION PARITY)
   // =========================================================================
-  _normalizeSrsStage(stage) {
-    const legacyMap = {
-      S0_NEW: 'NEW',
-      S1_1D: 'D1',
-      S2_3D: 'D3',
-      S3_7D: 'D7',
-      S4_MASTERED: 'D14',
-      S5_LONGTERM: 'MASTERED'
-    };
-    const key = String(stage || 'NEW').toUpperCase();
-    return legacyMap[key] || (['NEW', 'D1', 'D3', 'D7', 'D14', 'D30', 'MASTERED'].includes(key) ? key : 'D1');
-  }
-
-  getSrsDue(ownerId, stage = null) {
-    const sql = this.ctx.storage.sql;
-    const nowIso = new Date().toISOString();
-    const allRows = sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? ORDER BY next_review_at ASC', ownerId).toArray();
-    const normalizedFilter = stage ? this._normalizeSrsStage(stage) : null;
-    const counts = { NEW: 0, D1: 0, D3: 0, D7: 0, D14: 0, D30: 0, MASTERED: 0 };
-    const dueItems = [];
-
-    for (const r of allRows) {
-      const stageCode = this._normalizeSrsStage(r.stage);
-      counts[stageCode] = (counts[stageCode] || 0) + 1;
-      const isDue = r.next_review_at <= nowIso && stageCode !== 'MASTERED';
-      if (isDue && (!normalizedFilter || stageCode === normalizedFilter)) {
-        dueItems.push({
-          vocabId: r.vocab_id,
-          word: r.word || r.vocab_id,
-          stage: stageCode,
-          stageCode,
-          intervalDays: r.interval_days,
-          easeFactor: r.ease_factor,
-          repetitions: r.repetitions,
-          lapses: r.lapses,
-          lastAccuracy: r.last_accuracy,
-          masteryScore: Math.round((Number(r.last_accuracy) || 0) * 100),
-          nextReviewAt: r.next_review_at
-        });
-      }
-    }
-
-    const capped = dueItems.slice(0, 80);
-    return {
-      ok: true,
-      success: true,
-      quota: { target: 8, hardCap: 12 },
-      counts,
-      items: capped,
-      dueCount: dueItems.length,
-      totalDue: dueItems.length,
-      serverTime: nowIso
-    };
-  }
-
-  getSrsStats(ownerId) {
-    const sql = this.ctx.storage.sql;
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-    const overdueCutoffIso = new Date(nowMs - 24 * 3600 * 1000).toISOString();
-    const rows = sql.exec('SELECT stage, next_review_at, last_accuracy, lapses FROM srs_word_states WHERE owner_id = ?', ownerId).toArray();
-    const stageCounts = { NEW: 0, D1: 0, D3: 0, D7: 0, D14: 0, D30: 0, MASTERED: 0 };
-    let dueToday = 0;
-    let overdue = 0;
-    let weakWords = 0;
-    let accSum = 0;
-
-    for (const r of rows) {
-      const stageCode = this._normalizeSrsStage(r.stage);
-      stageCounts[stageCode] = (stageCounts[stageCode] || 0) + 1;
-      const acc = Number(r.last_accuracy) || 0;
-      accSum += acc;
-      if (stageCode !== 'MASTERED' && r.next_review_at <= nowIso) {
-        dueToday += 1;
-        if (r.next_review_at <= overdueCutoffIso) overdue += 1;
-      }
-      if (acc < 0.7 || (Number(r.lapses) || 0) >= 2) {
-        weakWords += 1;
-      }
-    }
-
-    const avgPct = rows.length > 0 ? Number(((accSum / rows.length) * 100).toFixed(1)) : 100;
-    const mastered = (stageCounts.MASTERED || 0) + (stageCounts.D30 || 0);
-    return {
-      ok: true,
-      success: true,
-      totalTracked: rows.length,
-      dueNow: dueToday,
-      dueToday,
-      overdue,
-      weakWords,
-      mastered,
-      masteredCount: mastered,
-      retentionRate: `${avgPct}%`,
-      averageAccuracy: avgPct,
-      stageCounts,
-      byStage: stageCounts,
-      serverTime: nowIso
-    };
-  }
-
-  recordSrsEvidence(ownerId, payload = {}) {
-    const sql = this.ctx.storage.sql;
-    const vocabId = String(payload.vocabId || payload.wordId || payload.word || '').trim().slice(0, 120);
-    if (!vocabId) return { ok: false, success: false, status: 400, error: 'Thiếu vocabId' };
-
-    const nowIso = new Date().toISOString();
-    const clientEventId = String(payload.clientEventId || '').trim().slice(0, 120);
-    if (clientEventId) {
-      const scopedKey = `${ownerId}:srs:${clientEventId}`;
-      const dup = sql.exec('SELECT event_key FROM sync_idempotency WHERE event_key = ?', scopedKey).toArray();
-      if (dup.length > 0) {
-        return {
-          ok: true,
-          success: true,
-          status: 'duplicate_ignored',
-          data: { status: 'duplicate_ignored', vocabId, reward: { stars: 0, xp: 0 } }
-        };
-      }
-      sql.exec(
-        'INSERT OR IGNORE INTO sync_idempotency (event_key, owner_id, scope, created_at) VALUES (?, ?, ?, ?)',
-        scopedKey,
-        ownerId,
-        'srs_evidence',
-        nowIso
-      );
-    }
-
-    const accuracy = Math.max(0, Math.min(1, Number(payload.accuracy ?? (payload.isCorrect === false ? 0.2 : 1.0))));
-    const rawRating = String(payload.rating || '').toUpperCase();
-    const rating = ['AGAIN', 'HARD', 'GOOD', 'EASY'].includes(rawRating)
-      ? rawRating
-      : (accuracy >= 0.9 ? 'EASY' : accuracy >= 0.7 ? 'GOOD' : accuracy >= 0.5 ? 'HARD' : 'AGAIN');
-
-    const existing = sql.exec('SELECT * FROM srs_word_states WHERE owner_id = ? AND vocab_id = ?', ownerId, vocabId).toArray()[0];
-    const stages = ['NEW', 'D1', 'D3', 'D7', 'D14', 'D30', 'MASTERED'];
-    const intervals = [0, 1, 3, 7, 14, 30, 90];
-
-    let reps = Number(existing?.repetitions) || 0;
-    let lapses = Number(existing?.lapses) || 0;
-    let ease = Number(existing?.ease_factor) || 2.5;
-    const stageBefore = existing ? this._normalizeSrsStage(existing.stage) : 'NEW';
-    let stageIdx = Math.max(0, stages.indexOf(stageBefore));
-
-    if (rating === 'AGAIN') {
-      lapses += 1;
-      reps = 0;
-      stageIdx = 1; // Drop back to D1 review cycle
-      ease = Math.max(1.3, Number((ease - 0.2).toFixed(2)));
-    } else if (rating === 'HARD') {
-      reps += 1;
-      stageIdx = Math.max(1, stageIdx); // Hold current stage (min D1)
-      ease = Math.max(1.3, Number((ease - 0.1).toFixed(2)));
-    } else if (rating === 'EASY') {
-      reps += 1;
-      stageIdx = Math.min(stages.length - 1, stageIdx + 2);
-      ease = Math.min(3.0, Number((ease + 0.15).toFixed(2)));
-    } else {
-      // GOOD
-      reps += 1;
-      stageIdx = Math.min(stages.length - 1, Math.max(1, stageIdx + 1));
-      ease = Math.min(3.0, Number((ease + 0.05).toFixed(2)));
-    }
-
-    const stageAfter = stages[stageIdx];
-    const intervalDays = Math.max(1, intervals[stageIdx] || 1);
-    const nextReviewAt = new Date(Date.now() + intervalDays * 86400 * 1000).toISOString();
-    const starsEarned = rating === 'EASY' ? 3 : rating === 'GOOD' ? 2 : 1;
-
-    sql.exec(
-      `INSERT OR REPLACE INTO srs_word_states
-        (owner_id, vocab_id, word, stage, interval_days, ease_factor, repetitions, lapses, last_accuracy, next_review_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ownerId,
-      vocabId,
-      String(payload.word || existing?.word || vocabId).slice(0, 120),
-      stageAfter,
-      intervalDays,
-      ease,
-      reps,
-      lapses,
-      accuracy,
-      nextReviewAt,
-      nowIso
-    );
-
-    const recordData = {
-      vocabId,
-      stage: stageAfter,
-      stageCode: stageAfter,
-      stageBefore,
-      stageAfter,
-      intervalDays,
-      easeFactor: ease,
-      repetitions: reps,
-      lapses,
-      nextReviewAt,
-      reward: { stars: starsEarned, xp: starsEarned * 10 }
-    };
-
-    return {
-      ok: true,
-      success: true,
-      ...recordData,
-      data: recordData
-    };
-  }
-
   async processSyncBatch(ownerId, batchPayload = {}) {
     const sql = this.ctx.storage.sql;
     const items = Array.isArray(batchPayload)
@@ -1947,10 +1720,7 @@ export class SystemAdminDO extends DurableObject {
         );
       }
 
-      if (t === 'srs_evidence' || t === 'srs_review' || p.vocabId || p.wordId) {
-        this.recordSrsEvidence(ownerId, p);
-        applied += 1;
-      } else if (t === 'progress_sync' || t === 'progress_update' || p.stars !== undefined || p.masteredWords !== undefined || p.streak !== undefined) {
+      if (t === 'progress_sync' || t === 'progress_update' || p.stars !== undefined || p.masteredWords !== undefined || p.streak !== undefined) {
         await this.syncUserProgress(ownerId, p);
         applied += 1;
       }
@@ -2280,17 +2050,6 @@ export class SystemAdminDO extends DurableObject {
       submittedAt: h.submitted_at,
       gradedAt: h.graded_at
     }));
-    const srs = sql.exec('SELECT * FROM srs_records ORDER BY updated_at DESC').toArray().map((s) => ({
-      id: s.id,
-      word: s.word,
-      user: s.user_name,
-      stage: s.stage,
-      next_review: s.next_review,
-      recall_rate: s.recall_rate,
-      interval_days: s.interval_days,
-      ease_factor: s.ease_factor,
-      status: s.status
-    }));
     const ageGroups = sql.exec('SELECT * FROM age_groups ORDER BY id ASC').toArray().map((a) => ({
       id: a.id,
       code: a.code,
@@ -2370,7 +2129,6 @@ export class SystemAdminDO extends DurableObject {
       videoOverrides,
       lessons,
       homework,
-      srs,
       ageGroups,
       featureFlags,
       agents,
@@ -2836,7 +2594,6 @@ export class SystemAdminDO extends DurableObject {
     const activeCnt = sessionRows.filter((s) => !s.revoked_at && s.expires_at > now).length;
     const vault = await this.getUserVault(userId, 0);
     const planner = isMinhAnhPlannerAccount(row) ? this.getDailyPlan(userId) : { items: [] };
-    const srsStats = this.getSrsStats(userId);
     const loginHistory = this.adminGetLoginHistory({ userId, limit: 50 }).items;
     return {
       ok: true,
@@ -2844,8 +2601,7 @@ export class SystemAdminDO extends DurableObject {
       sessions: sessionRows.map((r) => this._formatSessionRow(r, { includeFullIp: true })),
       loginHistory,
       vaultEntries: vault.entries.filter((e) => !e.deleted),
-      plannerItems: planner.items || [],
-      srsStats
+      plannerItems: planner.items || []
     };
   }
 
@@ -3068,30 +2824,6 @@ export class SystemAdminDO extends DurableObject {
     return { ok: true, id, revision: rev };
   }
 
-  // SRS CRUD
-  saveSrs(payload = {}, actor = 'Admin') {
-    const sql = this.ctx.storage.sql;
-    const now = new Date().toISOString();
-    const id = String(payload.id || randomId('srs'));
-    sql.exec(
-      `INSERT OR REPLACE INTO srs_records (id, word, user_name, stage, next_review, recall_rate, interval_days, ease_factor, status, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      id,
-      String(payload.word || ''),
-      String(payload.user || 'Học viên'),
-      String(payload.stage || 'Stage 1 (1 ngày)'),
-      String(payload.next_review || now.slice(0, 10)),
-      Number(payload.recall_rate) || 90,
-      Number(payload.interval_days) || 1,
-      Number(payload.ease_factor) || 2.5,
-      String(payload.status || 'Active'),
-      now
-    );
-    const rev = this._bumpRevision(actor);
-    this._recordAudit('SRS.SAVE', 'SRS', id, `Cập nhật mốc SRS từ "${payload.word || ''}"`, actor);
-    return { ok: true, id, revision: rev };
-  }
-
   // AGE GROUPS CRUD
   saveAgeGroup(payload = {}, actor = 'Admin') {
     const sql = this.ctx.storage.sql;
@@ -3228,7 +2960,6 @@ export class SystemAdminDO extends DurableObject {
       VIDEO: { table: 'video_overrides', labelCol: 'title' },
       LESSON: { table: 'lessons', labelCol: 'title' },
       HOMEWORK: { table: 'homework', labelCol: 'assignment' },
-      SRS: { table: 'srs_records', labelCol: 'word' },
       AGE_GROUP: { table: 'age_groups', labelCol: 'label' },
       FEATURE_FLAG: { table: 'feature_flags', labelCol: 'name' },
       AI_AGENT: { table: 'ai_agents', labelCol: 'name' },
@@ -3283,7 +3014,6 @@ export class SystemAdminDO extends DurableObject {
       VIDEO: 'video_overrides',
       LESSON: 'lessons',
       HOMEWORK: 'homework',
-      SRS: 'srs_records',
       AGE_GROUP: 'age_groups',
       FEATURE_FLAG: 'feature_flags',
       AI_AGENT: 'ai_agents',
@@ -3372,7 +3102,6 @@ export class SystemAdminDO extends DurableObject {
         videoOverrides: snap.videoOverrides,
         lessons: snap.lessons,
         homework: snap.homework,
-        srs: snap.srs,
         ageGroups: snap.ageGroups,
         featureFlags: snap.featureFlags,
         agents: snap.agents
@@ -3407,9 +3136,6 @@ export class SystemAdminDO extends DurableObject {
     }
     if (Array.isArray(data.homework)) {
       for (const h of data.homework) this.saveHomework(h, actor);
-    }
-    if (Array.isArray(data.srs)) {
-      for (const s of data.srs) this.saveSrs(s, actor);
     }
     if (Array.isArray(data.ageGroups)) {
       for (const ag of data.ageGroups) this.saveAgeGroup(ag, actor);

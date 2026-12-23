@@ -982,69 +982,13 @@ function buildReturnReasonPayload(code, awayMs = 0) {
   };
 }
 
-/**
- * Evaluate on initial page boot BEFORE React renders the first screen:
- * - Did the user kill the app from background / close tab & reopen?
- *   (Detected with 100% accuracy via missing sessionStorage live token!)
- * - Or was the user away from the system for >= 3 minutes (180,000 ms)?
- *
- * Returns `{ shouldReturnToIntro, reason }`.
- */
-export function evaluateBootLifecycle() {
-  if (!hasWindow()) return { shouldReturnToIntro: false, reason: null };
-
-  const now = Date.now();
-  const authed =
-    window.localStorage.getItem('kids_authenticated') === 'true' &&
-    Boolean(window.localStorage.getItem('v5_auth_token'));
-
-  const hadLiveTabSession = Boolean(window.sessionStorage.getItem(TAB_SESSION_ALIVE_KEY));
-  const prevState = getLifecycleState();
-
-  // Stamp live session token for this process / tab (survives F5 reload, wiped on background kill / close!)
-  try {
-    window.sessionStorage.setItem(TAB_SESSION_ALIVE_KEY, `sess_${now}`);
-  } catch { }
-
-  if (!authed) {
-    saveLifecycleState({ lastVisiblePingAt: now, lastHiddenAt: null });
-    return { shouldReturnToIntro: false, reason: null };
-  }
-
-  // Ensure current account's data & attendance are safely snapshotted first
-  ensureCurrentAccountInitialized();
-
-  const refTimestamp = prevState.lastHiddenAt || prevState.lastPageHideAt || prevState.lastVisiblePingAt || now;
-  const awayMs = Math.max(0, now - refTimestamp);
-
-  // Case 1: App/Tab was killed from background ("tắt chạy nền") or closed and freshly reopened!
-  if (!hadLiveTabSession) {
-    const reason = buildReturnReasonPayload('background_killed', awayMs);
-    saveLifecycleState({
-      lastVisiblePingAt: now,
-      lastHiddenAt: null,
-      lastReturnReason: reason
-    });
-    return { shouldReturnToIntro: true, reason };
-  }
-
-  // Case 2: Tab/App is still alive (F5 reload or returning after switching apps) -> stay right where user was!
-  saveLifecycleState({
-    lastVisiblePingAt: now,
-    lastHiddenAt: null
-  });
-  return { shouldReturnToIntro: false, reason: null };
-}
-
 let lifecycleHooksCleanup = null;
 
 /**
  * Install continuous background flush & per-account persistence hooks.
- * Never kicks user back to Intro while the app/tab remains open (no 3-minute timeout);
- * strictly flushes all important actions + per-account partition when leaving/closing so
- * reopening after background-kill or app-close lands cleanly on Intro with 100% data preserved.
+ * Preserves per-account isolated state & attendance whenever tab hides/closes or actions fire.
  */
-export function installAutoReturnIntroLifecycle({
+export function installAccountPersistenceLifecycle({
   getActiveTab,
   isAuthenticatedFn
 }) {
@@ -1165,13 +1109,4 @@ export function installAutoReturnIntroLifecycle({
   };
 
   return lifecycleHooksCleanup;
-}
-
-/**
- * Trigger a manual test/immediate return to Intro while preserving 100% of current account's data.
- */
-export function triggerManualReturnToIntroPreview(code = 'background_killed', simulatedSeconds = 0) {
-  const reason = buildReturnReasonPayload(code, simulatedSeconds * 1000);
-  saveLifecycleState({ lastReturnReason: reason, lastHiddenAt: null });
-  return reason;
 }

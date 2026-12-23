@@ -24,7 +24,6 @@ import {
   adminGetLoginHistory,
   SYSTEM_USERS
 } from './modules/identity/auth.service.js';
-import { computeSrsUpdate } from './modules/srs/srs.service.js';
 import { recordQuizAttemptTx } from './modules/assessment/assessment.service.js';
 import { processSyncBatchItem } from './modules/sync/sync.service.js';
 import { savePushSubscription } from './modules/notification/push.service.js';
@@ -360,13 +359,6 @@ export async function searchVocabulary(query = '', levelCode = null, limit = 50)
 }
 
 // ----------------------------------------------------
-// V5.0 SERVER-AUTHORITATIVE SRS EVIDENCE ENGINE
-// ----------------------------------------------------
-export async function recordSrsEvidence(learnerId, vocabId, accuracy, interactionType = 'flashcard') {
-  return computeSrsUpdate(pool, learnerId, vocabId, accuracy, interactionType);
-}
-
-// ----------------------------------------------------
 // V5.0 QUIZ ATTEMPTS & LEVEL UNLOCK TRANSACTION
 // ----------------------------------------------------
 export async function recordQuizAttempt(attemptData) {
@@ -659,41 +651,6 @@ export async function deleteSystemUser(id) {
 }
 
 // ----------------------------------------------------
-// V6.2 ADMIN SRS OVERRIDE HELPERS
-// ----------------------------------------------------
-export async function getAllSrsRecords() {
-  if (pool) {
-    try {
-      const res = await pool.query(`
-        SELECT s.*, v.word, v.meaning_vi 
-        FROM word_mastery_srs s 
-        LEFT JOIN vocabulary v ON v.id = s.vocab_id 
-        ORDER BY s.next_review_at ASC
-      `);
-      if (res.rows.length > 0) return res.rows;
-    } catch (e) { }
-  }
-  return [];
-}
-
-export async function overrideSrsRecord(studentId, vocabId, stageCode, nextDays = 1) {
-  const nextReviewAt = new Date(Date.now() + nextDays * 24 * 60 * 60 * 1000).toISOString();
-  if (pool) {
-    try {
-      await pool.query(
-        `INSERT INTO word_mastery_srs (student_id, vocab_id, stage_code, interval_days, next_review_at, last_reviewed_at)
-         VALUES ($1, $2, $3, $4, $5, NOW())
-         ON CONFLICT (student_id, vocab_id)
-         DO UPDATE SET stage_code = EXCLUDED.stage_code, interval_days = EXCLUDED.interval_days, next_review_at = EXCLUDED.next_review_at`,
-        [studentId, vocabId, stageCode, nextDays, nextReviewAt]
-      );
-    } catch (e) { }
-  }
-  await recordAuditLog('OVERRIDE_SRS', 'word_mastery_srs', `${studentId}_${vocabId}`, { stageCode, nextDays, nextReviewAt });
-  return { studentId, vocabId, stageCode, nextReviewAt };
-}
-
-// ----------------------------------------------------
 // V6.2 ADMIN LESSON & HOMEWORK CRUD HELPERS
 // ----------------------------------------------------
 const memoryLessons = [
@@ -753,7 +710,6 @@ export async function gradeHomework(id, score, feedback) {
 // ----------------------------------------------------
 const memoryAgents = [
   { id: 'agent_tts', name: 'Giáo Viên Mỹ Spacy', role: 'Phát Âm & Luyện Giọng IPA', status: 'active', speed: 0.85, pitch: 1.0 },
-  { id: 'agent_srs', name: 'Trợ Lý Trí Nhớ SRS V6.2', role: 'Tính Toán Thuật Toán Quên', status: 'active', speed: 1.0, pitch: 1.0 },
   { id: 'agent_story', name: 'AI Storyteller', role: 'Kể Chuyện Tiếng Anh Thiếu Nhi', status: 'active', speed: 0.9, pitch: 1.05 }
 ];
 
@@ -878,26 +834,6 @@ const memoryErrorGroups = [
     confidence: 95,
     risk: 'R3 HIGH',
     sla_target: 'Acknowledge 5m | Fix 15m'
-  },
-  {
-    group_id: 'err_grp_02',
-    fingerprint: 'fp_srs_due_queue_002',
-    error_code: 'SRS_QUEUE_ANOMALY',
-    source: 'srs',
-    severity: 'P2',
-    status: 'DETECTED',
-    message: 'SRS review queue requested items with missing next_review_at timestamp',
-    occurred_at: new Date(Date.now() - 7200000).toISOString(),
-    occurrence_count: 3,
-    impact: { users: 2, sessions: 3, failure_rate: 0.01 },
-    file: 'server/src/modules/srs/srs.service.js',
-    line: 45,
-    facts: ['Query srs_items returned NULL next_review_at for legacy learner'],
-    inferences: ['Legacy records need default timestamp recalculation'],
-    proposal: 'Run SRS recalculation script to populate next_review_at for all words',
-    confidence: 88,
-    risk: 'R1 LOW',
-    sla_target: 'Fix within 24h'
   }
 ];
 
@@ -931,7 +867,6 @@ const memoryReleases = [
 const memoryFeatureFlags = [
   { key: 'ENABLE_V7_SMART_ERROR_CENTER', name: 'Smart Error Telemetry & Diagnosis', enabled: true, environment: 'production', rollout: 100 },
   { key: 'ENABLE_LIVE_CODE_STUDIO', name: 'Live Web Code Editor & Diff Studio', enabled: true, environment: 'production', rollout: 100 },
-  { key: 'ENABLE_AUTOMATED_SRS_OVERRIDE', name: 'Automatic SRS Mastery Overrides', enabled: true, environment: 'production', rollout: 100 },
   { key: 'ENABLE_STRICT_FAIL_CLOSED_AUTH', name: 'Strict Fail-Closed Token Auth', enabled: true, environment: 'production', rollout: 100 }
 ];
 
