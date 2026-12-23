@@ -35,9 +35,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '女 (Nữ)',
     measureWord: '个 (gè - họ)',
     emoji: '🪪',
-    exampleZh: '免贵姓陈。您贵姓？',
-    examplePinyin: 'Miǎnguì xìng Chén. Nín guìxìng?',
-    exampleVi: 'Tôi họ Trần (không dám nhận chữ quý). Ngài quý tính là gì?',
+    exampleZh: '请问您贵姓，我该怎么称呼您？',
+    examplePinyin: 'Qǐngwèn nín guìxìng, wǒ gāi zěnme chēnghu nín?',
+    exampleVi: 'Xin hỏi ngài quý tính là gì, tôi nên xưng hô với ngài thế nào ạ?',
     usageNote: '💡 Họ phổ biến ở TQ: 张, 王, 李, 赵, 陈.'
   },
   {
@@ -135,9 +135,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '辶 (Sước)',
     measureWord: '进来 / 进去',
     emoji: '🚪',
-    exampleZh: '请进！外边下雨了，快进来躲雨吧。',
-    examplePinyin: 'Qǐng jìn! Wàibian xiàyǔ le, kuài jìnlái duǒyǔ ba.',
-    exampleVi: 'Mời vào! Ngoài trời mưa rồi, mau vào trú mưa đi.',
+    exampleZh: '外边风很大，请快进屋里喝杯热茶吧。',
+    examplePinyin: 'Wàibian fēng hěn dà, qǐng kuài jìn wūlǐ hē bēi rèchá ba.',
+    exampleVi: 'Ngoài trời gió rất lớn, mời mau vào trong nhà uống tách trà nóng đi.',
     usageNote: '💡 Đối lập với 出 (ra).'
   },
   {
@@ -175,9 +175,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '立 (Lập)',
     measureWord: '站起来 / 地铁站',
     emoji: '🧍',
-    exampleZh: '请站起来回答问题。地铁站就在前面。',
-    examplePinyin: 'Qǐng zhànqǐlái huídá wèntí. Dìtiězhàn jiù zài qiánmiàn.',
-    exampleVi: 'Xin mời đứng lên trả lời câu hỏi. Trạm tàu điện ngầm ở ngay phía trước.',
+    exampleZh: '回答老师提问时，请礼貌地站起来发言。',
+    examplePinyin: 'Huídá lǎoshī tíwèn shí, qǐng lǐmào de zhàn qǐlái fāyán.',
+    exampleVi: 'Khi trả lời câu hỏi của thầy cô, hãy lịch sự đứng lên phát biểu.',
     usageNote: '💡 Đứng dậy = 站起来.'
   },
   {
@@ -275,9 +275,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '攵 (Phộc)',
     measureWord: '放在... / 放假',
     emoji: '📥',
-    exampleZh: '请把书包放在椅子上。明天开始放假了！',
-    examplePinyin: 'Qǐng bǎ shūbāo fàng zài yǐzi shang. Míngtiān kāishǐ fàngjià le!',
-    exampleVi: 'Hãy đặt cặp sách lên ghế. Ngày mai bắt đầu nghỉ lễ rồi!',
+    exampleZh: '请把刚看完的故事书整齐地放在书架上。',
+    examplePinyin: 'Qǐng bǎ gāng kànwán de gùshishū zhěngqí de fàng zài shūjià shàng.',
+    exampleVi: 'Hãy đặt cuốn truyện vừa đọc xong ngay ngắn lên giá sách.',
     usageNote: '💡 Nghỉ hè = 放暑假; cho gia vị = 放盐.'
   },
   {
@@ -435,9 +435,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '扌 (Thủ)',
     measureWord: '找到 / 找钱',
     emoji: '🔍',
-    exampleZh: '我的钥匙找不到了！请问您找谁？',
-    examplePinyin: 'Wǒ de yàoshi zhǎobudào le! Qǐngwèn nín zhǎo shéi?',
-    exampleVi: 'Chìa khóa của tôi tìm không thấy rồi! Xin hỏi ngài tìm ai?',
+    exampleZh: '我刚才在客厅里找了一圈，还是没看见眼镜。',
+    examplePinyin: 'Wǒ gāngcái zài kètīng lǐ zhǎo le yì quān, háishì méi kànjiàn yǎnjìng.',
+    exampleVi: 'Vừa nãy tôi tìm một vòng trong phòng khách mà vẫn chưa thấy kính mắt.',
     usageNote: '💡 Tìm thấy = 找到; tìm không ra = 找不到.'
   },
   {
@@ -695,9 +695,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '讠 (Ngôn)',
     measureWord: '很高兴认识你',
     emoji: '🤝',
-    exampleZh: '很高兴认识你！你认识这个汉字吗？',
-    examplePinyin: 'Hěn gāoxìng rènshi nǐ! Nǐ rènshi zhège Hànzì ma?',
-    exampleVi: 'Rất vui được làm quen với bạn! Bạn có nhận ra chữ Hán này không?',
+    exampleZh: '很高兴今天在读书会上认识来自不同学校的朋友！',
+    examplePinyin: 'Hěn gāoxìng jīntiān zài dúshūhuì shàng rènshi láizì bùtóng xuéxiào de péngyou!',
+    exampleVi: 'Rất vui vì hôm nay tại câu lạc bộ đọc sách được làm quen với bạn bè từ nhiều trường khác nhau!',
     usageNote: '💡 Chữ 识 đọc thanh nhẹ (shi).'
   },
   {
@@ -835,9 +835,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '心 (Tâm)',
     measureWord: '想家 / 我想喝水',
     emoji: '💭',
-    exampleZh: '我想喝茶。好久没回家，我很想爸爸妈妈。',
-    examplePinyin: 'Wǒ xiǎng hēchá. Hǎojiǔ méi huíjiā, wǒ hěn xiǎng bàba māma.',
-    exampleVi: 'Tôi muốn uống trà. Lâu chưa về nhà, tôi rất nhớ bố mẹ.',
+    exampleZh: '这个周末我想去植物园画水彩写生。',
+    examplePinyin: 'Zhège zhōumò wǒ xiǎng qù zhíwùyuán huà shuǐcǎi xiěshēng.',
+    exampleVi: 'Cuối tuần này tôi muốn đến vườn bách thảo vẽ ký họa màu nước.',
     usageNote: '💡 3 nghĩa hay gặp: muốn (làm gì), nhớ (ai), suy nghĩ.'
   },
   {
@@ -855,9 +855,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '西 / 女',
     measureWord: '我要... / 快要...了',
     emoji: '📌',
-    exampleZh: '我要一杯热美式咖啡。火车快要开了。',
-    examplePinyin: 'Wǒ yào yì bēi rè Měishì kāfēi. Huǒchē kuàiyào kāi le.',
-    exampleVi: 'Cho tôi một ly Americano nóng. Tàu hỏa sắp chạy rồi.',
+    exampleZh: '天气渐渐转凉了，出门时要记得多穿一件外套。',
+    examplePinyin: 'Tiānqì jiànjiàn zhuǎnliáng le, chūmén shí yào jìde duō chuān yí jiàn wàitào.',
+    exampleVi: 'Trời dần trở lạnh rồi, khi ra ngoài cần nhớ mặc thêm một chiếc áo khoác.',
     usageNote: '💡 Phủ định \'không cần phải\' dùng 不用 (búyòng), còn 不要 dùng cho lời cấm \'đừng\'.'
   },
   {
@@ -895,9 +895,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '人 (Nhân)',
     measureWord: '会说汉语 / 会下雨',
     emoji: '🎓',
-    exampleZh: '我会说越南语和汉语。明天会很冷。',
-    examplePinyin: 'Wǒ huì shuō Yuènányǔ hé Hànyǔ. Míngtiān huì hěn lěng.',
-    exampleVi: 'Tôi biết nói tiếng Việt và tiếng Trung. Ngày mai trời sẽ rất lạnh.',
+    exampleZh: '经过一年认真练习，她现在会说一口流利的汉语。',
+    examplePinyin: 'Jīngguò yì nián rènzhēn liànxí, tā xiànzài huì shuō yì kǒu liúlì de Hànyǔ.',
+    exampleVi: 'Sau một năm chăm chỉ luyện tập, giờ đây cô ấy đã biết nói tiếng Trung trôi chảy.',
     usageNote: '💡 Dùng cho kỹ năng qua rèn luyện hoặc dự đoán tương lai.'
   },
   {
@@ -1355,9 +1355,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '女 / 子',
     measureWord: '很好 / 好吃 / 好看',
     emoji: '👍',
-    exampleZh: '这个办法很好！你的病好些了吗？',
-    examplePinyin: 'Zhège bànfǎ hěn hǎo! Nǐ de bìng hǎo xiē le ma?',
-    exampleVi: 'Cách này rất hay! Bệnh của bạn đỡ chút nào chưa?',
+    exampleZh: '这个节约用水的环保办法既实用又好！',
+    examplePinyin: 'Zhège jiéyuē yòngshuǐ de huánbǎo bànfǎ jì shíyòng yòu hǎo!',
+    exampleVi: 'Cách bảo vệ môi trường và tiết kiệm nước này vừa thiết thực vừa rất hay!',
     usageNote: '💡 Chữ 女 (mẹ) + 子 (con) = tốt đẹp vô cùng!'
   },
   {
@@ -1575,9 +1575,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '忄 (Tâm)',
     measureWord: '很忙 / 忙什么',
     emoji: '🏃‍♀️',
-    exampleZh: '你最近工作忙吗？忙完这周就有空了。',
-    examplePinyin: 'Nǐ zuìjìn gōngzuò máng ma? Mángwán zhè zhōu jiù yǒukòng le.',
-    exampleVi: 'Dạo này bạn làm việc bận không? Bận xong tuần này sẽ rảnh.',
+    exampleZh: '临近期末考试，同学们这周复习功课非常忙。',
+    examplePinyin: 'Línjìn qīmò kǎoshì, tóngxuémen zhè zhōu fùxí gōngkè fēicháng máng.',
+    exampleVi: 'Gần đến kỳ thi cuối kỳ, các bạn học sinh tuần này ôn bài rất bận.',
     usageNote: '💡 Rảnh = 有空.'
   },
   {
@@ -1895,9 +1895,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '酉 (Dậu)',
     measureWord: '酸奶 / 腿酸',
     emoji: '🍋',
-    exampleZh: '这个柠檬好酸啊！我昨天跑步，今天腿好酸。',
-    examplePinyin: 'Zhège níngméng hǎo suān a! Wǒ zuótiān pǎobù, jīntiān tuǐ hǎo suān.',
-    exampleVi: 'Quả chanh này chua quá! Hôm qua tôi chạy bộ, hôm nay chân mỏi nhừ.',
+    exampleZh: '刚摘下来的青柠檬尝起来特别酸，泡蜂蜜水正合适。',
+    examplePinyin: 'Gāng zhāi xiàlái de qīng níngméng cháng qǐlái tèbié suān, pào fēngmìshuǐ zhèng héshì.',
+    exampleVi: 'Quả chanh xanh mới hái nếm vào cực kỳ chua, pha nước mật ong là vừa vặn nhất.',
     usageNote: '💡 Chân mỏi cơ bắp cũng dùng 酸!'
   },
   {
@@ -1995,9 +1995,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '一 / 气',
     measureWord: 'Đáp lời 谢谢',
     emoji: '🤝',
-    exampleZh: 'A：谢谢你帮我拎箱子！B：不客气，应该的。',
-    examplePinyin: 'A: Xièxie nǐ bāng wǒ līn xiāngzi! B: Bú kèqi, yīnggāi de.',
-    exampleVi: 'A: Cảm ơn bạn xách giúp va li! B: Không có gì, việc nên làm mà.',
+    exampleZh: '朋友向我道谢时，我笑着回答说大家互帮互助不客气。',
+    examplePinyin: 'Péngyou xiàng wǒ dàoxiè shí, wǒ xiàozhe huídá shuō dàjiā hùbāng hùzhù bú kèqi.',
+    exampleVi: 'Khi bạn nói lời cảm ơn, tôi mỉm cười đáp rằng mọi người giúp đỡ lẫn nhau, không có gì đâu.',
     usageNote: '💡 Cũng có thể nói 不用谢 (búyòng xiè).'
   },
   {
@@ -2115,9 +2115,9 @@ export const ZH_PART10_VERBS_ADJ = [
     radical: '氵 / 门',
     measureWord: 'Đồng ý dứt khoát',
     emoji: '👌',
-    exampleZh: 'A：你能帮我带份早餐吗？B：没问题！',
-    examplePinyin: 'A: Nǐ néng bāng wǒ dài fèn zǎocān ma? B: Méi wèntí!',
-    exampleVi: 'A: Bạn mang giúp tôi phần ăn sáng được không? B: Không thành vấn đề!',
+    exampleZh: '帮同学去图书馆借这本词典只是小事，完全没问题！',
+    examplePinyin: 'Bāng tóngxué qù túshūguǎn jiè zhè běn cídiǎn zhǐshì xiǎoshì, wánquán méi wèntí!',
+    exampleVi: 'Giúp bạn ra thư viện mượn cuốn từ điển này chỉ là chuyện nhỏ, hoàn toàn không thành vấn đề!',
     usageNote: '💡 Câu đồng ý phổ biến nhất.'
   },
   {

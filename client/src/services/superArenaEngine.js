@@ -602,17 +602,38 @@ export function classifyPosBucket(item) {
   if (item.colorHex) return 'COLOR';
   const pos = String(item.pos || '').toLowerCase();
   const topic = String(item.topic || '').toLowerCase();
+  const term = String(item.term || '').trim();
+  const termLow = term.toLowerCase();
   if (/màu|color/.test(topic) && /tính từ|danh từ|color/.test(pos)) return 'COLOR';
-  if (/thành ngữ|tục ngữ|quán dụng|cụm từ|cụm khẩu ngữ|idiom|phrase|成语|熟语/.test(pos)) return 'IDIOM';
+  if (/thành ngữ|tục ngữ|quán dụng|cụm khẩu ngữ|idiom|成语|熟语/.test(pos)) return 'IDIOM';
+  if (/cụm động từ|phrasal verb/.test(pos)) return 'VERB';
+  if (/phương vị từ|方位词/.test(pos)) return 'LOC';
   if (/lượng từ|量词/.test(pos)) return 'MEAS';
-  if (/số từ|số thứ tự|数词|number|ordinal/.test(pos)) return 'NUM';
-  if (/giới từ|liên từ|trợ từ|thán từ|đại từ|介词|连词|助词|代词|preposition|conjunction/.test(pos)) return 'FUNC';
+  if (/số thứ tự|ordinal|序数/.test(pos) || (item.lang === 'zh' && /^第/.test(term)) || (item.lang === 'en' && /^(first|second|third|\w+(th|st|nd|rd))$/.test(termLow) && /num|số/.test(pos + topic))) {
+    return 'NUM_ORD';
+  }
+  if (/số từ|数词|number|toán/.test(pos)) {
+    if (/[次遍回倍]$/.test(term) || /^(once|twice)$/.test(termLow)) return 'NUM_FREQ';
+    return 'NUM';
+  }
+  if (/đại từ|代词|pronoun/.test(pos)) return 'PRON';
+  if (/trợ từ|助词|thán từ|叹词/.test(pos)) return 'PART';
+  if (/giới từ|liên từ|介词|连词|preposition|conjunction/.test(pos)) return 'CONJ';
   if (/phó từ|trạng từ|adverb|副词/.test(pos)) return 'ADV';
   if (/^động từ|^verb|动词/.test(pos) && !/danh từ|noun|名词/.test(pos)) return 'VERB';
   if (/^tính từ|^adjective|形容词/.test(pos) && !/danh từ|noun|名词/.test(pos)) return 'ADJ';
+  if (/cụm từ|phrase/.test(pos)) return 'IDIOM';
   if (/động từ|verb/.test(pos) && !/danh từ/.test(pos)) return 'VERB';
   if (/tính từ|adjective/.test(pos) && !/danh từ/.test(pos)) return 'ADJ';
   return 'NOUN';
+}
+
+function startsWithVowelSoundEn(word) {
+  const low = String(word || '').trim().toLowerCase();
+  if (!low) return false;
+  if (/^(hour|honest|honor|honour|heir|herb|x-ray|mp3|mri|sos|html|xml)/.test(low)) return true;
+  if (/^(u[nrstlp]|uni|use|usu|ut|eu|one|once|uk|us)/.test(low)) return false;
+  return /^[aeiou]/.test(low);
 }
 
 /**
@@ -624,14 +645,21 @@ function classifySemanticDomain(item) {
   const blob = `${item.topic || ''} ${item.meaning || ''} ${item.term || ''}`.toLowerCase();
   if (/màu sắc|color|đỏ|xanh|vàng|tím|hồng|nâu|trắng|đen|xám/.test(blob)) return 'color';
   if (/số đếm|số thứ tự|la mã|number|num|toán|phép cộng|phép trừ/.test(blob)) return 'number';
+  if (/\b(circle|square|triangle|rectangle|oval|diamond|star|heart|line|dot)\b|hình tròn|hình vuông|tam giác|chữ nhật|bầu dục|hình thoi/.test(blob)) return 'shape';
+  if (/\b(happy|sad|angry|scared|tired|hungry|thirsty|excited|calm|sleepy|proud|worried|surprised|disappointed|confident|nervous|curious|lonely|grateful|embarrassed)\b|cảm xúc|vui vẻ|buồn|tức giận|sợ hãi|hào hứng|bình tĩnh|lo lắng|tự hào|hồi hộp|cô đơn|biết ơn|xấu hổ|开心|高兴|难过|生气|害怕|紧张/.test(blob)) return 'emotion';
+  if (/\b(mother|father|sister|brother|grandmother|grandfather|aunt|uncle|cousin|baby|family|parent)\b|gia đình|bố|mẹ|anh trai|chị gái|em bé|ông nội|bà nội|cô\/dì|chú\/cậu|爸爸|妈妈|爷爷|奶奶|哥哥|姐姐|弟弟|妹妹/.test(blob)) return 'family';
+  if (/\b(doctor|teacher|nurse|police|firefighter|farmer|cook|driver|pilot|scientist|artist|engineer|chef|dentist|librarian)\b|nghề nghiệp|bác sĩ|giáo viên|y tá|cảnh sát|lính cứu hỏa|nông dân|đầu bếp|tài xế|phi công|医生|老师|护士|警察|司机|厨师/.test(blob)) return 'job';
+  if (/\b(shirt|t-shirt|dress|skirt|hat|jacket|shoes|socks|coat|pants|jeans|sweater|scarf)\b|quần áo|trang phục|áo sơ mi|áo thun|áo khoác|váy|quần|mũ|giày|衣服|裤子|裙子|帽子|鞋/.test(blob)) return 'clothes';
+  if (/\b(bicycle|motorbike|car|bus|train|plane|boat|taxi|truck|scooter|ship|subway|rocket)\b|phương tiện|xe đạp|xe máy|ô tô|xe buýt|tàu hỏa|máy bay|thuyền|xe tải|汽车|公交|火车|飞机|船|自行车|地铁/.test(blob)) return 'transport';
+  if (/\b(book|pen|pencil|ruler|eraser|bag|notebook|desk|chair|classroom|homework)\b|đồ dùng học tập|quyển sách|bút mực|bút chì|thước kẻ|cục tẩy|cặp\/túi|书包|铅笔|橡皮|课本/.test(blob)) return 'school_obj';
+  if (/\b(house|living room|bedroom|kitchen|bathroom|garden|bed|sofa|lamp|clock|door|window|table)\b|nhà cửa|nội thất|phòng khách|phòng ngủ|nhà bếp|phòng tắm|giường|cửa sổ|đồng hồ|卧室|客厅|厨房|桌子|椅子/.test(blob)) return 'home_obj';
   if (/động vật|thú|chim|cá|côn trùng|animal|bio|mèo|chó|gấu|sư tử|voi|bướm|rùa|sứa/.test(blob)) return 'animal';
   if (/trái cây|rau|thức ăn|đồ uống|ẩm thực|food|fruit|quả|bánh|cơm|phở|súp|trà|sữa|nước/.test(blob)) return 'food';
-  if (/gia đình|bố|mẹ|anh|chị|em|ông|bà|family|nghề|bác sĩ|giáo viên|thư ký|đầu bếp/.test(blob)) return 'people';
   if (/cơ thể|tim|phổi|não|dạ dày|mắt|mũi|miệng|tay|chân|body|sức khỏe|y tế/.test(blob)) return 'body';
   if (/thiên nhiên|thời tiết|mùa|biển|núi|sông|cây|hoa|động đất|lũ|bão|nature|weather/.test(blob)) return 'nature';
   if (/trường|học|sách|toán|lịch sử|địa lý|khoa học|đại học|nghiên cứu|school|học thuật/.test(blob)) return 'study';
   if (/công nghệ|máy tính|phần mềm|thuật toán|internet|ai|tech|khoa học/.test(blob)) return 'tech';
-  if (/thời gian|ngày|tháng|năm|tuần|thứ|sáng|trưa|chiều|tối|time/.test(blob)) return 'time';
+  if (/thời gian|ngày|tháng|năm|tuần|thứ|sáng|trưa|chiều|tối|hôm nay|hôm qua|ngày mai|time|today|tomorrow|yesterday|morning|afternoon|evening|night|monday|sunday/.test(blob)) return 'time';
   if (/địa điểm|thành phố|quốc gia|công viên|thư viện|nhà hàng|bệnh viện|place|hướng/.test(blob)) return 'place';
   return 'general';
 }
@@ -649,6 +677,8 @@ function pickDistinctDistractors(target, sameLangPool, count, rng, keyFn, option
     matchDomain = false,
     matchLength = false,
     strictColor = false,
+    onsetFilter = null,
+    excludeInPrompt = '',
     poolIndex = null
   } = options;
 
@@ -658,15 +688,28 @@ function pickDistinctDistractors(target, sameLangPool, count, rng, keyFn, option
   const targetPosBucket = target._posBucket || classifyPosBucket(target);
   const targetDomain = target._domain || classifySemanticDomain(target);
   const targetLen = target._sentLen ?? getSentenceUnitLength(target);
+  const promptExcludeLow = String(excludeInPrompt || '').toLowerCase();
 
   const seenKeys = new Set([targetKey]);
   const seenTerms = new Set([targetTermKey]);
   const seenMeans = new Set([targetMeanKey]);
   const picked = [];
 
-  const acceptCandidate = (cand, maxTierDelta = 99, lenRatio = 0) => {
+  const acceptCandidate = (cand, maxTierDelta = 99, lenRatio = 0, enforceOnset = false) => {
     if (!cand || cand.uid === target.uid) return false;
     if (maxTierDelta < 99 && Math.abs(cand.tier - target.tier) > maxTierDelta) return false;
+    if (promptExcludeLow && cand.term) {
+      const cTerm = String(cand.term).trim();
+      if (cand.lang === 'zh' && cTerm.length >= 1 && excludeInPrompt.includes(cTerm)) return false;
+      if (cand.lang === 'en' && cTerm.length >= 2) {
+        const escC = cTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (new RegExp(`\\b${escC}\\b`, 'i').test(excludeInPrompt)) return false;
+      }
+    }
+    if (enforceOnset && onsetFilter && cand.lang === 'en') {
+      const isVowel = startsWithVowelSoundEn(cand.term);
+      if ((onsetFilter === 'vowel' && !isVowel) || (onsetFilter === 'consonant' && isVowel)) return false;
+    }
     if (lenRatio > 0 && targetLen > 0) {
       const cl = cand._sentLen ?? getSentenceUnitLength(cand);
       const minL = Math.max(2, Math.floor(targetLen * (1 - lenRatio)));
@@ -685,46 +728,59 @@ function pickDistinctDistractors(target, sameLangPool, count, rng, keyFn, option
     return true;
   };
 
-  const probeBucket = (arr, maxTierDelta = 99, lenRatio = 0) => {
+  const probeBucket = (arr, maxTierDelta = 99, lenRatio = 0, enforceOnset = false) => {
     if (!arr || arr.length === 0 || picked.length >= count) return;
-    const maxTries = Math.min(arr.length * 2 + 12, 80);
+    const maxTries = Math.min(arr.length * 2 + 16, 90);
     for (let t = 0; t < maxTries && picked.length < count; t += 1) {
-      acceptCandidate(arr[Math.floor(rng() * arr.length)], maxTierDelta, lenRatio);
+      acceptCandidate(arr[Math.floor(rng() * arr.length)], maxTierDelta, lenRatio, enforceOnset);
     }
-    if (picked.length < count && arr.length <= 40) {
+    if (picked.length < count && arr.length <= 60) {
       for (let i = 0; i < arr.length && picked.length < count; i += 1) {
-        acceptCandidate(arr[i], maxTierDelta, lenRatio);
+        acceptCandidate(arr[i], maxTierDelta, lenRatio, enforceOnset);
       }
     }
   };
 
   if (poolIndex) {
-    if (strictColor && target.colorHex) {
-      probeBucket(poolIndex.colors, 2, 0);
-      probeBucket(poolIndex.colors, 99, 0);
+    const onsetPasses = onsetFilter ? [true, false] : [false];
+    for (const useOnset of onsetPasses) {
+      if (picked.length >= count) break;
+      if (strictColor && target.colorHex) {
+        probeBucket(poolIndex.colors, 2, 0, useOnset);
+        probeBucket(poolIndex.colors, 99, 0, useOnset);
+      }
+      if (matchPos && matchDomain && targetDomain !== 'general') {
+        const pdArr = poolIndex.byPosDomain.get(`${targetPosBucket}|${targetDomain}`);
+        probeBucket(pdArr, 1, matchLength ? 0.45 : 0, useOnset);
+        probeBucket(pdArr, 2, matchLength ? 0.5 : 0, useOnset);
+        probeBucket(pdArr, 99, matchLength ? 0.55 : 0, useOnset);
+      }
+      if (matchLength) {
+        probeBucket(poolIndex.byTier.get(target.tier), 1, 0.35, useOnset);
+        probeBucket(sameLangPool, 1, 0.4, useOnset);
+        probeBucket(sameLangPool, 2, 0.45, useOnset);
+      }
+      if (matchPos) {
+        const posArr = poolIndex.byPos.get(targetPosBucket);
+        probeBucket(posArr, 1, 0, useOnset);
+        probeBucket(posArr, 2, 0, useOnset);
+        probeBucket(posArr, 3, 0, useOnset);
+      }
+      probeBucket(poolIndex.byTier.get(target.tier), 1, 0, useOnset);
+      probeBucket(sameLangPool, 2, 0, useOnset);
     }
-    if (matchPos && matchDomain && targetDomain !== 'general') {
-      const pdArr = poolIndex.byPosDomain.get(`${targetPosBucket}|${targetDomain}`);
-      probeBucket(pdArr, 1, matchLength ? 0.45 : 0);
-      probeBucket(pdArr, 99, matchLength ? 0.55 : 0);
+    if (picked.length < count && matchPos) {
+      probeBucket(poolIndex.byPos.get(targetPosBucket), 99, 0, false);
     }
-    if (matchLength) {
-      probeBucket(poolIndex.byTier.get(target.tier), 1, 0.35);
-      probeBucket(sameLangPool, 1, 0.4);
-      probeBucket(sameLangPool, 99, 0.55);
+    if (picked.length < count) {
+      probeBucket(sameLangPool, 99, 0, false);
     }
-    if (matchPos) {
-      const posArr = poolIndex.byPos.get(targetPosBucket);
-      probeBucket(posArr, 1, 0);
-      probeBucket(posArr, 99, 0);
-    }
-    probeBucket(poolIndex.byTier.get(target.tier), 1, 0);
-    probeBucket(sameLangPool, 99, 0);
     return picked;
   }
 
-  probeBucket(sameLangPool, 1, matchLength ? 0.4 : 0);
-  probeBucket(sameLangPool, 99, 0);
+  probeBucket(sameLangPool, 1, matchLength ? 0.4 : 0, Boolean(onsetFilter));
+  probeBucket(sameLangPool, 2, matchLength ? 0.45 : 0, false);
+  probeBucket(sameLangPool, 99, 0, false);
   return picked;
 }
 
@@ -1053,44 +1109,98 @@ export function tokenizeSentenceForScramble(item) {
   return tokens.length >= 2 ? tokens : [termClean || 'word', 'is', 'ready'];
 }
 
+function isSafeZhClozeBoundary(sent, term, posBucket) {
+  if (!zhWordSegmenter) return true;
+  const idx = sent.indexOf(term);
+  if (idx < 0) return false;
+  let pos = 0;
+  let containingSeg = '';
+  for (const s of zhWordSegmenter.segment(sent)) {
+    const seg = s.segment;
+    if (idx >= pos && idx < pos + seg.length) {
+      containingSeg = seg;
+      break;
+    }
+    pos += seg.length;
+  }
+  if (!containingSeg || containingSeg === term) return true;
+  // Reject if term sits strictly inside the middle of a multi-char compound
+  if (!containingSeg.startsWith(term) && !containingSeg.endsWith(term)) return false;
+
+  // Allow cardinal number cleanly preceding a measure/time unit (e.g. 三只, 八只, 九颗, 六点半)
+  if (posBucket === 'NUM' && containingSeg.startsWith(term)) {
+    const rest = containingSeg.slice(term.length);
+    return /^[个只条张本颗根块杯瓶碗盘件套双对次遍回年天月日号岁点分秒元角毛米厘千百亿万倍层班位口座棵朵支把架辆艘台部间栋所场段节篇首句页行步圈]/.test(rest);
+  }
+  // Allow intact word followed only by grammatical particles/localizers (e.g. 困了, 书桌上)
+  if (containingSeg.startsWith(term)) {
+    const rest = containingSeg.slice(term.length);
+    return /^[了着过的得地上中下里外前后左右们啊吗呢吧呀]+$/.test(rest);
+  }
+  // Allow intact adjective/adverb/verb preceded by a single degree/negation modifier (e.g. 很高, 不渴)
+  if (containingSeg.endsWith(term) && ['ADJ', 'ADV', 'VERB'].includes(posBucket)) {
+    const prefix = containingSeg.slice(0, containingSeg.length - term.length);
+    return /^[很太真最更不没]$/.test(prefix);
+  }
+  return false;
+}
+
 function buildClozeData(item) {
   const sent = String(item.sentence || '').trim();
   if (!sent || !item.term) return null;
 
   if (item.lang === 'zh') {
-    const escaped = item.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(escaped);
-    if (re.test(sent)) {
-      return {
-        blankedSentence: sent.replace(re, '______'),
-        matchedSurface: item.term,
-        isPluralInflected: false,
-        inflectionNote: ''
-      };
-    }
-    return null;
+    // Reject multi-sentence strings or dialogue lines in Cloze
+    if (/[。！？!?]/.test(sent.slice(0, -1)) || /(?:^|\s)[AB][:：]/.test(sent)) return null;
+    // Reject any repeated occurrence so the answer can NEVER leak elsewhere in the sentence!
+    const parts = sent.split(item.term);
+    if (parts.length !== 2) return null;
+    const posBucket = item._posBucket || classifyPosBucket(item);
+    // Reject slicing a word out of an unrelated multi-character compound (e.g., 大 inside 大象, 书 inside 图书馆)
+    if (!isSafeZhClozeBoundary(sent, item.term, posBucket)) return null;
+    return {
+      blankedSentence: `${parts[0]}______${parts[1]}`,
+      matchedSurface: item.term,
+      isExact: true,
+      isPluralInflected: false,
+      inflectionNote: ''
+    };
   }
 
-  // English: try exact term first, then inflected forms
+  // English: reject multi-sentence strings
+  const normSent = sent.replace(/\b(Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc)\./gi, '$1_').replace(/\d+\.\d+/g, 'NUM');
+  if (/[.!?]/.test(normSent.slice(0, -1))) return null;
+
+  // Try exact term first, then inflected forms; enforce STRICT single occurrence (zero answer leak!)
   const candidates = buildInflectionCandidatesEn(item.term);
   for (let i = 0; i < candidates.length; i += 1) {
     const cand = candidates[i];
     const escaped = cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(`\\b${escaped}\\b`, 'i');
-    const m = sent.match(re);
-    if (m) {
-      const surface = m[0];
+    const reGlobal = new RegExp(`\\b${escaped}\\b`, 'gi');
+    const allMatches = sent.match(reGlobal);
+    if (allMatches && allMatches.length === 1) {
+      // Also ensure base term itself does not leak in another occurrence (e.g. "asteroid ... asteroid belt")
+      const baseEsc = item.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const baseAll = sent.match(new RegExp(`\\b${baseEsc}(?:s|es|ed|ing)?\\b`, 'gi')) || [];
+      if (baseAll.length > 1) return null;
+
+      const surface = allMatches[0];
       const exactMatch = surface.toLowerCase() === item.term.toLowerCase();
-      const posBucket = classifyPosBucket(item);
+      const posBucket = item._posBucket || classifyPosBucket(item);
       const isPluralNoun =
         !exactMatch &&
         posBucket === 'NOUN' &&
         (surface.toLowerCase() === inflectEnglishPluralSimple(item.term).toLowerCase() || surface.toLowerCase().endsWith('s'));
+      const reOne = new RegExp(`\\b${escaped}\\b`, 'i');
+      const blankedSentence = sent.replace(reOne, '______');
+      const articleMatch = blankedSentence.match(/\b(a|an)\s+______/i);
       return {
-        blankedSentence: sent.replace(re, '______'),
+        blankedSentence,
         matchedSurface: surface,
         isExact: exactMatch,
         isPluralInflected: isPluralNoun,
+        startsAtBlank: /^______/.test(blankedSentence),
+        precedingArticle: articleMatch ? articleMatch[1] : null,
         inflectionNote: exactMatch
           ? ''
           : isPluralNoun
@@ -1418,16 +1528,38 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
   if (mode === 'mcq') {
     const clozeData = variant === 1 ? buildClozeData(item) : null;
     if (clozeData && (clozeData.isExact || clozeData.isPluralInflected || item.lang === 'zh')) {
+      const onsetFilter =
+        item.lang === 'en' && clozeData.precedingArticle
+          ? startsWithVowelSoundEn(clozeData.matchedSurface)
+            ? 'vowel'
+            : 'consonant'
+          : null;
       const dists = pickDistinctDistractors(item, sameLangPool, 3, rng, (x) => x.term, {
         matchPos: true,
         matchDomain: true,
+        onsetFilter,
+        excludeInPrompt: clozeData.blankedSentence,
         poolIndex
       });
       const usePluralLabel = Boolean(item.lang === 'en' && clozeData.isPluralInflected);
       const formatOptLabel = (o) => {
-        if (o.uid === item.uid) return clozeData.matchedSurface;
-        return usePluralLabel ? inflectEnglishPluralSimple(o.term) : o.term;
+        let lbl = o.uid === item.uid ? clozeData.matchedSurface : (usePluralLabel ? inflectEnglishPluralSimple(o.term) : o.term);
+        // Prevent sentence-initial capitalization from giving away the correct option!
+        if (item.lang === 'en' && clozeData.startsAtBlank && lbl) {
+          lbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
+        }
+        return lbl;
       };
+      let promptStr = clozeData.blankedSentence;
+      // If any chosen EN distractor has a different a/an onset than the article, neutralize "a/an ______" so zero giveaway or grammar clash!
+      if (item.lang === 'en' && clozeData.precedingArticle) {
+        const expectedVowel = clozeData.precedingArticle.toLowerCase() === 'an';
+        const hasMismatch = dists.some((d) => startsWithVowelSoundEn(d.term) !== expectedVowel);
+        if (hasMismatch) {
+          const isCap = /^[A-Z]/.test(clozeData.precedingArticle);
+          promptStr = promptStr.replace(/\b(a|an)(\s+______)/i, `${isCap ? 'A/An' : 'a/an'}$2`);
+        }
+      }
       const options = shuffleWithRng([item, ...dists], rng).map((o) => {
         const oVi = o.lang === 'zh' ? (o.viPhonetic || convertPinyinSentenceToVi(o.phonetic || '', { hanziContext: o.term })) : '';
         return {
@@ -1442,7 +1574,7 @@ export function buildExerciseFromSlot(slot, mode = 'mcq', seedEntropy = 0) {
         ...baseMeta,
         interaction: 'choice',
         badge: '🎯 Điền từ đúng vào cấu trúc câu',
-        prompt: clozeData.blankedSentence,
+        prompt: promptStr,
         promptSub: `Nghĩa câu: "${safeHintVi}"${clozeData.inflectionNote ? ` • ${clozeData.inflectionNote}` : ''}`,
         audioText: item.sentence,
         options,
@@ -2562,6 +2694,8 @@ export function getNextAcademic2000Batch({
     return {
       ...built,
       exerciseId: entry.exerciseId,
+      bankDisplayIdx: entry.globalIdx + 1,
+      bankTotal: ACADEMIC_2000_TOTAL,
       academicLevel: entry.academicLevel,
       academicMeta: entry.academicMeta,
       badge: `${levelLabel} • ${built.badge || 'Bài Tập'}`

@@ -319,3 +319,60 @@ test('ChineseWritingStudio V21.2 arbitrary sentence analyzer, char structure wir
   assert.ok(studioSrc.includes('charStructureAnalysis'), 'ChineseWritingStudio must render charStructureAnalysis wireframe & diagnostics');
   assert.ok(!/backdrop-blur/.test(studioSrc), 'ChineseWritingStudio must stay fast with zero backdrop-blur overlays');
 });
+
+test('Layout single-header invariant & EN/ZH Super Arena question semantics, anti-leak & bank counter integrity', async () => {
+  // 1. Strictly ONE <Header and ONE <AdminDashboardView mount in App.jsx (prevents stacked duplicate chrome bug)
+  const appSrc = await readFile(path.join(rootDir, 'client/src/App.jsx'), 'utf8');
+  const headerMounts = appSrc.match(/<Header\b/g) || [];
+  assert.equal(headerMounts.length, 1, `App.jsx must mount exactly ONE <Header /> (found ${headerMounts.length})`);
+  const adminDashMounts = appSrc.match(/<AdminDashboardView\b/g) || [];
+  assert.equal(adminDashMounts.length, 1, `App.jsx must mount exactly ONE <AdminDashboardView /> (found ${adminDashMounts.length})`);
+
+  // 2. Super Arena question bank integrity across EN, ZH & Academic 2000
+  const [
+    { buildModeCatalog, buildExerciseFromSlot, getNextAcademic2000Batch },
+    { CHINESE_DICTIONARY_DATABASE }
+  ] = await Promise.all([
+    import('../client/src/services/superArenaEngine.js'),
+    import('../client/src/constants/chineseDictionaryDatabase.js')
+  ]);
+
+  // Verify fixed cultural/semantic Chinese examples (no A:/B: dialogues, no ungrammatical 一人民币, clean 岁 example)
+  const sui = CHINESE_DICTIONARY_DATABASE.find((x) => x.id === 'zh-part9-173');
+  assert.equal(sui?.exampleZh, '小朋友，你今年几岁了？', 'zh-part9-173 (岁) must use single culturally accurate sentence');
+  for (const it of CHINESE_DICTIONARY_DATABASE) {
+    const s = String(it.exampleZh || '');
+    assert.ok(!/(?:^|\s)[AB][:：]/.test(s), `ZH example ${it.id} must not use broken A:/B: dialogue format`);
+    assert.ok(!s.includes('一人民币'), `ZH example ${it.id} must not use ungrammatical 一人民币`);
+  }
+
+  // Zero Cloze answer leaks, zero multi-sentence Cloze, zero EN sentence-initial case giveaways
+  for (const lang of ['en', 'zh']) {
+    for (const slot of buildModeCatalog('mcq', lang)) {
+      const q = buildExerciseFromSlot({ ...slot, variant: 1 }, 'mcq', 11);
+      if (!q.badge.includes('Điền từ')) continue;
+      if (lang === 'zh') {
+        assert.ok(!q.prompt.includes(q.term), `ZH cloze leaked answer "${q.term}" in "${q.prompt}"`);
+        assert.ok(!/[。！？!?]/.test(q.prompt.slice(0, -1)), `ZH cloze must be a single sentence: "${q.prompt}"`);
+      } else {
+        const esc = q.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        assert.ok(!new RegExp(`\\b${esc}\\b`, 'i').test(q.prompt), `EN cloze leaked answer "${q.term}" in "${q.prompt}"`);
+        if (q.prompt.startsWith('______')) {
+          const allCap = q.options.every((o) => /^[A-Z0-9]/.test(String(o.label || '')));
+          assert.ok(allCap, `Sentence-initial EN cloze must capitalize all 4 options: ${q.options.map((o) => o.label).join('/')}`);
+        }
+      }
+      const labels = q.options.map((o) => String(o.label || '').trim().toLowerCase());
+      assert.equal(new Set(labels).size, labels.length, `Duplicate cloze options for ${q.term}`);
+    }
+  }
+
+  // Academic 2000 counter must always stay within 1..2000 (never #10168/3,000)
+  for (let lvl = 1; lvl <= 8; lvl += 1) {
+    const batch = getNextAcademic2000Batch({ academicLevel: lvl, count: 25, sessionSalt: 55 });
+    for (const q of batch) {
+      assert.ok(q.bankDisplayIdx >= 1 && q.bankDisplayIdx <= 2000, `Invalid academic bankDisplayIdx ${q.bankDisplayIdx}`);
+      assert.equal(q.bankTotal, 2000);
+    }
+  }
+});

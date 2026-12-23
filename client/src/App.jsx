@@ -23,7 +23,6 @@ import {
   recordDailyActivity
 } from './services/learningProgressHub.js';
 import { DBSyncEngine } from './services/dbSyncEngine.js';
-import { getSavedUiTheme, toggleUiTheme, subscribeUiTheme } from './services/themeEngine.js';
 import { applyUiTheme } from './services/themeEngine.js';
 import { resolveKawaiiBackdrop } from './constants/kawaiiBackdropsCatalog.js';
 
@@ -242,7 +241,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       : null;
   });
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [uiTheme, setUiTheme] = useState(() => getSavedUiTheme());
   const [adminPreviewBackdropId, setAdminPreviewBackdropId] = useState('');
   const [longmanTrigger, setLongmanTrigger] = useState(0);
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
@@ -288,10 +286,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     });
   }, []);
 
-  // Subscribe to global theme changes + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
   // Enforce Cosmic Dark-Only mode + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
   useEffect(() => {
-    const unsub = subscribeUiTheme((next) => setUiTheme(next));
     applyUiTheme('cosmic', false);
     const onGlobalKey = (e) => {
       if (isChildLocked || isAdminWorkspaceRef.current) return;
@@ -306,21 +302,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => {
-      unsub();
       window.removeEventListener('keydown', onGlobalKey);
     };
   }, [isChildLocked, handleToggleVerticalSidebar]);
 
-  const handleToggleTheme = useCallback(() => {
-    const next = toggleUiTheme();
-    setUiTheme(next);
-    addToast?.(
-      next === 'daylight'
-        ? '☀️ Đã chuyển sang Giao Diện Sáng Học Tập (Daylight Paper Pro)!'
-        : '🌌 Đã chuyển sang Giao Diện Cosmic 3D (Đêm Vũ Trụ)!',
-      'info'
-    );
-  }, [addToast]);
   // Keep browser address bar dark theme-color synced with the active Admin-selected Kawaii backdrop
   const activeKawaiiBackdropId = resolveKawaiiBackdrop(liveConfig?.systemConfig?.kawaiiBackdropId).id;
   useEffect(() => {
@@ -364,7 +349,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       setLiveConfig((prev) =>
-        prev?.revision === snap?.revision && prev?.connected === snap?.connected ? prev : snap
+        prev?.revision === snap?.revision &&
+        prev?.connected === snap?.connected &&
+        prev?.systemConfig?.kawaiiBackdropId === snap?.systemConfig?.kawaiiBackdropId
+          ? prev
+          : snap
       );
     });
 
@@ -862,7 +851,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const introMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
-        <KawaiiStaticBackdrop variant="studio" />
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={introMotionMode !== 'eco'} />
         {renderSessionGuardModal()}
@@ -931,7 +919,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const adminAuthMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
-        <KawaiiStaticBackdrop variant="admin" />
         <KawaiiStaticBackdrop variant="admin" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={adminAuthMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -967,7 +954,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const authMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
-        <KawaiiStaticBackdrop variant="studio" />
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -989,7 +975,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isAuthenticated && currentUser?.mustChangePassword) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
-        <KawaiiStaticBackdrop variant="studio" />
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <div className="relative z-10">
@@ -1026,7 +1011,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isMaintenanceBlocked) {
     return (
       <div className="app-root-shell relative min-h-screen min-h-[100dvh] w-full bg-transparent text-white flex flex-col items-center justify-center p-4 text-center">
-        <KawaiiStaticBackdrop variant="studio" />
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <div className="relative z-10 w-full max-w-md rounded-3xl border border-amber-400/40 bg-slate-900/95 p-6 sm:p-8 shadow-2xl space-y-5 flex flex-col items-center">
           <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-3xl">
@@ -1068,7 +1052,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isAdmin && !studentPreviewMode && !isChildLocked) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent text-slate-100 font-sans overflow-x-clip">
-        <KawaiiStaticBackdrop variant="admin" />
         <KawaiiStaticBackdrop
           variant={adminPreviewBackdropId ? 'studio' : 'admin'}
           backdropId={adminPreviewBackdropId || activeKawaiiBackdropId}
@@ -1078,20 +1061,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
         <div className="relative z-10">
-          <SectionErrorBoundary sectionName="AdminDashboard">
-            <AdminDashboardView
-              currentActor={currentActor}
-              currentUser={currentUser}
-              onSwitchActor={handleSafeSwitchActor}
-              onLogout={handleSafeLogout}
-              addToast={addToast}
-              onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
-              onOpenStudentPreview={() => {
-                refreshLiveSystemSnapshot(true);
-                setStudentPreviewMode(true);
-              }}
-            />
-          </SectionErrorBoundary>
           <SectionErrorBoundary sectionName="AdminDashboard">
             <AdminDashboardView
               currentActor={currentActor}
@@ -1122,7 +1091,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         : 'pb-0'
         }`}
     >
-      <KawaiiStaticBackdrop variant="studio" />
+      <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}
@@ -1180,8 +1149,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             canUseDailyPlanner={canUseDailyPlanner}
             isAdminPreview={Boolean(isAdmin && studentPreviewMode)}
             onExitStudentPreview={() => setStudentPreviewMode(false)}
-            uiTheme={uiTheme}
-            onToggleTheme={handleToggleTheme}
             sessionLockEnabled={sessionLockEnabled}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
@@ -1200,36 +1167,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
         {/* Right Main Column (min-w-0 prevents horizontal flex overflow on wide grids/boards) */}
         <div className="min-w-0 flex-1 flex flex-col items-stretch">
-          {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
-          {!isChildLocked && (
-            <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
-              <Header
-                currentActor={currentActor}
-                onSwitchActor={handleSafeSwitchActor}
-                onLogout={handleSafeLogout}
-                sessionLockEnabled={sessionLockEnabled}
-                onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
-                onOpenVault={() => setVaultModalOpen(true)}
-                onOpenEcoSleep={() => setEcoModalOpen(true)}
-                onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-                uiTheme={uiTheme}
-                onToggleTheme={handleToggleTheme}
-                isFullscreen={isFullscreen}
-                onToggleFullscreen={handleToggleFullscreen}
-                activeTab={effectiveActiveTab}
-                setActiveTab={handleSafeSetActiveTab}
-                onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
-                onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
-                onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
-                onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
-                canUseDailyPlanner={canUseDailyPlanner}
-                sidebarDesktopMode={sidebarDesktopMode}
-                isMobileSidebarOpen={mobileSidebarOpen}
-                onToggleVerticalSidebar={handleToggleVerticalSidebar}
-                addToast={addToast}
-              />
-            </div>
-          )}
           {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
           {!isChildLocked && (
             <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
@@ -1411,8 +1348,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
                 onOpenVault={() => setVaultModalOpen(true)}
                 onOpenEcoSleep={() => setEcoModalOpen(true)}
-                uiTheme={uiTheme}
-                onToggleTheme={handleToggleTheme}
                 canUseDailyPlanner={canUseDailyPlanner}
               />
             )}

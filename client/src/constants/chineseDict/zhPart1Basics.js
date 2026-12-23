@@ -111,9 +111,9 @@ export const ZH_PART1_BASICS = [
     vocabId: null,
     enWord: 'I / me',
     emoji: '🙋',
-    exampleZh: '我叫明英，今年八岁，非常喜欢学中文。',
-    examplePinyin: 'Wǒ jiào Míngyīng, jīnnián bā suì, fēicháng xǐhuan xué Zhōngwén.',
-    exampleVi: 'Mình tên là Minh Anh, năm nay tám tuổi, rất thích học tiếng Trung.',
+    exampleZh: '我今年八岁，非常喜欢和同学们一起学中文。',
+    examplePinyin: 'Wǒ jīnnián bā suì, fēicháng xǐhuan hé tóngxuémen yìqǐ xué Zhōngwén.',
+    exampleVi: 'Mình năm nay tám tuổi, rất thích cùng các bạn học tiếng Trung.',
     usageNote: '💡 Hình tượng cổ là người cầm binh khí bảo vệ bản thân → mở rộng thành "bản ngã / cái tôi".'
   },
   {
@@ -1850,9 +1850,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L1-U07-W68',
     enWord: 'cake',
     emoji: '🍰',
-    exampleZh: '明英八岁生日，全家一起吹蜡烛切大草莓蛋糕。',
-    examplePinyin: 'Míngyīng bā suì shēngrì, quánjiā yìqǐ chuī làzhú qiē dà cǎoméi dàngāo.',
-    exampleVi: 'Sinh nhật tám tuổi của Minh Anh, cả nhà cùng thổi nến cắt bánh kem dâu tây.',
+    exampleZh: '妹妹八岁生日那天，全家一起吹蜡烛切大草莓蛋糕。',
+    examplePinyin: 'Mèimei bā suì shēngrì nàtiān, quánjiā yìqǐ chuī làzhú qiē dà cǎoméi dàngāo.',
+    exampleVi: 'Ngày sinh nhật tám tuổi của em gái, cả nhà cùng thổi nến cắt bánh kem dâu tây.',
     usageNote: '💡 Kết hợp 蛋 (trứng) + 糕 (bánh hấp mềm mịn) = bánh làm từ trứng đánh bông mềm mại!'
   },
   {
@@ -3497,9 +3497,9 @@ export const ZH_PART1_BASICS = [
     vocabId: 'vocab-L2-U01-W107',
     enWord: 'bed',
     emoji: '🛏️',
-    exampleZh: '早上七点，闹钟响了，明英自己叠好被子下了床。',
-    examplePinyin: 'Zǎoshang qī diǎn, nàozhōng xiǎng le, Míngyīng zìjǐ diéhǎo bèizi xià le chuáng.',
-    exampleVi: 'Bảy giờ sáng đồng hồ reo, Minh Anh tự gấp chăn gọn gàng rồi xuống giường.',
+    exampleZh: '早上七点闹钟一响，我立刻自己叠好被子下了床。',
+    examplePinyin: 'Zǎoshang qī diǎn nàozhōng yì xiǎng, wǒ lìkè zìjǐ diéhǎo bèizi xià le chuáng.',
+    exampleVi: 'Bảy giờ sáng đồng hồ báo thức vừa reo, mình lập tức tự gấp chăn gọn gàng rồi xuống giường.',
     usageNote: '💡 Bài thơ "Tĩnh Dạ Tứ" nổi tiếng nhất của Lý Bạch mở đầu ngay bằng câu: 床前明月光 (Ánh trăng sáng đầu giường)!'
   },
   {

@@ -204,9 +204,9 @@ const MATH_EXT_ENTRIES = [
     tone: 'Thanh 1 + Thanh 1 + Thanh 1 + Thanh 1', hanViet: 'TAM PHÂN CHI NHẤT', viPhonetic: 'San-phân-chư-i',
     meaning: 'một phần ba (1/3)', hsk: 4, radical: '三 (Mẫu số 3) + 分之 (phần) + 一 (Tử số 1)',
     vocabId: 'vocab-NUM-U07-W02', enWord: 'third', emoji: '🍰',
-    exampleZh: '披萨平均切成三块，明英开心拿了正好占三分之一的那块。',
-    examplePinyin: 'Pīsà píngjūn qiēchéng sān kuài, Míngyīng kāixīn ná le zhènghǎo zhàn sānfēnzhīyī de nà kuài.',
-    exampleVi: 'Chiếc bánh pizza cắt đều 3 phần, Minh Anh vui vẻ lấy miếng chiếm đúng một phần ba.',
+    exampleZh: '披萨平均切成三块，小兰开心拿了正好占三分之一的那块。',
+    examplePinyin: 'Pīsà píngjūn qiēchéng sān kuài, Xiǎolán kāixīn ná le zhènghǎo zhàn sānfēnzhīyī de nà kuài.',
+    exampleVi: 'Chiếc bánh pizza cắt đều ba phần, Tiểu Lan vui vẻ lấy miếng chiếm đúng một phần ba.',
     usageNote: '💡 Đọc xuôi 4 thanh ngang cực êm tai! Dùng 占 (zhàn = chiếm tỉ lệ) + phân số!'
   }),
   mkNum({

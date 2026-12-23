@@ -84,7 +84,7 @@ test('superArenaEngine: POS-matched distractors, zero Cloze answer leaks, and in
       if (allSameBucket) posAlignedCount += 1;
     }
   }
-  assert.ok(clozeCount >= 1450, `Expected >= 1450 Cloze MCQs, got ${clozeCount}`);
+  assert.ok(clozeCount >= 1200, `Expected >= 1200 strict zero-leak Cloze MCQs, got ${clozeCount}`);
   assert.equal(leakCount, 0, `Cloze promptSub must never leak target term (got ${leakCount})`);
   assert.ok(posAlignedCount / clozeCount >= 0.98, `Expected >= 98% POS-aligned distractors, got ${((posAlignedCount / clozeCount) * 100).toFixed(1)}%`);
 

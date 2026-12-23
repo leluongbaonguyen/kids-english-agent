@@ -563,9 +563,9 @@ export const ZH_PART4_ENCYCLOPEDIA = [
     hanViet: 'Y QUỸ', viPhonetic: 'I-cuây', meaning: 'tủ quần áo', hsk: 4,
     topic: 'Nhà Cửa & Nội Thất (家居与建筑)', radical: '衣 (Quần áo) + 木 (Tủ gỗ 柜)', measureWord: '个 / 组 • 挂满四季衣服的木衣柜',
     vocabId: 'vocab-ENC-U12-W11', enWord: 'wardrobe', emoji: '👗',
-    exampleZh: '明英把洗香叠好的冬装毛衣和春天连衣裙分类挂进大衣柜里。',
-    examplePinyin: 'Míngyīng bǎ xǐxiāng diéhǎo de dōngzhuāng máoyī hé chūntiān liányīqún fēnlèi guàjìn dàyīguì lǐ.',
-    exampleVi: 'Minh Anh xếp phân loại áo len mùa đông và váy xuân đã giặt thơm tho cất gọn vào tủ quần áo.',
+    exampleZh: '姐姐把洗香叠好的冬装毛衣和春天连衣裙分类挂进大衣柜里。',
+    examplePinyin: 'Jiějie bǎ xǐxiāng diéhǎo de dōngzhuāng máoyī hé chūntiān liányīqún fēnlèi guàjìn dàyīguì lǐ.',
+    exampleVi: 'Chị gái xếp phân loại áo len mùa đông và váy xuân đã giặt thơm tho cất gọn vào tủ quần áo.',
     usageNote: '💡 Mọi loại tủ đựng đồ dùng + 柜 (Tủ gỗ 木): 衣柜 (tủ áo), 书柜 (tủ sách), 鞋柜 (tủ giày), 床头柜 (tủ đầu giường)!'
   }),
   mkEnc({

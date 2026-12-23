@@ -35,9 +35,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '心 (Tâm)',
     measureWord: 'Kính ngữ ngôi 2',
     emoji: '🙇',
-    exampleZh: '您好！请问您贵姓？',
-    examplePinyin: 'Nínhǎo! Qǐngwèn nín guìxìng?',
-    exampleVi: 'Xin chào ngài! Xin hỏi ngài quý tính là gì?',
+    exampleZh: '请问您今天想喝点什么热茶？',
+    examplePinyin: 'Qǐngwèn nín jīntiān xiǎng hē diǎn shénme rèchá?',
+    exampleVi: 'Xin hỏi ngài hôm nay muốn dùng chút trà nóng gì ạ?',
     usageNote: '💡 Cấu tạo: 你 trên chữ 心 (dùng tấm lòng gọi bạn).'
   },
   {
@@ -175,9 +175,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '大 / 宀',
     measureWord: 'Không kèm 们',
     emoji: '🙌',
-    exampleZh: '大家好！很高兴认识大家。',
-    examplePinyin: 'Dàjiā hǎo! Hěn gāoxìng rènshi dàjiā.',
-    exampleVi: 'Chào mọi người! Rất vui được làm quen với cả nhà.',
+    exampleZh: '很高兴今天能和大家一起练习汉语口语！',
+    examplePinyin: 'Hěn gāoxìng jīntiān néng hé dàjiā yìqǐ liànxí Hànyǔ kǒuyǔ!',
+    exampleVi: 'Rất vui vì hôm nay được cùng mọi người luyện nói tiếng Trung!',
     usageNote: '💡 Tuyệt đối KHÔNG nói 大家们.'
   },
   {
@@ -375,9 +375,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '口 (Khẩu)',
     measureWord: '哪 + Lượng từ + N',
     emoji: '🧭',
-    exampleZh: '你是哪国人？你喜欢哪本书？',
-    examplePinyin: 'Nǐ shì nǎ guó rén? Nǐ xǐhuan nǎ běn shū?',
-    exampleVi: 'Bạn là người nước nào? Bạn thích cuốn sách nào?',
+    exampleZh: '你最喜欢书店里的哪本故事书？',
+    examplePinyin: 'Nǐ zuì xǐhuan shūdiàn lǐ de nǎ běn gùshishū?',
+    exampleVi: 'Bạn thích nhất cuốn truyện nào trong hiệu sách?',
     usageNote: '💡 Chú ý: có bộ 口 là 哪 (hỏi \'nào\'), không có 口 là 那 (\'kia\').'
   },
   {
@@ -415,9 +415,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '心 (Tâm)',
     measureWord: '怎么 + Động từ',
     emoji: '🤔',
-    exampleZh: '这个汉字怎么写？去机场怎么走？',
-    examplePinyin: 'Zhège Hànzì zěnme xiě? Qù jīchǎng zěnme zǒu?',
-    exampleVi: 'Chữ Hán này viết như thế nào? Đi sân bay đi đường nào?',
+    exampleZh: '请问去城市图书馆应该怎么走？',
+    examplePinyin: 'Qǐngwèn qù chéngshì túshūguǎn yīnggāi zěnme zǒu?',
+    exampleVi: 'Xin hỏi đi đến thư viện thành phố nên đi đường nào ạ?',
     usageNote: '💡 Đứng trước động từ hỏi cách thức hoặc lý do \'sao lại\'.'
   },
   {
@@ -435,9 +435,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '心 / 木',
     measureWord: 'Đặt cuối câu',
     emoji: '💬',
-    exampleZh: '今天的电影怎么样？我觉得很精彩。',
-    examplePinyin: 'Jīntiān de diànyǐng zěnmeyàng? Wǒ juéde hěn jīngcǎi.',
-    exampleVi: 'Bộ phim hôm nay thế nào? Tôi thấy rất hay.',
+    exampleZh: '周末大家一起去看科普电影怎么样？',
+    examplePinyin: 'Zhōumò dàjiā yìqǐ qù kàn kēpǔ diànyǐng zěnmeyàng?',
+    exampleVi: 'Cuối tuần mọi người cùng đi xem phim khoa học thì thế nào?',
     usageNote: '💡 Hỏi ý kiến, tình trạng sức khỏe, chất lượng.'
   },
   {
@@ -475,9 +475,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '几 (Kỷ)',
     measureWord: '几 + Lượng từ + N',
     emoji: '🔢',
-    exampleZh: '现在几点了？你家有几口人？',
-    examplePinyin: 'Xiànzài jǐ diǎn le? Nǐ jiā yǒu jǐ kǒu rén?',
-    exampleVi: 'Bây giờ mấy giờ rồi? Nhà bạn có mấy người?',
+    exampleZh: '你们年级一共有几位中文老师？',
+    examplePinyin: 'Nǐmen niánjí yígòng yǒu jǐ wèi Zhōngwén lǎoshī?',
+    exampleVi: 'Khối lớp của các bạn có tất cả mấy thầy cô dạy tiếng Trung?',
     usageNote: '💡 Sau 几 bắt buộc có lượng từ (ngoại trừ 天, 年, 点).'
   },
   {
@@ -655,9 +655,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '乙 (Ất)',
     measureWord: 'V + 了 / Câu + 了',
     emoji: '✅',
-    exampleZh: '我喝了三杯水。外面下雨了。',
-    examplePinyin: 'Wǒ hē le sān bēi shuǐ. Wàimiàn xiàyǔ le.',
-    exampleVi: 'Tôi đã uống 3 cốc nước rồi. Ngoài trời mưa rồi.',
+    exampleZh: '早晨我在公园操场上跑了三圈步。',
+    examplePinyin: 'Zǎochen wǒ zài gōngyuán cāochǎng shàng pǎo le sān quān bù.',
+    exampleVi: 'Buổi sáng tôi đã chạy bộ ba vòng trên sân công viên.',
     usageNote: '💡 Phủ định hành động đã làm dùng 没 + V và BỎ 了! (Không nói 没去了).'
   },
   {
@@ -735,9 +735,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '口 (Khẩu)',
     measureWord: 'A呢？ / 正在...呢',
     emoji: '🙋',
-    exampleZh: '我很好，你呢？她在看书呢。',
-    examplePinyin: 'Wǒ hěn hǎo, nǐ ne? Tā zài kànshū ne.',
-    exampleVi: 'Tôi rất khỏe, còn bạn thì sao? Cô ấy đang đọc sách đấy.',
+    exampleZh: '妹妹正在房间里认真画水彩画呢。',
+    examplePinyin: 'Mèimei zhèngzài fángjiān lǐ rènzhēn huà shuǐcǎihuà ne.',
+    exampleVi: 'Em gái đang chăm chú vẽ tranh màu nước trong phòng đấy.',
     usageNote: '💡 Đặt sau danh từ tạo câu hỏi tỉnh lược \'Còn ... thì sao?\'.'
   },
   {
@@ -755,9 +755,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '口 (Khẩu)',
     measureWord: 'Đặt cuối câu',
     emoji: '🤝',
-    exampleZh: '我们走吧！你是新来的同学吧？',
-    examplePinyin: 'Wǒmen zǒu ba! Nǐ shì xīnlái de tóngxué ba?',
-    exampleVi: 'Chúng ta đi thôi! Bạn chắc là học sinh mới đến nhỉ?',
+    exampleZh: '天气这么晴朗，我们一起去公园散步吧！',
+    examplePinyin: 'Tiānqì zhème qínglǎng, wǒmen yìqǐ qù gōngyuán sànbù ba!',
+    exampleVi: 'Thời tiết nắng đẹp thế này, chúng ta cùng đi dạo công viên đi!',
     usageNote: '💡 Biểu thị lời rủ rê nhẹ nhàng hoặc suy đoán.'
   },
   {
@@ -775,9 +775,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '口 (Khẩu)',
     measureWord: 'Đặt cuối câu cảm thán',
     emoji: '😮',
-    exampleZh: '这儿的风景真美啊！快点儿来吧！',
-    examplePinyin: 'Zhèr de fēngjǐng zhēn měi a! Kuàidiǎnr lái ba!',
-    exampleVi: 'Phong cảnh ở đây đẹp thật đấy!',
+    exampleZh: '这里的秋天红叶风景真美啊！',
+    examplePinyin: 'Zhèlǐ de qiūtiān hóngyè fēngjǐng zhēn měi a!',
+    exampleVi: 'Phong cảnh lá đỏ mùa thu ở đây đẹp thật đấy!',
     usageNote: '💡 Tăng sắc thái thân mật, cảm thán tự nhiên.'
   },
   {
@@ -835,9 +835,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '彳 (Xích)',
     measureWord: 'S + 很 + Adj',
     emoji: '👍',
-    exampleZh: '今天天气很好，我心里很高兴。',
-    examplePinyin: 'Jīntiān tiānqì hěn hǎo, wǒ xīnlǐ hěn gāoxìng.',
-    exampleVi: 'Hôm nay thời tiết rất đẹp, lòng tôi rất vui.',
+    exampleZh: '今天早上的空气很清新，非常适合在公园散步。',
+    examplePinyin: 'Jīntiān zǎoshang de kōngqì hěn qīngxīn, fēicháng shìhé zài gōngyuán sànbù.',
+    exampleVi: 'Không khí sáng nay rất trong lành, vô cùng thích hợp để đi dạo trong công viên.',
     usageNote: '💡 Khi nối Chủ ngữ + Tính từ khẳng định, tiếng Trung thường chèn 很 để câu cân đối.'
   },
   {
@@ -855,9 +855,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '大 (Đại)',
     measureWord: '太 + Adj + 了！',
     emoji: '🤩',
-    exampleZh: '今天的菜太好吃了！太感谢您了！',
-    examplePinyin: 'Jīntiān de cài tài hǎochī le! Tài gǎnxiè nín le!',
-    exampleVi: 'Món ăn hôm nay ngon quá đi mất! Cảm ơn ngài quá!',
+    exampleZh: '奶奶做的清蒸鲈鱼味道太鲜美了！',
+    examplePinyin: 'Nǎinai zuò de qīngzhēng lúyú wèidào tài xiānměi le!',
+    exampleVi: 'Món cá vược hấp bà nội làm thơm ngon quá đi mất!',
     usageNote: '💡 Dạng phủ định: 不太 + Adj (không ... lắm, bỏ 了).'
   },
   {
@@ -895,9 +895,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '目 (Mục)',
     measureWord: '真 + Adj (+ 啊)',
     emoji: '✨',
-    exampleZh: '你的字写得真漂亮！这是真的吗？',
-    examplePinyin: 'Nǐ de zì xiě de zhēn piàoliang! Zhè shì zhēn de ma?',
-    exampleVi: 'Chữ bạn viết đẹp thật đấy! Chuyện này có thật không?',
+    exampleZh: '你用毛笔写的楷书汉字真工整！',
+    examplePinyin: 'Nǐ yòng máobǐ xiě de kǎishū Hànzì zhēn gōngzhěng!',
+    exampleVi: 'Chữ Hán Khải thư bạn viết bằng bút lông ngay ngắn thật đấy!',
     usageNote: '💡 Thường dùng bộc lộ cảm xúc trực tiếp.'
   },
   {
@@ -1095,9 +1095,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '尤 (Uông)',
     measureWord: '一...就... / 早 + 就',
     emoji: '⚡',
-    exampleZh: '我一下课就回家。他六点就起床了。',
-    examplePinyin: 'Wǒ yí xiàkè jiù huíjiā. Tā liù diǎn jiù qǐchuáng le.',
-    exampleVi: 'Tôi hễ tan học liền về nhà. Cậu ấy mới 6 giờ đã dậy rồi.',
+    exampleZh: '放学铃声一响，同学们就排队走出教室。',
+    examplePinyin: 'Fàngxué língshēng yì xiǎng, tóngxuémen jiù páiduì zǒuchū jiàoshì.',
+    exampleVi: 'Tiếng chuông tan học vừa reo, các bạn học sinh liền xếp hàng bước ra khỏi lớp.',
     usageNote: '💡 Biểu thị việc xảy ra sớm, nhanh, dễ dàng (trái với 才).'
   },
   {
@@ -2395,9 +2395,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '亻 (Nhân)',
     measureWord: '一位老师 / 几位客人',
     emoji: '🧑‍🏫',
-    exampleZh: '请问，你们几位？请跟我来这边坐。',
-    examplePinyin: 'Qǐngwèn, nǐmen jǐ wèi? Qǐng gēn wǒ lái zhèbiān zuò.',
-    exampleVi: 'Xin hỏi quý khách đi mấy vị ạ? Mời đi theo tôi sang bên này.',
+    exampleZh: '前面那位微笑着招手的女士是我们的校长。',
+    examplePinyin: 'Qiánmiàn nà wèi wēixiàozhe zhāoshǒu de nǚshì shì wǒmen de xiàozhǎng.',
+    exampleVi: 'Vị nữ giáo viên đang mỉm cười vẫy tay phía trước là hiệu trưởng của chúng tôi.',
     usageNote: '💡 Lịch sự hơn 个 khi đếm thầy cô, khách, bác sĩ.'
   },
   {
@@ -2655,9 +2655,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '人 / 干',
     measureWord: '今年 + Tuổi/Mục tiêu',
     emoji: '📍',
-    exampleZh: '你今年多大？我今年二十岁了。',
-    examplePinyin: 'Nǐ jīnnián duōdà? Wǒ jīnnián èrshí suì le.',
-    exampleVi: 'Năm nay bạn bao nhiêu tuổi? Năm nay tôi 20 tuổi.',
+    exampleZh: '今年秋天我们全家计划去桂林山水旅行。',
+    examplePinyin: 'Jīnnián qiūtiān wǒmen quánjiā jìhuà qù Guìlín shānshuǐ lǚxíng.',
+    exampleVi: 'Mùa thu năm nay cả nhà tôi dự định đi du lịch ngắm non nước Quế Lâm.',
     usageNote: '💡 Năm nay.'
   },
   {
@@ -2735,9 +2735,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '口 (Khẩu)',
     measureWord: '几月几号 / 号码',
     emoji: '🗓️',
-    exampleZh: '请问今天几月几号？今天十号。',
-    examplePinyin: 'Qǐngwèn jīntiān jǐ yuè jǐ hào? Jīntiān shí hào.',
-    exampleVi: 'Xin hỏi hôm nay ngày mấy tháng mấy? Hôm nay mùng 10.',
+    exampleZh: '每年十月一号是中国的国庆节。',
+    examplePinyin: 'Měinián shíyuè yī hào shì Zhōngguó de Guóqìngjié.',
+    exampleVi: 'Ngày mùng 1 tháng 10 hằng năm là ngày Quốc khánh Trung Quốc.',
     usageNote: '💡 Cũng dùng hỏi số điện thoại (电话号码) hoặc cỡ áo giày (几号).'
   },
   {
@@ -3355,9 +3355,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '口 / 宀',
     measureWord: '个 (gè - tên)',
     emoji: '🪪',
-    exampleZh: '请问你叫什么名字？我叫明英。',
-    examplePinyin: 'Qǐngwèn nǐ jiào shénme míngzi? Wǒ jiào Míngyīng.',
-    exampleVi: 'Xin hỏi bạn tên là gì? Tôi tên là Minh Anh.',
+    exampleZh: '老师把每位新同学的名字都工整地记在了名册上。',
+    examplePinyin: 'Lǎoshī bǎ měi wèi xīn tóngxué de míngzi dōu gōngzhěng de jì zài le míngcè shàng.',
+    exampleVi: 'Cô giáo ghi chép ngay ngắn tên của từng bạn học sinh mới vào danh sách lớp.',
     usageNote: '💡 Họ là 姓 (xìng), tên đầy đủ trang trọng là 姓名.'
   },
   {
@@ -3375,9 +3375,9 @@ export const ZH_PART9_CORE_COMMON = [
     radical: '山 (Sơn)',
     measureWord: '十岁 / 几岁',
     emoji: '🎂',
-    exampleZh: '你今年几岁了？老奶奶今年八十岁了。',
-    examplePinyin: 'Nǐ jīnnián jǐ suì le? Lǎonǎinai jīnnián bāshí suì le.',
-    exampleVi: 'Năm nay cháu mấy tuổi? Bà cụ năm nay 80 tuổi rồi.',
+    exampleZh: '小朋友，你今年几岁了？',
+    examplePinyin: 'Xiǎopéngyou, nǐ jīnnián jǐ suì le?',
+    exampleVi: 'Bạn nhỏ ơi, năm nay cháu mấy tuổi rồi?',
     usageNote: '💡 Hỏi trẻ em dùng 几岁; người trẻ dùng 多大; người cao tuổi dùng 多大年纪!'
   }
 ];

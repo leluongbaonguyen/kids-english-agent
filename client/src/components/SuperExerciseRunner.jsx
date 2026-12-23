@@ -831,7 +831,7 @@ export default function SuperExerciseRunner({
               {theme.arenaTag}
             </span>
             <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] sm:text-[11px] font-bold text-slate-200">
-              {current.lang === 'zh' ? '🇨🇳 Trung' : '🇬🇧 Anh'} • #{current.bankIdx + 1}/3,000
+              {current.lang === 'zh' ? '🇨🇳 Trung' : '🇬🇧 Anh'} • #{current.bankDisplayIdx || ((Number(current.bankIdx) % (current.bankTotal || 3000)) + 1)}/{(current.bankTotal || 3000).toLocaleString('en-US')}
             </span>
           </div>
 

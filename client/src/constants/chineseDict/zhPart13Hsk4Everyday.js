@@ -335,9 +335,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '扌 / 欠',
     measureWord: '非常抱歉',
     emoji: '🙇',
-    exampleZh: '真抱歉，让您久等了！路上车实在太多。',
-    examplePinyin: 'Zhēn bàoqiàn, ràng nín jiǔděng le! Lùshang chē shízài tài duō.',
-    exampleVi: 'Thật xin lỗi đã để ngài đợi lâu! Ngoài đường đông xe quá.',
+    exampleZh: '真抱歉让您久等了，刚才路上的车实在太多。',
+    examplePinyin: 'Zhēn bàoqiàn ràng nín jiǔděng le, gāngcái lùshang de chē shízài tài duō.',
+    exampleVi: 'Thật xin lỗi đã để ngài đợi lâu, vừa nãy ngoài đường đông xe quá.',
     usageNote: '💡 Trang trọng hơn 对不起 và 不好意思.'
   },
   {
@@ -795,9 +795,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '人 / 木',
     measureWord: '从来没(有) / 从来不',
     emoji: '♾️',
-    exampleZh: '他从来不迟到。我以前从来没吃过这么好吃的面条。',
-    examplePinyin: 'Tā cónglái bù chídào. Wǒ yǐqián cónglái méi chīguò zhème hǎochī de miàntiáo.',
-    exampleVi: 'Anh ấy từ trước giờ chưa bao giờ đến muộn. Tôi chưa từng ăn mì ngon thế.',
+    exampleZh: '他守时极了，上课和开会从来没有迟到过。',
+    examplePinyin: 'Tā shǒushí jíle, shàngkè hé kāihuì cónglái méiyǒu chídào guò.',
+    exampleVi: 'Cậu ấy cực kỳ đúng giờ, đi học hay họp hành chưa bao giờ đến muộn.',
     usageNote: '💡 Luôn nhớ: 从来 + 不 / 没(有).'
   },
   {
@@ -1035,9 +1035,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '扌 (Thủ)',
     measureWord: '掉在地上 / 忘掉',
     emoji: '🍂',
-    exampleZh: '秋风把枯黄的树叶吹掉了。不要把好习惯丢掉。',
-    examplePinyin: 'Qiūfēng bǎ kūhuáng de shùyè chuīdiào le. Búyào bǎ hǎo xíguàn diūdiào.',
-    exampleVi: 'Gió thu thổi rụng lá vàng. Đừng vứt bỏ thói quen tốt.',
+    exampleZh: '一阵凉爽的秋风吹过，树上枯黄的叶子纷纷落掉了。',
+    examplePinyin: 'Yí zhèn liángshuǎng de qiūfēng chuīguò, shùshàng kūhuáng de yèzi fēnfēn luòdiào le.',
+    exampleVi: 'Một cơn gió thu mát lạnh thổi qua, những chiếc lá úa vàng trên cây thi nhau rụng xuống.',
     usageNote: '💡 Cũng dùng để nói \'quên mất / bỏ đi\': 忘掉, 改掉.'
   },
   {
@@ -1795,9 +1795,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '亠 (Đầu)',
     measureWord: '交作业 / 交朋友',
     emoji: '🤝',
-    exampleZh: '请把写完的作文交给我。我喜欢跟不同国家的人交朋友。',
-    examplePinyin: 'Qǐng bǎ xiěwán de zuòwén jiāo gěi wǒ. Wǒ xǐhuan gēn bùtóng guójiā de rén jiāo péngyou.',
-    exampleVi: 'Xin nộp bài văn viết xong cho tôi. Tôi thích kết bạn khắp các nước.',
+    exampleZh: '下课前请同学们把写好的中文作文交到讲台上。',
+    examplePinyin: 'Xiàkè qián qǐng tóngxuémen bǎ xiěhǎo de Zhōngwén zuòwén jiāo dào jiǎngtái shàng.',
+    exampleVi: 'Trước khi tan học mời các bạn nộp bài văn tiếng Trung đã viết xong lên bục giảng.',
     usageNote: '💡 Kết bạn = 交朋友; nộp bài = 交作业.'
   },
   {
@@ -3035,9 +3035,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '亻 (Nhân)',
     measureWord: '停车 / 停电 / 雨停了',
     emoji: '🛑',
-    exampleZh: '雨终于停了！前面禁止停车，请开往停车场。',
-    examplePinyin: 'Yǔ zhōngyú tíng le! Qiánmiàn jìnzhǐ tíngchē, qǐng kāiwǎng tíngchēchǎng.',
-    exampleVi: 'Mưa cuối cùng cũng tạnh rồi! Phía trước cấm đỗ xe.',
+    exampleZh: '下了整整一上午的春雨终于停了，天边出现了彩虹。',
+    examplePinyin: 'Xià le zhěngzhěng yí shàngwǔ de chūnyǔ zhōngyú tíng le, tiānbiān chūxiàn le cǎihóng.',
+    exampleVi: 'Cơn mưa xuân rơi suốt cả buổi sáng cuối cùng cũng tạnh, phía chân trời xuất hiện cầu vồng.',
     usageNote: '💡 Bãi đỗ xe = 停车场.'
   },
   {
@@ -3395,9 +3395,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '行 (Hành)',
     measureWord: '行不行？ / 银行',
     emoji: '👌',
-    exampleZh: 'A：我们八点出门行吗？B：行！没问题。',
-    examplePinyin: 'A: Wǒmen bā diǎn chūmén xíng ma? B: Xíng! Méi wèntí.',
-    exampleVi: 'A: 8 giờ chúng ta ra cửa được không? B: Được luôn! Không vấn đề.',
+    exampleZh: '明天上午八点我们在学校正门口集合，你看行吗？',
+    examplePinyin: 'Míngtiān shàngwǔ bā diǎn wǒmen zài xuéxiào zhèngménkǒu jíhé, nǐ kàn xíng ma?',
+    exampleVi: 'Tám giờ sáng mai chúng ta tập trung ở cổng chính trường học, bạn thấy được không?',
     usageNote: '💡 Đọc xíng là \'được/đi\'; đọc háng là \'hàng/ngành/ngân hàng\' (银行).'
   },
   {
@@ -4315,9 +4315,9 @@ export const ZH_PART13_HSK4_EVERYDAY = [
     radical: '一 (Nhất)',
     measureWord: '什么专业？',
     emoji: '🎓',
-    exampleZh: '你在大学学的什么专业？我学的是国际贸易。',
-    examplePinyin: 'Nǐ zài dàxué xué de shénme zhuānyè? Wǒ xué de shì guójì màoyì.',
-    exampleVi: 'Ở đại học bạn học chuyên ngành gì? Tôi học Thương mại quốc tế.',
+    exampleZh: '姐姐在大学里攻读的是国际经贸专业。',
+    examplePinyin: 'Jiějie zài dàxué lǐ gōngdú de shì guójì jīngmào zhuānyè.',
+    exampleVi: 'Chị gái tôi theo học chuyên ngành Kinh tế Thương mại Quốc tế tại đại học.',
     usageNote: '💡 Chuyên nghiệp!'
   },
   {

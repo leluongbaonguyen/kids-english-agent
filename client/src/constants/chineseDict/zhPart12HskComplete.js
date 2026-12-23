@@ -15,9 +15,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '人 (Nhân)',
     measureWord: '个 / 位',
     emoji: '🧑',
-    exampleZh: '今天公园里的人真多！中国人热情友好。',
-    examplePinyin: 'Jīntiān gōngyuán lǐ de rén zhēn duō! Zhōngguórén rèqíng yǒuhǎo.',
-    exampleVi: 'Hôm nay người trong công viên đông thật! Người TQ nhiệt tình thân thiện.',
+    exampleZh: '周末的中央公园里散步和放风筝的人真多！',
+    examplePinyin: 'Zhōumò de Zhōngyāng Gōngyuán lǐ sànbù hé fàng fēngzheng de rén zhēn duō!',
+    exampleVi: 'Cuối tuần trong công viên trung tâm có thật nhiều người đi dạo và thả diều!',
     usageNote: '💡 Chữ tượng hình dáng người đang bước đi.'
   },
   {
@@ -135,9 +135,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '宀 (Miên)',
     measureWord: '个 / 家',
     emoji: '🏡',
-    exampleZh: '我爱我家。欢迎有空来我家玩！',
-    examplePinyin: 'Wǒ ài wǒ jiā. Huānyíng yǒukòng lái wǒ jiā wán!',
-    exampleVi: 'Tôi yêu gia đình tôi. Chào mừng lúc nào rảnh qua nhà tôi chơi!',
+    exampleZh: '每逢传统节日，远行的游子都盼望早日回到温暖的家。',
+    examplePinyin: 'Měiféng chuántǒng jiérì, yuǎnxíng de yóuzǐ dōu pànwàng zǎorì huídào wēnnuǎn de jiā.',
+    exampleVi: 'Mỗi dịp lễ Tết truyền thống, người đi xa đều mong sớm trở về ngôi nhà ấm áp.',
     usageNote: '💡 Trên là mái nhà 宀, dưới là 豕 (lợn) -> nhà có mái che và vật nuôi.'
   },
   {
@@ -155,9 +155,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '讠 (Ngôn)',
     measureWord: '请坐 / 请进 / 请问',
     emoji: '🙇',
-    exampleZh: '请坐！请问您想喝茶还是喝咖啡？',
-    examplePinyin: 'Qǐng zuò! Qǐngwèn nín xiǎng hēchá háishi hē kāfēi?',
-    exampleVi: 'Mời ngồi! Xin hỏi ngài muốn uống trà hay uống cà phê?',
+    exampleZh: '客人刚进门，主人便热情地请大家入座品茶。',
+    examplePinyin: 'Kèrén gāng jìnmén, zhǔrén biàn rèqíng de qǐng dàjiā rùzuò pǐnchá.',
+    exampleVi: 'Khách vừa bước vào cửa, chủ nhà liền nhiệt tình mời mọi người ngồi xuống thưởng trà.',
     usageNote: '💡 Chữ lịch sự đứng đầu câu mệnh lệnh.'
   },
   {
@@ -195,9 +195,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '口 (Khẩu)',
     measureWord: 'Mở đầu điện thoại',
     emoji: '☎️',
-    exampleZh: '喂，你好！请问是王老师吗？',
-    examplePinyin: 'Wéi, nǐhǎo! Qǐngwèn shì Wáng lǎoshī ma?',
-    exampleVi: 'A lô, xin chào! Xin hỏi có phải thầy Vương không ạ?',
+    exampleZh: '接起电话时，我们要先礼貌地说一声喂，请问找哪位。',
+    examplePinyin: 'Jiēqǐ diànhuà shí, wǒmen yào xiān lǐmào de shuō yì shēng wéi, qǐngwèn zhǎo nǎ wèi.',
+    exampleVi: 'Khi nhấc máy điện thoại, chúng ta nên lịch sự nói a lô trước rồi hỏi tìm ai.',
     usageNote: '💡 Nghe điện thoại đọc wéi (thanh 2); cho thú ăn đọc wèi.'
   },
   {
@@ -235,9 +235,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '亻 (Nhân)',
     measureWord: '住在哪儿？',
     emoji: '🏘️',
-    exampleZh: '你住在哪儿？我住在学校旁边的公寓。',
-    examplePinyin: 'Nǐ zhù zài nǎr? Wǒ zhù zài xuéxiào pángbiān de gōngyù.',
-    exampleVi: 'Bạn sống ở đâu? Tôi sống ở căn hộ cạnh trường học.',
+    exampleZh: '我们一家人住在离地铁站很近的安静小区里。',
+    examplePinyin: 'Wǒmen yì jiā rén zhù zài lí dìtiězhàn hěn jìn de ānjìng xiǎoqū lǐ.',
+    exampleVi: 'Cả gia đình tôi sống trong một khu dân cư yên tĩnh rất gần ga tàu điện ngầm.',
     usageNote: '💡 Cũng dùng làm bổ ngữ kết quả \'chặt/chắc\': 记住 (nhớ kỹ), 拿住 (cầm chắc).'
   },
   {
@@ -515,9 +515,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '又 / 辶',
     measureWord: '欢迎光临',
     emoji: '🎊',
-    exampleZh: '欢迎来到中国北京！请随便参观。',
-    examplePinyin: 'Huānyíng láidào Zhōngguó Běijīng! Qǐng suíbiàn cānguān.',
-    exampleVi: 'Chào mừng đến với Bắc Kinh Trung Quốc! Xin mời tham quan tự nhiên.',
+    exampleZh: '全校师生热烈欢迎来自世界各地的交流学生！',
+    examplePinyin: 'Quánxiào shīshēng rèliè huānyíng láizì shìjiè gèdì de jiāoliú xuéshēng!',
+    exampleVi: 'Thầy trò toàn trường nhiệt liệt chào đón các bạn học sinh giao lưu từ khắp thế giới!',
     usageNote: '💡 Cửa hàng chào khách: 欢迎光临!'
   },
   {
@@ -635,9 +635,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '足 (Túc)',
     measureWord: '条 (tiáo - con đường)',
     emoji: '🛣️',
-    exampleZh: '请问去动物园怎么走？坐一路公共汽车就到了。',
-    examplePinyin: 'Qǐngwèn qù dòngwùyuán zěnme zǒu? Zuò yī lù gōnggòng qìchē jiù dào le.',
-    exampleVi: 'Xin hỏi đi sở thú đi thế nào? Bắt xe buýt tuyến số 1 là tới.',
+    exampleZh: '沿着这条种满梧桐树的林荫路一直往前走就到博物馆了。',
+    examplePinyin: 'Yánzhe zhè tiáo zhòngmǎn wútóngshù de línyīnlù yìzhí wǎng qián zǒu jiù dào bówùguǎn le.',
+    exampleVi: 'Đi thẳng dọc theo con đường rợp bóng cây ngô đồng này là tới bảo tàng.',
     usageNote: '💡 Đi đường = 走路.'
   },
   {
@@ -795,9 +795,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '雨 (Vũ)',
     measureWord: '场 (cháng - trận)',
     emoji: '❄️',
-    exampleZh: '下雪了！孩子们高兴地跑到院子里堆雪人。',
-    examplePinyin: 'Xiàxuě le! Háizimen gāoxìng de pǎodào yuànzi lǐ duī xuěrén.',
-    exampleVi: 'Tuyết rơi rồi! Trẻ con vui sướng chạy ra sân đắp người tuyết.',
+    exampleZh: '冬天清晨院子里积了一层厚厚的白雪，美得像童话。',
+    examplePinyin: 'Dōngtiān qīngchén yuànzi lǐ jī le yì céng hòuhòu de báixuě, měi de xiàng tónghuà.',
+    exampleVi: 'Sáng sớm mùa đông sân nhà phủ một lớp tuyết trắng dày, đẹp như cổ tích.',
     usageNote: '💡 Tuyết rơi = 下雪.'
   },
   {
@@ -815,9 +815,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '讠 (Ngôn)',
     measureWord: '让 + Ai + Làm gì',
     emoji: '🤝',
-    exampleZh: '妈妈每天让我七点起床。这个好消息让我非常高兴。',
-    examplePinyin: 'Māma měitiān ràng wǒ qī diǎn qǐchuáng. Zhège hǎo xiāoxi ràng wǒ fēicháng gāoxìng.',
-    exampleVi: 'Mẹ bảo tôi mỗi ngày 7 giờ dậy. Tin vui này khiến tôi rất vui.',
+    exampleZh: '这个振奋人心的好消息让全班同学都非常开心。',
+    examplePinyin: 'Zhège zhènfèn rénxīn de hǎo xiāoxi ràng quánbān tóngxué dōu fēicháng kāixīn.',
+    exampleVi: 'Tin vui đầy phấn khởi này khiến cả lớp đều vô cùng hạnh phúc.',
     usageNote: '💡 Cũng dùng làm giới từ câu bị động trong văn nói.'
   },
   {
@@ -1015,9 +1015,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '心 (Tâm)',
     measureWord: '什么意思 / 有意思',
     emoji: '💡',
-    exampleZh: '请问这句话是什么意思？我觉得这本书很有意思。',
-    examplePinyin: 'Qǐngwèn zhè jù huà shì shénme yìsi? Wǒ juéde zhè běn shū hěn yǒuyìsi.',
-    exampleVi: 'Xin hỏi câu này nghĩa là gì? Tôi thấy cuốn sách này rất thú vị.',
+    exampleZh: '请问这句古老的中国谚语到底是什么意思？',
+    examplePinyin: 'Qǐngwèn zhè jù gǔlǎo de Zhōngguó yànyǔ dàodǐ shì shénme yìsi?',
+    exampleVi: 'Xin hỏi câu tục ngữ cổ Trung Quốc này rốt cuộc mang ý nghĩa gì vậy?',
     usageNote: '💡 Đa nghĩa HSK 2: 意思 (ý nghĩa), 有意思 (thú vị), 小意思 (chút quà mọn).'
   },
   {
@@ -1135,9 +1135,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '一 (Nhất)',
     measureWord: '桌子上 / 上车 / 上课',
     emoji: '⬆️',
-    exampleZh: '手机在桌子上。我们上车去学校上课吧！',
-    examplePinyin: 'Shǒujī zài zhuōzi shang. Wǒmen shàngchē qù xuéxiào shàngkè ba!',
-    exampleVi: 'Điện thoại ở trên bàn. Chúng ta lên xe tới trường vào lớp thôi!',
+    exampleZh: '我把刚借来的百科全书整齐地摆在桌子上。',
+    examplePinyin: 'Wǒ bǎ gāng jièlái de bǎikē quánshū zhěngqí de bǎi zài zhuōzi shàng.',
+    exampleVi: 'Tôi xếp ngay ngắn bộ sách bách khoa vừa mượn lên trên mặt bàn.',
     usageNote: '💡 Cũng chỉ thời gian trước: 上个月 (tháng trước), 上周 (tuần trước).'
   },
   {
@@ -1155,9 +1155,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '一 (Nhất)',
     measureWord: '下面 / 下车 / 下雨',
     emoji: '⬇️',
-    exampleZh: '猫在椅子下面。下周我们要去公园旅游。',
-    examplePinyin: 'Māo zài yǐzi xiàmiàn. Xià zhōu wǒmen yào qù gōngyuán lǚyóu.',
-    exampleVi: 'Con mèo ở dưới ghế. Tuần sau chúng tôi đi công viên du lịch.',
+    exampleZh: '炎热的夏天午后，人们喜欢在凉爽的大树下乘凉聊天。',
+    examplePinyin: 'Yánrè de xiàtiān wǔhòu, rénmen xǐhuan zài liángshuǎng de dàshù xià chéngliáng liáotiān.',
+    exampleVi: 'Buổi trưa mùa hè oi ả, mọi người thích ngồi hóng mát trò chuyện dưới tán cây lớn.',
     usageNote: '💡 Thời gian tiếp theo: 下个月 (tháng sau), 下次 (lần sau).'
   },
   {
@@ -1656,9 +1656,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '勹 (Bao)',
     measureWord: '个 / 包 (gói)',
     emoji: '👜',
-    exampleZh: '妈妈新买的白色手提包特别好看。今天我们包饺子。',
-    examplePinyin: 'Māma xīn mǎi de báisè shǒutíbāo tèbié hǎokàn. Jīntiān wǒmen bāo jiǎozi.',
-    exampleVi: 'Chiếc túi xách trắng mẹ mới mua đẹp thật. Hôm nay ta gói sủi cảo.',
+    exampleZh: '除夕夜全家人围坐在餐桌旁，一起开心地包饺子。',
+    examplePinyin: 'Chúxīyè quánjiārén wéizuò zài cānzhuō páng, yìqǐ kāixīn de bāo jiǎozi.',
+    exampleVi: 'Đêm giao thừa cả nhà quây quần bên bàn ăn, cùng nhau vui vẻ gói sủi cảo.',
     usageNote: '💡 Túi đeo = 包包.'
   },
   {
@@ -1776,9 +1776,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '口 (Khẩu)',
     measureWord: '三口人 / 喝一口',
     emoji: '👄',
-    exampleZh: '你家有几口人？我家有四口人：爸妈、姐姐和我。',
-    examplePinyin: 'Nǐ jiā yǒu jǐ kǒu rén? Wǒ jiā yǒu sì kǒu rén: bàmā, jiějie hé wǒ.',
-    exampleVi: 'Nhà bạn có mấy người? Nhà tôi có 4 người: bố mẹ, chị và tôi.',
+    exampleZh: '我们家一共有四口人，分别是爸爸、妈妈、姐姐和我。',
+    examplePinyin: 'Wǒmen jiā yígòng yǒu sì kǒu rén, fēnbié shì bàba, māma, jiějie hé wǒ.',
+    exampleVi: 'Nhà tôi có tất cả bốn người, gồm bố, mẹ, chị gái và tôi.',
     usageNote: '💡 Đếm số người trong gia đình dùng 口!'
   },
   {
@@ -2036,9 +2036,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '工 (Công)',
     measureWord: '差十分 / 差不多',
     emoji: '⏳',
-    exampleZh: '现在差五分九点。他的汉语水平一点儿也不差。',
-    examplePinyin: 'Xiànzài chà wǔ fēn jiǔ diǎn. Tā de Hànyǔ shuǐpíng yìdiǎnr yě bú chà.',
-    exampleVi: 'Bây giờ 9 giờ kém 5. Trình độ tiếng Trung của cậu ấy không hề kém.',
+    exampleZh: '离演出正式开始还差十分钟，请观众尽快入座。',
+    examplePinyin: 'Lí yǎnchū zhèngshì kāishǐ hái chà shí fēnzhōng, qǐng guānzhòng jǐnkuài rùzuò.',
+    exampleVi: 'Chỉ còn thiếu mười phút nữa là buổi biểu diễn chính thức bắt đầu, mời khán giả nhanh chóng ổn định chỗ ngồi.',
     usageNote: '💡 4 âm hay gặp: chà (kém), chā (sai biệt), chāi (công tác), cī (lệch).'
   },
   {
@@ -2316,9 +2316,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '木 (Mộc)',
     measureWord: 'Adj + 极了！',
     emoji: '🔥',
-    exampleZh: '太棒了！今天的烤鸭真是好吃极了！',
-    examplePinyin: 'Tài bàng le! Jīntiān de kǎoyā zhēnshì hǎochī jíle!',
-    exampleVi: 'Tuyệt quá! Vịt quay hôm nay thực sự ngon cực kỳ!',
+    exampleZh: '刚出炉的北京烤鸭皮脆肉嫩，味道真是好吃极了！',
+    examplePinyin: 'Gāng chūlú de Běijīng kǎoyā pí cuì ròu nèn, wèidào zhēnshì hǎochī jíle!',
+    exampleVi: 'Vịt quay Bắc Kinh mới ra lò da giòn thịt mềm, hương vị thực sự ngon cực kỳ!',
     usageNote: '💡 Cấu trúc cố định HSK 3: Tính từ + 极了!'
   },
   {
@@ -2516,9 +2516,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '火 (Hỏa)',
     measureWord: '盏 (zhǎn - chiếc)',
     emoji: '💡',
-    exampleZh: '请开灯！红绿灯路口要注意交通安全。',
-    examplePinyin: 'Qǐng kāidēng! Hónglǜdēng lùkǒu yào zhùyì jiāotōng ānquán.',
-    exampleVi: 'Xin bật đèn lên! Ngã tư đèn giao thông cần chú ý an toàn.',
+    exampleZh: '天色渐渐暗了下来，妈妈顺手打开了客厅里温暖的吊灯。',
+    examplePinyin: 'Tiānsè jiànjiàn àn le xiàlái, māma shùnshǒu dǎkāi le kètīng lǐ wēnnuǎn de diàodēng.',
+    exampleVi: 'Trời dần tối lại, mẹ tiện tay bật chiếc đèn chùm ấm áp trong phòng khách.',
     usageNote: '💡 Đèn lồng = 灯笼.'
   },
   {
@@ -2596,9 +2596,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '爫 / 女',
     measureWord: '我的爱好是...',
     emoji: '🎨',
-    exampleZh: '你的业余爱好是什么？我的爱好是读书和旅游。',
-    examplePinyin: 'Nǐ de yèyú àihào shì shénme? Wǒ de àihào shì dúshū hé lǚyóu.',
-    exampleVi: 'Sở thích lúc rảnh của bạn là gì? Sở thích của tôi là đọc sách và du lịch.',
+    exampleZh: '我的业余爱好是在周末拉小提琴和阅读科普书籍。',
+    examplePinyin: 'Wǒ de yèyú àihào shì zài zhōumò lā xiǎotíqín hé yuèdú kēpǔ shūjí.',
+    exampleVi: 'Sở thích lúc rảnh của tôi là chơi đàn vĩ cầm và đọc sách khoa học thường thức vào cuối tuần.',
     usageNote: '💡 CHÚ Ý: Chữ 好 ở đây đọc thanh 4 (hào)!'
   },
   {
@@ -2676,9 +2676,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '疒 (Nạch)',
     measureWord: '太瘦了 / 瘦肉',
     emoji: '🏃',
-    exampleZh: '你最近是不是瘦了？注意多吃点营养食物。',
-    examplePinyin: 'Nǐ zuìjìn shìbushì shòu le? Zhùyì duō chī diǎn yíngyǎng shíwù.',
-    exampleVi: 'Dạo này bạn gầy đi phải không? Nhớ ăn thêm đồ bổ dưỡng.',
+    exampleZh: '你最近忙于备考好像瘦了不少，记得按时吃饭补充营养。',
+    examplePinyin: 'Nǐ zuìjìn mángyú bèikǎo hǎoxiàng shòu le bùshǎo, jìde ànshí chīfàn bǔchōng yíngyǎng.',
+    exampleVi: 'Dạo này bạn bận ôn thi trông gầy đi nhiều, nhớ ăn uống đúng giờ để bổ sung dinh dưỡng nhé.',
     usageNote: '💡 Thịt nạc = 瘦肉 (đối lập 肥肉 mỡ).'
   },
   {
@@ -2936,9 +2936,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '艹 (Thảo)',
     measureWord: '朵 / 花钱',
     emoji: '🌸',
-    exampleZh: '花园里的花儿真美。这件大衣花了我三百块钱。',
-    examplePinyin: 'Huāyuán lǐ de huār zhēn měi. Zhè jiàn dàyī huā le wǒ sānbǎi kuài qián.',
-    exampleVi: 'Hoa trong vườn đẹp quá. Chiếc áo khoác này tốn của tôi 300 tệ.',
+    exampleZh: '阳春三月，植物园里各色盛开的郁金香花格外迷人。',
+    examplePinyin: 'Yángchūn sānyuè, zhíwùyuán lǐ gèsè shèngkāi de yùjīnxiāng huā géwài mírén.',
+    exampleVi: 'Tháng ba mùa xuân ấm áp, đủ sắc hoa tulip nở rộ trong vườn bách thảo thật quyến rũ.',
     usageNote: '💡 Cực kỳ quan trọng: 人 + 花 + Thời gian/Tiền + 做某事!'
   },
   {
@@ -3076,9 +3076,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '角 (Giác)',
     measureWord: '两角五分',
     emoji: '🪙',
-    exampleZh: '一人民币等于十角。桌子的四个角很圆滑。',
-    examplePinyin: 'Yì Rénmínbì děngyú shí jiǎo. Zhuōzi de sì ge jiǎo hěn yuánhuá.',
-    exampleVi: '1 Nhân dân tệ bằng 10 hào. Bốn góc bàn rất nhẵn mịn.',
+    exampleZh: '按照中国货币换算，一元人民币正好等于十角。',
+    examplePinyin: 'Ànzhào Zhōngguó huòbì huànsuàn, yì yuán Rénmínbì zhènghǎo děngyú shí jiǎo.',
+    exampleVi: 'Theo quy đổi tiền tệ Trung Quốc, một Nhân dân tệ đúng bằng mười hào.',
     usageNote: '💡 1 tệ = 10 hào (角 trong văn viết / 毛 máo trong văn nói).'
   },
   {
@@ -3176,9 +3176,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '走 (Tẩu)',
     measureWord: '越...越... / 越来越...',
     emoji: '📈',
-    exampleZh: '春雨越下越大。你的汉字写得越来越漂亮了！',
-    examplePinyin: 'Chūnyǔ yuè xià yuè dà. Nǐ de Hànzì xiě de yuèláiyuè piàoliang le!',
-    exampleVi: 'Mưa xuân càng rơi càng to. Chữ Hán bạn viết càng ngày càng đẹp!',
+    exampleZh: '经过反复练习，他的毛笔字写得越来越流畅了！',
+    examplePinyin: 'Jīngguò fǎnfù liànxí, tā de máobǐzì xiě de yuèláiyuè liúchàng le!',
+    exampleVi: 'Sau nhiều lần luyện tập, chữ bút lông của cậu ấy viết càng ngày càng lưu loát!',
     usageNote: '💡 2 mẫu câu vàng HSK 3: 越来越 + Adj và 越 A 越 B.'
   },
   {
@@ -3376,9 +3376,9 @@ export const ZH_PART12_HSK_COMPLETE = [
     radical: '王 (Vương)',
     measureWord: '我们班 / 航班',
     emoji: '🎓',
-    exampleZh: '我们班一共有二十八个学生。这班飞机九点起飞。',
-    examplePinyin: 'Wǒmen bān yígòng yǒu èrshíbā ge xuésheng. Zhè bān fēijī jiǔ diǎn qǐfēi.',
-    exampleVi: 'Lớp chúng tôi có 28 học sinh. Chuyến bay này cất cánh lúc 9 giờ.',
+    exampleZh: '我们班一共有二十八位团结友爱的同学。',
+    examplePinyin: 'Wǒmen bān yígòng yǒu èrshíbā wèi tuánjié yǒu\'ài de tóngxué.',
+    exampleVi: 'Lớp chúng tôi có tất cả hai mươi tám bạn học sinh đoàn kết và thân ái.',
     usageNote: '💡 Bạn cùng lớp = 同班同学.'
   }
 ];
