@@ -328,9 +328,30 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
     ? hskWrongRaw.length
     : (hskWrongRaw && typeof hskWrongRaw === 'object' ? Object.keys(hskWrongRaw).length : 0);
 
-  // C. Writing, Videos & Theory
+  // C. Writing (with SM-2 & Calligraphy Score — backward-compatible with key-only legacy records), Videos & Theory
   const writingMap = safeLocalGet(WRITING_MASTERY_KEY, {});
-  const writingCount = writingMap && typeof writingMap === 'object' ? Object.keys(writingMap).length : 0;
+  const writingEntries =
+    writingMap && typeof writingMap === 'object'
+      ? Object.entries(writingMap)
+          .filter(([k, v]) => Boolean(k) && v !== null && v !== undefined)
+          .map(([k, v]) => (typeof v === 'object' ? { ...v, char: v.char || k } : { char: k, attempts: 1 }))
+      : [];
+  const writingCount = writingEntries.length;
+  const nowEpochMs = dateObj.getTime();
+  const hanziDueEntries = writingEntries
+    .filter((e) => Number(e.nextReviewAt) > 0 && Number(e.nextReviewAt) <= nowEpochMs)
+    .sort((a, b) => (Number(a.nextReviewAt) || 0) - (Number(b.nextReviewAt) || 0));
+  const hanziWeakEntries = writingEntries
+    .filter((e) => (Number(e.totalMistakes ?? e.lastMistakes) || 0) > 0 || (Number(e.lastScore) > 0 && Number(e.lastScore) < 85))
+    .sort((a, b) => (Number(a.lastScore) || 80) - (Number(b.lastScore) || 80));
+  const hanziScoreSum = writingEntries.reduce((acc, e) => acc + (Number(e.lastScore) || (Number(e.lastMistakes) === 0 ? 94 : 78)), 0);
+  const hanziWriting = {
+    totalChars: writingCount,
+    dueReviewCount: hanziDueEntries.length,
+    avgScore: writingCount > 0 ? Math.round(hanziScoreSum / writingCount) : 0,
+    dueCharsStr: hanziDueEntries.slice(0, 6).map((e) => e.char).join(''),
+    weakestChars: hanziWeakEntries.slice(0, 6).map((e) => e.char)
+  };
   const watchedVideosRaw = safeLocalGet(WATCHED_VIDEOS_KEY, []);
   const watchedVideosCount = Array.isArray(watchedVideosRaw)
     ? watchedVideosRaw.length
@@ -598,10 +619,12 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
     {
       id: 'chinese_writing',
       icon: '✍️',
-      label: 'Luyện Viết 214 Bộ',
+      label: 'Luyện Viết Hán & 214 Bộ',
       tab: 'chinese_writing',
-      metric: `${writingCount} chữ đã luyện`,
-      status: writingCount >= 10 ? 'active' : 'pending'
+      metric: hanziWriting.dueReviewCount > 0
+        ? `${writingCount} chữ • ${hanziWriting.dueReviewCount} ôn SM-2`
+        : `${writingCount} chữ • ${hanziWriting.avgScore || 0}đ`,
+      status: hanziWriting.dueReviewCount > 0 ? 'attention' : writingCount >= 10 ? 'active' : 'pending'
     },
     {
       id: 'video_academy',
@@ -649,6 +672,7 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
     hsk30DueCount,
     hskWrongCount,
     writingCount,
+    hanziWriting,
     watchedVideosCount,
     masteredTopicsCount,
     memoryHighestStage: Number(hub.memoryHighestStage) || 1,
@@ -829,6 +853,21 @@ export function evaluateSmartReminders(snapshot, prefs = getAiCoachPrefs(), now 
       detail: 'Ôn đúng nhịp giãn cách giúp giữ trí nhớ dài hạn tới 90% trước khi quên.',
       cta: 'Ôn HSK ngay',
       action: { type: 'NAVIGATE_TO_TAB', payload: { tab: 'chinese_dict' } }
+    });
+  }
+
+  if (snapshot.hanziWriting?.dueReviewCount > 0) {
+    push({
+      id: 'hanzi_sm2_due',
+      priority: snapshot.hanziWriting.dueReviewCount >= 5 ? 'high' : 'medium',
+      icon: '✍️',
+      category: 'Viết Hán SM-2',
+      title: `${snapshot.hanziWriting.dueReviewCount} chữ Hán đến hạn ôn bút thuận SM-2`,
+      detail: snapshot.hanziWriting.dueCharsStr
+        ? `Cần viết lại ngay: ${snapshot.hanziWriting.dueCharsStr} (Điểm bút pháp TB: ${snapshot.hanziWriting.avgScore}/100).`
+        : 'Ôn tập đúng điểm rơi SM-2 để giữ trí nhớ cơ bắp vĩnh viễn.',
+      cta: 'Viết ôn ngay',
+      action: { type: 'OPEN_HANZI_STUDIO', payload: { text: snapshot.hanziWriting.dueCharsStr || '你好中国' } }
     });
   }
 
@@ -1211,7 +1250,7 @@ export function formatAnalyticsGroundingBlock(snapshot, liveCtx = null, reminder
     `- Điểm sẵn sàng: ${snapshot.readinessScore}/100 | Hạng: ${snapshot.rankInfo.title} | Sao: ${snapshot.stars} | Chuỗi: ${snapshot.streakDays} ngày (${snapshot.activeToday ? 'đã học hôm nay' : 'CHƯA học hôm nay'})`,
     `- 5 Trục: ${snapshot.radarAxes.map((a) => `${a.label} ${a.value}%`).join(' | ')}`,
     `- Từ vựng: Anh 3D ${snapshot.enMastered}/${EN_VOCAB_TOTAL} | Trung dict ${snapshot.zhMastered}/${ZH_DICT_TOTAL} | HSK 3.0 ${snapshot.hsk30MasteredTotal}/${HSK30_TOTAL_WORDS} (đến hạn SRS: ${snapshot.hsk30DueCount})`,
-    `- Viết & Video: ${snapshot.writingCount} chữ Hán đã luyện | ${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD | ${snapshot.hskExamsTaken} đề HSK đã thi`,
+    `- Viết & Video: ${snapshot.writingCount} chữ Hán (TB ${snapshot.hanziWriting?.avgScore || 0}đ, ${snapshot.hanziWriting?.dueReviewCount || 0} cần ôn SM-2${snapshot.hanziWriting?.weakestChars?.length ? `, hay sai: ${snapshot.hanziWriting.weakestChars.join('')}` : ''}) | ${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD | ${snapshot.hskExamsTaken} đề HSK đã thi`,
     snapshot.studyClock ? `- Đồng Hồ Học Tập 3D: ${snapshot.studyClock.todayMin}/${snapshot.studyClock.goalMin}p (${snapshot.studyClock.goalPct}%) | ${snapshot.studyClock.sessionsCount} phiên | Tập trung ${snapshot.studyClock.avgFocusScore}% | Trạng thái: ${snapshot.studyClock.activeStatus}` : '',
     `- Siêu Trí Tuệ V6.0: ${arena.stagesCleared}/${ARENA_TOTAL_STAGES} ải (Cấp ${arena.highestTier}/${ARENA_TOTAL_TIERS}, kế tiếp C${arena.nextStage.tier}-Ải ${arena.nextStage.stage}) | Giải ${arena.totalSolved} câu (${arena.accuracyPct}% đúng, chuỗi max ${arena.bestStreak}) | Sổ sai: ${arena.wrongBookCount} Arena + ${snapshot.hskWrongCount} HSK | Dạng yếu nhất: ${arena.weakestMode?.label}`,
     `- 8 Siêu Game: Cờ Tỉ Phú 3D (${arena.games.monopolyWins} thắng, đỉnh $${arena.games.monopolyBestWealth}, ${arena.games.monopolySeen}/3,000 bài) | Khủng Long 3D | Tháp T${arena.games.towerBestFloor}/10 | Mê cung ${arena.games.mazesEscaped} | Kho báu ${arena.games.treasuresFound} | Show ${arena.games.sprintBestScore}đ | Thú ${arena.pet.name} (no ${arena.pet.hunger}%, vui ${arena.pet.happiness}%) | Vườn (${arena.garden.readyCount} chín, ${arena.garden.emptyCount} trống, ${arena.garden.harvestedTrees} đã thu)`
@@ -1232,6 +1271,10 @@ export function formatAnalyticsGroundingBlock(snapshot, liveCtx = null, reminder
     } else if (liveCtx.kind === 'game') {
       lines.push(
         `GAME ĐANG CHƠI TRỰC TIẾP: ${liveCtx.title} (${liveCtx.gameId || 'game'}). Mục tiêu: ${String(liveCtx.objective || '').slice(0, 180)}.`
+      );
+    } else if (liveCtx.kind === 'hanzi_writing') {
+      lines.push(
+        `STUDIO TẬP VIẾT HÁN TỰ ĐANG MỞ: Chữ "${liveCtx.char}" (${liveCtx.pinyin || '—'}, ${liveCtx.strokes || '?'} nét, kết cấu ${liveCtx.structure || 'cân đối'}, sai ${liveCtx.mistakes || 0} nét ở chế độ ${liveCtx.mode || 'guided'}) trong chuỗi "${String(liveCtx.sentence || liveCtx.char).slice(0, 60)}".`
       );
     }
   }

@@ -2746,3 +2746,14 @@ video,
 canvas {
   max-width: 100%;
 }
+
+/* ============================================================================
+   SYSTEM-WIDE FOLDABLE / COMPACT FOCUS MODE (html[data-system-fold="compact"])
+   ============================================================================ */
+html[data-system-fold="compact"] .fold-hide-in-compact {
+  display: none !important;
+}
+
+html[data-system-fold="compact"] [data-fold-section] {
+  box-shadow: 0 6px 20px rgba(2, 6, 23, 0.45);
+}

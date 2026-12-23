@@ -1,5 +1,11 @@
 import { useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import {
+  applySystemFoldDomAttribute,
+  getGlobalCompactFold,
+  toggleGlobalCompactFold,
+  subscribeSystemFold
+} from '../services/systemFoldEngine.js';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
@@ -65,6 +71,41 @@ function HeaderStudyClockButton() {
       ) : (
         <span className="hidden lg:inline">Giờ Học 3D</span>
       )}
+    </button>
+  );
+}
+
+function HeaderSystemFoldButton() {
+  const [compactFold, setCompactFold] = useState(() => getGlobalCompactFold());
+
+  useEffect(() => {
+    applySystemFoldDomAttribute();
+    return subscribeSystemFold((st) => setCompactFold(Boolean(st?.globalCompact)));
+  }, []);
+
+  return (
+    <button
+      type="button"
+      data-system-fold-toggle="true"
+      aria-pressed={compactFold}
+      onClick={() => {
+        const next = toggleGlobalCompactFold();
+        setCompactFold(Boolean(next?.globalCompact));
+      }}
+      className={`inline-flex h-9 w-9 lg:w-auto lg:px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+        compactFold
+          ? 'bg-gradient-to-r from-amber-500/30 to-cyan-500/30 border-amber-300/70 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+          : 'bg-slate-900/90 border-cyan-400/30 text-cyan-200 hover:text-white hover:border-cyan-400/70'
+      }`}
+      title={compactFold ? 'Đang bật chế độ Gấp Gọn Toàn Hệ Thống — Bấm để mở rộng tất cả' : 'Gấp gọn tất cả khối nội dung trên trang hiện tại'}
+      aria-label={compactFold ? 'Mở rộng tất cả khối nội dung' : 'Gấp gọn tất cả khối nội dung'}
+    >
+      {compactFold ? (
+        <ChevronsUpDown className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-amber-300 shrink-0" />
+      ) : (
+        <ChevronsDownUp className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-cyan-300 shrink-0" />
+      )}
+      <span className="hidden lg:inline">{compactFold ? 'Mở Đủ' : 'Gấp Gọn'}</span>
     </button>
   );
 }
@@ -215,7 +256,7 @@ export function Header({
             <button
               type="button"
               onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
-              className="flex items-center gap-2.5 cursor-pointer group min-w-0 text-left shrink"
+              className="flex items-center gap-2 cursor-pointer group min-w-0 text-left shrink overflow-hidden"
               title="Về Trung Tâm Học Tập"
             >
               {!isOnHome && (
@@ -228,10 +269,10 @@ export function Header({
                 <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
               </div>
 
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
+              <div className="min-w-0 overflow-hidden">
+                <div className="flex items-center gap-1 min-w-0">
                   {!isOnHome && (
-                    <span className="md:hidden flex items-center gap-1.5 min-w-0">
+                    <span className="hidden sm:flex md:hidden items-center gap-1.5 min-w-0">
                       <span className="text-base shrink-0 leading-none">{currentRoute.icon}</span>
                       <span className="text-[14px] font-black text-white truncate font-heading">
                         {currentRoute.path || currentRoute.title}
@@ -268,12 +309,15 @@ export function Header({
             {/* 1-Tap Super 3D Study Timer Clock Button */}
             <HeaderStudyClockButton />
 
-            {/* Global Command Palette (Ctrl+K) */}
+            {/* 1-Tap System-Wide Foldable / Compact Mode Toggle (Applies Across Entire App!) */}
+            <HeaderSystemFoldButton />
+
+            {/* Global Command Palette (Ctrl+K) — hidden on narrow <sm phones so Header stays spacious & zero-overlap */}
             {onOpenCommandPalette && (
               <button
                 type="button"
                 onClick={onOpenCommandPalette}
-                className="inline-flex h-9 w-9 lg:w-auto lg:px-2.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-cyan-400/30 text-cyan-300 hover:text-white hover:border-cyan-400/70 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation"
+                className="hidden sm:inline-flex h-9 w-9 lg:w-auto lg:px-2.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-cyan-400/30 text-cyan-300 hover:text-white hover:border-cyan-400/70 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation"
                 title="Tìm kiếm nhanh phân hệ & từ vựng Anh–Trung (Ctrl+K)"
                 aria-label="Tìm nhanh"
               >

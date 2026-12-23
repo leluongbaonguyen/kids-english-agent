@@ -57,6 +57,7 @@ import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
 import { AdminEntityModals } from './AdminEntityModals.jsx';
 import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
+import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
 import { DEFAULT_KAWAII_BACKDROP_ID, resolveKawaiiBackdrop } from '../constants/kawaiiBackdropsCatalog.js';
 
@@ -809,24 +810,42 @@ export default function AdminDashboardView({
                   )}
                 </section>
 
-                {/* System Upgrades & Push / Stealth Admin Telemetry */}
-                <section className="rounded-3xl bg-slate-900/90 border border-emerald-500/25 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-                  <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
-                    <div className="text-[10.5px] font-black uppercase text-emerald-300">🔐 Cổng Admin Độc Lập</div>
-                    <div className="text-xs font-bold text-white">Đã tách riêng &amp; ký cookie HMAC</div>
-                    <div className="text-[10.5px] text-slate-400">Giới hạn thiết bị • Không hiển thị trên màn hình đăng nhập học viên.</div>
+                {/* System Upgrades & Push / Stealth Admin Telemetry (EXACT 4 EVEN CARDS + FOLDABLE) */}
+                <FoldableSection
+                  id="admin_overview_pillars"
+                  scope="admin_ops"
+                  title="4 Trụ Cột Vận Hành Production & Siêu Trí Tuệ"
+                  subtitle="Cổng Admin độc lập, Đấu Trường 300 Ải, Đồng Hồ Chạy Ngầm 24/7 và Studio Tập Viết Hán Tự SM-2"
+                  icon="🛡️"
+                  badge="4 Trụ Cột Chẵn"
+                  accent="emerald"
+                  compactHeader
+                  defaultOpen={true}
+                  summaryChips={['Admin HMAC Độc Lập', 'Cờ Tỉ Phú 4×30', 'Push 24/7 Đa Thiết Bị', 'Tập Viết Hán SM-2']}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left">
+                    <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
+                      <div className="text-[10.5px] font-black uppercase text-emerald-300">🔐 Cổng Admin Độc Lập</div>
+                      <div className="text-xs font-bold text-white">Đã tách riêng &amp; ký cookie HMAC</div>
+                      <div className="text-[10.5px] text-slate-400">Giới hạn thiết bị • Không hiển thị trên màn hình đăng nhập học viên.</div>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
+                      <div className="text-[10.5px] font-black uppercase text-amber-300">🌏 Cờ Tỉ Phú 4×30 &amp; +2,000 Bài</div>
+                      <div className="text-xs font-bold text-white">120 Quốc Gia + 2,000 Học Thuật</div>
+                      <div className="text-[10.5px] text-slate-400">Điều chỉnh trực tiếp tại tab Đấu Trường 3D &amp; Kho 2,000 Mẫu Giáo → Tiến Sĩ.</div>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
+                      <div className="text-[10.5px] font-black uppercase text-cyan-300">📲 Đồng Hồ Nền 24/7 &amp; Push</div>
+                      <div className="text-xs font-bold text-white">Chạy ngầm mọi điện thoại &amp; PC</div>
+                      <div className="text-[10.5px] text-slate-400">Cloudflare DO Alarm + MediaSession khóa màn hình + file .ics gốc.</div>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
+                      <div className="text-[10.5px] font-black uppercase text-fuchsia-300">✍️ Tập Viết Hán Tự &amp; AI SM-2</div>
+                      <div className="text-xs font-bold text-white">Lưu SQLite từng nét &amp; 0-Token AI</div>
+                      <div className="text-[10.5px] text-slate-400">Phân tích điểm bút pháp, nét hay sai, ôn giãn cách SM-2 &amp; đồng bộ WebSocket.</div>
+                    </div>
                   </div>
-                  <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
-                    <div className="text-[10.5px] font-black uppercase text-amber-300">🌏 Cờ Tỉ Phú 4×30 &amp; +2,000 Bài</div>
-                    <div className="text-xs font-bold text-white">120 Quốc Gia + 2,000 Học Thuật</div>
-                    <div className="text-[10.5px] text-slate-400">Điều chỉnh trực tiếp tại tab Đấu Trường 3D &amp; Kho 2,000 Mẫu Giáo → Tiến Sĩ.</div>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1">
-                    <div className="text-[10.5px] font-black uppercase text-cyan-300">📲 iPhone Notes &amp; Push Action</div>
-                    <div className="text-xs font-bold text-white">Đánh dấu ✅ ngay trên Thông báo</div>
-                    <div className="text-[10.5px] text-slate-400">Hỗ trợ Apple Notes Widget preview, file .ics &amp; Service Worker mark_done.</div>
-                  </div>
-                </section>
+                </FoldableSection>
 
                 {/* 4 Quick Action Modules */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">

@@ -1,6 +1,7 @@
-import { Home, ChevronRight } from 'lucide-react';
+import { Home, ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { APP_VERSION } from '../constants/appMeta.js';
+import { broadcastBulkFold, setGlobalCompactFold } from '../services/systemFoldEngine.js';
 
 export const ROUTE_MAP = {
   'intro': { slug: 'gioi-thieu', title: `Giới Thiệu Hệ Thống Song Ngữ ${APP_VERSION} 3D`, icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ' },
@@ -75,9 +76,35 @@ export function PageLocationBar({ activeTab, setActiveTab }) {
         <span className="font-black text-white truncate">{currentRoute.title}</span>
       </div>
 
-      <span className="hidden xs:inline-flex px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[10px] font-black shrink-0 whitespace-nowrap">
-        {currentRoute.badge}
-      </span>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            setGlobalCompactFold(true);
+            broadcastBulkFold('*', true);
+          }}
+          className="px-2 py-0.5 rounded-full bg-slate-900/90 hover:bg-amber-500/20 border border-white/10 hover:border-amber-400/45 text-slate-300 hover:text-amber-200 text-[10px] font-black flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+          title="Thu gọn toàn bộ các mục có thể gấp trên trang này"
+        >
+          <ChevronsDownUp className="h-3 w-3 shrink-0" />
+          <span>Thu Gọn</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setGlobalCompactFold(false);
+            broadcastBulkFold('*', false);
+          }}
+          className="px-2 py-0.5 rounded-full bg-slate-900/90 hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/45 text-slate-300 hover:text-cyan-200 text-[10px] font-black flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+          title="Mở rộng đầy đủ mọi mục trên trang này"
+        >
+          <ChevronsUpDown className="h-3 w-3 shrink-0" />
+          <span>Mở Rộng</span>
+        </button>
+        <span className="hidden xs:inline-flex px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[10px] font-black shrink-0 whitespace-nowrap">
+          {currentRoute.badge}
+        </span>
+      </div>
     </nav>
   );
 }

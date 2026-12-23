@@ -36,6 +36,8 @@ import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/li
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
 import { openAiCopilot } from '../services/aiCoachHub.js';
+import FoldableSection from './FoldableSection.jsx';
+import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
 
 const BILINGUAL_SPOTLIGHT_PAIRS = [
   {
@@ -159,6 +161,21 @@ export default function HomeHubPage({
   const [showAttendanceDays, setShowAttendanceDays] = useState(false);
   const [showQuestsPanel, setShowQuestsPanel] = useState(false);
   const [showDiscoveryPanel, setShowDiscoveryPanel] = useState(false);
+
+  // Obey global/page-wide "Gấp Gọn / Mở Đủ" broadcasts on Quests & Discovery panels too!
+  useEffect(() => {
+    const onBulkFold = (ev) => {
+      const targetScope = ev?.detail?.scope || '*';
+      if (targetScope === '*' || targetScope === 'home_hub') {
+        const nextFolded = Boolean(ev?.detail?.folded);
+        setShowQuestsPanel(!nextFolded);
+        setShowDiscoveryPanel(!nextFolded);
+        if (nextFolded) setShowAttendanceDays(false);
+      }
+    };
+    window.addEventListener(SYSTEM_FOLD_BULK_EVENT, onBulkFold);
+    return () => window.removeEventListener(SYSTEM_FOLD_BULK_EVENT, onBulkFold);
+  }, []);
   const [liveSnap, setLiveSnap] = useState(getUnifiedProgressSnapshot);
   const [sysSnap, setSysSnap] = useState(getLiveSystemSnapshot);
   const [accountInfo, setAccountInfo] = useState(() => getCurrentAccountInfo());
@@ -372,19 +389,19 @@ export default function HomeHubPage({
     },
     canUseDailyPlanner
       ? {
-          id: 'daily_planner',
-          icon: '📅',
-          title: 'Kế Hoạch Hằng Ngày & Chuông iPhone',
-          subtitle: 'Việc làm, học tập, ăn uống • Nạp Excel & Báo thức Cute',
-          accent: 'text-pink-200 border-pink-400/45 hover:border-pink-300 bg-pink-950/25'
-        }
+        id: 'daily_planner',
+        icon: '📅',
+        title: 'Kế Hoạch Hằng Ngày & Chuông iPhone',
+        subtitle: 'Việc làm, học tập, ăn uống • Nạp Excel & Báo thức Cute',
+        accent: 'text-pink-200 border-pink-400/45 hover:border-pink-300 bg-pink-950/25'
+      }
       : {
-          id: 'chinese_dict',
-          icon: '🀄',
-          title: 'Kho 10,896 Từ HSK 1–9 (200 Bài)',
-          subtitle: '0 từ trùng • 100% Icon, Phiên âm & Đọc tiếng Việt',
-          accent: 'text-rose-200 border-rose-400/45 hover:border-rose-300 bg-rose-950/25'
-        },
+        id: 'chinese_dict',
+        icon: '🀄',
+        title: 'Kho 10,896 Từ HSK 1–9 (200 Bài)',
+        subtitle: '0 từ trùng • 100% Icon, Phiên âm & Đọc tiếng Việt',
+        accent: 'text-rose-200 border-rose-400/45 hover:border-rose-300 bg-rose-950/25'
+      },
     {
       id: 'video_academy',
       icon: '🎬',
@@ -601,8 +618,28 @@ export default function HomeHubPage({
         </div>
       </section>
 
-      {/* 2. SLIM 1-ROW DAILY CHECK-IN & SMART COACH STRIP (COLLAPSIBLE 7-DAY CALENDAR) */}
-      <section className="studio-surface rounded-2xl p-3 sm:p-3.5 border border-emerald-400/25 space-y-2.5">
+      {/* 2. FOLDABLE DAILY CHECK-IN & SMART COACH STRIP */}
+      <FoldableSection
+        id="home_checkin_coach"
+        scope="home_hub"
+        title={
+          attendanceInfo.todayCheckedIn
+            ? `Điểm Danh Hôm Nay • Chuỗi ${attendanceInfo.streakDays} Ngày 🔥`
+            : 'Điểm Danh Hôm Nay (+15⭐) & Gợi Ý AI'
+        }
+        subtitle={`${smartTip.icon} Gợi ý tiếp theo: ${smartTip.title}`}
+        icon={accountInfo.avatar}
+        badge={attendanceInfo.todayBonusClaimed ? '✅ Đã nhận +15⭐' : '✨ +15⭐'}
+        accent="emerald"
+        compactHeader
+        defaultOpen={true}
+        summaryChips={[
+          `Chuỗi ${attendanceInfo.streakDays} ngày`,
+          `Tổng ${attendanceInfo.totalDaysCheckedIn} ngày học`,
+          smartTip.title
+        ]}
+      >
+        <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="h-9 w-9 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-lg shrink-0">
@@ -645,9 +682,9 @@ export default function HomeHubPage({
               type="button"
               onClick={() => setShowAttendanceDays((v) => !v)}
               className="px-2 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
-              title="Xem lịch điểm danh 7 ngày gần nhất"
+              title="Xem lịch điểm danh 8 ngày gần nhất"
             >
-              <span className="hidden sm:inline">7 ngày</span>
+              <span className="hidden sm:inline">8 ngày</span>
               {showAttendanceDays ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
           </div>
@@ -677,24 +714,31 @@ export default function HomeHubPage({
             </div>
           </div>
         )}
-      </section>
+        </div>
+      </FoldableSection>
 
-      {/* 3. PRIMARY 16-CARD QUICK LEARNING HUB (UNIFORM & SYMMETRIC 2×8 / 4×4 — ZERO ORPHAN ROW) */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-200 flex items-center gap-2">
-            <Layers className="h-4 w-4 text-cyan-400 shrink-0" />
-            <span>Tất Cả Phân Hệ Học Tập</span>
-          </h3>
+      {/* 3. FOLDABLE PRIMARY 16-CARD QUICK LEARNING HUB (UNIFORM & SYMMETRIC 2×8 / 4×4 — ZERO ORPHAN ROW) */}
+      <FoldableSection
+        id="home_learning_modules"
+        scope="home_hub"
+        title="Tất Cả Phân Hệ Học Tập Song Ngữ 3D"
+        subtitle="16 phân hệ chia đều 4×4 (Anh 3D, Trung HSK 1–9, Tập Viết Hán Tự, Siêu Game 300 Ải, Đồng Hồ 3D, Video HD...)"
+        icon="🧩"
+        badge="16 Phân Hệ • 4×4 Chẵn"
+        accent="cyan"
+        compactHeader
+        defaultOpen={true}
+        summaryChips={['16 phân hệ đối xứng 4×4', 'Anh 3D • Trung HSK • Tập Viết', 'Siêu Game 300 Ải • AI']}
+        headerRight={
           <button
             type="button"
             onClick={() => onNavigateTab?.('intro')}
-            className="child-lock-hide text-[11px] font-bold text-slate-400 hover:text-pink-300 cursor-pointer transition"
+            className="child-lock-hide text-[11px] font-bold text-slate-300 hover:text-pink-300 cursor-pointer transition"
           >
             Giới thiệu →
           </button>
-        </div>
-
+        }
+      >
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 items-stretch">
           {quickTools.map((tool) => (
             <button
@@ -713,7 +757,7 @@ export default function HomeHubPage({
             </button>
           ))}
         </div>
-      </section>
+      </FoldableSection>
 
       {/* 4. COLLAPSIBLE SECONDARY PANELS (QUESTS & BILINGUAL SPOTLIGHT — ZERO CLUTTER BY DEFAULT) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">

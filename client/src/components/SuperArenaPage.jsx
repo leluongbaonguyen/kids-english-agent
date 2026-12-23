@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import FoldableSection from './FoldableSection.jsx';
 import {
   BANK_TARGET_PER_MODE,
   TOTAL_TIERS,
@@ -790,7 +791,23 @@ export default function SuperArenaPage() {
                 </div>
               </div>
 
-              {/* EXACT 8-STAT SYMMETRIC CENTERED LIVE KPI STRIP (2×4 mobile / 4×2 tablet / 8×1 desktop) */}
+              {/* EXACT 8-STAT SYMMETRIC CENTERED LIVE KPI STRIP (FOLDABLE) */}
+              <FoldableSection
+                id="arena_kpi_strip"
+                scope="super_arena"
+                title="Bảng Chỉ Số Đấu Trường 300 Ải (8 Thông Số)"
+                icon="📊"
+                badge={`${stagesClearedCount}/${TOTAL_STAGES} Ải • ${globalAccPct}%`}
+                accent="indigo"
+                compactHeader
+                defaultOpen={true}
+                summaryChips={[
+                  `⚡ ${(arenaState.xp || 0).toLocaleString()} XP`,
+                  `⭐ ${(arenaState.starsEarned || 0).toLocaleString()} Sao`,
+                  `🗺️ ${stagesClearedCount}/${TOTAL_STAGES} Ải`,
+                  `🎯 ${globalAccPct}% chính xác`
+                ]}
+              >
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
                 {[
                   { label: '⚡ Điểm XP', val: (arenaState.xp || 0).toLocaleString(), cls: 'text-amber-300' },
@@ -808,6 +825,7 @@ export default function SuperArenaPage() {
                   </div>
                 ))}
               </div>
+              </FoldableSection>
 
               {/* BOTTOM COMMAND DECK — 2 FULL-WIDTH SYMMETRICAL 4-COLUMN ROWS (ZERO RAGGED WRAP, ZERO ORPHAN!) */}
               <div className="space-y-2.5 pt-3.5 border-t border-white/10">

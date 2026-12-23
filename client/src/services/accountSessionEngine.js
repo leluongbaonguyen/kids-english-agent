@@ -90,6 +90,7 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_super_arena_state_v1',
   'kids_dino_runner_upgrades_v1',
   'kids_study_timer_v1',
+  'kids_system_fold_state_v1',
   'kids_video_watched_v1',
   'kids_video_bookmarks_v1',
   'kids_video_custom_v1',

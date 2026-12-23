@@ -33,6 +33,7 @@ import { playMatchSound, playMismatchSound, playClickSound } from '../utils/game
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
 import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
+import FoldableSection from './FoldableSection.jsx';
 
 // True Lazy Loading with automatic chunk-mismatch retry/recovery
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
@@ -286,8 +287,24 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
 
   return (
     <div className="w-full mx-auto space-y-4 sm:space-y-5">
-      {/* Hero Banner — Symmetrically Centered */}
-      <section className="rounded-3xl border border-rose-400/25 bg-gradient-to-br from-slate-900/95 via-rose-950/55 to-slate-950/95 p-4 sm:p-6 shadow-2xl space-y-4">
+      {/* Hero Banner — Symmetrically Centered & Foldable */}
+      <FoldableSection
+        id="zh_theory_hero"
+        scope="zh_theory"
+        title="Bách Khoa Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → 9)"
+        subtitle={`${CHINESE_THEORY_STATS.totalDomains} chuyên đề • ${CHINESE_THEORY_STATS.totalTopics} chủ điểm • 214 Bộ Thủ & ${CHINESE_THEORY_STATS.totalChengyu} Thành Ngữ`}
+        icon="🀄"
+        badge={`✅ ${masteredTopics.size}/${CHINESE_THEORY_STATS.totalTopics} Chủ Điểm`}
+        accent="rose"
+        compactHeader
+        defaultOpen={true}
+        summaryChips={[
+          `Đã nắm: ${masteredTopics.size}/${CHINESE_THEORY_STATS.totalTopics}`,
+          `${CHINESE_THEORY_STATS.totalDomains} Chuyên đề`,
+          `214 Bộ Thủ • ${CHINESE_THEORY_STATS.totalChengyu} Thành ngữ`
+        ]}
+      >
+      <div className="space-y-4">
         <div className="flex flex-col items-center text-center gap-3.5">
           <div className="space-y-2 max-w-3xl mx-auto">
             <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/15 border border-rose-400/35 text-rose-300 text-[11px] font-black uppercase tracking-wider">
@@ -374,7 +391,8 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             </button>
           ))}
         </div>
-      </section>
+      </div>
+      </FoldableSection>
 
       {/* ═══════════ TAB 1: ENCYCLOPEDIA ═══════════ */}
       {subTab === 'encyclopedia' && (

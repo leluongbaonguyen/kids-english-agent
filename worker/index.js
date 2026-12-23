@@ -1151,6 +1151,56 @@ export default {
       }
     }
 
+    // 4C. Super-Intelligence Hanzi Writing Mastery, SM-2 & Calligraphy AI Mentor API (ALL authenticated accounts!)
+    if (url.pathname === '/api/v1/hanzi/profile') {
+      if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để tải hồ sơ luyện viết Hán Tự' }, 401, reqHeaders);
+        const res = await adminStub.getHanziWritingProfile(user.id);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      } catch {
+        return jsonResponse({ ok: false, error: 'Hanzi profile error' }, 500, reqHeaders);
+      }
+    }
+
+    if (url.pathname === '/api/v1/hanzi/session') {
+      if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const rl = checkRateLimit(request, 'hanzi-session', 120, 5 * 60 * 1000);
+      if (!rl.allowed) return jsonResponse({ ok: false, error: 'Quá nhiều lượt ghi nhận luyện viết. Hãy thử lại sau ít giây!' }, 429, reqHeaders);
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để lưu tiến độ luyện viết Hán Tự' }, 401, reqHeaders);
+        const body = await safeReadBody(request, 16384);
+        const clientId = String(request.headers.get('X-Client-Id') || body?.clientId || '').slice(0, 64);
+        const res = await adminStub.recordHanziPracticeSession(user.id, body || {}, clientId);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      } catch {
+        return jsonResponse({ ok: false, error: 'Hanzi session record error' }, 500, reqHeaders);
+      }
+    }
+
+    if (url.pathname === '/api/v1/hanzi/ai-analyze') {
+      if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const rl = checkRateLimit(request, 'hanzi-ai-analyze', 90, 5 * 60 * 1000);
+      if (!rl.allowed) return jsonResponse({ ok: false, error: 'Đang phân tích quá nhanh, vui lòng chờ vài giây!' }, 429, reqHeaders);
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để chạy AI Phân Tích Thư Pháp' }, 401, reqHeaders);
+        const body = await safeReadBody(request, 16384);
+        const res = await adminStub.buildHanziSuperAiAnalysis(user.id, body || {});
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      } catch {
+        return jsonResponse({ ok: false, error: 'Hanzi AI analyze error' }, 500, reqHeaders);
+      }
+    }
+
     // 5. Protected Real Admin Control Plane API (/api/v1/admin/*)
     if (url.pathname.startsWith('/api/v1/admin/')) {
       try {

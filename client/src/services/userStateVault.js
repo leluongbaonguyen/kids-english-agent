@@ -433,19 +433,50 @@ export function getWritingMasteryMap() {
   return map && typeof map === 'object' ? map : {};
 }
 
-export function recordWritingMastery(char, strokes = 0, mistakes = 0, mode = 'quiz') {
+export function recordWritingMastery(char, strokes = 0, mistakes = 0, mode = 'quiz', extra = {}) {
   if (!char) return {};
   const map = getWritingMasteryMap();
-  const prev = map[char] || { attempts: 0, perfectCount: 0, totalStrokes: strokes, lastMistakes: 0 };
-  const isPerfect = mode === 'quiz' && mistakes === 0;
+  const prev = map[char] || { attempts: 0, perfectCount: 0, totalStrokes: strokes, lastMistakes: 0, totalMistakes: 0, bestScore: 0, lastScore: 0, sm2IntervalDays: 1, sm2Reps: 0, mistakeStrokes: {} };
+  const safeStrokes = Math.max(1, strokes || prev.strokes || prev.totalStrokes || 1);
+  const isPerfect = mistakes === 0 && mode !== 'animate' && mode !== 'free';
+  const rawAcc = safeStrokes / Math.max(1, safeStrokes + Math.max(0, mistakes));
+  const modeBonus = mode === 'blind' ? 8 : mode === 'quiz' ? 4 : 0;
+  const computedScore =
+    Number.isFinite(Number(extra?.score))
+      ? Math.max(0, Math.min(100, Math.round(Number(extra.score))))
+      : Math.max(20, Math.min(100, Math.round(rawAcc * 100 + (mistakes === 0 ? modeBonus : -mistakes * 3))));
+  const nextMistakeStrokes = { ...(prev.mistakeStrokes || {}) };
+  if (Array.isArray(extra?.mistakeIndices)) {
+    for (const idx of extra.mistakeIndices) {
+      const k = String(idx);
+      nextMistakeStrokes[k] = Math.min(99, (Number(nextMistakeStrokes[k]) || 0) + 1);
+    }
+  }
+  const nowMs = Date.now();
+  const sm2IntervalDays = Number.isFinite(Number(extra?.sm2IntervalDays))
+    ? Number(extra.sm2IntervalDays)
+    : mistakes === 0
+      ? Math.min(60, Math.max(1, (Number(prev.sm2IntervalDays) || 1) * 2))
+      : 0.5;
+  const nextReviewAt = Number.isFinite(Number(extra?.nextReviewAt))
+    ? Number(extra.nextReviewAt)
+    : nowMs + Math.round(sm2IntervalDays * 24 * 3600 * 1000);
+
   const nextEntry = {
     char,
-    strokes: strokes || prev.totalStrokes || 0,
+    strokes: safeStrokes,
     attempts: (prev.attempts || 0) + 1,
     perfectCount: (prev.perfectCount || 0) + (isPerfect ? 1 : 0),
     lastMistakes: mistakes,
+    totalMistakes: (prev.totalMistakes || 0) + Math.max(0, mistakes),
+    bestScore: Math.max(Number(prev.bestScore) || 0, computedScore),
+    lastScore: computedScore,
+    sm2IntervalDays,
+    sm2Reps: mistakes === 0 ? (Number(prev.sm2Reps) || 0) + 1 : 0,
+    nextReviewAt,
+    mistakeStrokes: nextMistakeStrokes,
     mode,
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date(nowMs).toISOString()
   };
   const nextMap = { ...map, [char]: nextEntry };
   safeLocalSet(VAULT_WRITING_KEY, nextMap);
@@ -1782,6 +1813,12 @@ function connectCloudVaultWebSocket() {
           try {
             window.dispatchEvent(new CustomEvent('kids-study-timer-remote-sync', {
               detail: msg.schedule
+            }));
+          } catch {}
+        } else if (msg?.type === 'hanzi_mastery_sync' && msg.charEntry) {
+          try {
+            window.dispatchEvent(new CustomEvent('kids-hanzi-mastery-remote-sync', {
+              detail: msg
             }));
           } catch {}
         } else if (msg?.type === 'vault_ack' && Array.isArray(msg.conflicts) && msg.conflicts.length > 0) {

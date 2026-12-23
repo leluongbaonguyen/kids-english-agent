@@ -28,6 +28,7 @@ import {
   RotateCw
 } from 'lucide-react';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
+import FoldableSection from './FoldableSection.jsx';
 import {
   ENGLISH_MONOPHTHONGS,
   ALL_ENGLISH_IPA_SOUNDS,
@@ -678,16 +679,21 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
             </div>
           )}
 
-          {/* Grid 1: Monophthongs (12 -> 2x6 / 3x4 / 4x3 / 6x2) */}
+          {/* Grid 1: Monophthongs (12 -> 2x6 / 4x3 / 6x2 STRICTLY EVEN) */}
           {monophthongsVisible.length > 0 && (
-            <section className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
-                <h3 className="text-sm font-black text-cyan-300 uppercase tracking-wider">
-                  1. 12 Nguyên Âm Đơn (Monophthongs — Âm Ngắn &amp; Âm Dài)
-                </h3>
-                <span className="text-[11px] text-slate-400 font-bold">Mẹo: Dấu ":" (ː) báo hiệu kéo dài hơi</span>
-              </div>
-              <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+            <FoldableSection
+              id="phonetics_ipa_monophthongs"
+              scope="phonetics"
+              title="1. 12 Nguyên Âm Đơn (Monophthongs — Âm Ngắn & Âm Dài)"
+              subtitle='Mẹo: Dấu ":" (ː) báo hiệu kéo dài hơi'
+              icon="🔤"
+              badge="12 Âm • Chẵn"
+              accent="cyan"
+              compactHeader
+              defaultOpen={true}
+              summaryChips={['12 nguyên âm đơn IPA', 'Ngắn vs Dài (ː)', 'Chạm nghe chuẩn bản ngữ']}
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
                 {monophthongsVisible.map((sound) => {
                   const isActive = selectedIpa?.id === sound.id;
                   const isLong = sound.symbol.includes('ː');
@@ -719,18 +725,23 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                   );
                 })}
               </div>
-            </section>
+            </FoldableSection>
           )}
 
-          {/* Grid 2: Diphthongs (8 -> 2x4 / 4x2 / 8x1) */}
+          {/* Grid 2: Diphthongs (8 -> 2x4 / 4x2 / 8x1 STRICTLY EVEN) */}
           {diphthongsVisible.length > 0 && (
-            <section className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
-                <h3 className="text-sm font-black text-pink-300 uppercase tracking-wider">
-                  2. 8 Nguyên Âm Đôi (Diphthongs — Trượt 2 Âm Mượt Mà)
-                </h3>
-                <span className="text-[11px] text-slate-400 font-bold">Đọc âm 1 dài 70%, trượt sang âm 2 30%</span>
-              </div>
+            <FoldableSection
+              id="phonetics_ipa_diphthongs"
+              scope="phonetics"
+              title="2. 8 Nguyên Âm Đôi (Diphthongs — Trượt 2 Âm Mượt Mà)"
+              subtitle="Đọc âm 1 dài 70%, trượt sang âm 2 30%"
+              icon="🎵"
+              badge="8 Âm • Chẵn"
+              accent="rose"
+              compactHeader
+              defaultOpen={true}
+              summaryChips={['8 nguyên âm đôi IPA', 'Trượt âm 70% → 30%']}
+            >
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
                 {diphthongsVisible.map((sound) => {
                   const isActive = selectedIpa?.id === sound.id;
@@ -758,21 +769,24 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                   );
                 })}
               </div>
-            </section>
+            </FoldableSection>
           )}
 
-          {/* Grid 3: 24 Consonants (24 -> 2x12 / 3x8 / 4x6 / 6x4) */}
+          {/* Grid 3: 24 Consonants (24 -> 2x12 / 4x6 / 6x4 STRICTLY EVEN) */}
           {consonantsVisible.length > 0 && (
-            <section className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                <h3 className="text-sm font-black text-amber-300 uppercase tracking-wider">
-                  3. 24 Phụ Âm (Consonants — Phân Biệt Vô Thanh &amp; Hữu Thanh)
-                </h3>
-                <span className="text-[11px] text-slate-400 font-bold">
-                  🌬️ Hồng = Vô thanh (chỉ gió) · 🔊 Xanh = Hữu thanh (sờ cổ thấy rung)
-                </span>
-              </div>
-              <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+            <FoldableSection
+              id="phonetics_ipa_consonants"
+              scope="phonetics"
+              title="3. 24 Phụ Âm (Consonants — Phân Biệt Vô Thanh & Hữu Thanh)"
+              subtitle="🌬️ Hồng = Vô thanh (chỉ gió) · 🔊 Xanh = Hữu thanh (sờ cổ thấy rung)"
+              icon="🗣️"
+              badge="24 Âm • Chẵn"
+              accent="amber"
+              compactHeader
+              defaultOpen={true}
+              summaryChips={['24 phụ âm chuẩn IPA', 'Vô thanh vs Hữu thanh']}
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
                 {consonantsVisible.map((sound) => {
                   const isActive = selectedIpa?.id === sound.id;
                   const isUnvoiced = sound.voicing === 'unvoiced';
@@ -806,7 +820,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                   );
                 })}
               </div>
-            </section>
+            </FoldableSection>
           )}
 
           {/* -s/-es and -ed Ending Rules */}

@@ -27,6 +27,7 @@ import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 import { loadUiSlice, saveUiSlice } from '../services/userStateVault.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
+import FoldableSection from './FoldableSection.jsx';
 
 const STORAGE_KEY_MASTERED_TOPICS = 'kids_en_theory_mastered_v1';
 
@@ -247,8 +248,24 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
 
   return (
     <div className="w-full mx-auto space-y-4 sm:space-y-5">
-      {/* Hero Banner — Symmetrically Centered */}
-      <section className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-slate-900/95 via-indigo-950/75 to-slate-950/95 p-4 sm:p-6 shadow-2xl space-y-4">
+      {/* Hero Banner — Symmetrically Centered & Foldable */}
+      <FoldableSection
+        id="en_theory_hero"
+        scope="en_theory"
+        title="Bách Khoa Lý Thuyết Tiếng Anh Toàn Tập (A0 → C2)"
+        subtitle={`${ENGLISH_THEORY_STATS.totalDomains} chuyên đề • ${ENGLISH_THEORY_STATS.totalTopics} chủ điểm • ${ENGLISH_THEORY_STATS.totalIrregularVerbs} BQT & ${ENGLISH_THEORY_STATS.totalPhrasalVerbs} Phrasal Verbs`}
+        icon="📚"
+        badge={`✅ ${masteredTopics.size}/${ENGLISH_THEORY_STATS.totalTopics} Chủ Điểm`}
+        accent="amber"
+        compactHeader
+        defaultOpen={true}
+        summaryChips={[
+          `Đã nắm: ${masteredTopics.size}/${ENGLISH_THEORY_STATS.totalTopics}`,
+          `${ENGLISH_THEORY_STATS.totalDomains} Chuyên đề A0–C2`,
+          `${ENGLISH_THEORY_STATS.totalQuizzes} Câu kiểm tra`
+        ]}
+      >
+      <div className="space-y-4">
         <div className="flex flex-col items-center text-center gap-3.5">
           <div className="space-y-2 max-w-3xl mx-auto">
             <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[11px] font-black uppercase tracking-wider">
@@ -326,7 +343,8 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
             </button>
           ))}
         </div>
-      </section>
+      </div>
+      </FoldableSection>
 
       {/* ═══════════ TAB 1: ENCYCLOPEDIA (14 DOMAINS A0 -> C2) ═══════════ */}
       {subTab === 'encyclopedia' && (

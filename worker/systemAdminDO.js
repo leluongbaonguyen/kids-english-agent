@@ -436,6 +436,45 @@ export class SystemAdminDO extends DurableObject {
 
       CREATE INDEX IF NOT EXISTS idx_study_timer_alarms_active ON study_timer_alarms(status, end_at_ms);
 
+      CREATE TABLE IF NOT EXISTS hanzi_writing_mastery (
+        owner_id TEXT NOT NULL,
+        char TEXT NOT NULL,
+        strokes INTEGER NOT NULL DEFAULT 0,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        perfect_count INTEGER NOT NULL DEFAULT 0,
+        total_mistakes INTEGER NOT NULL DEFAULT 0,
+        best_score INTEGER NOT NULL DEFAULT 0,
+        last_score INTEGER NOT NULL DEFAULT 0,
+        avg_duration_ms INTEGER NOT NULL DEFAULT 0,
+        last_mode TEXT NOT NULL DEFAULT 'guided',
+        sm2_interval_days REAL NOT NULL DEFAULT 1,
+        sm2_ease REAL NOT NULL DEFAULT 2.5,
+        sm2_reps INTEGER NOT NULL DEFAULT 0,
+        next_review_at INTEGER NOT NULL DEFAULT 0,
+        mistake_strokes_json TEXT NOT NULL DEFAULT '{}',
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (owner_id, char)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_hanzi_mastery_review ON hanzi_writing_mastery(owner_id, next_review_at);
+
+      CREATE TABLE IF NOT EXISTS hanzi_practice_sessions (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        target_text TEXT NOT NULL DEFAULT '',
+        char TEXT NOT NULL,
+        mode TEXT NOT NULL DEFAULT 'guided',
+        strokes INTEGER NOT NULL DEFAULT 0,
+        mistakes INTEGER NOT NULL DEFAULT 0,
+        score INTEGER NOT NULL DEFAULT 0,
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        stars_earned INTEGER NOT NULL DEFAULT 0,
+        mistake_indices_json TEXT NOT NULL DEFAULT '[]',
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_hanzi_sessions_owner_time ON hanzi_practice_sessions(owner_id, created_at DESC);
+
       CREATE TABLE IF NOT EXISTS srs_word_states (
         owner_id TEXT NOT NULL,
         vocab_id TEXT NOT NULL,
@@ -4780,6 +4819,423 @@ export class SystemAdminDO extends DurableObject {
       unitKey: safeKey,
       completed: Boolean(completed),
       roadmap: { ...existing, completedUnits: nextUnits, updatedAt: now }
+    };
+  }
+
+  // ============================================================================
+  // SUPER-INTELLIGENCE HANZI CALLIGRAPHY MASTERY, SM-2 & AI MENTOR (PER USER)
+  // ============================================================================
+  _broadcastHanziMasteryUpdate(ownerId, summary, charEntry, sourceClientId = '') {
+    if (!ownerId || typeof this.ctx.getWebSockets !== 'function') return;
+    const payload = JSON.stringify({
+      type: 'hanzi_mastery_sync',
+      summary,
+      charEntry,
+      serverTime: Date.now()
+    });
+    const uid = String(ownerId);
+    const src = String(sourceClientId || '');
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        const att = ws.deserializeAttachment();
+        if (!att || String(att.userId) !== uid) continue;
+        if (src && String(att.clientId) === src) continue;
+        ws.send(payload);
+      } catch {}
+    }
+  }
+
+  _computeCalligraphyRank(totalChars = 0, avgScore = 0, perfectRate = 0) {
+    if (totalChars >= 200 && avgScore >= 90) return { tier: 'S+', label: 'Thư Thánh Hán Tự', emoji: '👑' };
+    if (totalChars >= 80 && avgScore >= 85) return { tier: 'S', label: 'Đại Sư Bút Pháp', emoji: '🐉' };
+    if (totalChars >= 30 && avgScore >= 78) return { tier: 'A+', label: 'Hàn Lâm Thư Pháp', emoji: '🏮' };
+    if (totalChars >= 10 && avgScore >= 68) return { tier: 'A', label: 'Tiểu Thư Pháp Gia', emoji: '✍️' };
+    if (totalChars >= 1 || perfectRate > 0) return { tier: 'B+', label: 'Khởi Bút Tinh Anh', emoji: '🌱' };
+    return { tier: 'B', label: 'Tân Bút Khai Mực', emoji: '🖌️' };
+  }
+
+  getHanziWritingProfile(ownerId) {
+    const sql = this.ctx.storage.sql;
+    const uid = String(ownerId || '').trim();
+    if (!uid) return { ok: false, status: 401, error: 'Unauthorized' };
+
+    const nowMs = Date.now();
+    const rows = sql
+      .exec('SELECT * FROM hanzi_writing_mastery WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 600', uid)
+      .toArray();
+    const sessionRows = sql
+      .exec('SELECT * FROM hanzi_practice_sessions WHERE owner_id = ? ORDER BY created_at DESC LIMIT 24', uid)
+      .toArray();
+
+    const masteryMap = {};
+    let totalAttempts = 0;
+    let totalPerfect = 0;
+    let totalMistakes = 0;
+    let scoreSum = 0;
+    const dueQueue = [];
+    const weakPool = [];
+
+    for (const r of rows) {
+      const mistakeStrokes = safeJsonParse(r.mistake_strokes_json, {});
+      const entry = {
+        char: r.char,
+        strokes: Number(r.strokes) || 0,
+        attempts: Number(r.attempts) || 0,
+        perfectCount: Number(r.perfect_count) || 0,
+        totalMistakes: Number(r.total_mistakes) || 0,
+        bestScore: Number(r.best_score) || 0,
+        lastScore: Number(r.last_score) || 0,
+        avgDurationMs: Number(r.avg_duration_ms) || 0,
+        mode: r.last_mode || 'guided',
+        sm2IntervalDays: Number(r.sm2_interval_days) || 1,
+        sm2Ease: Number(r.sm2_ease) || 2.5,
+        sm2Reps: Number(r.sm2_reps) || 0,
+        nextReviewAt: Number(r.next_review_at) || 0,
+        mistakeStrokes: mistakeStrokes && typeof mistakeStrokes === 'object' ? mistakeStrokes : {},
+        updatedAt: new Date(Number(r.updated_at) || nowMs).toISOString()
+      };
+      masteryMap[r.char] = entry;
+      totalAttempts += entry.attempts;
+      totalPerfect += entry.perfectCount;
+      totalMistakes += entry.totalMistakes;
+      scoreSum += entry.lastScore;
+      if (entry.nextReviewAt > 0 && entry.nextReviewAt <= nowMs) {
+        dueQueue.push(entry);
+      }
+      if (entry.totalMistakes > 0 || entry.lastScore < 85) {
+        weakPool.push(entry);
+      }
+    }
+
+    dueQueue.sort((a, b) => a.nextReviewAt - b.nextReviewAt || a.lastScore - b.lastScore);
+    weakPool.sort((a, b) => a.lastScore - b.lastScore || b.totalMistakes - a.totalMistakes);
+
+    const totalChars = rows.length;
+    const avgScore = totalChars > 0 ? Math.round(scoreSum / totalChars) : 0;
+    const perfectRatePct = totalAttempts > 0 ? Math.round((totalPerfect / totalAttempts) * 100) : 0;
+    const rank = this._computeCalligraphyRank(totalChars, avgScore, perfectRatePct);
+
+    const dueCharsStr = dueQueue.slice(0, 6).map((x) => x.char).join('') || '你好中国学习';
+    const weakCharsStr = weakPool.slice(0, 6).map((x) => x.char).join('') || '永爱龙福学国';
+    const recommendedDrills = [
+      {
+        id: 'drill_sm2_due',
+        badge: dueQueue.length > 0 ? `${dueQueue.length} Chữ Đến Hạn` : 'Khởi Động Chuẩn',
+        emoji: '🧠',
+        title: 'Ôn Tập Giãn Cách SM-2',
+        targetText: dueCharsStr,
+        mode: 'quiz',
+        reason:
+          dueQueue.length > 0
+            ? `AI phát hiện ${dueQueue.length} chữ sắp rơi vào đường cong quên — viết lại 1 lượt ngay để nhân đôi thời gian nhớ!`
+            : 'Chưa có chữ quá hạn — khởi động ngay chuỗi 6 chữ nền tảng HSK để nạp lịch SM-2 thông minh.'
+      },
+      {
+        id: 'drill_weak_fix',
+        badge: weakPool.length > 0 ? 'Khắc Phục Điểm Yếu' : 'Chuẩn Bút Thuận',
+        emoji: '🎯',
+        title: 'Chữa Lỗi Sai Nét Trọng Tâm',
+        targetText: weakCharsStr,
+        mode: 'guided',
+        reason:
+          weakPool.length > 0
+            ? `Tập trung sửa chính xác những chữ có điểm dưới 85 hoặc hay nhầm thứ tự nét: ${weakCharsStr}.`
+            : 'Luyện 6 chữ kinh điển hội tụ đủ 8 nét cơ bản 永字八法 (永, 爱, 龙, 福, 学, 国).'
+      },
+      {
+        id: 'drill_blind_memory',
+        badge: 'Trí Nhớ Cơ Bắp',
+        emoji: '⚡',
+        title: 'Thử Thách Tự Nhớ (Ẩn Nét)',
+        targetText: (rows.slice(0, 4).map((r) => r.char).join('') || '好好学习'),
+        mode: 'blind',
+        reason: 'Ẩn hoàn toàn nét mờ để kiểm tra trí nhớ dài hạn chuẩn thi viết tay HSK 3.0 (+5 ⭐/chữ).'
+      },
+      {
+        id: 'drill_sentence_flow',
+        badge: 'Nghệ Thuật Viết Câu',
+        emoji: '📜',
+        title: 'Luyện Viết Câu Hoàn Chỉnh',
+        targetText: '好好学习，天天向上。',
+        mode: 'guided',
+        reason: 'Rèn nhịp độ viết câu nối tiếp, giữ tỷ lệ 75% đều tay qua từng ô Mễ và tách cụm ngữ pháp chuẩn.'
+      }
+    ];
+
+    return {
+      ok: true,
+      summary: {
+        totalChars,
+        totalAttempts,
+        totalPerfect,
+        totalMistakes,
+        perfectRatePct,
+        avgScore,
+        dueReviewCount: dueQueue.length,
+        weakCount: weakPool.length,
+        rank
+      },
+      masteryMap,
+      dueQueue: dueQueue.slice(0, 16),
+      weakestChars: weakPool.slice(0, 12),
+      recentSessions: sessionRows.map((s) => ({
+        id: s.id,
+        targetText: s.target_text,
+        char: s.char,
+        mode: s.mode,
+        strokes: Number(s.strokes) || 0,
+        mistakes: Number(s.mistakes) || 0,
+        score: Number(s.score) || 0,
+        durationMs: Number(s.duration_ms) || 0,
+        starsEarned: Number(s.stars_earned) || 0,
+        mistakeIndices: safeJsonParse(s.mistake_indices_json, []),
+        createdAt: Number(s.created_at) || nowMs
+      })),
+      recommendedDrills
+    };
+  }
+
+  recordHanziPracticeSession(ownerId, body = {}, sourceClientId = '') {
+    const sql = this.ctx.storage.sql;
+    const uid = String(ownerId || '').trim();
+    if (!uid) return { ok: false, status: 401, error: 'Unauthorized' };
+
+    const rawChar = Array.from(String(body?.char || '').trim())[0] || '';
+    if (!rawChar || !/[\u4e00-\u9fff\u3400-\u4dbf\u2f00-\u2fdf]/.test(rawChar)) {
+      return { ok: false, status: 400, error: 'Ký tự Hán tự không hợp lệ' };
+    }
+
+    const nowMs = Date.now();
+    const targetText = String(body?.targetText || rawChar).trim().slice(0, 80);
+    const mode = ['guided', 'quiz', 'blind', 'animate', 'free'].includes(String(body?.mode)) ? String(body.mode) : 'guided';
+    const strokes = Math.max(1, Math.min(64, Math.round(Number(body?.strokes) || 1)));
+    const mistakes = Math.max(0, Math.min(100, Math.round(Number(body?.mistakes) || 0)));
+    const durationMs = Math.max(500, Math.min(30 * 60 * 1000, Math.round(Number(body?.durationMs) || 6000)));
+    const rawIndices = Array.isArray(body?.mistakeIndices) ? body.mistakeIndices : [];
+    const mistakeIndices = rawIndices
+      .map((n) => Math.round(Number(n)))
+      .filter((n) => Number.isFinite(n) && n >= 0 && n < 64)
+      .slice(0, 60);
+
+    // Deterministic Calligraphy Accuracy & Difficulty Score (0-100)
+    const rawAcc = strokes / Math.max(1, strokes + mistakes);
+    const modeBonus = mode === 'blind' ? 8 : mode === 'quiz' ? 4 : 0;
+    const penalty = mistakes * Math.max(3, Math.round(28 / Math.max(3, strokes)));
+    const computedScore = Math.max(20, Math.min(100, Math.round(rawAcc * 100 - penalty * 0.35 + (mistakes === 0 ? modeBonus : 0))));
+    const starsEarned = mode === 'blind' && mistakes <= 1 ? 5 : mistakes === 0 ? 4 : mistakes <= 2 ? 3 : 2;
+
+    const existing = sql
+      .exec('SELECT * FROM hanzi_writing_mastery WHERE owner_id = ? AND char = ?', uid, rawChar)
+      .toArray()[0] || null;
+
+    const prevAttempts = Number(existing?.attempts) || 0;
+    const prevPerfect = Number(existing?.perfect_count) || 0;
+    const prevMistakes = Number(existing?.total_mistakes) || 0;
+    const prevBest = Number(existing?.best_score) || 0;
+    const prevAvgDur = Number(existing?.avg_duration_ms) || durationMs;
+    const prevEase = Number(existing?.sm2_ease) || 2.5;
+    const prevInterval = Number(existing?.sm2_interval_days) || 0;
+    const prevReps = Number(existing?.sm2_reps) || 0;
+    const prevMistakeMap = safeJsonParse(existing?.mistake_strokes_json, {});
+    const mistakeMap = prevMistakeMap && typeof prevMistakeMap === 'object' ? { ...prevMistakeMap } : {};
+    for (const idx of mistakeIndices) {
+      const k = String(idx);
+      mistakeMap[k] = Math.min(99, (Number(mistakeMap[k]) || 0) + 1);
+    }
+
+    // Authentic SM-2 Spaced Repetition Update
+    const quality = mistakes === 0 && computedScore >= 92 ? 5 : mistakes <= 1 ? 4 : mistakes <= 3 ? 3 : 2;
+    let nextReps = prevReps;
+    let nextIntervalDays = prevInterval || 1;
+    let nextEase = prevEase + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+    nextEase = Math.max(1.3, Math.min(2.9, Number(nextEase.toFixed(2))));
+
+    if (quality < 3) {
+      nextReps = 0;
+      nextIntervalDays = 0.25; // Review again in 6 hours when struggling
+    } else {
+      nextReps = prevReps + 1;
+      if (nextReps === 1) nextIntervalDays = 1;
+      else if (nextReps === 2) nextIntervalDays = 3;
+      else nextIntervalDays = Math.min(90, Math.round(Math.max(1, prevInterval) * nextEase));
+    }
+    const nextReviewAt = nowMs + Math.round(nextIntervalDays * 24 * 3600 * 1000);
+
+    const nextAttempts = prevAttempts + 1;
+    const nextPerfect = prevPerfect + (mistakes === 0 ? 1 : 0);
+    const nextAvgDur = Math.round((prevAvgDur * prevAttempts + durationMs) / nextAttempts);
+    const nextBest = Math.max(prevBest, computedScore);
+
+    sql.exec(
+      `INSERT OR REPLACE INTO hanzi_writing_mastery
+       (owner_id, char, strokes, attempts, perfect_count, total_mistakes, best_score, last_score, avg_duration_ms, last_mode, sm2_interval_days, sm2_ease, sm2_reps, next_review_at, mistake_strokes_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      uid,
+      rawChar,
+      strokes,
+      nextAttempts,
+      nextPerfect,
+      prevMistakes + mistakes,
+      nextBest,
+      computedScore,
+      nextAvgDur,
+      mode,
+      nextIntervalDays,
+      nextEase,
+      nextReps,
+      nextReviewAt,
+      JSON.stringify(mistakeMap),
+      nowMs
+    );
+
+    const sessionId = `hz_${nowMs}_${Math.random().toString(36).slice(2, 7)}`;
+    sql.exec(
+      `INSERT INTO hanzi_practice_sessions
+       (id, owner_id, target_text, char, mode, strokes, mistakes, score, duration_ms, stars_earned, mistake_indices_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      sessionId,
+      uid,
+      targetText,
+      rawChar,
+      mode,
+      strokes,
+      mistakes,
+      computedScore,
+      durationMs,
+      starsEarned,
+      JSON.stringify(mistakeIndices),
+      nowMs
+    );
+
+    // Keep storage crisp: retain latest 120 sessions per user
+    sql.exec(
+      `DELETE FROM hanzi_practice_sessions
+       WHERE owner_id = ? AND id NOT IN (
+         SELECT id FROM hanzi_practice_sessions WHERE owner_id = ? ORDER BY created_at DESC LIMIT 120
+       )`,
+      uid,
+      uid
+    );
+
+    const profile = this.getHanziWritingProfile(uid);
+    const charEntry = profile.masteryMap[rawChar];
+    this._broadcastHanziMasteryUpdate(uid, profile.summary, charEntry, sourceClientId);
+
+    return {
+      ok: true,
+      sessionId,
+      score: computedScore,
+      starsEarned,
+      nextReviewAt,
+      sm2IntervalDays: nextIntervalDays,
+      charEntry,
+      summary: profile.summary,
+      dueQueue: profile.dueQueue,
+      weakestChars: profile.weakestChars,
+      recentSessions: profile.recentSessions,
+      recommendedDrills: profile.recommendedDrills
+    };
+  }
+
+  buildHanziSuperAiAnalysis(ownerId, body = {}) {
+    const uid = String(ownerId || '').trim();
+    if (!uid) return { ok: false, status: 401, error: 'Unauthorized' };
+
+    const char = Array.from(String(body?.char || '').trim())[0] || '好';
+    const sentence = String(body?.sentence || char).trim().slice(0, 120);
+    const strokes = Math.max(1, Math.min(64, Math.round(Number(body?.strokes) || 6)));
+    const layoutVi = String(body?.layoutVi || 'Kết cấu cân đối').slice(0, 64);
+    const layoutZh = String(body?.layoutZh || '平衡结构').slice(0, 32);
+    const proportionDesc = String(body?.proportionDesc || 'Cân đối đều trong Ô Mễ').slice(0, 80);
+    const radicalLabel = String(body?.radicalLabel || '').slice(0, 80);
+    const meaning = String(body?.meaning || '').slice(0, 120);
+    const pinyin = String(body?.pinyin || '').slice(0, 40);
+    const hanViet = String(body?.hanViet || '').slice(0, 40);
+    const strokeNames = Array.isArray(body?.strokeNames) ? body.strokeNames.map((s) => String(s).slice(0, 40)).slice(0, 24) : [];
+    const widthPct = Math.round(Number(body?.widthPct) || 74);
+    const heightPct = Math.round(Number(body?.heightPct) || 76);
+
+    const profile = this.getHanziWritingProfile(uid);
+    const myChar = profile.masteryMap[char] || null;
+    const mistakeEntries = myChar?.mistakeStrokes
+      ? Object.entries(myChar.mistakeStrokes)
+          .map(([k, cnt]) => ({ strokeNum: Number(k) + 1, count: Number(cnt) || 0, name: strokeNames[Number(k)] || `Nét #${Number(k) + 1}` }))
+          .filter((x) => x.count > 0)
+          .sort((a, b) => b.count - a.count)
+      : [];
+
+    const topTrapStroke = mistakeEntries[0] || null;
+    const isComplex = strokes >= 10;
+    const isSentenceMode = Array.from(sentence).filter((c) => /[\u4e00-\u9fff\u3400-\u4dbf]/.test(c)).length >= 2;
+
+    const readinessScore = myChar
+      ? Math.min(100, Math.round(myChar.bestScore * 0.6 + myChar.lastScore * 0.4))
+      : Math.max(45, 82 - Math.min(30, strokes * 2));
+
+    const personalDiagnosis = myChar
+      ? `Bạn đã luyện chữ "${char}" ${myChar.attempts} lần (Điểm cao nhất ${myChar.bestScore}/100, viết chuẩn tuyệt đối ${myChar.perfectCount} lần). ${
+          topTrapStroke
+            ? `⚠️ Điểm nghẽn lớn nhất là Nét #${topTrapStroke.strokeNum} (${topTrapStroke.name}) — đã sai ${topTrapStroke.count} lần.`
+            : '✨ Bút thuận rất chắc tay — hãy thử chế độ Tự Nhớ (Ẩn Nét) để khóa trí nhớ dài hạn!'
+        }`
+      : `Chữ "${char}" (${strokes} nét) chưa có trong nhật ký luyện tập của bạn. ${
+          isComplex
+            ? 'Đây là chữ nhiều nét — AI khuyên chia làm 2 khối (Bộ Thủ trước, Thân Chữ sau) và chạy 1 lượt Dẫn Nét trước khi Kiểm Tra!'
+            : 'Chữ gọn cấu trúc — chỉ cần 2 lượt (Dẫn Nét → Tự Nhớ) là ghi sâu vào trí nhớ cơ bắp!'
+        }`;
+
+    const calligraphyArchitecture = `Kết cấu ${layoutVi} (${layoutZh}) • Tỷ lệ chuẩn ${proportionDesc}. Diện tích chữ chiếm khoảng ${widthPct}% rộng × ${heightPct}% cao trong Ô Mễ — luôn chừa lề thở 12–14% xung quanh để chữ đứng thanh thoát, không chạm khung đỏ.`;
+
+    const etymologyAndMemory = [
+      radicalLabel ? `Bộ thủ nhận diện: ${radicalLabel}.` : null,
+      pinyin || hanViet ? `Âm đọc & gốc Hán–Việt: ${pinyin || '—'}${hanViet ? ` [${hanViet}]` : ''}${meaning ? ` — nghĩa "${meaning}"` : ''}.` : null,
+      `Mẹo nhớ 5 giây: tách chữ "${char}" theo khối ${layoutVi}, đọc to Pinyin khi kết thúc nét cuối cùng để liên kết Thị giác + Vận động tay + Thính giác!`
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const strokeTraps = [];
+    if (topTrapStroke) {
+      strokeTraps.push(`🎯 Sửa ngay Nét #${topTrapStroke.strokeNum} (${topTrapStroke.name}): bấm vào ô nét #${topTrapStroke.strokeNum} ở Bảng Tách Nét để xem hướng đặt bút xanh lục 2 lần trước khi viết.`);
+    }
+    if (strokeNames.some((n) => n.includes('Gấp') || n.includes('Móc'))) {
+      strokeTraps.push('📐 Chữ có nét Gấp/Móc liên hoàn: KHÔNG nhấc bút giữa góc gập — dừng nhẹ 0.1 giây rồi đổi hướng sắc nét.');
+    }
+    if (strokeNames.some((n) => n.includes('Phẩy') || n.includes('Mác'))) {
+      strokeTraps.push('⚖️ Quy tắc Phẩy trước – Mác sau (先撇后捺): giữ 2 chân chữ mở đều hai bên trục dọc tâm Ô Mễ.');
+    }
+    if (strokeTraps.length < 2) {
+      strokeTraps.push('🖌️ Áp dụng quy tắc Ngang trước Sổ sau, Trên trước Dưới sau, Trái trước Phải sau để không bao giờ gãy nhịp bút.');
+    }
+
+    const sentenceCoaching = isSentenceMode
+      ? `Đang luyện chuỗi "${sentence}": giữ chiều cao đồng đều giữa các chữ đơn nét và chữ nhiều nét; viết liền mạch theo cụm từ ghép và để dấu câu (，。！？) gọn góc dưới-trái của 1 ô riêng.`
+      : `Mẹo nâng cấp từ đơn chữ → câu hoàn chỉnh: sau khi viết đúng chữ "${char}" đạt ≥90 điểm, bấm 1 từ ghép HSK 3.0 hoặc Mẫu Câu để luyện nhịp viết liền mạch!`;
+
+    const fourStepPlan = [
+      { step: 1, mode: 'animate', title: 'Quan Sát Chuẩn 1x', detail: `Xem hoạt họa ${strokes} nét & vị trí tâm Ô Mễ của "${char}".` },
+      { step: 2, mode: 'guided', title: 'Tô Dẫn Nét Xanh', detail: 'Đặt bút đúng chấm số 1→N theo mũi tên hướng bút.' },
+      { step: 3, mode: 'quiz', title: 'Kiểm Tra 0 Lỗi', detail: 'Viết liên tục đạt 100% chuẩn bút thuận để kích hoạt lịch ôn SM-2.' },
+      { step: 4, mode: 'blind', title: 'Tự Nhớ Ẩn Nét', detail: 'Viết không nhìn mẫu để đạt hạng +5 ⭐ & khóa trí nhớ vĩnh viễn.' }
+    ];
+
+    return {
+      ok: true,
+      engine: 'cloudflare-edge-super-linear-ai',
+      tokenCost: 0,
+      char,
+      sentence,
+      readinessScore,
+      rank: profile.summary.rank,
+      personalDiagnosis,
+      calligraphyArchitecture,
+      etymologyAndMemory,
+      strokeTraps,
+      sentenceCoaching,
+      topMistakeStrokes: mistakeEntries.slice(0, 4),
+      fourStepPlan,
+      nextReviewInDays: myChar ? myChar.sm2IntervalDays : 1,
+      generatedAt: Date.now()
     };
   }
 

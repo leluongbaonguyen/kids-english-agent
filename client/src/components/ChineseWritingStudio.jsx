@@ -4,8 +4,19 @@ import {
   Play, RotateCcw, PenTool, Eraser, CheckCircle2, Sparkles,
   Volume2, Search, Eye, EyeOff, Grid, HelpCircle, Award, Compass, BookOpen,
   ChevronLeft, ChevronRight, Layers, Download, Undo2, Repeat, Lightbulb, FileSpreadsheet,
-  FileText, Target
+  FileText, Target, Brain, ChevronsDownUp, ChevronsUpDown, Cloud, Zap, Flame, Clock
 } from 'lucide-react';
+import FoldableSection from './FoldableSection.jsx';
+import { broadcastBulkFold, setSectionFolded } from '../services/systemFoldEngine.js';
+import {
+  fetchHanziCloudProfile,
+  syncHanziPracticeSession,
+  requestHanziSuperAiAnalysis,
+  buildLocalHanziProfileSnapshot,
+  buildLocalHanziAiFallback,
+  subscribeRemoteHanziSync
+} from '../services/hanziCloudService.js';
+import { setAiLiveContext, clearAiLiveContext, openAiCopilot } from '../services/aiCoachHub.js';
 import { ALL_214_KANGXI_RADICALS, KANGXI_STROKE_GROUPS } from '../data/kangxi214Radicals.js';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
 import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
@@ -45,6 +56,7 @@ import {
   wakeSubsystem
 } from '../services/resourceLifecycleManager.js';
 
+// Exact 8 EVEN Golden Stroke-Order Rules -> balanced 2x4 / 4x2 grid (zero orphan!)
 const STROKE_ORDER_RULES = [
   { id: 1, zh: '先横后竖', pinyin: 'Xiān héng hòu shù', vi: 'Ngang trước, Sổ sau', ex: '十, 干, 王', tip: 'Viết nét ngang trước rồi kéo nét sổ thẳng cắt qua.' },
   { id: 2, zh: '先撇后捺', pinyin: 'Xiān piě hòu nà', vi: 'Phẩy trước, Mác sau', ex: '人, 八, 大, 天', tip: 'Đưa nét phẩy sang trái trước, sau đó mới kéo nét mác sang phải.' },
@@ -52,7 +64,8 @@ const STROKE_ORDER_RULES = [
   { id: 4, zh: '从左到右', pinyin: 'Cóng zuǒ dào yòu', vi: 'Trái trước, Phải sau', ex: '川, 你, 好, 明', tip: 'Viết bộ thủ bên trái hoàn chỉnh rồi mới viết phần bên phải.' },
   { id: 5, zh: '先外后内', pinyin: 'Xiān wài hòu nèi', vi: 'Ngoài trước, Trong sau', ex: '月, 问, 同, 风', tip: 'Viết khung bao bên ngoài trước khi điền lõi bên trong.' },
   { id: 6, zh: '先里头后封口', pinyin: 'Xiān lǐtou hòu fēngkǒu', vi: 'Vào trước, Đóng sau', ex: '日, 回, 国, 园', tip: 'Với chữ đóng kín: vẽ khung trái-trên-phải → điền ruột → đóng nét đáy cuối cùng!' },
-  { id: 7, zh: '先中间后两边', pinyin: 'Xiān zhōngjiān hòu liǎngbiān', vi: 'Giữa trước, Hai bên sau', ex: '小, 水, 山, 办', tip: 'Chữ đối xứng viết trục trung tâm trước, hai cánh trái/phải sau.' }
+  { id: 7, zh: '先中间后两边', pinyin: 'Xiān zhōngjiān hòu liǎngbiān', vi: 'Giữa trước, Hai bên sau', ex: '小, 水, 山, 办', tip: 'Chữ đối xứng viết trục trung tâm trước, hai cánh trái/phải sau.' },
+  { id: 8, zh: '先主体后穿心末点', pinyin: 'Xiān zhǔtǐ hòu chuānxīn', vi: 'Thân trước, Xuyên trục & Chấm cuối', ex: '中, 串, 玉, 书', tip: 'Nét sổ xuyên tâm (中, 串) và dấu chấm góc trên-phải (玉, 书, 戈) luôn viết sau cùng để chốt dáng chữ!' }
 ];
 
 const STARTER_PRACTICE_WORDS = [
@@ -175,25 +188,35 @@ export default function ChineseWritingStudio({
   const [brushSize, setBrushSize] = useState(11);
   const [freeStrokeHistory, setFreeStrokeHistory] = useState([]);
 
-  // V16.0 Universal All-Hanzi & Full Vocabulary Browser Tabs
-  const [libraryTab, setLibraryTab] = useState(() => initialSaved.libraryTab || 'all_hanzi'); // 'all_hanzi' | 'vocab_words' | 'radicals'
+  // V22.0 Super-Intelligence Backend Mastery, SM-2 & Foldable Studio State
+  const [cloudProfile, setCloudProfile] = useState(() => buildLocalHanziProfileSnapshot());
+  const [aiAnalysis, setAiAnalysis] = useState(null);
+  const [aiAnalysisLoading, setAiAnalysisLoading] = useState(false);
+  const [studioAllFolded, setStudioAllFolded] = useState(false);
+  const [lastSessionScore, setLastSessionScore] = useState(null);
+
+  // V22.0 Universal 4-EVEN-Tab Library Browser ('all_hanzi' | 'vocab_words' | 'radicals' | 'ai_sm2')
+  const [libraryTab, setLibraryTab] = useState(() => initialSaved.libraryTab || 'all_hanzi');
   const [hanziSearch, setHanziSearch] = useState('');
   const [hanziBandFilter, setHanziBandFilter] = useState('all'); // 'all' | '1'..'7'
   const [hanziWriteOnly, setHanziWriteOnly] = useState(false);
-  const [hanziMasteredFilter, setHanziMasteredFilter] = useState('all'); // 'all' | 'practiced' | 'unpracticed'
-  const [hanziVisibleLimit, setHanziVisibleLimit] = useState(60);
+  const [hanziMasteredFilter, setHanziMasteredFilter] = useState('all'); // 'all' | 'due' | 'practiced' | 'unpracticed'
+  const [hanziVisibleLimit, setHanziVisibleLimit] = useState(48);
 
   const [vocabSearch, setVocabSearch] = useState('');
   const [vocabHskFilter, setVocabHskFilter] = useState('all');
   const [vocabTopicFilter, setVocabTopicFilter] = useState('all');
   const [vocabVisibleLimit, setVocabVisibleLimit] = useState(40);
 
-  // 214 Radicals Catalog filters + Progressive DOM Windowing
+  // 214 Radicals Catalog filters + Progressive DOM Windowing (EVEN counts)
   const [radSearch, setRadSearch] = useState(() => initialSaved.radSearch || '');
   const [strokeFilter, setStrokeFilter] = useState(() => initialSaved.strokeFilter || 'all');
-  const [masteredFilter, setMasteredFilter] = useState(() => initialSaved.masteredFilter || 'all');
+  const [masteredFilter, setMasteredFilter] = useState(() => initialSaved.masteredFilter || 'all'); // 'all' | 'core' | 'practiced' | 'unpracticed'
   const [radVisibleLimit, setRadVisibleLimit] = useState(36);
   const [studioSleeping, setStudioSleeping] = useState(false);
+
+  const sessionStartAtRef = useRef(Date.now());
+  const mistakeStrokeIndicesRef = useRef([]);
 
   const allVocabHanzi = useMemo(() => getAllVocabHanziCatalog(), []);
   const hanziStats = useMemo(() => getVocabHanziStats(), []);
@@ -255,6 +278,30 @@ export default function ChineseWritingStudio({
   practiceModeRef.current = practiceMode;
   const addToastRef = useRef(addToast);
   addToastRef.current = addToast;
+
+  // Sync cloud SM-2 Hanzi profile on mount & subscribe to live WebSocket cross-device mastery sync
+  useEffect(() => {
+    let alive = true;
+    fetchHanziCloudProfile().then((prof) => {
+      if (!alive || !prof) return;
+      setCloudProfile(prof);
+      if (prof.masteryMap) setMasteryMap(prof.masteryMap);
+    });
+    const unsubRemote = subscribeRemoteHanziSync(({ mergedMasteryMap, summary }) => {
+      if (!alive) return;
+      if (mergedMasteryMap) setMasteryMap(mergedMasteryMap);
+      setCloudProfile((prev) => ({
+        ...prev,
+        ...(summary ? { summary } : {}),
+        masteryMap: mergedMasteryMap || prev.masteryMap
+      }));
+    });
+    return () => {
+      alive = false;
+      unsubRemote();
+      clearAiLiveContext('chinese_writing_studio');
+    };
+  }, []);
 
   // Register Studio & 214 Radicals DOM with Smart Auto-Sleep Engine
   useEffect(() => {
@@ -382,6 +429,11 @@ export default function ChineseWritingStudio({
       }
       if (hanziWriteOnly && !item.isHandwriteRequired) return false;
       const isPracticed = Boolean(masteryMap[item.char]);
+      const isDue = Boolean(
+        masteryMap[item.char]?.nextReviewAt &&
+          Number(masteryMap[item.char].nextReviewAt) <= Date.now()
+      );
+      if (hanziMasteredFilter === 'due' && !isDue) return false;
       if (hanziMasteredFilter === 'practiced' && !isPracticed) return false;
       if (hanziMasteredFilter === 'unpracticed' && isPracticed) return false;
       if (!q) return true;
@@ -440,6 +492,7 @@ export default function ChineseWritingStudio({
     return ALL_214_KANGXI_RADICALS.filter((r) => {
       if (strokeFilter !== 'all' && r.strokes !== Number(strokeFilter)) return false;
       const isPracticed = Boolean(masteryMap[r.rad]);
+      if (masteredFilter === 'core' && r.id > 60) return false;
       if (masteredFilter === 'practiced' && !isPracticed) return false;
       if (masteredFilter === 'unpracticed' && isPracticed) return false;
       if (!q) return true;
@@ -569,6 +622,80 @@ export default function ChineseWritingStudio({
     () => analyzeCharacterStructure(activeCharData, strokeBreakdownList, matchingRadical),
     [activeCharData, strokeBreakdownList, matchingRadical]
   );
+
+  // Sync live Hanzi context into Global AI Copilot & run 0-token Super-Intelligence Calligraphy Mentor
+  const runSuperAiAnalysis = useCallback(
+    async (explicitToast = false) => {
+      if (!activeChar) return;
+      const reqPayload = {
+        char: activeChar,
+        sentence: phraseInput || activeChar,
+        strokes: strokeBreakdownList.length || charStrokeCount || 6,
+        layoutVi: charStructureAnalysis.layoutVi,
+        layoutZh: charStructureAnalysis.layoutZh,
+        proportionDesc: charStructureAnalysis.proportionDesc,
+        radicalLabel: matchingRadical
+          ? `${matchingRadical.rad} (${matchingRadical.hv} • ${matchingRadical.meaning})`
+          : charStructureAnalysis.radicalLabel,
+        meaning: activeCharDetail?.meaning || matchedWordEntry?.meaning || '',
+        pinyin: activeCharDetail?.pinyin || matchedWordEntry?.pinyin || '',
+        hanViet: activeCharDetail?.hanViet || matchedWordEntry?.hanViet || '',
+        strokeNames: strokeBreakdownList.map((s) => s.meta?.nameVi || ''),
+        widthPct: charStructureAnalysis.balanceMetrics?.widthPct || 74,
+        heightPct: charStructureAnalysis.balanceMetrics?.heightPct || 76
+      };
+      // Instant optimistic local calculation (0ms), then upgrade silently from Cloudflare Edge SQLite telemetry
+      setAiAnalysis(buildLocalHanziAiFallback(reqPayload, masteryMap));
+      setAiAnalysisLoading(true);
+      try {
+        const res = await requestHanziSuperAiAnalysis(reqPayload);
+        if (res?.ok) {
+          setAiAnalysis(res);
+          if (explicitToast) {
+            addToastRef.current?.(`🧠 Siêu AI đã phân tích chuyên sâu chữ "${activeChar}" (0 token tiêu tốn)!`, 'success');
+          }
+        }
+      } finally {
+        setAiAnalysisLoading(false);
+      }
+    },
+    [
+      activeChar,
+      phraseInput,
+      strokeBreakdownList,
+      charStrokeCount,
+      charStructureAnalysis,
+      matchingRadical,
+      activeCharDetail,
+      matchedWordEntry,
+      masteryMap
+    ]
+  );
+
+  useEffect(() => {
+    if (!activeChar) return;
+    setAiLiveContext({
+      kind: 'hanzi_writing',
+      sourceId: 'chinese_writing_studio',
+      title: `Tập Viết Hán Tự "${activeChar}"`,
+      char: activeChar,
+      sentence: phraseInput,
+      strokes: strokeBreakdownList.length || charStrokeCount,
+      mistakes: quizMistakes,
+      mode: practiceMode,
+      structure: charStructureAnalysis.layoutVi,
+      pinyin: activeCharDetail?.pinyin || '',
+      meaning: activeCharDetail?.meaning || ''
+    });
+  }, [activeChar, phraseInput, strokeBreakdownList.length, charStrokeCount, quizMistakes, practiceMode, charStructureAnalysis.layoutVi, activeCharDetail]);
+
+  useEffect(() => {
+    if (!activeChar) return;
+    const t = setTimeout(() => {
+      runSuperAiAnalysis(false);
+    }, 180);
+    return () => clearTimeout(t);
+  }, [activeChar, strokeBreakdownList.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleExportWorksheetPng = useCallback(() => {
     if (!activeChar) return;
@@ -930,6 +1057,9 @@ export default function ChineseWritingStudio({
     let cancelled = false;
     let autoAdvanceTimer = null;
     let mistakesLocal = 0;
+    sessionStartAtRef.current = Date.now();
+    mistakeStrokeIndicesRef.current = [];
+    setLastSessionScore(null);
 
     try {
       const effectiveOutline = practiceMode === 'blind' ? false : showOutline;
@@ -967,9 +1097,13 @@ export default function ChineseWritingStudio({
         else writer.animateCharacter();
       } else if (isInteractiveQuizMode) {
         writer.quiz({
-          onMistake: () => {
+          onMistake: (strokeData) => {
             if (cancelled) return;
             mistakesLocal += 1;
+            const sIdx = Number(strokeData?.strokeNum);
+            if (Number.isFinite(sIdx) && sIdx >= 0) {
+              mistakeStrokeIndicesRef.current.push(sIdx);
+            }
             setQuizMistakes(mistakesLocal);
             playMismatchSound();
           },
@@ -984,16 +1118,51 @@ export default function ChineseWritingStudio({
           onComplete: (summaryData) => {
             if (cancelled) return;
             const totalMistakes = summaryData?.totalMistakes ?? mistakesLocal;
+            const durationMs = Math.max(800, Date.now() - (sessionStartAtRef.current || Date.now()));
+            const mistakeIndices = [...mistakeStrokeIndicesRef.current];
+            const finalStrokes = strokeTotal || quizProgress + 1;
             setQuizCompleted(true);
             playMatchSound();
-            const updatedMap = recordWritingMastery(activeChar, strokeTotal || quizProgress + 1, totalMistakes, practiceMode);
+            const updatedMap = recordWritingMastery(activeChar, finalStrokes, totalMistakes, practiceMode, {
+              mistakeIndices
+            });
             setMasteryMap(updatedMap);
+            const localScore = updatedMap[activeChar]?.lastScore || 90;
+            setLastSessionScore(localScore);
+            setCloudProfile((prev) => ({
+              ...buildLocalHanziProfileSnapshot(updatedMap),
+              source: prev.source,
+              recentSessions: prev.recentSessions
+            }));
+            // Sync stroke-by-stroke telemetry & SM-2 schedule to Cloudflare DO SQLite
+            syncHanziPracticeSession({
+              char: activeChar,
+              targetText: phraseInputRef.current || activeChar,
+              mode: practiceMode,
+              strokes: finalStrokes,
+              mistakes: totalMistakes,
+              durationMs,
+              mistakeIndices
+            }).then((cloudRes) => {
+              if (!cancelled && cloudRes?.ok) {
+                setLastSessionScore(cloudRes.score);
+                setCloudProfile((prev) => ({
+                  ...prev,
+                  source: 'cloudflare-sql',
+                  summary: cloudRes.summary || prev.summary,
+                  dueQueue: cloudRes.dueQueue || prev.dueQueue,
+                  weakestChars: cloudRes.weakestChars || prev.weakestChars,
+                  recentSessions: cloudRes.recentSessions || prev.recentSessions,
+                  recommendedDrills: cloudRes.recommendedDrills || prev.recommendedDrills
+                }));
+              }
+            });
             const bonus = practiceMode === 'blind' ? 5 : totalMistakes === 0 ? 4 : 2;
             awardLearningStars(bonus, 'chinese_writing', `Viết đúng thứ tự nét chữ "${activeChar}"`);
             addToastRef.current?.(
               totalMistakes === 0
-                ? `🌟 Hoàn hảo tuyệt đối chữ "${activeChar}"! +${bonus} ⭐`
-                : `✍️ Hoàn thành viết chữ "${activeChar}" (${totalMistakes} lần chỉnh nét)! +${bonus} ⭐`,
+                ? `🌟 Hoàn hảo tuyệt đối chữ "${activeChar}" (${localScore}/100)! +${bonus} ⭐`
+                : `✍️ Hoàn thành viết chữ "${activeChar}" (${localScore}/100 • ${totalMistakes} lần chỉnh nét)! +${bonus} ⭐`,
               'success'
             );
             const currentChars = selectableCharsRef.current;
@@ -1214,133 +1383,241 @@ export default function ChineseWritingStudio({
     return ALL_214_KANGXI_RADICALS.filter((r) => Boolean(masteryMap[r.rad])).length;
   }, [masteryMap]);
 
+  const handleToggleAllStudioSections = useCallback(() => {
+    const nextFolded = !studioAllFolded;
+    setStudioAllFolded(nextFolded);
+    broadcastBulkFold('hanzi_studio', nextFolded);
+  }, [studioAllFolded]);
+
+  const handleLaunchDrill = useCallback(
+    (drill) => {
+      if (!drill?.targetText) return;
+      const chars = extractChineseChars(drill.targetText);
+      const first = chars[0] || '好';
+      setPracticeMode(drill.mode || 'guided');
+      setSectionFolded('hanzi_stage', false);
+      handleSelectCharacter(first, drill.targetText, 0);
+      addToast?.(`${drill.emoji || '🚀'} Đã nạp bài tập AI "${drill.title}" (${chars.length} chữ)!`, 'success');
+      requestAnimationFrame(() => {
+        boardStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    },
+    [handleSelectCharacter, addToast]
+  );
+
+  const rankBadge = cloudProfile?.summary?.rank || { tier: 'B', label: 'Tân Bút Khai Mực', emoji: '🖌️' };
+  const activeCharMastery = masteryMap[activeChar] || null;
+  const currentAi = aiAnalysis || buildLocalHanziAiFallback({ char: activeChar, sentence: phraseInput, strokes: charStrokeCount || 6 }, masteryMap);
+
   return (
-    <div className="w-full mx-auto space-y-5 animate-fadeIn">
-      {/* 1. STUDIO WORKSPACE HEADER */}
-      <section className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-slate-900/95 via-slate-950/98 to-rose-950/45 p-4 sm:p-6 shadow-2xl space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-black uppercase tracking-wider">
-              <PenTool className="w-3.5 h-3.5" />
-              <span>Studio Tập Viết Toàn Bộ {hanziStats.totalUniqueChars.toLocaleString('en-US')} Hán Tự HSK 3.0 &amp; 214 Bộ Thủ</span>
+    <div className="w-full mx-auto space-y-4 animate-fadeIn">
+      {/* 1. SUPER-PRO EXECUTIVE HEADER (100% EVEN 4 KPIs + 4 ACTION BUTTONS) */}
+      <section className="rounded-[28px] border border-amber-400/30 bg-gradient-to-br from-[#131836] via-[#0e1329] to-[#20132b] p-4 sm:p-6 shadow-2xl space-y-4">
+        <div className="flex flex-col items-center text-center gap-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10.5px] sm:text-[11px] font-black uppercase tracking-wider">
+            <PenTool className="w-3.5 h-3.5 shrink-0" />
+            <span>Studio Tập Viết Siêu Trí Tuệ • {hanziStats.totalUniqueChars.toLocaleString('en-US')} Hán Tự HSK 1–9 &amp; 214 Bộ Thủ</span>
+          </div>
+          <h2 className="text-lg sm:text-2xl font-black text-white font-heading leading-tight">
+            ✍️ Tập Viết Hán Tự Chuẩn Thư Pháp • AI Chấm Nét &amp; Ôn Tập SM-2 Đám Mây
+          </h2>
+          <p className="fold-hide-in-compact text-xs sm:text-sm text-slate-300 max-w-4xl">
+            Phân tích kết cấu Ô Mễ tự động • Lưu tiến độ từng nét trên <strong className="text-cyan-300">Cloudflare SQLite</strong> • Mọi khu vực đều <strong className="text-amber-300">gấp gọn 1 chạm</strong> &amp; chia đều số chẵn tuyệt đối.
+          </p>
+        </div>
+
+        {/* EXACT 4 EVEN KPI TELEMETRY CARDS (2x2 mobile / 4x1 desktop) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="rounded-2xl bg-slate-950/85 border border-amber-400/30 p-3 text-center space-y-0.5">
+            <div className="text-[10px] font-bold text-slate-400 uppercase">Hán Tự Đã Luyện</div>
+            <div className="text-lg sm:text-xl font-black text-amber-300 font-mono-code">
+              {practicedVocabHanziCount} / {hanziStats.totalUniqueChars.toLocaleString('en-US')}
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white font-heading">
-              ✍️ Tập Viết Bất Kỳ Hán Tự Nào Trong Kho {hanziStats.totalVocabWords.toLocaleString('en-US')}+ Từ Vựng HSK 1–9
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300">
-              Mô phỏng từng nét chuẩn bút thuận • Tự động chấm điểm &amp; chuyển chữ nối tiếp • Tích hợp trọn bộ <strong className="text-amber-300">{hanziStats.totalUniqueChars.toLocaleString('en-US')} Hán tự độc nhất</strong> ({hanziStats.handwriteCount} chữ chuẩn viết tay 认写分离) • Đã tập {Object.keys(masteryMap).length} chữ ({practicedVocabHanziCount}/{hanziStats.totalUniqueChars}).
-            </p>
+            <div className="text-[10px] text-slate-300 truncate">{hanziStats.handwriteCount} chữ chuẩn viết tay</div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowRulesPanel((v) => !v)}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black border cursor-pointer transition flex items-center gap-1.5 ${
-                showRulesPanel
-                  ? 'bg-indigo-600/30 border-indigo-400 text-white'
-                  : 'bg-slate-900 border-white/15 text-indigo-200 hover:border-indigo-400/50'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              7 Quy Tắc Bút Thuận
-            </button>
-            {selectableChars.length >= 2 && (
-              <button
-                type="button"
-                onClick={() => {
-                  const prompt = `Hãy phân tích ngữ pháp, nghĩa, pinyin và cách luyện viết đẹp cả câu tiếng Trung "${sentenceAnalysis.cleanSentence || phraseInput}" (tách từng từ, cấu trúc câu, lưu ý khoảng cách & tỷ lệ chữ khi viết câu hoàn chỉnh).`;
-                  if (onAskAiForChar) {
-                    onAskAiForChar(prompt);
-                  } else if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { prompt, autoSend: true } }));
-                  }
-                }}
-                className="child-lock-hide px-3.5 py-2 rounded-2xl bg-gradient-to-r from-cyan-600/35 to-indigo-600/35 hover:from-cyan-500/50 hover:to-indigo-500/50 border border-cyan-400/45 text-white text-xs font-black cursor-pointer transition flex items-center gap-1.5"
-              >
-                <FileText className="w-3.5 h-3.5 text-cyan-300" />
-                AI Giải Thích Cả Câu
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                const prompt = `Hãy chiết tự siêu chi tiết chữ Hán "${activeChar}" (bộ thủ, ý nghĩa từng thành phần, quy tắc bút thuận khi viết, mẹo nhớ trong 5 giây, pinyin và 3 từ ghép HSK phổ biến).`;
-                if (onAskAiForChar) {
-                  onAskAiForChar(prompt);
-                } else if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { prompt, autoSend: true } }));
-                }
-              }}
-              className="child-lock-hide px-3.5 py-2 rounded-2xl bg-gradient-to-r from-fuchsia-600/35 to-cyan-600/35 hover:from-fuchsia-500/50 hover:to-cyan-500/50 border border-fuchsia-400/45 text-white text-xs font-black cursor-pointer transition flex items-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              AI Chiết Tự "{activeChar}"
-            </button>
+          <div className="rounded-2xl bg-slate-950/85 border border-cyan-400/30 p-3 text-center space-y-0.5">
+            <div className="text-[10px] font-bold text-slate-400 uppercase">Điểm &amp; Hạng Thư Pháp</div>
+            <div className="text-lg sm:text-xl font-black text-cyan-300 font-mono-code">
+              {cloudProfile?.summary?.avgScore || 0}/100
+            </div>
+            <div className="text-[10px] font-bold text-emerald-300 truncate">
+              {rankBadge.emoji} {rankBadge.label}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setLibraryTab('ai_sm2');
+              setSectionFolded('hanzi_library', false);
+            }}
+            className="rounded-2xl bg-slate-950/85 hover:bg-fuchsia-950/40 border border-fuchsia-400/35 p-3 text-center space-y-0.5 cursor-pointer transition"
+          >
+            <div className="text-[10px] font-bold text-slate-400 uppercase">Cần Ôn SM-2 Ngay</div>
+            <div className="text-lg sm:text-xl font-black text-fuchsia-300 font-mono-code">
+              {cloudProfile?.summary?.dueReviewCount || 0} chữ
+            </div>
+            <div className="text-[10px] text-fuchsia-200 font-bold truncate">Chạm mở lịch SM-2 →</div>
+          </button>
+
+          <div className="rounded-2xl bg-slate-950/85 border border-emerald-400/30 p-3 text-center space-y-0.5">
+            <div className="text-[10px] font-bold text-slate-400 uppercase">Bộ Thủ Khang Hy</div>
+            <div className="text-lg sm:text-xl font-black text-emerald-300 font-mono-code">
+              {practicedRadicalsCount} / 214
+            </div>
+            <div className="text-[10px] text-slate-300 truncate">
+              {cloudProfile?.source === 'cloudflare-sql' ? '☁️ Đồng bộ Cloud <1s' : '💾 Lưu cục bộ an toàn'}
+            </div>
           </div>
         </div>
 
-        {/* Collapsible 7 Stroke Order Golden Rules & 8 Basic Strokes */}
-        {showRulesPanel && (
-          <div className="rounded-2xl bg-slate-950/90 border border-indigo-400/30 p-4 space-y-4 animate-fadeIn">
-            <div>
-              <h3 className="text-sm font-black text-indigo-300 mb-2">
-                📐 7 Quy Tắc Vàng Bút Thuận Chữ Hán (笔顺规则)
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {STROKE_ORDER_RULES.map((rule) => (
-                  <div
-                    key={rule.id}
-                    className="rounded-xl bg-slate-900/90 border border-white/10 p-3 space-y-1"
-                  >
+        {/* EXACT 4 EVEN MASTER STUDIO CONTROLS (2x2 mobile / 4x1 desktop — ZERO ELLIPSIS ON PHONES!) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const nextOpen = !showRulesPanel;
+              setShowRulesPanel(nextOpen);
+              setSectionFolded('hanzi_rules', !nextOpen);
+            }}
+            className="w-full px-2.5 sm:px-3 py-2.5 rounded-2xl text-xs font-black border bg-indigo-500/20 hover:bg-indigo-500/35 border-indigo-400/45 text-indigo-100 cursor-pointer transition flex items-center justify-center gap-1.5"
+          >
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden truncate">8 Quy Tắc</span>
+            <span className="hidden sm:inline truncate">8 Quy Tắc Bút Thuận</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSectionFolded('hanzi_ai_mentor', false);
+              runSuperAiAnalysis(true);
+            }}
+            className="w-full px-2.5 sm:px-3 py-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600/35 to-cyan-600/35 hover:from-fuchsia-500/50 hover:to-cyan-500/50 border border-fuchsia-400/50 text-white text-xs font-black cursor-pointer transition flex items-center justify-center gap-1.5"
+          >
+            <Brain className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="sm:hidden truncate">Siêu AI "{activeChar}"</span>
+            <span className="hidden sm:inline truncate">Siêu AI Phân Tích "{activeChar}"</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleAllStudioSections}
+            className="w-full px-2.5 sm:px-3 py-2.5 rounded-2xl bg-slate-950/90 hover:bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer transition flex items-center justify-center gap-1.5"
+          >
+            {studioAllFolded ? (
+              <ChevronsUpDown className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <ChevronsDownUp className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span className="sm:hidden truncate">{studioAllFolded ? 'Mở Rộng Hết' : 'Gấp Gọn Hết'}</span>
+            <span className="hidden sm:inline truncate">{studioAllFolded ? 'Mở Rộng Toàn Studio' : 'Gấp Gọn Toàn Studio'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playClickSound();
+              openStudyClockStudio({ subjectId: 'writing', tab: 'clock' });
+            }}
+            className="w-full px-2.5 sm:px-3 py-2.5 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-100 text-xs font-black cursor-pointer transition flex items-center justify-center gap-1.5"
+          >
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden truncate">Đồng Hồ 3D</span>
+            <span className="hidden sm:inline truncate">Đồng Hồ Tập Viết 3D</span>
+          </button>
+        </div>
+      </section>
+
+      {/* FOLDABLE 1: 8 GOLDEN STROKE-ORDER RULES (2x4 EVEN) + 8 BASIC STROKES (2x4 / 8x1 EVEN) */}
+      <FoldableSection
+        id="hanzi_rules"
+        scope="hanzi_studio"
+        title="8 Quy Tắc Vàng Bút Thuận (笔顺八法) & 8 Nét Cơ Bản (永字八法)"
+        subtitle="Nắm chắc 8 nguyên lý vàng và 8 nét thư pháp gốc giúp viết đúng mọi chữ Hán ngay từ lần đầu"
+        icon="📐"
+        badge="8 Quy Tắc • 8 Nét"
+        accent="indigo"
+        defaultOpen={false}
+        summaryChips={['8 Quy Tắc Vàng Chẵn', '8 Nét 永字八法', 'Bấm chữ mẫu để viết ngay']}
+      >
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <h4 className="text-xs sm:text-sm font-black text-indigo-300">
+              📐 8 Quy Tắc Vàng Bút Thuận Chữ Hán (2×4 Cân Đối)
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {STROKE_ORDER_RULES.map((rule) => (
+                <div
+                  key={rule.id}
+                  className="rounded-2xl bg-slate-950/90 border border-white/10 p-3 flex flex-col justify-between gap-2"
+                >
+                  <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-black text-amber-300">
                         {rule.id}. {rule.vi}
                       </span>
-                      <span className="text-[11px] font-bold text-rose-300">{rule.zh}</span>
+                      <span className="text-[11px] font-bold text-rose-300 shrink-0">{rule.zh}</span>
                     </div>
-                    <div className="text-[11px] text-slate-300">{rule.tip}</div>
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {rule.ex.split(',').map((c) => c.trim()).map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => handleSelectCharacter(c, c)}
-                          className="px-2 py-0.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/40 text-white text-xs font-black cursor-pointer border border-indigo-400/30"
-                        >
-                          {c} ✍️
-                        </button>
-                      ))}
-                    </div>
+                    <div className="text-[11px] text-slate-300 leading-snug">{rule.tip}</div>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-black text-cyan-300 mb-2">
-                🖌️ 8 Nét Cơ Bản Cấu Tạo Nên Mọi Chữ Hán (永字八法)
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-                {BASIC_STROKES.map((st) => (
-                  <div
-                    key={st.name}
-                    className="rounded-xl bg-slate-900/80 border border-white/10 p-2.5 text-center space-y-1"
-                  >
-                    <div className="text-2xl font-black text-amber-300">{st.symbol}</div>
-                    <div className="text-[11px] font-black text-white">{st.name}</div>
-                    <div className="text-[10px] text-slate-400 leading-tight">{st.desc}</div>
+                  <div className="flex flex-wrap gap-1 pt-1 border-t border-white/5">
+                    {rule.ex.split(',').map((c) => c.trim()).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => handleSelectCharacter(c, c)}
+                        className="px-2 py-0.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/40 text-white text-xs font-black cursor-pointer border border-indigo-400/30"
+                      >
+                        {c} ✍️
+                      </button>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </div>
+              ))}
             </div>
           </div>
-        )}
 
-        {/* 1B. SMART ARBITRARY HANZI & SENTENCE COMPOSER + AUTO GRAMMAR/WORD ANALYZER */}
-        <div className="rounded-3xl bg-slate-950/90 border border-amber-400/25 p-4 sm:p-5 space-y-4">
-          {/* Input Row + Quick Action Buttons */}
-          <div className="flex flex-col md:flex-row md:items-center gap-2.5">
+          <div className="space-y-2">
+            <h4 className="text-xs sm:text-sm font-black text-cyan-300">
+              🖌️ 8 Nét Cơ Bản Cấu Tạo Nên Mọi Chữ Hán (永字八法)
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+              {BASIC_STROKES.map((st) => (
+                <div
+                  key={st.name}
+                  className="rounded-2xl bg-slate-950/85 border border-white/10 p-2.5 text-center space-y-1"
+                >
+                  <div className="text-2xl font-black text-amber-300">{st.symbol}</div>
+                  <div className="text-[11px] font-black text-white">{st.name}</div>
+                  <div className="text-[10px] text-slate-400 leading-tight">{st.desc}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </FoldableSection>
+
+      {/* FOLDABLE 2: SMART ARBITRARY HANZI & SENTENCE COMPOSER + GRAMMAR ANALYZER */}
+      <FoldableSection
+        id="hanzi_composer"
+        scope="hanzi_studio"
+        title="Trình Soạn Bất Kỳ Hán Tự, Từ Ghép & Câu Hoàn Chỉnh"
+        subtitle="Gõ bất kỳ chữ hoặc câu tiếng Trung nào để tách từ, phân tích ngữ pháp, nghe đọc bản ngữ và luyện viết tuần tự"
+        icon="✍️"
+        badge={`${selectableChars.length} Chữ • ${sentenceAnalysis.wordCount} Từ`}
+        accent="amber"
+        defaultOpen={true}
+        summaryChips={[
+          `Đang chọn: "${phraseInput || activeChar}"`,
+          `Chữ #${activeCharIndex + 1}/${selectableChars.length}: ${activeChar}`,
+          sentenceAnalysis.grammarPattern?.title || 'Chuẩn Hán Ngữ'
+        ]}
+      >
+        <div className="space-y-4">
+          {/* Input Row + EXACT 4 EVEN Action Buttons */}
+          <div className="space-y-2.5">
             <div className="relative flex-1 flex items-center">
               <PenTool className="w-4 h-4 text-amber-400 absolute left-3.5 pointer-events-none" />
               <input
@@ -1361,15 +1638,13 @@ export default function ChineseWritingStudio({
                   }
                 }}
                 placeholder="Nhập BẤT KỲ Hán tự, từ ghép, thành ngữ hoặc CẢ CÂU tiếng Trung (VD: 我每天学习汉字，天天进步！)..."
-                className="w-full pl-10 pr-16 py-2.5 rounded-2xl bg-slate-900 border border-amber-400/35 text-sm sm:text-base text-white font-bold placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                className="w-full pl-10 pr-16 py-2.5 rounded-2xl bg-slate-950 border border-amber-400/35 text-sm sm:text-base text-white font-bold placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
               />
               {phraseInput && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setPhraseInput('');
-                  }}
-                  className="absolute right-2.5 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-slate-300 cursor-pointer"
+                  onClick={() => setPhraseInput('')}
+                  className="absolute right-2.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-slate-200 cursor-pointer"
                   title="Xóa ô nhập để gõ câu mới"
                 >
                   Xóa
@@ -1377,7 +1652,8 @@ export default function ChineseWritingStudio({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* EXACT 4 EVEN SENTENCE ACTION BUTTONS (2x2 mobile / 4x1 desktop) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
               <button
                 type="button"
                 onClick={() =>
@@ -1387,12 +1663,12 @@ export default function ChineseWritingStudio({
                     delayMs: 0
                   })
                 }
-                className="px-3 py-2.5 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-200 font-black text-xs cursor-pointer flex items-center gap-1.5"
-                title="Nghe phát âm tự nhiên toàn câu / cụm từ"
+                className="w-full px-3 py-2 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-200 font-black text-xs cursor-pointer flex items-center justify-center gap-1.5"
               >
-                <Volume2 className="w-4 h-4" />
-                <span>{selectableChars.length >= 2 ? 'Đọc Cả Câu 1x' : 'Đọc Chữ 1x'}</span>
+                <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{selectableChars.length >= 2 ? 'Đọc Cả Câu 1x' : 'Đọc Chữ 1x'}</span>
               </button>
+
               <button
                 type="button"
                 onClick={() =>
@@ -1402,53 +1678,73 @@ export default function ChineseWritingStudio({
                     delayMs: 0
                   })
                 }
-                className="px-3 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 font-black text-xs cursor-pointer"
-                title="Nghe đọc chậm từng chữ để chép theo"
+                className="w-full px-3 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 font-black text-xs cursor-pointer flex items-center justify-center gap-1.5"
               >
-                🐢 Đọc Chậm 0.65x
+                <span>🐢</span>
+                <span className="truncate">Đọc Chậm 0.65x</span>
               </button>
-              {selectableChars.length >= 2 && (
-                <button
-                  type="button"
-                  onClick={handleExportSentenceWorksheetPng}
-                  className="px-3 py-2.5 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 font-black text-xs cursor-pointer flex items-center gap-1.5"
-                  title="Tải Phiếu Tập Viết Cả Câu (chuẩn A4 in ấn 字帖)"
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  <span>Phiếu Viết Câu (.PNG)</span>
-                </button>
-              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  const prompt =
+                    selectableChars.length >= 2
+                      ? `Hãy phân tích ngữ pháp, nghĩa, pinyin và cách luyện viết đẹp cả câu tiếng Trung "${sentenceAnalysis.cleanSentence || phraseInput}" (tách từng từ, cấu trúc câu, lưu ý khoảng cách & tỷ lệ chữ khi viết câu hoàn chỉnh).`
+                      : `Hãy chiết tự siêu chi tiết chữ Hán "${activeChar}" (bộ thủ, ý nghĩa từng thành phần, quy tắc bút thuận, mẹo nhớ 5 giây và 3 từ ghép HSK).`;
+                  if (onAskAiForChar) {
+                    onAskAiForChar(prompt);
+                  } else {
+                    openAiCopilot({ mode: 'hanzi_decompose', view: 'chat', prompt, autoSend: true });
+                  }
+                }}
+                className="child-lock-hide w-full px-3 py-2 rounded-2xl bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/45 text-fuchsia-100 font-black text-xs cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="truncate">{selectableChars.length >= 2 ? 'AI Giải Thích Câu' : `AI Chiết Tự "${activeChar}"`}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={selectableChars.length >= 2 ? handleExportSentenceWorksheetPng : handleExportWorksheetPng}
+                className="w-full px-3 py-2 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 font-black text-xs cursor-pointer flex items-center justify-center gap-1.5"
+                title="Tải phiếu luyện viết chuẩn A4 (.PNG)"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{selectableChars.length >= 2 ? 'Phiếu Viết Câu A4' : 'Phiếu Viết Chữ A4'}</span>
+              </button>
             </div>
           </div>
 
-          {/* Preset Artistic Sentences & Idioms Selector */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-black text-amber-300/90 uppercase tracking-wider mr-1">
-              ✨ Mẫu Câu &amp; Thơ Hay:
-            </span>
-            {SENTENCE_WRITING_PRESETS.map((preset) => {
-              const isSelected = phraseInput.trim() === preset.zh;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => {
-                    const chars = extractChineseChars(preset.zh);
-                    handleSelectCharacter(chars[0] || '好', preset.zh, 0);
-                    speakChineseWord(preset.zh, '', { slow: false, zhMode: 'natural', delayMs: 0 });
-                  }}
-                  title={`${preset.zh} — ${preset.viHint}`}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition-colors ${
-                    isSelected
-                      ? 'bg-gradient-to-r from-amber-500/30 to-rose-500/30 border-amber-400 text-amber-100'
-                      : 'bg-slate-900 border-white/10 text-slate-300 hover:border-amber-400/45 hover:text-white'
-                  }`}
-                >
-                  <span className="text-amber-300 font-black mr-1">{preset.tag}:</span>
-                  <span>{preset.zh}</span>
-                </button>
-              );
-            })}
+          {/* EXACT 8 EVEN PRESET ARTISTIC SENTENCES & IDIOMS (2x4 tablet / 4x2 desktop) */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-black text-amber-300/90 uppercase tracking-wider">
+              ✨ 8 Mẫu Câu &amp; Cổ Thi Chuẩn Bút Thuận (Chọn 1 chạm):
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {SENTENCE_WRITING_PRESETS.map((preset) => {
+                const isSelected = phraseInput.trim() === preset.zh;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      const chars = extractChineseChars(preset.zh);
+                      handleSelectCharacter(chars[0] || '好', preset.zh, 0);
+                      speakChineseWord(preset.zh, '', { slow: false, zhMode: 'natural', delayMs: 0 });
+                    }}
+                    title={`${preset.zh} — ${preset.viHint}`}
+                    className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-bold border cursor-pointer transition-colors text-left flex flex-col justify-between gap-0.5 ${
+                      isSelected
+                        ? 'bg-gradient-to-r from-amber-500/30 to-rose-500/30 border-amber-400 text-amber-100 shadow'
+                        : 'bg-slate-950/85 border-white/10 text-slate-300 hover:border-amber-400/45 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-[10px] text-amber-300 font-black truncate">{preset.tag}</span>
+                    <span className="text-xs font-black text-white truncate">{preset.zh}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Auto-Analyzed Sentence Blueprint (Shows whenever user types >= 2 Chinese characters) */}
@@ -1656,8 +1952,24 @@ export default function ChineseWritingStudio({
             </div>
           </div>
         </div>
+      </FoldableSection>
 
-        {/* 2. INTERACTIVE CANVAS + CONTROLS GRID */}
+      {/* FOLDABLE 3: INTERACTIVE CALLIGRAPHY STAGE + ANATOMY + STEP-BY-STEP STROKES */}
+      <FoldableSection
+        id="hanzi_stage"
+        scope="hanzi_studio"
+        title={`Sân Khấu Tập Viết Chữ "${activeChar}" & Giải Phẫu Bút Thuận`}
+        subtitle="Bảng Ô Mễ / Cửu Cung chuẩn thư pháp • Dẫn nét thời gian thực • Phân tích tỷ lệ, bộ thủ và từng nét 1 → N"
+        icon="🖌️"
+        badge={`${charStrokeCount || '?'} Nét • ${charStructureAnalysis.layoutZh}`}
+        accent="cyan"
+        defaultOpen={true}
+        summaryChips={[
+          `Chữ: ${activeChar} (${activeCharDetail?.pinyin || '—'})`,
+          `${charStrokeCount || '?'} nét • ${charStructureAnalysis.layoutVi}`,
+          activeCharMastery ? `Điểm cao nhất: ${activeCharMastery.bestScore || 90}/100` : 'Chưa chấm điểm'
+        ]}
+      >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left: Calligraphy Mi-Grid Canvas (Sticky on desktop so board aligns beside guides) */}
           <div className="lg:col-span-5 lg:sticky lg:top-20 flex flex-col items-center space-y-3 rounded-3xl bg-slate-950/90 border border-white/10 p-4 sm:p-5">
@@ -2025,101 +2337,104 @@ export default function ChineseWritingStudio({
               </div>
             )}
 
-            {/* Canvas Bottom Toolbar */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 w-full">
+            {/* EXACT 6 EVEN Canvas Bottom Toolbar Buttons (2x3 mobile / 3x2 desktop -> zero orphan!) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 w-full">
               <button
                 type="button"
                 onClick={handleReplay}
-                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-black cursor-pointer flex items-center gap-1.5 shadow"
+                className="w-full px-2.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[11px] font-black cursor-pointer flex items-center justify-center gap-1 shadow"
               >
-                {practiceMode === 'animate' ? <Play className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                {practiceMode === 'animate' ? 'Chạy Lại' : 'Viết Lại'}
+                {practiceMode === 'animate' ? <Play className="w-3.5 h-3.5 shrink-0" /> : <RotateCcw className="w-3.5 h-3.5 shrink-0" />}
+                <span className="truncate">{practiceMode === 'animate' ? 'Chạy Lại' : 'Viết Lại'}</span>
               </button>
 
-              {isInteractiveQuizMode && !writerLoadError && (
-                <button
-                  type="button"
-                  onClick={handleHintNextStroke}
-                  className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-black cursor-pointer flex items-center gap-1"
-                  title="Nhấp nháy nét tiếp theo cần viết"
-                >
-                  <Lightbulb className="w-3.5 h-3.5" /> Gợi Ý Nét
-                </button>
-              )}
-
-              {practiceMode === 'animate' && !writerLoadError && (
+              {practiceMode === 'animate' && !writerLoadError ? (
                 <button
                   type="button"
                   onClick={() => setLoopAnimate((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-black cursor-pointer flex items-center gap-1 ${
+                  className={`w-full px-2.5 py-2 rounded-xl border text-[11px] font-black cursor-pointer flex items-center justify-center gap-1 ${
                     loopAnimate
                       ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                       : 'bg-slate-900 border-white/15 text-slate-300'
                   }`}
-                  title="Tự động lặp lại hoạt họa viết mẫu"
                 >
-                  <Repeat className="w-3.5 h-3.5" /> {loopAnimate ? 'Đang Lặp' : 'Lặp Mẫu'}
+                  <Repeat className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{loopAnimate ? 'Đang Lặp' : 'Lặp Mẫu'}</span>
                 </button>
-              )}
-
-              {practiceMode !== 'blind' && (
+              ) : (
                 <button
                   type="button"
-                  onClick={() => setShowOutline((v) => !v)}
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-slate-200 text-xs font-bold cursor-pointer flex items-center gap-1"
+                  disabled={!isInteractiveQuizMode || writerLoadError}
+                  onClick={handleHintNextStroke}
+                  className="w-full px-2.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 disabled:opacity-40 border border-amber-400/50 text-amber-200 text-[11px] font-black cursor-pointer flex items-center justify-center gap-1"
+                  title="Nhấp nháy nét tiếp theo cần viết"
                 >
-                  {showOutline ? <Eye className="w-3.5 h-3.5 text-emerald-300" /> : <EyeOff className="w-3.5 h-3.5 text-slate-400" />}
-                  {showOutline ? 'Nét Mờ' : 'Ẩn Mờ'}
+                  <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Gợi Ý Nét</span>
                 </button>
               )}
 
               <button
                 type="button"
+                disabled={practiceMode === 'blind'}
+                onClick={() => setShowOutline((v) => !v)}
+                className="w-full px-2.5 py-2 rounded-xl bg-slate-900 disabled:opacity-40 border border-white/15 text-slate-200 text-[11px] font-bold cursor-pointer flex items-center justify-center gap-1"
+              >
+                {showOutline ? <Eye className="w-3.5 h-3.5 text-emerald-300 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                <span className="truncate">{showOutline ? 'Nét Mờ' : 'Ẩn Mờ'}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setGridType((g) => (g === 'mi' ? 'nine' : g === 'nine' ? 'tian' : g === 'tian' ? 'none' : 'mi'))}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-slate-200 text-xs font-bold cursor-pointer flex items-center gap-1"
+                className="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-white/15 text-slate-200 text-[11px] font-bold cursor-pointer flex items-center justify-center gap-1"
                 title="Đổi khung lưới thư pháp (Ô Mễ / Cửu Cung / Ô Điền / Tắt)"
               >
-                <Grid className="w-3.5 h-3.5 text-rose-300" />
-                {gridType === 'mi'
-                  ? 'Ô Mễ (米)'
-                  : gridType === 'nine'
-                    ? 'Cửu Cung (九)'
-                    : gridType === 'tian'
-                      ? 'Ô Điền (田)'
-                      : 'Tắt Ô'}
+                <Grid className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                <span className="truncate">
+                  {gridType === 'mi'
+                    ? 'Ô Mễ (米)'
+                    : gridType === 'nine'
+                      ? 'Cửu Cung'
+                      : gridType === 'tian'
+                        ? 'Ô Điền (田)'
+                        : 'Tắt Ô'}
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSpeed((s) => (s === 0.5 ? 1 : s === 1 ? 1.6 : 0.5))}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-amber-200 text-xs font-black cursor-pointer"
+                className="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-white/15 text-amber-200 text-[11px] font-black cursor-pointer truncate"
               >
-                ⚡ {speed === 0.5 ? 'Chậm 0.5x' : speed === 1 ? 'Chuẩn 1x' : 'Nhanh 1.6x'}
+                ⚡ {speed === 0.5 ? '0.5x' : speed === 1 ? 'Chuẩn 1x' : 'Nhanh 1.6x'}
               </button>
 
               <button
                 type="button"
                 onClick={handleExportWorksheetPng}
-                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 text-xs font-black cursor-pointer flex items-center gap-1"
+                className="w-full px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 text-[11px] font-black cursor-pointer flex items-center justify-center gap-1"
                 title="Tải phiếu tập viết chữ Hán (gồm thứ tự nét + 14 ô tập viết mẫu sẵn sàng in A4)"
               >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Phiếu Tập Viết</span>
+                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Phiếu A4</span>
               </button>
             </div>
 
-            {/* Live Progress Status */}
-            <div className="w-full rounded-xl bg-slate-900/90 border border-white/10 px-3 py-2 flex items-center justify-between text-[11px]">
-              <span className="text-slate-300 font-semibold">
+            {/* Live Progress & Calligraphy Score Status */}
+            <div className="w-full rounded-xl bg-slate-900/90 border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-slate-300 font-semibold truncate">
                 {isInteractiveQuizMode && !writerLoadError
                   ? `Tiến độ: ${quizProgress}/${charStrokeCount || '?'} nét • Sai: ${quizMistakes}`
                   : practiceMode === 'animate' && !writerLoadError
                   ? `Trình diễn chuẩn ${charStrokeCount || '?'} nét bút thuận`
                   : `Bút lông thư pháp tự do (${freeStrokeHistory.length} nét)`}
               </span>
-              {masteryMap[activeChar] && (
-                <span className="text-emerald-300 font-black">
-                  Đã luyện {masteryMap[activeChar].attempts} lần
+              {(lastSessionScore !== null || masteryMap[activeChar]) && (
+                <span className="text-emerald-300 font-black shrink-0">
+                  {lastSessionScore !== null
+                    ? `🏆 ${lastSessionScore}/100`
+                    : `${masteryMap[activeChar].attempts} lượt • ${masteryMap[activeChar].bestScore || 90}đ`}
                 </span>
               )}
             </div>
@@ -2491,7 +2806,7 @@ export default function ChineseWritingStudio({
                       🟢 Điểm đặt bút • 🌸 Nét Bộ Thủ
                     </span>
                   </div>
-                  <div className="grid grid-cols-4 xs:grid-cols-5 sm:grid-cols-6 md:grid-cols-7 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
                     {strokeBreakdownList.map((st) => {
                       const isCurrentTarget =
                         focusedStrokeIdx === st.index ||
@@ -2592,20 +2907,20 @@ export default function ChineseWritingStudio({
                 </div>
               )}
 
-              {/* HSK Starter Quick Words */}
+              {/* HSK Starter Quick Words (EXACT 12 EVEN = 2x6 / 4x3 / 6x2) */}
               <div className="space-y-1.5">
                 <div className="text-[11px] font-black text-slate-400 uppercase tracking-wider">
-                  ⚡ Bộ chữ HSK nền tảng hay viết sai bút thuận (Bấm để viết ngay):
+                  ⚡ 12 Chữ HSK Nền Tảng Hay Viết Sai Bút Thuận (Bấm để viết ngay):
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">
                   {STARTER_PRACTICE_WORDS.map((item) => (
                     <button
                       key={item.word}
                       type="button"
                       onClick={() => handleSelectCharacter(item.word, item.word)}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition ${
+                      className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition text-center truncate ${
                         activeChar === item.word
-                          ? 'bg-rose-500/25 border-rose-400 text-white'
+                          ? 'bg-rose-500/25 border-rose-400 text-white shadow'
                           : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white hover:border-white/25'
                       }`}
                     >
@@ -2615,51 +2930,191 @@ export default function ChineseWritingStudio({
                 </div>
               </div>
             </div>
-
-            {/* Mini Mastery Summary Banner */}
-            <div className="rounded-3xl bg-gradient-to-r from-emerald-950/60 via-slate-900 to-cyan-950/60 border border-emerald-400/25 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <Award className="w-8 h-8 text-amber-300 shrink-0" />
-                <div>
-                  <div className="text-xs font-black text-white">
-                    Kho Lưu Trữ Luyện Viết Vĩnh Viễn ({Object.keys(masteryMap).length} chữ đã tập)
-                  </div>
-                  <div className="text-[11px] text-slate-300">
-                    Mỗi chữ bạn viết hoàn thành được lưu vĩnh viễn trong Vault IndexedDB &amp; cộng ⭐ ngay lập tức!
-                  </div>
-                </div>
-              </div>
-              <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-black">
-                {practicedRadicalsCount} / 214 Bộ Thủ
-              </span>
-            </div>
           </div>
         </div>
-      </section>
+      </FoldableSection>
 
-      {/* 3. V16.0 UNIVERSAL ALL-HANZI, FULL 2,310+ VOCABULARY & 214 KANGXI RADICALS LIBRARY */}
+      {/* FOLDABLE 4: SUPER-INTELLIGENCE AI CALLIGRAPHY MENTOR (BACKEND CLOUDFLARE EDGE • 0 TOKEN) */}
+      <FoldableSection
+        id="hanzi_ai_mentor"
+        scope="hanzi_studio"
+        title={`Siêu Trí Tuệ AI Phân Tích Thư Pháp Chữ "${activeChar}" & Lộ Trình 4 Bước`}
+        subtitle="Kết nối trực tiếp Cloudflare Edge SQLite & Gia Sư AI toàn hệ thống — chẩn đoán từng nét hay sai, không tốn token"
+        icon="🧠"
+        badge={aiAnalysisLoading ? 'Đang phân tích...' : `Độ Thuần Thục ${currentAi.readinessScore}/100 • 0 Token`}
+        accent="fuchsia"
+        defaultOpen={true}
+        summaryChips={[
+          `Chữ "${activeChar}" • Điểm ${currentAi.readinessScore}/100`,
+          `${currentAi.engine === 'cloudflare-edge-super-linear-ai' ? '☁️ Edge Super AI' : '⚡ Local Super AI'}`,
+          `Ôn lại sau ${currentAi.nextReviewInDays || 1} ngày (SM-2)`
+        ]}
+      >
+        <div className="space-y-4">
+          {/* EXACT 4 EVEN AI INTELLIGENCE CARDS (1x4 mobile / 2x2 desktop) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-slate-950/90 border border-fuchsia-400/35 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-fuchsia-300">🎯 1. Chẩn Đoán Cá Nhân &amp; Nét Hay Sai</span>
+                <span className="px-2 py-0.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/40 text-[10px] font-mono-code font-black text-amber-200">
+                  {currentAi.readinessScore}/100
+                </span>
+              </div>
+              <p className="text-xs text-slate-200 leading-relaxed">{currentAi.personalDiagnosis}</p>
+              {Array.isArray(currentAi.topMistakeStrokes) && currentAi.topMistakeStrokes.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {currentAi.topMistakeStrokes.map((ms) => (
+                    <button
+                      key={ms.strokeNum}
+                      type="button"
+                      onClick={() => handleAnimateSingleStroke(Math.max(0, ms.strokeNum - 1))}
+                      className="px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/45 text-[10.5px] font-black text-rose-200 cursor-pointer"
+                    >
+                      ⚠️ Nét #{ms.strokeNum} ({ms.name}) ×{ms.count}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl bg-slate-950/90 border border-cyan-400/35 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-cyan-300">📐 2. Hình Thể Thư Pháp &amp; Tỷ Lệ Ô Mễ</span>
+                <span className="px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/35 text-[10px] font-black text-cyan-200">
+                  {charStructureAnalysis.layoutZh}
+                </span>
+              </div>
+              <p className="text-xs text-slate-200 leading-relaxed">{currentAi.calligraphyArchitecture}</p>
+            </div>
+
+            <div className="rounded-2xl bg-slate-950/90 border border-amber-400/35 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-amber-300">🏮 3. Chiết Tự &amp; Mẹo Nhớ 5 Giây</span>
+                <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[10px] font-black text-amber-200">
+                  {activeCharDetail?.pinyin || 'Hán Tự'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-200 leading-relaxed">{currentAi.etymologyAndMemory}</p>
+            </div>
+
+            <div className="rounded-2xl bg-slate-950/90 border border-emerald-400/35 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-emerald-300">⚠️ 4. Bẫy Bút Thuận &amp; Viết Thành Câu</span>
+                <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-black text-emerald-200">
+                  Chuẩn HSK 3.0
+                </span>
+              </div>
+              <ul className="space-y-1 text-[11.5px] text-slate-200 leading-snug">
+                {(currentAi.strokeTraps || []).map((trap, idx) => (
+                  <li key={idx}>{trap}</li>
+                ))}
+                <li className="text-cyan-200 font-semibold pt-0.5">📜 {currentAi.sentenceCoaching}</li>
+              </ul>
+            </div>
+          </div>
+
+          {/* EXACT 4 EVEN 1-TAP CALLIGRAPHY SPRINT STEPS (2x2 mobile / 4x1 desktop) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {(currentAi.fourStepPlan || []).slice(0, 4).map((st) => (
+              <button
+                key={st.step}
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  setPracticeMode(st.mode || 'guided');
+                  setSectionFolded('hanzi_stage', false);
+                  boardStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }}
+                className={`p-3 rounded-2xl border text-left cursor-pointer transition space-y-1 ${
+                  practiceMode === st.mode
+                    ? 'bg-gradient-to-br from-fuchsia-500/25 to-cyan-500/20 border-fuchsia-400 text-white shadow'
+                    : 'bg-slate-950/85 border-white/10 hover:border-cyan-400/50 text-slate-200'
+                }`}
+              >
+                <div className="flex items-center justify-between text-[10.5px] font-black">
+                  <span className="text-amber-300">BƯỚC {st.step}/4</span>
+                  <span className="text-cyan-300">Chạy ngay →</span>
+                </div>
+                <div className="text-xs font-black text-white">{st.title}</div>
+                <div className="text-[10.5px] text-slate-300 leading-snug">{st.detail}</div>
+              </button>
+            ))}
+          </div>
+
+          {/* EXACT 2 EVEN AI MENTOR ACTION BUTTONS */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => runSuperAiAnalysis(true)}
+              className="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-cyan-500/25 to-indigo-500/25 hover:from-cyan-500/40 hover:to-indigo-500/40 border border-cyan-400/45 text-cyan-100 text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <Cloud className="w-4 h-4 shrink-0" />
+              <span>Cập Nhật Phân Tích Từ Backend AI (0 Token)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const prompt = `Tôi đang luyện viết chữ "${activeChar}" trong chuỗi "${phraseInput || activeChar}" (Điểm sẵn sàng ${currentAi.readinessScore}/100, kết cấu ${charStructureAnalysis.layoutVi}, ${charStrokeCount} nét). Hãy phân tích chiết tự chuyên sâu, các lỗi hay sai và đặt 3 câu ví dụ HSK cho chữ này!`;
+                if (onAskAiForChar) {
+                  onAskAiForChar(prompt);
+                } else {
+                  openAiCopilot({ mode: 'hanzi_decompose', view: 'chat', prompt, autoSend: true });
+                }
+              }}
+              className="child-lock-hide w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-fuchsia-600/35 to-amber-500/30 hover:brightness-110 border border-fuchsia-400/50 text-white text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>Hỏi Sâu Với Siêu Gia Sư AI Toàn Web</span>
+            </button>
+          </div>
+        </div>
+      </FoldableSection>
+
+      {/* FOLDABLE 5: UNIVERSAL 4-EVEN-TAB LIBRARY (ALL HANZI • VOCAB • 214 RADICALS • AI SM-2 CLOUD) */}
       {!compact && (
-        <section className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-5">
-          {/* 3-Tab Library Switcher */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <FoldableSection
+          id="hanzi_library"
+          scope="hanzi_studio"
+          title="Thư Viện Hán Tự, Từ Vựng HSK 1–9, 214 Bộ Thủ & Lịch Ôn SM-2"
+          subtitle="Kho tra cứu và chọn tập viết toàn hệ thống chia 4 khu vực chẵn đều — gấp gọn gọn nhẹ bất cứ lúc nào"
+          icon="📚"
+          badge={`${hanziStats.totalUniqueChars.toLocaleString('en-US')} Chữ • 4 Khu Vực`}
+          accent="emerald"
+          defaultOpen={true}
+          summaryChips={[
+            `${hanziStats.totalUniqueChars.toLocaleString('en-US')} Hán tự độc nhất`,
+            `${hanziStats.totalVocabWords.toLocaleString('en-US')}+ Từ ghép HSK`,
+            `214 Bộ thủ Khang Hy`,
+            `${cloudProfile?.summary?.dueReviewCount || 0} chữ cần ôn SM-2`
+          ]}
+        >
+          <div className="space-y-5">
+          {/* EXACT 4 EVEN LIBRARY TABS (2x2 mobile / 4x1 desktop — ZERO ORPHAN!) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             {[
               {
                 id: 'all_hanzi',
                 icon: '✍️',
-                label: `Toàn Bộ Hán Tự (${hanziStats.totalUniqueChars.toLocaleString('en-US')} Chữ)`,
+                label: `Toàn Bộ Hán Tự (${hanziStats.totalUniqueChars.toLocaleString('en-US')})`,
                 sub: `${hanziStats.handwriteCount} chữ chuẩn viết tay HSK 3.0`
               },
               {
                 id: 'vocab_words',
                 icon: '📚',
-                label: `Theo Bộ Từ Vựng (${hanziStats.totalVocabWords.toLocaleString('en-US')}+ Từ)`,
-                sub: 'Bấm bất kỳ từ ghép nào để viết từng chữ'
+                label: `Bộ Từ Vựng (${hanziStats.totalVocabWords.toLocaleString('en-US')}+)`,
+                sub: 'Bấm bất kỳ từ ghép nào để viết'
               },
               {
                 id: 'radicals',
                 icon: '🈷️',
-                label: 'Đủ 214 Bộ Thủ Khang Hy',
+                label: '214 Bộ Thủ Khang Hy',
                 sub: `${practicedRadicalsCount}/214 bộ đã luyện`
+              },
+              {
+                id: 'ai_sm2',
+                icon: '🧠',
+                label: `AI & Ôn SM-2 (${cloudProfile?.summary?.dueReviewCount || 0})`,
+                sub: `${rankBadge.emoji} ${rankBadge.label} • Cloud`
               }
             ].map((tab) => (
               <button
@@ -2697,14 +3152,14 @@ export default function ChineseWritingStudio({
               {/* Search + HSK 3.0 Band Filter + Handwrite Toggle */}
               <div className="space-y-2.5">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
-                  <div className="md:col-span-6 relative">
+                  <div className="md:col-span-5 relative">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={hanziSearch}
                       onChange={(e) => {
                         setHanziSearch(e.target.value);
-                        setHanziVisibleLimit(60);
+                        setHanziVisibleLimit(48);
                       }}
                       placeholder="Tìm mọi chữ Hán theo mặt chữ (爱, 学), Pinyin (ai, xue), Hán-Việt, nghĩa Việt hoặc Tiếng Anh..."
                       className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
@@ -2715,7 +3170,7 @@ export default function ChineseWritingStudio({
                       type="button"
                       onClick={() => {
                         setHanziWriteOnly((v) => !v);
-                        setHanziVisibleLimit(60);
+                        setHanziVisibleLimit(48);
                       }}
                       className={`w-full h-full px-3 py-2.5 rounded-2xl border text-xs font-black cursor-pointer transition ${
                         hanziWriteOnly
@@ -2726,9 +3181,10 @@ export default function ChineseWritingStudio({
                       {hanziWriteOnly ? `✅ Chỉ Chữ Viết Tay (${hanziStats.handwriteCount})` : '✍️ Lọc Chữ Viết Tay HSK 3.0'}
                     </button>
                   </div>
-                  <div className="md:col-span-3 grid grid-cols-3 gap-1">
+                  <div className="md:col-span-4 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {[
                       { id: 'all', label: 'Tất cả' },
+                      { id: 'due', label: 'Ôn SM-2' },
                       { id: 'practiced', label: 'Đã tập' },
                       { id: 'unpracticed', label: 'Chưa tập' }
                     ].map((st) => (
@@ -2736,7 +3192,7 @@ export default function ChineseWritingStudio({
                         key={st.id}
                         type="button"
                         onClick={() => setHanziMasteredFilter(st.id)}
-                        className={`px-2 py-2 rounded-xl border text-[10.5px] font-black cursor-pointer ${
+                        className={`px-2 py-2 rounded-xl border text-[10.5px] font-black cursor-pointer truncate ${
                           hanziMasteredFilter === st.id
                             ? 'bg-amber-500/25 border-amber-400 text-amber-200'
                             : 'bg-slate-950 border-white/10 text-slate-400 hover:text-white'
@@ -2748,8 +3204,8 @@ export default function ChineseWritingStudio({
                   </div>
                 </div>
 
-                {/* HSK 3.0 Band 1..9 Filter Pills */}
-                <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                {/* HSK 3.0 Band 1..9 Filter Pills (EXACT 8 EVEN = 2x4 / 4x2 / 8x1) */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
                   {[
                     { id: 'all', label: `Tất cả (${hanziStats.totalUniqueChars})` },
                     { id: '1', label: `Bậc 1 (${hanziStats.byBand[1]})` },
@@ -2779,8 +3235,8 @@ export default function ChineseWritingStudio({
                 </div>
               </div>
 
-              {/* High-Density All-Hanzi Cards Grid */}
-              <div className="grid grid-cols-3 xs:grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
+              {/* High-Density All-Hanzi Cards Grid (100% EVEN columns: 2 -> 4 -> 6 -> 8) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
                 {filteredVocabHanzi.slice(0, hanziVisibleLimit).map((item) => {
                   const isSelected = activeChar === item.char;
                   const isDone = Boolean(masteryMap[item.char]);
@@ -2988,9 +3444,10 @@ export default function ChineseWritingStudio({
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 w-full max-w-md">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-2xl">
               {[
                 { id: 'all', label: 'Tất cả (214)' },
+                { id: 'core', label: '60 Bộ Hay Gặp' },
                 { id: 'practiced', label: `Đã viết (${practicedRadicalsCount})` },
                 { id: 'unpracticed', label: `Chưa viết (${214 - practicedRadicalsCount})` }
               ].map((f) => (
@@ -2998,7 +3455,7 @@ export default function ChineseWritingStudio({
                   key={f.id}
                   type="button"
                   onClick={() => setMasteredFilter(f.id)}
-                  className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-black border cursor-pointer transition text-center ${
+                  className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-black border cursor-pointer transition text-center truncate ${
                     masteredFilter === f.id
                       ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                       : 'bg-slate-950 border-white/10 text-slate-300 hover:text-white'
@@ -3010,7 +3467,7 @@ export default function ChineseWritingStudio({
             </div>
           </div>
 
-          {/* Search Bar + 18 Equal-Width Stroke Filter Pills */}
+          {/* Search Bar + 18 Equal-Width Stroke Filter Pills (EVEN: 2x9 mobile / 6x3 desktop) */}
           <div className="space-y-3">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -3023,7 +3480,7 @@ export default function ChineseWritingStudio({
               />
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-1.5 w-full">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5 w-full">
               <button
                 type="button"
                 onClick={() => setStrokeFilter('all')}
@@ -3052,8 +3509,8 @@ export default function ChineseWritingStudio({
             </div>
           </div>
 
-          {/* 214 Radicals Grid (Progressive DOM Windowing: renders 36 cards at a time) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          {/* 214 Radicals Grid (100% EVEN columns: 1 -> 2 -> 4) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             {filteredRadicals.slice(0, radVisibleLimit).map((r) => {
               const isSelected = activeChar === r.rad;
               const isPracticed = Boolean(masteryMap[r.rad]);
@@ -3130,7 +3587,183 @@ export default function ChineseWritingStudio({
           )}
           </div>
           )}
-        </section>
+
+          {/* TAB D (4TH EVEN TAB): SUPER-INTELLIGENCE SM-2 QUEUE, WEAKEST HEATMAP & CLOUD HISTORY */}
+          {libraryTab === 'ai_sm2' && (
+            <div className="space-y-5">
+              {/* EXACT 4 EVEN SM-2 & CALLIGRAPHY METRICS */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="rounded-2xl bg-slate-950/90 border border-cyan-400/30 p-3.5 text-center space-y-1">
+                  <div className="text-[10.5px] font-bold text-slate-400 uppercase">Tổng Lượt Viết</div>
+                  <div className="text-2xl font-black text-cyan-300 font-mono-code">
+                    {cloudProfile?.summary?.totalAttempts || 0}
+                  </div>
+                  <div className="text-[10.5px] text-slate-300">{cloudProfile?.summary?.totalChars || 0} chữ độc nhất</div>
+                </div>
+                <div className="rounded-2xl bg-slate-950/90 border border-emerald-400/30 p-3.5 text-center space-y-1">
+                  <div className="text-[10.5px] font-bold text-slate-400 uppercase">Tỷ Lệ 0 Lỗi</div>
+                  <div className="text-2xl font-black text-emerald-300 font-mono-code">
+                    {cloudProfile?.summary?.perfectRatePct || 0}%
+                  </div>
+                  <div className="text-[10.5px] text-slate-300">{cloudProfile?.summary?.totalPerfect || 0} lượt hoàn hảo</div>
+                </div>
+                <div className="rounded-2xl bg-slate-950/90 border border-amber-400/30 p-3.5 text-center space-y-1">
+                  <div className="text-[10.5px] font-bold text-slate-400 uppercase">Điểm Bút Pháp TB</div>
+                  <div className="text-2xl font-black text-amber-300 font-mono-code">
+                    {cloudProfile?.summary?.avgScore || 0}/100
+                  </div>
+                  <div className="text-[10.5px] text-amber-200 font-bold">{rankBadge.emoji} {rankBadge.label}</div>
+                </div>
+                <div className="rounded-2xl bg-slate-950/90 border border-fuchsia-400/30 p-3.5 text-center space-y-1">
+                  <div className="text-[10.5px] font-bold text-slate-400 uppercase">Đến Hạn Ôn SM-2</div>
+                  <div className="text-2xl font-black text-fuchsia-300 font-mono-code">
+                    {cloudProfile?.summary?.dueReviewCount || 0}
+                  </div>
+                  <div className="text-[10.5px] text-slate-300">{cloudProfile?.summary?.weakCount || 0} chữ cần luyện thêm</div>
+                </div>
+              </div>
+
+              {/* EXACT 4 EVEN AI RECOMMENDED CALLIGRAPHY DRILLS (2x2) */}
+              <div className="space-y-2">
+                <h4 className="text-xs sm:text-sm font-black text-fuchsia-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-amber-300" />
+                  <span>4 Bài Luyện Thông Minh Do AI Tạo Từ Dữ Liệu Thực Tế Của Bạn</span>
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {(cloudProfile?.recommendedDrills || []).slice(0, 4).map((drill) => (
+                    <div
+                      key={drill.id}
+                      className="rounded-2xl bg-slate-950/90 border border-white/10 p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-[10px] font-black text-fuchsia-200">
+                            {drill.badge}
+                          </span>
+                          <span className="font-mono-code text-xs font-black text-amber-300">{drill.targetText}</span>
+                        </div>
+                        <div className="text-sm font-black text-white flex items-center gap-1.5">
+                          <span>{drill.emoji}</span>
+                          <span>{drill.title}</span>
+                        </div>
+                        <p className="text-xs text-slate-300 leading-relaxed">{drill.reason}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleLaunchDrill(drill)}
+                        className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-500/25 to-emerald-500/25 hover:from-cyan-500/40 hover:to-emerald-500/40 border border-cyan-400/45 text-white text-xs font-black cursor-pointer transition"
+                      >
+                        ✍️ Nạp Lên Bảng Viết Ngay
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* SM-2 DUE QUEUE & WEAKEST CHARS HEATMAP (2 EVEN COLUMNS) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                <div className="rounded-2xl bg-slate-950/85 border border-fuchsia-400/25 p-4 space-y-2.5">
+                  <div className="text-xs font-black text-fuchsia-300 uppercase">
+                    🔔 Hàng Đợi Ôn Tập Giãn Cách SM-2 ({(cloudProfile?.dueQueue || []).length} Chữ)
+                  </div>
+                  {(cloudProfile?.dueQueue || []).length === 0 ? (
+                    <div className="py-5 text-center text-xs text-slate-400">
+                      ✨ Tuyệt vời! Chưa có chữ nào quá hạn SM-2 — hãy luyện thêm chữ mới để mở rộng kho trí nhớ!
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {cloudProfile.dueQueue.slice(0, 12).map((item) => (
+                        <button
+                          key={item.char}
+                          type="button"
+                          onClick={() => {
+                            handleSelectCharacter(item.char, item.char);
+                            setSectionFolded('hanzi_stage', false);
+                            boardStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }}
+                          className="p-2.5 rounded-xl bg-fuchsia-950/35 hover:bg-fuchsia-900/45 border border-fuchsia-400/40 text-center cursor-pointer transition"
+                        >
+                          <div className="text-2xl font-black text-white">{item.char}</div>
+                          <div className="text-[10px] font-mono-code text-amber-300 font-black">{item.lastScore}/100</div>
+                          <div className="text-[9.5px] text-fuchsia-200">Ôn ngay ✍️</div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl bg-slate-950/85 border border-rose-400/25 p-4 space-y-2.5">
+                  <div className="text-xs font-black text-rose-300 uppercase">
+                    🔥 Bản Đồ Chữ Hay Sai Nét Cần Khắc Phục ({(cloudProfile?.weakestChars || []).length} Chữ)
+                  </div>
+                  {(cloudProfile?.weakestChars || []).length === 0 ? (
+                    <div className="py-5 text-center text-xs text-slate-400">
+                      🏆 Đỉnh cao! Tất cả các chữ bạn đã luyện đều đạt độ chính xác cao!
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {cloudProfile.weakestChars.slice(0, 12).map((item) => (
+                        <button
+                          key={item.char}
+                          type="button"
+                          onClick={() => {
+                            setPracticeMode('guided');
+                            handleSelectCharacter(item.char, item.char);
+                            setSectionFolded('hanzi_stage', false);
+                            boardStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }}
+                          className="p-2.5 rounded-xl bg-rose-950/35 hover:bg-rose-900/45 border border-rose-400/40 text-center cursor-pointer transition"
+                        >
+                          <div className="text-2xl font-black text-white">{item.char}</div>
+                          <div className="text-[10px] font-mono-code text-rose-200 font-black">
+                            {item.lastScore}đ • {item.totalMistakes} lỗi
+                          </div>
+                          <div className="text-[9.5px] text-amber-300">Sửa nét 🎯</div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* RECENT CLOUD PRACTICE SESSIONS */}
+              {(cloudProfile?.recentSessions || []).length > 0 && (
+                <div className="rounded-2xl bg-slate-950/85 border border-white/10 p-4 space-y-2.5">
+                  <div className="text-xs font-black text-cyan-300 uppercase">
+                    ☁️ Nhật Ký Phiên Luyện Viết Đồng Bộ Cloudflare SQLite ({cloudProfile.recentSessions.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+                    {cloudProfile.recentSessions.slice(0, 12).map((ses) => (
+                      <div
+                        key={ses.id}
+                        className="px-3 py-2 rounded-xl bg-slate-900/90 border border-white/10 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-xl font-black text-white shrink-0">{ses.char}</span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-100 truncate">{ses.targetText}</div>
+                            <div className="text-[10px] text-slate-400">
+                              {ses.strokes} nét • {ses.mistakes} lỗi • {Math.max(1, Math.round(ses.durationMs / 1000))}s
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/35 font-mono-code font-black text-cyan-200">
+                            {ses.score}đ
+                          </span>
+                          <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/35 font-black text-amber-200">
+                            +{ses.starsEarned}⭐
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          </div>
+        </FoldableSection>
       )}
     </div>
   );
