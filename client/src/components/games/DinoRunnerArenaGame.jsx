@@ -200,6 +200,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   saveRef.current = dinoSave;
   const calmModeRef = useRef(calmMode);
   calmModeRef.current = calmMode;
+  const isFullscreenRef = useRef(isFullscreen);
+  isFullscreenRef.current = isFullscreen;
 
   const engineRef = useRef(createInitialEngine(dinoSave));
   const runStatusRef = useRef(runStatus);
@@ -238,14 +240,17 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     const distM = Math.floor(eng.dist);
     const sc = Math.floor(eng.score);
     const totalCoins = (baseCoins || 0) + (eng.pendingCoins || 0);
+    const fsNow = isFullscreenRef.current;
     setTextFast(hudDistRef.current, `${distM.toLocaleString()}m`);
     setTextFast(hudScoreRef.current, sc.toLocaleString());
-    setTextFast(hudCoinsRef.current, `${totalCoins.toLocaleString()} 🪙`);
+    setTextFast(hudCoinsRef.current, fsNow ? totalCoins.toLocaleString() : `${totalCoins.toLocaleString()} 🪙`);
     setTextFast(hudShieldRef.current, `🛡️×${eng.shields}`);
-    setTextFast(hudGateRef.current, `⛩️ Cổng: ${eng.nextGateDist}m`);
+    setTextFast(hudGateRef.current, fsNow ? `⛩️ ${eng.nextGateDist}m` : `⛩️ Cổng: ${eng.nextGateDist}m`);
     setTextFast(
       hudFeverTextRef.current,
-      eng.feverSec > 0 ? `🌈 FEVER ${eng.feverSec.toFixed(1)}s` : `🌈 Fever ${Math.round(eng.feverPct)}%`
+      eng.feverSec > 0
+        ? (fsNow ? `🌈 ${eng.feverSec.toFixed(1)}s` : `🌈 FEVER ${eng.feverSec.toFixed(1)}s`)
+        : (fsNow ? `🌈 ${Math.round(eng.feverPct)}%` : `🌈 Fever ${Math.round(eng.feverPct)}%`)
     );
     if (hudFeverBarRef.current) {
       const wStr = `${eng.feverSec > 0 ? 100 : Math.max(4, Math.round(eng.feverPct))}%`;
@@ -253,7 +258,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     }
     setTextFast(
       hudDashLabelRef.current,
-      eng.dashCd > 0 ? `Lướt (${eng.dashCd.toFixed(1)}s)` : 'Lướt Xung Kích ⚡'
+      eng.dashCd > 0
+        ? (fsNow ? `${eng.dashCd.toFixed(1)}s` : `${eng.dashCd.toFixed(1)}s`)
+        : (fsNow ? '⚡' : 'Lướt ⚡')
     );
     if (hudDashBtnRef.current) {
       const cooling = eng.dashCd > 0 && runStatusRef.current === 'running';
@@ -883,9 +890,12 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       }
 
       if (shouldRender && canvasRef.current) {
+        const fsNow = isFullscreenRef.current;
         renderDinoFrame(canvasRef.current, eng, species, curSave.accessoryId, {
           calmMode: isCalm,
-          mascotId: curSave.mascotId || 'dino'
+          mascotId: curSave.mascotId || 'dino',
+          isFullscreen: fsNow,
+          hudTopInsetPx: fsNow ? 44 : 10
         });
       }
 
@@ -1214,50 +1224,61 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         </div>
       )}
 
-      {/* SOLID OPAQUE 60FPS STAGE (Expands edge-to-edge full viewport on EVERY device when Fullscreen!) */}
+      {/* SOLID OPAQUE 60FPS STAGE — 100% edge-to-edge full viewport in Fullscreen (ZERO wasted bars!) */}
       <div
         data-dino-stage="true"
         data-dino-fx-state={answerFx?.kind || 'none'}
         className={`relative ${
-          isFullscreen ? 'dino-stage-fullscreen' : 'rounded-[26px] p-2.5 sm:p-3.5 border-2 border-[#4f46e5] border-b-[5px] border-b-[#1e1b4b] shadow-2xl'
-        } space-y-2.5 bg-[#161a36] ${answerFx?.kind === 'wrong' ? 'dino-alarm-shake' : ''}`}
+          isFullscreen
+            ? 'dino-stage-fullscreen'
+            : 'rounded-[24px] p-2 sm:p-3 border-2 border-[#4f46e5] border-b-[5px] border-b-[#1e1b4b] shadow-2xl space-y-2'
+        } bg-[#161a36] ${answerFx?.kind === 'wrong' ? 'dino-alarm-shake' : ''}`}
       >
         <DinoAnswerFeedbackOverlay fx={answerFx} fullscreen={isFullscreen} />
-        {/* Clean Single-Row Live Telemetry Bar (Direct DOM Refs -> 0 React Re-Renders!) */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-2.5 py-1 rounded-xl bg-slate-900 border border-cyan-400/35 text-cyan-200 font-black tabular-nums">
+
+        {/* ULTRA-COMPACT SINGLE-ROW HUD (Floats over upper sky in Fullscreen, tight slim strip in Normal!) */}
+        <div
+          data-dino-hud-bar="true"
+          className={
+            isFullscreen
+              ? 'dino-no-scrollbar absolute top-[max(6px,env(safe-area-inset-top))] left-[max(8px,env(safe-area-inset-left))] right-[max(8px,env(safe-area-inset-right))] z-20 flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto pointer-events-none'
+              : 'dino-no-scrollbar flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto text-[10.5px] sm:text-xs'
+          }
+        >
+          {/* Left micro telemetry pills */}
+          <div className="flex flex-nowrap items-center gap-1 shrink-0 pointer-events-auto">
+            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-cyan-400/35'} text-cyan-200 font-black tabular-nums whitespace-nowrap`}>
               🏁 <span ref={hudDistRef}>{`${summaryDist.toLocaleString()}m`}</span>
             </span>
-            <span className="px-2.5 py-1 rounded-xl bg-slate-900 border border-fuchsia-400/35 text-fuchsia-200 font-black tabular-nums">
+            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-fuchsia-400/35'} text-fuchsia-200 font-black tabular-nums whitespace-nowrap`}>
               ⭐ <span ref={hudScoreRef}>{summaryScore.toLocaleString()}</span>
             </span>
-            <span className="px-2.5 py-1 rounded-xl bg-slate-900 border border-amber-400/35 text-amber-200 font-black tabular-nums">
-              <span ref={hudCoinsRef}>{`${dinoSave.coins.toLocaleString()} 🪙`}</span>
+            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-amber-400/35'} text-amber-200 font-black tabular-nums whitespace-nowrap`}>
+              {isFullscreen ? '🪙 ' : ''}<span ref={hudCoinsRef}>{isFullscreen ? dinoSave.coins.toLocaleString() : `${dinoSave.coins.toLocaleString()} 🪙`}</span>
             </span>
-            <span className="px-2 py-1 rounded-xl bg-slate-900 border border-emerald-400/35 text-emerald-200 font-black">
+            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-emerald-400/35'} text-emerald-200 font-black whitespace-nowrap`}>
               <span ref={hudShieldRef}>{`🛡️×${engineRef.current.shields}`}</span>
             </span>
             <span
               ref={hudGateRef}
-              className="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-slate-900 border border-white/15 text-slate-200 font-bold"
+              className={`hidden md:inline-flex ${isFullscreen ? 'dino-hud-pill text-[10px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-white/15'} text-slate-200 font-bold whitespace-nowrap`}
             >
-              {`⛩️ Cổng: ${engineRef.current.nextGateDist}m`}
+              {isFullscreen ? `⛩️ ${engineRef.current.nextGateDist}m` : `⛩️ Cổng: ${engineRef.current.nextGateDist}m`}
             </span>
             <span
               ref={hudBoostBadgeRef}
               style={{ display: 'none' }}
-              className="px-2.5 py-1 rounded-xl bg-fuchsia-600/30 border border-fuchsia-300/60 text-fuchsia-100 font-black"
+              className="px-2 py-0.5 rounded-full bg-fuchsia-600/80 border border-fuchsia-200/70 text-white font-black text-[10px] whitespace-nowrap"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
-            {/* Compact Fever Gauge (DOM-ref driven!) */}
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900 border border-pink-400/35">
-              <span ref={hudFeverTextRef} className="text-[10.5px] font-black text-pink-200 tabular-nums">
-                🌈 Fever 0%
+          {/* Right compact FX icon toggles (NEVER wraps to a 2nd row!) */}
+          <div className="flex flex-nowrap items-center gap-1 shrink-0 ml-auto pointer-events-auto">
+            <div className={`flex items-center gap-1 ${isFullscreen ? 'dino-hud-pill px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-pink-400/35'}`}>
+              <span ref={hudFeverTextRef} className="text-[10px] font-black text-pink-200 tabular-nums whitespace-nowrap">
+                {isFullscreen ? '🌈 0%' : '🌈 Fever 0%'}
               </span>
-              <div className="w-12 sm:w-16 h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div className={`${isFullscreen ? 'w-8 sm:w-12 h-1.5' : 'w-10 sm:w-14 h-2'} rounded-full bg-slate-800 overflow-hidden`}>
                 <div
                   ref={hudFeverBarRef}
                   className="h-full rounded-full bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-300"
@@ -1266,25 +1287,23 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               </div>
             </div>
 
-            {/* Eye-Comfort Calm Background Toggle */}
             <button
               type="button"
               onClick={() => {
                 safeSfx(playClickSound);
                 setCalmMode((v) => !v);
               }}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer ${
+              className={`dino-fx-btn inline-flex items-center justify-center ${isFullscreen ? 'w-7 h-7 rounded-full' : 'h-7 px-2 gap-1 rounded-xl'} text-[10.5px] font-bold cursor-pointer ${
                 calmMode
-                  ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
-                  : 'bg-slate-900 border-white/15 text-slate-300'
+                  ? 'border-emerald-400/60 text-emerald-200'
+                  : 'text-slate-200'
               }`}
-              title="Bật nền tối dịu ít chi tiết để nhìn rõ chướng ngại hơn"
+              title={calmMode ? 'Đang bật Nền Dịu Mắt — bấm để hiện đủ chi tiết' : 'Đang bật Nền Đầy Đủ — bấm để dịu mắt'}
+              aria-label="Đổi chế độ nền dịu mắt"
             >
               <Eye className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{calmMode ? 'Dịu Mắt' : 'Nền Đầy Đủ'}</span>
             </button>
 
-            {/* Fullscreen Mode Toggle (True Full Viewport on Desktop, iPad, Android & iPhone!) */}
             <button
               type="button"
               data-dino-focus-btn="true"
@@ -1293,38 +1312,45 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 setFocusStage(!isFullscreen);
                 toggleFullscreen();
               }}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-black cursor-pointer ${
+              className={`dino-fx-btn inline-flex items-center justify-center gap-1 ${isFullscreen ? 'h-7 px-2 rounded-full' : 'h-7 px-2.5 rounded-xl'} text-[10.5px] font-black cursor-pointer whitespace-nowrap ${
                 isFullscreen || focusStage
                   ? 'bg-[#34d399] border-[#d1fae5] text-[#052e16]'
-                  : 'bg-[#0ea5e9] hover:bg-[#38bdf8] border-[#bae6fd] text-[#082f49]'
+                  : 'bg-[#0ea5e9] border-[#bae6fd] text-[#082f49]'
               }`}
-              title={isFullscreen ? 'Thu nhỏ game về màn hình thường (Esc)' : 'Mở rộng game toàn màn hình trên mọi thiết bị'}
+              title={isFullscreen ? 'Thu nhỏ game về màn hình thường (Esc)' : 'Mở rộng game tối đa toàn màn hình'}
+              aria-label={isFullscreen ? 'Thu nhỏ game' : 'Mở toàn màn hình'}
             >
               {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{isFullscreen ? 'Thu Nhỏ' : 'Full Màn'}</span>
+              <span className={isFullscreen ? 'hidden md:inline' : 'hidden sm:inline'}>{isFullscreen ? 'Thu Nhỏ' : 'Full Màn'}</span>
             </button>
 
             {runStatus === 'running' ? (
               <button
                 type="button"
                 onClick={pauseRunCleanly}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold cursor-pointer"
+                className={`dino-fx-btn inline-flex items-center justify-center ${isFullscreen ? 'w-7 h-7 rounded-full' : 'h-7 px-2 rounded-xl'} text-white font-bold cursor-pointer`}
+                title="Tạm dừng"
+                aria-label="Tạm dừng"
               >
-                <Pause className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Tạm dừng</span>
+                <Pause className="w-3.5 h-3.5" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => (runStatus === 'paused' ? setRunStatus('running') : resetRunState(true))}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black cursor-pointer"
+                className={`dino-fx-btn inline-flex items-center justify-center gap-1 ${isFullscreen ? 'h-7 px-2 rounded-full' : 'h-7 px-2.5 rounded-xl'} bg-gradient-to-r from-emerald-400 to-cyan-400 border-emerald-100 text-slate-950 font-black cursor-pointer whitespace-nowrap text-[10.5px]`}
+                title={runStatus === 'paused' ? 'Tiếp tục chạy' : 'Bắt đầu chạy vô cực'}
+                aria-label={runStatus === 'paused' ? 'Tiếp tục chạy' : 'Chạy'}
               >
-                <Play className="w-3.5 h-3.5" /> {runStatus === 'paused' ? 'Tiếp tục' : 'Chạy ∞'}
+                <Play className="w-3.5 h-3.5" />
+                {!isFullscreen && <span className="hidden sm:inline">{runStatus === 'paused' ? 'Tiếp' : 'Chạy'}</span>}
               </button>
             )}
+
             <button
               type="button"
               onClick={() => resetRunState(true)}
-              className="inline-flex items-center justify-center p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 cursor-pointer"
+              className={`dino-fx-btn inline-flex items-center justify-center ${isFullscreen ? 'w-7 h-7 rounded-full' : 'w-7 h-7 rounded-xl'} text-slate-200 cursor-pointer`}
               title="Chạy lượt mới"
               aria-label="Chạy lượt mới"
             >
@@ -1333,10 +1359,14 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           </div>
         </div>
 
-        {/* Dedicated 100% SOLID Opaque GPU-Composited Canvas Box */}
+        {/* Dedicated 100% SOLID Opaque Edge-to-Edge Responsive Canvas Box */}
         <div
           data-dino-canvas-box="true"
-          className="relative rounded-[20px] overflow-hidden border-[3px] border-[#38bdf8] bg-[#56b4e9] select-none shadow-lg"
+          className={
+            isFullscreen
+              ? 'select-none bg-[#56b4e9]'
+              : 'relative h-[250px] sm:h-[320px] lg:h-[370px] w-full rounded-[18px] overflow-hidden border-[2.5px] border-[#38bdf8] bg-[#56b4e9] select-none shadow-lg'
+          }
           style={{ touchAction: 'none' }}
           onPointerDown={(e) => {
             if (e.pointerType === 'mouse' && e.button === 0 && runStatus === 'running') {
@@ -1351,24 +1381,23 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             ref={canvasRef}
             width={CANVAS_W}
             height={CANVAS_H}
-            className="w-full h-auto block cursor-pointer"
-            style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}
+            className="w-full h-full block cursor-pointer"
           />
 
           {/* Idle Start Overlay — 100% Solid Cute Card so Dino & Track shine underneath! */}
           {runStatus === 'idle' && (
-            <div className="absolute inset-0 flex items-start sm:items-center justify-center pt-5 sm:pt-0 pb-12 sm:pb-16 p-2 sm:p-4 pointer-events-none">
-              <div className="pointer-events-auto rounded-[22px] bg-[#161a36] border-2 border-[#38bdf8] border-b-[5px] border-b-[#0c4a6e] px-4 py-3 sm:px-6 sm:py-4 text-center shadow-2xl max-w-lg">
-                <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full bg-[#10b981] text-[9.5px] sm:text-[11px] font-black text-[#052e16] mb-1 sm:mb-2">
+            <div className="absolute inset-0 flex items-center justify-center p-3 pointer-events-none">
+              <div className="pointer-events-auto rounded-[22px] bg-[#161a36]/95 border-2 border-[#38bdf8] border-b-[5px] border-b-[#0c4a6e] px-4 py-3 sm:px-6 sm:py-4 text-center shadow-2xl max-w-md">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#10b981] text-[9.5px] sm:text-[11px] font-black text-[#052e16] mb-1.5">
                   <span>{activeSpecies.emoji} {activeSpecies.name}</span>
                   <span>•</span>
                   <span>{activeAccessoryObj.icon} {activeAccessoryObj.name}</span>
                 </div>
-                <h3 className="text-xs sm:text-xl font-black text-white leading-tight">
+                <h3 className="text-xs sm:text-lg font-black text-white leading-tight">
                   50 Cảnh Phía Sau • 42 Chướng Ngại Siêu Cute
                 </h3>
                 <p className="hidden sm:block text-xs text-[#bae6fd] mt-1">
-                  Đường chạy đặc 100% không trong suốt! Va chướng ngại sẽ{' '}
+                  Đường chạy đặc 100% tràn viền! Va chướng ngại sẽ{' '}
                   <strong className="text-rose-300">CHẾT</strong> — bấm <strong>Space / Chạy Lại</strong> để đua kỷ lục mới!
                 </p>
                 <button
@@ -1387,8 +1416,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
           {/* Paused Overlay — 100% Solid Cute Card */}
           {runStatus === 'paused' && (
-            <div className="absolute inset-0 flex items-center justify-center pb-8 sm:pb-12 p-2 sm:p-4 pointer-events-none">
-              <div className="pointer-events-auto rounded-[22px] bg-[#161a36] border-2 border-[#38bdf8] border-b-[5px] border-b-[#0c4a6e] px-4 py-3 sm:px-6 sm:py-4 text-center shadow-2xl space-y-2 sm:space-y-3">
+            <div className="absolute inset-0 flex items-center justify-center p-3 pointer-events-none">
+              <div className="pointer-events-auto rounded-[22px] bg-[#161a36]/95 border-2 border-[#38bdf8] border-b-[5px] border-b-[#0c4a6e] px-4 py-3 sm:px-6 sm:py-4 text-center shadow-2xl space-y-2 sm:space-y-3">
                 <div className="text-sm sm:text-xl font-black text-white leading-tight">
                   ⏸️ Tạm Dừng tại {summaryDist.toLocaleString()}m
                 </div>
@@ -1416,9 +1445,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           {runStatus === 'crashed' && !activeChallenge && (
             <div
               data-dino-gameover="true"
-              className="absolute inset-0 flex items-start sm:items-center justify-center pt-4 sm:pt-0 pb-10 sm:pb-16 p-2 sm:p-4 pointer-events-none"
+              className="absolute inset-0 flex items-center justify-center p-2.5 sm:p-4 pointer-events-none"
             >
-              <div className="pointer-events-auto rounded-[22px] bg-[#161a36] border-2 border-[#fb7185] border-b-[5px] border-b-[#881337] px-3.5 py-2.5 sm:px-6 sm:py-4 text-center shadow-2xl space-y-2 max-w-xl">
+              <div className="pointer-events-auto rounded-[22px] bg-[#161a36]/95 border-2 border-[#fb7185] border-b-[5px] border-b-[#881337] px-3.5 py-2.5 sm:px-6 sm:py-4 text-center shadow-2xl space-y-2 max-w-xl">
                 <div className="text-xs sm:text-xl font-black text-[#fda4af] leading-tight">
                   💀 Khủng Long Đã Chết tại {summaryDist.toLocaleString()}m!
                   {killedByMeta ? ` (Va ${killedByMeta.icon} ${killedByMeta.name})` : ''}
@@ -1462,7 +1491,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   )}
                   <button
                     type="button"
-                    onClick={jumpToWorkshop}
+                    onClick={() => {
+                      if (isFullscreen) exitFullscreen();
+                      jumpToWorkshop();
+                    }}
                     className="hidden sm:inline-flex arena-tactile-btn px-3.5 py-2 rounded-2xl bg-[#334155] hover:bg-[#475569] border-2 border-[#94a3b8] border-b-[4px] border-b-[#0f172a] text-white font-black text-xs sm:text-sm cursor-pointer"
                   >
                     🔧 Xưởng ({dinoSave.coins} 🪙)
@@ -1473,60 +1505,145 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           )}
         </div>
 
-        {/* 4 EVEN SOLID Tactile Arcade Controls (100% Opaque, Zero Transparency!) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              triggerJump();
-            }}
-            className="arena-tactile-btn min-h-[48px] px-3 py-2 rounded-2xl bg-[#0ea5e9] hover:bg-[#38bdf8] border-2 border-[#bae6fd] border-b-[4px] border-b-[#0369a1] text-[#082f49] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none shadow"
-          >
-            <ArrowUp className="w-4 h-4 shrink-0" />
-            <span>Nhảy (×{maxJumps})</span>
-          </button>
+        {/* ARCADE CONTROLS: Floating translucent 2-Way D-Pad + Circular FX Buttons in Fullscreen, Compact Slim Bar in Normal! */}
+        {isFullscreen ? (
+          runStatus === 'running' || runStatus === 'paused' ? (
+            <div className="absolute bottom-[max(10px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] right-[max(12px,env(safe-area-inset-right))] z-20 flex items-end justify-between pointer-events-none">
+              {/* Bottom-Left: Sleek 2-Way Directional Pad (Nút 2 Hướng ↑ / ↓) */}
+              <div
+                data-dino-dpad="true"
+                className="dino-dpad-shell pointer-events-auto flex flex-col w-[56px] sm:w-[64px] rounded-[28px] overflow-hidden select-none"
+                style={{ touchAction: 'none' }}
+              >
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    triggerJump();
+                  }}
+                  className="dino-dpad-btn h-[50px] sm:h-[58px] w-full flex flex-col items-center justify-center gap-0.5 text-cyan-200 hover:bg-cyan-400/20 active:bg-cyan-400/40 cursor-pointer"
+                  aria-label={`Nhảy tối đa ${maxJumps} lần`}
+                >
+                  <ArrowUp className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.8]" />
+                  <span className="text-[9px] font-black leading-none text-cyan-300">×{maxJumps}</span>
+                </button>
+                <div className="h-[1px] w-full bg-white/15" />
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDucking(true);
+                  }}
+                  onPointerUp={() => setDucking(false)}
+                  onPointerLeave={() => setDucking(false)}
+                  onPointerCancel={() => setDucking(false)}
+                  className="dino-dpad-btn h-[46px] sm:h-[54px] w-full flex items-center justify-center text-fuchsia-200 hover:bg-fuchsia-400/20 active:bg-fuchsia-400/40 cursor-pointer"
+                  aria-label="Cúi né hoặc trượt"
+                >
+                  <ArrowDown className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.8]" />
+                </button>
+              </div>
 
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              setDucking(true);
-            }}
-            onPointerUp={() => setDucking(false)}
-            onPointerLeave={() => setDucking(false)}
-            onPointerCancel={() => setDucking(false)}
-            className="arena-tactile-btn min-h-[48px] px-3 py-2 rounded-2xl bg-[#c084fc] hover:bg-[#d8b4fe] border-2 border-[#f3e8ff] border-b-[4px] border-b-[#6b21a8] text-[#2e1065] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none shadow"
-          >
-            <ArrowDown className="w-4 h-4 shrink-0" />
-            <span>Cúi Né / Trượt</span>
-          </button>
+              {/* Bottom-Right: Compact Glowing FX Action Buttons (Dash ⚡ + Mini Workshop 🔧) */}
+              <div className="pointer-events-auto flex items-end gap-2 select-none" style={{ touchAction: 'none' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    exitFullscreen();
+                    jumpToWorkshop();
+                  }}
+                  className="dino-fx-btn w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center border-amber-300/70 bg-amber-500/25 text-amber-200 cursor-pointer"
+                  title={`Mở Xưởng nâng cấp (${dinoSave.coins.toLocaleString()} xu)`}
+                  aria-label="Mở Xưởng nâng cấp"
+                >
+                  <Wrench className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
 
-          <button
-            ref={hudDashBtnRef}
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              triggerAirDash();
-            }}
-            className="arena-tactile-btn min-h-[48px] px-3 py-2 rounded-2xl bg-[#fb7185] hover:bg-[#fda4af] border-2 border-[#ffe4e6] border-b-[4px] border-b-[#9f1239] text-[#4c0519] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none shadow"
-          >
-            <Zap className="w-4 h-4 shrink-0" />
-            <span ref={hudDashLabelRef}>Lướt Xung Kích ⚡</span>
-          </button>
+                <button
+                  ref={hudDashBtnRef}
+                  data-dino-dash-btn="true"
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    triggerAirDash();
+                  }}
+                  className="dino-fx-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full flex flex-col items-center justify-center border-rose-300/80 bg-gradient-to-br from-rose-500/85 to-orange-500/85 text-white shadow-lg cursor-pointer"
+                  title="Lướt Xung Kích (Shift / E)"
+                  aria-label="Lướt Xung Kích"
+                >
+                  <Zap className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />
+                  <span ref={hudDashLabelRef} className="text-[9.5px] font-black leading-none mt-0.5 tabular-nums">
+                    ⚡
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : null
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            {/* Compact Inline 2-Way Control Group (↑ Jump / ↓ Duck) */}
+            <div
+              data-dino-dpad="true"
+              className="flex flex-1 items-center rounded-2xl overflow-hidden border-2 border-[#7dd3fc]/50 bg-[#0f1329] shadow"
+              style={{ touchAction: 'none' }}
+            >
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  triggerJump();
+                }}
+                className="dino-dpad-btn flex-1 min-h-[42px] px-2.5 py-1.5 bg-[#0ea5e9] hover:bg-[#38bdf8] text-[#082f49] font-black text-xs sm:text-sm flex items-center justify-center gap-1 cursor-pointer select-none"
+              >
+                <ArrowUp className="w-4 h-4 shrink-0" />
+                <span>Nhảy ×{maxJumps}</span>
+              </button>
+              <div className="w-[2px] h-7 bg-[#082f49]/40" />
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setDucking(true);
+                }}
+                onPointerUp={() => setDucking(false)}
+                onPointerLeave={() => setDucking(false)}
+                onPointerCancel={() => setDucking(false)}
+                className="dino-dpad-btn flex-1 min-h-[42px] px-2.5 py-1.5 bg-[#c084fc] hover:bg-[#d8b4fe] text-[#2e1065] font-black text-xs sm:text-sm flex items-center justify-center gap-1 cursor-pointer select-none"
+              >
+                <ArrowDown className="w-4 h-4 shrink-0" />
+                <span>Cúi Né</span>
+              </button>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (isFullscreen) exitFullscreen();
-              jumpToWorkshop();
-            }}
-            className="arena-tactile-btn min-h-[48px] px-3 py-2 rounded-2xl bg-[#facc15] hover:bg-[#fde047] border-2 border-[#fef9c3] border-b-[4px] border-b-[#a16207] text-[#422006] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shadow"
-          >
-            <Wrench className="w-4 h-4 shrink-0" />
-            <span>Xưởng ({dinoSave.coins} 🪙)</span>
-          </button>
-        </div>
+            {/* Compact FX Action Buttons (Dash ⚡ + Workshop 🔧) */}
+            <button
+              ref={hudDashBtnRef}
+              data-dino-dash-btn="true"
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                triggerAirDash();
+              }}
+              className="dino-fx-btn min-h-[42px] px-3 sm:px-4 rounded-2xl bg-[#fb7185] hover:bg-[#fda4af] border-[#ffe4e6] text-[#4c0519] font-black text-xs sm:text-sm flex items-center justify-center gap-1 cursor-pointer select-none shrink-0"
+            >
+              <Zap className="w-4 h-4 shrink-0" />
+              <span ref={hudDashLabelRef} className="tabular-nums whitespace-nowrap">Lướt ⚡</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={jumpToWorkshop}
+              className="dino-fx-btn min-h-[42px] px-2.5 sm:px-3.5 rounded-2xl bg-[#facc15] hover:bg-[#fde047] border-[#fef9c3] text-[#422006] font-black text-xs sm:text-sm flex items-center justify-center gap-1 cursor-pointer shrink-0"
+              title={`Xưởng nâng cấp (${dinoSave.coins.toLocaleString()} xu)`}
+            >
+              <Wrench className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline tabular-nums">{dinoSave.coins} 🪙</span>
+            </button>
+          </div>
+        )}
 
         {/* Compact 1-Tap Switcher: Classic V1 T-Rex + 5 Ultra-Cute Companion Beasts (hidden inside Fullscreen!) */}
         {!isFullscreen && (

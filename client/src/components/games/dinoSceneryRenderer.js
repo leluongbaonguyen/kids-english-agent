@@ -434,11 +434,11 @@ function drawLandmarkUnit(ctx, landmark, bx, scene, tick) {
   }
 }
 
-function drawRoadsideProps(ctx, scene, scrollPx) {
+function drawRoadsideProps(ctx, scene, scrollPx, viewW = CANVAS_W) {
   // Subtle cozy roadside accents standing cleanly BEHIND the solid front running edge
   const step = 190;
   const off = (scrollPx * 0.85) % step;
-  for (let x = -off; x < CANVAS_W + step; x += step) {
+  for (let x = -off; x < viewW + step; x += step) {
     if (scene.propType === 'flowers' || scene.propType === 'tulip_rows') {
       ctx.fillStyle = '#22c55e';
       ctx.fillRect(x + 28, GROUND_Y - 14, 3, 12);
@@ -480,21 +480,44 @@ function drawRoadsideProps(ctx, scene, scrollPx) {
  * Zero transparency: crisp plush turf/icing top, checkered racing curb, solid earth/deck body,
  * bright racing dashes, embedded cute pebbles/sprinkles/shells/stars, and clean 100m signposts!
  */
-export function drawSolidCuteTrack(ctx, scene, scrollPx, dist, nextGateDist, tick) {
+export function drawSolidCuteTrack(ctx, scene, scrollPx, dist, nextGateDist, tick, viewW = CANVAS_W, padBottom = 0) {
   const trackH = CANVAS_H - GROUND_Y;
+  const totalTrackH = trackH + Math.max(0, padBottom);
 
-  // Layer 1: 100% SOLID opaque deep base body
+  // Layer 1: 100% SOLID opaque deep base body extending seamlessly to bottom & right edge
   ctx.fillStyle = scene.roadDeep;
-  ctx.fillRect(0, GROUND_Y, CANVAS_W, trackH);
+  ctx.fillRect(0, GROUND_Y, viewW, totalTrackH);
 
   // Layer 2: Solid warm upper track deck (creates gorgeous crisp 3D thickness!)
   ctx.fillStyle = scene.roadMain;
-  ctx.fillRect(0, GROUND_Y + 12, CANVAS_W, trackH - 22);
+  ctx.fillRect(0, GROUND_Y + 12, viewW, trackH - 22);
+
+  // Subtle decorative deep earth strata on tall/portrait viewports
+  if (padBottom > 12) {
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.fillRect(0, CANVAS_H + 8, viewW, 10);
+    if (padBottom > 46) {
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(0, CANVAS_H + 34, viewW, 6);
+    }
+    const rockStep = 140;
+    const rockOff = (scrollPx * 0.9) % rockStep;
+    ctx.fillStyle = 'rgba(255,255,255,0.09)';
+    for (let sx = -rockOff; sx < viewW + rockStep; sx += rockStep) {
+      rRect(ctx, sx + 22, CANVAS_H + 14, 24, 9, 4.5);
+      ctx.fill();
+      if (padBottom > 52) {
+        ctx.beginPath();
+        ctx.arc(sx + 88, CANVAS_H + 46, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
 
   // Layer 3: Alternating Solid Racing Curb Blocks (classic Nintendo / Mario-Kart cute polish!)
   const curbW = 32;
   const curbOff = scrollPx % (curbW * 2);
-  for (let gx = -curbOff - curbW * 2; gx < CANVAS_W + curbW * 2; gx += curbW) {
+  for (let gx = -curbOff - curbW * 2; gx < viewW + curbW * 2; gx += curbW) {
     const idx = Math.floor((gx + curbOff) / curbW);
     ctx.fillStyle = Math.abs(idx) % 2 === 0 ? scene.curbA : scene.curbB;
     ctx.fillRect(gx, GROUND_Y + 10, curbW, 6);
@@ -502,15 +525,15 @@ export function drawSolidCuteTrack(ctx, scene, scrollPx, dist, nextGateDist, tic
 
   // Layer 4: Plush Opaque Scalloped Top Turf / Candy Crust right along GROUND_Y
   ctx.fillStyle = scene.turfShade;
-  ctx.fillRect(0, GROUND_Y - 1, CANVAS_W, 11);
+  ctx.fillRect(0, GROUND_Y - 1, viewW, 11);
   ctx.fillStyle = scene.turfTop;
-  ctx.fillRect(0, GROUND_Y - 2, CANVAS_W, 7);
+  ctx.fillRect(0, GROUND_Y - 2, viewW, 7);
 
   // Rounded scalloped plush overhang tufts
   const tuftW = 28;
   const tuftOff = scrollPx % tuftW;
   ctx.fillStyle = scene.turfTop;
-  for (let tx = -tuftOff - tuftW; tx < CANVAS_W + tuftW; tx += tuftW) {
+  for (let tx = -tuftOff - tuftW; tx < viewW + tuftW; tx += tuftW) {
     ctx.beginPath();
     ctx.arc(tx + tuftW / 2, GROUND_Y + 5, 7, 0, Math.PI);
     ctx.fill();
@@ -518,12 +541,12 @@ export function drawSolidCuteTrack(ctx, scene, scrollPx, dist, nextGateDist, tic
 
   // Glossy crisp top highlight line (anchors Dino's feet with razor clarity!)
   ctx.fillStyle = 'rgba(255,255,255,0.52)';
-  ctx.fillRect(0, GROUND_Y - 2, CANVAS_W, 2);
+  ctx.fillRect(0, GROUND_Y - 2, viewW, 2);
 
   // Layer 5: Crisp Racing Center Dashes + Embedded Cute Fossils / Pebbles / Sprinkles!
   const tile = 96;
   const off = scrollPx % tile;
-  for (let rx = -off - tile; rx < CANVAS_W + tile; rx += tile) {
+  for (let rx = -off - tile; rx < viewW + tile; rx += tile) {
     // Painted rounded road dash
     ctx.fillStyle = scene.laneDash;
     rRect(ctx, rx + 14, GROUND_Y + 29, 34, 6, 3);
@@ -544,14 +567,14 @@ export function drawSolidCuteTrack(ctx, scene, scrollPx, dist, nextGateDist, tic
 
   // Bottom solid crisp trim bar anchoring the entire canvas stage
   ctx.fillStyle = '#141126';
-  ctx.fillRect(0, CANVAS_H - 4, CANVAS_W, 4);
+  ctx.fillRect(0, CANVAS_H + Math.max(0, padBottom) - 4, viewW, 4);
 
   // Clean Wooden / Candy 100m Milestone Signposts
   const nextSignM = Math.ceil(Math.max(1, dist) / 100) * 100;
   for (const signM of [nextSignM - 100, nextSignM]) {
     if (signM <= 0) continue;
     const signX = DINO_X + (signM - dist) * 18;
-    if (signX > -45 && signX < CANVAS_W + 45) {
+    if (signX > -45 && signX < viewW + 45) {
       ctx.fillStyle = '#92400e';
       ctx.fillRect(signX - 2.5, GROUND_Y - 34, 5, 34);
       rRect(ctx, signX - 24, GROUND_Y - 52, 48, 20, 7);
@@ -571,7 +594,7 @@ export function drawSolidCuteTrack(ctx, scene, scrollPx, dist, nextGateDist, tic
   const distToGate = nextGateDist - dist;
   if (distToGate > -4 && distToGate <= 50) {
     const gateX = DINO_X + 26 + distToGate * 18;
-    if (gateX > -50 && gateX < CANVAS_W + 80) {
+    if (gateX > -50 && gateX < viewW + 80) {
       ctx.save();
       ctx.fillStyle = 'rgba(56,189,248,0.22)';
       ctx.beginPath();
@@ -610,16 +633,42 @@ export function drawSolidCuteTrack(ctx, scene, scrollPx, dist, nextGateDist, tic
   }
 }
 
-export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode) {
-  // 1. Pre-baked opaque sky + celestial centerpiece (1 blit!)
+export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, viewW = CANVAS_W, padTop = 0) {
+  // 0. Seamless upper sky extension on tall/portrait/laptop viewports (ZERO black bars!)
+  if (padTop > 0) {
+    ctx.fillStyle = scene.skyTop;
+    ctx.fillRect(0, -padTop, viewW, padTop + 3);
+    if (scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber') {
+      for (let i = 0; i < 20; i += 1) {
+        const sx = (i * 97 + 29) % viewW;
+        const sy = -padTop + 12 + ((i * 43) % Math.max(20, padTop - 8));
+        ctx.fillStyle = i % 3 === 0 ? '#fef08a' : '#ffffff';
+        ctx.globalAlpha = 0.45 + (i % 3) * 0.14;
+        ctx.beginPath();
+        ctx.arc(sx, sy, i % 5 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // 1. Pre-baked opaque sky + celestial centerpiece (1 blit!), extended cleanly across ultra-wide viewports
   const sky = drawSkyBackdropCached(scene, calmMode);
+  if (viewW > CANVAS_W) {
+    const extGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    extGrad.addColorStop(0, scene.skyTop);
+    extGrad.addColorStop(0.55, scene.skyMid);
+    extGrad.addColorStop(1, scene.skyBottom);
+    ctx.fillStyle = extGrad;
+    ctx.fillRect(CANVAS_W - 2, 0, viewW - CANVAS_W + 4, GROUND_Y + 4);
+  }
   if (sky) ctx.drawImage(sky, 0, 0);
 
-  // 2. Soft puffy drifting clouds high in upper sky
+  // 2. Soft puffy drifting clouds high in upper sky (plus bonus upper-sky clouds on tall screens!)
   const cloudOff = (scrollPx * 0.12) % 340;
   ctx.fillStyle = scene.cloudCol;
   ctx.globalAlpha = calmMode ? 0.72 : 0.92;
-  for (let c = -1; c <= Math.ceil(CANVAS_W / 340) + 1; c += 1) {
+  for (let c = -1; c <= Math.ceil(viewW / 340) + 1; c += 1) {
     const cx = c * 340 - cloudOff;
     const cy = 54 + (Math.abs(c) % 2) * 28;
     ctx.beginPath();
@@ -628,6 +677,15 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode) {
     ctx.arc(cx + 74, cy - 2, 16, 0, Math.PI * 2);
     ctx.arc(cx + 90, cy + 4, 11, 0, Math.PI * 2);
     ctx.fill();
+    if (padTop > 52) {
+      const cyHi = -padTop * 0.45 + (Math.abs(c) % 2) * 22;
+      const cxHi = cx + 145;
+      ctx.beginPath();
+      ctx.arc(cxHi + 22, cyHi, 11, 0, Math.PI * 2);
+      ctx.arc(cxHi + 38, cyHi - 6, 16, 0, Math.PI * 2);
+      ctx.arc(cxHi + 56, cyHi - 1, 13, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
 
@@ -636,11 +694,11 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode) {
   ctx.globalAlpha = calmMode ? 0.72 : 0.94;
   const landStep = 330;
   const landOff = (scrollPx * 0.22) % landStep;
-  for (let i = -1; i <= Math.ceil(CANVAS_W / landStep) + 1; i += 1) {
+  for (let i = -1; i <= Math.ceil(viewW / landStep) + 1; i += 1) {
     drawLandmarkUnit(ctx, scene.landmark, i * landStep - landOff, scene, tick);
   }
   ctx.restore();
 
   // 4. Cozy roadside accents standing right behind the solid track edge
-  drawRoadsideProps(ctx, scene, scrollPx);
+  drawRoadsideProps(ctx, scene, scrollPx, viewW);
 }

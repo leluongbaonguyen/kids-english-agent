@@ -47,9 +47,9 @@ export function GameTopBar({
         : 'flex flex-wrap';
 
   return (
-    <div className={`arena-panel arena-reticle rounded-3xl overflow-hidden bg-gradient-to-r ${accentGrad} text-white`}>
+    <div data-game-topbar="true" className={`arena-panel arena-reticle rounded-3xl overflow-hidden bg-gradient-to-r ${accentGrad} text-white`}>
       <div className="arena-kawaii-topstripe" aria-hidden="true" />
-      <div className={`arena-scanline-header ${compact ? 'px-3 py-2 sm:px-4 sm:py-2.5 gap-2' : 'px-3.5 py-3 sm:px-5 sm:py-4 gap-3'} flex flex-col lg:flex-row lg:items-center lg:justify-between`}>
+      <div data-game-topbar-row="true" className={`arena-scanline-header ${compact ? 'px-3 py-2 sm:px-4 sm:py-2.5 gap-2' : 'px-3.5 py-3 sm:px-5 sm:py-4 gap-3'} flex flex-col lg:flex-row lg:items-center lg:justify-between`}>
         <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
           <button
             type="button"
@@ -105,11 +105,11 @@ export function GameTopBar({
               </button>
             </div>
             <h2 className={`${compact ? 'text-sm sm:text-base' : 'text-[15px] sm:text-xl'} font-black text-white truncate mt-0.5 leading-tight`}>{title}</h2>
-            {subtitle && <p className={`${compact ? 'text-[10px] sm:text-[11px]' : 'text-[10.5px] sm:text-xs'} text-slate-300 truncate mt-0.5`}>{subtitle}</p>}
+            {subtitle && <p data-game-topbar-sub="true" className={`${compact ? 'text-[10px] sm:text-[11px]' : 'text-[10.5px] sm:text-xs'} text-slate-300 truncate mt-0.5`}>{subtitle}</p>}
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
+        <div data-game-topbar-stats="true" className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
           {stats.length > 0 && (
             <div className={`${statsGridCls} items-stretch gap-1.5 sm:gap-2 w-full sm:w-auto`}>
               {stats.map((st, idx) => (
@@ -133,7 +133,7 @@ export function GameTopBar({
 
       {/* Mission Objective Strip */}
       {objective && (
-        <div className={`${compact ? 'px-3 py-1.5 sm:px-4 text-[10px] sm:text-[10.5px]' : 'px-3.5 py-2 sm:px-5 text-[10.5px] sm:text-[11px]'} bg-slate-950/75 border-t border-white/10 flex flex-wrap items-center justify-between gap-2`}>
+        <div data-game-topbar-obj="true" className={`${compact ? 'px-3 py-1.5 sm:px-4 text-[10px] sm:text-[10.5px]' : 'px-3.5 py-2 sm:px-5 text-[10.5px] sm:text-[11px]'} bg-slate-950/75 border-t border-white/10 flex flex-wrap items-center justify-between gap-2`}>
           <div className="flex items-start sm:items-center gap-1.5 text-cyan-200 font-bold leading-snug">
             <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5 sm:mt-0" />
             <span>{objective}</span>

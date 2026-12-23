@@ -135,33 +135,64 @@ function getSmartCanvasDpr() {
 }
 
 /**
- * Renders one silky-smooth 60FPS, 100% SOLID (non-transparent) frame featuring:
- * 50 cached scenic backdrops, super-cute thick-outlined solid track, 42 cute obstacles,
- * and the restored classic V1 T-Rex + 5 ultra-cute matching companion beasts (5 linh thú)!
+ * Renders one silky-smooth 60FPS, 100% SOLID (non-transparent), EDGE-TO-EDGE responsive frame:
+ * Dynamically adapts viewW / viewH to the canvas container aspect ratio so ZERO black letterbox
+ * bars appear on ANY device (iPhone portrait/landscape, Android, iPad, or Desktop), while keeping
+ * physics, hitboxes, DINO_X, and GROUND_Y 100% unchanged!
  */
-export function renderDinoFrame(canvas, engineState, species, accessoryId, { calmMode = true, mascotId = 'dino' } = {}) {
+export function renderDinoFrame(
+  canvas,
+  engineState,
+  species,
+  accessoryId,
+  { calmMode = true, mascotId = 'dino', isFullscreen = false, hudTopInsetPx = 12 } = {}
+) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) return;
 
+  const boxW = canvas.clientWidth || CANVAS_W;
+  const boxH = canvas.clientHeight || CANVAS_H;
+  const baseAspect = CANVAS_W / CANVAS_H;
+  const boxAspect = Math.max(0.45, Math.min(4.2, boxW / Math.max(1, boxH)));
+
+  let viewW = CANVAS_W;
+  let viewH = CANVAS_H;
+  let padTop = 0;
+  let padBottom = 0;
+
+  if (boxAspect >= baseAspect) {
+    // Ultra-wide landscape screen -> extend world smoothly to the right (zero cropping, zero sidebars!)
+    viewH = CANVAS_H;
+    viewW = Math.min(1680, Math.max(CANVAS_W, Math.round(CANVAS_H * boxAspect)));
+  } else {
+    // Standard 16:9 / tablet / portrait phone -> zoom slightly on portrait for chunky readable Dino,
+    // extend lush sky above and solid soil strata below!
+    viewW = boxAspect < 1.1 ? 680 : CANVAS_W;
+    viewH = Math.min(1480, Math.max(CANVAS_H, Math.round(viewW / boxAspect)));
+    const extraH = viewH - CANVAS_H;
+    padTop = Math.round(extraH * (isFullscreen ? 0.6 : 0.66));
+    padBottom = extraH - padTop;
+  }
+
   const dpr = getSmartCanvasDpr();
-  const targetW = Math.round(CANVAS_W * dpr);
-  const targetH = Math.round(CANVAS_H * dpr);
+  const targetW = Math.round(viewW * dpr);
+  const targetH = Math.round(viewH * dpr);
   if (canvas.width !== targetW || canvas.height !== targetH) {
     canvas.width = targetW;
     canvas.height = targetH;
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, Math.round(padTop * dpr));
 
   const e = engineState;
   const tick = e.frameTick || 0;
   const { scene, sceneNumber, totalScenes, loopCount } = getSceneryAtDistance(e.dist || 0);
 
-  // 1. Cached 50-Scene Backdrop (100% opaque sky, celestial, clouds, unique landmarks & roadside props)
-  drawSceneryBackground(ctx, scene, e.scrollPx || 0, tick, calmMode);
+  // 1. Cached 50-Scene Backdrop (100% opaque edge-to-edge sky, celestial, clouds & landmarks)
+  drawSceneryBackground(ctx, scene, e.scrollPx || 0, tick, calmMode, viewW, padTop);
 
-  // 2. 100% SOLID Opaque Multi-Layered Professional Cute Running Track
-  drawSolidCuteTrack(ctx, scene, e.scrollPx || 0, e.dist || 0, e.nextGateDist || 250, tick);
+  // 2. 100% SOLID Opaque Multi-Layered Professional Cute Running Track (full width & depth!)
+  drawSolidCuteTrack(ctx, scene, e.scrollPx || 0, e.dist || 0, e.nextGateDist || 250, tick, viewW, padBottom);
 
   // 3. Cute Glossy Collectibles
   for (const c of e.collectibles || []) {
@@ -203,43 +234,44 @@ export function renderDinoFrame(canvas, engineState, species, accessoryId, { cal
     ctx.restore();
   }
 
-  // 8. Solid High-Contrast Scene Pill (shows active Scene #/50!)
+  // 8. Solid High-Contrast Scene Pill (tucked cleanly beneath floating top micro-HUD!)
+  const pillY = -padTop + hudTopInsetPx;
   ctx.save();
   const label = `${scene.emoji} ${scene.name} (${sceneNumber}/${totalScenes})`;
-  ctx.font = 'bold 10.5px ui-sans-serif, system-ui, sans-serif';
-  const pillW = Math.min(310, Math.max(176, label.length * 6.5 + 24));
-  rRect(ctx, 14, 12, pillW, 25, 12.5);
-  ctx.fillStyle = '#1e1b4b';
+  ctx.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
+  const pillW = Math.min(Math.min(280, viewW - 24), Math.max(158, label.length * 6.1 + 22));
+  rRect(ctx, 12, pillY, pillW, 22, 11);
+  ctx.fillStyle = 'rgba(30,27,75,0.88)';
   ctx.fill();
   ctx.strokeStyle = scene.accent;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'left';
-  ctx.fillText(label, 25, 28);
+  ctx.fillText(label, 22, pillY + 14.5);
 
   if (e.feverSec > 0) {
-    rRect(ctx, CANVAS_W / 2 - 96, 12, 192, 25, 12.5);
+    rRect(ctx, viewW / 2 - 92, pillY, 184, 22, 11);
     ctx.fillStyle = '#db2777';
     ctx.fill();
     ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
-    ctx.fillText(`🌈 FEVER ×2 (${e.feverSec.toFixed(1)}s)`, CANVAS_W / 2, 28);
+    ctx.fillText(`🌈 FEVER ×2 (${e.feverSec.toFixed(1)}s)`, viewW / 2, pillY + 14.5);
   }
 
   if (e.combo >= 3) {
-    rRect(ctx, CANVAS_W - 134, 12, 120, 25, 12.5);
-    ctx.fillStyle = '#4c1d95';
+    rRect(ctx, viewW - 122, pillY, 110, 22, 11);
+    ctx.fillStyle = 'rgba(76,29,149,0.9)';
     ctx.fill();
     ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.fillStyle = '#fef08a';
     ctx.textAlign = 'center';
-    ctx.fillText(`🔥 ×${e.combo} • ∞${loopCount}`, CANVAS_W - 74, 28);
+    ctx.fillText(`🔥 ×${e.combo} • ∞${loopCount}`, viewW - 67, pillY + 14.5);
   }
   ctx.restore();
 
@@ -249,7 +281,6 @@ export function renderDinoFrame(canvas, engineState, species, accessoryId, { cal
     const pulse = Math.sin(tick * 0.55) > 0;
     ctx.save();
     if (e.fxKind === 'correct') {
-      // Layered swirling auspicious cloud puffs trailing around Dino + blinking emerald/gold inner frame
       ctx.globalAlpha = Math.min(0.95, ratio * 1.4);
       const cxBase = DINO_X - 6;
       const cyBase = e.y - 26;
@@ -266,7 +297,6 @@ export function renderDinoFrame(canvas, engineState, species, accessoryId, { cal
         ctx.arc(px - pr * 0.65, py + 3, pr * 0.64, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // Delicate spiral inner cloud-vein curl
         ctx.strokeStyle = '#fde047';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
@@ -275,19 +305,18 @@ export function renderDinoFrame(canvas, engineState, species, accessoryId, { cal
       }
       ctx.strokeStyle = pulse ? '#fde047' : '#34d399';
       ctx.lineWidth = pulse ? 6 : 4;
-      ctx.strokeRect(3, 3, CANVAS_W - 6, CANVAS_H - 6);
+      ctx.strokeRect(3, -padTop + 3, viewW - 6, viewH - 6);
       ctx.strokeStyle = pulse ? '#38bdf8' : '#f9a8d4';
       ctx.lineWidth = 2;
-      ctx.strokeRect(8, 8, CANVAS_W - 16, CANVAS_H - 16);
+      ctx.strokeRect(8, -padTop + 8, viewW - 16, viewH - 16);
     } else if (e.fxKind === 'wrong') {
-      // Flashing red/amber warning alarm border + overhead warning cloud puff
       ctx.globalAlpha = Math.min(0.95, ratio * 1.5);
       ctx.strokeStyle = pulse ? '#ef4444' : '#facc15';
       ctx.lineWidth = pulse ? 8 : 5;
-      ctx.strokeRect(4, 4, CANVAS_W - 8, CANVAS_H - 8);
+      ctx.strokeRect(4, -padTop + 4, viewW - 8, viewH - 8);
       ctx.fillStyle = pulse ? 'rgba(220,38,38,0.22)' : 'rgba(250,204,21,0.12)';
-      ctx.fillRect(0, 0, CANVAS_W, 18);
-      ctx.fillRect(0, CANVAS_H - 18, CANVAS_W, 18);
+      ctx.fillRect(0, -padTop, viewW, 18);
+      ctx.fillRect(0, -padTop + viewH - 18, viewW, 18);
     }
     ctx.restore();
   }
