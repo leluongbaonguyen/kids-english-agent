@@ -16,23 +16,25 @@ import { safeLocalGet, safeLocalSet } from './userStateVault.js';
 import { getFluent3DEmojiUrl } from '../data/fluent3dEmojiMap.js';
 import { awardLearningStars } from './learningProgressHub.js';
 
-export const HSK30_TOTAL_WORDS = 11000;
+export const HSK30_TOTAL_WORDS = 10896;
+export const HSK30_RAW_SOURCE_WORDS = 11000;
+export const HSK30_DUPLICATES_REMOVED = 104;
 export const HSK30_MASTERED_KEY = 'kids_hsk30_vocab_mastered_v1';
 export const HSK30_SRS_KEY = 'kids_hsk30_vocab_srs_v1';
 export const HSK30_PROGRESS_EVENT = 'kids-hsk30-vocab-progress-updated';
 
-const BITSET_BYTES = Math.ceil((HSK30_TOTAL_WORDS + 1) / 8); // 1376 bytes
+const BITSET_BYTES = Math.ceil((HSK30_TOTAL_WORDS + 1) / 8); // 1363 bytes
 const SRS_INTERVAL_DAYS = [1, 3, 7, 14, 30];
 const MAX_SRS_ENTRIES = 2500;
 
 export const HSK30_LEVEL_META = [
-  { level: 1, code: 'HSK 1', file: 'level-1.json', stage: 'Sơ Đẳng (初等)', cefr: 'A1', count: 300, cumulative: 300, startNo: 1, endNo: 300, emoji: '🌱', accent: 'from-emerald-500 to-teal-500', pill: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45', cardBorder: 'border-emerald-400/30', scoreMax: 200, passScore: 120 },
-  { level: 2, code: 'HSK 2', file: 'level-2.json', stage: 'Sơ Đẳng (初等)', cefr: 'A2', count: 200, cumulative: 500, startNo: 301, endNo: 500, emoji: '🐣', accent: 'from-teal-500 to-cyan-500', pill: 'bg-teal-500/20 text-teal-200 border-teal-400/45', cardBorder: 'border-teal-400/30', scoreMax: 200, passScore: 120 },
-  { level: 3, code: 'HSK 3', file: 'level-3.json', stage: 'Sơ Đẳng (初等)', cefr: 'B1-', count: 500, cumulative: 1000, startNo: 501, endNo: 1000, emoji: '🚀', accent: 'from-cyan-500 to-sky-500', pill: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45', cardBorder: 'border-cyan-400/30', scoreMax: 300, passScore: 180 },
-  { level: 4, code: 'HSK 4', file: 'level-4.json', stage: 'Trung Đẳng (中等)', cefr: 'B1+/B2-', count: 1000, cumulative: 2000, startNo: 1001, endNo: 2000, emoji: '🔥', accent: 'from-amber-500 to-orange-500', pill: 'bg-amber-500/20 text-amber-200 border-amber-400/45', cardBorder: 'border-amber-400/30', scoreMax: 300, passScore: 180 },
-  { level: 5, code: 'HSK 5', file: 'level-5.json', stage: 'Trung Đẳng (中等)', cefr: 'B2', count: 1600, cumulative: 3600, startNo: 2001, endNo: 3600, emoji: '⚡', accent: 'from-orange-500 to-rose-500', pill: 'bg-orange-500/20 text-orange-200 border-orange-400/45', cardBorder: 'border-orange-400/30', scoreMax: 300, passScore: 180 },
-  { level: 6, code: 'HSK 6', file: 'level-6.json', stage: 'Trung Đẳng (中等)', cefr: 'C1-', count: 1800, cumulative: 5400, startNo: 3601, endNo: 5400, emoji: '💎', accent: 'from-purple-500 to-fuchsia-500', pill: 'bg-purple-500/20 text-purple-200 border-purple-400/45', cardBorder: 'border-purple-400/30', scoreMax: 300, passScore: 180 },
-  { level: 7, code: 'HSK 7–9', file: 'level-7-9.json', stage: 'Cao Đẳng (高等)', cefr: 'C1+→C2+', count: 5600, cumulative: 11000, startNo: 5401, endNo: 11000, emoji: '👑', accent: 'from-rose-500 via-pink-500 to-amber-500', pill: 'bg-rose-500/20 text-rose-200 border-rose-400/45', cardBorder: 'border-rose-400/30', scoreMax: 100, passScore: 55 }
+  { level: 1, code: 'HSK 1', file: 'level-1.json', stage: 'Sơ Đẳng (初等)', cefr: 'A1', count: 300, cumulative: 300, startNo: 1, endNo: 300, lessonRange: [1, 15], emoji: '🌱', accent: 'from-emerald-500 to-teal-500', pill: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45', cardBorder: 'border-emerald-400/30', scoreMax: 200, passScore: 120 },
+  { level: 2, code: 'HSK 2', file: 'level-2.json', stage: 'Sơ Đẳng (初等)', cefr: 'A2', count: 197, cumulative: 497, startNo: 301, endNo: 497, lessonRange: [16, 25], emoji: '🐣', accent: 'from-teal-500 to-cyan-500', pill: 'bg-teal-500/20 text-teal-200 border-teal-400/45', cardBorder: 'border-teal-400/30', scoreMax: 200, passScore: 120 },
+  { level: 3, code: 'HSK 3', file: 'level-3.json', stage: 'Sơ Đẳng (初等)', cefr: 'B1-', count: 491, cumulative: 988, startNo: 498, endNo: 988, lessonRange: [26, 50], emoji: '🚀', accent: 'from-cyan-500 to-sky-500', pill: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45', cardBorder: 'border-cyan-400/30', scoreMax: 300, passScore: 180 },
+  { level: 4, code: 'HSK 4', file: 'level-4.json', stage: 'Trung Đẳng (中等)', cefr: 'B1+/B2-', count: 990, cumulative: 1978, startNo: 989, endNo: 1978, lessonRange: [51, 100], emoji: '🔥', accent: 'from-amber-500 to-orange-500', pill: 'bg-amber-500/20 text-amber-200 border-amber-400/45', cardBorder: 'border-amber-400/30', scoreMax: 300, passScore: 180 },
+  { level: 5, code: 'HSK 5', file: 'level-5.json', stage: 'Trung Đẳng (中等)', cefr: 'B2', count: 1579, cumulative: 3557, startNo: 1979, endNo: 3557, lessonRange: [101, 145], emoji: '⚡', accent: 'from-orange-500 to-rose-500', pill: 'bg-orange-500/20 text-orange-200 border-orange-400/45', cardBorder: 'border-orange-400/30', scoreMax: 300, passScore: 180 },
+  { level: 6, code: 'HSK 6', file: 'level-6.json', stage: 'Trung Đẳng (中等)', cefr: 'C1-', count: 1777, cumulative: 5334, startNo: 3558, endNo: 5334, lessonRange: [146, 175], emoji: '💎', accent: 'from-purple-500 to-fuchsia-500', pill: 'bg-purple-500/20 text-purple-200 border-purple-400/45', cardBorder: 'border-purple-400/30', scoreMax: 300, passScore: 180 },
+  { level: 7, code: 'HSK 7–9', file: 'level-7-9.json', stage: 'Cao Đẳng (高等)', cefr: 'C1+→C2+', count: 5562, cumulative: 10896, startNo: 5335, endNo: 10896, lessonRange: [176, 200], emoji: '👑', accent: 'from-rose-500 via-pink-500 to-amber-500', pill: 'bg-rose-500/20 text-rose-200 border-rose-400/45', cardBorder: 'border-rose-400/30', scoreMax: 100, passScore: 55 }
 ];
 
 export const HSK30_TOPIC_LABELS = {
@@ -120,15 +122,17 @@ function getBaseDataUrl() {
 // ── Bounded in-memory caches (evicted automatically on idle/sleep) ──
 let manifestCache = null;
 let charsCache = null;
-let searchIndexCache = null; // Array<{ n, lv, s, raw }>
+let lessons200Cache = null;
+let searchIndexCache = null; // Array<{ n, lv, s, py, hv, vi, en, vp }>
 const shardCache = new Map(); // level (1..7) -> Array<word>
 const inflightMap = new Map();
 
 export function clearHsk30VocabCaches() {
-  const had = shardCache.size > 0 || Boolean(searchIndexCache) || Boolean(charsCache);
+  const had = shardCache.size > 0 || Boolean(searchIndexCache) || Boolean(charsCache) || Boolean(lessons200Cache);
   shardCache.clear();
   searchIndexCache = null;
   charsCache = null;
+  lessons200Cache = null;
   return had;
 }
 
@@ -191,6 +195,13 @@ export async function loadHsk30CharsMap() {
   return charsCache;
 }
 
+export async function loadHsk30Lessons200() {
+  markSubsystemActive('hsk30_11k_vocab_shards');
+  if (lessons200Cache) return lessons200Cache;
+  lessons200Cache = await fetchJsonDedup('lessons-200', `${getBaseDataUrl()}lessons-200.json`);
+  return lessons200Cache;
+}
+
 export async function loadHsk30SearchIndex() {
   markSubsystemActive('hsk30_11k_vocab_shards');
   if (searchIndexCache) return searchIndexCache;
@@ -204,7 +215,8 @@ export async function loadHsk30SearchIndex() {
       py: parts[3] || '',
       hv: parts[4] || '',
       vi: parts[5] || '',
-      en: parts[6] || ''
+      en: parts[6] || '',
+      vp: parts[7] || ''
     };
   });
   return searchIndexCache;
@@ -219,15 +231,17 @@ export async function searchAllHsk30(query, limit = 150) {
   const scored = [];
   for (let i = 0; i < idx.length; i++) {
     const row = idx[i];
+    const pyTokens = row.py ? row.py.split(' ') : [];
     let score = 0;
     if (row.s === qRaw) score = 100;
     else if (row.s.startsWith(qRaw)) score = 85;
     else if (row.s.includes(qRaw)) score = 68;
-    else if (row.py === qNoSpace) score = 90;
-    else if (row.py.startsWith(qNoSpace)) score = 70;
+    else if (pyTokens.includes(qNoSpace)) score = 90;
+    else if (pyTokens.some((tok) => tok.startsWith(qNoSpace))) score = 70;
     else if (row.hv === qNorm) score = 78;
     else if (row.hv.includes(qNorm)) score = 55;
     else if (row.vi.includes(qNorm)) score = 50;
+    else if (row.vp && row.vp.includes(qNorm)) score = 46;
     else if (row.en.includes(qNorm)) score = 40;
     else if (row.py.includes(qNoSpace)) score = 30;
     if (score > 0) scored.push({ row, score });

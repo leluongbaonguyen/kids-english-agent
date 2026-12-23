@@ -547,7 +547,7 @@ export function collectSystemAnalyticsSnapshot(now = new Date(), options = {}) {
       icon: '🀄',
       label: 'Tiếng Trung HSK 1–9',
       tab: 'chinese_dict',
-      metric: `${hsk30MasteredTotal.toLocaleString()}/11,000 • ${hsk30DueCount} ôn`,
+      metric: `${hsk30MasteredTotal.toLocaleString()}/${HSK30_TOTAL_WORDS.toLocaleString()} • ${hsk30DueCount} ôn`,
       status: hsk30DueCount > 0 || hskWrongCount > 0 ? 'attention' : hsk30MasteredTotal > 0 ? 'active' : 'pending'
     },
     {

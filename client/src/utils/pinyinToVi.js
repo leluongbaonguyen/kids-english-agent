@@ -514,11 +514,11 @@ export function convertPinyinSyllableToVi(rawSyllable) {
   const isCap = /^[A-ZÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰĀÁǍÀĒÉĚÈĪÍǏÌŌÓǑÒŪÚǓÙǕǗǙǛ]/.test(normalizedOrig);
   let lower = normalizedOrig.toLowerCase();
 
-  // Handle erhua trailing 'r' like yíhuìr / niǎor (skip exact 'er')
+  // Handle erhua trailing 'r' like yíhuìr / hǎowánr / yìdiǎnr / xīnyǎnr (skip standalone 'er')
   let erhua = false;
-  if (lower.length > 2 && lower.endsWith('r') && lower !== 'er' && !lower.endsWith('er') && !['ēr', 'ér', 'ěr', 'èr'].includes(lower)) {
+  if (lower.length > 2 && lower.endsWith('r') && !['er', 'ēr', 'ér', 'ěr', 'èr'].includes(lower)) {
     const stripped = lower.slice(0, -1);
-    if (!/[ng]$/.test(stripped)) {
+    if (isValidPlainPinyinSyllable(stripped)) {
       lower = stripped;
       erhua = true;
     }

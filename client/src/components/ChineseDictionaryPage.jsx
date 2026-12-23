@@ -42,6 +42,7 @@ import {
   speakChineseDetailed,
   speakChineseShadowing,
   speakVietnamese,
+  speakSpeakerSequence,
   speakWord,
   stopSpeaking
 } from '../services/nativeSpeechEngine.js';
@@ -347,6 +348,20 @@ const ChineseDictCard = memo(function ChineseDictCard({
             🐢
           </button>
 
+          {entry.meaning && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                speakVietnamese(entry.meaning);
+              }}
+              className="px-2 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 text-[10px] font-black transition-colors cursor-pointer"
+              title="Nghe đọc nghĩa tiếng Việt siêu rõ"
+            >
+              🇻🇳
+            </button>
+          )}
+
           <button
             type="button"
             onClick={(e) => {
@@ -354,7 +369,7 @@ const ChineseDictCard = memo(function ChineseDictCard({
               const cleanHanzi = String(entry.hanzi || '').split('/')[0].trim();
               openInChineseWritingStudio(cleanHanzi);
             }}
-            className="px-2 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 text-[10px] font-black flex items-center gap-0.5 transition-colors cursor-pointer"
+            className="px-2 py-1 rounded-full bg-teal-500/20 hover:bg-teal-500 text-teal-200 hover:text-slate-950 border border-teal-400/40 text-[10px] font-black flex items-center gap-0.5 transition-colors cursor-pointer"
             title={`Tập viết từng nét Hán tự "${entry.hanzi}"`}
           >
             <PenTool className="h-3 w-3" />
@@ -868,7 +883,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                 onClick={() => setActiveSection('hsk30_11k')}
                 className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-pink-500 text-slate-950 text-xs font-black cursor-pointer shadow"
               >
-                👑 Kho Đầy Đủ HSK 1–9 (11,000 Từ CTI 11/2025)
+                👑 Kho Đầy Đủ HSK 1–9 (10,896 Từ · 0 Trùng · 200 Bài)
               </button>
             </div>
             <button
@@ -886,12 +901,13 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           <React.Suspense
             fallback={
               <div className="rounded-3xl border border-slate-800 bg-slate-950 p-10 text-center text-cyan-300 font-black">
-                ⏳ Đang nạp Kho 11,000 Từ Vựng Chuẩn CTI HSK 1–9...
+                ⏳ Đang nạp Kho 10,896 Từ Vựng Chuẩn HSK 1–9 (200 Bài · 0 Trùng)...
               </div>
             }
           >
             <Hsk30VocabBankPanel
               initialLevel={vocab30TargetLevel}
+              initialQuery={searchQuery}
               onOpenExamForLevel={(lv) => {
                 setExamTargetLevel(lv);
                 setActiveSection('exams');
@@ -917,7 +933,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             onClick={() => setActiveSection('hsk30_11k')}
             className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-cyan-500/20 text-cyan-200 border border-cyan-400/45 text-xs font-black cursor-pointer transition-colors"
           >
-            👑 Kho Đầy Đủ HSK 1–9 (11,000 Từ CTI 11/2025) →
+            👑 Kho Đầy Đủ HSK 1–9 (10,896 Từ · 0 Trùng · 200 Bài) →
           </button>
         </div>
         <button
@@ -1696,13 +1712,24 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           <p className="text-xs text-slate-400">
             Thử gõ Pinyin không dấu (ví dụ: <code>gaotie</code>, <code>liuxuesheng</code>), thanh số (<code>ni3 hao3</code>), Bộ thủ (<code>氵</code>) hoặc đặt lại bộ lọc.
           </p>
-          <button
-            type="button"
-            onClick={resetAllFilters}
-            className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black text-xs cursor-pointer"
-          >
-            Xem Toàn Bộ {CHINESE_DICT_STATS.totalEntries} Từ Vựng
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {searchQuery.trim() && (
+              <button
+                type="button"
+                onClick={() => setActiveSection('hsk30_11k')}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-pink-500 text-slate-950 font-black text-xs cursor-pointer shadow"
+              >
+                👑 Tra “{searchQuery.trim()}” trong trọn bộ 10,896 từ HSK 1–9 →
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black text-xs cursor-pointer"
+            >
+              Xem Toàn Bộ {CHINESE_DICT_STATS.totalEntries} Từ Vựng
+            </button>
+          </div>
         </div>
       ) : (
         <div id="zh-vocab-cards-top" className="grid-auto-cards items-stretch">
@@ -1893,15 +1920,44 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                       </button>
 
                       {selectedEntry.meaning && (
-                        <button
-                          type="button"
-                          onClick={() => speakVietnamese(selectedEntry.meaning)}
-                          className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/50 font-black text-xs cursor-pointer inline-flex items-center gap-1"
-                          title="Nghe đọc nghĩa tiếng Việt"
-                        >
-                          <Volume2 className="h-3.5 w-3.5" />
-                          <span>🇻🇳 Nghe nghĩa</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => speakVietnamese(selectedEntry.meaning)}
+                            className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/50 font-black text-xs cursor-pointer inline-flex items-center gap-1"
+                            title="Nghe đọc nghĩa tiếng Việt"
+                          >
+                            <Volume2 className="h-3.5 w-3.5" />
+                            <span>🇻🇳 Nghe nghĩa</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const zh = String(selectedEntry.hanzi || '').split('/')[0].trim();
+                              const turns = [
+                                { label: zh, text: zh, options: { lang: 'zh', rate: 0.95 } },
+                                { label: `${zh} (chậm)`, text: zh, options: { lang: 'zh', rate: 0.68 } },
+                                {
+                                  label: 'Nghĩa Việt',
+                                  text: `${selectedEntry.hanViet ? `Hán Việt: ${selectedEntry.hanViet}. ` : ''}Nghĩa tiếng Việt là: ${selectedEntry.meaning}.`,
+                                  options: { lang: 'vi' }
+                                }
+                              ];
+                              if (selectedEntry.exampleZh) {
+                                turns.push({ label: 'Ví dụ Trung', text: selectedEntry.exampleZh, options: { lang: 'zh', rate: 0.92 } });
+                                if (selectedEntry.exampleVi) {
+                                  turns.push({ label: 'Ví dụ Việt', text: selectedEntry.exampleVi, options: { lang: 'vi' } });
+                                }
+                              }
+                              speakSpeakerSequence(turns, { gapMs: 360 });
+                            }}
+                            className="px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-500/30 to-emerald-500/30 hover:from-cyan-500 hover:to-emerald-500 text-cyan-100 hover:text-slate-950 border border-cyan-400/50 font-black text-xs cursor-pointer inline-flex items-center gap-1 transition-colors"
+                            title="Đọc siêu chi tiết: Trung chuẩn → Trung chậm → Hán–Việt & Nghĩa Việt → Câu ví dụ Trung & Việt"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            <span>🔊 Siêu Chi Tiết</span>
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -1968,18 +2024,30 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
                 {/* Bilingual / Trilingual Example Card */}
                 <div className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/30 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[11px] font-black uppercase text-cyan-300">
                       💬 Câu Ví Dụ Thực Tế (Trung – Pinyin – Việt)
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleSpeakSentence(selectedEntry, true)}
-                      className="px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-200 border border-cyan-400/40 text-[11px] font-black flex items-center gap-1 cursor-pointer"
-                    >
-                      <Volume2 className="h-3.5 w-3.5" />
-                      <span>Nghe Cả Câu</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSpeakSentence(selectedEntry, true)}
+                        className="px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-200 border border-cyan-400/40 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                        <span>🇨🇳 Nghe Cả Câu</span>
+                      </button>
+                      {selectedEntry.exampleVi && (
+                        <button
+                          type="button"
+                          onClick={() => speakVietnamese(selectedEntry.exampleVi)}
+                          className="px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 text-[11px] font-black flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                          <span>🇻🇳 Đọc Câu Việt</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="text-base sm:text-lg font-black text-white leading-relaxed">

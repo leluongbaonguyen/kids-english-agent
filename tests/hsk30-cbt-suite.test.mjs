@@ -24,18 +24,30 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const hskDataDir = path.join(rootDir, 'client/public/data/hsk30');
 
-test('HSK 1–9 official 2025–2026 shards contain exact 11,000 words, 3,088 chars, 100% VI + Hán–Việt', () => {
+test('HSK 1–9 deduplicated database has exact 10,896 unique words (0 duplicates), 200 lessons, 100% icons, VI meanings & phonetics', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(hskDataDir, 'manifest.json'), 'utf8'));
   const chars = JSON.parse(fs.readFileSync(path.join(hskDataDir, 'chars.json'), 'utf8'));
   const idx = JSON.parse(fs.readFileSync(path.join(hskDataDir, 'search-index.json'), 'utf8'));
+  const lessons200 = JSON.parse(fs.readFileSync(path.join(hskDataDir, 'lessons-200.json'), 'utf8'));
+  const publicDir = path.join(rootDir, 'client/public');
 
+  assert.equal(HSK30_TOTAL_WORDS, 10896);
   assert.equal(manifest.totalWords, HSK30_TOTAL_WORDS);
+  assert.equal(manifest.duplicatesRemoved, 104);
   assert.equal(Object.keys(chars).length, 3088, 'Official CTI 2025 char list must have 3,088 chars');
-  assert.equal(idx.length, 11000, 'Search index must match all 11,000 words');
+  assert.equal(idx.length, HSK30_TOTAL_WORDS, 'Search index must match all 10,896 deduplicated words');
+  assert.equal(lessons200.length, 200, 'Must include all 200 lessons with Luyện đọc from source docx');
 
-  const expectedCounts = [300, 200, 500, 1000, 1600, 1800, 5600];
+  for (const les of lessons200) {
+    assert.ok(les.lesson >= 1 && les.lesson <= 200 && les.zh && les.py && les.vp && les.vi, `Incomplete lesson ${les.lesson}`);
+    assert.ok(Array.isArray(les.nos) && les.nos.length >= 1, `Lesson ${les.lesson} must map to deduplicated words`);
+  }
+
+  const expectedCounts = [300, 197, 491, 990, 1579, 1777, 5562];
   let total = 0;
   const allWords = [];
+  const seenHanzi = new Set();
+  const checkedIcons = new Set();
 
   for (let i = 0; i < HSK30_LEVEL_META.length; i++) {
     const meta = HSK30_LEVEL_META[i];
@@ -43,35 +55,65 @@ test('HSK 1–9 official 2025–2026 shards contain exact 11,000 words, 3,088 ch
     assert.equal(shard.length, expectedCounts[i], `${meta.file} count mismatch`);
     total += shard.length;
     for (const w of shard) {
-      assert.ok(w.n >= 1 && w.n <= 11000 && w.s && w.p, `Invalid entry #${w.n}`);
+      assert.ok(w.n >= 1 && w.n <= HSK30_TOTAL_WORDS && w.s && w.p, `Invalid entry #${w.n}`);
+      assert.ok(!seenHanzi.has(w.s), `Duplicate Hanzi found in HSK 1-9 DB: "${w.s}" (#${w.n})`);
+      seenHanzi.add(w.s);
       assert.ok(w.vi && w.vi.trim().length > 0, `Missing VI meaning on #${w.n} (${w.s})`);
+      assert.ok(
+        !/biến thể|\[|\]|CL:|xem\s+[\u4e00-\u9fff]/.test(w.vi),
+        `Raw CC-CEDICT artifact leaked into vi on #${w.n} (${w.s}): "${w.vi}"`
+      );
       assert.ok(w.hv && w.hv.trim().length > 0, `Missing Hán-Việt on #${w.n} (${w.s})`);
+      assert.ok(w.vp && w.vp.trim().length > 0, `Missing Vietnamese phonetic vp on #${w.n} (${w.s})`);
+      assert.ok(!/[āēīōūǖǎěǐǒǔǚ]/.test(w.vp), `Raw Pinyin diacritic leaked into vp on #${w.n} (${w.s}): "${w.vp}"`);
+      assert.ok(w.ic && w.ic.startsWith('/images/'), `Missing icon on #${w.n} (${w.s})`);
+      if (!checkedIcons.has(w.ic)) {
+        const rel = w.ic.replace(/^\//, '').replace(/\//g, path.sep);
+        assert.ok(fs.existsSync(path.join(publicDir, rel)), `Icon file missing on disk: ${w.ic} (${w.s})`);
+        checkedIcons.add(w.ic);
+      }
       assert.ok(w.st > 0, `Missing stroke count on #${w.n} (${w.s})`);
       allWords.push(w);
     }
   }
-  assert.equal(total, 11000);
+  assert.equal(total, HSK30_TOTAL_WORDS);
+  assert.equal(seenHanzi.size, HSK30_TOTAL_WORDS);
 
-  // Verify homograph tone disambiguation (好 hǎo HẢO vs 好 hào HIẾU)
-  const hao3 = allWords.find((w) => w.s === '好' && w.p === 'hǎo');
-  const hao4 = allWords.find((w) => w.s === '好' && w.p === 'hào');
-  assert.equal(hao3?.hv, 'HẢO');
-  assert.equal(hao4?.hv, 'HIẾU');
+  // Verify merged polyphones & homographs retain ALL senses without duplicate Hanzi
+  const hao = allWords.find((w) => w.s === '好');
+  assert.ok(hao?.hv.includes('HẢO') && hao?.hv.includes('HIẾU'), `好 must preserve both HẢO and HIẾU: ${hao?.hv}`);
+  assert.equal(hao?.senses?.length, 2);
+
+  const deWord = allWords.find((w) => w.s === '得');
+  assert.equal(deWord?.senses?.length, 3, '得 must merge all 3 readings (de, dé, děi)');
+
+  const hua = allWords.find((w) => w.s === '花');
+  assert.equal(hua?.senses?.length, 2, '花 must merge both meanings (tiêu tiền + hoa)');
+
+  const fensi = allWords.find((w) => w.s === '粉丝');
+  assert.equal(fensi?.senses?.length, 2, '粉丝 must merge both meanings (miến + người hâm mộ)');
+
+  const zhi = allWords.find((w) => w.s === '只');
+  assert.ok(zhi?.vi.includes('con (lượng từ)') && zhi?.senses?.length === 2, `只 must have accurate meaning: ${zhi?.vi}`);
+
+  // Verify erhua Vietnamese phonetic fix
+  assert.equal(allWords.find((w) => w.s === '好玩儿')?.vp, 'hảo-oán(r)');
+  assert.equal(allWords.find((w) => w.s === '一点儿')?.vp, 'ị-tiển(r)');
 });
 
-test('Compact Base64 bitset tracks all 11,000 mastered words inside <= 1.85 KB payload', () => {
+test('Compact Base64 bitset tracks all 10,896 mastered words inside <= 1.85 KB payload', () => {
   let bytes = decodeMasteredBitset('');
-  assert.equal(countMasteredInRange(bytes, 1, 11000), 0);
+  assert.equal(countMasteredInRange(bytes, 1, HSK30_TOTAL_WORDS), 0);
 
-  for (const no of [1, 71, 300, 501, 2000, 5401, 10999, 11000]) {
+  for (const no of [1, 71, 300, 501, 2000, 5401, 10895, HSK30_TOTAL_WORDS]) {
     bytes = setWordMasteredBit(bytes, no, true);
   }
   const encoded = encodeMasteredBitset(bytes);
   assert.ok(encoded.length <= 1850, `Expected compact base64 <= 1850 chars, got ${encoded.length}`);
 
   const decoded = decodeMasteredBitset(encoded);
-  assert.equal(countMasteredInRange(decoded, 1, 11000), 8);
-  assert.ok(isWordMasteredBit(decoded, 1) && isWordMasteredBit(decoded, 11000));
+  assert.equal(countMasteredInRange(decoded, 1, HSK30_TOTAL_WORDS), 8);
+  assert.ok(isWordMasteredBit(decoded, 1) && isWordMasteredBit(decoded, HSK30_TOTAL_WORDS));
   assert.ok(!isWordMasteredBit(decoded, 2) && !isWordMasteredBit(decoded, 500));
 });
 
@@ -170,4 +212,11 @@ test('Lazy architecture, Vault sync keys, and UTF-8 integrity for HSK 1–9 CBT 
     const src = fs.readFileSync(path.join(rootDir, rel), 'utf8');
     assert.ok(!mojiPattern.test(src), `${rel} contains mojibake`);
   }
+
+  // Verify Vietnamese TTS & 200-lesson Luyện đọc UI controls are wired across HSK 1-9 & Dictionary
+  const bankSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/Hsk30VocabBankPanel.jsx'), 'utf8');
+  assert.ok(bankSrc.includes('speakVietnamese') && bankSrc.includes('speakSpeakerSequence'), 'Hsk30VocabBankPanel must support Vietnamese TTS & super-detailed sequence reading');
+  assert.ok(bankSrc.includes('loadHsk30Lessons200') && bankSrc.includes('Luyện Đọc'), 'Hsk30VocabBankPanel must load and display 200 lessons with Luyện đọc');
+  const readCardSrc = fs.readFileSync(path.join(rootDir, 'client/src/components/ChineseViReadingCard.jsx'), 'utf8');
+  assert.ok(readCardSrc.includes('speakVietnamese'), 'ChineseViReadingCard must include Vietnamese TTS buttons');
 });

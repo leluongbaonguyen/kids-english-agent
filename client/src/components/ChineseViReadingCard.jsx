@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { Volume2, PenTool, HelpCircle, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { analyzeChineseToViReading, MANDARIN_TONE_GUIDE, SANDHI_RULES_GUIDE } from '../utils/pinyinToVi.js';
 import { TONE_COLOR_CLASSES } from '../utils/zhToneUtils.js';
-import { speakChineseWord, speakWord } from '../services/nativeSpeechEngine.js';
+import { speakChineseWord, speakVietnamese, speakWord } from '../services/nativeSpeechEngine.js';
 
 const TONE_BADGE_STYLES = {
   1: 'bg-sky-500/15 text-sky-200 border-sky-400/40',
@@ -74,26 +74,41 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
           </div>
         </div>
 
-        {/* Audio Speed Buttons */}
-        {cleanSpeakText && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => speakChineseWord(cleanSpeakText, meaning, { zhMode: 'natural' })}
-              className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-400/45 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
-              title="Nghe giọng Bắc Kinh chuẩn (1.0x)"
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>Nghe chuẩn</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => speakChineseWord(cleanSpeakText, meaning, { slow: true })}
-              className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-400/45 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
-              title="Nghe chậm 0.65x rõ từng thanh điệu"
-            >
-              <span>🐢 Chậm</span>
-            </button>
+        {/* Audio Speed & Vietnamese Voice Buttons */}
+        {(cleanSpeakText || meaning) && (
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {cleanSpeakText && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => speakChineseWord(cleanSpeakText, meaning, { zhMode: 'natural' })}
+                  className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-400/45 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  title="Nghe giọng Bắc Kinh chuẩn (1.0x)"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>Nghe chuẩn</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => speakChineseWord(cleanSpeakText, meaning, { slow: true })}
+                  className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-400/45 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  title="Nghe chậm 0.65x rõ từng thanh điệu"
+                >
+                  <span>🐢 Chậm</span>
+                </button>
+              </>
+            )}
+            {meaning && (
+              <button
+                type="button"
+                onClick={() => speakVietnamese(meaning)}
+                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                title="Đọc nghĩa tiếng Việt chuẩn"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                <span>🇻🇳 Đọc Việt</span>
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -213,9 +228,24 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
                 ({focusedItem.pinyin} → <strong className="text-pink-300">{focusedItem.spokenVi}</strong>)
               </span>
             </div>
-            <span className="text-[10.5px] font-mono-code font-black text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-400/35">
-              {focusedItem.easyFormula}
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10.5px] font-mono-code font-black text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-400/35">
+                {focusedItem.easyFormula}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  speakVietnamese(
+                    `Cách đọc chữ này gần âm tiếng Việt là ${focusedItem.spokenVi}. Thanh mẫu: ${focusedItem.initialTip}. Vận mẫu: ${focusedItem.finalTip}. Thanh điệu: ${focusedItem.sandhiApplied ? focusedItem.sandhiNote : focusedItem.toneTip}`
+                  )
+                }
+                className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/40 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                title="Đọc hướng dẫn khẩu hình & thanh điệu bằng tiếng Việt"
+              >
+                <Volume2 className="h-3 w-3" />
+                <span>🇻🇳 Nghe hướng dẫn</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
