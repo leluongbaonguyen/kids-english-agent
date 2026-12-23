@@ -235,13 +235,13 @@ export default function DinoAnswerFeedbackOverlay({ fx, compact = false, fullscr
         <TwinkleStar className="dino-star-twinkle absolute -bottom-2.5 left-[26%]" color="#7dd3fc" size={compact ? 16 : 20} style={{ animationDelay: '0.28s' }} />
         <TwinkleStar className="dino-star-twinkle absolute -bottom-2.5 right-[26%]" color="#f9a8d4" size={compact ? 18 : 22} style={{ animationDelay: '0.36s' }} />
 
-        {/* Celebratory Banner Badge perched cleanly on the top border (zero text overlap!) */}
+        {/* Celebratory Banner Badge perched cleanly on top border (zero text/edge overflow on 320px+) */}
         <div
-          className={`dino-fx-banner-pop absolute ${pillTop} left-1/2 whitespace-nowrap px-3.5 py-1 rounded-full bg-[#064e3b] border-2 border-[#fde047] text-[#fef9c3] font-black text-[11px] sm:text-xs shadow-2xl flex items-center gap-1.5`}
+          className={`dino-fx-banner-pop absolute ${pillTop} left-1/2 max-w-[calc(100%-24px)] truncate whitespace-nowrap px-3 sm:px-3.5 py-1 rounded-full bg-[#064e3b] border-2 border-[#fde047] text-[#fef9c3] font-black text-[10px] sm:text-xs shadow-2xl flex items-center gap-1.5`}
         >
-          <span>✨</span>
-          <span>{fx.label || 'CHÍNH XÁC • VÂN MÂY CÁT TƯỜNG!'}</span>
-          <span>☁️</span>
+          <span className="shrink-0">✨</span>
+          <span className="truncate">{fx.label || 'CHÍNH XÁC • VÂN MÂY CÁT TƯỜNG!'}</span>
+          <span className="shrink-0">☁️</span>
         </div>
       </div>
     );
@@ -272,13 +272,13 @@ export default function DinoAnswerFeedbackOverlay({ fx, compact = false, fullscr
       <AlarmBeaconIcon className={`dino-beacon-b absolute ${beaconPosBL} ${compact ? 'w-8 h-8' : 'w-9 h-9 sm:w-10 sm:h-10'}`} />
       <AlarmBeaconIcon className={`dino-beacon-a absolute ${beaconPosBR} ${compact ? 'w-8 h-8' : 'w-9 h-9 sm:w-10 sm:h-10'}`} />
 
-      {/* High-contrast Alarm Warning Pill perched cleanly on top border */}
+      {/* High-contrast Alarm Warning Pill perched cleanly on top border (zero overflow on 320px+) */}
       <div
-        className={`dino-fx-banner-pop absolute ${pillTop} left-1/2 whitespace-nowrap px-3.5 py-1 rounded-full bg-[#7f1d1d] border-2 border-[#facc15] text-[#fef08a] font-black text-[11px] sm:text-xs shadow-2xl flex items-center gap-1.5`}
+        className={`dino-fx-banner-pop absolute ${pillTop} left-1/2 max-w-[calc(100%-24px)] truncate whitespace-nowrap px-3 sm:px-3.5 py-1 rounded-full bg-[#7f1d1d] border-2 border-[#facc15] text-[#fef08a] font-black text-[10px] sm:text-xs shadow-2xl flex items-center gap-1.5`}
       >
-        <span>🚨</span>
-        <span>{fx.label || 'BÁO ĐỘNG • TRẢ LỜI SAI!'}</span>
-        <span>⚠️</span>
+        <span className="shrink-0">🚨</span>
+        <span className="truncate">{fx.label || 'BÁO ĐỘNG • TRẢ LỜI SAI!'}</span>
+        <span className="shrink-0">⚠️</span>
       </div>
     </div>
   );

@@ -1091,28 +1091,28 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const challengePortal =
     activeChallenge?.exercise && typeof document !== 'undefined'
       ? createPortal(
-          <div className="fixed inset-0 z-[99980] bg-slate-950/92 flex items-center justify-center p-2 sm:p-4 overflow-y-auto overflow-x-clip">
+          <div className="quiz-fit-backdrop fixed inset-0 z-[99980] bg-slate-950/92">
             <div
-              className={`relative w-full max-w-2xl arena-pop-once space-y-2.5 my-auto rounded-[26px] p-1 ${
+              className={`quiz-fit-modal-frame relative w-full max-w-2xl arena-pop-once space-y-2 my-auto rounded-[26px] p-1 ${
                 answerFx?.kind === 'wrong' ? 'dino-alarm-shake' : ''
               }`}
             >
-              <DinoAnswerFeedbackOverlay fx={answerFx} compact />
-              <div className="rounded-2xl bg-gradient-to-r from-emerald-950/95 via-slate-900 to-cyan-950/95 border border-emerald-400/50 p-3 flex items-center justify-between gap-2 text-xs text-white">
+              <DinoAnswerFeedbackOverlay fx={answerFx} compact fullscreen />
+              <div className="quiz-hide-short-landscape uni-ornate-frame rounded-2xl bg-gradient-to-r from-emerald-950/95 via-slate-900 to-cyan-950/95 border border-emerald-400/50 px-3 py-2 flex items-center justify-between gap-2 text-xs text-white">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xl">{activeSpecies.emoji}</span>
+                  <span className="text-lg sm:text-xl shrink-0">{activeSpecies.emoji}</span>
                   <div className="min-w-0">
-                    <div className="font-black text-emerald-300">
+                    <div className="font-black text-emerald-300 text-[11px] sm:text-xs leading-snug truncate">
                       {activeChallenge.kind === 'revive'
                         ? '❤️‍🔥 Giải 1 Câu Đúng Để HỒI SINH VÔ CỰC!'
                         : '⛩️ Cổng Tri Thức Vô Cực — Giải Đúng Nhận Xu & Bất Tử 4.8s!'}
                     </div>
-                    <div className="text-[11px] text-slate-300 truncate">
+                    <div className="text-[10.5px] sm:text-[11px] text-slate-300 truncate">
                       Quãng đường: {summaryDist}m • Vòng ∞{activeBiomeInfo.loopCount} • Điểm: {summaryScore.toLocaleString()}
                     </div>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/40 text-amber-200 font-black shrink-0">
+                <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/40 text-amber-200 font-black shrink-0 text-[10.5px]">
                   Cấp {tier}
                 </span>
               </div>
@@ -1127,6 +1127,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 maxHearts={0}
                 secondsPerQuestion={25}
                 singleQuestionMode
+                showAnswerFx={false}
                 petStage={petEvo.stage}
                 petAccessory={pet.equippedAccessory}
                 onAnswerResult={handleExerciseAnswerResult}

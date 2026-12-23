@@ -80,22 +80,20 @@ const LegacyExamCard = memo(function LegacyExamCard({ exam, bestResult, onStartE
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span
-            className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black border ${
-              isHsk2
-                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'
-                : 'bg-purple-500/20 text-purple-300 border-purple-400/40'
-            }`}
+            className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black border ${isHsk2
+              ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'
+              : 'bg-purple-500/20 text-purple-300 border-purple-400/40'
+              }`}
           >
             {isHsk2 ? '🐣 HSK 2' : '🚀 HSK 3'} • Đề #{String(exam.examNumber).padStart(2, '0')}
           </span>
 
           {bestResult ? (
             <span
-              className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
-                passed
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                  : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
-              }`}
+              className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${passed
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                }`}
             >
               {passed ? '🏆 Đạt' : '📝 Đã làm'}: {bestResult.score}/100
             </span>
@@ -248,7 +246,7 @@ export default function HskExamSuite({
       try {
         const saved = localStorage.getItem(STORAGE_RESULTS_KEY);
         if (saved) setResultsMap(JSON.parse(saved));
-      } catch {}
+      } catch { }
     };
     window.addEventListener(HSK_CBT_EVENT, syncState);
     window.addEventListener('kids-vault-restored', syncState);
@@ -316,7 +314,7 @@ export default function HskExamSuite({
     setResultsMap(next);
     try {
       localStorage.setItem(STORAGE_RESULTS_KEY, JSON.stringify(next));
-    } catch {}
+    } catch { }
     if (oldBest < 0) {
       awardLearningStars(nowPassed ? 10 : 3, 'hsk_mock_exam', `${exam.title} (${summary.totalScore}/100)`);
     } else if (!wasPassed && nowPassed) {
@@ -662,24 +660,22 @@ export default function HskExamSuite({
               disabled={strictLockPinyin}
               onClick={() => setShowPinyinHint((v) => !v)}
               title={strictLockPinyin ? 'Chuẩn thi thật HSK 3–9 ẩn Pinyin trong giờ thi' : 'Bật/Tắt gợi ý Pinyin'}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                showPinyinHint && !strictLockPinyin
-                  ? 'bg-pink-500/20 text-pink-200 border-pink-400/45'
-                  : 'bg-slate-900 text-slate-400 border-slate-700'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${showPinyinHint && !strictLockPinyin
+                ? 'bg-pink-500/20 text-pink-200 border-pink-400/45'
+                : 'bg-slate-900 text-slate-400 border-slate-700'
+                }`}
             >
               {strictLockPinyin ? '🔒 Ẩn Pinyin (CBT)' : (showPinyinHint ? '👁️ Hiện Pinyin' : '🙈 Ẩn Pinyin')}
             </button>
 
             {/* Clock */}
             {!submitted && (
-              <div className={`px-3 py-1.5 rounded-xl border font-mono-code font-black text-xs sm:text-sm flex items-center gap-1.5 ${
-                examMode === 'exam' && secondsLeft <= 60
-                  ? 'bg-rose-950/90 border-rose-400 text-rose-200'
-                  : examMode === 'exam' && secondsLeft <= 300
-                    ? 'bg-amber-950/80 border-amber-400 text-amber-200'
-                    : 'bg-slate-900 border-slate-700 text-emerald-200'
-              }`}>
+              <div className={`px-3 py-1.5 rounded-xl border font-mono-code font-black text-xs sm:text-sm flex items-center gap-1.5 ${examMode === 'exam' && secondsLeft <= 60
+                ? 'bg-rose-950/90 border-rose-400 text-rose-200'
+                : examMode === 'exam' && secondsLeft <= 300
+                  ? 'bg-amber-950/80 border-amber-400 text-amber-200'
+                  : 'bg-slate-900 border-slate-700 text-emerald-200'
+                }`}>
                 <Clock className="h-3.5 w-3.5" />
                 <span>{examMode === 'exam' ? formatTimer(secondsLeft) : formatTimer(elapsedSec)}</span>
               </div>
@@ -737,11 +733,10 @@ export default function HskExamSuite({
         {submitted && lastAttemptSummary && (
           <div className="space-y-4">
             <div
-              className={`rounded-3xl p-5 sm:p-6 border-2 shadow-2xl space-y-4 ${
-                lastAttemptSummary.passed
-                  ? 'border-emerald-400 bg-gradient-to-br from-emerald-950/70 via-slate-900 to-cyan-950/40'
-                  : 'border-amber-400 bg-gradient-to-br from-amber-950/60 via-slate-900 to-rose-950/40'
-              }`}
+              className={`rounded-3xl p-5 sm:p-6 border-2 shadow-2xl space-y-4 ${lastAttemptSummary.passed
+                ? 'border-emerald-400 bg-gradient-to-br from-emerald-950/70 via-slate-900 to-cyan-950/40'
+                : 'border-amber-400 bg-gradient-to-br from-amber-950/60 via-slate-900 to-rose-950/40'
+                }`}
             >
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1">
@@ -834,11 +829,10 @@ export default function HskExamSuite({
                       key={f.id}
                       type="button"
                       onClick={() => setReviewFilter(f.id)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-black border cursor-pointer ${
-                        reviewFilter === f.id
-                          ? 'bg-pink-500 text-white border-pink-300'
-                          : 'bg-slate-900 text-slate-300 border-slate-700'
-                      }`}
+                      className={`px-2.5 py-1 rounded-xl text-xs font-black border cursor-pointer ${reviewFilter === f.id
+                        ? 'bg-pink-500 text-white border-pink-300'
+                        : 'bg-slate-900 text-slate-300 border-slate-700'
+                        }`}
                     >
                       {f.label}
                     </button>
@@ -867,9 +861,8 @@ export default function HskExamSuite({
                   return (
                     <div
                       key={aiKey}
-                      className={`p-4 rounded-2xl border space-y-2 ${
-                        ev.correct ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-rose-950/25 border-rose-500/45'
-                      }`}
+                      className={`p-4 rounded-2xl border space-y-2 ${ev.correct ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-rose-950/25 border-rose-500/45'
+                        }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-black text-white">
@@ -960,11 +953,10 @@ export default function HskExamSuite({
                     key={grp.skill}
                     type="button"
                     onClick={() => setCurrentQIdx(grp.firstIdx)}
-                    className={`px-3 py-1.5 rounded-2xl border text-xs font-black shrink-0 cursor-pointer flex items-center gap-1.5 transition ${
-                      active
-                        ? `${sm.bg} ${sm.color} shadow`
-                        : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
-                    }`}
+                    className={`px-3 py-1.5 rounded-2xl border text-xs font-black shrink-0 cursor-pointer flex items-center gap-1.5 transition ${active
+                      ? `${sm.bg} ${sm.color} shadow`
+                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                      }`}
                   >
                     <span>{sm.icon} {sm.label}</span>
                     <span className="font-mono-code text-[10.5px] opacity-85">
@@ -977,7 +969,10 @@ export default function HskExamSuite({
 
             <div className="grid grid-cols-1 xl:grid-cols-[1fr_250px] gap-4 items-start">
               {/* Main Question Card */}
-              <div className="rounded-3xl border border-white/10 bg-[#141022] p-4 sm:p-5 space-y-4 shadow-xl min-w-0">
+              <div
+                data-hsk-question-card="true"
+                className="uni-ornate-frame quiz-fit-card rounded-3xl border border-white/15 bg-[#141022] space-y-3.5 shadow-xl min-w-0"
+              >
                 <HskCbtQuestionBody
                   question={currentQ}
                   qIdx={currentQIdx}
@@ -1018,11 +1013,10 @@ export default function HskExamSuite({
                       onClick={() =>
                         setFlaggedMap((prev) => ({ ...prev, [currentQIdx]: !prev[currentQIdx] }))
                       }
-                      className={`px-3 py-2 rounded-xl text-xs font-black border cursor-pointer flex items-center gap-1 ${
-                        flaggedMap[currentQIdx]
-                          ? 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-400'
-                          : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-fuchsia-400/50'
-                      }`}
+                      className={`px-3 py-2 rounded-xl text-xs font-black border cursor-pointer flex items-center gap-1 ${flaggedMap[currentQIdx]
+                        ? 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-400'
+                        : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-fuchsia-400/50'
+                        }`}
                     >
                       <Flag className="h-3.5 w-3.5" />
                       <span>{flaggedMap[currentQIdx] ? 'Đã đánh dấu 🚩' : 'Đánh dấu xem lại'}</span>
@@ -1080,13 +1074,12 @@ export default function HskExamSuite({
                         key={q.id || idx}
                         type="button"
                         onClick={() => { stopSpeaking(); setCurrentQIdx(idx); }}
-                        className={`relative h-8 rounded-xl text-xs font-black cursor-pointer transition ${
-                          isCur
-                            ? 'bg-amber-400 text-slate-950 ring-2 ring-white'
-                            : isAns
-                              ? 'bg-emerald-500/30 text-emerald-100 border border-emerald-400/50'
-                              : 'bg-slate-900 text-slate-400 border border-slate-800 hover:border-cyan-400/50'
-                        }`}
+                        className={`relative h-8 rounded-xl text-xs font-black cursor-pointer transition ${isCur
+                          ? 'bg-amber-400 text-slate-950 ring-2 ring-white'
+                          : isAns
+                            ? 'bg-emerald-500/30 text-emerald-100 border border-emerald-400/50'
+                            : 'bg-slate-900 text-slate-400 border border-slate-800 hover:border-cyan-400/50'
+                          }`}
                       >
                         {idx + 1}
                         {isFlag && (
@@ -1167,11 +1160,10 @@ export default function HskExamSuite({
             key={t.id}
             type="button"
             onClick={() => setHubTab(t.id)}
-            className={`px-3 py-2.5 rounded-2xl text-xs font-black border cursor-pointer transition-colors flex items-center justify-center gap-1.5 text-center ${
-              hubTab === t.id
-                ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 border-white/60 shadow-lg'
-                : 'bg-slate-950 text-slate-300 border-white/10 hover:border-amber-400/50 hover:text-white'
-            }`}
+            className={`px-3 py-2.5 rounded-2xl text-xs font-black border cursor-pointer transition-colors flex items-center justify-center gap-1.5 text-center ${hubTab === t.id
+              ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 border-white/60 shadow-lg'
+              : 'bg-slate-950 text-slate-300 border-white/10 hover:border-amber-400/50 hover:text-white'
+              }`}
           >
             <span>{t.icon}</span>
             <span className="truncate">{t.label}</span>
@@ -1187,11 +1179,10 @@ export default function HskExamSuite({
             <button
               type="button"
               onClick={() => setCbtLevelFilter('all')}
-              className={`p-2.5 rounded-2xl border text-left cursor-pointer transition-colors ${
-                cbtLevelFilter === 'all'
-                  ? 'bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 border-white/70 shadow'
-                  : 'bg-[#141022] text-slate-200 border-white/10 hover:border-amber-400/50'
-              }`}
+              className={`p-2.5 rounded-2xl border text-left cursor-pointer transition-colors ${cbtLevelFilter === 'all'
+                ? 'bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 border-white/70 shadow'
+                : 'bg-[#141022] text-slate-200 border-white/10 hover:border-amber-400/50'
+                }`}
             >
               <div className="text-xs font-black">🌈 Tất Cả</div>
               <div className="text-[11px] font-bold mt-0.5">HSK 1–9</div>
@@ -1210,11 +1201,10 @@ export default function HskExamSuite({
                     setCbtLevelFilter(String(bp.level));
                     setGenLevel(bp.level);
                   }}
-                  className={`p-2.5 rounded-2xl border text-left cursor-pointer transition-colors ${
-                    active
-                      ? `bg-gradient-to-br ${bp.accent} text-slate-950 border-white/70 shadow`
-                      : 'bg-[#141022] text-slate-200 border-white/10 hover:border-cyan-400/50'
-                  }`}
+                  className={`p-2.5 rounded-2xl border text-left cursor-pointer transition-colors ${active
+                    ? `bg-gradient-to-br ${bp.accent} text-slate-950 border-white/70 shadow`
+                    : 'bg-[#141022] text-slate-200 border-white/10 hover:border-cyan-400/50'
+                    }`}
                 >
                   <div className="flex items-center justify-between text-xs font-black">
                     <span>{bp.emoji} {bp.code}</span>
@@ -1286,11 +1276,10 @@ export default function HskExamSuite({
                             {bp.emoji} {bp.code} · Đề #{exam.examNumber}
                           </span>
                           {best ? (
-                            <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
-                              best.passed
-                                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45'
-                                : 'bg-amber-500/20 text-amber-200 border-amber-400/45'
-                            }`}>
+                            <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${best.passed
+                              ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45'
+                              : 'bg-amber-500/20 text-amber-200 border-amber-400/45'
+                              }`}>
                               {best.band ? `Bậc ${best.band} · ` : ''}{best.totalScore}/{best.maxScore}
                             </span>
                           ) : (
@@ -1442,11 +1431,10 @@ export default function HskExamSuite({
                     key={tab.id}
                     type="button"
                     onClick={() => setLevelFilter(tab.id)}
-                    className={`px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition-colors ${
-                      levelFilter === tab.id
-                        ? 'bg-gradient-to-r from-purple-600 to-rose-600 text-white border-amber-300 shadow'
-                        : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
-                    }`}
+                    className={`px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition-colors ${levelFilter === tab.id
+                      ? 'bg-gradient-to-r from-purple-600 to-rose-600 text-white border-amber-300 shadow'
+                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                      }`}
                   >
                     {tab.label}
                   </button>

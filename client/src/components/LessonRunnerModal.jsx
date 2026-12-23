@@ -479,7 +479,7 @@ export default function LessonRunnerModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-fadeIn cursor-pointer"
+      className="quiz-fit-backdrop fixed inset-0 z-[999999] bg-slate-950/95 backdrop-blur-md animate-fadeIn cursor-pointer"
       onClick={() => {
         if (isChildLocked) {
           // When child locked, prevent closing on backdrop clicks (no annoying popup loops on mobile)
@@ -488,7 +488,11 @@ export default function LessonRunnerModal({
         onClose();
       }}
     >
-      <div className="relative w-full max-w-4xl max-h-[88vh] overflow-y-auto my-auto rounded-3xl border-2 border-pink-500/50 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-3 sm:p-5 md:p-6 space-y-3.5 text-white shadow-2xl custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
+      <div
+        data-lesson-modal-card="true"
+        className="quiz-fit-modal-frame uni-ornate-frame relative w-full max-w-4xl my-auto rounded-3xl border-2 border-pink-500/50 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-2.5 sm:p-5 space-y-3 text-white shadow-2xl custom-scrollbar cursor-default"
+        onClick={(e) => e.stopPropagation()}
+      >
 
         {/* ========================================================================= */}
         {/* FULLSCREEN LESSON HEADER */}

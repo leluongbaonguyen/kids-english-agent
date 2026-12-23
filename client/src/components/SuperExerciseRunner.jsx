@@ -6,7 +6,8 @@ import {
   playMismatchSound,
   playVictorySound,
   playComboSound,
-  playHintSound
+  playHintSound,
+  playAlarmWrongSound
 } from '../utils/gameAudio.js';
 import {
   ARENA_TIERS,
@@ -20,6 +21,7 @@ import {
 import { recordWrongExercises, getSuperArenaState } from '../services/superArenaStorage.js';
 import HanziScratchPad from './HanziScratchPad.jsx';
 import { RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './games/GameStudioHud.jsx';
+import DinoAnswerFeedbackOverlay from './games/DinoAnswerFeedbackOverlay.jsx';
 import {
   setAiLiveContext,
   clearAiLiveContext,
@@ -98,6 +100,7 @@ export default function SuperExerciseRunner({
   petStage,
   petAccessory,
   petName,
+  showAnswerFx = true,
   onAnswerResult,
   onComplete,
   onCancel,
@@ -368,6 +371,14 @@ export default function SuperExerciseRunner({
         else playMatchSound();
       } else {
         playMismatchSound();
+        if (showAnswerFx) {
+          try { playAlarmWrongSound(); } catch {}
+          try {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+              navigator.vibrate([70, 40, 70]);
+            }
+          } catch {}
+        }
       }
 
       if (typeof onAnswerResult === 'function') {
@@ -390,7 +401,7 @@ export default function SuperExerciseRunner({
         }, 900);
       }
     },
-    [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession, onAnswerResult]
+    [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession, onAnswerResult, showAnswerFx]
   );
 
   // Optional countdown timer for Speed / Reflex / Gameshow modes
@@ -756,7 +767,27 @@ export default function SuperExerciseRunner({
   const isChoiceMode = current.interaction === 'choice' || current.interaction === 'image_choice';
 
   return (
-    <div className={`relative arena-shell arena-panel arena-reticle rounded-3xl border-2 ${theme.border} p-3.5 sm:p-6 text-white shadow-2xl overflow-hidden ${feedback && !feedback.isCorrect ? 'arena-shake-once' : ''}`}>
+    <div
+      data-quiz-runner="true"
+      className={`relative arena-shell arena-panel uni-ornate-frame quiz-fit-shell rounded-3xl border-2 ${theme.border} text-white shadow-2xl overflow-hidden ${
+        feedback && !feedback.isCorrect ? (showAnswerFx ? 'dino-alarm-shake' : 'arena-shake-once') : ''
+      }`}
+    >
+      {showAnswerFx && feedback && (
+        <DinoAnswerFeedbackOverlay
+          fullscreen
+          compact={singleQuestionMode}
+          fx={{
+            id: `${idx}_${current.exerciseId || ''}_${feedback.elapsedSec}`,
+            kind: feedback.isCorrect ? 'correct' : 'wrong',
+            label: feedback.isCorrect
+              ? streak >= 3
+                ? `COMBO ×${streak} • VÂN MÂY CÁT TƯỜNG!`
+                : 'CHÍNH XÁC • VÂN MÂY CÁT TƯỜNG!'
+              : 'BÁO ĐỘNG • TRẢ LỜI SAI!'
+          }}
+        />
+      )}
       {/* Top Runner Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-white/10">
         <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
@@ -854,7 +885,7 @@ export default function SuperExerciseRunner({
 
       {/* Mode-Themed Question Arena Card */}
       <CelebrationBurst burstKey={burstKey} />
-      <div key={`${idx}_${current.exerciseId || ''}_${current._retryIdx || 0}`} className={`relative arena-stage-3d-enter rounded-2xl border ${theme.border} bg-gradient-to-br ${theme.bg} p-3.5 sm:p-6`}>
+      <div key={`${idx}_${current.exerciseId || ''}_${current._retryIdx || 0}`} className={`relative arena-stage-3d-enter quiz-fit-card rounded-2xl border ${theme.border} bg-gradient-to-br ${theme.bg}`}>
 
         {/* Mode Identity Strip + Audio & Lifelines */}
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 mb-3">
@@ -989,81 +1020,84 @@ export default function SuperExerciseRunner({
           </div>
         )}
 
-        {/* IMAGE_GUESS: 3D Museum Pedestal Showcase (with glossy 3D Color Orb support) */}
-        {current.interaction === 'image_choice' && (
-          <div className="flex flex-col items-center justify-center my-4">
-            <div data-3d-tilt="true" className="arena-card-3d relative w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-br from-pink-500/25 via-indigo-500/30 to-amber-500/25 border-2 border-pink-300/45 flex items-center justify-center shadow-2xl overflow-hidden">
-              {current.colorHex ? (
-                <div className="relative flex flex-col items-center justify-center w-full h-full p-3">
-                  <div
-                    className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-white/75"
-                    style={{
-                      backgroundColor: current.colorHex,
-                      backgroundImage: 'radial-gradient(circle at 30% 26%, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.16) 24%, transparent 56%, rgba(0,0,0,0.34) 100%)',
-                      boxShadow: `0 14px 28px -6px ${current.colorHex}aa, inset 0 -8px 16px rgba(0,0,0,0.3)`
-                    }}
-                    title={`${current.meaning} (${current.colorHex})`}
-                  />
-                  {current.icon3dUrl && !imgErr && (
-                    <img
-                      src={current.icon3dUrl}
-                      alt={current.meaning}
-                      onError={() => setImgErr(true)}
-                      className="absolute top-2 left-2 w-10 h-10 object-contain drop-shadow"
-                      loading="lazy"
+        {/* Responsive Media + Prompt Wrapper (stacks vertically on portrait, side-by-side on short landscape phones!) */}
+        <div className={current.interaction === 'image_choice' ? 'quiz-media-prompt-wrap my-1.5 sm:my-2.5' : ''}>
+          {/* IMAGE_GUESS: 3D Museum Pedestal Showcase (with glossy 3D Color Orb support) */}
+          {current.interaction === 'image_choice' && (
+            <div className="flex flex-col items-center justify-center shrink-0">
+              <div data-3d-tilt="true" className="arena-card-3d quiz-fit-media relative rounded-3xl bg-gradient-to-br from-pink-500/25 via-indigo-500/30 to-amber-500/25 border-2 border-pink-300/45 flex items-center justify-center shadow-2xl overflow-hidden">
+                {current.colorHex ? (
+                  <div className="relative flex flex-col items-center justify-center w-full h-full p-2.5 sm:p-3">
+                    <div
+                      className="quiz-fit-media-orb relative rounded-full border-2 border-white/75"
+                      style={{
+                        backgroundColor: current.colorHex,
+                        backgroundImage: 'radial-gradient(circle at 30% 26%, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.16) 24%, transparent 56%, rgba(0,0,0,0.34) 100%)',
+                        boxShadow: `0 14px 28px -6px ${current.colorHex}aa, inset 0 -8px 16px rgba(0,0,0,0.3)`
+                      }}
+                      title={`${current.meaning} (${current.colorHex})`}
                     />
-                  )}
-                  <span className="mt-1.5 px-2 py-0.5 rounded-full bg-slate-950/75 border border-white/20 text-[10px] font-mono font-bold text-white/90">
-                    {current.colorHex}
-                  </span>
-                </div>
-              ) : current.icon3dUrl && !imgErr ? (
-                <img
-                  src={current.icon3dUrl}
-                  alt={current.meaning}
-                  onError={() => setImgErr(true)}
-                  className="w-full h-full object-contain p-3"
-                  loading="lazy"
-                />
-              ) : (
-                <span className="text-7xl sm:text-8xl select-none">{current.emoji || '🖼️'}</span>
-              )}
-              <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-black/55 text-[10px] font-black text-amber-200">
-                {current.colorHex ? 'COLOR 3D' : '3D'} • {current.lang === 'zh' ? 'TQ' : 'EN'}
-              </span>
+                    {current.icon3dUrl && !imgErr && (
+                      <img
+                        src={current.icon3dUrl}
+                        alt={current.meaning}
+                        onError={() => setImgErr(true)}
+                        className="absolute top-2 left-2 w-10 h-10 object-contain drop-shadow"
+                        loading="lazy"
+                      />
+                    )}
+                    <span className="mt-1.5 px-2 py-0.5 rounded-full bg-slate-950/75 border border-white/20 text-[10px] font-mono font-bold text-white/90">
+                      {current.colorHex}
+                    </span>
+                  </div>
+                ) : current.icon3dUrl && !imgErr ? (
+                  <img
+                    src={current.icon3dUrl}
+                    alt={current.meaning}
+                    onError={() => setImgErr(true)}
+                    className="w-full h-full object-contain p-2.5 sm:p-3"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="text-5xl sm:text-7xl select-none">{current.emoji || '🖼️'}</span>
+                )}
+                <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-black/55 text-[9px] sm:text-[10px] font-black text-amber-200">
+                  {current.colorHex ? 'COLOR 3D' : '3D'} • {current.lang === 'zh' ? 'TQ' : 'EN'}
+                </span>
+              </div>
+              <div className="arena-pedestal-3d w-24 sm:w-28 h-3 bg-gradient-to-r from-pink-400/75 via-amber-300/80 to-indigo-400/75 mt-1.5" aria-hidden="true" />
             </div>
-            <div className="arena-pedestal-3d w-28 h-3.5 bg-gradient-to-r from-pink-400/75 via-amber-300/80 to-indigo-400/75 mt-2" aria-hidden="true" />
-          </div>
-        )}
+          )}
 
-        {/* TRANSLATE & VI_TO_BUILD: Special Bilingual Quotation Stage */}
-        {current.mode === 'translate' || current.mode === 'vi_to_build' ? (
-          <div className="my-3 rounded-2xl border border-white/20 bg-slate-950/65 p-4 sm:p-5 text-center">
-            <div className="text-[11px] font-black uppercase tracking-wider text-amber-300 mb-1">
-              {current.badge}
+          {/* TRANSLATE & VI_TO_BUILD: Special Bilingual Quotation Stage */}
+          {current.mode === 'translate' || current.mode === 'vi_to_build' ? (
+            <div className="my-2 sm:my-3 rounded-2xl border border-white/20 bg-slate-950/65 p-3 sm:p-4 text-center min-w-0 w-full">
+              <div className="text-[10.5px] sm:text-[11px] font-black uppercase tracking-wider text-amber-300 mb-1">
+                {current.badge}
+              </div>
+              <div className="quiz-fit-prompt font-black text-white">
+                “{current.prompt}”
+              </div>
+              {current.promptSub && (
+                <div className="text-xs sm:text-sm text-cyan-200/90 mt-1.5 font-medium break-words">{current.promptSub}</div>
+              )}
             </div>
-            <div className="text-xl sm:text-3xl font-black text-white leading-snug break-words">
-              “{current.prompt}”
+          ) : (
+            <div className="text-center my-1.5 sm:my-2.5 min-w-0">
+              <div className="text-[11px] sm:text-xs font-bold text-slate-300 mb-0.5">{current.badge}</div>
+              <div className="quiz-fit-prompt-xl font-black text-white">
+                {current.prompt}
+              </div>
+              {current.promptSub && (
+                <div className="text-xs sm:text-sm text-cyan-200/90 mt-1 font-medium break-words">{current.promptSub}</div>
+              )}
             </div>
-            {current.promptSub && (
-              <div className="text-xs sm:text-sm text-cyan-200/90 mt-2 font-medium">{current.promptSub}</div>
-            )}
-          </div>
-        ) : (
-          <div className="text-center my-3">
-            <div className="text-xs font-bold text-slate-300 mb-1">{current.badge}</div>
-            <div className="text-2xl sm:text-4xl font-black text-white leading-snug break-words">
-              {current.prompt}
-            </div>
-            {current.promptSub && (
-              <div className="text-sm text-cyan-200/90 mt-1.5 font-medium">{current.promptSub}</div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
 
         {/* MODE INTERACTION 1: CHOICE / IMAGE_CHOICE (with 50:50 & keyboard 1-4) */}
         {isChoiceMode && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+          <div className="quiz-fit-choices mt-3 sm:mt-4">
             {(current.options || []).map((opt, oIdx) => {
               const letters = ['A', 'B', 'C', 'D'];
               const isSelected = selectedChoiceId === opt.id;
@@ -1082,15 +1116,15 @@ export default function SuperExerciseRunner({
                   type="button"
                   disabled={Boolean(feedback) || isEliminated}
                   onClick={() => handleSelectChoice(opt)}
-                  className={`arena-tactile-btn ${!feedback && !isEliminated ? 'arena-tile-3d' : ''} text-left min-h-[54px] rounded-2xl border-2 p-3 sm:p-4 transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                  className={`arena-tactile-btn ${!feedback && !isEliminated ? 'arena-tile-3d' : ''} quiz-fit-choice-btn text-left rounded-2xl border-2 transition-all cursor-pointer disabled:cursor-default ${cls}`}
                 >
-                  <div className="flex items-start gap-3">
-                    <span className="w-7 h-7 shrink-0 rounded-xl bg-white/15 flex items-center justify-center text-xs font-black">
+                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
+                    <span className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 rounded-xl bg-white/15 flex items-center justify-center text-[11px] sm:text-xs font-black">
                       {letters[oIdx] || oIdx + 1}
                     </span>
-                    <div className="min-w-0">
-                      <div className="font-bold text-sm sm:text-base leading-snug break-words">{opt.label}</div>
-                      {opt.sub && <div className="text-xs opacity-80 mt-0.5">{opt.sub}</div>}
+                    <div className="min-w-0 flex-1">
+                      <div className="quiz-fit-choice-label font-bold">{opt.label}</div>
+                      {opt.sub && <div className="text-[11px] sm:text-xs opacity-80 mt-0.5 break-words">{opt.sub}</div>}
                     </div>
                   </div>
                 </button>
@@ -1181,8 +1215,8 @@ export default function SuperExerciseRunner({
 
         {/* MODE INTERACTION 3: WRITE HANZI / SPELL ENGLISH (2-Column: Mi-Zi-Ge Pad + Tiles/Typing!) */}
         {current.interaction === 'write_construct' && (
-          <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-5 flex justify-center">
+          <div className="mt-3 sm:mt-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+            <div className="lg:col-span-5 flex justify-center min-w-0 max-w-full overflow-hidden">
               <HanziScratchPad
                 targetText={current.expectedText || current.term}
                 isChinese={current.lang === 'zh'}
@@ -1290,7 +1324,7 @@ export default function SuperExerciseRunner({
 
         {/* Rich Deep Feedback & Keyword Breakdown Panel */}
         {feedback && (
-          <div className={`mt-5 rounded-2xl border p-4 space-y-2.5 ${feedback.isCorrect
+          <div className={`quiz-fit-feedback mt-3 sm:mt-4 rounded-2xl border space-y-2 ${feedback.isCorrect
             ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-100'
             : 'bg-rose-500/15 border-rose-400/45 text-rose-100'
             }`}>

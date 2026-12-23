@@ -3,6 +3,8 @@
 @import "tailwindcss/utilities";
 @import "./styles/cloudFrostTheme.css";
 @import "./styles/gameFullscreen.css";
+@import "./styles/dinoFeedbackFx.css";
+@import "./styles/universalBorderSystem.css";
 
 html,
 body {

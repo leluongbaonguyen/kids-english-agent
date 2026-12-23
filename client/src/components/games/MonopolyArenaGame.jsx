@@ -1795,11 +1795,11 @@ export default function MonopolyArenaGame({
             role="dialog"
             aria-modal="true"
             aria-label="Sự kiện Cờ Tỉ Phú Vũ Trụ"
-            className="fixed inset-0 z-[99980] bg-slate-950/85 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto text-white"
+            className="quiz-fit-backdrop fixed inset-0 z-[99980] bg-slate-950/85 text-white"
           >
             {/* 1. ACTIVE EXERCISE CHALLENGE */}
             {activeChallenge && (
-              <div className="arena-pop-once w-full max-w-3xl max-h-[92dvh] overflow-y-auto rounded-3xl bg-[#110c2a] border-2 border-amber-300/75 shadow-2xl p-2.5 sm:p-4 space-y-2.5 my-auto">
+              <div className="quiz-fit-modal-frame uni-ornate-frame arena-pop-once w-full max-w-3xl rounded-3xl bg-[#110c2a] border-2 border-amber-300/75 shadow-2xl p-2 sm:p-3.5 space-y-2 my-auto">
                 <div className="rounded-2xl bg-gradient-to-r from-indigo-950 via-purple-950 to-pink-950 border border-white/15 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="text-2xl sm:text-3xl shrink-0">{activeChallenge.tile?.emoji || '🎯'}</span>
