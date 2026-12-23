@@ -215,10 +215,10 @@ export const BRAIN_GAMES = [
   },
   {
     id: 'dino_runner',
-    name: 'Khủng Long Chạy Vũ Trụ',
+    name: 'Khủng Long Siêu Cute',
     shortName: 'Khủng Long',
     emoji: '🦖',
-    desc: 'Nhảy vượt xương rồng, cúi né chim bay & giải bài tập mỗi 200m để tiến hóa Khủng Long 4 cấp!',
+    desc: 'Bé Khủng Long siêu dễ thương chạy trên đường đặc 100% qua 50 cảnh đẹp & 42 chướng ngại, tiến hóa 8 loài & nâng cấp không giới hạn!',
     gradient: 'from-emerald-400 via-teal-500 to-cyan-500',
     bankSize: BANK_TARGET_PER_MODE
   }

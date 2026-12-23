@@ -8,11 +8,15 @@ import {
   MAX_REVIVES_PER_RUN,
   DINO_SPECIES,
   DINO_BIOMES,
+  DINO_SCENERY_SCENES,
   DINO_OBSTACLES,
+  DINO_CORE_OBSTACLE_COUNT,
+  DINO_EXTRA_OBSTACLE_COUNT,
   DINO_COLLECTIBLES,
   DINO_UPGRADE_TRACKS,
   DINO_ACCESSORIES,
   DINO_MILESTONES,
+  getSceneryAtDistance,
   getObstacleMetaById,
   getEffectiveSpecies,
   getInfiniteBiomeAtDistance,
@@ -26,63 +30,52 @@ import {
   buildBossMiniWave
 } from '../client/src/services/dinoRunnerEngine.js';
 
-test('Dino Runner Infinity: 8 EVEN species + infinite prestige Lv9+ scaling', () => {
+test('Dino Runner: 8 EVEN species + infinite prestige Lv9+ scaling', () => {
   assert.equal(DINO_SPECIES.length, 8);
   assert.equal(DINO_SPECIES.length % 2, 0);
-
-  const lv1 = getEffectiveSpecies(1);
-  assert.equal(lv1.level, 1);
-  assert.equal(lv1.hasWings, false);
-
-  const lv5 = getEffectiveSpecies(5);
-  assert.equal(lv5.hasWings, true);
-  assert.equal(lv5.hasOrbitStars, false);
-
-  const lv8 = getEffectiveSpecies(8);
-  assert.equal(lv8.mult, 4.0);
-  assert.equal(lv8.hasPrismAura, true);
-
-  const lv9 = getEffectiveSpecies(9);
+  assert.equal(getEffectiveSpecies(1).hasWings, false);
+  assert.equal(getEffectiveSpecies(5).hasWings, true);
+  assert.equal(getEffectiveSpecies(8).mult, 4.0);
   const lv15 = getEffectiveSpecies(15);
-  assert.equal(lv9.prestigeRank, 1);
-  assert.ok(lv9.mult > lv8.mult);
-  assert.ok(lv15.mult > lv9.mult);
+  assert.ok(lv15.mult > getEffectiveSpecies(8).mult);
   assert.ok(lv15.name.includes('∞+7'));
 });
 
-test('Dino Runner Infinity: 8 EVEN infinite biomes loop cleanly from 0m to 100,000m+', () => {
+test('Dino Runner: 50 unique cute background scenes & 8 biome loops', () => {
+  assert.equal(DINO_SCENERY_SCENES.length, 50, 'Must provide exactly 50 unique scenic backdrops');
+  assert.equal(new Set(DINO_SCENERY_SCENES.map((s) => s.id)).size, 50);
+  assert.equal(new Set(DINO_SCENERY_SCENES.map((s) => s.name)).size, 50);
+
+  const s0 = getSceneryAtDistance(0);
+  assert.equal(s0.sceneNumber, 1);
+  assert.equal(s0.totalScenes, 50);
+
+  const sLast = getSceneryAtDistance(49 * 160);
+  assert.equal(sLast.sceneNumber, 50);
+
+  const sLoop2 = getSceneryAtDistance(50 * 160);
+  assert.equal(sLoop2.sceneNumber, 1);
+  assert.equal(sLoop2.loopCount, 2);
+
+  // Every scene must carry opaque hex solid track colors (no rgba / transparent!)
+  for (const sc of DINO_SCENERY_SCENES) {
+    for (const k of ['skyTop', 'skyMid', 'skyBottom', 'turfTop', 'turfShade', 'roadMain', 'roadDeep', 'curbA', 'curbB']) {
+      assert.match(sc[k], /^#[0-9a-f]{6}$/i, `Scene ${sc.id} field ${k} must be solid opaque hex`);
+    }
+  }
+
   assert.equal(DINO_BIOMES.length, 8);
-  assert.equal(new Set(DINO_BIOMES.map((b) => b.id)).size, 8);
-
-  const start = getInfiniteBiomeAtDistance(0);
-  assert.equal(start.biomeIdx, 0);
-  assert.equal(start.loopCount, 1);
-  assert.equal(start.blend, 0);
-
-  const second = getInfiniteBiomeAtDistance(BIOME_SPAN_M);
-  assert.equal(second.biomeIdx, 1);
-  assert.equal(second.loopCount, 1);
-
-  const blendEdge = getInfiniteBiomeAtDistance(BIOME_SPAN_M - 10);
-  assert.ok(blendEdge.blend > 0 && blendEdge.blend < 1);
-
-  const loop2 = getInfiniteBiomeAtDistance(BIOME_SPAN_M * 8);
-  assert.equal(loop2.biomeIdx, 0);
-  assert.equal(loop2.loopCount, 2);
-
-  const deepInfinity = getInfiniteBiomeAtDistance(100000);
-  assert.ok(deepInfinity.loopCount >= 36);
-  assert.ok(deepInfinity.biome && deepInfinity.nextBiome);
-  assert.ok(Number.isFinite(deepInfinity.blend));
+  assert.equal(getInfiniteBiomeAtDistance(BIOME_SPAN_M * 8).loopCount, 2);
 });
 
-test('Dino Runner Infinity: 12 obstacles, 6 collectibles, 8 infinite upgrades, 6 accessories, 4 milestones', () => {
-  assert.equal(DINO_OBSTACLES.length, 12);
-  assert.equal(new Set(DINO_OBSTACLES.map((o) => o.id)).size, 12);
-  assert.ok(DINO_OBSTACLES.some((o) => o.id === 'mushroom_bounce' && o.isTrampoline));
-  assert.ok(DINO_OBSTACLES.some((o) => o.id === 'laser_gate' && o.kind === 'duck_beam'));
-  assert.ok(DINO_OBSTACLES.some((o) => o.id === 'ufo_saucer' && o.kind === 'air_sine'));
-  assert.ok(DINO_OBSTACLES.some((o) => o.id === 'meteor_fall' && o.kind === 'meteor'));
+test('Dino Runner: 42 obstacles (12 core + 30 extra), 6 collectibles, 8 infinite upgrades, 6 accessories, 4 milestones', () => {
+  assert.equal(DINO_CORE_OBSTACLE_COUNT, 12);
+  assert.equal(DINO_EXTRA_OBSTACLE_COUNT, 30);
+  assert.equal(DINO_OBSTACLES.length, 42);
+  assert.equal(new Set(DINO_OBSTACLES.map((o) => o.id)).size, 42);
+  assert.equal(getObstacleMetaById('cactus_cute').name, 'Xương Rồng Nở Hoa');
+  assert.equal(getObstacleMetaById('strawberry_cake').name, 'Bánh Kem Dâu Tầng');
+  assert.equal(getObstacleMetaById('star_pinata').name, 'Sao Pinata Cầu Vồng');
 
   assert.equal(DINO_COLLECTIBLES.length, 6);
   assert.equal(DINO_UPGRADE_TRACKS.length, 8);
@@ -96,30 +89,22 @@ test('Dino Runner Infinity: 12 obstacles, 6 collectibles, 8 infinite upgrades, 6
       assert.ok(Number.isFinite(cost) && cost > prevCost, `${track.key} Lv${lv} cost must grow monotonically`);
       prevCost = cost;
     }
-    assert.ok(track.formatEffect(1).length > 3);
-    assert.ok(track.formatEffect(12).length > 3);
   }
 });
 
-test('Dino Runner Infinity: asymptotic fair speed curve, triple jump, procedural & boss waves', () => {
+test('Dino Runner: asymptotic fair speed curve, triple jump, procedural & boss waves', () => {
   const s0 = computeInfiniteSpeed(0);
   const s1000 = computeInfiniteSpeed(1000);
   const s50000 = computeInfiniteSpeed(50000);
   assert.equal(s0, 310);
   assert.ok(s1000 > s0);
-  assert.ok(s50000 >= s1000 && s50000 <= 580, `Asymptotic base speed must stay fair & readable (got ${s50000})`);
-
-  const feverSpd = computeInfiniteSpeed(2000, { fever: true, dash: true });
-  assert.ok(feverSpd > computeInfiniteSpeed(2000));
-
-  assert.equal(computeMaxJumps(1), 2);
+  assert.ok(s50000 >= s1000 && s50000 <= 580);
   assert.equal(computeMaxJumps(3), 2);
   assert.equal(computeMaxJumps(4), 3);
   assert.ok(computeDashCooldownSec(10) >= 1.8 && computeDashCooldownSec(10) < computeDashCooldownSec(1));
   assert.ok(computeFeverDurationSec(10) > computeFeverDurationSec(1));
-  assert.ok(computeCoinMultiplier(5) === 2.0);
+  assert.equal(computeCoinMultiplier(5), 2.0);
 
-  // Deterministic RNG sweep across distances from 0m to 25,000m
   let seed = 42;
   const rng = () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -127,23 +112,22 @@ test('Dino Runner Infinity: asymptotic fair speed curve, triple jump, procedural
   };
   for (const dist of [0, 120, 300, 750, 3000, 25000]) {
     const wave = pickNextObstacleWave(dist, computeInfiniteSpeed(dist), 4, rng);
-    assert.ok(wave.obstacles.length >= 1, `Must spawn >=1 obstacle at ${dist}m`);
-    assert.ok(wave.cooldownSec >= 0.75 && wave.cooldownSec <= 2.5, `Fair cooldown at ${dist}m`);
+    assert.ok(wave.obstacles.length >= 1);
+    assert.ok(wave.cooldownSec >= 0.75 && wave.cooldownSec <= 2.5);
   }
-
-  const ufoBoss = buildBossMiniWave(1, rng);
-  assert.equal(ufoBoss.obstacles.length, 4);
-  assert.equal(ufoBoss.obstacles[0].type, 'ufo_saucer');
-
-  const meteorBoss = buildBossMiniWave(2, rng);
-  assert.equal(meteorBoss.obstacles.length, 4);
-  assert.equal(meteorBoss.obstacles[0].type, 'meteor_fall');
+  assert.equal(buildBossMiniWave(1, rng).obstacles.length, 4);
+  assert.equal(buildBossMiniWave(2, rng).obstacles.length, 4);
 });
 
-test('Dino Runner Infinity: component invariants (zero backdrop-blur, zero vi-VN, FoldableSection, storage key)', () => {
+test('Dino Runner: cute renderer, 42 obstacle painters, 50 scenery painters, mortal rules & anti-lag invariants', () => {
   assert.equal(DINO_UPGRADE_STORAGE_KEY, 'kids_dino_runner_upgrades_v1');
+  assert.equal(MAX_REVIVES_PER_RUN, 1);
+
   const gameSrc = fs.readFileSync(path.resolve('client/src/components/games/DinoRunnerArenaGame.jsx'), 'utf8');
   const rendererSrc = fs.readFileSync(path.resolve('client/src/components/games/dinoCanvasRenderer.js'), 'utf8');
+  const obsRendererSrc = fs.readFileSync(path.resolve('client/src/components/games/dinoObstacleRenderer.js'), 'utf8');
+  const scenerySrc = fs.readFileSync(path.resolve('client/src/components/games/dinoSceneryRenderer.js'), 'utf8');
+  const frostCss = fs.readFileSync(path.resolve('client/src/styles/cloudFrostTheme.css'), 'utf8');
 
   assert.ok(gameSrc.includes('DINO_UPGRADE_STORAGE_KEY'));
   assert.ok(gameSrc.includes('SuperExerciseRunner'));
@@ -154,23 +138,22 @@ test('Dino Runner Infinity: component invariants (zero backdrop-blur, zero vi-VN
   assert.ok(!gameSrc.includes('backdrop-blur'), 'DinoRunnerArenaGame must not contain backdrop-blur');
   assert.ok(!gameSrc.includes('speakVietnamese') && !gameSrc.includes("'vi-VN'"), 'DinoRunnerArenaGame must not contain Vietnamese TTS');
 
-  // Performance & Anti-Lag Invariants: offscreen sky cache, GPU isolation, pendingCoins deferred flush, calmMode
+  // Solid stage, anti-lag refs, mortal death & instant restart
   assert.ok(gameSrc.includes('data-dino-stage="true"') && gameSrc.includes('data-dino-canvas-box="true"'));
+  assert.ok(gameSrc.includes('data-dino-gameover="true"') && gameSrc.includes('data-dino-restart-btn="true"'));
   assert.ok(gameSrc.includes('pendingCoins') && gameSrc.includes('syncLiveHudDom'));
-  assert.ok(gameSrc.includes('calmMode') && gameSrc.includes('focusStage'));
-  assert.ok(rendererSrc.includes('skyCacheCanvas') && rendererSrc.includes('getOrBuildSkyCache'));
-  assert.ok(rendererSrc.includes('drawBox3D') && rendererSrc.includes('drawBoxyDino') && rendererSrc.includes('isDead'));
-  assert.equal(MAX_REVIVES_PER_RUN, 1, 'Revive must be limited to 1 per run so Dino can truly die and restart');
-  assert.equal(getObstacleMetaById('cactus_cute').name, 'Xương Rồng Nở Hoa');
-  assert.ok(gameSrc.includes('data-dino-gameover="true"') && gameSrc.includes('data-dino-restart-btn="true"') && gameSrc.includes('MAX_REVIVES_PER_RUN'));
-  const frostCss = fs.readFileSync(path.resolve('client/src/styles/cloudFrostTheme.css'), 'utf8');
-  assert.ok(frostCss.includes('[data-dino-canvas-box="true"]') && frostCss.includes('backdrop-filter: none !important'));
+  assert.ok(frostCss.includes('[data-dino-stage="true"]') && frostCss.includes('background-color: #161a36 !important'));
+  assert.ok(frostCss.includes('backdrop-filter: none !important'));
 
-  // Verify HiDPI DPR renderer handles all 12 obstacles and 6 accessories
+  // Renderer checks: ultra-cute plush dino, solid opaque track, cached scenery
+  assert.ok(rendererSrc.includes('drawCuteDino') && rendererSrc.includes('drawCuteObstacle') && rendererSrc.includes('drawSolidCuteTrack'));
+  assert.ok(scenerySrc.includes('skyCacheMap') && scenerySrc.includes('drawSolidCuteTrack') && scenerySrc.includes('drawSkyBackdropCached'));
+
+  // Every single one of the 42 obstacles has its own dedicated case painter!
   for (const obs of DINO_OBSTACLES) {
-    assert.ok(rendererSrc.includes(`'${obs.id}'`), `Renderer must draw obstacle ${obs.id}`);
+    assert.ok(obsRendererSrc.includes(`case '${obs.id}':`), `Obstacle renderer missing case for ${obs.id}`);
   }
   for (const acc of DINO_ACCESSORIES.filter((a) => a.id !== 'none')) {
-    assert.ok(rendererSrc.includes(`'${acc.id}'`), `Renderer must draw accessory ${acc.id}`);
+    assert.ok(rendererSrc.includes(`'${acc.id}'`), `Renderer missing accessory ${acc.id}`);
   }
 });

@@ -31,10 +31,15 @@ import {
   BOSS_WAVE_INTERVAL_M,
   MAX_REVIVES_PER_RUN,
   DINO_BIOMES,
+  DINO_SCENERY_SCENES,
+  SCENERY_SPAN_M,
   DINO_OBSTACLES,
+  DINO_CORE_OBSTACLE_COUNT,
+  DINO_EXTRA_OBSTACLE_COUNT,
   DINO_UPGRADE_TRACKS,
   DINO_ACCESSORIES,
   DINO_MILESTONES,
+  getSceneryAtDistance,
   getObstacleMetaById,
   getEffectiveSpecies,
   getInfiniteBiomeAtDistance,
@@ -60,9 +65,9 @@ import {
 
 const DINO_RULES = [
   {
-    title: 'Đường Chạy Vô Cực • Khủng Long Hình Hộp Có Thể Chết & Chạy Lại',
+    title: 'Bé Khủng Long Siêu Cute • 50 Cảnh Nền & 42 Chướng Ngại',
     detail:
-      'Đường chạy kéo dài vô cực qua 8 vùng đất dịu mắt không có vạch đích — nhưng Khủng Long CÓ THỂ CHẾT ngay khi va chướng ngại (hết khiên)! Khi chết, bấm Space / Enter / R hoặc nút Chạy Lại để bắt đầu chặng mới từ 0m.'
+      'Đường chạy đặc 100% (không trong suốt) kéo dài vô cực qua 50 cảnh đẹp luân chuyển mỗi 160m và 42 chướng ngại dễ thương (12 gốc + 30 mới)! Khủng Long CÓ THỂ CHẾT khi va chướng ngại & bấm Space / Chạy Lại ngay.'
   },
   {
     title: 'Điều Khiển Nhảy ×2/×3, Cúi Né & ⚡ Lướt Xung Kích',
@@ -153,7 +158,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const [sessionSeenIds, setSessionSeenIds] = useState([]);
   const [activeChallenge, setActiveChallenge] = useState(null); // { kind: 'gate' | 'revive', exercise }
   const [workshopTab, setWorkshopTab] = useState('upgrades'); // 'upgrades' | 'wardrobe'
-  const [calmMode, setCalmMode] = useState(true); // Default ON: ultra-clean eye-comfort contrast!
+  const [calmMode, setCalmMode] = useState(false); // Default OFF so all 50 super-cute scenes shine vibrantly!
   const [focusStage, setFocusStage] = useState(false); // Hides extra top HUD while running for zero distractions
   const [bossAlert, setBossAlert] = useState(null);
   const [bannerTip, setBannerTip] = useState('');
@@ -573,10 +578,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         const comboMult = 1 + Math.min(2.0, eng.combo * 0.1);
         eng.score += (dx / 10) * species.mult * feverMult * comboMult;
 
-        const biomeNow = getInfiniteBiomeAtDistance(eng.dist);
-        if (biomeNow.biomeIdx !== eng.lastBiomeIdx) {
-          eng.lastBiomeIdx = biomeNow.biomeIdx;
-          addPopup(eng, CANVAS_W / 2, 76, `${biomeNow.biome.emoji} ${biomeNow.biome.name} • ∞${biomeNow.loopCount}`, biomeNow.biome.accent);
+        const scNow = getSceneryAtDistance(eng.dist);
+        if (scNow.sceneIdx !== eng.lastBiomeIdx) {
+          eng.lastBiomeIdx = scNow.sceneIdx;
+          addPopup(eng, CANVAS_W / 2, 74, `${scNow.scene.emoji} Cảnh ${scNow.sceneNumber}/50: ${scNow.scene.name}`, '#fde047');
           safeSfx(playHintSound);
         }
 
@@ -605,7 +610,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           eng.jumpsUsed = 0;
           eng.coyoteSec = 0.095;
           if (!wasOnGround) {
-            spawnBurst(eng, DINO_X + 18, GROUND_Y - 2, biomeNow.biome.railColor, 4, 55);
+            spawnBurst(eng, DINO_X + 18, GROUND_Y - 2, getSceneryAtDistance(eng.dist).scene.turfTop, 4, 55);
           }
           if (eng.jumpBufferSec > 0) {
             executeJumpNow(eng);
@@ -1055,11 +1060,11 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       {!focusStage && (
         <GameTopBar
           compact
-          badge={`VOXEL DINO 3D • ${activeSpecies.badge.toUpperCase()}`}
+          badge={`CUTE DINO PRO • ${activeSpecies.badge.toUpperCase()}`}
           badgeCls="bg-emerald-500/25 text-emerald-200 border-emerald-400/45"
-          title="🦖 Khủng Long Hình Hộp — Đường Chạy Vô Cực"
+          title="🦖 Bé Khủng Long Siêu Cute"
           subtitle={`Kỷ lục: ${dinoSave.bestDist.toLocaleString()}m (∞${dinoSave.bestLoop || 1}) • ${activeSpecies.emoji} Lv${dinoSave.evoLv} ${activeSpecies.name} • Đã giải ${correctCount}/${solvedCount} câu`}
-          objective="Đường chạy vô cực không vạch đích — Khủng Long Hình Hộp sẽ CHẾT khi va chướng ngại & bấm Space/Chạm để chạy lại ngay!"
+          objective="Đường chạy đặc 100% siêu cute qua 50 cảnh & 42 chướng ngại — va chạm sẽ CHẾT & bấm Space để chạy lại ngay!"
           accentGrad="from-emerald-950 via-slate-900 to-indigo-950"
           onClose={onClose}
           stats={[
@@ -1108,10 +1113,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         </div>
       )}
 
-      {/* HARDWARE-ISOLATED 60FPS STAGE (Zero backdrop-filter, Zero React re-renders while running!) */}
+      {/* SOLID OPAQUE 60FPS STAGE (100% NON-TRANSPARENT, Zero backdrop-filter, Zero React re-renders while running!) */}
       <div
         data-dino-stage="true"
-        className="rounded-[24px] p-2.5 sm:p-3.5 space-y-2.5 border border-cyan-400/35 bg-[#0b1022] shadow-2xl"
+        className="rounded-[26px] p-2.5 sm:p-3.5 space-y-2.5 border-2 border-[#4f46e5] border-b-[5px] border-b-[#1e1b4b] bg-[#161a36] shadow-2xl"
       >
         {/* Clean Single-Row Live Telemetry Bar (Direct DOM Refs -> 0 React Re-Renders!) */}
         <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
@@ -1222,10 +1227,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           </div>
         </div>
 
-        {/* Dedicated GPU-Composited Crisp Canvas Box */}
+        {/* Dedicated 100% SOLID Opaque GPU-Composited Canvas Box */}
         <div
           data-dino-canvas-box="true"
-          className="relative rounded-[18px] overflow-hidden border-2 border-cyan-400/35 bg-[#0b132b] select-none"
+          className="relative rounded-[20px] overflow-hidden border-[3px] border-[#38bdf8] bg-[#56b4e9] select-none shadow-lg"
           style={{ touchAction: 'none' }}
           onPointerDown={(e) => {
             if (e.pointerType === 'mouse' && e.button === 0 && runStatus === 'running') {
@@ -1244,119 +1249,125 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}
           />
 
-          {/* Idle Start Overlay */}
+          {/* Idle Start Overlay — 100% Solid Cute Card so Dino & Track shine underneath! */}
           {runStatus === 'idle' && (
-            <div className="absolute inset-0 bg-slate-950/72 flex flex-col items-center justify-center p-2 sm:p-4 text-center">
-              <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-emerald-500/25 border border-emerald-300/45 text-[9.5px] sm:text-[11px] font-black text-emerald-100 mb-1 sm:mb-2">
-                <span>{activeSpecies.emoji} {activeSpecies.name}</span>
-                <span>•</span>
-                <span>{activeAccessoryObj.icon} {activeAccessoryObj.name}</span>
+            <div className="absolute inset-0 flex items-start sm:items-center justify-center pt-5 sm:pt-0 pb-12 sm:pb-16 p-2 sm:p-4 pointer-events-none">
+              <div className="pointer-events-auto rounded-[22px] bg-[#161a36] border-2 border-[#38bdf8] border-b-[5px] border-b-[#0c4a6e] px-4 py-3 sm:px-6 sm:py-4 text-center shadow-2xl max-w-lg">
+                <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full bg-[#10b981] text-[9.5px] sm:text-[11px] font-black text-[#052e16] mb-1 sm:mb-2">
+                  <span>{activeSpecies.emoji} {activeSpecies.name}</span>
+                  <span>•</span>
+                  <span>{activeAccessoryObj.icon} {activeAccessoryObj.name}</span>
+                </div>
+                <h3 className="text-xs sm:text-xl font-black text-white leading-tight">
+                  50 Cảnh Phía Sau • 42 Chướng Ngại Siêu Cute
+                </h3>
+                <p className="hidden sm:block text-xs text-[#bae6fd] mt-1">
+                  Đường chạy đặc 100% không trong suốt! Va chướng ngại sẽ{' '}
+                  <strong className="text-rose-300">CHẾT</strong> — bấm <strong>Space / Chạy Lại</strong> để đua kỷ lục mới!
+                </p>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    resetRunState(true);
+                  }}
+                  className="arena-tactile-btn mt-2 sm:mt-3 px-5 sm:px-7 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-[#34d399] hover:bg-[#6ee7b7] border-2 border-[#d1fae5] border-b-[4px] border-b-[#047857] text-[#052e16] font-black text-xs sm:text-base shadow cursor-pointer"
+                >
+                  🚀 Bắt Đầu Chạy Ngay
+                </button>
               </div>
-              <h3 className="text-xs sm:text-2xl font-black text-white leading-tight">
-                Khủng Long Hình Hộp 3D — Đường Chạy Vô Cực
-              </h3>
-              <p className="hidden sm:block text-xs sm:text-sm text-cyan-100 max-w-xl mt-1">
-                Đường chạy kéo dài vô cực qua 8 vùng đất — né 12 chướng ngại để sống sót lâu nhất! Va chạm sẽ{' '}
-                <strong className="text-rose-300">CHẾT</strong> và bấm <strong>Space / Chạy Lại</strong> để đua kỷ lục mới!
-              </p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  resetRunState(true);
-                }}
-                className="arena-tactile-btn arena-btn-3d mt-2 sm:mt-4 px-4 sm:px-7 py-1.5 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-400 text-slate-950 font-black text-xs sm:text-base shadow-xl cursor-pointer"
-              >
-                🚀 Bắt Đầu Chạy Ngay
-              </button>
             </div>
           )}
 
-          {/* Paused Overlay */}
+          {/* Paused Overlay — 100% Solid Cute Card */}
           {runStatus === 'paused' && (
-            <div className="absolute inset-0 bg-slate-950/82 flex flex-col items-center justify-center p-2 sm:p-4 text-center gap-1.5 sm:gap-3">
-              <div className="text-sm sm:text-2xl font-black text-white leading-tight">
-                ⏸️ Tạm Dừng tại {summaryDist.toLocaleString()}m
-              </div>
-              <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRunStatus('running')}
-                  className="arena-tactile-btn px-3.5 sm:px-6 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
-                >
-                  ▶️ Tiếp Tục Chạy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => resetRunState(true)}
-                  className="arena-tactile-btn px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-800 border border-white/20 text-white font-black text-xs sm:text-sm cursor-pointer"
-                >
-                  🔄 Chạy Lượt Mới
-                </button>
+            <div className="absolute inset-0 flex items-center justify-center pb-8 sm:pb-12 p-2 sm:p-4 pointer-events-none">
+              <div className="pointer-events-auto rounded-[22px] bg-[#161a36] border-2 border-[#38bdf8] border-b-[5px] border-b-[#0c4a6e] px-4 py-3 sm:px-6 sm:py-4 text-center shadow-2xl space-y-2 sm:space-y-3">
+                <div className="text-sm sm:text-xl font-black text-white leading-tight">
+                  ⏸️ Tạm Dừng tại {summaryDist.toLocaleString()}m
+                </div>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRunStatus('running')}
+                    className="arena-tactile-btn px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-[#34d399] hover:bg-[#6ee7b7] border-2 border-[#d1fae5] border-b-[4px] border-b-[#047857] text-[#052e16] font-black text-xs sm:text-sm cursor-pointer"
+                  >
+                    ▶️ Tiếp Tục Chạy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => resetRunState(true)}
+                    className="arena-tactile-btn px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-[#334155] hover:bg-[#475569] border-2 border-[#94a3b8] border-b-[4px] border-b-[#0f172a] text-white font-black text-xs sm:text-sm cursor-pointer"
+                  >
+                    🔄 Chạy Lượt Mới
+                  </button>
+                </div>
               </div>
             </div>
           )}
 
-          {/* Crashed / Game Over Overlay -> Crisp Death Cause + Instant Restart + Max 1 Rescue */}
+          {/* Crashed / Game Over Overlay — 100% Solid High-Contrast Card so KO Dino stays visible! */}
           {runStatus === 'crashed' && !activeChallenge && (
             <div
               data-dino-gameover="true"
-              className="absolute inset-0 bg-slate-950/82 flex flex-col items-center justify-center p-2 sm:p-4 text-center gap-1.5 sm:gap-2.5"
+              className="absolute inset-0 flex items-start sm:items-center justify-center pt-4 sm:pt-0 pb-10 sm:pb-16 p-2 sm:p-4 pointer-events-none"
             >
-              <div className="text-xs sm:text-2xl font-black text-rose-300 leading-tight">
-                💀 Khủng Long Đã Chết tại {summaryDist.toLocaleString()}m!
-                {killedByMeta ? ` (Va ${killedByMeta.icon} ${killedByMeta.name})` : ''}
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 text-[9.5px] sm:text-xs text-slate-200">
-                <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
-                  Điểm: <strong className="text-cyan-300">{summaryScore.toLocaleString()}</strong>
-                </span>
-                <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
-                  Kỷ lục: <strong className="text-emerald-300">{Math.max(dinoSave.bestDist, summaryDist).toLocaleString()}m</strong>
-                </span>
-                <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/15">
-                  Xu: <strong className="text-amber-300">+{summaryCoins} 🪙</strong>
-                </span>
-                <span className="hidden sm:inline-block px-2.5 py-1 rounded-xl bg-slate-900 border border-white/15">
-                  Né được: <strong className="text-fuchsia-300">{summaryDodged}</strong> vật cản
-                </span>
-              </div>
-              <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mt-0.5 sm:mt-1">
-                <button
-                  type="button"
-                  data-dino-restart-btn="true"
-                  onClick={() => resetRunState(true)}
-                  className="arena-tactile-btn arena-btn-3d px-4 sm:px-6 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-teal-300 text-slate-950 font-black text-[11px] sm:text-sm cursor-pointer shadow-lg"
-                >
-                  🔄 Chạy Lại Ngay (Từ 0m • Space)
-                </button>
-                {reviveUsed < MAX_REVIVES_PER_RUN ? (
+              <div className="pointer-events-auto rounded-[22px] bg-[#161a36] border-2 border-[#fb7185] border-b-[5px] border-b-[#881337] px-3.5 py-2.5 sm:px-6 sm:py-4 text-center shadow-2xl space-y-2 max-w-xl">
+                <div className="text-xs sm:text-xl font-black text-[#fda4af] leading-tight">
+                  💀 Khủng Long Đã Chết tại {summaryDist.toLocaleString()}m!
+                  {killedByMeta ? ` (Va ${killedByMeta.icon} ${killedByMeta.name})` : ''}
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 text-[9.5px] sm:text-xs text-white">
+                  <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-[#0f1329] border border-[#38bdf8]">
+                    Điểm: <strong className="text-[#7dd3fc]">{summaryScore.toLocaleString()}</strong>
+                  </span>
+                  <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-[#0f1329] border border-[#34d399]">
+                    Kỷ lục: <strong className="text-[#6ee7b7]">{Math.max(dinoSave.bestDist, summaryDist).toLocaleString()}m</strong>
+                  </span>
+                  <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-[#0f1329] border border-[#facc15]">
+                    Xu: <strong className="text-[#fde047]">+{summaryCoins} 🪙</strong>
+                  </span>
+                  <span className="hidden sm:inline-block px-2.5 py-1 rounded-xl bg-[#0f1329] border border-[#c084fc]">
+                    Né được: <strong className="text-[#e9d5ff]">{summaryDodged}</strong> vật cản
+                  </span>
+                </div>
+                <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 pt-0.5">
                   <button
                     type="button"
-                    data-dino-revive-btn="true"
-                    onClick={handleOpenReviveExercise}
-                    className="arena-tactile-btn px-3 sm:px-4 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/55 text-amber-100 font-black text-[10.5px] sm:text-sm cursor-pointer"
+                    data-dino-restart-btn="true"
+                    onClick={() => resetRunState(true)}
+                    className="arena-tactile-btn px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-[#34d399] hover:bg-[#6ee7b7] border-2 border-[#d1fae5] border-b-[4px] border-b-[#047857] text-[#052e16] font-black text-[10.5px] sm:text-sm cursor-pointer shadow"
                   >
-                    🧠 Giải 1 Câu Cứu Mạng (Còn {MAX_REVIVES_PER_RUN - reviveUsed}/{MAX_REVIVES_PER_RUN})
+                    🔄 Chạy Lại Ngay (0m • Space)
                   </button>
-                ) : (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-rose-950/80 border border-rose-400/40 text-rose-200 font-bold text-[10px] sm:text-xs">
-                    Hết lượt cứu mạng (1/1) — Hãy Chạy Lại!
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={jumpToWorkshop}
-                  className="hidden sm:inline-flex arena-tactile-btn px-3.5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-black text-xs sm:text-sm cursor-pointer"
-                >
-                  🔧 Xưởng ({dinoSave.coins} 🪙)
-                </button>
+                  {reviveUsed < MAX_REVIVES_PER_RUN ? (
+                    <button
+                      type="button"
+                      data-dino-revive-btn="true"
+                      onClick={handleOpenReviveExercise}
+                      className="arena-tactile-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-[#facc15] hover:bg-[#fde047] border-2 border-[#fef9c3] border-b-[4px] border-b-[#a16207] text-[#422006] font-black text-[10.5px] sm:text-sm cursor-pointer shadow"
+                    >
+                      🧠 Cứu Mạng (Còn {MAX_REVIVES_PER_RUN - reviveUsed}/{MAX_REVIVES_PER_RUN})
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-[#4c0519] border border-[#fb7185] text-[#ffe4e6] font-bold text-[10px] sm:text-xs">
+                      Hết lượt cứu (1/1) — Hãy Chạy Lại!
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={jumpToWorkshop}
+                    className="hidden sm:inline-flex arena-tactile-btn px-3.5 py-2 rounded-2xl bg-[#334155] hover:bg-[#475569] border-2 border-[#94a3b8] border-b-[4px] border-b-[#0f172a] text-white font-black text-xs sm:text-sm cursor-pointer"
+                  >
+                    🔧 Xưởng ({dinoSave.coins} 🪙)
+                  </button>
+                </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* 4 EVEN Ergonomic Arcade Controls (Zero re-render during gameplay!) */}
+        {/* 4 EVEN SOLID Tactile Arcade Controls (100% Opaque, Zero Transparency!) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button
             type="button"
@@ -1364,7 +1375,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               e.preventDefault();
               triggerJump();
             }}
-            className="arena-tactile-btn min-h-[46px] px-3 py-2 rounded-2xl bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-400/45 text-cyan-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none"
+            className="arena-tactile-btn min-h-[48px] px-3 py-2 rounded-2xl bg-[#0ea5e9] hover:bg-[#38bdf8] border-2 border-[#bae6fd] border-b-[4px] border-b-[#0369a1] text-[#082f49] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none shadow"
           >
             <ArrowUp className="w-4 h-4 shrink-0" />
             <span>Nhảy (×{maxJumps})</span>
@@ -1379,7 +1390,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             onPointerUp={() => setDucking(false)}
             onPointerLeave={() => setDucking(false)}
             onPointerCancel={() => setDucking(false)}
-            className="arena-tactile-btn min-h-[46px] px-3 py-2 rounded-2xl bg-fuchsia-950/85 hover:bg-fuchsia-900 border border-fuchsia-400/45 text-fuchsia-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none"
+            className="arena-tactile-btn min-h-[48px] px-3 py-2 rounded-2xl bg-[#c084fc] hover:bg-[#d8b4fe] border-2 border-[#f3e8ff] border-b-[4px] border-b-[#6b21a8] text-[#2e1065] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none shadow"
           >
             <ArrowDown className="w-4 h-4 shrink-0" />
             <span>Cúi Né / Trượt</span>
@@ -1392,7 +1403,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               e.preventDefault();
               triggerAirDash();
             }}
-            className="arena-tactile-btn min-h-[46px] px-3 py-2 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 border border-amber-200/60 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none shadow"
+            className="arena-tactile-btn min-h-[48px] px-3 py-2 rounded-2xl bg-[#fb7185] hover:bg-[#fda4af] border-2 border-[#ffe4e6] border-b-[4px] border-b-[#9f1239] text-[#4c0519] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer select-none shadow"
           >
             <Zap className="w-4 h-4 shrink-0" />
             <span ref={hudDashLabelRef}>Lướt Xung Kích ⚡</span>
@@ -1401,10 +1412,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           <button
             type="button"
             onClick={jumpToWorkshop}
-            className="arena-tactile-btn min-h-[46px] px-3 py-2 rounded-2xl bg-amber-950/85 hover:bg-amber-900 border border-amber-400/45 text-amber-200 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+            className="arena-tactile-btn min-h-[48px] px-3 py-2 rounded-2xl bg-[#facc15] hover:bg-[#fde047] border-2 border-[#fef9c3] border-b-[4px] border-b-[#a16207] text-[#422006] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shadow"
           >
             <Wrench className="w-4 h-4 shrink-0" />
-            <span>Xưởng ∞ ({dinoSave.coins} 🪙)</span>
+            <span>Xưởng ({dinoSave.coins} 🪙)</span>
           </button>
         </div>
       </div>
@@ -1417,9 +1428,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           accent="amber"
           defaultOpen={false}
           icon="🔧"
-          title="Xưởng Tiến Hóa Vô Cực ∞ • Phụ Kiện Kawaii & Bách Khoa Chướng Ngại"
-          subtitle="Bấm 'Mở' để nâng cấp không giới hạn cấp độ (Lv1 → ∞), đeo 6 phụ kiện & xem 12 chướng ngại"
-          badge="8 NÂNG CẤP ∞ • 6 PHỤ KIỆN"
+          title="Xưởng Tiến Hóa • 6 Phụ Kiện • 50 Cảnh Nền • 42 Chướng Ngại"
+          subtitle="Bấm 'Mở' để nâng cấp không giới hạn (Lv1 → ∞), đeo phụ kiện cute & khám phá 50 cảnh + 42 chướng ngại"
+          badge="50 CẢNH • 42 VẬT CẢN"
           summaryChips={[
             `${activeSpecies.emoji} Lv${dinoSave.evoLv} ${activeSpecies.name}`,
             `${dinoSave.coins.toLocaleString()} 🪙 Xu`,
@@ -1460,7 +1471,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 }`}
               >
                 <Crown className="w-4 h-4" />
-                <span>6 Phụ Kiện • 8 Vùng Đất • 12 Chướng Ngại</span>
+                <span>6 Phụ Kiện • 50 Cảnh • 42 Chướng Ngại</span>
               </button>
             </div>
 
@@ -1600,27 +1611,27 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
                 <div className="space-y-2">
                   <div className="text-xs font-black text-cyan-200">
-                    🌌 8 Vùng Đất Vô Cực (Luân chuyển mỗi 350m — lặp vô hạn Vòng ∞1, ∞2, ∞3...)
+                    🌄 50 Cảnh Phía Sau Siêu Đẹp (Luân chuyển mỗi {SCENERY_SPAN_M}m — lặp vô hạn!)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {DINO_BIOMES.map((bm, idx) => {
-                      const isActive = activeBiomeInfo.biomeIdx === idx;
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 max-h-64 overflow-y-auto pr-1">
+                    {DINO_SCENERY_SCENES.map((sc) => {
+                      const activeSc = getSceneryAtDistance(summaryDist).sceneIdx === sc.index - 1;
                       return (
                         <div
-                          key={bm.id}
-                          className={`rounded-2xl border p-2.5 flex items-center gap-2 ${
-                            isActive ? 'bg-cyan-950/60 border-cyan-300/70' : 'bg-slate-950/75 border-white/10'
+                          key={sc.id}
+                          className={`rounded-2xl border p-2 flex items-center gap-2 ${
+                            activeSc ? 'bg-[#1e3a5f] border-cyan-300' : 'bg-[#141830] border-white/15'
                           }`}
                         >
                           <span
-                            className="w-8 h-8 rounded-xl flex items-center justify-center text-lg shrink-0"
-                            style={{ backgroundColor: bm.skyMid, border: `1px solid ${bm.accent}` }}
+                            className="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 border border-white/30"
+                            style={{ backgroundColor: sc.skyMid }}
                           >
-                            {bm.emoji}
+                            {sc.emoji}
                           </span>
                           <div className="min-w-0">
-                            <div className="text-[11px] font-black text-white truncate">{bm.name}</div>
-                            <div className="text-[10px] text-slate-400">{idx * 350}m – {(idx + 1) * 350}m</div>
+                            <div className="text-[10.5px] font-black text-white truncate">#{sc.index} {sc.name}</div>
+                            <div className="text-[9.5px] text-slate-300">{(sc.index - 1) * SCENERY_SPAN_M}m+</div>
                           </div>
                         </div>
                       );
@@ -1630,16 +1641,16 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
                 <div className="space-y-2">
                   <div className="text-xs font-black text-rose-200">
-                    ⚡ Bách Khoa 12 Chướng Ngại & Mẹo Phản Xạ ({unlockedObstaclesCount}/12 đã gặp)
+                    ⚡ Bách Khoa {DINO_OBSTACLES.length} Chướng Ngại Siêu Cute ({DINO_CORE_OBSTACLE_COUNT} gốc + {DINO_EXTRA_OBSTACLE_COUNT} mới • Đã gặp {unlockedObstaclesCount}/{DINO_OBSTACLES.length})
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-72 overflow-y-auto pr-1">
                     {DINO_OBSTACLES.map((ob) => {
                       const seen = Math.max(dinoSave.bestDist, summaryDist) >= ob.minDist;
                       return (
                         <div
                           key={ob.id}
                           className={`rounded-2xl border p-2.5 ${
-                            seen ? 'bg-slate-950/80 border-white/15' : 'bg-slate-950/50 border-white/10 opacity-75'
+                            seen ? 'bg-[#181d3a] border-white/20' : 'bg-[#11152c] border-white/10 opacity-85'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">

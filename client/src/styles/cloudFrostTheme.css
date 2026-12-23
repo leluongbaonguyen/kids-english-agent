@@ -195,9 +195,15 @@ html[data-dino-active="true"] main div[class*="rounded-"] {
   display: none !important;
 }
 
+[data-dino-stage="true"] {
+  background-color: #161a36 !important;
+  background-image: none !important;
+}
+
 [data-dino-canvas-box="true"] {
   contain: layout style paint;
   transform: translateZ(0);
+  background-color: #56b4e9 !important;
 }
 
 /* Tinted-gradient inner cards & ALL interactive feature buttons: preserve vibrant gradient + add frosted glass & cloud-vein overlay! */

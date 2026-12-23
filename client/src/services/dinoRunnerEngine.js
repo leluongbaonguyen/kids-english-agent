@@ -1,8 +1,10 @@
 /**
- * Dino Runner Infinity Engine — Pure data, infinite biome cycles, 12 obstacles,
+ * Dino Runner Engine — Pure data, 50 unique scenic backdrops, 42 cute obstacles (12 base + 30 extra),
  * 8 evolution species (+ infinite prestige), 8 infinite upgrade tracks, 6 Kawaii accessories,
- * and mathematically fair procedural wave generation for 0m -> ∞ runs.
+ * and mathematically fair procedural wave generation for endless runs where Dino can die & restart.
  */
+import { DINO_EXTRA_OBSTACLES } from './dinoExtraObstacles.js';
+export { DINO_SCENERY_SCENES, SCENERY_SPAN_M, getSceneryAtDistance } from './dinoSceneryCatalog.js';
 
 export const DINO_UPGRADE_STORAGE_KEY = 'kids_dino_runner_upgrades_v1';
 
@@ -505,8 +507,12 @@ export const DINO_OBSTACLES = [
     speedFactor: 1.22,
     hint: 'Nhìn vòng ngắm đỏ trên đất để né hoặc Lướt Xung Kích ⚡',
     color: '#f43f5e'
-  }
+  },
+  ...DINO_EXTRA_OBSTACLES
 ];
+
+export const DINO_CORE_OBSTACLE_COUNT = 12;
+export const DINO_EXTRA_OBSTACLE_COUNT = DINO_EXTRA_OBSTACLES.length;
 
 export function getObstacleMetaById(id) {
   return DINO_OBSTACLES.find((o) => o.id === id) || DINO_OBSTACLES[0];

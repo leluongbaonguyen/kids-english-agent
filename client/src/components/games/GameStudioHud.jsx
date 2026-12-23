@@ -852,54 +852,48 @@ export function GameBannerArt({ gameId }) {
     dino_runner: (
       <svg viewBox="0 0 320 96" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
         <defs>
-          <linearGradient id={`${uid}_dn`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#141b42" />
-            <stop offset="55%" stopColor="#232c63" />
-            <stop offset="100%" stopColor="#123d58" />
+          <linearGradient id={`${uid}_dn`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#56b4e9" />
+            <stop offset="65%" stopColor="#9be2f9" />
+            <stop offset="100%" stopColor="#d8f3dc" />
           </linearGradient>
         </defs>
         <rect width="320" height="96" fill={`url(#${uid}_dn)`} />
-        <circle cx="284" cy="24" r="12" fill="#fef08a" opacity="0.88" />
-        <circle cx="289" cy="21" r="10" fill="#141b42" />
-        {/* Ground track + crisp neon rail */}
-        <rect y="74" width="320" height="22" fill="#0b132b" />
-        <line x1="0" y1="74" x2="320" y2="74" stroke="#34d399" strokeWidth="2.8" />
-        {/* Super-Detailed 3D Boxy / Voxel Kawaii T-Rex */}
-        {/* Tail cubes */}
-        <rect x="179" y="54" width="9" height="8" fill="#10b981" stroke="#064e3b" strokeWidth="1" />
-        <rect x="187" y="52" width="11" height="10" fill="#10b981" stroke="#064e3b" strokeWidth="1" />
-        {/* Legs */}
-        <rect x="200" y="64" width="7" height="10" fill="#059669" />
-        <rect x="210" y="64" width="7" height="10" fill="#10b981" />
-        {/* Chunky Torso cube + stepped belly plates + dorsal spines */}
-        <rect x="196" y="42" width="23" height="23" fill="#10b981" stroke="#064e3b" strokeWidth="1" />
-        <rect x="196" y="42" width="23" height="3" fill="#34d399" />
-        <rect x="210" y="46" width="8" height="4" fill="#d1fae5" />
-        <rect x="210" y="52" width="8" height="4" fill="#d1fae5" />
-        <rect x="210" y="58" width="8" height="4" fill="#d1fae5" />
-        <rect x="192" y="44" width="4" height="4" fill="#059669" />
-        <rect x="192" y="51" width="4" height="4" fill="#059669" />
-        {/* Scarf */}
-        <rect x="198" y="39" width="19" height="4" fill="#fb7185" />
-        <rect x="188" y="41" width="10" height="3.5" fill="#fb7185" />
-        {/* Hero Boxy Head Cube + Jaw + Tiny White Teeth + Pixel Kawaii Eye */}
-        <rect x="204" y="20" width="26" height="16" fill="#34d399" stroke="#064e3b" strokeWidth="1" />
-        <rect x="204" y="20" width="26" height="3" fill="#a7f3d0" />
-        <rect x="208" y="36" width="20" height="5" fill="#10b981" stroke="#064e3b" strokeWidth="1" />
-        <rect x="218" y="35" width="2.5" height="2.5" fill="#ffffff" />
-        <rect x="223" y="35" width="2.5" height="2.5" fill="#ffffff" />
-        <rect x="214" y="24" width="7" height="7" fill="#ffffff" />
-        <rect x="216" y="25" width="4.5" height="5" fill="#0f172a" />
-        <rect x="218.5" y="26" width="1.8" height="1.8" fill="#ffffff" />
-        <rect x="211" y="31" width="4" height="2.5" fill="#fb7185" opacity="0.75" />
-        {/* Voxel Gold Crown */}
-        <rect x="209" y="14" width="16" height="6" fill="#facc15" stroke="#92400e" strokeWidth="0.9" />
-        <rect x="214" y="10" width="5" height="5" fill="#fde047" />
-        <rect x="215.5" y="15.5" width="2.5" height="2.5" fill="#f43f5e" />
-        {/* Smiling Cactus & Gem */}
-        <rect x="266" y="46" width="12" height="28" rx="5" fill="#10b981" stroke="#a7f3d0" strokeWidth="1.2" />
-        <circle cx="272" cy="45" r="4" fill="#fb7185" />
-        <polygon points="252,32 258,38 252,44 246,38" fill="#38bdf8" />
+        {/* Smiling sun & fluffy clouds */}
+        <circle cx="282" cy="24" r="13" fill="#fde047" stroke="#fef9c3" strokeWidth="2.5" />
+        <ellipse cx="140" cy="24" rx="18" ry="8" fill="#ffffff" />
+        <circle cx="136" cy="18" r="8" fill="#ffffff" />
+        {/* Distant pastel hills */}
+        <circle cx="196" cy="86" r="46" fill="#74c69d" />
+        <circle cx="272" cy="90" r="44" fill="#52b788" />
+        {/* 100% Solid Multi-Layered Cute Track */}
+        <rect y="74" width="320" height="22" fill="#7c4324" />
+        <rect y="76" width="320" height="12" fill="#b56e43" />
+        <rect y="71" width="320" height="6" fill="#4ade80" />
+        <rect x="20" y="75" width="20" height="4" fill="#fef08a" />
+        <rect x="60" y="75" width="20" height="4" fill="#fef08a" />
+        <rect x="100" y="75" width="20" height="4" fill="#fef08a" />
+        <rect x="140" y="75" width="20" height="4" fill="#fef08a" />
+        <rect x="180" y="75" width="20" height="4" fill="#fef08a" />
+        <rect x="220" y="75" width="20" height="4" fill="#fef08a" />
+        <rect x="260" y="75" width="20" height="4" fill="#fef08a" />
+        {/* Ultra-Cute Plushie Chibi Dino */}
+        <path d="M196 58 Q182 54 176 47 Q184 44 196 51 Z" fill="#10b981" stroke="#261a36" strokeWidth="1.8" />
+        <ellipse cx="212" cy="57" rx="14" ry="13" fill="#10b981" stroke="#261a36" strokeWidth="1.8" />
+        <ellipse cx="217" cy="59" rx="7.5" ry="9" fill="#d1fae5" />
+        <rect x="202" y="45" width="18" height="5" rx="2.5" fill="#fb7185" stroke="#261a36" strokeWidth="1.5" />
+        <ellipse cx="217" cy="36" rx="15" ry="12.5" fill="#34d399" stroke="#261a36" strokeWidth="1.8" />
+        <ellipse cx="222" cy="35" rx="4.4" ry="5.2" fill="#ffffff" stroke="#261a36" strokeWidth="1.4" />
+        <ellipse cx="223" cy="35.5" rx="3" ry="3.8" fill="#1e1b4b" />
+        <circle cx="224" cy="34" r="1.4" fill="#ffffff" />
+        <ellipse cx="217" cy="41" rx="3.4" ry="1.9" fill="#fb7185" opacity="0.8" />
+        {/* Royal Mini Crown */}
+        <polygon points="208,24 207,16 213,20 217,14 221,20 227,16 226,24" fill="#facc15" stroke="#261a36" strokeWidth="1.4" />
+        {/* Cute Bounce Mushroom & Strawberry Cake */}
+        <rect x="267" y="59" width="12" height="12" rx="4" fill="#fef3c7" stroke="#261a36" strokeWidth="1.5" />
+        <path d="M256 60 A17 12 0 0 1 290 60 Z" fill="#fb7185" stroke="#261a36" strokeWidth="1.6" />
+        <circle cx="266" cy="54" r="2.6" fill="#fff1f2" />
+        <circle cx="279" cy="55" r="2.4" fill="#fff1f2" />
       </svg>
     )
   };
