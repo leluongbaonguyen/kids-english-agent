@@ -98,7 +98,7 @@ const GAME_META_V3 = {
   garden: { genre: 'QUẢN LÝ NÔNG TRẠI', difficulty: 2, tactic: 4, reward: 5, pace: 3, cta: 'Vào Nông Trại' },
   brain_sprint: { genre: 'GAMESHOW IQ 5 VÒNG', difficulty: 5, tactic: 5, reward: 5, pace: 5, cta: 'Bắt Đầu Show' },
   monopoly: { genre: 'BOARDGAME TỈ PHÚ 3D', difficulty: 4, tactic: 5, reward: 5, pace: 4, cta: 'Tung Xúc Xắc 3D' },
-  dino_runner: { genre: 'CHẠY VƯỢT ẢI & NÂNG CẤP', difficulty: 3, tactic: 4, reward: 5, pace: 5, cta: 'Chạy Cùng Khủng Long' }
+  dino_runner: { genre: 'CHẠY VÔ CỰC ∞ • KAWAII 60FPS', difficulty: 4, tactic: 5, reward: 5, pace: 5, cta: 'Chạy Vô Cực ∞' }
 };
 
 const GAME_FEATURES = {
@@ -109,7 +109,7 @@ const GAME_FEATURES = {
   garden: ['🌻 6 loài cây hiếm', '🌈 Thời tiết động +XP', '🐛 Bắt sâu & ✨ Phân bón'],
   brain_sprint: ['🎬 Gameshow 5 vòng', '👁️ Vòng 2 Flash Memory', '📊 Biểu đồ 5 năng lực IQ'],
   monopoly: ['🌍 4×30 (120 QG) + 300 Ô + 28 Ô 3D', '📚 3,000 bài tập riêng', '🐉 40 chướng ngại & 3 AI', '🏰 160 kỳ quan song ngữ'],
-  dino_runner: ['🦖 Tiến hóa 4 cấp Khủng Long', '⚡ Cổng Tri Thức mỗi 200m', '🔧 Nâng Nhảy Đôi, Khiên & Nam Châm']
+  dino_runner: ['🦖 Chạy Vô Cực ∞ • 8 Loài & 6 Phụ Kiện', '🌌 8 Vùng Đất • 12 Chướng Ngại & Boss UFO', '🌈 Fever ×3 • Lướt Xung Kích ⚡ • 8 Nâng Cấp ∞']
 };
 
 const COUNT_OPTIONS = [5, 10, 15, 20];
@@ -1428,7 +1428,7 @@ export default function SuperArenaPage() {
                       const isMono = flagId === 'monopoly';
                       const statLine = isMono
                         ? `Thắng: ${arenaState.games?.monopolyWins || 0} trận • Đỉnh: $${(arenaState.games?.monopolyBestWealth || 0).toLocaleString()} • ${((arenaState.seenByMode?.monopoly || []).length).toLocaleString()}/3,000 bài`
-                        : `Kỷ lục: ${dinoStats.bestDist}m • ${dinoStats.bestScore.toLocaleString()}đ • Khủng Long Lv${dinoStats.evoLv}/4`;
+                        : `Kỷ lục: ${dinoStats.bestDist.toLocaleString()}m • ${dinoStats.bestScore.toLocaleString()}đ • Khủng Long Lv${dinoStats.evoLv} ∞`;
                       return (
                         <div key={g.id} data-3d-tilt="true" className="arena-panel-accent arena-cute-card arena-card-3d rounded-3xl overflow-hidden shadow-2xl border-2 border-amber-300/45 flex flex-col justify-between">
                           <div>

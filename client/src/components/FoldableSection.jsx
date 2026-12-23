@@ -132,14 +132,19 @@ export default function FoldableSection({
             )}
             {isFolded && Array.isArray(summaryChips) && summaryChips.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                {summaryChips.filter(Boolean).slice(0, 4).map((chip, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2 py-0.5 rounded-lg bg-slate-950/90 border border-white/10 text-[10px] font-bold text-slate-200"
-                  >
-                    {chip}
-                  </span>
-                ))}
+                {summaryChips.filter(Boolean).slice(0, 4).map((chip, idx) => {
+                  const isObj = chip && typeof chip === 'object' && !Array.isArray(chip);
+                  const chipText = isObj ? String(chip.label ?? chip.value ?? '') : String(chip);
+                  const chipTone = isObj && chip.tone ? chip.tone : 'border-white/10 text-slate-200';
+                  return (
+                    <span
+                      key={idx}
+                      className={`px-2 py-0.5 rounded-lg bg-slate-950/90 border text-[10px] font-bold ${chipTone}`}
+                    >
+                      {chipText}
+                    </span>
+                  );
+                })}
               </div>
             )}
           </div>
