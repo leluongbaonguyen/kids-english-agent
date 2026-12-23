@@ -6,6 +6,11 @@
  * across the entire app whenever Admin publishes an update on the live environment.
  */
 
+import {
+  DEFAULT_KAWAII_BACKDROP_ID,
+  resolveKawaiiBackdrop
+} from '../constants/kawaiiBackdropsCatalog.js';
+
 export const LIVE_CONFIG_EVENT = 'kids-live-config-updated';
 const STORAGE_CACHE_KEY = 'kids_live_bootstrap_cache_v9';
 
@@ -24,6 +29,7 @@ const DEFAULT_SNAPSHOT = {
     maintenanceMode: false,
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
     motion3dMode: 'ultra',
+    kawaiiBackdropId: DEFAULT_KAWAII_BACKDROP_ID,
     musicVolume: 0.45,
     soundEffectsEnabled: true,
     autoSpeakOnCard: true,
@@ -69,7 +75,9 @@ const DEFAULT_SNAPSHOT = {
 
 function sanitizeSystemConfig(rawCfg = {}) {
   const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...clean } = rawCfg || {};
-  return { ...DEFAULT_SNAPSHOT.systemConfig, ...clean };
+  const merged = { ...DEFAULT_SNAPSHOT.systemConfig, ...clean };
+  merged.kawaiiBackdropId = resolveKawaiiBackdrop(merged.kawaiiBackdropId).id;
+  return merged;
 }
 
 function readCachedSnapshot() {

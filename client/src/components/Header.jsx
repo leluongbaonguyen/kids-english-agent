@@ -1,5 +1,5 @@
 import { useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, Moon, Sun, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import { subscribeLifecycle, getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
@@ -34,8 +34,6 @@ export function Header({
   onOpenVault,
   onOpenEcoSleep,
   onOpenCommandPalette,
-  uiTheme = 'cosmic',
-  onToggleTheme,
   onOpenLongman,
   onOpenUserProfile,
   canUseDailyPlanner = false,
@@ -132,11 +130,10 @@ export function Header({
                 data-sidebar-header-toggle="true"
                 onClick={onToggleVerticalSidebar}
                 aria-expanded={sidebarDesktopMode !== 'hidden' || isMobileSidebarOpen}
-                className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-2xl border text-[11px] font-black transition cursor-pointer active:scale-95 touch-manipulation whitespace-nowrap ${
-                  sidebarDesktopMode !== 'hidden'
-                    ? 'w-9 lg:bg-pink-500/22 lg:border-pink-300/55 lg:text-pink-100 bg-slate-900/90 border-pink-300/30 text-pink-200 hover:border-pink-300/70'
-                    : 'w-9 lg:w-auto lg:px-2.5 bg-slate-900/90 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/75'
-                }`}
+                className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-2xl border text-[11px] font-black transition cursor-pointer active:scale-95 touch-manipulation whitespace-nowrap ${sidebarDesktopMode !== 'hidden'
+                  ? 'w-9 lg:bg-pink-500/22 lg:border-pink-300/55 lg:text-pink-100 bg-slate-900/90 border-pink-300/30 text-pink-200 hover:border-pink-300/70'
+                  : 'w-9 lg:w-auto lg:px-2.5 bg-slate-900/90 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/75'
+                  }`}
                 title={
                   sidebarDesktopMode !== 'hidden'
                     ? 'Ẩn / Mở Menu Dọc Hệ Thống (Alt+M)'
@@ -226,19 +223,6 @@ export function Header({
               >
                 <Search className="h-4 w-4 lg:h-3.5 lg:w-3.5 shrink-0" />
                 <span className="hidden lg:inline">Tìm nhanh</span>
-              </button>
-            )}
-
-            {/* Dual Theme Toggle (Desktop/Tablet header; also 1-tap inside Menu on mobile) */}
-            {onToggleTheme && (
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="hidden md:inline-flex h-9 w-9 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-amber-300/30 text-amber-200 hover:text-white hover:border-amber-300/70 transition items-center justify-center cursor-pointer shrink-0"
-                title={uiTheme === 'daylight' ? 'Chuyển sang giao diện Cosmic 3D (Tối)' : 'Chuyển sang giao diện Sáng Học Tập (Daylight)'}
-                aria-label="Đổi giao diện Sáng hoặc Tối"
-              >
-                {uiTheme === 'daylight' ? <Moon className="h-3.5 w-3.5 text-indigo-500" /> : <Sun className="h-3.5 w-3.5 text-amber-300" />}
               </button>
             )}
 
@@ -422,8 +406,6 @@ export function Header({
             onOpenSessionGuard={onOpenSessionGuard}
             onOpenAppUpdate={() => setIsUpdateModalOpen(true)}
             hasAppUpdate={updateState.hasUpdate}
-            uiTheme={uiTheme}
-            onToggleTheme={onToggleTheme}
             sessionLockEnabled={sessionLockEnabled}
             ecoSnap={ecoSnap}
             isMinhAnh={isMinhAnh}

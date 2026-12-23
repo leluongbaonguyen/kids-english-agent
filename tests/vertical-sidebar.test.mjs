@@ -63,7 +63,6 @@ test('SystemVerticalSidebar covers 100% of learning routes, tools, system contro
     'onOpenVault',
     'onOpenEcoSleep',
     'onOpenSessionGuard',
-    'onToggleTheme',
     'onLogout'
   ]) {
     assert.ok(src.includes(requiredToken), `SystemVerticalSidebar must wire "${requiredToken}"`);
@@ -108,8 +107,8 @@ test('App.jsx, Header.jsx, KidsEnglishDashboard.jsx & index.css integrate System
   assert.ok(dashSrc.includes('extraModalReq'), 'KidsEnglishDashboard.jsx must support extraModalReq for Vocab Book / Avatar Pet / Parent Report');
   assert.ok(
     cssSrc.includes('.system-vsidebar') &&
-      cssSrc.includes('html[data-theme="daylight"] .system-vsidebar') &&
+      !cssSrc.includes('html[data-theme="daylight"]') &&
       cssSrc.includes('.music-player-anchor'),
-    'index.css must style SystemVerticalSidebar for Cosmic Dark & Daylight and auto-offset the music dock cleanly'
+    'index.css must style SystemVerticalSidebar for Cosmic Dark-Only mode and auto-offset the music dock cleanly'
   );
 });

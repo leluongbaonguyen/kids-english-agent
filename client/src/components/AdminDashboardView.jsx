@@ -31,7 +31,8 @@ import {
   Power,
   RotateCcw,
   Smartphone,
-  Gamepad2
+  Gamepad2,
+  Palette
 } from 'lucide-react';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
@@ -57,6 +58,8 @@ import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
 import { AdminEntityModals } from './AdminEntityModals.jsx';
 import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
+import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
+import { DEFAULT_KAWAII_BACKDROP_ID, resolveKawaiiBackdrop } from '../constants/kawaiiBackdropsCatalog.js';
 
 function extractYouTubeId(input) {
   if (!input) return '';
@@ -97,6 +100,7 @@ const NAV_GROUPS = [
   {
     groupTitle: '4. AI, CẤU HÌNH & OPS',
     items: [
+      { key: 'backdrops', label: '20 Nền Kawaii Tối', icon: Palette },
       { key: 'ai_tech', label: 'AI Gia Sư & Cấu Hình', icon: Bot },
       { key: 'ops_backup', label: 'Flags, Nhật Ký & Backup', icon: HardDrive }
     ]
@@ -117,7 +121,9 @@ export default function AdminDashboardView({
   onLogout,
   addToast,
   onOpenStudentPreview,
-  onRefreshLiveConfig
+  onRefreshLiveConfig,
+  previewBackdropId = '',
+  onPreviewBackdrop
 }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [curriculumSubTab, setCurriculumSubTab] = useState('lessons'); // 'lessons' | 'srs' | 'age'
@@ -156,6 +162,7 @@ export default function AdminDashboardView({
     maintenanceMode: false,
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
     motion3dMode: 'ultra',
+    kawaiiBackdropId: DEFAULT_KAWAII_BACKDROP_ID,
     musicVolume: 0.45,
     soundEffectsEnabled: true,
     autoSpeakOnCard: true,
@@ -2329,6 +2336,23 @@ export default function AdminDashboardView({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="sm:col-span-2 p-3 rounded-2xl bg-slate-950/90 border border-pink-400/35 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-pink-200">
+                            🎨 Nền Tối Kawaii Đang Phát Live
+                          </div>
+                          <div className="text-xs font-bold text-white truncate mt-0.5">
+                            {resolveKawaiiBackdrop(sysConfig.kawaiiBackdropId).icon} #{String(resolveKawaiiBackdrop(sysConfig.kawaiiBackdropId).number).padStart(2, '0')} {resolveKawaiiBackdrop(sysConfig.kawaiiBackdropId).name}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('backdrops')}
+                          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-black text-[11px] cursor-pointer shrink-0"
+                        >
+                          🎨 Chọn Trong 20 Nền →
+                        </button>
+                      </div>
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Hiệu Ứng Tương Tác Thẻ</label>
                         <select value={sysConfig.motion3dMode || 'ultra'} onChange={(e) => setSysConfig((p) => ({ ...p, motion3dMode: e.target.value }))} className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-pink-200 font-bold">
@@ -2387,6 +2411,7 @@ export default function AdminDashboardView({
                         runLiveMutation(
                           () => adminApi.updateConfig({
                             motion3dMode: sysConfig.motion3dMode || 'ultra',
+                            kawaiiBackdropId: resolveKawaiiBackdrop(sysConfig.kawaiiBackdropId).id,
                             speechRateEn: sysConfig.speechRateEn,
                             speechRateZh: sysConfig.speechRateZh,
                             maxDailyWords: sysConfig.maxDailyWords,
@@ -2441,6 +2466,25 @@ export default function AdminDashboardView({
                   </div>
                 </section>
               </div>
+            )}
+
+            {/* ══════════════════ TAB 11B: STUDIO 20 NỀN KAWAII TỐI LIVE ══════════════════ */}
+            {activeTab === 'backdrops' && (
+              <AdminBackdropStudioPanel
+                activeBackdropId={sysConfig.kawaiiBackdropId || DEFAULT_KAWAII_BACKDROP_ID}
+                previewBackdropId={previewBackdropId}
+                onPreviewBackdrop={onPreviewBackdrop}
+                isSaving={isSaving}
+                onPublishBackdrop={(nextId) => {
+                  const chosen = resolveKawaiiBackdrop(nextId);
+                  setSysConfig((prev) => ({ ...prev, kawaiiBackdropId: chosen.id }));
+                  onPreviewBackdrop?.('');
+                  runLiveMutation(
+                    () => adminApi.updateConfig({ kawaiiBackdropId: chosen.id }),
+                    `🎨 Đã đổi nền toàn hệ thống sang ${chosen.icon} #${String(chosen.number).padStart(2, '0')} ${chosen.name}!`
+                  );
+                }}
+              />
             )}
 
             {/* ══════════════════ TAB 12: FLAGS, RELEASES, AUDIT, TRASH & BACKUP ══════════════════ */}

@@ -762,8 +762,32 @@ const memoryNotifications = [
   { id: 'notif_02', title: '🌙 Giờ Ôn Tập Tối (7:00 PM)', schedule: '19:00', recipient: 'Tất Cả Học Viên', status: 'enabled' }
 ];
 
+const VALID_KAWAII_BACKDROP_IDS = new Set([
+  'cosmic_velvet_dream',
+  'starlight_unicorn_nebula',
+  'moonlight_bunny_palace',
+  'aurora_polar_bear',
+  'zodiac_galaxy_cat',
+  'sakura_midnight_garden',
+  'enchanted_firefly_forest',
+  'lotus_lantern_river',
+  'lavender_dream_meadow',
+  'cherry_blossom_castle',
+  'strawberry_milk_night',
+  'matcha_mochi_cafe',
+  'cotton_candy_carnival',
+  'honey_bee_sunflower',
+  'macaron_paris_velvet',
+  'deep_sea_jellyfish',
+  'coral_mermaid_lagoon',
+  'lantern_festival_china',
+  'cozy_rainbow_library',
+  'crystal_prism_studio'
+]);
+
 let systemConfig = {
   motion3dMode: 'ultra',
+  kawaiiBackdropId: 'cosmic_velvet_dream',
   maintenanceMode: false,
   announcementText: '',
   musicEnabled: true,
@@ -813,12 +837,21 @@ export async function deleteNotification(id) {
   return { id, deleted: true };
 }
 
-export async function getSystemConfig() { return systemConfig; }
+let systemConfigRevision = 1;
+
+export async function getSystemConfig() { return { ...systemConfig, revision: systemConfigRevision }; }
 export async function updateSystemConfig(data) {
   const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...cleanData } = data || {};
+  if (Object.prototype.hasOwnProperty.call(cleanData, 'kawaiiBackdropId')) {
+    const candidate = String(cleanData.kawaiiBackdropId || '').trim();
+    cleanData.kawaiiBackdropId = VALID_KAWAII_BACKDROP_IDS.has(candidate)
+      ? candidate
+      : 'cosmic_velvet_dream';
+  }
   systemConfig = { ...systemConfig, ...cleanData };
+  systemConfigRevision += 1;
   await recordAuditLog('UPDATE_CONFIG', 'system_config', 'global', systemConfig);
-  return systemConfig;
+  return { ...systemConfig, revision: systemConfigRevision };
 }
 
 // ----------------------------------------------------

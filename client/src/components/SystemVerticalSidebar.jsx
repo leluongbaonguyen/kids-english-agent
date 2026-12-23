@@ -11,8 +11,6 @@ import {
   ChevronRight,
   Star,
   Flame,
-  Sun,
-  Moon,
   LogOut,
   Lock,
   ShieldCheck,
@@ -142,8 +140,6 @@ function SystemVerticalSidebarInner({
   canUseDailyPlanner = false,
   isAdminPreview = false,
   onExitStudentPreview,
-  uiTheme = 'cosmic',
-  onToggleTheme,
   sessionLockEnabled = true,
   isFullscreen = false,
   onToggleFullscreen,
@@ -960,11 +956,11 @@ function SystemVerticalSidebarInner({
           <>
             <button
               type="button"
-              onClick={() => onToggleTheme?.()}
+              onClick={() => onOpenUserProfile?.()}
               className="system-vsidebar-ctrl-btn h-10 w-10 rounded-xl border border-amber-300/30 bg-white/[0.05] hover:bg-amber-400/20 text-amber-200 flex items-center justify-center cursor-pointer transition"
-              title={uiTheme === 'daylight' ? 'Chuyển sang Giao Diện Tối Cosmic' : 'Chuyển sang Giao Diện Sáng Daylight'}
+              title="Hồ sơ học tập & Sao thành tích"
             >
-              {uiTheme === 'daylight' ? <Moon className="h-4 w-4 text-indigo-400" /> : <Sun className="h-4 w-4 text-amber-300" />}
+              <UserCircle2 className="h-4 w-4 text-amber-300" />
             </button>
             <button
               type="button"
@@ -980,16 +976,12 @@ function SystemVerticalSidebarInner({
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
-                onClick={() => onToggleTheme?.()}
+                onClick={() => runAndCloseMobile(onOpenUserProfile)}
                 className="system-vsidebar-footer-btn py-2 px-2.5 rounded-xl border border-amber-300/25 bg-white/[0.05] hover:bg-amber-400/15 text-amber-200 text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
-                title="Đổi giao diện Sáng / Tối"
+                title="Mở hồ sơ, điểm danh & đổi mật khẩu"
               >
-                {uiTheme === 'daylight' ? (
-                  <Moon className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-                ) : (
-                  <Sun className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                )}
-                <span className="truncate">{uiTheme === 'daylight' ? 'Nền Tối' : 'Nền Sáng'}</span>
+                <UserCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                <span className="truncate">Hồ Sơ</span>
               </button>
               <button
                 type="button"

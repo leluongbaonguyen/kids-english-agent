@@ -24,7 +24,8 @@ import {
 } from './services/learningProgressHub.js';
 import { DBSyncEngine } from './services/dbSyncEngine.js';
 import { flushOfflineSrsQueue } from './services/srsService.js';
-import { getSavedUiTheme, toggleUiTheme, subscribeUiTheme } from './services/themeEngine.js';
+import { applyUiTheme } from './services/themeEngine.js';
+import { resolveKawaiiBackdrop } from './constants/kawaiiBackdropsCatalog.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
@@ -248,7 +249,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       : null;
   });
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [uiTheme, setUiTheme] = useState(() => getSavedUiTheme());
+  const [adminPreviewBackdropId, setAdminPreviewBackdropId] = useState('');
   const [longmanTrigger, setLongmanTrigger] = useState(0);
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
   const [cmsTrigger, setCmsTrigger] = useState(0);
@@ -293,9 +294,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     });
   }, []);
 
-  // Subscribe to global theme changes + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
+  // Enforce Cosmic Dark-Only mode + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
   useEffect(() => {
-    const unsub = subscribeUiTheme((next) => setUiTheme(next));
+    applyUiTheme('cosmic', false);
     const onGlobalKey = (e) => {
       if (isChildLocked || isAdminWorkspaceRef.current) return;
       const keyLower = String(e.key || '').toLowerCase();
@@ -309,21 +310,19 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => {
-      unsub();
       window.removeEventListener('keydown', onGlobalKey);
     };
   }, [isChildLocked, handleToggleVerticalSidebar]);
 
-  const handleToggleTheme = useCallback(() => {
-    const next = toggleUiTheme();
-    setUiTheme(next);
-    addToast?.(
-      next === 'daylight'
-        ? '☀️ Đã chuyển sang Giao Diện Sáng Học Tập (Daylight Paper Pro)!'
-        : '🌌 Đã chuyển sang Giao Diện Cosmic 3D (Đêm Vũ Trụ)!',
-      'info'
-    );
-  }, [addToast]);
+  // Keep browser address bar dark theme-color synced with the active Admin-selected Kawaii backdrop
+  const activeKawaiiBackdropId = resolveKawaiiBackdrop(liveConfig?.systemConfig?.kawaiiBackdropId).id;
+  useEffect(() => {
+    const preset = resolveKawaiiBackdrop(adminPreviewBackdropId || activeKawaiiBackdropId);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && preset?.themeColor) {
+      meta.setAttribute('content', preset.themeColor);
+    }
+  }, [activeKawaiiBackdropId, adminPreviewBackdropId]);
 
   useEffect(() => {
     activeTabRef.current = activeTab;
@@ -371,7 +370,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       setLiveConfig((prev) =>
-        prev?.revision === snap?.revision && prev?.connected === snap?.connected ? prev : snap
+        prev?.revision === snap?.revision &&
+        prev?.connected === snap?.connected &&
+        prev?.systemConfig?.kawaiiBackdropId === snap?.systemConfig?.kawaiiBackdropId
+          ? prev
+          : snap
       );
     });
 
@@ -887,7 +890,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const introMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
-        <KawaiiStaticBackdrop variant="studio" />
+        <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={introMotionMode !== 'eco'} />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -964,7 +967,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const adminAuthMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
-        <KawaiiStaticBackdrop variant="admin" />
+        <KawaiiStaticBackdrop variant="admin" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={adminAuthMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
@@ -999,7 +1002,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const authMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
-        <KawaiiStaticBackdrop variant="studio" />
+        <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
@@ -1020,20 +1023,20 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isAuthenticated && currentUser?.mustChangePassword) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
-        <KawaiiStaticBackdrop variant="studio" />
+        <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <div className="relative z-10">
-        <Suspense fallback={<AppShellSkeleton />}>
-          <FirstLoginPasswordGate
-            currentUser={currentUser}
-            onPasswordChanged={(nextUser) => {
-              setCurrentUser(nextUser);
-              syncCloudVaultNow(true).catch(() => { });
-            }}
-            onLogout={() => handleLogout('auth')}
-            addToast={addToast}
-          />
-        </Suspense>
+          <Suspense fallback={<AppShellSkeleton />}>
+            <FirstLoginPasswordGate
+              currentUser={currentUser}
+              onPasswordChanged={(nextUser) => {
+                setCurrentUser(nextUser);
+                syncCloudVaultNow(true).catch(() => { });
+              }}
+              onLogout={() => handleLogout('auth')}
+              addToast={addToast}
+            />
+          </Suspense>
         </div>
       </div>
     );
@@ -1056,7 +1059,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isMaintenanceBlocked) {
     return (
       <div className="app-root-shell relative min-h-screen min-h-[100dvh] w-full bg-transparent text-white flex flex-col items-center justify-center p-4 text-center">
-        <KawaiiStaticBackdrop variant="studio" />
+        <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <div className="relative z-10 w-full max-w-md rounded-3xl border border-amber-400/40 bg-slate-900/95 p-6 sm:p-8 shadow-2xl space-y-5 flex flex-col items-center">
           <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-3xl">
             🛠️
@@ -1097,7 +1100,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isAdmin && !studentPreviewMode && !isChildLocked) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent text-slate-100 font-sans overflow-x-clip">
-        <KawaiiStaticBackdrop variant="admin" />
+        <KawaiiStaticBackdrop
+          variant={adminPreviewBackdropId ? 'studio' : 'admin'}
+          backdropId={adminPreviewBackdropId || activeKawaiiBackdropId}
+        />
         {renderSessionGuardModal()}
         <Global3DMotionEngine enabled={liveSysCfg.motion3dMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -1111,7 +1117,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             onLogout={handleSafeLogout}
             addToast={addToast}
             onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
+            previewBackdropId={adminPreviewBackdropId}
+            onPreviewBackdrop={setAdminPreviewBackdropId}
             onOpenStudentPreview={() => {
+              setAdminPreviewBackdropId('');
               refreshLiveSystemSnapshot(true);
               setStudentPreviewMode(true);
             }}
@@ -1130,7 +1139,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         : 'pb-0'
         }`}
     >
-      <KawaiiStaticBackdrop variant="studio" />
+      <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}
@@ -1169,11 +1178,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
       {/* Auto-Responsive Full-Viewport Application Shell (Symmetric Docked Vertical Sidebar + Main Workspace) */}
       <div
-        className={`relative z-10 w-full mx-auto flex items-start ${
-          !isChildLocked && sidebarDesktopMode !== 'hidden'
-            ? 'px-0 sm:px-3 lg:px-3 xl:px-4 lg:gap-3 xl:gap-4'
-            : 'px-0 sm:px-3 lg:px-4 xl:px-5'
-        }`}
+        className={`relative z-10 w-full mx-auto flex items-start ${!isChildLocked && sidebarDesktopMode !== 'hidden'
+          ? 'px-0 sm:px-3 lg:px-3 xl:px-4 lg:gap-3 xl:gap-4'
+          : 'px-0 sm:px-3 lg:px-4 xl:px-5'
+          }`}
       >
         {/* Collapsible Full-System Vertical Sidebar Menu (Desktop Sticky Rail + Mobile Slide-In Drawer) */}
         {!isChildLocked && (
@@ -1189,8 +1197,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             canUseDailyPlanner={canUseDailyPlanner}
             isAdminPreview={Boolean(isAdmin && studentPreviewMode)}
             onExitStudentPreview={() => setStudentPreviewMode(false)}
-            uiTheme={uiTheme}
-            onToggleTheme={handleToggleTheme}
             sessionLockEnabled={sessionLockEnabled}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
@@ -1221,8 +1227,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onOpenVault={() => setVaultModalOpen(true)}
               onOpenEcoSleep={() => setEcoModalOpen(true)}
               onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-              uiTheme={uiTheme}
-              onToggleTheme={handleToggleTheme}
               isFullscreen={isFullscreen}
               onToggleFullscreen={handleToggleFullscreen}
               activeTab={effectiveActiveTab}
@@ -1240,120 +1244,120 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           </div>
         )}
 
-        {/* Live Global Announcement Banner Published by Admin */}
-        {!isChildLocked &&
-          liveSysCfg.announcementEnabled &&
-          String(liveSysCfg.announcementText || '').trim() &&
-          dismissedAnnouncement !== liveSysCfg.announcementText && (
-            <div
-              className={`w-[calc(100%-24px)] sm:w-full mx-auto mt-2 px-3.5 sm:px-4 py-2 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2 text-xs font-bold shadow-lg ${liveSysCfg.announcementType === 'warning'
-                ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
-                : liveSysCfg.announcementType === 'success'
-                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
-                  : liveSysCfg.announcementType === 'promo'
-                    ? 'bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border-pink-400/50 text-white'
-                    : 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
-                }`}
-            >
-              <span>📢 {liveSysCfg.announcementText}</span>
-              <button
-                type="button"
-                onClick={() => setDismissedAnnouncement(liveSysCfg.announcementText)}
-                className="px-2 py-0.5 rounded-lg bg-slate-950/60 hover:bg-slate-900 border border-white/15 text-[10px] font-black text-slate-200 cursor-pointer"
+          {/* Live Global Announcement Banner Published by Admin */}
+          {!isChildLocked &&
+            liveSysCfg.announcementEnabled &&
+            String(liveSysCfg.announcementText || '').trim() &&
+            dismissedAnnouncement !== liveSysCfg.announcementText && (
+              <div
+                className={`w-[calc(100%-24px)] sm:w-full mx-auto mt-2 px-3.5 sm:px-4 py-2 rounded-2xl border text-center flex flex-wrap items-center justify-center gap-2 text-xs font-bold shadow-lg ${liveSysCfg.announcementType === 'warning'
+                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
+                  : liveSysCfg.announcementType === 'success'
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                    : liveSysCfg.announcementType === 'promo'
+                      ? 'bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border-pink-400/50 text-white'
+                      : 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
+                  }`}
               >
-                Ẩn
-              </button>
-            </div>
-          )}
-
-        {/* Live Offline Status Pill when Internet Drops */}
-        {isOffline && !offlineScreenOpen && (
-          <div className="w-[calc(100%-24px)] sm:w-full mx-auto mt-2 px-3.5 sm:px-4 py-2 rounded-2xl border border-amber-400/50 bg-amber-500/20 text-amber-100 text-xs font-black flex flex-wrap items-center justify-center gap-2.5 shadow-lg">
-            <span>📡 Đang Mất Mạng (Chế Độ Học Offline)</span>
-            <button
-              type="button"
-              onClick={() => setOfflineScreenOpen(true)}
-              className="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer"
-            >
-              Thử Kết Nối Lại
-            </button>
-          </div>
-        )}
-
-        {/* Main Learning Dashboard Workspace (Aligned flush with Header; safe bottom clearance on mobile) */}
-        <main className="w-full mx-auto flex flex-col items-stretch px-3 sm:px-0 pt-2.5 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+92px)] md:pb-14">
-          {offlineScreenOpen ? (
-            <SystemStatusErrorScreen
-              mode="offline"
-              onContinueOffline={() => setOfflineScreenOpen(false)}
-              onRetrySuccess={() => {
-                setIsOffline(false);
-                setOfflineScreenOpen(false);
-              }}
-            />
-          ) : effectiveActiveTab === 'not_found' ? (
-            <SystemStatusErrorScreen
-              mode="404"
-              attemptedPath={typeof window !== 'undefined' ? window.location.hash || window.location.pathname : ''}
-              onGoHome={() => handleSafeSetActiveTab('home')}
-              onOpenPlanner={canUseDailyPlanner ? () => handleSafeSetActiveTab('daily_planner') : undefined}
-            />
-          ) : !isCurrentModuleEnabled && !isAdmin ? (
-            <div className="my-8 w-full max-w-lg rounded-3xl border border-rose-400/35 bg-slate-900/95 p-6 sm:p-8 text-center space-y-4 shadow-2xl flex flex-col items-center">
-              <div className="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-3xl">
-                🔒
+                <span>📢 {liveSysCfg.announcementText}</span>
+                <button
+                  type="button"
+                  onClick={() => setDismissedAnnouncement(liveSysCfg.announcementText)}
+                  className="px-2 py-0.5 rounded-lg bg-slate-950/60 hover:bg-slate-900 border border-white/15 text-[10px] font-black text-slate-200 cursor-pointer"
+                >
+                  Ẩn
+                </button>
               </div>
-              <h2 className="text-lg sm:text-xl font-black text-white font-heading text-balance">
-                Phân Hệ Đang Tạm Đóng Bởi Quản Trị Viên
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-300 text-pretty">
-                Quản trị viên hiện đang tạm tắt phân hệ này trên hệ thống thật để cập nhật nội dung. Hãy chọn phân hệ khác hoặc quay lại sau nhé!
-              </p>
+            )}
+
+          {/* Live Offline Status Pill when Internet Drops */}
+          {isOffline && !offlineScreenOpen && (
+            <div className="w-[calc(100%-24px)] sm:w-full mx-auto mt-2 px-3.5 sm:px-4 py-2 rounded-2xl border border-amber-400/50 bg-amber-500/20 text-amber-100 text-xs font-black flex flex-wrap items-center justify-center gap-2.5 shadow-lg">
+              <span>📡 Đang Mất Mạng (Chế Độ Học Offline)</span>
               <button
                 type="button"
-                onClick={() => handleSafeSetActiveTab('home')}
-                className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-xs shadow-lg cursor-pointer"
+                onClick={() => setOfflineScreenOpen(true)}
+                className="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer"
               >
-                🏠 Quay Về Trung Tâm Học Tập
+                Thử Kết Nối Lại
               </button>
             </div>
-          ) : effectiveActiveTab === 'daily_planner' && canUseDailyPlanner ? (
-            <div key={`daily_planner_${currentAccountId}`} className="w-full route-3d-enter">
-              <SectionErrorBoundary sectionName="DailyPlanner" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
-                <Suspense fallback={<DashboardTabSkeleton variant="planner" />}>
-                  <DailyPlannerPage
-                    key={currentAccountId}
-                    addToast={addToast}
-                    onNavigateTab={handleSafeSetActiveTab}
-                  />
-                </Suspense>
-              </SectionErrorBoundary>
-            </div>
-          ) : (
-            <div key={`dashboard_${currentAccountId}`} className="w-full">
-              <SectionErrorBoundary sectionName="LearningWorkspace" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
-                <KidsEnglishDashboard
-                  key={currentAccountId}
-                  plan={null}
-                  addToast={addToast}
-                  activeTab={effectiveActiveTab}
-                  setActiveTab={handleSafeSetActiveTab}
-                  longmanTrigger={longmanTrigger}
-                  userProfileTrigger={userProfileTrigger}
-                  cmsTrigger={cmsTrigger}
-                  homeworkTrigger={homeworkTrigger}
-                  extraModalReq={extraModalReq}
-                  onClearModalTriggers={clearDashboardModalTriggers}
-                  currentActorProps={currentActor}
-                  currentUserProps={currentUser}
-                  canUseDailyPlanner={canUseDailyPlanner}
-                  onSwitchActorProps={handleSafeSwitchActor}
-                  onLogoutProps={handleSafeLogout}
-                />
-              </SectionErrorBoundary>
-            </div>
           )}
-        </main>
+
+          {/* Main Learning Dashboard Workspace (Aligned flush with Header; safe bottom clearance on mobile) */}
+          <main className="w-full mx-auto flex flex-col items-stretch px-3 sm:px-0 pt-2.5 sm:pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+92px)] md:pb-14">
+            {offlineScreenOpen ? (
+              <SystemStatusErrorScreen
+                mode="offline"
+                onContinueOffline={() => setOfflineScreenOpen(false)}
+                onRetrySuccess={() => {
+                  setIsOffline(false);
+                  setOfflineScreenOpen(false);
+                }}
+              />
+            ) : effectiveActiveTab === 'not_found' ? (
+              <SystemStatusErrorScreen
+                mode="404"
+                attemptedPath={typeof window !== 'undefined' ? window.location.hash || window.location.pathname : ''}
+                onGoHome={() => handleSafeSetActiveTab('home')}
+                onOpenPlanner={canUseDailyPlanner ? () => handleSafeSetActiveTab('daily_planner') : undefined}
+              />
+            ) : !isCurrentModuleEnabled && !isAdmin ? (
+              <div className="my-8 w-full max-w-lg rounded-3xl border border-rose-400/35 bg-slate-900/95 p-6 sm:p-8 text-center space-y-4 shadow-2xl flex flex-col items-center">
+                <div className="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-3xl">
+                  🔒
+                </div>
+                <h2 className="text-lg sm:text-xl font-black text-white font-heading text-balance">
+                  Phân Hệ Đang Tạm Đóng Bởi Quản Trị Viên
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300 text-pretty">
+                  Quản trị viên hiện đang tạm tắt phân hệ này trên hệ thống thật để cập nhật nội dung. Hãy chọn phân hệ khác hoặc quay lại sau nhé!
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleSafeSetActiveTab('home')}
+                  className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-xs shadow-lg cursor-pointer"
+                >
+                  🏠 Quay Về Trung Tâm Học Tập
+                </button>
+              </div>
+            ) : effectiveActiveTab === 'daily_planner' && canUseDailyPlanner ? (
+              <div key={`daily_planner_${currentAccountId}`} className="w-full route-3d-enter">
+                <SectionErrorBoundary sectionName="DailyPlanner" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
+                  <Suspense fallback={<DashboardTabSkeleton variant="planner" />}>
+                    <DailyPlannerPage
+                      key={currentAccountId}
+                      addToast={addToast}
+                      onNavigateTab={handleSafeSetActiveTab}
+                    />
+                  </Suspense>
+                </SectionErrorBoundary>
+              </div>
+            ) : (
+              <div key={`dashboard_${currentAccountId}`} className="w-full">
+                <SectionErrorBoundary sectionName="LearningWorkspace" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
+                  <KidsEnglishDashboard
+                    key={currentAccountId}
+                    plan={null}
+                    addToast={addToast}
+                    activeTab={effectiveActiveTab}
+                    setActiveTab={handleSafeSetActiveTab}
+                    longmanTrigger={longmanTrigger}
+                    userProfileTrigger={userProfileTrigger}
+                    cmsTrigger={cmsTrigger}
+                    homeworkTrigger={homeworkTrigger}
+                    extraModalReq={extraModalReq}
+                    onClearModalTriggers={clearDashboardModalTriggers}
+                    currentActorProps={currentActor}
+                    currentUserProps={currentUser}
+                    canUseDailyPlanner={canUseDailyPlanner}
+                    onSwitchActorProps={handleSafeSwitchActor}
+                    onLogoutProps={handleSafeLogout}
+                  />
+                </SectionErrorBoundary>
+              </div>
+            )}
+          </main>
         </div>
       </div>
 
@@ -1392,8 +1396,6 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
                 onOpenVault={() => setVaultModalOpen(true)}
                 onOpenEcoSleep={() => setEcoModalOpen(true)}
-                uiTheme={uiTheme}
-                onToggleTheme={handleToggleTheme}
                 canUseDailyPlanner={canUseDailyPlanner}
               />
             )}

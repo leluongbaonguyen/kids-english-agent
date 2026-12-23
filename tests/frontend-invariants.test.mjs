@@ -17,9 +17,9 @@ test('apiClient error extraction handles both Express object and Worker string e
   assert.equal(extractApiErrorMessage(null, 'Default'), 'Default');
 });
 
-test('themeEngine supports dual Cosmic and Daylight themes cleanly', () => {
-  assert.ok(UI_THEMES.cosmic && UI_THEMES.daylight);
-  assert.equal(applyUiTheme('daylight', false), 'daylight');
+test('themeEngine enforces Cosmic Dark-Only mode cleanly with zero Daylight leak', () => {
+  assert.ok(UI_THEMES.cosmic && !UI_THEMES.daylight, 'Only Cosmic Dark theme must be registered');
+  assert.equal(applyUiTheme('daylight', false), 'cosmic', 'Legacy daylight input must coerce to cosmic dark');
   assert.equal(applyUiTheme('cosmic', false), 'cosmic');
   assert.equal(applyUiTheme('invalid_theme', false), 'cosmic');
 });

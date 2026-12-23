@@ -328,10 +328,11 @@ app.get('/api/v1/public/bootstrap', async (_req, res) => {
     return res.status(200).json({
       ok: true,
       success: true,
-      revision: 1,
+      revision: Number(cfg.revision) || 1,
       serverTime: new Date().toISOString(),
       systemConfig: {
         motion3dMode: cfg.motion3dMode || 'ultra',
+        kawaiiBackdropId: cfg.kawaiiBackdropId || 'cosmic_velvet_dream',
         maintenanceMode: Boolean(cfg.maintenanceMode),
         announcementText: cfg.announcementText || '',
         musicEnabled: cfg.musicEnabled !== false,
@@ -1631,9 +1632,29 @@ app.put('/api/admin/config', async (req, res) => {
   try {
     const { updateSystemConfig } = await import('./store.js');
     const config = await updateSystemConfig(req.body);
-    res.json({ success: true, config });
+    res.json({ success: true, ok: true, revision: config.revision, config, systemConfig: config });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.get('/api/v1/admin/config', authenticateToken, requireRole('admin'), async (_req, res) => {
+  try {
+    const { getSystemConfig } = await import('./store.js');
+    const config = await getSystemConfig();
+    return res.json({ ok: true, success: true, revision: config.revision, systemConfig: config });
+  } catch (error) {
+    return sendV1Error(res, 'SERVER_ERROR', error.message, 500);
+  }
+});
+
+app.put('/api/v1/admin/config', authenticateToken, requireRole('admin'), async (req, res) => {
+  try {
+    const { updateSystemConfig } = await import('./store.js');
+    const config = await updateSystemConfig(req.body || {});
+    return res.json({ ok: true, success: true, revision: config.revision, systemConfig: config });
+  } catch (error) {
+    return sendV1Error(res, 'SERVER_ERROR', error.message, 500);
   }
 });
 

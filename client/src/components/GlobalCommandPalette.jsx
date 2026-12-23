@@ -38,8 +38,6 @@ export default function GlobalCommandPalette({
   onOpenUserProfile,
   onOpenVault,
   onOpenEcoSleep,
-  uiTheme = 'cosmic',
-  onToggleTheme,
   canUseDailyPlanner = false
 }) {
   const [query, setQuery] = useState('');
@@ -136,15 +134,6 @@ export default function GlobalCommandPalette({
   const quickActions = useMemo(() => [
     {
       kind: 'action',
-      id: 'act_theme',
-      icon: uiTheme === 'daylight' ? '🌌' : '☀️',
-      title: uiTheme === 'daylight' ? 'Chuyển sang Giao Diện Cosmic 3D (Tối)' : 'Chuyển sang Giao Diện Sáng Học Tập (Daylight)',
-      subtitle: 'Đổi tông màu dịu mắt ngay lập tức trên toàn hệ thống',
-      badge: 'Theme',
-      run: () => onToggleTheme?.()
-    },
-    {
-      kind: 'action',
       id: 'act_longman',
       icon: '📖',
       title: 'Từ Điển Song Ngữ Anh – Trung – Việt & AI',
@@ -194,7 +183,7 @@ export default function GlobalCommandPalette({
       badge: 'Hiệu năng',
       run: () => onOpenEcoSleep?.()
     }
-  ], [uiTheme, onToggleTheme, onOpenLongman, onOpenUserProfile, onOpenVault, onOpenEcoSleep]);
+  ], [onOpenLongman, onOpenUserProfile, onOpenVault, onOpenEcoSleep]);
 
   const allItems = useMemo(() => {
     const clean = normalizeQuery(query);

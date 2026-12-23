@@ -14,6 +14,29 @@ import {
   isVaultKeyAllowedForUser
 } from './securityHelpers.js';
 
+const VALID_KAWAII_BACKDROP_IDS = new Set([
+  'cosmic_velvet_dream',
+  'starlight_unicorn_nebula',
+  'moonlight_bunny_palace',
+  'aurora_polar_bear',
+  'zodiac_galaxy_cat',
+  'sakura_midnight_garden',
+  'enchanted_firefly_forest',
+  'lotus_lantern_river',
+  'lavender_dream_meadow',
+  'cherry_blossom_castle',
+  'strawberry_milk_night',
+  'matcha_mochi_cafe',
+  'cotton_candy_carnival',
+  'honey_bee_sunflower',
+  'macaron_paris_velvet',
+  'deep_sea_jellyfish',
+  'coral_mermaid_lagoon',
+  'lantern_festival_china',
+  'cozy_rainbow_library',
+  'crystal_prism_studio'
+]);
+
 const DEFAULT_SYSTEM_CONFIG = {
   appName: 'KIDS ACADEMY PRO',
   heroBadge: 'Học Viện Song Ngữ V20.0 • 3D Studio',
@@ -24,6 +47,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   maintenanceMode: false,
   maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
   motion3dMode: 'ultra', // 'ultra' | 'balanced' | 'eco'
+  kawaiiBackdropId: 'cosmic_velvet_dream',
   musicVolume: 0.45,
   soundEffectsEnabled: true,
   autoSpeakOnCard: true,
@@ -2379,6 +2403,10 @@ export class SystemAdminDO extends DurableObject {
     merged.maxFailedLoginAttempts = Math.max(3, Math.min(20, Math.round(Number(merged.maxFailedLoginAttempts) || 7)));
     merged.lockoutMinutes = Math.max(1, Math.min(180, Math.round(Number(merged.lockoutMinutes) || 15)));
     merged.minPasswordLength = Math.max(6, Math.min(32, Math.round(Number(merged.minPasswordLength) || 6)));
+    const candidateBackdrop = String(merged.kawaiiBackdropId || '').trim();
+    merged.kawaiiBackdropId = VALID_KAWAII_BACKDROP_IDS.has(candidateBackdrop)
+      ? candidateBackdrop
+      : 'cosmic_velvet_dream';
 
     const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...cleanMerged } = merged;
     const now = new Date().toISOString();

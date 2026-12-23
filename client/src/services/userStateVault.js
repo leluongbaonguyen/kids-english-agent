@@ -1226,17 +1226,17 @@ function notifyUiForRemoteKeys(changedRecords = []) {
     if (key.startsWith('kids_daily_planner_')) {
       hasPlanner = true;
     }
-    if (key === 'kids_ui_theme_v20' && (newValue === 'daylight' || newValue === 'cosmic')) {
-      nextTheme = newValue;
+    if (key === 'kids_ui_theme_v20') {
+      nextTheme = 'cosmic';
     }
   }
 
   if (nextTheme && typeof document !== 'undefined') {
     try {
-      document.documentElement.dataset.theme = nextTheme;
+      document.documentElement.dataset.theme = 'cosmic';
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', nextTheme === 'daylight' ? '#f6f3ff' : '#0b0817');
-      window.dispatchEvent(new CustomEvent('kids-ui-theme-changed', { detail: { theme: nextTheme, remote: true } }));
+      if (meta) meta.setAttribute('content', '#0b071c');
+      window.dispatchEvent(new CustomEvent('kids-ui-theme-changed', { detail: { theme: 'cosmic', remote: true } }));
     } catch {}
   }
 

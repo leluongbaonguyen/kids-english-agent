@@ -609,7 +609,7 @@ test('SuperArena V4.0 Kawaii Studio & Mobile Pro: wrong-book builder, daily miss
     else globalThis.localStorage = prevLS;
   }
 
-  // 4. CSS brace balance & Daylight theme NOT trapped inside @media (prefers-reduced-motion: reduce)
+  // 4. CSS brace balance & zero legacy Daylight light-theme rules (Dark-only invariant)
   const indexCss = fs.readFileSync(path.resolve('client/src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   let depth = 0;
   let minDepth = 0;
@@ -619,14 +619,7 @@ test('SuperArena V4.0 Kawaii Studio & Mobile Pro: wrong-book builder, daily miss
   }
   assert.equal(minDepth, 0, 'index.css must not have unmatched closing brace');
   assert.equal(depth, 0, `index.css must have balanced braces (net depth=${depth})`);
-  const daylightIdx = indexCss.indexOf('html[data-theme="daylight"] body');
-  assert.ok(daylightIdx > 0, 'Daylight theme root rule must exist');
-  let depthAtDaylight = 0;
-  for (let i = 0; i < daylightIdx; i += 1) {
-    if (indexCss[i] === '{') depthAtDaylight += 1;
-    else if (indexCss[i] === '}') depthAtDaylight -= 1;
-  }
-  assert.equal(depthAtDaylight, 0, 'Daylight theme must sit at top-level CSS scope, NOT inside @media (prefers-reduced-motion)');
+  assert.equal(indexCss.includes('data-theme="daylight"'), false, 'Daylight light theme rules must remain completely removed');
 
   // 5. Header AppUpdateModal mounted only once (no duplicate inside audio popover)
   const headerSrc = fs.readFileSync(path.resolve('client/src/components/Header.jsx'), 'utf8');
