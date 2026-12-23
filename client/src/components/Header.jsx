@@ -119,7 +119,7 @@ export function Header({
 
   return (
     <>
-      <header className="mobile-top-header w-full mx-auto rounded-none sm:rounded-[24px] px-3 sm:px-4 py-2 sm:py-2.5 border-b sm:border border-pink-200/15 sm:border-pink-200/25 bg-[#0f0b24]/92 sm:bg-gradient-to-r sm:from-[#191233]/94 sm:via-[#1e153d]/94 sm:to-[#141a3a]/94 sm:shadow-[0_10px_32px_rgba(244,114,182,0.16),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md sm:mb-1.5 select-none transition-colors duration-200">
+      <header className="mobile-top-header w-full mx-auto rounded-[22px] sm:rounded-[26px] px-3 sm:px-4 py-2 sm:py-2.5 border border-pink-200/25 bg-[#0f0b24]/95 sm:bg-gradient-to-r sm:from-[#191233]/96 sm:via-[#1e153d]/96 sm:to-[#141a3a]/96 shadow-[0_12px_32px_rgba(6,9,19,0.58),0_0_24px_rgba(244,114,182,0.14),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md select-none transition-colors duration-200">
         {/* Clean Single-Row Top Bar (Horizontal nav rail removed in favor of Collapsible Vertical Sidebar) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
           {/* Left: Vertical Sidebar Toggle + Dynamic Back/Route Title or Brand Emblem */}

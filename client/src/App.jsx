@@ -1167,32 +1167,34 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
         {/* Right Main Column (min-w-0 prevents horizontal flex overflow on wide grids/boards) */}
         <div className="min-w-0 flex-1 flex flex-col items-stretch">
-          {/* Sticky Navigation Header (Hidden completely when Child Lock is active) */}
+          {/* Sticky Floating Rounded Navigation Header (Hidden completely when Child Lock is active) */}
           {!isChildLocked && (
-            <div className="app-shell-header sticky top-0 z-30 w-full pt-[env(safe-area-inset-top,0px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-0 sm:pb-1 bg-[#060913]/92 backdrop-blur-md sm:border-b sm:border-pink-300/12 shadow-sm flex justify-center">
-              <Header
-                currentActor={currentActor}
-                onSwitchActor={handleSafeSwitchActor}
-                onLogout={handleSafeLogout}
-                sessionLockEnabled={sessionLockEnabled}
-                onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
-                onOpenVault={() => setVaultModalOpen(true)}
-                onOpenEcoSleep={() => setEcoModalOpen(true)}
-                onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-                isFullscreen={isFullscreen}
-                onToggleFullscreen={handleToggleFullscreen}
-                activeTab={effectiveActiveTab}
-                setActiveTab={handleSafeSetActiveTab}
-                onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
-                onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
-                onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
-                onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
-                canUseDailyPlanner={canUseDailyPlanner}
-                sidebarDesktopMode={sidebarDesktopMode}
-                isMobileSidebarOpen={mobileSidebarOpen}
-                onToggleVerticalSidebar={handleToggleVerticalSidebar}
-                addToast={addToast}
-              />
+            <div className="app-shell-header sticky top-0 z-30 w-full px-2 sm:px-0 pt-[max(env(safe-area-inset-top,0px),6px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 sm:pb-2 bg-transparent flex justify-center pointer-events-none">
+              <div className="w-full pointer-events-auto">
+                <Header
+                  currentActor={currentActor}
+                  onSwitchActor={handleSafeSwitchActor}
+                  onLogout={handleSafeLogout}
+                  sessionLockEnabled={sessionLockEnabled}
+                  onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
+                  onOpenVault={() => setVaultModalOpen(true)}
+                  onOpenEcoSleep={() => setEcoModalOpen(true)}
+                  onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                  isFullscreen={isFullscreen}
+                  onToggleFullscreen={handleToggleFullscreen}
+                  activeTab={effectiveActiveTab}
+                  setActiveTab={handleSafeSetActiveTab}
+                  onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
+                  onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
+                  onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
+                  onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
+                  canUseDailyPlanner={canUseDailyPlanner}
+                  sidebarDesktopMode={sidebarDesktopMode}
+                  isMobileSidebarOpen={mobileSidebarOpen}
+                  onToggleVerticalSidebar={handleToggleVerticalSidebar}
+                  addToast={addToast}
+                />
+              </div>
             </div>
           )}
 
