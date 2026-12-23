@@ -25,7 +25,14 @@ import {
   MessageSquare,
   Zap,
   ShieldCheck,
-  GripVertical
+  GripVertical,
+  Smartphone,
+  Cloud,
+  Lock,
+  Sun,
+  CalendarPlus,
+  RefreshCw,
+  Radio
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { useFreeFloatingPosition } from '../hooks/useFreeFloatingPosition.js';
@@ -55,15 +62,33 @@ import {
   stopSuperLoudStudyAlarm,
   formatClockParts
 } from '../services/studyTimerService.js';
+import {
+  detectStudyClockBackgroundEnv,
+  formatEndClockHHMM,
+  enableStudyClockWebPush,
+  getStudyClockPushStatus,
+  sendStudyClockTestPush,
+  syncStudyTimerToCloud,
+  stopLockScreenMediaSession,
+  syncLockScreenMediaSession,
+  syncDocumentTimerTitle,
+  syncAppIconBadge,
+  pushLiveOsTimerNotification,
+  clearLiveOsTimerNotification,
+  pushCompletedOsTimerNotification,
+  syncScreenWakeLock,
+  releaseScreenWakeLock,
+  exportStudyTimerIcsAlarm
+} from '../services/studyClockBackgroundEngine.js';
 import { openAiCopilot } from '../services/aiCoachHub.js';
 import '../styles/studyClock3d.css';
 
 // Exact 4 EVEN tabs -> symmetric 2x2 (mobile) / 4x1 (desktop)
 const STUDIO_TABS = [
-  { id: 'clock', label: 'Đồng Hồ 3D', icon: Clock },
-  { id: 'analytics', label: 'Phân Tích', icon: BarChart3 },
-  { id: 'ai_coach', label: 'Gia Sư AI', icon: Bot },
-  { id: 'settings', label: 'Nhật Ký & Chuông', icon: Sliders }
+  { id: 'clock', label: 'Đồng Hồ 3D', shortLabel: 'Đồng Hồ 3D', icon: Clock },
+  { id: 'analytics', label: 'Phân Tích', shortLabel: 'Phân Tích', icon: BarChart3 },
+  { id: 'ai_coach', label: 'Gia Sư AI', shortLabel: 'Gia Sư AI', icon: Bot },
+  { id: 'settings', label: 'Chạy Ngầm & Chuông', shortLabel: 'Nền & Chuông', icon: Sliders }
 ];
 
 const TICK_MARKS = Array.from({ length: 60 }, (_, i) => i);
@@ -109,15 +134,77 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * FOCUS_MOTIVATION_QUOTES.length));
   const [alarmBanner, setAlarmBanner] = useState(null); // { phrase, summary, starsEarned, isTest, nextPhase }
+  const [bgEnv, setBgEnv] = useState(() => detectStudyClockBackgroundEnv());
+  const [pushStatus, setPushStatus] = useState({
+    ok: false,
+    realWebPushCount: 0,
+    devices: [],
+    schedule: null,
+    loading: false
+  });
+  const [bgBusy, setBgBusy] = useState(false);
+  const [bgFeedback, setBgFeedback] = useState(null); // { tone: 'success'|'warn'|'info', text }
 
   const lastTickSecRef = useRef(-1);
   const finishingLockRef = useRef(false);
   const bodyScrollRef = useRef(null);
+  const handleStartOrPauseRef = useRef(null);
+  const handleDismissAlarmRef = useRef(null);
+  const lastStatusRef = useRef(timerState.active.status);
+  const lastRemoteSyncAtRef = useRef(0);
 
   const pillFloat = useFreeFloatingPosition({
     storageKey: 'kids_float_pos_clock_v1',
     margins: { left: 8, right: 8, top: 8, bottom: 8 }
   });
+
+  const syncCloudIfEnabled = useCallback((nextState) => {
+    if (!nextState?.settings || nextState.settings.bgPushEnabled === false) return;
+    if (Date.now() - lastRemoteSyncAtRef.current < 800) return;
+    syncStudyTimerToCloud(nextState).catch(() => {});
+  }, []);
+
+  const refreshPushStatus = useCallback(async ({ hydrateRemoteIfIdle = false } = {}) => {
+    setBgEnv(detectStudyClockBackgroundEnv());
+    const res = await getStudyClockPushStatus();
+    if (res && typeof res === 'object') {
+      setPushStatus({
+        ok: Boolean(res.ok),
+        realWebPushCount: Number(res.realWebPushCount) || 0,
+        devices: Array.isArray(res.devices) ? res.devices : [],
+        schedule: res.schedule || null,
+        loading: false
+      });
+      // Seamlessly hydrate a running timer started from user's other phone/laptop when local is idle
+      if (hydrateRemoteIfIdle && res.schedule && res.schedule.status === 'running') {
+        const cur = getStudyTimerState();
+        const remoteEnd = Number(res.schedule.endAtMs) || 0;
+        const stillLive = res.schedule.mode === 'stopwatch' || remoteEnd > Date.now() + 2000;
+        if (cur.active.status === 'idle' && stillLive) {
+          lastRemoteSyncAtRef.current = Date.now();
+          const hydrated = saveStudyTimerState({
+            ...cur,
+            active: {
+              ...cur.active,
+              status: 'running',
+              mode: res.schedule.mode || cur.active.mode,
+              phase: res.schedule.phase || 'focus',
+              subjectId: STUDY_SUBJECTS.some((s) => s.id === res.schedule.subjectId)
+                ? res.schedule.subjectId
+                : cur.active.subjectId,
+              sessionLabel: res.schedule.sessionLabel || cur.active.sessionLabel,
+              targetDurationSec: Number(res.schedule.targetSec) || cur.active.targetDurationSec,
+              startedAt: Number(res.schedule.startedAtMs) || Date.now(),
+              accumulatedMs: Number(res.schedule.accumulatedMs) || 0
+            }
+          });
+          setTimerState(hydrated);
+          setNowMs(Date.now());
+        }
+      }
+    }
+    return res;
+  }, []);
 
   // Sync external updates across tabs or account switch
   useEffect(() => {
@@ -126,8 +213,86 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
     });
   }, []);
 
-  // Stop alarm cleanly on unmount
-  useEffect(() => () => stopSuperLoudStudyAlarm(), []);
+  // Load Push & Cloud schedule on mount (and hydrate remote running timer across devices)
+  useEffect(() => {
+    refreshPushStatus({ hydrateRemoteIfIdle: true });
+  }, [refreshPushStatus]);
+
+  // Refresh Push telemetry whenever user opens the Background & Settings tab
+  useEffect(() => {
+    if (isOpen && studioTab === 'settings') {
+      refreshPushStatus();
+    }
+  }, [isOpen, studioTab, refreshPushStatus]);
+
+  // Real-time Cross-Device Sync via per-user WebSocket (`study_timer_sync`)
+  useEffect(() => {
+    const onRemoteSync = (ev) => {
+      const sch = ev?.detail;
+      if (!sch || typeof sch !== 'object') return;
+      const cur = getStudyTimerState();
+      const validStatus = ['running', 'paused', 'idle'].includes(sch.status) ? sch.status : 'idle';
+      const validMode = STUDY_MODES.some((m) => m.id === sch.mode) ? sch.mode : cur.active.mode;
+      const validPhase = ['focus', 'short_break', 'long_break'].includes(sch.phase) ? sch.phase : 'focus';
+      const validSubject = STUDY_SUBJECTS.some((s) => s.id === sch.subjectId) ? sch.subjectId : cur.active.subjectId;
+      const targetSec = Math.max(60, Math.min(8 * 3600, Math.round(Number(sch.targetSec) || cur.active.targetDurationSec)));
+
+      lastRemoteSyncAtRef.current = Date.now();
+      const saved = saveStudyTimerState({
+        ...cur,
+        active: {
+          ...cur.active,
+          status: validStatus,
+          mode: validMode,
+          phase: validPhase,
+          subjectId: validSubject,
+          sessionLabel: sch.sessionLabel !== undefined ? String(sch.sessionLabel).slice(0, 80) : cur.active.sessionLabel,
+          targetDurationSec: targetSec,
+          startedAt: validStatus === 'running' ? (Number(sch.startedAtMs) || Date.now()) : null,
+          accumulatedMs: Math.max(0, Number(sch.accumulatedMs) || 0)
+        }
+      });
+      setTimerState(saved);
+      setNowMs(Date.now());
+      setCustomMinutes(String(Math.round(targetSec / 60)));
+      if (validStatus === 'running') {
+        addToast?.(`📡 Đã đồng bộ Đồng Hồ 3D từ ${sch.deviceLabel || 'thiết bị khác'}!`, 'info');
+      }
+    };
+    window.addEventListener('kids-study-timer-remote-sync', onRemoteSync);
+    return () => window.removeEventListener('kids-study-timer-remote-sync', onRemoteSync);
+  }, [addToast]);
+
+  // Listen to Service Worker Notification Button actions (Pause/Resume/Next/Open from Phone Notification Bar!)
+  useEffect(() => {
+    const onNotifAction = (ev) => {
+      const action = ev?.detail?.action || '';
+      if (action === 'clock_toggle_pause') {
+        handleStartOrPauseRef.current?.();
+      } else if (action === 'clock_next') {
+        handleDismissAlarmRef.current?.(true);
+      } else if (action === 'clock_open') {
+        setStudioTab('clock');
+        onOpen?.();
+      }
+    };
+    window.addEventListener('kids-study-clock-notif-action', onNotifAction);
+    return () => window.removeEventListener('kids-study-clock-notif-action', onNotifAction);
+  }, [onOpen]);
+
+  // Stop alarm & release Wake Lock cleanly on unmount
+  useEffect(
+    () => () => {
+      stopSuperLoudStudyAlarm();
+      releaseScreenWakeLock();
+      const cur = getStudyTimerState();
+      if (cur.active.status === 'idle') {
+        stopLockScreenMediaSession();
+        clearLiveOsTimerNotification();
+      }
+    },
+    []
+  );
 
   // Auto-scroll modal body cleanly to top whenever opened or switching tabs (prevents top clipping!)
   useEffect(() => {
@@ -173,6 +338,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
       });
       setTimerState(saved);
       setNowMs(Date.now());
+      syncCloudIfEnabled(saved);
       if (shouldStart && saved.settings.chimeEnabled) {
         playStudyClockChime('start');
       }
@@ -180,7 +346,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
         addToast?.(cmd.toastMessage, 'success');
       }
     },
-    [addToast]
+    [addToast, syncCloudIfEnabled]
   );
 
   // Consume any pending command on cold mount + subscribe to live open events
@@ -280,9 +446,14 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
       });
       setTimerState(next);
       setNowMs(Date.now());
+      syncCloudIfEnabled(next);
       if (next.settings.chimeEnabled) playStudyClockChime('start');
     }
-  }, []);
+  }, [syncCloudIfEnabled]);
+
+  useEffect(() => {
+    handleDismissAlarmRef.current = handleDismissAlarm;
+  }, [handleDismissAlarm]);
 
   // Auto-complete when Countdown / Pomodoro / Deep Focus hits 00:00
   useEffect(() => {
@@ -312,6 +483,12 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
       nextPhase: res.state.active.phase
     });
 
+    // Fire rich OS completion notification immediately (desktop & phone notification shade)
+    pushCompletedOsTimerNotification(
+      wasFocus ? `🔔 Hết Giờ Rồi! Hoàn Thành ${subject.short}` : '☕ Hết Giờ Nghỉ — Quay Lại Học Nào!',
+      summaryText
+    );
+
     if (wasFocus && res.session) {
       addToast?.(
         `🔔 Hết giờ rồi! +${res.session.starsEarned}⭐ (${formatDurationHuman(res.session.durationSec)})`,
@@ -321,6 +498,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
       addToast?.('☕ Hết giờ nghỉ! Sẵn sàng bắt đầu chu kỳ học kế tiếp!', 'info');
     }
 
+    let finalState = res.state;
     if (res.state.settings.autoStartBreak && res.state.active.phase !== 'focus') {
       const started = saveStudyTimerState({
         ...res.state,
@@ -332,34 +510,80 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
         }
       });
       setTimerState(started);
+      finalState = started;
+    } else {
+      stopLockScreenMediaSession();
+      releaseScreenWakeLock();
     }
+    syncCloudIfEnabled(finalState);
 
     window.setTimeout(() => {
       finishingLockRef.current = false;
     }, 600);
-  }, [clock.isFinished, clock.targetMs, timerState, active.mode, active.phase, subject.label, isOpen, onOpen, triggerAlarmExperience, addToast]);
+  }, [clock.isFinished, clock.targetMs, timerState, active.mode, active.phase, subject.label, subject.short, isOpen, onOpen, triggerAlarmExperience, addToast, syncCloudIfEnabled]);
 
-  // Tab-switch distraction telemetry when running a focus session
+  // Tab-switch distraction telemetry + instant Lock Screen & OS Notification refresh when backgrounded
   useEffect(() => {
-    if (!isRunning || active.phase !== 'focus') return undefined;
     const onVis = () => {
+      const cur = getStudyTimerState();
       if (document.hidden) {
-        const cur = getStudyTimerState();
-        if (cur.active.status === 'running' && cur.active.phase === 'focus') {
-          const updated = saveStudyTimerState({
-            ...cur,
-            active: {
-              ...cur.active,
-              distractions: Math.min(99, (cur.active.distractions || 0) + 1)
-            }
+        if (cur.active.status === 'running') {
+          // Immediately refresh OS Notification bar & Lock Screen MediaSession on app switch / screen lock
+          const now = Date.now();
+          pushLiveOsTimerNotification(cur, now, { force: true });
+          syncLockScreenMediaSession(cur, now, {
+            onPlay: () => handleStartOrPauseRef.current?.(),
+            onPause: () => handleStartOrPauseRef.current?.()
           });
-          setTimerState(updated);
+          if (cur.active.phase === 'focus') {
+            const updated = saveStudyTimerState({
+              ...cur,
+              active: {
+                ...cur.active,
+                distractions: Math.min(99, (cur.active.distractions || 0) + 1)
+              }
+            });
+            setTimerState(updated);
+          }
         }
+      } else if (cur.active.status === 'running' && cur.settings.keepScreenAwake) {
+        syncScreenWakeLock(true);
       }
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, [isRunning, active.phase]);
+  }, []);
+
+  // ALL-DEVICE LIVE DISPLAY SYNC: Tab Title + App Icon Badge + Lock Screen MediaSession + OS Notification Bar
+  const tickWholeSecond = clock.parts.totalSec;
+  useEffect(() => {
+    const now = Date.now();
+    const statusChanged = lastStatusRef.current !== active.status;
+    lastStatusRef.current = active.status;
+
+    syncDocumentTimerTitle(timerState, now);
+    syncAppIconBadge(timerState, now);
+    syncLockScreenMediaSession(timerState, now, {
+      onPlay: () => handleStartOrPauseRef.current?.(),
+      onPause: () => handleStartOrPauseRef.current?.()
+    });
+    pushLiveOsTimerNotification(timerState, now, { force: statusChanged });
+  }, [
+    tickWholeSecond,
+    active.status,
+    active.mode,
+    active.phase,
+    active.subjectId,
+    active.sessionLabel,
+    settings.lockScreenLiveEnabled,
+    settings.liveOsBarEnabled,
+    timerState
+  ]);
+
+  // Screen Wake Lock lifecycle (strictly while running + user enabled)
+  useEffect(() => {
+    syncScreenWakeLock(isRunning && Boolean(settings.keepScreenAwake));
+  }, [isRunning, settings.keepScreenAwake]);
 
   // Analytics & AI Coach memos (only compute when open!)
   const todayStats = useMemo(() => (isOpen ? computeTodayStudyStats(timerState) : null), [isOpen, timerState]);
@@ -379,45 +603,158 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
     stopSuperLoudStudyAlarm();
     setAlarmBanner(null);
     const now = Date.now();
-    if (active.status === 'running') {
-      const elapsed = computeDisplayClock(active, now).elapsedMs;
-      mutateState((prev) => ({
-        ...prev,
+    const cur = getStudyTimerState();
+    if (cur.active.status === 'running') {
+      const elapsed = computeDisplayClock(cur.active, now).elapsedMs;
+      const saved = saveStudyTimerState({
+        ...cur,
         active: {
-          ...prev.active,
+          ...cur.active,
           status: 'paused',
           startedAt: null,
           accumulatedMs: elapsed
         }
-      }));
+      });
+      setTimerState(saved);
+      syncCloudIfEnabled(saved);
     } else {
-      if (settings.chimeEnabled) playStudyClockChime('start');
-      mutateState((prev) => ({
-        ...prev,
+      if (cur.settings.chimeEnabled) playStudyClockChime('start');
+      const saved = saveStudyTimerState({
+        ...cur,
         active: {
-          ...prev.active,
+          ...cur.active,
           status: 'running',
           startedAt: now
         }
-      }));
+      });
+      setTimerState(saved);
+      setNowMs(now);
+      syncCloudIfEnabled(saved);
     }
-  }, [active, settings.chimeEnabled, mutateState]);
+  }, [syncCloudIfEnabled]);
+
+  useEffect(() => {
+    handleStartOrPauseRef.current = handleStartOrPause;
+  }, [handleStartOrPause]);
 
   const handleReset = useCallback(() => {
     stopSuperLoudStudyAlarm();
     setAlarmBanner(null);
-    mutateState((prev) => ({
-      ...prev,
+    const cur = getStudyTimerState();
+    const saved = saveStudyTimerState({
+      ...cur,
       active: {
-        ...prev.active,
+        ...cur.active,
         status: 'idle',
         startedAt: null,
         accumulatedMs: 0,
         laps: [],
         distractions: 0
       }
-    }));
-  }, [mutateState]);
+    });
+    setTimerState(saved);
+    syncCloudIfEnabled(saved);
+  }, [syncCloudIfEnabled]);
+
+  const handleToggleFocusBreakPhase = useCallback(() => {
+    if (active.mode !== 'pomodoro' && active.mode !== 'deep_focus') return;
+    stopSuperLoudStudyAlarm();
+    setAlarmBanner(null);
+    const cur = getStudyTimerState();
+    const nextPhase = cur.active.phase === 'focus' ? 'short_break' : 'focus';
+    const nextMin = nextPhase === 'focus' ? cur.settings.focusMin : cur.settings.shortBreakMin;
+    const saved = saveStudyTimerState({
+      ...cur,
+      active: {
+        ...cur.active,
+        phase: nextPhase,
+        status: 'idle',
+        startedAt: null,
+        accumulatedMs: 0,
+        targetDurationSec: nextMin * 60,
+        laps: [],
+        distractions: 0
+      }
+    });
+    setTimerState(saved);
+    syncCloudIfEnabled(saved);
+    addToast?.(
+      nextPhase === 'focus'
+        ? `🎯 Đã chuyển về chế độ Tập Trung (${nextMin} phút)!`
+        : `☕ Đã chuyển sang chế độ Nghỉ Ngắn (${nextMin} phút)!`,
+      'info'
+    );
+  }, [active.mode, syncCloudIfEnabled, addToast]);
+
+  const handleEnableBackgroundPush = useCallback(async () => {
+    setBgBusy(true);
+    setBgFeedback(null);
+    try {
+      const res = await enableStudyClockWebPush();
+      setBgEnv(detectStudyClockBackgroundEnv());
+      if (res.ok) {
+        setBgFeedback({ tone: 'success', text: res.message });
+        addToast?.(res.message, 'success');
+        await refreshPushStatus();
+        // Push current active schedule immediately if timer is running
+        const cur = getStudyTimerState();
+        if (cur.active.status === 'running') {
+          syncStudyTimerToCloud(cur).catch(() => {});
+          pushLiveOsTimerNotification(cur, Date.now(), { force: true });
+        }
+      } else {
+        setBgFeedback({ tone: 'warn', text: res.message });
+        addToast?.(res.message, 'info');
+      }
+    } finally {
+      setBgBusy(false);
+    }
+  }, [addToast, refreshPushStatus]);
+
+  const handleTestBackgroundPush = useCallback(async () => {
+    setBgBusy(true);
+    setBgFeedback(null);
+    try {
+      const res = await sendStudyClockTestPush(10);
+      if (res?.ok) {
+        const msg =
+          '📲 Đã đặt lịch Push thật sau 10 giây! Bạn hãy thử KHÓA MÀN HÌNH điện thoại hoặc thu nhỏ app ngay bây giờ để xem thông báo báo giờ xuất hiện!';
+        setBgFeedback({ tone: 'success', text: msg });
+        addToast?.(msg, 'success');
+      } else {
+        const msg = res?.error || 'Cần bấm "Bật Push Chạy Ngầm" và đăng nhập tài khoản trước khi thử Push khóa màn hình.';
+        setBgFeedback({ tone: 'warn', text: msg });
+        addToast?.(msg, 'info');
+      }
+    } finally {
+      setBgBusy(false);
+    }
+  }, [addToast]);
+
+  const handleExportIcsAlarm = useCallback(() => {
+    exportStudyTimerIcsAlarm(getStudyTimerState(), Date.now());
+    const msg = '📅 Đã xuất file lịch hẹn giờ gốc (.ics) kèm 2 chuông (trước 5p & lúc 00:00) cho iPhone/Android Calendar!';
+    setBgFeedback({ tone: 'info', text: msg });
+    addToast?.(msg, 'success');
+  }, [addToast]);
+
+  const handleManualCloudSync = useCallback(async () => {
+    setBgBusy(true);
+    try {
+      const cur = getStudyTimerState();
+      await syncStudyTimerToCloud(cur);
+      const st = await refreshPushStatus();
+      const cnt = Number(st?.realWebPushCount) || 0;
+      const msg =
+        cnt > 0
+          ? `🔄 Đã đồng bộ Đồng Hồ 3D lên Cloudflare Edge & ${cnt} thiết bị Push thành công!`
+          : '🔄 Đã đồng bộ trạng thái Đồng Hồ 3D lên tài khoản (WebSocket đa thiết bị sẵn sàng)!';
+      setBgFeedback({ tone: 'success', text: msg });
+      addToast?.(msg, 'success');
+    } finally {
+      setBgBusy(false);
+    }
+  }, [addToast, refreshPushStatus]);
 
   const handleAddLap = useCallback(() => {
     const now = Date.now();
@@ -454,6 +791,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
     }
     const res = recordCompletedStudySession(timerState, { nowMs: now, elapsedOverrideMs: elapsedMs });
     setTimerState(res.state);
+    syncCloudIfEnabled(res.state);
     if (res.session) {
       if (settings.chimeEnabled) {
         playStudyClockChime('complete', { melody: settings.alarmMelody, volume: settings.alarmVolume });
@@ -463,7 +801,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
         'success'
       );
     }
-  }, [active, timerState, settings.chimeEnabled, settings.alarmMelody, settings.alarmVolume, subject.short, addToast]);
+  }, [active, timerState, settings.chimeEnabled, settings.alarmMelody, settings.alarmVolume, subject.short, addToast, syncCloudIfEnabled]);
 
   const handleSelectMode = useCallback(
     (modeId) => {
@@ -474,10 +812,12 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
             ? Math.max(60, (Number(customMinutes) || 25) * 60)
             : 60 * 60;
       if (modeId === 'deep_focus') setZenMode(true);
-      mutateState((prev) => ({
-        ...prev,
+      const cur = getStudyTimerState();
+      const wasActive = cur.active.status !== 'idle';
+      const saved = saveStudyTimerState({
+        ...cur,
         active: {
-          ...prev.active,
+          ...cur.active,
           mode: modeId,
           phase: 'focus',
           status: 'idle',
@@ -487,18 +827,22 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
           laps: [],
           distractions: 0
         }
-      }));
+      });
+      setTimerState(saved);
+      if (wasActive) syncCloudIfEnabled(saved);
     },
-    [settings.focusMin, customMinutes, mutateState]
+    [settings.focusMin, customMinutes, syncCloudIfEnabled]
   );
 
   const handleSelectPreset = useCallback(
     (preset) => {
       setCustomMinutes(String(preset.focusMin));
-      mutateState((prev) => ({
-        ...prev,
+      const cur = getStudyTimerState();
+      const wasActive = cur.active.status !== 'idle';
+      const saved = saveStudyTimerState({
+        ...cur,
         active: {
-          ...prev.active,
+          ...cur.active,
           presetId: preset.id,
           phase: 'focus',
           status: 'idle',
@@ -509,24 +853,28 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
           distractions: 0
         },
         settings: {
-          ...prev.settings,
+          ...cur.settings,
           focusMin: preset.focusMin,
           shortBreakMin: preset.shortBreakMin,
           longBreakMin: preset.longBreakMin
         }
-      }));
+      });
+      setTimerState(saved);
+      if (wasActive) syncCloudIfEnabled(saved);
     },
-    [mutateState]
+    [syncCloudIfEnabled]
   );
 
   const handleApplyCustomMinutes = useCallback(() => {
     const mins = Math.max(1, Math.min(240, Math.round(Number(customMinutes) || 25)));
     setCustomMinutes(String(mins));
-    mutateState((prev) => ({
-      ...prev,
+    const cur = getStudyTimerState();
+    const wasActive = cur.active.status !== 'idle';
+    const saved = saveStudyTimerState({
+      ...cur,
       active: {
-        ...prev.active,
-        mode: prev.active.mode === 'stopwatch' ? 'countdown' : prev.active.mode,
+        ...cur.active,
+        mode: cur.active.mode === 'stopwatch' ? 'countdown' : cur.active.mode,
         phase: 'focus',
         status: 'idle',
         startedAt: null,
@@ -535,11 +883,13 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
         laps: []
       },
       settings: {
-        ...prev.settings,
+        ...cur.settings,
         focusMin: mins
       }
-    }));
-  }, [customMinutes, mutateState]);
+    });
+    setTimerState(saved);
+    if (wasActive) syncCloudIfEnabled(saved);
+  }, [customMinutes, syncCloudIfEnabled]);
 
   const handleLaunchAiPlan = useCallback(
     (plan) => {
@@ -550,10 +900,11 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
       setStudioTab('clock');
       if (plan.mode === 'deep_focus') setZenMode(true);
       const now = Date.now();
-      mutateState((prev) => ({
-        ...prev,
+      const cur = getStudyTimerState();
+      const saved = saveStudyTimerState({
+        ...cur,
         active: {
-          ...prev.active,
+          ...cur.active,
           mode: plan.mode,
           phase: 'focus',
           status: 'running',
@@ -566,16 +917,18 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
           distractions: 0
         },
         settings: {
-          ...prev.settings,
+          ...cur.settings,
           focusMin: plan.minutes,
-          shortBreakMin: plan.shortBreakMin || prev.settings.shortBreakMin
+          shortBreakMin: plan.shortBreakMin || cur.settings.shortBreakMin
         }
-      }));
+      });
+      setTimerState(saved);
       setNowMs(now);
+      syncCloudIfEnabled(saved);
       if (settings.chimeEnabled) playStudyClockChime('start');
       addToast?.(`🤖 AI đã kích hoạt phiên "${plan.title}" (${plan.minutes} phút)!`, 'success');
     },
-    [mutateState, settings.chimeEnabled, addToast]
+    [settings.chimeEnabled, addToast, syncCloudIfEnabled]
   );
 
   const handleClearHistory = useCallback(() => {
@@ -873,7 +1226,8 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{t.label}</span>
+                        <span className="truncate sm:hidden">{t.shortLabel || t.label}</span>
+                        <span className="truncate hidden sm:inline">{t.label}</span>
                       </button>
                     );
                   })}
@@ -903,14 +1257,29 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                       zenMode ? 'w-full' : 'lg:col-span-6'
                     } rounded-[26px] border border-white/12 bg-gradient-to-b from-[#131938] to-[#0a0e21] p-4 sm:p-5 flex flex-col items-center gap-4 shadow-xl min-w-0`}
                   >
-                    {/* Top 2 EVEN Status Badges */}
+                    {/* Top 2 EVEN Status Badges (Phase badge clickable to toggle Focus <-> Break cleanly!) */}
                     <div className="grid grid-cols-2 gap-2 w-full">
                       <div className={`px-3 py-1.5 rounded-xl border text-[11px] font-black text-center truncate ${subject.badgeCls}`}>
                         {subject.emoji} {subject.short}
                       </div>
-                      <div className="px-3 py-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/15 text-[11px] font-black text-indigo-200 text-center truncate">
+                      <button
+                        type="button"
+                        onClick={handleToggleFocusBreakPhase}
+                        disabled={active.mode !== 'pomodoro' && active.mode !== 'deep_focus'}
+                        title={
+                          active.mode === 'pomodoro' || active.mode === 'deep_focus'
+                            ? 'Chạm để chuyển nhanh giữa giờ Tập Trung và giờ Nghỉ Ngắn'
+                            : phaseLabel
+                        }
+                        className={`px-3 py-1.5 rounded-xl border text-[11px] font-black text-center truncate transition ${
+                          active.phase !== 'focus' && (active.mode === 'pomodoro' || active.mode === 'deep_focus')
+                            ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30 cursor-pointer'
+                            : 'border-indigo-400/35 bg-indigo-500/15 text-indigo-200 hover:border-cyan-400/50 cursor-pointer disabled:cursor-default'
+                        }`}
+                      >
                         {phaseLabel}
-                      </div>
+                        {(active.mode === 'pomodoro' || active.mode === 'deep_focus') && ' ⇄'}
+                      </button>
                     </div>
 
                     {/* 3D DYNAMIC GYROSCOPE DIAL — EXTRA VERTICAL BREATHING ROOM (NEVER CLIPPED!) */}
@@ -1015,7 +1384,13 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                               <span className="text-xs font-bold text-cyan-300 opacity-85">.{clock.parts.tenths}</span>
                             </div>
                             <span className="mt-1.5 text-[10px] font-bold text-slate-300">
-                              {isRunning ? '● ĐANG CHẠY' : active.status === 'paused' ? '⏸ TẠM DỪNG' : '✦ SẴN SÀNG'}
+                              {isRunning
+                                ? active.mode === 'stopwatch'
+                                  ? '● ĐANG CHẠY'
+                                  : `● XONG ${formatEndClockHHMM(nowMs + clock.remainingMs)}`
+                                : active.status === 'paused'
+                                  ? '⏸ TẠM DỪNG'
+                                  : '✦ SẴN SÀNG'}
                               {' • '}
                               {Math.round(clock.progressPct)}%
                             </span>
@@ -1168,6 +1543,54 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                         </button>
                       ))}
                     </div>
+
+                    {/* LIVE BACKGROUND & ALL-DEVICE STATUS STRIP */}
+                    {!zenMode && (
+                      <div className="w-full rounded-2xl border border-cyan-400/30 bg-slate-950/90 px-3 py-2.5 flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2 min-w-0 text-left">
+                          <span
+                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                              pushStatus.realWebPushCount > 0
+                                ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                                : bgEnv.notificationPermission === 'granted'
+                                  ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
+                                  : 'bg-amber-400'
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-black text-cyan-200 truncate flex items-center gap-1.5">
+                              <span>📱 Chạy Ngầm &amp; Báo Đa Thiết Bị</span>
+                              {pushStatus.realWebPushCount > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-[9.5px] text-emerald-200">
+                                  {pushStatus.realWebPushCount} máy Push 24/7
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-slate-300 truncate">
+                              {pushStatus.realWebPushCount > 0
+                                ? `Khóa màn hình & tắt app vẫn báo giờ • ${settings.lockScreenLiveEnabled ? 'Màn khóa BẬT' : 'Màn khóa TẮT'}`
+                                : bgEnv.notificationPermission === 'granted'
+                                  ? 'Thanh thông báo & tiêu đề sống đang BẬT • Bấm nối Push 24/7'
+                                  : 'Bật chạy ngầm để iPhone / Android / PC báo giờ cả khi khóa máy!'}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={bgBusy}
+                          onClick={() => {
+                            if (pushStatus.realWebPushCount > 0 || (bgEnv.isIOS && !bgEnv.isStandalone)) {
+                              setStudioTab('settings');
+                            } else {
+                              handleEnableBackgroundPush();
+                            }
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-[10.5px] font-black text-cyan-100 shrink-0 cursor-pointer transition"
+                        >
+                          {pushStatus.realWebPushCount > 0 ? '⚙️ Quản Lý' : bgBusy ? '...' : '📲 Bật Ngầm'}
+                        </button>
+                      </div>
+                    )}
 
                     {/* LIVE AI COMPANION BAR */}
                     {aiReport && !zenMode && (
@@ -1608,9 +2031,300 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                 </div>
               )}
 
-              {/* ==================== TAB 4: HISTORY, ALARM STUDIO & SETTINGS ==================== */}
+              {/* ==================== TAB 4: BACKGROUND MULTI-DEVICE ENGINE, ALARM STUDIO & HISTORY ==================== */}
               {!zenMode && studioTab === 'settings' && (
                 <div className="space-y-5 max-w-5xl mx-auto">
+                  {/* FLAGSHIP ALL-DEVICE BACKGROUND & LIVE TIMER NOTIFICATION CENTER */}
+                  <div className="rounded-3xl border border-cyan-400/40 bg-gradient-to-b from-[#121c3d] via-[#101734] to-[#0d132b] p-4 sm:p-5 space-y-4 shadow-xl">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-cyan-200 flex items-center gap-2">
+                        <Smartphone className="h-4 w-4 text-cyan-300 shrink-0" />
+                        <span>Trung Tâm Chạy Ngầm &amp; Báo Tính Giờ Mọi Thiết Bị</span>
+                      </h3>
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-[10px] font-black text-emerald-200">
+                        iPhone • Android • iPad • Windows • macOS
+                      </span>
+                    </div>
+
+                    {/* EXACT 4 EVEN LIVE TELEMETRY PILLS */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      <div className="p-2.5 rounded-2xl bg-slate-950/85 border border-white/10 text-center space-y-0.5">
+                        <div className="text-[10px] font-bold text-slate-400 uppercase">Thiết Bị Này</div>
+                        <div className="text-xs font-black text-cyan-200 truncate">{bgEnv.deviceLabel}</div>
+                      </div>
+                      <div className="p-2.5 rounded-2xl bg-slate-950/85 border border-white/10 text-center space-y-0.5">
+                        <div className="text-[10px] font-bold text-slate-400 uppercase">Cloudflare Push 24/7</div>
+                        <div className={`text-xs font-black truncate ${pushStatus.realWebPushCount > 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
+                          {pushStatus.realWebPushCount > 0 ? `✅ ${pushStatus.realWebPushCount} thiết bị kết nối` : '⏳ Chưa kích hoạt'}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-2xl bg-slate-950/85 border border-white/10 text-center space-y-0.5">
+                        <div className="text-[10px] font-bold text-slate-400 uppercase">Quyền Thông Báo</div>
+                        <div
+                          className={`text-xs font-black truncate ${
+                            bgEnv.notificationPermission === 'granted'
+                              ? 'text-emerald-300'
+                              : bgEnv.notificationPermission === 'denied'
+                                ? 'text-rose-300'
+                                : 'text-amber-200'
+                          }`}
+                        >
+                          {bgEnv.notificationPermission === 'granted'
+                            ? 'Đã cấp quyền ✅'
+                            : bgEnv.notificationPermission === 'denied'
+                              ? 'Đang bị chặn ⚠️'
+                              : 'Chưa cấp quyền'}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-2xl bg-slate-950/85 border border-white/10 text-center space-y-0.5">
+                        <div className="text-[10px] font-bold text-slate-400 uppercase">Báo Hết Giờ Dự Kiến</div>
+                        <div className="text-xs font-black text-pink-200 font-mono-code truncate">
+                          {isRunning && active.mode !== 'stopwatch'
+                            ? `⏰ ${formatEndClockHHMM(nowMs + clock.remainingMs)}`
+                            : isRunning
+                              ? '⏱️ Bấm giờ tự do'
+                              : '🔄 Đồng bộ < 1s'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* iPhone / iPad Safari Home Screen PWA Notice */}
+                    {bgEnv.isIOS && !bgEnv.isStandalone && (
+                      <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-400/45 text-xs text-amber-100 leading-relaxed flex items-start gap-2.5">
+                        <span className="text-base shrink-0">🍎</span>
+                        <div>
+                          <strong className="text-amber-200">Mẹo bắt buộc cho iPhone / iPad (iOS 16.4+):</strong>{' '}
+                          Bấm nút <strong>Chia sẻ (⬆️)</strong> ở thanh dưới Safari → chọn <strong>&ldquo;Thêm vào MH chính&rdquo;</strong> → mở app từ icon ngoài Màn Hình Chính để bật Push báo hết giờ cả khi khóa máy. Nếu đang dùng Safari thường, bấm <strong>&ldquo;Hẹn Giờ Gốc (.ics)&rdquo;</strong> bên dưới để đặt chuông Apple Calendar 1 chạm!
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Live Action Feedback Banner */}
+                    {bgFeedback && (
+                      <div
+                        className={`p-3 rounded-2xl border text-xs font-bold leading-relaxed flex items-center justify-between gap-2 ${
+                          bgFeedback.tone === 'success'
+                            ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-100'
+                            : bgFeedback.tone === 'warn'
+                              ? 'bg-amber-500/15 border-amber-400/45 text-amber-100'
+                              : 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
+                        }`}
+                      >
+                        <span>{bgFeedback.text}</span>
+                        <button
+                          type="button"
+                          onClick={() => setBgFeedback(null)}
+                          className="text-slate-300 hover:text-white shrink-0 cursor-pointer"
+                          aria-label="Đóng thông báo"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* EXACT 4 EVEN BACKGROUND FEATURE TOGGLES (1x4 / 2x2 / 4x1) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextVal = !settings.bgPushEnabled;
+                          const cur = getStudyTimerState();
+                          const saved = saveStudyTimerState({
+                            ...cur,
+                            settings: { ...cur.settings, bgPushEnabled: nextVal }
+                          });
+                          setTimerState(saved);
+                          if (nextVal && saved.active.status === 'running') {
+                            syncStudyTimerToCloud(saved).catch(() => {});
+                          }
+                        }}
+                        className={`p-3 rounded-2xl border text-left cursor-pointer transition space-y-1 ${
+                          settings.bgPushEnabled !== false
+                            ? 'bg-emerald-500/15 border-emerald-400/60 text-white shadow'
+                            : 'bg-slate-950/80 border-white/10 text-slate-400'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-xs font-black">
+                          <span className="flex items-center gap-1.5">
+                            <Cloud className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                            <span>Push Nền 24/7</span>
+                          </span>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${settings.bgPushEnabled !== false ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-400'}`}>
+                            {settings.bgPushEnabled !== false ? 'BẬT' : 'TẮT'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300 leading-snug">
+                          Tắt app / khóa điện thoại vẫn gửi Push trước 5p &amp; đúng 00:00 qua Cloudflare Edge.
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          mutateState((p) => ({
+                            ...p,
+                            settings: { ...p.settings, lockScreenLiveEnabled: !p.settings.lockScreenLiveEnabled }
+                          }))
+                        }
+                        className={`p-3 rounded-2xl border text-left cursor-pointer transition space-y-1 ${
+                          settings.lockScreenLiveEnabled !== false
+                            ? 'bg-cyan-500/15 border-cyan-400/60 text-white shadow'
+                            : 'bg-slate-950/80 border-white/10 text-slate-400'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-xs font-black">
+                          <span className="flex items-center gap-1.5">
+                            <Lock className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                            <span>Màn Hình Khóa</span>
+                          </span>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${settings.lockScreenLiveEnabled !== false ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-400'}`}>
+                            {settings.lockScreenLiveEnabled !== false ? 'BẬT' : 'TẮT'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300 leading-snug">
+                          Hiện thanh đếm ngược sống &amp; nút Play/Pause ngay ngoài Màn Hình Khóa (MediaSession).
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          mutateState((p) => ({
+                            ...p,
+                            settings: { ...p.settings, liveOsBarEnabled: !p.settings.liveOsBarEnabled }
+                          }))
+                        }
+                        className={`p-3 rounded-2xl border text-left cursor-pointer transition space-y-1 ${
+                          settings.liveOsBarEnabled !== false
+                            ? 'bg-indigo-500/15 border-indigo-400/60 text-white shadow'
+                            : 'bg-slate-950/80 border-white/10 text-slate-400'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-xs font-black">
+                          <span className="flex items-center gap-1.5">
+                            <Radio className="h-3.5 w-3.5 text-indigo-300 shrink-0" />
+                            <span>Thanh Thông Báo</span>
+                          </span>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${settings.liveOsBarEnabled !== false ? 'bg-indigo-400 text-slate-950' : 'bg-slate-800 text-slate-400'}`}>
+                            {settings.liveOsBarEnabled !== false ? 'BẬT' : 'TẮT'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300 leading-snug">
+                          Thanh tiến độ sống trên thông báo điện thoại, số phút trên icon App &amp; tiêu đề tab PC.
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          mutateState((p) => ({
+                            ...p,
+                            settings: { ...p.settings, keepScreenAwake: !p.settings.keepScreenAwake }
+                          }))
+                        }
+                        className={`p-3 rounded-2xl border text-left cursor-pointer transition space-y-1 ${
+                          settings.keepScreenAwake
+                            ? 'bg-amber-500/15 border-amber-400/60 text-white shadow'
+                            : 'bg-slate-950/80 border-white/10 text-slate-300 hover:border-amber-400/35'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-xs font-black">
+                          <span className="flex items-center gap-1.5">
+                            <Sun className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                            <span>Giữ Sáng Màn</span>
+                          </span>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${settings.keepScreenAwake ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'}`}>
+                            {settings.keepScreenAwake ? 'BẬT' : 'TẮT'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300 leading-snug">
+                          Chống tự động tối màn hình (Wake Lock) khi để điện thoại/iPad trên bàn làm đồng hồ 3D.
+                        </p>
+                      </button>
+                    </div>
+
+                    {/* EXACT 4 EVEN 1-TAP ACTION BUTTONS */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      <button
+                        type="button"
+                        disabled={bgBusy}
+                        onClick={handleEnableBackgroundPush}
+                        className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-emerald-400 hover:brightness-110 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-lg"
+                      >
+                        <BellRing className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">Bật Push Chạy Ngầm</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={bgBusy}
+                        onClick={handleTestBackgroundPush}
+                        className="w-full py-2.5 px-3 rounded-2xl bg-fuchsia-500/20 hover:bg-fuchsia-500/35 disabled:opacity-50 border border-fuchsia-400/50 text-fuchsia-100 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      >
+                        <Smartphone className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">Thử Khóa Màn (10s)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleExportIcsAlarm}
+                        className="w-full py-2.5 px-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">Hẹn Giờ Gốc (.ics)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={bgBusy}
+                        onClick={handleManualCloudSync}
+                        className="w-full py-2.5 px-3 rounded-2xl bg-slate-950 hover:bg-slate-800 disabled:opacity-50 border border-cyan-400/40 text-cyan-200 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${bgBusy ? 'animate-spin' : ''}`} />
+                        <span className="truncate">Đồng Bộ Đa Máy</span>
+                      </button>
+                    </div>
+
+                    {/* Connected Subscribed Devices Badges (when available) */}
+                    {pushStatus.devices.length > 0 && (
+                      <div className="p-3 rounded-2xl bg-slate-950/80 border border-emerald-400/25 space-y-2">
+                        <div className="text-[11px] font-black text-emerald-300">
+                          📡 Thiết Bị Đang Nhận Báo Hết Giờ Nền 24/7 ({pushStatus.devices.length})
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {pushStatus.devices.map((dev, idx) => (
+                            <span
+                              key={dev.id || idx}
+                              className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-bold text-emerald-100"
+                            >
+                              📱 {dev.device_label || `Thiết bị #${idx + 1}`}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* EXACT 2 EVEN PLATFORM QUICK-GUIDES */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="p-3.5 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1.5">
+                        <div className="text-xs font-black text-cyan-200">🍎 iPhone / iPad (iOS 16.4+ &amp; Dynamic Island)</div>
+                        <ol className="text-[11px] text-slate-300 space-y-1 list-decimal list-inside leading-snug">
+                          <li>Mở web bằng Safari → bấm <strong>Chia sẻ (⬆️)</strong> → <strong>Thêm vào MH chính</strong>.</li>
+                          <li>Mở Kids Academy từ icon ngoài MH chính → bấm <strong>Bật Push Chạy Ngầm</strong>.</li>
+                          <li>Khóa màn hình vẫn xem đếm ngược &amp; nhận Push báo hết giờ chuẩn từng giây (hoặc bấm <strong>Hẹn Giờ Gốc .ics</strong>).</li>
+                        </ol>
+                      </div>
+                      <div className="p-3.5 rounded-2xl bg-slate-950/75 border border-white/10 space-y-1.5">
+                        <div className="text-xs font-black text-emerald-200">🤖 Android · Windows · macOS (Mọi Thiết Bị)</div>
+                        <ol className="text-[11px] text-slate-300 space-y-1 list-decimal list-inside leading-snug">
+                          <li>Bấm <strong>Bật Push Chạy Ngầm</strong> 1 chạm &amp; cho phép thông báo.</li>
+                          <li>Khi chạy giờ: thanh tiến độ sống hiện ngay trên thanh thông báo, màn khóa, icon App &amp; tiêu đề tab!</li>
+                          <li>Đăng nhập cùng tài khoản trên điện thoại + laptop → bấm <strong>Bắt Đầu</strong> 1 máy là máy kia tự chạy theo &lt;1s!</li>
+                        </ol>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* SUPER-LOUD ALARM STUDIO (PURE WEBAUDIO BELL — ZERO VOICE) */}
                   <div className="rounded-3xl border border-amber-400/35 bg-gradient-to-b from-[#171434] to-[#111632] p-4 sm:p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">

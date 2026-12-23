@@ -416,6 +416,26 @@ export class SystemAdminDO extends DurableObject {
         payload_json TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS study_timer_alarms (
+        owner_id TEXT PRIMARY KEY,
+        status TEXT NOT NULL DEFAULT 'idle',
+        mode TEXT NOT NULL DEFAULT 'pomodoro',
+        phase TEXT NOT NULL DEFAULT 'focus',
+        subject_id TEXT NOT NULL DEFAULT 'english',
+        subject_label TEXT DEFAULT 'Tiếng Anh 3D',
+        session_label TEXT DEFAULT '',
+        target_sec INTEGER NOT NULL DEFAULT 1500,
+        started_at_ms INTEGER DEFAULT 0,
+        accumulated_ms INTEGER DEFAULT 0,
+        end_at_ms INTEGER DEFAULT 0,
+        five_min_sent INTEGER NOT NULL DEFAULT 0,
+        end_sent INTEGER NOT NULL DEFAULT 0,
+        device_label TEXT DEFAULT '',
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_study_timer_alarms_active ON study_timer_alarms(status, end_at_ms);
+
       CREATE TABLE IF NOT EXISTS srs_word_states (
         owner_id TEXT NOT NULL,
         vocab_id TEXT NOT NULL,
@@ -3355,19 +3375,191 @@ export class SystemAdminDO extends DurableObject {
     const realCount = this.getRealWebPushCount();
     const delayedRow = sql.exec('SELECT MIN(fire_at_ms) AS next_ms FROM delayed_push_queue').toArray()[0];
     const nextDelayed = delayedRow?.next_ms ? Number(delayedRow.next_ms) : null;
-
-    if (realCount === 0 && !nextDelayed) return;
+    const timerRow = sql
+      .exec(
+        "SELECT MIN(end_at_ms) AS next_end, MIN(CASE WHEN five_min_sent = 0 AND target_sec >= 900 THEN end_at_ms - 300000 ELSE NULL END) AS next_five FROM study_timer_alarms WHERE status = 'running' AND end_sent = 0 AND end_at_ms > 0"
+      )
+      .toArray()[0];
+    const nextTimerEnd = timerRow?.next_end ? Number(timerRow.next_end) : null;
+    const nextTimerFive = timerRow?.next_five ? Number(timerRow.next_five) : null;
 
     const now = Date.now();
-    const nextMinuteBoundary = Math.floor(now / 60000) * 60000 + 60000;
-    let targetMs = realCount > 0 ? nextMinuteBoundary : nextDelayed;
-    if (nextDelayed && nextDelayed < targetMs) targetMs = Math.max(now + 1000, nextDelayed);
-    if (earliestMs && earliestMs < targetMs) targetMs = Math.max(now + 1000, earliestMs);
+    const candidates = [];
+    if (realCount > 0) candidates.push(Math.floor(now / 60000) * 60000 + 60000);
+    if (nextDelayed) candidates.push(Math.max(now + 1000, nextDelayed));
+    if (nextTimerEnd) candidates.push(Math.max(now + 1000, nextTimerEnd));
+    if (nextTimerFive && nextTimerFive > now - 30000) candidates.push(Math.max(now + 1000, nextTimerFive));
+    if (earliestMs) candidates.push(Math.max(now + 1000, Number(earliestMs)));
 
+    if (candidates.length === 0) return;
+
+    const targetMs = Math.min(...candidates);
     const existingAlarm = await this.ctx.storage.getAlarm();
     if (!existingAlarm || targetMs < existingAlarm || existingAlarm < now) {
       await this.ctx.storage.setAlarm(targetMs);
     }
+  }
+
+  _broadcastStudyTimerUpdate(ownerId, schedule, sourceClientId = '') {
+    if (!ownerId || typeof this.ctx.getWebSockets !== 'function') return;
+    const payload = JSON.stringify({
+      type: 'study_timer_sync',
+      schedule,
+      serverTime: Date.now()
+    });
+    const uid = String(ownerId);
+    const src = String(sourceClientId || '');
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        const att = ws.deserializeAttachment();
+        if (!att || String(att.userId) !== uid) continue;
+        if (src && String(att.clientId) === src) continue;
+        ws.send(payload);
+      } catch {}
+    }
+  }
+
+  getStudyTimerSchedule(ownerId) {
+    const sql = this.ctx.storage.sql;
+    const uid = String(ownerId || '');
+    if (!uid) return { ok: false, status: 401, error: 'Unauthorized' };
+    const row = sql.exec('SELECT * FROM study_timer_alarms WHERE owner_id = ?', uid).toArray()[0] || null;
+    const realWebPushCount = this.getRealWebPushCount(uid);
+    const devices = sql
+      .exec(
+        "SELECT id, device_label, created_at FROM push_subscriptions WHERE owner_id = ? AND endpoint LIKE 'https://%' AND keys_json LIKE '%\"p256dh\"%' AND keys_json LIKE '%\"auth\"%' ORDER BY created_at DESC LIMIT 10",
+        uid
+      )
+      .toArray();
+    return {
+      ok: true,
+      realWebPushCount,
+      devices,
+      schedule: row
+        ? {
+            status: row.status,
+            mode: row.mode,
+            phase: row.phase,
+            subjectId: row.subject_id,
+            subjectLabel: row.subject_label,
+            sessionLabel: row.session_label,
+            targetSec: Number(row.target_sec) || 1500,
+            startedAtMs: Number(row.started_at_ms) || 0,
+            accumulatedMs: Number(row.accumulated_ms) || 0,
+            endAtMs: Number(row.end_at_ms) || 0,
+            fiveMinSent: Boolean(row.five_min_sent),
+            endSent: Boolean(row.end_sent),
+            deviceLabel: row.device_label || '',
+            updatedAt: Number(row.updated_at) || 0
+          }
+        : null
+    };
+  }
+
+  async syncStudyTimerSchedule(ownerId, body = {}, sourceClientId = '') {
+    const sql = this.ctx.storage.sql;
+    const uid = String(ownerId || '');
+    if (!uid) return { ok: false, status: 401, error: 'Unauthorized' };
+
+    const nowMs = Date.now();
+    const status = ['running', 'paused', 'idle'].includes(body?.status) ? body.status : 'idle';
+    const mode = ['pomodoro', 'stopwatch', 'countdown', 'deep_focus'].includes(body?.mode) ? body.mode : 'pomodoro';
+    const phase = ['focus', 'short_break', 'long_break'].includes(body?.phase) ? body.phase : 'focus';
+    const subjectId = String(body?.subjectId || 'english').slice(0, 32);
+    const subjectLabel = String(body?.subjectLabel || 'Tiếng Anh 3D').slice(0, 64);
+    const sessionLabel = String(body?.sessionLabel || '').slice(0, 80);
+    const targetSec = Math.max(60, Math.min(8 * 3600, Math.round(Number(body?.targetSec) || 1500)));
+    const accumulatedMs = Math.max(0, Math.min(24 * 3600 * 1000, Math.round(Number(body?.accumulatedMs) || 0)));
+    const startedAtMs = status === 'running' && Number.isFinite(Number(body?.startedAtMs)) ? Math.round(Number(body.startedAtMs)) : 0;
+    const deviceLabel = String(body?.deviceLabel || '').slice(0, 64);
+
+    let endAtMs = 0;
+    if (status === 'running' && mode !== 'stopwatch') {
+      const remainingMs = Math.max(0, targetSec * 1000 - accumulatedMs);
+      endAtMs = (startedAtMs > 0 ? startedAtMs : nowMs) + remainingMs;
+    }
+
+    const fiveMinAlreadyPassed = endAtMs > 0 && nowMs >= endAtMs - 5 * 60 * 1000 ? 1 : 0;
+
+    sql.exec(
+      `INSERT OR REPLACE INTO study_timer_alarms
+       (owner_id, status, mode, phase, subject_id, subject_label, session_label, target_sec, started_at_ms, accumulated_ms, end_at_ms, five_min_sent, end_sent, device_label, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      uid,
+      status,
+      mode,
+      phase,
+      subjectId,
+      subjectLabel,
+      sessionLabel,
+      targetSec,
+      startedAtMs,
+      accumulatedMs,
+      endAtMs,
+      fiveMinAlreadyPassed,
+      deviceLabel,
+      nowMs
+    );
+
+    if (status === 'running' && endAtMs > nowMs) {
+      const fiveMinWake = !fiveMinAlreadyPassed && targetSec >= 900 ? endAtMs - 5 * 60 * 1000 : null;
+      const earliestWake = fiveMinWake && fiveMinWake > nowMs ? Math.min(fiveMinWake, endAtMs) : endAtMs;
+      await this._ensurePushAlarmScheduled(earliestWake);
+    }
+
+    const snap = this.getStudyTimerSchedule(uid);
+    this._broadcastStudyTimerUpdate(uid, snap.schedule, sourceClientId);
+    return snap;
+  }
+
+  async scheduleStudyClockTestPush(ownerId, delaySec = 0) {
+    const sql = this.ctx.storage.sql;
+    const ownerKey = String(ownerId || '');
+    if (!ownerKey) {
+      return { ok: false, status: 401, error: 'Yêu cầu đăng nhập để thử gửi Push Notification' };
+    }
+    const realCount = this.getRealWebPushCount(ownerKey);
+    if (realCount === 0) {
+      return {
+        ok: false,
+        realWebPushCount: 0,
+        error: 'Chưa có thiết bị nào đăng ký Push chạy ngầm. Hãy bấm "Bật Push Nền Đa Thiết Bị" trước!'
+      };
+    }
+
+    const sec = Math.max(0, Math.min(60, Math.round(Number(delaySec) || 0)));
+    const payload = {
+      kind: 'study_clock',
+      eventType: 'test',
+      title: '⏱️ Đồng Hồ Học Tập 3D — Chạy Ngầm Thành Công!',
+      body:
+        sec > 0
+          ? `Thông báo hẹn sau ${sec} giây đã đến đúng chuẩn! Kể cả khi khóa màn hình hay tắt app, điện thoại vẫn báo hết giờ chính xác ✨`
+          : 'Kể cả khi bạn khóa màn hình điện thoại hoặc tắt trình duyệt, Cloudflare Edge vẫn tự động báo hết giờ & đồng bộ mọi thiết bị ✨',
+      url: '/#/trung-tam-hoc-tap?open_clock=1',
+      tag: `kids-study-clock-test-${Date.now()}`
+    };
+
+    if (sec === 0) {
+      const results = await this._sendToOwnerRealSubscriptions(ownerKey, payload);
+      const sentOk = results.filter((r) => r.ok).length;
+      return { ok: sentOk > 0, sentOk, totalDevices: results.length, realWebPushCount: realCount, results };
+    }
+
+    const fireAtMs = Date.now() + sec * 1000;
+    sql.exec(
+      'INSERT INTO delayed_push_queue (id, owner_id, fire_at_ms, payload_json) VALUES (?, ?, ?, ?)',
+      `clock_delay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ownerKey,
+      fireAtMs,
+      JSON.stringify(payload)
+    );
+    await this._ensurePushAlarmScheduled(fireAtMs);
+    return {
+      ok: true,
+      scheduledInSec: sec,
+      realWebPushCount: realCount
+    };
   }
 
   async savePushSubscription(ownerId = 'global', sub = {}) {
@@ -3526,15 +3718,69 @@ export class SystemAdminDO extends DurableObject {
         return allowed;
       };
 
-      // 1. Fire any due delayed test pushes first (only for Nguyễn Ngọc Minh Anh)
+      // 1. Fire any due delayed test pushes first (study_clock allowed for ALL accounts; planner restricted to Minh Anh)
       const dueDelayed = sql.exec('SELECT * FROM delayed_push_queue WHERE fire_at_ms <= ?', nowMs + 1500).toArray();
       for (const d of dueDelayed) {
         sql.exec('DELETE FROM delayed_push_queue WHERE id = ?', d.id);
-        if (!canOwnerReceivePlannerPush(d.owner_id)) continue;
         try {
           const payload = JSON.parse(d.payload_json || '{}');
+          if (payload.kind !== 'study_clock' && !canOwnerReceivePlannerPush(d.owner_id)) continue;
           await this._sendToOwnerRealSubscriptions(d.owner_id, payload);
         } catch {}
+      }
+
+      // 1B. Fire due 3D Study Clock background alarms for ALL authenticated accounts & ALL subscribed devices!
+      const activeTimers = sql
+        .exec("SELECT * FROM study_timer_alarms WHERE status = 'running' AND end_sent = 0 AND end_at_ms > 0")
+        .toArray();
+      for (const t of activeTimers) {
+        try {
+          const endAt = Number(t.end_at_ms) || 0;
+          const targetSec = Number(t.target_sec) || 1500;
+          const totalMin = Math.max(1, Math.round(targetSec / 60));
+          const subLabel = t.subject_label || 'Học Tập 3D';
+          const isBreak = t.phase === 'short_break' || t.phase === 'long_break';
+
+          // 5-minute heads-up alert for long sessions (>= 15 min)
+          if (!t.five_min_sent && !isBreak && targetSec >= 900 && nowMs >= endAt - 5 * 60 * 1000 && nowMs < endAt - 60 * 1000) {
+            sql.exec('UPDATE study_timer_alarms SET five_min_sent = 1, updated_at = ? WHERE owner_id = ?', nowMs, t.owner_id);
+            await this._sendToOwnerRealSubscriptions(t.owner_id, {
+              kind: 'study_clock',
+              eventType: 'five_min_left',
+              title: `⏳ Còn 5 Phút Nữa Hết Giờ • ${subLabel}`,
+              body: t.session_label
+                ? `🎯 ${t.session_label} — Cố lên, sắp chạm đích phiên ${totalMin} phút rồi 🔥`
+                : `Giữ tập trung cao độ trong 5 phút cuối của phiên ${totalMin} phút nhé 🔥`,
+              url: '/#/trung-tam-hoc-tap?open_clock=1',
+              tag: 'kids-study-clock-5m'
+            });
+          }
+
+          // Exact end-of-timer push notification (even when phone is locked or app closed!)
+          if (nowMs >= endAt - 1500) {
+            sql.exec(
+              "UPDATE study_timer_alarms SET status = 'idle', end_sent = 1, updated_at = ? WHERE owner_id = ?",
+              nowMs,
+              t.owner_id
+            );
+            const title = isBreak
+              ? `☕ Hết Giờ Nghỉ (${totalMin}p) — Quay Lại Học Nào!`
+              : `🔔 Hết Giờ Rồi! Hoàn Thành ${totalMin}p ${subLabel}`;
+            const body = isBreak
+              ? 'Năng lượng đã đầy pin! Chạm để mở Đồng Hồ 3D bắt đầu vòng tập trung kế tiếp 🚀'
+              : `${t.session_label ? `🎯 ${t.session_label} • ` : ''}Xuất sắc! Chạm để mở Đồng Hồ 3D, lưu sao thưởng ⭐ & nghỉ ngơi!`;
+            await this._sendToOwnerRealSubscriptions(t.owner_id, {
+              kind: 'study_clock',
+              eventType: 'completed',
+              title,
+              body,
+              url: '/#/trung-tam-hoc-tap?open_clock=1',
+              tag: 'kids-study-clock-done'
+            });
+          }
+        } catch (timerErr) {
+          console.warn('Study timer alarm error:', t?.owner_id, timerErr?.message);
+        }
       }
 
       // 2. Check all valid HTTPS push subscriptions (with real p256dh + auth keys) against their Daily Planner schedules

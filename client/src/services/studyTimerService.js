@@ -129,7 +129,11 @@ export function createDefaultStudyTimerState() {
       clockSkin: 'cosmic_holo',
       alarmVolume: 1.0, // 0.2..1.0 (default 100% Super Loud)
       alarmMelody: 'mega_bell',
-      alarmRepeatSec: 18
+      alarmRepeatSec: 18,
+      bgPushEnabled: true,
+      lockScreenLiveEnabled: true,
+      liveOsBarEnabled: true,
+      keepScreenAwake: false
     },
     sessions: [], // latest 200 completed sessions
     dailyTotals: {}, // { 'YYYY-MM-DD': { totalSec, sessionsCount, focusScoreSum, bySubject: { [id]: sec } } }
@@ -179,7 +183,11 @@ function normalizeStudyTimerState(raw) {
       clockSkin: validSkin,
       alarmVolume: Math.max(0.2, Math.min(1.0, Number.isFinite(Number(set.alarmVolume)) ? Number(set.alarmVolume) : 1.0)),
       alarmMelody: validMelody,
-      alarmRepeatSec: Math.max(6, Math.min(30, Math.round(Number(set.alarmRepeatSec) || 18)))
+      alarmRepeatSec: Math.max(6, Math.min(30, Math.round(Number(set.alarmRepeatSec) || 18))),
+      bgPushEnabled: set.bgPushEnabled !== false,
+      lockScreenLiveEnabled: set.lockScreenLiveEnabled !== false,
+      liveOsBarEnabled: set.liveOsBarEnabled !== false,
+      keepScreenAwake: Boolean(set.keepScreenAwake)
     },
     sessions: Array.isArray(raw.sessions) ? raw.sessions.slice(0, 200) : [],
     dailyTotals: raw.dailyTotals && typeof raw.dailyTotals === 'object' ? raw.dailyTotals : {},

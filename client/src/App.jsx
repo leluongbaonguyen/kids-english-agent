@@ -257,9 +257,18 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [ecoModalOpen, setEcoModalOpen] = useState(false);
-  const [studyClockOpen, setStudyClockOpen] = useState(false);
+  const [studyClockOpen, setStudyClockOpen] = useState(() => {
+    try {
+      return window.location.hash.includes('open_clock=1') || window.location.search.includes('open_clock=1');
+    } catch {
+      return false;
+    }
+  });
   const [studyClockMounted, setStudyClockMounted] = useState(() => {
     try {
+      if (window.location.hash.includes('open_clock=1') || window.location.search.includes('open_clock=1')) {
+        return true;
+      }
       const raw = localStorage.getItem('kids_study_timer_v1');
       if (!raw) return false;
       const parsed = JSON.parse(raw);
@@ -273,8 +282,31 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       setStudyClockMounted(true);
       setStudyClockOpen(true);
     };
+    const onRemoteTimerSync = (ev) => {
+      const sch = ev?.detail;
+      if (sch && (sch.status === 'running' || sch.status === 'paused')) {
+        setStudyClockMounted(true);
+      }
+    };
+    const onSwMessage = (ev) => {
+      if (ev?.data?.type === 'STUDY_CLOCK_ACTION_FROM_NOTIF') {
+        setStudyClockMounted(true);
+        setStudyClockOpen(true);
+        window.dispatchEvent(new CustomEvent('kids-study-clock-notif-action', { detail: ev.data }));
+      }
+    };
     window.addEventListener('kids-open-study-clock', onOpenClock);
-    return () => window.removeEventListener('kids-open-study-clock', onOpenClock);
+    window.addEventListener('kids-study-timer-remote-sync', onRemoteTimerSync);
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+      navigator.serviceWorker.addEventListener('message', onSwMessage);
+    }
+    return () => {
+      window.removeEventListener('kids-open-study-clock', onOpenClock);
+      window.removeEventListener('kids-study-timer-remote-sync', onRemoteTimerSync);
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+        navigator.serviceWorker.removeEventListener('message', onSwMessage);
+      }
+    };
   }, []);
   const [liveConfig, setLiveConfig] = useState(() => getLiveSystemSnapshot());
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState('');

@@ -1094,6 +1094,63 @@ export default {
       }
     }
 
+    // 4B. Universal 3D Study Clock Background Timer & Cross-Device Web Push API (ALL authenticated accounts!)
+    if (url.pathname === '/api/v1/study-timer/schedule') {
+      if (method !== 'GET' && method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để đồng bộ Đồng Hồ 3D chạy ngầm' }, 401, reqHeaders);
+        if (method === 'GET') {
+          const res = await adminStub.getStudyTimerSchedule(user.id);
+          return jsonResponse(res, 200, { ...reqHeaders, 'Cache-Control': 'no-store' });
+        }
+        const body = await safeReadBody(request, 16384);
+        const sourceClientId = request.headers.get('X-Client-Id') || '';
+        const res = await adminStub.syncStudyTimerSchedule(user.id, body || {}, sourceClientId);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      } catch {
+        return jsonResponse({ ok: false, error: 'Study timer schedule sync error' }, 500, reqHeaders);
+      }
+    }
+
+    if (url.pathname === '/api/v1/study-timer/push/subscribe' || url.pathname === '/api/v1/study-timer/push/status') {
+      if (method !== 'GET' && method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để quản lý Push Đồng Hồ 3D' }, 401, reqHeaders);
+        if (method === 'POST') {
+          const body = await safeReadBody(request, 16384);
+          const res = await adminStub.savePushSubscription(user.id, body);
+          return jsonResponse(res, res.ok ? 201 : (res.status || 400), reqHeaders);
+        }
+        const res = await adminStub.getStudyTimerSchedule(user.id);
+        return jsonResponse(res, 200, { ...reqHeaders, 'Cache-Control': 'no-store' });
+      } catch {
+        return jsonResponse({ ok: false, error: 'Study timer push subscription error' }, 500, reqHeaders);
+      }
+    }
+
+    if (url.pathname === '/api/v1/study-timer/push/test') {
+      if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const rl = checkRateLimit(request, 'study-clock-push-test', 12, 5 * 60 * 1000);
+      if (!rl.allowed) return jsonResponse({ ok: false, error: 'Thử gửi Push quá nhiều lần. Vui lòng đợi ít phút!' }, 429, reqHeaders);
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để thử thông báo Push' }, 401, reqHeaders);
+        const body = await safeReadBody(request, 8192);
+        const res = await adminStub.scheduleStudyClockTestPush(user.id, body?.delaySec ?? 0);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      } catch {
+        return jsonResponse({ ok: false, error: 'Study timer push test error' }, 500, reqHeaders);
+      }
+    }
+
     // 5. Protected Real Admin Control Plane API (/api/v1/admin/*)
     if (url.pathname.startsWith('/api/v1/admin/')) {
       try {

@@ -45,8 +45,13 @@ const {
   buildStudyClockAiCoachReport
 } = await import('../client/src/services/studyTimerService.js');
 const { parseAllSystemActions } = await import('../client/src/services/aiCoachHub.js');
+const {
+  buildProgressBarText,
+  formatEndClockHHMM,
+  exportStudyTimerIcsAlarm
+} = await import('../client/src/services/studyClockBackgroundEngine.js');
 
-function createMockDO(adminPassword = 'PerfAdmin!2026#99') {
+function createMockDO(adminPassword = 'PerfAdmin!2026#99', mockWebSockets = []) {
   const db = new DatabaseSync(':memory:');
   const sqlAdapter = {
     exec(query, ...params) {
@@ -66,17 +71,29 @@ function createMockDO(adminPassword = 'PerfAdmin!2026#99') {
   };
   let bootPromise = Promise.resolve();
   let autoResponsePair = null;
+  let scheduledAlarmMs = null;
   const ctx = {
-    storage: { sql: sqlAdapter },
+    storage: {
+      sql: sqlAdapter,
+      getAlarm: async () => scheduledAlarmMs,
+      setAlarm: async (ts) => { scheduledAlarmMs = ts; }
+    },
     blockConcurrencyWhile(fn) {
       bootPromise = Promise.resolve().then(fn);
       return bootPromise;
     },
-    getWebSockets: () => [],
+    getWebSockets: () => mockWebSockets,
     setWebSocketAutoResponse: (pair) => { autoResponsePair = pair; }
   };
   const doInstance = new SystemAdminDO(ctx, { ADMIN_BOOTSTRAP_PASSWORD: adminPassword });
-  return { doInstance, db, ready: () => bootPromise, getAutoResponse: () => autoResponsePair };
+  return {
+    doInstance,
+    db,
+    ready: () => bootPromise,
+    getAutoResponse: () => autoResponsePair,
+    getScheduledAlarm: () => scheduledAlarmMs,
+    clearScheduledAlarm: () => { scheduledAlarmMs = null; }
+  };
 }
 
 test('Multi-user scalability: Worker edge cache coalescing, static asset caching & client anti-storm tuning', () => {
@@ -276,4 +293,154 @@ test('Anti-crash, free-floating drag & EVEN UI layout guards across core compone
   assert.ok(bgmSrc.includes('useFreeFloatingPosition'), 'BackgroundMusicPlayer must support free-floating drag');
   const aiWidgetSrc = fs.readFileSync(path.resolve('client/src/components/GlobalAiCopilotWidget.jsx'), 'utf8');
   assert.ok(aiWidgetSrc.includes('useFreeFloatingPosition'), 'GlobalAiCopilotWidget must support free-floating persistent drag');
+});
+
+test('All-device Study Clock 24/7 background engine: DO alarms, WS cross-device sync, Push routes, SW & ICS export', async () => {
+  // 1. Mock two devices connected over WS for regular (non-Minh Anh) student usr_bg_test
+  const wsDeviceA = [];
+  const wsDeviceB = [];
+  const wsOtherUser = [];
+  const mockSockets = [
+    { deserializeAttachment: () => ({ userId: 'usr_bg_test', clientId: 'dev_A' }), send: (m) => wsDeviceA.push(JSON.parse(m)) },
+    { deserializeAttachment: () => ({ userId: 'usr_bg_test', clientId: 'dev_B' }), send: (m) => wsDeviceB.push(JSON.parse(m)) },
+    { deserializeAttachment: () => ({ userId: 'usr_someone_else', clientId: 'dev_C' }), send: (m) => wsOtherUser.push(JSON.parse(m)) }
+  ];
+  const { doInstance, db, ready, getScheduledAlarm, clearScheduledAlarm } = createMockDO('PerfAdmin!2026#99', mockSockets);
+  await ready();
+
+  // Verify study_timer_alarms table & index exist
+  const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all().map((r) => r.name);
+  assert.ok(indexes.includes('idx_study_timer_alarms_active'), 'Missing idx_study_timer_alarms_active index');
+
+  // Register a real HTTPS Web Push subscription for usr_bg_test (non-Minh Anh account!)
+  const nowIso = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO push_subscriptions (id, owner_id, endpoint, keys_json, tz_offset_min, device_label, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    'sub_bg_1',
+    'usr_bg_test',
+    'https://fcm.googleapis.com/fcm/send/fake_token_123',
+    JSON.stringify({ p256dh: 'fake_p256dh', auth: 'fake_auth' }),
+    -420,
+    'iPhone 16 Pro PWA (APNs)',
+    nowIso
+  );
+
+  // Sync a running 25-min timer from Device A -> must schedule DO alarm & broadcast ONLY to Device B
+  const startNow = Date.now();
+  const syncRes = await doInstance.syncStudyTimerSchedule(
+    'usr_bg_test',
+    {
+      status: 'running',
+      mode: 'pomodoro',
+      phase: 'focus',
+      subjectId: 'chinese',
+      subjectLabel: 'Tiếng Trung HSK',
+      sessionLabel: 'Ôn 30 từ HSK 3',
+      targetSec: 25 * 60,
+      startedAtMs: startNow,
+      accumulatedMs: 0,
+      deviceLabel: 'Windows Laptop'
+    },
+    'dev_A'
+  );
+  assert.equal(syncRes.ok, true);
+  assert.equal(syncRes.realWebPushCount, 1);
+  assert.equal(syncRes.devices.length, 1);
+  assert.equal(syncRes.schedule.status, 'running');
+  assert.ok(syncRes.schedule.endAtMs >= startNow + 24 * 60 * 1000, 'endAtMs must be ~25 minutes ahead');
+  assert.ok(getScheduledAlarm() > startNow, 'DO alarm must be scheduled for upcoming 5-min warning / completion');
+  assert.equal(wsDeviceA.length, 0, 'Origin device dev_A must not receive echo broadcast');
+  assert.equal(wsDeviceB.length, 1, 'Other device dev_B must receive live study_timer_sync over WS');
+  assert.equal(wsDeviceB[0].type, 'study_timer_sync');
+  assert.equal(wsDeviceB[0].schedule.subjectId, 'chinese');
+  assert.equal(wsOtherUser.length, 0, 'Other user accounts must NEVER receive cross-user timer broadcasts');
+
+  // Intercept Web Push delivery so we can inspect exact payloads fired by DO alarm()
+  const sentPushes = [];
+  doInstance._sendToOwnerRealSubscriptions = async (ownerId, payload) => {
+    sentPushes.push({ ownerId, payload });
+    return [{ ok: true }];
+  };
+
+  // Queue 1 delayed study_clock push AND 1 unauthorized planner push for usr_bg_test
+  const testPushRes = await doInstance.scheduleStudyClockTestPush('usr_bg_test', 10);
+  assert.equal(testPushRes.ok, true);
+  assert.equal(testPushRes.scheduledInSec, 10);
+
+  db.prepare(
+    'INSERT INTO delayed_push_queue (id, owner_id, fire_at_ms, payload_json) VALUES (?, ?, ?, ?)'
+  ).run('unauth_planner', 'usr_bg_test', Date.now() - 5000, JSON.stringify({ title: 'Planner leaked?' }));
+  // Fast-forward delayed study_clock push to due now
+  db.prepare("UPDATE delayed_push_queue SET fire_at_ms = ? WHERE id LIKE 'clock_delay_%'").run(Date.now() - 2000);
+
+  // Move timer to 4 minutes remaining -> alarm() must fire 5-min heads-up push + delayed study_clock test push,
+  // while STILL blocking unauthorized Planner push for non-Minh Anh account!
+  db.prepare('UPDATE study_timer_alarms SET end_at_ms = ?, five_min_sent = 0 WHERE owner_id = ?').run(
+    Date.now() + 4 * 60 * 1000,
+    'usr_bg_test'
+  );
+  clearScheduledAlarm();
+  await doInstance.alarm();
+
+  const eventTypesStep1 = sentPushes.map((p) => p.payload?.eventType || p.payload?.title);
+  assert.ok(eventTypesStep1.includes('test'), 'Delayed study_clock test push must fire for ALL authenticated accounts');
+  assert.ok(eventTypesStep1.includes('five_min_left'), '5-min heads-up study_clock push must fire for >=15m session');
+  assert.ok(!eventTypesStep1.includes('Planner leaked?'), 'Daily Planner push must stay strictly locked to Minh Anh!');
+
+  // Now move timer to completed (end_at_ms in past) -> alarm() must fire completion push and mark status='idle', end_sent=1
+  sentPushes.length = 0;
+  db.prepare('UPDATE study_timer_alarms SET end_at_ms = ? WHERE owner_id = ?').run(Date.now() - 500, 'usr_bg_test');
+  await doInstance.alarm();
+  assert.equal(sentPushes.length, 1);
+  assert.equal(sentPushes[0].ownerId, 'usr_bg_test');
+  assert.equal(sentPushes[0].payload.kind, 'study_clock');
+  assert.equal(sentPushes[0].payload.eventType, 'completed');
+  assert.ok(sentPushes[0].payload.title.includes('Hết Giờ Rồi'));
+
+  const afterSnap = doInstance.getStudyTimerSchedule('usr_bg_test');
+  assert.equal(afterSnap.schedule.status, 'idle');
+  assert.equal(afterSnap.schedule.endSent, true);
+
+  // 2. Verify pure background engine utilities (progress bar, clock formatting & native .ics alarm export)
+  assert.equal(buildProgressBarText(50, 10), '█████░░░░░ 50%');
+  assert.equal(buildProgressBarText(100, 10), '██████████ 100%');
+  assert.match(formatEndClockHHMM(Date.now()), /^\d{2}:\d{2}$/);
+
+  const defState = createDefaultStudyTimerState();
+  const ics = exportStudyTimerIcsAlarm(
+    { ...defState, active: { ...defState.active, subjectId: 'chinese', sessionLabel: 'HSK 4 Listening', targetDurationSec: 1800 } },
+    Date.UTC(2026, 11, 23, 14, 0, 0)
+  );
+  assert.ok(ics.includes('BEGIN:VCALENDAR') && ics.includes('END:VCALENDAR'));
+  assert.ok(ics.includes('TRIGGER:-PT5M'), 'ICS export must include 5-min heads-up VALARM');
+  assert.ok(ics.includes('TRIGGER:PT0S'), 'ICS export must include exact completion VALARM');
+
+  // 3. Verify Worker routes, Service Worker handlers, Vault WS event, App.jsx & StudyClock3DStudio wiring
+  const workerSrc = fs.readFileSync(path.resolve('worker/index.js'), 'utf8');
+  assert.ok(workerSrc.includes("'/api/v1/study-timer/schedule'"));
+  assert.ok(workerSrc.includes("'/api/v1/study-timer/push/status'"));
+  assert.ok(workerSrc.includes("'/api/v1/study-timer/push/subscribe'"));
+  assert.ok(workerSrc.includes("'/api/v1/study-timer/push/test'"));
+
+  const swSrc = fs.readFileSync(path.resolve('client/public/sw.js'), 'utf8');
+  assert.ok(swSrc.includes('SHOW_STUDY_CLOCK_NOTIFICATION'));
+  assert.ok(swSrc.includes('CLEAR_STUDY_CLOCK_NOTIFICATION'));
+  assert.ok(swSrc.includes('STUDY_CLOCK_ACTION_FROM_NOTIF'));
+  assert.ok(swSrc.includes('clock_toggle_pause'));
+
+  const vaultSrc = fs.readFileSync(path.resolve('client/src/services/userStateVault.js'), 'utf8');
+  assert.ok(vaultSrc.includes('kids-study-timer-remote-sync'));
+
+  const appSrc = fs.readFileSync(path.resolve('client/src/App.jsx'), 'utf8');
+  assert.ok(appSrc.includes('kids-study-clock-notif-action'));
+  assert.ok(appSrc.includes('open_clock=1'));
+
+  const clockSrc = fs.readFileSync(path.resolve('client/src/components/StudyClock3DStudio.jsx'), 'utf8');
+  assert.ok(clockSrc.includes('enableStudyClockWebPush'));
+  assert.ok(clockSrc.includes('syncLockScreenMediaSession'));
+  assert.ok(clockSrc.includes('pushLiveOsTimerNotification'));
+  assert.ok(clockSrc.includes('exportStudyTimerIcsAlarm'));
+  assert.ok(clockSrc.includes('Trung Tâm Chạy Ngầm &amp; Báo Tính Giờ Mọi Thiết Bị'));
 });

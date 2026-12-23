@@ -1778,6 +1778,12 @@ function connectCloudVaultWebSocket() {
               detail: { source: 'ws_broadcast', revision: Number(msg.revision) || 0, actor: msg.actor || 'admin' }
             }));
           } catch {}
+        } else if (msg?.type === 'study_timer_sync' && msg.schedule) {
+          try {
+            window.dispatchEvent(new CustomEvent('kids-study-timer-remote-sync', {
+              detail: msg.schedule
+            }));
+          } catch {}
         } else if (msg?.type === 'vault_ack' && Array.isArray(msg.conflicts) && msg.conflicts.length > 0) {
           applyRemoteVaultEntries(msg.conflicts);
         }
