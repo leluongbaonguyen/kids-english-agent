@@ -420,23 +420,24 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
         )}
       </div>
 
-      {/* Filter Bar — Evenly Centered */}
+      {/* Filter Bar — Evenly Centered (EXACT 4 EVEN TABS) */}
       <div className="flex flex-col items-center gap-3 bg-slate-900/80 border border-white/10 rounded-2xl p-3.5">
-        <div className="grid grid-cols-3 gap-2 w-full max-w-xl">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-2xl">
           {[
             { id: 'all', label: `✨ Tất cả (${allVideos.length})` },
             { id: 'en', label: `🇬🇧 Anh (${allVideos.filter((v) => v.lang === 'en').length})` },
-            { id: 'zh', label: `🇨🇳 Trung (${allVideos.filter((v) => v.lang === 'zh').length})` },
+            { id: 'zh', label: `🇨🇳 Trung (${allVideos.filter((v) => v.lang === 'zh').length})` }
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => {
                 setLangFilter(tab.id);
+                setStatusFilter('all');
                 setCategoryFilter('all');
               }}
-              className={`w-full px-2.5 py-2 rounded-xl text-xs font-black transition cursor-pointer text-center ${
-                langFilter === tab.id
+              className={`w-full px-2.5 py-2 rounded-xl text-xs font-black transition cursor-pointer text-center truncate ${
+                langFilter === tab.id && statusFilter !== 'bookmarked'
                   ? 'bg-cyan-500 text-slate-950 shadow'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
               }`}
@@ -444,6 +445,21 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
               {tab.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setLangFilter('all');
+              setCategoryFilter('all');
+              setStatusFilter((prev) => (prev === 'bookmarked' ? 'all' : 'bookmarked'));
+            }}
+            className={`w-full px-2.5 py-2 rounded-xl text-xs font-black transition cursor-pointer text-center truncate ${
+              statusFilter === 'bookmarked'
+                ? 'bg-amber-400 text-slate-950 shadow'
+                : 'bg-slate-800 text-amber-200 hover:bg-slate-700'
+            }`}
+          >
+            ⭐ Yêu thích ({bookmarkedIds.length})
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-1.5 w-full">

@@ -17,7 +17,8 @@ import {
   X,
   PlusCircle,
   ExternalLink,
-  Globe
+  Globe,
+  Clock
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { VocabDeepExamplesPanel } from './VocabDeepExamplesPanel.jsx';
@@ -40,6 +41,7 @@ import { adminApi } from '../services/adminApi.js';
 import { speakWord, speakChineseWord, speakVietnamese } from '../services/nativeSpeechEngine.js';
 import { ChineseViReadingCard } from './ChineseViReadingCard.jsx';
 import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
+import { openStudyClockStudio } from '../services/studyTimerService.js';
 
 const QUICK_SEED_TERMS = [
   { label: 'love', lang: 'en' },
@@ -513,8 +515,8 @@ export default function BilingualDictionaryModal({
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-800">
+        {/* Navigation Tabs — EXACT 6 EVEN (2x3 mobile / 3x2 tablet / 6x1 desktop) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800">
           {[
             { id: 'lookup', label: 'Tra Cứu', icon: BookOpen },
             { id: 'translate', label: 'Dịch (HY↔VI)', icon: Globe },
@@ -529,7 +531,7 @@ export default function BilingualDictionaryModal({
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`py-2 px-2.5 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                className={`w-full py-2 px-2.5 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
                   active
                     ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
@@ -540,6 +542,17 @@ export default function BilingualDictionaryModal({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              onClose?.();
+              openStudyClockStudio({ subjectId: 'english', tab: 'clock' });
+            }}
+            className="w-full py-2 px-2.5 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200"
+          >
+            <Clock className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Đồng Hồ 3D</span>
+          </button>
         </div>
 
         {/* TAB 1: DETAILED BILINGUAL LOOKUP */}

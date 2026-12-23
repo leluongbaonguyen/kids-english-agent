@@ -32,6 +32,7 @@ import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStat
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
 import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
+import { openStudyClockStudio } from '../services/studyTimerService.js';
 
 // True Lazy Loading with automatic chunk-mismatch retry/recovery
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
@@ -301,14 +302,15 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black">
-              ✅ Đã nắm: {masteredTopics.size}/{CHINESE_THEORY_STATS.totalTopics} mục
+          {/* EXACT 4 EVEN HERO CONTROLS (2x2 mobile / 4x1 desktop) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-3xl mx-auto">
+            <div className="w-full px-3 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black flex items-center justify-center text-center truncate">
+              ✅ Đã nắm: {masteredTopics.size}/{CHINESE_THEORY_STATS.totalTopics}
             </div>
             <button
               type="button"
               onClick={() => setSlowSpeech((s) => !s)}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
+              className={`w-full px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition text-center truncate ${
                 slowSpeech
                   ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
                   : 'bg-slate-900 border-white/15 text-slate-300'
@@ -316,13 +318,28 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             >
               {slowSpeech ? '🐢 Đọc Chậm: BẬT' : '🔊 Tốc Độ Chuẩn'}
             </button>
-            {onNavigateTab && (
+            <button
+              type="button"
+              onClick={() => openStudyClockStudio({ subjectId: 'chinese', tab: 'clock' })}
+              className="w-full px-3 py-2 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-black cursor-pointer text-center truncate"
+            >
+              ⏱️ Đồng Hồ 3D
+            </button>
+            {onNavigateTab ? (
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('english_theory')}
-                className="child-lock-hide px-3.5 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer"
+                className="child-lock-hide w-full px-3 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer text-center truncate"
               >
-                🇬🇧 Lý Thuyết Anh A0–C2 →
+                🇬🇧 Lý Thuyết Anh →
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSubTab('quiz')}
+                className="w-full px-3 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer text-center truncate"
+              >
+                🧪 Kiểm Tra Ngay
               </button>
             )}
           </div>

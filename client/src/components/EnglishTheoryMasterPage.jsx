@@ -263,14 +263,15 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black">
-              ✅ Đã nắm: {masteredTopics.size}/{ENGLISH_THEORY_STATS.totalTopics} mục
+          {/* EXACT 4 EVEN HERO CONTROLS (2x2 mobile / 4x1 desktop) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-3xl mx-auto">
+            <div className="w-full px-3 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black flex items-center justify-center text-center truncate">
+              ✅ Đã nắm: {masteredTopics.size}/{ENGLISH_THEORY_STATS.totalTopics}
             </div>
             <button
               type="button"
               onClick={() => setSlowSpeech((s) => !s)}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black border cursor-pointer transition ${
+              className={`w-full px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer transition text-center truncate ${
                 slowSpeech
                   ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
                   : 'bg-slate-900 border-white/15 text-slate-300'
@@ -283,16 +284,16 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.('phonetics')}
-                  className="child-lock-hide px-3.5 py-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-black cursor-pointer"
+                  className="child-lock-hide w-full px-3 py-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-black cursor-pointer text-center truncate"
                 >
                   🗣️ Bảng 44 Âm IPA →
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.('chinese_theory')}
-                  className="child-lock-hide px-3.5 py-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-black cursor-pointer"
+                  className="child-lock-hide w-full px-3 py-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-black cursor-pointer text-center truncate"
                 >
-                  🇨🇳 Lý Thuyết Trung HSK 1–9 →
+                  🇨🇳 Lý Thuyết Trung →
                 </button>
               </>
             )}

@@ -14,12 +14,14 @@ import {
 import { playClickSound } from '../utils/gameAudio.js';
 import { KawaiiPetAvatar } from './games/GameStudioHud.jsx';
 
+// Exact 6 EVEN sort criteria -> symmetric 2x3 (mobile) / 3x2 (tablet) / 6x1 (desktop)
 const SORT_OPTIONS = [
   { id: 'xp', label: '⚡ Điểm XP' },
   { id: 'stages', label: '🗺️ Số Ải Vượt' },
   { id: 'accuracy', label: '🎯 Độ Chính Xác' },
   { id: 'streak', label: '🔥 Chuỗi Thắng' },
-  { id: 'solved', label: '✅ Tổng Câu Đúng' }
+  { id: 'solved', label: '✅ Tổng Câu Đúng' },
+  { id: 'badges', label: '🏅 Huy Hiệu' }
 ];
 
 export default function SuperArenaLeaderboard({ arenaState }) {
@@ -37,8 +39,14 @@ export default function SuperArenaLeaderboard({ arenaState }) {
         await reportArenaStatsToServer(arenaState);
         setSyncing(false);
       }
-      const data = await fetchArenaLeaderboard(sort);
-      setBoard(data);
+      const apiSort = sort === 'badges' ? 'xp' : sort;
+      const data = await fetchArenaLeaderboard(apiSort);
+      if (sort === 'badges' && Array.isArray(data?.entries)) {
+        const sorted = [...data.entries].sort((a, b) => (Number(b.badgesCount) || 0) - (Number(a.badgesCount) || 0) || (Number(b.arenaXp) || 0) - (Number(a.arenaXp) || 0));
+        setBoard({ ...data, entries: sorted });
+      } else {
+        setBoard(data);
+      }
     } finally {
       setLoading(false);
       setSyncing(false);
@@ -168,7 +176,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
                     <div className="text-xs text-amber-200/90 truncate">{e.rankTitle}</div>
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 text-center">
                   <div className="rounded-xl bg-black/30 py-1.5 px-1">
                     <div className="text-[10px] text-slate-300">XP</div>
                     <div className="text-xs font-black text-amber-300">{(e.arenaXp || 0).toLocaleString()}</div>
@@ -180,6 +188,10 @@ export default function SuperArenaLeaderboard({ arenaState }) {
                   <div className="rounded-xl bg-black/30 py-1.5 px-1">
                     <div className="text-[10px] text-slate-300">Chính xác</div>
                     <div className="text-xs font-black text-cyan-300">{e.accuracyPct}%</div>
+                  </div>
+                  <div className="rounded-xl bg-black/30 py-1.5 px-1">
+                    <div className="text-[10px] text-slate-300">Chuỗi</div>
+                    <div className="text-xs font-black text-orange-300">🔥 {e.bestStreak || 0}</div>
                   </div>
                 </div>
               </div>
@@ -199,7 +211,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
               Cập nhật trực tiếp từ máy chủ tài khoản • Bao gồm mọi học viên & quản trị viên đang hoạt động
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 w-full">
             {SORT_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
@@ -208,7 +220,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
                   playClickSound();
                   setSortBy(opt.id);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                className={`w-full px-2.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center truncate ${
                   sortBy === opt.id
                     ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white border-cyan-300'
                     : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/15'
@@ -359,17 +371,19 @@ export default function SuperArenaLeaderboard({ arenaState }) {
               Hoàn thành các thử thách để mở khóa huy hiệu vĩnh viễn và tăng thứ hạng!
             </p>
           </div>
-          <div className="grid grid-cols-3 sm:flex gap-1.5">
+          {/* EXACT 4 EVEN ACHIEVEMENT FILTERS */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full sm:w-auto">
             {[
-              { id: 'all', label: `Tất cả (${achievements.length})` },
-              { id: 'unlocked', label: `Đã mở (${unlockedCount})` },
-              { id: 'locked', label: `Chưa mở (${achievements.length - unlockedCount})` }
+              { id: 'all', label: `✨ Tất cả (${achievements.length})` },
+              { id: 'unlocked', label: `✅ Đã mở (${unlockedCount})` },
+              { id: 'locked', label: `🔒 Chưa mở (${achievements.length - unlockedCount})` },
+              { id: 'rare', label: `👑 Cao cấp (${achievements.filter((a) => /boss|300|huyền|tỉ phú|đại/i.test(`${a.title} ${a.desc}`)).length})` }
             ].map((f) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => setAchFilter(f.id)}
-                className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${
+                className={`w-full px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer text-center truncate ${
                   achFilter === f.id ? 'bg-amber-400 text-slate-950 border-amber-200' : 'bg-white/5 text-slate-300 border-white/10'
                 }`}
               >
@@ -388,7 +402,15 @@ export default function SuperArenaLeaderboard({ arenaState }) {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           {achievements
-            .filter((a) => (achFilter === 'unlocked' ? a.unlocked : achFilter === 'locked' ? !a.unlocked : true))
+            .filter((a) =>
+              achFilter === 'unlocked'
+                ? a.unlocked
+                : achFilter === 'locked'
+                  ? !a.unlocked
+                  : achFilter === 'rare'
+                    ? /boss|300|huyền|tỉ phú|đại/i.test(`${a.title} ${a.desc}`)
+                    : true
+            )
             .map((ach) => (
             <div
               key={ach.id}

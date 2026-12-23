@@ -22,6 +22,7 @@ import {
 } from '../services/nativeSpeechEngine.js';
 import { cleanTheoryTextForVietnameseTts } from '../utils/theorySpeechBuilder.js';
 import CopyVocabButton from './CopyVocabButton.jsx';
+import { openStudyClockStudio } from '../services/studyTimerService.js';
 
 const STAGE_FILTERS = [
   { id: 'all', label: 'Tất Cả (20)', shortLabel: 'Tất Cả' },
@@ -291,12 +292,12 @@ export function VocabDeepExamplesPanel({ lang = 'en', item, addToast, compactDef
         </div>
       )}
 
-      {/* Navigation Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-900/90 border border-slate-800">
+      {/* Navigation Tabs — EXACT 4 EVEN (2x2 mobile / 4x1 desktop) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-2xl bg-slate-900/90 border border-slate-800">
         <button
           type="button"
           onClick={() => setActiveTab('examples')}
-          className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition ${
+          className={`w-full py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition ${
             activeTab === 'examples'
               ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow'
               : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
@@ -309,7 +310,7 @@ export function VocabDeepExamplesPanel({ lang = 'en', item, addToast, compactDef
         <button
           type="button"
           onClick={() => setActiveTab('structures')}
-          className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition ${
+          className={`w-full py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition ${
             activeTab === 'structures'
               ? 'bg-gradient-to-r from-purple-500 to-pink-600 text-white shadow'
               : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
@@ -322,7 +323,7 @@ export function VocabDeepExamplesPanel({ lang = 'en', item, addToast, compactDef
         <button
           type="button"
           onClick={() => setActiveTab('academic')}
-          className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition ${
+          className={`w-full py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition ${
             activeTab === 'academic'
               ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 shadow'
               : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
@@ -330,6 +331,15 @@ export function VocabDeepExamplesPanel({ lang = 'en', item, addToast, compactDef
         >
           <GraduationCap className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">Học Thuật</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openStudyClockStudio({ subjectId: lang === 'zh' ? 'chinese' : 'english', tab: 'clock' })}
+          className="w-full py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/30"
+        >
+          <span>⏱️</span>
+          <span className="truncate">Đồng Hồ 3D</span>
         </button>
       </div>
 

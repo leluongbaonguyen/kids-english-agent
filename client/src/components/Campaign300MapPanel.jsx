@@ -18,12 +18,14 @@ const CHAPTER_TABS = [
   { id: 3, label: 'Chương III (21–30)', short: 'Ch.III' }
 ];
 
+// Exact 6 EVEN stage filters -> symmetric 2x3 (mobile) / 3x2 (tablet) / 6x1 (desktop)
 const STAGE_FILTERS = [
-  { id: 'all', label: 'Tất cả' },
+  { id: 'all', label: '✨ Tất cả' },
   { id: 'frontier', label: '🎯 Chưa vượt' },
+  { id: 'unlocked', label: '🔓 Đang mở' },
   { id: 'boss', label: '👑 Boss & Thủ Vệ' },
   { id: 'cleared', label: '✅ Đã vượt' },
-  { id: 'imperfect', label: '⭐ Chưa đủ 3 sao' }
+  { id: 'imperfect', label: '⭐ Thiếu 3 sao' }
 ];
 
 function getModifierToneCls(tone) {
@@ -142,6 +144,7 @@ export default function Campaign300MapPanel({
     return realmStages.filter((item) => {
       if (chapterTab > 0 && item.bp.chapter !== chapterTab) return false;
       if (stageFilter === 'frontier') return !item.passed;
+      if (stageFilter === 'unlocked') return item.unlocked && !item.passed;
       if (stageFilter === 'boss') return item.bp.isBoss;
       if (stageFilter === 'cleared') return item.passed;
       if (stageFilter === 'imperfect') return item.passed && item.stars < 3;
@@ -416,8 +419,8 @@ export default function Campaign300MapPanel({
             </div>
           </div>
 
-          {/* 3 Realm Milestone Chests (10 / 20 / 30 Stages) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {/* EXACT 4 EVEN Realm Milestones (10 / 20 / 30 Stages + 90/90 Perfect Stars) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             {activeRealmStats.milestones.map((ms) => (
               <div
                 key={ms.target}
@@ -443,6 +446,28 @@ export default function Campaign300MapPanel({
                 </span>
               </div>
             ))}
+            <div
+              className={`rounded-2xl border px-3 py-2 flex items-center justify-between gap-2 text-xs ${
+                activeRealmStats.starsCount >= 90
+                  ? 'bg-amber-500/15 border-amber-400/50 text-amber-100'
+                  : 'bg-slate-950/70 border-white/10 text-slate-300'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-lg shrink-0">{activeRealmStats.starsCount >= 90 ? '🌟' : '⭐'}</span>
+                <div className="min-w-0">
+                  <div className="font-black text-[11.5px] truncate">
+                    Hoàn Mỹ 90/90 Sao
+                  </div>
+                  <div className="text-[10px] text-cyan-300 font-bold truncate">Đạt 3⭐ toàn cõi</div>
+                </div>
+              </div>
+              <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 ${
+                activeRealmStats.starsCount >= 90 ? 'bg-amber-400/25 text-amber-200' : 'bg-white/10 text-slate-400'
+              }`}>
+                {activeRealmStats.starsCount}/90
+              </span>
+            </div>
           </div>
 
           {/* 4. FOCUSED STAGE MISSION BRIEFING CONSOLE (1-TAP LAUNCH) */}
@@ -540,9 +565,9 @@ export default function Campaign300MapPanel({
             </div>
           </div>
 
-          {/* 5. CHAPTER TABS & STAGE FILTERS */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-1 border-t border-white/10">
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5">
+          {/* 5. EXACT 4 EVEN CHAPTER TABS & 6 EVEN STAGE FILTERS (SYMMETRIC FULL-WIDTH BARS) */}
+          <div className="space-y-2 pt-2 border-t border-white/10">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
               {CHAPTER_TABS.map((ct) => {
                 const countStr = ct.id === 0
                   ? `${activeRealmStats.clearedCount}/30`
@@ -553,29 +578,29 @@ export default function Campaign300MapPanel({
                     type="button"
                     aria-pressed={chapterTab === ct.id}
                     onClick={() => { playClickSound(); setChapterTab(ct.id); }}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition-colors ${
+                    className={`w-full min-h-[38px] px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition-colors flex items-center justify-center gap-1 text-center ${
                       chapterTab === ct.id
                         ? 'arena-chip-active'
                         : 'bg-slate-950/75 border-white/10 text-slate-300 hover:border-cyan-400/40 hover:text-white'
                     }`}
                   >
-                    <span>{ct.label}</span>
-                    <span className="ml-1.5 opacity-80">({countStr})</span>
+                    <span className="truncate">{ct.label}</span>
+                    <span className="opacity-80 shrink-0">({countStr})</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="arena-filter-strip flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 w-full">
               {STAGE_FILTERS.map((sf) => (
                 <button
                   key={sf.id}
                   type="button"
                   aria-pressed={stageFilter === sf.id}
                   onClick={() => { playClickSound(); setStageFilter(sf.id); }}
-                  className={`shrink-0 px-2.5 py-1.5 rounded-full text-[10.5px] font-black border cursor-pointer transition-colors ${
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-[10.5px] font-black border cursor-pointer transition-colors text-center truncate ${
                     stageFilter === sf.id
-                      ? 'bg-pink-500 text-white border-pink-300'
+                      ? 'bg-pink-500 text-white border-pink-300 shadow'
                       : 'bg-slate-950/75 border-white/10 text-slate-300 hover:text-white'
                   }`}
                 >

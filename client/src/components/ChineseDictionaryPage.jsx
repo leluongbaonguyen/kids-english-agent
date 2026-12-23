@@ -82,12 +82,14 @@ const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPa
 const STORAGE_RECENT_SEARCH_KEY = 'kids_zh_recent_searches_v1';
 const ITEMS_PER_PAGE = 24;
 
+// Exact 6 EVEN search scopes -> symmetric 2x3 (mobile) / 3x2 (tablet) / 6x1 (desktop)
 const SEARCH_SCOPES = [
   { id: 'all', label: '🌐 Tất Cả Trường' },
   { id: 'hanzi_radical', label: '🀄 Chữ Hán & Bộ' },
   { id: 'pinyin', label: '🔤 Pinyin & Thanh' },
   { id: 'meaning_hanviet', label: '🇻🇳 Hán–Việt & Nghĩa' },
-  { id: 'example', label: '💬 Câu Ví Dụ' }
+  { id: 'example', label: '💬 Câu Ví Dụ' },
+  { id: 'vi_phonetic', label: '🗣️ Phiên Âm Việt' }
 ];
 
 const QUICK_PINYIN_TONES = ['ā', 'á', 'ǎ', 'à', 'ō', 'ó', 'ǒ', 'ò', 'ē', 'é', 'ě', 'è', 'ī', 'í', 'ǐ', 'ì', 'ū', 'ú', 'ǔ', 'ù', 'ǖ', 'ǘ', 'ǚ', 'ǜ'];
@@ -603,7 +605,8 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   ]);
 
   const rankedResults = useMemo(() => {
-    const results = searchChineseEntries(facetFiltered, deferredQuery, searchScope);
+    const engineScope = searchScope === 'vi_phonetic' ? 'pinyin' : searchScope;
+    const results = searchChineseEntries(facetFiltered, deferredQuery, engineScope);
     const effectiveSort =
       sortBy === 'relevance' && !deferredQuery.trim() ? 'hsk_asc' : sortBy;
     if (effectiveSort === 'relevance') return results;
@@ -930,23 +933,22 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         </div>
       ) : (
         <>
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl border border-cyan-400/30 bg-[#141022]">
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setActiveSection('dictionary')}
-            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-amber-500 text-slate-950 text-xs font-black cursor-pointer shadow"
-          >
-            🧸 Từ Điển 3D Cute ({mergedChineseDb.length.toLocaleString('en-US')} Từ)
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSection('hsk30_11k')}
-            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-cyan-500/20 text-cyan-200 border border-cyan-400/45 text-xs font-black cursor-pointer transition-colors"
-          >
-            👑 Kho Đầy Đủ HSK 1–9 (10,896 Từ · 0 Trùng · 200 Bài) →
-          </button>
-        </div>
+      {/* EXACT 4 EVEN QUICK SWITCHER BAR (2x2 mobile / 4x1 desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-2xl border border-cyan-400/30 bg-[#141022]">
+        <button
+          type="button"
+          onClick={() => setActiveSection('dictionary')}
+          className="w-full px-3 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-amber-500 text-slate-950 text-xs font-black cursor-pointer shadow text-center truncate"
+        >
+          🧸 Từ Điển 3D ({mergedChineseDb.length.toLocaleString('en-US')})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSection('hsk30_11k')}
+          className="w-full px-3 py-2 rounded-xl bg-slate-900 hover:bg-cyan-500/20 text-cyan-200 border border-cyan-400/45 text-xs font-black cursor-pointer transition-colors text-center truncate"
+        >
+          👑 Kho HSK 1–9 (10,896 Từ) →
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -954,9 +956,16 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             setActiveSection('exams');
             scrollToTop(true);
           }}
-          className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500 text-purple-200 hover:text-white border border-purple-400/40 text-xs font-black cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500 text-purple-200 hover:text-white border border-purple-400/40 text-xs font-black cursor-pointer text-center truncate"
         >
           📝 Thi CBT HSK 1–9 →
+        </button>
+        <button
+          type="button"
+          onClick={() => openInChineseWritingStudio('')}
+          className="w-full px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 text-xs font-black cursor-pointer text-center truncate"
+        >
+          ✍️ Tập Viết Hán Tự →
         </button>
       </div>
       {/* 1. CUTE KAWAII CHINESE DICTIONARY COMMAND BAR */}
@@ -988,43 +997,52 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             )}
           </div>
 
-          <div className="flex items-center justify-center md:justify-end gap-2 shrink-0 flex-wrap">
+          {/* EXACT 4 EVEN HERO TOOL BUTTONS (2x2 mobile / 4x1 desktop) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0 w-full md:w-auto">
             <button
               type="button"
               onClick={() => setShowViPhoneticStudio((prev) => !prev)}
-              className={`px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center gap-1.5 ${
+              className={`w-full px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center justify-center gap-1 text-center ${
                 showViPhoneticStudio
                   ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white border-pink-200 shadow-md'
                   : 'bg-pink-500/20 hover:bg-pink-500/35 text-pink-100 border-pink-400/50'
               }`}
               title="Gõ hoặc dán bất kỳ chữ Hán / Pinyin nào để phiên âm sang tiếng Việt siêu chi tiết"
             >
-              <span>🇻🇳 Phiên Âm Trung → Việt</span>
-              <span className="text-[10px]">{showViPhoneticStudio ? '▲' : '▼'}</span>
+              <span className="truncate">🇻🇳 Phiên Âm Việt</span>
+              <span className="text-[10px] shrink-0">{showViPhoneticStudio ? '▲' : '▼'}</span>
             </button>
             <button
               type="button"
               onClick={() => setShowToneColors((prev) => !prev)}
-              className={`px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center gap-1.5 ${
+              className={`w-full px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center justify-center gap-1 text-center ${
                 showToneColors
                   ? 'bg-pink-500/25 text-pink-100 border-pink-300/55'
                   : 'bg-white/[0.06] text-slate-300 border-white/15'
               }`}
               title="Bật/tắt tô màu chữ Hán & Pinyin theo 5 thanh điệu"
             >
-              <span>🎨 Màu Thanh</span>
+              <span className="truncate">🎨 Màu Thanh</span>
             </button>
             <button
               type="button"
               onClick={() => setShowToneGuide((prev) => !prev)}
-              className={`px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center gap-1.5 ${
+              className={`w-full px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center justify-center gap-1 text-center ${
                 showToneGuide
                   ? 'bg-amber-400 text-slate-950 border-amber-200'
                   : 'bg-rose-500/20 hover:bg-rose-500/35 border-amber-400/40 text-amber-200'
               }`}
             >
-              <span>🎵 5 Thanh Điệu &amp; Pinyin</span>
-              <span className="text-[10px]">{showToneGuide ? '▲' : '▼'}</span>
+              <span className="truncate">🎵 5 Thanh Điệu</span>
+              <span className="text-[10px] shrink-0">{showToneGuide ? '▲' : '▼'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowZhVoiceStudio(true)}
+              className="w-full px-3 py-1.5 rounded-full border text-xs font-black cursor-pointer transition-colors flex items-center justify-center gap-1 text-center bg-cyan-500/20 hover:bg-cyan-500/35 border-cyan-400/45 text-cyan-200"
+              title="Tinh chỉnh giọng đọc Bắc Kinh / Đài Loan & Shadowing"
+            >
+              <span className="truncate">🎙️ Studio Giọng</span>
             </button>
           </div>
         </div>
@@ -1439,15 +1457,14 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
               <option value="len_asc">📏 Độ dài: Từ đơn 1 chữ → Ghép</option>
             </select>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-1.5 w-full">
-            {SEARCH_SCOPES.map((sc, idx) => (
+          {/* EXACT 6 EVEN SEARCH SCOPES (2x3 mobile / 3x2 tablet / 6x1 desktop) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 w-full">
+            {SEARCH_SCOPES.map((sc) => (
               <button
                 key={sc.id}
                 type="button"
                 onClick={() => setSearchScope(sc.id)}
                 className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer text-center truncate ${
-                  idx === 0 ? 'col-span-2 md:col-span-1' : ''
-                } ${
                   searchScope === sc.id
                     ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60'
                     : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
@@ -1658,18 +1675,18 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           </div>
         )}
 
-        {/* HSK 1 → HSK 6 Progression Tabs (Evenly Divided Grid — Never Clips Off-Screen) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 w-full">
+        {/* EXACT 8 EVEN HSK 1 → HSK 9 PROGRESSION TABS (2x4 mobile / 4x2 tablet / 8x1 desktop — ZERO ORPHAN) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5 w-full">
           <button
             type="button"
             onClick={() => setSelectedHsk('all')}
-            className={`col-span-2 sm:col-span-2 lg:col-span-1 w-full px-2.5 py-2 rounded-xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-1 ${
+            className={`w-full px-2 py-2 rounded-xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-1 ${
               selectedHsk === 'all'
                 ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white border-amber-300 shadow'
                 : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
             }`}
           >
-            🌈 Tất Cả ({CHINESE_DICT_STATS.totalEntries})
+            <span className="truncate">🌈 Tất Cả ({CHINESE_DICT_STATS.totalEntries})</span>
           </button>
           {HSK_LEVELS.map((lvl) => {
             const active = Number(selectedHsk) === lvl.level;
@@ -1691,6 +1708,18 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              setVocab30TargetLevel(7);
+              setActiveSection('hsk30_11k');
+              scrollToTop(true);
+            }}
+            className="w-full px-2 py-2 rounded-xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-1 bg-gradient-to-r from-fuchsia-600/25 to-amber-500/25 hover:from-fuchsia-600/45 hover:to-amber-500/45 text-amber-200 border-amber-400/45"
+            title="Mở kho từ vựng cao cấp HSK 7–9 chuẩn mới (10,896 từ)"
+          >
+            <span className="truncate">👑 HSK 7–9</span>
+          </button>
         </div>
 
         {/* Filter Result Info + Pagination Top Summary */}

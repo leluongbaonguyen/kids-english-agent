@@ -7,6 +7,7 @@ import {
   FileText, Target
 } from 'lucide-react';
 import { ALL_214_KANGXI_RADICALS, KANGXI_STROKE_GROUPS } from '../data/kangxi214Radicals.js';
+import { openStudyClockStudio } from '../services/studyTimerService.js';
 import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
 import { getChineseVocabMasterDirectory } from '../utils/hsk30MasterTaxonomy.js';
 import {
@@ -1686,8 +1687,8 @@ export default function ChineseWritingStudio({
               </button>
             </div>
 
-            {/* 5 Ultra-Detailed Writing Modes Switcher */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 w-full">
+            {/* EXACT 6 EVEN Writing Modes + 3D Writing Clock (2x3 mobile / 3x2 tablet / 6x1 desktop) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 w-full">
               {[
                 { id: 'guided', label: '🧭 Dẫn Nét', title: 'Hiện số thứ tự điểm đặt bút & chấm điểm từng nét' },
                 { id: 'quiz', label: '✍️ Kiểm Tra', title: 'Chấm điểm chuẩn bút thuận từng nét' },
@@ -1705,7 +1706,7 @@ export default function ChineseWritingStudio({
                     setPracticeMode(m.id);
                     clearFreeCanvas();
                   }}
-                  className={`px-1.5 py-2 rounded-xl text-[10.5px] font-black border cursor-pointer transition text-center ${
+                  className={`w-full px-1.5 py-2 rounded-xl text-[10.5px] font-black border cursor-pointer transition text-center truncate ${
                     practiceMode === m.id
                       ? 'bg-gradient-to-r from-amber-500/30 to-rose-500/25 border-amber-400 text-amber-200 shadow'
                       : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
@@ -1714,6 +1715,17 @@ export default function ChineseWritingStudio({
                   {m.label}
                 </button>
               ))}
+              <button
+                type="button"
+                title="Bật Đồng Hồ Học Tập 3D cho phiên Tập Viết Hán Tự"
+                onClick={() => {
+                  playClickSound();
+                  openStudyClockStudio({ subjectId: 'writing', tab: 'clock' });
+                }}
+                className="w-full px-1.5 py-2 rounded-xl text-[10.5px] font-black border cursor-pointer transition text-center truncate bg-cyan-500/15 hover:bg-cyan-500/30 border-cyan-400/40 text-cyan-200"
+              >
+                ⏱️ Hẹn Giờ
+              </button>
             </div>
 
             {/* Square 280x280 High-Precision Calligraphy Grid Stage */}

@@ -27,6 +27,7 @@ import {
   Headphones,
   RotateCw
 } from 'lucide-react';
+import { openStudyClockStudio } from '../services/studyTimerService.js';
 import {
   ENGLISH_MONOPHTHONGS,
   ALL_ENGLISH_IPA_SOUNDS,
@@ -422,8 +423,8 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           </div>
         )}
 
-        {/* 3 Equal Centered Mode Switcher Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-white/10">
+        {/* EXACT 4 EVEN Centered Mode Switcher Cards (2x2 mobile / 4x1 desktop) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-white/10">
           <button
             type="button"
             onClick={() => setActiveChart('en')}
@@ -435,8 +436,8 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           >
             <span className="text-2xl shrink-0">🇬🇧</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black">Bảng 1: 44 Âm IPA Tiếng Anh</div>
-              <div className="text-[10.5px] opacity-85">20 Nguyên âm • 24 Phụ âm • Đuôi -s/-ed</div>
+              <div className="text-xs sm:text-sm font-black">44 Âm IPA Tiếng Anh</div>
+              <div className="text-[10.5px] opacity-85">20 Nguyên âm • 24 Phụ âm</div>
             </div>
           </button>
 
@@ -451,8 +452,8 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           >
             <span className="text-2xl shrink-0">🇨🇳</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black">Bảng 2: Pinyin Tiếng Trung</div>
-              <div className="text-[10.5px] opacity-85">21 Thanh mẫu × 36 Vận mẫu • Biến điệu</div>
+              <div className="text-xs sm:text-sm font-black">Pinyin Tiếng Trung</div>
+              <div className="text-[10.5px] opacity-85">21 Thanh mẫu × 36 Vận mẫu</div>
             </div>
           </button>
 
@@ -467,8 +468,20 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           >
             <span className="text-2xl shrink-0">🎧</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black">Phòng So Sánh &amp; Quiz Tai Nghe</div>
-              <div className="text-[10.5px] opacity-85">Minimal Pairs • Trắc nghiệm thưởng +2⭐</div>
+              <div className="text-xs sm:text-sm font-black">So Sánh &amp; Quiz Tai Nghe</div>
+              <div className="text-[10.5px] opacity-85">Minimal Pairs • +2⭐/câu</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openStudyClockStudio({ subjectId: 'pronunciation', tab: 'clock' })}
+            className="w-full p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1.5 touch-anchor-btn bg-gradient-to-r from-amber-500/15 to-cyan-500/15 hover:from-amber-500/30 hover:to-cyan-500/30 border-amber-400/40 text-amber-100"
+          >
+            <span className="text-2xl shrink-0">⏱️</span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-black">Đồng Hồ Phát Âm 3D</div>
+              <div className="text-[10.5px] opacity-85">Hẹn giờ luyện nói &amp; Shadowing</div>
             </div>
           </button>
         </div>
