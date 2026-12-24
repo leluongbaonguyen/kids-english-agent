@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Volume2, Sparkles, GraduationCap, Utensils, Crown } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './GameStudioHud.jsx';
@@ -20,7 +20,10 @@ import {
   setPetHabitat
 } from '../../services/superArenaStorage.js';
 import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
+import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import { playClickSound, playMatchSound, playEmotePopSound } from '../../utils/gameAudio.js';
+
+const petLevelEngine = getGameLevelEngine('pet');
 
 const PET_RULES = [
   { title: '5 Mốc Tiến Hóa XP', detail: 'C1 Trứng (0) → C2 Gà Bông (150) → C3 Cáo Thông Thái (500) → C4 Kỳ Lân (1,200) → C5 Rồng Thần (2,500 XP).' },
@@ -29,6 +32,9 @@ const PET_RULES = [
 ];
 
 export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
+  const [gameLevel, setGameLevel] = useState(() => petLevelEngine.getProgress().currentLevel);
+  const levelCfg = useMemo(() => petLevelEngine.getConfig(gameLevel), [gameLevel]);
+  const effPetTier = Math.max(tier, levelCfg.academicTier);
   const pet = arenaState?.pet || {
     name: 'Bông Sao', xp: 0, happiness: 85, hunger: 85, energy: 90, intellect: 10, feeds: 0,
     equippedAccessory: 'none', unlockedAccessories: ['none']
@@ -103,8 +109,8 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
   const startTrain = (modeId, label) => {
     playClickSound();
     const batch = getNextUniqueExerciseBatch({
-      mode: modeId, langFilter, tier, count: 3,
-      seenIds: arenaState?.seenByMode?.[modeId] || [], sessionSalt: Date.now()
+      mode: modeId, langFilter, tier: effPetTier, count: levelCfg.questionsPerDrill || 3,
+      seenIds: arenaState?.seenByMode?.[modeId] || [], sessionSalt: Date.now() + gameLevel * 19
     });
     setDrill({ mode: modeId, label, exercises: batch });
   };
@@ -113,14 +119,20 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
     return (
       <SuperExerciseRunner
         exercises={drill.exercises}
-        title={`${evo.emoji} ${drill.label} cùng ${pet.name}`}
-        subtitle="Hoàn thành 3 câu để tăng XP tiến hóa, Trí tuệ IQ & kiếm thêm Xu Đấu Trường"
-        tier={tier}
+        title={`${evo.emoji} ${drill.label} • Cấp ${gameLevel}/100`}
+        subtitle={`Hoàn thành ${drill.exercises.length} câu (${levelCfg.realm.emoji} ${levelCfg.realm.name}) để tăng XP & IQ`}
+        tier={effPetTier}
+        secondsPerQuestion={levelCfg.questionTimerSec}
         onComplete={(res) => {
+          if (res.solved > 0 && res.correct / res.solved >= 0.65) {
+            const nextProg = petLevelEngine.completeLevel(gameLevel, res.correct === res.solved ? 3 : 2, res.correct * 50);
+            setGameLevel(nextProg.currentLevel);
+          }
           const saved = recordArenaSessionResult({
-            mode: drill.mode, gameId: 'pet', tier,
+            mode: drill.mode, gameId: 'pet', tier: effPetTier,
             solved: res.solved, correct: res.correct,
-            sessionBestStreak: res.bestStreak, exerciseIds: res.exerciseIds
+            sessionBestStreak: res.bestStreak, exerciseIds: res.exerciseIds,
+            bonusCoins: Math.round(res.correct * 8 * levelCfg.xpBonusMult)
           });
           onStateUpdated?.(saved);
         }}
@@ -145,6 +157,11 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
           { label: 'Ngân Quỹ', value: `${coins.toLocaleString()} 🪙`, tone: 'border-amber-400/40 text-amber-300' }
         ]}
         rules={PET_RULES}
+        level100={{
+          gameId: 'pet',
+          level: gameLevel,
+          onSelectLevel: (lv) => setGameLevel(lv)
+        }}
         onClose={onClose}
       />
 

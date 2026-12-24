@@ -9,7 +9,10 @@ import {
 } from '../../services/superArenaEngine.js';
 import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
+import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import { playClickSound, playMatchSound, playMismatchSound, playVictorySound, playHintSound } from '../../utils/gameAudio.js';
+
+const brainShowLevelEngine = getGameLevelEngine('brain_sprint');
 
 const getShowRounds = (langFilter = 'both') => [
   { num: 1, key: 'vocab', short: 'Từ vựng', icon: '⚡', title: 'Vòng 1: Khởi Động Phản Xạ', desc: '3 câu Trắc nghiệm đa sắc thái — đồng hồ 18 giây/câu.', mult: 1, mode: 'mcq', count: 3, secs: 18 },
@@ -201,6 +204,8 @@ function FlashMemoryStage({ pairs, onDone }) {
 }
 
 export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
+  const [gameLevel, setGameLevel] = useState(() => brainShowLevelEngine.getProgress().currentLevel);
+  const levelCfg = useMemo(() => brainShowLevelEngine.getConfig(gameLevel), [gameLevel]);
   const ROUNDS = useMemo(() => getShowRounds(langFilter), [langFilter]);
   const [roundIdx, setRoundIdx] = useState(0);
   const [readyToPlayRound, setReadyToPlayRound] = useState(false); // Round Briefing gate so timer never surprises player!
@@ -216,22 +221,23 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
   const currentRound = ROUNDS[roundIdx] || ROUNDS[0];
 
   const roundData = useMemo(() => {
+    const effBaseTier = Math.max(tier, levelCfg.academicTier);
     if (currentRound.mode === 'flash_memory') {
-      return { pairs: buildFlashMemoryRound(tier, langFilter, currentRound.count, salt + roundIdx * 31) };
+      return { pairs: buildFlashMemoryRound(effBaseTier, langFilter, currentRound.count, salt + roundIdx * 31 + gameLevel * 13) };
     }
-    const effTier = currentRound.num === 5 ? Math.min(8, tier + 1) : tier;
+    const effTier = currentRound.num === 5 ? Math.min(8, effBaseTier + 1) : effBaseTier;
     return {
       exercises: getNextUniqueExerciseBatch({
         mode: currentRound.mode, langFilter, tier: effTier, count: currentRound.count,
-        seenIds: arenaState?.seenByMode?.[currentRound.mode] || [], sessionSalt: salt + roundIdx * 409
+        seenIds: arenaState?.seenByMode?.[currentRound.mode] || [], sessionSalt: salt + roundIdx * 409 + gameLevel * 17
       })
     };
-  }, [currentRound, tier, langFilter, salt, roundIdx, arenaState]);
+  }, [currentRound, tier, levelCfg.academicTier, gameLevel, langFilter, salt, roundIdx, arenaState]);
 
   const handleRoundFinished = (res) => {
     const pct = res.solved > 0 ? Math.round((res.correct / res.solved) * 100) : 0;
     const starMult = hopeStarActive ? 2 : 1;
-    const pts = Math.round(res.correct * 100 * currentRound.mult * starMult + (res.bestStreak || 0) * 15);
+    const pts = Math.round((res.correct * 100 * currentRound.mult * starMult + (res.bestStreak || 0) * 15) * levelCfg.scoreMult);
     const nextScore = score + pts;
     const nextRadar = { ...radarScores, [currentRound.key]: pct };
     const nextTotals = {
@@ -250,8 +256,10 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
     if (roundIdx + 1 >= ROUNDS.length) {
       setFinished(true);
       playVictorySound();
+      const nextProg = brainShowLevelEngine.completeLevel(gameLevel, pct >= 80 ? 3 : 2, nextScore);
+      setGameLevel(nextProg.currentLevel);
       const saved = recordArenaSessionResult({
-        mode: 'mixed', gameId: 'brain_sprint', tier,
+        mode: 'mixed', gameId: 'brain_sprint', tier: Math.max(tier, levelCfg.academicTier),
         solved: nextTotals.solved, correct: nextTotals.correct,
         sessionBestStreak: nextTotals.bestStreak, exerciseIds: nextTotals.ids, sprintScore: nextScore
       });
@@ -355,6 +363,16 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
           { label: 'Hệ số điểm', value: `×${currentRound.mult * (hopeStarActive ? 2 : 1)}`, tone: 'border-cyan-400/40 text-cyan-200' }
         ]}
         rules={SHOW_RULES}
+        level100={{
+          gameId: 'brain_sprint',
+          level: gameLevel,
+          onSelectLevel: (lv) => {
+            setGameLevel(lv);
+            setRoundIdx(0);
+            setReadyToPlayRound(false);
+            setSalt(Date.now());
+          }
+        }}
         onClose={onClose}
         rightExtra={
           <button

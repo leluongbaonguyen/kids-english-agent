@@ -24,6 +24,7 @@ import {
 import { awardLearningStars } from './learningProgressHub.js';
 import { syncCloudVaultNow } from './userStateVault.js';
 import { getLiveSystemSnapshot } from './liveSystemConfig.js';
+import { getAuthHeaders } from '../utils/authHeaders.js';
 
 export const SUPER_ARENA_STORAGE_KEY = 'kids_super_arena_state_v1';
 export const SUPER_ARENA_UPDATED_EVENT = 'kids-super-arena-updated';
@@ -759,15 +760,6 @@ export function recordArenaSessionResult({
     tierPromotedTo,
     stageBlueprint
   };
-}
-
-function getAuthHeaders() {
-  const headers = { 'Content-Type': 'application/json' };
-  try {
-    const token = localStorage.getItem('v5_auth_token');
-    if (token) headers.Authorization = `Bearer ${token}`;
-  } catch {}
-  return headers;
 }
 
 export function buildArenaReportPayload(state = getSuperArenaState()) {

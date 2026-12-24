@@ -9,22 +9,12 @@
  * Includes 100% deterministic offline parity so the studio works seamlessly without internet.
  */
 
-import { getDeviceHeaders } from './deviceIdentity.js';
 import { getWritingMasteryMap, safeLocalSet, VAULT_WRITING_KEY } from './userStateVault.js';
+import { getAuthHeaders as buildAuthHeaders } from '../utils/authHeaders.js';
 
 export const HANZI_REMOTE_SYNC_EVENT = 'kids-hanzi-mastery-remote-sync';
 
-function getAuthHeaders() {
-  let token = '';
-  try {
-    token = localStorage.getItem('v5_auth_token') || '';
-  } catch {}
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...getDeviceHeaders()
-  };
-}
+const getAuthHeaders = () => buildAuthHeaders({ includeDeviceHeaders: true });
 
 export function computeLocalCalligraphyRank(totalChars = 0, avgScore = 0, perfectRate = 0) {
   if (totalChars >= 200 && avgScore >= 90) return { tier: 'S+', label: 'Thư Thánh Hán Tự', emoji: '👑' };

@@ -1,27 +1,13 @@
 import { CANVAS_W, CANVAS_H, GROUND_Y, DINO_X } from '../../services/dinoRunnerEngine.js';
+import { rRect, drawSparkle, drawGlowOrb, lerpHex, smoothstep } from '../../utils/canvasPrimitives.js';
 
 /**
  * Offscreen-Cached Renderer for:
- * 1) ALL 50 unique cute super-detailed background scenes (sky, celestial, far silhouettes, rich landmark vignettes)
+ * 1) ALL 50 unique cute super-detailed 6-layer parallax background scenes with silky cross-fade transitions
  * 2) A 100% SOLID, OPAQUE, multi-layered professional cute running track (zero transparency!)
  */
 const skyCacheMap = new Map();
 const MAX_CACHE = 10;
-
-function rRect(ctx, x, y, w, h, r) {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
-}
 
 function drawSkyBackdropCached(scene, calmMode) {
   const key = `${scene.id}_${calmMode ? 'c' : 'r'}`;
@@ -158,11 +144,11 @@ function drawSkyBackdropCached(scene, calmMode) {
   }
 
   // Soft horizon atmospheric separation band so opaque road & cute obstacles pop!
-  const mist = s.createLinearGradient(0, GROUND_Y - 110, 0, GROUND_Y);
+  const mist = s.createLinearGradient(0, GROUND_Y - 118, 0, GROUND_Y);
   mist.addColorStop(0, 'rgba(255,255,255,0)');
-  mist.addColorStop(1, isDarkSky ? 'rgba(15,23,42,0.28)' : 'rgba(255,255,255,0.22)');
+  mist.addColorStop(1, isDarkSky ? 'rgba(15,23,42,0.3)' : 'rgba(255,255,255,0.28)');
   s.fillStyle = mist;
-  s.fillRect(0, GROUND_Y - 110, CANVAS_W, 110);
+  s.fillRect(0, GROUND_Y - 118, CANVAS_W, 118);
 
   skyCacheMap.set(key, off);
   if (skyCacheMap.size > MAX_CACHE) {
@@ -633,17 +619,83 @@ export function drawSolidCuteTrack(ctx, scene, scrollPx, dist, nextGateDist, tic
   }
 }
 
-export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, viewW = CANVAS_W, padTop = 0) {
+function drawFarMountainParallax(ctx, scene, scrollPx, viewW, calmMode) {
+  // Distant atmospheric mountain ridges & glowing horizon haze (0.07x scroll speed!)
+  const step = 360;
+  const off = (scrollPx * 0.07) % step;
+  ctx.save();
+  ctx.globalAlpha = calmMode ? 0.34 : 0.48;
+  ctx.fillStyle = scene.midHill;
+  ctx.beginPath();
+  ctx.moveTo(-step, GROUND_Y);
+  for (let x = -off - step; x <= viewW + step * 2; x += step) {
+    ctx.lineTo(x + step * 0.28, GROUND_Y - 122);
+    ctx.lineTo(x + step * 0.56, GROUND_Y - 68);
+    ctx.lineTo(x + step * 0.82, GROUND_Y - 144);
+    ctx.lineTo(x + step, GROUND_Y - 46);
+  }
+  ctx.lineTo(viewW + step * 2, GROUND_Y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle sunlit snow/pastel ridge caps on tallest peaks
+  if (!calmMode) {
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = '#ffffff';
+    for (let x = -off - step; x <= viewW + step; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x + step * 0.82, GROUND_Y - 144);
+      ctx.lineTo(x + step * 0.74, GROUND_Y - 116);
+      ctx.lineTo(x + step * 0.82, GROUND_Y - 121);
+      ctx.lineTo(x + step * 0.89, GROUND_Y - 114);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawAmbientWeatherLayer(ctx, scene, scrollPx, tick, viewW, padTop, calmMode) {
+  if (calmMode) return;
+  const isNight = scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber';
+  const count = 14;
+  ctx.save();
+  for (let i = 0; i < count; i += 1) {
+    const seed = i * 173 + 31;
+    const wx = ((seed * 19 - scrollPx * (0.28 + (i % 3) * 0.14)) % (viewW + 80) + (viewW + 80)) % (viewW + 80) - 40;
+    const baseY = -padTop + ((seed * 37 + tick * (0.45 + (i % 3) * 0.25)) % (GROUND_Y + padTop - 22));
+    const wy = baseY + Math.sin(tick * 0.04 + i) * 7;
+    if (isNight) {
+      // Twinkling fireflies / celestial dust
+      const pulse = 0.35 + 0.5 * Math.abs(Math.sin(tick * 0.06 + i * 1.1));
+      ctx.globalAlpha = pulse;
+      drawSparkle(ctx, wx, wy, i % 3 === 0 ? 4.5 : 3, i % 2 === 0 ? '#fef08a' : scene.accent);
+    } else {
+      // Soft floating blossom petals / sunlit bokeh pollen
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = i % 2 === 0 ? '#ffffff' : scene.accent;
+      ctx.beginPath();
+      ctx.ellipse(wx, wy, 3.6, 2.0, tick * 0.03 + i, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, viewW = CANVAS_W, padTop = 0, prevScene = null, blendT = 1) {
+  const ease = prevScene && blendT < 0.995 ? smoothstep(blendT) : 1;
+  const activeTopCol = prevScene && ease < 1 ? lerpHex(prevScene.skyTop, scene.skyTop, ease) : scene.skyTop;
+
   // 0. Seamless upper sky extension on tall/portrait/laptop viewports (ZERO black bars!)
   if (padTop > 0) {
-    ctx.fillStyle = scene.skyTop;
+    ctx.fillStyle = activeTopCol;
     ctx.fillRect(0, -padTop, viewW, padTop + 3);
     if (scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber') {
       for (let i = 0; i < 20; i += 1) {
         const sx = (i * 97 + 29) % viewW;
         const sy = -padTop + 12 + ((i * 43) % Math.max(20, padTop - 8));
         ctx.fillStyle = i % 3 === 0 ? '#fef08a' : '#ffffff';
-        ctx.globalAlpha = 0.45 + (i % 3) * 0.14;
+        ctx.globalAlpha = 0.4 + 0.35 * Math.abs(Math.sin(tick * 0.04 + i));
         ctx.beginPath();
         ctx.arc(sx, sy, i % 5 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
         ctx.fill();
@@ -652,19 +704,55 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
     }
   }
 
-  // 1. Pre-baked opaque sky + celestial centerpiece (1 blit!), extended cleanly across ultra-wide viewports
-  const sky = drawSkyBackdropCached(scene, calmMode);
-  if (viewW > CANVAS_W) {
-    const extGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    extGrad.addColorStop(0, scene.skyTop);
-    extGrad.addColorStop(0.55, scene.skyMid);
-    extGrad.addColorStop(1, scene.skyBottom);
-    ctx.fillStyle = extGrad;
-    ctx.fillRect(CANVAS_W - 2, 0, viewW - CANVAS_W + 4, GROUND_Y + 4);
-  }
-  if (sky) ctx.drawImage(sky, 0, 0);
+  // 1. Pre-baked opaque sky + celestial centerpiece with silky cross-fade when entering a new scene!
+  const drawOneSky = (sc, alpha = 1) => {
+    const sky = drawSkyBackdropCached(sc, calmMode);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (viewW > CANVAS_W) {
+      const extGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      extGrad.addColorStop(0, sc.skyTop);
+      extGrad.addColorStop(0.55, sc.skyMid);
+      extGrad.addColorStop(1, sc.skyBottom);
+      ctx.fillStyle = extGrad;
+      ctx.fillRect(CANVAS_W - 2, 0, viewW - CANVAS_W + 4, GROUND_Y + 4);
+    }
+    if (sky) ctx.drawImage(sky, 0, 0);
+    ctx.restore();
+  };
 
-  // 2. Soft puffy drifting clouds high in upper sky (plus bonus upper-sky clouds on tall screens!)
+  if (prevScene && ease < 1) {
+    drawOneSky(prevScene, 1);
+    drawOneSky(scene, ease);
+  } else {
+    drawOneSky(scene, 1);
+  }
+
+  // 1b. Seamless full-height diagonal sunbeams extending from top edge (-padTop) to horizon (ZERO mid-sky cutoff!)
+  if (!calmMode) {
+    const isDarkSky = scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber';
+    ctx.save();
+    ctx.globalAlpha = isDarkSky ? 0.11 : 0.13;
+    const beamTop = -padTop;
+    for (let r = 0; r < 3; r += 1) {
+      const rx = viewW * (0.24 + r * 0.27);
+      const beam = ctx.createLinearGradient(rx, beamTop, rx - 90, GROUND_Y);
+      beam.addColorStop(0, 'rgba(255,255,255,0)');
+      beam.addColorStop(0.28, isDarkSky ? scene.accent : '#ffffff');
+      beam.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(rx - 28, beamTop);
+      ctx.lineTo(rx + 46, beamTop);
+      ctx.lineTo(rx - 44, GROUND_Y);
+      ctx.lineTo(rx - 124, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 2. Soft sunlit multi-puff drifting clouds (0.12x parallax)
   const cloudOff = (scrollPx * 0.12) % 340;
   ctx.fillStyle = scene.cloudCol;
   ctx.globalAlpha = calmMode ? 0.72 : 0.92;
@@ -689,16 +777,49 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
   }
   ctx.globalAlpha = 1;
 
-  // 3. Unique Landmark Vignette scrolling smoothly across horizon!
-  ctx.save();
-  ctx.globalAlpha = calmMode ? 0.72 : 0.94;
+  // 3. Distant atmospheric mountain silhouette layer (0.07x deep parallax!)
+  drawFarMountainParallax(ctx, scene, scrollPx, viewW, calmMode);
+
+  // 4. Unique Landmark Vignette scrolling smoothly across horizon (0.22x parallax) with cross-fade!
   const landStep = 330;
   const landOff = (scrollPx * 0.22) % landStep;
-  for (let i = -1; i <= Math.ceil(viewW / landStep) + 1; i += 1) {
-    drawLandmarkUnit(ctx, scene.landmark, i * landStep - landOff, scene, tick);
+  const drawLandmarks = (sc, alphaMult) => {
+    ctx.save();
+    ctx.globalAlpha = (calmMode ? 0.72 : 0.94) * alphaMult;
+    for (let i = -1; i <= Math.ceil(viewW / landStep) + 1; i += 1) {
+      drawLandmarkUnit(ctx, sc.landmark, i * landStep - landOff, sc, tick);
+    }
+    ctx.restore();
+  };
+  if (prevScene && ease < 1) {
+    drawLandmarks(prevScene, 1 - ease);
+    drawLandmarks(scene, ease);
+  } else {
+    drawLandmarks(scene, 1);
+  }
+
+  // 5. Mid-near lush rolling hills (0.45x parallax) for rich AAA depth
+  ctx.save();
+  ctx.globalAlpha = calmMode ? 0.45 : 0.62;
+  ctx.fillStyle = scene.turfShade;
+  const hillStep = 240;
+  const hillOff = (scrollPx * 0.45) % hillStep;
+  for (let hx = -hillOff - hillStep; hx < viewW + hillStep; hx += hillStep) {
+    ctx.beginPath();
+    ctx.ellipse(hx + 120, GROUND_Y + 8, 128, 30, 0, Math.PI, 0);
+    ctx.fill();
   }
   ctx.restore();
 
-  // 4. Cozy roadside accents standing right behind the solid track edge
+  // 6. Floating ambient bokeh / petals / fireflies weather layer
+  drawAmbientWeatherLayer(ctx, scene, scrollPx, tick, viewW, padTop, calmMode);
+
+  // 7. Cozy roadside accents standing right behind the solid track edge (0.85x)
   drawRoadsideProps(ctx, scene, scrollPx, viewW);
+
+  // 8. Luminous golden wind-ribbon sweep during smooth scene transition!
+  if (prevScene && ease > 0.02 && ease < 0.98) {
+    const sweepX = viewW * (1 - ease);
+    drawGlowOrb(ctx, sweepX, GROUND_Y * 0.5, 90, 'rgba(253, 224, 71, 0.22)');
+  }
 }

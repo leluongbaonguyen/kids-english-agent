@@ -9,12 +9,15 @@ import {
   getPetEvolution
 } from '../../services/superArenaEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
+import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import {
   playClickSound,
   playMatchSound,
   playVictorySound,
   playHintSound
 } from '../../utils/gameAudio.js';
+
+const mazeLevelEngine = getGameLevelEngine('maze');
 
 const MAZE_RULES = [
   { title: 'Mê cung BFS luôn có lời giải', detail: 'Hệ thống sinh mê cung bằng thuật toán đệ quy & kiểm tra đường ngắn nhất BFS (đảm bảo 100% có đường tới 🏁).' },
@@ -23,8 +26,11 @@ const MAZE_RULES = [
 ];
 
 export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
+  const [gameLevel, setGameLevel] = useState(() => mazeLevelEngine.getProgress().currentLevel);
+  const levelCfg = useMemo(() => mazeLevelEngine.getConfig(gameLevel), [gameLevel]);
   const [salt, setSalt] = useState(() => Date.now());
-  const maze = useMemo(() => generatePlayableMaze(tier, 1, salt), [tier, salt]);
+  const effMazeTier = Math.max(tier, levelCfg.academicTier);
+  const maze = useMemo(() => generatePlayableMaze(effMazeTier, Math.max(1, Math.ceil(gameLevel / 10)), salt), [effMazeTier, gameLevel, salt]);
   const [pos, setPos] = useState(() => ({ ...maze.start }));
   const [visited, setVisited] = useState(() => new Set([`${maze.start.r},${maze.start.c}`]));
   const [openedGates, setOpenedGates] = useState(() => new Set());
@@ -90,10 +96,10 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
         const batch = getNextUniqueExerciseBatch({
           mode: 'mixed',
           langFilter,
-          tier,
+          tier: effMazeTier,
           count: 1,
           seenIds: arenaState?.seenByMode?.mixed || [],
-          sessionSalt: Date.now() + nr * 97 + nc * 31
+          sessionSalt: Date.now() + nr * 97 + nc * 31 + gameLevel * 13
         });
         setActiveGate({
           r: nr,
@@ -126,15 +132,17 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
         setEscaped(true);
         setBurstKey((k) => k + 1);
         playVictorySound();
+        const nextProg = mazeLevelEngine.completeLevel(gameLevel, liveStars, Math.round(collectedGems.size * 20 * levelCfg.rewardMult));
+        setGameLevel(nextProg.currentLevel);
         const saved = recordArenaSessionResult({
           mode: 'mixed',
           gameId: 'maze',
-          tier,
+          tier: effMazeTier,
           solved: Math.max(1, solved),
           correct: Math.max(1, correct + collectedGems.size),
           sessionBestStreak: Math.max(2, correct),
           mazeEscaped: true,
-          bonusCoins: collectedGems.size * 20
+          bonusCoins: Math.round(collectedGems.size * 20 * levelCfg.rewardMult)
         });
         onStateUpdated?.(saved);
       }
@@ -220,6 +228,14 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
           { label: 'Đá quý', value: `💎 ${collectedGems.size}`, tone: 'border-sky-400/40 text-sky-200' }
         ]}
         rules={MAZE_RULES}
+        level100={{
+          gameId: 'maze',
+          level: gameLevel,
+          onSelectLevel: (lv) => {
+            setGameLevel(lv);
+            setSalt(Date.now());
+          }
+        }}
         shortcuts={[
           { key: 'WASD', label: 'Di chuyển' },
           { key: '1', label: 'Soi sáng' },

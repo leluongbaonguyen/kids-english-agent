@@ -2,10 +2,12 @@ import React, { useState, useEffect, useId } from 'react';
 import { ArrowLeft, BookOpen, X, Shield, Sparkles, Bot, Maximize2, Minimize2 } from 'lucide-react';
 import { setAiLiveContext, clearAiLiveContext, openAiCopilot, inferGameIdFromText } from '../../services/aiCoachHub.js';
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
+import GameLevel100Bar from './GameLevel100Bar.jsx';
 
 /**
- * Unified AAA Studio Top HUD Bar with telemetry pills, mission objective strip,
- * symmetric mobile stat grid (2×2 / 3×1), and expandable transparent Rules panel.
+ * Unified AAA Studio Top HUD Bar — Ultra-Compact Cross-Device Layout (Portrait/Landscape/Desktop).
+ * Integrates 100-Level Selector (Cơ Bản -> Địa Ngục 💀), collapses verbose guides into the 1-tap
+ * Luật & Logic drawer, and keeps stats single-row so games occupy maximum viewport area!
  */
 export function GameTopBar({
   badge = 'GAME MODE',
@@ -20,7 +22,8 @@ export function GameTopBar({
   shortcuts = [], // [{ key, label }]
   onClose,
   rightExtra = null,
-  compact = false
+  level100 = null, // { gameId, level, onSelectLevel }
+  compact = true
 }) {
   const [showRules, setShowRules] = useState(false);
   const { isFullscreen, toggleFullscreen } = useActiveGameFullscreen();
@@ -39,22 +42,15 @@ export function GameTopBar({
     return () => clearAiLiveContext('game_topbar');
   }, [resolvedGameId, title, badge, objective]);
 
-  const statsGridCls =
-    stats.length === 4
-      ? 'grid grid-cols-2 sm:flex sm:flex-wrap'
-      : stats.length === 3
-        ? 'grid grid-cols-3 sm:flex sm:flex-wrap'
-        : 'flex flex-wrap';
-
   return (
-    <div data-game-topbar="true" className={`arena-panel arena-reticle rounded-3xl overflow-hidden bg-gradient-to-r ${accentGrad} text-white`}>
+    <div data-game-topbar="true" className={`arena-panel arena-reticle rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-r ${accentGrad} text-white`}>
       <div className="arena-kawaii-topstripe" aria-hidden="true" />
-      <div data-game-topbar-row="true" className={`arena-scanline-header ${compact ? 'px-3 py-2 sm:px-4 sm:py-2.5 gap-2' : 'px-3.5 py-3 sm:px-5 sm:py-4 gap-3'} flex flex-col lg:flex-row lg:items-center lg:justify-between`}>
-        <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
+      <div data-game-topbar-row="true" className="arena-scanline-header px-2.5 py-1.5 sm:px-4 sm:py-2 gap-2 flex flex-col lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onClose}
-            className="arena-tactile-btn shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-xs font-black text-slate-100 cursor-pointer"
+            className="arena-tactile-btn shrink-0 inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-xs font-black text-slate-100 cursor-pointer"
             aria-label="Quay lại Đấu Trường"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-cyan-300" />
@@ -62,18 +58,18 @@ export function GameTopBar({
           </button>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span className={`px-2 py-0.5 rounded-md border text-[9.5px] sm:text-[10px] font-black tracking-wider uppercase ${badgeCls}`}>
+            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+              <span className={`hidden sm:inline-flex px-1.5 py-0.5 rounded-md border text-[9.5px] font-black tracking-wider uppercase ${badgeCls}`}>
                 {badge}
               </span>
               {rules.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowRules((v) => !v)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 text-[9.5px] sm:text-[10px] font-bold text-amber-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 text-[10px] font-bold text-amber-200 cursor-pointer"
                 >
                   <BookOpen className="w-3 h-3" />
-                  <span>{showRules ? 'Ẩn Luật' : 'Luật & Logic'}</span>
+                  <span>{showRules ? 'Ẩn' : 'Luật'}</span>
                 </button>
               )}
               <button
@@ -82,18 +78,18 @@ export function GameTopBar({
                   setAiLiveContext({ sourceId: 'game_topbar', kind: 'game', gameId: resolvedGameId, title, badge, objective });
                   openAiCopilot({ mode: 'exercise_coach', view: 'coach' });
                 }}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-300/45 text-[9.5px] sm:text-[10px] font-black text-fuchsia-100 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-300/45 text-[10px] font-black text-fuchsia-100 cursor-pointer"
                 title="Mở Gia Sư AI xem chiến thuật & mẹo thắng game này"
               >
                 <Bot className="w-3 h-3 text-cyan-300" />
-                <span>Gia Sư AI</span>
+                <span className="hidden xs:inline">AI</span>
               </button>
               <button
                 type="button"
                 data-game-fullscreen-btn="true"
                 aria-pressed={isFullscreen}
                 onClick={toggleFullscreen}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[9.5px] sm:text-[10px] font-black cursor-pointer transition ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-black cursor-pointer transition ${
                   isFullscreen
                     ? 'bg-emerald-400 border-emerald-200 text-slate-950'
                     : 'bg-cyan-500/25 hover:bg-cyan-500/35 border-cyan-300/45 text-cyan-100'
@@ -103,43 +99,68 @@ export function GameTopBar({
                 {isFullscreen ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
                 <span>{isFullscreen ? 'Thu Nhỏ' : 'Full Màn'}</span>
               </button>
+              {level100 && (
+                <GameLevel100Bar
+                  gameId={level100.gameId}
+                  level={level100.level}
+                  onSelectLevel={level100.onSelectLevel}
+                  compact
+                />
+              )}
             </div>
-            <h2 className={`${compact ? 'text-sm sm:text-base' : 'text-[15px] sm:text-xl'} font-black text-white truncate mt-0.5 leading-tight`}>{title}</h2>
-            {subtitle && <p data-game-topbar-sub="true" className={`${compact ? 'text-[10px] sm:text-[11px]' : 'text-[10.5px] sm:text-xs'} text-slate-300 truncate mt-0.5`}>{subtitle}</p>}
+            <div className="flex items-baseline gap-2 min-w-0 mt-0.5">
+              <h2 className="text-sm sm:text-base font-black text-white truncate leading-tight">{title}</h2>
+              {subtitle && (
+                <p data-game-topbar-sub="true" className="hidden xl:block text-[10.5px] text-slate-300 truncate">
+                  {subtitle}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
-        <div data-game-topbar-stats="true" className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
+        <div data-game-topbar-stats="true" className="dino-no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto">
           {stats.length > 0 && (
-            <div className={`${statsGridCls} items-stretch gap-1.5 sm:gap-2 w-full sm:w-auto`}>
+            <div className="flex flex-nowrap items-stretch gap-1 sm:gap-1.5 shrink-0">
               {stats.map((st, idx) => (
                 <div
                   key={`${st.label}_${idx}`}
-                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl border bg-slate-950/75 sm:min-w-[78px] min-w-0 flex flex-col justify-center ${
+                  className={`px-2 py-1 rounded-xl border bg-slate-950/75 min-w-0 flex items-center gap-1.5 sm:flex-col sm:items-start sm:gap-0 justify-center shrink-0 ${
                     st.tone || 'border-white/15 text-white'
                   }`}
                 >
-                  <div className="text-[9px] sm:text-[9.5px] font-bold uppercase tracking-wider text-slate-400 leading-none truncate">
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 leading-none whitespace-nowrap">
                     {st.label}
                   </div>
-                  <div className="text-xs sm:text-sm font-black mt-0.5 leading-tight truncate">{st.value}</div>
+                  <div className="text-[11px] sm:text-xs font-black leading-tight whitespace-nowrap">{st.value}</div>
                 </div>
               ))}
             </div>
           )}
-          {rightExtra && <div className="flex items-center justify-stretch sm:justify-end [&>*]:w-full sm:[&>*]:w-auto [&>*]:justify-center">{rightExtra}</div>}
+          {rightExtra && <div className="flex items-center shrink-0">{rightExtra}</div>}
         </div>
       </div>
 
-      {/* Mission Objective Strip */}
-      {objective && (
-        <div data-game-topbar-obj="true" className={`${compact ? 'px-3 py-1.5 sm:px-4 text-[10px] sm:text-[10.5px]' : 'px-3.5 py-2 sm:px-5 text-[10.5px] sm:text-[11px]'} bg-slate-950/75 border-t border-white/10 flex flex-wrap items-center justify-between gap-2`}>
-          <div className="flex items-start sm:items-center gap-1.5 text-cyan-200 font-bold leading-snug">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5 sm:mt-0" />
-            <span>{objective}</span>
+      {/* Expandable Compact Rules, Objective & Shortcuts Drawer (ZERO vertical clutter until clicked!) */}
+      {showRules && (rules.length > 0 || objective) && (
+        <div className="arena-pop-once px-3 py-2.5 sm:px-4 bg-[#080614] border-t border-amber-400/30 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[11px] font-black text-amber-300 flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 shrink-0" />
+              <span>MỤC TIÊU & LUẬT CHƠI</span>
+            </div>
+            <button type="button" onClick={() => setShowRules(false)} className="text-slate-400 hover:text-white cursor-pointer p-1" aria-label="Đóng luật chơi">
+              <X className="w-4 h-4" />
+            </button>
           </div>
+          {objective && (
+            <div data-game-topbar-obj="true" className="rounded-xl bg-cyan-950/40 border border-cyan-400/25 px-2.5 py-1.5 text-[11px] text-cyan-100 font-semibold flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>{objective}</span>
+            </div>
+          )}
           {shortcuts.length > 0 && (
-            <div className="hidden md:flex items-center gap-2 text-[10px] text-slate-400 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
               {shortcuts.map((sc) => (
                 <span key={sc.key} className="inline-flex items-center gap-1">
                   <kbd className="arena-kbd">{sc.key}</kbd>
@@ -148,24 +169,9 @@ export function GameTopBar({
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Expandable Rules & Math Logic Drawer */}
-      {showRules && rules.length > 0 && (
-        <div className="arena-pop-once px-3.5 py-3 sm:px-5 bg-[#080614] border-t border-amber-400/30 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="text-[11px] sm:text-xs font-black text-amber-300 flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 shrink-0" />
-              <span>CƠ CHẾ LOGIC, CÔNG THỨC & CHIẾN THUẬT</span>
-            </div>
-            <button type="button" onClick={() => setShowRules(false)} className="text-slate-400 hover:text-white cursor-pointer p-1" aria-label="Đóng luật chơi">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
             {rules.map((r, i) => (
-              <div key={i} className="rounded-xl bg-white/5 border border-white/10 p-2.5">
+              <div key={i} className="rounded-xl bg-white/5 border border-white/10 p-2">
                 <div className="font-black text-cyan-200">{i + 1}. {r.title}</div>
                 <div className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">{r.detail}</div>
               </div>

@@ -735,6 +735,27 @@ export const DINO_MILESTONES = [
   { id: 'm_10000', dist: 10000, title: 'Huyền Thoại 10,000m', icon: '👑', rewardCoins: 350 }
 ];
 
+export const DINO_CHARACTER_UPGRADES = [
+  {
+    key: 'powerLv',
+    name: 'Sức Mạnh Đánh Boss ⚡',
+    icon: '⚔️',
+    baseCost: 35,
+    growth: 1.54,
+    desc: 'Tăng sát thương Cầu Tri Thức ⚡ bắn Boss & giảm thời gian gọi cầu',
+    formatEffect: (lv) => `Sát thương ${1 + Math.floor((Math.max(1, lv) - 1) / 2)} HP/Cầu • Boss Gate +${3 + Math.floor(lv / 2)}`
+  },
+  {
+    key: 'armorLv',
+    name: 'Hào Quang Hộ Thể 👑',
+    icon: '💫',
+    baseCost: 40,
+    growth: 1.56,
+    desc: 'Tăng thời gian Bất Tử khi thắng Boss & mở khóa hiệu ứng hào quang cao cấp',
+    formatEffect: (lv) => `Bất tử thắng Boss ${(3.5 + (Math.max(1, lv) - 1) * 0.45).toFixed(1)}s`
+  }
+];
+
 export function getDefaultDinoSave() {
   return {
     coins: 50,
@@ -748,6 +769,9 @@ export function getDefaultDinoSave() {
     feverLv: 1,
     greedLv: 1,
     luckLv: 1,
+    powerLv: 1,
+    armorLv: 1,
+    bossesDefeated: 0,
     accessoryId: 'none',
     ownedAccessories: ['none'],
     mascotId: 'dino',
@@ -781,6 +805,9 @@ export function loadDinoSave() {
       feverLv: Math.max(1, Math.floor(Number(raw.feverLv) || 1)),
       greedLv: Math.max(1, Math.floor(Number(raw.greedLv) || 1)),
       luckLv: Math.max(1, Math.floor(Number(raw.luckLv) || 1)),
+      powerLv: Math.max(1, Math.floor(Number(raw.powerLv) || 1)),
+      armorLv: Math.max(1, Math.floor(Number(raw.armorLv) || 1)),
+      bossesDefeated: Math.max(0, Math.floor(Number(raw.bossesDefeated) || 0)),
       accessoryId: acc,
       ownedAccessories: owned,
       mascotId: validMascot,
@@ -805,9 +832,11 @@ export function persistDinoSave(save) {
  * Smooth asymptotic infinite speed curve (310 px/s -> 565 px/s asymptotically).
  * Rhythmic, comfortable to read, and mathematically fair even at 50,000m+!
  */
-export function computeInfiniteSpeed(distMeters = 0, { turbo = false, fever = false, dash = false } = {}) {
+export function computeInfiniteSpeed(distMeters = 0, { turbo = false, fever = false, dash = false, level100 = 1 } = {}) {
   const safeDist = Math.max(0, Number(distMeters) || 0);
-  const base = 310 + 255 * (1 - Math.exp(-safeDist / 3000));
+  const lv = Math.max(1, Math.min(100, Math.floor(Number(level100) || 1)));
+  const lvOffset = lv > 1 ? Math.round(((lv - 1) / 99) * 195 + (lv >= 91 ? 35 : 0)) : 0;
+  const base = 310 + lvOffset + 255 * (1 - Math.exp(-safeDist / 3000));
   const boost = (turbo ? 85 : 0) + (fever ? 95 : 0) + (dash ? 185 : 0);
   return Math.round(base + boost);
 }
@@ -832,10 +861,13 @@ export function computeMaxJumps(jumpLv = 1) {
  * Procedural fair obstacle wave generator for infinite runs.
  * Returns { obstacles: [...], collectibles: [...], cooldownSec }.
  */
-export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rng = Math.random) {
+export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rng = Math.random, level100 = 1) {
   const safeDist = Math.max(0, Number(distMeters) || 0);
   const safeSpeed = Math.max(300, Number(speed) || 360);
-  const unlocked = DINO_OBSTACLES.filter((o) => safeDist >= o.minDist);
+  const lv = Math.max(1, Math.min(100, Math.floor(Number(level100) || 1)));
+  // Higher levels unlock tougher obstacles earlier while Lv1 stays super friendly!
+  const effectiveDist = safeDist + (lv - 1) * 14;
+  const unlocked = DINO_OBSTACLES.filter((o) => effectiveDist >= o.minDist);
   const pool = unlocked.length > 0 ? unlocked : [DINO_OBSTACLES[0]];
 
   const roll = rng();
@@ -989,10 +1021,11 @@ export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rn
     });
   }
 
-  // Generous rhythmic spacing so the player's eyes always have clear anticipation time!
-  const minGapPx = 375 + Math.min(185, (safeSpeed - 310) * 0.6);
-  const randExtraPx = rng() * 195;
-  const cooldownSec = Math.max(0.95, (minGapPx + randExtraPx) / safeSpeed);
+  // Generous rhythmic spacing at Cơ Bản (Lv1), tightening cleanly toward Địa Ngục (Lv100)
+  const lvGapMult = Math.max(0.68, 1 - ((lv - 1) / 99) * 0.28 - (lv >= 91 ? 0.04 : 0));
+  const minGapPx = (375 + Math.min(185, (safeSpeed - 310) * 0.6)) * lvGapMult;
+  const randExtraPx = rng() * 195 * lvGapMult;
+  const cooldownSec = Math.max(0.75, (minGapPx + randExtraPx) / safeSpeed);
 
   return { obstacles, collectibles, cooldownSec };
 }

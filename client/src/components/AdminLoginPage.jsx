@@ -7,14 +7,12 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  Monitor,
-  Smartphone,
-  Tablet,
   AlertTriangle,
   KeyRound,
   HelpCircle,
   LogIn
 } from 'lucide-react';
+import { DeviceIcon, formatShortTime } from './DeviceIcon.jsx';
 import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
 import {
   getDeviceProfile,
@@ -41,26 +39,6 @@ function setRememberedAdminUsername(val, remember) {
       localStorage.removeItem(ADMIN_REMEMBER_USER_KEY);
     }
   } catch {}
-}
-
-function DeviceIcon({ type }) {
-  if (type === 'mobile') return <Smartphone className="h-4 w-4 text-cyan-300 shrink-0" />;
-  if (type === 'tablet') return <Tablet className="h-4 w-4 text-purple-300 shrink-0" />;
-  return <Monitor className="h-4 w-4 text-amber-300 shrink-0" />;
-}
-
-function formatShortTime(iso) {
-  if (!iso) return 'Vừa xong';
-  try {
-    return new Date(iso).toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit'
-    });
-  } catch {
-    return String(iso);
-  }
 }
 
 /**

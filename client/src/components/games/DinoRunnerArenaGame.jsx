@@ -18,6 +18,8 @@ import {
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import FoldableSection from '../FoldableSection.jsx';
 import { GameTopBar } from './GameStudioHud.jsx';
+import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
+import { DinoBossController } from '../../services/dinoBossEngine.js';
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
 import { broadcastBulkFold, setSectionFolded } from '../../services/systemFoldEngine.js';
 import { getNextUniqueExerciseBatch, getPetEvolution } from '../../services/superArenaEngine.js';
@@ -38,6 +40,7 @@ import {
   DINO_CORE_OBSTACLE_COUNT,
   DINO_EXTRA_OBSTACLE_COUNT,
   DINO_UPGRADE_TRACKS,
+  DINO_CHARACTER_UPGRADES,
   DINO_ACCESSORIES,
   DINO_MILESTONES,
   DINO_MASCOTS,
@@ -139,6 +142,13 @@ function createInitialEngine(save) {
     nextChestDist: 500,
     bossWaveIdx: 0,
     lastBiomeIdx: 0,
+    prevScene: null,
+    sceneBlend: 1,
+    squashSec: 0,
+    activeBoss: null,
+    nextStageBossDist: 280,
+    stageBossIdx: 0,
+    bossBeamSec: 0,
     spawnCooldown: 0.95,
     obstacles: [],
     collectibles: [],
@@ -148,12 +158,18 @@ function createInitialEngine(save) {
   };
 }
 
+const dinoLevelEngine = getGameLevelEngine('dino_runner');
+
 export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
   const pet = arenaState?.pet || { name: 'Bông Sao', xp: 0, equippedAccessory: 'none' };
   const petEvo = getPetEvolution(pet.xp || 0);
   const persistedSeen = useMemo(() => arenaState?.seenByMode?.mixed || [], [arenaState?.seenByMode?.mixed]);
 
   const [dinoSave, setDinoSave] = useState(() => loadDinoSave());
+  const [gameLevel, setGameLevel] = useState(() => dinoLevelEngine.getProgress().currentLevel);
+  const levelConfig = useMemo(() => dinoLevelEngine.getConfig(gameLevel), [gameLevel]);
+  const levelConfigRef = useRef(levelConfig);
+  levelConfigRef.current = levelConfig;
   const [runStatus, setRunStatus] = useState('idle'); // 'idle' | 'running' | 'paused' | 'gate' | 'crashed'
   // Discrete snapshot values synced on pause/gate/crash (ZERO 60fps setState spam while running!)
   const [summaryDist, setSummaryDist] = useState(0);
@@ -375,7 +391,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       const batch = getNextUniqueExerciseBatch({
         mode: 'mixed',
         langFilter,
-        tier: Math.min(8, Math.max(1, tier)),
+        tier: Math.min(8, Math.max(1, tier, levelConfigRef.current.academicTier || 1)),
         count: 1,
         seenIds: seenPool,
         sessionSalt: saltRef.current
@@ -395,6 +411,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         flushRunToStorage(false);
       }
       const fresh = createInitialEngine(saveRef.current);
+      fresh.nextStageBossDist = levelConfigRef.current.bossIntervalM || 280;
       engineRef.current = fresh;
       setSummaryDist(0);
       setSummaryScore(0);
@@ -431,6 +448,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       eng.coyoteSec = 0;
       eng.jumpBufferSec = 0;
       eng.ducking = false;
+      eng.squashSec = 0.11;
       spawnBurst(eng, DINO_X + 20, eng.y - 4, eng.jumpsUsed >= 3 ? '#e879f9' : '#67e8f9', 5, 75);
       safeSfx(playClickSound);
       return true;
@@ -614,18 +632,29 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         eng.speed = computeInfiniteSpeed(eng.dist, {
           turbo: eng.turboSec > 0,
           fever: eng.feverSec > 0,
-          dash: eng.dashSec > 0
+          dash: eng.dashSec > 0,
+          level100: levelConfigRef.current.level
         });
         const dx = eng.speed * dt;
         eng.scrollPx += dx;
         eng.dist += dx / 18;
+        if (eng.squashSec > 0) eng.squashSec = Math.max(0, eng.squashSec - dt);
+        if (eng.bossBeamSec > 0) eng.bossBeamSec = Math.max(0, eng.bossBeamSec - dt);
+        if (eng.sceneBlend < 1) {
+          eng.sceneBlend = Math.min(1, eng.sceneBlend + dt / 1.5);
+          if (eng.sceneBlend >= 1) eng.prevScene = null;
+        }
 
         const feverMult = eng.feverSec > 0 ? 2.0 : 1.0;
         const comboMult = 1 + Math.min(2.0, eng.combo * 0.1);
-        eng.score += (dx / 10) * species.mult * feverMult * comboMult;
+        eng.score += (dx / 10) * species.mult * feverMult * comboMult * levelConfigRef.current.rewardMult;
 
+        // Smooth 50-Scene Cross-Fade Transition every 160m (ZERO jarring cut!)
         const scNow = getSceneryAtDistance(eng.dist);
         if (scNow.sceneIdx !== eng.lastBiomeIdx) {
+          const prevIdx = eng.lastBiomeIdx;
+          eng.prevScene = DINO_SCENERY_SCENES[prevIdx] || null;
+          eng.sceneBlend = 0;
           eng.lastBiomeIdx = scNow.sceneIdx;
           addPopup(eng, CANVAS_W / 2, 74, `${scNow.scene.emoji} Cảnh ${scNow.sceneNumber}/50: ${scNow.scene.name}`, '#fde047');
           safeSfx(playHintSound);
@@ -656,6 +685,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           eng.jumpsUsed = 0;
           eng.coyoteSec = 0.095;
           if (!wasOnGround) {
+            eng.squashSec = 0.15;
             spawnBurst(eng, DINO_X + 18, GROUND_Y - 2, getSceneryAtDistance(eng.dist).scene.turfTop, 4, 55);
           }
           if (eng.jumpBufferSec > 0) {
@@ -665,7 +695,21 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           eng.coyoteSec = 0.095;
         }
 
-        // Boss Mini-Waves every 600m OR Procedural Fair Waves
+        // Spawn Live Hovering Cute Stage Boss at every segment (scaled to active 1..100 level!)
+        if (!eng.activeBoss?.active && eng.dist >= eng.nextStageBossDist) {
+          const lvCfg = levelConfigRef.current;
+          eng.stageBossIdx += 1;
+          eng.nextStageBossDist += lvCfg.bossIntervalM || 300;
+          eng.activeBoss = DinoBossController.createEncounter(eng.stageBossIdx, lvCfg);
+          setBossAlert({
+            title: `${eng.activeBoss.meta.emoji} TRÙM CHẶN #${eng.stageBossIdx}: ${eng.activeBoss.meta.name}`,
+            subtitle: `HP ${eng.activeBoss.maxHp} • Nhặt Cầu ⚡ hoặc giải Cổng Tri Thức để hạ gục Boss!`
+          });
+          setTimeout(() => setBossAlert(null), 3200);
+          safeSfx(playHintSound);
+        }
+
+        // Boss Mini-Waves every 600m OR Procedural Fair Waves (pauses dense spam while Stage Boss fights!)
         if (eng.dist >= eng.nextBossDist) {
           eng.nextBossDist += BOSS_WAVE_INTERVAL_M;
           eng.bossWaveIdx += 1;
@@ -679,10 +723,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         } else {
           eng.spawnCooldown -= dt;
           if (eng.spawnCooldown <= 0) {
-            const wave = pickNextObstacleWave(eng.dist, eng.speed, curSave.luckLv);
+            const wave = pickNextObstacleWave(eng.dist, eng.speed, curSave.luckLv, Math.random, levelConfigRef.current.level);
             eng.obstacles.push(...wave.obstacles);
             eng.collectibles.push(...wave.collectibles);
-            eng.spawnCooldown = wave.cooldownSec;
+            eng.spawnCooldown = eng.activeBoss?.active ? Math.max(1.35, wave.cooldownSec * 1.45) : wave.cooldownSec;
           }
         }
 
@@ -844,6 +888,55 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         }
         eng.obstacles = eng.obstacles.filter((ob) => ob.x > -110);
 
+        // Update Live Cute Stage Boss Encounter (Projectiles + ⚡ Counter-Strike Orbs + Victory Loot!)
+        if (!crashed && eng.activeBoss?.active) {
+          const bossEv = DinoBossController.update(eng.activeBoss, dt, {
+            dinoY: eng.y,
+            dinoDucking: eng.ducking,
+            invincible,
+            shields: eng.shields,
+            powerLv: curSave.powerLv || 1,
+            viewW: canvasRef.current ? Math.max(680, Math.round(canvasRef.current.width)) : CANVAS_W
+          });
+          if (bossEv) {
+            if (bossEv.orbCollected || bossEv.bossDamaged > 0) {
+              eng.bossBeamSec = 0.28;
+              eng.score += 95 * bossEv.bossDamaged;
+              addPopup(eng, eng.activeBoss.x, eng.activeBoss.y - 44, `⚡ -${bossEv.bossDamaged} HP`, '#38bdf8');
+              spawnBurst(eng, eng.activeBoss.x, eng.activeBoss.y, '#fde047', 8, 130);
+              safeSfx(playMatchSound);
+            }
+            if (bossEv.shieldBlocked) {
+              eng.shields = Math.max(0, eng.shields - 1);
+              addPopup(eng, DINO_X + 54, 116, '🛡️ KHIÊN CHẶN BOSS!', '#67e8f9');
+              safeSfx(playHintSound);
+            } else if (bossEv.hitPlayer) {
+              crashed = true;
+              killerObstacleType = 'meteor_fall';
+            }
+            if (bossEv.bossDefeated) {
+              const lvCfg = levelConfigRef.current;
+              const loot = Math.round(bossEv.rewardCoins * computeCoinMultiplier(curSave.greedLv) * lvCfg.coinMult);
+              const invulnSec = 3.5 + ((curSave.armorLv || 1) - 1) * 0.45;
+              eng.coins += loot;
+              eng.pendingCoins += loot;
+              eng.score += 650 * lvCfg.rewardMult;
+              eng.turboSec = Math.max(eng.turboSec, invulnSec);
+              eng.happySec = 2.4;
+              spawnBurst(eng, eng.activeBoss.x, eng.activeBoss.y, '#fde047', 16, 175);
+              spawnBurst(eng, eng.activeBoss.x, eng.activeBoss.y, '#f472b6', 12, 150);
+              addPopup(eng, CANVAS_W / 2, 92, `👑 HẠ BOSS! +${loot} 🪙`, '#fde047');
+              safeSfx(playVictorySound);
+              commitSave((p) => ({ ...p, bossesDefeated: (p.bossesDefeated || 0) + 1 }));
+              const nextProg = dinoLevelEngine.completeLevel(lvCfg.level, 3, Math.floor(eng.score));
+              if (nextProg.currentLevel !== lvCfg.level) {
+                setGameLevel(nextProg.currentLevel);
+              }
+              setBannerTip(`👑 Hạ gục ${eng.activeBoss.meta.emoji} ${eng.activeBoss.meta.name}! +${loot} 🪙 Xu • Mở khóa Cấp ${nextProg.currentLevel}/100!`);
+            }
+          }
+        }
+
         for (const p of eng.particles) {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
@@ -895,7 +988,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           calmMode: isCalm,
           mascotId: curSave.mascotId || 'dino',
           isFullscreen: fsNow,
-          hudTopInsetPx: fsNow ? 44 : 10
+          hudTopInsetPx: fsNow ? 38 : 10
         });
       }
 
@@ -996,6 +1089,19 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         eng.happySec = 2.0;
         if (curSave.shieldLv >= 3 && eng.shields < maxShieldsCap) {
           eng.shields += 1;
+        }
+        // Knowledge Gate mastery deals a devastating Knowledge Strike to any active Stage Boss!
+        if (eng.activeBoss?.active) {
+          const strike = DinoBossController.applyKnowledgeStrike(eng.activeBoss, curSave.powerLv || 1);
+          eng.bossBeamSec = 0.4;
+          if (strike.defeated) {
+            const bossLoot = Math.round(strike.rewardCoins * computeCoinMultiplier(curSave.greedLv));
+            eng.coins += bossLoot;
+            eng.pendingCoins += bossLoot;
+            commitSave((p) => ({ ...p, bossesDefeated: (p.bossesDefeated || 0) + 1 }));
+            const nextProg = dinoLevelEngine.completeLevel(levelConfigRef.current.level, 3, Math.floor(eng.score));
+            setGameLevel(nextProg.currentLevel);
+          }
         }
         commitSave((p) => ({ ...p, coins: p.coins + coinBonus }));
         syncLiveHudDom(eng, curSave.coins + coinBonus);
@@ -1185,14 +1291,24 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             { label: 'Loài Hiện Tại', value: `${activeSpecies.emoji} Lv${dinoSave.evoLv}`, tone: 'border-emerald-400/35 text-emerald-200' }
           ]}
           rules={DINO_RULES}
+          level100={{
+            gameId: 'dino_runner',
+            level: gameLevel,
+            onSelectLevel: (nextLv) => {
+              setGameLevel(nextLv);
+              if (runStatusRef.current === 'running') {
+                engineRef.current.nextStageBossDist = Math.floor(engineRef.current.dist) + dinoLevelEngine.getConfig(nextLv).bossIntervalM;
+              }
+            }
+          }}
           rightExtra={
             <button
               type="button"
               onClick={jumpToWorkshop}
-              className="arena-tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs shadow cursor-pointer"
+              className="arena-tactile-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs shadow cursor-pointer"
             >
               <Wrench className="w-3.5 h-3.5" />
-              <span>Xưởng ∞ ({dinoSave.coins} 🪙)</span>
+              <span>Xưởng ({dinoSave.coins} 🪙)</span>
             </button>
           }
         />
@@ -1236,17 +1352,17 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       >
         <DinoAnswerFeedbackOverlay fx={answerFx} fullscreen={isFullscreen} />
 
-        {/* ULTRA-COMPACT SINGLE-ROW HUD (Floats over upper sky in Fullscreen, tight slim strip in Normal!) */}
+        {/* ULTRA-COMPACT SINGLE-ROW HUD (Left stats scroll smoothly, Right control buttons ALWAYS pinned!) */}
         <div
           data-dino-hud-bar="true"
           className={
             isFullscreen
-              ? 'dino-no-scrollbar absolute top-[max(6px,env(safe-area-inset-top))] left-[max(8px,env(safe-area-inset-left))] right-[max(8px,env(safe-area-inset-right))] z-20 flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto pointer-events-none'
-              : 'dino-no-scrollbar flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto text-[10.5px] sm:text-xs'
+              ? 'absolute top-[max(6px,env(safe-area-inset-top))] left-[max(8px,env(safe-area-inset-left))] right-[max(8px,env(safe-area-inset-right))] z-20 flex flex-nowrap items-center justify-between gap-1.5 pointer-events-none'
+              : 'flex flex-nowrap items-center justify-between gap-1.5 text-[10.5px] sm:text-xs'
           }
         >
-          {/* Left micro telemetry pills */}
-          <div className="flex flex-nowrap items-center gap-1 shrink-0 pointer-events-auto">
+          {/* Left scrollable micro telemetry pills */}
+          <div className="dino-no-scrollbar flex flex-nowrap items-center gap-1 min-w-0 overflow-x-auto pointer-events-auto">
             <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-cyan-400/35'} text-cyan-200 font-black tabular-nums whitespace-nowrap`}>
               🏁 <span ref={hudDistRef}>{`${summaryDist.toLocaleString()}m`}</span>
             </span>
@@ -1258,6 +1374,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             </span>
             <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-emerald-400/35'} text-emerald-200 font-black whitespace-nowrap`}>
               <span ref={hudShieldRef}>{`🛡️×${engineRef.current.shields}`}</span>
+            </span>
+            <span className={`hidden sm:inline-flex ${isFullscreen ? 'dino-hud-pill text-[10px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-rose-400/35'} font-black whitespace-nowrap ${levelConfig.isHell ? 'text-rose-200' : 'text-indigo-200'}`}>
+              {levelConfig.realm.emoji} Lv{gameLevel}/100
             </span>
             <span
               ref={hudGateRef}
@@ -1272,9 +1391,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             />
           </div>
 
-          {/* Right compact FX icon toggles (NEVER wraps to a 2nd row!) */}
-          <div className="flex flex-nowrap items-center gap-1 shrink-0 ml-auto pointer-events-auto">
-            <div className={`flex items-center gap-1 ${isFullscreen ? 'dino-hud-pill px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-pink-400/35'}`}>
+          {/* Right PINNED compact FX icon toggles (NEVER clips off mobile portrait screen!) */}
+          <div className="flex flex-nowrap items-center gap-1 shrink-0 pointer-events-auto">
+            <div className={`hidden sm:flex items-center gap-1 ${isFullscreen ? 'dino-hud-pill px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-pink-400/35'}`}>
               <span ref={hudFeverTextRef} className="text-[10px] font-black text-pink-200 tabular-nums whitespace-nowrap">
                 {isFullscreen ? '🌈 0%' : '🌈 Fever 0%'}
               </span>
@@ -1293,9 +1412,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 safeSfx(playClickSound);
                 setCalmMode((v) => !v);
               }}
-              className={`dino-fx-btn inline-flex items-center justify-center ${isFullscreen ? 'w-7 h-7 rounded-full' : 'h-7 px-2 gap-1 rounded-xl'} text-[10.5px] font-bold cursor-pointer ${
+              className={`dino-fx-btn dino-fx-btn-dark inline-flex items-center justify-center ${isFullscreen ? 'w-7 h-7 rounded-full' : 'h-7 px-2 gap-1 rounded-xl'} text-[10.5px] font-bold cursor-pointer ${
                 calmMode
-                  ? 'border-emerald-400/60 text-emerald-200'
+                  ? 'border-emerald-400/70 text-emerald-200'
                   : 'text-slate-200'
               }`}
               title={calmMode ? 'Đang bật Nền Dịu Mắt — bấm để hiện đủ chi tiết' : 'Đang bật Nền Đầy Đủ — bấm để dịu mắt'}
@@ -1315,7 +1434,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               className={`dino-fx-btn inline-flex items-center justify-center gap-1 ${isFullscreen ? 'h-7 px-2 rounded-full' : 'h-7 px-2.5 rounded-xl'} text-[10.5px] font-black cursor-pointer whitespace-nowrap ${
                 isFullscreen || focusStage
                   ? 'bg-[#34d399] border-[#d1fae5] text-[#052e16]'
-                  : 'bg-[#0ea5e9] border-[#bae6fd] text-[#082f49]'
+                  : 'bg-[#38bdf8] border-[#e0f2fe] text-[#082f49]'
               }`}
               title={isFullscreen ? 'Thu nhỏ game về màn hình thường (Esc)' : 'Mở rộng game tối đa toàn màn hình'}
               aria-label={isFullscreen ? 'Thu nhỏ game' : 'Mở toàn màn hình'}
@@ -1328,7 +1447,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               <button
                 type="button"
                 onClick={pauseRunCleanly}
-                className={`dino-fx-btn inline-flex items-center justify-center ${isFullscreen ? 'w-7 h-7 rounded-full' : 'h-7 px-2 rounded-xl'} text-white font-bold cursor-pointer`}
+                className={`dino-fx-btn dino-fx-btn-dark inline-flex items-center justify-center ${isFullscreen ? 'w-7 h-7 rounded-full' : 'h-7 px-2 rounded-xl'} text-white font-bold cursor-pointer`}
                 title="Tạm dừng"
                 aria-label="Tạm dừng"
               >
@@ -1350,7 +1469,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             <button
               type="button"
               onClick={() => resetRunState(true)}
-              className={`dino-fx-btn inline-flex items-center justify-center ${isFullscreen ? 'w-7 h-7 rounded-full' : 'w-7 h-7 rounded-xl'} text-slate-200 cursor-pointer`}
+              className={`dino-fx-btn dino-fx-btn-dark inline-flex items-center justify-center ${isFullscreen ? 'w-7 h-7 rounded-full' : 'w-7 h-7 rounded-xl'} text-slate-200 cursor-pointer`}
               title="Chạy lượt mới"
               aria-label="Chạy lượt mới"
             >
@@ -1732,8 +1851,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
             {workshopTab === 'upgrades' ? (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {DINO_UPGRADE_TRACKS.map((tr) => {
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  {[...DINO_UPGRADE_TRACKS, ...DINO_CHARACTER_UPGRADES].map((tr) => {
                     const curLv = dinoSave[tr.key] || 1;
                     const cost = getUpgradeCost(tr, curLv);
                     const canAfford = dinoSave.coins >= cost;

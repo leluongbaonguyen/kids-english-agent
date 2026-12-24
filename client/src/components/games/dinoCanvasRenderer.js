@@ -5,39 +5,11 @@ import {
   DINO_X,
   getSceneryAtDistance
 } from '../../services/dinoRunnerEngine.js';
+import { INK, rRect, drawStar } from '../../utils/canvasPrimitives.js';
 import { drawCuteObstacle } from './dinoObstacleRenderer.js';
 import { drawSceneryBackground, drawSolidCuteTrack } from './dinoSceneryRenderer.js';
 import { drawClassicMascot } from './dinoMascotRenderer.js';
-
-const INK = '#261a36'; // Warm dark plum cartoon ink outline for plush storybook clarity!
-
-function rRect(ctx, x, y, w, h, r) {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
-}
-
-function drawStar(ctx, cx, cy, outerR, innerR, pts = 5, rot = -Math.PI / 2) {
-  ctx.beginPath();
-  for (let i = 0; i < pts * 2; i += 1) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const a = rot + (i * Math.PI) / pts;
-    const px = cx + Math.cos(a) * r;
-    const py = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-}
+import { drawDinoBossEncounter } from './dinoBossRenderer.js';
 
 function drawCollectible(ctx, c, tick) {
   const bob = Math.sin(tick * 0.12 + (c.phase || 0)) * 3.5;
@@ -188,8 +160,8 @@ export function renderDinoFrame(
   const tick = e.frameTick || 0;
   const { scene, sceneNumber, totalScenes, loopCount } = getSceneryAtDistance(e.dist || 0);
 
-  // 1. Cached 50-Scene Backdrop (100% opaque edge-to-edge sky, celestial, clouds & landmarks)
-  drawSceneryBackground(ctx, scene, e.scrollPx || 0, tick, calmMode, viewW, padTop);
+  // 1. Cached 6-Layer 50-Scene Backdrop with silky cross-fade transition (ZERO visual popping!)
+  drawSceneryBackground(ctx, scene, e.scrollPx || 0, tick, calmMode, viewW, padTop, e.prevScene || null, e.sceneBlend ?? 1);
 
   // 2. 100% SOLID Opaque Multi-Layered Professional Cute Running Track (full width & depth!)
   drawSolidCuteTrack(ctx, scene, e.scrollPx || 0, e.dist || 0, e.nextGateDist || 250, tick, viewW, padBottom);
@@ -204,8 +176,43 @@ export function renderDinoFrame(
     drawCuteObstacle(ctx, o, tick);
   }
 
-  // 5. Restored Classic V1 Blocky T-Rex OR 5 Ultra-Cute Companion Beasts (5 linh thú)!
-  drawClassicMascot(ctx, e, species, accessoryId, mascotId, tick);
+  // 4b. Live Animated Stage Boss Encounter (10 Ultra-Cute Detailed Bosses + Projectiles + ⚡ Strike Orbs!)
+  if (e.activeBoss?.active) {
+    drawDinoBossEncounter(ctx, e.activeBoss, tick);
+  }
+
+  // 4c. Counter-Strike Laser Beam FX when Dino touches a ⚡ Knowledge Strike Orb!
+  if ((e.bossBeamSec || 0) > 0 && e.activeBoss) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, e.bossBeamSec * 4);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(DINO_X + 36, e.y - 26);
+    ctx.lineTo(e.activeBoss.x, e.activeBoss.y);
+    ctx.stroke();
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 5. Restored Classic V1 Blocky T-Rex OR 5 Ultra-Cute Companion Beasts + smooth squash-and-stretch!
+  const sq = e.squashSec > 0 ? Math.sin(Math.min(1, e.squashSec / 0.16) * Math.PI) * 0.12 : 0;
+  const airTilt = e.y < GROUND_Y - 2 && !e.isDead ? Math.max(-0.14, Math.min(0.14, (e.vy || 0) * 0.00022)) : 0;
+  if (sq !== 0 || airTilt !== 0) {
+    ctx.save();
+    const pivX = DINO_X + 24;
+    const pivY = e.y;
+    ctx.translate(pivX, pivY);
+    if (airTilt !== 0) ctx.rotate(airTilt);
+    if (sq !== 0) ctx.scale(1 + sq, 1 - sq);
+    ctx.translate(-pivX, -pivY);
+    drawClassicMascot(ctx, e, species, accessoryId, mascotId, tick);
+    ctx.restore();
+  } else {
+    drawClassicMascot(ctx, e, species, accessoryId, mascotId, tick);
+  }
 
   // 6. Crisp Feedback Particles
   for (const p of e.particles || []) {
@@ -234,13 +241,14 @@ export function renderDinoFrame(
     ctx.restore();
   }
 
-  // 8. Solid High-Contrast Scene Pill (tucked cleanly beneath floating top micro-HUD!)
-  const pillY = -padTop + hudTopInsetPx;
+  // 8. Solid High-Contrast Scene Pill — accurately converted from CSS px to logical px (ZERO HUD overlap on portrait phones!)
+  const logicalHudInset = Math.round(hudTopInsetPx * (viewH / Math.max(1, boxH)));
+  const pillY = -padTop + logicalHudInset;
   ctx.save();
   const label = `${scene.emoji} ${scene.name} (${sceneNumber}/${totalScenes})`;
-  ctx.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
-  const pillW = Math.min(Math.min(280, viewW - 24), Math.max(158, label.length * 6.1 + 22));
-  rRect(ctx, 12, pillY, pillW, 22, 11);
+  ctx.font = 'bold 10.5px ui-sans-serif, system-ui, sans-serif';
+  const pillW = Math.min(Math.min(280, viewW - 24), Math.max(162, label.length * 6.3 + 22));
+  rRect(ctx, 12, pillY, pillW, 23, 11.5);
   ctx.fillStyle = 'rgba(30,27,75,0.88)';
   ctx.fill();
   ctx.strokeStyle = scene.accent;
@@ -248,7 +256,7 @@ export function renderDinoFrame(
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'left';
-  ctx.fillText(label, 22, pillY + 14.5);
+  ctx.fillText(label, 22, pillY + 15);
 
   if (e.feverSec > 0) {
     rRect(ctx, viewW / 2 - 92, pillY, 184, 22, 11);

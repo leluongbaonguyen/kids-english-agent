@@ -20,6 +20,8 @@ html[data-game-fullscreen="true"] .app-workspace-layer {
 /* Completely hide & un-paint outer chrome and floating bubbles during game fullscreen */
 html[data-game-fullscreen="true"] .app-fixed-header,
 html[data-game-fullscreen="true"] .app-fixed-vsidebar,
+html[data-game-fullscreen="true"] .system-vsidebar-edge-tab,
+html[data-game-fullscreen="true"] [data-sidebar-edge-trigger="true"],
 html[data-game-fullscreen="true"] header.mobile-top-header,
 html[data-game-fullscreen="true"] .mobile-bottom-bar,
 html[data-game-fullscreen="true"] .system-vsidebar,
@@ -103,10 +105,15 @@ html[data-game-fullscreen="true"] nav[aria-label="Đường dẫn trang hiện t
 }
 
 .dino-fx-btn {
-  background-color: rgba(15, 20, 46, 0.78);
-  border: 1.5px solid rgba(186, 230, 253, 0.42);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+  border-width: 1.5px;
+  border-style: solid;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34);
   transition: transform 90ms ease-out, box-shadow 90ms ease-out;
+}
+
+.dino-fx-btn-dark {
+  background-color: rgba(15, 20, 46, 0.82);
+  border-color: rgba(186, 230, 253, 0.42);
 }
 
 .dino-fx-btn:active {

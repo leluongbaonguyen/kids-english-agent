@@ -134,6 +134,10 @@ function checkRateLimit(request, scope, maxRequests, windowMs) {
 const EDGE_BOOTSTRAP_TTL_MS = 25000;
 const EDGE_SETTINGS_TTL_MS = 30000;
 const EDGE_LEADERBOARD_TTL_MS = 12000;
+const EDGE_AUTH_TTL_MS = 18000;
+const EDGE_AUTH_MAX_ENTRIES = 4096;
+const EDGE_ARENA_POLICY_TTL_MS = 15000;
+const EDGE_VAPID_TTL_MS = 3600000;
 
 const edgeBootstrapCache = {
   data: null,
@@ -150,15 +154,139 @@ const edgeSettingsCache = {
   inflight: null
 };
 
-const edgeLeaderboardCache = new Map(); // sortBy -> { data, expiresAt, inflight }
+const edgeVapidCache = {
+  publicKey: '',
+  expiresAt: 0,
+  inflight: null
+};
 
-function invalidateWorkerEdgeCaches({ bootstrap = false, leaderboard = false } = {}) {
+const edgeLeaderboardCache = new Map(); // sortBy -> { data, expiresAt, inflight }
+const edgeAuthCache = new Map(); // sha256(token) -> { user, userId, expiresAt }
+const edgeAuthInflight = new Map(); // sha256(token) -> Promise<user|null>
+const edgeArenaPolicyCache = new Map(); // userId -> { data, expiresAt, inflight }
+
+async function hashBearerTokenForCache(token) {
+  const bytes = new TextEncoder().encode(String(token || ''));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const arr = new Uint8Array(digest);
+  let hex = '';
+  for (let i = 0; i < arr.length; i += 1) {
+    hex += arr[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+function invalidateWorkerAuthCache({ userId = null, all = false } = {}) {
+  if (all) {
+    edgeAuthCache.clear();
+    return;
+  }
+  if (!userId) return;
+  const uid = String(userId);
+  for (const [k, v] of edgeAuthCache.entries()) {
+    if (v && String(v.userId) === uid) edgeAuthCache.delete(k);
+  }
+}
+
+async function verifyTokenCached(getAdminStub, token) {
+  if (!token || typeof token !== 'string' || token.length < 16) return null;
+  const cacheKey = await hashBearerTokenForCache(token);
+  const now = Date.now();
+  const hit = edgeAuthCache.get(cacheKey);
+  if (hit && now < hit.expiresAt) {
+    return hit.user;
+  }
+  const pending = edgeAuthInflight.get(cacheKey);
+  if (pending) return pending;
+
+  const job = (async () => {
+    const user = await getAdminStub().verifyToken(token);
+    if (user && user.id) {
+      if (edgeAuthCache.size >= EDGE_AUTH_MAX_ENTRIES) {
+        const oldest = edgeAuthCache.keys().next().value;
+        if (oldest) edgeAuthCache.delete(oldest);
+      }
+      edgeAuthCache.set(cacheKey, {
+        user,
+        userId: String(user.id),
+        expiresAt: Date.now() + EDGE_AUTH_TTL_MS
+      });
+    } else {
+      edgeAuthCache.delete(cacheKey);
+    }
+    return user;
+  })();
+  edgeAuthInflight.set(cacheKey, job);
+  try {
+    return await job;
+  } finally {
+    if (edgeAuthInflight.get(cacheKey) === job) {
+      edgeAuthInflight.delete(cacheKey);
+    }
+  }
+}
+
+async function getCoalescedVapidPublicKey(getAdminStub) {
+  const now = Date.now();
+  if (edgeVapidCache.publicKey && now < edgeVapidCache.expiresAt) {
+    return edgeVapidCache.publicKey;
+  }
+  if (edgeVapidCache.inflight) return edgeVapidCache.inflight;
+  const job = (async () => {
+    const keys = await getAdminStub().getOrCreateVapidKeys();
+    const pk = String(keys?.publicKey || '');
+    if (pk) {
+      edgeVapidCache.publicKey = pk;
+      edgeVapidCache.expiresAt = Date.now() + EDGE_VAPID_TTL_MS;
+    }
+    return pk;
+  })();
+  edgeVapidCache.inflight = job;
+  try {
+    return await job;
+  } finally {
+    if (edgeVapidCache.inflight === job) edgeVapidCache.inflight = null;
+  }
+}
+
+async function getCoalescedArenaPolicy(getAdminStub, userId) {
+  const uid = String(userId || '');
+  if (!uid) return { ok: true };
+  const now = Date.now();
+  const slot = edgeArenaPolicyCache.get(uid);
+  if (slot?.data && now < slot.expiresAt) return slot.data;
+  if (slot?.inflight) return slot.inflight;
+  const job = (async () => {
+    const res = await getAdminStub().getEffectiveArenaPolicyForUser(uid);
+    if (edgeArenaPolicyCache.size > 4096) {
+      const oldest = edgeArenaPolicyCache.keys().next().value;
+      if (oldest) edgeArenaPolicyCache.delete(oldest);
+    }
+    edgeArenaPolicyCache.set(uid, { data: res, expiresAt: Date.now() + EDGE_ARENA_POLICY_TTL_MS, inflight: null });
+    return res;
+  })();
+  edgeArenaPolicyCache.set(uid, { data: slot?.data || null, expiresAt: 0, inflight: job });
+  try {
+    return await job;
+  } catch (err) {
+    edgeArenaPolicyCache.delete(uid);
+    throw err;
+  }
+}
+
+function invalidateWorkerEdgeCaches({ bootstrap = false, leaderboard = false, authAll = false, arenaPolicy = false } = {}) {
   if (bootstrap) {
     edgeBootstrapCache.expiresAt = 0;
     edgeSettingsCache.expiresAt = 0;
   }
   if (leaderboard) {
     edgeLeaderboardCache.clear();
+  }
+  if (authAll) {
+    edgeAuthCache.clear();
+  }
+  if (arenaPolicy) {
+    edgeArenaPolicyCache.clear();
   }
 }
 
@@ -764,6 +892,7 @@ export default {
       const body = await safeReadBody(request, 2048).catch(() => ({}));
       if (user) {
         await getAdminStub().logoutUser(user.id, user.currentSessionId || null, Boolean(body?.allDevices));
+        invalidateWorkerAuthCache({ userId: user.id });
       }
       return jsonResponse({ ok: true, success: true, data: { loggedOut: true, allDevices: Boolean(body?.allDevices) } }, 200, reqHeaders);
     }
@@ -778,6 +907,7 @@ export default {
         if (!user) return jsonResponse({ ok: false, success: false, error: 'Yêu cầu đăng nhập để đổi mật khẩu' }, 401, reqHeaders);
         const body = await safeReadBody(request, 8192);
         const result = await getAdminStub().changePassword(user.id, body, user.currentSessionId || null, extractReqMeta(request));
+        invalidateWorkerAuthCache({ userId: user.id });
         if (!result.ok) return jsonResponse({ ok: false, success: false, error: result.error }, result.status || 400, reqHeaders);
         return jsonResponse({
           ok: true,
@@ -804,6 +934,7 @@ export default {
       const user = token ? await getAdminStub().verifyToken(token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
       const res = await getAdminStub().revokeOtherSessions(user.id, user.currentSessionId || null);
+      invalidateWorkerAuthCache({ userId: user.id });
       return jsonResponse({ ok: true, success: true, data: res }, 200, reqHeaders);
     }
 
@@ -814,6 +945,7 @@ export default {
       const dec = safeDecodeUriComponent(url.pathname.slice('/api/v1/auth/sessions/'.length));
       if (!dec.ok || !dec.value) return jsonResponse({ ok: false, success: false, error: 'Invalid session id' }, 400, reqHeaders);
       const res = await getAdminStub().revokeOwnSession(user.id, dec.value);
+      invalidateWorkerAuthCache({ userId: user.id });
       return jsonResponse({ ok: res.ok, success: res.ok, data: res, ...(res.error ? { error: res.error } : {}) }, res.ok ? 200 : (res.status || 400), reqHeaders);
     }
 
@@ -831,13 +963,13 @@ export default {
       }
     }
 
-    // 4. Learner Progress, Real SQLite SRS, Batch Sync & Telemetry Endpoints
+    // 4. Learner Progress, Real SQLite SRS, Batch Sync & Telemetry Endpoints (Edge-Cached Auth Coalescing)
     if (url.pathname === '/api/v1/kids/progress') {
       if (method !== 'GET' && method !== 'POST') {
         return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       }
       const token = extractBearerToken(request);
-      const user = await getAdminStub().verifyToken(token);
+      const user = await verifyTokenCached(getAdminStub, token);
       if (!user) {
         return jsonResponse({ ok: false, success: false, localOnly: true, error: 'Yêu cầu đăng nhập để đồng bộ tiến độ đám mây' }, 401, reqHeaders);
       }
@@ -859,6 +991,7 @@ export default {
       }
       const body = await safeReadBody(request, 262144);
       const synced = await getAdminStub().syncUserProgress(user.id, body);
+      invalidateWorkerAuthCache({ userId: user.id });
       return jsonResponse({ ok: true, success: true, data: synced }, 200, reqHeaders);
     }
 
@@ -868,7 +1001,7 @@ export default {
         return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       }
       const token = extractBearerToken(request);
-      const user = await getAdminStub().verifyToken(token);
+      const user = await verifyTokenCached(getAdminStub, token);
       if (!user) {
         return jsonResponse({ ok: false, success: false, localOnly: true, error: 'Unauthorized' }, 401, reqHeaders);
       }
@@ -887,7 +1020,7 @@ export default {
     // 4c. Personalized Bilingual Roadmap State, Goals & Unit Checkpoints (SQLite per-account)
     if (url.pathname === '/api/v1/roadmap/state' && method === 'GET') {
       const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
+      const user = token ? await verifyTokenCached(getAdminStub, token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
       const pwdBlock = passwordChangeBlockedResponse(user);
       if (pwdBlock) return pwdBlock;
@@ -901,7 +1034,7 @@ export default {
         return jsonResponse({ ok: false, error: 'Bạn cập nhật mục tiêu quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
       }
       const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
+      const user = token ? await verifyTokenCached(getAdminStub, token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
       const pwdBlock = passwordChangeBlockedResponse(user);
       if (pwdBlock) return pwdBlock;
@@ -916,7 +1049,7 @@ export default {
         return jsonResponse({ ok: false, error: 'Thao tác đánh dấu quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
       }
       const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
+      const user = token ? await verifyTokenCached(getAdminStub, token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
       const pwdBlock = passwordChangeBlockedResponse(user);
       if (pwdBlock) return pwdBlock;
@@ -928,7 +1061,7 @@ export default {
     if (url.pathname === '/api/v1/sync/batch') {
       if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
+      const user = token ? await verifyTokenCached(getAdminStub, token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
       const pwdBlockBatch = passwordChangeBlockedResponse(user);
       if (pwdBlockBatch) return pwdBlockBatch;
@@ -941,7 +1074,7 @@ export default {
     if (url.pathname === '/api/v1/arena/leaderboard') {
       if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
+      const user = token ? await verifyTokenCached(getAdminStub, token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Yêu cầu đăng nhập để xem bảng xếp hạng!' }, 401, reqHeaders);
       const pwdBlockArena = passwordChangeBlockedResponse(user);
       if (pwdBlockArena) return pwdBlockArena;
@@ -953,7 +1086,7 @@ export default {
     if (url.pathname === '/api/v1/arena/report') {
       if (method !== 'POST') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
+      const user = token ? await verifyTokenCached(getAdminStub, token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
       const pwdBlockReport = passwordChangeBlockedResponse(user);
       if (pwdBlockReport) return pwdBlockReport;
@@ -966,12 +1099,12 @@ export default {
     if (url.pathname === '/api/v1/arena/my-policy') {
       if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       const token = extractBearerToken(request);
-      const user = token ? await getAdminStub().verifyToken(token) : null;
+      const user = token ? await verifyTokenCached(getAdminStub, token) : null;
       if (!user) return jsonResponse({ ok: false, success: false, error: 'Unauthorized' }, 401, reqHeaders);
       const pwdBlockPol = passwordChangeBlockedResponse(user);
       if (pwdBlockPol) return pwdBlockPol;
-      const result = await getAdminStub().getEffectiveArenaPolicyForUser(user.id);
-      return jsonResponse({ ...result, isAdmin: user.role === 'admin' }, 200, { ...reqHeaders, 'Cache-Control': 'no-store' });
+      const result = await getCoalescedArenaPolicy(getAdminStub, user.id);
+      return jsonResponse({ ...result, isAdmin: user.role === 'admin' }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=10' });
     }
 
     if (url.pathname === '/api/analytics/events') {
@@ -1045,8 +1178,8 @@ export default {
     if (url.pathname === '/api/v1/push/vapid-public-key') {
       if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       try {
-        const keys = await getAdminStub().getOrCreateVapidKeys();
-        return jsonResponse({ ok: true, publicKey: keys.publicKey }, 200, reqHeaders);
+        const publicKey = await getCoalescedVapidPublicKey(getAdminStub);
+        return jsonResponse({ ok: true, publicKey }, 200, { ...reqHeaders, 'Cache-Control': 'public, max-age=3600' });
       } catch {
         return jsonResponse({ ok: false, error: 'VAPID key error' }, 500, reqHeaders);
       }
@@ -1100,7 +1233,7 @@ export default {
       try {
         const adminStub = getAdminStub();
         const token = extractBearerToken(request);
-        const user = token ? await adminStub.verifyToken(token) : null;
+        const user = token ? await verifyTokenCached(getAdminStub, token) : null;
         if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để đồng bộ Đồng Hồ 3D chạy ngầm' }, 401, reqHeaders);
         if (method === 'GET') {
           const res = await adminStub.getStudyTimerSchedule(user.id);
@@ -1120,7 +1253,7 @@ export default {
       try {
         const adminStub = getAdminStub();
         const token = extractBearerToken(request);
-        const user = token ? await adminStub.verifyToken(token) : null;
+        const user = token ? await verifyTokenCached(getAdminStub, token) : null;
         if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để quản lý Push Đồng Hồ 3D' }, 401, reqHeaders);
         if (method === 'POST') {
           const body = await safeReadBody(request, 16384);
@@ -1141,7 +1274,7 @@ export default {
       try {
         const adminStub = getAdminStub();
         const token = extractBearerToken(request);
-        const user = token ? await adminStub.verifyToken(token) : null;
+        const user = token ? await verifyTokenCached(getAdminStub, token) : null;
         if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để thử thông báo Push' }, 401, reqHeaders);
         const body = await safeReadBody(request, 8192);
         const res = await adminStub.scheduleStudyClockTestPush(user.id, body?.delaySec ?? 0);
@@ -1157,7 +1290,7 @@ export default {
       try {
         const adminStub = getAdminStub();
         const token = extractBearerToken(request);
-        const user = token ? await adminStub.verifyToken(token) : null;
+        const user = token ? await verifyTokenCached(getAdminStub, token) : null;
         if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để tải hồ sơ luyện viết Hán Tự' }, 401, reqHeaders);
         const res = await adminStub.getHanziWritingProfile(user.id);
         return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
@@ -1173,7 +1306,7 @@ export default {
       try {
         const adminStub = getAdminStub();
         const token = extractBearerToken(request);
-        const user = token ? await adminStub.verifyToken(token) : null;
+        const user = token ? await verifyTokenCached(getAdminStub, token) : null;
         if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để lưu tiến độ luyện viết Hán Tự' }, 401, reqHeaders);
         const body = await safeReadBody(request, 16384);
         const clientId = String(request.headers.get('X-Client-Id') || body?.clientId || '').slice(0, 64);
@@ -1191,7 +1324,7 @@ export default {
       try {
         const adminStub = getAdminStub();
         const token = extractBearerToken(request);
-        const user = token ? await adminStub.verifyToken(token) : null;
+        const user = token ? await verifyTokenCached(getAdminStub, token) : null;
         if (!user) return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để chạy AI Phân Tích Thư Pháp' }, 401, reqHeaders);
         const body = await safeReadBody(request, 16384);
         const res = await adminStub.buildHanziSuperAiAnalysis(user.id, body || {});
@@ -1224,7 +1357,7 @@ export default {
         const actorName = actorUser.displayName || actorUser.username || 'Super Admin';
         const subPath = url.pathname.slice('/api/v1/admin/'.length);
         if (method !== 'GET' && method !== 'HEAD') {
-          invalidateWorkerEdgeCaches({ bootstrap: true, leaderboard: true });
+          invalidateWorkerEdgeCaches({ bootstrap: true, leaderboard: true, authAll: true, arenaPolicy: true });
         }
 
         const decodeTail = (prefix) => {
@@ -1554,7 +1687,7 @@ export default {
         return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để tra cứu thông tin video (401)' }, 401, reqHeaders);
       }
       if (env.SYSTEM_ADMIN) {
-        const actor = await getAdminStub().verifyToken(token).catch(() => null);
+        const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
         if (!actor) {
           return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
         }
@@ -1629,7 +1762,7 @@ export default {
       if (!token || !env.SYSTEM_ADMIN) {
         return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để dùng giọng Neural HD đám mây (401)' }, 401, reqHeaders);
       }
-      const actor = await getAdminStub().verifyToken(token).catch(() => null);
+      const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
       if (!actor) {
         return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
       }
@@ -1874,7 +2007,7 @@ export default {
         let adminContextPrompt = '';
         if (env.SYSTEM_ADMIN && token) {
           try {
-            actorUser = await getAdminStub().verifyToken(token);
+            actorUser = await verifyTokenCached(getAdminStub, token);
             if (!actorUser) {
               return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
             }
@@ -2061,7 +2194,7 @@ export default {
       if (!token || !env.SYSTEM_ADMIN) {
         return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để tra từ điển trực tuyến (401)' }, 401, reqHeaders);
       }
-      const actor = await getAdminStub().verifyToken(token).catch(() => null);
+      const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
       if (!actor) {
         return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
       }
@@ -2218,7 +2351,7 @@ export default {
       if (!token || !env.SYSTEM_ADMIN) {
         return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để dùng AI quản lý từ điển (401)' }, 401, reqHeaders);
       }
-      const actor = await getAdminStub().verifyToken(token).catch(() => null);
+      const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
       if (!actor) {
         return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
       }
@@ -2395,7 +2528,7 @@ export default {
       if (!token || !env.SYSTEM_ADMIN) {
         return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để dùng Trình Dịch Đa Ngôn Ngữ (401)' }, 401, reqHeaders);
       }
-      const actor = await getAdminStub().verifyToken(token).catch(() => null);
+      const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
       if (!actor) {
         return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
       }

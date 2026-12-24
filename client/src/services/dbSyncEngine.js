@@ -9,6 +9,7 @@
 
 import { shouldProbeBackendApi, markBackendApiUnavailable } from './learningProgressHub.js';
 import { fetchWithTimeout } from './apiClient.js';
+import { getAuthHeaders } from '../utils/authHeaders.js';
 
 const API_V1_BASE = '/api/v1';
 const API_LEGACY_BASE = '/api';
@@ -18,17 +19,6 @@ async function safeJsonResponse(res) {
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('application/json')) return null;
   return res.json();
-}
-
-function getAuthHeaders() {
-  const headers = { 'Content-Type': 'application/json' };
-  try {
-    const token = localStorage.getItem('v5_auth_token');
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-  } catch (e) {}
-  return headers;
 }
 
 export class DBSyncEngine {

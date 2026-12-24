@@ -10,8 +10,8 @@
  * 5. Screen Wake Lock (`navigator.wakeLock`) + 1-tap native `.ics` Alarm export
  */
 
-import { getDeviceHeaders } from './deviceIdentity.js';
 import { STUDY_SUBJECTS, computeDisplayClock } from './studyTimerService.js';
+import { getAuthHeaders as buildAuthHeaders } from '../utils/authHeaders.js';
 
 let originalDocTitle = null;
 let silentAudioElem = null;
@@ -24,17 +24,7 @@ let mediaHandlersBound = false;
 let latestMediaPlayHandler = null;
 let latestMediaPauseHandler = null;
 
-function getAuthHeaders() {
-  let token = '';
-  try {
-    token = localStorage.getItem('v5_auth_token') || '';
-  } catch {}
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...getDeviceHeaders()
-  };
-}
+const getAuthHeaders = () => buildAuthHeaders({ includeDeviceHeaders: true });
 
 export function detectStudyClockBackgroundEnv() {
   if (typeof window === 'undefined') {

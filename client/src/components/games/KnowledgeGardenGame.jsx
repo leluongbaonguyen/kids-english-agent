@@ -17,7 +17,10 @@ import {
   buyGardenFertilizer,
   recordArenaSessionResult
 } from '../../services/superArenaStorage.js';
+import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import { playClickSound, playMatchSound, playVictorySound } from '../../utils/gameAudio.js';
+
+const gardenLevelEngine = getGameLevelEngine('garden');
 
 const GARDEN_RULES = [
   { title: 'Chu kỳ sinh trưởng 4 đốt', detail: 'Gieo hạt (1/4) → Giải 3 câu đạt ≥70% (2/3 đúng) để tưới lên 2/4, 3/4, 4/4 → Chín rộ bấm thu hoạch nhận XP + ⭐ + 🪙!' },
@@ -32,6 +35,9 @@ function plotCode(idx) {
 }
 
 export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
+  const [gameLevel, setGameLevel] = useState(() => gardenLevelEngine.getProgress().currentLevel);
+  const levelCfg = useMemo(() => gardenLevelEngine.getConfig(gameLevel), [gameLevel]);
+  const effGardenTier = Math.max(tier, levelCfg.academicTier);
   const plots = arenaState?.garden?.plots || [];
   const harvestBySpecies = arenaState?.garden?.harvestBySpecies || {};
   const fertilizers = arenaState?.garden?.fertilizers || 0;
@@ -111,8 +117,8 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
 
     const modeId = plot.seedType && GARDEN_SPECIES[plot.seedType] ? plot.seedType : 'mcq';
     const batch = getNextUniqueExerciseBatch({
-      mode: modeId, langFilter, tier, count: 3,
-      seenIds: arenaState?.seenByMode?.[modeId] || [], sessionSalt: Date.now() + idx * 59
+      mode: modeId, langFilter, tier: effGardenTier, count: levelCfg.questionsPerWater || 3,
+      seenIds: arenaState?.seenByMode?.[modeId] || [], sessionSalt: Date.now() + idx * 59 + gameLevel * 11
     });
     setActiveDrill({ plotIndex: idx, mode: modeId, isBug: false, exercises: batch });
   };
@@ -121,18 +127,23 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
     return (
       <SuperExerciseRunner
         exercises={activeDrill.exercises}
-        title={activeDrill.isBug ? `🐛 Bắt Sâu Lười Tại Ô ${plotCode(activeDrill.plotIndex)}` : `💧 Tưới Nước Ô ${plotCode(activeDrill.plotIndex)}`}
-        subtitle={activeDrill.isBug ? 'Giải đúng 1 câu để đuổi sâu & nhận thưởng' : 'Đạt ≥ 70% (2/3 câu đúng) để cây lớn +1 đốt'}
-        tier={tier}
+        title={activeDrill.isBug ? `🐛 Bắt Sâu Ô ${plotCode(activeDrill.plotIndex)} • Cấp ${gameLevel}/100` : `💧 Tưới Ô ${plotCode(activeDrill.plotIndex)} • Cấp ${gameLevel}/100`}
+        subtitle={activeDrill.isBug ? 'Giải đúng 1 câu để đuổi sâu & nhận thưởng' : `Đạt ≥ 70% (${levelCfg.realm.emoji} ${levelCfg.realm.name}) để cây lớn +1 đốt`}
+        tier={effGardenTier}
+        secondsPerQuestion={levelCfg.questionTimerSec}
         singleQuestionMode={activeDrill.isBug}
         onComplete={(res) => {
           const squashedBug = activeDrill.isBug && res.correct > 0;
           if (squashedBug) { setBugPlotIdx(-1); setBurstKey((k) => k + 1); notify('✓ Đã đuổi sạch Sâu Lười! (+25 🪙 thưởng)'); }
+          if (res.solved > 0 && res.correct / res.solved >= 0.65) {
+            const nextProg = gardenLevelEngine.completeLevel(gameLevel, res.correct === res.solved ? 3 : 2, res.correct * 40);
+            setGameLevel(nextProg.currentLevel);
+          }
           const saved = recordArenaSessionResult({
-            mode: activeDrill.mode, gameId: 'garden', tier,
+            mode: activeDrill.mode, gameId: 'garden', tier: effGardenTier,
             solved: res.solved, correct: res.correct, sessionBestStreak: res.bestStreak,
             exerciseIds: res.exerciseIds, gardenPlotIndex: activeDrill.isBug ? null : activeDrill.plotIndex,
-            bonusCoins: squashedBug ? 25 : 0
+            bonusCoins: Math.round((squashedBug ? 25 : 8) * levelCfg.harvestMult)
           });
           onStateUpdated?.(saved);
           if (activeDrill.isBug) setActiveDrill(null);
@@ -168,6 +179,11 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           { label: 'Xu', value: `${coins} 🪙`, tone: 'border-yellow-400/40 text-yellow-200' }
         ]}
         rules={GARDEN_RULES}
+        level100={{
+          gameId: 'garden',
+          level: gameLevel,
+          onSelectLevel: (lv) => setGameLevel(lv)
+        }}
         onClose={onClose}
       />
 

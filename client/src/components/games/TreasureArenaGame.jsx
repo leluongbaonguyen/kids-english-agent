@@ -7,6 +7,7 @@ import {
   getNextUniqueExerciseBatch
 } from '../../services/superArenaEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
+import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import {
   playClickSound,
   playMatchSound,
@@ -14,6 +15,8 @@ import {
   playVictorySound,
   playHintSound
 } from '../../utils/gameAudio.js';
+
+const treasureLevelEngine = getGameLevelEngine('treasure');
 
 const TREASURE_RULES = [
   { title: 'Thuật toán Radar Hot/Cold', detail: 'Đào ô trống trả về khoảng cách Manhattan |Δx|+|Δy| và mũi tên tới Chìa Khóa / Rương Thần gần nhất (🔥1 • 🟠2 • 🟡3 • ❄️≥4).' },
@@ -42,6 +45,9 @@ function getRadarSignal(cell, cells, revealed) {
 }
 
 export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
+  const [gameLevel, setGameLevel] = useState(() => treasureLevelEngine.getProgress().currentLevel);
+  const levelCfg = useMemo(() => treasureLevelEngine.getConfig(gameLevel), [gameLevel]);
+  const effTreasureTier = Math.max(tier, levelCfg.academicTier);
   const [salt, setSalt] = useState(() => Date.now());
   const island = useMemo(() => generateTreasureIsland(tier, salt), [tier, salt]);
   const [revealed, setRevealed] = useState(() => new Set());
@@ -201,10 +207,13 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
       setStatus('won');
       setBurstKey((k) => k + 1);
       playVictorySound();
+      const bonus = Math.round(lootCoins * levelCfg.rewardMult);
+      const nextProg = treasureLevelEngine.completeLevel(gameLevel, shovels >= 6 ? 3 : 2, bonus);
+      setGameLevel(nextProg.currentLevel);
       const saved = recordArenaSessionResult({
-        mode: 'mixed', gameId: 'treasure', tier, solved: 4, correct: 4,
+        mode: 'mixed', gameId: 'treasure', tier: effTreasureTier, solved: 4, correct: 4,
         sessionBestStreak: 4, exerciseIds: res.exerciseIds || [], treasureFound: true,
-        bonusCoins: lootCoins
+        bonusCoins: bonus
       });
       onStateUpdated?.(saved);
     }
@@ -227,6 +236,14 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
           { label: 'Xu nhặt', value: `${lootCoins} 🪙`, tone: 'border-yellow-400/40 text-yellow-200' }
         ]}
         rules={TREASURE_RULES}
+        level100={{
+          gameId: 'treasure',
+          level: gameLevel,
+          onSelectLevel: (lv) => {
+            setGameLevel(lv);
+            setSalt(Date.now());
+          }
+        }}
         onClose={onClose}
         rightExtra={
           <button

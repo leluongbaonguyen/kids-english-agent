@@ -1838,9 +1838,9 @@ function connectCloudVaultWebSocket() {
       }
       if (getAuthToken() && !isPendingPasswordChange()) {
         if (vaultWsReconnectTimer) clearTimeout(vaultWsReconnectTimer);
-        // Add jitter to prevent synchronized multi-user reconnect storms
-        const delay = vaultWsBackoffMs + Math.floor(Math.random() * 1400);
-        vaultWsBackoffMs = Math.min(vaultWsBackoffMs * 2, 20000);
+        // Wide jitter (0–3.5s) prevents synchronized 1,000–2,000 user reconnect thundering herds
+        const delay = vaultWsBackoffMs + Math.floor(Math.random() * 3500);
+        vaultWsBackoffMs = Math.min(vaultWsBackoffMs * 2, 30000);
         vaultWsReconnectTimer = setTimeout(() => {
           vaultWsReconnectTimer = null;
           connectCloudVaultWebSocket();

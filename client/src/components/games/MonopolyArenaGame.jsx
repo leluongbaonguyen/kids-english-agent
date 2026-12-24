@@ -21,7 +21,10 @@ import {
   X
 } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
+import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
+
+const monopolyLevelEngine = getGameLevelEngine('monopoly');
 import {
   GameTopBar,
   KawaiiPetAvatar,
@@ -164,6 +167,9 @@ export default function MonopolyArenaGame({
   const pet = arenaState?.pet || { name: 'Bông Sao', xp: 0, equippedAccessory: 'none' };
   const petEvo = getPetEvolution(pet.xp || 0);
   const { portalTarget } = useActiveGameFullscreen();
+  const [gameLevel, setGameLevel] = useState(() => monopolyLevelEngine.getProgress().currentLevel);
+  const levelCfg = useMemo(() => monopolyLevelEngine.getConfig(gameLevel), [gameLevel]);
+  const effMonopolyTier = Math.max(tier, levelCfg.academicTier);
   const modeLabelsForLang = useMemo(() => getMonopolyModeLabels(langFilter), [langFilter]);
   const persistedSeen = useMemo(() => arenaState?.seenByMode?.monopoly || [], [arenaState?.seenByMode?.monopoly]);
 
@@ -371,7 +377,7 @@ export default function MonopolyArenaGame({
   const drawExerciseForTile = useCallback(
     (preferredMode, extraTier = 0) => {
       try {
-        const effTier = Math.min(8, Math.max(1, tier + extraTier));
+        const effTier = Math.min(8, Math.max(1, effMonopolyTier + extraTier));
         const nextSalt = saltRef.current + 43;
         saltRef.current = nextSalt;
         const ex = getNextMonopolyExercise({
@@ -1571,6 +1577,11 @@ export default function MonopolyArenaGame({
             { label: 'Thắng', value: `${arenaState?.games?.monopolyWins || 0} 🏆`, tone: 'border-emerald-400/40 text-emerald-200' }
           ]}
           rules={MONOPOLY_RULES}
+          level100={{
+            gameId: 'monopoly',
+            level: gameLevel,
+            onSelectLevel: (lv) => setGameLevel(lv)
+          }}
           onClose={onClose}
         />
 
@@ -1826,7 +1837,8 @@ export default function MonopolyArenaGame({
                     `${activeChallenge.tile.emoji} Vượt Chướng Ngại: ${activeChallenge.tile.name}`
                   }
                   subtitle={`${modeLabelsForLang[activeChallenge.exercise?.mode || activeChallenge.tile?.mode] || 'Bài tập song ngữ'} • ${activeChallenge.tile?.desc || 'Trả lời đúng để giành lợi thế!'}`}
-                  tier={tier}
+                  tier={effMonopolyTier}
+                  secondsPerQuestion={levelCfg.questionTimerSec}
                   singleQuestionMode
                   petStage={petEvo.stage}
                   petAccessory={pet.equippedAccessory}
@@ -2305,6 +2317,11 @@ export default function MonopolyArenaGame({
           { label: 'Jackpot', value: `$${jackpotPool.toLocaleString()}`, tone: 'border-amber-400/40 text-amber-300' }
         ]}
         rules={MONOPOLY_RULES}
+        level100={{
+          gameId: 'monopoly',
+          level: gameLevel,
+          onSelectLevel: (lv) => setGameLevel(lv)
+        }}
         shortcuts={[
           { key: 'Space', label: 'Tung' },
           { key: '3', label: '3D/2D' }

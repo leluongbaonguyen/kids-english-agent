@@ -3958,11 +3958,24 @@ export class SystemAdminDO extends DurableObject {
     };
   }
 
+  _getTaggedWebSockets(tag) {
+    if (typeof this.ctx.getWebSockets !== 'function') return [];
+    try {
+      const tagged = tag ? this.ctx.getWebSockets(tag) : this.ctx.getWebSockets();
+      if (Array.isArray(tagged)) return tagged;
+    } catch {}
+    try {
+      return this.ctx.getWebSockets() || [];
+    } catch {
+      return [];
+    }
+  }
+
   _closeWebSocketsForSession(sessionId, reason = 'Phiên đăng nhập đã bị thu hồi.') {
     if (!sessionId || typeof this.ctx.getWebSockets !== 'function') return;
     const sid = String(sessionId);
     const notice = JSON.stringify({ type: 'session_revoked', sessionId: sid, reason });
-    for (const ws of this.ctx.getWebSockets()) {
+    for (const ws of this._getTaggedWebSockets(`s:${sid}`)) {
       try {
         const att = ws.deserializeAttachment();
         if (!att || String(att.sessionId || '') !== sid) continue;
@@ -3977,7 +3990,7 @@ export class SystemAdminDO extends DurableObject {
     const uid = String(userId);
     const excl = excludeSessionId ? String(excludeSessionId) : '';
     const notice = JSON.stringify({ type: 'session_revoked', reason });
-    for (const ws of this.ctx.getWebSockets()) {
+    for (const ws of this._getTaggedWebSockets(`u:${uid}`)) {
       try {
         const att = ws.deserializeAttachment();
         if (!att || String(att.userId || '') !== uid) continue;
@@ -3997,7 +4010,8 @@ export class SystemAdminDO extends DurableObject {
     });
     const uid = String(ownerId);
     const src = String(sourceClientId || '');
-    for (const ws of this.ctx.getWebSockets()) {
+    // O(1) Hibernation Tag lookup: touches ONLY this user's sockets even with 2,000+ concurrent users!
+    for (const ws of this._getTaggedWebSockets(`u:${uid}`)) {
       try {
         const att = ws.deserializeAttachment();
         if (!att || String(att.userId) !== uid) continue;
@@ -4025,25 +4039,40 @@ export class SystemAdminDO extends DurableObject {
     if (user.mustChangePassword) {
       return new Response('Password change required', { status: 403 });
     }
+    const uid = String(user.id);
+    const sid = String(user.currentSessionId || '');
+
+    // Bound sockets per account (max 8 tabs/devices) so runaway browser loops cannot exhaust DO memory
+    const existingPeers = this._getTaggedWebSockets(`u:${uid}`).filter((p) => {
+      try {
+        const att = p.deserializeAttachment();
+        return att && String(att.userId) === uid;
+      } catch {
+        return false;
+      }
+    });
+    if (existingPeers.length >= 8) {
+      try { existingPeers[0].close(1000, 'REPLACED_BY_NEW_TAB'); } catch {}
+    }
+
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    this.ctx.acceptWebSocket(server);
+    const wsTags = sid ? [`u:${uid}`, `s:${sid}`] : [`u:${uid}`];
+    try {
+      this.ctx.acceptWebSocket(server, wsTags);
+    } catch {
+      this.ctx.acceptWebSocket(server);
+    }
     server.serializeAttachment({
-      userId: String(user.id),
+      userId: uid,
       clientId,
-      sessionId: String(user.currentSessionId || '')
+      sessionId: sid
     });
     try {
-      let activePeers = 0;
-      for (const peer of this.ctx.getWebSockets()) {
-        try {
-          const att = peer.deserializeAttachment();
-          if (att && String(att.userId) === String(user.id)) activePeers += 1;
-        } catch {}
-      }
+      const activePeers = Math.min(8, existingPeers.length + 1);
       server.send(JSON.stringify({
         type: 'vault_hello',
-        userId: String(user.id),
+        userId: uid,
         clientId,
         activePeers,
         serverTime: Date.now()

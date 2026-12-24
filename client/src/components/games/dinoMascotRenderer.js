@@ -1,17 +1,5 @@
 import { GROUND_Y, DINO_X } from '../../services/dinoRunnerEngine.js';
-
-function drawStar(ctx, cx, cy, outerR, innerR, pts = 5, rot = -Math.PI / 2) {
-  ctx.beginPath();
-  for (let i = 0; i < pts * 2; i += 1) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const a = rot + (i * Math.PI) / pts;
-    const px = cx + Math.cos(a) * r;
-    const py = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-}
+import { drawStar, drawSparkle, drawGlowOrb } from '../../utils/canvasPrimitives.js';
 
 /**
  * Cute pixel-block head accessory fitted cleanly to ALL 6 classic blocky mascots.
@@ -483,6 +471,56 @@ export function drawClassicMascot(ctx, e, species, accessoryId, mascotId = 'dino
 
   // Equipped wearable head accessory fitted cleanly onto whichever mascot is active!
   drawPixelAccessory(ctx, accessoryId, headX, headY, tick);
+
+  // Ultra-detailed Character Upgrade Visuals (Evo Wings, Hero Cape, Orbiting Star Drones & Prism Aura!)
+  const evoLv = Number(species?.level) || 1;
+  if (!isDead && evoLv >= 2) {
+    // Flowing glowing hero ribbon trail behind mascot
+    const capeWave = Math.sin(tick * 0.34) * 4;
+    ctx.fillStyle = species?.scarf || '#fb7185';
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(dinoX + 4, dinoTop + 18);
+    ctx.quadraticCurveTo(dinoX - 10, dinoTop + 14 + capeWave, dinoX - 24 - Math.min(12, evoLv * 2), dinoTop + 20 - capeWave);
+    ctx.lineTo(dinoX - 18 - Math.min(10, evoLv * 1.5), dinoTop + 28 + capeWave * 0.5);
+    ctx.quadraticCurveTo(dinoX - 6, dinoTop + 24, dinoX + 6, dinoTop + 25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  if (!isDead && evoLv >= 3 && mascotId !== 'dragon') {
+    // Crystalline / Flame / Prism Chibi Wings unlocked from Character Evo Lv3+!
+    const wingFlap = Math.sin(tick * 0.44) * 5;
+    ctx.save();
+    ctx.fillStyle = evoLv >= 8 ? '#fde047' : evoLv >= 6 ? '#7dd3fc' : evoLv >= 5 ? '#fb923c' : '#fbcfe8';
+    ctx.strokeStyle = '#261a36';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(dinoX + 6, dinoTop + 16 + wingFlap, 11, 6, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(dinoX + 7, dinoTop + 15 + wingFlap, 5, 2.5, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (!isDead && evoLv >= 5) {
+    // Orbiting mini starlight drones (visual proof of high-tier character upgrades!)
+    const droneCount = evoLv >= 8 ? 3 : 2;
+    for (let d = 0; d < droneCount; d += 1) {
+      const ang = tick * 0.08 + (d * Math.PI * 2) / droneCount;
+      const ox = dinoX + dinoW * 0.5 + Math.cos(ang) * 32;
+      const oy = dinoTop + dinoH * 0.45 + Math.sin(ang) * 16;
+      drawSparkle(ctx, ox, oy, evoLv >= 8 ? 6.5 : 5, d % 2 === 0 ? '#fde047' : '#67e8f9');
+    }
+  }
+
+  if (!isDead && evoLv >= 7) {
+    drawGlowOrb(ctx, dinoX + dinoW * 0.5, dinoTop + dinoH * 0.5, 42, 'rgba(253, 224, 71, 0.24)');
+  }
 
   // Spinning golden dizzy stars above head when KO'd / dead!
   if (isDead) {

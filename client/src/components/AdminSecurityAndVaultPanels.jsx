@@ -1,9 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   X,
-  Monitor,
-  Smartphone,
-  Tablet,
   RefreshCw,
   Search,
   Download,
@@ -25,12 +22,7 @@ import {
   Users
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi.js';
-
-function DeviceIcon({ type }) {
-  if (type === 'mobile') return <Smartphone className="h-4 w-4 text-cyan-300 shrink-0" />;
-  if (type === 'tablet') return <Tablet className="h-4 w-4 text-purple-300 shrink-0" />;
-  return <Monitor className="h-4 w-4 text-amber-300 shrink-0" />;
-}
+import { DeviceIcon } from './DeviceIcon.jsx';
 
 function fmtTime(iso) {
   if (!iso) return '—';

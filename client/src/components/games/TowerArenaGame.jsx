@@ -8,6 +8,7 @@ import {
   getPetEvolution
 } from '../../services/superArenaEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
+import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import {
   playClickSound,
   playMatchSound,
@@ -15,6 +16,8 @@ import {
   playVictorySound,
   playHintSound
 } from '../../utils/gameAudio.js';
+
+const towerLevelEngine = getGameLevelEngine('tower');
 
 const MAX_HERO_HP = 4;
 
@@ -25,9 +28,11 @@ const TOWER_RULES = [
 ];
 
 export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
+  const [gameLevel, setGameLevel] = useState(() => towerLevelEngine.getProgress().currentLevel);
+  const levelCfg = useMemo(() => towerLevelEngine.getConfig(gameLevel), [gameLevel]);
   const [floor, setFloor] = useState(1);
-  const [heroHp, setHeroHp] = useState(MAX_HERO_HP);
-  const [enemyHp, setEnemyHp] = useState(TOWER_GUARDIANS[0].hp);
+  const [heroHp, setHeroHp] = useState(() => towerLevelEngine.getConfig(towerLevelEngine.getProgress().currentLevel).playerStartHp || MAX_HERO_HP);
+  const [enemyHp, setEnemyHp] = useState(() => TOWER_GUARDIANS[0].hp + (towerLevelEngine.getConfig(towerLevelEngine.getProgress().currentLevel).hpBonus || 0));
   const [shieldActive, setShieldActive] = useState(false);
   const [items, setItems] = useState({ potion: 1, shield: 1, lightning: 1 });
   const [streak, setStreak] = useState(0);
@@ -78,16 +83,16 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
     const modeId = guardian.isBoss
       ? (enemyHp === 1 ? 'vi_to_build' : enemyHp === 2 ? 'write_hanzi' : 'translate')
       : modeCycle[(floor + enemyHp) % modeCycle.length];
-    const effTier = Math.min(8, tier + (floor >= 8 ? 1 : 0));
+    const effTier = Math.min(8, Math.max(tier, levelCfg.academicTier) + (floor >= 8 ? 1 : 0));
     return getNextUniqueExerciseBatch({
       mode: modeId,
       langFilter,
       tier: effTier,
       count: 1,
       seenIds: [...(arenaState?.seenByMode?.[modeId] || []), ...sessionIds],
-      sessionSalt: salt + floor * 911 + enemyHp * 73
+      sessionSalt: salt + floor * 911 + enemyHp * 73 + gameLevel * 17
     });
-  }, [floor, enemyHp, guardian.isBoss, tier, langFilter, arenaState, sessionIds, salt]);
+  }, [floor, enemyHp, guardian.isBoss, tier, levelCfg.academicTier, gameLevel, langFilter, arenaState, sessionIds, salt]);
 
   const finishTower = useCallback(
     (reachedFloor, solved, correct, maxStrk, ids, won, totalLoot = coinsLooted) => {
@@ -97,21 +102,23 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
       if (won) {
         playVictorySound();
         setBurstKey((k) => k + 1);
+        const nextProg = towerLevelEngine.completeLevel(gameLevel, heroHp >= 3 ? 3 : 2, Math.round(totalLoot * levelCfg.rewardMult));
+        setGameLevel(nextProg.currentLevel);
       }
       const saved = recordArenaSessionResult({
         mode: 'mixed',
         gameId: 'tower',
-        tier,
+        tier: Math.max(tier, levelCfg.academicTier),
         solved,
         correct,
         sessionBestStreak: maxStrk,
         exerciseIds: ids,
         towerFloor: reachedFloor,
-        bonusCoins: totalLoot
+        bonusCoins: Math.round(totalLoot * levelCfg.rewardMult)
       });
       onStateUpdated?.(saved);
     },
-    [tier, onStateUpdated, coinsLooted]
+    [tier, levelCfg, gameLevel, heroHp, onStateUpdated, coinsLooted]
   );
 
   const advanceFloor = useCallback(
@@ -264,6 +271,18 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
           { label: 'Chiến lợi phẩm', value: `+${coinsLooted} 🪙`, tone: 'border-yellow-400/40 text-yellow-200' }
         ]}
         rules={TOWER_RULES}
+        level100={{
+          gameId: 'tower',
+          level: gameLevel,
+          onSelectLevel: (lv, cfg) => {
+            setGameLevel(lv);
+            setFloor(1);
+            setHeroHp(cfg.playerStartHp || MAX_HERO_HP);
+            setEnemyHp(TOWER_GUARDIANS[0].hp + (cfg.hpBonus || 0));
+            setStatus('playing');
+            setSalt(Date.now());
+          }
+        }}
         shortcuts={[
           { key: 'Q', label: 'Hồi máu' },
           { key: 'W', label: 'Khiên' },

@@ -92,14 +92,14 @@ const MODE_FEATURES = {
 };
 
 const GAME_META_V3 = {
-  tower: { genre: 'RPG CHIẾN THUẬT', difficulty: 4, tactic: 5, reward: 5, pace: 4, cta: 'Chinh Phục Tháp' },
-  maze: { genre: 'PHIÊU LƯU BFS', difficulty: 3, tactic: 5, reward: 4, pace: 4, cta: 'Vào Mê Cung' },
-  treasure: { genre: 'SUY LUẬN RADAR', difficulty: 4, tactic: 5, reward: 5, pace: 3, cta: 'Mở Hải Đồ 6×5' },
-  pet: { genre: 'MÔ PHỎNG NUÔI DƯỠNG', difficulty: 2, tactic: 3, reward: 4, pace: 3, cta: 'Vào Đền Thú Cưng' },
-  garden: { genre: 'QUẢN LÝ NÔNG TRẠI', difficulty: 2, tactic: 4, reward: 5, pace: 3, cta: 'Vào Nông Trại' },
-  brain_sprint: { genre: 'GAMESHOW IQ 5 VÒNG', difficulty: 5, tactic: 5, reward: 5, pace: 5, cta: 'Bắt Đầu Show' },
-  monopoly: { genre: 'BOARDGAME TỈ PHÚ 3D', difficulty: 4, tactic: 5, reward: 5, pace: 4, cta: 'Tung Xúc Xắc 3D' },
-  dino_runner: { genre: 'KHỦNG LONG SIÊU CUTE • 50 CẢNH • 42 VẬT CẢN', difficulty: 4, tactic: 5, reward: 5, pace: 5, cta: 'Chạy Ngay' }
+  tower: { genre: 'RPG • 100 CẤP ĐỘ', difficulty: 4, tactic: 5, reward: 5, pace: 4, cta: 'Chinh Phục Tháp' },
+  maze: { genre: 'BFS • 100 CẤP ĐỘ', difficulty: 3, tactic: 5, reward: 4, pace: 4, cta: 'Vào Mê Cung' },
+  treasure: { genre: 'RADAR • 100 CẤP ĐỘ', difficulty: 4, tactic: 5, reward: 5, pace: 3, cta: 'Mở Hải Đồ 6×5' },
+  pet: { genre: 'THÚ CƯNG • 100 CẤP ĐỘ', difficulty: 2, tactic: 3, reward: 4, pace: 3, cta: 'Vào Đền Thú Cưng' },
+  garden: { genre: 'NÔNG TRẠI • 100 CẤP ĐỘ', difficulty: 2, tactic: 4, reward: 5, pace: 3, cta: 'Vào Nông Trại' },
+  brain_sprint: { genre: 'IQ SHOW • 100 CẤP ĐỘ', difficulty: 5, tactic: 5, reward: 5, pace: 5, cta: 'Bắt Đầu Show' },
+  monopoly: { genre: 'TỈ PHÚ 3D • 100 CẤP ĐỘ', difficulty: 4, tactic: 5, reward: 5, pace: 4, cta: 'Tung Xúc Xắc 3D' },
+  dino_runner: { genre: 'KHỦNG LONG • 10 BOSS • 100 CẤP ĐỘ 💀', difficulty: 5, tactic: 5, reward: 5, pace: 5, cta: 'Chạy Ngay' }
 };
 
 const GAME_FEATURES = {

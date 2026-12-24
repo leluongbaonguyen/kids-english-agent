@@ -1,21 +1,5 @@
 import { GROUND_Y } from '../../services/dinoRunnerEngine.js';
-
-const INK = '#261a36'; // Warm dark plum cartoon ink outline for plush storybook clarity!
-
-function rRect(ctx, x, y, w, h, r) {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
-}
+import { INK, rRect, drawStar } from '../../utils/canvasPrimitives.js';
 
 function drawCuteFace(ctx, cx, cy, scale = 1, wink = false) {
   ctx.save();
@@ -57,19 +41,6 @@ function drawCuteFace(ctx, cx, cy, scale = 1, wink = false) {
   ctx.arc(cx, cy + 1.8 * scale, 2.8 * scale, 0.15, Math.PI - 0.15);
   ctx.stroke();
   ctx.restore();
-}
-
-function drawStar(ctx, cx, cy, outerR, innerR, pts = 5, rot = -Math.PI / 2) {
-  ctx.beginPath();
-  for (let i = 0; i < pts * 2; i += 1) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const a = rot + (i * Math.PI) / pts;
-    const px = cx + Math.cos(a) * r;
-    const py = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
 }
 
 function fillStroke(ctx, fill, stroke = INK, lw = 2.2) {

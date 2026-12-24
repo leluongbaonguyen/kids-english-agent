@@ -3,6 +3,7 @@
  */
 
 import { playCuteBellTone } from '../utils/cuteBellAudio.js';
+import { getAuthHeaders } from '../utils/authHeaders.js';
 
 function isPlannerFeatureAllowed() {
   if (typeof window === 'undefined') return false;
@@ -809,15 +810,6 @@ export function addTodayWaterMl(delta = 250) {
     window.dispatchEvent(new CustomEvent(PLANNER_UPDATED_EVENT, { detail: { waterMl: next } }));
   }
   return next;
-}
-
-function getAuthHeaders() {
-  const headers = { 'Content-Type': 'application/json' };
-  try {
-    const token = localStorage.getItem('v5_auth_token');
-    if (token) headers.Authorization = `Bearer ${token}`;
-  } catch { }
-  return headers;
 }
 
 // ==================== CLOUDFLARE SQLITE SYNC ====================
