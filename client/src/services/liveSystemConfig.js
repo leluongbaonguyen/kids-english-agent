@@ -10,6 +10,11 @@ import {
   DEFAULT_KAWAII_BACKDROP_ID,
   resolveKawaiiBackdrop
 } from '../constants/kawaiiBackdropsCatalog.js';
+import {
+  DEFAULT_LAYOUT_MOTIF_ID,
+  resolveLayoutMotif,
+  applyLayoutMotifToDocument
+} from '../constants/layoutMotifsCatalog.js';
 
 export const LIVE_CONFIG_EVENT = 'kids-live-config-updated';
 const STORAGE_CACHE_KEY = 'kids_live_bootstrap_cache_v9';
@@ -30,6 +35,10 @@ const DEFAULT_SNAPSHOT = {
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
     motion3dMode: 'ultra',
     kawaiiBackdropId: DEFAULT_KAWAII_BACKDROP_ID,
+    layoutMotifId: DEFAULT_LAYOUT_MOTIF_ID,
+    communityChatEnabled: true,
+    communityChatSlowModeSec: 2,
+    communityChatAnnouncement: '',
     musicVolume: 0.45,
     soundEffectsEnabled: true,
     autoSpeakOnCard: true,
@@ -76,6 +85,7 @@ function sanitizeSystemConfig(rawCfg = {}) {
   const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...clean } = rawCfg || {};
   const merged = { ...DEFAULT_SNAPSHOT.systemConfig, ...clean };
   merged.kawaiiBackdropId = resolveKawaiiBackdrop(merged.kawaiiBackdropId).id;
+  merged.layoutMotifId = resolveLayoutMotif(merged.layoutMotifId).id;
   return merged;
 }
 
@@ -104,6 +114,7 @@ let autoRefreshInstalled = false;
 function broadcastSnapshot() {
   if (typeof window === 'undefined') return;
   try {
+    applyLayoutMotifToDocument(currentSnapshot?.systemConfig?.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID);
     window.dispatchEvent(new CustomEvent(LIVE_CONFIG_EVENT, { detail: currentSnapshot }));
   } catch { }
 }

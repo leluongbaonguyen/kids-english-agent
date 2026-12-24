@@ -25,6 +25,7 @@ import {
 import { DBSyncEngine } from './services/dbSyncEngine.js';
 import { applyUiTheme } from './services/themeEngine.js';
 import { resolveKawaiiBackdrop } from './constants/kawaiiBackdropsCatalog.js';
+import { applyLayoutMotifToDocument, resolveLayoutMotif } from './constants/layoutMotifsCatalog.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
@@ -100,6 +101,7 @@ const AdminSuperCrudStudioModal = lazyWithRetry(() => import('./components/Admin
 const AdminDashboardView = lazyWithRetry(() => import('./components/AdminDashboardView.jsx'));
 const DailyPlannerPage = lazyWithRetry(() => import('./components/DailyPlannerPage.jsx'));
 const StudyClock3DStudio = lazyWithRetry(() => import('./components/StudyClock3DStudio.jsx'));
+const CommunityChatModal = lazyWithRetry(() => import('./components/CommunityChatModal.jsx'));
 
 const STORAGE_KEY_SESSION_GUARD = 'kids_session_lock_guard';
 const STORAGE_KEY_LAST_TAB = 'kids_last_active_tab';
@@ -243,6 +245,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   });
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [adminPreviewBackdropId, setAdminPreviewBackdropId] = useState('');
+  const [adminPreviewMotifId, setAdminPreviewMotifId] = useState('');
+  const [communityChatState, setCommunityChatState] = useState({ open: false, channel: 'general', roomInviteCode: '' });
   const [longmanTrigger, setLongmanTrigger] = useState(0);
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
   const [cmsTrigger, setCmsTrigger] = useState(0);
@@ -358,8 +362,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
   }, [isChildLocked, handleToggleVerticalSidebar]);
 
-  // Keep browser address bar dark theme-color synced with the active Admin-selected Kawaii backdrop
+  // Keep browser address bar dark theme-color & active 20 Vietnamese/Christmas Layout Motif synced live
   const activeKawaiiBackdropId = resolveKawaiiBackdrop(liveConfig?.systemConfig?.kawaiiBackdropId).id;
+  const activeLayoutMotifId = resolveLayoutMotif(liveConfig?.systemConfig?.layoutMotifId).id;
   useEffect(() => {
     const preset = resolveKawaiiBackdrop(adminPreviewBackdropId || activeKawaiiBackdropId);
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -367,6 +372,23 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       meta.setAttribute('content', preset.themeColor);
     }
   }, [activeKawaiiBackdropId, adminPreviewBackdropId]);
+
+  useEffect(() => {
+    applyLayoutMotifToDocument(adminPreviewMotifId || activeLayoutMotifId);
+  }, [activeLayoutMotifId, adminPreviewMotifId]);
+
+  useEffect(() => {
+    const onOpenChat = (ev) => {
+      const detail = ev?.detail || {};
+      setCommunityChatState({
+        open: true,
+        channel: detail.channel || 'general',
+        roomInviteCode: detail.roomInviteCode || ''
+      });
+    };
+    window.addEventListener('kids-open-community-chat', onOpenChat);
+    return () => window.removeEventListener('kids-open-community-chat', onOpenChat);
+  }, []);
 
   useEffect(() => {
     activeTabRef.current = activeTab;
@@ -763,7 +785,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     }
   }, [activeTab, currentUser, isAuthenticated]);
 
-  // Persist last active learning tab & synchronize activeTab with URL hash
+  // Persist last active learning tab & HIDE raw #/slug URL paths cleanly from the address bar!
   useEffect(() => {
     if (isAuthenticated && activeTab && activeTab !== 'intro' && activeTab !== 'auth' && activeTab !== 'admin_login') {
       try {
@@ -773,15 +795,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       recordUserAction('navigate', `Mở trang: ${routeTitle}`, { tab: activeTab });
       snapshotAllLocalStorageToVault();
     }
-    const currentSlug = isAuthenticated && currentUser?.role === 'admin' && !studentPreviewMode && !isChildLocked
-      ? 'admin'
-      : (ROUTE_MAP[activeTab]?.slug || activeTab);
-    const existingQuery = window.location.hash.includes('?')
-      ? `?${window.location.hash.split('?')[1]}`
-      : '';
-    const targetHash = `#/${currentSlug}${existingQuery}`;
-    if (window.location.hash !== targetHash) {
-      window.history.replaceState(null, '', targetHash);
+    // Keep secret admin login slug intact only on admin_login; hide raw #/slug paths everywhere else!
+    if (activeTab === 'admin_login') {
+      const adminHash = `#/${ROUTE_MAP.admin_login.slug}`;
+      if (window.location.hash !== adminHash) {
+        window.history.replaceState(null, '', adminHash);
+      }
+      return;
+    }
+    if (isAuthenticated && window.location.hash && !window.location.hash.includes('room=')) {
+      window.history.replaceState(null, '', window.location.pathname || '/');
     }
   }, [activeTab, isAuthenticated]);
 
@@ -1123,8 +1146,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
               previewBackdropId={adminPreviewBackdropId}
               onPreviewBackdrop={setAdminPreviewBackdropId}
+              previewMotifId={adminPreviewMotifId}
+              onPreviewMotif={setAdminPreviewMotifId}
               onOpenStudentPreview={() => {
                 setAdminPreviewBackdropId('');
+                setAdminPreviewMotifId('');
                 refreshLiveSystemSnapshot(true);
                 setStudentPreviewMode(true);
               }}
@@ -1458,6 +1484,28 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </SectionErrorBoundary>
           )}
         </>
+      )}
+
+      {communityChatState.open && isAuthenticated && (
+        <SectionErrorBoundary sectionName="CommunityChat" silentFallback>
+          <Suspense fallback={null}>
+            <CommunityChatModal
+              isOpen={communityChatState.open}
+              initialChannel={communityChatState.channel}
+              initialRoomInvite={communityChatState.roomInviteCode}
+              currentUser={currentUser}
+              onClose={() => setCommunityChatState((prev) => ({ ...prev, open: false, roomInviteCode: '' }))}
+              onJoinGameRoom={(roomCode) => {
+                setActiveTab('co_study');
+                scrollToTop(true);
+                setTimeout(() => {
+                  window.dispatchEvent(new CustomEvent('kids-join-costudy-room', { detail: { roomCode } }));
+                }, 120);
+              }}
+              addToast={addToast}
+            />
+          </Suspense>
+        </SectionErrorBoundary>
       )}
 
       {studyClockMounted && (

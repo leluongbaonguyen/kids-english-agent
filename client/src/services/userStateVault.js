@@ -1809,6 +1809,10 @@ function connectCloudVaultWebSocket() {
               detail: { source: 'ws_broadcast', revision: Number(msg.revision) || 0, actor: msg.actor || 'admin' }
             }));
           } catch {}
+        } else if (msg?.type === 'community_chat_event') {
+          try {
+            window.dispatchEvent(new CustomEvent('kids-community-chat-event', { detail: msg }));
+          } catch {}
         } else if (msg?.type === 'study_timer_sync' && msg.schedule) {
           try {
             window.dispatchEvent(new CustomEvent('kids-study-timer-remote-sync', {

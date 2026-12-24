@@ -398,26 +398,85 @@ const MAX_ROOM_PEERS = 12;
 const MAX_WS_MESSAGE_BYTES = 32768;
 
 export class CoStudyRoomDO extends DurableObject {
+  _collectPeers() {
+    const out = [];
+    const seen = new Set();
+    for (const sock of this.ctx.getWebSockets()) {
+      try {
+        const meta = sock.deserializeAttachment() || {};
+        const cid = String(meta.clientId || '').trim();
+        if (!cid || seen.has(cid)) continue;
+        seen.add(cid);
+        out.push({
+          id: cid,
+          clientId: cid,
+          role: meta.role || 'guest',
+          name: meta.name || (meta.role === 'host' ? 'Chủ Phòng' : 'Bạn Học'),
+          avatar: meta.avatar || '🐼',
+          joinedAt: Number(meta.joinedAt) || Date.now()
+        });
+      } catch {}
+    }
+    return out;
+  }
+
+  _broadcastRoster(roomCode = '') {
+    const peers = this._collectPeers();
+    const rosterFrame = JSON.stringify({
+      type: 'RELAY_ROOM_ROSTER',
+      roomCode,
+      peerCount: peers.length,
+      peers,
+      serverTime: Date.now(),
+      _msgId: `roster-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    });
+    for (const sock of this.ctx.getWebSockets()) {
+      try {
+        sock.send(rosterFrame);
+      } catch {}
+    }
+  }
+
   async fetch(request) {
     const upgradeHeader = request.headers.get('Upgrade');
     if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
+      if (request.method === 'GET') {
+        const peers = this._collectPeers();
+        return Response.json({ ok: true, peerCount: peers.length, maxPeers: MAX_ROOM_PEERS, peers });
+      }
       return new Response('Expected WebSocket upgrade', { status: 426 });
     }
 
     const activePeers = this.ctx.getWebSockets();
-    if (activePeers.length >= MAX_ROOM_PEERS) {
-      return new Response('Room is full', { status: 429 });
-    }
-
     const url = new URL(request.url);
     const role = (url.searchParams.get('role') || 'guest').slice(0, 24);
     const clientId = (url.searchParams.get('clientId') || crypto.randomUUID()).slice(0, 64);
+    const name = (url.searchParams.get('name') || (role === 'host' ? 'Chủ Phòng' : 'Bạn Học')).slice(0, 32);
+    const avatar = (url.searchParams.get('avatar') || '🐼').slice(0, 12);
+    const roomCode = (url.searchParams.get('room') || '').slice(0, 32);
+
+    // Replace stale socket from the same clientId on quick reconnect so slots never leak
+    for (const sock of activePeers) {
+      try {
+        const meta = sock.deserializeAttachment() || {};
+        if (meta.clientId === clientId) {
+          sock.close(1000, 'REPLACED_BY_RECONNECT');
+        }
+      } catch {}
+    }
+
+    if (this.ctx.getWebSockets().length >= MAX_ROOM_PEERS) {
+      return new Response('Room is full', { status: 429 });
+    }
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
 
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ role, clientId, joinedAt: Date.now() });
+    server.serializeAttachment({ role, clientId, name, avatar, roomCode, joinedAt: Date.now() });
+
+    // Immediately broadcast full 2–6+ player roster to EVERYONE (including the new joiner!)
+    this._broadcastRoster(roomCode);
 
     return new Response(null, {
       status: 101,
@@ -434,6 +493,27 @@ export class CoStudyRoomDO extends DurableObject {
       return;
     }
 
+    let parsed = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = null;
+    }
+
+    // Keep server-side attachment synchronized whenever a player announces or updates profile
+    if (parsed && (parsed.type === 'HOST_WELCOME' || parsed.type === 'GUEST_HELLO' || parsed.type === 'PLAYER_INFO_UPDATE' || parsed.type === 'REQUEST_ROSTER')) {
+      const prevMeta = ws.deserializeAttachment() || {};
+      const nextInfo = parsed.playerInfo || {};
+      const nextMeta = {
+        ...prevMeta,
+        name: String(nextInfo.name || prevMeta.name || 'Bạn Học').slice(0, 32),
+        avatar: String(nextInfo.avatar || prevMeta.avatar || '🐼').slice(0, 12)
+      };
+      try { ws.serializeAttachment(nextMeta); } catch {}
+      this._broadcastRoster(nextMeta.roomCode || '');
+      if (parsed.type === 'REQUEST_ROSTER') return;
+    }
+
     const peers = this.ctx.getWebSockets();
     for (const peer of peers) {
       if (peer === ws) continue;
@@ -445,19 +525,23 @@ export class CoStudyRoomDO extends DurableObject {
 
   async webSocketClose(ws) {
     const meta = ws.deserializeAttachment() || {};
-    const peers = this.ctx.getWebSockets();
+    const remainingPeers = this._collectPeers().filter((p) => p.clientId !== meta.clientId);
     const notice = JSON.stringify({
       type: 'RELAY_PEER_LEFT',
       clientId: meta.clientId || null,
       role: meta.role || null,
+      name: meta.name || null,
+      peerCount: remainingPeers.length,
+      peers: remainingPeers,
       _msgId: `relay-left-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     });
-    for (const peer of peers) {
+    for (const peer of this.ctx.getWebSockets()) {
       if (peer === ws) continue;
       try {
         peer.send(notice);
       } catch {}
     }
+    this._broadcastRoster(meta.roomCode || '');
   }
 
   async webSocketError(ws) {
@@ -2675,6 +2759,98 @@ export default {
       } catch (err) {
         const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
         return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'Dịch vụ AI dịch tạm thời lỗi.' }, status, reqHeaders);
+      }
+    }
+
+    // 6.4 Global Real-Time Community Chat (Connects ALL Students, Parents & Admin) + Room Status + Deep Logic Audit
+    if (url.pathname === '/api/v1/rooms/status' && method === 'GET') {
+      const code = String(url.searchParams.get('code') || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+      if (!code || code.length < 2) {
+        return jsonResponse({ ok: false, error: 'Mã phòng không hợp lệ' }, 400, reqHeaders);
+      }
+      const stub = env.CO_STUDY_ROOM.getByName(code);
+      const roomRes = await stub.fetch(new Request(`https://room.internal/status?room=${encodeURIComponent(code)}`));
+      const roomJson = await roomRes.json();
+      return jsonResponse({ ok: true, roomCode: code, ...roomJson }, 200, reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/community-chat/messages' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) {
+        return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập để mở Kênh Chat Chung.' }, 401, reqHeaders);
+      }
+      const channel = url.searchParams.get('channel') || 'general';
+      const limit = Number(url.searchParams.get('limit') || 60);
+      const res = await getAdminStub().listCommunityChatMessages({ channel, limit, userId: user.id });
+      return jsonResponse(res, 200, reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/community-chat/messages' && method === 'POST') {
+      const rl = checkRateLimit(request, 'community_chat_post', 30, 60_000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: `Gửi tin quá nhanh, thử lại sau ${rl.retryAfterSec}s.` }, 429, reqHeaders);
+      }
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) {
+        return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập để gửi tin nhắn.' }, 401, reqHeaders);
+      }
+      const body = await safeReadBody(request, 8192);
+      const res = await getAdminStub().postCommunityChatMessage(user, body);
+      return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/community-chat/messages/') && method === 'DELETE') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) {
+        return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      }
+      const msgId = safeDecodeUriComponent(url.pathname.slice('/api/v1/community-chat/messages/'.length));
+      if (!msgId.ok || !msgId.value) return jsonResponse({ ok: false, error: 'Invalid id' }, 400, reqHeaders);
+      const res = await getAdminStub().deleteCommunityChatMessage(user, msgId.value);
+      return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/admin/community-chat/') || url.pathname === '/api/v1/admin/logic-audit') {
+      const token = extractBearerToken(request);
+      const adminUser = await verifyTokenCached(getAdminStub, token);
+      if (!adminUser || String(adminUser.role || '').toLowerCase() !== 'admin') {
+        return jsonResponse({ ok: false, error: 'Yêu cầu quyền Quản trị viên.' }, 403, reqHeaders);
+      }
+      const actor = adminUser.displayName || adminUser.username || 'Admin';
+
+      if (url.pathname === '/api/v1/admin/logic-audit' && method === 'POST') {
+        const res = await getAdminStub().runDeepSystemLogicAudit(actor);
+        return jsonResponse(res, 200, reqHeaders);
+      }
+      if (url.pathname === '/api/v1/admin/community-chat/mutes' && method === 'GET') {
+        const res = await getAdminStub().listCommunityChatMutes();
+        return jsonResponse(res, 200, reqHeaders);
+      }
+      if (url.pathname === '/api/v1/admin/community-chat/mute' && method === 'POST') {
+        const body = await safeReadBody(request, 4096);
+        const res = await getAdminStub().muteCommunityChatUser(actor, body);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      }
+      if (url.pathname === '/api/v1/admin/community-chat/broadcast' && method === 'POST') {
+        const body = await safeReadBody(request, 4096);
+        const res = await getAdminStub().postCommunityChatMessage(adminUser, {
+          channel: body.channel || 'general',
+          text: body.text || '',
+          avatar: '👑',
+          isAdminBroadcast: true,
+          pinned: body.pinned !== false
+        });
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      }
+      if (url.pathname.startsWith('/api/v1/admin/community-chat/pin/') && method === 'POST') {
+        const msgId = safeDecodeUriComponent(url.pathname.slice('/api/v1/admin/community-chat/pin/'.length));
+        if (!msgId.ok || !msgId.value) return jsonResponse({ ok: false, error: 'Invalid id' }, 400, reqHeaders);
+        const body = await safeReadBody(request, 2048);
+        const res = await getAdminStub().pinCommunityChatMessage(actor, msgId.value, body.pinned !== false);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
       }
     }
 

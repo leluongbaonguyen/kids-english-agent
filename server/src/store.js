@@ -744,6 +744,9 @@ const VALID_KAWAII_BACKDROP_IDS = new Set([
 let systemConfig = {
   motion3dMode: 'ultra',
   kawaiiBackdropId: 'cosmic_velvet_dream',
+  layoutMotifId: 'ly_dynasty_dragon',
+  communityChatEnabled: true,
+  communityChatSlowModeSec: 2,
   maintenanceMode: false,
   announcementText: '',
   musicEnabled: true,

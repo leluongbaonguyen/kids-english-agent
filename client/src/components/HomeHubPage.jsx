@@ -38,6 +38,7 @@ import { openStudyClockStudio } from '../services/studyTimerService.js';
 import { openAiCopilot } from '../services/aiCoachHub.js';
 import FoldableSection from './FoldableSection.jsx';
 import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
+import { resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
 
 const BILINGUAL_SPOTLIGHT_PAIRS = [
   {
@@ -161,6 +162,7 @@ export default function HomeHubPage({
   const [showAttendanceDays, setShowAttendanceDays] = useState(false);
   const [showQuestsPanel, setShowQuestsPanel] = useState(false);
   const [showDiscoveryPanel, setShowDiscoveryPanel] = useState(false);
+  const [activeMatryoshkaId, setActiveMatryoshkaId] = useState(''); // '' | 'english' | 'chinese' | 'arena' | 'studio' | 'all'
 
   // Obey global/page-wide "Gấp Gọn / Mở Đủ" broadcasts on Quests & Discovery panels too!
   useEffect(() => {
@@ -443,79 +445,160 @@ export default function HomeHubPage({
 
   const completedQuestsCount = dailyQuests.filter((q) => q.completed || q.claimed).length;
   const claimableQuestsCount = dailyQuests.filter((q) => q.completed && !q.claimed).length;
+  const activeMotif = useMemo(
+    () => resolveLayoutMotif(sysSnap?.systemConfig?.layoutMotifId),
+    [sysSnap?.systemConfig?.layoutMotifId]
+  );
+
+  // Matryoshka ("Búp Bê Nga") Strictly Even 4 Master Doors × 4 Child Modules = 16 Modules!
+  const matryoshkaCapsules = useMemo(() => [
+    {
+      id: 'english',
+      icon: '🇬🇧',
+      mascot: '🦁',
+      title: 'Lâu Đài Anh Ngữ 3D',
+      regionTag: 'Bắc – Trung – Nam • A0→C2',
+      desc: 'Kho từ 3D, Lộ trình 6 Cấp, 18 Poster & Lý thuyết A0–C2',
+      gradient: 'from-cyan-500/30 via-sky-500/20 to-indigo-600/30 border-cyan-300/50',
+      children: [
+        { id: 'flashcards', icon: '🌟', title: 'Kho Từ Vựng Anh 3D', subtitle: '1,500+ từ minh họa 3D & giọng bản ngữ', accent: 'text-cyan-200 border-cyan-400/40 bg-cyan-950/30' },
+        { id: 'detailed_path', icon: '🗺️', title: 'Lộ Trình 6 Cấp Độ', subtitle: '4 Giai đoạn • 140 Units bài bản', accent: 'text-amber-200 border-amber-400/40 bg-amber-950/30' },
+        { id: 'poster', icon: '🎨', title: 'Khóa Học & 18 Poster', subtitle: 'Tranh minh họa sách giáo khoa 3D', accent: 'text-pink-200 border-pink-400/40 bg-pink-950/30' },
+        { id: 'english_theory', icon: '📚', title: 'Lý Thuyết Anh A0–C2', subtitle: '14 chuyên đề song ngữ & IELTS', accent: 'text-indigo-200 border-indigo-400/40 bg-indigo-950/30' }
+      ]
+    },
+    {
+      id: 'chinese',
+      icon: '🏮',
+      mascot: '🐉',
+      title: 'Học Viện Hoa Ngữ HSK',
+      regionTag: 'HSK 1–9 • 214 Bộ Thủ',
+      desc: '10,896 Từ HSK 1–9, Tập Viết Ô Mễ, Lý thuyết & 44 IPA/Pinyin',
+      gradient: 'from-rose-500/30 via-pink-500/20 to-amber-500/30 border-rose-300/50',
+      children: [
+        { id: 'chinese_dict', icon: '🀄', title: '10,896 Từ HSK 1–9', subtitle: '0 từ trùng • Phiên âm & Đọc Việt', accent: 'text-rose-200 border-rose-400/45 bg-rose-950/30' },
+        { id: 'chinese_writing', icon: '✍️', title: 'Tập Viết & 214 Bộ Thủ', subtitle: 'Chấm bút thuận từng nét chuẩn Ô Mễ', accent: 'text-emerald-200 border-emerald-400/40 bg-emerald-950/30' },
+        { id: 'chinese_theory', icon: '🏮', title: 'Lý Thuyết HSK 1–9', subtitle: '62 lượng từ, ngữ pháp & 60 thành ngữ', accent: 'text-amber-200 border-amber-400/40 bg-amber-950/30' },
+        { id: 'phonetics', icon: '🗣️', title: '44 IPA Anh & Pinyin', subtitle: 'Khẩu hình bản ngữ & 4 thanh điệu', accent: 'text-sky-200 border-sky-400/40 bg-sky-950/30' }
+      ]
+    },
+    {
+      id: 'arena',
+      icon: '🎮',
+      mascot: '👑',
+      title: 'Đấu Trường & Kết Nối',
+      regionTag: '300 Ải • 2–6 Người • Chat',
+      desc: '8 Siêu Game 3D, Lật Thẻ, Phòng 2–6 Người & Chat Chung 🇻🇳',
+      gradient: 'from-fuchsia-500/30 via-purple-500/25 to-pink-500/30 border-fuchsia-300/50',
+      children: [
+        { id: 'super_arena', icon: '🧠', title: '300 Ải & 8 Siêu Game', subtitle: 'Khủng Long 10 Boss • Cờ Tỉ Phú 3D', accent: 'text-pink-200 border-pink-400/50 bg-pink-950/35' },
+        { id: 'co_study', icon: '👥', title: 'Phòng Game 2–6 Người', subtitle: 'Chơi & học chung thông suốt mọi mạng', accent: 'text-cyan-200 border-cyan-400/45 bg-cyan-950/30' },
+        {
+          id: 'community_chat_open',
+          icon: '💬',
+          title: 'Kênh Chat Chung 🇻🇳',
+          subtitle: 'Chat trực tiếp Học Viên & Phụ Huynh',
+          accent: 'text-amber-200 border-amber-300/50 bg-amber-950/30',
+          action: () => window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }))
+        },
+        { id: 'memory_game', icon: '🃏', title: 'Game Lật Thẻ 3D', subtitle: '10 cấp độ trí nhớ & đấu PvP online', accent: 'text-violet-200 border-violet-400/45 bg-violet-950/30' }
+      ]
+    },
+    {
+      id: 'studio',
+      icon: '🎬',
+      mascot: '🤖',
+      title: 'Video, AI & Tiện Ích',
+      regionTag: '100 Video • Gia Sư AI',
+      desc: 'Học viện Video HD, Soạn Thảo AI, Đồng Hồ 3D & Từ Điển',
+      gradient: 'from-emerald-500/28 via-teal-500/20 to-cyan-500/30 border-emerald-300/50',
+      children: [
+        { id: 'video_academy', icon: '🎬', title: '100 Video Anh–Trung HD', subtitle: 'Bài giảng chuẩn & luyện phát âm', accent: 'text-fuchsia-200 border-fuchsia-400/40 bg-fuchsia-950/30' },
+        { id: 'video_composer', icon: '✍️', title: 'Soạn Thảo Video → AI', subtitle: 'Tạo giáo trình, Quiz & xuất Word', accent: 'text-amber-200 border-amber-400/40 bg-amber-950/30' },
+        canUseDailyPlanner
+          ? { id: 'daily_planner', icon: '📅', title: 'Kế Hoạch & Chuông iPhone', subtitle: 'Việc làm, học tập & báo thức cute', accent: 'text-pink-200 border-pink-400/45 bg-pink-950/30' }
+          : { id: 'study_clock_3d', icon: '⏱️', title: 'Đồng Hồ Học Tập 3D', subtitle: 'Pomodoro 3D & Gia Sư AI quản lý', accent: 'text-cyan-200 border-cyan-400/45 bg-cyan-950/30', action: () => openStudyClockStudio({ tab: 'clock' }) },
+        {
+          id: 'ai_copilot_hub',
+          icon: '🤖',
+          title: 'Gia Sư AI & Từ Điển',
+          subtitle: 'Giải bài từng bước & tra từ tức thì',
+          accent: 'text-emerald-200 border-emerald-400/45 bg-emerald-950/30',
+          action: () => openAiCopilot({ view: 'chat' })
+        }
+      ]
+    }
+  ], [canUseDailyPlanner]);
+
+  const activeCapsule = matryoshkaCapsules.find((c) => c.id === activeMatryoshkaId) || null;
 
   return (
-    <div className="cq-container w-full mx-auto py-1 sm:py-2 space-y-4 sm:space-y-5 animate-fadeIn font-sans">
-      {/* 1. CLEAN FOCUSED COMMAND HERO (KAWAII CANDY-GLASS PRO • PHONE, TABLET & DESKTOP) */}
-      <section className="studio-surface kawaii-hero-card rounded-[26px] sm:rounded-[32px] p-4 sm:p-6 lg:p-7 relative overflow-hidden">
-        <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-400 opacity-90" />
-        <div aria-hidden="true" className="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full" style={{ background: 'radial-gradient(circle, rgba(244, 114, 182, 0.22) 0%, rgba(244, 114, 182, 0) 70%)' }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-16 w-64 h-64 rounded-full" style={{ background: 'radial-gradient(circle, rgba(34, 211, 238, 0.18) 0%, rgba(34, 211, 238, 0) 70%)' }} />
+    <div className="cq-container w-full mx-auto py-1 sm:py-2 space-y-4 animate-fadeIn font-sans">
+      {/* 1. STRICTLY SYMMETRIC 50/50 EVEN HERO (6+6 EQUAL HALVES — ZERO LOPSIDED ASYMMETRY!) */}
+      <section className="studio-surface kawaii-hero-card rounded-[26px] sm:rounded-[30px] p-4 sm:p-6 relative overflow-hidden">
+        <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-amber-300 via-rose-400 to-cyan-400 opacity-90" />
 
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
-          {/* Left: Concise Greeting + Rank + 3 Primary CTAs */}
-          <div className="lg:col-span-7 space-y-3.5 text-center lg:text-left flex flex-col items-center lg:items-start min-w-0">
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-              <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-black whitespace-nowrap shadow-sm ${rankInfo.badgeCls}`}>
-                <span>{rankInfo.icon}</span>
-                <span>{rankInfo.title}</span>
-                <span className="font-mono-code opacity-85">• {rankInfo.xp.toLocaleString('en-US')} XP</span>
-              </div>
-              {onOpenUserProfile && (
-                <button
-                  type="button"
-                  onClick={onOpenUserProfile}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/[0.08] hover:bg-pink-400/20 border border-pink-200/25 text-[11px] font-extrabold text-pink-100 cursor-pointer transition active:scale-95"
-                >
-                  <Award className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                  <span>Hồ sơ &amp; Huy hiệu</span>
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-1.5 w-full">
-              <h2 className="text-xl sm:text-2xl lg:text-3xl font-black font-heading tracking-tight text-white leading-tight text-balance">
-                Xin chào,{' '}
-                {leadingActorWords && (
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-200">
-                    {leadingActorWords}{' '}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-300 to-amber-200">
-                    {lastActorWord}
-                  </span>
-                  <span>👋</span>
-                </span>
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl mx-auto lg:mx-0 text-pretty">
-                <strong className="text-cyan-300">{totalEn.toLocaleString('en-US')} từ Anh 3D</strong> •{' '}
-                <strong className="text-rose-300">{totalZh.toLocaleString('en-US')} từ HSK 3.0</strong> •{' '}
-                <strong className="text-emerald-300">Siêu Trí Tuệ 3D</strong>
-              </p>
-
-              {rankInfo.nextRank && (
-                <div className="max-w-sm mx-auto lg:mx-0 pt-1 space-y-1">
-                  <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-300">
-                    <span>Tiến độ thăng hạng</span>
-                    <span className="font-mono-code text-amber-300">Còn {rankInfo.xpToNext} XP → {rankInfo.nextRank.icon}</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-950/85 border border-pink-200/15 overflow-hidden p-[1px]">
-                    <div
-                      className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
-                      style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
-                    />
-                  </div>
+        <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch">
+          {/* Left Equal Half (50%): Vietnamese Heritage Badge + Greeting + 4 EVEN 3D Buttons */}
+          <div className="space-y-3 text-center lg:text-left flex flex-col justify-between items-center lg:items-start min-w-0">
+            <div className="space-y-2.5 w-full flex flex-col items-center lg:items-start">
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-[10.5px] font-black text-amber-100 whitespace-nowrap">
+                  <span>🇻🇳</span>
+                  <span>{activeMotif.icon} {activeMotif.name}</span>
+                  <span>• {activeMotif.mascotEmoji}</span>
                 </div>
-              )}
+                <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10.5px] font-black whitespace-nowrap shadow-sm ${rankInfo.badgeCls}`}>
+                  <span>{rankInfo.icon}</span>
+                  <span>{rankInfo.title}</span>
+                  <span className="font-mono-code opacity-85">• {rankInfo.xp.toLocaleString('en-US')} XP</span>
+                </div>
+              </div>
+
+              <div className="space-y-1 w-full">
+                <h2 className="text-xl sm:text-2xl lg:text-[28px] font-black font-heading tracking-tight text-white leading-tight text-balance">
+                  Xin chào,{' '}
+                  {leadingActorWords && (
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200">
+                      {leadingActorWords}{' '}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-300 to-amber-200">
+                      {lastActorWord}
+                    </span>
+                    <span>👋</span>
+                  </span>
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed max-w-xl mx-auto lg:mx-0">
+                  <strong className="text-cyan-300">{totalEn.toLocaleString('en-US')} Anh 3D</strong> •{' '}
+                  <strong className="text-rose-300">{totalZh.toLocaleString('en-US')} HSK 3.0</strong> •{' '}
+                  <strong className="text-amber-300">300 Ải &amp; Chat Việt Nam</strong>
+                </p>
+
+                {rankInfo.nextRank && (
+                  <div className="max-w-sm mx-auto lg:mx-0 pt-1 space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-300">
+                      <span>Tiến độ thăng hạng</span>
+                      <span className="font-mono-code text-amber-300">Còn {rankInfo.xpToNext} XP → {rankInfo.nextRank.icon}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-950/85 border border-pink-200/15 overflow-hidden p-[1px]">
+                      <div
+                        className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
+                        style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* 4 Symmetric Primary Learning Actions (Chunky 3D Kawaii Pressable Buttons!) */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full pt-1">
+            {/* 4 Symmetric Primary Learning Actions (Chunky 3D Kawaii Pressable Buttons — 2×2 Even!) */}
+            <div className="grid grid-cols-2 gap-2.5 w-full pt-1">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
-                className="arena-tactile-btn arena-btn-3d min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 border-2 border-cyan-200/70 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="arena-tactile-btn arena-btn-3d min-h-[44px] px-3 py-2 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 border-2 border-cyan-200/70 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <BookOpen className="h-4 w-4 shrink-0" />
                 <span>Anh Ngữ 3D</span>
@@ -524,7 +607,7 @@ export default function HomeHubPage({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('chinese_dict')}
-                className="arena-tactile-btn arena-btn-3d min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 border-2 border-pink-200/70 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="arena-tactile-btn arena-btn-3d min-h-[44px] px-3 py-2 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 border-2 border-pink-200/70 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <span className="shrink-0">🀄</span>
                 <span>Tiếng Trung</span>
@@ -533,36 +616,25 @@ export default function HomeHubPage({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('super_arena')}
-                className="arena-tactile-btn arena-btn-3d min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-fuchsia-500 to-violet-600 border-2 border-amber-200/75 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="arena-tactile-btn arena-btn-3d min-h-[44px] px-3 py-2 rounded-2xl bg-gradient-to-r from-amber-400 via-fuchsia-500 to-violet-600 border-2 border-amber-200/75 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <span className="shrink-0">🧠</span>
-                <span>Siêu Game</span>
+                <span>300 Ải &amp; Game</span>
               </button>
 
-              {canUseDailyPlanner ? (
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab?.('daily_planner')}
-                  className="arena-tactile-btn min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/40 via-fuchsia-500/35 to-pink-500/40 hover:from-violet-500/55 border-2 border-pink-300/60 text-pink-50 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
-                >
-                  <Calendar className="h-4 w-4 text-pink-200 shrink-0" />
-                  <span>Kế Hoạch</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab?.('memory_game')}
-                  className="arena-tactile-btn min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/40 via-fuchsia-500/35 to-pink-500/40 hover:from-violet-500/55 border-2 border-pink-300/60 text-pink-50 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
-                >
-                  <span className="shrink-0">🃏</span>
-                  <span>Lật Thẻ 3D</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }))}
+                className="arena-tactile-btn min-h-[44px] px-3 py-2 rounded-2xl bg-gradient-to-r from-emerald-500/45 via-teal-500/40 to-cyan-500/45 border-2 border-emerald-300/65 text-emerald-50 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
+              >
+                <span className="shrink-0">💬</span>
+                <span>Chat Chung 🇻🇳</span>
+              </button>
             </div>
           </div>
 
-          {/* Right: 4 Clean Symmetrical Luminous Candy-Plush KPI Cards */}
-          <div className="lg:col-span-5 grid grid-cols-2 gap-2.5 items-stretch min-w-0 w-full">
+          {/* Right Equal Half (50%): 4 Clean Symmetrical Luminous Candy-Plush KPI Cards (2×2 Even!) */}
+          <div className="grid grid-cols-2 gap-2.5 items-stretch min-w-0 w-full">
             <div className="kawaii-kpi-card p-3 sm:p-3.5 rounded-2xl bg-[#1a1545]/85 border-2 border-cyan-300/35 flex flex-col justify-between gap-1.5 min-w-0">
               <div className="flex items-center justify-between gap-1 text-[10.5px] font-black text-cyan-200">
                 <span className="truncate">🇬🇧 Anh 3D</span>
@@ -618,7 +690,7 @@ export default function HomeHubPage({
         </div>
       </section>
 
-      {/* 2. FOLDABLE DAILY CHECK-IN & SMART COACH STRIP */}
+      {/* 2. FOLDABLE DAILY CHECK-IN & SMART COACH STRIP (FOLDED BY DEFAULT FOR SERENE MATRYOSHKA FLOW!) */}
       <FoldableSection
         id="home_checkin_coach"
         scope="home_hub"
@@ -632,7 +704,7 @@ export default function HomeHubPage({
         badge={attendanceInfo.todayBonusClaimed ? '✅ Đã nhận +15⭐' : '✨ +15⭐'}
         accent="emerald"
         compactHeader
-        defaultOpen={true}
+        defaultOpen={false}
         summaryChips={[
           `Chuỗi ${attendanceInfo.streakDays} ngày`,
           `Tổng ${attendanceInfo.totalDaysCheckedIn} ngày học`,
@@ -717,47 +789,128 @@ export default function HomeHubPage({
         </div>
       </FoldableSection>
 
-      {/* 3. FOLDABLE PRIMARY 16-CARD QUICK LEARNING HUB (UNIFORM & SYMMETRIC 2×8 / 4×4 — ZERO ORPHAN ROW) */}
-      <FoldableSection
-        id="home_learning_modules"
-        scope="home_hub"
-        title="Tất Cả Phân Hệ Học Tập Song Ngữ 3D"
-        subtitle="16 phân hệ chia đều 4×4 (Anh 3D, Trung HSK 1–9, Tập Viết Hán Tự, Siêu Game 300 Ải, Đồng Hồ 3D, Video HD...)"
-        icon="🧩"
-        badge="16 Phân Hệ • 4×4 Chẵn"
-        accent="cyan"
-        compactHeader
-        defaultOpen={true}
-        summaryChips={['16 phân hệ đối xứng 4×4', 'Anh 3D • Trung HSK • Tập Viết', 'Siêu Game 300 Ải • AI']}
-        headerRight={
-          <button
-            type="button"
-            onClick={() => onNavigateTab?.('intro')}
-            className="child-lock-hide text-[11px] font-bold text-slate-300 hover:text-pink-300 cursor-pointer transition"
-          >
-            Giới thiệu →
-          </button>
-        }
+      {/* 3. MATRYOSHKA ("BÚP BÊ NGA") 4-DOOR MASTER HUB (4 EVEN DOORS → CLICK OPENS 4 EVEN SUB-MODULES = 16 TOTAL!) */}
+      <section
+        data-matryoshka-hub="true"
+        className="studio-surface rounded-[26px] p-4 sm:p-5 space-y-3.5"
       >
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 items-stretch">
-          {quickTools.map((tool) => (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xl shrink-0">🪆</span>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-black text-white leading-tight truncate">
+                {activeCapsule
+                  ? `🇻🇳 Học Viện Việt Nam › ${activeCapsule.icon} ${activeCapsule.title} (4 Phân Hệ)`
+                  : activeMatryoshkaId === 'all'
+                    ? 'Tất Cả 16 Phân Hệ Học Tập (Lưới 4×4 Chẵn)'
+                    : '4 Cửa Lớn Học Viện Song Ngữ (Bấm Cửa Để Mở Chi Tiết)'}
+              </h3>
+              <p className="text-[11px] text-slate-300 truncate">
+                {activeCapsule
+                  ? 'Chọn 1 trong 4 phân hệ cân bằng bên dưới để bước vào học ngay'
+                  : 'Thiết kế gọn kiểu Búp Bê Nga — 4 nhóm lớn × 4 phân hệ con cân đối tuyệt đối'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {activeMatryoshkaId && (
+              <button
+                type="button"
+                onClick={() => setActiveMatryoshkaId('')}
+                className="arena-tactile-btn px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/50 text-amber-100 text-[11px] font-black cursor-pointer whitespace-nowrap"
+              >
+                ← Về 4 Cửa Lớn
+              </button>
+            )}
             <button
-              key={tool.id}
               type="button"
-              onClick={() => (tool.action ? tool.action() : onNavigateTab?.(tool.id))}
-              className={`h-full min-h-[96px] sm:min-h-[72px] p-3 sm:p-3.5 rounded-2xl border text-left transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-2 sm:gap-3 cursor-pointer group hover:-translate-y-0.5 active:scale-[0.98] touch-manipulation ${tool.accent}`}
+              onClick={() => setActiveMatryoshkaId((cur) => (cur === 'all' ? '' : 'all'))}
+              className="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/15 text-slate-200 text-[11px] font-black cursor-pointer whitespace-nowrap"
             >
-              <span className="text-xl sm:text-2xl w-10 h-10 rounded-xl bg-slate-950/85 border border-white/10 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                {tool.icon}
-              </span>
-              <div className="space-y-0.5 min-w-0 text-center sm:text-left w-full">
-                <div className="text-[11.5px] sm:text-[13px] font-black text-white leading-snug line-clamp-2 sm:line-clamp-1">{tool.title}</div>
-                <div className="text-[10px] sm:text-[10.5px] text-slate-400 leading-snug line-clamp-1">{tool.subtitle}</div>
-              </div>
+              {activeMatryoshkaId === 'all' ? 'Thu Gọn 4 Cửa' : 'Xem Đủ 16 Mục'}
             </button>
-          ))}
+          </div>
         </div>
-      </FoldableSection>
+
+        {/* LAYER 1: 4 EVEN MATRYOSHKA MASTER DOORS (2×2 Mobile/Tablet / 4×1 Desktop) */}
+        {!activeMatryoshkaId && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
+            {matryoshkaCapsules.map((cap) => (
+              <button
+                key={cap.id}
+                type="button"
+                data-matryoshka-door={cap.id}
+                onClick={() => setActiveMatryoshkaId(cap.id)}
+                className={`arena-cute-card arena-tactile-btn h-full p-4 rounded-2xl border-2 bg-gradient-to-br ${cap.gradient} text-left flex flex-col justify-between gap-3 cursor-pointer`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="h-11 w-11 rounded-2xl kawaii-mascot-badge flex items-center justify-center text-2xl shrink-0">
+                      {cap.icon}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-950/70 border border-white/20 text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                      4 Mục Con {cap.mascot}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="text-sm sm:text-[15px] font-black text-white leading-snug">{cap.title}</div>
+                    <div className="text-[10.5px] font-bold text-pink-200/90 mt-0.5">{cap.regionTag}</div>
+                  </div>
+                  <p className="text-[11px] text-slate-200/90 leading-relaxed">{cap.desc}</p>
+                </div>
+                <div className="w-full py-1.5 px-3 rounded-xl bg-slate-950/65 border border-white/15 text-center text-[11px] font-black text-cyan-200">
+                  Mở Chi Tiết →
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* LAYER 2: SELECTED CAPSULE'S EXACT 4 EVEN CHILD MODULES (2×2 Mobile / 4×1 Desktop) */}
+        {activeCapsule && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch animate-fadeIn">
+            {activeCapsule.children.map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => (tool.action ? tool.action() : onNavigateTab?.(tool.id))}
+                className={`arena-cute-card arena-tactile-btn h-full min-h-[116px] p-3.5 rounded-2xl border-2 text-left flex flex-col justify-between gap-2 cursor-pointer ${tool.accent}`}
+              >
+                <span className="text-2xl w-11 h-11 rounded-xl bg-slate-950/80 border border-white/15 flex items-center justify-center shrink-0">
+                  {tool.icon}
+                </span>
+                <div className="space-y-0.5 min-w-0">
+                  <div className="text-xs sm:text-sm font-black text-white leading-snug">{tool.title}</div>
+                  <div className="text-[10.5px] text-slate-200/85 leading-snug line-clamp-2">{tool.subtitle}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* EXPANDED ALL 16 VIEW (4×4 STRICTLY EVEN GRID) */}
+        {activeMatryoshkaId === 'all' && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 items-stretch animate-fadeIn">
+            {quickTools.map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => (tool.action ? tool.action() : onNavigateTab?.(tool.id))}
+                className={`arena-tactile-btn h-full min-h-[84px] p-3 rounded-2xl border text-left transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-2 sm:gap-3 cursor-pointer ${tool.accent}`}
+              >
+                <span className="text-xl sm:text-2xl w-10 h-10 rounded-xl bg-slate-950/85 border border-white/10 flex items-center justify-center shrink-0">
+                  {tool.icon}
+                </span>
+                <div className="space-y-0.5 min-w-0 text-center sm:text-left w-full">
+                  <div className="text-[11.5px] sm:text-[13px] font-black text-white leading-snug line-clamp-2 sm:line-clamp-1">{tool.title}</div>
+                  <div className="text-[10px] sm:text-[10.5px] text-slate-300 leading-snug line-clamp-1">{tool.subtitle}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* 4. COLLAPSIBLE SECONDARY PANELS (QUESTS & BILINGUAL SPOTLIGHT — ZERO CLUTTER BY DEFAULT) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">

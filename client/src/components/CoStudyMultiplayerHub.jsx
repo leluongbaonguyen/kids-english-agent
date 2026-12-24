@@ -190,6 +190,21 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
     }
   }, [pendingInviteRoom, isConnected, isConnecting, clearPendingInvite, addToast]);
 
+  // Allow 1-click joining directly from Community Chat invite cards!
+  useEffect(() => {
+    const onChatRoomJoin = (ev) => {
+      const code = String(ev?.detail?.roomCode || '').trim().toUpperCase();
+      if (!code) return;
+      setJoinCodeInput(code);
+      handleSaveProfile(playerName, playerAvatar);
+      joinRoom(code, { name: playerName, avatar: playerAvatar });
+      setSubView('lobby');
+      addToast?.(`🚀 Đang vào phòng ${code} (2–6 người chơi)!`, 'success');
+    };
+    window.addEventListener('kids-join-costudy-room', onChatRoomJoin);
+    return () => window.removeEventListener('kids-join-costudy-room', onChatRoomJoin);
+  }, [playerName, playerAvatar, handleSaveProfile, joinRoom, addToast]);
+
   // Save profile updates
   const handleSaveProfile = useCallback((nextName, nextAvatar) => {
     try {
@@ -669,33 +684,43 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
           <div className="space-y-1.5 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[11px] font-black uppercase tracking-wider">
               <Users className="w-3.5 h-3.5" />
-              <span>Học Cùng &amp; Chơi Game 2 Máy Real-Time</span>
+              <span>Học Cùng &amp; Chơi Game 2–6 Người Thông Suốt Mọi Mạng</span>
             </div>
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading">
-              Phòng Học Đôi &amp; Đấu Trường 2 Người Khác Máy 🌐
+              Phòng Học Nhóm &amp; Đấu Trường 2–6 Người Khác Máy 🌐
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto lg:mx-0">
-              Kết nối trực tiếp 2 máy tính hoặc 2 điện thoại khác mạng qua WebRTC P2P — cùng học từ vựng Anh–Trung, viết bảng chung, đấu Quiz tốc độ và chơi Lật Thẻ PvP!
+              Kết nối đồng thời 2, 3 đến 6 máy tính hoặc điện thoại qua Cloudflare Edge Relay (chạy thông suốt 4G/5G/Wi-Fi) — cùng học từ vựng Anh–Trung, viết bảng chung, đấu Quiz tốc độ &amp; rủ bạn từ Chat Chung!
             </p>
           </div>
 
-          {/* Connection Status Pill */}
+          {/* Connection Status Pill with Multi-Player Roster Chips */}
           <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2">
             {isConnected ? (
-              <div className="flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <div className="text-left">
-                  <div className="text-xs font-black">
-                    Phòng {roomState.roomCode} • {roomState.opponentInfo?.avatar || '🐼'} {roomState.opponentInfo?.name || 'Bạn học'}
+              <div className="flex flex-col sm:flex-row items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <div className="text-left">
+                    <div className="text-xs font-black">
+                      Phòng {roomState.roomCode} • {roomState.peerCount || 2} Người Đang Chơi
+                    </div>
+                    <div className="text-[10px] text-emerald-300/80 font-mono-code">
+                      {roomState.latency > 0 ? `${roomState.latency}ms` : 'Online'} •{' '}
+                      {roomState.transportMode === 'broadcast'
+                        ? 'Cùng thiết bị'
+                        : 'Cloudflare Edge 2–6 Người'}
+                    </div>
                   </div>
-                  <div className="text-[10px] text-emerald-300/80 font-mono-code">
-                    {roomState.latency > 0 ? `${roomState.latency}ms` : 'Online'} •{' '}
-                    {roomState.transportMode === 'broadcast'
-                      ? 'Cùng thiết bị'
-                      : roomState.transportMode === 'edge-ws'
-                      ? 'Cloudflare Edge Relay'
-                      : 'P2P WebRTC 2 Máy'}
-                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(roomState.players || []).map((pl) => (
+                    <span
+                      key={pl.id}
+                      className="px-2 py-0.5 rounded-full bg-slate-950/80 border border-emerald-300/35 text-[10px] font-black text-white whitespace-nowrap"
+                    >
+                      {pl.avatar || '🐼'} {pl.name}
+                    </span>
+                  ))}
                 </div>
                 <button
                   type="button"
@@ -709,7 +734,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
             ) : isWaiting || isConnecting ? (
               <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-black">
                 <RotateCw className="w-4 h-4 animate-spin text-amber-300" />
-                <span>Phòng {roomState.roomCode} • Đang chờ kết nối...</span>
+                <span>Phòng {roomState.roomCode} • Đang mở chờ bạn bè vào...</span>
                 <button
                   type="button"
                   onClick={leaveRoom}
@@ -721,30 +746,37 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
             ) : (
               <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-900/80 border border-white/10 text-slate-400 text-xs font-bold">
                 <WifiOff className="w-4 h-4 text-slate-500" />
-                <span>Chưa vào phòng • Tạo hoặc nhập mã để kết nối 2 máy</span>
+                <span>Chưa vào phòng • Tạo hoặc nhập mã để kết nối 2–6 máy</span>
               </div>
             )}
           </div>
         </div>
 
-        {/* Sub-navigation Tabs */}
-        <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-white/10">
+        {/* Even 4-Tab Sub-Navigation (2×2 mobile / 4×1 desktop) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 pt-4 border-t border-white/10">
           {[
-            { id: 'lobby', label: 'Phòng Kết Nối', icon: '🔗' },
+            { id: 'lobby', label: 'Phòng 2–6 Người', icon: '🔗' },
             { id: 'study', label: 'Học & Viết Chung', icon: '📚' },
-            { id: 'quiz', label: 'Đấu Quiz Tốc Độ', icon: '⚡' }
+            { id: 'quiz', label: 'Đấu Quiz Nhóm', icon: '⚡' },
+            { id: 'global_chat', label: 'Chat Chung Toàn Web', icon: '💬' }
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => {
                 playClickSound();
+                if (tab.id === 'global_chat') {
+                  window.dispatchEvent(new CustomEvent('kids-open-community-chat', {
+                    detail: { channel: 'multiplayer', roomInviteCode: roomState.roomCode || '' }
+                  }));
+                  return;
+                }
                 setSubView(tab.id);
               }}
-              className={`px-3 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition flex items-center justify-center gap-2 cursor-pointer border ${
+              className={`arena-tactile-btn px-3 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition flex items-center justify-center gap-2 cursor-pointer border whitespace-nowrap ${
                 subView === tab.id
-                  ? 'bg-gradient-to-r from-cyan-500/25 via-indigo-500/25 to-pink-500/25 border-cyan-400/60 text-white shadow-lg'
-                  : 'bg-slate-900/70 border-white/10 text-slate-300 hover:bg-slate-800 hover:text-white'
+                  ? 'bg-gradient-to-r from-cyan-500/30 via-indigo-500/30 to-pink-500/30 border-cyan-300/70 text-white shadow-lg'
+                  : 'bg-slate-900/75 border-white/10 text-slate-200 hover:bg-slate-800 hover:text-white'
               }`}
             >
               <span>{tab.icon}</span>
@@ -840,14 +872,30 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
                         </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(inviteUrl, 'link')}
-                        className="w-full py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        {copiedType === 'link' ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
-                        <span>{copiedType === 'link' ? 'Đã Copy Link Mời!' : 'Copy Link Mời 1-Click (Gửi Zalo/Messenger)'}</span>
-                      </button>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(inviteUrl, 'link')}
+                          className="arena-tactile-btn w-full py-2 px-2.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-300/45 text-indigo-100 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          {copiedType === 'link' ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                          <span>{copiedType === 'link' ? 'Đã Copy Link!' : 'Copy Link Mời'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            window.dispatchEvent(
+                              new CustomEvent('kids-open-community-chat', {
+                                detail: { channel: 'multiplayer', roomInviteCode: roomState.roomCode }
+                              })
+                            )
+                          }
+                          className="arena-tactile-btn w-full py-2 px-2.5 rounded-xl bg-gradient-to-r from-pink-500/35 to-amber-500/35 hover:brightness-110 border border-amber-300/55 text-amber-100 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Mời Qua Chat Chung</span>
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <button

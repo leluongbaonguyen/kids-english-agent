@@ -216,6 +216,21 @@ function SystemVerticalSidebarInner({
   const toolItems = useMemo(
     () => [
       {
+        id: 'tool_community_chat',
+        Icon: Users,
+        iconColor: 'text-amber-300',
+        label: 'Kênh Chat Chung 🇻🇳',
+        desc: 'Chat toàn bộ Học Viên, Phụ Huynh & Mời Game',
+        badge: 'LIVE',
+        badgeTone: 'emerald',
+        run: () =>
+          window.dispatchEvent(
+            new CustomEvent('kids-open-community-chat', {
+              detail: { channel: 'general' }
+            })
+          )
+      },
+      {
         id: 'tool_ai_copilot',
         Icon: Sparkles,
         iconColor: 'text-amber-300',

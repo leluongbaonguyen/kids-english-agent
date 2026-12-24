@@ -1,0 +1,540 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  X,
+  Send,
+  Pin,
+  Trash2,
+  Reply,
+  Users,
+  Sparkles,
+  Gamepad2,
+  ShieldAlert,
+  VolumeX,
+  RefreshCw
+} from 'lucide-react';
+import { ViewportModalPortal } from './ViewportModalPortal.jsx';
+import { apiRequest } from '../services/apiClient.js';
+import { adminApi } from '../services/adminApi.js';
+import { playClickSound, playMatchSound } from '../utils/gameAudio.js';
+
+export const COMMUNITY_CHAT_CHANNELS = [
+  { id: 'general', icon: '🇻🇳', label: 'Sảnh Chung Việt Nam', short: 'Sảnh Chung' },
+  { id: 'study_qa', icon: '📚', label: 'Hỏi Bài Anh–Trung', short: 'Hỏi Bài' },
+  { id: 'parents', icon: '👨‍👩‍👧', label: 'Góc Phụ Huynh', short: 'Phụ Huynh' },
+  { id: 'multiplayer', icon: '🎮', label: 'Rủ Chơi 2–6 Người', short: 'Rủ Chơi Game' }
+];
+
+const HERITAGE_STICKERS = [
+  { id: 'dragon', label: '🐉 Rồng Thời Lý Chúc Học Giỏi!' },
+  { id: 'xmas', label: '🎄 Giáng Sinh An Lành & Vui Vẻ!' },
+  { id: 'vn', label: '🇻🇳 Tự Hào Học Sinh Việt Nam!' },
+  { id: 'star', label: '⭐ Quá Đỉnh Luôn Bạn Ơi!' },
+  { id: 'cheer', label: '👏 Cố Lên! Cùng Vượt 300 Ải!' },
+  { id: 'lotus', label: '🪷 Chào Cả Nhà Học Viện!' }
+];
+
+function formatChatTime(iso) {
+  try {
+    return new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+function RoleBadge({ role }) {
+  const r = String(role || 'student').toLowerCase();
+  if (r === 'admin') {
+    return (
+      <span className="px-1.5 py-0.5 rounded-full bg-amber-400/25 border border-amber-300/60 text-amber-200 text-[9.5px] font-black whitespace-nowrap">
+        👑 Admin
+      </span>
+    );
+  }
+  if (r === 'parent') {
+    return (
+      <span className="px-1.5 py-0.5 rounded-full bg-pink-400/25 border border-pink-300/55 text-pink-200 text-[9.5px] font-black whitespace-nowrap">
+        👨‍👩‍👧 Phụ Huynh
+      </span>
+    );
+  }
+  return (
+    <span className="px-1.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/45 text-cyan-200 text-[9.5px] font-black whitespace-nowrap">
+      🎓 Học Viên
+    </span>
+  );
+}
+
+export default function CommunityChatModal({
+  isOpen,
+  initialChannel = 'general',
+  initialRoomInvite = '',
+  currentUser = null,
+  onClose,
+  onJoinGameRoom,
+  addToast
+}) {
+  const [channel, setChannel] = useState(initialChannel || 'general');
+  const [messages, setMessages] = useState([]);
+  const [pinnedMessages, setPinnedMessages] = useState([]);
+  const [onlineUsersCount, setOnlineUsersCount] = useState(1);
+  const [chatEnabled, setChatEnabled] = useState(true);
+  const [slowModeSec, setSlowModeSec] = useState(0);
+  const [announcement, setAnnouncement] = useState('');
+  const [muteInfo, setMuteInfo] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [inputText, setInputText] = useState('');
+  const [replyTo, setReplyTo] = useState(null);
+  const [roomInviteCode, setRoomInviteCode] = useState(initialRoomInvite || '');
+  const [errorNote, setErrorNote] = useState('');
+  const bottomRef = useRef(null);
+
+  const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
+  const myUserId = String(currentUser?.id || '');
+
+  useEffect(() => {
+    if (isOpen) {
+      if (initialChannel) setChannel(initialChannel);
+      if (initialRoomInvite) {
+        setRoomInviteCode(initialRoomInvite);
+        setInputText(`🎮 Mình vừa mở phòng ${initialRoomInvite} (chơi 2–6 người), cả nhà bấm vào chơi cùng nhé!`);
+      }
+    }
+  }, [isOpen, initialChannel, initialRoomInvite]);
+
+  const loadMessages = useCallback(async (targetChannel = channel) => {
+    setLoading(true);
+    setErrorNote('');
+    try {
+      const { data } = await apiRequest(
+        `/api/v1/community-chat/messages?channel=${encodeURIComponent(targetChannel)}&limit=70`,
+        { method: 'GET', cache: 'no-store' }
+      );
+      if (data?.ok) {
+        setMessages(Array.isArray(data.messages) ? data.messages : []);
+        setPinnedMessages(Array.isArray(data.pinnedMessages) ? data.pinnedMessages : []);
+        setOnlineUsersCount(Math.max(1, Number(data.onlineUsersCount) || 1));
+        setChatEnabled(data.chatEnabled !== false);
+        setSlowModeSec(Number(data.slowModeSec) || 0);
+        setAnnouncement(data.announcement || '');
+        setMuteInfo(data.muteInfo || null);
+      }
+    } catch (err) {
+      setErrorNote(err?.message || 'Không thể tải kênh chat lúc này.');
+    } finally {
+      setLoading(false);
+    }
+  }, [channel]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    loadMessages(channel);
+  }, [isOpen, channel, loadMessages]);
+
+  // Real-time WebSocket updates broadcast from Cloudflare SystemAdminDO!
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onLiveEvent = (ev) => {
+      const detail = ev?.detail || {};
+      if (typeof detail.onlineUsersCount === 'number') {
+        setOnlineUsersCount(Math.max(1, detail.onlineUsersCount));
+      }
+      if (detail.action === 'new_message' && detail.message) {
+        if (detail.channel === channel) {
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === detail.message.id)) return prev;
+            return [...prev.slice(-119), detail.message];
+          });
+          if (detail.message.pinned) {
+            setPinnedMessages((prev) => [detail.message, ...prev.filter((m) => m.id !== detail.message.id)].slice(0, 5));
+          }
+          if (String(detail.message.userId) !== myUserId) {
+            playClickSound();
+          }
+        }
+      } else if (detail.action === 'delete_message' && detail.messageId) {
+        setMessages((prev) => prev.filter((m) => m.id !== detail.messageId));
+        setPinnedMessages((prev) => prev.filter((m) => m.id !== detail.messageId));
+      } else if (detail.action === 'pin_message' && detail.messageId) {
+        loadMessages(channel);
+      }
+    };
+    window.addEventListener('kids-community-chat-event', onLiveEvent);
+    return () => window.removeEventListener('kids-community-chat-event', onLiveEvent);
+  }, [isOpen, channel, myUserId, loadMessages]);
+
+  useEffect(() => {
+    if (isOpen && bottomRef.current) {
+      bottomRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [isOpen, messages.length]);
+
+  const handleSend = async (e, customSticker = '') => {
+    e?.preventDefault();
+    const text = customSticker ? customSticker : inputText.trim();
+    if (!text && !roomInviteCode) return;
+    setSending(true);
+    setErrorNote('');
+    try {
+      const { data } = await apiRequest('/api/v1/community-chat/messages', {
+        method: 'POST',
+        body: JSON.stringify({
+          channel,
+          text,
+          sticker: customSticker || '',
+          roomInviteCode: roomInviteCode || '',
+          replyToId: replyTo?.id || '',
+          replyPreview: replyTo ? `${replyTo.displayName}: ${replyTo.text.slice(0, 80)}` : ''
+        })
+      });
+      if (data?.ok && data?.message) {
+        playMatchSound();
+        setMessages((prev) => (prev.some((m) => m.id === data.message.id) ? prev : [...prev.slice(-119), data.message]));
+        if (!customSticker) setInputText('');
+        setReplyTo(null);
+        setRoomInviteCode('');
+      }
+    } catch (err) {
+      setErrorNote(err?.message || 'Gửi tin nhắn thất bại.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleDelete = async (msgId) => {
+    try {
+      await apiRequest(`/api/v1/community-chat/messages/${encodeURIComponent(msgId)}`, { method: 'DELETE' });
+      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      setPinnedMessages((prev) => prev.filter((m) => m.id !== msgId));
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể xóa tin nhắn.', 'error');
+    }
+  };
+
+  const handlePin = async (msg) => {
+    if (!isAdmin) return;
+    try {
+      await adminApi.pinChatMessage(msg.id, !msg.pinned);
+      loadMessages(channel);
+      addToast?.(msg.pinned ? 'Đã bỏ ghim tin nhắn.' : '📌 Đã ghim tin nhắn lên đầu kênh!', 'success');
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể ghim tin nhắn.', 'error');
+    }
+  };
+
+  const handleMuteUser = async (msg) => {
+    if (!isAdmin || String(msg.userId) === myUserId) return;
+    try {
+      await adminApi.muteChatUser({ userId: msg.userId, minutes: 30, reason: 'Quản trị viên tạm khóa chat 30 phút' });
+      addToast?.(`🔇 Đã tạm khóa chat 30 phút đối với ${msg.displayName}.`, 'warning');
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể khóa chat tài khoản này.', 'error');
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <ViewportModalPortal
+      onClose={onClose}
+      zIndexClass="z-[999930]"
+      backdropClassName="bg-slate-950/80"
+    >
+      <div
+        data-community-chat-modal="true"
+        className="viewport-modal-panel arena-hero-flagship w-full max-w-3xl h-[88dvh] max-h-[820px] rounded-[28px] overflow-hidden flex flex-col border-2 border-amber-300/55 shadow-2xl"
+      >
+        {/* Top Header */}
+        <div className="shrink-0 px-4 py-3.5 border-b border-white/15 flex items-center justify-between gap-2 bg-[#1c1345]/95">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-10 w-10 rounded-2xl kawaii-mascot-badge flex items-center justify-center text-xl shrink-0">
+              🇻🇳
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-base font-black text-white truncate">
+                  Kênh Chat Chung Học Viện Việt Nam
+                </h2>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black whitespace-nowrap">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <Users className="w-3 h-3" />
+                  {onlineUsersCount} Online
+                </span>
+              </div>
+              <p className="text-[10.5px] text-pink-200/85 truncate">
+                Kết nối trực tiếp toàn bộ Học Viên, Phụ Huynh &amp; Quản Trị Viên Real-Time
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => loadMessages(channel)}
+              className="h-8 w-8 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center cursor-pointer"
+              title="Làm mới tin nhắn"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-8 w-8 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white flex items-center justify-center cursor-pointer transition"
+              aria-label="Đóng Kênh Chat Chung"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Even 4-Channel Bar (2×2 Mobile / 4×1 Desktop) */}
+        <div className="shrink-0 px-3.5 py-2.5 border-b border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#140e34]/90">
+          {COMMUNITY_CHAT_CHANNELS.map((ch) => (
+            <button
+              key={ch.id}
+              type="button"
+              onClick={() => {
+                playClickSound();
+                setChannel(ch.id);
+              }}
+              className={`arena-tactile-btn min-h-[36px] px-2.5 py-1.5 rounded-xl text-[11px] font-black border flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                channel === ch.id
+                  ? 'bg-gradient-to-r from-pink-500 via-fuchsia-500 to-indigo-500 text-white border-pink-200 shadow'
+                  : 'bg-[#21194d]/85 text-slate-200 border-white/15 hover:bg-[#2c2164]'
+              }`}
+            >
+              <span>{ch.icon}</span>
+              <span className="truncate">{ch.short}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Admin Announcement & Pinned Messages */}
+        {(announcement || pinnedMessages.length > 0) && (
+          <div className="shrink-0 px-3.5 py-2 bg-amber-500/12 border-b border-amber-300/30 space-y-1">
+            {announcement && (
+              <div className="text-[11px] font-black text-amber-200 flex items-center gap-1.5">
+                <span>📢</span>
+                <span className="truncate">{announcement}</span>
+              </div>
+            )}
+            {pinnedMessages.slice(0, 2).map((pm) => (
+              <div key={pm.id} className="text-[11px] text-amber-100 flex items-center justify-between gap-2">
+                <span className="truncate">
+                  📌 <strong>{pm.displayName}:</strong> {pm.text}
+                </span>
+                {pm.roomInviteCode && onJoinGameRoom && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onJoinGameRoom(pm.roomInviteCode);
+                      onClose?.();
+                    }}
+                    className="px-2 py-0.5 rounded-lg bg-emerald-400 text-slate-950 text-[10px] font-black shrink-0 cursor-pointer"
+                  >
+                    Vào {pm.roomInviteCode}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Messages Feed */}
+        <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5 custom-scrollbar bg-[#100b2a]/85">
+          {messages.length === 0 && !loading ? (
+            <div className="py-12 text-center space-y-2">
+              <div className="text-4xl">🐉✨</div>
+              <div className="text-sm font-black text-white">Chưa có tin nhắn trong kênh này</div>
+              <p className="text-xs text-slate-300">
+                Hãy gửi lời chào đầu tiên hoặc bấm nhãn dán Rồng Thời Lý / Giáng Sinh bên dưới nhé!
+              </p>
+            </div>
+          ) : (
+            messages.map((m) => {
+              const isMine = myUserId && String(m.userId) === myUserId;
+              return (
+                <div
+                  key={m.id}
+                  className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
+                >
+                  <div
+                    className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-3.5 py-2.5 border space-y-1.5 ${
+                      m.isAdminBroadcast
+                        ? 'bg-gradient-to-r from-amber-500/25 via-rose-500/20 to-amber-500/25 border-amber-300/75 text-amber-50'
+                        : isMine
+                          ? 'bg-gradient-to-br from-indigo-600/80 to-fuchsia-700/75 border-pink-300/45 text-white'
+                          : 'bg-[#1f174a]/90 border-white/15 text-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-base leading-none">{m.avatar || '🇻🇳'}</span>
+                        <span className="text-xs font-black text-white truncate">{m.displayName}</span>
+                        <RoleBadge role={m.role} />
+                        {m.pinned && <span className="text-[10px] text-amber-300 font-black">📌</span>}
+                      </div>
+                      <span className="text-[9.5px] text-slate-300/80 font-mono-code">
+                        {formatChatTime(m.createdAt)}
+                      </span>
+                    </div>
+
+                    {m.replyPreview && (
+                      <div className="px-2.5 py-1 rounded-xl bg-black/25 border-l-2 border-cyan-300 text-[10.5px] text-cyan-100/90 truncate">
+                        ↩ {m.replyPreview}
+                      </div>
+                    )}
+
+                    <div className="text-xs sm:text-[13px] leading-relaxed break-words font-medium">
+                      {m.text}
+                    </div>
+
+                    {m.roomInviteCode && (
+                      <div className="mt-1 p-2.5 rounded-xl bg-slate-950/75 border border-emerald-400/50 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Gamepad2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-bold text-emerald-200 uppercase">Phòng Chơi 2–6 Người</div>
+                            <div className="text-xs font-black font-mono-code text-white">{m.roomInviteCode}</div>
+                          </div>
+                        </div>
+                        {onJoinGameRoom && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onJoinGameRoom(m.roomInviteCode);
+                              onClose?.();
+                            }}
+                            className="arena-tactile-btn px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 text-[11px] font-black cursor-pointer whitespace-nowrap"
+                          >
+                            🚀 Vào Chơi Ngay
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-end gap-1.5 pt-0.5 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => setReplyTo(m)}
+                        className="px-1.5 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Reply className="w-3 h-3" /> Trả lời
+                      </button>
+                      {isAdmin && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handlePin(m)}
+                            className="px-1.5 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Pin className="w-3 h-3" /> {m.pinned ? 'Bỏ ghim' : 'Ghim'}
+                          </button>
+                          {!isMine && (
+                            <button
+                              type="button"
+                              onClick={() => handleMuteUser(m)}
+                              className="px-1.5 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 inline-flex items-center gap-1 cursor-pointer"
+                              title="Tạm khóa chat 30 phút"
+                            >
+                              <VolumeX className="w-3 h-3" /> Khóa 30p
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {(isMine || isAdmin) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(m.id)}
+                          className="px-1.5 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" /> Xóa
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Even 6-Sticker Quick Bar + Composer */}
+        <div className="shrink-0 p-3 border-t border-white/15 bg-[#19123e]/95 space-y-2">
+          {errorNote && (
+            <div className="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-rose-100 text-[11px] font-bold flex items-center gap-1.5">
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+              <span>{errorNote}</span>
+            </div>
+          )}
+
+          {muteInfo && !isAdmin && (
+            <div className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 text-[11px] font-bold">
+              🔇 Bạn đang bị tạm khóa chat đến {formatChatTime(muteInfo.mutedUntil)} ({muteInfo.reason}).
+            </div>
+          )}
+
+          {/* 6 Even Heritage & Christmas Quick Stickers */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            {HERITAGE_STICKERS.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                disabled={sending || (!chatEnabled && !isAdmin) || (Boolean(muteInfo) && !isAdmin)}
+                onClick={(e) => handleSend(e, st.label)}
+                className="px-2 py-1 rounded-xl bg-white/[0.08] hover:bg-pink-500/25 border border-white/15 text-[10.5px] font-bold text-pink-100 truncate cursor-pointer transition disabled:opacity-45"
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+
+          {(replyTo || roomInviteCode) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-indigo-950/80 border border-cyan-400/35 text-[11px] text-cyan-100">
+              <span className="truncate">
+                {roomInviteCode
+                  ? `🎮 Đính kèm lời mời phòng 2–6 người: ${roomInviteCode}`
+                  : `↩ Trả lời ${replyTo.displayName}: ${replyTo.text.slice(0, 60)}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setReplyTo(null);
+                  setRoomInviteCode('');
+                }}
+                className="text-rose-300 font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={handleSend} className="flex items-center gap-2">
+            <input
+              type="text"
+              value={inputText}
+              disabled={sending || (!chatEnabled && !isAdmin) || (Boolean(muteInfo) && !isAdmin)}
+              onChange={(e) => setInputText(e.target.value)}
+              maxLength={500}
+              placeholder={
+                !chatEnabled && !isAdmin
+                  ? 'Kênh chat đang tạm khóa bởi Admin...'
+                  : `Nhắn vào #${COMMUNITY_CHAT_CHANNELS.find((c) => c.id === channel)?.short || 'Sảnh Chung'}${slowModeSec > 0 ? ` (chống spam ${slowModeSec}s)` : ''}...`
+              }
+              className="flex-1 px-3.5 py-2.5 rounded-2xl bg-slate-950/90 border border-pink-300/30 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={sending || (!inputText.trim() && !roomInviteCode) || (!chatEnabled && !isAdmin) || (Boolean(muteInfo) && !isAdmin)}
+              className="arena-tactile-btn arena-btn-3d px-4 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-500 to-cyan-500 border border-pink-200/70 text-white font-black text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
+            >
+              <Send className="w-4 h-4" />
+              <span>Gửi</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </ViewportModalPortal>
+  );
+}

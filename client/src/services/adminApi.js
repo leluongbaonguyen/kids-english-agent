@@ -176,11 +176,22 @@ export const adminApi = {
   clearResolvedErrors: () =>
     adminRequest('/errors', { method: 'DELETE' }),
 
-  // Backup & Restore + Omni-AI Health Auto-Fix
+  // Backup & Restore + Omni-AI Health Auto-Fix + Deep Logic Audit + Global Community Chat Command
   exportBackup: () => adminRequest('/backup', { method: 'GET' }),
   restoreBackup: (backupJson) =>
     adminRequest('/restore', { method: 'POST', body: JSON.stringify(backupJson) }),
   runOmniAutofix: () => adminRequest('/omni/autofix', { method: 'POST' }),
+  runLogicAudit: () => adminRequest('/logic-audit', { method: 'POST' }),
+  listChatMutes: () => adminRequest('/community-chat/mutes', { method: 'GET' }),
+  muteChatUser: (payload) =>
+    adminRequest('/community-chat/mute', { method: 'POST', body: JSON.stringify(payload) }),
+  pinChatMessage: (msgId, pinned = true) =>
+    adminRequest(`/community-chat/pin/${encodeURIComponent(msgId)}`, {
+      method: 'POST',
+      body: JSON.stringify({ pinned })
+    }),
+  broadcastChatAnnouncement: (payload) =>
+    adminRequest('/community-chat/broadcast', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Re-authenticate as Admin directly inside the dashboard
   async loginAdmin(email, password) {

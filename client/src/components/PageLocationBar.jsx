@@ -1,34 +1,35 @@
-import { Home, ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import { useState } from 'react';
+import { Home, ChevronRight, ChevronsDownUp, ChevronsUpDown, Compass, ChevronDown, Sparkles } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { broadcastBulkFold, setGlobalCompactFold } from '../services/systemFoldEngine.js';
 
 export const ROUTE_MAP = {
-  'intro': { slug: 'gioi-thieu', title: `Giới Thiệu Hệ Thống Song Ngữ ${APP_VERSION} 3D`, icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ' },
-  'auth': { slug: 'dang-nhap', title: 'Đăng Nhập Hệ Thống', icon: '🔐', path: 'Đăng nhập', badge: 'Bảo Mật' },
-  'admin_login': { slug: 'ops-baonguyen-9x7k', title: 'Cổng Quản Trị Nội Bộ', icon: '🛡️', path: 'Admin Portal', badge: 'Private' },
-  'home': { slug: 'trung-tam-hoc-tap', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: `${APP_VERSION} 3D` },
-  'daily_planner': { slug: 'ke-hoach-ngay', title: 'Kế Hoạch Hằng Ngày • Việc Làm • Học Tập • Ăn Uống', icon: '📅', path: 'Kế Hoạch Ngày', badge: 'Smart Bell' },
-  'flashcards': { slug: 'tu-vung-toan-he-thong', title: 'Kho Từ Vựng Tiếng Anh 3D', icon: '🌟', path: 'Tiếng Anh 3D', badge: '1,500 Từ' },
-  'chinese_dict': { slug: 'tu-dien-tieng-trung', title: 'Từ Điển Tiếng Trung • Kho 11,000 Từ & Thi CBT HSK 1–9', icon: '🀄', path: 'Tiếng Trung', badge: '11k Từ • HSK 1–9' },
-  'detailed_path': { slug: 'lo-trinh-6-cap-do', title: 'Lộ Trình 4 Giai Đoạn • 10 Khóa Học', icon: '🗺️', path: 'Lộ trình', badge: '140 Units' },
-  'poster': { slug: 'khoa-hoc', title: 'Khóa Học & 18 Poster Minh Họa', icon: '🎨', path: '18 Poster', badge: '50 Từ/Trang' },
-  'quiz': { slug: 'bai-tap-game', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena' },
-  'games': { slug: 'games', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena' },
-  'super_arena': { slug: 'sieu-tri-tue', title: 'Đấu Trường 300 Ải & 8 Siêu Game Song Ngữ 3D', icon: '🧠', path: 'Siêu Trí Tuệ', badge: '26,000+ Bài • 300 Ải' },
-  'memory_game': { slug: 'game-lat-the', title: 'Siêu Game Lật Thẻ Trí Nhớ 3D', icon: '🃏', path: 'Lật Thẻ 3D', badge: '10 Cấp' },
-  'phonetics': { slug: 'bang-phien-am', title: '2 Bảng Phiên Âm Anh (44 IPA) & Trung (Pinyin)', icon: '🗣️', path: 'Bảng Phiên Âm', badge: 'IPA + Pinyin' },
-  'english_theory': { slug: 'ly-thuyet-tieng-anh', title: 'Bách Khoa Lý Thuyết Tiếng Anh Toàn Tập (A0 → C2)', icon: '📖', path: 'Lý Thuyết Anh', badge: 'A0 → C2' },
-  'chinese_theory': { slug: 'ly-thuyet-tieng-trung', title: 'Bách Khoa Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → 9)', icon: '🏮', path: 'Lý Thuyết Trung', badge: 'HSK 1–9' },
-  'chinese_writing': { slug: 'tap-viet-chu-han', title: 'Luyện Viết Chữ Hán Từng Nét & Đủ 214 Bộ Thủ Khang Hy', icon: '✍️', path: 'Tập Viết & 214 Bộ', badge: '214 Bộ Thủ' },
-  'video_academy': { slug: 'video-bai-giang', title: 'Học Viện Video Giảng Dạy Anh – Trung Siêu Chi Tiết', icon: '🎬', path: 'Video Anh–Trung', badge: '100 Video HD' },
-  'video_composer': { slug: 'soan-thao-video', title: 'Soạn Thảo Video → Văn Bản Học Tập (Anh – Trung)', icon: '✍️', path: 'Soạn Thảo Video', badge: 'AI Studio' },
-  'co_study': { slug: 'hoc-cung-ban', title: 'Phòng Học & Chơi 2 Người Khác Máy', icon: '👥', path: 'Học 2 Máy', badge: 'Real-Time P2P' },
-  'db_table': { slug: 'quan-ly-csdl', title: 'Quản Lý CSDL & Excel', icon: '📁', path: 'Admin CSDL', badge: 'Admin' },
-  'import_wizard': { slug: 'nhap-du-lieu', title: 'Wizard Nhập Dữ Liệu', icon: '📤', path: 'Nhập dữ liệu', badge: 'Admin' },
-  'trash_can': { slug: 'thung-rac', title: 'Thùng Rác Khôi Phục', icon: '🗑️', path: 'Thùng rác', badge: 'Admin' },
-  'audit_log': { slug: 'nhat-ky-system', title: 'Nhật Ký System Audit', icon: '📜', path: 'Audit Log', badge: 'Admin' },
-  'qa_checklist': { slug: 'kiem-thu-qa', title: 'Checklist Kiểm Thử QA', icon: '✅', path: 'QA Checklist', badge: 'Admin' },
+  'intro': { slug: 'gioi-thieu', group: 'Học Viện Việt Nam', groupIcon: '🇻🇳', title: `Giới Thiệu Hệ Thống Song Ngữ ${APP_VERSION} 3D`, icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ', nextTabs: ['home', 'flashcards', 'chinese_dict', 'super_arena'] },
+  'auth': { slug: 'dang-nhap', group: 'Cổng Tài Khoản', groupIcon: '🔐', title: 'Đăng Nhập Hệ Thống', icon: '🔐', path: 'Đăng nhập', badge: 'Bảo Mật', nextTabs: ['home'] },
+  'admin_login': { slug: 'ops-baonguyen-9x7k', group: 'Điều Hành', groupIcon: '🛡️', title: 'Cổng Quản Trị Nội Bộ', icon: '🛡️', path: 'Admin Portal', badge: 'Private', nextTabs: ['home'] },
+  'home': { slug: 'trung-tam-hoc-tap', group: 'Trung Tâm Việt Nam', groupIcon: '🇻🇳', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: `${APP_VERSION} 3D`, nextTabs: ['flashcards', 'chinese_dict', 'super_arena', 'co_study'] },
+  'daily_planner': { slug: 'ke-hoach-ngay', group: 'Quản Lý Học Tập', groupIcon: '📅', title: 'Kế Hoạch Hằng Ngày • Việc Làm • Học Tập • Ăn Uống', icon: '📅', path: 'Kế Hoạch Ngày', badge: 'Smart Bell', nextTabs: ['home', 'flashcards', 'chinese_dict', 'super_arena'] },
+  'flashcards': { slug: 'tu-vung-toan-he-thong', group: 'Lâu Đài Anh Ngữ 3D', groupIcon: '🇬🇧', title: 'Kho Từ Vựng Tiếng Anh 3D', icon: '🌟', path: 'Tiếng Anh 3D', badge: '1,500 Từ', nextTabs: ['detailed_path', 'poster', 'english_theory', 'super_arena'] },
+  'chinese_dict': { slug: 'tu-dien-tieng-trung', group: 'Học Viện Hoa Ngữ HSK', groupIcon: '🏮', title: 'Từ Điển Tiếng Trung • Kho 11,000 Từ & Thi CBT HSK 1–9', icon: '🀄', path: 'Tiếng Trung', badge: '11k Từ • HSK 1–9', nextTabs: ['chinese_writing', 'chinese_theory', 'phonetics', 'super_arena'] },
+  'detailed_path': { slug: 'lo-trinh-6-cap-do', group: 'Lâu Đài Anh Ngữ 3D', groupIcon: '🇬🇧', title: 'Lộ Trình 4 Giai Đoạn • 10 Khóa Học', icon: '🗺️', path: 'Lộ trình', badge: '140 Units', nextTabs: ['flashcards', 'poster', 'english_theory', 'super_arena'] },
+  'poster': { slug: 'khoa-hoc', group: 'Lâu Đài Anh Ngữ 3D', groupIcon: '🇬🇧', title: 'Khóa Học & 18 Poster Minh Họa', icon: '🎨', path: '18 Poster', badge: '50 Từ/Trang', nextTabs: ['flashcards', 'detailed_path', 'phonetics', 'memory_game'] },
+  'quiz': { slug: 'bai-tap-game', group: 'Đấu Trường & Bạn Bè', groupIcon: '🎮', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena', nextTabs: ['super_arena', 'memory_game', 'co_study', 'home'] },
+  'games': { slug: 'games', group: 'Đấu Trường & Bạn Bè', groupIcon: '🎮', title: 'Đấu Trường Game & Bài Tập Phản Xạ', icon: '🎮', path: 'Game Center', badge: 'Arena', nextTabs: ['super_arena', 'memory_game', 'co_study', 'home'] },
+  'super_arena': { slug: 'sieu-tri-tue', group: 'Đấu Trường & Bạn Bè', groupIcon: '🎮', title: 'Đấu Trường 300 Ải & 8 Siêu Game Song Ngữ 3D', icon: '🧠', path: 'Siêu Trí Tuệ', badge: '26,000+ Bài • 300 Ải', nextTabs: ['co_study', 'memory_game', 'flashcards', 'chinese_dict'] },
+  'memory_game': { slug: 'game-lat-the', group: 'Đấu Trường & Bạn Bè', groupIcon: '🎮', title: 'Siêu Game Lật Thẻ Trí Nhớ 3D', icon: '🃏', path: 'Lật Thẻ 3D', badge: '10 Cấp', nextTabs: ['super_arena', 'co_study', 'flashcards', 'chinese_dict'] },
+  'phonetics': { slug: 'bang-phien-am', group: 'Học Viện Hoa Ngữ HSK', groupIcon: '🗣️', title: '2 Bảng Phiên Âm Anh (44 IPA) & Trung (Pinyin)', icon: '🗣️', path: 'Bảng Phiên Âm', badge: 'IPA + Pinyin', nextTabs: ['flashcards', 'chinese_dict', 'english_theory', 'chinese_theory'] },
+  'english_theory': { slug: 'ly-thuyet-tieng-anh', group: 'Lâu Đài Anh Ngữ 3D', groupIcon: '🇬🇧', title: 'Bách Khoa Lý Thuyết Tiếng Anh Toàn Tập (A0 → C2)', icon: '📖', path: 'Lý Thuyết Anh', badge: 'A0 → C2', nextTabs: ['flashcards', 'detailed_path', 'phonetics', 'super_arena'] },
+  'chinese_theory': { slug: 'ly-thuyet-tieng-trung', group: 'Học Viện Hoa Ngữ HSK', groupIcon: '🏮', title: 'Bách Khoa Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → 9)', icon: '🏮', path: 'Lý Thuyết Trung', badge: 'HSK 1–9', nextTabs: ['chinese_dict', 'chinese_writing', 'phonetics', 'super_arena'] },
+  'chinese_writing': { slug: 'tap-viet-chu-han', group: 'Học Viện Hoa Ngữ HSK', groupIcon: '🏮', title: 'Luyện Viết Chữ Hán Từng Nét & Đủ 214 Bộ Thủ Khang Hy', icon: '✍️', path: 'Tập Viết & 214 Bộ', badge: '214 Bộ Thủ', nextTabs: ['chinese_dict', 'chinese_theory', 'phonetics', 'super_arena'] },
+  'video_academy': { slug: 'video-bai-giang', group: 'Video, AI & Tiện Ích', groupIcon: '🎬', title: 'Học Viện Video Giảng Dạy Anh – Trung Siêu Chi Tiết', icon: '🎬', path: 'Video Anh–Trung', badge: '100 Video HD', nextTabs: ['video_composer', 'flashcards', 'chinese_dict', 'super_arena'] },
+  'video_composer': { slug: 'soan-thao-video', group: 'Video, AI & Tiện Ích', groupIcon: '🎬', title: 'Soạn Thảo Video → Văn Bản Học Tập (Anh – Trung)', icon: '✍️', path: 'Soạn Thảo Video', badge: 'AI Studio', nextTabs: ['video_academy', 'flashcards', 'chinese_dict', 'home'] },
+  'co_study': { slug: 'hoc-cung-ban', group: 'Đấu Trường & Bạn Bè', groupIcon: '👥', title: 'Phòng Học & Chơi 2–6 Người Khác Máy', icon: '👥', path: 'Học 2–6 Máy', badge: 'Cloud 2–6 Ng', nextTabs: ['super_arena', 'memory_game', 'flashcards', 'chinese_dict'] },
+  'db_table': { slug: 'quan-ly-csdl', group: 'Quản Trị', groupIcon: '🛡️', title: 'Quản Lý CSDL & Excel', icon: '📁', path: 'Admin CSDL', badge: 'Admin', nextTabs: ['home'] },
+  'import_wizard': { slug: 'nhap-du-lieu', group: 'Quản Trị', groupIcon: '🛡️', title: 'Wizard Nhập Dữ Liệu', icon: '📤', path: 'Nhập dữ liệu', badge: 'Admin', nextTabs: ['home'] },
+  'trash_can': { slug: 'thung-rac', group: 'Quản Trị', groupIcon: '🛡️', title: 'Thùng Rác Khôi Phục', icon: '🗑️', path: 'Thùng rác', badge: 'Admin', nextTabs: ['home'] },
+  'audit_log': { slug: 'nhat-ky-system', group: 'Quản Trị', groupIcon: '🛡️', title: 'Nhật Ký System Audit', icon: '📜', path: 'Audit Log', badge: 'Admin', nextTabs: ['home'] },
+  'qa_checklist': { slug: 'kiem-thu-qa', group: 'Quản Trị', groupIcon: '🛡️', title: 'Checklist Kiểm Thử QA', icon: '✅', path: 'QA Checklist', badge: 'Admin', nextTabs: ['home'] },
 };
 
 // Exact 10 symmetric primary slots -> balanced 5×2 on tablet/laptop and 10×1 on wide desktop (zero orphan row!)
@@ -46,65 +47,132 @@ export const PRIMARY_NAV_ITEMS = [
 ];
 
 export function PageLocationBar({ activeTab, setActiveTab }) {
-  // Hide redundant breadcrumb strip on Home hub to reclaim vertical viewport space
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  // Hide redundant breadcrumb strip on Home hub to keep the Matryoshka entrance airy
   if (!activeTab || activeTab === 'home') return null;
 
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
+  const nextIds = (currentRoute.nextTabs || ['home', 'flashcards', 'chinese_dict', 'super_arena']).slice(0, 4);
 
   return (
-    <nav
-      aria-label="Đường dẫn trang hiện tại"
-      className="hidden lg:flex w-full mx-auto rounded-full px-3.5 py-1 border border-pink-200/15 bg-[#140f29]/75 backdrop-blur-md shadow-sm mb-2 items-center justify-between gap-2 text-xs"
-    >
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-        {setActiveTab && (
+    <div className="w-full mx-auto mb-2.5 space-y-2">
+      <nav
+        aria-label="Đường dẫn trang hiện tại"
+        className="flex w-full rounded-2xl px-3 sm:px-4 py-1.5 border border-amber-300/30 bg-[#18113a]/90 shadow-sm items-center justify-between gap-2 text-xs"
+      >
+        {/* Ultra-Detailed Vietnamese Guided Trail (ZERO raw #/slug URLs!) */}
+        <div className="flex items-center gap-1.5 min-w-0">
+          {setActiveTab && (
+            <button
+              type="button"
+              onClick={() => {
+                setGuideOpen(false);
+                setActiveTab('home');
+                scrollToTop(true);
+              }}
+              className="px-2 py-1 rounded-xl bg-white/[0.08] hover:bg-pink-500/25 border border-white/15 text-slate-100 text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer transition whitespace-nowrap"
+              title="Quay về Trung Tâm Học Viện Việt Nam"
+            >
+              <Home className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+              <span className="hidden sm:inline">Học Viện Việt Nam</span>
+            </button>
+          )}
+          <ChevronRight className="hidden md:block h-3.5 w-3.5 text-amber-300/70 shrink-0" />
+          <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/[0.06] text-[10.5px] font-bold text-pink-200 shrink-0 whitespace-nowrap">
+            <span>{currentRoute.groupIcon || '✨'}</span>
+            <span>{currentRoute.group || 'Học Viện'}</span>
+          </span>
+          <ChevronRight className="h-3.5 w-3.5 text-amber-300/70 shrink-0" />
+          <span className="text-sm shrink-0">{currentRoute.icon}</span>
+          <span className="font-black text-white truncate">{currentRoute.path || currentRoute.title}</span>
+        </div>
+
+        {/* Even Compact Actions: Guided Compass Toggle + Fold/Expand */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setGuideOpen((v) => !v)}
+            aria-expanded={guideOpen}
+            className={`px-2.5 py-1 rounded-xl text-[10.5px] font-black border flex items-center gap-1 cursor-pointer transition whitespace-nowrap ${
+              guideOpen
+                ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 border-amber-200'
+                : 'bg-indigo-500/25 hover:bg-indigo-500/40 border-indigo-300/45 text-indigo-100'
+            }`}
+            title="Mở bản đồ định hướng từng bước (kiểu Búp Bê Nga)"
+          >
+            <Compass className="h-3.5 w-3.5 shrink-0" />
+            <span>Định Hướng</span>
+            <ChevronDown className={`h-3 w-3 transition-transform ${guideOpen ? 'rotate-180' : ''}`} />
+          </button>
+
           <button
             type="button"
             onClick={() => {
-              setActiveTab('home');
-              scrollToTop(true);
+              setGlobalCompactFold(true);
+              broadcastBulkFold('*', true);
             }}
-            className="px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition whitespace-nowrap"
-            title="Quay về Trung Tâm Học Tập"
+            className="hidden sm:inline-flex px-2 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-500/25 border border-white/15 text-slate-200 text-[10.5px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
+            title="Thu gọn toàn bộ các mục có thể gấp trên trang này"
           >
-            <Home className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
-            <span className="hidden xs:inline">Trung Tâm</span>
+            <ChevronsDownUp className="h-3 w-3 shrink-0" />
+            <span>Thu Gọn</span>
           </button>
-        )}
-        <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-        <span className="text-sm shrink-0">{currentRoute.icon}</span>
-        <span className="font-black text-white truncate">{currentRoute.title}</span>
-      </div>
+          <button
+            type="button"
+            onClick={() => {
+              setGlobalCompactFold(false);
+              broadcastBulkFold('*', false);
+            }}
+            className="hidden sm:inline-flex px-2 py-1 rounded-xl bg-white/[0.07] hover:bg-cyan-500/25 border border-white/15 text-slate-200 text-[10.5px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
+            title="Mở rộng đầy đủ mọi mục trên trang này"
+          >
+            <ChevronsUpDown className="h-3 w-3 shrink-0" />
+            <span>Mở Rộng</span>
+          </button>
+        </div>
+      </nav>
 
-      <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            setGlobalCompactFold(true);
-            broadcastBulkFold('*', true);
-          }}
-          className="px-2 py-0.5 rounded-full bg-slate-900/90 hover:bg-amber-500/20 border border-white/10 hover:border-amber-400/45 text-slate-300 hover:text-amber-200 text-[10px] font-black flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
-          title="Thu gọn toàn bộ các mục có thể gấp trên trang này"
+      {/* Matryoshka Expandable Step-by-Step Guided Orientation Drawer (4 EVEN Next Destinations!) */}
+      {guideOpen && setActiveTab && (
+        <div
+          data-guided-orientation-panel="true"
+          className="arena-panel rounded-2xl p-3 sm:p-3.5 border border-amber-300/40 space-y-2.5"
         >
-          <ChevronsDownUp className="h-3 w-3 shrink-0" />
-          <span>Thu Gọn</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setGlobalCompactFold(false);
-            broadcastBulkFold('*', false);
-          }}
-          className="px-2 py-0.5 rounded-full bg-slate-900/90 hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/45 text-slate-300 hover:text-cyan-200 text-[10px] font-black flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
-          title="Mở rộng đầy đủ mọi mục trên trang này"
-        >
-          <ChevronsUpDown className="h-3 w-3 shrink-0" />
-          <span>Mở Rộng</span>
-        </button>
-        <span className="hidden xs:inline-flex px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 text-[10px] font-black shrink-0 whitespace-nowrap">
-          {currentRoute.badge}
-        </span>
-      </div>
-    </nav>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5 font-black text-amber-200">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Bạn đang ở: {currentRoute.icon} {currentRoute.title}</span>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-300/40 text-cyan-200 text-[10px] font-black">
+              {currentRoute.badge}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {nextIds.map((nid, idx) => {
+              const target = ROUTE_MAP[nid] || ROUTE_MAP.home;
+              return (
+                <button
+                  key={nid}
+                  type="button"
+                  onClick={() => {
+                    setGuideOpen(false);
+                    setActiveTab(nid);
+                    scrollToTop(true);
+                  }}
+                  className="arena-tactile-btn p-2.5 rounded-xl bg-[#20184d]/90 hover:bg-[#2c2168] border border-pink-300/25 text-left flex items-center gap-2 cursor-pointer"
+                >
+                  <span className="text-lg shrink-0">{target.icon}</span>
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-bold text-amber-300">Bước gợi ý #{idx + 1}</div>
+                    <div className="text-xs font-black text-white truncate">{target.path}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

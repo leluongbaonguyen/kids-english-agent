@@ -48,7 +48,12 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
   useEffect(() => {
     const unsubStatus = realtimeGameService.onStatusChange((nextState) => {
       setRoomState(nextState);
-      if (nextState.isNewConnection && nextState.opponentInfo) {
+      if (nextState.joinedPeer) {
+        appendChat({
+          kind: 'system',
+          text: `🎉 ${nextState.joinedPeer.avatar || '🐼'} ${nextState.joinedPeer.name || 'Bạn học'} đã vào phòng ${nextState.roomCode} (${nextState.peerCount || 2} người chơi)!`
+        });
+      } else if (nextState.isNewConnection && nextState.opponentInfo) {
         appendChat({
           kind: 'system',
           text: `🎉 ${nextState.opponentInfo.name || 'Bạn học'} đã vào phòng ${nextState.roomCode}!`
@@ -181,6 +186,9 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
 
   const value = useMemo(() => ({
     roomState,
+    players: roomState.players || [],
+    peers: roomState.peers || [],
+    peerCount: roomState.peerCount || 1,
     isConnected: roomState.status === 'connected',
     isWaiting: roomState.status === 'waiting',
     isConnecting: roomState.status === 'connecting',

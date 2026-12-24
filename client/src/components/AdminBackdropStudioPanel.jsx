@@ -6,6 +6,12 @@ import {
   KAWAII_BACKDROPS_CATALOG,
   resolveKawaiiBackdrop
 } from '../constants/kawaiiBackdropsCatalog.js';
+import {
+  DEFAULT_LAYOUT_MOTIF_ID,
+  LAYOUT_MOTIF_CATEGORIES,
+  LAYOUT_MOTIFS_CATALOG,
+  resolveLayoutMotif
+} from '../constants/layoutMotifsCatalog.js';
 import { KawaiiBackdropMiniPreview } from './KawaiiStaticBackdrop.jsx';
 import { normalizeSearchText } from '../services/liveSystemConfig.js';
 
@@ -14,9 +20,15 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
   previewBackdropId = '',
   onPreviewBackdrop,
   onPublishBackdrop,
+  activeMotifId = DEFAULT_LAYOUT_MOTIF_ID,
+  previewMotifId = '',
+  onPreviewMotif,
+  onPublishMotif,
   isSaving = false
 }) {
+  const [studioMode, setStudioMode] = useState('motifs'); // 'motifs' (20 Họa tiết Rồng Lý / Noel / VN) | 'backdrops' (20 Nền tối)
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [motifCategory, setMotifCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const livePreset = useMemo(() => resolveKawaiiBackdrop(activeBackdropId), [activeBackdropId]);
@@ -24,6 +36,27 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
     () => (previewBackdropId ? resolveKawaiiBackdrop(previewBackdropId) : null),
     [previewBackdropId]
   );
+  const liveMotif = useMemo(() => resolveLayoutMotif(activeMotifId), [activeMotifId]);
+  const previewMotif = useMemo(
+    () => (previewMotifId ? resolveLayoutMotif(previewMotifId) : null),
+    [previewMotifId]
+  );
+
+  const filteredMotifs = useMemo(() => {
+    const q = normalizeSearchText(searchQuery);
+    return LAYOUT_MOTIFS_CATALOG.filter((item) => {
+      if (motifCategory !== 'all' && item.category !== motifCategory) return false;
+      if (!q) return true;
+      return (
+        normalizeSearchText(item.name).includes(q) ||
+        normalizeSearchText(item.region).includes(q) ||
+        normalizeSearchText(item.mascotName).includes(q) ||
+        normalizeSearchText(item.subtitle).includes(q) ||
+        normalizeSearchText(item.description).includes(q) ||
+        String(item.number).padStart(2, '0').includes(q)
+      );
+    });
+  }, [motifCategory, searchQuery]);
 
   const filteredPresets = useMemo(() => {
     const q = normalizeSearchText(searchQuery);
@@ -44,8 +77,224 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
     <section
       data-admin-backdrop-studio="true"
       className="space-y-4 text-left"
-      aria-label="Studio 20 Nền Tối Siêu Dễ Thương"
+      aria-label="Studio 20 Họa Tiết Viền & 20 Nền Tối Siêu Dễ Thương"
     >
+      {/* Even 2-Tab Switcher: 20 Layout Motifs (Rồng Thời Lý • Noel • Việt Nam) vs 20 Dark Backdrops */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-2 rounded-2xl bg-slate-900/92 border border-amber-300/35">
+        <button
+          type="button"
+          onClick={() => {
+            setStudioMode('motifs');
+            setSearchQuery('');
+          }}
+          className={`arena-tactile-btn py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black border flex items-center justify-center gap-2 cursor-pointer ${
+            studioMode === 'motifs'
+              ? 'bg-gradient-to-r from-amber-400 via-rose-500 to-pink-500 text-slate-950 border-amber-200 shadow-lg'
+              : 'bg-slate-950/80 text-slate-200 border-white/15 hover:bg-slate-800'
+          }`}
+        >
+          <span>🐉🎄</span>
+          <span>20 Họa Tiết Viền &amp; Linh Vật (Rồng Lý • Noel • VN)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setStudioMode('backdrops');
+            setSearchQuery('');
+          }}
+          className={`arena-tactile-btn py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black border flex items-center justify-center gap-2 cursor-pointer ${
+            studioMode === 'backdrops'
+              ? 'bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white border-pink-200 shadow-lg'
+              : 'bg-slate-950/80 text-slate-200 border-white/15 hover:bg-slate-800'
+          }`}
+        >
+          <span>🌌✨</span>
+          <span>20 Hình Nền Tối Kawaii Pro (0% CPU)</span>
+        </button>
+      </div>
+
+      {/* MODE A: 20 BESPOKE LAYOUT MOTIFS & MASCOT BORDERS (Rồng Thời Lý • Giáng Sinh • Bắc–Trung–Nam) */}
+      {studioMode === 'motifs' && (
+        <div className="space-y-4">
+          <div className="rounded-3xl border border-amber-400/40 bg-slate-900/92 p-4 sm:p-5 shadow-xl space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                <div className="w-16 h-16 rounded-2xl kawaii-mascot-badge flex flex-col items-center justify-center shrink-0">
+                  <span className="text-2xl leading-none">{(previewMotif || liveMotif).icon}</span>
+                  <span className="text-[11px] leading-none mt-1">{(previewMotif || liveMotif).mascotEmoji}</span>
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/55 text-amber-200 text-[10px] font-black uppercase tracking-wider">
+                      🇻🇳 20 Họa Tiết Viền &amp; Linh Vật
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-300/45 text-rose-200 text-[10px] font-black">
+                      Linh vật: {liveMotif.mascotEmoji} {liveMotif.mascotName}
+                    </span>
+                  </div>
+                  <h2 className="text-base sm:text-lg font-black text-white font-heading truncate">
+                    {liveMotif.icon} Đang Phát Live: #{String(liveMotif.number).padStart(2, '0')} {liveMotif.name} ({liveMotif.region})
+                  </h2>
+                  <p className="text-xs text-slate-300 leading-relaxed">{liveMotif.description}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {previewMotif && previewMotif.id !== liveMotif.id && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => onPublishMotif?.(previewMotif.id)}
+                      className="arena-tactile-btn px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-rose-500 to-pink-500 text-slate-950 font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Áp Dụng Live #{String(previewMotif.number).padStart(2, '0')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onPreviewMotif?.('')}
+                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Tắt Thử</span>
+                    </button>
+                  </>
+                )}
+                {liveMotif.id !== DEFAULT_LAYOUT_MOTIF_ID && (
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => onPublishMotif?.(DEFAULT_LAYOUT_MOTIF_ID)}
+                    className="px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-amber-300" />
+                    <span>Về #01 Rồng Thời Lý</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-2 border-t border-white/10">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {LAYOUT_MOTIF_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setMotifCategory(cat.id)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black border whitespace-nowrap shrink-0 cursor-pointer transition ${
+                      motifCategory === cat.id
+                        ? 'bg-gradient-to-r from-amber-500/35 to-rose-500/35 border-amber-300/75 text-white shadow'
+                        : 'bg-slate-950/80 border-white/10 text-slate-300 hover:text-white hover:border-amber-300/35'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative w-full md:w-64 shrink-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm Rồng Lý, Noel, Huế, Hội An, Mai..."
+                  className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-xs font-semibold text-white placeholder-slate-400 focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+            {filteredMotifs.map((m) => {
+              const isLive = liveMotif.id === m.id;
+              const isPreviewing = previewMotif?.id === m.id;
+              return (
+                <article
+                  key={m.id}
+                  data-motif-card={m.id}
+                  className={`rounded-3xl border-2 overflow-hidden flex flex-col justify-between bg-slate-950/92 transition ${
+                    isLive
+                      ? 'border-emerald-400/85 ring-1 ring-emerald-400/40 shadow-xl'
+                      : isPreviewing
+                        ? 'border-amber-300/85 ring-1 ring-amber-300/40 shadow-xl'
+                        : 'border-white/15 hover:border-amber-300/60 shadow-lg'
+                  }`}
+                >
+                  <div
+                    className="p-3.5 border-b border-white/10 relative"
+                    style={{
+                      background: `linear-gradient(135deg, ${m.velvetTop} 0%, ${m.velvetBot} 100%)`,
+                      boxShadow: `inset 0 2px 0 ${m.borderColor}`
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded-full bg-slate-950/80 border border-white/20 text-[10px] font-black text-white">
+                        {m.icon} #{String(m.number).padStart(2, '0')}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-slate-950/80 border border-amber-300/35 text-[9.5px] font-black text-amber-200 truncate">
+                        {isLive ? '✓ Đang Live' : isPreviewing ? '👁️ Đang Thử' : m.region}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-10 h-10 rounded-2xl bg-slate-950/75 border border-white/25 flex items-center justify-center text-xl">
+                          {m.mascotEmoji}
+                        </span>
+                        <div>
+                          <div className="text-[10px] font-bold text-slate-300">Linh Vật Tương Ứng</div>
+                          <div className="text-xs font-black text-white">{m.mascotName}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {m.swatches.map((hex, idx) => (
+                          <span key={idx} className="w-3 h-3 rounded-full border border-white/40" style={{ backgroundColor: hex }} />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
+                    <div className="space-y-1">
+                      <h3 className="text-[13px] font-black text-white leading-snug">{m.name}</h3>
+                      <p className="text-[10.5px] font-bold text-amber-200/90 leading-snug">{m.subtitle}</p>
+                      <p className="text-[11px] text-slate-300 leading-relaxed line-clamp-2">{m.description}</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => onPreviewMotif?.(isPreviewing ? '' : m.id)}
+                        className="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-100 text-[11px] font-black cursor-pointer flex items-center justify-center gap-1"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-cyan-300" />
+                        <span>{isPreviewing ? 'Tắt Thử' : 'Xem Thử'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSaving || isLive}
+                        onClick={() => onPublishMotif?.(m.id)}
+                        className={`arena-tactile-btn py-2 px-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer ${
+                          isLive
+                            ? 'bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 cursor-default'
+                            : 'bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950'
+                        }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>{isLive ? 'Đang Live' : 'Phát Live'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* MODE B: 20 STATIC DARK KAWAII BACKDROPS */}
+      {studioMode === 'backdrops' && (
+      <>
       {/* Hero Status Header showing Active Production Backdrop & Live Preview Controls */}
       <div className="rounded-3xl border border-pink-400/35 bg-slate-900/92 p-4 sm:p-5 shadow-xl space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -294,6 +543,8 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
             );
           })}
         </div>
+      )}
+      </>
       )}
     </section>
   );

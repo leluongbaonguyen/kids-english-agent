@@ -59,7 +59,9 @@ import { AdminEntityModals } from './AdminEntityModals.jsx';
 import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
 import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
+import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
 import { DEFAULT_KAWAII_BACKDROP_ID, resolveKawaiiBackdrop } from '../constants/kawaiiBackdropsCatalog.js';
+import { DEFAULT_LAYOUT_MOTIF_ID, resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
 
 function extractYouTubeId(input) {
   if (!input) return '';
@@ -71,25 +73,25 @@ function extractYouTubeId(input) {
 
 const NAV_GROUPS = [
   {
-    groupTitle: '1. ĐIỀU HÀNH LIVE',
+    groupTitle: '1. ĐIỀU HÀNH LIVE (4)',
     items: [
       { key: 'overview', label: 'Tổng Quan & Health', icon: Activity },
       { key: 'switchboard', label: 'Phân Hệ & Thông Báo', icon: Radio },
+      { key: 'community_chat', label: 'Chat Chung & Logic', icon: Megaphone },
       { key: 'errors', label: 'Trung Tâm Lỗi Live', icon: AlertTriangle }
     ]
   },
   {
-    groupTitle: '2. NGƯỜI DÙNG & LỚP',
+    groupTitle: '2. NGƯỜI DÙNG & GAME (4)',
     items: [
       { key: 'users', label: 'Tài Khoản & Cấp Phát', icon: Users },
-      { key: 'sessions_security', label: 'Thiết Bị & Lịch Sử', icon: Smartphone },
-      { key: 'level_controls', label: 'Khóa Cấp Độ L1–L6', icon: ShieldCheck },
-      { key: 'arena_control', label: 'Quản Lý Game & 300 Ải', icon: Gamepad2 },
-      { key: 'homework', label: 'Bài Tập & Chấm Điểm', icon: FileText }
+      { key: 'sessions_security', label: 'Thiết Bị & Bảo Mật', icon: Smartphone },
+      { key: 'arena_control', label: 'Game 2–6 Ng & 300 Ải', icon: Gamepad2 },
+      { key: 'level_controls', label: 'Khóa Cấp Độ L1–L6', icon: ShieldCheck }
     ]
   },
   {
-    groupTitle: '3. KHO NỘI DUNG SỐNG',
+    groupTitle: '3. KHO NỘI DUNG SỐNG (4)',
     items: [
       { key: 'vocab_en', label: 'Từ Vựng Anh 3D', icon: Database },
       { key: 'vocab_zh', label: 'Từ Điển Trung HSK', icon: Sparkles },
@@ -98,9 +100,10 @@ const NAV_GROUPS = [
     ]
   },
   {
-    groupTitle: '4. AI, CẤU HÌNH & OPS',
+    groupTitle: '4. DI SẢN, AI & OPS (4)',
     items: [
-      { key: 'backdrops', label: '20 Nền Kawaii Tối', icon: Palette },
+      { key: 'backdrops', label: '20 Họa Tiết & 20 Nền', icon: Palette },
+      { key: 'homework', label: 'Bài Tập & Chấm Điểm', icon: FileText },
       { key: 'ai_tech', label: 'AI Gia Sư & Cấu Hình', icon: Bot },
       { key: 'ops_backup', label: 'Flags, Nhật Ký & Backup', icon: HardDrive }
     ]
@@ -123,7 +126,9 @@ export default function AdminDashboardView({
   onOpenStudentPreview,
   onRefreshLiveConfig,
   previewBackdropId = '',
-  onPreviewBackdrop
+  onPreviewBackdrop,
+  previewMotifId = '',
+  onPreviewMotif
 }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [curriculumSubTab, setCurriculumSubTab] = useState('lessons'); // 'lessons' | 'age'
@@ -2426,12 +2431,30 @@ export default function AdminDashboardView({
               </div>
             )}
 
-            {/* ══════════════════ TAB 11B: STUDIO 20 NỀN KAWAII TỐI LIVE ══════════════════ */}
+            {/* ══════════════════ TAB 11A: KÊNH CHAT CHUNG & KIỂM SOÁT LOGIC TOÀN HỆ THỐNG ══════════════════ */}
+            {activeTab === 'community_chat' && (
+              <AdminCommunityChatPanel
+                sysConfig={sysConfig}
+                addToast={addToast}
+                onUpdateGlobalConfig={(updates) => {
+                  setSysConfig((prev) => ({ ...prev, ...updates }));
+                  runLiveMutation(
+                    () => adminApi.updateConfig(updates),
+                    '✅ Đã cập nhật cấu hình Kênh Chat Chung toàn hệ thống!'
+                  );
+                }}
+              />
+            )}
+
+            {/* ══════════════════ TAB 11B: STUDIO 20 HỌA TIẾT VIỀN & 20 NỀN KAWAII TỐI LIVE ══════════════════ */}
             {activeTab === 'backdrops' && (
               <AdminBackdropStudioPanel
                 activeBackdropId={sysConfig.kawaiiBackdropId || DEFAULT_KAWAII_BACKDROP_ID}
                 previewBackdropId={previewBackdropId}
                 onPreviewBackdrop={onPreviewBackdrop}
+                activeMotifId={sysConfig.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID}
+                previewMotifId={previewMotifId}
+                onPreviewMotif={onPreviewMotif}
                 isSaving={isSaving}
                 onPublishBackdrop={(nextId) => {
                   const chosen = resolveKawaiiBackdrop(nextId);
@@ -2440,6 +2463,15 @@ export default function AdminDashboardView({
                   runLiveMutation(
                     () => adminApi.updateConfig({ kawaiiBackdropId: chosen.id }),
                     `🎨 Đã đổi nền toàn hệ thống sang ${chosen.icon} #${String(chosen.number).padStart(2, '0')} ${chosen.name}!`
+                  );
+                }}
+                onPublishMotif={(nextId) => {
+                  const chosen = resolveLayoutMotif(nextId);
+                  setSysConfig((prev) => ({ ...prev, layoutMotifId: chosen.id }));
+                  onPreviewMotif?.('');
+                  runLiveMutation(
+                    () => adminApi.updateConfig({ layoutMotifId: chosen.id }),
+                    `🐉 Đã áp dụng Họa Tiết Viền & Linh Vật ${chosen.icon} #${String(chosen.number).padStart(2, '0')} ${chosen.name} toàn hệ thống!`
                   );
                 }}
               />

@@ -675,10 +675,10 @@ export default function SuperArenaPage() {
             <div className="arena-kawaii-topstripe" aria-hidden="true" />
             <CelebrationBurst burstKey={arenaBurstKey} />
             <div className="p-3.5 sm:p-5 space-y-3">
-              {/* TOP SYMMETRIC COMMAND HEADER (12-COL BALANCED GRID, ZERO TRUNCATED BUTTONS!) */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-center">
-                {/* Left Identity & 4 EVEN Status Pills */}
-                <div className="xl:col-span-7 flex flex-col sm:flex-row items-center sm:items-center gap-3.5 text-center sm:text-left min-w-0">
+              {/* TOP 100% SYMMETRIC EVEN COMMAND HEADER (6+6 EQUAL HALVES, ZERO LOPSIDED ASYMMETRY!) */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+                {/* Left Equal Half (6/12): Mascot Medallion & Identity */}
+                <div className="flex flex-col sm:flex-row items-center sm:items-center gap-3.5 text-center sm:text-left min-w-0">
                   <button
                     type="button"
                     onClick={() => launchBrainGame('pet')}
@@ -725,8 +725,8 @@ export default function SuperArenaPage() {
                   </div>
                 </div>
 
-                {/* Right Symmetrical Command Console: 2 EVEN Gauges + 2×2 Spacious 3D Utility Buttons (ZERO TRUNCATION!) */}
-                <div className="xl:col-span-5 flex flex-col gap-2 w-full">
+                {/* Right Equal Half (6/12): 2 EVEN Gauges + 2×2 Spacious 3D Utility Buttons (ZERO TRUNCATION!) */}
+                <div className="flex flex-col justify-center gap-2 w-full">
                   <div className="grid grid-cols-2 gap-2 p-2 rounded-2xl bg-[#161036]/80 border border-pink-300/25 shadow-inner">
                     <div className="flex items-center justify-center gap-2 py-0.5">
                       <RadialGauge value={campaignPct} max={100} size={42} stroke={4.5} color="#34d399" centerText={`${campaignPct}%`} subText="300 Ải" />

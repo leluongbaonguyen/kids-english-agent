@@ -1,5 +1,7 @@
 import { useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle } from 'lucide-react';
+import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
+import { resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
 import {
   applySystemFoldDomAttribute,
   getGlobalCompactFold,
@@ -144,10 +146,28 @@ export function Header({
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [aiReminderCount, setAiReminderCount] = useState(0);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [liveMotif, setLiveMotif] = useState(() => resolveLayoutMotif(getLiveSystemSnapshot()?.systemConfig?.layoutMotifId));
   useEffect(() => {
     const onCount = (e) => setAiReminderCount(Math.max(0, Number(e?.detail?.urgentCount) || 0));
+    const onChatEv = (e) => {
+      if (e?.detail?.action === 'new_message') {
+        setChatUnreadCount((c) => Math.min(99, c + 1));
+      }
+    };
+    const onChatOpen = () => setChatUnreadCount(0);
+    const unsubCfg = subscribeLiveSystemConfig((snap) => {
+      setLiveMotif(resolveLayoutMotif(snap?.systemConfig?.layoutMotifId));
+    });
     window.addEventListener('kids-ai-reminder-count', onCount);
-    return () => window.removeEventListener('kids-ai-reminder-count', onCount);
+    window.addEventListener('kids-community-chat-event', onChatEv);
+    window.addEventListener('kids-open-community-chat', onChatOpen);
+    return () => {
+      unsubCfg();
+      window.removeEventListener('kids-ai-reminder-count', onCount);
+      window.removeEventListener('kids-community-chat-event', onChatEv);
+      window.removeEventListener('kids-open-community-chat', onChatOpen);
+    };
   }, []);
   const [updateState, setUpdateState] = useState(getAppUpdateState);
   const [voiceSettings, setVoiceSettings] = useState(getVoiceSettings);
@@ -279,8 +299,15 @@ export function Header({
                       </span>
                     </span>
                   )}
-                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'hidden sm:inline'} text-[14px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-pink-200 via-white to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
-                    Kids Academy ✨
+                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'hidden sm:inline'} text-[14px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
+                    Kids Academy 🇻🇳
+                  </span>
+                  <span
+                    className="hidden 2xl:inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-full bg-white/[0.08] border border-amber-300/35 text-[10px] font-black text-amber-100 whitespace-nowrap"
+                    title={`Họa tiết đang bật: ${liveMotif.name} • Linh vật: ${liveMotif.mascotName}`}
+                  >
+                    <span>{liveMotif.icon}</span>
+                    <span>{liveMotif.mascotEmoji}</span>
                   </span>
                 </div>
               </div>
@@ -302,6 +329,27 @@ export function Header({
               {aiReminderCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full bg-rose-500 text-white text-[8.5px] font-black leading-none text-center border border-white">
                   {aiReminderCount > 9 ? '9+' : aiReminderCount}
+                </span>
+              )}
+            </button>
+
+            {/* 1-Tap Global Real-Time Community Chat Button (Students + Parents + Admin) */}
+            <button
+              type="button"
+              data-header-community-chat-btn="true"
+              onClick={() => {
+                setChatUnreadCount(0);
+                window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }));
+              }}
+              className="relative inline-flex h-9 w-9 lg:w-auto lg:px-2.5 rounded-2xl text-[11px] font-black bg-gradient-to-r from-pink-500/25 via-rose-500/25 to-amber-500/25 border border-amber-300/45 text-amber-100 hover:text-white hover:border-amber-200 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
+              title="Mở Kênh Chat Chung Toàn Hệ Thống (Học viên, Phụ huynh & Mời chơi 2–6 người)"
+              aria-label="Kênh Chat Chung"
+            >
+              <MessageCircle className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-amber-300 shrink-0" />
+              <span className="hidden lg:inline">Chat Chung</span>
+              {chatUnreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full bg-rose-500 text-white text-[8.5px] font-black leading-none text-center border border-white">
+                  {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
                 </span>
               )}
             </button>

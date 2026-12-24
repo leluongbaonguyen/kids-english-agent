@@ -243,6 +243,21 @@ export default function MemoryOnlineLobbyModal({
                       {hasCopiedLink ? <Check className="h-4 w-4 text-emerald-300" /> : <Share2 className="h-4 w-4 text-cyan-200" />}
                       <span>{hasCopiedLink ? 'Đã Chép Link!' : 'Gửi Link Tham Gia'}</span>
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.dispatchEvent(
+                          new CustomEvent('kids-open-community-chat', {
+                            detail: { channel: 'multiplayer', roomInviteCode: roomCode }
+                          })
+                        );
+                      }}
+                      className="px-3.5 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-pink-500 to-amber-500 text-slate-950 shadow-md hover:scale-105 transition flex items-center gap-1.5 cursor-pointer border border-amber-200"
+                    >
+                      <span>💬</span>
+                      <span>Mời Qua Chat Chung</span>
+                    </button>
                   </div>
 
                   {/* Connection Status Box */}

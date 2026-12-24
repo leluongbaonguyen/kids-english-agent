@@ -110,12 +110,6 @@ export function SystemStatusErrorScreen({
             {cfg.desc}
           </p>
 
-          {attemptedPath && (
-            <div className="px-3 py-1.5 rounded-xl bg-slate-950/90 border border-white/10 font-mono-code text-[11px] text-cyan-300 max-w-full truncate">
-              Đường dẫn: {attemptedPath}
-            </div>
-          )}
-
           {retryNote && (
             <div className="px-3.5 py-2 rounded-xl bg-slate-900/95 border border-amber-400/40 text-xs font-bold text-amber-200">
               {retryNote}

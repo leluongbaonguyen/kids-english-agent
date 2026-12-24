@@ -37,6 +37,29 @@ const VALID_KAWAII_BACKDROP_IDS = new Set([
   'crystal_prism_studio'
 ]);
 
+const VALID_LAYOUT_MOTIF_IDS = new Set([
+  'ly_dynasty_dragon',
+  'dong_son_bronze',
+  'nhat_tan_peach',
+  'khue_van_cac',
+  'ha_long_jade_dragon',
+  'christmas_santa_velvet',
+  'christmas_snow_crystal',
+  'christmas_gingerbread',
+  'christmas_aurora_reindeer',
+  'christmas_pine_lantern',
+  'hue_imperial_phoenix',
+  'hoi_an_lantern_night',
+  'danang_dragon_bridge',
+  'saigon_apricot_gold',
+  'dong_thap_lotus_jade',
+  'lac_hong_bamboo',
+  'bat_trang_celadon',
+  'mid_autumn_carp',
+  'starlight_owl_scholar',
+  'kawaii_viet_unicorn'
+]);
+
 const DEFAULT_SYSTEM_CONFIG = {
   appName: 'KIDS ACADEMY PRO',
   heroBadge: 'Học Viện Song Ngữ V20.0 • 3D Studio',
@@ -48,6 +71,10 @@ const DEFAULT_SYSTEM_CONFIG = {
   maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
   motion3dMode: 'ultra', // 'ultra' | 'balanced' | 'eco'
   kawaiiBackdropId: 'cosmic_velvet_dream',
+  layoutMotifId: 'ly_dynasty_dragon',
+  communityChatEnabled: true,
+  communityChatSlowModeSec: 2,
+  communityChatAnnouncement: '',
   musicVolume: 0.45,
   soundEffectsEnabled: true,
   autoSpeakOnCard: true,
@@ -578,6 +605,37 @@ export class SystemAdminDO extends DurableObject {
       CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users(LOWER(email));
       CREATE INDEX IF NOT EXISTS idx_users_username_lower ON users(LOWER(username));
       CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS community_chat_messages (
+        id TEXT PRIMARY KEY,
+        channel TEXT NOT NULL DEFAULT 'general',
+        user_id TEXT NOT NULL,
+        username TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'student',
+        avatar TEXT DEFAULT '🇻🇳',
+        text TEXT NOT NULL,
+        sticker TEXT DEFAULT '',
+        reply_to_id TEXT DEFAULT '',
+        reply_preview TEXT DEFAULT '',
+        room_invite_code TEXT DEFAULT '',
+        is_admin_broadcast INTEGER NOT NULL DEFAULT 0,
+        pinned INTEGER NOT NULL DEFAULT 0,
+        deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_community_chat_channel ON community_chat_messages(channel, deleted, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS community_chat_mutes (
+        user_id TEXT PRIMARY KEY,
+        username TEXT DEFAULT '',
+        display_name TEXT DEFAULT '',
+        muted_until TEXT NOT NULL,
+        reason TEXT DEFAULT '',
+        muted_by TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
     `);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
@@ -2255,6 +2313,13 @@ export class SystemAdminDO extends DurableObject {
     merged.kawaiiBackdropId = VALID_KAWAII_BACKDROP_IDS.has(candidateBackdrop)
       ? candidateBackdrop
       : 'cosmic_velvet_dream';
+    const candidateMotif = String(merged.layoutMotifId || '').trim();
+    merged.layoutMotifId = VALID_LAYOUT_MOTIF_IDS.has(candidateMotif)
+      ? candidateMotif
+      : 'ly_dynasty_dragon';
+    merged.communityChatEnabled = merged.communityChatEnabled !== false;
+    merged.communityChatSlowModeSec = Math.max(0, Math.min(60, Math.round(Number(merged.communityChatSlowModeSec) || 0)));
+    merged.communityChatAnnouncement = String(merged.communityChatAnnouncement || '').trim().slice(0, 280);
 
     const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...cleanMerged } = merged;
     const now = new Date().toISOString();
@@ -5265,6 +5330,320 @@ export class SystemAdminDO extends DurableObject {
       fourStepPlan,
       nextReviewInDays: myChar ? myChar.sm2IntervalDays : 1,
       generatedAt: Date.now()
+    };
+  }
+
+  // =========================================================================
+  // GLOBAL REAL-TIME COMMUNITY CHAT (STUDENTS + PARENTS + ADMIN) & LOGIC AUDIT
+  // =========================================================================
+  _broadcastCommunityChatEvent(eventPayload) {
+    const payload = JSON.stringify({
+      type: 'community_chat_event',
+      ...eventPayload,
+      serverTime: Date.now()
+    });
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(payload);
+      } catch {}
+    }
+  }
+
+  _countOnlineUniqueUsers() {
+    const ids = new Set();
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        const att = ws.deserializeAttachment();
+        if (att?.userId) ids.add(String(att.userId));
+      } catch {}
+    }
+    return ids.size;
+  }
+
+  listCommunityChatMessages({ channel = 'general', limit = 60, userId = '' } = {}) {
+    const sql = this.ctx.storage.sql;
+    const validChannels = new Set(['general', 'study_qa', 'parents', 'multiplayer', 'all']);
+    const safeChan = validChannels.has(String(channel)) ? String(channel) : 'general';
+    const safeLimit = Math.max(10, Math.min(120, Math.floor(Number(limit) || 60)));
+    const cfg = this.getGlobalSettings();
+
+    const rows =
+      safeChan === 'all'
+        ? sql
+            .exec(
+              'SELECT * FROM community_chat_messages WHERE deleted = 0 ORDER BY created_at DESC LIMIT ?',
+              safeLimit
+            )
+            .toArray()
+        : sql
+            .exec(
+              'SELECT * FROM community_chat_messages WHERE channel = ? AND deleted = 0 ORDER BY created_at DESC LIMIT ?',
+              safeChan,
+              safeLimit
+            )
+            .toArray();
+
+    const pinnedRows =
+      safeChan === 'all'
+        ? sql.exec('SELECT * FROM community_chat_messages WHERE deleted = 0 AND pinned = 1 ORDER BY created_at DESC LIMIT 5').toArray()
+        : sql
+            .exec(
+              'SELECT * FROM community_chat_messages WHERE channel = ? AND deleted = 0 AND pinned = 1 ORDER BY created_at DESC LIMIT 5',
+              safeChan
+            )
+            .toArray();
+
+    let muteInfo = null;
+    if (userId) {
+      const mRow = sql.exec('SELECT * FROM community_chat_mutes WHERE user_id = ? LIMIT 1', String(userId)).toArray()[0];
+      if (mRow && new Date(mRow.muted_until).getTime() > Date.now()) {
+        muteInfo = { mutedUntil: mRow.muted_until, reason: mRow.reason || 'Tạm khóa chat bởi Quản trị viên' };
+      }
+    }
+
+    const mapRow = (r) => ({
+      id: r.id,
+      channel: r.channel,
+      userId: r.user_id,
+      username: r.username,
+      displayName: r.display_name,
+      role: r.role,
+      avatar: r.avatar || '🇻🇳',
+      text: r.text,
+      sticker: r.sticker || '',
+      replyToId: r.reply_to_id || '',
+      replyPreview: r.reply_preview || '',
+      roomInviteCode: r.room_invite_code || '',
+      isAdminBroadcast: Boolean(r.is_admin_broadcast),
+      pinned: Boolean(r.pinned),
+      createdAt: r.created_at
+    });
+
+    return {
+      ok: true,
+      channel: safeChan,
+      chatEnabled: cfg.communityChatEnabled !== false,
+      slowModeSec: Number(cfg.communityChatSlowModeSec) || 0,
+      announcement: cfg.communityChatAnnouncement || '',
+      onlineUsersCount: this._countOnlineUniqueUsers(),
+      muteInfo,
+      pinnedMessages: pinnedRows.map(mapRow),
+      messages: rows.reverse().map(mapRow)
+    };
+  }
+
+  postCommunityChatMessage(user, payload = {}) {
+    if (!user || !user.id) return { ok: false, status: 401, error: 'Cần đăng nhập để gửi tin nhắn.' };
+    const cfg = this.getGlobalSettings();
+    const isAdmin = String(user.role || '').toLowerCase() === 'admin';
+    if (cfg.communityChatEnabled === false && !isAdmin) {
+      return { ok: false, status: 403, error: 'Kênh Chat Chung hiện đang tạm khóa bởi Quản trị viên.' };
+    }
+
+    const sql = this.ctx.storage.sql;
+    const uid = String(user.id);
+    if (!isAdmin) {
+      const mRow = sql.exec('SELECT * FROM community_chat_mutes WHERE user_id = ? LIMIT 1', uid).toArray()[0];
+      if (mRow && new Date(mRow.muted_until).getTime() > Date.now()) {
+        return {
+          ok: false,
+          status: 403,
+          error: `Tài khoản của bạn đang bị tạm khóa chat đến ${new Date(mRow.muted_until).toLocaleTimeString('vi-VN')} (${mRow.reason || 'Quy định phòng chat'}).`
+        };
+      }
+      const slowSec = Math.max(0, Number(cfg.communityChatSlowModeSec) || 0);
+      if (slowSec > 0) {
+        const lastRow = sql
+          .exec('SELECT created_at FROM community_chat_messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 1', uid)
+          .toArray()[0];
+        if (lastRow && Date.now() - new Date(lastRow.created_at).getTime() < slowSec * 1000) {
+          return { ok: false, status: 429, error: `Chế độ chống spam: vui lòng chờ ${slowSec} giây giữa các tin nhắn.` };
+        }
+      }
+    }
+
+    const validChannels = new Set(['general', 'study_qa', 'parents', 'multiplayer']);
+    const channel = validChannels.has(String(payload.channel)) ? String(payload.channel) : 'general';
+    const cleanText = String(payload.text || '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 500);
+    const sticker = String(payload.sticker || '').trim().slice(0, 64);
+    const roomInviteCode = String(payload.roomInviteCode || '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 24);
+
+    if (!cleanText && !sticker && !roomInviteCode) {
+      return { ok: false, status: 400, error: 'Nội dung tin nhắn không được để trống.' };
+    }
+
+    const replyToId = String(payload.replyToId || '').trim().slice(0, 64);
+    const replyPreview = String(payload.replyPreview || '').replace(/<[^>]*>/g, '').trim().slice(0, 120);
+    const avatar = String(payload.avatar || (isAdmin ? '👑' : user.role === 'parent' ? '👨‍👩‍👧' : '🇻🇳')).slice(0, 12);
+    const isAdminBroadcast = isAdmin && Boolean(payload.isAdminBroadcast) ? 1 : 0;
+    const pinned = isAdmin && Boolean(payload.pinned) ? 1 : 0;
+    const id = randomId('chat');
+    const now = new Date().toISOString();
+
+    sql.exec(
+      `INSERT INTO community_chat_messages
+        (id, channel, user_id, username, display_name, role, avatar, text, sticker, reply_to_id, reply_preview, room_invite_code, is_admin_broadcast, pinned, deleted, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      id,
+      channel,
+      uid,
+      String(user.username || 'user').slice(0, 48),
+      String(user.displayName || user.display_name || user.username || 'Thành Viên').slice(0, 64),
+      String(user.role || 'student'),
+      avatar,
+      cleanText || (roomInviteCode ? `🎮 Mời mọi người vào phòng ${roomInviteCode} chơi cùng 2–6 người nhé!` : sticker),
+      sticker,
+      replyToId,
+      replyPreview,
+      roomInviteCode,
+      isAdminBroadcast,
+      pinned,
+      now
+    );
+
+    // Keep storage trim (retain newest 2,500 messages globally)
+    try {
+      sql.exec(
+        'DELETE FROM community_chat_messages WHERE pinned = 0 AND id NOT IN (SELECT id FROM community_chat_messages ORDER BY created_at DESC LIMIT 2500)'
+      );
+    } catch {}
+
+    const messageObj = {
+      id,
+      channel,
+      userId: uid,
+      username: String(user.username || 'user'),
+      displayName: String(user.displayName || user.display_name || user.username || 'Thành Viên'),
+      role: String(user.role || 'student'),
+      avatar,
+      text: cleanText || (roomInviteCode ? `🎮 Mời mọi người vào phòng ${roomInviteCode} chơi cùng 2–6 người nhé!` : sticker),
+      sticker,
+      replyToId,
+      replyPreview,
+      roomInviteCode,
+      isAdminBroadcast: Boolean(isAdminBroadcast),
+      pinned: Boolean(pinned),
+      createdAt: now
+    };
+
+    this._broadcastCommunityChatEvent({
+      action: 'new_message',
+      channel,
+      message: messageObj,
+      onlineUsersCount: this._countOnlineUniqueUsers()
+    });
+
+    return { ok: true, message: messageObj };
+  }
+
+  deleteCommunityChatMessage(user, msgId) {
+    if (!user || !user.id) return { ok: false, status: 401, error: 'Unauthorized' };
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT id, user_id, channel FROM community_chat_messages WHERE id = ? LIMIT 1', String(msgId || '')).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tin nhắn.' };
+    const isAdmin = String(user.role || '').toLowerCase() === 'admin';
+    if (!isAdmin && String(row.user_id) !== String(user.id)) {
+      return { ok: false, status: 403, error: 'Bạn chỉ có thể xóa tin nhắn của chính mình.' };
+    }
+    sql.exec('UPDATE community_chat_messages SET deleted = 1, pinned = 0 WHERE id = ?', row.id);
+    if (isAdmin) {
+      this._recordAudit('CHAT.DELETE', 'COMMUNITY_CHAT', row.id, `Admin xóa tin nhắn kênh #${row.channel}`, user.username || 'Admin');
+    }
+    this._broadcastCommunityChatEvent({ action: 'delete_message', channel: row.channel, messageId: row.id });
+    return { ok: true, id: row.id };
+  }
+
+  pinCommunityChatMessage(actor, msgId, pinned = true) {
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT id, channel FROM community_chat_messages WHERE id = ? AND deleted = 0 LIMIT 1', String(msgId || '')).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tin nhắn.' };
+    const flag = pinned ? 1 : 0;
+    sql.exec('UPDATE community_chat_messages SET pinned = ? WHERE id = ?', flag, row.id);
+    this._recordAudit(flag ? 'CHAT.PIN' : 'CHAT.UNPIN', 'COMMUNITY_CHAT', row.id, `${flag ? 'Ghim' : 'Bỏ ghim'} tin nhắn ở #${row.channel}`, actor);
+    this._broadcastCommunityChatEvent({ action: 'pin_message', channel: row.channel, messageId: row.id, pinned: Boolean(flag) });
+    return { ok: true, id: row.id, pinned: Boolean(flag) };
+  }
+
+  muteCommunityChatUser(actor, { userId, minutes = 30, reason = '' } = {}) {
+    const sql = this.ctx.storage.sql;
+    const uid = String(userId || '').trim();
+    if (!uid) return { ok: false, status: 400, error: 'Thiếu userId' };
+    const mins = Math.floor(Number(minutes) || 0);
+    if (mins <= 0) {
+      sql.exec('DELETE FROM community_chat_mutes WHERE user_id = ?', uid);
+      this._recordAudit('CHAT.UNMUTE', 'COMMUNITY_CHAT', uid, 'Gỡ khóa chat cho tài khoản', actor);
+      return { ok: true, unmuted: true, userId: uid };
+    }
+    const uRow = sql.exec('SELECT username, display_name FROM users WHERE id = ? LIMIT 1', uid).toArray()[0];
+    const mutedUntil = new Date(Date.now() + Math.min(43200, mins) * 60000).toISOString();
+    const now = new Date().toISOString();
+    sql.exec(
+      `INSERT OR REPLACE INTO community_chat_mutes (user_id, username, display_name, muted_until, reason, muted_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      uid,
+      uRow?.username || uid,
+      uRow?.display_name || uRow?.username || uid,
+      mutedUntil,
+      String(reason || 'Vi phạm nội quy phòng chat').slice(0, 160),
+      actor,
+      now
+    );
+    this._recordAudit('CHAT.MUTE', 'COMMUNITY_CHAT', uid, `Khóa chat ${mins} phút: ${reason || 'Nội quy'}`, actor);
+    return { ok: true, userId: uid, mutedUntil };
+  }
+
+  listCommunityChatMutes() {
+    const nowIso = new Date().toISOString();
+    const rows = this.ctx.storage.sql
+      .exec('SELECT * FROM community_chat_mutes WHERE muted_until > ? ORDER BY updated_at DESC', nowIso)
+      .toArray();
+    return {
+      ok: true,
+      mutes: rows.map((r) => ({
+        userId: r.user_id,
+        username: r.username,
+        displayName: r.display_name,
+        mutedUntil: r.muted_until,
+        reason: r.reason,
+        mutedBy: r.muted_by
+      }))
+    };
+  }
+
+  runDeepSystemLogicAudit(actor = 'Admin') {
+    const sql = this.ctx.storage.sql;
+    const cfg = this.getGlobalSettings();
+    const userCount = Number(sql.exec('SELECT COUNT(*) AS c FROM users').toArray()[0]?.c || 0);
+    const activeSessCount = Number(
+      sql.exec('SELECT COUNT(*) AS c FROM user_sessions WHERE revoked_at IS NULL AND expires_at > ?', new Date().toISOString()).toArray()[0]?.c || 0
+    );
+    const chatMsgCount = Number(sql.exec('SELECT COUNT(*) AS c FROM community_chat_messages WHERE deleted = 0').toArray()[0]?.c || 0);
+    const openErrCount = Number(sql.exec("SELECT COUNT(*) AS c FROM error_groups WHERE status != 'resolved'").toArray()[0]?.c || 0);
+    const wsSockets = this.ctx.getWebSockets().length;
+
+    const checks = [
+      { id: 'auth_fail_closed', label: 'Chế độ khóa xác thực chặt (Fail-Closed + Tắt tự đăng ký)', ok: cfg.strictFailClosedAuth !== false && cfg.allowSelfRegistration === false },
+      { id: 'backdrop_valid', label: `Nền tối Kawaii hợp lệ (${cfg.kawaiiBackdropId})`, ok: VALID_KAWAII_BACKDROP_IDS.has(cfg.kawaiiBackdropId) },
+      { id: 'motif_valid', label: `Họa tiết viền & linh vật hợp lệ (${cfg.layoutMotifId || 'ly_dynasty_dragon'})`, ok: VALID_LAYOUT_MOTIF_IDS.has(cfg.layoutMotifId || 'ly_dynasty_dragon') },
+      { id: 'chat_engine', label: `Kênh Chat Chung Real-Time (${chatMsgCount} tin nhắn, ${wsSockets} kết nối WS)`, ok: true },
+      { id: 'accounts_sessions', label: `Tài khoản & Phiên an toàn (${userCount} TK • ${activeSessCount} phiên đang mở)`, ok: userCount > 0 },
+      { id: 'error_health', label: `Lỗi hệ thống chưa xử lý (${openErrCount})`, ok: openErrCount === 0 }
+    ];
+    this._recordAudit('SYSTEM.LOGIC_AUDIT', 'SYSTEM', 'audit', `Chạy kiểm tra logic toàn hệ thống (${checks.filter((c) => c.ok).length}/${checks.length} đạt)`, actor);
+    return {
+      ok: true,
+      passedCount: checks.filter((c) => c.ok).length,
+      totalChecks: checks.length,
+      metrics: { userCount, activeSessCount, chatMsgCount, openErrCount, wsSockets, onlineUsers: this._countOnlineUniqueUsers() },
+      checks,
+      auditedAt: new Date().toISOString()
     };
   }
 
