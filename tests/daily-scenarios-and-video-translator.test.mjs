@@ -71,7 +71,7 @@ test('Video Translation Engine parses all YouTube formats, timedtext XML/JSON3, 
   assert.equal(chapters.lines[1].startSec, 90);
 });
 
-test('1,000 Daily-Life Scenarios Engine generates 1,000 strictly unique scenarios (20×50) with exact 1-to-1 Ruby tokens', () => {
+test('1,000 Daily-Life Scenarios Engine generates 1,000 strictly unique scenarios × 20 pages = 20,000 pages with exact 1-to-1 Ruby tokens & domain authenticity', () => {
   assert.equal(DAILY_SCENARIO_THEMES.length, 20, 'Must have exactly 20 daily-life themes');
   const all = generateAll1000DailyScenarios();
   assert.equal(all.length, 1000, 'Must generate exact 1,000 daily-life scenarios');
@@ -81,6 +81,7 @@ test('1,000 Daily-Life Scenarios Engine generates 1,000 strictly unique scenario
   const viSet = new Set();
   const enSet = new Set();
   const themeCounts = new Map();
+  let totalPages = 0;
 
   for (const s of all) {
     assert.ok(!idSet.has(s.id), `Duplicate id ${s.id}`);
@@ -94,25 +95,39 @@ test('1,000 Daily-Life Scenarios Engine generates 1,000 strictly unique scenario
     themeCounts.set(s.theme_id, (themeCounts.get(s.theme_id) || 0) + 1);
 
     assert.match(s.image_url, /^https:\/\//, `Scenario ${s.id} must have valid HTTPS image URL`);
-    assert.ok(Array.isArray(s.turns) && s.turns.length === 4, `Scenario ${s.id} must have 4 interactive turns`);
+    assert.ok(Array.isArray(s.turns) && s.turns.length === 20, `Scenario ${s.id} must have EXACT 20 interactive pages (got ${s.turns?.length})`);
+    totalPages += s.turns.length;
+
+    const patterns = new Set();
     for (const turn of s.turns) {
       const joinedTokens = turn.tokens.map((t) => t.zh).join('');
-      assert.equal(joinedTokens, turn.zh, `Token stream must reconstruct turn.zh verbatim in ${s.id} step ${turn.step}`);
-      assert.equal(turn.choices.length, 3, `Turn must have 3 choices A/B/C in ${s.id}`);
+      assert.equal(joinedTokens, turn.zh, `Token stream must reconstruct turn.zh verbatim in ${s.id} page ${turn.step}`);
+      assert.equal(turn.choices.length, 3, `Page must have 3 choices A/B/C in ${s.id} page ${turn.step}`);
       const bestCount = turn.choices.filter((c) => c.isBest).length;
-      assert.equal(bestCount, 1, `Turn must have exact 1 optimal choice in ${s.id}`);
+      assert.equal(bestCount, 1, `Page must have exact 1 optimal choice in ${s.id} page ${turn.step}`);
+      assert.ok(turn.grammarPoint?.pattern && turn.grammarPoint?.explanation, `Missing grammarPoint in ${s.id} page ${turn.step}`);
+      assert.ok(turn.cultureTip && turn.cultureTip.length >= 10, `Missing cultureTip in ${s.id} page ${turn.step}`);
+      patterns.add(turn.grammarPoint.pattern);
     }
+    assert.ok(patterns.size >= 18, `Scenario ${s.id} should cover >=18 distinct grammar patterns across 20 pages (got ${patterns.size})`);
   }
+
+  assert.equal(totalPages, 20000, 'Total interactive pages across 1,000 scenarios must be exact 20,000');
 
   for (const theme of DAILY_SCENARIO_THEMES) {
     assert.equal(themeCounts.get(theme.id), 50, `Theme ${theme.id} must have exactly 50 scenarios`);
   }
 
-  // Flagship #1 honors the user's exact reference screenshot story
+  // Flagship #1 honors the user's exact reference screenshot story across 20 full pages
   assert.equal(all[0].id, 'scn_0001');
   assert.equal(all[0].title_zh, '顾客与骑手发生争执');
   assert.equal(all[0].character_tag_zh, '新骑手');
+  assert.equal(all[0].turns.length, 20);
   assert.ok(all[0].turns[0].zh.includes('骂'));
+
+  // Domain authenticity check: Milk Tea scenario (#51) talks genuinely about milk tea, NOT delivery riders!
+  const boba1 = all.find((s) => s.theme_id === 'cafe_boba');
+  assert.ok(boba1 && boba1.turns.some((pg) => pg.zh.includes('奶茶') || pg.zh.includes('咖啡')), 'Cafe theme must use authentic cafe dialogue');
 });
 
 test('Real SQLite Database & CLI Command Tool (`scripts/scenarios-db.mjs`) query, progress & saved-words cleanly', () => {
@@ -137,6 +152,7 @@ test('Real SQLite Database & CLI Command Tool (`scripts/scenarios-db.mjs`) query
 
     const detailA = getLocalScenarioById(db, 'scn_0001', 'user_a');
     const detailB = getLocalScenarioById(db, 'scn_0001', 'user_b');
+    assert.equal(detailA.scenario.turns.length, 20, 'Hydrated scenario from SQLite must have 20 pages');
     assert.equal(detailA.scenario.completed, true);
     assert.equal(detailA.scenario.isFavorite, true);
     assert.equal(detailA.savedWords.length, 1);
@@ -182,6 +198,7 @@ test('Zero scenario data hardcoded in client bundle + full system-wide wiring & 
   assert.ok(!studioSrc.includes('scenarioSeedEngine'), 'Client UI must NEVER import scenarioSeedEngine');
   assert.ok(!apiSrc.includes('scenarioSeedEngine'), 'Client API must NEVER import scenarioSeedEngine');
   assert.ok(apiSrc.includes('/api/v1/scenarios/themes') && apiSrc.includes('/api/v1/scenarios/saved-words'));
+  assert.ok(studioSrc.includes('data-daily-scenarios-list-view="true"') && studioSrc.includes('data-scenario-20page-nav="true"') && studioSrc.includes('data-scenario-grammar-box="true"'));
 
   // System-wide wiring
   assert.ok(locSrc.includes("'daily_scenarios'"));

@@ -170,10 +170,18 @@ if (cmd === 'sql') {
 
 if (cmd === 'export') {
   const outPath = path.resolve(String(flags.out || 'data/daily_scenarios_export.json'));
-  const rows = db.prepare('SELECT * FROM daily_scenarios ORDER BY seq ASC').all();
+  const rows = db
+    .prepare(
+      `SELECT s.*, p.pages_json, p.page_count
+       FROM daily_scenarios s
+       LEFT JOIN daily_scenario_pages p ON p.scenario_id = s.id
+       ORDER BY s.seq ASC`
+    )
+    .all();
   const payload = rows.map((r) => ({
     ...r,
-    turns: JSON.parse(r.turns_json || '[]'),
+    pageCount: Number(r.page_count) || 20,
+    turns: JSON.parse(r.pages_json || r.turns_json || '[]'),
     vocab: JSON.parse(r.vocab_json || '[]')
   }));
   fs.mkdirSync(path.dirname(outPath), { recursive: true });

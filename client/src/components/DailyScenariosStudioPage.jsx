@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Database,
   Heart,
+  Layers,
   Loader2,
   Mic,
   MicOff,
@@ -30,11 +31,19 @@ import { speakChineseWord, speakWord, stopSpeaking } from '../services/nativeSpe
 import { loadHanziStrokeData } from '../utils/hanziStrokeLoader.js';
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
+import { scrollToTop } from '../utils/scrollHelper.js';
 
 const SPEED_LIST = [
   { label: '0.7×', rate: 0.7 },
   { label: '1×', rate: 0.95 },
   { label: '1.2×', rate: 1.18 }
+];
+
+const ACT_TABS = [
+  { act: 1, label: 'Hồi 1: Khởi đầu', range: '1–5', startIdx: 0 },
+  { act: 2, label: 'Hồi 2: Cao trào', range: '6–10', startIdx: 5 },
+  { act: 3, label: 'Hồi 3: Xử lý', range: '11–15', startIdx: 10 },
+  { act: 4, label: 'Hồi 4: Tổng kết', range: '16–20', startIdx: 15 }
 ];
 
 function extractFirstHanziChars(str) {
@@ -56,6 +65,17 @@ function scoreSpokenOverlap(expectedZh, spokenRaw) {
     }
   }
   return Math.min(100, Math.round((hits / cleanExp.length) * 100));
+}
+
+function pickBestDefaultToken(tokens = []) {
+  if (!Array.isArray(tokens)) return null;
+  return (
+    tokens.find((tk) => tk.zh === '骂') ||
+    tokens.find((tk) => tk.hanViet && tk.defs && tk.defs.length > 0 && /[\u4e00-\u9fff]/.test(tk.zh)) ||
+    tokens.find((tk) => tk.defs && tk.defs.length > 0 && /[\u4e00-\u9fff]/.test(tk.zh)) ||
+    tokens.find((tk) => /[\u4e00-\u9fff]/.test(tk.zh)) ||
+    null
+  );
 }
 
 /**
@@ -197,9 +217,7 @@ function MiniStrokePreviewBox({ wordZh, onOpenFullWriting }) {
             <line x1="116" y1="0" x2="0" y2="116" stroke="#f59e0b" strokeDasharray="3 3" />
           </svg>
           <div ref={hostRef} className="relative z-10 w-[112px] h-[112px]" />
-          {loading && (
-            <Loader2 className="w-5 h-5 text-amber-300 animate-spin absolute z-20" />
-          )}
+          {loading && <Loader2 className="w-5 h-5 text-amber-300 animate-spin absolute z-20" />}
           {strokeCount > 0 && (
             <span className="absolute bottom-1 right-1 z-20 px-1.5 py-0.5 rounded bg-slate-950/90 border border-white/15 text-[9px] font-black text-amber-200">
               {strokeCount} nét
@@ -241,7 +259,10 @@ function MiniStrokePreviewBox({ wordZh, onOpenFullWriting }) {
 }
 
 export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
-  // Lobby state (strictly loaded from SQLite API!)
+  // 3-Level Matryoshka Drill-Down Navigation ('themes' -> 'list' -> 'player')
+  // Clicking ANY Theme card immediately enters 'list' at top of screen — NEVER hidden below the fold!
+  const [viewMode, setViewMode] = useState('themes');
+
   const [themesMeta, setThemesMeta] = useState({
     totalScenarios: 0,
     themeCount: 0,
@@ -260,7 +281,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [loadingLobby, setLoadingLobby] = useState(true);
   const [lobbyError, setLobbyError] = useState('');
 
-  // Active Story Player state
+  // Active 20-Page Story Player state
   const [activeScenario, setActiveScenario] = useState(null);
   const [loadingScenario, setLoadingScenario] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
@@ -269,7 +290,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [showTranslation, setShowTranslation] = useState(true);
   const [showDictDrawer, setShowDictDrawer] = useState(true);
   const [autoAudio, setAutoAudio] = useState(false);
-  const [showGrammarTip, setShowGrammarTip] = useState(false);
+  const [showGrammarBox, setShowGrammarBox] = useState(true);
   const [speedIdx, setSpeedIdx] = useState(1);
   const [brokenImages, setBrokenImages] = useState({});
 
@@ -345,6 +366,17 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     };
   }, []);
 
+  const handleOpenThemeFolder = useCallback((themeId) => {
+    setSelectedTheme(themeId || 'all');
+    setSelectedHsk(0);
+    setFavoriteOnly(false);
+    setAppliedQuery('');
+    setSearchInput('');
+    setPage(1);
+    setViewMode('list');
+    scrollToTop(true);
+  }, []);
+
   const openScenario = useCallback(async (scenarioId) => {
     setLoadingScenario(true);
     setSpokenResult(null);
@@ -358,21 +390,16 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       setActiveScenario(res.scenario);
       setStepIdx(0);
       setSelectedChoices({});
+      setViewMode('player');
+      scrollToTop(true);
+
       const nextSaved = {};
       (res.savedWords || []).forEach((w) => {
         if (w?.zh) nextSaved[w.zh] = true;
       });
       setSavedWordsMap(nextSaved);
-
-      // Auto-select first rich Chinese word in Turn 1 (e.g. "骂" in Flagship #1) for instant right-hand Dictionary view!
-      const firstTurns = res.scenario.turns || [];
-      const t0Tokens = firstTurns[0]?.tokens || [];
-      const richHit =
-        t0Tokens.find((tk) => tk.zh === '骂') ||
-        t0Tokens.find((tk) => tk.defs && tk.defs.length > 0 && /[\u4e00-\u9fff]/.test(tk.zh)) ||
-        t0Tokens.find((tk) => /[\u4e00-\u9fff]/.test(tk.zh)) ||
-        null;
-      setSelectedToken(richHit);
+      const t0Tokens = res.scenario.turns?.[0]?.tokens || [];
+      setSelectedToken(pickBestDefaultToken(t0Tokens));
     } catch (err) {
       addToast?.(`⚠️ ${err?.message || 'Không thể tải bài tình huống.'}`, 'error');
     } finally {
@@ -385,14 +412,36 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     return activeScenario.turns[stepIdx] || activeScenario.turns[0] || null;
   }, [activeScenario, stepIdx]);
 
+  // Update default highlighted dictionary word automatically when turning to a new page
+  const goToPage = useCallback((nextIdx) => {
+    if (!activeScenario?.turns?.length) return;
+    const bounded = Math.max(0, Math.min(activeScenario.turns.length - 1, nextIdx));
+    setStepIdx(bounded);
+    setSpokenResult(null);
+    setDictSearchResult(null);
+    const nextTokens = activeScenario.turns[bounded]?.tokens || [];
+    setSelectedToken(pickBestDefaultToken(nextTokens));
+  }, [activeScenario]);
+
+  // Keyboard ArrowLeft / ArrowRight quick page flip inside 20-page reader
+  useEffect(() => {
+    if (viewMode !== 'player' || !activeScenario) return undefined;
+    const onKey = (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.key === 'ArrowLeft') goToPage(stepIdx - 1);
+      if (e.key === 'ArrowRight') goToPage(stepIdx + 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewMode, activeScenario, stepIdx, goToPage]);
+
   const activeDictEntry = dictSearchResult || selectedToken;
 
-  // Auto-read dialogue when autoAudio is enabled
   useEffect(() => {
-    if (autoAudio && currentTurn?.zh) {
+    if (viewMode === 'player' && autoAudio && currentTurn?.zh) {
       speakChineseWord(currentTurn.zh, '', { bilingual: false, slow: speedIdx === 0 });
     }
-  }, [autoAudio, currentTurn?.zh, speedIdx]);
+  }, [viewMode, autoAudio, currentTurn?.zh, speedIdx]);
 
   const speakZh = (text) => {
     if (!text) return;
@@ -434,10 +483,10 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       } catch {}
 
       if (isFinalTurn) {
-        awardLearningStars(5, 'daily_scenarios', `Hoàn thành tình huống ${activeScenario.code}: ${activeScenario.titleVi}`);
+        awardLearningStars(10, 'daily_scenarios', `Hoàn thành trọn 20 trang ${activeScenario.code}: ${activeScenario.titleVi}`);
         setActiveScenario((prev) => (prev ? { ...prev, completed: true, bestScore: Math.max(prev.bestScore || 0, pct) } : prev));
         loadThemes();
-        addToast?.(`🎉 Xuất sắc! Hoàn thành tình huống "${activeScenario.titleVi}" (${pct}%)! +5 ⭐`, 'success');
+        addToast?.(`🏆 Xuất sắc! Hoàn thành trọn 20 trang "${activeScenario.titleVi}" (${pct}%)! +10 ⭐`, 'success');
       }
     }
   };
@@ -468,7 +517,6 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const handleQuickDictSearch = async () => {
     const q = dictSearchInput.trim();
     if (!q) return;
-    // 1. Check current scenario's tokens first
     for (const turn of activeScenario?.turns || []) {
       const hit = (turn.tokens || []).find((t) => t.zh === q || t.zh.includes(q));
       if (hit) {
@@ -476,7 +524,6 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
         return;
       }
     }
-    // 2. Lazy-load full Chinese dictionary on demand (zero initial boot cost!)
     try {
       const mod = await import('../constants/chineseDictionaryDatabase.js');
       const list = mod.CHINESE_DICTIONARY_DATABASE || mod.default || [];
@@ -561,41 +608,61 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     addToast?.(`✍️ Đã chuyển chữ "${clean}" sang Studio Tập Viết Hán Tự!`, 'success');
   };
 
+  const activeThemeObj = useMemo(
+    () => themesMeta.themes.find((t) => t.id === selectedTheme) || null,
+    [themesMeta.themes, selectedTheme]
+  );
+
   // =========================================================================
-  // VIEW 2: VISUAL-NOVEL INTERACTIVE STORY PLAYER (MATCHES REFERENCE LAYOUT!)
+  // LEVEL 3: 20-PAGE ULTRA-DETAILED INTERACTIVE STORY PLAYER
   // =========================================================================
-  if (activeScenario && currentTurn) {
+  if (viewMode === 'player' && activeScenario && currentTurn) {
     const totalSteps = activeScenario.turns.length;
     const pickedKey = selectedChoices[stepIdx];
     const pickedChoice = currentTurn.choices?.find((c) => c.key === pickedKey) || null;
-    const imgBroken = Boolean(brokenImages[activeScenario.id]);
+    const activeSceneImg = currentTurn.sceneImageUrl || activeScenario.imageUrl;
+    const imgKey = `${activeScenario.id}_${currentTurn.act || 1}`;
+    const imgBroken = Boolean(brokenImages[imgKey]);
+    const currentAct = currentTurn.act || Math.min(4, Math.floor(stepIdx / 5) + 1);
+    const completedPagesCount = Object.keys(selectedChoices).length;
 
     return (
-      <div
-        data-daily-scenarios-player="true"
-        className="w-full mx-auto space-y-3 animate-fadeIn"
-      >
+      <div data-daily-scenarios-player="true" className="w-full mx-auto space-y-3 animate-fadeIn">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-          {/* LEFT STAGE: VISUAL NOVEL + CHOICES + BOTTOM VOICE BAR */}
+          {/* LEFT STAGE: 20-PAGE VISUAL NOVEL + GRAMMAR BOX + CHOICES + VOICE BAR */}
           <div className={`${showDictDrawer ? 'lg:col-span-8' : 'lg:col-span-12'} space-y-3`}>
-            {/* Top HUD Bar matching screenshot */}
+            {/* Top HUD Bar */}
             <div className="rounded-2xl border border-amber-400/35 bg-[#121735]/95 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-lg">
               <div className="flex items-center gap-2 min-w-0">
                 <button
                   type="button"
                   onClick={() => {
                     stopSpeaking();
-                    setActiveScenario(null);
+                    setViewMode('list');
+                    scrollToTop(true);
                   }}
-                  className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 hover:text-white cursor-pointer shrink-0"
-                  title="Quay lại danh sách 1,000 tình huống"
+                  className="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 hover:text-white text-xs font-black flex items-center gap-1 cursor-pointer shrink-0"
+                  title="Quay lại danh sách bài tình huống"
                 >
                   <ArrowLeft className="w-4 h-4" />
+                  <span className="hidden sm:inline">Danh sách</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setViewMode('themes');
+                    scrollToTop(true);
+                  }}
+                  className="px-2.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-100 text-xs font-black cursor-pointer shrink-0"
+                  title="Quay về 20 Chủ Đề"
+                >
+                  🗂️ 20 Chủ Đề
                 </button>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/45 text-amber-200 text-[10.5px] font-black font-mono-code">
-                      #{activeScenario.seq} • {stepIdx + 1}/{totalSteps}
+                      #{activeScenario.seq} • Trang {stepIdx + 1}/{totalSteps}
                     </span>
                     <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-black">
                       HSK {activeScenario.hskLevel} • {activeScenario.cefrLevel}
@@ -654,23 +721,77 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       ? 'bg-pink-400 text-slate-950 border-pink-300 shadow'
                       : 'bg-slate-900 text-slate-300 border-white/15'
                   }`}
-                  title="Tự động đọc khi sang bước mới"
+                  title="Tự động đọc khi sang trang mới"
                 >
                   {autoAudio ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
+            {/* 4-ACT × 5-PAGE = 20-PAGE STORY NAVIGATOR BAR */}
+            <div
+              data-scenario-20page-nav="true"
+              className="rounded-2xl border border-white/12 bg-[#111630]/95 p-2.5 space-y-2 shadow"
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {ACT_TABS.map((a) => {
+                  const isActActive = currentAct === a.act;
+                  return (
+                    <button
+                      key={a.act}
+                      type="button"
+                      onClick={() => goToPage(a.startIdx)}
+                      className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-black transition cursor-pointer flex items-center justify-between gap-1 ${
+                        isActActive
+                          ? 'bg-gradient-to-r from-amber-400/25 to-pink-500/25 border-amber-300/60 text-amber-200'
+                          : 'bg-slate-950/80 border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <span className="truncate">{a.label}</span>
+                      <span className="font-mono-code text-[10px] opacity-80 shrink-0">{a.range}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-10 sm:grid-cols-[repeat(20,minmax(0,1fr))] gap-1">
+                {activeScenario.turns.map((pg, idx) => {
+                  const isCur = idx === stepIdx;
+                  const picked = selectedChoices[idx];
+                  const hit = picked ? pg.choices?.find((c) => c.key === picked) : null;
+                  const isDoneBest = Boolean(hit?.isBest);
+                  return (
+                    <button
+                      key={pg.step || idx}
+                      type="button"
+                      onClick={() => goToPage(idx)}
+                      className={`h-7 rounded-lg text-[10.5px] font-black font-mono-code border transition cursor-pointer ${
+                        isCur
+                          ? 'bg-amber-400 text-slate-950 border-amber-200 shadow scale-105'
+                          : isDoneBest
+                          ? 'bg-emerald-500/25 border-emerald-400/55 text-emerald-200'
+                          : picked
+                          ? 'bg-cyan-500/20 border-cyan-400/45 text-cyan-200'
+                          : 'bg-slate-950/85 border-white/10 text-slate-400 hover:border-amber-300/50 hover:text-white'
+                      }`}
+                      title={`Trang ${idx + 1}: ${pg.sceneTitle || ''}`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* VISUAL SCENE STAGE + CHARACTER TAG + DIALOGUE OVERLAY */}
             <div className="relative rounded-3xl border border-amber-300/35 bg-[#0b1026] overflow-hidden shadow-2xl">
-              <div className="relative min-h-[280px] sm:min-h-[340px] flex flex-col justify-between">
-                {/* Scene Artwork Backdrop */}
+              <div className="relative min-h-[290px] sm:min-h-[340px] flex flex-col justify-between">
                 <div className="absolute inset-0">
-                  {!imgBroken && activeScenario.imageUrl ? (
+                  {!imgBroken && activeSceneImg ? (
                     <img
-                      src={activeScenario.imageUrl}
+                      src={activeSceneImg}
                       alt={activeScenario.titleVi}
-                      onError={() => setBrokenImages((prev) => ({ ...prev, [activeScenario.id]: true }))}
+                      onError={() => setBrokenImages((prev) => ({ ...prev, [imgKey]: true }))}
                       className="w-full h-full object-cover opacity-70"
                     />
                   ) : (
@@ -679,11 +800,11 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   <div className="absolute inset-0 bg-gradient-to-t from-[#090d1f] via-[#090d1f]/55 to-[#090d1f]/35" />
                 </div>
 
-                {/* Top Floating Scene Context & Character Glossary Callout (matching "新骑手 · Xīn qí shǒu · tài xế mới") */}
+                {/* Top Scene Context & Character Glossary Callout */}
                 <div className="relative z-10 p-3.5 sm:p-4 flex flex-wrap items-start justify-between gap-2">
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/85 border border-white/20 text-[11px] font-bold text-slate-100 shadow-lg">
-                    <span>📍</span>
-                    <span>{activeScenario.settingVi}</span>
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-white/20 text-[11px] font-bold text-slate-100 shadow-lg max-w-full">
+                    <span className="text-amber-300 shrink-0">📍 Trang {stepIdx + 1}/{totalSteps}:</span>
+                    <span className="truncate">{currentTurn.sceneTitle || activeScenario.settingVi}</span>
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
@@ -701,58 +822,51 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowGrammarTip((v) => !v)}
-                      className="px-2.5 py-1.5 rounded-xl bg-indigo-500/35 border border-indigo-300/45 text-[11px] font-black text-indigo-100 cursor-pointer hover:bg-indigo-500/50"
+                      onClick={() => setShowGrammarBox((v) => !v)}
+                      className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-black cursor-pointer ${
+                        showGrammarBox
+                          ? 'bg-indigo-500 text-white border-indigo-300'
+                          : 'bg-indigo-500/30 border-indigo-300/45 text-indigo-100'
+                      }`}
                     >
-                      💡 Ngữ pháp
+                      📐 Cấu trúc &amp; Ngữ nghĩa
                     </button>
                   </div>
                 </div>
 
-                {showGrammarTip && activeScenario.grammarNote && (
-                  <div className="relative z-10 mx-4 rounded-xl bg-indigo-950/95 border border-indigo-400/45 px-3.5 py-2 text-xs text-indigo-100 shadow-lg">
-                    💡 <strong>Mẹo giao tiếp:</strong> {activeScenario.grammarNote}
-                  </div>
-                )}
-
-                {/* Left / Right Step Navigation Arrows */}
+                {/* Left / Right Page Flip Arrows */}
                 <button
                   type="button"
                   disabled={stepIdx === 0}
-                  onClick={() => {
-                    setStepIdx((i) => Math.max(0, i - 1));
-                    setSpokenResult(null);
-                  }}
+                  onClick={() => goToPage(stepIdx - 1)}
                   className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-slate-950/85 hover:bg-amber-400 hover:text-slate-950 border border-white/25 text-white flex items-center justify-center shadow-lg cursor-pointer disabled:opacity-30 transition"
-                  aria-label="Lượt hội thoại trước"
+                  aria-label="Trang trước"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
                 <button
                   type="button"
                   disabled={stepIdx >= totalSteps - 1}
-                  onClick={() => {
-                    setStepIdx((i) => Math.min(totalSteps - 1, i + 1));
-                    setSpokenResult(null);
-                  }}
+                  onClick={() => goToPage(stepIdx + 1)}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-slate-950/85 hover:bg-amber-400 hover:text-slate-950 border border-white/25 text-white flex items-center justify-center shadow-lg cursor-pointer disabled:opacity-30 transition"
-                  aria-label="Lượt hội thoại tiếp theo"
+                  aria-label="Trang tiếp theo"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
 
-                {/* DIALOGUE SPEECH BOX (Word-Segmented Clickable Hanzi + Ruby Pinyin) */}
+                {/* DIALOGUE SPEECH BOX */}
                 <div className="relative z-10 mx-3 sm:mx-14 mb-3.5 rounded-2xl bg-[#111630]/95 border border-amber-300/45 p-3.5 sm:p-4 shadow-2xl space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="px-2.5 py-0.5 rounded-lg bg-rose-500 text-white text-xs font-black shadow">
                         {currentTurn.speaker}
                       </span>
                       <span className="text-[11px] font-bold text-slate-300">{currentTurn.speakerRole}</span>
-                      <span className="text-[10px] text-cyan-300 font-bold">(Bấm từng chữ Hán để tra từ điển &amp; nét viết)</span>
+                      <span className="px-2 py-0.5 rounded-md bg-amber-400/15 text-amber-200 text-[10px] font-bold">
+                        {currentTurn.actTitle || `Hồi ${currentAct}`}
+                      </span>
                     </div>
 
-                    {/* Speaker + Speed + Favorite Controls */}
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
@@ -785,7 +899,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     </div>
                   </div>
 
-                  {/* Word-Segmented Ruby Dialogue Line */}
+                  {/* Clickable Word-Segmented Ruby Dialogue Line */}
                   <div
                     data-scenario-dialogue-tokens="true"
                     className="flex flex-wrap items-end gap-x-1 gap-y-2 leading-none pt-1"
@@ -828,7 +942,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   </div>
 
                   {showTranslation && (
-                    <div className="pt-1 border-t border-white/10 space-y-0.5">
+                    <div className="pt-1.5 border-t border-white/10 space-y-0.5">
                       <div className="text-sm font-bold text-emerald-200">{currentTurn.vi}</div>
                       {currentTurn.en && (
                         <div className="text-xs text-slate-400 flex items-center justify-between gap-2">
@@ -848,7 +962,45 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               </div>
             </div>
 
-            {/* INTERACTIVE RESPONSE CHOICE CARDS (A / B / C — EXACT REFERENCE STYLE!) */}
+            {/* PER-PAGE GRAMMAR STRUCTURE & PRAGMATIC SEMANTICS BOX */}
+            {showGrammarBox && (currentTurn.grammarPoint || currentTurn.cultureTip) && (
+              <div
+                data-scenario-grammar-box="true"
+                className="rounded-2xl border border-indigo-400/35 bg-gradient-to-r from-[#141a3c] via-[#17163b] to-[#121e38] p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3 shadow-lg"
+              >
+                {currentTurn.grammarPoint && (
+                  <div className="space-y-1">
+                    <div className="text-[10.5px] font-black uppercase tracking-wider text-amber-300">
+                      📐 Cấu trúc ngữ pháp Trang {stepIdx + 1}/{totalSteps}
+                    </div>
+                    <div className="text-xs sm:text-sm font-black text-white">
+                      {currentTurn.grammarPoint.pattern}
+                    </div>
+                    <div className="text-xs font-bold text-cyan-200">
+                      → {currentTurn.grammarPoint.meaningVi}
+                    </div>
+                    <div className="text-[11.5px] text-slate-300 leading-relaxed">
+                      {currentTurn.grammarPoint.explanation}
+                    </div>
+                  </div>
+                )}
+                {currentTurn.cultureTip && (
+                  <div className="space-y-1 md:border-l md:border-white/10 md:pl-3">
+                    <div className="text-[10.5px] font-black uppercase tracking-wider text-emerald-300">
+                      🌏 Ngữ nghĩa thực tế &amp; Văn hóa ứng xử
+                    </div>
+                    <div className="text-xs text-slate-200 leading-relaxed">
+                      {currentTurn.cultureTip}
+                    </div>
+                    <div className="text-[10.5px] text-slate-400 pt-1">
+                      Tiến độ bài này: <strong className="text-amber-200">{completedPagesCount}/{totalSteps} trang</strong> đã tương tác
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* INTERACTIVE RESPONSE CHOICE CARDS (A / B / C) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               {(currentTurn.choices || []).map((ch) => {
                 const isPicked = pickedKey === ch.key;
@@ -912,7 +1064,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               })}
             </div>
 
-            {/* Cultural Feedback Banner when a choice is clicked */}
+            {/* Cultural Feedback Banner */}
             {pickedChoice && (
               <div
                 className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
@@ -929,13 +1081,10 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                 {stepIdx < totalSteps - 1 ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      setStepIdx((i) => Math.min(totalSteps - 1, i + 1));
-                      setSpokenResult(null);
-                    }}
+                    onClick={() => goToPage(stepIdx + 1)}
                     className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black shrink-0 cursor-pointer shadow"
                   >
-                    Bước tiếp theo ({stepIdx + 2}/{totalSteps}) →
+                    Trang tiếp theo ({stepIdx + 2}/{totalSteps}) →
                   </button>
                 ) : (
                   <div className="flex items-center gap-2 shrink-0">
@@ -953,7 +1102,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               </div>
             )}
 
-            {/* BOTTOM ACTION BAR (▶ Nghe mẫu | 🎤 Nói | Trạng thái & Chuyển bài) */}
+            {/* BOTTOM ACTION BAR */}
             <div className="rounded-2xl border border-white/15 bg-[#121735]/95 p-3 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2 flex-1 min-w-[240px]">
                 <button
@@ -984,7 +1133,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     🎤 {spokenResult.score}% • {spokenResult.transcript}
                   </span>
                 ) : (
-                  <span className="font-bold text-slate-400">Chọn câu trả lời phù hợp (A / B / C)</span>
+                  <span className="font-bold text-slate-400">Trang {stepIdx + 1}/{totalSteps} • Phím ← / → lật trang</span>
                 )}
                 {activeScenario.prevId && (
                   <button
@@ -992,7 +1141,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     onClick={() => openScenario(activeScenario.prevId)}
                     className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 font-bold cursor-pointer"
                   >
-                    ← Trước
+                    ← Bài trước
                   </button>
                 )}
                 {activeScenario.nextId && (
@@ -1001,14 +1150,14 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     onClick={() => openScenario(activeScenario.nextId)}
                     className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 font-bold cursor-pointer"
                   >
-                    Sau →
+                    Bài sau →
                   </button>
                 )}
               </div>
             </div>
           </div>
 
-          {/* RIGHT DRAWER: INTERACTIVE DICTIONARY & STROKE ORDER ("📖 Từ điển") */}
+          {/* RIGHT DRAWER: INTERACTIVE DICTIONARY & STROKE ORDER */}
           {showDictDrawer && (
             <aside
               data-scenario-dictionary-drawer="true"
@@ -1029,7 +1178,6 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                 </button>
               </div>
 
-              {/* Quick Lookup Bar */}
               <div className="flex gap-1.5">
                 <input
                   type="text"
@@ -1052,7 +1200,6 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
 
               {activeDictEntry ? (
                 <div className="space-y-3">
-                  {/* Word Hero */}
                   <div className="space-y-2">
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="flex items-baseline gap-2">
@@ -1089,7 +1236,6 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       </button>
                     </div>
 
-                    {/* Metadata Badges ([HSK N], POS, Hán-Việt, #Rank) */}
                     <div className="flex flex-wrap gap-1.5 text-[10.5px] font-black">
                       <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/45 text-amber-200">
                         [HSK {activeDictEntry.hsk || 3}]
@@ -1112,13 +1258,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     </div>
                   </div>
 
-                  {/* Live Stroke Animator Box ("NÉT VIẾT") */}
-                  <MiniStrokePreviewBox
-                    wordZh={activeDictEntry.zh}
-                    onOpenFullWriting={handleJumpToFullWriting}
-                  />
+                  <MiniStrokePreviewBox wordZh={activeDictEntry.zh} onOpenFullWriting={handleJumpToFullWriting} />
 
-                  {/* Numbered Definitions */}
                   <div className="space-y-1">
                     {(activeDictEntry.defs && activeDictEntry.defs.length > 0
                       ? activeDictEntry.defs
@@ -1131,10 +1272,9 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     ))}
                   </div>
 
-                  {/* Example Inside Current Lesson ("VÍ DỤ TRONG BÀI") */}
                   <div className="rounded-2xl border border-amber-400/30 bg-amber-950/25 p-3 space-y-1">
                     <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                      VÍ DỤ TRONG BÀI
+                      VÍ DỤ TRONG BÀI (TRANG {stepIdx + 1})
                     </div>
                     <div className="text-xs sm:text-sm font-black text-white leading-snug">
                       {currentTurn.zh}
@@ -1142,7 +1282,6 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     <div className="text-[11px] text-emerald-200">{currentTurn.vi}</div>
                   </div>
 
-                  {/* Extra Tatoeba-Style Example ("VÍ DỤ MỞ RỘNG") */}
                   {activeDictEntry.extraExample && (
                     <div className="rounded-2xl border border-cyan-400/30 bg-cyan-950/25 p-3 space-y-1">
                       <div className="flex items-center justify-between">
@@ -1178,7 +1317,275 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   }
 
   // =========================================================================
-  // VIEW 1: 1,000 DAILY SCENARIOS LOBBY (20 EVEN THEMES × 50 STORIES IN SQLITE)
+  // LEVEL 2: FOCUSED THEME / SCENARIO LIST VIEW (OPENS IMMEDIATELY ABOVE THE FOLD!)
+  // =========================================================================
+  if (viewMode === 'list') {
+    return (
+      <div data-daily-scenarios-list-view="true" className="w-full mx-auto space-y-4 animate-fadeIn">
+        {/* Focused Theme Header — Zero scrolling needed to see all scenarios! */}
+        <section className="rounded-3xl border border-amber-400/40 bg-gradient-to-br from-[#14193a] via-[#1c1442] to-[#0f172a] p-4 sm:p-5 shadow-2xl space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('themes');
+                  scrollToTop(true);
+                }}
+                className="px-3.5 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-xs font-black text-white flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4 text-amber-300" />
+                <span>20 Chủ Đề</span>
+              </button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-2xl">{activeThemeObj?.icon || '📚'}</span>
+                  <h1 className="text-lg sm:text-xl font-black text-white truncate">
+                    {activeThemeObj ? `${activeThemeObj.nameVi} (${activeThemeObj.nameZh})` : 'Tất Cả 1,000 Tình Huống Đời Sống'}
+                  </h1>
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10.5px] font-black">
+                    20 trang / bài
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300">
+                  Bấm vào bất kỳ tình huống nào bên dưới để vào học trọn bộ <strong>20 trang hội thoại thực tế</strong> kèm cấu trúc ngữ pháp, từ điển và nét viết.
+                </p>
+              </div>
+            </div>
+
+            {/* Quick Theme Switcher Dropdown */}
+            <select
+              value={selectedTheme}
+              onChange={(e) => {
+                setSelectedTheme(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Chuyển nhanh chủ đề"
+              className="rounded-2xl bg-slate-950 border border-amber-300/45 px-3.5 py-2 text-xs font-black text-amber-200 cursor-pointer"
+            >
+              <option value="all">📚 Tất cả 20 chủ đề (1,000 bài)</option>
+              {themesMeta.themes.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.icon} {t.nameVi} ({t.count} bài)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Search & HSK Filter Bar */}
+          <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
+            <div className="flex gap-2 flex-1">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setAppliedQuery(searchInput);
+                      setPage(1);
+                    }
+                  }}
+                  placeholder="Tìm bài trong chủ đề (VD: trà sữa, ít đá, bảo vệ, T02-01...)"
+                  className="w-full rounded-xl bg-slate-950 border border-slate-700 pl-9 pr-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAppliedQuery(searchInput);
+                  setPage(1);
+                }}
+                className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black cursor-pointer shrink-0"
+              >
+                Truy vấn SQL
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[0, 1, 2, 3, 4, 5, 6].map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => {
+                    setSelectedHsk(lvl);
+                    setPage(1);
+                  }}
+                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${
+                    selectedHsk === lvl
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-950 text-slate-300 border-white/15 hover:text-white'
+                  }`}
+                >
+                  {lvl === 0 ? 'Mọi HSK' : `HSK ${lvl}`}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setFavoriteOnly((v) => !v);
+                  setPage(1);
+                }}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer flex items-center gap-1 ${
+                  favoriteOnly
+                    ? 'bg-rose-500 text-white border-rose-400'
+                    : 'bg-slate-950 text-rose-200 border-white/15'
+                }`}
+              >
+                <Heart className="w-3 h-3 fill-current" />
+                <span>Yêu thích</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Scenario Cards Grid (Immediately Visible Above the Fold!) */}
+        <section className="rounded-3xl border border-white/10 bg-[#111630]/95 p-4 space-y-3.5 relative">
+          {loadingScenario && (
+            <div className="rounded-2xl bg-amber-500/20 border border-amber-300/50 px-4 py-2.5 text-xs font-black text-amber-100 flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
+              <span>Đang nạp trọn bộ 20 trang hội thoại siêu chi tiết từ CSDL SQLite...</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between text-xs text-slate-300">
+            <span>
+              Đang hiển thị <strong className="text-white">{listData.total.toLocaleString('vi-VN')}</strong> tình huống (Trang {page}/{listData.totalPages}) • Mỗi bài gồm <strong className="text-amber-300">20 trang</strong>
+            </span>
+          </div>
+
+          {lobbyError && (
+            <div className="rounded-2xl bg-rose-950/60 border border-rose-400/45 p-4 text-xs text-rose-100">
+              ⚠️ {lobbyError}
+            </div>
+          )}
+
+          {loadingLobby ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div key={idx} className="h-56 rounded-2xl bg-slate-900/80 border border-white/10 animate-pulse" />
+              ))}
+            </div>
+          ) : listData.items.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-xs text-slate-400 space-y-2">
+              <div>Không có bài tình huống nào khớp bộ lọc hiện tại.</div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedHsk(0);
+                  setFavoriteOnly(false);
+                  setAppliedQuery('');
+                  setSearchInput('');
+                  setPage(1);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-cyan-500 text-slate-950 font-black cursor-pointer"
+              >
+                Xóa bộ lọc
+              </button>
+            </div>
+          ) : (
+            <div
+              data-scenario-cards-grid="even"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+            >
+              {listData.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={loadingScenario}
+                  onClick={() => openScenario(item.id)}
+                  className="group rounded-2xl border border-white/12 bg-slate-950/90 hover:border-amber-300/75 overflow-hidden text-left flex flex-col justify-between transition cursor-pointer shadow-lg hover:-translate-y-0.5"
+                >
+                  <div className="relative h-28 w-full bg-slate-900 overflow-hidden">
+                    {!brokenImages[item.id] && item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.titleVi}
+                        loading="lazy"
+                        onError={() => setBrokenImages((prev) => ({ ...prev, [item.id]: true }))}
+                        className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition"
+                      />
+                    ) : (
+                      <FallbackSceneBackdrop themeId={item.themeId} titleZh={item.titleZh} />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/35 to-transparent" />
+                    <div className="absolute top-2 left-2 flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-lg bg-slate-950/90 border border-white/20 text-[10px] font-black font-mono-code text-amber-200">
+                        #{item.seq} • {item.code}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-lg bg-cyan-500/85 text-slate-950 text-[10px] font-black">
+                        HSK {item.hskLevel}
+                      </span>
+                    </div>
+                    <div className="absolute top-2 right-2 flex items-center gap-1">
+                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/90 text-slate-950 text-[9.5px] font-black">
+                        {item.pageCount || 20} trang
+                      </span>
+                      {item.completed && <CheckCircle2 className="w-4 h-4 text-emerald-400 drop-shadow" />}
+                      {item.isFavorite && <Heart className="w-4 h-4 text-rose-400 fill-current drop-shadow" />}
+                    </div>
+                    <div className="absolute bottom-2 left-2.5 right-2.5 text-[10.5px] font-black text-amber-200 truncate">
+                      {item.themeLabel}
+                    </div>
+                  </div>
+
+                  <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-black text-white line-clamp-1 group-hover:text-amber-200 transition">
+                        {item.titleZh}
+                      </div>
+                      <div className="text-xs font-bold text-slate-300 line-clamp-2">{item.titleVi}</div>
+                      <div className="text-[10.5px] text-slate-400 line-clamp-1">📍 {item.settingVi}</div>
+                    </div>
+                    <div className="pt-2 flex items-center justify-between text-[11px] border-t border-white/5">
+                      <span className="text-slate-400 truncate">{item.characterTagZh} · {item.characterTagVi}</span>
+                      <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 text-amber-200 group-hover:bg-amber-400 group-hover:text-slate-950 font-black shrink-0 ml-2 transition">
+                        Học 20 trang →
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {listData.totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => {
+                  setPage((p) => Math.max(1, p - 1));
+                  scrollToTop(true);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
+              >
+                ← Trang trước
+              </button>
+              <span className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-300/40 text-xs font-black text-amber-200">
+                Trang {page} / {listData.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= listData.totalPages}
+                onClick={() => {
+                  setPage((p) => Math.min(listData.totalPages, p + 1));
+                  scrollToTop(true);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
+              >
+                Trang sau →
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // LEVEL 1: 20 REAL-LIFE THEMES LOBBY (CLICK ANY THEME -> INSTANT LEVEL 2!)
   // =========================================================================
   return (
     <div data-daily-scenarios-lobby="true" className="w-full mx-auto space-y-4 animate-fadeIn">
@@ -1188,32 +1595,42 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
           <div className="space-y-1 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[11px] font-black">
               <Database className="w-3.5 h-3.5" />
-              <span>CSDL SQLITE THẬT • 20 CHỦ ĐỀ × 50 TÌNH HUỐNG = 1,000 BÀI</span>
+              <span>CSDL SQLITE THẬT • 1,000 BÀI × 20 TRANG = 20,000 TRANG THỰC TẾ</span>
             </div>
             <h1 className="text-lg sm:text-2xl font-black text-white font-heading">
-              🎭 1,000 Tình Huống Giao Tiếp Đời Sống Hằng Ngày (Kèm Từ Điển &amp; Nét Viết)
+              🎭 1,000 Tình Huống Giao Tiếp Đời Sống Siêu Chi Tiết (20 Trang / Bài)
             </h1>
             <p className="text-xs text-slate-300">
-              Nhập vai xử lý 1,000 tình huống thực tế (shipper, trà sữa, nhà hàng, siêu thị, sân bay, bệnh viện, phỏng vấn…) — bấm từng chữ tra từ điển &amp; xem nét viết, luyện nói chấm điểm!
+              Chọn 1 trong 20 chủ đề bên dưới để mở ngay 50 tình huống thực tế — mỗi bài gồm <strong>4 Hồi • 20 Trang hội thoại</strong> kèm cấu trúc ngữ pháp, ngữ nghĩa văn hóa, từ điển &amp; nét viết!
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={loadingScenario}
-            onClick={() => openScenario('scn_0001')}
-            className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-fuchsia-500 text-slate-950 text-xs font-black flex items-center justify-center gap-2 shadow-xl hover:brightness-110 cursor-pointer shrink-0"
-          >
-            {loadingScenario ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            <span>▶ Mở Mẫu #1: Tài xế &amp; Khách hàng</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleOpenThemeFolder('all')}
+              className="px-3.5 py-2.5 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-100 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+            >
+              <Layers className="w-4 h-4" />
+              <span>Xem đủ 1,000 bài</span>
+            </button>
+            <button
+              type="button"
+              disabled={loadingScenario}
+              onClick={() => openScenario('scn_0001')}
+              className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-fuchsia-500 text-slate-950 text-xs font-black flex items-center justify-center gap-2 shadow-xl hover:brightness-110 cursor-pointer"
+            >
+              {loadingScenario ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              <span>▶ Mở Mẫu #1: Tài xế &amp; Khách hàng (20 Trang)</span>
+            </button>
+          </div>
         </div>
 
         {/* Strictly EVEN 4-Card KPI Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           {[
             { label: 'Tổng bài trong CSDL SQLite', val: `${themesMeta.totalScenarios.toLocaleString('vi-VN')} bài`, tone: 'text-amber-300 border-amber-400/35' },
-            { label: 'Chủ đề đời sống hằng ngày', val: `${themesMeta.themeCount || 20} chủ đề`, tone: 'text-cyan-300 border-cyan-400/35' },
+            { label: 'Tổng số trang hội thoại', val: `${(themesMeta.totalScenarios * 20).toLocaleString('vi-VN')} trang`, tone: 'text-cyan-300 border-cyan-400/35' },
             { label: 'Tình huống bạn đã hoàn thành', val: `${themesMeta.totalCompleted} bài`, tone: 'text-emerald-300 border-emerald-400/35' },
             { label: 'Từ vựng đã lưu từ hội thoại', val: `${themesMeta.savedWordsCount} từ ♥`, tone: 'text-rose-300 border-rose-400/35' }
           ].map((k) => (
@@ -1223,253 +1640,95 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
             </div>
           ))}
         </div>
+
+        {/* Quick Global SQL Search right in Lobby -> immediately opens Level 2 results! */}
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setSelectedTheme('all');
+                  setAppliedQuery(searchInput);
+                  setPage(1);
+                  setViewMode('list');
+                  scrollToTop(true);
+                }
+              }}
+              placeholder="Tìm nhanh trong 1,000 bài tình huống (VD: trà sữa, shipper, bệnh viện, phỏng vấn, 骂...)"
+              className="w-full rounded-xl bg-slate-950 border border-slate-700 pl-9 pr-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedTheme('all');
+              setAppliedQuery(searchInput);
+              setPage(1);
+              setViewMode('list');
+              scrollToTop(true);
+            }}
+            className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black cursor-pointer shrink-0"
+          >
+            Tìm SQL →
+          </button>
+        </div>
       </section>
 
-      {/* 20 REAL-LIFE THEMES GRID (Strictly EVEN 4×5 / 5×4 Grid — ZERO Orphan Row!) */}
+      {/* 20 REAL-LIFE THEMES GRID — CLICKING ANY CARD IMMEDIATELY OPENS ITS 50 SCENARIOS! */}
       <section className="rounded-3xl border border-white/10 bg-[#111630]/95 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs sm:text-sm font-black text-white uppercase tracking-wider">
-            🗂️ 20 Chủ Đề Đời Sống Hằng Ngày (Chọn Chủ Đề Để Truy Xuất SQL)
+            🗂️ 20 Chủ Đề Đời Sống Hằng Ngày (Bấm Vào Chủ Đề Để Mở Ngay 50 Bài × 20 Trang)
           </h2>
-          {selectedTheme !== 'all' && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedTheme('all');
-                setPage(1);
-              }}
-              className="px-3 py-1 rounded-xl bg-cyan-500/20 border border-cyan-400/45 text-cyan-200 text-xs font-black cursor-pointer"
-            >
-              Xem tất cả 1,000 bài
-            </button>
-          )}
+          <span className="hidden sm:inline font-mono-code text-[10.5px] text-cyan-300">
+            CLI: npm run db:scenarios -- stats
+          </span>
         </div>
 
         <div
           data-scenario-themes-grid="even"
           className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5"
         >
-          {themesMeta.themes.map((t) => {
-            const active = selectedTheme === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setSelectedTheme(active ? 'all' : t.id);
-                  setPage(1);
-                }}
-                className={`group relative rounded-2xl border overflow-hidden text-left transition cursor-pointer ${
-                  active
-                    ? 'border-amber-400 ring-2 ring-amber-400/50 bg-amber-950/40'
-                    : 'border-white/12 bg-slate-950/85 hover:border-cyan-400/55'
-                }`}
-              >
-                <div className="relative h-16 w-full overflow-hidden bg-slate-900">
-                  <img
-                    src={t.coverImage}
-                    alt={t.nameVi}
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                    className="w-full h-full object-cover opacity-70 group-hover:scale-105 transition"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-transparent" />
-                  <span className="absolute top-1.5 left-2 text-base">{t.icon}</span>
-                  <span className="absolute top-1.5 right-2 px-1.5 py-0.5 rounded-md bg-slate-950/85 border border-white/15 text-[9.5px] font-black text-amber-200">
-                    {t.count} bài
-                  </span>
+          {themesMeta.themes.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => handleOpenThemeFolder(t.id)}
+              className="group relative rounded-2xl border border-white/12 bg-slate-950/90 hover:border-amber-300/80 hover:-translate-y-0.5 overflow-hidden text-left transition cursor-pointer shadow-lg"
+            >
+              <div className="relative h-20 w-full overflow-hidden bg-slate-900">
+                <img
+                  src={t.coverImage}
+                  alt={t.nameVi}
+                  loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                  className="w-full h-full object-cover opacity-75 group-hover:scale-105 transition"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-transparent" />
+                <span className="absolute top-1.5 left-2 text-lg">{t.icon}</span>
+                <span className="absolute top-1.5 right-2 px-1.5 py-0.5 rounded-md bg-slate-950/85 border border-amber-300/40 text-[9.5px] font-black text-amber-200">
+                  {t.count} bài • 20tr
+                </span>
+              </div>
+              <div className="p-2.5 space-y-1">
+                <div className="text-xs font-black text-white truncate group-hover:text-amber-200 transition">
+                  {t.nameVi}
                 </div>
-                <div className="p-2.5 space-y-0.5">
-                  <div className="text-xs font-black text-white truncate">{t.nameVi}</div>
-                  <div className="text-[10.5px] text-cyan-300 truncate">{t.nameZh}</div>
-                  <div className="text-[9.5px] text-slate-400">
-                    Đã học: {t.completedCount}/{t.count}
-                  </div>
+                <div className="text-[10.5px] text-cyan-300 truncate">{t.nameZh}</div>
+                <div className="flex items-center justify-between text-[10px] pt-0.5">
+                  <span className="text-slate-400">Đã học: {t.completedCount}/{t.count}</span>
+                  <span className="text-amber-300 font-black">Mở →</span>
                 </div>
-              </button>
-            );
-          })}
+              </div>
+            </button>
+          ))}
         </div>
-      </section>
-
-      {/* FILTER & PAGINATED SQLITE RESULTS (Strictly EVEN 4-Column Grid) */}
-      <section className="rounded-3xl border border-white/10 bg-[#111630]/95 p-4 space-y-3.5">
-        <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
-          <div className="flex gap-2 flex-1">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    setAppliedQuery(searchInput);
-                    setPage(1);
-                  }
-                }}
-                placeholder="Tìm tình huống (VD: shipper, trà sữa, bệnh viện, 骂, T01-01...)"
-                className="w-full rounded-xl bg-slate-950 border border-slate-700 pl-9 pr-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setAppliedQuery(searchInput);
-                setPage(1);
-              }}
-              className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black cursor-pointer shrink-0"
-            >
-              Truy vấn SQL
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[0, 1, 2, 3, 4, 5, 6].map((lvl) => (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => {
-                  setSelectedHsk(lvl);
-                  setPage(1);
-                }}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${
-                  selectedHsk === lvl
-                    ? 'bg-amber-400 text-slate-950 border-amber-300'
-                    : 'bg-slate-950 text-slate-300 border-white/15 hover:text-white'
-                }`}
-              >
-                {lvl === 0 ? 'Mọi HSK' : `HSK ${lvl}`}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => {
-                setFavoriteOnly((v) => !v);
-                setPage(1);
-              }}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer flex items-center gap-1 ${
-                favoriteOnly
-                  ? 'bg-rose-500 text-white border-rose-400'
-                  : 'bg-slate-950 text-rose-200 border-white/15'
-              }`}
-            >
-              <Heart className="w-3 h-3 fill-current" />
-              <span>Yêu thích</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <span>
-            Kết quả truy xuất CSDL SQLite: <strong className="text-white">{listData.total.toLocaleString('vi-VN')}</strong> tình huống (Trang {page}/{listData.totalPages})
-          </span>
-          <span className="hidden sm:inline font-mono-code text-[10.5px] text-cyan-300">
-            CLI: npm run db:scenarios -- list
-          </span>
-        </div>
-
-        {lobbyError && (
-          <div className="rounded-2xl bg-rose-950/60 border border-rose-400/45 p-4 text-xs text-rose-100">
-            ⚠️ {lobbyError}
-          </div>
-        )}
-
-        {loadingLobby ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {Array.from({ length: 8 }).map((_, idx) => (
-              <div key={idx} className="h-52 rounded-2xl bg-slate-900/80 border border-white/10 animate-pulse" />
-            ))}
-          </div>
-        ) : listData.items.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-xs text-slate-400">
-            Không có bài tình huống nào khớp bộ lọc. Hãy thử xóa từ khóa hoặc chọn "Mọi HSK".
-          </div>
-        ) : (
-          <div
-            data-scenario-cards-grid="even"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
-          >
-            {listData.items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => openScenario(item.id)}
-                className="group rounded-2xl border border-white/12 bg-slate-950/90 hover:border-amber-300/65 overflow-hidden text-left flex flex-col justify-between transition cursor-pointer shadow-lg"
-              >
-                <div className="relative h-28 w-full bg-slate-900 overflow-hidden">
-                  {!brokenImages[item.id] && item.imageUrl ? (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.titleVi}
-                      loading="lazy"
-                      onError={() => setBrokenImages((prev) => ({ ...prev, [item.id]: true }))}
-                      className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition"
-                    />
-                  ) : (
-                    <FallbackSceneBackdrop themeId={item.themeId} titleZh={item.titleZh} />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/35 to-transparent" />
-                  <div className="absolute top-2 left-2 flex items-center gap-1">
-                    <span className="px-2 py-0.5 rounded-lg bg-slate-950/90 border border-white/20 text-[10px] font-black font-mono-code text-amber-200">
-                      #{item.seq} • {item.code}
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded-lg bg-cyan-500/85 text-slate-950 text-[10px] font-black">
-                      HSK {item.hskLevel}
-                    </span>
-                  </div>
-                  <div className="absolute top-2 right-2 flex items-center gap-1">
-                    {item.completed && <CheckCircle2 className="w-4 h-4 text-emerald-400 drop-shadow" />}
-                    {item.isFavorite && <Heart className="w-4 h-4 text-rose-400 fill-current drop-shadow" />}
-                  </div>
-                  <div className="absolute bottom-2 left-2.5 right-2.5 text-[10.5px] font-black text-amber-200 truncate">
-                    {item.themeLabel}
-                  </div>
-                </div>
-
-                <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-black text-white line-clamp-1 group-hover:text-amber-200 transition">
-                      {item.titleZh}
-                    </div>
-                    <div className="text-xs font-bold text-slate-300 line-clamp-2">{item.titleVi}</div>
-                  </div>
-                  <div className="pt-2 flex items-center justify-between text-[10.5px] text-slate-400 border-t border-white/5">
-                    <span className="truncate">{item.characterTagZh} · {item.characterTagVi}</span>
-                    <span className="text-cyan-300 font-black shrink-0 ml-2">Vào vai →</span>
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Pagination Bar */}
-        {listData.totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 pt-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
-            >
-              ← Trang trước
-            </button>
-            <span className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-300/40 text-xs font-black text-amber-200">
-              Trang {page} / {listData.totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={page >= listData.totalPages}
-              onClick={() => setPage((p) => Math.min(listData.totalPages, p + 1))}
-              className="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
-            >
-              Trang sau →
-            </button>
-          </div>
-        )}
       </section>
     </div>
   );

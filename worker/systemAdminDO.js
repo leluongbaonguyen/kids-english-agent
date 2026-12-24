@@ -2,7 +2,10 @@ import { DurableObject } from 'cloudflare:workers';
 import { generateVapidKeys, isAllowedPushEndpoint, sendWebPushNotification } from './webPushEngine.js';
 import {
   DAILY_SCENARIO_THEMES,
-  generateAll1000DailyScenarios
+  SCENARIO_PAGES_PER_STORY,
+  generateAll1000ScenarioHeaders,
+  generateCompact20PagesBySeq,
+  hydrateCompactPages
 } from './scenarioSeedEngine.js';
 import {
   bytesToBase64Url,
@@ -541,6 +544,13 @@ export class SystemAdminDO extends DurableObject {
 
       CREATE INDEX IF NOT EXISTS idx_daily_scenarios_theme ON daily_scenarios(theme_id, seq);
       CREATE INDEX IF NOT EXISTS idx_daily_scenarios_hsk ON daily_scenarios(hsk_level, seq);
+
+      CREATE TABLE IF NOT EXISTS daily_scenario_pages (
+        scenario_id TEXT PRIMARY KEY,
+        page_count INTEGER NOT NULL DEFAULT 20,
+        pages_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
 
       CREATE TABLE IF NOT EXISTS user_scenario_progress (
         user_id TEXT NOT NULL,
@@ -5922,16 +5932,17 @@ export class SystemAdminDO extends DurableObject {
   ensureDailyScenariosSeeded(forceReset = false) {
     const sql = this.ctx.storage.sql;
     if (forceReset) {
+      sql.exec('DELETE FROM daily_scenario_pages');
       sql.exec('DELETE FROM daily_scenarios');
     }
     const existing = Number(sql.exec('SELECT COUNT(*) AS c FROM daily_scenarios').toArray()[0]?.c || 0);
     if (existing >= 1000 && !forceReset) {
       return { seeded: false, total: existing };
     }
-    const all = generateAll1000DailyScenarios();
+    const headers = generateAll1000ScenarioHeaders();
     const now = new Date().toISOString();
     const insertAll = () => {
-      for (const s of all) {
+      for (const s of headers) {
         sql.exec(
           `INSERT OR IGNORE INTO daily_scenarios (
             id, seq, code, theme_id, theme_label, hsk_level, cefr_level,
@@ -5955,7 +5966,7 @@ export class SystemAdminDO extends DurableObject {
           s.character_tag_pinyin,
           s.character_tag_vi,
           s.grammar_note,
-          JSON.stringify(s.turns),
+          '[]',
           JSON.stringify(s.vocab),
           now
         );
@@ -6107,6 +6118,7 @@ export class SystemAdminDO extends DurableObject {
         characterTagZh: r.character_tag_zh,
         characterTagPinyin: r.character_tag_pinyin,
         characterTagVi: r.character_tag_vi,
+        pageCount: SCENARIO_PAGES_PER_STORY,
         vocab: safeJsonParse(r.vocab_json, []),
         completed: Boolean(r.completed),
         bestScore: Number(r.best_score) || 0,
@@ -6145,6 +6157,32 @@ export class SystemAdminDO extends DurableObject {
           .toArray()
       : [];
 
+    // Read normalized 20-page screenplay from SQLite `daily_scenario_pages` (auto-upgrading any legacy 4-turn row seamlessly!)
+    let compactPages = null;
+    const pageRow = sql
+      .exec('SELECT pages_json, page_count FROM daily_scenario_pages WHERE scenario_id = ? LIMIT 1', row.id)
+      .toArray()[0];
+    if (pageRow?.pages_json) {
+      compactPages = safeJsonParse(pageRow.pages_json, null);
+    }
+    if (!Array.isArray(compactPages) || compactPages.length === 0) {
+      const legacyTurns = safeJsonParse(row.turns_json, []);
+      if (Number(row.seq) >= 1 && Number(row.seq) <= 1000 && legacyTurns.length < 20) {
+        compactPages = generateCompact20PagesBySeq(Number(row.seq));
+        sql.exec(
+          `INSERT OR REPLACE INTO daily_scenario_pages (scenario_id, page_count, pages_json, updated_at)
+           VALUES (?, ?, ?, ?)`,
+          row.id,
+          compactPages.length,
+          JSON.stringify(compactPages),
+          new Date().toISOString()
+        );
+      } else {
+        compactPages = legacyTurns;
+      }
+    }
+    const hydratedTurns = hydrateCompactPages(compactPages);
+
     return {
       ok: true,
       scenario: {
@@ -6164,7 +6202,8 @@ export class SystemAdminDO extends DurableObject {
         characterTagPinyin: row.character_tag_pinyin,
         characterTagVi: row.character_tag_vi,
         grammarNote: row.grammar_note,
-        turns: safeJsonParse(row.turns_json, []),
+        pageCount: hydratedTurns.length,
+        turns: hydratedTurns,
         vocab: safeJsonParse(row.vocab_json, []),
         completed: Boolean(row.completed),
         bestScore: Number(row.best_score) || 0,
@@ -6327,6 +6366,14 @@ export class SystemAdminDO extends DurableObject {
       JSON.stringify(vocab),
       now
     );
+    sql.exec(
+      `INSERT OR REPLACE INTO daily_scenario_pages (scenario_id, page_count, pages_json, updated_at)
+       VALUES (?, ?, ?, ?)`,
+      id,
+      turns.length,
+      JSON.stringify(turns),
+      now
+    );
     this._recordAudit('SCENARIO.SAVE', 'DAILY_SCENARIO', id, `Lưu tình huống "${titleVi}"`, actor);
     return { ok: true, id, seq };
   }
@@ -6337,6 +6384,7 @@ export class SystemAdminDO extends DurableObject {
     const cleanId = String(id || '').trim();
     const row = sql.exec('SELECT id, title_vi FROM daily_scenarios WHERE id = ? LIMIT 1', cleanId).toArray()[0];
     if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tình huống để xóa.' };
+    sql.exec('DELETE FROM daily_scenario_pages WHERE scenario_id = ?', cleanId);
     sql.exec('DELETE FROM daily_scenarios WHERE id = ?', cleanId);
     this._recordAudit('SCENARIO.DELETE', 'DAILY_SCENARIO', cleanId, `Xóa tình huống "${row.title_vi}"`, actor);
     return { ok: true, deletedId: cleanId };

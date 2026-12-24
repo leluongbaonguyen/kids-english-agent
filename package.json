@@ -17,7 +17,7 @@
     "export:excel": "node scripts/export_super_detailed_excel.mjs",
     "db:scenarios": "node scripts/scenarios-db.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check server/src/index.js && node --check server/src/store.js && node --check server/src/modules/identity/auth.service.js && node --check worker/index.js && node --check worker/systemAdminDO.js && node --check worker/webPushEngine.js && node --check worker/securityHelpers.js && node --check worker/videoTranslationEngine.js && node --check worker/scenarioSeedEngine.js && node --check worker/scenarioDbLocal.js && node --check scripts/scenarios-db.mjs"
+    "check": "node --check server/src/index.js && node --check server/src/store.js && node --check server/src/modules/identity/auth.service.js && node --check worker/index.js && node --check worker/systemAdminDO.js && node --check worker/webPushEngine.js && node --check worker/securityHelpers.js && node --check worker/videoTranslationEngine.js && node --check worker/scenarioLexiconDb.js && node --check worker/scenarioThemeBlueprints.js && node --check worker/scenario20PageBuilder.js && node --check worker/scenarioSeedEngine.js && node --check worker/scenarioDbLocal.js && node --check scripts/scenarios-db.mjs"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

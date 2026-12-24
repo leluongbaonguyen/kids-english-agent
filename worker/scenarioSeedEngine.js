@@ -10,6 +10,13 @@
  * - The frontend queries paginated/filtered rows exclusively via SQL-backed API endpoints.
  */
 
+import { SCENARIO_LEXICON } from './scenarioLexiconDb.js';
+import { build20PagesForScenario, hydrateCompactPages } from './scenario20PageBuilder.js';
+
+export { SCENARIO_LEXICON, hydrateCompactPages };
+
+export const SCENARIO_PAGES_PER_STORY = 20;
+
 export const DAILY_SCENARIO_THEMES = [
   {
     id: 'delivery_rider',
@@ -434,40 +441,6 @@ export const DAILY_SCENARIO_THEMES = [
 ];
 
 /**
- * Rich lexicon dictionary backing clickable tokens in the Visual-Novel right-hand Dictionary & Stroke Drawer.
- */
-export const SCENARIO_LEXICON = {
-  '师傅': { trad: '師傅', py: 'shīfu', pos: 'danh từ', hsk: 3, hv: 'sư phụ', rank: 980, defs: ['anh ơi / chú ơi (xưng hô tôn trọng với thợ, tài xế, đồng nghiệp lớn tuổi)', 'thầy dạy nghề; sư phụ'], ex: { zh: '师傅，请问去火车站怎么走？', py: 'Shīfu, qǐngwèn qù huǒchēzhàn zěnme zǒu?', vi: 'Bác tài ơi, cho hỏi đi ra ga tàu đi đường nào ạ?' } },
-  '顾客': { trad: '顧客', py: 'gùkè', pos: 'danh từ', hsk: 4, hv: 'cố khách', rank: 1420, defs: ['khách hàng; thực khách', 'người mua hàng'], ex: { zh: '我们一定要礼貌对待每一位顾客。', py: 'Wǒmen yídìng yào lǐmào duìdài měi yí wèi gùkè.', vi: 'Chúng ta nhất định phải lễ phép với từng vị khách hàng.' } },
-  '骂': { trad: '罵', py: 'mà', pos: 'động từ', hsk: 5, hv: 'mạ', rank: 1210, defs: ['chửi; mắng; chửi rủa', 'trách; trách móc; mắng mỏ', 'nặng lời xúc phạm'], ex: { zh: '你不能在公共场合骂人。', py: 'Nǐ bù néng zài gōnggòng chǎnghé mà rén.', vi: 'Bạn không được chửi mắng người khác nơi công cộng.' } },
-  '保安': { trad: '保安', py: 'bǎoān', pos: 'danh từ', hsk: 4, hv: 'bảo an', rank: 1850, defs: ['nhân viên bảo vệ', 'bảo đảm an ninh'], ex: { zh: '小区的保安晚上都在巡逻。', py: 'Xiǎoqū de bǎoān wǎnshang dōu zài xúnluó.', vi: 'Bảo vệ khu chung cư tối nào cũng đi tuần tra.' } },
-  '骑手': { trad: '騎手', py: 'qíshǒu', pos: 'danh từ', hsk: 5, hv: 'kỵ thủ', rank: 2450, defs: ['tài xế giao hàng (shipper đi xe máy/xe điện)', 'người cưỡi ngựa'], ex: { zh: '下雨天外卖骑手非常辛苦。', py: 'Xiàyǔ tiān wàimài qíshǒu fēicháng xīnkǔ.', vi: 'Trời mưa tài xế giao đồ ăn vô cùng vất vả.' } },
-  '外卖': { trad: '外賣', py: 'wàimài', pos: 'danh từ', hsk: 3, hv: 'ngoại mại', rank: 1620, defs: ['đồ ăn giao tận nơi; đặt ship đồ ăn', 'bán mang về'], ex: { zh: '今天太累了，我们点外卖吧。', py: 'Jīntiān tài lèi le, wǒmen diǎn wàimài ba.', vi: 'Hôm nay mệt quá, tụi mình đặt đồ ăn giao tới nhé.' } },
-  '证据': { trad: '證據', py: 'zhèngjù', pos: 'danh từ', hsk: 5, hv: 'chứng cứ', rank: 1540, defs: ['bằng chứng; chứng cứ', 'chứng cớ xác thực'], ex: { zh: '请保留好聊天记录作为证据。', py: 'Qǐng bǎoliú hǎo liáotiān jìlù zuòwéi zhèngjù.', vi: 'Vui lòng giữ kỹ lịch sử tin nhắn làm bằng chứng.' } },
-  '麻烦': { trad: '麻煩', py: 'máfan', pos: 'động từ / tính từ', hsk: 3, hv: 'ma phiền', rank: 890, defs: ['làm phiền; phiền anh/chị', 'rắc rối; phiền phức'], ex: { zh: '麻烦您帮我开一下门。', py: 'Máfan nín bāng wǒ kāi yíxià mén.', vi: 'Phiền anh/chị mở giúp tôi cánh cửa một chút.' } },
-  '奶茶': { trad: '奶茶', py: 'nǎichá', pos: 'danh từ', hsk: 2, hv: 'nãi trà', rank: 2100, defs: ['trà sữa', 'thức uống trà pha sữa'], ex: { zh: '我要一杯少冰半糖的珍珠奶茶。', py: 'Wǒ yào yì bēi shǎo bīng bàn táng de zhēnzhū nǎichá.', vi: 'Cho mình một ly trà sữa trân châu ít đá nửa đường.' } },
-  '咖啡': { trad: '咖啡', py: 'kāfēi', pos: 'danh từ', hsk: 2, hv: 'ca phê', rank: 1120, defs: ['cà phê', 'thức uống pha từ hạt cà phê'], ex: { zh: '每天早上我都会喝一杯黑咖啡。', py: 'Měitiān zǎoshang wǒ dōu huì hē yì bēi hēi kāfēi.', vi: 'Sáng nào tôi cũng uống một ly cà phê đen.' } },
-  '菜单': { trad: '菜單', py: 'càidān', pos: 'danh từ', hsk: 2, hv: 'thái đơn', rank: 1740, defs: ['thực đơn (menu)', 'bảng chọn món ăn'], ex: { zh: '服务员，请给我看一下菜单。', py: 'Fúwùyuán, qǐng gěi wǒ kàn yíxià càidān.', vi: 'Phục vụ ơi, cho tôi xem thực đơn một chút.' } },
-  '买单': { trad: '買單', py: 'mǎidān', pos: 'động từ', hsk: 3, hv: 'mãi đơn', rank: 2210, defs: ['tính tiền; thanh toán hóa đơn ở quán ăn'], ex: { zh: '您好，我们要买单，可以扫码吗？', py: 'Nínhǎo, wǒmen yào mǎidān, kěyǐ sǎomǎ ma?', vi: 'Chào bạn, tụi mình muốn tính tiền, quét mã QR được không?' } },
-  '打折': { trad: '打折', py: 'dǎzhé', pos: 'động từ', hsk: 3, hv: 'đả chiết', rank: 1930, defs: ['giảm giá; chiết khấu'], ex: { zh: '周末这件外套打八折。', py: 'Zhōumò zhè jiàn wàitào dǎ bā zhé.', vi: 'Cuối tuần chiếc áo khoác này giảm 20% (còn 8 phần).' } },
-  '地铁': { trad: '地鐵', py: 'dìtiě', pos: 'danh từ', hsk: 2, hv: 'địa thiết', rank: 1180, defs: ['tàu điện ngầm (metro)'], ex: { zh: '坐地铁去市中心最方便。', py: 'Zuò dìtiě qù shìzhōngxīn zuì fāngbiàn.', vi: 'Đi tàu điện ngầm vào trung tâm thành phố là tiện nhất.' } },
-  '登机口': { trad: '登機口', py: 'dēngjīkǒu', pos: 'danh từ', hsk: 4, hv: 'đăng cơ khẩu', rank: 3120, defs: ['cửa lên máy bay (boarding gate)'], ex: { zh: '请问飞往河内的航班在几号登机口？', py: 'Qǐngwèn fēiwǎng Hénèi de hángbān zài jǐ hào dēngjīkǒu?', vi: 'Xin hỏi chuyến bay đi Hà Nội ở cửa số mấy ạ?' } },
-  '护照': { trad: '護照', py: 'hùzhào', pos: 'danh từ', hsk: 3, hv: 'hộ chiếu', rank: 1840, defs: ['hộ chiếu (passport)'], ex: { zh: '办理入住需要出示您的护照。', py: 'Bànlǐ rùzhù xūyào chūshì nín de hùzhào.', vi: 'Làm thủ tục nhận phòng cần xuất trình hộ chiếu của quý khách.' } },
-  '作业': { trad: '作業', py: 'zuòyè', pos: 'danh từ', hsk: 2, hv: 'tác nghiệp', rank: 1090, defs: ['bài tập về nhà'], ex: { zh: '放学后我先写完作业再玩游戏。', py: 'Fàngxué hòu wǒ xiān xiě wán zuòyè zài wán yóuxì.', vi: 'Tan học con làm xong bài tập trước rồi mới chơi game.' } },
-  '会议': { trad: '會議', py: 'huìyì', pos: 'danh từ', hsk: 3, hv: 'hội nghị', rank: 920, defs: ['cuộc họp; hội nghị'], ex: { zh: '下午三点我们有一个项目会议。', py: 'Xiàwǔ sān diǎn wǒmen yǒu yí gè xiàngmù huìyì.', vi: 'Ba giờ chiều nay chúng ta có một cuộc họp dự án.' } },
-  '发烧': { trad: '發燒', py: 'fāshāo', pos: 'động từ', hsk: 3, hv: 'phát thiêu', rank: 1790, defs: ['bị sốt; lên cơn sốt'], ex: { zh: '孩子昨晚发烧到三十八度五。', py: 'Háizi zuówǎn fāshāo dào sānshíbā dù wǔ.', vi: 'Bé tối qua bị sốt lên 38,5 độ.' } },
-  '扫码': { trad: '掃碼', py: 'sǎomǎ', pos: 'động từ', hsk: 3, hv: 'tảo mã', rank: 2340, defs: ['quét mã QR (thanh toán/tra cứu)'], ex: { zh: '请您在这里扫码付款。', py: 'Qǐng nín zài zhèlǐ sǎomǎ fùkuǎn.', vi: 'Mời quý khách quét mã thanh toán ở đây ạ.' } },
-  '房租': { trad: '房租', py: 'fángzū', pos: 'danh từ', hsk: 4, hv: 'phòng tô', rank: 2560, defs: ['tiền thuê nhà'], ex: { zh: '每个月五号前需要交房租。', py: 'Měi gè yuè wǔ hào qián xūyào jiāo fángzū.', vi: 'Trước ngày mùng 5 hằng tháng cần đóng tiền thuê nhà.' } },
-  '预约': { trad: '預約', py: 'yùyuē', pos: 'động từ', hsk: 4, hv: 'dự ước', rank: 1990, defs: ['đặt lịch hẹn trước'], ex: { zh: '看牙医最好提前在网上预约。', py: 'Kàn yáyī zuìhǎo tíqián zài wǎngshàng yùyuē.', vi: 'Đi khám răng tốt nhất nên đặt lịch hẹn online trước.' } },
-  '问题': { trad: '問題', py: 'wèntí', pos: 'danh từ', hsk: 2, hv: 'vấn đề', rank: 310, defs: ['vấn đề; câu hỏi; trục trặc'], ex: { zh: '别担心，这个问题我们可以马上解决。', py: 'Bié dānxīn, zhège wèntí wǒmen kěyǐ mǎshàng jiějué.', vi: 'Đừng lo, vấn đề này chúng ta có thể giải quyết ngay.' } },
-  '解决': { trad: '解決', py: 'jiějué', pos: 'động từ', hsk: 3, hv: 'giải quyết', rank: 640, defs: ['giải quyết; xử lý ổn thỏa'], ex: { zh: '大家一起商量，很快解决了困难。', py: 'Dàjiā yìqǐ shāngliang, hěn kuài jiějué le kùnnan.', vi: 'Mọi người cùng bàn bạc, rất nhanh đã giải quyết xong khó khăn.' } },
-  '礼貌': { trad: '禮貌', py: 'lǐmào', pos: 'danh từ / tính từ', hsk: 4, hv: 'lễ mạo', rank: 1680, defs: ['lễ phép; lịch sự'], ex: { zh: '说话有礼貌的人最受欢迎。', py: 'Shuōhuà yǒu lǐmào de rén zuì shòu huānyíng.', vi: 'Người ăn nói lịch sự luôn được mọi người yêu quý nhất.' } },
-  '冷静': { trad: '冷靜', py: 'lěngjìng', pos: 'tính từ', hsk: 4, hv: 'lãnh tĩnh', rank: 1510, defs: ['bình tĩnh; điềm tĩnh'], ex: { zh: '遇到突发情况一定要保持冷静。', py: 'Yùdào tūfā qíngkuàng yídìng yào bǎochí lěngjìng.', vi: 'Gặp tình huống đột xuất nhất định phải giữ bình tĩnh.' } },
-  '确认': { trad: '確認', py: 'quèrèn', pos: 'động từ', hsk: 4, hv: 'xác nhận', rank: 1190, defs: ['xác nhận; kiểm tra lại cho chắc'], ex: { zh: '出发前请再确认一下地址。', py: 'Chūfā qián qǐng zài quèrèn yíxià dìzhǐ.', vi: 'Trước khi xuất phát vui lòng xác nhận lại địa chỉ một lần nữa.' } },
-  '感谢': { trad: '感謝', py: 'gǎnxiè', pos: 'động từ', hsk: 3, hv: 'cảm tạ', rank: 840, defs: ['cảm ơn; biết ơn sâu sắc'], ex: { zh: '非常感谢您今天的耐心帮助！', py: 'Fēicháng gǎnxiè nín jīntiān de nàixīn bāngzhù!', vi: 'Vô cùng cảm ơn sự giúp đỡ tận tình của anh/chị hôm nay!' } }
-};
-
-/**
  * 20 Themes × 10 Distinct Real-Life Situational Arcs × 5 Concrete Daily Variations = 1,000 Unique Scenarios!
  * Every tuple: [titleZh, titleVi, titleEn, keyWordZh, keyWordPy, keyWordVi, settingVi, baseHsk]
  */
@@ -721,10 +694,11 @@ const SCENARIO_VARIATIONS = [
   {
     idx: 0,
     tagZh: '清晨忙时',
+    tagPy: 'qīngchén mángshí',
     tagVi: 'Buổi sáng vội vã',
     tagEn: 'Busy Morning Rush',
     contextZh: '早上八点半，时间非常紧张',
-    contextPy: 'Zǎoshang bā diǎn bàn, shíjiān fēicháng jǐnzhāng',
+    contextPy: 'zǎoshang bā diǎn bàn, shíjiān fēicháng jǐnzhāng',
     contextVi: 'Tám giờ rưỡi sáng, thời gian đang rất gấp gáp',
     contextEn: 'At 8:30 AM when every minute counts',
     hskOffset: 0
@@ -732,10 +706,11 @@ const SCENARIO_VARIATIONS = [
   {
     idx: 1,
     tagZh: '午休高峰',
+    tagPy: 'wǔxiū gāofēng',
     tagVi: 'Giờ trưa đông người',
     tagEn: 'Midday Peak Crowd',
     contextZh: '中午十二点，现场人特别多',
-    contextPy: 'Zhōngwǔ shíèr diǎn, xiànchǎng rén tèbié duō',
+    contextPy: 'zhōngwǔ shíèr diǎn, xiànchǎng rén tèbié duō',
     contextVi: 'Mười hai giờ trưa, xung quanh cực kỳ đông người',
     contextEn: 'At noon during the busiest crowd',
     hskOffset: 0
@@ -743,10 +718,11 @@ const SCENARIO_VARIATIONS = [
   {
     idx: 2,
     tagZh: '雨天突发',
+    tagPy: 'yǔtiān tūfā',
     tagVi: 'Trời mưa bất ngờ',
     tagEn: 'Sudden Rainy Twist',
     contextZh: '外面突然下起了大雨，情况有点棘手',
-    contextPy: 'Wàimiàn tūrán xià qǐ le dàyǔ, qíngkuàng yǒudiǎn jíshǒu',
+    contextPy: 'wàimiàn tūrán xià qǐ le dàyǔ, qíngkuàng yǒudiǎn jíshǒu',
     contextVi: 'Bên ngoài bất chợt đổ mưa to, tình huống hơi khó xử',
     contextEn: 'Sudden heavy rain makes the situation tricky',
     hskOffset: 1
@@ -754,10 +730,11 @@ const SCENARIO_VARIATIONS = [
   {
     idx: 3,
     tagZh: '周末同行',
+    tagPy: 'zhōumò tóngxíng',
     tagVi: 'Cuối tuần đi cùng người thân',
     tagEn: 'Weekend With Family',
     contextZh: '周末和家人一起出门，想处理得妥当些',
-    contextPy: 'Zhōumò hé jiārén yìqǐ chūmén, xiǎng chǔlǐ de tuǒdang xiē',
+    contextPy: 'zhōumò hé jiārén yìqǐ chūmén, xiǎng chǔlǐ de tuǒdang xiē',
     contextVi: 'Cuối tuần đi cùng gia đình nên muốn xử lý thật khéo léo',
     contextEn: 'Out with family on the weekend wanting a smooth outcome',
     hskOffset: 0
@@ -765,622 +742,65 @@ const SCENARIO_VARIATIONS = [
   {
     idx: 4,
     tagZh: '夜深救急',
+    tagPy: 'yèshēn jiùjí',
     tagVi: 'Buổi tối cần xử lý gấp',
     tagEn: 'Late Evening Urgency',
     contextZh: '晚上快九点了，需要尽快想办法解决',
-    contextPy: 'Wǎnshang kuài jiǔ diǎn le, xūyào jǐnkuài xiǎng bànfǎ jiějué',
+    contextPy: 'wǎnshang kuài jiǔ diǎn le, xūyào jǐnkuài xiǎng bànfǎ jiějué',
     contextVi: 'Gần chín giờ tối rồi, cần nhanh chóng tìm cách giải quyết',
     contextEn: 'Near 9 PM when a quick calm solution is needed',
     hskOffset: 1
   }
 ];
 
-function makeToken(zh, fallbackPy = '', fallbackVi = '', fallbackHsk = 3) {
-  const lex = SCENARIO_LEXICON[zh];
-  if (lex) {
-    return {
-      zh,
-      traditional: lex.trad,
-      pinyin: lex.py,
-      vi: lex.defs[0],
-      pos: lex.pos,
-      hsk: lex.hsk,
-      hanViet: lex.hv,
-      freqRank: lex.rank,
-      defs: lex.defs,
-      extraExample: lex.ex
-    };
-  }
-  return {
-    zh,
-    traditional: zh,
-    pinyin: fallbackPy,
-    vi: fallbackVi,
-    pos: 'cụm từ',
-    hsk: fallbackHsk,
-    hanViet: '',
-    freqRank: 0,
-    defs: fallbackVi ? [fallbackVi] : [],
-    extraExample: null
-  };
-}
-
-/**
- * Hand-crafted Flagship Scenario #1 matching the user's exact reference screenshot!
- */
-function buildFlagshipScenario0001(theme) {
-  return {
-    id: 'scn_0001',
-    seq: 1,
-    code: 'T01-01',
-    theme_id: theme.id,
-    theme_label: theme.nameVi,
-    hsk_level: 4,
-    cefr_level: 'B1',
-    title_zh: '顾客与骑手发生争执',
-    title_vi: 'Khách hàng tranh cãi với tài xế giao hàng',
-    title_en: 'Dispute Between Customer and Delivery Rider',
-    setting_vi: 'Sảnh khu chung cư buổi tối — Bảo vệ không cho shipper lên lầu',
-    image_url: theme.images[0],
-    character_tag_zh: '新骑手',
-    character_tag_pinyin: 'Xīn qí shǒu',
-    character_tag_vi: 'tài xế mới',
-    grammar_note: 'Cấu trúc "千万别 + V" (tuyệt đối đừng làm gì) dùng để khuyên nhủ mạnh mẽ khi đối phương sắp nóng giận.',
-    turns: [
-      {
-        step: 1,
-        speaker: '阿杰',
-        speakerRole: 'Tài xế mới',
-        zh: '师傅，那个顾客一直骂我，我也想骂回去了！',
-        pinyin: 'Shīfu, nàge gùkè yìzhí mà wǒ, wǒ yě xiǎng mà huíqù le!',
-        vi: 'Anh ơi, khách đó cứ chửi em mãi, em cũng muốn chửi lại rồi!',
-        en: 'Boss, that customer keeps yelling at me, I feel like yelling back!',
-        tokens: [
-          makeToken('师傅'),
-          makeToken('，', '', ''),
-          makeToken('那个', 'nàge', 'vị kia / người đó', 1),
-          makeToken('顾客'),
-          makeToken('一直', 'yìzhí', 'cứ mãi / liên tục', 3),
-          makeToken('骂'),
-          makeToken('我', 'wǒ', 'tôi / em', 1),
-          makeToken('，', '', ''),
-          makeToken('我也', 'wǒ yě', 'em cũng', 1),
-          makeToken('想', 'xiǎng', 'muốn', 1),
-          makeToken('骂'),
-          makeToken('回去', 'huíqù', 'lại / đáp trả lại', 2),
-          makeToken('了！', 'le', 'rồi!', 1)
-        ],
-        choices: [
-          {
-            key: 'A',
-            zh: '你把手机打开录音，有事我们有证据。',
-            pinyin: 'Nǐ bǎ shǒujī dǎkāi lùyīn, yǒushì wǒmen yǒu zhèngjù.',
-            vi: 'Em bật ghi âm điện thoại, có chuyện gì mình có bằng chứng.',
-            isBest: false,
-            isAcceptable: true,
-            feedback: 'Cách này giúp bảo vệ quyền lợi nếu tranh chấp leo thang, nhưng trước mắt vẫn cần câu trả lời hạ nhiệt ngay lập tức.'
-          },
-          {
-            key: 'B',
-            zh: '千万别骂。你就说：保安不让骑手上楼，麻烦您下来取，我等您。',
-            pinyin: 'Qiānwàn bié mà. Nǐ jiù shuō: bǎoān bú ràng qíshǒu shàng lóu, máfan nín xiàlái qǔ, wǒ děng nín.',
-            vi: 'Tuyệt đối đừng chửi. Em cứ nói: bảo vệ không cho tài xế lên, phiền anh xuống lấy, em đợi.',
-            isBest: true,
-            isAcceptable: true,
-            feedback: '🌟 Chuẩn xuất sắc! Giữ bình tĩnh, giải thích rõ quy định của bảo vệ và dùng "麻烦您" (phiền anh) cực kỳ chuyên nghiệp.'
-          },
-          {
-            key: 'C',
-            zh: '我想点一杯咖啡。',
-            pinyin: 'Wǒ xiǎng diǎn yì bēi kāfēi.',
-            vi: 'Mình muốn gọi một ly cà phê.',
-            isBest: false,
-            isAcceptable: false,
-            feedback: 'Câu này hoàn toàn lạc đề so với tình huống đang tranh cãi khi giao hàng.'
-          }
-        ]
-      },
-      {
-        step: 2,
-        speaker: '阿杰',
-        speakerRole: 'Tài xế mới',
-        zh: '可是顾客说外面下雨，不想下楼取外卖，还说要给我差评。',
-        pinyin: 'Kěshì gùkè shuō wàimiàn xiàyǔ, bù xiǎng xiàlóu qǔ wàimài, hái shuō yào gěi wǒ chàpíng.',
-        vi: 'Nhưng khách nói ngoài trời đang mưa, không muốn xuống lấy đồ ăn, còn dọa đánh giá 1 sao cho em.',
-        en: 'But the customer says it is raining outside and threatens a bad review.',
-        tokens: [
-          makeToken('可是', 'kěshì', 'nhưng mà', 2),
-          makeToken('顾客'),
-          makeToken('说', 'shuō', 'nói', 1),
-          makeToken('外面', 'wàimiàn', 'bên ngoài', 2),
-          makeToken('下雨', 'xiàyǔ', 'trời mưa', 1),
-          makeToken('，', '', ''),
-          makeToken('不想', 'bù xiǎng', 'không muốn', 1),
-          makeToken('下楼', 'xiàlóu', 'xuống lầu', 2),
-          makeToken('取', 'qǔ', 'lấy', 3),
-          makeToken('外卖'),
-          makeToken('，', '', ''),
-          makeToken('还说', 'hái shuō', 'còn nói', 2),
-          makeToken('要给我', 'yào gěi wǒ', 'sẽ cho em', 2),
-          makeToken('差评。', 'chàpíng', 'đánh giá xấu (1 sao)', 5)
-        ],
-        choices: [
-          {
-            key: 'A',
-            zh: '你冷静拍照给保安岗亭做证据，同时向平台报备一下。',
-            pinyin: 'Nǐ lěngjìng pāizhào gěi bǎoān gǎngtíng zuò zhèngjù, tóngshí xiàng píngtái bàobèi yíxià.',
-            vi: 'Em bình tĩnh chụp ảnh chốt bảo vệ làm bằng chứng, đồng thời báo cáo lên hệ thống nhé.',
-            isBest: true,
-            isAcceptable: true,
-            feedback: '🌟 Rất chuẩn xác! Báo cáo lên hệ thống kèm ảnh chụp giúp bảo vệ tài xế khỏi đánh giá xấu oan.'
-          },
-          {
-            key: 'B',
-            zh: '那你直接把餐放在地上就走吧。',
-            pinyin: 'Nà nǐ zhíjiē bǎ cān fàng zài dìshàng jiù zǒu ba.',
-            vi: 'Thế em cứ vứt đồ ăn dưới đất rồi đi luôn đi.',
-            isBest: false,
-            isAcceptable: false,
-            feedback: 'Làm vậy sẽ mất chuyên nghiệp và chắc chắn bị khiếu nại hỏng đồ ăn.'
-          },
-          {
-            key: 'C',
-            zh: '你可以礼貌地问问保安，能不能帮忙放在一楼外卖架上。',
-            pinyin: 'Nǐ kěyǐ lǐmào de wènwen bǎoān, néng bù néng bāngmáng fàng zài yīlóu wàimài jià shàng.',
-            vi: 'Em có thể lễ phép hỏi bảo vệ xem có thể đặt giúp lên kệ giao hàng tầng 1 không.',
-            isBest: false,
-            isAcceptable: true,
-            feedback: 'Ý tưởng hay để phối hợp với bảo vệ, nhưng vẫn nên báo lên nền tảng để bảo vệ tài khoản.'
-          }
-        ]
-      },
-      {
-        step: 3,
-        speaker: '顾客',
-        speakerRole: 'Khách hàng',
-        zh: '刚才我也有点急了，不好意思。麻烦你把外卖放保安室，我马上下去拿。',
-        pinyin: 'Gāngcái wǒ yě yǒudiǎn jí le, bùhǎoyìsi. Máfan nǐ bǎ wàimài fàng bǎoānshì, wǒ mǎshàng xiàqù ná.',
-        vi: 'Lúc nãy tôi cũng hơi nóng vội, ngại quá. Phiền cậu gửi đồ ăn ở phòng bảo vệ, tôi xuống lấy ngay.',
-        en: 'I got a bit impatient earlier, sorry. Please leave it at security, I am coming right down.',
-        tokens: [
-          makeToken('刚才', 'gāngcái', 'lúc nãy', 3),
-          makeToken('我也', 'wǒ yě', 'tôi cũng', 1),
-          makeToken('有点', 'yǒudiǎn', 'hơi', 2),
-          makeToken('急了', 'jí le', 'nóng vội rồi', 3),
-          makeToken('，', '', ''),
-          makeToken('不好意思', 'bùhǎoyìsi', 'ngại quá / xin lỗi', 3),
-          makeToken('。', '', ''),
-          makeToken('麻烦'),
-          makeToken('你把', 'nǐ bǎ', 'cậu đem', 2),
-          makeToken('外卖'),
-          makeToken('放', 'fàng', 'đặt / để', 2),
-          makeToken('保安'),
-          makeToken('室，', 'shì', 'phòng bảo vệ', 3),
-          makeToken('我马上', 'wǒ mǎshàng', 'tôi lập tức', 3),
-          makeToken('下去拿。', 'xiàqù ná', 'xuống lấy.', 2)
-        ],
-        choices: [
-          {
-            key: 'A',
-            zh: '没关系，餐我放好并拍照片发给您，雨天路滑您慢点下来！',
-            pinyin: 'Méiguānxi, cān wǒ fànghǎo bìng pāi zhàopiàn fā gěi nín, yǔtiān lù huá nín màn diǎn xiàlái!',
-            vi: 'Không sao đâu ạ, đồ ăn em đặt gọn rồi chụp ảnh gửi anh, trời mưa đường trơn anh xuống cẩn thận nhé!',
-            isBest: true,
-            isAcceptable: true,
-            feedback: '🌟 Đỉnh cao giao tiếp! Vừa lịch sự, vừa chu đáo nhắc đường trơn, biến mâu thuẫn thành đánh giá 5 sao.'
-          },
-          {
-            key: 'B',
-            zh: '好的，我已经放好了，您早点拿以免凉了。',
-            pinyin: 'Hǎo de, wǒ yǐjīng fànghǎo le, nín zǎodiǎn ná yǐmiǎn liáng le.',
-            vi: 'Vâng, em đặt xong rồi, anh xuống sớm kẻo nguội nhé.',
-            isBest: false,
-            isAcceptable: true,
-            feedback: 'Lịch sự và rõ ràng! Nếu thêm lời chụp ảnh xác nhận và chúc cẩn thận sẽ còn trọn vẹn hơn.'
-          },
-          {
-            key: 'C',
-            zh: '下次别再骂人了，不然我不送了。',
-            pinyin: 'Xiàcì bié zài mà rén le, bùrán wǒ bú sòng le.',
-            vi: 'Lần sau đừng chửi nữa không thì tôi không giao đâu.',
-            isBest: false,
-            isAcceptable: false,
-            feedback: 'Khách đã chủ động xin lỗi rồi, đáp gắt lại sẽ khiến đôi bên mất hòa khí.'
-          }
-        ]
-      },
-      {
-        step: 4,
-        speaker: '阿杰',
-        speakerRole: 'Tài xế mới',
-        zh: '太感谢师傅了！冷静沟通以后，顾客还给我发了个五星好评！',
-        pinyin: 'Tài gǎnxiè shīfu le! Lěngjìng gōutōng yǐhòu, gùkè hái gěi wǒ fā le gè wǔxīng hǎopíng!',
-        vi: 'Cảm ơn anh nhiều lắm! Sau khi bình tĩnh trao đổi, khách còn tặng em hẳn đánh giá 5 sao luôn!',
-        en: 'Thanks so much, mentor! After talking calmly, the customer even gave me a 5-star review!',
-        tokens: [
-          makeToken('太', 'tài', 'quá / rất', 1),
-          makeToken('感谢'),
-          makeToken('师傅'),
-          makeToken('了！', 'le', 'rồi!', 1),
-          makeToken('冷静'),
-          makeToken('沟通', 'gōutōng', 'giao tiếp / trao đổi', 4),
-          makeToken('以后', 'yǐhòu', 'sau khi', 2),
-          makeToken('，', '', ''),
-          makeToken('顾客'),
-          makeToken('还给我', 'hái gěi wǒ', 'còn tặng em', 2),
-          makeToken('发了个', 'fā le gè', 'gửi cho một', 2),
-          makeToken('五星好评！', 'wǔxīng hǎopíng', 'đánh giá 5 sao tốt!', 4)
-        ],
-        choices: [
-          {
-            key: 'A',
-            zh: '太棒了！以后遇到问题先冷静再解决，准没错。',
-            pinyin: 'Tài bàng le! Yǐhòu yùdào wèntí xiān lěngjìng zài jiějué, zhǔn méicuò.',
-            vi: 'Tuyệt lắm! Sau này gặp vấn đề cứ bình tĩnh trước rồi giải quyết, chắc chắn ổn thỏa.',
-            isBest: true,
-            isAcceptable: true,
-            feedback: '🌟 Lời tổng kết vừa ấm áp vừa đúng tinh thần bài học tình huống!'
-          },
-          {
-            key: 'B',
-            zh: '继续加油，骑车一定注意安全！',
-            pinyin: 'Jìxù jiāyóu, qíchē yídìng zhùyì ānquán!',
-            vi: 'Tiếp tục cố gắng nhé, chạy xe nhất định chú ý an toàn!',
-            isBest: false,
-            isAcceptable: true,
-            feedback: 'Lời động viên rất thân thiện và quan tâm đồng nghiệp.'
-          },
-          {
-            key: 'C',
-            zh: '今天的菜单非常贵。',
-            pinyin: 'Jīntiān de càidān fēicháng guì.',
-            vi: 'Thực đơn hôm nay rất đắt.',
-            isBest: false,
-            isAcceptable: false,
-            feedback: 'Câu này không liên quan đến cuộc trò chuyện của hai tài xế.'
-          }
-        ]
-      }
-    ],
-    vocab: ['师傅', '顾客', '骂', '保安', '骑手', '外卖', '证据', '麻烦', '冷静', '感谢']
-  };
-}
-
 function hskToCefr(hsk) {
   const map = { 1: 'A1', 2: 'A2', 3: 'B1', 4: 'B2', 5: 'C1', 6: 'C1+' };
   return map[hsk] || 'B1';
 }
 
-const OFF_TOPIC_DISTRACTORS = [
-  { zh: '请问今天的天气是不是很冷？', py: 'Qǐngwèn jīntiān de tiānqì shì bù shì hěn lěng?', vi: 'Xin hỏi thời tiết hôm nay có lạnh lắm không?' },
-  { zh: '我明天打算去图书馆看小说。', py: 'Wǒ míngtiān dǎsuàn qù túshūguǎn kàn xiǎoshuō.', vi: 'Ngày mai mình định đi thư viện đọc tiểu thuyết.' },
-  { zh: '这只小猫的颜色真可爱啊。', py: 'Zhè zhī xiǎomāo de yánsè zhēn kěài a.', vi: 'Màu lông của chú mèo con này dễ thương quá.' },
-  { zh: '我们下个月一起去爬山吧。', py: 'Wǒmen xià gè yuè yìqǐ qù páshān ba.', vi: 'Tháng sau tụi mình cùng nhau đi leo núi nhé.' },
-  { zh: '请问电影院在几楼？', py: 'Qǐngwèn diànyǐngyuàn zài jǐ lóu?', vi: 'Xin hỏi rạp chiếu phim ở tầng mấy vậy?' }
-];
+function resolveCoordsBySeq(seq) {
+  const idx = Math.max(0, Math.min(999, Number(seq) - 1));
+  const themeIdx = Math.floor(idx / 50);
+  const rem = idx % 50;
+  const arcIdx = Math.floor(rem / 5);
+  const varIdx = rem % 5;
+  const theme = DAILY_SCENARIO_THEMES[themeIdx];
+  const arc = THEME_ARCS[theme.id][arcIdx];
+  const variation = SCENARIO_VARIATIONS[varIdx];
+  return { theme, arcIdx, varIdx, arc, variation, seq: idx + 1 };
+}
 
-function buildScenarioRecord(theme, arcIdx, varIdx, seq) {
-  if (seq === 1) return buildFlagshipScenario0001(theme);
-
-  const arcs = THEME_ARCS[theme.id];
-  const arc = arcs[arcIdx];
+function buildScenarioHeader(theme, arcIdx, varIdx, seq) {
+  const arc = THEME_ARCS[theme.id][arcIdx];
   const v = SCENARIO_VARIATIONS[varIdx];
   const [arcZh, arcVi, arcEn, kwZh, kwPy, kwVi, settingVi, baseHsk] = arc;
-
-  const hsk = Math.max(1, Math.min(6, baseHsk + v.hskOffset));
+  const hsk = seq === 1 ? 4 : Math.max(1, Math.min(6, baseHsk + v.hskOffset));
   const code = `T${String(theme.seq).padStart(2, '0')}-${String(arcIdx * 5 + varIdx + 1).padStart(2, '0')}`;
   const id = `scn_${String(seq).padStart(4, '0')}`;
-  const imageUrl = theme.images[(arcIdx + varIdx) % theme.images.length];
-  const offA = OFF_TOPIC_DISTRACTORS[(seq + 1) % OFF_TOPIC_DISTRACTORS.length];
-  const offB = OFF_TOPIC_DISTRACTORS[(seq + 3) % OFF_TOPIC_DISTRACTORS.length];
 
-  const titleZh = `${arcZh}（${v.tagZh}）`;
-  const titleVi = `${arcVi} — ${v.tagVi}`;
-  const titleEn = `${arcEn} (${v.tagEn})`;
+  if (seq === 1) {
+    return {
+      id,
+      seq: 1,
+      code,
+      theme_id: theme.id,
+      theme_label: theme.nameVi,
+      hsk_level: 4,
+      cefr_level: 'B1',
+      title_zh: '顾客与骑手发生争执',
+      title_vi: 'Khách hàng tranh cãi với tài xế giao hàng',
+      title_en: 'Dispute Between Customer and Delivery Rider',
+      setting_vi: 'Sảnh khu chung cư buổi tối — Bảo vệ không cho shipper lên lầu (20 trang thực tế)',
+      image_url: theme.images[0],
+      character_tag_zh: '新骑手',
+      character_tag_pinyin: 'Xīn qí shǒu',
+      character_tag_vi: 'tài xế mới',
+      grammar_note: '20 cấu trúc giao tiếp thực chiến HSK 2–5: 千万别…, 把…说清楚, 越…越…, 一边…一边…, 既然…, 幸亏…不然…, 之所以…是因为…',
+      page_count: SCENARIO_PAGES_PER_STORY,
+      vocab: ['师傅', '顾客', '骂', '保安', '骑手', '外卖', '证据', '报备', '好评', '冷静', '理解', '感谢']
+    };
+  }
 
-  // Rotate A/B/C correct slot deterministically so best answer isn't always the same letter!
-  const rotateChoices = (best, acceptable, wrong, shift) => {
-    const trio = [best, acceptable, wrong];
-    const ordered = [
-      trio[(0 + shift) % 3],
-      trio[(1 + shift) % 3],
-      trio[(2 + shift) % 3]
-    ];
-    const keys = ['A', 'B', 'C'];
-    return ordered.map((c, i) => ({ ...c, key: keys[i] }));
-  };
-
-  // Build exact 1-to-1 segmented token streams so Ruby Pinyin aligns cleanly above EVERY word in turn.zh!
-  const varContextTokens = [
-    [
-      makeToken('早上', 'zǎoshang', 'buổi sáng', 1),
-      makeToken('八点半', 'bā diǎn bàn', 'tám giờ rưỡi', 1),
-      makeToken('，', '', ''),
-      makeToken('时间', 'shíjiān', 'thời gian', 2),
-      makeToken('非常', 'fēicháng', 'vô cùng', 2),
-      makeToken('紧张', 'jǐnzhāng', 'gấp gáp / căng thẳng', 3)
-    ],
-    [
-      makeToken('中午', 'zhōngwǔ', 'buổi trưa', 1),
-      makeToken('十二点', 'shíèr diǎn', 'mười hai giờ', 1),
-      makeToken('，', '', ''),
-      makeToken('现场', 'xiànchǎng', 'hiện trường / tại chỗ', 4),
-      makeToken('人', 'rén', 'người', 1),
-      makeToken('特别多', 'tèbié duō', 'cực kỳ đông', 2)
-    ],
-    [
-      makeToken('外面', 'wàimiàn', 'bên ngoài', 2),
-      makeToken('突然', 'tūrán', 'đột nhiên', 3),
-      makeToken('下起了', 'xià qǐ le', 'đổ xuống', 2),
-      makeToken('大雨', 'dàyǔ', 'mưa to', 2),
-      makeToken('，', '', ''),
-      makeToken('情况', 'qíngkuàng', 'tình hình', 4),
-      makeToken('有点', 'yǒudiǎn', 'hơi', 2),
-      makeToken('棘手', 'jíshǒu', 'khó xử / nan giải', 5)
-    ],
-    [
-      makeToken('周末', 'zhōumò', 'cuối tuần', 2),
-      makeToken('和', 'hé', 'cùng với', 1),
-      makeToken('家人', 'jiārén', 'người thân', 2),
-      makeToken('一起', 'yìqǐ', 'cùng nhau', 2),
-      makeToken('出门', 'chūmén', 'ra ngoài', 2),
-      makeToken('，', '', ''),
-      makeToken('想', 'xiǎng', 'muốn', 1),
-      makeToken('处理得', 'chǔlǐ de', 'xử lý cho', 4),
-      makeToken('妥当些', 'tuǒdang xiē', 'ổn thỏa chút', 5)
-    ],
-    [
-      makeToken('晚上', 'wǎnshang', 'buổi tối', 1),
-      makeToken('快', 'kuài', 'sắp', 2),
-      makeToken('九点了', 'jiǔ diǎn le', 'chín giờ rồi', 1),
-      makeToken('，', '', ''),
-      makeToken('需要', 'xūyào', 'cần', 2),
-      makeToken('尽快', 'jǐnkuài', 'nhanh chóng', 4),
-      makeToken('想办法', 'xiǎng bànfǎ', 'tìm cách', 3),
-      makeToken('解决')
-    ]
-  ][varIdx];
-
-  const t1Tokens = [
-    makeToken('你好', 'nǐhǎo', 'xin chào', 1),
-    makeToken('！', '', ''),
-    ...varContextTokens,
-    makeToken('，', '', ''),
-    makeToken('关于', 'guānyú', 'về việc', 3),
-    makeToken('「', '', ''),
-    makeToken(arcZh, kwPy, arcVi, hsk),
-    makeToken('」', '', ''),
-    makeToken('这件', 'zhè jiàn', 'chuyện này', 2),
-    makeToken('问题'),
-    makeToken('，', '', ''),
-    makeToken('我', 'wǒ', 'tôi / mình', 1),
-    makeToken('需要', 'xūyào', 'cần', 2),
-    makeToken('立刻', 'lìkè', 'lập tức', 4),
-    makeToken('解决'),
-    makeToken('一下。', 'yíxià', 'một chút.', 2)
-  ];
-
-  const t2Tokens = [
-    makeToken('我', 'wǒ', 'tôi', 1),
-    makeToken('明白', 'míngbai', 'hiểu rõ', 2),
-    makeToken('您的', 'nín de', 'của bạn / quý khách', 2),
-    makeToken('担心', 'dānxīn', 'lo lắng', 3),
-    makeToken('，', '', ''),
-    makeToken('不过', 'búguò', 'nhưng mà', 3),
-    makeToken('涉及', 'shèjí', 'liên quan đến', 5),
-    makeToken('「', '', ''),
-    makeToken(kwZh, kwPy, kwVi, hsk),
-    makeToken('」', '', ''),
-    makeToken('时', 'shí', 'khi', 2),
-    makeToken('，', '', ''),
-    makeToken('我们', 'wǒmen', 'chúng ta', 1),
-    makeToken('得先', 'děi xiān', 'cần trước tiên', 3),
-    makeToken('礼貌'),
-    makeToken('确认'),
-    makeToken('相关', 'xiāngguān', 'liên quan', 4),
-    makeToken('证据'),
-    makeToken('和', 'hé', 'và', 1),
-    makeToken('规定。', 'guīdìng', 'quy định.', 4)
-  ];
-
-  const t3Tokens = [
-    makeToken('确认'),
-    makeToken('清楚', 'qīngchu', 'rõ ràng', 3),
-    makeToken('了！', 'le', 'rồi!', 1),
-    makeToken('针对', 'zhēnduì', 'đối với', 4),
-    makeToken('「', '', ''),
-    makeToken(arcZh, kwPy, arcVi, hsk),
-    makeToken('」', '', ''),
-    makeToken('，', '', ''),
-    makeToken('我', 'wǒ', 'tôi', 1),
-    makeToken('可以', 'kěyǐ', 'có thể', 1),
-    makeToken('立刻', 'lìkè', 'ngay lập tức', 4),
-    makeToken('给您', 'gěi nín', 'cho bạn', 2),
-    makeToken('安排', 'ānpái', 'sắp xếp', 4),
-    makeToken('最', 'zuì', 'nhất', 2),
-    makeToken('妥善的', 'tuǒshàn de', 'ổn thỏa', 5),
-    makeToken('解决'),
-    makeToken('方案', 'fāngàn', 'phương án', 5),
-    makeToken('，', '', ''),
-    makeToken('您看', 'nín kàn', 'bạn thấy', 2),
-    makeToken('方便吗？', 'fāngbiàn ma?', 'có tiện không?', 3)
-  ];
-
-  const t4Tokens = [
-    makeToken('今天', 'jīntiān', 'hôm nay', 1),
-    makeToken('多亏', 'duōkuī', 'may nhờ', 5),
-    makeToken('保持', 'bǎochí', 'giữ vững', 4),
-    makeToken('冷静'),
-    makeToken('和', 'hé', 'và', 1),
-    makeToken('礼貌'),
-    makeToken('，', '', ''),
-    makeToken('在', 'zài', 'trong', 1),
-    makeToken('「', '', ''),
-    makeToken(theme.nameZh, kwPy, theme.nameVi, hsk),
-    makeToken('」', '', ''),
-    makeToken('场景里', 'chǎngjǐng lǐ', 'tình huống này', 4),
-    makeToken('顺利', 'shùnlì', 'thuận lợi', 4),
-    makeToken('解决'),
-    makeToken('了', 'le', 'được', 1),
-    makeToken('问题'),
-    makeToken('，', '', ''),
-    makeToken('非常', 'fēicháng', 'vô cùng', 2),
-    makeToken('感谢'),
-    makeToken('！', '', '')
-  ];
-
-  const turns = [
-    {
-      step: 1,
-      speaker: theme.speakerA,
-      speakerRole: 'Người trong cuộc',
-      zh: t1Tokens.map((t) => t.zh).join(''),
-      pinyin: `Nǐhǎo! ${v.contextPy}, guānyú "${arcZh}" zhè jiàn wèntí, wǒ xūyào lìkè jiějué yíxià.`,
-      vi: `Chào bạn! ${v.contextVi}, về tình huống "${arcVi}", mình cần xử lý ngay lập tức.`,
-      en: `Hello! ${v.contextEn}, regarding "${arcEn}", I need to handle this right away.`,
-      tokens: t1Tokens,
-      choices: rotateChoices(
-        {
-          zh: `别着急，我们先冷静确认「${kwZh}」的细节，再一步步解决。`,
-          pinyin: `Bié zháojí, wǒmen xiān lěngjìng quèrèn "${kwPy}" de xìjié, zài yíbùbù jiějué.`,
-          vi: `Đừng vội nhé, chúng ta bình tĩnh xác nhận chi tiết về "${kwVi}" trước rồi giải quyết từng bước.`,
-          isBest: true,
-          isAcceptable: true,
-          feedback: `🌟 Quá chuẩn! Giữ bình tĩnh và kiểm tra rõ thông tin "${kwVi}" giúp xử lý tình huống "${arcVi}" nhanh gọn nhất.`
-        },
-        {
-          zh: `麻烦您把具体情况再说一遍，我马上帮您看看。`,
-          pinyin: `Máfan nín bǎ jùtǐ qíngkuàng zài shuō yíbiàn, wǒ mǎshàng bāng nín kànkan.`,
-          vi: `Phiền bạn kể lại cụ thể tình hình một lần nữa, mình xem giúp ngay nhé.`,
-          isBest: false,
-          isAcceptable: true,
-          feedback: 'Cách hỏi lại rất lịch sự; nếu chủ động nhấn vào điểm mấu chốt cần xác nhận sẽ càng hiệu quả.'
-        },
-        {
-          zh: offA.zh,
-          pinyin: offA.py,
-          vi: offA.vi,
-          isBest: false,
-          isAcceptable: false,
-          feedback: 'Câu trả lời này không liên quan đến tình huống đang cần xử lý.'
-        },
-        seq % 3
-      )
-    },
-    {
-      step: 2,
-      speaker: theme.speakerB,
-      speakerRole: theme.characterTagVi,
-      zh: t2Tokens.map((t) => t.zh).join(''),
-      pinyin: `Wǒ míngbai nín de dānxīn, búguò shèjí "${kwPy}" shí, wǒmen děi xiān lǐmào quèrèn xiāngguān zhèngjù hé guīdìng.`,
-      vi: `Tôi hiểu nỗi lo của bạn, nhưng khi liên quan đến "${kwVi}", chúng ta cần lịch sự xác nhận bằng chứng và quy định trước.`,
-      en: `I understand your concern, but regarding "${kwVi}", let us politely verify the details and rules first.`,
-      tokens: t2Tokens,
-      choices: rotateChoices(
-        {
-          zh: `好的，完全配合！这是我的记录，麻烦您帮忙核对一下。`,
-          pinyin: `Hǎo de, wánquán pèihé! Zhè shì wǒ de jìlù, máfan nín bāngmáng héduì yíxià.`,
-          vi: `Vâng, mình hoàn toàn phối hợp! Đây là thông tin của mình, phiền bạn đối chiếu giúp nhé.`,
-          isBest: true,
-          isAcceptable: true,
-          feedback: '🌟 Phản hồi hợp tác, tôn trọng quy định và dùng "麻烦您" rất tự nhiên trong giao tiếp thực tế.'
-        },
-        {
-          zh: `可以，请问大概要等几分钟才能处理好？`,
-          pinyin: `Kěyǐ, qǐngwèn dàgài yào děng jǐ fēnzhōng cáinéng chǔlǐ hǎo?`,
-          vi: `Được thôi, xin hỏi khoảng mấy phút nữa thì xử lý xong ạ?`,
-          isBest: false,
-          isAcceptable: true,
-          feedback: 'Hỏi thời gian chờ hoàn toàn hợp lý, nhưng chủ động đưa thông tin xác nhận trước sẽ rút ngắn thời gian hơn.'
-        },
-        {
-          zh: '这太麻烦了，我什么都不想配合！',
-          pinyin: 'Zhè tài máfan le, wǒ shénme dōu bù xiǎng pèihé!',
-          vi: 'Phiền phức quá, tôi chẳng muốn phối hợp gì hết!',
-          isBest: false,
-          isAcceptable: false,
-          feedback: 'Thái độ gay gắt sẽ khiến tình huống trở nên bế tắc và khó giải quyết.'
-        },
-        (seq + 1) % 3
-      )
-    },
-    {
-      step: 3,
-      speaker: theme.speakerB,
-      speakerRole: theme.characterTagVi,
-      zh: t3Tokens.map((t) => t.zh).join(''),
-      pinyin: `Quèrèn qīngchu le! Zhēnduì "${arcZh}", wǒ kěyǐ lìkè gěi nín ānpái zuì tuǒshàn de jiějué fāngàn, nín kàn fāngbiàn ma?`,
-      vi: `Đã xác nhận rõ ràng rồi! Với trường hợp "${arcVi}", tôi có thể sắp xếp ngay phương án giải quyết ổn thỏa nhất, bạn thấy tiện không?`,
-      en: `Everything checks out! For "${arcEn}", I can arrange the best solution right now—does that work for you?`,
-      tokens: t3Tokens,
-      choices: rotateChoices(
-        {
-          zh: `太方便了！非常感谢您这么快就帮我解决了问题！`,
-          pinyin: `Tài fāngbiàn le! Fēicháng gǎnxiè nín zhème kuài jiù bāng wǒ jiějué le wèntí!`,
-          vi: `Quá tiện luôn ạ! Vô cùng cảm ơn bạn đã nhanh chóng giúp mình giải quyết vấn đề!`,
-          isBest: true,
-          isAcceptable: true,
-          feedback: '🌟 Lời cảm ơn chân thành và tích cực tạo thiện cảm tuyệt đối trong đời sống hàng ngày.'
-        },
-        {
-          zh: `好的，没问题，那就按这个方案办吧。`,
-          pinyin: `Hǎo de, méiwèntí, nà jiù àn zhège fāngàn bàn ba.`,
-          vi: `Được rồi, không vấn đề gì, cứ làm theo phương án này nhé.`,
-          isBest: false,
-          isAcceptable: true,
-          feedback: 'Ngắn gọn, rõ ràng; thêm lời cảm ơn "非常感谢" sẽ càng lịch sự và ấm áp hơn.'
-        },
-        {
-          zh: offB.zh,
-          pinyin: offB.py,
-          vi: offB.vi,
-          isBest: false,
-          isAcceptable: false,
-          feedback: 'Câu nói này không khớp với ngữ cảnh đang chốt phương án giải quyết.'
-        },
-        (seq + 2) % 3
-      )
-    },
-    {
-      step: 4,
-      speaker: theme.speakerA,
-      speakerRole: 'Người trong cuộc',
-      zh: t4Tokens.map((t) => t.zh).join(''),
-      pinyin: `Jīntiān duōkuī bǎochí lěngjìng hé lǐmào, zài "${theme.nameZh}" chǎngjǐng lǐ shùnlì jiějué le wèntí, fēicháng gǎnxiè!`,
-      vi: `Hôm nay may nhờ giữ bình tĩnh và lịch sự, trong tình huống "${theme.nameVi}" đã giải quyết suôn sẻ vấn đề, vô cùng cảm ơn!`,
-      en: `Staying calm and polite today helped resolve this "${theme.nameEn}" situation smoothly—thank you so much!`,
-      tokens: t4Tokens,
-      choices: rotateChoices(
-        {
-          zh: '不客气！下次遇到类似情况，欢迎随时再来练习和交流。',
-          pinyin: 'Búkèqi! Xiàcì yùdào lèisì qíngkuàng, huānyíng suíshí zàilái liànxí hé jiāoliú.',
-          vi: 'Không có chi! Lần sau gặp tình huống tương tự cứ tự tin áp dụng và luyện thêm nhé.',
-          isBest: true,
-          isAcceptable: true,
-          feedback: '🌟 Kết thúc hoàn hảo! Bạn đã hoàn thành trọn vẹn tình huống này.'
-        },
-        {
-          zh: '祝你今天一切顺利，回见！',
-          pinyin: 'Zhù nǐ jīntiān yíqiè shùnlì, huíjiàn!',
-          vi: 'Chúc bạn hôm nay mọi việc thuận lợi, hẹn gặp lại!',
-          isBest: false,
-          isAcceptable: true,
-          feedback: 'Lời tạm biệt thân thiện và tự nhiên.'
-        },
-        {
-          zh: '我忘记带游泳衣了。',
-          pinyin: 'Wǒ wàngjì dài yóuyǒngyī le.',
-          vi: 'Mình quên mang đồ bơi mất rồi.',
-          isBest: false,
-          isAcceptable: false,
-          feedback: 'Câu này lệch hoàn toàn khỏi cuộc hội thoại kết thúc.'
-        },
-        (seq + 1) % 3
-      )
-    }
-  ];
-
-  const vocabSet = new Set([kwZh, '冷静', '礼貌', '确认', '解决', '麻烦', '感谢', '问题']);
   return {
     id,
     seq,
@@ -1389,35 +809,58 @@ function buildScenarioRecord(theme, arcIdx, varIdx, seq) {
     theme_label: theme.nameVi,
     hsk_level: hsk,
     cefr_level: hskToCefr(hsk),
-    title_zh: titleZh,
-    title_vi: titleVi,
-    title_en: titleEn,
+    title_zh: `${arcZh}（${v.tagZh}）`,
+    title_vi: `${arcVi} — ${v.tagVi}`,
+    title_en: `${arcEn} (${v.tagEn})`,
     setting_vi: `${settingVi} • ${v.tagVi}`,
-    image_url: imageUrl,
+    image_url: theme.images[(arcIdx + varIdx) % theme.images.length],
     character_tag_zh: theme.characterTagZh,
     character_tag_pinyin: theme.characterTagPinyin,
     character_tag_vi: theme.characterTagVi,
-    grammar_note: `Trọng tâm giao tiếp "${theme.nameVi}": kết hợp từ khóa "${kwZh}" (${kwPy} — ${kwVi}) với mẫu câu lịch sự "麻烦您…" và "先…再…" để xử lý tình huống tự nhiên.`,
-    turns,
-    vocab: Array.from(vocabSet)
+    grammar_note: `20 trang thực tế chủ đề "${theme.nameVi}": trọng tâm từ khóa "${kwZh}" (${kwPy} — ${kwVi}) cùng 20 cấu trúc ngữ pháp HSK 1–5 xuyên suốt 4 Hồi.`,
+    page_count: SCENARIO_PAGES_PER_STORY,
+    vocab: Array.from(new Set([kwZh, '冷静', '礼貌', '确认', '核对', '解决', '麻烦', '沟通', '理解', '感谢']))
   };
 }
 
 /**
- * Generates ALL 1,000 unique daily-life scenario records (20 themes × 50 unique scenarios).
+ * Generates ALL 1,000 lightweight scenario catalog headers (~15ms) for ultra-fast Cloudflare DO cold boot!
  */
-export function generateAll1000DailyScenarios() {
-  const records = [];
+export function generateAll1000ScenarioHeaders() {
+  const rows = [];
   let seq = 1;
   for (const theme of DAILY_SCENARIO_THEMES) {
     for (let arcIdx = 0; arcIdx < 10; arcIdx += 1) {
       for (let varIdx = 0; varIdx < 5; varIdx += 1) {
-        records.push(buildScenarioRecord(theme, arcIdx, varIdx, seq));
+        rows.push(buildScenarioHeader(theme, arcIdx, varIdx, seq));
         seq += 1;
       }
     }
   }
-  return records;
+  return rows;
+}
+
+/**
+ * Generates the compact 20-page screenplay for any scenario seq (1..1000) in <0.5ms.
+ */
+export function generateCompact20PagesBySeq(seq) {
+  const { theme, arc, variation, seq: validSeq } = resolveCoordsBySeq(seq);
+  const hsk = validSeq === 1 ? 4 : Math.max(1, Math.min(6, arc[7] + variation.hskOffset));
+  return build20PagesForScenario({ theme, arc, variation, seq: validSeq, hsk });
+}
+
+/**
+ * Generates ALL 1,000 complete daily-life scenarios with full 20 hydrated pages each (20,000 pages total).
+ */
+export function generateAll1000DailyScenarios({ hydrate = true } = {}) {
+  const headers = generateAll1000ScenarioHeaders();
+  return headers.map((hdr) => {
+    const compact = generateCompact20PagesBySeq(hdr.seq);
+    return {
+      ...hdr,
+      turns: hydrate ? hydrateCompactPages(compact) : compact
+    };
+  });
 }
 
 export function getScenarioThemeMeta(themeId) {

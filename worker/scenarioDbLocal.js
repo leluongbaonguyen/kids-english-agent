@@ -10,7 +10,10 @@ import { fileURLToPath } from 'url';
 import { DatabaseSync } from 'node:sqlite';
 import {
   DAILY_SCENARIO_THEMES,
-  generateAll1000DailyScenarios
+  SCENARIO_PAGES_PER_STORY,
+  generateAll1000ScenarioHeaders,
+  generateCompact20PagesBySeq,
+  hydrateCompactPages
 } from './scenarioSeedEngine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -45,6 +48,13 @@ export function initScenariosSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_daily_scenarios_theme ON daily_scenarios (theme_id, seq);
     CREATE INDEX IF NOT EXISTS idx_daily_scenarios_hsk ON daily_scenarios (hsk_level, seq);
 
+    CREATE TABLE IF NOT EXISTS daily_scenario_pages (
+      scenario_id TEXT PRIMARY KEY,
+      page_count INTEGER NOT NULL DEFAULT 20,
+      pages_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS user_scenario_progress (
       user_id TEXT NOT NULL,
       scenario_id TEXT NOT NULL,
@@ -74,16 +84,17 @@ export function initScenariosSchema(db) {
 export function seedLocalScenariosDb(db, { forceReset = false } = {}) {
   initScenariosSchema(db);
   if (forceReset) {
-    db.exec('DELETE FROM daily_scenarios');
+    db.exec('DELETE FROM daily_scenario_pages; DELETE FROM daily_scenarios');
   }
   const existing = Number(db.prepare('SELECT COUNT(*) AS c FROM daily_scenarios').get()?.c || 0);
-  if (existing >= 1000 && !forceReset) {
-    return { seeded: false, total: existing };
+  const existingPages = Number(db.prepare('SELECT COUNT(*) AS c FROM daily_scenario_pages WHERE page_count >= 20').get()?.c || 0);
+  if (existing >= 1000 && existingPages >= 1000 && !forceReset) {
+    return { seeded: false, total: existing, totalPages: existingPages * SCENARIO_PAGES_PER_STORY };
   }
 
-  const all = generateAll1000DailyScenarios();
+  const headers = generateAll1000ScenarioHeaders();
   const now = new Date().toISOString();
-  const stmt = db.prepare(`
+  const stmtHdr = db.prepare(`
     INSERT OR REPLACE INTO daily_scenarios (
       id, seq, code, theme_id, theme_label, hsk_level, cefr_level,
       title_zh, title_vi, title_en, setting_vi, image_url,
@@ -91,11 +102,16 @@ export function seedLocalScenariosDb(db, { forceReset = false } = {}) {
       grammar_note, turns_json, vocab_json, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
+  const stmtPages = db.prepare(`
+    INSERT OR REPLACE INTO daily_scenario_pages (scenario_id, page_count, pages_json, updated_at)
+    VALUES (?, ?, ?, ?)
+  `);
 
   db.exec('BEGIN');
   try {
-    for (const s of all) {
-      stmt.run(
+    for (const s of headers) {
+      const compact20 = generateCompact20PagesBySeq(s.seq);
+      stmtHdr.run(
         s.id,
         s.seq,
         s.code,
@@ -112,10 +128,11 @@ export function seedLocalScenariosDb(db, { forceReset = false } = {}) {
         s.character_tag_pinyin,
         s.character_tag_vi,
         s.grammar_note,
-        JSON.stringify(s.turns),
+        '[]',
         JSON.stringify(s.vocab),
         now
       );
+      stmtPages.run(s.id, compact20.length, JSON.stringify(compact20), now);
     }
     db.exec('COMMIT');
   } catch (err) {
@@ -124,7 +141,8 @@ export function seedLocalScenariosDb(db, { forceReset = false } = {}) {
   }
 
   const total = Number(db.prepare('SELECT COUNT(*) AS c FROM daily_scenarios').get()?.c || 0);
-  return { seeded: true, total };
+  const totalStoryPages = Number(db.prepare('SELECT COALESCE(SUM(page_count), 0) AS c FROM daily_scenario_pages').get()?.c || 0);
+  return { seeded: true, total, totalPages: totalStoryPages };
 }
 
 export function openScenariosDb(dbPath = DEFAULT_SCENARIOS_DB_PATH, { autoSeed = true } = {}) {
@@ -272,6 +290,7 @@ export function queryLocalScenarios(
       characterTagZh: r.character_tag_zh,
       characterTagPinyin: r.character_tag_pinyin,
       characterTagVi: r.character_tag_vi,
+      pageCount: SCENARIO_PAGES_PER_STORY,
       vocab: JSON.parse(r.vocab_json || '[]'),
       completed: Boolean(r.completed),
       bestScore: Number(r.best_score) || 0,
@@ -300,6 +319,23 @@ export function getLocalScenarioById(db, id, userId = '') {
     ? db.prepare('SELECT word_zh, pinyin, meaning_vi, hsk_level, scenario_id FROM user_scenario_saved_words WHERE user_id = ? ORDER BY created_at DESC LIMIT 200').all(userId)
     : [];
 
+  let compactPages = null;
+  const pageRow = db.prepare('SELECT pages_json, page_count FROM daily_scenario_pages WHERE scenario_id = ? LIMIT 1').get(row.id);
+  if (pageRow?.pages_json) {
+    try { compactPages = JSON.parse(pageRow.pages_json); } catch {}
+  }
+  if (!Array.isArray(compactPages) || compactPages.length === 0) {
+    const legacyTurns = JSON.parse(row.turns_json || '[]');
+    if (row.seq >= 1 && row.seq <= 1000 && legacyTurns.length < 20) {
+      compactPages = generateCompact20PagesBySeq(row.seq);
+      db.prepare('INSERT OR REPLACE INTO daily_scenario_pages (scenario_id, page_count, pages_json, updated_at) VALUES (?, ?, ?, ?)')
+        .run(row.id, compactPages.length, JSON.stringify(compactPages), new Date().toISOString());
+    } else {
+      compactPages = legacyTurns;
+    }
+  }
+  const hydratedTurns = hydrateCompactPages(compactPages);
+
   return {
     ok: true,
     scenario: {
@@ -319,7 +355,8 @@ export function getLocalScenarioById(db, id, userId = '') {
       characterTagPinyin: row.character_tag_pinyin,
       characterTagVi: row.character_tag_vi,
       grammarNote: row.grammar_note,
-      turns: JSON.parse(row.turns_json || '[]'),
+      pageCount: hydratedTurns.length,
+      turns: hydratedTurns,
       vocab: JSON.parse(row.vocab_json || '[]'),
       completed: Boolean(row.completed),
       bestScore: Number(row.best_score) || 0,
