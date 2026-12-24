@@ -126,7 +126,7 @@ export function AppLauncherDrawer({
       mobileSheet
       zIndexClass="z-[999930]"
       ariaLabel="Menu tất cả chức năng và cài đặt"
-      backdropClassName="bg-slate-950/80 backdrop-blur-md"
+      backdropClassName="bg-slate-950/88"
     >
       <div className="mobile-bottom-sheet animate-sheet-up w-full sm:max-w-3xl max-h-[88dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-3xl border-t-2 sm:border-2 border-pink-300/35 bg-gradient-to-br from-[#17102c] via-[#121633] to-[#0f1328] shadow-[0_-16px_50px_rgba(236,72,153,0.28)] sm:shadow-[0_20px_60px_rgba(236,72,153,0.35)] pb-[env(safe-area-inset-bottom,0px)]">
         {/* Mobile Native Drag Handle Pill */}

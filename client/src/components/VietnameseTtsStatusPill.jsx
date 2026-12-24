@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, AlertTriangle, Loader2 } from 'lucide-react';
-import { stopSpeaking, getVietnameseLocalAiStatus } from '../services/nativeSpeechEngine.js';
+
+const IDLE_VI_TTS_STATUS = { status: 'idle', percent: 0, message: '' };
 
 /**
  * Global floating status pill for Vietnamese Neural TTS (MMS-TTS-VIE).
@@ -9,7 +10,7 @@ import { stopSpeaking, getVietnameseLocalAiStatus } from '../services/nativeSpee
  * so the learner always sees live download / synthesis progress or clear error recovery.
  */
 export default function VietnameseTtsStatusPill() {
-  const [aiStatus, setAiStatus] = useState(getVietnameseLocalAiStatus);
+  const [aiStatus, setAiStatus] = useState(IDLE_VI_TTS_STATUS);
   const [missingError, setMissingError] = useState('');
   const [dismissed, setDismissed] = useState(false);
 
@@ -52,7 +53,7 @@ export default function VietnameseTtsStatusPill() {
       aria-live="polite"
       className="fixed bottom-20 sm:bottom-5 left-1/2 -translate-x-1/2 z-[999990] w-[calc(100vw-24px)] max-w-md pointer-events-auto animate-fadeIn"
     >
-      <div className={`rounded-2xl border backdrop-blur-xl px-3.5 py-2.5 shadow-2xl space-y-1.5 ${
+      <div className={`rounded-2xl border px-3.5 py-2.5 shadow-2xl space-y-1.5 ${
         isError
           ? 'bg-rose-950/95 border-rose-400/60 text-rose-100'
           : 'bg-slate-950/95 border-emerald-400/55 text-emerald-100'
@@ -73,7 +74,9 @@ export default function VietnameseTtsStatusPill() {
             <button
               type="button"
               onClick={() => {
-                if (isBusy) stopSpeaking();
+                if (isBusy) {
+                  import('../services/nativeSpeechEngine.js').then((m) => m.stopSpeaking?.()).catch(() => {});
+                }
                 setDismissed(true);
                 setMissingError('');
               }}

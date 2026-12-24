@@ -2801,7 +2801,7 @@ export function KidsEnglishDashboard({
         <ViewportModalPortal
           onClose={() => setShowFireworksOverlay(false)}
           zIndexClass="z-[999935]"
-          backdropClassName="bg-slate-950/90 backdrop-blur-md"
+          backdropClassName="bg-slate-950/92"
           className="cursor-pointer"
         >
           <div className="viewport-modal-panel relative z-10 max-w-xl w-full max-h-[90dvh] overflow-y-auto custom-scrollbar text-center space-y-5 bg-gradient-to-br from-pink-900/95 via-purple-900/95 to-slate-950 p-6 sm:p-8 rounded-3xl border-4 border-yellow-400 shadow-[0_0_80px_rgba(250,204,21,0.5)] cursor-default" onClick={(e) => e.stopPropagation()}>
@@ -2827,7 +2827,7 @@ export function KidsEnglishDashboard({
         <ViewportModalPortal
           onClose={() => setShowSadOverlay(false)}
           zIndexClass="z-[999930]"
-          backdropClassName="bg-slate-950/85 backdrop-blur-sm"
+          backdropClassName="bg-slate-950/90"
           className="cursor-pointer"
         >
           <div className="viewport-modal-panel relative z-10 max-w-md w-full max-h-[90dvh] overflow-y-auto custom-scrollbar text-center space-y-4 bg-slate-900/95 border-2 border-rose-500/80 p-6 rounded-3xl shadow-2xl cursor-default" onClick={(e) => e.stopPropagation()}>
@@ -4198,7 +4198,7 @@ export function KidsEnglishDashboard({
           <ViewportModalPortal
             onClose={() => setShowVocabModal(false)}
             zIndexClass="z-[999925]"
-            backdropClassName="bg-slate-950/90 backdrop-blur-md"
+            backdropClassName="bg-slate-950/92"
             className="font-sans cursor-pointer"
           >
             <div className="viewport-modal-panel w-full max-w-2xl max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border border-emerald-500/50 bg-slate-900 p-5 sm:p-7 shadow-2xl space-y-6 relative cursor-default" onClick={(e) => e.stopPropagation()}>
@@ -4351,7 +4351,7 @@ export function KidsEnglishDashboard({
           <ViewportModalPortal
             onClose={() => setShowVoiceModal(false)}
             zIndexClass="z-[999925]"
-            backdropClassName="bg-slate-950/90 backdrop-blur-xl"
+            backdropClassName="bg-slate-950/92"
             className="font-sans cursor-pointer"
           >
             <div className="viewport-modal-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-cyan-400 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-5 sm:p-7 shadow-2xl space-y-6 text-center relative cursor-default" onClick={(e) => e.stopPropagation()}>
@@ -5628,7 +5628,7 @@ export function KidsEnglishDashboard({
         <ViewportModalPortal
           onClose={() => setShowScanModal(false)}
           zIndexClass="z-[999925]"
-          backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+          backdropClassName="bg-slate-950/90"
           className="font-sans cursor-pointer"
         >
           <div className="viewport-modal-panel relative w-full max-w-4xl rounded-3xl border-2 border-cyan-400 bg-slate-900/95 p-5 sm:p-6 shadow-2xl space-y-6 max-h-[90dvh] overflow-y-auto custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>
@@ -5839,7 +5839,7 @@ export function KidsEnglishDashboard({
         <ViewportModalPortal
           onClose={() => setEditingSuperDetailCard(null)}
           zIndexClass="z-[999930]"
-          backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+          backdropClassName="bg-slate-950/90"
           className="font-sans"
         >
           <div className="viewport-modal-panel relative w-full max-w-2xl rounded-3xl border-2 border-amber-400 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90dvh] overflow-y-auto custom-scrollbar" onClick={(e) => e.stopPropagation()}>
@@ -5981,7 +5981,7 @@ export function KidsEnglishDashboard({
         <ViewportModalPortal
           onClose={() => setAddingSuperDetailCategory(null)}
           zIndexClass="z-[999930]"
-          backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+          backdropClassName="bg-slate-950/90"
           className="font-sans"
         >
           <div className="viewport-modal-panel relative w-full max-w-2xl rounded-3xl border-2 border-emerald-400 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90dvh] overflow-y-auto custom-scrollbar" onClick={(e) => e.stopPropagation()}>
@@ -6109,7 +6109,7 @@ export function KidsEnglishDashboard({
         <ViewportModalPortal
           onClose={() => setShowAdminAuthModal(false)}
           zIndexClass="z-[999935]"
-          backdropClassName="bg-slate-950/85 backdrop-blur-md"
+          backdropClassName="bg-slate-950/90"
           className="cursor-pointer"
         >
           <div className="viewport-modal-panel relative w-full max-w-md max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-purple-500/60 bg-gradient-to-b from-slate-900 via-slate-950 to-purple-950 p-5 sm:p-7 shadow-2xl space-y-6 cursor-default" onClick={(e) => e.stopPropagation()}>
@@ -6235,7 +6235,7 @@ export function KidsEnglishDashboard({
         <ViewportModalPortal
           onClose={() => setShowLevelLockModal({ isOpen: false, targetLevel: null, requiredPrevLevel: null, currentPrevPct: 0 })}
           zIndexClass="z-[999930]"
-          backdropClassName="bg-slate-950/80 backdrop-blur-md"
+          backdropClassName="bg-slate-950/88"
         >
           <div className="viewport-modal-panel relative w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-5 sm:p-7 shadow-2xl space-y-5 border-glow" onClick={(e) => e.stopPropagation()}>
             {/* Top Close Button */}
@@ -6411,7 +6411,7 @@ export function KidsEnglishDashboard({
         <ViewportModalPortal
           onClose={() => setShowLevelUpTestModal(false)}
           zIndexClass="z-[999930]"
-          backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+          backdropClassName="bg-slate-950/90"
           className="cursor-pointer"
         >
           <div className="viewport-modal-panel relative w-full max-w-2xl rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-900 via-purple-950 to-slate-950 p-5 sm:p-7 shadow-[0_0_50px_rgba(234,179,8,0.3)] space-y-6 max-h-[90dvh] overflow-y-auto custom-scrollbar cursor-default" onClick={(e) => e.stopPropagation()}>

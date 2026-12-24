@@ -456,13 +456,13 @@ export default function UserProfileAuthModal({
       onClose={onClose}
       zIndexClass="z-[999950]"
       ariaLabel="Hồ sơ cá nhân và tài khoản"
-      backdropClassName="bg-slate-950/90 backdrop-blur-md"
+      backdropClassName="bg-slate-950/92"
       paddingClassName="p-2 sm:p-4"
     >
       <div className="relative w-full max-w-4xl max-h-[90dvh] overflow-y-auto rounded-3xl border-2 border-pink-500/50 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-3 sm:p-5 md:p-6 space-y-3.5 text-white shadow-2xl custom-scrollbar">
 
         {/* PINNED HEADER BAR */}
-        <div className="sticky top-0 z-30 -mx-3 sm:-mx-5 md:-mx-6 -mt-3 sm:-mt-5 md:-mt-6 px-3.5 sm:px-6 py-3 bg-slate-950/95 backdrop-blur-xl flex items-center justify-between gap-2 border-b border-slate-800">
+        <div className="sticky top-0 z-30 -mx-3 sm:-mx-5 md:-mx-6 -mt-3 sm:-mt-5 md:-mt-6 px-3.5 sm:px-6 py-3 bg-slate-950/96 flex items-center justify-between gap-2 border-b border-slate-800">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="p-2 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-600 border border-pink-400 text-white text-lg sm:text-xl shadow-lg shrink-0">
               {profileData.avatarIcon || '🦄'}
@@ -509,7 +509,7 @@ export default function UserProfileAuthModal({
           <div className="space-y-4 animate-fadeIn">
 
             {/* HERO PROFILE COVER BANNER */}
-            <div className="relative overflow-hidden rounded-3xl border-2 border-pink-400/60 bg-gradient-to-r from-pink-950 via-purple-950 to-slate-950 p-4 md:p-5 shadow-2xl backdrop-blur-2xl">
+            <div className="relative overflow-hidden rounded-3xl border-2 border-pink-400/60 bg-gradient-to-r from-pink-950 via-purple-950 to-slate-950 p-4 md:p-5 shadow-2xl">
               <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   {/* Avatar Frame with Badge */}

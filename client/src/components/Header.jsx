@@ -1,4 +1,4 @@
-import { useState, useEffect, Suspense } from 'react';
+import { memo, useState, useEffect, Suspense } from 'react';
 import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
 import { resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
@@ -15,9 +15,9 @@ import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { getAppUpdateState, subscribeAppUpdate } from '../services/appUpdateService.js';
 import {
-  getVoiceSettings,
-  subscribeVoiceSettings
-} from '../services/nativeSpeechEngine.js';
+  getVoiceSettingsLite as getVoiceSettings,
+  subscribeVoiceSettingsLite as subscribeVoiceSettings
+} from '../services/voiceSettingsLite.js';
 import {
   getUnifiedProgressSnapshot,
   subscribeLearningProgress
@@ -120,7 +120,7 @@ const AppLauncherDrawer = lazyWithRetry(() =>
   import('./AppLauncherDrawer.jsx').then((m) => ({ default: m.AppLauncherDrawer }))
 );
 
-export function Header({
+export const Header = memo(function Header({
   activeTab,
   setActiveTab,
   currentActor,
@@ -685,4 +685,4 @@ export function Header({
       </Suspense>
     </>
   );
-}
+});

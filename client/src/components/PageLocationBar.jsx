@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Home, ChevronRight, ChevronsDownUp, ChevronsUpDown, Compass, ChevronDown, Sparkles } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { APP_VERSION } from '../constants/appMeta.js';
@@ -47,7 +47,7 @@ export const PRIMARY_NAV_ITEMS = [
   { id: 'phonetics', label: 'Phiên Âm', icon: '🗣️' },
 ];
 
-export function PageLocationBar({ activeTab, setActiveTab }) {
+export const PageLocationBar = memo(function PageLocationBar({ activeTab, setActiveTab }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const activeMotif = useActiveLayoutMotif();
 
@@ -179,4 +179,4 @@ export function PageLocationBar({ activeTab, setActiveTab }) {
       )}
     </div>
   );
-}
+});

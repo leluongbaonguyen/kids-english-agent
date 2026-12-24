@@ -1454,7 +1454,7 @@ export default function FullSystemVocabularyView({
       {/* ========================================================================= */}
       {activeSpotlight && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[999999999] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-slate-950/85 backdrop-blur-xl cursor-pointer"
+          className="fixed inset-0 z-[999999999] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-slate-950/92 cursor-pointer"
           onClick={() => {
             if (isChildLocked) {
               requestUnlock(() => {
@@ -1473,7 +1473,7 @@ export default function FullSystemVocabularyView({
             onClick={(e) => e.stopPropagation()}
           >
             {/* 1. MODAL TOP BAR (PINNED STICKY AT TOP - ALWAYS VISIBLE) */}
-            <div className="shrink-0 flex items-center justify-between px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-800/90 bg-slate-900/95 backdrop-blur-md z-10 shadow-sm">
+            <div className="shrink-0 flex items-center justify-between px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-800/90 bg-slate-900/96 z-10 shadow-sm">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-black uppercase text-cyan-300 flex items-center gap-1 shrink-0">
                   <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
@@ -1627,7 +1627,7 @@ export default function FullSystemVocabularyView({
             </div>
 
             {/* 3. MODAL BOTTOM BAR (PINNED STICKY AT BOTTOM - NEVER CUT OFF ON ANY DEVICE) */}
-            <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3 border-t border-slate-800/90 bg-slate-900/95 backdrop-blur-md z-10 shadow-lg">
+            <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3 border-t border-slate-800/90 bg-slate-900/96 z-10 shadow-lg">
               <button
                 onClick={() => {
                   const curIdx = filteredList.findIndex((w) => w.id === activeSpotlight.id);

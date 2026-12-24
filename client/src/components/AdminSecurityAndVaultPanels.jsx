@@ -495,7 +495,7 @@ export function AdminUserInspectorModal({ userId, onClose, onRefreshSnapshot, on
   };
 
   return (
-    <div className="fixed inset-0 z-[999940] flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto" onClick={onClose}>
+    <div className="fixed inset-0 z-[999940] flex items-center justify-center bg-slate-950/92 p-2.5 sm:p-5 overflow-y-auto" onClick={onClose}>
       <div className="w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-3xl bg-slate-900 border-2 border-cyan-400/50 shadow-2xl overflow-hidden text-white my-auto" onClick={(e) => e.stopPropagation()}>
         <div className="p-4 border-b border-white/10 bg-slate-950 flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
@@ -784,7 +784,7 @@ export function AdminOneTimeCredentialModal({ items = [], title = 'Phiếu Cấp
   };
 
   return (
-    <div className="fixed inset-0 z-[999950] flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-3 overflow-y-auto">
+    <div className="fixed inset-0 z-[999950] flex items-center justify-center bg-slate-950/92 p-3 overflow-y-auto">
       <div className="w-full max-w-xl rounded-3xl border-2 border-amber-400/65 bg-slate-900 p-5 sm:p-6 text-white shadow-2xl space-y-4 my-auto">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -928,7 +928,7 @@ export function AdminBulkCreateUsersModal({ isOpen, onClose, onCreated, addToast
   };
 
   return (
-    <div className="fixed inset-0 z-[999945] flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-3 overflow-y-auto" onClick={onClose}>
+    <div className="fixed inset-0 z-[999945] flex items-center justify-center bg-slate-950/92 p-3 overflow-y-auto" onClick={onClose}>
       <form onSubmit={handleSubmit} className="w-full max-w-2xl rounded-3xl border-2 border-indigo-400/55 bg-slate-900 p-5 text-white shadow-2xl space-y-4 my-auto text-xs" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">

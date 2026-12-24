@@ -3032,7 +3032,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         <ViewportModalPortal
           onClose={() => setIsGameWon(false)}
           zIndexClass="z-[999925]"
-          backdropClassName="bg-black/85 backdrop-blur-md"
+          backdropClassName="bg-black/90"
         >
           <div className="viewport-modal-panel glass-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-950 via-slate-900 to-purple-950/95 p-4 sm:p-6 shadow-[0_0_50px_rgba(250,204,21,0.5)] text-center relative">
             <div className="absolute top-0 inset-x-0 h-2 bg-gradient-to-r from-pink-500 via-amber-400 to-emerald-400" />
@@ -3165,7 +3165,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         <ViewportModalPortal
           onClose={() => setIsTimeUp(false)}
           zIndexClass="z-[999925]"
-          backdropClassName="bg-black/80 backdrop-blur-md"
+          backdropClassName="bg-black/88"
           className="select-none"
         >
           <div className="viewport-modal-panel glass-panel w-full max-w-md max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-rose-500/70 bg-gradient-to-b from-slate-950 via-slate-900 to-rose-950/90 shadow-[0_0_50px_rgba(244,63,94,0.4)] p-5 sm:p-6 text-center space-y-4">
@@ -3222,7 +3222,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         <ViewportModalPortal
           onClose={() => setShowVocabDrawer(false)}
           zIndexClass="z-[999925]"
-          backdropClassName="bg-black/80 backdrop-blur-md"
+          backdropClassName="bg-black/88"
           paddingClassName="p-2.5 sm:p-5"
         >
           <div className="viewport-modal-panel glass-panel w-full max-w-4xl max-h-[90dvh] rounded-2xl sm:rounded-3xl border-2 border-cyan-400/60 bg-slate-950/95 shadow-2xl flex flex-col overflow-hidden">
@@ -3359,7 +3359,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
         <ViewportModalPortal
           onClose={() => setShowLeaderboardDrawer(false)}
           zIndexClass="z-[999925]"
-          backdropClassName="bg-black/80 backdrop-blur-md"
+          backdropClassName="bg-black/88"
         >
           <div className="viewport-modal-panel glass-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-2xl sm:rounded-3xl border-2 border-amber-400/60 bg-slate-950/95 p-4 sm:p-6 shadow-2xl relative">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">

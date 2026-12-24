@@ -47,7 +47,7 @@ export function ViewportModalPortal({
   trapFocus = true,
   mobileSheet = false,
   zIndexClass = 'z-[999920]',
-  backdropClassName = 'bg-slate-950/85 backdrop-blur-md',
+  backdropClassName = 'bg-slate-950/90',
   paddingClassName = 'p-3 sm:p-5',
   className = '',
   role = 'dialog',

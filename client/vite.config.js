@@ -116,6 +116,7 @@ export default defineConfig({
   build: {
     target: ['es2020', 'safari14', 'chrome87', 'firefox78'],
     cssCodeSplit: true,
+    modulePreload: { polyfill: false },
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
@@ -134,6 +135,21 @@ export default defineConfig({
               return 'vendor-core';
             }
             return 'vendor';
+          }
+          if (
+            normId.includes('nativeSpeechEngine') ||
+            normId.includes('voiceProsodyEngine') ||
+            normId.includes('vietnameseLocalTts')
+          ) {
+            return 'speech-engine';
+          }
+          if (
+            normId.includes('KawaiiStaticBackdrop') ||
+            normId.includes('kawaiiBackdropsCatalog') ||
+            normId.includes('layoutMotifsCatalog') ||
+            normId.includes('ThemeMascotArt')
+          ) {
+            return 'theme-studio';
           }
           if (
             normId.includes('vocabIcons') ||

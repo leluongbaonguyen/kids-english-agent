@@ -170,3 +170,39 @@ test('Monopoly/Home/Header avoid layout & blur thrash with zero animated backgro
   const monoSrc = await read('client/src/components/games/MonopolyArenaGame.jsx');
   assert.ok(monoSrc.includes('hoverTileTimerRef'), 'Monopoly 120-tile hover must be debounced to prevent rapid full-board React churn');
 });
+
+test('Boot optimization invariants: TTS engine decoupled from boot shell, chunks split, non-blocking fonts & off-screen containment', async () => {
+  const [headerSrc, pillSrc, viteSrc, htmlSrc, twSrc, kawaiiCss] = await Promise.all([
+    read('client/src/components/Header.jsx'),
+    read('client/src/components/VietnameseTtsStatusPill.jsx'),
+    read('client/vite.config.js'),
+    read('client/index.html'),
+    read('client/tailwind.config.js'),
+    read('client/src/styles/kawaiiProDesign.css')
+  ]);
+
+  assert.ok(
+    headerSrc.includes('voiceSettingsLite.js') && !headerSrc.includes("from '../services/nativeSpeechEngine.js'"),
+    'Header.jsx must use lightweight voiceSettingsLite.js instead of statically importing 166 KB nativeSpeechEngine.js'
+  );
+  assert.ok(
+    !pillSrc.includes("from '../services/nativeSpeechEngine.js'"),
+    'VietnameseTtsStatusPill.jsx must not statically pull nativeSpeechEngine.js into boot bundle'
+  );
+  assert.ok(
+    viteSrc.includes("return 'speech-engine'") && viteSrc.includes("return 'theme-studio'"),
+    'vite.config.js must split speech-engine and theme-studio into dedicated long-cached chunks'
+  );
+  assert.ok(
+    htmlSrc.includes('media="print"') && htmlSrc.includes("onload=\"this.media='all'\""),
+    'index.html must load Google Fonts non-render-blocking for instant FCP'
+  );
+  assert.ok(
+    twSrc.includes('!./src/constants/hskExamsDatabase.js') && twSrc.includes('!./src/constants/chineseDict/**'),
+    'tailwind.config.js must skip scanning multi-MB zero-Tailwind vocabulary/exam databases'
+  );
+  assert.ok(
+    kawaiiCss.includes('content-visibility: auto'),
+    'kawaiiProDesign.css must enable content-visibility: auto on off-screen card grids'
+  );
+});

@@ -566,7 +566,7 @@ export default function AdminDashboardView({
   return (
     <div className="w-full min-h-screen bg-transparent text-slate-100 font-sans flex flex-col relative z-10">
       {/* ═══════════ SLIM TOP COMMAND HEADER (CENTERED & BALANCED ACROSS ALL DEVICES) ═══════════ */}
-      <header className="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-xl border-b border-purple-400/20 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),10px)] pb-2.5 shadow-lg">
+      <header className="sticky top-0 z-50 bg-slate-950/96 border-b border-purple-400/20 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),10px)] pb-2.5 shadow-lg">
         <div className="w-full mx-auto flex flex-col lg:flex-row items-center justify-between gap-2.5">
           {/* Brand & Concise Status Strip */}
           <div className="flex items-center gap-2.5 min-w-0">
@@ -729,7 +729,7 @@ export default function AdminDashboardView({
       {!needsReAuth && (
         <div className="flex-1 w-full mx-auto flex flex-col lg:flex-row">
           {/* COMPACT HORIZONTAL SCROLL NAV ON MOBILE/TABLET + STRUCTURED RAIL ON DESKTOP */}
-          <div className="lg:hidden sticky top-0 z-20 bg-slate-950/95 backdrop-blur-md border-b border-purple-500/20 px-3 py-2 overflow-x-auto no-scrollbar">
+          <div className="lg:hidden sticky top-0 z-20 bg-slate-950/96 border-b border-purple-500/20 px-3 py-2 overflow-x-auto no-scrollbar">
             <div className="flex items-center gap-1.5 min-w-max">
               {NAV_GROUPS.flatMap((g) => g.items).map((item) => {
                 const IconComp = item.icon;
