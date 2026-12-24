@@ -7,6 +7,18 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { isMinhAnhPlannerAccount, isVaultKeyAllowedForUser } from '../../worker/securityHelpers.js';
 import {
+  extractAndTranslateYouTubeVideo,
+  translateVideoLinesBatch
+} from '../../worker/videoTranslationEngine.js';
+import {
+  openScenariosDb,
+  listLocalScenarioThemes,
+  queryLocalScenarios,
+  getLocalScenarioById,
+  recordLocalScenarioProgress,
+  toggleLocalScenarioSavedWord
+} from '../../worker/scenarioDbLocal.js';
+import {
   readKidsProgress,
   writeKidsProgress,
   checkDbHealth,
@@ -477,6 +489,118 @@ app.get('/api/v1/video/metadata', async (req, res) => {
     });
   } catch (err) {
     return sendV1Error(res, 'UPSTREAM_ERROR', err?.name === 'TimeoutError' ? 'Quá thời gian chờ YouTube oEmbed.' : 'Không thể kết nối YouTube để lấy thông tin video.', 502);
+  }
+});
+
+// Full YouTube subtitle extraction + bilingual auto-translation (mirrors Cloudflare Worker)
+app.all('/api/v1/video/extract', async (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return sendV1Error(res, 'METHOD_NOT_ALLOWED', 'Method Not Allowed', 405);
+  }
+  const rawUrlOrId = String(
+    req.method === 'GET' ? req.query.id || req.query.url || '' : req.body?.urlOrId || req.body?.url || req.body?.id || ''
+  ).trim();
+  const sourceLang = String(req.method === 'GET' ? req.query.sourceLang || 'auto' : req.body?.sourceLang || 'auto').slice(0, 12);
+  const targetLang = String(req.method === 'GET' ? req.query.targetLang || 'vi' : req.body?.targetLang || 'vi').slice(0, 12);
+  const result = await extractAndTranslateYouTubeVideo(rawUrlOrId, { sourceLang, targetLang, maxLines: 120 });
+  if (!result.ok) {
+    return sendV1Error(res, result.code || 'EXTRACT_FAILED', result.error, result.status || 400);
+  }
+  return sendV1Success(res, result.data);
+});
+
+app.post('/api/v1/video/translate', async (req, res) => {
+  const rawLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+  if (rawLines.length === 0) {
+    return sendV1Error(res, 'EMPTY_LINES', 'Chưa có dòng văn bản nào để dịch.', 400);
+  }
+  const sourceLang = String(req.body?.sourceLang || 'auto').slice(0, 12);
+  const targetLang = String(req.body?.targetLang || 'vi').slice(0, 12);
+  const translated = await translateVideoLinesBatch(rawLines, { sourceLang, targetLang, maxLines: 120 });
+  return sendV1Success(res, translated);
+});
+
+app.post('/api/v1/video/transcribe', async (_req, res) => {
+  return sendV1Error(
+    res,
+    'WHISPER_UNAVAILABLE',
+    'Chế độ dev cục bộ chưa có Cloudflare Workers AI Whisper; hãy dùng bản Live Production hoặc bật micro thu âm chuyển chữ trực tiếp.',
+    501
+  );
+});
+
+// 1,000 Daily-Life Scenarios backed directly by real SQLite DB (`data/daily_scenarios.sqlite`)
+app.get('/api/v1/scenarios/themes', (req, res) => {
+  try {
+    const db = openScenariosDb();
+    return res.json(listLocalScenarioThemes(db, req.user?.id || ''));
+  } catch (err) {
+    return sendV1Error(res, 'SCENARIOS_DB_ERROR', err?.message || 'Lỗi CSDL tình huống', 500);
+  }
+});
+
+app.get('/api/v1/scenarios/saved-words', (req, res) => {
+  try {
+    const db = openScenariosDb();
+    const uid = req.user?.id || '';
+    const rows = uid
+      ? db.prepare('SELECT word_zh, pinyin, meaning_vi, hsk_level, scenario_id, created_at FROM user_scenario_saved_words WHERE user_id = ? ORDER BY created_at DESC LIMIT 300').all(uid)
+      : [];
+    return res.json({
+      ok: true,
+      words: rows.map((w) => ({ zh: w.word_zh, pinyin: w.pinyin, vi: w.meaning_vi, hsk: w.hsk_level, scenarioId: w.scenario_id, createdAt: w.created_at }))
+    });
+  } catch (err) {
+    return sendV1Error(res, 'SCENARIOS_DB_ERROR', err?.message || 'Lỗi CSDL từ đã lưu', 500);
+  }
+});
+
+app.post('/api/v1/scenarios/saved-words', (req, res) => {
+  try {
+    const db = openScenariosDb();
+    const out = toggleLocalScenarioSavedWord(db, req.user?.id || 'local_user', req.body || {});
+    return res.status(out.ok ? 200 : (out.status || 400)).json(out);
+  } catch (err) {
+    return sendV1Error(res, 'SCENARIOS_DB_ERROR', err?.message || 'Lỗi lưu từ vựng', 500);
+  }
+});
+
+app.get('/api/v1/scenarios', (req, res) => {
+  try {
+    const db = openScenariosDb();
+    return res.json(
+      queryLocalScenarios(db, {
+        userId: req.user?.id || '',
+        theme: String(req.query.theme || ''),
+        hsk: Number(req.query.hsk || 0),
+        q: String(req.query.q || ''),
+        favoriteOnly: req.query.favorite === '1' || req.query.favorite === 'true',
+        page: Number(req.query.page || 1),
+        limit: Number(req.query.limit || 20)
+      })
+    );
+  } catch (err) {
+    return sendV1Error(res, 'SCENARIOS_DB_ERROR', err?.message || 'Lỗi truy vấn tình huống', 500);
+  }
+});
+
+app.post('/api/v1/scenarios/:id/progress', (req, res) => {
+  try {
+    const db = openScenariosDb();
+    const out = recordLocalScenarioProgress(db, req.user?.id || 'local_user', req.params.id, req.body || {});
+    return res.status(out.ok ? 200 : (out.status || 400)).json(out);
+  } catch (err) {
+    return sendV1Error(res, 'SCENARIOS_DB_ERROR', err?.message || 'Lỗi lưu tiến độ tình huống', 500);
+  }
+});
+
+app.get('/api/v1/scenarios/:id', (req, res) => {
+  try {
+    const db = openScenariosDb();
+    const out = getLocalScenarioById(db, req.params.id, req.user?.id || '');
+    return res.status(out.ok ? 200 : (out.status || 404)).json(out);
+  } catch (err) {
+    return sendV1Error(res, 'SCENARIOS_DB_ERROR', err?.message || 'Lỗi tải chi tiết tình huống', 500);
   }
 });
 

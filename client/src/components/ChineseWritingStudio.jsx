@@ -303,7 +303,7 @@ export default function ChineseWritingStudio({
     };
   }, []);
 
-  // Register Studio & 214 Radicals DOM with Smart Auto-Sleep Engine
+  // Register Studio metadata with Resource Lifecycle (NEVER wipe live HanziWriter DOM while mounted!)
   useEffect(() => {
     const unregister = registerSubsystem({
       id: 'hanzi_writing_studio',
@@ -311,16 +311,9 @@ export default function ChineseWritingStudio({
       category: 'render',
       routeScope: ['chinese_writing', 'chinese_theory'],
       estMemoryMB: 4.5,
-      canHibernate: true,
+      canHibernate: false,
       initialState: 'active',
-      onSleep: () => {
-        setStudioSleeping(true);
-        try {
-          writerInstanceRef.current?.cancelQuiz?.();
-        } catch {}
-        if (writerHostRef.current) writerHostRef.current.innerHTML = '';
-        writerInstanceRef.current = null;
-      },
+      onSleep: () => {},
       onWake: () => {
         setStudioSleeping(false);
       }
@@ -1077,10 +1070,11 @@ export default function ChineseWritingStudio({
         delayBetweenLoops: 1200,
         strokeColor: '#38bdf8',
         radicalColor: '#f43f5e',
-        outlineColor: practiceMode === 'guided' ? 'rgba(251, 191, 36, 0.34)' : 'rgba(148, 163, 184, 0.28)',
+        outlineColor: practiceMode === 'guided' ? 'rgba(251, 191, 36, 0.44)' : 'rgba(148, 163, 184, 0.38)',
         drawingColor: '#fbbf24',
-        drawingWidth: 12,
+        drawingWidth: 13,
         highlightColor: '#34d399',
+        leniency: 1.38,
         showHintAfterMisses: practiceMode === 'guided' ? 1 : 2,
         highlightOnComplete: true,
         onLoadCharDataError: () => {
@@ -1145,7 +1139,10 @@ export default function ChineseWritingStudio({
               mistakeIndices
             }).then((cloudRes) => {
               if (!cancelled && cloudRes?.ok) {
-                setLastSessionScore(cloudRes.score);
+                const cloudScore = Number(cloudRes?.score ?? cloudRes?.data?.score);
+                if (Number.isFinite(cloudScore) && cloudScore >= 0) {
+                  setLastSessionScore(Math.round(cloudScore));
+                }
                 setCloudProfile((prev) => ({
                   ...prev,
                   source: 'cloudflare-sql',
@@ -1211,13 +1208,25 @@ export default function ChineseWritingStudio({
     activeCharData,
     practiceMode,
     isInteractiveQuizMode,
-    showOutline,
     speed,
     loopAnimate,
     writerLoadError,
     studioSleeping,
     replayTick
   ]);
+
+  // Toggle outline visibility smoothly WITHOUT resetting in-progress writing strokes!
+  useEffect(() => {
+    const writer = writerInstanceRef.current;
+    if (!writer || practiceMode === 'free' || writerLoadError) return;
+    try {
+      if (practiceMode === 'blind' || !showOutline) {
+        writer.hideOutline?.();
+      } else {
+        writer.showOutline?.();
+      }
+    } catch {}
+  }, [showOutline, practiceMode, writerLoadError]);
 
   const handleSelectCharacter = useCallback((char, fullWord = null, posIndex = null) => {
     playClickSound();
@@ -1407,7 +1416,10 @@ export default function ChineseWritingStudio({
 
   const rankBadge = cloudProfile?.summary?.rank || { tier: 'B', label: 'Tân Bút Khai Mực', emoji: '🖌️' };
   const activeCharMastery = masteryMap[activeChar] || null;
-  const currentAi = aiAnalysis || buildLocalHanziAiFallback({ char: activeChar, sentence: phraseInput, strokes: charStrokeCount || 6 }, masteryMap);
+  const localAiFallback = buildLocalHanziAiFallback({ char: activeChar, sentence: phraseInput, strokes: charStrokeCount || 6 }, masteryMap);
+  const currentAi = aiAnalysis && Number.isFinite(Number(aiAnalysis.readinessScore))
+    ? aiAnalysis
+    : { ...localAiFallback, ...(aiAnalysis || {}), readinessScore: Number.isFinite(Number(aiAnalysis?.readinessScore)) ? Number(aiAnalysis.readinessScore) : localAiFallback.readinessScore };
 
   return (
     <div className="w-full mx-auto space-y-4 animate-fadeIn">
@@ -1776,21 +1788,9 @@ export default function ChineseWritingStudio({
                   </div>
                 </div>
 
-                {/* Clickable Word-by-Word Chips */}
-                <div className="flex flex-wrap items-stretch gap-2">
-                  {sentenceAnalysis.segments.map((seg) => {
-                    if (seg.isPunct) {
-                      return (
-                        <div
-                          key={seg.id}
-                          className="px-2 py-1.5 rounded-xl bg-slate-950/70 border border-white/10 flex flex-col items-center justify-center text-slate-300 min-w-[30px]"
-                          title={seg.meaning || 'Dấu câu tiếng Trung'}
-                        >
-                          <span className="text-lg font-black leading-none">{seg.surface}</span>
-                          <span className="text-[9px] text-slate-400 mt-1">{seg.pinyin || 'ngắt'}</span>
-                        </div>
-                      );
-                    }
+                {/* Clickable Word-by-Word Cards (Even 2/4 Uniform Grid — ZERO ragged rows!) */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                  {sentenceAnalysis.segments.filter((seg) => !seg.isPunct).map((seg) => {
                     const segEnd = seg.startCharIndex + Math.max(1, seg.chars.length) - 1;
                     const isSegActive =
                       activeCharIndex >= seg.startCharIndex && activeCharIndex <= segEnd;
@@ -1803,22 +1803,22 @@ export default function ChineseWritingStudio({
                           speakChineseWord(seg.surface, '', { slow: true, zhMode: 'natural', delayMs: 0 });
                         }}
                         title={`${seg.surface} (${seg.pinyin || '?'}) • ${seg.fullMeaning || seg.meaning || ''}`}
-                        className={`px-2.5 py-2 rounded-xl border text-left cursor-pointer transition-colors flex flex-col justify-between min-w-[68px] max-w-[175px] ${
+                        className={`w-full h-full px-2.5 py-2 rounded-xl border text-left cursor-pointer transition-colors flex flex-col justify-between ${
                           isSegActive
                             ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400/50'
                             : 'bg-slate-950/90 border-white/10 hover:border-cyan-400/50'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5 w-full mb-1">
-                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${seg.grammarRole.cls}`}>
+                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-black border truncate ${seg.grammarRole.cls}`}>
                             {seg.grammarRole.label}
                           </span>
                           {seg.hsk && (
-                            <span className="text-[9px] font-mono-code font-bold text-slate-400">HSK{seg.hsk}</span>
+                            <span className="text-[9px] font-mono-code font-bold text-slate-400 shrink-0">HSK{seg.hsk}</span>
                           )}
                         </div>
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-lg font-black text-white leading-tight">{seg.surface}</span>
+                        <div className="flex items-baseline gap-1.5 min-w-0">
+                          <span className="text-lg font-black text-white leading-tight shrink-0">{seg.surface}</span>
                           {seg.pinyin && (
                             <span className="text-[10.5px] font-mono-code text-cyan-300 truncate">{seg.pinyin}</span>
                           )}
@@ -1914,7 +1914,7 @@ export default function ChineseWritingStudio({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-2">
               {selectableChars.map((ch, idx) => {
                 const charMeta = phraseBreakdown[idx] || getHanziCharDetail(ch);
                 const isActivePos = idx === activeCharIndex;
@@ -1924,7 +1924,7 @@ export default function ChineseWritingStudio({
                     type="button"
                     onClick={() => handleSelectCharPos(idx)}
                     title={`Vị trí #${idx + 1}: ${ch}${charMeta?.pinyin ? ` (${charMeta.pinyin})` : ''}${charMeta?.meaning ? ` — ${charMeta.meaning}` : ''}`}
-                    className={`px-2.5 py-1.5 rounded-xl border cursor-pointer transition-colors relative flex flex-col items-center min-w-[48px] ${
+                    className={`w-full px-2 py-2 rounded-xl border cursor-pointer transition-colors relative flex flex-col items-center justify-center ${
                       isActivePos
                         ? 'bg-gradient-to-br from-amber-500 to-rose-500 text-white border-amber-200 shadow-lg'
                         : idx < activeCharIndex && selectableChars.length > 1
@@ -1939,7 +1939,7 @@ export default function ChineseWritingStudio({
                     </span>
                     <span className="text-xl font-black leading-none">{ch}</span>
                     {charMeta?.pinyin && (
-                      <span className="text-[9.5px] font-mono-code opacity-90 mt-0.5 leading-none">
+                      <span className="text-[9.5px] font-mono-code opacity-90 mt-0.5 leading-none truncate max-w-full">
                         {charMeta.pinyin}
                       </span>
                     )}
@@ -1999,8 +1999,8 @@ export default function ChineseWritingStudio({
               </button>
             </div>
 
-            {/* EXACT 6 EVEN Writing Modes + 3D Writing Clock (2x3 mobile / 3x2 tablet / 6x1 desktop) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 w-full">
+            {/* EXACT 6 EVEN Writing Modes + 3D Writing Clock (Always 2×3 or 3×2 — ZERO text truncation!) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 w-full" data-hanzi-mode-grid="6">
               {[
                 { id: 'guided', label: '🧭 Dẫn Nét', title: 'Hiện số thứ tự điểm đặt bút & chấm điểm từng nét' },
                 { id: 'quiz', label: '✍️ Kiểm Tra', title: 'Chấm điểm chuẩn bút thuận từng nét' },
@@ -2018,7 +2018,7 @@ export default function ChineseWritingStudio({
                     setPracticeMode(m.id);
                     clearFreeCanvas();
                   }}
-                  className={`w-full px-1.5 py-2 rounded-xl text-[10.5px] font-black border cursor-pointer transition text-center truncate ${
+                  className={`w-full px-2 py-2 rounded-xl text-[11px] font-black border cursor-pointer transition text-center whitespace-nowrap ${
                     practiceMode === m.id
                       ? 'bg-gradient-to-r from-amber-500/30 to-rose-500/25 border-amber-400 text-amber-200 shadow'
                       : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
@@ -2034,7 +2034,7 @@ export default function ChineseWritingStudio({
                   playClickSound();
                   openStudyClockStudio({ subjectId: 'writing', tab: 'clock' });
                 }}
-                className="w-full px-1.5 py-2 rounded-xl text-[10.5px] font-black border cursor-pointer transition text-center truncate bg-cyan-500/15 hover:bg-cyan-500/30 border-cyan-400/40 text-cyan-200"
+                className="w-full px-2 py-2 rounded-xl text-[11px] font-black border cursor-pointer transition text-center whitespace-nowrap bg-cyan-500/15 hover:bg-cyan-500/30 border-cyan-400/40 text-cyan-200"
               >
                 ⏱️ Hẹn Giờ
               </button>
@@ -2099,8 +2099,8 @@ export default function ChineseWritingStudio({
                 }`}
               />
 
-              {/* Guided Trace Mode Overlay: Exact Start-Point Number Badges & Next-Stroke Direction Arrow! */}
-              {practiceMode === 'guided' && !writerLoadError && strokeBreakdownList.length > 0 && !quizCompleted && (
+              {/* Guided Trace Mode Overlay (Also auto-assists in Quiz mode after 2 misses so learners never get stuck!) */}
+              {(practiceMode === 'guided' || (practiceMode === 'quiz' && quizMistakes >= 2)) && !writerLoadError && strokeBreakdownList.length > 0 && !quizCompleted && (
                 <svg
                   viewBox={`0 0 ${BOARD_SIZE} ${BOARD_SIZE}`}
                   className="absolute inset-0 z-20 w-full h-full pointer-events-none"
@@ -2181,13 +2181,12 @@ export default function ChineseWritingStudio({
                 </div>
               )}
 
-              {/* Hidden Outline / Blind Mode Indicator Badge (prevents canvas looking accidentally blank) */}
+              {/* Hidden Outline / Blind Mode Indicator Badge (always visible when outline hidden so board never looks mysteriously blank!) */}
               {(practiceMode === 'blind' || !showOutline) &&
                 practiceMode !== 'free' &&
                 !writerLoadError &&
                 !isLoadingCharData &&
-                !quizCompleted &&
-                quizProgress === 0 && (
+                !quizCompleted && (
                   <button
                     type="button"
                     onClick={() => {
@@ -2745,16 +2744,18 @@ export default function ChineseWritingStudio({
                       🖌️ Thành Phần 8 Nét (永字八法)
                     </div>
                     {charStructureAnalysis.strokeTypeList.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {charStructureAnalysis.strokeTypeList.map((item) => (
                           <span
                             key={item.symbol}
-                            className="px-2 py-0.5 rounded-lg bg-slate-950 border border-white/10 text-[11px] font-black flex items-center gap-1"
+                            className="w-full px-2 py-1 rounded-lg bg-slate-950 border border-white/10 text-[11px] font-black flex items-center justify-between gap-1"
                             style={{ color: item.color }}
                           >
-                            <span>{item.symbol}</span>
-                            <span className="text-slate-200">{item.label}</span>
-                            <span className="text-amber-300 font-mono-code">×{item.count}</span>
+                            <span className="truncate flex items-center gap-1">
+                              <span>{item.symbol}</span>
+                              <span className="text-slate-200 truncate">{item.label}</span>
+                            </span>
+                            <span className="text-amber-300 font-mono-code shrink-0">×{item.count}</span>
                           </span>
                         ))}
                       </div>
@@ -2881,30 +2882,40 @@ export default function ChineseWritingStudio({
               )}
 
               {activeCharDetail?.words && activeCharDetail.words.length > 0 && (
-                <div className="rounded-2xl bg-slate-900/85 border border-cyan-500/25 p-3.5 space-y-2">
-                  <div className="text-[11px] font-black text-cyan-300 uppercase tracking-wider">
-                    🔗 Từ ghép HSK 3.0 chứa chữ "{activeChar}" (Bấm để nạp cả từ ghép vào bảng tập viết):
+                <div className="rounded-2xl bg-slate-900/85 border border-cyan-500/25 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-[11px] font-black text-cyan-300 uppercase tracking-wider">
+                      🔗 Từ ghép HSK 3.0 chứa chữ "{activeChar}" (Bấm để nạp cả từ ghép vào bảng tập viết):
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeCharDetail.words.map((w) => (
-                      <button
-                        key={w.id}
-                        type="button"
-                        onClick={() => {
-                          const chars = extractChineseChars(w.hanzi);
-                          handleSelectCharacter(chars[0] || activeChar, w.hanzi);
-                          speakChineseWord(w.hanzi, w.meaning, { slow: false, bilingual: false });
-                        }}
-                        className="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-cyan-950/60 border border-white/10 hover:border-cyan-400/50 text-left cursor-pointer transition"
-                      >
-                        <div className="text-xs font-black text-white flex items-center gap-1.5">
-                          <span>{w.hanzi}</span>
-                          <span className="text-[10px] font-mono-code text-cyan-300">{w.pinyin}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-300 truncate max-w-[165px]">{w.meaning}</div>
-                      </button>
-                    ))}
-                  </div>
+                  {(() => {
+                    const allW = activeCharDetail.words;
+                    const evenCount = allW.length >= 12 ? 12 : allW.length >= 8 ? 8 : allW.length >= 4 ? 4 : allW.length >= 2 ? 2 : allW.length;
+                    const displayWords = allW.slice(0, evenCount);
+                    return (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" data-hanzi-compound-grid="even">
+                        {displayWords.map((w) => (
+                          <button
+                            key={w.id}
+                            type="button"
+                            onClick={() => {
+                              const chars = extractChineseChars(w.hanzi);
+                              handleSelectCharacter(chars[0] || activeChar, w.hanzi);
+                              speakChineseWord(w.hanzi, w.meaning, { slow: false, bilingual: false });
+                            }}
+                            title={`${w.hanzi} (${w.pinyin}) — ${w.meaning}`}
+                            className="w-full h-full px-3 py-2 rounded-xl bg-slate-950 hover:bg-cyan-950/60 border border-white/10 hover:border-cyan-400/50 text-left cursor-pointer transition flex flex-col justify-between gap-0.5"
+                          >
+                            <div className="text-xs font-black text-white flex items-baseline gap-1.5 min-w-0">
+                              <span className="shrink-0">{w.hanzi}</span>
+                              <span className="text-[10px] font-mono-code text-cyan-300 truncate">{w.pinyin}</span>
+                            </div>
+                            <div className="text-[10.5px] text-slate-300 truncate w-full">{w.meaning}</div>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 

@@ -176,6 +176,21 @@ export const adminApi = {
   clearResolvedErrors: () =>
     adminRequest('/errors', { method: 'DELETE' }),
 
+  // 1,000 Daily-Life Scenarios SQLite Manager
+  listScenarios: ({ theme = '', hsk = 0, q = '', page = 1, limit = 16 } = {}) => {
+    const p = new URLSearchParams();
+    if (theme && theme !== 'all') p.set('theme', String(theme));
+    if (hsk) p.set('hsk', String(hsk));
+    if (q) p.set('q', String(q));
+    p.set('page', String(page));
+    p.set('limit', String(limit));
+    return adminRequest(`/scenarios?${p.toString()}`, { method: 'GET' });
+  },
+  saveScenario: (payload) =>
+    adminRequest('/scenarios', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteScenario: (id) =>
+    adminRequest(`/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
   // Backup & Restore + Omni-AI Health Auto-Fix + Deep Logic Audit + Global Community Chat Command
   exportBackup: () => adminRequest('/backup', { method: 'GET' }),
   restoreBackup: (backupJson) =>

@@ -1,0 +1,204 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+
+import {
+  extractYouTubeVideoId,
+  decodeHtmlEntities,
+  detectTextLanguage,
+  parseYouTubeTimedText,
+  parseDescriptionFallbackLines
+} from '../worker/videoTranslationEngine.js';
+import {
+  DAILY_SCENARIO_THEMES,
+  generateAll1000DailyScenarios
+} from '../worker/scenarioSeedEngine.js';
+import {
+  seedLocalScenariosDb,
+  listLocalScenarioThemes,
+  queryLocalScenarios,
+  getLocalScenarioById,
+  recordLocalScenarioProgress,
+  toggleLocalScenarioSavedWord
+} from '../worker/scenarioDbLocal.js';
+import { extractDirectMediaUrl } from '../client/src/services/videoComposerService.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+test('Video Translation Engine parses all YouTube formats, timedtext XML/JSON3, chapters & direct URLs safely', () => {
+  assert.equal(extractYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=12s'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeVideoId('https://www.youtube.com/shorts/Pqcd-Jrj0lo'), 'Pqcd-Jrj0lo');
+  assert.equal(extractYouTubeVideoId('http://127.0.0.1:8787/admin'), '');
+
+  assert.equal(extractDirectMediaUrl('https://cdn.example.com/lesson1.mp4?token=ok'), 'https://cdn.example.com/lesson1.mp4?token=ok');
+  assert.equal(extractDirectMediaUrl('http://127.0.0.1/test.mp4'), '');
+  assert.equal(extractDirectMediaUrl('javascript:alert(1)'), '');
+
+  assert.equal(decodeHtmlEntities('We&#39;re &amp; &quot;ready&quot;'), 'We\'re & "ready"');
+  assert.equal(detectTextLanguage('师傅，那个顾客一直骂我！'), 'zh');
+  assert.equal(detectTextLanguage('Xin chào các bạn nhỏ hôm nay'), 'vi');
+  assert.equal(detectTextLanguage('Hello everyone welcome back'), 'en');
+
+  const xmlV3 = `<?xml version="1.0" encoding="utf-8"?><timedtext format="3"><body>
+    <p t="1000" d="2500"><s>Hello </s><s>everyone!</s></p>
+    <p t="4000" d="3000">Welcome to &quot;Kids Academy&quot;.</p>
+  </body></timedtext>`;
+  const parsedV3 = parseYouTubeTimedText(xmlV3);
+  assert.equal(parsedV3.length, 2);
+  assert.equal(parsedV3[0].startSec, 1);
+  assert.equal(parsedV3[0].text, 'Hello everyone!');
+  assert.equal(parsedV3[1].text, 'Welcome to "Kids Academy".');
+
+  const json3 = JSON.stringify({
+    events: [
+      { tStartMs: 2000, dDurationMs: 2500, segs: [{ utf8: '你好，' }, { utf8: '世界！' }] }
+    ]
+  });
+  const parsedJson3 = parseYouTubeTimedText(json3);
+  assert.equal(parsedJson3.length, 1);
+  assert.equal(parsedJson3[0].text, '你好，世界！');
+
+  const chapters = parseDescriptionFallbackLines('HSK Lesson 1', '00:00 Greeting\n01:30 Ordering Tea');
+  assert.equal(chapters.source, 'description_chapters');
+  assert.equal(chapters.lines.length, 2);
+  assert.equal(chapters.lines[1].startSec, 90);
+});
+
+test('1,000 Daily-Life Scenarios Engine generates 1,000 strictly unique scenarios (20×50) with exact 1-to-1 Ruby tokens', () => {
+  assert.equal(DAILY_SCENARIO_THEMES.length, 20, 'Must have exactly 20 daily-life themes');
+  const all = generateAll1000DailyScenarios();
+  assert.equal(all.length, 1000, 'Must generate exact 1,000 daily-life scenarios');
+
+  const idSet = new Set();
+  const zhSet = new Set();
+  const viSet = new Set();
+  const enSet = new Set();
+  const themeCounts = new Map();
+
+  for (const s of all) {
+    assert.ok(!idSet.has(s.id), `Duplicate id ${s.id}`);
+    assert.ok(!zhSet.has(s.title_zh), `Duplicate title_zh ${s.title_zh}`);
+    assert.ok(!viSet.has(s.title_vi), `Duplicate title_vi ${s.title_vi}`);
+    assert.ok(!enSet.has(s.title_en), `Duplicate title_en ${s.title_en}`);
+    idSet.add(s.id);
+    zhSet.add(s.title_zh);
+    viSet.add(s.title_vi);
+    enSet.add(s.title_en);
+    themeCounts.set(s.theme_id, (themeCounts.get(s.theme_id) || 0) + 1);
+
+    assert.match(s.image_url, /^https:\/\//, `Scenario ${s.id} must have valid HTTPS image URL`);
+    assert.ok(Array.isArray(s.turns) && s.turns.length === 4, `Scenario ${s.id} must have 4 interactive turns`);
+    for (const turn of s.turns) {
+      const joinedTokens = turn.tokens.map((t) => t.zh).join('');
+      assert.equal(joinedTokens, turn.zh, `Token stream must reconstruct turn.zh verbatim in ${s.id} step ${turn.step}`);
+      assert.equal(turn.choices.length, 3, `Turn must have 3 choices A/B/C in ${s.id}`);
+      const bestCount = turn.choices.filter((c) => c.isBest).length;
+      assert.equal(bestCount, 1, `Turn must have exact 1 optimal choice in ${s.id}`);
+    }
+  }
+
+  for (const theme of DAILY_SCENARIO_THEMES) {
+    assert.equal(themeCounts.get(theme.id), 50, `Theme ${theme.id} must have exactly 50 scenarios`);
+  }
+
+  // Flagship #1 honors the user's exact reference screenshot story
+  assert.equal(all[0].id, 'scn_0001');
+  assert.equal(all[0].title_zh, '顾客与骑手发生争执');
+  assert.equal(all[0].character_tag_zh, '新骑手');
+  assert.ok(all[0].turns[0].zh.includes('骂'));
+});
+
+test('Real SQLite Database & CLI Command Tool (`scripts/scenarios-db.mjs`) query, progress & saved-words cleanly', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenarios-db-test-'));
+  const tmpDbPath = path.join(tmpDir, 'test_scenarios.sqlite');
+  try {
+    const db = new DatabaseSync(tmpDbPath);
+    const seedRes = seedLocalScenariosDb(db, { forceReset: true });
+    assert.equal(seedRes.total, 1000);
+
+    const themes = listLocalScenarioThemes(db, 'user_a');
+    assert.equal(themes.totalScenarios, 1000);
+    assert.equal(themes.themeCount, 20);
+
+    const page1 = queryLocalScenarios(db, { userId: 'user_a', theme: 'delivery_rider', page: 1, limit: 10 });
+    assert.equal(page1.total, 50);
+    assert.equal(page1.items.length, 10);
+
+    // Record user_a progress and verify strict isolation from user_b
+    recordLocalScenarioProgress(db, 'user_a', 'scn_0001', { score: 100, completed: true, isFavorite: true });
+    toggleLocalScenarioSavedWord(db, 'user_a', { zh: '骂', pinyin: 'mà', vi: 'chửi; mắng', hsk: 5, scenarioId: 'scn_0001' });
+
+    const detailA = getLocalScenarioById(db, 'scn_0001', 'user_a');
+    const detailB = getLocalScenarioById(db, 'scn_0001', 'user_b');
+    assert.equal(detailA.scenario.completed, true);
+    assert.equal(detailA.scenario.isFavorite, true);
+    assert.equal(detailA.savedWords.length, 1);
+    assert.equal(detailB.scenario.completed, false);
+    assert.equal(detailB.savedWords.length, 0);
+    db.close();
+
+    // Test CLI script commands against the temp SQLite DB
+    const statsOut = execFileSync(process.execPath, [
+      path.join(ROOT, 'scripts/scenarios-db.mjs'),
+      'stats',
+      `--db=${tmpDbPath}`
+    ], { encoding: 'utf8' });
+    const statsJson = JSON.parse(statsOut);
+    assert.equal(statsJson.totalScenarios, 1000);
+    assert.equal(statsJson.themeCount, 20);
+
+    const getOut = execFileSync(process.execPath, [
+      path.join(ROOT, 'scripts/scenarios-db.mjs'),
+      'get',
+      'scn_0001',
+      `--db=${tmpDbPath}`
+    ], { encoding: 'utf8' });
+    const scn1 = JSON.parse(getOut);
+    assert.equal(scn1.titleZh, '顾客与骑手发生争执');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Zero scenario data hardcoded in client bundle + full system-wide wiring & Video Translator anti-blank invariants', () => {
+  const studioSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/DailyScenariosStudioPage.jsx'), 'utf8');
+  const apiSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/dailyScenariosApi.js'), 'utf8');
+  const videoPageSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/VideoTranscriptStudioPage.jsx'), 'utf8');
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server/src/index.js'), 'utf8');
+  const locSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/PageLocationBar.jsx'), 'utf8');
+  const sidebarSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/SystemVerticalSidebar.jsx'), 'utf8');
+  const homeSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/HomeHubPage.jsx'), 'utf8');
+  const dashSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/KidsEnglishDashboard.jsx'), 'utf8');
+
+  // Strict DB-only architecture: ZERO scenario seed imports in client/src
+  assert.ok(!studioSrc.includes('scenarioSeedEngine'), 'Client UI must NEVER import scenarioSeedEngine');
+  assert.ok(!apiSrc.includes('scenarioSeedEngine'), 'Client API must NEVER import scenarioSeedEngine');
+  assert.ok(apiSrc.includes('/api/v1/scenarios/themes') && apiSrc.includes('/api/v1/scenarios/saved-words'));
+
+  // System-wide wiring
+  assert.ok(locSrc.includes("'daily_scenarios'"));
+  assert.ok(sidebarSrc.includes("id: 'daily_scenarios'"));
+  assert.ok(homeSrc.includes("id: 'daily_scenarios'"));
+  assert.ok(dashSrc.includes("activeTab === 'daily_scenarios'"));
+
+  // Admin scenario route sits BEFORE Unknown admin endpoint 404
+  const catchAllIdx = workerSrc.indexOf('Unknown admin endpoint');
+  const adminScnIdx = workerSrc.indexOf("subPath === 'scenarios'");
+  assert.ok(adminScnIdx > 0 && adminScnIdx < catchAllIdx, 'Admin /scenarios route must precede Unknown admin endpoint');
+
+  // Video Translator end-to-end invariants
+  assert.ok(workerSrc.includes("url.pathname === '/api/v1/video/extract'"));
+  assert.ok(workerSrc.includes("url.pathname === '/api/v1/video/translate'"));
+  assert.ok(workerSrc.includes("url.pathname === '/api/v1/video/transcribe'"));
+  assert.ok(serverSrc.includes("'/api/v1/video/extract'") && serverSrc.includes("'/api/v1/video/translate'"));
+  assert.ok(videoPageSrc.includes('canHibernate: false'), 'Eco mode must NEVER unmount active Video Translator player');
+  assert.ok(videoPageSrc.includes("'/api/v1/video/extract'") && videoPageSrc.includes('data-video-dual-subtitle="true"'));
+});

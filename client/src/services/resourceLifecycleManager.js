@@ -179,14 +179,20 @@ export function putSubsystemToSleep(id, reason = 'Tạm ngủ tiết kiệm tài
 
 export function hibernateNonEssentialNow(reason = 'Giải phóng bộ nhớ thủ công') {
   let count = 0;
+  const isTabHidden = hasWindow() && typeof document !== 'undefined' && Boolean(document.hidden);
   subsystems.forEach((entry) => {
     if (!entry.canHibernate) return;
-    // Keep route-matching active core data if user is actively on that route unless manual deep sleep
+    // NEVER hibernate subsystems that belong to the currently visible active route!
+    if (!isTabHidden && Array.isArray(entry.routeScope) && entry.routeScope.includes(currentActiveRoute)) {
+      return;
+    }
     if (putSubsystemToSleep(entry.id, reason)) {
       count += 1;
     }
   });
-  globalActivityState = 'sleeping';
+  if (isTabHidden) {
+    globalActivityState = 'sleeping';
+  }
   notifySubscribers();
   return count;
 }
@@ -268,14 +274,23 @@ export function reclaimInactiveRouteCachesNow(activeTab = currentActiveRoute) {
 
 export function wakeActivity(source = 'user') {
   lastInteractionAt = Date.now();
-  if (globalActivityState === 'active') return;
+  let wokeAny = false;
 
-  globalActivityState = 'active';
+  if (globalActivityState !== 'active') {
+    globalActivityState = 'active';
+    wokeAny = true;
+  }
+
   subsystems.forEach((entry) => {
-    if (entry.state === 'idle' || (entry.category === 'render' && currentMode !== 'eco')) {
+    const isOnActiveRoute = Array.isArray(entry.routeScope) && entry.routeScope.includes(currentActiveRoute);
+    const shouldWake =
+      entry.state === 'idle' ||
+      (entry.state === 'sleeping' && (isOnActiveRoute || (entry.category === 'render' && currentMode !== 'eco')));
+    if (shouldWake) {
       entry.state = 'active';
       entry.lastActiveAt = lastInteractionAt;
       entry.sleepReason = null;
+      wokeAny = true;
       if (typeof entry.onWake === 'function') {
         try {
           entry.onWake(source);
@@ -283,7 +298,7 @@ export function wakeActivity(source = 'user') {
       }
     }
   });
-  notifySubscribers();
+  if (wokeAny) notifySubscribers();
 }
 
 function evaluateIdleAndSleep() {
@@ -308,7 +323,12 @@ function evaluateIdleAndSleep() {
     if (globalActivityState !== 'sleeping') {
       globalActivityState = 'sleeping';
       subsystems.forEach((entry) => {
-        if (entry.canHibernate && entry.state !== 'sleeping') {
+        // Keep the active visible page's interactive render subsystem alive while the tab is open
+        const isActiveVisibleRender =
+          entry.category === 'render' &&
+          Array.isArray(entry.routeScope) &&
+          entry.routeScope.includes(currentActiveRoute);
+        if (entry.canHibernate && entry.state !== 'sleeping' && !isActiveVisibleRender) {
           putSubsystemToSleep(entry.id, `Ngủ đông tự động (rảnh ${Math.round(idleFor / 1000)}s)`);
         }
       });

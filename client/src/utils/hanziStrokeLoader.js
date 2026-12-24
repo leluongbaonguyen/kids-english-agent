@@ -292,6 +292,36 @@ export function mapMedianPointToSvg(pt, size, padding) {
   };
 }
 
+function simplifyMedianPolyline(pts, epsilon = 36) {
+  if (!Array.isArray(pts) || pts.length <= 2) return pts || [];
+  let maxDist = 0;
+  let splitIdx = 0;
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const lx = last[0] - first[0];
+  const ly = last[1] - first[1];
+  const segLen = Math.hypot(lx, ly);
+
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    let d = 0;
+    if (segLen < 1e-6) {
+      d = Math.hypot(pts[i][0] - first[0], pts[i][1] - first[1]);
+    } else {
+      d = Math.abs(ly * pts[i][0] - lx * pts[i][1] + last[0] * first[1] - last[1] * first[0]) / segLen;
+    }
+    if (d > maxDist) {
+      maxDist = d;
+      splitIdx = i;
+    }
+  }
+  if (maxDist > epsilon) {
+    const left = simplifyMedianPolyline(pts.slice(0, splitIdx + 1), epsilon);
+    const right = simplifyMedianPolyline(pts.slice(splitIdx), epsilon);
+    return [...left.slice(0, -1), ...right];
+  }
+  return [first, last];
+}
+
 /**
  * Geometrically classifies a Hanzi stroke from its median polyline into Vietnamese calligraphy nomenclature (永字八法 & composite strokes).
  */
@@ -315,28 +345,32 @@ export function classifyStrokeType(median = []) {
   const dist = Math.hypot(dx, dyDown);
 
   let pathLen = 0;
-  let sharpTurns = 0;
-  let hasHookAtEnd = false;
-  let turnDirs = [];
-
   for (let i = 1; i < median.length; i++) {
     pathLen += Math.hypot(median[i][0] - median[i - 1][0], median[i][1] - median[i - 1][1]);
   }
 
-  if (median.length >= 3) {
-    for (let i = 1; i < median.length - 1; i++) {
-      const v1x = median[i][0] - median[i - 1][0];
-      const v1y = median[i - 1][1] - median[i][1];
-      const v2x = median[i + 1][0] - median[i][0];
-      const v2y = median[i][1] - median[i + 1][1];
+  // Simplify micro-jitter near corners via Douglas-Peucker so compound turns (乛, 𠃋, ㇇, 亅) are ALWAYS detected!
+  const simp = simplifyMedianPolyline(median, 36);
+  let sharpTurns = 0;
+  let hasHookAtEnd = false;
+  let turnDirs = [];
+
+  if (simp.length >= 3) {
+    for (let i = 1; i < simp.length - 1; i++) {
+      const v1x = simp[i][0] - simp[i - 1][0];
+      const v1y = simp[i - 1][1] - simp[i][1];
+      const v2x = simp[i + 1][0] - simp[i][0];
+      const v2y = simp[i][1] - simp[i + 1][1];
       const m1 = Math.hypot(v1x, v1y);
       const m2 = Math.hypot(v2x, v2y);
-      if (m1 > 32 && m2 > 32) {
+      if (m1 > 30 && m2 > 30) {
         const cosA = (v1x * v2x + v1y * v2y) / (m1 * m2);
-        if (cosA < 0.38) {
+        // Detect both sharp right-angle/acute turns (cosA < 0.45) AND Pie-Dian bends (v1 down-left -> v2 down-right)
+        const isPieDianBend = v1x < -20 && v1y > 100 && v2x > 65 && v2y > 65 && cosA < 0.72;
+        if (cosA < 0.45 || isPieDianBend) {
           sharpTurns += 1;
-          turnDirs.push({ v1x, v1y, v2x, v2y, m1, m2 });
-          if (i === median.length - 2 && m2 < m1 * 0.48) {
+          turnDirs.push({ v1x, v1y, v2x, v2y, m1, m2, isPieDianBend });
+          if (i === simp.length - 2 && m2 < m1 * 0.48 && !isPieDianBend) {
             hasHookAtEnd = true;
           }
         }
@@ -368,8 +402,8 @@ export function classifyStrokeType(median = []) {
 
   // Multi-turn composite strokes (3+ segments)
   if (sharpTurns >= 2) {
-    const firstDx = median[1][0] - median[0][0];
-    const firstDyDown = median[0][1] - median[1][1];
+    const firstDx = simp[1][0] - simp[0][0];
+    const firstDyDown = simp[0][1] - simp[1][1];
     if (sharpTurns === 2 && hasHookAtEnd && firstDx > Math.abs(firstDyDown)) {
       return {
         symbol: '𠃌',
@@ -392,9 +426,19 @@ export function classifyStrokeType(median = []) {
 
   // Single-turn compound strokes
   if (sharpTurns === 1) {
-    const firstDx = median[1][0] - median[0][0];
-    const firstDyDown = median[0][1] - median[1][1];
+    const firstDx = simp[1][0] - simp[0][0];
+    const firstDyDown = simp[0][1] - simp[1][1];
     const lastSeg = turnDirs[0] || { v2x: dx, v2y: dyDown };
+    if (lastSeg.isPieDianBend) {
+      return {
+        symbol: '𠃋',
+        nameVi: 'Phẩy Điểm',
+        pinyin: 'Piě-Diǎn (撇点)',
+        direction: 'Vuốt phẩy xuống dưới trái → gập nhẹ kéo chéo xuống phải',
+        penTipVi: 'Kéo nét phẩy dứt khoát từ trên xuống trái rồi gập góc kéo dài chéo xuống phải (đặc trưng bộ Nữ 女).',
+        color: '#f472b6'
+      };
+    }
     if (hasHookAtEnd && Math.abs(firstDyDown) > Math.abs(firstDx)) {
       return {
         symbol: '亅',

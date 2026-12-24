@@ -11,6 +11,10 @@ import {
   timingSafeEqualBytes,
   isMinhAnhPlannerAccount
 } from './securityHelpers.js';
+import {
+  extractAndTranslateYouTubeVideo,
+  translateVideoLinesBatch
+} from './videoTranslationEngine.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -1791,6 +1795,26 @@ export default {
           return replyAdmin(result, result.ok ? 200 : (result.status || 400));
         }
 
+        if (subPath === 'scenarios' && method === 'GET') {
+          const theme = url.searchParams.get('theme') || '';
+          const hsk = Number(url.searchParams.get('hsk') || 0);
+          const q = url.searchParams.get('q') || '';
+          const page = Number(url.searchParams.get('page') || 1);
+          const limit = Number(url.searchParams.get('limit') || 20);
+          return replyAdmin(await adminStub.queryDailyScenarios({ userId: adminActor?.id || '', theme, hsk, q, page, limit }), 200);
+        }
+        if (subPath === 'scenarios' && (method === 'POST' || method === 'PUT')) {
+          const body = await safeReadBody(request, 65536);
+          const result = await adminStub.adminSaveDailyScenario(body, actorName);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+        if (subPath.startsWith('scenarios/') && method === 'DELETE') {
+          const id = decodeTail('scenarios/');
+          if (!id) return jsonResponse({ ok: false, error: 'Invalid scenario id' }, 400, reqHeaders);
+          const result = await adminStub.adminDeleteDailyScenario(id, actorName);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+
         return jsonResponse({ ok: false, error: `Unknown admin endpoint: ${subPath}` }, 404, reqHeaders);
         } finally {
           if (isMutation) {
@@ -1877,6 +1901,204 @@ export default {
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.name === 'TimeoutError' ? 'Quá thời gian chờ YouTube oEmbed.' : 'Không thể kết nối YouTube để lấy thông tin video.' }, 502, reqHeaders);
       }
+    }
+
+    // 5.91 Authenticated Full YouTube Subtitle Extraction + Auto Bilingual Translation
+    if (url.pathname === '/api/v1/video/extract') {
+      if (method !== 'POST' && method !== 'GET') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const rl = checkRateLimit(request, 'video-extract', 40, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Quá nhiều yêu cầu trích xuất video. Vui lòng chờ ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      if (!token || !env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để trích xuất và dịch video (401)' }, 401, reqHeaders);
+      }
+      const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
+      if (!actor) {
+        return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+      }
+      const pwdBlockEx = passwordChangeBlockedResponse(actor);
+      if (pwdBlockEx) return pwdBlockEx;
+
+      let rawUrlOrId = '';
+      let sourceLang = 'auto';
+      let targetLang = 'vi';
+      if (method === 'GET') {
+        rawUrlOrId = String(url.searchParams.get('id') || url.searchParams.get('url') || '').trim();
+        sourceLang = String(url.searchParams.get('sourceLang') || 'auto').trim().slice(0, 12);
+        targetLang = String(url.searchParams.get('targetLang') || 'vi').trim().slice(0, 12);
+      } else {
+        const body = await request.json().catch(() => ({}));
+        rawUrlOrId = String(body?.urlOrId || body?.url || body?.id || '').trim();
+        sourceLang = String(body?.sourceLang || 'auto').trim().slice(0, 12);
+        targetLang = String(body?.targetLang || 'vi').trim().slice(0, 12);
+      }
+
+      const result = await extractAndTranslateYouTubeVideo(rawUrlOrId, {
+        sourceLang,
+        targetLang,
+        maxLines: 120,
+        envAi: env.AI || null
+      });
+      if (!result.ok) {
+        return jsonResponse({ ok: false, error: result.error, code: result.code }, result.status || 400, reqHeaders);
+      }
+      return jsonResponse({ ok: true, data: result.data }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=180' });
+    }
+
+    // 5.92 Authenticated Batch Subtitle/Transcript Bilingual Translation (for YouTube, Local MP4/WebM, SRT/VTT)
+    if (url.pathname === '/api/v1/video/translate') {
+      if (method !== 'POST') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const rl = checkRateLimit(request, 'video-translate', 45, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Quá nhiều yêu cầu dịch video. Vui lòng chờ ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      if (!token || !env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để dịch phụ đề video (401)' }, 401, reqHeaders);
+      }
+      const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
+      if (!actor) {
+        return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+      }
+      const pwdBlockTr = passwordChangeBlockedResponse(actor);
+      if (pwdBlockTr) return pwdBlockTr;
+
+      const body = await request.json().catch(() => ({}));
+      const rawLines = Array.isArray(body?.lines) ? body.lines : [];
+      if (rawLines.length === 0) {
+        return jsonResponse({ ok: false, error: 'Chưa có dòng văn bản nào để dịch.' }, 400, reqHeaders);
+      }
+      const sourceLang = String(body?.sourceLang || 'auto').trim().slice(0, 12);
+      const targetLang = String(body?.targetLang || 'vi').trim().slice(0, 12);
+      const translated = await translateVideoLinesBatch(rawLines, {
+        sourceLang,
+        targetLang,
+        envAi: env.AI || null,
+        maxLines: 120
+      });
+      return jsonResponse({ ok: true, data: translated }, 200, reqHeaders);
+    }
+
+    // 5.93 Authenticated Local Video/Audio AI Speech-to-Text + Translation (Cloudflare Workers AI Whisper)
+    if (url.pathname === '/api/v1/video/transcribe') {
+      if (method !== 'POST') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const rl = checkRateLimit(request, 'video-transcribe', 20, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Bạn đang tách giọng nói video quá nhanh. Đợi một lát nhé.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      if (!token || !env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để nhận diện giọng nói video (401)' }, 401, reqHeaders);
+      }
+      const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
+      if (!actor) {
+        return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+      }
+      const pwdBlockWs = passwordChangeBlockedResponse(actor);
+      if (pwdBlockWs) return pwdBlockWs;
+
+      if (!env.AI || typeof env.AI.run !== 'function') {
+        return jsonResponse({ ok: false, error: 'Workers AI Whisper chưa được bật trên môi trường này.', code: 'WHISPER_UNAVAILABLE' }, 501, reqHeaders);
+      }
+      const body = await request.json().catch(() => ({}));
+      const audioBase64 = String(body?.audioBase64 || '').trim();
+      const targetLang = String(body?.targetLang || 'vi').trim().slice(0, 12);
+      const offsetSec = Math.max(0, Number(body?.offsetSec) || 0);
+      if (!audioBase64 || audioBase64.length > 5_600_000) {
+        return jsonResponse({ ok: false, error: 'Dữ liệu âm thanh không hợp lệ hoặc vượt quá 4 MB/đoạn.' }, 400, reqHeaders);
+      }
+      try {
+        const binaryStr = atob(audioBase64);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i += 1) bytes[i] = binaryStr.charCodeAt(i);
+        const whisperRes = await env.AI.run('@cf/openai/whisper', { audio: Array.from(bytes) });
+        const rawSegments = Array.isArray(whisperRes?.segments) && whisperRes.segments.length > 0
+          ? whisperRes.segments
+          : whisperRes?.text
+          ? [{ start: 0, end: 10, text: String(whisperRes.text) }]
+          : [];
+        const lines = rawSegments
+          .map((seg, idx) => ({
+            index: idx,
+            startSec: Math.max(0, Math.floor(offsetSec + (Number(seg?.start) || idx * 5))),
+            endSec: Math.max(1, Math.ceil(offsetSec + (Number(seg?.end) || (idx + 1) * 5))),
+            text: String(seg?.text || '').trim()
+          }))
+          .filter((l) => l.text.length > 0);
+        const tr = lines.length > 0
+          ? await translateVideoLinesBatch(lines, { sourceLang: 'auto', targetLang, envAi: env.AI, maxLines: 60 })
+          : { lines: [], engine: 'none', detectedLang: 'en' };
+        return jsonResponse({ ok: true, data: { text: String(whisperRes?.text || ''), lines: tr.lines, detectedLang: tr.detectedLang } }, 200, reqHeaders);
+      } catch (err) {
+        return jsonResponse({ ok: false, error: `Lỗi AI Whisper tách lời thoại: ${err?.message || 'Unknown error'}` }, 502, reqHeaders);
+      }
+    }
+
+    // 5.94 Authenticated 1,000 Daily-Life Scenarios SQLite API (Zero Client Data Bloat!)
+    if (url.pathname === '/api/v1/scenarios/themes' || url.pathname === '/api/v1/scenarios' || url.pathname.startsWith('/api/v1/scenarios/')) {
+      const token = extractBearerToken(request);
+      if (!token || !env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để truy cập kho 1,000 tình huống (401)' }, 401, reqHeaders);
+      }
+      const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
+      if (!actor) {
+        return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+      }
+      const pwdBlockScn = passwordChangeBlockedResponse(actor);
+      if (pwdBlockScn) return pwdBlockScn;
+
+      const adminStub = getAdminStub();
+      if (url.pathname === '/api/v1/scenarios/themes' && method === 'GET') {
+        const resThemes = await adminStub.listScenarioThemes(actor.id);
+        return jsonResponse(resThemes, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=30' });
+      }
+      if (url.pathname === '/api/v1/scenarios/saved-words') {
+        if (method === 'GET') {
+          return jsonResponse(await adminStub.listScenarioSavedWords(actor.id), 200, reqHeaders);
+        }
+        if (method === 'POST') {
+          const body = await request.json().catch(() => ({}));
+          const resWord = await adminStub.toggleScenarioSavedWord(actor.id, body);
+          return jsonResponse(resWord, resWord.ok ? 200 : (resWord.status || 400), reqHeaders);
+        }
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      if (url.pathname === '/api/v1/scenarios' && method === 'GET') {
+        const resList = await adminStub.queryDailyScenarios({
+          userId: actor.id,
+          theme: url.searchParams.get('theme') || '',
+          hsk: Number(url.searchParams.get('hsk') || 0),
+          q: url.searchParams.get('q') || '',
+          favoriteOnly: url.searchParams.get('favorite') === '1' || url.searchParams.get('favorite') === 'true',
+          page: Number(url.searchParams.get('page') || 1),
+          limit: Number(url.searchParams.get('limit') || 20)
+        });
+        return jsonResponse(resList, 200, reqHeaders);
+      }
+      const progMatch = url.pathname.match(/^\/api\/v1\/scenarios\/([^/]+)\/progress$/);
+      if (progMatch && method === 'POST') {
+        const dec = safeDecodeUriComponent(progMatch[1]);
+        if (!dec.ok) return jsonResponse({ ok: false, error: 'Invalid scenario id' }, 400, reqHeaders);
+        const body = await request.json().catch(() => ({}));
+        const resProg = await adminStub.recordScenarioProgress(actor.id, dec.value, body);
+        return jsonResponse(resProg, resProg.ok ? 200 : (resProg.status || 400), reqHeaders);
+      }
+      const detailMatch = url.pathname.match(/^\/api\/v1\/scenarios\/([^/]+)$/);
+      if (detailMatch && method === 'GET') {
+        const dec = safeDecodeUriComponent(detailMatch[1]);
+        if (!dec.ok) return jsonResponse({ ok: false, error: 'Invalid scenario id' }, 400, reqHeaders);
+        const resDetail = await adminStub.getDailyScenarioById(dec.value, actor.id);
+        return jsonResponse(resDetail, resDetail.ok ? 200 : (resDetail.status || 404), reqHeaders);
+      }
+      return jsonResponse({ ok: false, error: 'Scenario endpoint not found' }, 404, reqHeaders);
     }
 
     // 5.95 Authenticated Cloudflare Workers AI Neural TTS (Deepgram Aura-2 / Aura-1 English Voices, Edge-Cached)

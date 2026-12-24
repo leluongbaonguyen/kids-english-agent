@@ -101,6 +101,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
     iconBgCls: 'bg-rose-500/15 border-rose-400/30',
     items: [
       { id: 'chinese_dict', icon: '🀄', label: 'Từ Điển Trung & HSK', desc: '11k từ, thi CBT & phiên âm Việt', badge: 'HSK 9' },
+      { id: 'daily_scenarios', icon: '🎭', label: '1,000 Tình Huống Đời Sống', desc: '20 chủ đề SQLite, từ điển & nét viết', badge: '1,000' },
       { id: 'chinese_theory', icon: '🏮', label: 'Lý Thuyết HSK 1–9', desc: 'Ngữ pháp, thanh điệu & chiết tự' },
       { id: 'chinese_writing', icon: '✍️', label: 'Tập Viết Hán Tự & Bộ', desc: '214 bộ thủ & phân tích viết câu' }
     ]
@@ -126,7 +127,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
     iconBgCls: 'bg-violet-500/15 border-violet-400/30',
     items: [
       { id: 'video_academy', icon: '🎬', label: 'Học Viện Video HD', desc: '100 khóa bài giảng Anh – Trung' },
-      { id: 'video_composer', icon: '📝', label: 'Soạn Thảo Video → Chữ', desc: 'Tạo giáo trình AI, Quiz & Word' }
+      { id: 'video_composer', icon: '📝', label: 'Dịch Thuật Video AI', desc: 'Tự dịch YouTube/MP4, phụ đề đôi & Word' }
     ]
   }
 ];

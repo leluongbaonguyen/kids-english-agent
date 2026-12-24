@@ -35,6 +35,9 @@ import {
   ArrowDown,
   Files,
   Library,
+  Languages,
+  Globe,
+  Subtitles,
 } from 'lucide-react';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
 import { apiRequest } from '../services/apiClient.js';
@@ -48,6 +51,8 @@ import {
   VIDEO_DOCS_STORAGE_KEY,
   MAX_STORAGE_BYTES,
   extractYouTubeId,
+  extractDirectMediaUrl,
+  extractWavChunksFromMediaFile,
   formatTimestamp,
   parseTimestamp,
   createEmptyLine,
@@ -98,15 +103,25 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
   const [docsLangFilter, setDocsLangFilter] = useState('all');
 
   // Source import controls
-  const [importMode, setImportMode] = useState(() => (doc.sourceType === 'local' ? 'local' : 'youtube'));
+  const [importMode, setImportMode] = useState(() =>
+    doc.sourceType === 'local' ? 'local' : doc.sourceType === 'direct' ? 'direct' : 'youtube'
+  );
   const [ytInput, setYtInput] = useState(() => (doc.youtubeId ? `https://www.youtube.com/watch?v=${doc.youtubeId}` : ''));
+  const [directUrlInput, setDirectUrlInput] = useState(() => doc.directMediaUrl || '');
   const [loadingMeta, setLoadingMeta] = useState(false);
   const [metaNotice, setMetaNotice] = useState('');
+  const [availableTracks, setAvailableTracks] = useState([]);
+  const [activeTrackLang, setActiveTrackLang] = useState('');
+  const [targetLang, setTargetLang] = useState('vi');
+  const [isTranslatingLines, setIsTranslatingLines] = useState(false);
+  const [isTranscribingLocal, setIsTranscribingLocal] = useState(false);
   const [localBlobUrl, setLocalBlobUrl] = useState('');
   const [localIsAudio, setLocalIsAudio] = useState(false);
-  const [isPlayerMounted, setIsPlayerMounted] = useState(false);
+  const [isPlayerMounted, setIsPlayerMounted] = useState(() => Boolean(doc.youtubeId));
   const [playbackRate, setPlaybackRate] = useState(1);
   const [localCurrentSec, setLocalCurrentSec] = useState(0);
+  const [activeCueId, setActiveCueId] = useState('');
+  const localFileObjRef = useRef(null);
 
   // Library quick picker
   const [libSearch, setLibSearch] = useState('');
@@ -178,18 +193,16 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     else if (doc.lang === 'en') setDictationLang('en-US');
   }, [doc.lang]);
 
-  // Register player with Eco/Sleep manager
+  // Register player with Eco/Sleep manager (NEVER hibernate/unmount active video player!)
   useEffect(() => {
     const cleanup = registerSubsystem({
       id: 'video_composer_player',
-      name: 'Studio Soạn Thảo Video',
+      name: 'Studio Dịch Thuật & Soạn Thảo Video',
       category: 'media',
       estMemoryMB: 20,
-      canHibernate: true,
+      canHibernate: false,
       routeScope: ['video_composer'],
       initialState: 'active',
-      onIdle: () => setIsPlayerMounted(false),
-      onSleep: () => setIsPlayerMounted(false),
     });
     return () => {
       cleanup();
@@ -263,12 +276,15 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     return last ? Math.floor((Number(last.startSec) || 0) + 10) : 0;
   }, [doc.sourceType, doc.lines, localBlobUrl, ytTimerSec]);
 
-  const seekPlayerTo = (sec) => {
+  const seekPlayerTo = (sec, lineId = '') => {
     const target = Math.max(0, Math.floor(Number(sec) || 0));
-    if (doc.sourceType === 'local' && mediaRef.current && localBlobUrl) {
-      mediaRef.current.currentTime = target;
-      mediaRef.current.play().catch(() => {});
-      setLocalCurrentSec(target);
+    if (lineId) setActiveCueId(lineId);
+    if ((doc.sourceType === 'local' && localBlobUrl) || (doc.sourceType === 'direct' && doc.directMediaUrl)) {
+      if (mediaRef.current) {
+        mediaRef.current.currentTime = target;
+        mediaRef.current.play().catch(() => {});
+        setLocalCurrentSec(target);
+      }
       return;
     }
     if (doc.sourceType === 'youtube' && doc.youtubeId) {
@@ -280,11 +296,11 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
           try {
             ytIframeRef.current?.contentWindow?.postMessage(
               JSON.stringify({ event: 'command', func: 'seekTo', args: [target, true] }),
-              'https://www.youtube-nocookie.com'
+              '*'
             );
             ytIframeRef.current?.contentWindow?.postMessage(
               JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
-              'https://www.youtube-nocookie.com'
+              '*'
             );
           } catch {}
         }, 1200);
@@ -359,39 +375,269 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     setShowDocsDrawer(false);
   };
 
-  const handleFetchYouTubeMeta = async () => {
-    const ytId = extractYouTubeId(ytInput);
+  const handleLoadDirectMediaUrl = (rawUrl = directUrlInput) => {
+    const cleanUrl = extractDirectMediaUrl(rawUrl);
+    if (!cleanUrl) {
+      addToast?.('⚠️ Vui lòng nhập link HTTPS trực tiếp tới tệp video/audio (.mp4, .webm, .ogg, .mp3, .wav).', 'warning');
+      return;
+    }
+    const isAud = /\.(mp3|wav|m4a|ogg)(?:$|\?)/i.test(cleanUrl);
+    const baseName = decodeURIComponent(cleanUrl.split('/').pop()?.split('?')[0] || 'Video Trực Tuyến').replace(/\.[^.]+$/, '');
+    setLocalBlobUrl('');
+    localFileObjRef.current = null;
+    setLocalIsAudio(isAud);
+    setLocalCurrentSec(0);
+    setAvailableTracks([]);
+    updateDoc((prev) => ({
+      ...prev,
+      sourceType: 'direct',
+      directMediaUrl: cleanUrl,
+      youtubeId: '',
+      localFileName: '',
+      title: baseName || prev.title,
+    }));
+    setMetaNotice('✅ Đã nạp trình phát video trực tiếp! Bạn có thể nạp phụ đề .SRT/.VTT, dán lời thoại hoặc bấm "🎙️ Nghe & Dịch Trực Tiếp" rồi bấm "🌐 Dịch Toàn Bộ".');
+    addToast?.(`🎬 Đã mở video trực tiếp: ${baseName}`, 'success');
+  };
+
+  const handleFetchYouTubeMeta = async (overrideSourceLang = 'auto', overrideInput = null) => {
+    const raw = String(overrideInput ?? ytInput).trim();
+    const directUrl = extractDirectMediaUrl(raw);
+    if (directUrl) {
+      setImportMode('direct');
+      setDirectUrlInput(directUrl);
+      handleLoadDirectMediaUrl(directUrl);
+      return;
+    }
+    const ytId = extractYouTubeId(raw);
     if (!ytId) {
-      addToast?.('⚠️ Vui lòng nhập link YouTube hoặc đúng mã ID 11 ký tự.', 'warning');
+      addToast?.('⚠️ Vui lòng nhập link YouTube (watch, youtu.be, shorts, live), mã ID 11 ký tự hoặc link video .mp4/.webm.', 'warning');
       return;
     }
     setLoadingMeta(true);
-    setMetaNotice('');
+    setMetaNotice('⏳ Đang tải trình phát, trích xuất phụ đề YouTube và tự động dịch song ngữ...');
+    // Mount YouTube player immediately so user sees the video right away without blank delay!
+    setIsPlayerMounted(true);
+    markSubsystemActive('video_composer_player', 20);
+    updateDoc((prev) => ({
+      ...prev,
+      sourceType: 'youtube',
+      youtubeId: ytId,
+      directMediaUrl: '',
+      localFileName: '',
+    }));
+
     try {
-      const res = await apiRequest(`/api/v1/video/metadata?id=${encodeURIComponent(ytId)}`, { timeoutMs: 7000 });
-      const data = res?.data || res;
-      updateDoc((prev) => ({
-        ...prev,
-        sourceType: 'youtube',
-        youtubeId: ytId,
-        title: data?.title || prev.title,
-        channel: data?.authorName || prev.channel,
-        localFileName: '',
-      }));
-      setIsPlayerMounted(true);
-      markSubsystemActive('video_composer_player', 20);
+      const res = await apiRequest('/api/v1/video/extract', {
+        method: 'POST',
+        timeoutMs: 25000,
+        body: JSON.stringify({
+          urlOrId: ytId,
+          sourceLang: overrideSourceLang || 'auto',
+          targetLang,
+        }),
+      });
+      const data = res?.data?.data || res?.data || res;
+      const extracted = Array.isArray(data?.lines)
+        ? data.lines.map((ln, idx) =>
+            createEmptyLine(Number(ln.startSec) || 0, {
+              id: `yt_${ytId}_${idx}_${Date.now().toString(36)}`,
+              endSec: ln.endSec != null ? Number(ln.endSec) : null,
+              text: String(ln.text || ''),
+              phonetic: String(ln.phonetic || ''),
+              translation: String(ln.translation || ''),
+              note:
+                data?.captionSource === 'description_chapters'
+                  ? 'Phân đoạn trích từ mô tả video'
+                  : data?.captionSource === 'metadata_only'
+                  ? 'Trích từ tiêu đề/mô tả video'
+                  : '',
+            })
+          )
+        : [];
+
+      const detectedDocLang = data?.detectedLang === 'zh' ? 'zh' : 'en';
+      setAvailableTracks(Array.isArray(data?.availableTracks) ? data.availableTracks : []);
+      setActiveTrackLang(data?.activeTrack?.languageCode || '');
+      if (extracted[0]?.id) setActiveCueId(extracted[0].id);
+
+      let nextDocSnapshot = null;
+      setDoc((prev) => {
+        nextDocSnapshot = {
+          ...prev,
+          sourceType: 'youtube',
+          youtubeId: ytId,
+          directMediaUrl: '',
+          localFileName: '',
+          lang: detectedDocLang,
+          title: data?.title || prev.title,
+          channel: data?.authorName || prev.channel,
+          summary:
+            data?.titleTranslated && data?.title
+              ? `🎬 ${data.title} — Dịch nghĩa: ${data.titleTranslated}`
+              : prev.summary,
+          lines: extracted.length > 0 ? extracted : prev.lines,
+        };
+        return nextDocSnapshot;
+      });
+      setIsDirty(true);
+      setActiveTab('transcript');
       setMetaNotice(
         data?.captionsNote ||
-          'Đã tải thông tin video thành công. Hãy dán bản chép lời (Transcript), tải file .SRT/.VTT hoặc bật micro để thu âm chuyển chữ.'
+          `✅ Đã trích xuất & dịch xong ${extracted.length} dòng phụ đề song ngữ!`
       );
-      addToast?.(`🎬 Đã nạp video: ${data?.title || ytId}`, 'success');
+      addToast?.(
+        extracted.length > 0
+          ? `🎬 Đã nạp & dịch tự động ${extracted.length} dòng phụ đề từ video "${data?.title || ytId}"!`
+          : `🎬 Đã nạp video: ${data?.title || ytId}`,
+        'success'
+      );
+      if (nextDocSnapshot && extracted.length > 0) {
+        setTimeout(() => handleSaveDoc(nextDocSnapshot, true), 250);
+      }
     } catch (err) {
-      // Still allow setting YouTube ID manually if user wants to try embedding
-      updateDoc((prev) => ({ ...prev, sourceType: 'youtube', youtubeId: ytId }));
-      setMetaNotice(err?.message || 'Không lấy được thông tin tự động từ YouTube, nhưng bạn vẫn có thể nhập tiêu đề và soạn bài.');
-      addToast?.(`⚠️ ${err?.message || 'Lỗi tải thông tin YouTube'}`, 'warning');
+      // Fallback: still call lightweight metadata endpoint & mount player so NEVER blank!
+      try {
+        const metaRes = await apiRequest(`/api/v1/video/metadata?id=${encodeURIComponent(ytId)}`, { timeoutMs: 6000 });
+        const metaData = metaRes?.data?.data || metaRes?.data || metaRes;
+        updateDoc((prev) => ({
+          ...prev,
+          sourceType: 'youtube',
+          youtubeId: ytId,
+          title: metaData?.title || prev.title,
+          channel: metaData?.authorName || prev.channel,
+          lines:
+            prev.lines.length > 0
+              ? prev.lines
+              : [createEmptyLine(0, { text: metaData?.title || `Video YouTube (${ytId})`, note: 'Tiêu đề video — bấm Dịch Toàn Bộ hoặc dán phụ đề để bổ sung' })],
+        }));
+      } catch {
+        updateDoc((prev) => ({ ...prev, sourceType: 'youtube', youtubeId: ytId }));
+      }
+      setIsPlayerMounted(true);
+      setMetaNotice(
+        err?.message ||
+          'Đã mở trình phát YouTube. Hệ thống chưa trích được phụ đề đóng từ video này — bạn có thể bấm "🎙️ Nghe & Dịch Trực Tiếp", nạp file .SRT/.VTT hoặc dán lời thoại rồi bấm "🌐 Dịch Toàn Bộ".'
+      );
+      addToast?.(`⚠️ ${err?.message || 'Đã mở video, mời dùng Dịch Trực Tiếp hoặc nạp SRT'}`, 'warning');
     } finally {
       setLoadingMeta(false);
+    }
+  };
+
+  const handleTranslateAllLines = async (forceOverwrite = false) => {
+    const targets = doc.lines.filter((l) => l.text.trim().length > 0 && (forceOverwrite || !l.translation.trim()));
+    if (targets.length === 0) {
+      addToast?.(
+        doc.lines.length === 0
+          ? '⚠️ Chưa có dòng lời thoại nào để dịch. Hãy nhập video YouTube, nạp .SRT hoặc thu âm trước!'
+          : '✅ Toàn bộ các dòng đều đã có bản dịch! Giữ nút "Dịch lại tất cả" nếu muốn dịch sang ngôn ngữ khác.',
+        'info'
+      );
+      return;
+    }
+    setIsTranslatingLines(true);
+    try {
+      const res = await apiRequest('/api/v1/video/translate', {
+        method: 'POST',
+        timeoutMs: 25000,
+        body: JSON.stringify({
+          sourceLang: doc.lang === 'zh' ? 'zh' : doc.lang === 'en' ? 'en' : 'auto',
+          targetLang,
+          lines: targets.map((l) => ({
+            id: l.id,
+            startSec: l.startSec,
+            text: l.text,
+            phonetic: forceOverwrite ? '' : l.phonetic,
+            translation: forceOverwrite ? '' : l.translation,
+          })),
+        }),
+      });
+      const data = res?.data?.data || res?.data || res;
+      const mapById = new Map((data?.lines || []).map((item) => [item.id, item]));
+      let updatedSnapshot = null;
+      setDoc((prev) => {
+        updatedSnapshot = {
+          ...prev,
+          lines: prev.lines.map((ln) => {
+            const hit = mapById.get(ln.id);
+            if (!hit) return ln;
+            return {
+              ...ln,
+              translation: hit.translation || ln.translation,
+              phonetic: hit.phonetic || ln.phonetic,
+            };
+          }),
+        };
+        return updatedSnapshot;
+      });
+      setIsDirty(true);
+      addToast?.(`🌐 Đã dịch song ngữ xong ${targets.length} dòng sang ${targetLang === 'vi' ? 'Tiếng Việt' : targetLang.toUpperCase()}!`, 'success');
+      if (updatedSnapshot) setTimeout(() => handleSaveDoc(updatedSnapshot, true), 200);
+    } catch (err) {
+      addToast?.(`⚠️ Lỗi dịch phụ đề: ${err?.message || 'Không thể kết nối máy chủ dịch'}`, 'error');
+    } finally {
+      setIsTranslatingLines(false);
+    }
+  };
+
+  const handleTranscribeLocalMedia = async () => {
+    const file = localFileObjRef.current;
+    if (!file) {
+      addToast?.('⚠️ Hãy chọn tệp video/audio từ máy trước khi tách lời thoại AI.', 'warning');
+      return;
+    }
+    setIsTranscribingLocal(true);
+    setMetaNotice('🎙️ Đang giải mã rãnh âm thanh (16kHz mono WAV) và nhờ AI Whisper tách lời + dịch song ngữ...');
+    try {
+      const { chunks, totalSec, truncated } = await extractWavChunksFromMediaFile(file, {
+        maxDurationSec: 90,
+        chunkSec: 30,
+      });
+      const collected = [];
+      for (let i = 0; i < chunks.length; i += 1) {
+        setMetaNotice(`🤖 AI Whisper đang nghe & dịch đoạn ${i + 1}/${chunks.length} (${totalSec}s âm thanh)...`);
+        const res = await apiRequest('/api/v1/video/transcribe', {
+          method: 'POST',
+          timeoutMs: 35000,
+          body: JSON.stringify({
+            audioBase64: chunks[i].audioBase64,
+            offsetSec: chunks[i].offsetSec,
+            targetLang,
+          }),
+        });
+        const data = res?.data?.data || res?.data || res;
+        (data?.lines || []).forEach((ln, idx) => {
+          collected.push(
+            createEmptyLine(Number(ln.startSec) || chunks[i].offsetSec, {
+              id: `wh_${i}_${idx}_${Date.now().toString(36)}`,
+              endSec: ln.endSec != null ? Number(ln.endSec) : null,
+              text: String(ln.text || ''),
+              phonetic: String(ln.phonetic || ''),
+              translation: String(ln.translation || ''),
+              note: 'AI Whisper tự động tách lời từ video',
+            })
+          );
+        });
+      }
+      if (collected.length === 0) {
+        setMetaNotice('⚠️ Không phát hiện giọng nói rõ trong tệp video này. Bạn có thể nạp file .SRT/.VTT hoặc bật micro thu âm trực tiếp.');
+        addToast?.('⚠️ Không tìm thấy lời nói rõ trong âm thanh video.', 'warning');
+        return;
+      }
+      updateDoc((prev) => ({ ...prev, lines: collected }));
+      setActiveCueId(collected[0].id);
+      setActiveTab('transcript');
+      setMetaNotice(
+        `✅ AI Whisper đã tách & dịch thành công ${collected.length} câu từ video cục bộ${truncated ? ' (90 giây đầu — video dài hơn có thể nạp .SRT để xem đủ 100%)' : ''}!`
+      );
+      addToast?.(`✨ Đã tự động tách lời & dịch ${collected.length} dòng từ video!`, 'success');
+    } catch (err) {
+      const msg = err?.message || 'Không thể tách lời tự động trên môi trường này.';
+      setMetaNotice(`ℹ️ ${msg} Bạn có thể bấm "🎙️ Thu âm & Dịch trực tiếp" khi phát video hoặc nạp file .SRT/.VTT.`);
+      addToast?.(`⚠️ ${msg}`, 'warning');
+    } finally {
+      setIsTranscribingLocal(false);
     }
   };
 
@@ -403,19 +649,22 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
         URL.revokeObjectURL(localBlobUrl);
       } catch {}
     }
+    localFileObjRef.current = file;
     const blobUrl = URL.createObjectURL(file);
     setLocalBlobUrl(blobUrl);
     setLocalIsAudio(file.type.startsWith('audio/'));
     setLocalCurrentSec(0);
+    setAvailableTracks([]);
     const cleanName = file.name.replace(/\.[^.]+$/, '');
     updateDoc((prev) => ({
       ...prev,
       sourceType: 'local',
       localFileName: file.name,
       youtubeId: '',
+      directMediaUrl: '',
       title: prev.title === 'Bài Soạn Video Mới' || prev.title === 'Bài Soạn Video Song Ngữ Đầu Tiên' ? cleanName : prev.title,
     }));
-    setMetaNotice('Tệp video/audio phát trực tiếp trên máy (không tải lên server). Toàn bộ văn bản, từ vựng & ghi chú bạn soạn sẽ được lưu và đồng bộ đám mây <1s.');
+    setMetaNotice('✅ Đã mở trình phát video/audio cục bộ! Bấm "🤖 AI Tách Lời & Dịch Video Này" bên dưới khung phát, hoặc nạp file .SRT/.VTT để xem phụ đề song ngữ chạy khớp từng giây.');
     addToast?.(`📁 Đã mở tệp cục bộ: ${file.name}`, 'success');
     e.target.value = '';
   };
@@ -431,9 +680,10 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     markSubsystemActive('video_composer_player', 20);
     setYtTimerSec(0);
     setYtTimerRunning(false);
-    setMetaNotice('Đã nạp sẵn tóm tắt, mục tiêu, ý chính, mẫu câu và từ vựng của video. Bạn có thể dán thêm transcript đầy đủ và bấm AI Soạn Bài!');
+    setMetaNotice('Đã nạp sẵn tóm tắt, mục tiêu, ý chính, mẫu câu và từ vựng của video. Bấm "Tải & Dịch Video Ngay" nếu muốn tự động lấy toàn bộ phụ đề gốc từ YouTube!');
     setIsDirty(true);
-    addToast?.(`✨ Đã nạp "${video.title}" vào Studio Soạn Thảo!`, 'success');
+    addToast?.(`✨ Đã nạp "${video.title}" vào Studio Dịch Thuật Video!`, 'success');
+    if (loaded.lines?.[0]?.id) setActiveCueId(loaded.lines[0].id);
   };
 
   const handleApplyPastedTranscript = () => {
@@ -503,13 +753,40 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
             const cleaned = transcript.trim();
             if (cleaned) {
               const sec =
-                sourceTypeRef.current === 'local' && mediaRef.current
+                (sourceTypeRef.current === 'local' || sourceTypeRef.current === 'direct') && mediaRef.current
                   ? Math.floor(mediaRef.current.currentTime || 0)
                   : ytTimerSecRef.current;
+              const newLine = createEmptyLine(sec, { text: cleaned, note: `Thu âm trực tiếp (${dictationLang})` });
               updateDoc((prev) => ({
                 ...prev,
-                lines: [...prev.lines, createEmptyLine(sec, { text: cleaned, note: `Thu âm (${dictationLang})` })],
+                lines: [...prev.lines, newLine],
               }));
+              setActiveCueId(newLine.id);
+              // Automatically translate each newly captured line into target language!
+              apiRequest('/api/v1/video/translate', {
+                method: 'POST',
+                timeoutMs: 8000,
+                body: JSON.stringify({
+                  sourceLang: dictationLang.startsWith('zh') ? 'zh' : dictationLang.startsWith('vi') ? 'vi' : 'en',
+                  targetLang,
+                  lines: [{ id: newLine.id, startSec: sec, text: cleaned }],
+                }),
+              })
+                .then((trRes) => {
+                  const trData = trRes?.data?.data || trRes?.data || trRes;
+                  const hit = trData?.lines?.[0];
+                  if (hit?.translation) {
+                    setDoc((prev) => ({
+                      ...prev,
+                      lines: prev.lines.map((item) =>
+                        item.id === newLine.id
+                          ? { ...item, translation: hit.translation, phonetic: hit.phonetic || item.phonetic }
+                          : item
+                      ),
+                    }));
+                  }
+                })
+                .catch(() => {});
             }
           } else {
             interim += transcript;
@@ -575,7 +852,8 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
         }),
       });
 
-      const parsed = parseAiStudyGuideJson(res?.reply || '');
+      const aiPayload = res?.data || res;
+      const parsed = parseAiStudyGuideJson(aiPayload?.reply || '');
       if (!parsed) {
         setAiError('AI đã phản hồi nhưng chưa đúng định dạng JSON chuẩn. Bạn có thể bấm thử lại hoặc sao chép từ ghi chú.');
         addToast?.('⚠️ Phản hồi AI chưa đúng cấu trúc JSON, vui lòng thử lại.', 'warning');
@@ -651,7 +929,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
       setQuizAnswers({});
       setActiveTab('guide');
       addToast?.(
-        `✨ AI đã soạn xong giáo trình (${res?.model ? res.model.split('/').pop() : 'Workers AI'})!`,
+        `✨ AI đã soạn xong giáo trình (${aiPayload?.model ? aiPayload.model.split('/').pop() : 'Workers AI'})!`,
         'success'
       );
       if (mergedDoc) {
@@ -795,6 +1073,22 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     return { correct, answered, total: doc.quiz.length };
   }, [doc.quiz, quizAnswers]);
 
+  const activeCue = useMemo(() => {
+    if (!doc.lines.length) return null;
+    if (doc.sourceType === 'local' || doc.sourceType === 'direct') {
+      const current = localCurrentSec;
+      const synced = [...doc.lines]
+        .sort((a, b) => (Number(a.startSec) || 0) - (Number(b.startSec) || 0))
+        .reduce((best, ln) => ((Number(ln.startSec) || 0) <= current + 0.5 ? ln : best), null);
+      if (synced) return synced;
+    }
+    if (activeCueId) {
+      const byId = doc.lines.find((l) => l.id === activeCueId);
+      if (byId) return byId;
+    }
+    return doc.lines[0] || null;
+  }, [doc.lines, doc.sourceType, localCurrentSec, activeCueId]);
+
   const markdownPreview = useMemo(() => exportStudyDocToMarkdown(doc), [doc]);
 
   return (
@@ -805,13 +1099,13 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
           <div className="space-y-1 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/15 border border-fuchsia-400/35 text-fuchsia-200 text-[11px] font-black">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span>AI VIDEO-TO-TEXT STUDY STUDIO • ANH – TRUNG</span>
+              <span>DỊCH THUẬT VIDEO AI &amp; PHỤ ĐỀ SONG NGỮ • ANH – TRUNG – VIỆT</span>
             </div>
             <h1 className="text-lg sm:text-2xl font-black text-white font-heading">
-              ✍️ Soạn Thảo Video → Văn Bản Học Tập Siêu Chi Tiết
+              🎬 Dịch Thuật Video Tự Động &amp; Soạn Giáo Trình Song Ngữ AI
             </h1>
             <p className="text-xs text-slate-300">
-              Nhập link YouTube, chọn từ 100 video HD hoặc mở video từ máy → tách mốc thời gian, thu âm chuyển chữ, nhờ AI biên soạn IPA/Pinyin, từ vựng, ngữ pháp, Quiz &amp; xuất Word.
+              Dán link YouTube/Shorts, link MP4 trực tiếp, tải video từ máy hoặc chọn 100 Video HD → tự động trích xuất phụ đề, dịch song ngữ Anh–Trung–Việt, hiện Pinyin/IPA &amp; phụ đề đôi ngay trên trình phát!
             </p>
           </div>
 
@@ -960,13 +1254,14 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
           </div>
         )}
 
-        {/* Source Import Strip */}
+        {/* Source Import Strip (Strictly Even 4-Mode Grid!) */}
         <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-3.5 space-y-3">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
-              { id: 'youtube', icon: Link2, label: 'Link YouTube / ID' },
+              { id: 'youtube', icon: Link2, label: 'Link YouTube / Shorts' },
               { id: 'local', icon: Upload, label: 'Video / Audio từ máy' },
-              { id: 'library', icon: Library, label: 'Chọn từ 100 Video HD' },
+              { id: 'direct', icon: Globe, label: 'Link MP4 / WebM' },
+              { id: 'library', icon: Library, label: 'Kho 100 Video HD' },
             ].map((m) => {
               const Icon = m.icon;
               return (
@@ -974,45 +1269,103 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   key={m.id}
                   type="button"
                   onClick={() => setImportMode(m.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+                  className={`px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
                     importMode === m.id
                       ? 'bg-cyan-500 text-slate-950 shadow'
                       : 'bg-slate-900 text-slate-300 border border-white/10 hover:text-white'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{m.label}</span>
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{m.label}</span>
                 </button>
               );
             })}
           </div>
 
           {importMode === 'youtube' && (
+            <div className="space-y-2">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={ytInput}
+                  onChange={(e) => setYtInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleFetchYouTubeMeta('auto');
+                  }}
+                  placeholder="Dán link YouTube (youtube.com/watch?v=..., youtu.be/..., shorts/...) hoặc mã 11 ký tự..."
+                  className="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                />
+                <select
+                  value={targetLang}
+                  onChange={(e) => setTargetLang(e.target.value)}
+                  className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-bold text-amber-200 shrink-0"
+                  aria-label="Ngôn ngữ đích dịch video"
+                >
+                  <option value="vi">🇻🇳 Dịch sang Việt</option>
+                  <option value="en">🇬🇧 Dịch sang Anh</option>
+                  <option value="zh">🇨🇳 Dịch sang Trung</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={loadingMeta}
+                  onClick={() => handleFetchYouTubeMeta('auto')}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0 shadow-lg"
+                >
+                  {loadingMeta ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
+                  <span>{loadingMeta ? 'Đang tải & dịch...' : 'Tải & Dịch Video Ngay'}</span>
+                </button>
+              </div>
+              {availableTracks.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-slate-400 font-bold flex items-center gap-1">
+                    <Subtitles className="h-3.5 w-3.5 text-cyan-300" />
+                    Phụ đề gốc trên YouTube:
+                  </span>
+                  {availableTracks.slice(0, 8).map((tk) => (
+                    <button
+                      key={`${tk.languageCode}_${tk.kind}`}
+                      type="button"
+                      disabled={loadingMeta}
+                      onClick={() => handleFetchYouTubeMeta(tk.languageCode)}
+                      className={`px-2 py-0.5 rounded-lg border font-bold cursor-pointer transition ${
+                        activeTrackLang === tk.languageCode
+                          ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                          : 'bg-slate-900 border-white/10 text-slate-300 hover:border-cyan-400/50'
+                      }`}
+                    >
+                      {tk.name} {tk.kind === 'asr' ? '(Auto)' : ''}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {importMode === 'direct' && (
             <div className="flex flex-col sm:flex-row gap-2">
               <input
-                type="text"
-                value={ytInput}
-                onChange={(e) => setYtInput(e.target.value)}
+                type="url"
+                value={directUrlInput}
+                onChange={(e) => setDirectUrlInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleFetchYouTubeMeta();
+                  if (e.key === 'Enter') handleLoadDirectMediaUrl();
                 }}
-                placeholder="Dán link YouTube (https://youtube.com/watch?v=... hoặc youtu.be/... hoặc mã 11 ký tự)"
+                placeholder="Dán link video trực tiếp HTTPS (https://.../lesson.mp4, .webm, .mp3)..."
                 className="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
               />
               <button
                 type="button"
-                disabled={loadingMeta}
-                onClick={handleFetchYouTubeMeta}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
+                onClick={() => handleLoadDirectMediaUrl()}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
               >
-                {loadingMeta ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />}
-                <span>Tải thông tin video</span>
+                <Video className="h-3.5 w-3.5" />
+                <span>Mở &amp; Phát Video</span>
               </button>
             </div>
           )}
 
           {importMode === 'local' && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <input
                 ref={localMediaFileRef}
                 type="file"
@@ -1026,10 +1379,21 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" />
-                <span>Chọn tệp MP4 / WebM / MP3 / WAV từ máy</span>
+                <span>Chọn MP4 / WebM / MOV / MP3 từ máy</span>
               </button>
+              {localBlobUrl && (
+                <button
+                  type="button"
+                  disabled={isTranscribingLocal}
+                  onClick={handleTranscribeLocalMedia}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow"
+                >
+                  {isTranscribingLocal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  <span>{isTranscribingLocal ? 'AI đang tách lời & dịch...' : '🤖 AI Tự Động Tách Lời & Dịch Video Này'}</span>
+                </button>
+              )}
               <span className="text-xs text-slate-300">
-                {doc.localFileName ? `Đang chọn: ${doc.localFileName}` : 'Chưa chọn tệp nào (phát cục bộ, hỗ trợ tốc độ 0.5x–2.0x).'}
+                {doc.localFileName ? `Đang mở: ${doc.localFileName}` : 'Hỗ trợ phát cục bộ 0.5x–2.0x + AI Whisper tách lời & dịch tức thì.'}
               </span>
             </div>
           )}
@@ -1120,7 +1484,30 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
         <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-3">
           <div className="rounded-3xl border border-white/10 bg-slate-950/90 overflow-hidden shadow-xl">
             <div className="relative aspect-video bg-slate-900 flex items-center justify-center">
-              {doc.sourceType === 'local' ? (
+              {doc.sourceType === 'direct' && doc.directMediaUrl ? (
+                localIsAudio ? (
+                  <div className="w-full p-6 text-center space-y-3">
+                    <div className="text-3xl">🎧</div>
+                    <div className="text-xs font-bold text-white truncate">{doc.title}</div>
+                    <audio
+                      ref={mediaRef}
+                      src={doc.directMediaUrl}
+                      controls
+                      onTimeUpdate={(e) => setLocalCurrentSec(Math.floor(e.currentTarget.currentTime || 0))}
+                      className="w-full"
+                    />
+                  </div>
+                ) : (
+                  <video
+                    ref={mediaRef}
+                    src={doc.directMediaUrl}
+                    controls
+                    playsInline
+                    onTimeUpdate={(e) => setLocalCurrentSec(Math.floor(e.currentTarget.currentTime || 0))}
+                    className="w-full h-full bg-black"
+                  />
+                )
+              ) : doc.sourceType === 'local' ? (
                 localBlobUrl ? (
                   localIsAudio ? (
                     <div className="w-full p-6 text-center space-y-3">
@@ -1139,6 +1526,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                       ref={mediaRef}
                       src={localBlobUrl}
                       controls
+                      playsInline
                       onTimeUpdate={(e) => setLocalCurrentSec(Math.floor(e.currentTarget.currentTime || 0))}
                       className="w-full h-full bg-black"
                     />
@@ -1163,9 +1551,10 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                     ref={ytIframeRef}
                     key={doc.youtubeId}
                     className="w-full h-full"
-                    src={`https://www.youtube-nocookie.com/embed/${doc.youtubeId}?enablejsapi=1&rel=0&modestbranding=1`}
+                    src={`https://www.youtube.com/embed/${doc.youtubeId}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1${typeof window !== 'undefined' && window.location?.origin ? `&origin=${encodeURIComponent(window.location.origin)}` : ''}`}
                     title={doc.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     allowFullScreen
                   />
                 ) : (
@@ -1190,14 +1579,45 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
               ) : (
                 <div className="p-6 text-center text-xs text-slate-400 space-y-1">
                   <div className="text-2xl">🎬</div>
-                  <div>Dán link YouTube, chọn từ 100 Video HD hoặc mở file video/audio ở phía trên để bắt đầu.</div>
+                  <div>Dán link YouTube, link MP4, chọn 100 Video HD hoặc mở tệp video từ máy để dịch tự động ngay!</div>
                 </div>
               )}
             </div>
 
+            {/* LIVE SYNCED DUAL-SUBTITLE CINEMA BAR */}
+            {activeCue && (
+              <div
+                data-video-dual-subtitle="true"
+                className="px-3.5 py-3 bg-[#090d1f] border-t border-cyan-400/30 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1">
+                    <Subtitles className="h-3.5 w-3.5" />
+                    Phụ Đề Song Ngữ • [{formatTimestamp(activeCue.startSec)}]
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => speakOriginal(activeCue.text)}
+                    className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 text-[10px] font-black cursor-pointer"
+                  >
+                    🔊 Đọc câu này
+                  </button>
+                </div>
+                <div className="text-sm sm:text-base font-black text-white leading-snug">
+                  {activeCue.text || 'Chưa có câu gốc'}
+                </div>
+                {activeCue.phonetic && (
+                  <div className="text-xs font-mono-code text-amber-300">{activeCue.phonetic}</div>
+                )}
+                <div className="text-xs sm:text-sm font-bold text-emerald-300 leading-snug">
+                  {activeCue.translation ? `🇻🇳 ${activeCue.translation}` : '⏳ Bấm "🌐 Dịch Toàn Bộ Phụ Đề" bên dưới để dịch câu này!'}
+                </div>
+              </div>
+            )}
+
             {/* Playback & Timestamp Controls */}
             <div className="p-3 bg-slate-900/90 border-t border-white/10 space-y-2.5">
-              {doc.sourceType === 'local' && localBlobUrl ? (
+              {(doc.sourceType === 'local' && localBlobUrl) || (doc.sourceType === 'direct' && doc.directMediaUrl) ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <div className="flex items-center gap-1">
                     <button
@@ -1263,8 +1683,26 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                 </div>
               )}
 
-              {/* Quick Capture Buttons */}
+              {/* Quick Capture & Instant Auto-Translate Buttons (Strictly Even 2×2 Grid!) */}
               <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={isTranslatingLines || doc.lines.length === 0}
+                  onClick={() => handleTranslateAllLines(false)}
+                  className="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow"
+                >
+                  {isTranslatingLines ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
+                  <span>{isTranslatingLines ? 'Đang dịch...' : '🌐 Dịch Toàn Bộ'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isTranslatingLines || doc.lines.length === 0}
+                  onClick={() => handleTranslateAllLines(true)}
+                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-400/35 text-xs font-bold text-emerald-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Dịch lại tất cả</span>
+                </button>
                 <button
                   type="button"
                   onClick={addLineAtNow}
@@ -1472,9 +1910,13 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                           <span className="text-[10px] font-black text-slate-500">#{idx + 1}</span>
                           <button
                             type="button"
-                            onClick={() => seekPlayerTo(ln.startSec)}
-                            className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[11px] font-mono-code font-black hover:bg-cyan-500 hover:text-slate-950 transition cursor-pointer"
-                            title="Bấm để tua video tới mốc này"
+                            onClick={() => seekPlayerTo(ln.startSec, ln.id)}
+                            className={`px-2 py-0.5 rounded-lg border text-[11px] font-mono-code font-black transition cursor-pointer ${
+                              activeCue?.id === ln.id
+                                ? 'bg-cyan-400 border-cyan-300 text-slate-950 shadow'
+                                : 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950'
+                            }`}
+                            title="Bấm để tua video & hiện phụ đề đôi ở mốc này"
                           >
                             ▶ {formatTimestamp(ln.startSec)}
                           </button>

@@ -24,6 +24,10 @@ client/dist/
 # Local environment & runtime cache directories
 .venv/
 .wrangler/
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/*_export.json
 *.tmp
 *.bak
 .env

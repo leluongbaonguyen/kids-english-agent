@@ -238,7 +238,7 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
     setFetchingCustomMeta(true);
     try {
       const res = await apiRequest(`/api/v1/video/metadata?id=${encodeURIComponent(ytId)}`, { timeoutMs: 6500 });
-      const data = res?.data || res;
+      const data = res?.data?.data || res?.data || res;
       setCustomForm((prev) => ({
         ...prev,
         title: data?.title || prev.title,
@@ -516,9 +516,10 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
                   <iframe
                     key={currentVideo.youtubeId}
                     className="w-full h-full"
-                    src={`https://www.youtube-nocookie.com/embed/${currentVideo.youtubeId}?autoplay=1&rel=0&modestbranding=1`}
+                    src={`https://www.youtube.com/embed/${currentVideo.youtubeId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
                     title={currentVideo.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     allowFullScreen
                   />
                 ) : (

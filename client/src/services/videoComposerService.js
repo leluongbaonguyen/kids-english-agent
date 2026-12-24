@@ -23,6 +23,108 @@ export function extractYouTubeId(input) {
   return match ? match[1] : '';
 }
 
+export function extractDirectMediaUrl(input) {
+  if (!input || typeof input !== 'string') return '';
+  const trimmed = input.trim();
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'https:') return '';
+    const host = u.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.endsWith('.local') ||
+      /^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return '';
+    }
+    if (/\.(mp4|webm|ogg|ogv|mov|m4v|mp3|wav|m4a)(?:$|\?)/i.test(u.pathname + u.search)) {
+      return u.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Decodes a local video/audio File via Web Audio API and encodes compact 16kHz mono PCM WAV base64 chunks
+ * for Cloudflare Workers AI Whisper transcription (no external ffmpeg needed).
+ */
+export async function extractWavChunksFromMediaFile(file, { maxDurationSec = 90, chunkSec = 30 } = {}) {
+  if (typeof window === 'undefined' || !file) {
+    throw new Error('Trình duyệt không hỗ trợ giải mã âm thanh.');
+  }
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) throw new Error('Trình duyệt không hỗ trợ Web Audio API.');
+
+  const arrayBuffer = await file.arrayBuffer();
+  const ctx = new AudioCtx();
+  let decoded;
+  try {
+    decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+  } finally {
+    try { await ctx.close(); } catch {}
+  }
+
+  const targetRate = 16000;
+  const totalSec = Math.min(decoded.duration || 0, maxDurationSec);
+  if (totalSec <= 0.2) throw new Error('Tệp không có rãnh âm thanh hợp lệ.');
+
+  const chunks = [];
+  for (let start = 0; start < totalSec; start += chunkSec) {
+    const dur = Math.min(chunkSec, totalSec - start);
+    if (dur < 0.3) break;
+    const sampleCount = Math.max(1, Math.floor(dur * targetRate));
+    const offline = new OfflineAudioContext(1, sampleCount, targetRate);
+    const src = offline.createBufferSource();
+    src.buffer = decoded;
+    src.connect(offline.destination);
+    src.start(0, start, dur);
+    const rendered = await offline.startRendering();
+    const channelData = rendered.getChannelData(0);
+
+    // Build 16-bit PCM WAV binary
+    const wavBytes = new ArrayBuffer(44 + channelData.length * 2);
+    const view = new DataView(wavBytes);
+    const writeStr = (offset, s) => {
+      for (let i = 0; i < s.length; i += 1) view.setUint8(offset + i, s.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + channelData.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, channelData.length * 2, true);
+    let offset = 44;
+    for (let i = 0; i < channelData.length; i += 1) {
+      const s = Math.max(-1, Math.min(1, channelData[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      offset += 2;
+    }
+
+    const u8 = new Uint8Array(wavBytes);
+    let bin = '';
+    const step = 0x8000;
+    for (let i = 0; i < u8.length; i += step) {
+      bin += String.fromCharCode(...u8.subarray(i, i + step));
+    }
+    chunks.push({
+      offsetSec: Math.floor(start),
+      durationSec: Math.round(dur),
+      audioBase64: btoa(bin)
+    });
+  }
+  return { chunks, totalSec: Math.round(totalSec), truncated: decoded.duration > maxDurationSec };
+}
+
 export function formatTimestamp(seconds) {
   const safe = Math.max(0, Math.floor(Number(seconds) || 0));
   const hrs = Math.floor(safe / 3600);
@@ -286,8 +388,9 @@ export function createNewStudyDoc(overrides = {}) {
     id: overrides.id || `vdoc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     title: String(overrides.title || 'Bài Soạn Video Mới'),
     lang: overrides.lang || 'en', // 'en' | 'zh' | 'bilingual'
-    sourceType: overrides.sourceType || 'youtube', // 'youtube' | 'local' | 'text'
+    sourceType: overrides.sourceType || 'youtube', // 'youtube' | 'local' | 'direct' | 'text'
     youtubeId: String(overrides.youtubeId || ''),
+    directMediaUrl: String(overrides.directMediaUrl || ''),
     localFileName: String(overrides.localFileName || ''),
     channel: String(overrides.channel || ''),
     level: String(overrides.level || 'Tự học • A2–B2'),

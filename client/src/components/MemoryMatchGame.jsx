@@ -49,6 +49,7 @@ import {
   playMatchSound,
   playMismatchSound,
   playComboSound,
+  playUltimateFanfareSound,
   playVictorySound,
   playHintSound,
   playShuffleSound,
@@ -1526,7 +1527,8 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
           setMaxStreak(prev => Math.max(prev, newStreak));
 
           const comboBonus = Math.min(newStreak * 50, 250);
-          const matchPoints = 100 + comboBonus;
+          const feverMult = newStreak >= 3 ? 2 : 1;
+          const matchPoints = (100 + comboBonus) * feverMult;
           setScore(prev => prev + matchPoints);
 
           // Update PvP score for active player
@@ -1559,7 +1561,10 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
             playMatchSound();
             if (newStreak > 1) {
               if (comboSoundTimerRef.current) clearTimeout(comboSoundTimerRef.current);
-              comboSoundTimerRef.current = setTimeout(() => playComboSound(newStreak), 200);
+              comboSoundTimerRef.current = setTimeout(
+                () => (newStreak === 3 ? playUltimateFanfareSound() : playComboSound(newStreak)),
+                200
+              );
             }
 
             const nextMatched = new Set(matchedPairIdsRef.current);
@@ -2672,9 +2677,9 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
               </div>
               <div className="min-w-0">
                 <div className="text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase truncate">
-                  {streak > 1 ? `Combo x${streak} 🔥` : 'Đã Ghép'}
+                  {streak >= 3 ? `🔥 FEVER ×2 (Combo ${streak})` : streak > 1 ? `Combo x${streak} 🔥` : 'Đã Ghép'}
                 </div>
-                <div className="text-sm sm:text-base md:text-lg font-black font-mono-code text-emerald-400">
+                <div className={`text-sm sm:text-base md:text-lg font-black font-mono-code ${streak >= 3 ? 'text-amber-300' : 'text-emerald-400'}`}>
                   {matchedPairIds.size} / {currentDiff.pairs}
                 </div>
               </div>

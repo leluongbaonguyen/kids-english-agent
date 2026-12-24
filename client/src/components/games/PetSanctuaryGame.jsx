@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { Volume2, Sparkles, GraduationCap, Utensils, Crown } from 'lucide-react';
+import { Volume2, Sparkles, GraduationCap, Utensils, Crown, Zap, HeartHandshake } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './GameStudioHud.jsx';
+import { PetHabitatSceneSvg } from './GameArtworkKit.jsx';
 import {
   PET_EVOLUTIONS,
   PET_ACCESSORIES,
@@ -21,14 +22,28 @@ import {
 } from '../../services/superArenaStorage.js';
 import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
-import { playClickSound, playMatchSound, playEmotePopSound } from '../../utils/gameAudio.js';
+import {
+  playClickSound,
+  playMatchSound,
+  playMismatchSound,
+  playEmotePopSound,
+  playHarvestChimeSound
+} from '../../utils/gameAudio.js';
 
 const petLevelEngine = getGameLevelEngine('pet');
 
+const PET_PASSIVE_TRAITS = [
+  { stage: 1, icon: '🥚', name: 'Mầm Tri Thức', bonus: '+5⚡ hồi năng lượng', xpMult: 1.0, coinMult: 1.0 },
+  { stage: 2, icon: '🐣', name: 'Mắt Săn Xu', bonus: '+15% Xu thưởng', xpMult: 1.05, coinMult: 1.15 },
+  { stage: 3, icon: '🦊', name: 'Học Giả Nhanh', bonus: '+20% XP luyện tập', xpMult: 1.2, coinMult: 1.2 },
+  { stage: 4, icon: '🦄', name: 'Hào Quang Sao', bonus: '+35% XP & +25% Xu', xpMult: 1.35, coinMult: 1.25 },
+  { stage: 5, icon: '🐉', name: 'Long Hồn Tối Thượng', bonus: '+50% XP & +40% Xu', xpMult: 1.5, coinMult: 1.4 }
+];
+
 const PET_RULES = [
-  { title: '5 Mốc Tiến Hóa XP', detail: 'C1 Trứng (0) → C2 Gà Bông (150) → C3 Cáo Thông Thái (500) → C4 Kỳ Lân (1,200) → C5 Rồng Thần (2,500 XP).' },
-  { title: 'Bonus Phụ Kiện Thật', detail: '🎀 Nơ Hồng (+14% vui khi vuốt) • 🕶️ Kính (+2 IQ/câu) • 🎓 Mũ (+4 IQ/câu) • 🎩 Phù Thủy (+15% XP món ăn).' },
-  { title: 'Tích Xu & Chăm Sóc', detail: 'Mọi bài tập & game trong Đấu Trường đều thưởng 🪙 Xu. Dùng Xu mua 6 món ăn đặc sản & 6 phụ kiện.' }
+  { title: 'Hào Quang Siêu Gắn Kết (×1.5)', detail: 'Giữ No Bụng ≥ 70%, Hạnh Phúc ≥ 70% & Năng Lượng ≥ 50% để kích hoạt ✨ Siêu Gắn Kết tăng vọt XP & Xu thưởng!' },
+  { title: '5 Nội Tại Tiến Hóa & Đố Nhanh', detail: 'Mỗi bậc tiến hóa (C1 → C5) mở khóa 1 kỹ năng bị động thật. Bấm ⚡ Đố Nhanh ngay tại Đền để chơi mini-game 1 câu thưởng tức thì!' },
+  { title: 'Phụ Kiện & 4 Hệ Sinh Thái', detail: 'Đổi 4 khung cảnh SVG đặc biệt, mua 6 món ăn đặc sản & 6 phụ kiện thật (Nơ Hồng, Kính, Mũ, Vương Miện).' }
 ];
 
 export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
@@ -43,12 +58,17 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
   const evo = getPetEvolution(pet.xp);
   const nextEvo = PET_EVOLUTIONS.find((e) => e.stage === evo.stage + 1) || null;
   const equippedObj = PET_ACCESSORIES.find((a) => a.id === pet.equippedAccessory) || PET_ACCESSORIES[0];
+  const activeTrait = PET_PASSIVE_TRAITS[Math.min(PET_PASSIVE_TRAITS.length - 1, Math.max(0, evo.stage - 1))];
+  const isSuperBond = (pet.hunger ?? 85) >= 70 && (pet.happiness ?? 85) >= 70 && (pet.energy ?? 90) >= 50;
+  const bondMult = isSuperBond ? 1.5 : 1.0;
 
   const [petTab, setPetTab] = useState('train');
   const [nameInput, setNameInput] = useState(pet.name || 'Bông Sao');
   const [speechIdx, setSpeechIdx] = useState(0);
   const [toast, setToast] = useState('');
   const [drill, setDrill] = useState(null);
+  const [quickQuiz, setQuickQuiz] = useState(null);
+  const [quickStreak, setQuickStreak] = useState(0);
   const [reactFx, setReactFx] = useState({ id: 0, icon: '💖', mood: 'happy' });
   const [burstKey, setBurstKey] = useState(0);
 
@@ -57,6 +77,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
   const mood =
     pet.hunger < 40 ? 'Đói bụng' :
     pet.energy < 35 ? 'Cần nghỉ' :
+    isSuperBond ? 'Siêu Gắn Kết ✨' :
     pet.happiness >= 90 ? 'Hạnh phúc' : 'Sẵn sàng học';
   const avatarMood =
     reactFx.id > 0 ? reactFx.mood :
@@ -65,7 +86,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
 
   const notify = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3500);
+    setTimeout(() => setToast(''), 3800);
   };
 
   const handleRename = (e) => {
@@ -88,7 +109,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
   const handleFeed = (food) => {
     const res = feedPetSpecialFood(food.id);
     if (!res.ok) { notify(`⚠️ ${res.error}`); return; }
-    playMatchSound();
+    playHarvestChimeSound(2);
     setSpeechIdx((i) => i + 1);
     setReactFx({ id: Date.now(), icon: food.emoji, mood: 'excited' });
     setBurstKey((k) => k + 1);
@@ -106,6 +127,52 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
     notify(res.action === 'bought' ? `🎉 Đã mở khóa & đeo ${acc.emoji} ${acc.name}.` : `✓ Đã trang bị ${acc.emoji} ${acc.name}.`);
   };
 
+  const openQuickPetQuiz = () => {
+    playClickSound();
+    const batch = getNextUniqueExerciseBatch({
+      mode: 'mcq',
+      langFilter,
+      tier: effPetTier,
+      count: 1,
+      seenIds: arenaState?.seenByMode?.mcq || [],
+      sessionSalt: Date.now() + quickStreak * 37
+    });
+    if (batch?.[0]) {
+      setQuickQuiz(batch[0]);
+    }
+  };
+
+  const handleQuickAnswer = (opt) => {
+    if (!quickQuiz) return;
+    if (opt.isCorrect) {
+      const nextStrk = quickStreak + 1;
+      setQuickStreak(nextStrk);
+      playHarvestChimeSound(Math.min(5, nextStrk));
+      setBurstKey((k) => k + 1);
+      setReactFx({ id: Date.now(), icon: '🌟', mood: 'proud' });
+      const bonusCoins = Math.round(14 * activeTrait.coinMult * bondMult);
+      const saved = recordArenaSessionResult({
+        mode: 'mcq',
+        gameId: 'pet',
+        tier: effPetTier,
+        solved: 1,
+        correct: 1,
+        sessionBestStreak: nextStrk,
+        exerciseIds: [quickQuiz.exerciseId],
+        bonusCoins
+      });
+      onStateUpdated?.(saved);
+      notify(`⚡ Đố Nhanh Chuỗi ${nextStrk}! +${bonusCoins} 🪙 & tăng XP/IQ cho ${pet.name}!`);
+      setQuickQuiz(null);
+    } else {
+      playMismatchSound();
+      setQuickStreak(0);
+      setReactFx({ id: Date.now(), icon: '💭', mood: 'thinking' });
+      notify(`💡 Đáp án đúng: "${quickQuiz.answerDisplay}" — thử câu khác cùng ${pet.name} nhé!`);
+      setQuickQuiz(null);
+    }
+  };
+
   const startTrain = (modeId, label) => {
     playClickSound();
     const batch = getNextUniqueExerciseBatch({
@@ -120,7 +187,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
       <SuperExerciseRunner
         exercises={drill.exercises}
         title={`${evo.emoji} ${drill.label} • Cấp ${gameLevel}/100`}
-        subtitle={`Hoàn thành ${drill.exercises.length} câu (${levelCfg.realm.emoji} ${levelCfg.realm.name}) để tăng XP & IQ`}
+        subtitle={`Hoàn thành ${drill.exercises.length} câu (${isSuperBond ? '✨ Siêu Gắn Kết ×1.5' : levelCfg.realm.name}) để tăng XP & IQ`}
         tier={effPetTier}
         secondsPerQuestion={levelCfg.questionTimerSec}
         onComplete={(res) => {
@@ -132,7 +199,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
             mode: drill.mode, gameId: 'pet', tier: effPetTier,
             solved: res.solved, correct: res.correct,
             sessionBestStreak: res.bestStreak, exerciseIds: res.exerciseIds,
-            bonusCoins: Math.round(res.correct * 8 * levelCfg.xpBonusMult)
+            bonusCoins: Math.round(res.correct * 8 * levelCfg.xpBonusMult * activeTrait.coinMult * bondMult)
           });
           onStateUpdated?.(saved);
         }}
@@ -144,16 +211,16 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
   return (
     <div className="arena-shell arena-stage-3d-enter space-y-4 text-white">
       <GameTopBar
-        badge={`MÔ PHỎNG NUÔI DƯỠNG • CẤP ${evo.stage}/5`}
+        badge={`LÀNG LINH THÚ • CẤP ${evo.stage}/5`}
         badgeCls="bg-pink-500/20 text-pink-200 border-pink-400/40"
         title={`Đền Thú Cưng: ${pet.name}`}
-        subtitle={`Hình thái: ${evo.name} • Trạng thái: ${mood} • Đã chăm sóc: ${pet.feeds || 0} lần`}
-        objective={nextEvo ? `Mục tiêu tiến hóa: Còn ${Math.max(0, nextEvo.minXp - pet.xp)} XP để tiến hóa lên ${nextEvo.emoji} ${nextEvo.name}` : '👑 Đã đạt hình thái Huyền Thoại Cấp 5 Tối Thượng!'}
+        subtitle={`Hình thái: ${evo.name} • Nội tại: ${activeTrait.name} (${activeTrait.bonus})`}
+        objective={nextEvo ? `Còn ${Math.max(0, nextEvo.minXp - pet.xp)} XP để tiến hóa lên ${nextEvo.emoji} ${nextEvo.name}` : '👑 Đã đạt hình thái Huyền Thoại Cấp 5 Tối Thượng!'}
         accentGrad="from-pink-950 via-purple-950 to-slate-900"
         stats={[
           { label: 'XP Thú', value: `${pet.xp}`, tone: 'border-pink-400/40 text-pink-200' },
           { label: 'Trí Tuệ', value: `${pet.intellect || 10} IQ`, tone: 'border-cyan-400/40 text-cyan-200' },
-          { label: 'Tâm Trạng', value: mood, tone: 'border-emerald-400/40 text-emerald-200' },
+          { label: 'Gắn Kết', value: isSuperBond ? '✨ ×1.5' : mood, tone: isSuperBond ? 'border-amber-300 text-amber-200' : 'border-emerald-400/40 text-emerald-200' },
           { label: 'Ngân Quỹ', value: `${coins.toLocaleString()} 🪙`, tone: 'border-amber-400/40 text-amber-300' }
         ]}
         rules={PET_RULES}
@@ -172,11 +239,15 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT: Sanctuary Stage + 4 Radial SVG Gauges */}
+        {/* LEFT: Illustrated Scenic Sanctuary Stage + 4 Radial Gauges */}
         <div className={`relative lg:col-span-5 arena-reticle rounded-3xl border ${habitat.ringCls} bg-gradient-to-br ${habitat.bgCls} p-4 sm:p-5 text-center space-y-4 overflow-hidden shadow-2xl`}>
+          <div className="absolute inset-x-0 top-0 h-56 overflow-hidden rounded-t-3xl pointer-events-none">
+            <PetHabitatSceneSvg habitatId={habitat.id} />
+          </div>
           <CelebrationBurst burstKey={burstKey} />
+
           {/* 4-Habitat Backdrop Picker */}
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="relative z-10 grid grid-cols-4 gap-1.5">
             {PET_HABITATS.map((h) => (
               <button
                 key={h.id}
@@ -186,7 +257,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
                   onStateUpdated?.({ state: setPetHabitat(h.id) });
                 }}
                 className={`py-1 px-1.5 rounded-xl border text-[10px] font-black cursor-pointer truncate ${
-                  habitat.id === h.id ? 'bg-white/20 border-white text-white' : 'bg-slate-950/60 border-white/10 text-slate-300'
+                  habitat.id === h.id ? 'bg-white/25 border-white text-white shadow' : 'bg-slate-950/70 border-white/10 text-slate-300'
                 }`}
               >
                 {h.emoji} {h.name}
@@ -194,25 +265,65 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
             ))}
           </div>
 
-          {/* Bilingual Dialogue Box */}
-          <div className="rounded-2xl bg-slate-950/85 border border-pink-300/30 p-3 text-left text-xs space-y-1">
-            <div className="font-bold text-cyan-200 flex items-center justify-between gap-2">
-              <span>🇬🇧 {line.en}</span>
-              <button type="button" onClick={() => speakWord(line.en, { rate: 0.95 })} className="p-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 cursor-pointer" title="Nghe Tiếng Anh">
-                <Volume2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="font-bold text-rose-200 flex items-center justify-between gap-2">
-              <span>🇨🇳 {line.zh}</span>
-              <button type="button" onClick={() => speakChineseWord(line.zh.split('(')[0], '', { rate: 0.95 })} className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 cursor-pointer" title="Nghe Tiếng Trung">
-                <Volume2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="text-[11px] text-amber-200/90 italic">→ {line.vi}</div>
+          {/* Super-Bond Aura & Active Trait Pill */}
+          <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5">
+            <span
+              data-pet-bond-badge="true"
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${
+                isSuperBond
+                  ? 'bg-amber-400/25 border-amber-300 text-amber-100'
+                  : 'bg-slate-950/70 border-white/15 text-slate-300'
+              }`}
+            >
+              <HeartHandshake className="w-3 h-3" />
+              {isSuperBond ? 'Siêu Gắn Kết ×1.5 XP & Xu!' : 'Chăm ≥70% để bật ×1.5'}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-black bg-cyan-500/20 border border-cyan-400/40 text-cyan-100">
+              {activeTrait.icon} {activeTrait.name}: {activeTrait.bonus}
+            </span>
           </div>
 
-          {/* Pedestal Avatar (Illustrated Kawaii SVG Mascot!) */}
-          <div className="relative py-2 flex flex-col items-center">
+          {/* Bilingual Dialogue OR Lightning Pet Mini-Quiz */}
+          {quickQuiz ? (
+            <div data-pet-quick-quiz="true" className="relative z-10 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 p-3 text-left space-y-2 shadow-xl">
+              <div className="flex items-center justify-between text-[10.5px] font-black text-amber-300">
+                <span>⚡ ĐỐ NHANH CÙNG {pet.name.toUpperCase()} (Chuỗi {quickStreak})</span>
+                <button type="button" onClick={() => setQuickQuiz(null)} className="text-slate-400 hover:text-white cursor-pointer">✕</button>
+              </div>
+              <div className="text-sm font-black text-white">{quickQuiz.prompt}</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(quickQuiz.options || []).slice(0, 4).map((opt, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleQuickAnswer(opt)}
+                    className="arena-tactile-btn rounded-xl bg-slate-900 hover:bg-pink-600/35 border border-white/15 hover:border-pink-300 px-2.5 py-2 text-[11px] font-bold text-left text-slate-100 cursor-pointer truncate"
+                  >
+                    {opt.label || opt.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="relative z-10 rounded-2xl bg-slate-950/88 border border-pink-300/30 p-3 text-left text-xs space-y-1">
+              <div className="font-bold text-cyan-200 flex items-center justify-between gap-2">
+                <span>🇬🇧 {line.en}</span>
+                <button type="button" onClick={() => speakWord(line.en, { rate: 0.95 })} className="p-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 cursor-pointer" title="Nghe Tiếng Anh">
+                  <Volume2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="font-bold text-rose-200 flex items-center justify-between gap-2">
+                <span>🇨🇳 {line.zh}</span>
+                <button type="button" onClick={() => speakChineseWord(line.zh.split('(')[0], '', { rate: 0.95 })} className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 cursor-pointer" title="Nghe Tiếng Trung">
+                  <Volume2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="text-[11px] text-amber-200/90 italic">→ {line.vi}</div>
+            </div>
+          )}
+
+          {/* Pedestal Avatar */}
+          <div className="relative z-10 py-1.5 flex flex-col items-center">
             {reactFx.id > 0 && (
               <span key={reactFx.id} aria-hidden="true" className="arena-float-once text-2xl z-20">
                 {reactFx.icon}
@@ -222,9 +333,9 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
               type="button"
               onClick={() => handleInteract('play')}
               title="Bấm để vuốt ve thú cưng"
-              className={`relative w-40 h-40 rounded-full bg-gradient-to-br ${evo.aura} p-[2.5px] shadow-2xl cursor-pointer hover:scale-105 active:scale-95 transition-transform touch-manipulation`}
+              className={`relative w-40 h-40 rounded-full bg-gradient-to-br ${evo.aura} p-[3px] shadow-2xl cursor-pointer hover:scale-105 active:scale-95 transition-transform touch-manipulation ${isSuperBond ? 'ring-2 ring-amber-300/80' : ''}`}
             >
-              <div className="w-full h-full rounded-full bg-[#120d26]/95 flex items-center justify-center">
+              <div className="w-full h-full rounded-full bg-[#120d26]/92 flex items-center justify-center">
                 <KawaiiPetAvatar
                   stage={evo.stage}
                   accessory={equippedObj.id}
@@ -235,22 +346,22 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
               </div>
             </button>
             <div className={`arena-pedestal-3d w-36 h-3.5 border -mt-1.5 ${habitat.pedestalCls}`} aria-hidden="true" />
-            <div className="mt-2.5 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-amber-200">
+            <div className="mt-2.5 flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/75 border border-white/15 text-[11px] font-bold text-amber-200">
               <Sparkles className="w-3 h-3 shrink-0" />
-              <span className="truncate">Bonus: {equippedObj.emoji} {equippedObj.bonus}</span>
+              <span className="truncate">Phụ kiện: {equippedObj.emoji} {equippedObj.bonus}</span>
             </div>
           </div>
 
-          {/* 4 SVG Radial Gauges (2×2 on tiny phones, 4×1 on sm+) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-2 pt-1">
+          {/* 4 SVG Radial Gauges */}
+          <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-2 pt-1">
             <RadialGauge value={pet.hunger ?? 85} max={100} size={62} stroke={5.5} color="#fb923c" centerText={`${pet.hunger ?? 85}%`} subText="No Bụng" />
             <RadialGauge value={pet.happiness ?? 85} max={100} size={62} stroke={5.5} color="#f472b6" centerText={`${pet.happiness ?? 85}%`} subText="Hạnh Phúc" />
             <RadialGauge value={pet.energy ?? 90} max={100} size={62} stroke={5.5} color="#38bdf8" centerText={`${pet.energy ?? 90}%`} subText="Năng Lượng" />
             <RadialGauge value={evo.pct} max={100} size={62} stroke={5.5} color="#a78bfa" centerText={`${evo.pct}%`} subText="Tiến Hóa" />
           </div>
 
-          {/* 5-Stage Connected Evolution Track */}
-          <div className="rounded-2xl bg-slate-950/80 border border-white/10 p-3">
+          {/* 5-Stage Evolution Track */}
+          <div className="relative z-10 rounded-2xl bg-slate-950/80 border border-white/10 p-3">
             <div className="grid grid-cols-5 gap-1">
               {PET_EVOLUTIONS.map((e) => {
                 const reached = evo.stage >= e.stage;
@@ -265,11 +376,15 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
             </div>
           </div>
 
-          <div className="flex gap-2">
-            <button type="button" data-sparkle-click="true" onClick={() => handleInteract('play')} className="arena-tactile-btn arena-btn-3d flex-1 py-2 rounded-xl bg-pink-600/30 border border-pink-400/45 text-xs font-black cursor-pointer">🫧 Vuốt Ve</button>
-            <button type="button" data-sparkle-click="true" onClick={() => handleInteract('rest')} className="arena-tactile-btn arena-btn-3d flex-1 py-2 rounded-xl bg-indigo-600/30 border border-indigo-400/45 text-xs font-black cursor-pointer">💤 Nghỉ Ngơi</button>
+          {/* 3-Action Interactive Bar + Rename */}
+          <div className="relative z-10 grid grid-cols-3 gap-2">
+            <button type="button" data-sparkle-click="true" onClick={() => handleInteract('play')} className="arena-tactile-btn arena-btn-3d py-2 rounded-xl bg-pink-600/35 border border-pink-400/45 text-xs font-black cursor-pointer">🫧 Vuốt Ve</button>
+            <button type="button" data-sparkle-click="true" onClick={() => handleInteract('rest')} className="arena-tactile-btn arena-btn-3d py-2 rounded-xl bg-indigo-600/35 border border-indigo-400/45 text-xs font-black cursor-pointer">💤 Nghỉ Ngơi</button>
+            <button type="button" data-pet-quick-btn="true" data-sparkle-click="true" onClick={openQuickPetQuiz} className="arena-tactile-btn arena-btn-3d py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black cursor-pointer inline-flex items-center justify-center gap-1">
+              <Zap className="w-3.5 h-3.5" /> Đố Nhanh
+            </button>
           </div>
-          <form onSubmit={handleRename} className="flex gap-2">
+          <form onSubmit={handleRename} className="relative z-10 flex gap-2">
             <input type="text" value={nameInput} maxLength={24} onChange={(e) => setNameInput(e.target.value)} className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-white/20 text-xs font-bold text-white" />
             <button type="submit" data-sparkle-click="true" className="arena-tactile-btn arena-btn-3d px-3.5 py-1.5 rounded-xl bg-pink-500 text-xs font-black cursor-pointer">Đổi tên</button>
           </form>
@@ -304,17 +419,17 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
           {petTab === 'train' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
-                { mode: 'mcq', emoji: '🎯', title: 'Trắc Nghiệm Phản Xạ', meta: '3 câu • +XP & +Xu', desc: 'Rèn tốc độ chọn nghĩa & điền khuyết câu', grad: 'from-cyan-500 to-blue-600' },
-                { mode: 'scramble', emoji: '🧩', title: 'Xưởng Ghép Câu Chuẩn', meta: '3 câu • +Trí Tuệ IQ', desc: 'Lắp ráp cụm từ Anh–Trung đúng ngữ pháp', grad: 'from-fuchsia-500 to-purple-600' },
+                { mode: 'mcq', emoji: '🎯', title: 'Trắc Nghiệm Phản Xạ', meta: `${levelCfg.questionsPerDrill || 3} câu • +XP & +Xu`, desc: 'Rèn tốc độ chọn nghĩa & điền khuyết câu', grad: 'from-cyan-500 to-blue-600' },
+                { mode: 'scramble', emoji: '🧩', title: 'Xưởng Ghép Câu Chuẩn', meta: `${levelCfg.questionsPerDrill || 3} câu • +Trí Tuệ IQ`, desc: 'Lắp ráp cụm từ Anh–Trung đúng ngữ pháp', grad: 'from-fuchsia-500 to-purple-600' },
                 {
                   mode: 'write_hanzi',
                   emoji: '✍️',
                   title: langFilter === 'en' ? 'Lớp Đánh Vần Từ EN' : langFilter === 'zh' ? 'Lớp Thư Pháp 米字格' : 'Lớp Viết & Đánh Vần',
-                  meta: '3 câu • Thưởng cao',
+                  meta: `${levelCfg.questionsPerDrill || 3} câu • Thưởng cao`,
                   desc: langFilter === 'en' ? 'Luyện viết tay & đánh vần Tiếng Anh chuẩn IPA' : 'Luyện viết Hán tự & đánh vần Tiếng Anh',
                   grad: 'from-amber-500 to-rose-600'
                 },
-                { mode: 'image_guess', emoji: '🖼️', title: 'Đoán Hình 3D Siêu Cute', meta: '3 câu • +Hạnh Phúc', desc: 'Quan sát hình minh họa 3D đoán đúng từ', grad: 'from-pink-500 to-amber-500' }
+                { mode: 'image_guess', emoji: '🖼️', title: 'Đoán Hình 3D Siêu Cute', meta: `${levelCfg.questionsPerDrill || 3} câu • +Hạnh Phúc`, desc: 'Quan sát hình minh họa 3D đoán đúng từ', grad: 'from-pink-500 to-amber-500' }
               ].map((c) => (
                 <button
                   key={c.mode}

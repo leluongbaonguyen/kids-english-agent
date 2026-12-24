@@ -743,38 +743,46 @@ export function GameBannerArt({ gameId }) {
       <svg viewBox="0 0 320 96" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id={`${uid}_tw`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#312e81" />
-            <stop offset="60%" stopColor="#701a75" />
-            <stop offset="100%" stopColor="#881337" />
+            <stop offset="0%" stopColor="#1e1b4b" />
+            <stop offset="52%" stopColor="#6b21a8" />
+            <stop offset="100%" stopColor="#9f1239" />
           </linearGradient>
         </defs>
         <rect width="320" height="96" fill={`url(#${uid}_tw)`} />
-        <circle cx="255" cy="40" r="36" fill="rgba(251,191,36,0.16)" />
-        <circle cx="255" cy="40" r="22" fill="rgba(251,191,36,0.32)" />
-        <text x="198" y="26" fontSize="10" fill="#fde68a">✦</text>
-        <text x="294" y="22" fontSize="9" fill="#f9a8d4">★</text>
-        <polygon points="222,96 234,28 242,28 242,18 250,18 250,28 260,28 260,18 268,18 268,28 276,28 288,96" fill="#0f172a" opacity="0.9" />
-        <rect x="249" y="42" width="12" height="16" rx="6" fill="#fbbf24" />
-        <rect x="249" y="68" width="12" height="12" rx="2" fill="#22d3ee" />
-        <path d="M0,78 L60,54 L120,70 L185,44 L230,96 L0,96 Z" fill="rgba(15,23,42,0.55)" />
+        <circle cx="255" cy="36" r="42" fill="rgba(251,191,36,0.16)" />
+        <circle cx="255" cy="36" r="24" fill="rgba(253,224,71,0.34)" />
+        <path d="M0,76 L58,52 L114,68 L178,42 L226,96 L0,96 Z" fill="rgba(15,23,42,0.58)" />
+        {/* Layered Fortress Spire & Crystal Windows */}
+        <polygon points="218,96 232,26 240,26 240,16 249,16 249,26 261,26 261,16 270,16 270,26 278,26 292,96" fill="#0f172a" stroke="#fbbf24" strokeOpacity="0.55" strokeWidth="1.4" />
+        <polygon points="245,16 255,4 265,16" fill="#fde047" />
+        <rect x="249" y="38" width="12" height="18" rx="6" fill="#fbbf24" />
+        <rect x="249" y="64" width="12" height="14" rx="2.5" fill="#22d3ee" />
+        {/* Crossed Energy Swords */}
+        <path d="M188,24 L214,50 M214,24 L188,50" stroke="#fde047" strokeWidth="3.2" strokeLinecap="round" opacity="0.82" />
+        <text x="172" y="24" fontSize="11" fill="#fde68a">✦</text>
+        <text x="296" y="24" fontSize="10" fill="#f9a8d4">★</text>
       </svg>
     ),
     maze: (
       <svg viewBox="0 0 320 96" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id={`${uid}_mz`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#083344" />
-            <stop offset="100%" stopColor="#064e3b" />
+            <stop offset="0%" stopColor="#082f49" />
+            <stop offset="55%" stopColor="#0f766e" />
+            <stop offset="100%" stopColor="#1e1b4b" />
           </linearGradient>
         </defs>
         <rect width="320" height="96" fill={`url(#${uid}_mz)`} />
-        <g stroke="#22d3ee" strokeWidth="4" strokeLinecap="round" opacity="0.58" fill="none">
-          <path d="M180,14 H300 V82 H200 V34 H276 V62 H224" />
-          <path d="M240,14 V34 M276,34 H300 M200,58 H180" />
+        <g stroke="#22d3ee" strokeWidth="4.5" strokeLinecap="round" opacity="0.65" fill="none">
+          <path d="M174,14 H304 V82 H194 V34 H278 V62 H222" />
+          <path d="M238,14 V34 M278,34 H304 M194,58 H174" />
         </g>
-        <path d="M224,62 H276 V34 H290" stroke="#fde047" strokeWidth="2" strokeDasharray="4 4" fill="none" opacity="0.75" />
-        <circle cx="224" cy="62" r="6" fill="#f472b6" stroke="#ffffff" strokeWidth="1.5" />
-        <circle cx="290" cy="24" r="6" fill="#34d399" stroke="#ffffff" strokeWidth="1.5" />
+        <path d="M222,62 H278 V34 H292" stroke="#fde047" strokeWidth="2.4" strokeDasharray="4 4" fill="none" opacity="0.88" />
+        {/* Quantum Warp Ring & Exit Vortex */}
+        <circle cx="196" cy="48" r="8" fill="#581c87" stroke="#e879f9" strokeWidth="2" />
+        <circle cx="222" cy="62" r="7" fill="#f472b6" stroke="#ffffff" strokeWidth="1.8" />
+        <circle cx="292" cy="24" r="9" fill="#064e3b" stroke="#34d399" strokeWidth="2.2" />
+        <polygon points="292,18 294,22 298,24 294,26 292,30 290,26 286,24 290,22" fill="#fef08a" />
       </svg>
     ),
     treasure: (
@@ -782,17 +790,23 @@ export function GameBannerArt({ gameId }) {
         <defs>
           <linearGradient id={`${uid}_tr`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#451a03" />
-            <stop offset="60%" stopColor="#7c2d12" />
+            <stop offset="55%" stopColor="#9a3412" />
             <stop offset="100%" stopColor="#1e1b4b" />
           </linearGradient>
         </defs>
         <rect width="320" height="96" fill={`url(#${uid}_tr)`} />
-        <circle cx="252" cy="52" r="38" fill="none" stroke="rgba(251,191,36,0.38)" strokeDasharray="4 4" />
-        <circle cx="252" cy="52" r="22" fill="rgba(34,211,238,0.12)" stroke="rgba(34,211,238,0.5)" />
-        <line x1="210" y1="52" x2="294" y2="52" stroke="rgba(251,191,36,0.3)" />
-        <line x1="252" y1="10" x2="252" y2="94" stroke="rgba(251,191,36,0.3)" />
-        <path d="M244,44 L260,60 M260,44 L244,60" stroke="#fbbf24" strokeWidth="5" strokeLinecap="round" />
-        <text x="200" y="24" fontSize="10" fill="#67e8f9">✦</text>
+        <circle cx="250" cy="50" r="40" fill="none" stroke="rgba(251,191,36,0.42)" strokeDasharray="4 4" />
+        <circle cx="250" cy="50" r="26" fill="rgba(34,211,238,0.14)" stroke="rgba(34,211,238,0.6)" strokeWidth="1.6" />
+        <path d="M250,50 L276,34 A30,30 0 0 1 280,50 Z" fill="rgba(34,211,238,0.34)" />
+        {/* Mythic Golden Chest */}
+        <rect x="234" y="42" width="32" height="20" rx="4" fill="#b45309" stroke="#fde047" strokeWidth="2" />
+        <path d="M234,46 Q250,34 266,46 Z" fill="#f59e0b" stroke="#fef08a" strokeWidth="1.6" />
+        <rect x="247" y="46" width="6" height="8" rx="1.5" fill="#fef08a" />
+        <polygon points="243,36 246,30 250,34 254,30 257,36" fill="#fde047" />
+        {/* Golden Key */}
+        <circle cx="192" cy="54" r="6.5" fill="#fbbf24" stroke="#fef9c3" strokeWidth="1.5" />
+        <rect x="198" y="52" width="12" height="4" rx="1.5" fill="#fde047" />
+        <text x="200" y="24" fontSize="11" fill="#67e8f9">✦</text>
       </svg>
     ),
     pet: (
@@ -800,17 +814,25 @@ export function GameBannerArt({ gameId }) {
         <defs>
           <linearGradient id={`${uid}_pt`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#831843" />
-            <stop offset="60%" stopColor="#581c87" />
+            <stop offset="55%" stopColor="#581c87" />
             <stop offset="100%" stopColor="#1e1b4b" />
           </linearGradient>
         </defs>
         <rect width="320" height="96" fill={`url(#${uid}_pt)`} />
-        <ellipse cx="252" cy="78" rx="48" ry="12" fill="rgba(244,114,182,0.36)" />
-        <circle cx="252" cy="48" r="28" fill="rgba(255,255,255,0.14)" stroke="rgba(251,191,36,0.55)" strokeWidth="2" />
-        <circle cx="204" cy="24" r="3" fill="#fde68a" />
-        <circle cx="294" cy="28" r="4" fill="#67e8f9" />
-        <circle cx="284" cy="68" r="2.5" fill="#f9a8d4" />
-        <text x="218" y="64" fontSize="10" fill="#fbcfe8">♥</text>
+        <ellipse cx="252" cy="80" rx="50" ry="11" fill="rgba(244,114,182,0.42)" />
+        <circle cx="252" cy="46" r="32" fill="rgba(255,255,255,0.12)" stroke="rgba(251,191,36,0.65)" strokeWidth="2" />
+        {/* Cute Chibi Fox Silhouette */}
+        <polygon points="234,42 230,22 246,34" fill="#fb923c" stroke="#1e1b4b" strokeWidth="1.6" />
+        <polygon points="270,42 274,22 258,34" fill="#fb923c" stroke="#1e1b4b" strokeWidth="1.6" />
+        <ellipse cx="252" cy="50" rx="20" ry="17" fill="#fb923c" stroke="#1e1b4b" strokeWidth="1.8" />
+        <ellipse cx="252" cy="56" rx="13" ry="9" fill="#fff7ed" />
+        <circle cx="244" cy="48" r="3.2" fill="#0f172a" />
+        <circle cx="260" cy="48" r="3.2" fill="#0f172a" />
+        <circle cx="243" cy="47" r="1.2" fill="#ffffff" />
+        <circle cx="259" cy="47" r="1.2" fill="#ffffff" />
+        <polygon points="244,28 248,20 252,25 256,20 260,28" fill="#fde047" />
+        <text x="198" y="30" fontSize="11" fill="#fde68a">✦</text>
+        <text x="292" y="34" fontSize="12" fill="#fbcfe8">♥</text>
       </svg>
     ),
     garden: (
@@ -818,30 +840,40 @@ export function GameBannerArt({ gameId }) {
         <defs>
           <linearGradient id={`${uid}_gd`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#064e3b" />
+            <stop offset="60%" stopColor="#0f766e" />
             <stop offset="100%" stopColor="#1e293b" />
           </linearGradient>
         </defs>
         <rect width="320" height="96" fill={`url(#${uid}_gd)`} />
-        <path d="M0,74 Q160,52 320,76 L320,96 L0,96 Z" fill="#14532d" />
-        <path d="M210,72 Q252,18 294,72" fill="none" stroke="rgba(251,191,36,0.5)" strokeWidth="4" />
-        <path d="M220,72 Q252,30 284,72" fill="none" stroke="rgba(52,211,153,0.6)" strokeWidth="4" />
-        <path d="M230,72 Q252,42 274,72" fill="none" stroke="rgba(244,114,182,0.5)" strokeWidth="3.5" />
-        <circle cx="252" cy="54" r="13" fill="#fbbf24" opacity="0.9" />
+        <path d="M196,74 Q252,12 308,74" fill="none" stroke="rgba(244,114,182,0.55)" strokeWidth="4" />
+        <path d="M206,74 Q252,22 298,74" fill="none" stroke="rgba(251,191,36,0.62)" strokeWidth="4" />
+        <path d="M216,74 Q252,32 288,74" fill="none" stroke="rgba(52,211,153,0.65)" strokeWidth="4" />
+        <path d="M0,74 Q160,54 320,76 L320,96 L0,96 Z" fill="#14532d" />
+        {/* Blooming Golden Sunflower & Crystal Sprout */}
+        <line x1="252" y1="80" x2="252" y2="48" stroke="#34d399" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="252" cy="46" r="14" fill="#facc15" stroke="#fef08a" strokeWidth="2" strokeDasharray="6 3" />
+        <circle cx="252" cy="46" r="6.5" fill="#78350f" />
+        <polygon points="212,52 220,62 212,72 204,62" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.5" />
+        <text x="288" y="28" fontSize="11" fill="#fde047">✦</text>
       </svg>
     ),
     brain_sprint: (
       <svg viewBox="0 0 320 96" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id={`${uid}_br`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#4c1d95" />
+            <stop offset="0%" stopColor="#3b0764" />
             <stop offset="50%" stopColor="#86198f" />
             <stop offset="100%" stopColor="#0c4a6e" />
           </linearGradient>
         </defs>
         <rect width="320" height="96" fill={`url(#${uid}_br)`} />
-        <polygon points="252,12 288,38 274,80 230,80 216,38" fill="rgba(34,211,238,0.24)" stroke="#38bdf8" strokeWidth="2" />
-        <polygon points="252,28 272,42 264,66 240,66 232,42" fill="rgba(244,114,182,0.4)" stroke="#f472b6" strokeWidth="1.5" />
-        <circle cx="252" cy="48" r="5" fill="#fde047" />
+        <polygon points="182,0 242,96 206,96 160,0" fill="#22d3ee" opacity="0.16" />
+        <polygon points="318,0 264,96 296,96 320,20" fill="#fde047" opacity="0.14" />
+        <polygon points="252,10 290,38 276,82 228,82 214,38" fill="rgba(34,211,238,0.24)" stroke="#38bdf8" strokeWidth="2.2" />
+        <polygon points="252,26 274,42 266,68 238,68 230,42" fill="rgba(244,114,182,0.44)" stroke="#f472b6" strokeWidth="1.8" />
+        <circle cx="252" cy="48" r="7" fill="#fde047" stroke="#ffffff" strokeWidth="1.5" />
+        <text x="190" y="34" fontSize="11" fill="#fde047">★</text>
+        <text x="296" y="70" fontSize="10" fill="#67e8f9">✦</text>
       </svg>
     ),
     monopoly: (

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Compass, Flame, KeyRound, Eye, EyeOff } from 'lucide-react';
+import { Compass, Flame, KeyRound, Eye, EyeOff, Radio } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, CompassDialSvg, CelebrationBurst } from './GameStudioHud.jsx';
+import { MazeTileArt } from './GameArtworkKit.jsx';
 import {
   generatePlayableMaze,
   findShortestMazePath,
@@ -14,15 +15,17 @@ import {
   playClickSound,
   playMatchSound,
   playVictorySound,
-  playHintSound
+  playHintSound,
+  playWarpSound,
+  playSonarPingSound
 } from '../../utils/gameAudio.js';
 
 const mazeLevelEngine = getGameLevelEngine('maze');
 
 const MAZE_RULES = [
-  { title: 'Mê cung BFS luôn có lời giải', detail: 'Hệ thống sinh mê cung bằng thuật toán đệ quy & kiểm tra đường ngắn nhất BFS (đảm bảo 100% có đường tới 🏁).' },
-  { title: 'Cách tính 1–3 Sao hiệu suất', detail: '⭐⭐⭐ nếu số bước ≤ BFS + 3 • ⭐⭐ nếu ≤ BFS + 8 • ⭐ khi hoàn thành. Thu thập 💎 đá quý thưởng thêm điểm.' },
-  { title: 'Vật phẩm & Sương mù', detail: '[1] Soi sáng toàn mê cung (4.5s) • [2] Highlight 4 bước đường ngắn nhất BFS • Chìa vạn năng mở ngay 1 cổng khóa 🔒.' }
+  { title: 'Mê Cung BFS & Cổng Warp 🌀', detail: 'Thuật toán BFS bảo đảm 100% có đường tới 🏁. Trên mê cung 7×7 trở lên xuất hiện cặp Cổng Lượng Tử 🌀 giúp dịch chuyển tắt vượt kỷ lục BFS!' },
+  { title: 'Combo Thám Hiểm & 3 Sao', detail: 'Đi liên tiếp qua ô mới tích Chuỗi Thám Hiểm (×1.0 → ×2.5 thưởng Đá Quý 💎). Đạt ⭐⭐⭐ khi bước ≤ BFS + 3!' },
+  { title: '4 Thiết Bị Hỗ Trợ', detail: '[1] Soi sáng toàn bản đồ (4.5s) • [2] Đường ngắn nhất BFS (4 ô) • [3] Xung Sonar dò 💎/🔒 (hồi miễn phí sau 6 bước) • 🗝️ Chìa mở ngay cổng khóa.' }
 ];
 
 export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
@@ -38,10 +41,13 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
   const [fogEnabled, setFogEnabled] = useState(true);
   const [is3DMaze, setIs3DMaze] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 900 : true));
   const [flareActive, setFlareActive] = useState(false);
-  const [hintOrderMap, setHintOrderMap] = useState({}); // { 'r,c': 1..4 }
+  const [hintOrderMap, setHintOrderMap] = useState({});
   const [items, setItems] = useState({ torch: 2, compass: 2, key: 1 });
   const [activeGate, setActiveGate] = useState(null);
   const [steps, setSteps] = useState(0);
+  const [exploreStreak, setExploreStreak] = useState(0);
+  const [sonarCooldown, setSonarCooldown] = useState(0);
+  const [sonarMsg, setSonarMsg] = useState('');
   const [solved, setSolved] = useState(0);
   const [correct, setCorrect] = useState(0);
   const [escaped, setEscaped] = useState(false);
@@ -51,6 +57,8 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
 
   const petEvo = getPetEvolution(arenaState?.pet?.xp || 0);
   const optimalSteps = Math.max(1, maze.pathLength - 1);
+  const fogRadius = levelCfg.fogRadius || 2;
+  const exploreMult = Number(Math.min(2.5, 1 + Math.floor(exploreStreak / 3) * 0.25).toFixed(2));
   const liveStars = steps <= optimalSteps + 3 ? 3 : steps <= optimalSteps + 8 ? 2 : 1;
   const openTileCount = useMemo(
     () => maze.grid.flat().filter((c) => c !== 'W').length,
@@ -69,6 +77,9 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
     setItems({ torch: 2, compass: 2, key: 1 });
     setActiveGate(null);
     setSteps(0);
+    setExploreStreak(0);
+    setSonarCooldown(0);
+    setSonarMsg('');
     setEscaped(false);
     setBurstKey(0);
     if (flareTimerRef.current) {
@@ -80,6 +91,36 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
   useEffect(() => () => {
     if (flareTimerRef.current) clearTimeout(flareTimerRef.current);
   }, []);
+
+  const useSonarPulse = useCallback(() => {
+    if (escaped || activeGate || sonarCooldown > 0) return;
+    const targets = [];
+    for (let r = 0; r < maze.size; r += 1) {
+      for (let c = 0; c < maze.size; c += 1) {
+        const cell = maze.grid[r][c];
+        const k = `${r},${c}`;
+        if (cell === 'B' && !collectedGems.has(k)) {
+          targets.push({ r, c, label: '💎 Đá Quý', d: Math.abs(pos.r - r) + Math.abs(pos.c - c) });
+        } else if (cell === 'G' && !openedGates.has(k)) {
+          targets.push({ r, c, label: '🔒 Cổng Khóa', d: Math.abs(pos.r - r) + Math.abs(pos.c - c) });
+        } else if (cell === 'P') {
+          targets.push({ r, c, label: '🌀 Cổng Warp', d: Math.abs(pos.r - r) + Math.abs(pos.c - c) });
+        }
+      }
+    }
+    targets.sort((a, b) => a.d - b.d);
+    const nearest = targets[0];
+    setSonarCooldown(6);
+    if (!nearest) {
+      playSonarPingSound(1);
+      setSonarMsg('📡 Đã thu gọn mọi mục tiêu — tiến thẳng tới Cổng Thoát 🏁!');
+      return;
+    }
+    playSonarPingSound(Math.min(4, Math.max(1, nearest.d)));
+    const dir = nearest.r < pos.r ? 'Bắc ▲' : nearest.r > pos.r ? 'Nam ▼' : nearest.c < pos.c ? 'Tây ◀' : 'Đông ▶';
+    const coord = `${String.fromCharCode(65 + nearest.c)}${nearest.r + 1}`;
+    setSonarMsg(`📡 Radar: ${nearest.label} gần nhất tại [${coord}] — hướng ${dir} (cách ${nearest.d} ô)!`);
+  }, [escaped, activeGate, sonarCooldown, maze.size, maze.grid, collectedGems, openedGates, pos]);
 
   const tryMove = useCallback(
     (dr, dc) => {
@@ -111,6 +152,25 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
         return;
       }
 
+      const isFreshTile = !visited.has(key);
+      setExploreStreak((s) => (isFreshTile ? s + 1 : 0));
+      setSonarCooldown((cd) => Math.max(0, cd - 1));
+
+      // Quantum Warp Pad teleportation!
+      if (cell === 'P' && Array.isArray(maze.warpPads) && maze.warpPads.length === 2) {
+        const twin = maze.warpPads.find((wp) => wp.r !== nr || wp.c !== nc);
+        if (twin) {
+          playWarpSound();
+          setBurstKey((k) => k + 1);
+          setPos({ r: twin.r, c: twin.c });
+          setVisited((prev) => new Set([...prev, key, twin.key]));
+          setSteps((s) => s + 1);
+          const twinCoord = `${String.fromCharCode(65 + twin.c)}${twin.r + 1}`;
+          setSonarMsg(`🌀 DỊCH CHUYỂN LƯỢNG TỬ tức thì tới [${twinCoord}]!`);
+          return;
+        }
+      }
+
       playClickSound();
       setPos({ r: nr, c: nc });
       setVisited((prev) => new Set([...prev, key]));
@@ -126,13 +186,15 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
         playMatchSound();
         setBurstKey((k) => k + 1);
         setCollectedGems((prev) => new Set([...prev, key]));
+        setSonarMsg(`💎 Nhặt Đá Quý Vũ Trụ! Hệ số thám hiểm ×${exploreMult}!`);
       }
 
       if (cell === 'E') {
         setEscaped(true);
         setBurstKey((k) => k + 1);
         playVictorySound();
-        const nextProg = mazeLevelEngine.completeLevel(gameLevel, liveStars, Math.round(collectedGems.size * 20 * levelCfg.rewardMult));
+        const gemCoins = Math.round(collectedGems.size * 22 * exploreMult * levelCfg.rewardMult);
+        const nextProg = mazeLevelEngine.completeLevel(gameLevel, liveStars, gemCoins);
         setGameLevel(nextProg.currentLevel);
         const saved = recordArenaSessionResult({
           mode: 'mixed',
@@ -142,12 +204,30 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
           correct: Math.max(1, correct + collectedGems.size),
           sessionBestStreak: Math.max(2, correct),
           mazeEscaped: true,
-          bonusCoins: Math.round(collectedGems.size * 20 * levelCfg.rewardMult)
+          bonusCoins: gemCoins
         });
         onStateUpdated?.(saved);
       }
     },
-    [escaped, activeGate, pos, maze, openedGates, collectedGems, langFilter, tier, arenaState, solved, correct, onStateUpdated]
+    [
+      escaped,
+      activeGate,
+      pos,
+      maze,
+      openedGates,
+      visited,
+      collectedGems,
+      langFilter,
+      effMazeTier,
+      arenaState,
+      gameLevel,
+      exploreMult,
+      levelCfg.rewardMult,
+      liveStars,
+      solved,
+      correct,
+      onStateUpdated
+    ]
   );
 
   const useTorchFlare = useCallback(() => {
@@ -184,10 +264,11 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); tryMove(0, 1); }
       if (e.key === '1') useTorchFlare();
       if (e.key === '2') useCompassHint();
+      if (e.key === '3') useSonarPulse();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tryMove, useTorchFlare, useCompassHint, activeGate, escaped]);
+  }, [tryMove, useTorchFlare, useCompassHint, useSonarPulse, activeGate, escaped]);
 
   const useSkeletonKeyOnGate = () => {
     if (!activeGate || items.key <= 0) return;
@@ -208,6 +289,8 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
       setPos({ r: activeGate.r, c: activeGate.c });
       setVisited((prev) => new Set([...prev, activeGate.key]));
       setSteps((s) => s + 1);
+      setExploreStreak((st) => st + 2);
+      setBurstKey((k) => k + 1);
     }
     setActiveGate(null);
   };
@@ -217,14 +300,14 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
       <GameTopBar
         badge={`PHIÊU LƯU BFS • ${maze.size}×${maze.size}`}
         badgeCls="bg-cyan-500/20 text-cyan-200 border-cyan-400/40"
-        title="Mê Cung Vũ Trụ Song Ngữ"
-        subtitle={`Đường tối ưu BFS: ${optimalSteps} bước • Cổng khóa: ${openedGates.size}/${maze.gateCount} • Đã thoát: ${arenaState?.games?.mazesEscaped || 0} lần`}
-        objective={`Điều hướng ${petEvo.emoji} tới cổng thoát 🏁 (${String.fromCharCode(65 + maze.end.c)}${maze.end.r + 1}) • Giải đố mở khóa cổng tinh thể`}
+        title="Mê Cung Tinh Thể Song Ngữ"
+        subtitle={`BFS tối ưu: ${optimalSteps} bước • Tầm nhìn: ${fogRadius} ô • Đã thoát: ${arenaState?.games?.mazesEscaped || 0} lần`}
+        objective={`Điều hướng tới Cổng Thoát 🏁 (${String.fromCharCode(65 + maze.end.c)}${maze.end.r + 1}) • Tận dụng 🌀 Cổng Warp & Combo ×${exploreMult}`}
         accentGrad="from-cyan-950 via-teal-950 to-slate-900"
         stats={[
-          { label: 'Số bước', value: `${steps} / ${optimalSteps}`, tone: 'border-cyan-400/40 text-cyan-200' },
+          { label: 'Bước / BFS', value: `${steps} / ${optimalSteps}`, tone: 'border-cyan-400/40 text-cyan-200' },
           { label: 'Dự báo sao', value: '⭐'.repeat(liveStars), tone: 'border-amber-400/40 text-amber-300' },
-          { label: 'Cổng mở', value: `${openedGates.size}/${maze.gateCount}`, tone: 'border-emerald-400/40 text-emerald-200' },
+          { label: 'Combo khám phá', value: `×${exploreMult} 🔥`, tone: 'border-fuchsia-400/40 text-fuchsia-200' },
           { label: 'Đá quý', value: `💎 ${collectedGems.size}`, tone: 'border-sky-400/40 text-sky-200' }
         ]}
         rules={MAZE_RULES}
@@ -239,7 +322,8 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
         shortcuts={[
           { key: 'WASD', label: 'Di chuyển' },
           { key: '1', label: 'Soi sáng' },
-          { key: '2', label: 'La bàn BFS' }
+          { key: '2', label: 'La bàn BFS' },
+          { key: '3', label: 'Xung Sonar' }
         ]}
         onClose={onClose}
         rightExtra={
@@ -262,11 +346,17 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
               }`}
             >
               {fogEnabled ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              <span>{fogEnabled ? 'Sương Mù: ON' : 'Sương Mù: OFF'}</span>
+              <span>{fogEnabled ? `Sương R${fogRadius}` : 'Sáng hết'}</span>
             </button>
           </div>
         }
       />
+
+      {sonarMsg && !activeGate && !escaped && (
+        <div data-maze-sonar-msg="true" className="arena-pop-once rounded-2xl border border-cyan-400/45 bg-cyan-950/60 px-4 py-2 text-xs font-black text-cyan-100">
+          {sonarMsg}
+        </div>
+      )}
 
       {activeGate ? (
         <div className="space-y-2.5">
@@ -286,8 +376,9 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
           <SuperExerciseRunner
             exercises={activeGate.exercises}
             title={`🔒 Cổng Tinh Thể [${activeGate.coord}] — Xác Thực Trí Tuệ`}
-            subtitle="Trả lời đúng để mở khóa cổng và bước qua"
-            tier={tier}
+            subtitle="Trả lời đúng để mở khóa cổng và tăng +2 Chuỗi Thám Hiểm"
+            tier={effMazeTier}
+            secondsPerQuestion={levelCfg.questionTimerSec}
             singleQuestionMode
             onComplete={handleGateSolved}
             onCancel={() => setActiveGate(null)}
@@ -297,10 +388,11 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
         <div className="arena-panel-accent rounded-3xl p-8 text-center space-y-4">
           <div className="text-5xl">{'⭐'.repeat(liveStars)}</div>
           <h3 className="text-2xl sm:text-3xl font-black text-emerald-300">🏁 Thoát Khỏi Mê Cung Thành Công!</h3>
-          <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
-            <div className="rounded-xl bg-white/10 p-2.5"><div className="text-[10px] text-slate-300">Bước / BFS</div><div className="text-base font-black text-cyan-300">{steps} / {optimalSteps}</div></div>
+          <div className="grid grid-cols-4 gap-2.5 max-w-lg mx-auto">
+            <div className="rounded-xl bg-white/10 p-2.5"><div className="text-[10px] text-slate-300">Bước / BFS</div><div className="text-base font-black text-cyan-300">{steps}/{optimalSteps}</div></div>
             <div className="rounded-xl bg-white/10 p-2.5"><div className="text-[10px] text-slate-300">Cổng mở</div><div className="text-base font-black text-emerald-300">{openedGates.size}</div></div>
             <div className="rounded-xl bg-white/10 p-2.5"><div className="text-[10px] text-slate-300">Đá quý</div><div className="text-base font-black text-amber-300">💎 {collectedGems.size}</div></div>
+            <div className="rounded-xl bg-white/10 p-2.5"><div className="text-[10px] text-slate-300">Hệ số</div><div className="text-base font-black text-fuchsia-300">×{exploreMult}</div></div>
           </div>
           <div className="flex justify-center gap-3 pt-2">
             <button type="button" data-sparkle-click="true" onClick={() => setSalt(Date.now())} className="arena-tactile-btn arena-btn-3d px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 font-black text-sm cursor-pointer">
@@ -313,7 +405,7 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* LEFT: Tactical Coordinate Grid (supports direct tap & touch swipe!) */}
+          {/* LEFT: Tactical Coordinate Grid with Bespoke SVG Tiles */}
           <div
             className="relative lg:col-span-8 arena-panel arena-grid-bg arena-reticle rounded-3xl p-3 sm:p-6 flex flex-col items-center justify-center overflow-hidden touch-pan-y"
             onTouchStart={(e) => {
@@ -334,88 +426,91 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
           >
             <CelebrationBurst burstKey={burstKey} />
             <div className="w-full flex items-center justify-between text-[10px] font-bold text-slate-300 mb-2.5 px-1">
-              <span>🗺️ Đã khám phá: <strong className="text-cyan-300">{exploredPct}%</strong></span>
+              <span>🗺️ Khám phá: <strong className="text-cyan-300">{exploredPct}%</strong>{maze.warpPads?.length === 2 ? ' • 🌀 Có Cổng Warp!' : ''}</span>
               <span className="sm:hidden text-pink-200">👆 Chạm ô kề hoặc vuốt</span>
-              <span className="hidden sm:inline text-slate-400">Chạm ô kề hoặc dùng phím WASD / mũi tên</span>
+              <span className="hidden sm:inline text-slate-400">Chạm ô kề hoặc WASD / mũi tên</span>
             </div>
             <div className="max-w-full overflow-x-auto px-1">
               <div className={`arena-board-3d-scene inline-block ${is3DMaze ? 'pt-1 pb-6 sm:pb-9 px-2' : 'p-0.5'}`}>
                 <div className={`arena-board-3d-plane rounded-2xl p-2 bg-slate-950/60 border border-cyan-400/20 ${is3DMaze ? 'arena-board-3d-tilted' : ''}`}>
-              {/* Column Headers A..I */}
-              <div className="grid gap-[3px] sm:gap-1 mb-1 pl-5 sm:pl-6" style={{ gridTemplateColumns: `repeat(${maze.size}, ${cellPxStyle})` }}>
-                {Array.from({ length: maze.size }, (_, c) => (
-                  <div key={c} className="arena-map-coord text-center">
-                    {String.fromCharCode(65 + c)}
+                  <div className="grid gap-[3px] sm:gap-1 mb-1 pl-5 sm:pl-6" style={{ gridTemplateColumns: `repeat(${maze.size}, ${cellPxStyle})` }}>
+                    {Array.from({ length: maze.size }, (_, c) => (
+                      <div key={c} className="arena-map-coord text-center">
+                        {String.fromCharCode(65 + c)}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-              <div className="flex flex-col gap-[3px] sm:gap-1">
-                {maze.grid.map((row, r) => (
-                  <div key={r} className="flex items-center gap-[3px] sm:gap-1">
-                    <div className="arena-map-coord w-4 sm:w-5 text-right pr-1 shrink-0">{r + 1}</div>
-                    {row.map((cell, c) => {
-                      const key = `${r},${c}`;
-                      const isPlayer = pos.r === r && pos.c === c;
-                      const dist = Math.abs(pos.r - r) + Math.abs(pos.c - c);
-                      const isVisible = !fogEnabled || flareActive || dist <= 2 || visited.has(key) || cell === 'E';
-                      const isGateLocked = cell === 'G' && !openedGates.has(key);
-                      const isGem = cell === 'B' && !collectedGems.has(key);
-                      const hintStep = hintOrderMap[key];
-                      const isAdjacent = dist === 1;
+                  <div className="flex flex-col gap-[3px] sm:gap-1">
+                    {maze.grid.map((row, r) => (
+                      <div key={r} className="flex items-center gap-[3px] sm:gap-1">
+                        <div className="arena-map-coord w-4 sm:w-5 text-right pr-1 shrink-0">{r + 1}</div>
+                        {row.map((cell, c) => {
+                          const key = `${r},${c}`;
+                          const isPlayer = pos.r === r && pos.c === c;
+                          const dist = Math.abs(pos.r - r) + Math.abs(pos.c - c);
+                          const isVisible = !fogEnabled || flareActive || dist <= fogRadius || visited.has(key) || cell === 'E';
+                          const isGateLocked = cell === 'G' && !openedGates.has(key);
+                          const isGem = cell === 'B' && !collectedGems.has(key);
+                          const isWarp = cell === 'P';
+                          const hintStep = hintOrderMap[key];
+                          const isAdjacent = dist === 1;
 
-                      if (!isVisible) {
-                        return (
-                          <div key={key} style={{ width: cellPxStyle, height: cellPxStyle }} className="rounded-lg bg-[#05040d] border border-white/[0.04] flex items-center justify-center text-[10px] text-slate-800 shrink-0">
-                            ·
-                          </div>
-                        );
-                      }
+                          if (!isVisible) {
+                            return (
+                              <div key={key} style={{ width: cellPxStyle, height: cellPxStyle }} className="rounded-lg bg-[#05040d] border border-white/[0.04] flex items-center justify-center text-[10px] text-slate-800 shrink-0">
+                                ·
+                              </div>
+                            );
+                          }
 
-                      let bg = visited.has(key) ? 'bg-cyan-500/15 border-cyan-400/30' : 'bg-slate-800/85 border-white/10';
-                      let content = visited.has(key) && !isPlayer && cell === '.' ? <span className="w-1.5 h-1.5 rounded-full bg-cyan-300/70" /> : null;
-                      if (cell === 'W') {
-                        bg = 'arena-tile-3d bg-gradient-to-br from-indigo-900 to-slate-950 border-indigo-400/40';
-                        content = null;
-                      } else if (isPlayer) {
-                        bg = 'bg-gradient-to-br from-pink-500 to-cyan-500 border-white shadow-lg';
-                        content = <span className="arena-pawn-3d inline-block text-sm sm:text-xl leading-none">{petEvo.emoji}</span>;
-                      } else if (cell === 'E') {
-                        bg = 'bg-emerald-500/35 border-emerald-300';
-                        content = <span className="arena-pawn-3d inline-block text-sm sm:text-xl leading-none">🏁</span>;
-                      } else if (isGateLocked) {
-                        bg = 'bg-amber-500/30 border-amber-400';
-                        content = <span className="arena-pawn-3d inline-block text-xs sm:text-lg leading-none">🔒</span>;
-                      } else if (isGem) {
-                        bg = 'bg-sky-500/25 border-sky-300';
-                        content = <span className="arena-pawn-3d inline-block text-xs sm:text-lg leading-none">💎</span>;
-                      } else if (hintStep) {
-                        bg = 'bg-yellow-400/30 border-yellow-300';
-                        content = <span className="text-[11px] sm:text-xs font-black text-yellow-100">{hintStep}</span>;
-                      }
+                          let bg = visited.has(key) ? 'bg-cyan-500/15 border-cyan-400/30' : 'bg-slate-800/85 border-white/10';
+                          let content = visited.has(key) && !isPlayer && cell === '.' ? <span className="w-2 h-2 rounded-full bg-cyan-300/70" /> : null;
+                          if (cell === 'W') {
+                            bg = 'arena-tile-3d border-indigo-400/35 p-0 overflow-hidden';
+                            content = <MazeTileArt kind="wall" />;
+                          } else if (isPlayer) {
+                            bg = 'bg-gradient-to-br from-pink-500 to-cyan-500 border-white shadow-lg';
+                            content = <span className="arena-pawn-3d inline-block text-sm sm:text-xl leading-none">{petEvo.emoji}</span>;
+                          } else if (cell === 'E') {
+                            bg = 'bg-emerald-950/80 border-emerald-300';
+                            content = <MazeTileArt kind="exit" size={26} />;
+                          } else if (isGateLocked) {
+                            bg = 'bg-amber-950/75 border-amber-400';
+                            content = <MazeTileArt kind="gate" size={24} />;
+                          } else if (isGem) {
+                            bg = 'bg-sky-950/75 border-sky-300';
+                            content = <MazeTileArt kind="gem" size={24} />;
+                          } else if (isWarp) {
+                            bg = 'bg-fuchsia-950/80 border-fuchsia-400';
+                            content = <MazeTileArt kind="warp" size={24} />;
+                          } else if (hintStep) {
+                            bg = 'bg-yellow-400/30 border-yellow-300';
+                            content = <span className="text-[11px] sm:text-xs font-black text-yellow-100">{hintStep}</span>;
+                          }
 
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          style={{ width: cellPxStyle, height: cellPxStyle }}
-                          onClick={() => isAdjacent && tryMove(r - pos.r, c - pos.c)}
-                          className={`rounded-lg border flex items-center justify-center transition-colors shrink-0 touch-manipulation ${bg} ${
-                            isAdjacent && cell !== 'W' ? 'arena-tile-3d cursor-pointer ring-1 ring-cyan-300/80 hover:brightness-125' : 'cursor-default'
-                          }`}
-                        >
-                          {content}
-                        </button>
-                      );
-                    })}
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              style={{ width: cellPxStyle, height: cellPxStyle }}
+                              onClick={() => isAdjacent && tryMove(r - pos.r, c - pos.c)}
+                              className={`rounded-lg border flex items-center justify-center transition-colors shrink-0 touch-manipulation ${bg} ${
+                                isAdjacent && cell !== 'W' ? 'arena-tile-3d cursor-pointer ring-1 ring-cyan-300/80 hover:brightness-125' : 'cursor-default'
+                              }`}
+                            >
+                              {content}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* RIGHT: Navigation Console (Compass SVG + Star Thresholds + Power-Ups + D-Pad) */}
+          {/* RIGHT: Navigation Console + Even 4 Explorer Tools + D-Pad */}
           <div className="lg:col-span-4 space-y-4">
             <div className="arena-panel rounded-3xl p-4 flex flex-col items-center gap-3">
               <div className="w-full text-[11px] font-black tracking-wider text-cyan-300 uppercase pb-1.5 border-b border-white/10 text-center">
@@ -437,7 +532,7 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
 
             <div className="arena-panel rounded-3xl p-4 space-y-2">
               <div className="text-[11px] font-black tracking-wider text-amber-300 uppercase pb-1 border-b border-white/10">
-                Thiết Bị Thám Hiểm
+                4 Thiết Bị Thám Hiểm
               </div>
               <button
                 type="button"
@@ -457,8 +552,19 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
                 <span className="inline-flex items-center gap-1.5"><Compass className="w-3.5 h-3.5" /> Đường BFS (4 ô)</span>
                 <span className="inline-flex items-center gap-1.5"><kbd className="arena-kbd">2</kbd>×{items.compass}</span>
               </button>
-              <div className="text-[11px] text-slate-300 text-center pt-0.5">
-                🗝️ Chìa khóa vạn năng: <strong className="text-amber-300">×{items.key}</strong> (dùng tại cổng 🔒)
+              <button
+                type="button"
+                data-maze-sonar-btn="true"
+                disabled={sonarCooldown > 0}
+                onClick={useSonarPulse}
+                className="arena-tactile-btn arena-btn-3d w-full py-2 px-3 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/45 text-xs font-black text-fuchsia-100 flex items-center justify-between disabled:opacity-40 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5"><Radio className="w-3.5 h-3.5" /> Xung Sonar 💎/🔒</span>
+                <span className="inline-flex items-center gap-1.5"><kbd className="arena-kbd">3</kbd>{sonarCooldown > 0 ? `Hồi ${sonarCooldown}` : 'Sẵn!'}</span>
+              </button>
+              <div className="rounded-xl bg-slate-950/70 border border-white/10 px-3 py-1.5 text-[11px] text-slate-300 flex items-center justify-between">
+                <span>🗝️ Chìa Vạn Năng</span>
+                <strong className="text-amber-300">×{items.key}</strong>
               </div>
             </div>
 

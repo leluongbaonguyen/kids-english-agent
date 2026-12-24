@@ -89,6 +89,7 @@ const ChineseTheoryMasterPage = lazyWithRetry(() => import('./ChineseTheoryMaste
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
 const BilingualVideoAcademyPage = lazyWithRetry(() => import('./BilingualVideoAcademyPage.jsx'));
 const VideoTranscriptStudioPage = lazyWithRetry(() => import('./VideoTranscriptStudioPage.jsx'));
+const DailyScenariosStudioPage = lazyWithRetry(() => import('./DailyScenariosStudioPage.jsx'));
 const SuperArenaPage = lazyWithRetry(() => import('./SuperArenaPage.jsx'));
 const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 const BilingualDictionaryModal = lazyWithRetry(() => import('./BilingualDictionaryModal.jsx'));
@@ -2935,6 +2936,18 @@ export function KidsEnglishDashboard({
         {activeTab === 'chinese_writing' && (
           <Suspense fallback={TabSuspenseFallback}>
             <ChineseWritingStudio addToast={addToast} />
+          </Suspense>
+        )}
+
+        {/* ============================================================== */}
+        {/* VIEW: 1,000 TÌNH HUỐNG GIAO TIẾP ĐỜI SỐNG HẰNG NGÀY (SQLITE)   */}
+        {/* ============================================================== */}
+        {activeTab === 'daily_scenarios' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <DailyScenariosStudioPage
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+            />
           </Suspense>
         )}
 

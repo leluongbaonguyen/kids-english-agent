@@ -405,6 +405,13 @@ export default function HomeHubPage({
         accent: 'text-rose-200 border-rose-400/45 hover:border-rose-300 bg-rose-950/25'
       },
     {
+      id: 'daily_scenarios',
+      icon: '🎭',
+      title: '1,000 Tình Huống Đời Sống (SQLite)',
+      subtitle: '20 chủ đề thực tế • Bấm từ tra nghĩa & nét viết',
+      accent: 'text-amber-200 border-amber-400/50 hover:border-pink-300 bg-gradient-to-r from-amber-950/35 to-rose-950/35'
+    },
+    {
       id: 'video_academy',
       icon: '🎬',
       title: 'Học Viện Video Anh – Trung HD',
@@ -414,8 +421,8 @@ export default function HomeHubPage({
     {
       id: 'video_composer',
       icon: '✍️',
-      title: 'Soạn Thảo Video → Văn Bản AI',
-      subtitle: 'Nhập YouTube/file tạo giáo trình, Quiz & xuất Word',
+      title: 'Dịch Thuật Video AI Song Ngữ',
+      subtitle: 'Tự động dịch phụ đề YouTube/MP4, Whisper AI & xuất Word',
       accent: 'text-amber-200 border-amber-400/35 hover:border-amber-300/70 bg-amber-950/20'
     },
     {
@@ -469,14 +476,14 @@ export default function HomeHubPage({
       icon: '🏮',
       mascot: '🐉',
       title: 'Học Viện Hoa Ngữ HSK',
-      regionTag: 'HSK 1–9 • 214 Bộ Thủ',
-      desc: '10,896 Từ HSK 1–9, Tập Viết Ô Mễ, Lý thuyết & 44 IPA/Pinyin',
+      regionTag: 'HSK 1–9 • 1,000 Tình Huống',
+      desc: '10,896 Từ HSK 1–9, 1,000 Tình Huống SQLite, Tập Viết & Lý Thuyết',
       gradient: 'from-rose-500/30 via-pink-500/20 to-amber-500/30 border-rose-300/50',
       children: [
         { id: 'chinese_dict', icon: '🀄', title: '10,896 Từ HSK 1–9', subtitle: '0 từ trùng • Phiên âm & Đọc Việt', accent: 'text-rose-200 border-rose-400/45 bg-rose-950/30' },
+        { id: 'daily_scenarios', icon: '🎭', title: '1,000 Tình Huống Đời Sống', subtitle: '20 chủ đề SQLite • Từ điển & Nét viết', accent: 'text-amber-200 border-amber-400/50 bg-amber-950/35' },
         { id: 'chinese_writing', icon: '✍️', title: 'Tập Viết & 214 Bộ Thủ', subtitle: 'Chấm bút thuận từng nét chuẩn Ô Mễ', accent: 'text-emerald-200 border-emerald-400/40 bg-emerald-950/30' },
-        { id: 'chinese_theory', icon: '🏮', title: 'Lý Thuyết HSK 1–9', subtitle: '62 lượng từ, ngữ pháp & 60 thành ngữ', accent: 'text-amber-200 border-amber-400/40 bg-amber-950/30' },
-        { id: 'phonetics', icon: '🗣️', title: '44 IPA Anh & Pinyin', subtitle: 'Khẩu hình bản ngữ & 4 thanh điệu', accent: 'text-sky-200 border-sky-400/40 bg-sky-950/30' }
+        { id: 'chinese_theory', icon: '🏮', title: 'Lý Thuyết HSK 1–9', subtitle: '62 lượng từ, ngữ pháp & 60 thành ngữ', accent: 'text-sky-200 border-sky-400/40 bg-sky-950/30' }
       ]
     },
     {
@@ -511,7 +518,7 @@ export default function HomeHubPage({
       gradient: 'from-emerald-500/28 via-teal-500/20 to-cyan-500/30 border-emerald-300/50',
       children: [
         { id: 'video_academy', icon: '🎬', title: '100 Video Anh–Trung HD', subtitle: 'Bài giảng chuẩn & luyện phát âm', accent: 'text-fuchsia-200 border-fuchsia-400/40 bg-fuchsia-950/30' },
-        { id: 'video_composer', icon: '✍️', title: 'Soạn Thảo Video → AI', subtitle: 'Tạo giáo trình, Quiz & xuất Word', accent: 'text-amber-200 border-amber-400/40 bg-amber-950/30' },
+        { id: 'video_composer', icon: '✍️', title: 'Dịch Thuật Video AI', subtitle: 'Tự dịch phụ đề YouTube/MP4 & xuất Word', accent: 'text-amber-200 border-amber-400/40 bg-amber-950/30' },
         canUseDailyPlanner
           ? { id: 'daily_planner', icon: '📅', title: 'Kế Hoạch & Chuông iPhone', subtitle: 'Việc làm, học tập & báo thức cute', accent: 'text-pink-200 border-pink-400/45 bg-pink-950/30' }
           : { id: 'study_clock_3d', icon: '⏱️', title: 'Đồng Hồ Học Tập 3D', subtitle: 'Pomodoro 3D & Gia Sư AI quản lý', accent: 'text-cyan-200 border-cyan-400/45 bg-cyan-950/30', action: () => openStudyClockStudio({ tab: 'clock' }) },

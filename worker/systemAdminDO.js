@@ -1,6 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import { generateVapidKeys, isAllowedPushEndpoint, sendWebPushNotification } from './webPushEngine.js';
 import {
+  DAILY_SCENARIO_THEMES,
+  generateAll1000DailyScenarios
+} from './scenarioSeedEngine.js';
+import {
   bytesToBase64Url,
   base64UrlToBytes,
   hashPasswordPBKDF2,
@@ -124,7 +128,8 @@ const DEFAULT_MODULES = [
   { module_key: 'memory_game', label: 'Đấu Trường Trí Nhớ 3D', group_name: 'play', enabled: 1, badge: '10 Màn', min_role: 'student', sort_order: 11 },
   { module_key: 'co_study', label: 'Học & Chơi 2 Máy P2P', group_name: 'play', enabled: 1, badge: 'Realtime', min_role: 'student', sort_order: 12 },
   { module_key: 'ai_copilot', label: 'Siêu Gia Sư AI Song Ngữ', group_name: 'ai', enabled: 1, badge: 'Omni V12', min_role: 'student', sort_order: 13 },
-  { module_key: 'daily_planner', label: 'Kế Hoạch Hằng Ngày & Báo Thức', group_name: 'core', enabled: 1, badge: 'iPhone Bell', min_role: 'student', sort_order: 14 }
+  { module_key: 'daily_planner', label: 'Kế Hoạch Hằng Ngày & Báo Thức', group_name: 'core', enabled: 1, badge: 'iPhone Bell', min_role: 'student', sort_order: 14 },
+  { module_key: 'daily_scenarios', label: '1,000 Tình Huống Đời Sống', group_name: 'chinese', enabled: 1, badge: '1,000 Bài SQL', min_role: 'student', sort_order: 15 }
 ];
 
 const DEFAULT_LESSONS = [
@@ -511,6 +516,56 @@ export class SystemAdminDO extends DurableObject {
       );
 
       CREATE INDEX IF NOT EXISTS idx_hanzi_sessions_owner_time ON hanzi_practice_sessions(owner_id, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS daily_scenarios (
+        id TEXT PRIMARY KEY,
+        seq INTEGER UNIQUE NOT NULL,
+        code TEXT NOT NULL,
+        theme_id TEXT NOT NULL,
+        theme_label TEXT NOT NULL,
+        hsk_level INTEGER NOT NULL DEFAULT 3,
+        cefr_level TEXT NOT NULL DEFAULT 'B1',
+        title_zh TEXT NOT NULL,
+        title_vi TEXT NOT NULL,
+        title_en TEXT NOT NULL,
+        setting_vi TEXT NOT NULL DEFAULT '',
+        image_url TEXT NOT NULL DEFAULT '',
+        character_tag_zh TEXT NOT NULL DEFAULT '',
+        character_tag_pinyin TEXT NOT NULL DEFAULT '',
+        character_tag_vi TEXT NOT NULL DEFAULT '',
+        grammar_note TEXT NOT NULL DEFAULT '',
+        turns_json TEXT NOT NULL,
+        vocab_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_daily_scenarios_theme ON daily_scenarios(theme_id, seq);
+      CREATE INDEX IF NOT EXISTS idx_daily_scenarios_hsk ON daily_scenarios(hsk_level, seq);
+
+      CREATE TABLE IF NOT EXISTS user_scenario_progress (
+        user_id TEXT NOT NULL,
+        scenario_id TEXT NOT NULL,
+        completed INTEGER NOT NULL DEFAULT 0,
+        best_score INTEGER NOT NULL DEFAULT 0,
+        is_favorite INTEGER NOT NULL DEFAULT 0,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_step INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, scenario_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_user_scenario_progress_user ON user_scenario_progress(user_id, completed, is_favorite);
+
+      CREATE TABLE IF NOT EXISTS user_scenario_saved_words (
+        user_id TEXT NOT NULL,
+        word_zh TEXT NOT NULL,
+        pinyin TEXT NOT NULL DEFAULT '',
+        meaning_vi TEXT NOT NULL DEFAULT '',
+        hsk_level INTEGER NOT NULL DEFAULT 3,
+        scenario_id TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, word_zh)
+      );
 
       CREATE TABLE IF NOT EXISTS srs_word_states (
         owner_id TEXT NOT NULL,
@@ -5862,6 +5917,429 @@ export class SystemAdminDO extends DurableObject {
       checks,
       auditedAt: new Date().toISOString()
     };
+  }
+
+  ensureDailyScenariosSeeded(forceReset = false) {
+    const sql = this.ctx.storage.sql;
+    if (forceReset) {
+      sql.exec('DELETE FROM daily_scenarios');
+    }
+    const existing = Number(sql.exec('SELECT COUNT(*) AS c FROM daily_scenarios').toArray()[0]?.c || 0);
+    if (existing >= 1000 && !forceReset) {
+      return { seeded: false, total: existing };
+    }
+    const all = generateAll1000DailyScenarios();
+    const now = new Date().toISOString();
+    const insertAll = () => {
+      for (const s of all) {
+        sql.exec(
+          `INSERT OR IGNORE INTO daily_scenarios (
+            id, seq, code, theme_id, theme_label, hsk_level, cefr_level,
+            title_zh, title_vi, title_en, setting_vi, image_url,
+            character_tag_zh, character_tag_pinyin, character_tag_vi,
+            grammar_note, turns_json, vocab_json, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          s.id,
+          s.seq,
+          s.code,
+          s.theme_id,
+          s.theme_label,
+          s.hsk_level,
+          s.cefr_level,
+          s.title_zh,
+          s.title_vi,
+          s.title_en,
+          s.setting_vi,
+          s.image_url,
+          s.character_tag_zh,
+          s.character_tag_pinyin,
+          s.character_tag_vi,
+          s.grammar_note,
+          JSON.stringify(s.turns),
+          JSON.stringify(s.vocab),
+          now
+        );
+      }
+    };
+    if (typeof this.ctx?.storage?.transactionSync === 'function') {
+      this.ctx.storage.transactionSync(insertAll);
+    } else {
+      insertAll();
+    }
+    const total = Number(sql.exec('SELECT COUNT(*) AS c FROM daily_scenarios').toArray()[0]?.c || 0);
+    return { seeded: true, total };
+  }
+
+  listScenarioThemes(userId = '') {
+    this.ensureDailyScenariosSeeded();
+    const sql = this.ctx.storage.sql;
+    const countRows = sql.exec('SELECT theme_id, COUNT(*) AS total FROM daily_scenarios GROUP BY theme_id').toArray();
+    const countMap = new Map(countRows.map((r) => [r.theme_id, Number(r.total) || 0]));
+
+    const completedMap = new Map();
+    let totalCompleted = 0;
+    let totalFavorites = 0;
+    let savedWordsCount = 0;
+
+    if (userId) {
+      const progRows = sql
+        .exec(
+          `SELECT s.theme_id,
+                  SUM(CASE WHEN p.completed = 1 THEN 1 ELSE 0 END) AS done_cnt,
+                  SUM(CASE WHEN p.is_favorite = 1 THEN 1 ELSE 0 END) AS fav_cnt
+           FROM user_scenario_progress p
+           JOIN daily_scenarios s ON s.id = p.scenario_id
+           WHERE p.user_id = ?
+           GROUP BY s.theme_id`,
+          String(userId)
+        )
+        .toArray();
+      for (const r of progRows) {
+        const done = Number(r.done_cnt) || 0;
+        const fav = Number(r.fav_cnt) || 0;
+        completedMap.set(r.theme_id, done);
+        totalCompleted += done;
+        totalFavorites += fav;
+      }
+      savedWordsCount = Number(
+        sql.exec('SELECT COUNT(*) AS c FROM user_scenario_saved_words WHERE user_id = ?', String(userId)).toArray()[0]?.c || 0
+      );
+    }
+
+    const totalScenarios = Number(sql.exec('SELECT COUNT(*) AS c FROM daily_scenarios').toArray()[0]?.c || 0);
+    const themes = DAILY_SCENARIO_THEMES.map((t) => ({
+      id: t.id,
+      seq: t.seq,
+      icon: t.icon,
+      nameZh: t.nameZh,
+      nameVi: t.nameVi,
+      nameEn: t.nameEn,
+      accent: t.accent,
+      coverImage: t.images[0],
+      characterTagZh: t.characterTagZh,
+      characterTagPinyin: t.characterTagPinyin,
+      characterTagVi: t.characterTagVi,
+      count: countMap.get(t.id) || 0,
+      completedCount: completedMap.get(t.id) || 0
+    }));
+
+    return {
+      ok: true,
+      totalScenarios,
+      themeCount: themes.length,
+      totalCompleted,
+      totalFavorites,
+      savedWordsCount,
+      themes
+    };
+  }
+
+  queryDailyScenarios({ userId = '', theme = '', hsk = 0, q = '', favoriteOnly = false, page = 1, limit = 20 } = {}) {
+    this.ensureDailyScenariosSeeded();
+    const sql = this.ctx.storage.sql;
+    const safeLimit = Math.max(1, Math.min(60, Number(limit) || 20));
+    const safePage = Math.max(1, Number(page) || 1);
+    const offset = (safePage - 1) * safeLimit;
+
+    const where = [];
+    const params = [];
+
+    if (theme && theme !== 'all') {
+      where.push('s.theme_id = ?');
+      params.push(String(theme));
+    }
+    if (Number(hsk) >= 1 && Number(hsk) <= 6) {
+      where.push('s.hsk_level = ?');
+      params.push(Number(hsk));
+    }
+    if (q && String(q).trim()) {
+      const like = `%${String(q).trim()}%`;
+      where.push('(s.title_zh LIKE ? OR s.title_vi LIKE ? OR s.title_en LIKE ? OR s.setting_vi LIKE ? OR s.vocab_json LIKE ? OR s.code LIKE ?)');
+      params.push(like, like, like, like, like, like);
+    }
+    if (favoriteOnly && userId) {
+      where.push('EXISTS (SELECT 1 FROM user_scenario_progress pf WHERE pf.user_id = ? AND pf.scenario_id = s.id AND pf.is_favorite = 1)');
+      params.push(String(userId));
+    }
+
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+    const total = Number(sql.exec(`SELECT COUNT(*) AS c FROM daily_scenarios s ${whereSql}`, ...params).toArray()[0]?.c || 0);
+
+    const rows = sql
+      .exec(
+        `SELECT s.id, s.seq, s.code, s.theme_id, s.theme_label, s.hsk_level, s.cefr_level,
+                s.title_zh, s.title_vi, s.title_en, s.setting_vi, s.image_url,
+                s.character_tag_zh, s.character_tag_pinyin, s.character_tag_vi, s.vocab_json,
+                COALESCE(p.completed, 0) AS completed,
+                COALESCE(p.best_score, 0) AS best_score,
+                COALESCE(p.is_favorite, 0) AS is_favorite
+         FROM daily_scenarios s
+         LEFT JOIN user_scenario_progress p ON p.scenario_id = s.id AND p.user_id = ?
+         ${whereSql}
+         ORDER BY s.seq ASC
+         LIMIT ? OFFSET ?`,
+        String(userId || ''),
+        ...params,
+        safeLimit,
+        offset
+      )
+      .toArray();
+
+    return {
+      ok: true,
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+      items: rows.map((r) => ({
+        id: r.id,
+        seq: r.seq,
+        code: r.code,
+        themeId: r.theme_id,
+        themeLabel: r.theme_label,
+        hskLevel: r.hsk_level,
+        cefrLevel: r.cefr_level,
+        titleZh: r.title_zh,
+        titleVi: r.title_vi,
+        titleEn: r.title_en,
+        settingVi: r.setting_vi,
+        imageUrl: r.image_url,
+        characterTagZh: r.character_tag_zh,
+        characterTagPinyin: r.character_tag_pinyin,
+        characterTagVi: r.character_tag_vi,
+        vocab: safeJsonParse(r.vocab_json, []),
+        completed: Boolean(r.completed),
+        bestScore: Number(r.best_score) || 0,
+        isFavorite: Boolean(r.is_favorite)
+      }))
+    };
+  }
+
+  getDailyScenarioById(id, userId = '') {
+    this.ensureDailyScenariosSeeded();
+    const sql = this.ctx.storage.sql;
+    const cleanId = String(id || '').trim();
+    const row = sql
+      .exec(
+        `SELECT s.*, COALESCE(p.completed, 0) AS completed, COALESCE(p.best_score, 0) AS best_score,
+                COALESCE(p.is_favorite, 0) AS is_favorite, COALESCE(p.last_step, 0) AS last_step
+         FROM daily_scenarios s
+         LEFT JOIN user_scenario_progress p ON p.scenario_id = s.id AND p.user_id = ?
+         WHERE s.id = ? OR s.code = ? LIMIT 1`,
+        String(userId || ''),
+        cleanId,
+        cleanId
+      )
+      .toArray()[0];
+
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy bài tình huống này trong CSDL.' };
+
+    const prevRow = sql.exec('SELECT id FROM daily_scenarios WHERE seq < ? ORDER BY seq DESC LIMIT 1', row.seq).toArray()[0];
+    const nextRow = sql.exec('SELECT id FROM daily_scenarios WHERE seq > ? ORDER BY seq ASC LIMIT 1', row.seq).toArray()[0];
+    const savedWords = userId
+      ? sql
+          .exec(
+            'SELECT word_zh, pinyin, meaning_vi, hsk_level, scenario_id FROM user_scenario_saved_words WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
+            String(userId)
+          )
+          .toArray()
+      : [];
+
+    return {
+      ok: true,
+      scenario: {
+        id: row.id,
+        seq: row.seq,
+        code: row.code,
+        themeId: row.theme_id,
+        themeLabel: row.theme_label,
+        hskLevel: row.hsk_level,
+        cefrLevel: row.cefr_level,
+        titleZh: row.title_zh,
+        titleVi: row.title_vi,
+        titleEn: row.title_en,
+        settingVi: row.setting_vi,
+        imageUrl: row.image_url,
+        characterTagZh: row.character_tag_zh,
+        characterTagPinyin: row.character_tag_pinyin,
+        characterTagVi: row.character_tag_vi,
+        grammarNote: row.grammar_note,
+        turns: safeJsonParse(row.turns_json, []),
+        vocab: safeJsonParse(row.vocab_json, []),
+        completed: Boolean(row.completed),
+        bestScore: Number(row.best_score) || 0,
+        isFavorite: Boolean(row.is_favorite),
+        lastStep: Number(row.last_step) || 0,
+        prevId: prevRow?.id || null,
+        nextId: nextRow?.id || null
+      },
+      savedWords: savedWords.map((w) => ({
+        zh: w.word_zh,
+        pinyin: w.pinyin,
+        vi: w.meaning_vi,
+        hsk: w.hsk_level,
+        scenarioId: w.scenario_id
+      }))
+    };
+  }
+
+  recordScenarioProgress(userId, scenarioId, { score = null, completed = null, step = null, isFavorite = null } = {}) {
+    this.ensureDailyScenariosSeeded();
+    const sql = this.ctx.storage.sql;
+    const uid = String(userId || '').trim();
+    const sid = String(scenarioId || '').trim();
+    if (!uid || !sid) return { ok: false, status: 400, error: 'Thiếu userId hoặc scenarioId' };
+
+    const exists = sql.exec('SELECT id FROM daily_scenarios WHERE id = ? LIMIT 1', sid).toArray()[0];
+    if (!exists) return { ok: false, status: 404, error: 'Bài tình huống không tồn tại.' };
+
+    const cur = sql
+      .exec('SELECT * FROM user_scenario_progress WHERE user_id = ? AND scenario_id = ? LIMIT 1', uid, sid)
+      .toArray()[0];
+
+    const nextCompleted = completed != null ? (completed ? 1 : 0) : Number(cur?.completed || 0);
+    const nextScore =
+      score != null
+        ? Math.max(Number(cur?.best_score || 0), Math.min(100, Math.max(0, Number(score) || 0)))
+        : Number(cur?.best_score || 0);
+    const nextFav = isFavorite != null ? (isFavorite ? 1 : 0) : Number(cur?.is_favorite || 0);
+    const nextAttempts = Number(cur?.attempts || 0) + (completed ? 1 : 0);
+    const nextStep = step != null ? Math.max(0, Number(step) || 0) : Number(cur?.last_step || 0);
+    const now = new Date().toISOString();
+
+    sql.exec(
+      `INSERT OR REPLACE INTO user_scenario_progress (user_id, scenario_id, completed, best_score, is_favorite, attempts, last_step, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      uid,
+      sid,
+      nextCompleted,
+      nextScore,
+      nextFav,
+      nextAttempts,
+      nextStep,
+      now
+    );
+
+    return {
+      ok: true,
+      progress: {
+        scenarioId: sid,
+        completed: Boolean(nextCompleted),
+        bestScore: nextScore,
+        isFavorite: Boolean(nextFav),
+        attempts: nextAttempts,
+        lastStep: nextStep
+      }
+    };
+  }
+
+  toggleScenarioSavedWord(userId, { zh, pinyin = '', vi = '', hsk = 3, scenarioId = '' } = {}) {
+    const sql = this.ctx.storage.sql;
+    const uid = String(userId || '').trim();
+    const word = String(zh || '').trim().slice(0, 40);
+    if (!uid || !word) return { ok: false, status: 400, error: 'Thiếu từ cần lưu.' };
+
+    const cur = sql
+      .exec('SELECT word_zh FROM user_scenario_saved_words WHERE user_id = ? AND word_zh = ? LIMIT 1', uid, word)
+      .toArray()[0];
+    if (cur) {
+      sql.exec('DELETE FROM user_scenario_saved_words WHERE user_id = ? AND word_zh = ?', uid, word);
+      return { ok: true, saved: false, zh: word };
+    }
+    sql.exec(
+      `INSERT INTO user_scenario_saved_words (user_id, word_zh, pinyin, meaning_vi, hsk_level, scenario_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      uid,
+      word,
+      String(pinyin || '').slice(0, 120),
+      String(vi || '').slice(0, 240),
+      Number(hsk) || 3,
+      String(scenarioId || '').slice(0, 40),
+      new Date().toISOString()
+    );
+    return { ok: true, saved: true, zh: word };
+  }
+
+  listScenarioSavedWords(userId) {
+    const sql = this.ctx.storage.sql;
+    const rows = sql
+      .exec(
+        'SELECT word_zh, pinyin, meaning_vi, hsk_level, scenario_id, created_at FROM user_scenario_saved_words WHERE user_id = ? ORDER BY created_at DESC LIMIT 300',
+        String(userId || '')
+      )
+      .toArray();
+    return {
+      ok: true,
+      words: rows.map((w) => ({
+        zh: w.word_zh,
+        pinyin: w.pinyin,
+        vi: w.meaning_vi,
+        hsk: w.hsk_level,
+        scenarioId: w.scenario_id,
+        createdAt: w.created_at
+      }))
+    };
+  }
+
+  adminSaveDailyScenario(body = {}, actor = 'Admin') {
+    this.ensureDailyScenariosSeeded();
+    const sql = this.ctx.storage.sql;
+    const id = String(body.id || '').trim() || `scn_custom_${Date.now().toString(36)}`;
+    const existing = sql.exec('SELECT seq FROM daily_scenarios WHERE id = ? LIMIT 1', id).toArray()[0];
+    const maxSeq = Number(sql.exec('SELECT COALESCE(MAX(seq), 1000) AS m FROM daily_scenarios').toArray()[0]?.m || 1000);
+    const seq = existing ? Number(existing.seq) : maxSeq + 1;
+    const themeId = String(body.themeId || body.theme_id || 'delivery_rider').trim();
+    const themeMeta = DAILY_SCENARIO_THEMES.find((t) => t.id === themeId) || DAILY_SCENARIO_THEMES[0];
+    const titleZh = String(body.titleZh || body.title_zh || '').trim().slice(0, 160);
+    const titleVi = String(body.titleVi || body.title_vi || '').trim().slice(0, 200);
+    if (!titleZh || !titleVi) {
+      return { ok: false, status: 400, error: 'Cần nhập đầy đủ tiêu đề Tiếng Trung và Tiếng Việt.' };
+    }
+    const imageUrl = sanitizeHttpsMediaUrl(body.imageUrl || body.image_url || '') || themeMeta.images[0];
+    const turns = Array.isArray(body.turns) && body.turns.length > 0 ? body.turns : [];
+    const vocab = Array.isArray(body.vocab) ? body.vocab : [];
+    const now = new Date().toISOString();
+
+    sql.exec(
+      `INSERT OR REPLACE INTO daily_scenarios (
+        id, seq, code, theme_id, theme_label, hsk_level, cefr_level,
+        title_zh, title_vi, title_en, setting_vi, image_url,
+        character_tag_zh, character_tag_pinyin, character_tag_vi,
+        grammar_note, turns_json, vocab_json, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      seq,
+      String(body.code || `ADM-${seq}`).slice(0, 24),
+      themeMeta.id,
+      themeMeta.nameVi,
+      Math.max(1, Math.min(6, Number(body.hskLevel || body.hsk_level) || 3)),
+      String(body.cefrLevel || body.cefr_level || 'B1').slice(0, 8),
+      titleZh,
+      titleVi,
+      String(body.titleEn || body.title_en || titleVi).slice(0, 200),
+      String(body.settingVi || body.setting_vi || themeMeta.nameVi).slice(0, 240),
+      imageUrl,
+      String(body.characterTagZh || body.character_tag_zh || themeMeta.characterTagZh).slice(0, 40),
+      String(body.characterTagPinyin || body.character_tag_pinyin || themeMeta.characterTagPinyin).slice(0, 80),
+      String(body.characterTagVi || body.character_tag_vi || themeMeta.characterTagVi).slice(0, 80),
+      String(body.grammarNote || body.grammar_note || '').slice(0, 400),
+      JSON.stringify(turns),
+      JSON.stringify(vocab),
+      now
+    );
+    this._recordAudit('SCENARIO.SAVE', 'DAILY_SCENARIO', id, `Lưu tình huống "${titleVi}"`, actor);
+    return { ok: true, id, seq };
+  }
+
+  adminDeleteDailyScenario(id, actor = 'Admin') {
+    this.ensureDailyScenariosSeeded();
+    const sql = this.ctx.storage.sql;
+    const cleanId = String(id || '').trim();
+    const row = sql.exec('SELECT id, title_vi FROM daily_scenarios WHERE id = ? LIMIT 1', cleanId).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tình huống để xóa.' };
+    sql.exec('DELETE FROM daily_scenarios WHERE id = ?', cleanId);
+    this._recordAudit('SCENARIO.DELETE', 'DAILY_SCENARIO', cleanId, `Xóa tình huống "${row.title_vi}"`, actor);
+    return { ok: true, deletedId: cleanId };
   }
 
   async webSocketClose(ws) {

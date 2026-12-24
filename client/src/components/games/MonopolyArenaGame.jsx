@@ -67,7 +67,8 @@ import {
   playMismatchSound,
   playVictorySound,
   playHintSound,
-  playEmotePopSound
+  playEmotePopSound,
+  playUltimateFanfareSound
 } from '../../utils/gameAudio.js';
 
 const START_CASH = 1500;
@@ -252,6 +253,7 @@ export default function MonopolyArenaGame({
   const [sessionSeenIds, setSessionSeenIds] = useState([]);
   const [solvedCount, setSolvedCount] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
+  const [scholarStreak, setScholarStreak] = useState(0);
   const [burstKey, setBurstKey] = useState(0);
   const [petMood, setPetMood] = useState('happy');
   const [winInfo, setWinInfo] = useState(null);
@@ -323,7 +325,7 @@ export default function MonopolyArenaGame({
     phase, rival, fastMode, turnOwner, turnNum, doublesChain,
     playerPos, aiPos, playerCash, aiCash, playerLaps,
     playerSkip, playerInIsland, aiSkip, items, ownership,
-    jackpotPool, sessionSeenIds, solvedCount, correctCount, reported
+    jackpotPool, sessionSeenIds, solvedCount, correctCount, scholarStreak, rentMult: levelCfg.rentMult || 1, reported
   };
 
   const triggerCashDelta = useCallback((who, amount) => {
@@ -923,7 +925,8 @@ export default function MonopolyArenaGame({
           }
         } else {
           const isMono = hasBoardDistrictMonopoly(s.ownership, 'ai', tile.district, s.boardDistricts);
-          const rent = computeMonopolyRent(tile, own.level || 0, isMono);
+          const rawRent = Math.round(computeMonopolyRent(tile, own.level || 0, isMono) * (s.rentMult || 1));
+          const rent = (s.scholarStreak || 0) >= 3 ? Math.max(10, Math.round(rawRent * 0.85)) : rawRent;
           const takeoverPrice = Math.round((tile.price + (own.level || 0) * tile.buildCost) * 1.45);
           turnPhaseRef.current = 'modal';
           const nextDec = {
@@ -1184,13 +1187,14 @@ export default function MonopolyArenaGame({
               pushLog(`${st.rival.emoji} ${st.rival.name} nâng cấp ${tile.name} → Lv${own[tile.id].level}!`, 'ai');
             } else if (o?.owner === 'player') {
               const isMono = hasBoardDistrictMonopoly(own, 'player', tile.district, st.boardDistricts);
-              const rent = computeMonopolyRent(tile, o.level || 0, isMono);
+              const rawRent = Math.round(computeMonopolyRent(tile, o.level || 0, isMono) * (st.rentMult || 1));
+              const rent = (st.scholarStreak || 0) >= 3 ? Math.round(rawRent * 1.15) : rawRent;
               aCash -= rent;
               pCash += rent;
               safeSfx(playMatchSound);
               setBurstKey((k) => k + 1);
               pushLog(
-                `💰 ${st.rival.name} trả bạn +$${rent} tiền thuê tại ${tile.name}${isMono ? ' (ĐỘC QUYỀN ×2!)' : ''}!`,
+                `💰 ${st.rival.name} trả bạn +$${rent} tiền thuê tại ${tile.name}${isMono ? ' (ĐỘC QUYỀN ×2!)' : ''}${(st.scholarStreak || 0) >= 3 ? ' (🎓 HỌC BÁ +15%!)' : ''}!`,
                 'gold'
               );
             }
@@ -1230,9 +1234,20 @@ export default function MonopolyArenaGame({
       if (ok) {
         stateRef.current.correctCount += 1;
         setCorrectCount(stateRef.current.correctCount);
+        const nextScholar = (stateRef.current.scholarStreak || 0) + 1;
+        stateRef.current.scholarStreak = nextScholar;
+        setScholarStreak(nextScholar);
+        if (nextScholar >= 3) {
+          stateRef.current.playerCash += 45;
+          commitCash(stateRef.current.playerCash, stateRef.current.aiCash);
+          safeSfx(playUltimateFanfareSound);
+          pushLog(`🎓 CHUỖI HỌC BÁ ×${nextScholar}! Thưởng nóng +$45 & kích hoạt Giảm 15% tiền thuê / +15% thu thuế!`, 'gold');
+        }
         setPetMood('excited');
         setBurstKey((k) => k + 1);
       } else {
+        stateRef.current.scholarStreak = 0;
+        setScholarStreak(0);
         setPetMood('oops');
       }
 

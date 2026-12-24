@@ -104,16 +104,27 @@ export function useFreeFloatingPosition({
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     clampCurrentToViewport();
+    const rafClamp = window.requestAnimationFrame(() => clampCurrentToViewport());
     const onResize = () => clampCurrentToViewport();
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('orientationchange', onResize, { passive: true });
+
+    let ro = null;
+    const el = containerRef.current;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => clampCurrentToViewport());
+      ro.observe(el);
+    }
+
     return () => {
+      window.cancelAnimationFrame(rafClamp);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
+      if (ro) ro.disconnect();
       if (cleanupListenersRef.current) cleanupListenersRef.current();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [clampCurrentToViewport]);
+  }, [clampCurrentToViewport, pos]);
 
   const onPointerDown = useCallback(
     (e) => {

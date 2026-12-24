@@ -197,7 +197,45 @@ export function renderDinoFrame(
     ctx.restore();
   }
 
-  // 5. Restored Classic V1 Blocky T-Rex OR 5 Ultra-Cute Companion Beasts + smooth squash-and-stretch!
+  // 5. Restored Classic V1 Blocky T-Rex OR 5 Ultra-Cute Companion Beasts + smooth squash-and-stretch & 3D ground contact shadow!
+  const altitude = Math.max(0, GROUND_Y - (e.y || GROUND_Y));
+  const shadowScale = Math.max(0.32, 1 - altitude / 195);
+  ctx.save();
+  ctx.globalAlpha = 0.28 * shadowScale;
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.ellipse(DINO_X + 24, GROUND_Y + 2, 22 * shadowScale, 5.2 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Lightweight supersonic speedlines & afterimage rings during Fever / Dash (0 shadowBlur, locked 60 FPS!)
+  if ((e.feverSec > 0 || e.dashSec > 0) && !e.isDead) {
+    ctx.save();
+    const isDash = e.dashSec > 0;
+    ctx.strokeStyle = isDash ? 'rgba(56, 189, 248, 0.55)' : 'rgba(253, 224, 71, 0.45)';
+    ctx.lineWidth = isDash ? 2.4 : 1.8;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i += 1) {
+      const sx = ((viewW - ((tick * (isDash ? 22 : 14) + i * 197) % (viewW + 140))) + 60);
+      const sy = 44 + ((i * 53) % Math.max(80, GROUND_Y - 70));
+      const len = isDash ? 54 : 36;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - len, sy);
+      ctx.stroke();
+    }
+    // Crisp trailing energy rings behind mascot
+    for (let r = 1; r <= 2; r += 1) {
+      ctx.globalAlpha = 0.34 / r;
+      ctx.strokeStyle = isDash ? '#38bdf8' : '#f472b6';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(DINO_X + 18 - r * 18, e.y - 24, 15 - r * 2, 18 - r * 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   const sq = e.squashSec > 0 ? Math.sin(Math.min(1, e.squashSec / 0.16) * Math.PI) * 0.12 : 0;
   const airTilt = e.y < GROUND_Y - 2 && !e.isDead ? Math.max(-0.14, Math.min(0.14, (e.vy || 0) * 0.00022)) : 0;
   if (sq !== 0 || airTilt !== 0) {

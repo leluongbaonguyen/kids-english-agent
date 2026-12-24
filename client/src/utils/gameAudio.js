@@ -579,6 +579,156 @@ export function playAlarmWrongSound() {
 }
 
 /**
+ * 13. Critical Hit / Heavy Strike Sound (punchy harmonic chord + bass thump)
+ */
+export function playCritHitSound() {
+  if (!soundSettings.sfx) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    [330, 494, 659, 988].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i === 0 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.025);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + i * 0.025 + 0.14);
+      gain.gain.setValueAtTime(0.01, now + i * 0.025);
+      gain.gain.linearRampToValueAtTime(i === 0 ? 0.16 : 0.12, now + i * 0.025 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.025 + 0.19);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.025);
+      osc.stop(now + i * 0.025 + 0.2);
+    });
+  } catch {}
+}
+
+/**
+ * 14. Shield Deflect Clang (crystalline defensive ring)
+ */
+export function playShieldBlockSound() {
+  if (!soundSettings.sfx) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    [520, 780, 1170].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.22);
+      gain.gain.setValueAtTime(0.14 / (idx + 1), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    });
+  } catch {}
+}
+
+/**
+ * 15. Quantum Warp / Teleport Glissando
+ */
+export function playWarpSound() {
+  if (!soundSettings.sfx) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(1180, now + 0.24);
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.28);
+  } catch {}
+}
+
+/**
+ * 16. Sonar Radar Ping (pitched by proximity: 1=hot high ping -> 4=cold low ping)
+ */
+export function playSonarPingSound(distance = 2) {
+  if (!soundSettings.sfx) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const baseFreq = distance <= 1 ? 1046 : distance === 2 ? 830 : distance === 3 ? 659 : 466;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.29);
+  } catch {}
+}
+
+/**
+ * 17. Harvest / Bond Rising Harp Chime
+ */
+export function playHarvestChimeSound(chain = 1) {
+  if (!soundSettings.sfx) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const shift = Math.min(6, Math.max(0, chain - 1)) * 45;
+    [523 + shift, 659 + shift, 784 + shift, 1046 + shift].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.055);
+      gain.gain.setValueAtTime(0.01, now + i * 0.055);
+      gain.gain.linearRampToValueAtTime(0.14, now + i * 0.055 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.055);
+      osc.stop(now + i * 0.055 + 0.26);
+    });
+  } catch {}
+}
+
+/**
+ * 18. Ultimate Skill / Boss Finisher Fanfare
+ */
+export function playUltimateFanfareSound() {
+  if (!soundSettings.sfx) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    [392, 523, 659, 784, 1046].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i >= 3 ? 'triangle' : 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now + i * 0.06);
+      gain.gain.setValueAtTime(0.01, now + i * 0.06);
+      gain.gain.linearRampToValueAtTime(0.14, now + i * 0.06 + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.06);
+      osc.stop(now + i * 0.06 + 0.36);
+    });
+  } catch {}
+}
+
+/**
  * Master Native Speech Engine
  * Pronounces English words clearly with 100% native accent, studio audio & granular speed controls
  */

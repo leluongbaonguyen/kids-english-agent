@@ -63,6 +63,7 @@ import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
 import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
 import AdminSystemOptimizerPanel from './AdminSystemOptimizerPanel.jsx';
+import AdminScenariosManagerPanel from './AdminScenariosManagerPanel.jsx';
 import {
   ANTI_LAG_PRESETS,
   runLocalAntiLagCleanup
@@ -2310,10 +2311,11 @@ export default function AdminDashboardView({
             {/* ══════════════════ TAB 10: CURRICULUM & AGE ENGINE ══════════════════ */}
             {activeTab === 'curriculum' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2 p-2 rounded-2xl bg-slate-900/90 border border-purple-500/30">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2 rounded-2xl bg-slate-900/90 border border-purple-500/30">
                   {[
                     { id: 'lessons', label: `🗺️ Units Giáo Trình (${lessonsList.length})` },
-                    { id: 'age', label: `🎯 Nhóm Độ Tuổi (${ageGroupEngine.length})` }
+                    { id: 'age', label: `🎯 Nhóm Độ Tuổi (${ageGroupEngine.length})` },
+                    { id: 'scenarios', label: '🎭 1,000 Tình Huống SQLite' }
                   ].map((st) => (
                     <button
                       key={st.id}
@@ -2399,6 +2401,10 @@ export default function AdminDashboardView({
                       ))}
                     </div>
                   </div>
+                )}
+
+                {curriculumSubTab === 'scenarios' && (
+                  <AdminScenariosManagerPanel addToast={addToast} />
                 )}
               </div>
             )}
@@ -2931,6 +2937,10 @@ export default function AdminDashboardView({
                       )}
                     </div>
                   </div>
+                )}
+
+                {curriculumSubTab === 'scenarios' && (
+                  <AdminScenariosManagerPanel addToast={addToast} />
                 )}
               </div>
             )}

@@ -167,10 +167,11 @@ export default function InlineHanziPracticePanel({
         delayBetweenStrokes: Math.round(280 / speed),
         strokeColor: '#38bdf8',
         radicalColor: '#f43f5e',
-        outlineColor: mode === 'guided' ? 'rgba(251, 191, 36, 0.36)' : 'rgba(148, 163, 184, 0.28)',
+        outlineColor: mode === 'guided' ? 'rgba(251, 191, 36, 0.44)' : 'rgba(148, 163, 184, 0.36)',
         drawingColor: '#fbbf24',
-        drawingWidth: 11,
+        drawingWidth: 12,
         highlightColor: '#34d399',
+        leniency: 1.38,
         showHintAfterMisses: mode === 'guided' ? 1 : 2,
         highlightOnComplete: true,
         onLoadCharDataError: () => {
@@ -589,7 +590,7 @@ export default function InlineHanziPracticePanel({
               <div className="text-[10px] font-bold text-slate-400">
                 📐 Bấm từng ô để xem nét thứ tự (1 → {strokeList.length}):
               </div>
-              <div className="grid grid-cols-5 xs:grid-cols-6 sm:grid-cols-5 md:grid-cols-6 gap-1.5 max-h-[168px] overflow-y-auto custom-scrollbar pr-0.5">
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-[168px] overflow-y-auto custom-scrollbar pr-0.5">
                 {strokeList.map((st) => {
                   const isTarget = targetStepIdx === st.index && !quizCompleted;
                   const isDone = mode !== 'animate' && st.index < quizProgress;

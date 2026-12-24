@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Play, Star, Trophy, Eye, Volume2 } from 'lucide-react';
+import { Play, Star, Trophy, Eye, Volume2, Snowflake, Shield, Flame } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, RadialGauge, RadarPentagonSvg, CelebrationBurst } from './GameStudioHud.jsx';
+import { BrainShowStageArt } from './GameArtworkKit.jsx';
 import {
   getNextUniqueExerciseBatch,
   buildFlashMemoryRound,
@@ -10,13 +11,21 @@ import {
 import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
-import { playClickSound, playMatchSound, playMismatchSound, playVictorySound, playHintSound } from '../../utils/gameAudio.js';
+import {
+  playClickSound,
+  playMatchSound,
+  playMismatchSound,
+  playVictorySound,
+  playHintSound,
+  playShieldBlockSound,
+  playUltimateFanfareSound
+} from '../../utils/gameAudio.js';
 
 const brainShowLevelEngine = getGameLevelEngine('brain_sprint');
 
 const getShowRounds = (langFilter = 'both') => [
-  { num: 1, key: 'vocab', short: 'Từ vựng', icon: '⚡', title: 'Vòng 1: Khởi Động Phản Xạ', desc: '3 câu Trắc nghiệm đa sắc thái — đồng hồ 18 giây/câu.', mult: 1, mode: 'mcq', count: 3, secs: 18 },
-  { num: 2, key: 'memory', short: 'Trí nhớ', icon: '👁️', title: 'Vòng 2: Siêu Trí Nhớ Chớp Nhoáng', desc: 'Ghi nhớ 4 cặp từ đúng chuẩn trong 6 giây rồi úp lại ghép cặp!', mult: 1.5, mode: 'flash_memory', count: 4, secs: 6 },
+  { num: 1, key: 'vocab', short: 'Từ vựng', icon: '⚡', title: 'Vòng 1: Khởi Động Phản Xạ', desc: '3 câu Trắc nghiệm đa sắc thái — đồng hồ theo Cấp 1–100.', mult: 1, mode: 'mcq', count: 3, secs: 18 },
+  { num: 2, key: 'memory', short: 'Trí nhớ', icon: '👁️', title: 'Vòng 2: Siêu Trí Nhớ Chớp Nhoáng', desc: 'Ghi nhớ 4 cặp từ song ngữ siêu nhanh rồi ghép cặp chuẩn xác!', mult: 1.5, mode: 'flash_memory', count: 4, secs: 6 },
   {
     num: 3,
     key: 'grammar',
@@ -24,8 +33,8 @@ const getShowRounds = (langFilter = 'both') => [
     icon: '🧩',
     title: 'Vòng 3: Xếp Hình Ngữ Pháp',
     desc: langFilter === 'en'
-      ? '3 câu Sắp xếp cụm từ Tiếng Anh đúng ngữ pháp — 25 giây/câu.'
-      : '3 câu Sắp xếp cụm từ Song ngữ Anh–Trung cân đối — 25 giây/câu.',
+      ? '3 câu Sắp xếp cụm từ Tiếng Anh đúng ngữ pháp — áp lực tốc độ.'
+      : '3 câu Sắp xếp cụm từ Song ngữ Anh–Trung cân đối — áp lực tốc độ.',
     mult: 1.5,
     mode: 'scramble',
     count: 3,
@@ -38,7 +47,7 @@ const getShowRounds = (langFilter = 'both') => [
     icon: '✍️',
     title: langFilter === 'en' ? 'Vòng 4: Bậc Thầy Đánh Vần EN' : 'Vòng 4: Bậc Thầy Hán Tự & Viết',
     desc: langFilter === 'en'
-      ? '2 câu Đánh vần & viết tay từ Tiếng Anh chuẩn — Điểm ×2!'
+      ? '2 câu Đánh vần & viết tay Tiếng Anh chuẩn — Điểm ×2!'
       : '2 câu Viết Hán tự / Đánh vần kèm bảng viết tay — Điểm ×2!',
     mult: 2,
     mode: 'write_hanzi',
@@ -49,17 +58,19 @@ const getShowRounds = (langFilter = 'both') => [
 ];
 
 const SHOW_RULES = [
-  { title: 'Cấu trúc 5 vòng & hệ số', detail: 'V1 (×1.0) → V2 Flash Memory (×1.5) → V3 Ngữ pháp (×1.5) → V4 Viết (×2.0) → V5 Chung kết (×3.0).' },
-  { title: 'Ngôi Sao Hy Vọng (×2)', detail: 'Dùng 1 lần duy nhất cho cả trận để nhân đôi toàn bộ điểm kiếm được ở vòng đang chơi (tối đa ×6 ở Vòng 5!).' },
-  { title: 'Công thức Xếp Hạng IQ', detail: 'Trung bình % của 5 trục năng lực: ≥92% (S+) • ≥82% (S) • ≥70% (A) • ≥55% (B) • IQ = 85 + 0.75 × TB%.' }
+  { title: 'Cấu trúc 5 Vòng & Hệ Số', detail: 'V1 (×1.0) → V2 Flash Memory (×1.5) → V3 Ngữ pháp (×1.5) → V4 Viết (×2.0) → V5 Chung kết (×3.0), tự động thích nghi theo Cấp 1–100.' },
+  { title: '3 Quyền Trợ Giúp Gameshow', detail: '⭐ Ngôi Sao (×2 điểm vòng) • ⏱️ Đồng Hồ Băng (+12s/câu vòng này) • 🛡️ Khiên An Toàn (bảo vệ 1 lỗi sai / +150 điểm sàn).' },
+  { title: 'Thanh Nhiệt Trường Quay (Hype)', detail: 'Đạt ≥70% mỗi vòng nạp Nhiệt Trường Quay. Khi Hype ≥ 75%, bạn kích hoạt 🔥 SIÊU THIÊN TÀI (+25% Tổng Điểm Chung Kết)!' }
 ];
 
-function FlashMemoryStage({ pairs, onDone }) {
+function FlashMemoryStage({ pairs, memorizeSecs = 6, safetyShield = false, onDone }) {
   const [phase, setPhase] = useState('memorize');
-  const [countdown, setCountdown] = useState(6);
+  const [countdown, setCountdown] = useState(memorizeSecs);
   const [selectedLeft, setSelectedLeft] = useState(null);
   const [matchedUids, setMatchedUids] = useState(() => new Set());
   const [mistakes, setMistakes] = useState(0);
+  const [shieldAvailable, setShieldAvailable] = useState(safetyShield);
+  const [shieldBlockedMsg, setShieldBlockedMsg] = useState('');
   const [wrongFlashUid, setWrongFlashUid] = useState(null);
 
   const speakTerm = (p, e) => {
@@ -100,8 +111,15 @@ function FlashMemoryStage({ pairs, onDone }) {
         }, 450);
       }
     } else {
-      playMismatchSound();
-      setMistakes((m) => m + 1);
+      if (shieldAvailable) {
+        playShieldBlockSound();
+        setShieldAvailable(false);
+        setShieldBlockedMsg('🛡️ Khiên An Toàn đã miễn trừ lỗi nhầm đầu tiên!');
+        setTimeout(() => setShieldBlockedMsg(''), 2500);
+      } else {
+        playMismatchSound();
+        setMistakes((m) => m + 1);
+      }
       setWrongFlashUid(item.uid);
       setTimeout(() => setWrongFlashUid(null), 420);
       setSelectedLeft(null);
@@ -112,7 +130,7 @@ function FlashMemoryStage({ pairs, onDone }) {
     return (
       <div className="arena-panel-accent arena-grid-bg arena-reticle arena-stage-3d-enter rounded-3xl p-6 text-center space-y-5 text-white">
         <div className="flex flex-col items-center gap-2">
-          <RadialGauge value={countdown} max={6} size={78} stroke={7} color={countdown <= 2 ? '#f43f5e' : '#e879f9'} centerText={`${countdown}s`} />
+          <RadialGauge value={countdown} max={Math.max(1, memorizeSecs)} size={78} stroke={7} color={countdown <= 2 ? '#f43f5e' : '#e879f9'} centerText={`${countdown}s`} />
           <div className="text-sm font-black text-fuchsia-200 inline-flex items-center gap-1.5">
             <Eye className="w-4 h-4" /> GHI NHỚ NHANH 4 CẶP TỪ SONG NGỮ!
           </div>
@@ -148,9 +166,15 @@ function FlashMemoryStage({ pairs, onDone }) {
           Ghép lại {pairs.length} cặp từ (chọn cột trái → chọn nghĩa cột phải)
         </div>
         <div className="text-xs font-black text-amber-300">
-          Khớp: {matchedUids.size}/{pairs.length} • Sai: {mistakes}
+          Khớp: {matchedUids.size}/{pairs.length} • Sai: {mistakes}{shieldAvailable ? ' • 🛡️ Khiên ON' : ''}
         </div>
       </div>
+
+      {shieldBlockedMsg && (
+        <div className="arena-pop-once rounded-xl bg-cyan-500/20 border border-cyan-400/50 px-3 py-1.5 text-xs font-black text-cyan-100">
+          {shieldBlockedMsg}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 items-stretch">
         <div className="space-y-2.5">
@@ -206,19 +230,35 @@ function FlashMemoryStage({ pairs, onDone }) {
 export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
   const [gameLevel, setGameLevel] = useState(() => brainShowLevelEngine.getProgress().currentLevel);
   const levelCfg = useMemo(() => brainShowLevelEngine.getConfig(gameLevel), [gameLevel]);
-  const ROUNDS = useMemo(() => getShowRounds(langFilter), [langFilter]);
+  const ROUNDS = useMemo(() => {
+    const baseSec = levelCfg?.baseTimerSec || 18;
+    const flashSec = Math.max(3, Math.round((levelCfg?.flashMs || 5500) / 850));
+    return getShowRounds(langFilter).map((r) => ({
+      ...r,
+      secs: r.mode === 'flash_memory' ? flashSec : Math.max(8, baseSec + (r.secs - 18))
+    }));
+  }, [langFilter, levelCfg]);
   const [roundIdx, setRoundIdx] = useState(0);
-  const [readyToPlayRound, setReadyToPlayRound] = useState(false); // Round Briefing gate so timer never surprises player!
+  const [readyToPlayRound, setReadyToPlayRound] = useState(false);
   const [score, setScore] = useState(0);
-  const [roundPoints, setRoundPoints] = useState({}); // { 1: 300, ... }
+  const [roundPoints, setRoundPoints] = useState({});
+  const [hypePct, setHypePct] = useState(20); // Studio Crowd Hype 0..100%
+
+  // 3 Authentic Gameshow Lifelines (1 use each per show)
   const [hopeStarUsed, setHopeStarUsed] = useState(false);
   const [hopeStarActive, setHopeStarActive] = useState(false);
+  const [freezeUsed, setFreezeUsed] = useState(false);
+  const [freezeActive, setFreezeActive] = useState(false);
+  const [safetyUsed, setSafetyUsed] = useState(false);
+  const [safetyActive, setSafetyActive] = useState(false);
+
   const [radarScores, setRadarScores] = useState({ vocab: 0, memory: 0, grammar: 0, writing: 0, translate: 0 });
   const [totals, setTotals] = useState({ solved: 0, correct: 0, bestStreak: 0, ids: [] });
   const [salt, setSalt] = useState(() => Date.now());
   const [finished, setFinished] = useState(false);
 
   const currentRound = ROUNDS[roundIdx] || ROUNDS[0];
+  const effectiveRoundSecs = currentRound.secs + (freezeActive ? (currentRound.mode === 'flash_memory' ? 4 : 12) : 0);
 
   const roundData = useMemo(() => {
     const effBaseTier = Math.max(tier, levelCfg.academicTier);
@@ -237,8 +277,9 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
   const handleRoundFinished = (res) => {
     const pct = res.solved > 0 ? Math.round((res.correct / res.solved) * 100) : 0;
     const starMult = hopeStarActive ? 2 : 1;
-    const pts = Math.round((res.correct * 100 * currentRound.mult * starMult + (res.bestStreak || 0) * 15) * levelCfg.scoreMult);
-    const nextScore = score + pts;
+    const rawPts = Math.round((res.correct * 100 * currentRound.mult * starMult + (res.bestStreak || 0) * 15) * levelCfg.scoreMult);
+    const pts = safetyActive ? Math.max(Math.round(150 * currentRound.mult), rawPts) : rawPts;
+    const nextHype = Math.min(100, Math.max(10, hypePct + (pct >= 100 ? 30 : pct >= 70 ? 20 : -10)));
     const nextRadar = { ...radarScores, [currentRound.key]: pct };
     const nextTotals = {
       solved: totals.solved + res.solved,
@@ -246,27 +287,46 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
       bestStreak: Math.max(totals.bestStreak, res.bestStreak || 0),
       ids: [...totals.ids, ...(res.exerciseIds || [])]
     };
-    setScore(nextScore);
+
+    const isLastRound = roundIdx + 1 >= ROUNDS.length;
+    const hypeBonusMult = isLastRound && nextHype >= 75 ? 1.25 : 1.0;
+    const finalScore = Math.round((score + pts) * hypeBonusMult);
+
+    setScore(finalScore);
+    setHypePct(nextHype);
     setRoundPoints((prev) => ({ ...prev, [currentRound.num]: pts }));
     setRadarScores(nextRadar);
     setTotals(nextTotals);
     setHopeStarActive(false);
+    setFreezeActive(false);
+    setSafetyActive(false);
     setReadyToPlayRound(false);
 
-    if (roundIdx + 1 >= ROUNDS.length) {
+    if (isLastRound) {
       setFinished(true);
-      playVictorySound();
-      const nextProg = brainShowLevelEngine.completeLevel(gameLevel, pct >= 80 ? 3 : 2, nextScore);
+      if (nextHype >= 75) playUltimateFanfareSound();
+      else playVictorySound();
+      const nextProg = brainShowLevelEngine.completeLevel(gameLevel, pct >= 80 ? 3 : 2, finalScore);
       setGameLevel(nextProg.currentLevel);
       const saved = recordArenaSessionResult({
         mode: 'mixed', gameId: 'brain_sprint', tier: Math.max(tier, levelCfg.academicTier),
         solved: nextTotals.solved, correct: nextTotals.correct,
-        sessionBestStreak: nextTotals.bestStreak, exerciseIds: nextTotals.ids, sprintScore: nextScore
+        sessionBestStreak: nextTotals.bestStreak, exerciseIds: nextTotals.ids, sprintScore: finalScore
       });
       onStateUpdated?.(saved);
     } else {
       setRoundIdx((r) => r + 1);
     }
+  };
+
+  const resetShow = () => {
+    setRoundIdx(0); setReadyToPlayRound(false); setScore(0); setRoundPoints({}); setHypePct(20);
+    setHopeStarUsed(false); setHopeStarActive(false);
+    setFreezeUsed(false); setFreezeActive(false);
+    setSafetyUsed(false); setSafetyActive(false);
+    setRadarScores({ vocab: 0, memory: 0, grammar: 0, writing: 0, translate: 0 });
+    setTotals({ solved: 0, correct: 0, bestStreak: 0, ids: [] });
+    setSalt(Date.now()); setFinished(false);
   };
 
   if (finished) {
@@ -289,9 +349,14 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
             <span className={`px-3 py-1 rounded-full border text-xs font-black ${iqMeta.badgeCls}`}>
               {iqMeta.emoji} {iqMeta.title}
             </span>
+            {hypePct >= 75 && (
+              <span className="px-3 py-1 rounded-full bg-fuchsia-500/30 border border-fuchsia-300 text-fuchsia-100 text-xs font-black">
+                🔥 HYPE BONUS ×1.25!
+              </span>
+            )}
             {isNewRecord && (
               <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
-                🔥 KỶ LỤC MỚI!
+                🏆 KỶ LỤC MỚI!
               </span>
             )}
           </div>
@@ -328,13 +393,7 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
         <div className="flex flex-wrap justify-center gap-3">
           <button
             type="button"
-            onClick={() => {
-              setRoundIdx(0); setReadyToPlayRound(false); setScore(0); setRoundPoints({});
-              setHopeStarUsed(false); setHopeStarActive(false);
-              setRadarScores({ vocab: 0, memory: 0, grammar: 0, writing: 0, translate: 0 });
-              setTotals({ solved: 0, correct: 0, bestStreak: 0, ids: [] });
-              setSalt(Date.now()); setFinished(false);
-            }}
+            onClick={resetShow}
             data-sparkle-click="true"
             className="arena-tactile-btn arena-btn-3d px-6 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-amber-500 font-black text-sm cursor-pointer"
           >
@@ -354,13 +413,14 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
         badge="GAMESHOW IQ • 5 VÒNG"
         badgeCls="bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/40"
         title="Siêu Trí Tuệ Vũ Trụ"
-        subtitle={`Kỷ lục cao nhất: ${(arenaState?.games?.sprintBestScore || 0).toLocaleString()} điểm • Đang ở Vòng ${currentRound.num}/5`}
+        subtitle={`Kỷ lục: ${(arenaState?.games?.sprintBestScore || 0).toLocaleString()} điểm • Cấp ${gameLevel}/100 (${levelCfg.realm.name})`}
         objective={`${currentRound.title} — ${currentRound.desc}`}
         accentGrad="from-violet-950 via-fuchsia-950 to-slate-900"
         stats={[
           { label: 'Tổng điểm', value: score.toLocaleString(), tone: 'border-amber-400/40 text-amber-300' },
-          { label: 'Vòng hiện tại', value: `${currentRound.num} / 5`, tone: 'border-fuchsia-400/40 text-fuchsia-200' },
-          { label: 'Hệ số điểm', value: `×${currentRound.mult * (hopeStarActive ? 2 : 1)}`, tone: 'border-cyan-400/40 text-cyan-200' }
+          { label: 'Vòng', value: `${currentRound.num} / 5`, tone: 'border-fuchsia-400/40 text-fuchsia-200' },
+          { label: 'Hệ số', value: `×${currentRound.mult * (hopeStarActive ? 2 : 1)}`, tone: 'border-cyan-400/40 text-cyan-200' },
+          { label: 'Nhiệt Hype', value: `${hypePct}% 🔥`, tone: hypePct >= 75 ? 'border-amber-300 text-amber-200' : 'border-pink-400/40 text-pink-200' }
         ]}
         rules={SHOW_RULES}
         level100={{
@@ -368,27 +428,63 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
           level: gameLevel,
           onSelectLevel: (lv) => {
             setGameLevel(lv);
-            setRoundIdx(0);
-            setReadyToPlayRound(false);
-            setSalt(Date.now());
+            resetShow();
           }
         }}
         onClose={onClose}
-        rightExtra={
-          <button
-            type="button"
-            disabled={hopeStarUsed || hopeStarActive}
-            data-sparkle-click="true"
-            onClick={() => { playHintSound(); setHopeStarUsed(true); setHopeStarActive(true); }}
-            className={`arena-tactile-btn arena-btn-3d inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border cursor-pointer disabled:opacity-40 ${
-              hopeStarActive ? 'bg-yellow-400 text-slate-950 border-white' : 'bg-yellow-500/25 border-yellow-400/45 text-yellow-100'
-            }`}
-          >
-            <Star className="w-3.5 h-3.5" />
-            <span>{hopeStarActive ? 'ĐANG BẬT ×2!' : 'Ngôi Sao (×2)'}</span>
-          </button>
-        }
       />
+
+      {/* Even 4-Item Lifeline & Hype Console */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2" data-brainshow-lifelines="true">
+        <button
+          type="button"
+          disabled={hopeStarUsed || hopeStarActive || readyToPlayRound}
+          data-sparkle-click="true"
+          onClick={() => { playHintSound(); setHopeStarUsed(true); setHopeStarActive(true); }}
+          className={`arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer disabled:opacity-40 ${
+            hopeStarActive ? 'bg-yellow-400 text-slate-950 border-white' : 'bg-yellow-500/20 border-yellow-400/45 text-yellow-100'
+          }`}
+        >
+          <Star className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{hopeStarActive ? 'Đang Bật ×2!' : hopeStarUsed ? 'Đã Dùng ⭐' : 'Ngôi Sao ×2'}</span>
+        </button>
+
+        <button
+          type="button"
+          data-brainshow-freeze-btn="true"
+          disabled={freezeUsed || freezeActive || readyToPlayRound}
+          data-sparkle-click="true"
+          onClick={() => { playHintSound(); setFreezeUsed(true); setFreezeActive(true); }}
+          className={`arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer disabled:opacity-40 ${
+            freezeActive ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-cyan-500/20 border-cyan-400/45 text-cyan-100'
+          }`}
+        >
+          <Snowflake className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{freezeActive ? '+12s Đang Bật!' : freezeUsed ? 'Đã Dùng ⏱️' : 'Đóng Băng +12s'}</span>
+        </button>
+
+        <button
+          type="button"
+          data-brainshow-shield-btn="true"
+          disabled={safetyUsed || safetyActive || readyToPlayRound}
+          data-sparkle-click="true"
+          onClick={() => { playShieldBlockSound(); setSafetyUsed(true); setSafetyActive(true); }}
+          className={`arena-tactile-btn arena-btn-3d inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-black border cursor-pointer disabled:opacity-40 ${
+            safetyActive ? 'bg-emerald-400 text-slate-950 border-white' : 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100'
+          }`}
+        >
+          <Shield className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{safetyActive ? 'Khiên Đang Bật!' : safetyUsed ? 'Đã Dùng 🛡️' : 'Khiên An Toàn'}</span>
+        </button>
+
+        <div className="rounded-2xl border border-fuchsia-400/40 bg-slate-950/75 px-3 py-2 flex items-center justify-between gap-2 text-xs font-black">
+          <span className="inline-flex items-center gap-1 text-fuchsia-200 truncate">
+            <Flame className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            {hypePct >= 75 ? 'Hype ×1.25!' : 'Hype Quay'}
+          </span>
+          <span className="text-amber-300 shrink-0">{hypePct}%</span>
+        </div>
+      </div>
 
       {/* 5-Round Esports Scoreboard Stepper */}
       <div className="grid grid-cols-5 gap-2">
@@ -410,21 +506,26 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
         ))}
       </div>
 
-      {/* Round Briefing Gate (player clicks Start when ready!) */}
+      {/* Round Briefing Gate with Illustrated Esports TV Studio Stage */}
       {!readyToPlayRound ? (
-        <div key={`brief_${roundIdx}`} className="arena-panel-accent arena-grid-bg arena-reticle arena-stage-3d-enter rounded-3xl p-8 text-center space-y-4">
-          <div className="inline-flex px-3 py-1 rounded-full bg-fuchsia-500/25 border border-fuchsia-300/45 text-xs font-black text-fuchsia-100">
-            CHUẨN BỊ • HỆ SỐ ×{currentRound.mult * (hopeStarActive ? 2 : 1)}
+        <div key={`brief_${roundIdx}`} className="arena-panel-accent arena-grid-bg arena-reticle arena-stage-3d-enter rounded-3xl p-5 sm:p-7 text-center space-y-4">
+          <BrainShowStageArt roundNum={currentRound.num} hypePct={hypePct} />
+          <div className="inline-flex flex-wrap items-center justify-center gap-2">
+            <span className="px-3 py-1 rounded-full bg-fuchsia-500/25 border border-fuchsia-300/45 text-xs font-black text-fuchsia-100">
+              HỆ SỐ ×{currentRound.mult * (hopeStarActive ? 2 : 1)}
+            </span>
+            <span className="px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-300/45 text-xs font-black text-cyan-100">
+              ⏱️ {effectiveRoundSecs}s{freezeActive ? ' (+Băng!)' : ''}
+            </span>
+            {safetyActive && (
+              <span className="px-3 py-1 rounded-full bg-emerald-500/25 border border-emerald-300 text-xs font-black text-emerald-100">
+                🛡️ Khiên An Toàn ON
+              </span>
+            )}
           </div>
-          <div className="text-5xl">{currentRound.icon}</div>
-          <h3 className="text-2xl sm:text-3xl font-black text-white">{currentRound.title}</h3>
+          <h3 className="text-xl sm:text-3xl font-black text-white">{currentRound.icon} {currentRound.title}</h3>
           <p className="text-sm text-slate-300 max-w-lg mx-auto">{currentRound.desc}</p>
-          {!hopeStarUsed && (
-            <p className="text-xs text-amber-300">
-              💡 Mẹo: Bạn có thể bấm <strong>⭐ Ngôi Sao (×2)</strong> ở góc phải phía trên trước khi bắt đầu vòng này!
-            </p>
-          )}
-          <div className="pt-2">
+          <div className="pt-1">
             <button
               type="button"
               data-sparkle-click="true"
@@ -437,15 +538,21 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
           </div>
         </div>
       ) : currentRound.mode === 'flash_memory' ? (
-        <FlashMemoryStage key={`flash_${salt}_${roundIdx}`} pairs={roundData.pairs} onDone={handleRoundFinished} />
+        <FlashMemoryStage
+          key={`flash_${salt}_${roundIdx}`}
+          pairs={roundData.pairs}
+          memorizeSecs={effectiveRoundSecs}
+          safetyShield={safetyActive}
+          onDone={handleRoundFinished}
+        />
       ) : (
         <SuperExerciseRunner
           key={`show_${salt}_${roundIdx}`}
           exercises={roundData.exercises}
           title={`${currentRound.icon} ${currentRound.title}`}
-          subtitle={`Hệ số điểm vòng này: ×${currentRound.mult * (hopeStarActive ? 2 : 1)}`}
-          tier={currentRound.num === 5 ? Math.min(8, tier + 1) : tier}
-          secondsPerQuestion={currentRound.secs}
+          subtitle={`Hệ số điểm: ×${currentRound.mult * (hopeStarActive ? 2 : 1)}${safetyActive ? ' • 🛡️ Khiên An Toàn ON' : ''}`}
+          tier={currentRound.num === 5 ? Math.min(8, Math.max(tier, levelCfg.academicTier) + 1) : Math.max(tier, levelCfg.academicTier)}
+          secondsPerQuestion={effectiveRoundSecs}
           onComplete={handleRoundFinished}
           onCancel={onClose}
         />

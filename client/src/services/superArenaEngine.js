@@ -1954,7 +1954,7 @@ export function generatePlayableMaze(tier = 1, stage = 1, salt = 1) {
     }
   }
 
-  // Sprinkle 2 bonus gems on other open cells
+  // Sprinkle 2 bonus gems + (on 7x7+ maps) 1 pair of linked Quantum Warp Pads on off-path open cells
   const openCells = [];
   for (let r = 1; r < size - 1; r += 1) {
     for (let c = 1; c < size - 1; c += 1) {
@@ -1963,11 +1963,35 @@ export function generatePlayableMaze(tier = 1, stage = 1, salt = 1) {
       }
     }
   }
-  shuffleWithRng(openCells, rng)
+  const shuffledOpen = shuffleWithRng(openCells, rng);
+  shuffledOpen
     .slice(0, 2)
     .forEach(([br, bc]) => {
       grid[br][bc] = 'B';
     });
+
+  const warpPads = [];
+  if (size >= 7 && shuffledOpen.length >= 4) {
+    const candidates = shuffledOpen.slice(2);
+    // Pick two well-separated open cells for meaningful warp shortcuts
+    let bestPair = null;
+    let bestDist = -1;
+    for (let i = 0; i < Math.min(candidates.length, 10); i += 1) {
+      for (let j = i + 1; j < Math.min(candidates.length, 10); j += 1) {
+        const d = Math.abs(candidates[i][0] - candidates[j][0]) + Math.abs(candidates[i][1] - candidates[j][1]);
+        if (d > bestDist) {
+          bestDist = d;
+          bestPair = [candidates[i], candidates[j]];
+        }
+      }
+    }
+    if (bestPair && bestDist >= 3) {
+      bestPair.forEach(([pr, pc]) => {
+        grid[pr][pc] = 'P';
+        warpPads.push({ r: pr, c: pc, key: `${pr},${pc}` });
+      });
+    }
+  }
 
   grid[start[0]][start[1]] = 'S';
   grid[end[0]][end[1]] = 'E';
@@ -1978,7 +2002,8 @@ export function generatePlayableMaze(tier = 1, stage = 1, salt = 1) {
     start: { r: start[0], c: start[1] },
     end: { r: end[0], c: end[1] },
     gateCount: gateCoords.length,
-    pathLength: shortestPath.length
+    pathLength: shortestPath.length,
+    warpPads
   };
 }
 
@@ -2059,16 +2084,16 @@ export function computeUnlockedAchievements(state) {
 // ============================================================================
 
 export const TOWER_GUARDIANS = [
-  { floor: 1, name: 'Gà Mây Tập Sự', emoji: '🐣', hp: 1, rewardCoins: 20, quote: 'Chíp chíp! Giải đúng câu đầu để qua cổng tháp nhé!', color: 'from-emerald-500 to-teal-500' },
-  { floor: 2, name: 'Ếch Sao Lấp Lánh', emoji: '🐸', hp: 1, rewardCoins: 25, quote: 'Ộp ộp! Cẩn thận trật nhịp ghép câu đấy!', color: 'from-cyan-500 to-sky-500' },
-  { floor: 3, name: 'Cáo Sách Tinh Anh', emoji: '🦊', hp: 1, rewardCoins: 40, chest: '🧪 +1 Bình Máu', quote: 'Vượt qua ta ngươi sẽ nhận rương tiếp sức Tầng 3!', color: 'from-amber-500 to-orange-500' },
-  { floor: 4, name: 'Cú Học Giả Đêm', emoji: '🦉', hp: 1, rewardCoins: 35, quote: 'Mắt ta tinh lắm, chọn nghĩa thật chuẩn nhé!', color: 'from-indigo-500 to-blue-600' },
-  { floor: 5, name: 'Sói Sấm Sét', emoji: '🐺', hp: 2, rewardCoins: 55, quote: 'Ta có 2 máu! Hãy dùng Combo chí mạng để hạ gục ta!', color: 'from-purple-500 to-indigo-600' },
-  { floor: 6, name: 'Sư Tử Hoàng Kim', emoji: '🦁', hp: 2, rewardCoins: 70, chest: '🛡️ +1 Khiên & ⚡ Sét', quote: 'Nửa chặng đường rồi! Giành lấy Rương Hoàng Kim Tầng 6!', color: 'from-yellow-500 to-amber-600' },
-  { floor: 7, name: 'Bạch Tuộc Vũ Trụ', emoji: '🐙', hp: 2, rewardCoins: 65, quote: '8 xúc tu trí tuệ đang chờ thử thách Hán tự của ngươi!', color: 'from-fuchsia-500 to-purple-600' },
-  { floor: 8, name: 'Kỳ Lân Ánh Sáng', emoji: '🦄', hp: 2, rewardCoins: 80, quote: 'Rất ấn tượng! Chỉ bậc cao thủ mới bước tới tầng này!', color: 'from-pink-500 to-rose-500' },
-  { floor: 9, name: 'Phượng Hoàng Lửa', emoji: '🦅', hp: 2, rewardCoins: 95, quote: 'Cửa ải áp chót! Giữ vững trái tim trước khi gặp Rồng Thần!', color: 'from-rose-500 to-red-600' },
-  { floor: 10, name: 'Rồng Thần Hán–Anh BOSS', emoji: '🐉', hp: 3, isBoss: true, rewardCoins: 200, chest: '👑 Vương Miện Đỉnh Tháp', quote: 'Gầm vang vũ trụ! Hạ 3 HP của ta để khắc tên lên đỉnh tháp!', color: 'from-amber-400 via-pink-500 to-cyan-400' }
+  { floor: 1, name: 'Gà Mây Tập Sự', emoji: '🐣', hp: 1, rewardCoins: 20, weakMode: 'mcq', elementLabel: 'Phong', intentCycle: ['strike', 'strike'], quote: 'Chíp chíp! Giải đúng câu đầu để qua cổng tháp nhé!', color: 'from-emerald-500 to-teal-500' },
+  { floor: 2, name: 'Ếch Sao Lấp Lánh', emoji: '🐸', hp: 1, rewardCoins: 25, weakMode: 'scramble', elementLabel: 'Thủy', intentCycle: ['strike', 'guard'], quote: 'Ộp ộp! Cẩn thận trật nhịp ghép câu đấy!', color: 'from-cyan-500 to-sky-500' },
+  { floor: 3, name: 'Cáo Sách Tinh Anh', emoji: '🦊', hp: 1, rewardCoins: 40, weakMode: 'translate', elementLabel: 'Hỏa', intentCycle: ['strike', 'heavy'], chest: '🧪 +1 Bình Máu', quote: 'Vượt qua ta ngươi sẽ nhận rương tiếp sức Tầng 3!', color: 'from-amber-500 to-orange-500' },
+  { floor: 4, name: 'Cú Học Giả Đêm', emoji: '🦉', hp: 1, rewardCoins: 35, weakMode: 'image_guess', elementLabel: 'Nguyệt', intentCycle: ['strike', 'drain'], quote: 'Mắt ta tinh lắm, chọn nghĩa thật chuẩn nhé!', color: 'from-indigo-500 to-blue-600' },
+  { floor: 5, name: 'Sói Sấm Sét', emoji: '🐺', hp: 2, rewardCoins: 55, weakMode: 'write_hanzi', elementLabel: 'Lôi', intentCycle: ['heavy', 'strike', 'drain'], quote: 'Ta có 2 máu! Hãy dùng Combo chí mạng để hạ gục ta!', color: 'from-purple-500 to-indigo-600' },
+  { floor: 6, name: 'Sư Tử Hoàng Kim', emoji: '🦁', hp: 2, rewardCoins: 70, weakMode: 'vi_to_build', elementLabel: 'Kim', intentCycle: ['guard', 'heavy', 'strike'], chest: '🛡️ +1 Khiên & ⚡ Sét', quote: 'Nửa chặng đường rồi! Giành lấy Rương Hoàng Kim Tầng 6!', color: 'from-yellow-500 to-amber-600' },
+  { floor: 7, name: 'Bạch Tuộc Vũ Trụ', emoji: '🐙', hp: 2, rewardCoins: 65, weakMode: 'write_hanzi', elementLabel: 'Tinh', intentCycle: ['drain', 'strike', 'heavy'], quote: '8 xúc tu trí tuệ đang chờ thử thách Hán tự của ngươi!', color: 'from-fuchsia-500 to-purple-600' },
+  { floor: 8, name: 'Kỳ Lân Ánh Sáng', emoji: '🦄', hp: 2, rewardCoins: 80, weakMode: 'translate', elementLabel: 'Quang', intentCycle: ['guard', 'heavy', 'strike'], quote: 'Rất ấn tượng! Chỉ bậc cao thủ mới bước tới tầng này!', color: 'from-pink-500 to-rose-500' },
+  { floor: 9, name: 'Phượng Hoàng Lửa', emoji: '🦅', hp: 2, rewardCoins: 95, weakMode: 'vi_to_build', elementLabel: 'Viêm', intentCycle: ['heavy', 'drain', 'heavy'], quote: 'Cửa ải áp chót! Giữ vững trái tim trước khi gặp Rồng Thần!', color: 'from-rose-500 to-red-600' },
+  { floor: 10, name: 'Rồng Thần Hán–Anh BOSS', emoji: '🐉', hp: 3, isBoss: true, rewardCoins: 200, weakMode: 'vi_to_build', elementLabel: 'Thiên Hà', intentCycle: ['heavy', 'guard', 'drain', 'heavy'], chest: '👑 Vương Miện Đỉnh Tháp', quote: 'Gầm vang vũ trụ! Hạ 3 HP của ta để khắc tên lên đỉnh tháp!', color: 'from-amber-400 via-pink-500 to-cyan-400' }
 ];
 
 export const GARDEN_SPECIES = {
@@ -2209,11 +2234,11 @@ export function findShortestMazePath(grid, from, to) {
  * Generates a rich 6x5 (30-cell) Treasure Island map with terrains, 3 golden keys,
  * 1 mythic cosmic chest, coin bags, pearls, quicksand traps & an energy shovel refill.
  */
-export function generateTreasureIsland(tier = 1, salt = Date.now()) {
+export function generateTreasureIsland(tier = 1, salt = Date.now(), extraTraps = 0) {
   const rows = 5;
   const cols = 6;
   const total = rows * cols;
-  const rng = mulberry32(hashStr(`island:${tier}:${salt}`));
+  const rng = mulberry32(hashStr(`island:${tier}:${salt}:${extraTraps}`));
   const terrains = [
     { id: 'sand', emoji: '🏝️', label: 'Cát vàng' },
     { id: 'palm', emoji: '🌴', label: 'Rừng dừa' },
@@ -2222,14 +2247,15 @@ export function generateTreasureIsland(tier = 1, salt = Date.now()) {
     { id: 'temple', emoji: '🏛️', label: 'Đền cổ' }
   ];
 
+  const trapBonus = Math.max(0, Math.min(4, Math.floor(Number(extraTraps) || 0)));
   const contents = [
     'key', 'key', 'key',
     'mythic',
     'coin', 'coin', 'coin', 'coin', 'coin',
     'pearl', 'pearl',
-    'trap', 'trap', 'trap',
+    ...Array.from({ length: 3 + trapBonus }, () => 'trap'),
     'shovel',
-    ...Array.from({ length: total - 15 }, () => 'empty')
+    ...Array.from({ length: Math.max(0, total - (15 + trapBonus)) }, () => 'empty')
   ];
   const shuffled = shuffleWithRng(contents, rng);
 
@@ -2240,7 +2266,7 @@ export function generateTreasureIsland(tier = 1, salt = Date.now()) {
     return { index: idx, r, c, kind, terrain };
   });
 
-  return { rows, cols, cells };
+  return { rows, cols, cells, trapTotal: 3 + trapBonus };
 }
 
 /**
