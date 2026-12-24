@@ -19,7 +19,8 @@ import {
   ShieldAlert,
   History,
   FileText,
-  Users
+  Users,
+  Smartphone
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi.js';
 import { DeviceIcon } from './DeviceIcon.jsx';

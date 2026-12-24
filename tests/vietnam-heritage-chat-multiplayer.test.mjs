@@ -138,4 +138,8 @@ test('Global Real-Time Community Chat, Matryoshka Even HomeHub, Hidden Raw URLs 
   assert.ok(locSrc.includes('data-guided-orientation-panel="true"') && locSrc.includes('Học Viện Việt Nam'));
   assert.ok(!errSrc.includes('Đường dẫn: {attemptedPath}'), 'Error screen must hide raw URL paths');
   assert.ok(appSrc.includes('applyLayoutMotifToDocument') && appSrc.includes('CommunityChatModal'));
+
+  // Regression guard: AdminSecurityAndVaultPanels must import Smartphone icon from lucide-react
+  const secPanelSrc = await readFile(path.join(rootDir, 'client/src/components/AdminSecurityAndVaultPanels.jsx'), 'utf8');
+  assert.ok(/\bSmartphone\b[\s\S]*from 'lucide-react'/.test(secPanelSrc), 'AdminSecurityAndVaultPanels must import Smartphone from lucide-react');
 });
