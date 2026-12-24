@@ -38,7 +38,7 @@ import { openStudyClockStudio } from '../services/studyTimerService.js';
 import { openAiCopilot } from '../services/aiCoachHub.js';
 import FoldableSection from './FoldableSection.jsx';
 import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
-import { resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
+import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 
 const BILINGUAL_SPOTLIGHT_PAIRS = [
   {
@@ -445,10 +445,7 @@ export default function HomeHubPage({
 
   const completedQuestsCount = dailyQuests.filter((q) => q.completed || q.claimed).length;
   const claimableQuestsCount = dailyQuests.filter((q) => q.completed && !q.claimed).length;
-  const activeMotif = useMemo(
-    () => resolveLayoutMotif(sysSnap?.systemConfig?.layoutMotifId),
-    [sysSnap?.systemConfig?.layoutMotifId]
-  );
+  const activeMotif = useActiveLayoutMotif();
 
   // Matryoshka ("Búp Bê Nga") Strictly Even 4 Master Doors × 4 Child Modules = 16 Modules!
   const matryoshkaCapsules = useMemo(() => [
@@ -539,57 +536,67 @@ export default function HomeHubPage({
         <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-amber-300 via-rose-400 to-cyan-400 opacity-90" />
 
         <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch">
-          {/* Left Equal Half (50%): Vietnamese Heritage Badge + Greeting + 4 EVEN 3D Buttons */}
+          {/* Left Equal Half (50%): Dynamic System Mascot Medallion + Heritage Badge + Greeting + 4 EVEN 3D Buttons */}
           <div className="space-y-3 text-center lg:text-left flex flex-col justify-between items-center lg:items-start min-w-0">
-            <div className="space-y-2.5 w-full flex flex-col items-center lg:items-start">
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-[10.5px] font-black text-amber-100 whitespace-nowrap">
-                  <span>🇻🇳</span>
-                  <span>{activeMotif.icon} {activeMotif.name}</span>
-                  <span>• {activeMotif.mascotEmoji}</span>
-                </div>
-                <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10.5px] font-black whitespace-nowrap shadow-sm ${rankInfo.badgeCls}`}>
-                  <span>{rankInfo.icon}</span>
-                  <span>{rankInfo.title}</span>
-                  <span className="font-mono-code opacity-85">• {rankInfo.xp.toLocaleString('en-US')} XP</span>
-                </div>
+            <div className="flex flex-col sm:flex-row items-center lg:items-start gap-3.5 w-full">
+              <div
+                data-home-theme-mascot={activeMotif.id}
+                className="relative shrink-0 w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] rounded-[22px] kawaii-mascot-badge flex items-center justify-center"
+                title={`${activeMotif.mascotName} — ${activeMotif.mascotGreeting || activeMotif.name}`}
+              >
+                <ThemeMascotArt motifId={activeMotif.id} size={62} />
+                <span className="absolute -bottom-1.5 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-rose-400 text-slate-950 text-[8.5px] font-black shadow whitespace-nowrap">
+                  {activeMotif.icon} #{String(activeMotif.number).padStart(2, '0')}
+                </span>
               </div>
 
-              <div className="space-y-1 w-full">
-                <h2 className="text-xl sm:text-2xl lg:text-[28px] font-black font-heading tracking-tight text-white leading-tight text-balance">
-                  Xin chào,{' '}
-                  {leadingActorWords && (
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200">
-                      {leadingActorWords}{' '}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-300 to-amber-200">
-                      {lastActorWord}
-                    </span>
-                    <span>👋</span>
-                  </span>
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed max-w-xl mx-auto lg:mx-0">
-                  <strong className="text-cyan-300">{totalEn.toLocaleString('en-US')} Anh 3D</strong> •{' '}
-                  <strong className="text-rose-300">{totalZh.toLocaleString('en-US')} HSK 3.0</strong> •{' '}
-                  <strong className="text-amber-300">300 Ải &amp; Chat Việt Nam</strong>
-                </p>
-
-                {rankInfo.nextRank && (
-                  <div className="max-w-sm mx-auto lg:mx-0 pt-1 space-y-1">
-                    <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-300">
-                      <span>Tiến độ thăng hạng</span>
-                      <span className="font-mono-code text-amber-300">Còn {rankInfo.xpToNext} XP → {rankInfo.nextRank.icon}</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-950/85 border border-pink-200/15 overflow-hidden p-[1px]">
-                      <div
-                        className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
-                        style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
-                      />
-                    </div>
+              <div className="space-y-2 min-w-0 flex-1 w-full flex flex-col items-center sm:items-start">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/55 text-[10px] font-black text-amber-100 whitespace-nowrap">
+                    <span>🇻🇳</span>
+                    <span>{activeMotif.name} • {activeMotif.mascotName}</span>
                   </div>
-                )}
+                  <div className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-black whitespace-nowrap shadow-sm ${rankInfo.badgeCls}`}>
+                    <span>{rankInfo.icon}</span>
+                    <span>{rankInfo.title}</span>
+                    <span className="font-mono-code opacity-85">• {rankInfo.xp.toLocaleString('en-US')} XP</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1 w-full">
+                  <h2 className="text-xl sm:text-2xl lg:text-[26px] font-black font-heading tracking-tight text-white leading-tight text-balance">
+                    Xin chào,{' '}
+                    {leadingActorWords && (
+                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200">
+                        {leadingActorWords}{' '}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-300 to-amber-200">
+                        {lastActorWord}
+                      </span>
+                      <span>👋</span>
+                    </span>
+                  </h2>
+                  <p className="text-[11.5px] sm:text-xs text-slate-200/90 leading-snug">
+                    {activeMotif.mascotGreeting || `${totalEn.toLocaleString('en-US')} Anh 3D • ${totalZh.toLocaleString('en-US')} HSK 3.0 • 300 Ải`}
+                  </p>
+
+                  {rankInfo.nextRank && (
+                    <div className="max-w-sm mx-auto sm:mx-0 pt-1 space-y-1">
+                      <div className="flex items-center justify-between text-[10px] font-bold text-slate-300">
+                        <span>Tiến độ thăng hạng</span>
+                        <span className="font-mono-code text-amber-300">Còn {rankInfo.xpToNext} XP → {rankInfo.nextRank.icon}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-950/85 border border-pink-200/15 overflow-hidden p-[1px]">
+                        <div
+                          className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
+                          style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -690,125 +697,26 @@ export default function HomeHubPage({
         </div>
       </section>
 
-      {/* 2. FOLDABLE DAILY CHECK-IN & SMART COACH STRIP (FOLDED BY DEFAULT FOR SERENE MATRYOSHKA FLOW!) */}
-      <FoldableSection
-        id="home_checkin_coach"
-        scope="home_hub"
-        title={
-          attendanceInfo.todayCheckedIn
-            ? `Điểm Danh Hôm Nay • Chuỗi ${attendanceInfo.streakDays} Ngày 🔥`
-            : 'Điểm Danh Hôm Nay (+15⭐) & Gợi Ý AI'
-        }
-        subtitle={`${smartTip.icon} Gợi ý tiếp theo: ${smartTip.title}`}
-        icon={accountInfo.avatar}
-        badge={attendanceInfo.todayBonusClaimed ? '✅ Đã nhận +15⭐' : '✨ +15⭐'}
-        accent="emerald"
-        compactHeader
-        defaultOpen={false}
-        summaryChips={[
-          `Chuỗi ${attendanceInfo.streakDays} ngày`,
-          `Tổng ${attendanceInfo.totalDaysCheckedIn} ngày học`,
-          smartTip.title
-        ]}
-      >
-        <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="h-9 w-9 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-lg shrink-0">
-              {accountInfo.avatar}
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black text-white truncate">
-                {attendanceInfo.todayCheckedIn
-                  ? `✅ Đã điểm danh • Chuỗi ${attendanceInfo.streakDays} ngày 🔥`
-                  : `📅 Điểm danh hôm nay để nhận ngay +15⭐`}
-              </div>
-              <div className="text-[11px] text-slate-400 truncate">
-                {smartTip.icon} Gợi ý: {smartTip.title}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.(smartTip.targetTab)}
-              className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/35 text-indigo-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
-            >
-              <span>Học gợi ý</span>
-              <ArrowRight className="h-3 w-3" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDailyCheckIn}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer border whitespace-nowrap transition ${attendanceInfo.todayBonusClaimed
-                ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                : 'bg-gradient-to-r from-amber-400 via-pink-400 to-fuchsia-400 text-slate-950 border-white/80 shadow'
-                }`}
-            >
-              {attendanceInfo.todayBonusClaimed ? '✅ +15⭐' : '✨ Điểm Danh +15⭐'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowAttendanceDays((v) => !v)}
-              className="px-2 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
-              title="Xem lịch điểm danh 8 ngày gần nhất"
-            >
-              <span className="hidden sm:inline">8 ngày</span>
-              {showAttendanceDays ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            </button>
-          </div>
-        </div>
-
-        {showAttendanceDays && (
-          <div className="pt-2.5 border-t border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-2.5 animate-fadeIn">
-            <span className="text-[11px] text-slate-300">
-              Tổng {attendanceInfo.totalDaysCheckedIn} ngày đã học • Tiến độ lưu tự động theo tài khoản <strong>{accountInfo.displayName}</strong>.
-            </span>
-            <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 shrink-0">
-              {(attendanceInfo.days14 || []).slice(-8).map((d) => (
-                <div
-                  key={d.date}
-                  title={`${d.date}${d.checkedIn ? ' • Đã điểm danh' : ' • Chưa điểm danh'}`}
-                  className={`w-9 py-1 rounded-xl text-center border text-[10px] ${d.isToday
-                    ? 'bg-pink-500/25 border-pink-300/80 text-white font-black'
-                    : d.checkedIn
-                      ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100 font-bold'
-                      : 'bg-slate-950/60 border-white/10 text-slate-500'
-                    }`}
-                >
-                  <div className="text-[8.5px] opacity-80">{d.weekday}</div>
-                  <div className="text-[10.5px] leading-tight">{d.checkedIn ? '✅' : d.dayNum}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        </div>
-      </FoldableSection>
-
-      {/* 3. MATRYOSHKA ("BÚP BÊ NGA") 4-DOOR MASTER HUB (4 EVEN DOORS → CLICK OPENS 4 EVEN SUB-MODULES = 16 TOTAL!) */}
+      {/* 2. NESTED 4-HUB DISCOVERY ARCHITECTURE (4 EVEN HUBS → CLICK DRILLS INTO 4 EVEN SUB-MODULES = 16 TOTAL!) */}
       <section
         data-matryoshka-hub="true"
         className="studio-surface rounded-[26px] p-4 sm:p-5 space-y-3.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xl shrink-0">🪆</span>
+            <span className="text-xl shrink-0">{activeCapsule ? activeCapsule.icon : '✨'}</span>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-black text-white leading-tight truncate">
                 {activeCapsule
-                  ? `🇻🇳 Học Viện Việt Nam › ${activeCapsule.icon} ${activeCapsule.title} (4 Phân Hệ)`
+                  ? `🇻🇳 Học Viện › ${activeCapsule.title} (4 Phân Hệ)`
                   : activeMatryoshkaId === 'all'
                     ? 'Tất Cả 16 Phân Hệ Học Tập (Lưới 4×4 Chẵn)'
-                    : '4 Cửa Lớn Học Viện Song Ngữ (Bấm Cửa Để Mở Chi Tiết)'}
+                    : '4 Khu Học Tập Chính (Bấm Để Mở Chi Tiết)'}
               </h3>
               <p className="text-[11px] text-slate-300 truncate">
                 {activeCapsule
-                  ? 'Chọn 1 trong 4 phân hệ cân bằng bên dưới để bước vào học ngay'
-                  : 'Thiết kế gọn kiểu Búp Bê Nga — 4 nhóm lớn × 4 phân hệ con cân đối tuyệt đối'}
+                  ? 'Chọn 1 trong 4 phân hệ bên dưới để vào học ngay'
+                  : 'Mở từng lớp gọn gàng — 4 nhóm lớn × 4 chức năng con cân bằng chẵn'}
               </p>
             </div>
           </div>
@@ -820,7 +728,7 @@ export default function HomeHubPage({
                 onClick={() => setActiveMatryoshkaId('')}
                 className="arena-tactile-btn px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/50 text-amber-100 text-[11px] font-black cursor-pointer whitespace-nowrap"
               >
-                ← Về 4 Cửa Lớn
+                ← Quay Lại 4 Khu
               </button>
             )}
             <button
@@ -828,12 +736,12 @@ export default function HomeHubPage({
               onClick={() => setActiveMatryoshkaId((cur) => (cur === 'all' ? '' : 'all'))}
               className="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/15 text-slate-200 text-[11px] font-black cursor-pointer whitespace-nowrap"
             >
-              {activeMatryoshkaId === 'all' ? 'Thu Gọn 4 Cửa' : 'Xem Đủ 16 Mục'}
+              {activeMatryoshkaId === 'all' ? 'Thu Gọn 4 Khu' : 'Xem Đủ 16 Mục'}
             </button>
           </div>
         </div>
 
-        {/* LAYER 1: 4 EVEN MATRYOSHKA MASTER DOORS (2×2 Mobile/Tablet / 4×1 Desktop) */}
+        {/* LAYER 1: 4 EVEN MASTER HUBS (2×2 Mobile/Tablet / 4×1 Desktop) */}
         {!activeMatryoshkaId && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
             {matryoshkaCapsules.map((cap) => (
@@ -849,25 +757,25 @@ export default function HomeHubPage({
                     <span className="h-11 w-11 rounded-2xl kawaii-mascot-badge flex items-center justify-center text-2xl shrink-0">
                       {cap.icon}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-slate-950/70 border border-white/20 text-[9.5px] font-black text-amber-200 whitespace-nowrap">
-                      4 Mục Con {cap.mascot}
+                    <span className="px-2 py-0.5 rounded-full bg-slate-950/75 border border-amber-300/35 text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                      4 phân hệ {cap.mascot}
                     </span>
                   </div>
                   <div>
                     <div className="text-sm sm:text-[15px] font-black text-white leading-snug">{cap.title}</div>
                     <div className="text-[10.5px] font-bold text-pink-200/90 mt-0.5">{cap.regionTag}</div>
                   </div>
-                  <p className="text-[11px] text-slate-200/90 leading-relaxed">{cap.desc}</p>
+                  <p className="text-[11px] text-slate-200/90 leading-relaxed line-clamp-2">{cap.desc}</p>
                 </div>
                 <div className="w-full py-1.5 px-3 rounded-xl bg-slate-950/65 border border-white/15 text-center text-[11px] font-black text-cyan-200">
-                  Mở Chi Tiết →
+                  Khám Phá →
                 </div>
               </button>
             ))}
           </div>
         )}
 
-        {/* LAYER 2: SELECTED CAPSULE'S EXACT 4 EVEN CHILD MODULES (2×2 Mobile / 4×1 Desktop) */}
+        {/* LAYER 2: SELECTED FOLDER'S EXACT 4 EVEN CHILD MODULES (2×2 Mobile / 4×1 Desktop) */}
         {activeCapsule && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch animate-fadeIn">
             {activeCapsule.children.map((tool) => (
@@ -912,9 +820,9 @@ export default function HomeHubPage({
         )}
       </section>
 
-      {/* 4. COLLAPSIBLE SECONDARY PANELS (QUESTS & BILINGUAL SPOTLIGHT — ZERO CLUTTER BY DEFAULT) */}
+      {/* 3. EXACT 2 COMPACT UTILITY FOLDERS (CHECK-IN & QUESTS | BILINGUAL SPOTLIGHT — BOTH CLOSED BY DEFAULT!) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {/* Panel A: Daily Quests (Collapsible) */}
+        {/* Folder A: Unified Daily Check-in + AI Coach Tip + Daily Quests */}
         <section className="studio-surface rounded-2xl border border-amber-400/25 overflow-hidden">
           <button
             type="button"
@@ -925,14 +833,16 @@ export default function HomeHubPage({
               <span className="text-base shrink-0">🎯</span>
               <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-black text-white truncate flex items-center gap-2">
-                  <span>Nhiệm Vụ Hôm Nay ({completedQuestsCount}/{dailyQuests.length || 4})</span>
-                  {claimableQuestsCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
-                      +{claimableQuestsCount} thưởng
+                  <span>Điểm Danh &amp; Nhiệm Vụ ({completedQuestsCount}/{dailyQuests.length || 4})</span>
+                  {(!attendanceInfo.todayBonusClaimed || claimableQuestsCount > 0) && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black shrink-0">
+                      {!attendanceInfo.todayBonusClaimed ? '+15⭐' : `+${claimableQuestsCount} quà`}
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-400 truncate">Hoàn thành mục tiêu nhỏ để nhận tối đa +60⭐/ngày</div>
+                <div className="text-[11px] text-slate-300 truncate">
+                  Chuỗi {attendanceInfo.streakDays} ngày 🔥 • Gợi ý: {smartTip.title}
+                </div>
               </div>
             </div>
             <span className="text-slate-300 shrink-0">
@@ -941,56 +851,87 @@ export default function HomeHubPage({
           </button>
 
           {showQuestsPanel && (
-            <div className="px-3.5 pb-3.5 pt-1 border-t border-white/[0.07] grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-fadeIn">
-              {dailyQuests.map((q) => {
-                const pct = Math.min(100, Math.round((q.current / Math.max(1, q.target)) * 100));
-                return (
-                  <div
-                    key={q.id}
-                    className={`p-3 rounded-xl border flex flex-col justify-between gap-2 ${q.accent}`}
+            <div className="px-3.5 pb-3.5 pt-2.5 border-t border-white/[0.07] space-y-3 animate-fadeIn">
+              {/* Check-in + Coach Quick Row */}
+              <div className="p-2.5 rounded-xl bg-slate-950/65 border border-emerald-400/25 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-bold text-emerald-100 truncate">
+                  {attendanceInfo.todayCheckedIn
+                    ? `✅ Đã điểm danh • ${attendanceInfo.totalDaysCheckedIn} ngày tích lũy`
+                    : '📅 Bấm điểm danh hôm nay để nhận ngay +15⭐'}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab?.(smartTip.targetTab)}
+                    className="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/35 text-indigo-100 text-[10.5px] font-bold cursor-pointer"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg shrink-0">{q.icon}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-black text-white truncate">{q.title}</div>
-                        <div className="text-[10px] text-slate-300 truncate">{q.current}/{q.target} • +{q.rewardStars}⭐</div>
+                    {smartTip.icon} Học gợi ý
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDailyCheckIn}
+                    className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black cursor-pointer border ${
+                      attendanceInfo.todayBonusClaimed
+                        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                        : 'bg-gradient-to-r from-amber-400 to-pink-400 text-slate-950 border-white/80'
+                    }`}
+                  >
+                    {attendanceInfo.todayBonusClaimed ? '✅ +15⭐' : '✨ Điểm Danh +15⭐'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {dailyQuests.map((q) => {
+                  const pct = Math.min(100, Math.round((q.current / Math.max(1, q.target)) * 100));
+                  return (
+                    <div
+                      key={q.id}
+                      className={`p-3 rounded-xl border flex flex-col justify-between gap-2 ${q.accent}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg shrink-0">{q.icon}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-black text-white truncate">{q.title}</div>
+                          <div className="text-[10px] text-slate-300 truncate">{q.current}/{q.target} • +{q.rewardStars}⭐</div>
+                        </div>
                       </div>
+                      <div className="h-1.5 rounded-full bg-slate-950/90 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-400"
+                          style={{ width: `${Math.max(6, pct)}%` }}
+                        />
+                      </div>
+                      {q.claimed ? (
+                        <span className="text-center py-1 rounded-lg bg-emerald-500/20 text-emerald-200 text-[10.5px] font-black">
+                          ✅ Đã nhận +{q.rewardStars}⭐
+                        </span>
+                      ) : q.completed ? (
+                        <button
+                          type="button"
+                          onClick={(ev) => handleClaimQuest(q.id, ev)}
+                          className="w-full py-1 rounded-lg bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[10.5px] font-black cursor-pointer"
+                        >
+                          🎁 Nhận +{q.rewardStars}⭐
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onNavigateTab?.(q.targetTab)}
+                          className="w-full py-1 rounded-lg bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-slate-200 text-[10.5px] font-bold cursor-pointer transition"
+                        >
+                          Thực hiện →
+                        </button>
+                      )}
                     </div>
-                    <div className="h-1.5 rounded-full bg-slate-950/90 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-400"
-                        style={{ width: `${Math.max(6, pct)}%` }}
-                      />
-                    </div>
-                    {q.claimed ? (
-                      <span className="text-center py-1 rounded-lg bg-emerald-500/20 text-emerald-200 text-[10.5px] font-black">
-                        ✅ Đã nhận +{q.rewardStars}⭐
-                      </span>
-                    ) : q.completed ? (
-                      <button
-                        type="button"
-                        onClick={(ev) => handleClaimQuest(q.id, ev)}
-                        className="w-full py-1 rounded-lg bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[10.5px] font-black cursor-pointer"
-                      >
-                        🎁 Nhận +{q.rewardStars}⭐
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onNavigateTab?.(q.targetTab)}
-                        className="w-full py-1 rounded-lg bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-slate-200 text-[10.5px] font-bold cursor-pointer transition"
-                      >
-                        Thực hiện →
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>
 
-        {/* Panel B: Bilingual Spotlight & HSK 3.0 Deep Shortcuts (Collapsible) */}
+        {/* Folder B: Bilingual Spotlight & HSK 3.0 Deep Shortcuts (Closed by Default) */}
         <section className="studio-surface rounded-2xl border border-indigo-400/25 overflow-hidden">
           <button
             type="button"
@@ -1001,9 +942,9 @@ export default function HomeHubPage({
               <span className="text-base shrink-0">✨</span>
               <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-black text-white truncate">
-                  Thẻ Song Ngữ 3D ({matchedEnItem.word} · {currentPair.zh}) &amp; Lối Tắt HSK
+                  Thẻ Song Ngữ ({matchedEnItem.word} · {currentPair.zh}) &amp; Lối Tắt HSK
                 </div>
-                <div className="text-[11px] text-slate-400 truncate">Nghe nhanh Anh–Trung, 100 Bài 3.0 &amp; 100 Đề Thi HSK</div>
+                <div className="text-[11px] text-slate-300 truncate">Nghe nhanh Anh–Trung, 100 Bài 3.0 &amp; 100 Đề Thi HSK</div>
               </div>
             </div>
             <span className="text-slate-300 shrink-0">

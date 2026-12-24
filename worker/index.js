@@ -290,9 +290,9 @@ function invalidateWorkerEdgeCaches({ bootstrap = false, leaderboard = false, au
   }
 }
 
-async function getCoalescedPublicBootstrap(getAdminStub, minRevision = 0) {
+async function getCoalescedPublicBootstrap(getAdminStub, minRevision = 0, forceFresh = false) {
   const now = Date.now();
-  const needFresh = minRevision > 0 && edgeBootstrapCache.revision < minRevision;
+  const needFresh = Boolean(forceFresh) || (minRevision > 0 && edgeBootstrapCache.revision < minRevision);
   if (!needFresh && edgeBootstrapCache.data && now < edgeBootstrapCache.expiresAt) {
     return { ...edgeBootstrapCache, cacheStatus: 'HIT' };
   }
@@ -315,7 +315,7 @@ async function getCoalescedPublicBootstrap(getAdminStub, minRevision = 0) {
   edgeBootstrapCache.inflight = job;
   try {
     const res = await job;
-    return { ...res, cacheStatus: 'MISS' };
+    return { ...res, cacheStatus: forceFresh ? 'BYPASS' : 'MISS' };
   } finally {
     if (edgeBootstrapCache.inflight === job) {
       edgeBootstrapCache.inflight = null;
@@ -703,17 +703,21 @@ export default {
     if (url.pathname === '/api/v1/public/bootstrap') {
       if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       try {
+        const forceFresh = url.searchParams.get('fresh') === '1';
         const minRev = Math.max(0, Number(url.searchParams.get('rev') || 0));
-        const cached = await getCoalescedPublicBootstrap(getAdminStub, minRev);
+        const cached = await getCoalescedPublicBootstrap(getAdminStub, minRev, forceFresh);
         const etag = cached.etag;
-        const ifNoneMatch = request.headers.get('If-None-Match') || '';
-        const etagMatched = ifNoneMatch
+        const ifNoneMatch = forceFresh ? '' : (request.headers.get('If-None-Match') || '');
+        const etagMatched = Boolean(ifNoneMatch) && ifNoneMatch
           .split(',')
           .some((tag) => {
             const trimmed = tag.trim();
             return trimmed === '*' || trimmed.replace(/^W\//i, '') === etag;
           });
-        const cacheControl = 'public, max-age=10, s-maxage=25, stale-while-revalidate=120';
+        const cacheControl =
+          forceFresh || minRev > 0
+            ? 'no-store, no-cache, must-revalidate'
+            : 'public, max-age=10, s-maxage=25, stale-while-revalidate=120';
         if (etagMatched) {
           return new Response(null, {
             status: 304,
@@ -1440,9 +1444,9 @@ export default {
 
         const actorName = actorUser.displayName || actorUser.username || 'Super Admin';
         const subPath = url.pathname.slice('/api/v1/admin/'.length);
-        if (method !== 'GET' && method !== 'HEAD') {
-          invalidateWorkerEdgeCaches({ bootstrap: true, leaderboard: true, authAll: true, arenaPolicy: true });
-        }
+        const isMutation = method !== 'GET' && method !== 'HEAD';
+        const replyAdmin = (payload, status = 200) => jsonResponse(payload, status, reqHeaders);
+        try {
 
         const decodeTail = (prefix) => {
           const dec = safeDecodeUriComponent(subPath.slice(prefix.length));
@@ -1450,7 +1454,38 @@ export default {
         };
 
         if (subPath === 'omni/autofix' && method === 'POST') {
-          return jsonResponse(await adminStub.runOmniHealthAutofix(actorName), 200, reqHeaders);
+          return replyAdmin(await adminStub.runOmniHealthAutofix(actorName), 200);
+        }
+
+        if (subPath === 'logic-audit' && method === 'POST') {
+          return replyAdmin(await adminStub.runDeepSystemLogicAudit(actorName), 200);
+        }
+
+        if (subPath === 'community-chat/mutes' && method === 'GET') {
+          return replyAdmin(await adminStub.listCommunityChatMutes(), 200);
+        }
+        if (subPath === 'community-chat/mute' && method === 'POST') {
+          const body = await safeReadBody(request, 4096);
+          const result = await adminStub.muteCommunityChatUser(actorName, body);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+        if (subPath === 'community-chat/broadcast' && method === 'POST') {
+          const body = await safeReadBody(request, 4096);
+          const result = await adminStub.postCommunityChatMessage(actorUser, {
+            channel: body.channel || 'general',
+            text: body.text || '',
+            avatar: '👑',
+            isAdminBroadcast: true,
+            pinned: body.pinned !== false
+          });
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+        if (subPath.startsWith('community-chat/pin/') && method === 'POST') {
+          const msgId = decodeTail('community-chat/pin/');
+          if (!msgId) return replyAdmin({ ok: false, error: 'Invalid message id' }, 400);
+          const body = await safeReadBody(request, 2048);
+          const result = await adminStub.pinCommunityChatMessage(actorName, msgId, body.pinned !== false);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
         }
 
         if (subPath === 'sync/full' && method === 'GET') {
@@ -1466,7 +1501,7 @@ export default {
 
         if (subPath === 'config' && (method === 'PUT' || method === 'POST')) {
           const body = await safeReadBody(request, 65536);
-          return jsonResponse(await adminStub.updateGlobalConfig(body, actorName), 200, reqHeaders);
+          return replyAdmin(await adminStub.updateGlobalConfig(body, actorName), 200);
         }
 
         // Super Arena Admin Control Plane (unlock all, 40-stage matrix, rules & per-user edit)
@@ -1477,12 +1512,12 @@ export default {
         if (subPath === 'arena/config' && (method === 'PUT' || method === 'POST')) {
           const body = await safeReadBody(request, 131072);
           const result = await adminStub.updateArenaAdminConfig(body || {}, actorName);
-          return jsonResponse(result, 200, reqHeaders);
+          return replyAdmin(result, 200);
         }
         if (subPath === 'arena/unlock-everything' && method === 'POST') {
           const body = await safeReadBody(request, 16384);
           const result = await adminStub.adminUnlockAllContent(body || {}, actorName);
-          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
         }
         const arenaUserMatch = subPath.match(/^arena\/users\/([^/]+)\/edit$/);
         if (arenaUserMatch && (method === 'POST' || method === 'PUT')) {
@@ -1490,7 +1525,7 @@ export default {
           if (!dec.ok || !dec.value) return jsonResponse({ ok: false, error: 'Invalid user id' }, 400, reqHeaders);
           const body = await safeReadBody(request, 32768);
           const result = await adminStub.adminEditUserArenaState(dec.value, body || {}, actorName);
-          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
         }
 
         if (subPath.startsWith('modules/') && (method === 'PUT' || method === 'PATCH')) {
@@ -1498,7 +1533,7 @@ export default {
           if (!moduleKey) return jsonResponse({ ok: false, error: 'Invalid module key' }, 400, reqHeaders);
           const body = await safeReadBody(request, 16384);
           const result = await adminStub.updateModuleControl(moduleKey, body, actorName);
-          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
         }
 
         if (subPath === 'users' && method === 'GET') {
@@ -1747,10 +1782,15 @@ export default {
         if (subPath === 'restore' && method === 'POST') {
           const body = await safeReadBody(request, 4 * 1024 * 1024);
           const result = await adminStub.restoreBackup(body, actorName);
-          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
         }
 
         return jsonResponse({ ok: false, error: `Unknown admin endpoint: ${subPath}` }, 404, reqHeaders);
+        } finally {
+          if (isMutation) {
+            invalidateWorkerEdgeCaches({ bootstrap: true, leaderboard: true, authAll: true, arenaPolicy: true });
+          }
+        }
       } catch (err) {
         const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
         return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'Admin API error' }, status, reqHeaders);
@@ -2813,46 +2853,7 @@ export default {
       return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
     }
 
-    if (url.pathname.startsWith('/api/v1/admin/community-chat/') || url.pathname === '/api/v1/admin/logic-audit') {
-      const token = extractBearerToken(request);
-      const adminUser = await verifyTokenCached(getAdminStub, token);
-      if (!adminUser || String(adminUser.role || '').toLowerCase() !== 'admin') {
-        return jsonResponse({ ok: false, error: 'Yêu cầu quyền Quản trị viên.' }, 403, reqHeaders);
-      }
-      const actor = adminUser.displayName || adminUser.username || 'Admin';
-
-      if (url.pathname === '/api/v1/admin/logic-audit' && method === 'POST') {
-        const res = await getAdminStub().runDeepSystemLogicAudit(actor);
-        return jsonResponse(res, 200, reqHeaders);
-      }
-      if (url.pathname === '/api/v1/admin/community-chat/mutes' && method === 'GET') {
-        const res = await getAdminStub().listCommunityChatMutes();
-        return jsonResponse(res, 200, reqHeaders);
-      }
-      if (url.pathname === '/api/v1/admin/community-chat/mute' && method === 'POST') {
-        const body = await safeReadBody(request, 4096);
-        const res = await getAdminStub().muteCommunityChatUser(actor, body);
-        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
-      }
-      if (url.pathname === '/api/v1/admin/community-chat/broadcast' && method === 'POST') {
-        const body = await safeReadBody(request, 4096);
-        const res = await getAdminStub().postCommunityChatMessage(adminUser, {
-          channel: body.channel || 'general',
-          text: body.text || '',
-          avatar: '👑',
-          isAdminBroadcast: true,
-          pinned: body.pinned !== false
-        });
-        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
-      }
-      if (url.pathname.startsWith('/api/v1/admin/community-chat/pin/') && method === 'POST') {
-        const msgId = safeDecodeUriComponent(url.pathname.slice('/api/v1/admin/community-chat/pin/'.length));
-        if (!msgId.ok || !msgId.value) return jsonResponse({ ok: false, error: 'Invalid id' }, 400, reqHeaders);
-        const body = await safeReadBody(request, 2048);
-        const res = await getAdminStub().pinCommunityChatMessage(actor, msgId.value, body.pinned !== false);
-        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
-      }
-    }
+    // (Note: /api/v1/admin/community-chat/* and /api/v1/admin/logic-audit are handled inside Section 5 above!)
 
     // 6.5 Strict API 404 Catch-All (NEVER fall through to SPA HTML on /api/* paths!)
     return jsonResponse({ ok: false, success: false, error: `API endpoint not found: ${method} ${url.pathname}` }, 404, reqHeaders);

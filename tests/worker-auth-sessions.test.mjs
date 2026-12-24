@@ -278,3 +278,82 @@ test('SystemAdminDO: admin first-login forced password change & one-time secret-
   assert.equal(loginNonce.ok, true);
   assert.equal(loginNonce.user.mustChangePassword, true);
 });
+
+test('SystemAdminDO: live Admin controls (20 motifs, 20 backdrops, modules, arena, community chat & logic audit) persist and invalidate bootstrap immediately', async () => {
+  const { doInstance, ready } = createMockDO('AdminControlTest!2026');
+  await ready();
+
+  const beforeBoot = doInstance.getPublicBootstrap();
+  const rev0 = beforeBoot.revision;
+
+  // 1. Update motif, backdrop, announcement & community chat controls
+  const cfgRes = doInstance.updateGlobalConfig(
+    {
+      layoutMotifId: 'christmas_santa_velvet',
+      kawaiiBackdropId: 'starlight_unicorn_nebula',
+      announcementEnabled: true,
+      announcementText: 'Chào mừng mùa Giáng Sinh Siêu Dễ Thương!',
+      communityChatEnabled: true,
+      communityChatSlowModeSec: 5
+    },
+    'Super Admin'
+  );
+  assert.equal(cfgRes.ok, true);
+  assert.ok(cfgRes.revision > rev0);
+
+  const afterCfgBoot = doInstance.getPublicBootstrap();
+  assert.equal(afterCfgBoot.revision, cfgRes.revision);
+  assert.equal(afterCfgBoot.systemConfig.layoutMotifId, 'christmas_santa_velvet');
+  assert.equal(afterCfgBoot.systemConfig.kawaiiBackdropId, 'starlight_unicorn_nebula');
+  assert.equal(afterCfgBoot.systemConfig.announcementEnabled, true);
+  assert.equal(afterCfgBoot.systemConfig.communityChatSlowModeSec, 5);
+
+  // 2. Toggle module switchboard live
+  const modRes = doInstance.updateModuleControl('poster', { enabled: false }, 'Super Admin');
+  assert.equal(modRes.ok, true);
+  const afterModBoot = doInstance.getPublicBootstrap();
+  assert.equal(afterModBoot.moduleControls.find((m) => m.moduleKey === 'poster')?.enabled, false);
+
+  // 3. Toggle Arena game & unlock-all live
+  const arenaRes = doInstance.updateArenaAdminConfig({ unlockAllArenaStages: true, unlockedMaxTier: 10 }, 'Super Admin');
+  assert.equal(arenaRes.ok, true);
+  assert.equal(doInstance.getPublicBootstrap().arenaConfig.unlockAllArenaStages, true);
+
+  // 4. Community Chat Admin Broadcast, Pin, Mute & List Mutes
+  const adminUser = doInstance.getAdminFullSnapshot().users[0];
+  const createdStudent = await doInstance.saveUser({ username: 'chat_kid', displayName: 'Bé Chat', role: 'student' }, 'Super Admin');
+  assert.equal(createdStudent.ok, true);
+
+  const bc = doInstance.postCommunityChatMessage(adminUser, {
+    channel: 'general',
+    text: 'Thông báo từ Quản Trị Viên!',
+    isAdminBroadcast: true,
+    pinned: true
+  });
+  assert.equal(bc.ok, true);
+  assert.equal(bc.message.isAdminBroadcast, true);
+  assert.equal(bc.message.pinned, true);
+
+  const unpin = doInstance.pinCommunityChatMessage('Super Admin', bc.message.id, false);
+  assert.equal(unpin.ok, true);
+  assert.equal(unpin.pinned, false);
+
+  const muteRes = doInstance.muteCommunityChatUser('Super Admin', { userId: createdStudent.user.id, minutes: 30, reason: 'Test mute' });
+  assert.equal(muteRes.ok, true);
+  const mutes = doInstance.listCommunityChatMutes();
+  assert.equal(mutes.ok, true);
+  assert.equal(mutes.mutes.some((m) => m.userId === createdStudent.user.id), true);
+
+  const blockedPost = doInstance.postCommunityChatMessage(createdStudent.user, { channel: 'general', text: 'Hi' });
+  assert.equal(blockedPost.ok, false);
+  assert.equal(blockedPost.status, 403);
+
+  const unmuteRes = doInstance.muteCommunityChatUser('Super Admin', { userId: createdStudent.user.id, minutes: 0 });
+  assert.equal(unmuteRes.ok, true);
+
+  // 5. Deep System Logic Audit executes cleanly against real telemetry_errors SQLite table!
+  const audit = doInstance.runDeepSystemLogicAudit('Super Admin');
+  assert.equal(audit.ok, true);
+  assert.equal(audit.totalChecks, 6);
+  assert.equal(audit.passedCount, 6);
+});

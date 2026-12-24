@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
+import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import {
   getLiveSystemSnapshot,
   subscribeLiveSystemConfig,
@@ -70,6 +71,7 @@ export function getInitialSidebarDesktopMode() {
 export const SIDEBAR_ROUTE_GROUPS = [
   {
     id: 'core',
+    groupIcon: '🏠',
     title: 'Trung Tâm & Lộ Trình',
     dotCls: 'bg-pink-400',
     iconBgCls: 'bg-pink-500/15 border-pink-400/30',
@@ -81,6 +83,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
   },
   {
     id: 'english',
+    groupIcon: '🇬🇧',
     title: 'Tiếng Anh 3D (A0 → C2)',
     dotCls: 'bg-cyan-400',
     iconBgCls: 'bg-cyan-500/15 border-cyan-400/30',
@@ -93,6 +96,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
   },
   {
     id: 'chinese',
+    groupIcon: '🏮',
     title: 'Tiếng Trung HSK 1 → 9',
     dotCls: 'bg-rose-400',
     iconBgCls: 'bg-rose-500/15 border-rose-400/30',
@@ -104,6 +108,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
   },
   {
     id: 'arena',
+    groupIcon: '🎮',
     title: 'Đấu Trường & Siêu Game',
     dotCls: 'bg-fuchsia-400',
     iconBgCls: 'bg-fuchsia-500/15 border-fuchsia-400/30',
@@ -116,6 +121,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
   },
   {
     id: 'media',
+    groupIcon: '🎬',
     title: 'Học Viện Video & Biên Tập',
     dotCls: 'bg-violet-400',
     iconBgCls: 'bg-violet-500/15 border-violet-400/30',
@@ -125,6 +131,16 @@ export const SIDEBAR_ROUTE_GROUPS = [
     ]
   }
 ];
+
+function getInitialSidebarFolders(tabId) {
+  const owner = SIDEBAR_ROUTE_GROUPS.find((g) => g.items.some((it) => it.id === tabId || (it.id === 'games' && tabId === 'quiz')));
+  const activeGroupId = owner ? owner.id : 'core';
+  const map = { tools: true, system: true };
+  for (const g of SIDEBAR_ROUTE_GROUPS) {
+    map[g.id] = g.id !== activeGroupId;
+  }
+  return map;
+}
 
 function SystemVerticalSidebarInner({
   desktopMode = 'expanded',
@@ -153,12 +169,13 @@ function SystemVerticalSidebarInner({
   addToast
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [collapsedGroups, setCollapsedGroups] = useState({});
+  const [collapsedGroups, setCollapsedGroups] = useState(() => getInitialSidebarFolders(activeTab));
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
   const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
   const [ecoSnap, setEcoSnap] = useState(() => getLifecycleSnapshot());
   const [updateState, setUpdateState] = useState(() => getAppUpdateState());
   const [aiReminderCount, setAiReminderCount] = useState(0);
+  const activeMotif = useActiveLayoutMotif();
   const searchInputRef = useRef(null);
 
   const coStudyRoom = useCoStudyRoom();
@@ -192,8 +209,27 @@ function SystemVerticalSidebarInner({
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileOpen, onCloseMobile]);
 
+  // Auto-open the folder containing the active route while keeping other folders cleanly folded
+  useEffect(() => {
+    const owner = SIDEBAR_ROUTE_GROUPS.find((g) => g.items.some((it) => it.id === activeTab || (it.id === 'games' && activeTab === 'quiz')));
+    if (owner) {
+      setCollapsedGroups((prev) => (prev[owner.id] ? { ...prev, [owner.id]: false } : prev));
+    }
+  }, [activeTab]);
+
   const toggleGroup = useCallback((groupId) => {
     setCollapsedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  }, []);
+
+  const allFoldersCollapsed = useMemo(() => {
+    const keys = [...SIDEBAR_ROUTE_GROUPS.map((g) => g.id), 'tools', 'system'];
+    return keys.every((k) => Boolean(collapsedGroups[k]));
+  }, [collapsedGroups]);
+
+  const setAllFolders = useCallback((closed) => {
+    const next = { tools: closed, system: closed };
+    for (const g of SIDEBAR_ROUTE_GROUPS) next[g.id] = closed;
+    setCollapsedGroups(next);
   }, []);
 
   const runAndCloseMobile = useCallback(
@@ -589,28 +625,60 @@ function SystemVerticalSidebarInner({
             <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
           </button>
 
-          {/* Instant Filter Box */}
-          <div className="relative">
-            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              ref={isMobileDrawer ? undefined : searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Lọc nhanh mọi chức năng..."
-              aria-label="Lọc nhanh chức năng trong menu dọc"
-              className="system-vsidebar-search w-full pl-8 pr-7 py-1.5 rounded-xl bg-slate-950/75 border border-white/12 text-[12px] font-semibold text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none transition"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 h-5 w-5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center cursor-pointer"
-                aria-label="Xóa từ khóa lọc"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            )}
+          {/* Live Dynamic System Mascot Companion Strip (Auto-switches with all 20 Admin Motif Themes!) */}
+          <div
+            data-sidebar-mascot-companion={activeMotif.id}
+            className="rounded-2xl border border-amber-300/30 bg-gradient-to-r from-amber-500/12 via-pink-500/10 to-indigo-500/12 px-2.5 py-2 flex items-center gap-2.5"
+            title={activeMotif.mascotGreeting || activeMotif.name}
+          >
+            <div className="h-10 w-10 rounded-xl kawaii-mascot-badge flex items-center justify-center shrink-0">
+              <ThemeMascotArt motifId={activeMotif.id} size={36} showGlow={false} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[9.5px] font-black uppercase tracking-wide text-amber-200/90 truncate">
+                {activeMotif.icon} {activeMotif.region}
+              </div>
+              <div className="text-[11.5px] font-black text-white leading-tight truncate">
+                {activeMotif.mascotName}
+              </div>
+              <div className="text-[9.5px] text-pink-100/80 truncate mt-0.5">
+                {activeMotif.name}
+              </div>
+            </div>
+          </div>
+
+          {/* Instant Filter Box + 1-Click Collapse/Expand All Folders */}
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={isMobileDrawer ? undefined : searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm nhanh chức năng..."
+                aria-label="Lọc nhanh chức năng trong menu dọc"
+                className="system-vsidebar-search w-full pl-8 pr-7 py-1.5 rounded-xl bg-slate-950/75 border border-white/12 text-[12px] font-semibold text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none transition"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-5 w-5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center cursor-pointer"
+                  aria-label="Xóa từ khóa lọc"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setAllFolders(!allFoldersCollapsed)}
+              className="shrink-0 h-8 px-2.5 rounded-xl border border-white/12 bg-white/[0.06] hover:bg-amber-500/20 hover:border-amber-300/45 text-[10px] font-black text-amber-100 cursor-pointer transition whitespace-nowrap"
+              title={allFoldersCollapsed ? 'Mở tất cả nhóm chức năng' : 'Thu gọn tất cả nhóm chức năng'}
+            >
+              {allFoldersCollapsed ? 'Mở hết' : 'Thu gọn'}
+            </button>
           </div>
         </div>
       )}
@@ -687,28 +755,41 @@ function SystemVerticalSidebarInner({
                 );
               }
 
+              const hasActiveInside = group.items.some((it) => isRouteActive(it.id));
               return (
-                <section key={group.id} className="space-y-1">
+                <section
+                  key={group.id}
+                  data-sidebar-folder={group.id}
+                  className={`rounded-2xl border transition overflow-hidden ${
+                    hasActiveInside
+                      ? 'border-pink-300/40 bg-white/[0.055]'
+                      : isGroupClosed
+                        ? 'border-white/[0.08] bg-white/[0.025]'
+                        : 'border-white/15 bg-white/[0.04]'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.id)}
-                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-white/[0.05] transition cursor-pointer"
+                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-white/[0.05] transition cursor-pointer"
                     aria-expanded={!isGroupClosed}
                   >
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <span className={`h-2 w-2 rounded-full shrink-0 ${group.dotCls}`} />
-                      <span className="system-vsidebar-group-title text-[10.5px] font-black uppercase tracking-wider text-slate-300 truncate">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className={`h-6 w-6 rounded-lg border flex items-center justify-center text-[13px] leading-none shrink-0 ${group.iconBgCls}`}>
+                        {group.groupIcon || '✨'}
+                      </span>
+                      <span className="system-vsidebar-group-title text-[11px] font-black tracking-wide text-slate-100 truncate">
                         {group.title}
                       </span>
                     </span>
-                    <span className="flex items-center gap-1 shrink-0 text-slate-400">
-                      <span className="text-[9.5px] font-bold opacity-80">{group.items.length}</span>
+                    <span className="flex items-center gap-1 shrink-0 text-slate-300">
+                      <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black">{group.items.length}</span>
                       {isGroupClosed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                     </span>
                   </button>
 
                   {!isGroupClosed && (
-                    <div className="space-y-1">
+                    <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
                       {group.items.map((item) => {
                         const active = isRouteActive(item.id);
                         const enabledLive = isModuleEnabled(item.id, liveSnap);
@@ -806,21 +887,30 @@ function SystemVerticalSidebarInner({
                   })}
                 </div>
               ) : (
-                <section className="space-y-1 pt-1 border-t border-white/[0.08]">
+                <section
+                  data-sidebar-folder="tools"
+                  className={`rounded-2xl border transition overflow-hidden ${
+                    !normalizedQuery && collapsedGroups.tools
+                      ? 'border-white/[0.08] bg-white/[0.025]'
+                      : 'border-amber-300/30 bg-white/[0.04]'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => toggleGroup('tools')}
-                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-white/[0.05] transition cursor-pointer"
+                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-white/[0.05] transition cursor-pointer"
                     aria-expanded={!(!normalizedQuery && collapsedGroups.tools)}
                   >
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <span className="h-2 w-2 rounded-full shrink-0 bg-amber-400" />
-                      <span className="system-vsidebar-group-title text-[10.5px] font-black uppercase tracking-wider text-slate-300 truncate">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="h-6 w-6 rounded-lg border border-amber-400/35 bg-amber-500/15 flex items-center justify-center text-[13px] leading-none shrink-0">
+                        ✨
+                      </span>
+                      <span className="system-vsidebar-group-title text-[11px] font-black tracking-wide text-slate-100 truncate">
                         Siêu Công Cụ &amp; Học Liệu
                       </span>
                     </span>
-                    <span className="flex items-center gap-1 shrink-0 text-slate-400">
-                      <span className="text-[9.5px] font-bold opacity-80">{filteredToolItems.length}</span>
+                    <span className="flex items-center gap-1 shrink-0 text-slate-300">
+                      <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black">{filteredToolItems.length}</span>
                       {!normalizedQuery && collapsedGroups.tools ? (
                         <ChevronRight className="h-3.5 w-3.5" />
                       ) : (
@@ -830,7 +920,7 @@ function SystemVerticalSidebarInner({
                   </button>
 
                   {(normalizedQuery || !collapsedGroups.tools) && (
-                    <div className="space-y-1">
+                    <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
                       {filteredToolItems.map((tool) => {
                         const IconComp = tool.Icon;
                         return (
@@ -886,21 +976,30 @@ function SystemVerticalSidebarInner({
                   })}
                 </div>
               ) : (
-                <section className="space-y-1 pt-1 border-t border-white/[0.08]">
+                <section
+                  data-sidebar-folder="system"
+                  className={`rounded-2xl border transition overflow-hidden ${
+                    !normalizedQuery && collapsedGroups.system
+                      ? 'border-white/[0.08] bg-white/[0.025]'
+                      : 'border-emerald-300/30 bg-white/[0.04]'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => toggleGroup('system')}
-                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-white/[0.05] transition cursor-pointer"
+                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-white/[0.05] transition cursor-pointer"
                     aria-expanded={!(!normalizedQuery && collapsedGroups.system)}
                   >
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <span className="h-2 w-2 rounded-full shrink-0 bg-emerald-400" />
-                      <span className="system-vsidebar-group-title text-[10.5px] font-black uppercase tracking-wider text-slate-300 truncate">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="h-6 w-6 rounded-lg border border-emerald-400/35 bg-emerald-500/15 flex items-center justify-center text-[13px] leading-none shrink-0">
+                        🛡️
+                      </span>
+                      <span className="system-vsidebar-group-title text-[11px] font-black tracking-wide text-slate-100 truncate">
                         Hệ Thống &amp; Bảo Mật
                       </span>
                     </span>
-                    <span className="flex items-center gap-1 shrink-0 text-slate-400">
-                      <span className="text-[9.5px] font-bold opacity-80">{filteredSystemItems.length}</span>
+                    <span className="flex items-center gap-1 shrink-0 text-slate-300">
+                      <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black">{filteredSystemItems.length}</span>
                       {!normalizedQuery && collapsedGroups.system ? (
                         <ChevronRight className="h-3.5 w-3.5" />
                       ) : (
@@ -910,7 +1009,7 @@ function SystemVerticalSidebarInner({
                   </button>
 
                   {(normalizedQuery || !collapsedGroups.system) && (
-                    <div className="space-y-1">
+                    <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
                       {filteredSystemItems.map((sys) => {
                         const IconComp = sys.Icon;
                         return (

@@ -3,6 +3,7 @@ import { Home, ChevronRight, ChevronsDownUp, ChevronsUpDown, Compass, ChevronDow
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { broadcastBulkFold, setGlobalCompactFold } from '../services/systemFoldEngine.js';
+import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 
 export const ROUTE_MAP = {
   'intro': { slug: 'gioi-thieu', group: 'Học Viện Việt Nam', groupIcon: '🇻🇳', title: `Giới Thiệu Hệ Thống Song Ngữ ${APP_VERSION} 3D`, icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ', nextTabs: ['home', 'flashcards', 'chinese_dict', 'super_arena'] },
@@ -48,6 +49,7 @@ export const PRIMARY_NAV_ITEMS = [
 
 export function PageLocationBar({ activeTab, setActiveTab }) {
   const [guideOpen, setGuideOpen] = useState(false);
+  const activeMotif = useActiveLayoutMotif();
 
   // Hide redundant breadcrumb strip on Home hub to keep the Matryoshka entrance airy
   if (!activeTab || activeTab === 'home') return null;
@@ -71,17 +73,19 @@ export function PageLocationBar({ activeTab, setActiveTab }) {
                 setActiveTab('home');
                 scrollToTop(true);
               }}
-              className="px-2 py-1 rounded-xl bg-white/[0.08] hover:bg-pink-500/25 border border-white/15 text-slate-100 text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer transition whitespace-nowrap"
-              title="Quay về Trung Tâm Học Viện Việt Nam"
+              className="pl-1.5 pr-2 py-0.5 rounded-xl bg-white/[0.08] hover:bg-pink-500/25 border border-white/15 text-slate-100 text-[11px] font-black flex items-center gap-1.5 shrink-0 cursor-pointer transition whitespace-nowrap"
+              title={`Quay về Trung Tâm Học Viện Việt Nam • ${activeMotif.mascotName}`}
             >
-              <Home className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+              <ThemeMascotArt motifId={activeMotif.id} size={20} showGlow={false} />
               <span className="hidden sm:inline">Học Viện Việt Nam</span>
             </button>
           )}
-          <ChevronRight className="hidden md:block h-3.5 w-3.5 text-amber-300/70 shrink-0" />
-          <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/[0.06] text-[10.5px] font-bold text-pink-200 shrink-0 whitespace-nowrap">
-            <span>{currentRoute.groupIcon || '✨'}</span>
-            <span>{currentRoute.group || 'Học Viện'}</span>
+          <span className="hidden md:inline-flex items-center gap-1.5 shrink-0">
+            <ChevronRight className="h-3.5 w-3.5 text-amber-300/70 shrink-0" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/[0.06] text-[10.5px] font-bold text-pink-200 whitespace-nowrap">
+              <span>{currentRoute.groupIcon || '✨'}</span>
+              <span>{currentRoute.group || 'Học Viện'}</span>
+            </span>
           </span>
           <ChevronRight className="h-3.5 w-3.5 text-amber-300/70 shrink-0" />
           <span className="text-sm shrink-0">{currentRoute.icon}</span>

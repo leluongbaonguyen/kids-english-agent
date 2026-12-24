@@ -1,7 +1,8 @@
 import { useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
 import { resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
+import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import {
   applySystemFoldDomAttribute,
   getGlobalCompactFold,
@@ -143,11 +144,26 @@ export function Header({
   const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState(false);
   const [voiceStudioTab, setVoiceStudioTab] = useState(null);
   const [isQuickAudioOpen, setIsQuickAudioOpen] = useState(false);
+  const [isToolsFolderOpen, setIsToolsFolderOpen] = useState(false);
+  const [compactFold, setCompactFold] = useState(() => getGlobalCompactFold());
+  const [studyTimerSnap, setStudyTimerSnap] = useState(() => getStudyTimerState());
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [aiReminderCount, setAiReminderCount] = useState(0);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
-  const [liveMotif, setLiveMotif] = useState(() => resolveLayoutMotif(getLiveSystemSnapshot()?.systemConfig?.layoutMotifId));
+  const liveMotif = useActiveLayoutMotif();
+
+  useEffect(() => {
+    applySystemFoldDomAttribute();
+    const unsubFold = subscribeSystemFold((st) => setCompactFold(Boolean(st?.globalCompact)));
+    const unsubTimer = subscribeStudyTimerUpdates((next) => setStudyTimerSnap(next));
+    return () => {
+      unsubFold();
+      unsubTimer();
+    };
+  }, []);
+
+  const isTimerActive = studyTimerSnap?.active?.status === 'running' || studyTimerSnap?.active?.status === 'paused';
   useEffect(() => {
     const onCount = (e) => setAiReminderCount(Math.max(0, Number(e?.detail?.urgentCount) || 0));
     const onChatEv = (e) => {
@@ -156,14 +172,10 @@ export function Header({
       }
     };
     const onChatOpen = () => setChatUnreadCount(0);
-    const unsubCfg = subscribeLiveSystemConfig((snap) => {
-      setLiveMotif(resolveLayoutMotif(snap?.systemConfig?.layoutMotifId));
-    });
     window.addEventListener('kids-ai-reminder-count', onCount);
     window.addEventListener('kids-community-chat-event', onChatEv);
     window.addEventListener('kids-open-community-chat', onChatOpen);
     return () => {
-      unsubCfg();
       window.removeEventListener('kids-ai-reminder-count', onCount);
       window.removeEventListener('kids-community-chat-event', onChatEv);
       window.removeEventListener('kids-open-community-chat', onChatOpen);
@@ -199,7 +211,10 @@ export function Header({
       setIsVoiceStudioOpen(true);
     };
     const onEsc = (e) => {
-      if (e.key === 'Escape') setIsQuickAudioOpen(false);
+      if (e.key === 'Escape') {
+        setIsQuickAudioOpen(false);
+        setIsToolsFolderOpen(false);
+      }
     };
     window.addEventListener('kids-open-app-launcher', openLauncher);
     window.addEventListener('kids-open-app-update', openUpdate);
@@ -303,37 +318,20 @@ export function Header({
                     Kids Academy 🇻🇳
                   </span>
                   <span
-                    className="hidden 2xl:inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-full bg-white/[0.08] border border-amber-300/35 text-[10px] font-black text-amber-100 whitespace-nowrap"
-                    title={`Họa tiết đang bật: ${liveMotif.name} • Linh vật: ${liveMotif.mascotName}`}
+                    className="hidden xl:inline-flex items-center gap-1 ml-1 pl-1 pr-2 py-0.5 rounded-full bg-white/[0.08] border border-amber-300/40 text-[10px] font-black text-amber-100 whitespace-nowrap"
+                    title={`${liveMotif.name} • Linh vật: ${liveMotif.mascotName} — ${liveMotif.mascotGreeting || ''}`}
                   >
-                    <span>{liveMotif.icon}</span>
-                    <span>{liveMotif.mascotEmoji}</span>
+                    <ThemeMascotArt motifId={liveMotif.id} size={22} showGlow={false} />
+                    <span>{liveMotif.mascotName}</span>
                   </span>
                 </div>
               </div>
             </button>
           </div>
 
-          {/* Right: Decluttered Single-Row Utility Strip */}
+          {/* Right: Ultra-Clean Folder-Style Utility Strip (4 calm controls instead of 10 cluttered icons!) */}
           <div className="flex items-center justify-end gap-1.5 min-w-0 shrink-0">
-            {/* Mobile-only 1-Tap AI Copilot Button (replaces obstructing floating AI bubble on phones) */}
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { mode: 'tutor', view: aiReminderCount > 0 ? 'reminders' : 'chat' } }))}
-              className="relative md:hidden inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black bg-gradient-to-r from-violet-500/35 via-fuchsia-500/28 to-cyan-500/28 border border-fuchsia-300/45 text-white items-center justify-center gap-1 cursor-pointer active:scale-95 transition shrink-0 touch-manipulation"
-              title={aiReminderCount > 0 ? `Mở Gia Sư AI (${aiReminderCount} nhắc nhở ưu tiên)` : 'Mở Gia Sư AI Song Ngữ'}
-              aria-label="Mở Gia Sư AI"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-              <span>AI</span>
-              {aiReminderCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full bg-rose-500 text-white text-[8.5px] font-black leading-none text-center border border-white">
-                  {aiReminderCount > 9 ? '9+' : aiReminderCount}
-                </span>
-              )}
-            </button>
-
-            {/* 1-Tap Global Real-Time Community Chat Button (Students + Parents + Admin) */}
+            {/* 1. Global Real-Time Community Chat */}
             <button
               type="button"
               data-header-community-chat-btn="true"
@@ -341,12 +339,12 @@ export function Header({
                 setChatUnreadCount(0);
                 window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }));
               }}
-              className="relative inline-flex h-9 w-9 lg:w-auto lg:px-2.5 rounded-2xl text-[11px] font-black bg-gradient-to-r from-pink-500/25 via-rose-500/25 to-amber-500/25 border border-amber-300/45 text-amber-100 hover:text-white hover:border-amber-200 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
+              className="relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-2xl text-[11px] font-black bg-gradient-to-r from-pink-500/25 via-rose-500/25 to-amber-500/25 border border-amber-300/45 text-amber-100 hover:text-white hover:border-amber-200 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
               title="Mở Kênh Chat Chung Toàn Hệ Thống (Học viên, Phụ huynh & Mời chơi 2–6 người)"
               aria-label="Kênh Chat Chung"
             >
-              <MessageCircle className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-amber-300 shrink-0" />
-              <span className="hidden lg:inline">Chat Chung</span>
+              <MessageCircle className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-amber-300 shrink-0" />
+              <span className="hidden sm:inline">Chat Chung</span>
               {chatUnreadCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full bg-rose-500 text-white text-[8.5px] font-black leading-none text-center border border-white">
                   {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
@@ -354,55 +352,219 @@ export function Header({
               )}
             </button>
 
-            {/* 1-Tap Super 3D Study Timer Clock Button */}
-            <HeaderStudyClockButton />
+            {/* 2. Live Study Clock Badge (Only shown inline when timer is actively ticking; otherwise tucked inside Thư Mục Tiện Ích!) */}
+            {isTimerActive && <HeaderStudyClockButton />}
 
-            {/* 1-Tap System-Wide Foldable / Compact Mode Toggle (Applies Across Entire App!) */}
-            <HeaderSystemFoldButton />
-
-            {/* Global Command Palette (Ctrl+K) — hidden on narrow <sm phones so Header stays spacious & zero-overlap */}
-            {onOpenCommandPalette && (
+            {/* 3. User Profile + Live Stars / Streak */}
+            {onOpenUserProfile && (
               <button
                 type="button"
-                onClick={onOpenCommandPalette}
-                className="hidden sm:inline-flex h-9 w-9 lg:w-auto lg:px-2.5 rounded-2xl text-[11px] font-bold bg-slate-900/90 border border-cyan-400/30 text-cyan-300 hover:text-white hover:border-cyan-400/70 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation"
-                title="Tìm kiếm nhanh phân hệ & từ vựng Anh–Trung (Ctrl+K)"
-                aria-label="Tìm nhanh"
+                onClick={onOpenUserProfile}
+                className="inline-flex h-9 items-center gap-1 sm:gap-1.5 px-2.5 rounded-2xl bg-slate-900/90 border border-amber-400/35 text-amber-200 hover:text-white hover:border-amber-400/75 transition cursor-pointer active:scale-95 text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
+                title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
               >
-                <Search className="h-4 w-4 lg:h-3.5 lg:w-3.5 shrink-0" />
-                <span className="hidden 2xl:inline">Tìm nhanh</span>
+                <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
+                <span className="font-mono-code">{progressSnap.stars}</span>
+                {progressSnap.streakDays > 0 && (
+                  <span className="hidden md:inline-flex items-center gap-0.5 pl-1 border-l border-white/10 text-emerald-300">
+                    <Flame className="h-3 w-3 shrink-0" />
+                    {progressSnap.streakDays}d
+                  </span>
+                )}
               </button>
             )}
 
-            {/* Native Voice Speed & Volume Quick Sliders + Studio Trigger */}
+            {/* 4. Collapsible Popover: "Tiện Ích" (Nested group behavior without literal folder chrome!) */}
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setIsQuickAudioOpen((prev) => !prev)}
-                className={`h-9 w-9 lg:w-auto lg:px-2.5 rounded-2xl text-[11px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation ${isQuickAudioOpen
-                  ? 'bg-indigo-600/35 border-indigo-400 text-white'
-                  : 'bg-slate-900/90 border-indigo-400/30 text-indigo-200 hover:text-white hover:border-indigo-400'
-                  }`}
-                title="Chỉnh nhanh Tốc Độ & Âm Lượng đọc"
-                aria-label="Âm thanh và tốc độ đọc"
+                data-header-tools-folder="true"
+                aria-expanded={isToolsFolderOpen}
+                onClick={() => {
+                  setIsQuickAudioOpen(false);
+                  setIsToolsFolderOpen((prev) => !prev);
+                }}
+                className={`relative inline-flex h-9 px-2.5 sm:px-3 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                  isToolsFolderOpen
+                    ? 'bg-gradient-to-r from-amber-400/30 via-pink-500/30 to-cyan-500/30 border-amber-300 text-white shadow-md'
+                    : 'bg-slate-900/90 border-cyan-300/35 text-cyan-100 hover:text-white hover:border-cyan-300/75'
+                }`}
+                title="Mở bảng Tiện Ích Nhanh (Đồng hồ 3D, Tìm nhanh, Giọng đọc, Thu gọn, Cập nhật, Khóa bé)"
+                aria-label="Mở tiện ích nhanh"
               >
-                {activeVolDisplay === 0 ? (
-                  <VolumeX className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-rose-400 shrink-0" />
-                ) : (
-                  <Volume2 className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-cyan-300 shrink-0" />
+                <SlidersHorizontal className={`h-3.5 w-3.5 shrink-0 ${isToolsFolderOpen ? 'text-amber-300' : 'text-cyan-300'}`} />
+                <span className="hidden sm:inline">Tiện Ích</span>
+                <ChevronDown className={`h-3 w-3 opacity-80 transition-transform ${isToolsFolderOpen ? 'rotate-180' : ''}`} />
+                {(updateState.hasUpdate || isChildLocked || aiReminderCount > 0) && (
+                  <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-950 ${isChildLocked ? 'bg-amber-400' : updateState.hasUpdate ? 'bg-emerald-400' : 'bg-rose-400'}`} />
                 )}
-                <span className="hidden 2xl:inline font-mono-code">
-                  {activeRateDisplay.toFixed(1)}x
-                </span>
               </button>
+
+              {isToolsFolderOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setIsToolsFolderOpen(false)} />
+                  <div
+                    data-header-tools-folder-panel="true"
+                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+60px)] sm:top-full sm:mt-2 sm:w-[340px] max-w-[94vw] mx-auto z-[90] rounded-3xl bg-[#110c2b]/96 border border-amber-300/45 shadow-2xl p-3.5 space-y-2.5 animate-fadeIn"
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                      <span className="text-xs font-black text-amber-200 flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                        <span>Tiện Ích Nhanh (6 Mục)</span>
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-400">
+                        {activeRateDisplay.toFixed(1)}x • {activeVolDisplay}%
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        data-study-clock-btn="true"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          openStudyClockStudio();
+                        }}
+                        className="p-2.5 rounded-2xl bg-slate-900/90 hover:bg-fuchsia-500/20 border border-fuchsia-300/35 text-left flex items-center gap-2 cursor-pointer transition"
+                      >
+                        <Timer className="h-4 w-4 text-fuchsia-300 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-white truncate">Đồng Hồ 3D</div>
+                          <div className="text-[9.5px] text-slate-300 truncate">{isTimerActive ? 'Đang chạy' : 'Đếm giờ học'}</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          onOpenCommandPalette?.();
+                        }}
+                        className="p-2.5 rounded-2xl bg-slate-900/90 hover:bg-cyan-500/20 border border-cyan-300/35 text-left flex items-center gap-2 cursor-pointer transition"
+                      >
+                        <Search className="h-4 w-4 text-cyan-300 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-white truncate">Tìm Nhanh</div>
+                          <div className="text-[9.5px] text-slate-300 truncate">Phím Ctrl+K</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          setIsQuickAudioOpen(true);
+                        }}
+                        className="p-2.5 rounded-2xl bg-slate-900/90 hover:bg-indigo-500/20 border border-indigo-300/35 text-left flex items-center gap-2 cursor-pointer transition"
+                      >
+                        {activeVolDisplay === 0 ? (
+                          <VolumeX className="h-4 w-4 text-rose-400 shrink-0" />
+                        ) : (
+                          <Volume2 className="h-4 w-4 text-indigo-300 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-white truncate">Giọng Đọc</div>
+                          <div className="text-[9.5px] text-slate-300 truncate">Anh–Trung–Việt</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-system-fold-toggle="true"
+                        aria-pressed={compactFold}
+                        onClick={() => {
+                          const next = toggleGlobalCompactFold();
+                          setCompactFold(Boolean(next?.globalCompact));
+                          setIsToolsFolderOpen(false);
+                        }}
+                        className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                          compactFold
+                            ? 'bg-amber-500/25 border-amber-300/65 text-amber-100'
+                            : 'bg-slate-900/90 hover:bg-cyan-500/20 border-cyan-300/30 text-white'
+                        }`}
+                      >
+                        {compactFold ? (
+                          <ChevronsUpDown className="h-4 w-4 text-amber-300 shrink-0" />
+                        ) : (
+                          <ChevronsDownUp className="h-4 w-4 text-cyan-300 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-white truncate">{compactFold ? 'Mở Đủ Mục' : 'Thu Gọn Hết'}</div>
+                          <div className="text-[9.5px] text-slate-300 truncate">Toàn trang</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label="Cập nhật phiên bản mới nhất"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          setIsUpdateModalOpen(true);
+                        }}
+                        className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                          updateState.hasUpdate
+                            ? 'bg-emerald-500/25 border-emerald-300/65 text-emerald-100'
+                            : 'bg-slate-900/90 hover:bg-emerald-500/15 border-emerald-300/30 text-white'
+                        }`}
+                      >
+                        <DownloadCloud className="h-4 w-4 text-emerald-300 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-white truncate">{updateState.hasUpdate ? 'Có Bản Mới!' : 'Cập Nhật'}</div>
+                          <div className="text-[9.5px] text-slate-300 truncate">Đồng bộ App</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          if (isChildLocked) {
+                            requestUnlock(null, 'Phụ huynh bấm mở khóa từ Thư Mục Tiện Ích');
+                          } else {
+                            activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
+                          }
+                        }}
+                        className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                          isChildLocked
+                            ? 'bg-amber-400 text-slate-950 border-amber-200'
+                            : 'bg-slate-900/90 hover:bg-amber-500/20 border-amber-300/35 text-white'
+                        }`}
+                      >
+                        {isChildLocked ? (
+                          <Lock className="h-4 w-4 shrink-0" />
+                        ) : (
+                          <ShieldCheck className="h-4 w-4 text-amber-300 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div className={`text-[11px] font-black truncate ${isChildLocked ? 'text-slate-950' : 'text-white'}`}>
+                            {isChildLocked ? 'Đang Khóa' : 'Khóa Bé'}
+                          </div>
+                          <div className={`text-[9.5px] truncate ${isChildLocked ? 'text-slate-800' : 'text-slate-300'}`}>
+                            Bảo vệ phiên
+                          </div>
+                        </div>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsToolsFolderOpen(false);
+                        window.dispatchEvent(new CustomEvent('kids-open-ai-copilot', { detail: { mode: 'tutor', view: aiReminderCount > 0 ? 'reminders' : 'chat' } }));
+                      }}
+                      className="w-full py-2 px-3 rounded-2xl bg-gradient-to-r from-violet-500/35 via-fuchsia-500/28 to-cyan-500/28 border border-fuchsia-300/45 text-white text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110 transition"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                      <span>Mở Gia Sư AI Song Ngữ {aiReminderCount > 0 ? `(${aiReminderCount} nhắc nhở)` : ''}</span>
+                    </button>
+                  </div>
+                </>
+              )}
 
               {isQuickAudioOpen && (
                 <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setIsQuickAudioOpen(false)}
-                  />
-                  <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+60px)] sm:top-full sm:mt-2 sm:w-96 max-w-[94vw] mx-auto z-[90] rounded-3xl bg-[#0a0f24]/95 border border-indigo-400/50 shadow-2xl backdrop-blur-xl p-3.5 space-y-2.5 animate-fadeIn">
+                  <div className="fixed inset-0 z-40" onClick={() => setIsQuickAudioOpen(false)} />
+                  <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+60px)] sm:top-full sm:mt-2 sm:w-96 max-w-[94vw] mx-auto z-[90] rounded-3xl bg-[#0a0f24]/96 border border-indigo-400/50 shadow-2xl p-3.5 space-y-2.5 animate-fadeIn">
                     <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
                       <span className="text-xs font-black text-white">
                         🎛️ Tốc Độ &amp; Âm Lượng Toàn Hệ Thống
@@ -444,70 +606,7 @@ export function Header({
               )}
             </div>
 
-            {/* 1-Tap App Update Button (Shown on mobile ONLY when update is available to keep phone bar spacious; always in Menu & sm+) */}
-            <button
-              type="button"
-              onClick={() => setIsUpdateModalOpen(true)}
-              className={`relative h-9 items-center justify-center gap-1 px-2.5 rounded-2xl text-[11px] font-black transition cursor-pointer active:scale-95 border whitespace-nowrap shrink-0 touch-manipulation ${updateState.hasUpdate
-                ? 'inline-flex bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.4)]'
-                : 'hidden sm:inline-flex bg-slate-900/90 border-cyan-400/25 text-cyan-200 hover:text-white hover:border-cyan-400/60'
-                }`}
-              title={
-                updateState.hasUpdate
-                  ? '🚀 Đã có phiên bản mới! Bấm để cập nhật an toàn ngay'
-                  : 'Kiểm tra & cập nhật phiên bản mới nhất'
-              }
-              aria-label="Cập nhật phiên bản mới nhất"
-            >
-              <DownloadCloud className="h-3.5 w-3.5 shrink-0" />
-              <span className={updateState.hasUpdate ? 'inline' : 'hidden 2xl:inline'}>
-                {updateState.hasUpdate ? 'Mới!' : 'Cập nhật'}
-              </span>
-              {updateState.hasUpdate && (
-                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-950" />
-              )}
-            </button>
-
-            {/* User Profile + Live Stars / Streak */}
-            {onOpenUserProfile && (
-              <button
-                type="button"
-                onClick={onOpenUserProfile}
-                className="inline-flex h-9 items-center gap-1 sm:gap-1.5 px-2.5 rounded-2xl bg-slate-900/90 border border-amber-400/30 text-amber-200 hover:text-white hover:border-amber-400/70 transition cursor-pointer active:scale-95 text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
-                title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
-              >
-                <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
-                <span className="font-mono-code">{progressSnap.stars}</span>
-                {progressSnap.streakDays > 0 && (
-                  <span className="hidden md:inline-flex items-center gap-0.5 pl-1 border-l border-white/10 text-emerald-300">
-                    <Flame className="h-3 w-3 shrink-0" />
-                    {progressSnap.streakDays}d
-                  </span>
-                )}
-              </button>
-            )}
-
-            {/* Kid Lock (Desktop/Tablet header; also 1-tap inside Menu on mobile) */}
-            <button
-              type="button"
-              onClick={() => {
-                if (isChildLocked) {
-                  requestUnlock(null, 'Phụ huynh bấm mở khóa trên thanh tiêu đề');
-                } else {
-                  activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
-                }
-              }}
-              className={`hidden md:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-bold transition items-center gap-1 cursor-pointer border whitespace-nowrap shrink-0 ${isChildLocked
-                ? 'bg-amber-400 text-slate-950 border-amber-200'
-                : 'bg-slate-900/90 border-pink-300/15 text-amber-300 hover:text-white hover:border-amber-400/40'
-                }`}
-              title={isChildLocked ? 'Đang bật Khóa Trẻ Em' : 'Bật Khóa Trẻ Em an toàn'}
-            >
-              {isChildLocked ? <Lock className="h-3.5 w-3.5 shrink-0" /> : <ShieldCheck className="h-3.5 w-3.5 shrink-0" />}
-              <span className="hidden 2xl:inline">{isChildLocked ? 'Đã Khóa' : 'Khóa Bé'}</span>
-            </button>
-
-            {/* All-in-One App Launcher Button (Desktop/Tablet; Mobile uses the bottom tab bar's 'Tất Cả' button) */}
+            {/* 5. All-in-One App Launcher Button (Desktop/Tablet; Mobile uses Bottom Dock 'Tất Cả') */}
             <button
               type="button"
               onClick={() => setIsLauncherOpen(true)}

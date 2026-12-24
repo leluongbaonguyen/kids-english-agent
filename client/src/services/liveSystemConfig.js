@@ -123,6 +123,50 @@ export function getLiveSystemSnapshot() {
   return currentSnapshot;
 }
 
+/**
+ * Directly commits an authoritative Admin sync/mutation snapshot into local live config state
+ * so Admin actions reflect in 0ms across Header, Sidebar, Motifs, Backdrops & Student Preview
+ * without waiting for any edge CDN cache TTL.
+ */
+export function applyAuthoritativeAdminSnapshot(adminData = {}) {
+  if (!adminData || typeof adminData !== 'object') return currentSnapshot;
+  const nextRev = Number(adminData.revision) || Number(currentSnapshot.revision) || 1;
+  const nextSys = adminData.systemConfig
+    ? sanitizeSystemConfig({ ...currentSnapshot.systemConfig, ...adminData.systemConfig })
+    : currentSnapshot.systemConfig;
+
+  currentSnapshot = {
+    ...currentSnapshot,
+    connected: true,
+    revision: Math.max(Number(currentSnapshot.revision) || 0, nextRev),
+    serverTime: adminData.serverTime || new Date().toISOString(),
+    systemConfig: nextSys,
+    ...(Array.isArray(adminData.modules) ? { moduleControls: adminData.modules } : {}),
+    ...(Array.isArray(adminData.moduleControls) ? { moduleControls: adminData.moduleControls } : {}),
+    ...(Array.isArray(adminData.featureFlags) ? { featureFlags: adminData.featureFlags } : {}),
+    ...(adminData.globalLevelLocks ? { levelOverrides: adminData.globalLevelLocks } : {}),
+    ...(adminData.levelOverrides ? { levelOverrides: adminData.levelOverrides } : {}),
+    ...(adminData.arenaConfig ? { arenaConfig: adminData.arenaConfig } : {}),
+    ...(Array.isArray(adminData.vocabOverrides) ? { vocabOverrides: adminData.vocabOverrides } : {}),
+    ...(Array.isArray(adminData.chineseOverrides) ? { chineseOverrides: adminData.chineseOverrides } : {}),
+    ...(Array.isArray(adminData.videoOverrides) ? { videoOverrides: adminData.videoOverrides } : {}),
+    ...(Array.isArray(adminData.lessons) ? { lessons: adminData.lessons } : {}),
+    ...(Array.isArray(adminData.ageGroups) ? { ageGroups: adminData.ageGroups } : {}),
+    ...(Array.isArray(adminData.agents) ? { aiAgents: adminData.agents } : {})
+  };
+  if (currentSnapshot.revision > 0) {
+    lastBootstrapEtag = `"rev-${currentSnapshot.revision}"`;
+  }
+  try {
+    localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(currentSnapshot));
+    if (currentSnapshot.levelOverrides) {
+      localStorage.setItem('kids_admin_level_overrides', JSON.stringify(currentSnapshot.levelOverrides));
+    }
+  } catch { }
+  broadcastSnapshot();
+  return currentSnapshot;
+}
+
 export async function refreshLiveSystemSnapshot(force = false, minRevision = 0) {
   if (typeof window === 'undefined') return currentSnapshot;
   if (inflightPromise && !force) return inflightPromise;
@@ -139,8 +183,10 @@ export async function refreshLiveSystemSnapshot(force = false, minRevision = 0) 
 
   const reqUrl =
     minRevision > 0
-      ? `/api/v1/public/bootstrap?rev=${encodeURIComponent(String(minRevision))}`
-      : '/api/v1/public/bootstrap';
+      ? `/api/v1/public/bootstrap?rev=${encodeURIComponent(String(minRevision))}${force ? `&fresh=1&t=${Date.now()}` : ''}`
+      : force
+        ? `/api/v1/public/bootstrap?fresh=1&t=${Date.now()}`
+        : '/api/v1/public/bootstrap';
 
   const reqPromise = (async () => {
     try {

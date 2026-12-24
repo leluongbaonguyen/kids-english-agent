@@ -5625,7 +5625,7 @@ export class SystemAdminDO extends DurableObject {
       sql.exec('SELECT COUNT(*) AS c FROM user_sessions WHERE revoked_at IS NULL AND expires_at > ?', new Date().toISOString()).toArray()[0]?.c || 0
     );
     const chatMsgCount = Number(sql.exec('SELECT COUNT(*) AS c FROM community_chat_messages WHERE deleted = 0').toArray()[0]?.c || 0);
-    const openErrCount = Number(sql.exec("SELECT COUNT(*) AS c FROM error_groups WHERE status != 'resolved'").toArray()[0]?.c || 0);
+    const openErrCount = Number(sql.exec("SELECT COUNT(*) AS c FROM telemetry_errors WHERE status != 'resolved'").toArray()[0]?.c || 0);
     const wsSockets = this.ctx.getWebSockets().length;
 
     const checks = [

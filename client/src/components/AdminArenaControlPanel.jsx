@@ -310,8 +310,17 @@ export default function AdminArenaControlPanel({
               <label className="inline-flex items-center gap-2 font-black text-emerald-200 cursor-pointer">
                 <input
                   type="checkbox"
+                  disabled={isSaving}
                   checked={Boolean(draft.unlockAllArenaStages)}
-                  onChange={(e) => setDraft((p) => ({ ...p, unlockAllArenaStages: e.target.checked }))}
+                  onChange={(e) => {
+                    const nextVal = e.target.checked;
+                    const nextDraft = { ...draft, unlockAllArenaStages: nextVal };
+                    setDraft(nextDraft);
+                    runLiveMutation(
+                      () => adminApi.updateArenaConfig(nextDraft),
+                      nextVal ? `🔓 Đã MỞ TỰ DO toàn bộ ${TOTAL_STAGES}/${TOTAL_STAGES} ải ngay lập tức!` : '🔒 Đã tắt mở tự do 300 ải!'
+                    );
+                  }}
                   className="w-4 h-4 accent-emerald-500"
                 />
                 <span>Mở tự do toàn bộ {TOTAL_STAGES}/{TOTAL_STAGES} ải</span>
@@ -320,8 +329,17 @@ export default function AdminArenaControlPanel({
               <label className="inline-flex items-center gap-2 font-black text-cyan-200 cursor-pointer">
                 <input
                   type="checkbox"
+                  disabled={isSaving}
                   checked={Boolean(draft.unlockAllMemoryStages)}
-                  onChange={(e) => setDraft((p) => ({ ...p, unlockAllMemoryStages: e.target.checked }))}
+                  onChange={(e) => {
+                    const nextVal = e.target.checked;
+                    const nextDraft = { ...draft, unlockAllMemoryStages: nextVal };
+                    setDraft(nextDraft);
+                    runLiveMutation(
+                      () => adminApi.updateArenaConfig(nextDraft),
+                      nextVal ? '🔓 Đã MỞ TỰ DO 10/10 cấp Lật Thẻ 3D!' : '🔒 Đã tắt mở tự do Lật Thẻ 3D!'
+                    );
+                  }}
                   className="w-4 h-4 accent-cyan-500"
                 />
                 <span>Mở tự do 10/10 cấp Lật Thẻ 3D</span>
@@ -334,8 +352,16 @@ export default function AdminArenaControlPanel({
                 <button
                   key={n}
                   type="button"
-                  onClick={() => setDraft((p) => ({ ...p, unlockedMaxTier: n }))}
-                  className={`w-7 h-7 rounded-lg font-black border cursor-pointer ${
+                  disabled={isSaving}
+                  onClick={() => {
+                    const nextDraft = { ...draft, unlockedMaxTier: n };
+                    setDraft(nextDraft);
+                    runLiveMutation(
+                      () => adminApi.updateArenaConfig(nextDraft),
+                      `🔓 Đã mở sẵn Đấu Trường tới Đại Cõi Cấp ${n}/${TOTAL_TIERS}!`
+                    );
+                  }}
+                  className={`w-7 h-7 rounded-lg font-black border cursor-pointer disabled:opacity-50 ${
                     Number(draft.unlockedMaxTier) === n
                       ? 'bg-cyan-500 text-slate-950 border-white'
                       : 'bg-white/10 text-slate-200 border-white/15'
@@ -501,8 +527,17 @@ export default function AdminArenaControlPanel({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setDraft((p) => ({ ...p, enabledGames: { ...p.enabledGames, [g.id]: !on } }))}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black border shrink-0 cursor-pointer ${
+                    disabled={isSaving}
+                    onClick={() => {
+                      const nextOn = !on;
+                      const nextDraft = { ...draft, enabledGames: { ...draft.enabledGames, [g.id]: nextOn } };
+                      setDraft(nextDraft);
+                      runLiveMutation(
+                        () => adminApi.updateArenaConfig(nextDraft),
+                        `${nextOn ? '🔓 Đã MỞ' : '🔒 Đã KHÓA'} game "${g.name}" trên Production!`
+                      );
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black border shrink-0 cursor-pointer disabled:opacity-50 ${
                       on ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-rose-500/25 border-rose-400 text-rose-200'
                     }`}
                   >
@@ -526,8 +561,17 @@ export default function AdminArenaControlPanel({
                     </div>
                     <button
                       type="button"
-                      onClick={() => setDraft((p) => ({ ...p, enabledModes: { ...p.enabledModes, [m.id]: !on } }))}
-                      className={`px-3 py-1 rounded-xl text-[11px] font-black border shrink-0 cursor-pointer ${
+                      disabled={isSaving}
+                      onClick={() => {
+                        const nextOn = !on;
+                        const nextDraft = { ...draft, enabledModes: { ...draft.enabledModes, [m.id]: nextOn } };
+                        setDraft(nextDraft);
+                        runLiveMutation(
+                          () => adminApi.updateArenaConfig(nextDraft),
+                          `${nextOn ? '🔓 Đã MỞ' : '🔒 Đã KHÓA'} dạng bài "${m.name}" trên Production!`
+                        );
+                      }}
+                      className={`px-3 py-1 rounded-xl text-[11px] font-black border shrink-0 cursor-pointer disabled:opacity-50 ${
                         on ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-rose-500/25 border-rose-400 text-rose-200'
                       }`}
                     >
@@ -581,8 +625,17 @@ export default function AdminArenaControlPanel({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setDraft((p) => ({ ...p, enableAcademic2000: !(p.enableAcademic2000 !== false) }))}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black border shrink-0 cursor-pointer ${
+                  disabled={isSaving}
+                  onClick={() => {
+                    const nextOn = !(draft.enableAcademic2000 !== false);
+                    const nextDraft = { ...draft, enableAcademic2000: nextOn };
+                    setDraft(nextDraft);
+                    runLiveMutation(
+                      () => adminApi.updateArenaConfig(nextDraft),
+                      `${nextOn ? '🔓 Đã MỞ' : '🔒 Đã KHÓA'} Kho +2,000 Bài Tập Mẫu Giáo → Tiến Sĩ!`
+                    );
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black border shrink-0 cursor-pointer disabled:opacity-50 ${
                     draft.enableAcademic2000 !== false
                       ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                       : 'bg-rose-500/25 border-rose-400 text-rose-200'

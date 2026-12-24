@@ -10,9 +10,11 @@ import {
   DEFAULT_LAYOUT_MOTIF_ID,
   LAYOUT_MOTIF_CATEGORIES,
   LAYOUT_MOTIFS_CATALOG,
-  resolveLayoutMotif
+  resolveLayoutMotif,
+  getMotifPreviewRibbonUri
 } from '../constants/layoutMotifsCatalog.js';
 import { KawaiiBackdropMiniPreview } from './KawaiiStaticBackdrop.jsx';
+import { ThemeMascotArt } from './ThemeMascotArt.jsx';
 import { normalizeSearchText } from '../services/liveSystemConfig.js';
 
 export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
@@ -119,9 +121,8 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
           <div className="rounded-3xl border border-amber-400/40 bg-slate-900/92 p-4 sm:p-5 shadow-xl space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                <div className="w-16 h-16 rounded-2xl kawaii-mascot-badge flex flex-col items-center justify-center shrink-0">
-                  <span className="text-2xl leading-none">{(previewMotif || liveMotif).icon}</span>
-                  <span className="text-[11px] leading-none mt-1">{(previewMotif || liveMotif).mascotEmoji}</span>
+                <div className="w-16 h-16 rounded-2xl kawaii-mascot-badge flex items-center justify-center shrink-0">
+                  <ThemeMascotArt motifId={(previewMotif || liveMotif).id} size={56} />
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -223,13 +224,24 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                   }`}
                 >
                   <div
-                    className="p-3.5 border-b border-white/10 relative"
+                    className="pt-7 px-3.5 pb-3.5 border-b border-white/10 relative overflow-hidden"
                     style={{
                       background: `linear-gradient(135deg, ${m.velvetTop} 0%, ${m.velvetBot} 100%)`,
-                      boxShadow: `inset 0 2px 0 ${m.borderColor}`
+                      boxShadow: `inset 0 2.5px 0 ${m.borderColor}`
                     }}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    {/* Live Rendered Intricate Border Ribbon Preview inside every single card! */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-0 inset-x-0 h-[26px] pointer-events-none"
+                      style={{
+                        backgroundImage: getMotifPreviewRibbonUri(m),
+                        backgroundSize: '360px 24px',
+                        backgroundRepeat: 'repeat-x',
+                        backgroundPosition: 'center top'
+                      }}
+                    />
+                    <div className="flex items-center justify-between gap-2 relative z-10">
                       <span className="px-2 py-0.5 rounded-full bg-slate-950/80 border border-white/20 text-[10px] font-black text-white">
                         {m.icon} #{String(m.number).padStart(2, '0')}
                       </span>
@@ -237,14 +249,14 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                         {isLive ? '✓ Đang Live' : isPreviewing ? '👁️ Đang Thử' : m.region}
                       </span>
                     </div>
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="w-10 h-10 rounded-2xl bg-slate-950/75 border border-white/25 flex items-center justify-center text-xl">
-                          {m.mascotEmoji}
+                    <div className="mt-2.5 flex items-center justify-between gap-2 relative z-10">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-12 h-12 rounded-2xl kawaii-mascot-badge flex items-center justify-center shrink-0">
+                          <ThemeMascotArt motifId={m.id} size={46} showGlow={false} />
                         </span>
                         <div>
-                          <div className="text-[10px] font-bold text-slate-300">Linh Vật Tương Ứng</div>
-                          <div className="text-xs font-black text-white">{m.mascotName}</div>
+                          <div className="text-[9.5px] font-bold text-slate-300">Linh Vật Hệ Thống</div>
+                          <div className="text-xs font-black text-white leading-tight">{m.mascotName}</div>
                         </div>
                       </div>
                       <div className="flex items-center gap-1">

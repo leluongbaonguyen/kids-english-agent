@@ -32,7 +32,9 @@ import {
   RotateCcw,
   Smartphone,
   Gamepad2,
-  Palette
+  Palette,
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
@@ -51,7 +53,8 @@ import {
 import {
   applyVocabOverrides,
   applyChineseOverrides,
-  applyVideoOverrides
+  applyVideoOverrides,
+  applyAuthoritativeAdminSnapshot
 } from '../services/liveSystemConfig.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
@@ -61,7 +64,11 @@ import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
 import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
 import { DEFAULT_KAWAII_BACKDROP_ID, resolveKawaiiBackdrop } from '../constants/kawaiiBackdropsCatalog.js';
-import { DEFAULT_LAYOUT_MOTIF_ID, resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
+import {
+  DEFAULT_LAYOUT_MOTIF_ID,
+  resolveLayoutMotif,
+  applyLayoutMotifToDocument
+} from '../constants/layoutMotifsCatalog.js';
 
 function extractYouTubeId(input) {
   if (!input) return '';
@@ -73,6 +80,7 @@ function extractYouTubeId(input) {
 
 const NAV_GROUPS = [
   {
+    groupIcon: '⚡',
     groupTitle: '1. ĐIỀU HÀNH LIVE (4)',
     items: [
       { key: 'overview', label: 'Tổng Quan & Health', icon: Activity },
@@ -82,6 +90,7 @@ const NAV_GROUPS = [
     ]
   },
   {
+    groupIcon: '👥',
     groupTitle: '2. NGƯỜI DÙNG & GAME (4)',
     items: [
       { key: 'users', label: 'Tài Khoản & Cấp Phát', icon: Users },
@@ -91,6 +100,7 @@ const NAV_GROUPS = [
     ]
   },
   {
+    groupIcon: '📚',
     groupTitle: '3. KHO NỘI DUNG SỐNG (4)',
     items: [
       { key: 'vocab_en', label: 'Từ Vựng Anh 3D', icon: Database },
@@ -100,6 +110,7 @@ const NAV_GROUPS = [
     ]
   },
   {
+    groupIcon: '🎨',
     groupTitle: '4. DI SẢN, AI & OPS (4)',
     items: [
       { key: 'backdrops', label: '20 Họa Tiết & 20 Nền', icon: Palette },
@@ -131,6 +142,8 @@ export default function AdminDashboardView({
   onPreviewMotif
 }) {
   const [activeTab, setActiveTab] = useState('overview');
+  const [openNavFolder, setOpenNavFolder] = useState('1. ĐIỀU HÀNH LIVE (4)');
+  const [lastLiveActionMsg, setLastLiveActionMsg] = useState('');
   const [curriculumSubTab, setCurriculumSubTab] = useState('lessons'); // 'lessons' | 'age'
   const [opsSubTab, setOpsSubTab] = useState('flags'); // 'flags' | 'releases' | 'audit' | 'trash_backup'
 
@@ -168,6 +181,10 @@ export default function AdminDashboardView({
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
     motion3dMode: 'ultra',
     kawaiiBackdropId: DEFAULT_KAWAII_BACKDROP_ID,
+    layoutMotifId: DEFAULT_LAYOUT_MOTIF_ID,
+    communityChatEnabled: true,
+    communityChatSlowModeSec: 2,
+    communityChatAnnouncement: '',
     musicVolume: 0.45,
     soundEffectsEnabled: true,
     autoSpeakOnCard: true,
@@ -275,6 +292,7 @@ export default function AdminDashboardView({
       setAuditLogs(data.auditLogs || []);
       setErrorGroups(data.errors || []);
       if (data.securitySummary) setSecuritySummary(data.securitySummary);
+      applyAuthoritativeAdminSnapshot(data);
       setLiveMeta({
         revision: data.revision || 1,
         edgeLatencyMs: data.edgeLatencyMs ?? rtt,
@@ -326,23 +344,37 @@ export default function AdminDashboardView({
     }
   };
 
-  // Generic Live Mutation Wrapper
+  // Generic Live Mutation Wrapper — commits immediately to Cloudflare SQLite, pushes authoritative state in 0ms & busts edge cache
   const runLiveMutation = async (fn, successMsg) => {
     setIsSaving(true);
     try {
-      await fn();
+      const result = await fn();
+      const nextRev = Number(result?.revision) || 0;
       await loadFullSync(true);
-      onRefreshLiveConfig?.();
-      if (successMsg) addToast?.(successMsg, 'success');
+      onRefreshLiveConfig?.(nextRev);
+      if (successMsg) {
+        addToast?.(successMsg, 'success');
+        setLastLiveActionMsg(`${successMsg} (${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
+      }
       setModalType(null);
       setEditingItem(null);
+      return result;
     } catch (err) {
       if (err.status === 401 || err.status === 403) setNeedsReAuth(true);
-      addToast?.(`❌ ${err.message}`, 'error');
+      const errText = err?.message || 'Thao tác máy chủ thất bại';
+      addToast?.(`❌ ${errText}`, 'error');
+      setLastLiveActionMsg(`❌ ${errText}`);
+      return null;
     } finally {
       setIsSaving(false);
     }
   };
+
+  // Auto-open the matching Admin Folder whenever activeTab changes programmatically
+  useEffect(() => {
+    const ownerGroup = NAV_GROUPS.find((g) => g.items.some((it) => it.key === activeTab));
+    if (ownerGroup) setOpenNavFolder(ownerGroup.groupTitle);
+  }, [activeTab]);
 
   // Merged live datasets
   const mergedEnVocab = useMemo(
@@ -730,39 +762,93 @@ export default function AdminDashboardView({
             </div>
           </div>
 
-          <aside className="hidden lg:block w-72 bg-slate-950/85 border-r border-purple-500/20 p-3.5 space-y-4 shrink-0">
-            {NAV_GROUPS.map((grp) => (
-              <div key={grp.groupTitle} className="space-y-1.5">
-                <div className="text-[10px] font-black text-purple-300/90 uppercase tracking-widest text-center lg:text-left px-1">
-                  {grp.groupTitle}
+          <aside className="hidden lg:block w-72 bg-slate-950/85 border-r border-purple-500/20 p-3 space-y-2 shrink-0">
+            <div className="px-2 pb-1 text-[10px] font-black uppercase tracking-widest text-amber-300/90 flex items-center justify-between">
+              <span>⚡ 4 Nhóm Điều Hành</span>
+              <span className="text-slate-400">16 Mục</span>
+            </div>
+            {NAV_GROUPS.map((grp) => {
+              const isFolderOpen = openNavFolder === grp.groupTitle;
+              const hasActiveItem = grp.items.some((it) => it.key === activeTab);
+              return (
+                <div
+                  key={grp.groupTitle}
+                  className={`rounded-2xl border transition overflow-hidden ${
+                    hasActiveItem
+                      ? 'border-purple-400/50 bg-slate-900/75'
+                      : 'border-white/10 bg-slate-900/40'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isFolderOpen}
+                    onClick={() => setOpenNavFolder((prev) => (prev === grp.groupTitle ? '' : grp.groupTitle))}
+                    className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.05] transition cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="h-6 w-6 rounded-lg bg-purple-500/20 border border-purple-400/35 flex items-center justify-center text-xs shrink-0">
+                        {grp.groupIcon || '⚡'}
+                      </span>
+                      <span className="text-[11px] font-black text-purple-100 uppercase tracking-wide truncate">
+                        {grp.groupTitle}
+                      </span>
+                    </span>
+                    {isFolderOpen ? (
+                      <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    )}
+                  </button>
+
+                  {isFolderOpen && (
+                    <div className="px-2 pb-2 pt-0.5 space-y-1 border-t border-white/[0.06]">
+                      {grp.items.map((item) => {
+                        const IconComp = item.icon;
+                        const active = activeTab === item.key;
+                        return (
+                          <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => setActiveTab(item.key)}
+                            className={`w-full px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-start gap-2 cursor-pointer border ${
+                              active
+                                ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-300/60 shadow-lg'
+                                : 'bg-slate-950/60 text-slate-300 border-transparent hover:bg-slate-800 hover:text-white'
+                            }`}
+                          >
+                            <IconComp className={`h-4 w-4 shrink-0 ${active ? 'text-amber-200' : 'text-purple-400'}`} />
+                            <span className="truncate">{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1.5">
-                  {grp.items.map((item) => {
-                    const IconComp = item.icon;
-                    const active = activeTab === item.key;
-                    return (
-                      <button
-                        key={item.key}
-                        type="button"
-                        onClick={() => setActiveTab(item.key)}
-                        className={`w-full px-3 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center lg:justify-start gap-2 cursor-pointer border ${
-                          active
-                            ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-300/60 shadow-lg'
-                            : 'bg-slate-900/75 text-slate-300 border-slate-800 hover:bg-slate-800 hover:text-white'
-                        }`}
-                      >
-                        <IconComp className={`h-4 w-4 shrink-0 ${active ? 'text-amber-200' : 'text-purple-400'}`} />
-                        <span className="truncate">{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </aside>
 
           {/* WORKSPACE CANVAS */}
           <main className="flex-1 p-3.5 sm:p-6 space-y-5 min-w-0">
+            {lastLiveActionMsg && (
+              <div
+                data-admin-live-status="true"
+                className={`rounded-2xl border px-4 py-2.5 text-xs font-black flex items-center justify-between gap-2 ${
+                  lastLiveActionMsg.startsWith('❌')
+                    ? 'bg-rose-500/20 border-rose-400/50 text-rose-100'
+                    : 'bg-emerald-500/18 border-emerald-400/45 text-emerald-100'
+                }`}
+              >
+                <span className="truncate">{lastLiveActionMsg}</span>
+                <button
+                  type="button"
+                  onClick={() => setLastLiveActionMsg('')}
+                  className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] cursor-pointer shrink-0"
+                >
+                  Đóng
+                </button>
+              </div>
+            )}
             {/* ══════════════════ TAB 1: OVERVIEW ══════════════════ */}
             {activeTab === 'overview' && (
               <div className="space-y-5">
@@ -925,8 +1011,20 @@ export default function AdminDashboardView({
                       <div className="grid grid-cols-2 gap-2.5">
                         <button
                           type="button"
-                          onClick={() => setSysConfig((p) => ({ ...p, announcementEnabled: !p.announcementEnabled }))}
-                          className={`py-2.5 px-3 rounded-xl font-black border cursor-pointer transition ${
+                          disabled={isSaving}
+                          onClick={() => {
+                            const nextEnabled = !sysConfig.announcementEnabled;
+                            setSysConfig((p) => ({ ...p, announcementEnabled: nextEnabled }));
+                            runLiveMutation(
+                              () => adminApi.updateConfig({
+                                announcementEnabled: nextEnabled,
+                                announcementType: sysConfig.announcementType,
+                                announcementText: sysConfig.announcementText || 'Chào mừng các bạn đến với Kids Academy Pro!'
+                              }),
+                              nextEnabled ? '🟢 Đã BẬT Thông Báo Toàn Hệ Thống ngay lập tức!' : '⚪ Đã TẮT Thông Báo Toàn Hệ Thống!'
+                            );
+                          }}
+                          className={`py-2.5 px-3 rounded-xl font-black border cursor-pointer transition disabled:opacity-50 ${
                             sysConfig.announcementEnabled
                               ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                               : 'bg-slate-950 border-slate-700 text-slate-400'
@@ -1008,14 +1106,38 @@ export default function AdminDashboardView({
                     <div className="space-y-3 text-xs">
                       <button
                         type="button"
-                        onClick={() => setSysConfig((p) => ({ ...p, maintenanceMode: !p.maintenanceMode }))}
-                        className={`w-full py-3 rounded-2xl font-black border-2 transition cursor-pointer ${
+                        disabled={isSaving}
+                        onClick={() => {
+                          const nextMaint = !sysConfig.maintenanceMode;
+                          setConfirmState({
+                            isOpen: true,
+                            title: nextMaint ? 'Kích Hoạt Bảo Trì Production?' : 'Tắt Bảo Trì & Mở Lại Hệ Thống?',
+                            description: nextMaint
+                              ? 'Tất cả học viên và phụ huynh sẽ tạm thời nhìn thấy màn hình bảo trì cho đến khi bạn tắt lại chế độ này.'
+                              : 'Hệ thống sẽ mở lại truy cập bình thường cho toàn bộ học viên và phụ huynh ngay lập tức.',
+                            tone: nextMaint ? 'danger' : 'info',
+                            onConfirm: () => {
+                              setConfirmState((s) => ({ ...s, isOpen: false }));
+                              setSysConfig((p) => ({ ...p, maintenanceMode: nextMaint }));
+                              runLiveMutation(
+                                () => adminApi.updateConfig({
+                                  maintenanceMode: nextMaint,
+                                  maintenanceMessage: sysConfig.maintenanceMessage
+                                }),
+                                nextMaint
+                                  ? '🚨 Đã kích hoạt Chế Độ Bảo Trì trên Production!'
+                                  : '✅ Đã tắt Chế Độ Bảo Trì — mở lại hệ thống!'
+                              );
+                            }
+                          });
+                        }}
+                        className={`w-full py-3 rounded-2xl font-black border-2 transition cursor-pointer disabled:opacity-50 ${
                           sysConfig.maintenanceMode
                             ? 'bg-rose-600/30 border-rose-400 text-rose-100 animate-pulse'
                             : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
                         }`}
                       >
-                        {sysConfig.maintenanceMode ? '🚨 BẢO TRÌ ĐANG BẬT (CHẶN HỌC VIÊN)' : '✅ HỆ THỐNG ĐANG MỞ BÌNH THƯỜNG'}
+                        {sysConfig.maintenanceMode ? '🚨 BẢO TRÌ ĐANG BẬT (Bấm Để Mở Lại)' : '✅ HỆ THỐNG ĐANG MỞ (Bấm Để Bật Bảo Trì)'}
                       </button>
 
                       <textarea
@@ -2194,14 +2316,22 @@ export default function AdminDashboardView({
                     <div className="space-y-3 text-xs">
                       <button
                         type="button"
-                        onClick={() => setSysConfig((p) => ({ ...p, aiEnabled: !p.aiEnabled }))}
-                        className={`w-full py-2.5 rounded-xl font-black border cursor-pointer ${
+                        disabled={isSaving}
+                        onClick={() => {
+                          const nextAi = !sysConfig.aiEnabled;
+                          setSysConfig((p) => ({ ...p, aiEnabled: nextAi }));
+                          runLiveMutation(
+                            () => adminApi.updateConfig({ aiEnabled: nextAi }),
+                            nextAi ? '🟢 Đã BẬT Gia Sư AI trên toàn hệ thống!' : '🔴 Đã TẠM TẮT Gia Sư AI!'
+                          );
+                        }}
+                        className={`w-full py-2.5 rounded-xl font-black border cursor-pointer disabled:opacity-50 ${
                           sysConfig.aiEnabled
                             ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
                             : 'bg-rose-500/20 border-rose-400 text-rose-200'
                         }`}
                       >
-                        {sysConfig.aiEnabled ? '🟢 GIA SƯ AI ĐANG HOẠT ĐỘNG' : '🔴 GIA SƯ AI ĐANG TẠM TẮT'}
+                        {sysConfig.aiEnabled ? '🟢 GIA SƯ AI ĐANG HOẠT ĐỘNG (Bấm Để Tắt)' : '🔴 GIA SƯ AI ĐANG TẠM TẮT (Bấm Để Bật)'}
                       </button>
 
                       <div>
@@ -2469,6 +2599,7 @@ export default function AdminDashboardView({
                   const chosen = resolveLayoutMotif(nextId);
                   setSysConfig((prev) => ({ ...prev, layoutMotifId: chosen.id }));
                   onPreviewMotif?.('');
+                  applyLayoutMotifToDocument(chosen.id, true);
                   runLiveMutation(
                     () => adminApi.updateConfig({ layoutMotifId: chosen.id }),
                     `🐉 Đã áp dụng Họa Tiết Viền & Linh Vật ${chosen.icon} #${String(chosen.number).padStart(2, '0')} ${chosen.name} toàn hệ thống!`

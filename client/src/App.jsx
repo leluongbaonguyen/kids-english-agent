@@ -374,7 +374,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }, [activeKawaiiBackdropId, adminPreviewBackdropId]);
 
   useEffect(() => {
-    applyLayoutMotifToDocument(adminPreviewMotifId || activeLayoutMotifId);
+    applyLayoutMotifToDocument(adminPreviewMotifId || activeLayoutMotifId, true);
   }, [activeLayoutMotifId, adminPreviewMotifId]);
 
   useEffect(() => {
@@ -1143,7 +1143,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onSwitchActor={handleSafeSwitchActor}
               onLogout={handleSafeLogout}
               addToast={addToast}
-              onRefreshLiveConfig={() => refreshLiveSystemSnapshot(true)}
+              onRefreshLiveConfig={(rev) => refreshLiveSystemSnapshot(true, Number(rev) || 0)}
               previewBackdropId={adminPreviewBackdropId}
               onPreviewBackdrop={setAdminPreviewBackdropId}
               previewMotifId={adminPreviewMotifId}

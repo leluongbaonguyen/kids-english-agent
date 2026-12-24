@@ -16,6 +16,7 @@ import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { apiRequest } from '../services/apiClient.js';
 import { adminApi } from '../services/adminApi.js';
 import { playClickSound, playMatchSound } from '../utils/gameAudio.js';
+import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 
 export const COMMUNITY_CHAT_CHANNELS = [
   { id: 'general', icon: '🇻🇳', label: 'Sảnh Chung Việt Nam', short: 'Sảnh Chung' },
@@ -87,6 +88,7 @@ export default function CommunityChatModal({
   const [replyTo, setReplyTo] = useState(null);
   const [roomInviteCode, setRoomInviteCode] = useState(initialRoomInvite || '');
   const [errorNote, setErrorNote] = useState('');
+  const activeMotif = useActiveLayoutMotif();
   const bottomRef = useRef(null);
 
   const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
@@ -247,8 +249,8 @@ export default function CommunityChatModal({
         {/* Top Header */}
         <div className="shrink-0 px-4 py-3.5 border-b border-white/15 flex items-center justify-between gap-2 bg-[#1c1345]/95">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-10 w-10 rounded-2xl kawaii-mascot-badge flex items-center justify-center text-xl shrink-0">
-              🇻🇳
+            <div className="h-10 w-10 rounded-2xl kawaii-mascot-badge flex items-center justify-center shrink-0">
+              <ThemeMascotArt motifId={activeMotif.id} size={36} showGlow={false} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
