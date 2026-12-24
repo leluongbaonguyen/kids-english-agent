@@ -8,7 +8,8 @@ import { fileURLToPath } from 'url';
 import { isMinhAnhPlannerAccount, isVaultKeyAllowedForUser } from '../../worker/securityHelpers.js';
 import {
   extractAndTranslateYouTubeVideo,
-  translateVideoLinesBatch
+  translateVideoLinesBatch,
+  lookupInstantWord
 } from '../../worker/videoTranslationEngine.js';
 import {
   openScenariosDb,
@@ -527,6 +528,15 @@ app.post('/api/v1/video/transcribe', async (_req, res) => {
     'Chế độ dev cục bộ chưa có Cloudflare Workers AI Whisper; hãy dùng bản Live Production hoặc bật micro thu âm chuyển chữ trực tiếp.',
     501
   );
+});
+
+app.all('/api/v1/video/word', async (req, res) => {
+  const word = String(req.method === 'GET' ? req.query.word || '' : req.body?.word || '').trim();
+  const sourceLang = String(req.method === 'GET' ? req.query.sourceLang || 'auto' : req.body?.sourceLang || 'auto').slice(0, 12);
+  const targetLang = String(req.method === 'GET' ? req.query.targetLang || 'vi' : req.body?.targetLang || 'vi').slice(0, 12);
+  const out = await lookupInstantWord(word, { sourceLang, targetLang });
+  if (!out.ok) return sendV1Error(res, 'EMPTY_WORD', out.error || 'Chưa có từ cần tra cứu.', 400);
+  return sendV1Success(res, out);
 });
 
 // 1,000 Daily-Life Scenarios backed directly by real SQLite DB (`data/daily_scenarios.sqlite`)

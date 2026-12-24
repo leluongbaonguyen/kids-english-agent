@@ -12,7 +12,9 @@ import {
   decodeHtmlEntities,
   detectTextLanguage,
   parseYouTubeTimedText,
-  parseDescriptionFallbackLines
+  parseDescriptionFallbackLines,
+  extractBalancedJsonArrayAfterKey,
+  buildAutoStudyPackage
 } from '../worker/videoTranslationEngine.js';
 import {
   DAILY_SCENARIO_THEMES,
@@ -26,7 +28,13 @@ import {
   recordLocalScenarioProgress,
   toggleLocalScenarioSavedWord
 } from '../worker/scenarioDbLocal.js';
-import { extractDirectMediaUrl } from '../client/src/services/videoComposerService.js';
+import {
+  extractDirectMediaUrl,
+  encodePcmToWavBase64,
+  downsamplePcmTo16k,
+  tokenizeSubtitleLine,
+  scoreShadowingSpeech
+} from '../client/src/services/videoComposerService.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -215,7 +223,59 @@ test('Zero scenario data hardcoded in client bundle + full system-wide wiring & 
   assert.ok(workerSrc.includes("url.pathname === '/api/v1/video/extract'"));
   assert.ok(workerSrc.includes("url.pathname === '/api/v1/video/translate'"));
   assert.ok(workerSrc.includes("url.pathname === '/api/v1/video/transcribe'"));
-  assert.ok(serverSrc.includes("'/api/v1/video/extract'") && serverSrc.includes("'/api/v1/video/translate'"));
+  assert.ok(workerSrc.includes("url.pathname === '/api/v1/video/word'"));
+  assert.ok(workerSrc.includes('@cf/openai/whisper-large-v3-turbo'), 'Worker transcribe must support Whisper Large v3 Turbo');
+  assert.ok(serverSrc.includes("'/api/v1/video/extract'") && serverSrc.includes("'/api/v1/video/translate'") && serverSrc.includes("'/api/v1/video/word'"));
   assert.ok(videoPageSrc.includes('canHibernate: false'), 'Eco mode must NEVER unmount active Video Translator player');
   assert.ok(videoPageSrc.includes("'/api/v1/video/extract'") && videoPageSrc.includes('data-video-dual-subtitle="true"'));
+  assert.ok(videoPageSrc.includes('data-video-realtime-controls="true"') && videoPageSrc.includes('data-video-reader-mode="true"'));
+  assert.ok(videoPageSrc.includes('infoDelivery') && videoPageSrc.includes("const YOUTUBE_ORIGIN = 'https://www.youtube.com'"));
+  assert.ok(!videoPageSrc.includes("postMessage(\n          JSON.stringify({ event: 'command', func: 'seekTo', args: [target, true] }),\n          'https://www.youtube-nocookie.com'"), 'Must never send postMessage to mismatched youtube-nocookie origin');
+  assert.ok(videoPageSrc.includes('getDisplayMedia'), 'Must support live browser tab audio capture -> Whisper AI');
+});
+
+test('Video Translator 6-tier JSON extractor, auto study package, clickable word tokenizer, shadowing scorer & PCM WAV encoder', async () => {
+  // Bracket-balanced captionTracks extraction works without "audioTracks"
+  const fakeWatchHtml = `var yt = {"captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[{"baseUrl":"https://yt.test/c1","languageCode":"en","name":{"simpleText":"English"}}],"translationLanguages":[]}}};`;
+  const extracted = extractBalancedJsonArrayAfterKey(fakeWatchHtml, '"captionTracks"');
+  assert.ok(Array.isArray(extracted) && extracted.length === 1 && extracted[0].languageCode === 'en');
+
+  // Clickable word tokenizer reconstructs EN and ZH lines verbatim
+  const enLine = "Hello, we're practicing English pronunciation!";
+  const enTokens = tokenizeSubtitleLine(enLine, 'en');
+  assert.equal(enTokens.map((t) => t.value).join(''), enLine);
+  assert.ok(enTokens.some((t) => t.clickable && t.value === 'pronunciation'));
+
+  const zhLine = '你好，今天我们学习声调！';
+  const zhTokens = tokenizeSubtitleLine(zhLine, 'zh');
+  assert.equal(zhTokens.map((t) => t.value).join(''), zhLine);
+  assert.ok(zhTokens.some((t) => t.clickable && /[\u4e00-\u9fff]/.test(t.value)));
+
+  // Shadowing speech scorer
+  assert.equal(scoreShadowingSpeech('Hello world today', 'hello world today', 'en'), 100);
+  assert.ok(scoreShadowingSpeech('今天天气很好', '今天天气好', 'zh') >= 80);
+
+  // PCM downsampler + RIFF/WAVE base64 encoder
+  const sample48k = new Float32Array(4800).fill(0.1);
+  const down16k = downsamplePcmTo16k(sample48k, 48000);
+  assert.equal(down16k.length, 1600);
+  const b64 = encodePcmToWavBase64(down16k, 16000);
+  const header = Buffer.from(b64, 'base64').subarray(0, 4).toString('ascii');
+  assert.equal(header, 'RIFF');
+
+  // Auto study package generates real vocabulary, grammar & quiz from translated lines
+  const mockLines = [
+    { startSec: 2, text: 'Welcome to English pronunciation training today.', translation: 'Chào mừng đến với buổi luyện phát âm tiếng Anh hôm nay.' },
+    { startSec: 8, text: 'Listen carefully and repeat each vowel sound slowly.', translation: 'Hãy lắng nghe kỹ và lặp lại chậm rãi từng âm nguyên âm.' },
+    { startSec: 15, text: 'Clear pronunciation helps everyone understand your speaking.', translation: 'Phát âm rõ ràng giúp mọi người hiểu lời nói của bạn.' },
+    { startSec: 22, text: 'Practice every morning to build natural speaking confidence.', translation: 'Hãy luyện tập mỗi sáng để xây dựng sự tự tin khi nói tự nhiên.' }
+  ];
+  const pkg = await buildAutoStudyPackage(mockLines, { detectedLang: 'en', targetLang: '', title: 'Pronunciation Class' });
+  assert.ok(pkg.vocabulary.length >= 4, 'Auto study package must extract vocabulary');
+  assert.ok(pkg.grammar.length >= 3, 'Auto study package must extract sentence patterns');
+  assert.ok(pkg.quiz.length >= 3, 'Auto study package must build real multiple-choice quiz');
+  for (const q of pkg.quiz) {
+    assert.equal(q.options.length, 4);
+    assert.ok(q.answerIndex >= 0 && q.answerIndex < 4);
+  }
 });

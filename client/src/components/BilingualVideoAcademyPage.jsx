@@ -103,11 +103,9 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
       name: 'Học Viện Video Anh–Trung',
       category: 'media',
       estMemoryMB: 18,
-      canHibernate: true,
+      canHibernate: false,
       routeScope: ['video_academy'],
       initialState: 'active',
-      onIdle: () => setIsPlayerMounted(false),
-      onSleep: () => setIsPlayerMounted(false),
     });
     return () => {
       cleanup();

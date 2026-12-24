@@ -13,7 +13,9 @@ import {
 } from './securityHelpers.js';
 import {
   extractAndTranslateYouTubeVideo,
-  translateVideoLinesBatch
+  translateVideoLinesBatch,
+  lookupInstantWord,
+  buildAutoStudyPackage
 } from './videoTranslationEngine.js';
 
 const SECURITY_HEADERS = {
@@ -2016,30 +2018,70 @@ export default {
         return jsonResponse({ ok: false, error: 'Dữ liệu âm thanh không hợp lệ hoặc vượt quá 4 MB/đoạn.' }, 400, reqHeaders);
       }
       try {
-        const binaryStr = atob(audioBase64);
-        const bytes = new Uint8Array(binaryStr.length);
-        for (let i = 0; i < binaryStr.length; i += 1) bytes[i] = binaryStr.charCodeAt(i);
-        const whisperRes = await env.AI.run('@cf/openai/whisper', { audio: Array.from(bytes) });
+        let whisperRes = null;
+        try {
+          whisperRes = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
+            audio: audioBase64,
+            task: 'transcribe',
+            vad_filter: true
+          });
+        } catch {
+          const binaryStr = atob(audioBase64);
+          const bytes = new Uint8Array(binaryStr.length);
+          for (let i = 0; i < binaryStr.length; i += 1) bytes[i] = binaryStr.charCodeAt(i);
+          whisperRes = await env.AI.run('@cf/openai/whisper', { audio: Array.from(bytes) });
+        }
         const rawSegments = Array.isArray(whisperRes?.segments) && whisperRes.segments.length > 0
           ? whisperRes.segments
           : whisperRes?.text
-          ? [{ start: 0, end: 10, text: String(whisperRes.text) }]
+          ? [{ start: 0, end: 12, text: String(whisperRes.text) }]
           : [];
         const lines = rawSegments
           .map((seg, idx) => ({
             index: idx,
-            startSec: Math.max(0, Math.floor(offsetSec + (Number(seg?.start) || idx * 5))),
-            endSec: Math.max(1, Math.ceil(offsetSec + (Number(seg?.end) || (idx + 1) * 5))),
+            startSec: Math.max(0, Math.floor(offsetSec + (Number(seg?.start) || idx * 4))),
+            endSec: Math.max(1, Math.ceil(offsetSec + (Number(seg?.end) || (idx + 1) * 4))),
             text: String(seg?.text || '').trim()
           }))
           .filter((l) => l.text.length > 0);
         const tr = lines.length > 0
           ? await translateVideoLinesBatch(lines, { sourceLang: 'auto', targetLang, envAi: env.AI, maxLines: 60 })
           : { lines: [], engine: 'none', detectedLang: 'en' };
-        return jsonResponse({ ok: true, data: { text: String(whisperRes?.text || ''), lines: tr.lines, detectedLang: tr.detectedLang } }, 200, reqHeaders);
+        const autoStudy = tr.lines.length > 0
+          ? await buildAutoStudyPackage(tr.lines, { detectedLang: tr.detectedLang, targetLang }).catch(() => ({ vocabulary: [], grammar: [], quiz: [] }))
+          : { vocabulary: [], grammar: [], quiz: [] };
+        return jsonResponse({ ok: true, data: { text: String(whisperRes?.text || ''), lines: tr.lines, detectedLang: tr.detectedLang, autoStudy } }, 200, reqHeaders);
       } catch (err) {
         return jsonResponse({ ok: false, error: `Lỗi AI Whisper tách lời thoại: ${err?.message || 'Unknown error'}` }, 502, reqHeaders);
       }
+    }
+
+    // 5.935 Authenticated Instant Click-a-Word Dictionary Lookup inside Video Subtitles
+    if (url.pathname === '/api/v1/video/word') {
+      if (method !== 'POST' && method !== 'GET') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      const rl = checkRateLimit(request, 'video-word', 120, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Tra từ quá nhanh. Chờ ít giây nhé.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      const token = extractBearerToken(request);
+      if (!token || !env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'Yêu cầu đăng nhập để tra từ vựng video (401)' }, 401, reqHeaders);
+      }
+      const actor = await verifyTokenCached(getAdminStub, token).catch(() => null);
+      if (!actor) {
+        return jsonResponse({ ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi (401)' }, 401, reqHeaders);
+      }
+      const pwdBlockWd = passwordChangeBlockedResponse(actor);
+      if (pwdBlockWd) return pwdBlockWd;
+
+      const body = method === 'POST' ? await request.json().catch(() => ({})) : {};
+      const word = String(method === 'GET' ? (url.searchParams.get('word') || '') : (body?.word || '')).trim();
+      const sourceLang = String(method === 'GET' ? (url.searchParams.get('sourceLang') || 'auto') : (body?.sourceLang || 'auto')).trim().slice(0, 12);
+      const targetLang = String(method === 'GET' ? (url.searchParams.get('targetLang') || 'vi') : (body?.targetLang || 'vi')).trim().slice(0, 12);
+      const result = await lookupInstantWord(word, { sourceLang, targetLang, envAi: env.AI || null });
+      return jsonResponse({ ok: result.ok, data: result }, result.ok ? 200 : 400, reqHeaders);
     }
 
     // 5.94 Authenticated 1,000 Daily-Life Scenarios SQLite API (Zero Client Data Bloat!)

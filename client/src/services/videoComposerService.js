@@ -48,10 +48,135 @@ export function extractDirectMediaUrl(input) {
 }
 
 /**
- * Decodes a local video/audio File via Web Audio API and encodes compact 16kHz mono PCM WAV base64 chunks
- * for Cloudflare Workers AI Whisper transcription (no external ffmpeg needed).
+ * Encodes a Float32Array mono PCM buffer into a compact 16-bit PCM WAV base64 string
+ * for Cloudflare Workers AI Whisper transcription (zero external dependencies).
  */
-export async function extractWavChunksFromMediaFile(file, { maxDurationSec = 90, chunkSec = 30 } = {}) {
+export function encodePcmToWavBase64(channelData, sampleRate = 16000) {
+  const len = channelData?.length || 0;
+  const wavBytes = new ArrayBuffer(44 + len * 2);
+  const view = new DataView(wavBytes);
+  const writeStr = (offset, s) => {
+    for (let i = 0; i < s.length; i += 1) view.setUint8(offset + i, s.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + len * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, len * 2, true);
+  let offset = 44;
+  for (let i = 0; i < len; i += 1) {
+    const s = Math.max(-1, Math.min(1, channelData[i]));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    offset += 2;
+  }
+  const u8 = new Uint8Array(wavBytes);
+  let bin = '';
+  const step = 0x8000;
+  for (let i = 0; i < u8.length; i += step) {
+    bin += String.fromCharCode(...u8.subarray(i, i + step));
+  }
+  return btoa(bin);
+}
+
+/**
+ * Downsamples Float32 PCM from inputRate (e.g. 48kHz browser AudioContext) to 16kHz mono for Whisper.
+ */
+export function downsamplePcmTo16k(float32, inputRate = 48000) {
+  if (!float32 || float32.length === 0) return new Float32Array(0);
+  const targetRate = 16000;
+  if (inputRate <= targetRate) return float32;
+  const ratio = inputRate / targetRate;
+  const newLength = Math.max(1, Math.round(float32.length / ratio));
+  const out = new Float32Array(newLength);
+  for (let i = 0; i < newLength; i += 1) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(float32.length, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    let count = 0;
+    for (let j = start; j < end; j += 1) {
+      sum += float32[j];
+      count += 1;
+    }
+    out[i] = count > 0 ? sum / count : float32[start] || 0;
+  }
+  return out;
+}
+
+/**
+ * Splits a subtitle line into clickable word tokens while preserving whitespace and punctuation verbatim.
+ */
+export function tokenizeSubtitleLine(text, lang = 'en') {
+  const raw = String(text || '');
+  if (!raw) return [];
+  const isZh = lang === 'zh' || /[\u4e00-\u9fff]/.test(raw);
+  if (isZh) {
+    const parts = raw.match(/[\u4e00-\u9fff]{1,2}|[A-Za-z0-9'-]+|[^\u4e00-\u9fffA-Za-z0-9'-]+/g) || [raw];
+    return parts.map((val, idx) => ({
+      id: idx,
+      value: val,
+      clickable: /[\u4e00-\u9fff]|[A-Za-z]{2,}/.test(val)
+    }));
+  }
+  const parts = raw.match(/[A-Za-z][A-Za-z'-]*|[^A-Za-z]+/g) || [raw];
+  return parts.map((val, idx) => ({
+    id: idx,
+    value: val,
+    clickable: /^[A-Za-z][A-Za-z'-]*$/.test(val)
+  }));
+}
+
+/**
+ * Computes a fair 0–100% Shadowing Speech Match score between an expected subtitle and spoken text.
+ */
+export function scoreShadowingSpeech(expected, spoken, lang = 'en') {
+  const aRaw = String(expected || '').trim();
+  const bRaw = String(spoken || '').trim();
+  if (!aRaw || !bRaw) return 0;
+  const isZh = lang === 'zh' || /[\u4e00-\u9fff]/.test(aRaw);
+  if (isZh) {
+    const aChars = (aRaw.match(/[\u4e00-\u9fff]/g) || []);
+    const bChars = (bRaw.match(/[\u4e00-\u9fff]/g) || []);
+    if (aChars.length === 0) return 0;
+    const pool = [...bChars];
+    let hit = 0;
+    for (const ch of aChars) {
+      const idx = pool.indexOf(ch);
+      if (idx >= 0) {
+        hit += 1;
+        pool.splice(idx, 1);
+      }
+    }
+    return Math.min(100, Math.round((hit / aChars.length) * 100));
+  }
+  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9\s']/g, ' ').split(/\s+/).filter(Boolean);
+  const aWords = norm(aRaw);
+  const bWords = norm(bRaw);
+  if (aWords.length === 0) return 0;
+  const pool = [...bWords];
+  let hit = 0;
+  for (const w of aWords) {
+    const idx = pool.indexOf(w);
+    if (idx >= 0) {
+      hit += 1;
+      pool.splice(idx, 1);
+    }
+  }
+  return Math.min(100, Math.round((hit / aWords.length) * 100));
+}
+
+/**
+ * Decodes a local video/audio File via Web Audio API and encodes compact 16kHz mono PCM WAV base64 chunks
+ * for Cloudflare Workers AI Whisper transcription (15s chunks, up to 3 minutes, zero external ffmpeg).
+ */
+export async function extractWavChunksFromMediaFile(file, { maxDurationSec = 180, chunkSec = 15 } = {}) {
   if (typeof window === 'undefined' || !file) {
     throw new Error('Trình duyệt không hỗ trợ giải mã âm thanh.');
   }
@@ -84,42 +209,10 @@ export async function extractWavChunksFromMediaFile(file, { maxDurationSec = 90,
     const rendered = await offline.startRendering();
     const channelData = rendered.getChannelData(0);
 
-    // Build 16-bit PCM WAV binary
-    const wavBytes = new ArrayBuffer(44 + channelData.length * 2);
-    const view = new DataView(wavBytes);
-    const writeStr = (offset, s) => {
-      for (let i = 0; i < s.length; i += 1) view.setUint8(offset + i, s.charCodeAt(i));
-    };
-    writeStr(0, 'RIFF');
-    view.setUint32(4, 36 + channelData.length * 2, true);
-    writeStr(8, 'WAVE');
-    writeStr(12, 'fmt ');
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true);
-    view.setUint16(22, 1, true);
-    view.setUint32(24, targetRate, true);
-    view.setUint32(28, targetRate * 2, true);
-    view.setUint16(32, 2, true);
-    view.setUint16(34, 16, true);
-    writeStr(36, 'data');
-    view.setUint32(40, channelData.length * 2, true);
-    let offset = 44;
-    for (let i = 0; i < channelData.length; i += 1) {
-      const s = Math.max(-1, Math.min(1, channelData[i]));
-      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-      offset += 2;
-    }
-
-    const u8 = new Uint8Array(wavBytes);
-    let bin = '';
-    const step = 0x8000;
-    for (let i = 0; i < u8.length; i += step) {
-      bin += String.fromCharCode(...u8.subarray(i, i + step));
-    }
     chunks.push({
       offsetSec: Math.floor(start),
       durationSec: Math.round(dur),
-      audioBase64: btoa(bin)
+      audioBase64: encodePcmToWavBase64(channelData, targetRate)
     });
   }
   return { chunks, totalSec: Math.round(totalSec), truncated: decoded.duration > maxDurationSec };

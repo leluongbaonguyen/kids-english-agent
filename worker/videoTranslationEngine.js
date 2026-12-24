@@ -1,21 +1,28 @@
 /**
  * videoTranslationEngine.js
- * Shared Edge/Node Video Subtitle Extraction & Bilingual Translation Engine.
+ * Shared Edge/Node 6-Tier Video Subtitle Extraction, Instant Word Lookup & Auto Study-Package Engine.
  * Works identically in Cloudflare Workers and Node Express (pure Web Fetch API, zero Node-only deps).
  *
- * Capabilities:
- * 1. Strict SSRF-safe YouTube ID parser (supports watch?v=, youtu.be, shorts, live, embed, m.youtube).
- * 2. Multi-strategy YouTube metadata + real caption extraction:
- *    - Strategy A: YouTube Innertube Android Player API (fast, returns title, author, description & signed captionTracks)
- *    - Strategy B: YouTube Watch HTML captionTracks fallback + oEmbed metadata fallback
- *    - Supports JSON3, Timedtext XML v3 (<p t="ms" d="ms"><s>...</s></p>), and XML v1 (<text start="" dur="">)
- *    - Smart sentence consolidation (merges short broken ASR cues into natural readable bilingual lines)
- *    - Description chapter & summary fallback when a video genuinely has zero closed captions
- * 3. Instant batched bilingual translation via Google Translate GTX (also yields Pinyin romanization for Chinese!)
- *    with automatic Cloudflare Workers AI fallback.
+ * 6-Tier Extraction Resilience:
+ *   Tier 1: Parallel YouTube Innertube IOS + ANDROID Player APIs
+ *   Tier 2: Bracket-balanced JSON extractor on Watch HTML & Embed HTML (no brittle regex)
+ *   Tier 3: Direct YouTube TimedText APIs (youtube.com/api/timedtext + video.google.com/timedtext)
+ *   Tier 4: Multi-format caption body fetch (fmt=json3 -> fmt=srv3 -> raw XML + native &tlang=vi fallback)
+ *   Tier 5: Parallel Google Translate GTX (translation + Pinyin) + Cloudflare Workers AI fallback
+ *   Tier 6: Automatic Linguistic Study Package (Vocabulary + Grammar Patterns + 6-Question Quiz)
  */
 
 const YOUTUBE_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
+
+const EN_STOP_WORDS = new Set([
+  'the', 'and', 'that', 'this', 'with', 'from', 'your', 'have', 'they', 'will', 'what', 'when',
+  'where', 'which', 'there', 'their', 'about', 'would', 'could', 'should', 'into', 'just', 'like',
+  'some', 'them', 'then', 'than', 'also', 'very', 'more', 'most', 'only', 'here', 'been', 'were',
+  'are', 'was', 'has', 'had', 'not', 'but', 'for', 'you', 'our', 'out', 'all', 'can', 'how', 'why',
+  'who', 'its', 'she', 'him', 'her', 'his', 'too', 'now', 'one', 'two', 'get', 'got', 'see', 'say',
+  'going', 'really', 'gonna', 'wanna', 'know', 'think', 'make', 'made', 'well', 'right', 'okay',
+  'yeah', 'dont', 'doesnt', 'didnt', 'cant', 'wont', 'youre', 'theyre', 'thats', 'whats', 'lets'
+]);
 
 export function extractYouTubeVideoId(rawInput) {
   if (!rawInput || typeof rawInput !== 'string') return '';
@@ -40,7 +47,7 @@ export function decodeHtmlEntities(str) {
       const code = parseInt(hex, 16);
       return Number.isFinite(code) ? String.fromCodePoint(code) : '';
     })
-    .replace(/&#(\d+);/g, (_, dec) => {
+    .replace(/&#(\d+);/gi, (_, dec) => {
       const code = parseInt(dec, 10);
       return Number.isFinite(code) ? String.fromCodePoint(code) : '';
     });
@@ -67,9 +74,60 @@ function cleanCueText(raw) {
     .trim();
 }
 
+function isPureNoiseCue(text) {
+  const clean = String(text || '')
+    .replace(/[♪♫♬🎵🎶•·\-–—_.,!?\s]/g, '')
+    .replace(/^\[(?:music|applause|laughter|cheering|silence|âm nhạc|tiếng vỗ tay|音乐|掌声)\]$/i, '')
+    .trim();
+  return clean.length === 0;
+}
+
+/**
+ * Bracket-balanced JSON array extractor after `"key":`.
+ * Works reliably on YouTube HTML pages regardless of which JSON key follows `captionTracks`.
+ */
+export function extractBalancedJsonArrayAfterKey(source, key = '"captionTracks"') {
+  const str = String(source || '');
+  const keyIdx = str.indexOf(key);
+  if (keyIdx < 0) return null;
+  const arrStart = str.indexOf('[', keyIdx + key.length);
+  if (arrStart < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = arrStart; i < str.length && i < arrStart + 180000; i += 1) {
+    const ch = str[i];
+    if (inString) {
+      if (escape) {
+        escape = false;
+      } else if (ch === '\\') {
+        escape = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '[') {
+      depth += 1;
+    } else if (ch === ']') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return JSON.parse(str.slice(arrStart, i + 1));
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Parses YouTube JSON3, Timedtext XML v3 (<p t="..." d="...">), or XML v1 (<text start="..." dur="...">).
- * Consolidates tiny auto-caption snippets into natural readable lines (up to maxLines).
+ * Filters pure musical-note noise & consolidates tiny auto-caption snippets into natural readable lines.
  */
 export function parseYouTubeTimedText(rawBody, { maxLines = 150 } = {}) {
   const body = String(rawBody || '').trim();
@@ -84,7 +142,7 @@ export function parseYouTubeTimedText(rawBody, { maxLines = 150 } = {}) {
       for (const ev of events) {
         if (!Array.isArray(ev?.segs)) continue;
         const text = cleanCueText(ev.segs.map((s) => s?.utf8 || '').join(''));
-        if (!text) continue;
+        if (!text || isPureNoiseCue(text)) continue;
         const startSec = Math.max(0, Math.round((Number(ev.tStartMs) || 0) / 100) / 10);
         const durSec = Math.max(0.5, Math.round((Number(ev.dDurationMs) || 2500) / 100) / 10);
         rawCues.push({ startSec, endSec: startSec + durSec, text });
@@ -104,7 +162,7 @@ export function parseYouTubeTimedText(rawBody, { maxLines = 150 } = {}) {
       const dMatch = attrs.match(/\bd="(\d+)"/i);
       if (!tMatch) continue;
       const text = cleanCueText(inner);
-      if (!text) continue;
+      if (!text || isPureNoiseCue(text)) continue;
       const startSec = Math.max(0, Math.round(Number(tMatch[1]) / 100) / 10);
       const durSec = dMatch ? Math.max(0.5, Math.round(Number(dMatch[1]) / 100) / 10) : 3;
       rawCues.push({ startSec, endSec: startSec + durSec, text });
@@ -121,7 +179,7 @@ export function parseYouTubeTimedText(rawBody, { maxLines = 150 } = {}) {
       const dMatch = attrs.match(/\bdur="([\d.]+)"/i);
       if (!sMatch) continue;
       const text = cleanCueText(inner);
-      if (!text) continue;
+      if (!text || isPureNoiseCue(text)) continue;
       const startSec = Math.max(0, Math.round(Number(sMatch[1]) * 10) / 10);
       const durSec = dMatch ? Math.max(0.5, Math.round(Number(dMatch[1]) * 10) / 10) : 3;
       rawCues.push({ startSec, endSec: startSec + durSec, text });
@@ -133,7 +191,6 @@ export function parseYouTubeTimedText(rawBody, { maxLines = 150 } = {}) {
   // Deduplicate immediate identical text lines and merge fragmented ASR micro-cues
   const merged = [];
   for (const cue of rawCues) {
-    if (/^\[(?:music|applause|laughter|♪♪♪?)\]$/i.test(cue.text)) continue;
     const prev = merged[merged.length - 1];
     if (prev && prev.text.toLowerCase() === cue.text.toLowerCase()) continue;
 
@@ -155,7 +212,7 @@ export function parseYouTubeTimedText(rawBody, { maxLines = 150 } = {}) {
   return merged.map((c, idx) => ({
     index: idx,
     startSec: Math.floor(c.startSec),
-    endSec: Math.ceil(c.endSec),
+    endSec: Math.max(Math.floor(c.startSec) + 1, Math.ceil(c.endSec)),
     text: c.text
   }));
 }
@@ -191,7 +248,6 @@ export function parseDescriptionFallbackLines(title, description) {
     return { source: 'description_chapters', lines };
   }
 
-  // Build clean study lines from title + non-URL summary sentences
   const fallback = [];
   if (title && title.trim()) {
     fallback.push({ startSec: 0, endSec: 8, text: title.trim() });
@@ -200,7 +256,7 @@ export function parseDescriptionFallbackLines(title, description) {
     .split('\n')
     .map((s) => s.replace(/https?:\/\/\S+/g, '').replace(/#\S+/g, '').trim())
     .filter((s) => s.length >= 16 && s.length <= 220 && !/^subscribe|follow|instagram|tiktok|facebook|twitter/i.test(s))
-    .slice(0, 6);
+    .slice(0, 8);
 
   cleanDescSentences.forEach((sentence, idx) => {
     fallback.push({
@@ -253,24 +309,17 @@ function normalizeTrackList(tracks = []) {
     }));
 }
 
-async function fetchViaInnertube(ytId, timeoutMs = 6000) {
+async function fetchViaInnertubeClient(ytId, clientCfg, ua, timeoutMs = 5500) {
   const res = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'User-Agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 14)'
+      'User-Agent': ua,
+      'Accept-Language': 'en-US,en;q=0.9'
     },
     body: JSON.stringify({
       videoId: ytId,
-      context: {
-        client: {
-          clientName: 'ANDROID',
-          clientVersion: '20.10.38',
-          hl: 'en',
-          gl: 'US',
-          androidSdkVersion: 34
-        }
-      }
+      context: { client: clientCfg }
     }),
     signal: AbortSignal.timeout(timeoutMs)
   });
@@ -279,15 +328,46 @@ async function fetchViaInnertube(ytId, timeoutMs = 6000) {
   const details = data?.videoDetails || {};
   const tracks = normalizeTrackList(data?.captions?.playerCaptionsTracklistRenderer?.captionTracks);
   return {
+    playabilityStatus: data?.playabilityStatus?.status || '',
     title: String(details.title || '').slice(0, 300),
     authorName: String(details.author || '').slice(0, 160),
     description: String(details.shortDescription || '').slice(0, 3500),
     lengthSeconds: Number(details.lengthSeconds) || 0,
-    tracks
+    tracks,
+    ua
   };
 }
 
-async function fetchViaWatchHtml(ytId, timeoutMs = 6000) {
+async function fetchViaInnertubeMulti(ytId) {
+  const iosCfg = {
+    clientName: 'IOS',
+    clientVersion: '20.10.4',
+    hl: 'en',
+    gl: 'US',
+    deviceMake: 'Apple',
+    deviceModel: 'iPhone16,2'
+  };
+  const iosUa = 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)';
+  const androidCfg = {
+    clientName: 'ANDROID',
+    clientVersion: '20.10.38',
+    hl: 'en',
+    gl: 'US',
+    androidSdkVersion: 34
+  };
+  const androidUa = 'com.google.android.youtube/20.10.38 (Linux; U; Android 14)';
+
+  const [iosRes, androidRes] = await Promise.all([
+    fetchViaInnertubeClient(ytId, iosCfg, iosUa, 5500).catch(() => null),
+    fetchViaInnertubeClient(ytId, androidCfg, androidUa, 5500).catch(() => null)
+  ]);
+
+  if (iosRes?.tracks?.length > 0) return iosRes;
+  if (androidRes?.tracks?.length > 0) return androidRes;
+  return iosRes?.title ? iosRes : androidRes;
+}
+
+async function fetchViaWatchHtml(ytId, timeoutMs = 5500) {
   const res = await fetch(`https://www.youtube.com/watch?v=${ytId}&hl=en`, {
     headers: {
       'User-Agent':
@@ -299,13 +379,8 @@ async function fetchViaWatchHtml(ytId, timeoutMs = 6000) {
   });
   if (!res.ok) return null;
   const html = await res.text();
-  const tracksMatch = html.match(/"captionTracks"\s*:\s*(\[\{[\s\S]*?\}\])\s*,\s*"audioTracks"/);
-  let tracks = [];
-  if (tracksMatch) {
-    try {
-      tracks = normalizeTrackList(JSON.parse(tracksMatch[1]));
-    } catch {}
-  }
+  const rawTracks = extractBalancedJsonArrayAfterKey(html, '"captionTracks"');
+  const tracks = normalizeTrackList(rawTracks);
   const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
   const title = titleMatch ? decodeHtmlEntities(titleMatch[1]).replace(/\s*-\s*YouTube\s*$/i, '').trim() : '';
   return {
@@ -313,8 +388,67 @@ async function fetchViaWatchHtml(ytId, timeoutMs = 6000) {
     authorName: '',
     description: '',
     lengthSeconds: 0,
-    tracks
+    tracks,
+    ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0 Safari/537.36'
   };
+}
+
+async function fetchViaDirectTimedTextApi(ytId, preferredLang = 'auto', timeoutMs = 4500) {
+  const candidates = [];
+  if (preferredLang && preferredLang !== 'auto') {
+    candidates.push(preferredLang);
+  }
+  candidates.push('en', 'zh-Hans', 'zh-CN', 'zh', 'vi');
+  const uniqueLangs = Array.from(new Set(candidates));
+
+  for (const lang of uniqueLangs.slice(0, 4)) {
+    for (const extra of ['', '&kind=asr']) {
+      try {
+        const url = `https://www.youtube.com/api/timedtext?v=${encodeURIComponent(ytId)}&lang=${encodeURIComponent(lang)}${extra}&fmt=json3`;
+        const r = await fetch(url, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0' },
+          signal: AbortSignal.timeout(timeoutMs)
+        });
+        if (!r.ok) continue;
+        const body = await r.text();
+        if (body.length < 40) continue;
+        const lines = parseYouTubeTimedText(body, { maxLines: 140 });
+        if (lines.length > 0) {
+          return {
+            lines,
+            track: { languageCode: lang, name: lang.toUpperCase(), kind: extra ? 'asr' : 'manual' }
+          };
+        }
+      } catch {}
+    }
+  }
+  return null;
+}
+
+async function fetchCaptionBodyMultiFormat(track, ua, maxLines = 140) {
+  const baseUrl = String(track?.baseUrl || '').trim();
+  if (!baseUrl) return [];
+  const hasFmt = /[?&]fmt=/.test(baseUrl);
+  const urls = hasFmt
+    ? [baseUrl, baseUrl.replace(/([?&]fmt=)[^&]+/, '$1json3')]
+    : [`${baseUrl}&fmt=json3`, `${baseUrl}&fmt=srv3`, baseUrl];
+
+  for (const u of urls) {
+    try {
+      const capRes = await fetch(u, {
+        headers: {
+          'User-Agent': ua || 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)',
+          'Accept-Language': 'en-US,en;q=0.9'
+        },
+        signal: AbortSignal.timeout(5500)
+      });
+      if (!capRes.ok) continue;
+      const body = await capRes.text();
+      const lines = parseYouTubeTimedText(body, { maxLines });
+      if (lines.length > 0) return lines;
+    } catch {}
+  }
+  return [];
 }
 
 async function fetchViaOEmbed(ytId, timeoutMs = 4500) {
@@ -375,6 +509,55 @@ async function translateChunkViaGtx(text, sourceLang = 'auto', targetLang = 'vi'
 }
 
 /**
+ * Instant word/phrase lookup for interactive click-a-word dictionary inside Video Cinema Subtitles.
+ */
+export async function lookupInstantWord(rawWord, { sourceLang = 'auto', targetLang = 'vi', envAi = null } = {}) {
+  const word = String(rawWord || '').replace(/^[\s.,!?;:"'()\[\]《》【】「」]+|[\s.,!?;:"'()\[\]《》【】「」]+$/g, '').trim().slice(0, 120);
+  if (!word) {
+    return { ok: false, error: 'Chưa có từ cần tra cứu.' };
+  }
+  const detected = sourceLang === 'auto' ? detectTextLanguage(word) : sourceLang;
+  try {
+    const gtx = await translateChunkViaGtx(word, detected === 'zh' ? 'zh' : sourceLang, targetLang, 5000);
+    return {
+      ok: true,
+      word,
+      detectedLang: gtx.detectedLang?.startsWith('zh') ? 'zh' : detected,
+      phonetic: /[\u4e00-\u9fff]/.test(word) ? gtx.sourceRoman : '',
+      meaning: gtx.translated || word,
+      engine: 'gtx'
+    };
+  } catch {
+    if (envAi && typeof envAi.run === 'function') {
+      try {
+        const aiRes = await envAi.run('@cf/qwen/qwen3-30b-a3b-fp8', {
+          messages: [
+            { role: 'system', content: 'Return ONLY compact JSON {"meaning":"...","phonetic":"..."} translating the term into natural Vietnamese.' },
+            { role: 'user', content: word }
+          ],
+          max_tokens: 180,
+          temperature: 0.1
+        });
+        const raw = String(aiRes?.response || aiRes?.choices?.[0]?.message?.content || '');
+        const m = raw.match(/\{[\s\S]*\}/);
+        if (m) {
+          const parsed = JSON.parse(m[0]);
+          return {
+            ok: true,
+            word,
+            detectedLang: detected,
+            phonetic: String(parsed.phonetic || ''),
+            meaning: String(parsed.meaning || word),
+            engine: 'workers_ai'
+          };
+        }
+      } catch {}
+    }
+    return { ok: true, word, detectedLang: detected, phonetic: '', meaning: word, engine: 'fallback' };
+  }
+}
+
+/**
  * Translates an array of lines [{ text, startSec, ... }] cleanly in parallel batches.
  * Preserves 1-to-1 line alignment using newline chunks + per-line fallback when line count drifts.
  */
@@ -398,7 +581,6 @@ export async function translateVideoLinesBatch(
     return { lines: [], engine: 'none', detectedLang: sourceLang };
   }
 
-  // Group into compact batches (~12 lines / <= 1,200 chars each)
   const batches = [];
   let cur = [];
   let curChars = 0;
@@ -417,7 +599,6 @@ export async function translateVideoLinesBatch(
   let detectedLang = sourceLang === 'auto' ? detectTextLanguage(inputLines.map((l) => l.text).join(' ')) : sourceLang;
   let usedEngine = 'gtx';
 
-  // Run up to 4 batches concurrently for fast edge latency
   const CONCURRENCY = 4;
   for (let i = 0; i < batches.length; i += CONCURRENCY) {
     const slice = batches.slice(i, i + CONCURRENCY);
@@ -441,7 +622,6 @@ export async function translateVideoLinesBatch(
             });
             return;
           }
-          // Line count shifted — fall back to individual clean translations for this small batch
           await Promise.all(
             batch.map(async (b) => {
               try {
@@ -454,7 +634,6 @@ export async function translateVideoLinesBatch(
             })
           );
         } catch {
-          // Optional Workers AI fallback if Google Translate is unreachable
           if (envAi && typeof envAi.run === 'function') {
             usedEngine = 'workers_ai';
             try {
@@ -495,8 +674,122 @@ export async function translateVideoLinesBatch(
 }
 
 /**
- * Full end-to-end YouTube video extractor + subtitle translator.
- * GUARANTEED to return playable metadata + translated lines (or chapter/title study lines if 0 captions).
+ * Automatically builds an instant Vocabulary + Key Expressions + 6-Question Quiz package
+ * directly from any video's translated subtitle lines (so Vocab & Practice tabs are NEVER empty!).
+ */
+export async function buildAutoStudyPackage(lines = [], { detectedLang = 'en', targetLang = 'vi', title = '' } = {}) {
+  const validLines = (Array.isArray(lines) ? lines : []).filter(
+    (l) => l && typeof l.text === 'string' && l.text.trim().length >= 4 && !isPureNoiseCue(l.text)
+  );
+  if (validLines.length === 0) {
+    return { vocabulary: [], grammar: [], quiz: [] };
+  }
+
+  const isZh = detectedLang === 'zh';
+  const freqMap = new Map();
+  const exampleMap = new Map();
+
+  for (const ln of validLines) {
+    if (isZh) {
+      const seqs = ln.text.match(/[\u4e00-\u9fff]{2,4}/g) || [];
+      for (const tok of seqs) {
+        freqMap.set(tok, (freqMap.get(tok) || 0) + 1);
+        if (!exampleMap.has(tok)) exampleMap.set(tok, ln.text);
+      }
+    } else {
+      const words = ln.text.match(/[A-Za-z][A-Za-z'-]{3,18}/g) || [];
+      for (const raw of words) {
+        const low = raw.toLowerCase();
+        if (EN_STOP_WORDS.has(low)) continue;
+        freqMap.set(low, (freqMap.get(low) || 0) + 1);
+        if (!exampleMap.has(low)) exampleMap.set(low, ln.text);
+      }
+    }
+  }
+
+  const topWords = Array.from(freqMap.entries())
+    .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
+    .slice(0, 10)
+    .map(([w]) => w);
+
+  let vocabulary = topWords.map((w) => ({
+    word: w,
+    phonetic: '',
+    pos: isZh ? 'Từ khóa video' : 'Từ vựng trọng tâm',
+    meaning: '',
+    example: exampleMap.get(w) || ''
+  }));
+
+  if (vocabulary.length > 0 && targetLang) {
+    try {
+      const gtx = await translateChunkViaGtx(
+        vocabulary.map((v) => v.word).join('\n'),
+        isZh ? 'zh' : detectedLang,
+        targetLang,
+        4500
+      );
+      const transRows = gtx.translated.split('\n').map((s) => s.trim());
+      const romanRows = gtx.sourceRoman ? gtx.sourceRoman.split('\n').map((s) => s.trim()) : [];
+      if (transRows.length === vocabulary.length) {
+        vocabulary = vocabulary.map((v, idx) => ({
+          ...v,
+          meaning: transRows[idx] || v.meaning,
+          phonetic: isZh && romanRows[idx] ? romanRows[idx] : v.phonetic
+        }));
+      }
+    } catch {}
+  }
+
+  // Pick 4 representative sentence patterns with translations for Grammar/Key Expressions
+  const translatedLines = validLines.filter((l) => l.translation && l.translation.trim().length >= 4 && l.text.length >= 10);
+  const stepG = Math.max(1, Math.floor(translatedLines.length / 4));
+  const grammar = [];
+  for (let i = 0; i < translatedLines.length && grammar.length < 4; i += stepG) {
+    const ln = translatedLines[i];
+    grammar.push({
+      pattern: ln.text.slice(0, 90),
+      meaning: ln.translation.slice(0, 110),
+      explanation: `Mẫu câu thực tế trích trực tiếp từ mốc ${Math.floor(ln.startSec / 60)}:${String(Math.floor(ln.startSec % 60)).padStart(2, '0')} trong video "${title || 'bài giảng'}".`,
+      example: ln.phonetic ? `${ln.text} (${ln.phonetic})` : ln.text
+    });
+  }
+
+  // Build up to 6 real multiple-choice comprehension & listening quiz questions
+  const quiz = [];
+  if (translatedLines.length >= 4) {
+    const pool = translatedLines.slice(0, 48);
+    const stepQ = Math.max(1, Math.floor(pool.length / 6));
+    for (let i = 0; i < pool.length && quiz.length < 6; i += stepQ) {
+      const target = pool[i];
+      const distractors = [];
+      for (let offset = 1; offset < pool.length && distractors.length < 3; offset += 1) {
+        const cand = pool[(i + offset * 3) % pool.length];
+        if (
+          cand.translation &&
+          cand.translation !== target.translation &&
+          !distractors.includes(cand.translation)
+        ) {
+          distractors.push(cand.translation);
+        }
+      }
+      if (distractors.length < 3) continue;
+      const answerIndex = (i + quiz.length) % 4;
+      const options = [...distractors];
+      options.splice(answerIndex, 0, target.translation);
+      quiz.push({
+        question: `Nghĩa chính xác nhất của câu thoại "${target.text}" trong video là gì?`,
+        options,
+        answerIndex,
+        explanation: `Câu gốc [${Math.floor(target.startSec / 60)}:${String(Math.floor(target.startSec % 60)).padStart(2, '0')}]: "${target.text}" → "${target.translation}".`
+      });
+    }
+  }
+
+  return { vocabulary, grammar, quiz };
+}
+
+/**
+ * Full end-to-end YouTube video extractor + subtitle translator + instant study package builder.
  */
 export async function extractAndTranslateYouTubeVideo(
   rawUrlOrId,
@@ -512,9 +805,9 @@ export async function extractAndTranslateYouTubeVideo(
     };
   }
 
-  // Run Innertube + oEmbed concurrently so we get rich metadata + caption tracks in <1.5s
+  // Tier 1: Innertube IOS + ANDROID + oEmbed concurrently
   const [innerRes, oembedRes] = await Promise.all([
-    fetchViaInnertube(ytId, 6500).catch(() => null),
+    fetchViaInnertubeMulti(ytId).catch(() => null),
     fetchViaOEmbed(ytId, 4500).catch(() => null)
   ]);
 
@@ -530,17 +823,20 @@ export async function extractAndTranslateYouTubeVideo(
   };
 
   let tracks = Array.isArray(innerRes?.tracks) ? innerRes.tracks : [];
+  let trackUa = innerRes?.ua || '';
+
+  // Tier 2: Watch HTML balanced JSON fallback if Innertube returned 0 tracks
   if (tracks.length === 0) {
     const watchRes = await fetchViaWatchHtml(ytId, 5500).catch(() => null);
     if (watchRes) {
       if (!innerRes?.title && !oembedRes?.title && watchRes.title) meta.title = watchRes.title;
       if (Array.isArray(watchRes.tracks) && watchRes.tracks.length > 0) {
         tracks = watchRes.tracks;
+        trackUa = watchRes.ua;
       }
     }
   }
 
-  // If BOTH Innertube and oEmbed confirm video doesn't exist
   if (!innerRes?.title && oembedRes && (oembedRes.status === 404 || oembedRes.status === 400)) {
     return {
       ok: false,
@@ -554,6 +850,7 @@ export async function extractAndTranslateYouTubeVideo(
   let captionSource = 'metadata_only';
   let activeTrack = null;
 
+  // Tier 4: Multi-format caption body fetch from best track
   const chosenTrack = pickBestCaptionTrack(tracks, sourceLang);
   if (chosenTrack) {
     activeTrack = {
@@ -561,20 +858,19 @@ export async function extractAndTranslateYouTubeVideo(
       name: chosenTrack.name,
       kind: chosenTrack.kind
     };
-    try {
-      const capRes = await fetch(chosenTrack.baseUrl, {
-        headers: { 'User-Agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 14)' },
-        signal: AbortSignal.timeout(6000)
-      });
-      if (capRes.ok) {
-        const capBody = await capRes.text();
-        extractedLines = parseYouTubeTimedText(capBody, { maxLines });
-        if (extractedLines.length > 0) {
-          captionSource = chosenTrack.kind === 'asr' ? 'youtube_asr' : 'youtube_manual';
-        }
-      }
-    } catch {
-      // Fallback to description/metadata lines below
+    extractedLines = await fetchCaptionBodyMultiFormat(chosenTrack, trackUa, maxLines);
+    if (extractedLines.length > 0) {
+      captionSource = chosenTrack.kind === 'asr' ? 'youtube_asr' : 'youtube_manual';
+    }
+  }
+
+  // Tier 3: Direct YouTube TimedText API fallback if track fetch returned empty
+  if (extractedLines.length === 0) {
+    const directTt = await fetchViaDirectTimedTextApi(ytId, sourceLang, 4500).catch(() => null);
+    if (directTt && directTt.lines.length > 0) {
+      extractedLines = directTt.lines.slice(0, maxLines);
+      activeTrack = directTt.track;
+      captionSource = directTt.track.kind === 'asr' ? 'youtube_asr' : 'youtube_manual';
     }
   }
 
@@ -591,7 +887,7 @@ export async function extractAndTranslateYouTubeVideo(
       ? 'vi'
       : detectTextLanguage(`${meta.title} ${extractedLines.slice(0, 6).map((l) => l.text).join(' ')}`);
 
-  // Translate extracted lines AND video title into targetLang
+  // Tier 5: Parallel translation into targetLang + title translation
   const needsTranslate = !(detectedLang === targetLang && targetLang === 'vi');
   let translatedLines = extractedLines;
   let translationEngine = 'none';
@@ -615,12 +911,19 @@ export async function extractAndTranslateYouTubeVideo(
     } catch {}
   }
 
+  // Tier 6: Instant Auto-Study Package (Vocabulary + Grammar + 6-Question Quiz)
+  const autoStudy = await buildAutoStudyPackage(translatedLines, {
+    detectedLang,
+    targetLang,
+    title: meta.title
+  }).catch(() => ({ vocabulary: [], grammar: [], quiz: [] }));
+
   const captionsAvailable = captionSource === 'youtube_manual' || captionSource === 'youtube_asr';
   const captionsNote = captionsAvailable
-    ? `✅ Đã trích xuất tự động ${translatedLines.length} dòng phụ đề (${activeTrack?.name || detectedLang.toUpperCase()}) và dịch song ngữ sang Tiếng Việt!`
+    ? `✅ Đã trích xuất tự động ${translatedLines.length} dòng phụ đề (${activeTrack?.name || detectedLang.toUpperCase()}) + dịch song ngữ + tạo sẵn ${autoStudy.vocabulary.length} từ vựng & ${autoStudy.quiz.length} câu Quiz!`
     : captionSource === 'description_chapters'
-    ? `ℹ️ Video YouTube này chưa bật phụ đề đóng (CC). Đã tự động tách & dịch ${translatedLines.length} phân đoạn từ mục lục video — bạn có thể bấm "🎙️ Nghe & Dịch Trực Tiếp" hoặc nạp file .SRT để lấy đủ lời thoại.`
-    : 'ℹ️ Video YouTube này chưa có phụ đề đóng (CC). Đã tự động nạp trình phát, dịch tiêu đề & mô tả — hãy bấm "🎙️ Nghe & Dịch Trực Tiếp" khi phát video hoặc dán/nạp file .SRT/.VTT để dịch từng câu.';
+    ? `ℹ️ Video YouTube này chưa mở phụ đề đóng (CC) cho máy chủ. Đã tách ${translatedLines.length} phân đoạn từ mô tả — hãy bấm "🤖 AI Nghe Âm Thanh Video (Whisper)" hoặc nạp file .SRT để dịch đủ từng câu!`
+    : 'ℹ️ Video YouTube này không có phụ đề đóng (CC) công khai. Hãy bấm "🤖 AI Nghe Âm Thanh Video (Whisper)" để AI nghe trực tiếp âm thanh từ tab đang phát & dịch từng câu, hoặc bấm "🎙️ Thu Âm Live" / nạp file .SRT!';
 
   return {
     ok: true,
@@ -640,7 +943,8 @@ export async function extractAndTranslateYouTubeVideo(
         name: t.name,
         kind: t.kind
       })),
-      lines: translatedLines
+      lines: translatedLines,
+      autoStudy
     }
   };
 }

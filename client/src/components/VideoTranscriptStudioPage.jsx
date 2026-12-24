@@ -8,6 +8,7 @@ import {
   Clock,
   Copy,
   Download,
+  Edit3,
   Eye,
   EyeOff,
   FileText,
@@ -18,14 +19,19 @@ import {
   Loader2,
   Mic,
   MicOff,
+  Pause,
   Play,
   Plus,
   Printer,
+  Radio,
+  Repeat,
   RotateCcw,
   Save,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Square,
+  Subtitles,
   Trash2,
   Upload,
   Video,
@@ -37,7 +43,9 @@ import {
   Library,
   Languages,
   Globe,
-  Subtitles,
+  BookmarkPlus,
+  SkipBack,
+  SkipForward,
 } from 'lucide-react';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
 import { apiRequest } from '../services/apiClient.js';
@@ -53,6 +61,10 @@ import {
   extractYouTubeId,
   extractDirectMediaUrl,
   extractWavChunksFromMediaFile,
+  encodePcmToWavBase64,
+  downsamplePcmTo16k,
+  tokenizeSubtitleLine,
+  scoreShadowingSpeech,
   formatTimestamp,
   parseTimestamp,
   createEmptyLine,
@@ -76,29 +88,67 @@ import {
 } from '../services/videoComposerService.js';
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const YOUTUBE_ORIGIN = 'https://www.youtube.com';
 
 function getSpeechRecognitionCtor() {
   if (typeof window === 'undefined') return null;
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 }
 
+function mergeAutoStudyIntoDoc(prev, autoStudy) {
+  if (!autoStudy) return prev;
+  const existingWords = new Set((prev.vocabulary || []).map((v) => String(v.word || '').trim().toLowerCase()));
+  const nextVocab = [
+    ...(prev.vocabulary || []),
+    ...(Array.isArray(autoStudy.vocabulary) ? autoStudy.vocabulary : []).filter(
+      (v) => v?.word && !existingWords.has(String(v.word).trim().toLowerCase())
+    ),
+  ];
+  const existingPatterns = new Set((prev.grammar || []).map((g) => String(g.pattern || '').trim().toLowerCase()));
+  const nextGrammar = [
+    ...(prev.grammar || []),
+    ...(Array.isArray(autoStudy.grammar) ? autoStudy.grammar : []).filter(
+      (g) => g?.pattern && !existingPatterns.has(String(g.pattern).trim().toLowerCase())
+    ),
+  ];
+  const nextQuiz =
+    Array.isArray(autoStudy.quiz) && autoStudy.quiz.length > 0
+      ? autoStudy.quiz
+      : prev.quiz || [];
+  return {
+    ...prev,
+    vocabulary: nextVocab,
+    grammar: nextGrammar,
+    quiz: nextQuiz,
+  };
+}
+
 export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
-  const [savedDocs, setSavedDocs] = useState(() => loadSavedVideoDocs());
-  const [doc, setDoc] = useState(() => {
+  const initialBootRef = useRef(null);
+  if (initialBootRef.current === null) {
     const handoff = consumeVideoComposerHandoff();
-    if (handoff) return createStudyDocFromLibraryVideo(handoff);
-    const existing = loadSavedVideoDocs();
-    if (existing.length > 0) return existing[0];
-    return createNewStudyDoc({
-      title: 'Bài Soạn Video Song Ngữ Đầu Tiên',
-      lang: 'en',
-      sourceType: 'youtube',
-    });
-  });
+    if (handoff) {
+      initialBootRef.current = { doc: createStudyDocFromLibraryVideo(handoff), shouldAutoExtract: Boolean(handoff.youtubeId) };
+    } else {
+      const existing = loadSavedVideoDocs();
+      if (existing.length > 0) {
+        const first = existing[0];
+        const needsExtract = Boolean(first.youtubeId && first.sourceType === 'youtube' && (first.lines?.length || 0) <= 3);
+        initialBootRef.current = { doc: first, shouldAutoExtract: needsExtract };
+      } else {
+        const starter = createStudyDocFromLibraryVideo(VIDEO_LESSONS_DATABASE[0]);
+        initialBootRef.current = { doc: starter, shouldAutoExtract: Boolean(starter.youtubeId) };
+      }
+    }
+  }
+
+  const [savedDocs, setSavedDocs] = useState(() => loadSavedVideoDocs());
+  const [doc, setDoc] = useState(() => initialBootRef.current.doc);
 
   const [isDirty, setIsDirty] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState('');
   const [showDocsDrawer, setShowDocsDrawer] = useState(false);
+  const [showMetaFields, setShowMetaFields] = useState(false);
   const [docsSearch, setDocsSearch] = useState('');
   const [docsLangFilter, setDocsLangFilter] = useState('all');
 
@@ -115,36 +165,49 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
   const [targetLang, setTargetLang] = useState('vi');
   const [isTranslatingLines, setIsTranslatingLines] = useState(false);
   const [isTranscribingLocal, setIsTranscribingLocal] = useState(false);
+  const [isTabWhisperLive, setIsTabWhisperLive] = useState(false);
+
+  // Unified Real-Time Video Player State (works identically for YouTube, Local MP4 & Direct MP4!)
   const [localBlobUrl, setLocalBlobUrl] = useState('');
   const [localIsAudio, setLocalIsAudio] = useState(false);
   const [isPlayerMounted, setIsPlayerMounted] = useState(() => Boolean(doc.youtubeId));
   const [playbackRate, setPlaybackRate] = useState(1);
-  const [localCurrentSec, setLocalCurrentSec] = useState(0);
+  const [playerCurrentSec, setPlayerCurrentSec] = useState(0);
+  const [playerDurationSec, setPlayerDurationSec] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [ytApiReady, setYtApiReady] = useState(false);
   const [activeCueId, setActiveCueId] = useState('');
-  const localFileObjRef = useRef(null);
+  const [loopCueId, setLoopCueId] = useState('');
+  const [autoPauseCue, setAutoPauseCue] = useState(false);
+  const [autoScrollTranscript, setAutoScrollTranscript] = useState(true);
+  const [showOverlaySubOnVideo, setShowOverlaySubOnVideo] = useState(true);
+
+  // Transcript Reader vs Editor Mode
+  const [transcriptViewMode, setTranscriptViewMode] = useState('reader'); // 'reader' | 'edit'
+  const [lineSearch, setLineSearch] = useState('');
+  const [compactLines, setCompactLines] = useState(false);
+
+  // Click-a-Word Instant Bilingual Dictionary
+  const [wordLookup, setWordLookup] = useState(null); // { word, meaning, phonetic, loading, contextLine }
+  const wordCacheRef = useRef(new Map());
+
+  // Shadowing Pronunciation Scorer per Cue
+  const [shadowingCueId, setShadowingCueId] = useState('');
+  const [shadowingScores, setShadowingScores] = useState({}); // { [lineId]: { score, spoken } }
 
   // Library quick picker
   const [libSearch, setLibSearch] = useState('');
   const [libLang, setLibLang] = useState('all');
 
-  // Manual stopwatch for YouTube timestamping
-  const [ytTimerSec, setYtTimerSec] = useState(0);
-  const [ytTimerRunning, setYtTimerRunning] = useState(false);
-  const ytTimerSecRef = useRef(0);
-  const sourceTypeRef = useRef(doc.sourceType);
-  useEffect(() => { ytTimerSecRef.current = ytTimerSec; }, [ytTimerSec]);
-  useEffect(() => { sourceTypeRef.current = doc.sourceType; }, [doc.sourceType]);
-
   // Bulk transcript paste modal/panel
   const [showPastePanel, setShowPastePanel] = useState(false);
   const [rawPasteText, setRawPasteText] = useState('');
-  const [pasteMode, setPasteMode] = useState('replace'); // 'replace' | 'append'
+  const [pasteMode, setPasteMode] = useState('replace');
 
   // Live voice dictation (Web Speech API)
   const [dictationLang, setDictationLang] = useState('en-US');
   const [isDictating, setIsDictating] = useState(false);
   const [interimText, setInterimText] = useState('');
-  const recognitionRef = useRef(null);
   const speechSupported = useMemo(() => Boolean(getSpeechRecognitionCtor()), []);
 
   // AI composer state
@@ -152,9 +215,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
   const [aiError, setAiError] = useState('');
 
   // Right-hand workspace tabs
-  const [activeTab, setActiveTab] = useState('transcript'); // 'transcript' | 'guide' | 'vocab' | 'practice' | 'export'
-  const [lineSearch, setLineSearch] = useState('');
-  const [compactLines, setCompactLines] = useState(false);
+  const [activeTab, setActiveTab] = useState('transcript'); // 'transcript' | 'guide' | 'vocab' | 'practice' | 'export' | 'library'
   const [showPhonetic, setShowPhonetic] = useState(true);
   const [showTranslation, setShowTranslation] = useState(true);
   const [showNotes, setShowNotes] = useState(true);
@@ -165,11 +226,28 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
   const [revealedBlanks, setRevealedBlanks] = useState({});
   const [quizAnswers, setQuizAnswers] = useState({});
 
+  // Refs
   const mediaRef = useRef(null);
   const ytIframeRef = useRef(null);
+  const localFileObjRef = useRef(null);
   const subtitleFileRef = useRef(null);
   const localMediaFileRef = useRef(null);
   const jsonImportRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const shadowingRecRef = useRef(null);
+  const tabCaptureCleanupRef = useRef(null);
+  const transcriptItemRefs = useRef(new Map());
+  const lastAutoPausedCueRef = useRef('');
+  const playerCurrentSecRef = useRef(0);
+  const docRef = useRef(doc);
+  const loopCueIdRef = useRef(loopCueId);
+  const autoPauseCueRef = useRef(autoPauseCue);
+  const autoExtractedOnceRef = useRef(false);
+
+  useEffect(() => { playerCurrentSecRef.current = playerCurrentSec; }, [playerCurrentSec]);
+  useEffect(() => { docRef.current = doc; }, [doc]);
+  useEffect(() => { loopCueIdRef.current = loopCueId; }, [loopCueId]);
+  useEffect(() => { autoPauseCueRef.current = autoPauseCue; }, [autoPauseCue]);
 
   const storageBytes = useMemo(() => {
     try {
@@ -180,20 +258,17 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
   }, [savedDocs]);
 
   const updateDoc = useCallback((updater) => {
-    setDoc((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
-      return next;
-    });
+    setDoc((prev) => (typeof updater === 'function' ? updater(prev) : { ...prev, ...updater }));
     setIsDirty(true);
   }, []);
 
-  // Sync dictation default language with doc language
+  // Sync dictation language with doc language
   useEffect(() => {
     if (doc.lang === 'zh') setDictationLang('zh-CN');
     else if (doc.lang === 'en') setDictationLang('en-US');
   }, [doc.lang]);
 
-  // Register player with Eco/Sleep manager (NEVER hibernate/unmount active video player!)
+  // Register with Eco/Sleep manager (NEVER hibernate active video!)
   useEffect(() => {
     const cleanup = registerSubsystem({
       id: 'video_composer_player',
@@ -207,37 +282,24 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     return () => {
       cleanup();
       stopSpeaking();
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
+      try { recognitionRef.current?.stop(); } catch {}
+      try { shadowingRecRef.current?.stop(); } catch {}
+      try { tabCaptureCleanupRef.current?.(); } catch {}
     };
   }, []);
 
-  // Revoke transient blob URL when replaced or unmounted
+  // Cleanup local blob URL
   useEffect(() => {
     return () => {
       if (localBlobUrl) {
-        try {
-          URL.revokeObjectURL(localBlobUrl);
-        } catch {}
+        try { URL.revokeObjectURL(localBlobUrl); } catch {}
       }
     };
   }, [localBlobUrl]);
 
-  // Lightweight manual stopwatch for YouTube timestamp capture
+  // Cross-device vault sync listener
   useEffect(() => {
-    if (!ytTimerRunning) return undefined;
-    const id = setInterval(() => {
-      setYtTimerSec((s) => s + 1);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [ytTimerRunning]);
-
-  // Listen for cross-device vault sync updates
-  useEffect(() => {
-    const refreshFromStorage = () => {
-      setSavedDocs(loadSavedVideoDocs());
-    };
+    const refreshFromStorage = () => setSavedDocs(loadSavedVideoDocs());
     const onStorage = (e) => {
       if (!e || e.key === VIDEO_DOCS_STORAGE_KEY || e.key === null) refreshFromStorage();
     };
@@ -260,98 +322,326 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     };
   }, []);
 
-  // Playback speed for local media
+  // Send a command safely to the YouTube IFrame Player (EXACT origin match: https://www.youtube.com!)
+  const sendYouTubeCommand = useCallback((func, args = []) => {
+    const win = ytIframeRef.current?.contentWindow;
+    if (!win) return false;
+    try {
+      win.postMessage(JSON.stringify({ event: 'command', func, args }), YOUTUBE_ORIGIN);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const handshakeYouTubeIframe = useCallback(() => {
+    const win = ytIframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YOUTUBE_ORIGIN);
+      win.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), YOUTUBE_ORIGIN);
+      win.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onPlaybackRateChange'] }), YOUTUBE_ORIGIN);
+    } catch {}
+  }, []);
+
+  // REAL-TIME YouTube IFrame `infoDelivery` Sync Listener (currentTime, duration, playerState, A-B loop & auto-pause!)
+  useEffect(() => {
+    if (doc.sourceType !== 'youtube' || !doc.youtubeId || !isPlayerMounted) return undefined;
+    const onMessage = (event) => {
+      if (event.origin !== YOUTUBE_ORIGIN && event.origin !== 'https://www.youtube-nocookie.com') return;
+      let payload = event.data;
+      if (typeof payload === 'string') {
+        try { payload = JSON.parse(payload); } catch { return; }
+      }
+      if (!payload || typeof payload !== 'object') return;
+      if (payload.event === 'onReady') {
+        setYtApiReady(true);
+        handshakeYouTubeIframe();
+      }
+      if (payload.event === 'infoDelivery' && payload.info) {
+        setYtApiReady(true);
+        if (typeof payload.info.currentTime === 'number' && Number.isFinite(payload.info.currentTime)) {
+          const sec = payload.info.currentTime;
+          setPlayerCurrentSec(sec);
+          // A-B Sentence Loop or Auto-Pause logic
+          const sorted = [...(docRef.current?.lines || [])].sort((a, b) => (Number(a.startSec) || 0) - (Number(b.startSec) || 0));
+          const loopId = loopCueIdRef.current;
+          if (loopId) {
+            const idx = sorted.findIndex((l) => l.id === loopId);
+            if (idx >= 0) {
+              const cue = sorted[idx];
+              const nextCue = sorted[idx + 1];
+              const endBound = cue.endSec && cue.endSec > cue.startSec ? cue.endSec : nextCue ? nextCue.startSec : cue.startSec + 6;
+              if (sec >= endBound - 0.15) {
+                sendYouTubeCommand('seekTo', [Math.max(0, cue.startSec), true]);
+              }
+            }
+          } else if (autoPauseCueRef.current && sorted.length > 0) {
+            const curCue = sorted.reduce((best, ln) => ((Number(ln.startSec) || 0) <= sec + 0.2 ? ln : best), null);
+            if (curCue && curCue.id !== lastAutoPausedCueRef.current) {
+              const curIdx = sorted.findIndex((l) => l.id === curCue.id);
+              const nextCue = sorted[curIdx + 1];
+              const endBound = curCue.endSec && curCue.endSec > curCue.startSec ? curCue.endSec : nextCue ? nextCue.startSec : curCue.startSec + 6;
+              if (sec >= endBound - 0.25) {
+                lastAutoPausedCueRef.current = curCue.id;
+                sendYouTubeCommand('pauseVideo');
+              }
+            }
+          }
+        }
+        if (typeof payload.info.duration === 'number' && payload.info.duration > 0) {
+          setPlayerDurationSec(payload.info.duration);
+        }
+        if (typeof payload.info.playerState === 'number') {
+          setIsPlaying(payload.info.playerState === 1);
+        }
+      }
+    };
+    window.addEventListener('message', onMessage);
+    const retryTimer = setInterval(() => {
+      if (ytIframeRef.current) handshakeYouTubeIframe();
+    }, 1500);
+    const stopRetry = setTimeout(() => clearInterval(retryTimer), 9000);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      clearInterval(retryTimer);
+      clearTimeout(stopRetry);
+    };
+  }, [doc.sourceType, doc.youtubeId, isPlayerMounted, handshakeYouTubeIframe, sendYouTubeCommand]);
+
+  // Apply playbackRate for BOTH HTML5 media AND YouTube!
   useEffect(() => {
     if (mediaRef.current) {
       mediaRef.current.playbackRate = playbackRate;
     }
-  }, [playbackRate, localBlobUrl]);
-
-  const getCurrentCaptureSeconds = useCallback(() => {
-    if (doc.sourceType === 'local' && mediaRef.current && localBlobUrl) {
-      return Math.floor(mediaRef.current.currentTime || 0);
+    if (doc.sourceType === 'youtube' && isPlayerMounted) {
+      sendYouTubeCommand('setPlaybackRate', [playbackRate]);
     }
-    if (ytTimerSec > 0) return ytTimerSec;
-    const last = doc.lines[doc.lines.length - 1];
-    return last ? Math.floor((Number(last.startSec) || 0) + 10) : 0;
-  }, [doc.sourceType, doc.lines, localBlobUrl, ytTimerSec]);
+  }, [playbackRate, localBlobUrl, doc.sourceType, isPlayerMounted, sendYouTubeCommand]);
 
-  const seekPlayerTo = (sec, lineId = '') => {
-    const target = Math.max(0, Math.floor(Number(sec) || 0));
-    if (lineId) setActiveCueId(lineId);
+  // HTML5 Video/Audio timeupdate handler with A-B Loop & Auto-Pause
+  const handleHtmlMediaTimeUpdate = (e) => {
+    const sec = e.currentTarget.currentTime || 0;
+    setPlayerCurrentSec(sec);
+    if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
+      setPlayerDurationSec(e.currentTarget.duration);
+    }
+    const sorted = [...(doc.lines || [])].sort((a, b) => (Number(a.startSec) || 0) - (Number(b.startSec) || 0));
+    if (loopCueId) {
+      const idx = sorted.findIndex((l) => l.id === loopCueId);
+      if (idx >= 0) {
+        const cue = sorted[idx];
+        const nextCue = sorted[idx + 1];
+        const endBound = cue.endSec && cue.endSec > cue.startSec ? cue.endSec : nextCue ? nextCue.startSec : cue.startSec + 6;
+        if (sec >= endBound - 0.15) {
+          e.currentTarget.currentTime = Math.max(0, cue.startSec);
+        }
+      }
+    } else if (autoPauseCue && sorted.length > 0) {
+      const curCue = sorted.reduce((best, ln) => ((Number(ln.startSec) || 0) <= sec + 0.2 ? ln : best), null);
+      if (curCue && curCue.id !== lastAutoPausedCueRef.current) {
+        const curIdx = sorted.findIndex((l) => l.id === curCue.id);
+        const nextCue = sorted[curIdx + 1];
+        const endBound = curCue.endSec && curCue.endSec > curCue.startSec ? curCue.endSec : nextCue ? nextCue.startSec : curCue.startSec + 6;
+        if (sec >= endBound - 0.25) {
+          lastAutoPausedCueRef.current = curCue.id;
+          e.currentTarget.pause();
+        }
+      }
+    }
+  };
+
+  // Unified Seek + Play (works identically for YouTube, Local MP4 & Direct MP4!)
+  const seekPlayerTo = useCallback(
+    (sec, lineId = '', autoPlay = true) => {
+      const target = Math.max(0, Math.floor(Number(sec) || 0));
+      setPlayerCurrentSec(target);
+      if (lineId) {
+        setActiveCueId(lineId);
+        lastAutoPausedCueRef.current = '';
+      }
+      if ((doc.sourceType === 'local' && localBlobUrl) || (doc.sourceType === 'direct' && doc.directMediaUrl)) {
+        if (mediaRef.current) {
+          mediaRef.current.currentTime = target;
+          if (autoPlay) mediaRef.current.play().catch(() => {});
+        }
+        return;
+      }
+      if (doc.sourceType === 'youtube' && doc.youtubeId) {
+        if (!isPlayerMounted) {
+          setIsPlayerMounted(true);
+          markSubsystemActive('video_composer_player', 20);
+          setTimeout(() => {
+            handshakeYouTubeIframe();
+            sendYouTubeCommand('seekTo', [target, true]);
+            if (autoPlay) sendYouTubeCommand('playVideo');
+          }, 1100);
+          return;
+        }
+        sendYouTubeCommand('seekTo', [target, true]);
+        if (autoPlay) sendYouTubeCommand('playVideo');
+      }
+    },
+    [doc.sourceType, doc.directMediaUrl, doc.youtubeId, localBlobUrl, isPlayerMounted, handshakeYouTubeIframe, sendYouTubeCommand]
+  );
+
+  const togglePlayPause = () => {
     if ((doc.sourceType === 'local' && localBlobUrl) || (doc.sourceType === 'direct' && doc.directMediaUrl)) {
       if (mediaRef.current) {
-        mediaRef.current.currentTime = target;
-        mediaRef.current.play().catch(() => {});
-        setLocalCurrentSec(target);
+        if (mediaRef.current.paused) mediaRef.current.play().catch(() => {});
+        else mediaRef.current.pause();
       }
       return;
     }
     if (doc.sourceType === 'youtube' && doc.youtubeId) {
-      setYtTimerSec(target);
       if (!isPlayerMounted) {
         setIsPlayerMounted(true);
         markSubsystemActive('video_composer_player', 20);
         setTimeout(() => {
-          try {
-            ytIframeRef.current?.contentWindow?.postMessage(
-              JSON.stringify({ event: 'command', func: 'seekTo', args: [target, true] }),
-              '*'
-            );
-            ytIframeRef.current?.contentWindow?.postMessage(
-              JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
-              '*'
-            );
-          } catch {}
-        }, 1200);
+          handshakeYouTubeIframe();
+          sendYouTubeCommand('playVideo');
+        }, 1000);
         return;
       }
-      try {
-        ytIframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: 'command', func: 'seekTo', args: [target, true] }),
-          'https://www.youtube-nocookie.com'
-        );
-        ytIframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
-          'https://www.youtube-nocookie.com'
-        );
-      } catch {}
+      if (isPlaying) {
+        sendYouTubeCommand('pauseVideo');
+        setIsPlaying(false);
+      } else {
+        lastAutoPausedCueRef.current = '';
+        sendYouTubeCommand('playVideo');
+        setIsPlaying(true);
+      }
     }
   };
 
-  const handleSaveDoc = (docOverride = null, silent = false) => {
-    const target = docOverride || doc;
-    const res = saveVideoDoc(target);
-    if (!res.ok) {
-      addToast?.(`⚠️ ${res.error}`, 'error');
-      return false;
+  // Compute live synchronized active cue for Cinema Subtitle Bar & Transcript highlight
+  const activeCue = useMemo(() => {
+    if (!doc.lines.length) return null;
+    if (playerCurrentSec > 0.2 || isPlaying) {
+      const sorted = [...doc.lines].sort((a, b) => (Number(a.startSec) || 0) - (Number(b.startSec) || 0));
+      const synced = sorted.reduce((best, ln) => ((Number(ln.startSec) || 0) <= playerCurrentSec + 0.4 ? ln : best), null);
+      if (synced) return synced;
     }
-    setDoc(res.doc);
-    setSavedDocs(res.docs);
-    setIsDirty(false);
-    setLastSavedAt(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-    if (!silent) {
-      addToast?.(
-        res.trimmed
-          ? '💾 Đã lưu & đồng bộ! (Một bài quá cũ đã được dọn bớt để giữ dung lượng < 440 KB).'
-          : '💾 Đã lưu bài soạn & tự động đồng bộ toàn thiết bị!',
-        'success'
-      );
+    if (activeCueId) {
+      const byId = doc.lines.find((l) => l.id === activeCueId);
+      if (byId) return byId;
     }
-    return true;
+    return doc.lines[0] || null;
+  }, [doc.lines, playerCurrentSec, isPlaying, activeCueId]);
+
+  // Smoothly scroll active cue into view in Reader Mode while video plays
+  useEffect(() => {
+    if (!autoScrollTranscript || !isPlaying || transcriptViewMode !== 'reader' || activeTab !== 'transcript') return;
+    if (!activeCue?.id) return;
+    const node = transcriptItemRefs.current.get(activeCue.id);
+    if (node && typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [activeCue?.id, autoScrollTranscript, isPlaying, transcriptViewMode, activeTab]);
+
+  const getCurrentCaptureSeconds = useCallback(() => {
+    if (playerCurrentSec > 0) return Math.floor(playerCurrentSec);
+    const last = doc.lines[doc.lines.length - 1];
+    return last ? Math.floor((Number(last.startSec) || 0) + 8) : 0;
+  }, [playerCurrentSec, doc.lines]);
+
+  // Instant Word Lookup when clicking ANY word in Cinema Bar or Subtitle Stream
+  const handleWordClick = async (rawWord, contextLine = '') => {
+    const clean = String(rawWord || '').replace(/^[\s.,!?;:"'()\[\]《》【】「」]+|[\s.,!?;:"'()\[\]《》【】「」]+$/g, '').trim();
+    if (!clean) return;
+    const cacheKey = `${clean.toLowerCase()}::${targetLang}`;
+    const cached = wordCacheRef.current.get(cacheKey);
+    if (cached) {
+      setWordLookup({ ...cached, loading: false, contextLine });
+      return;
+    }
+    setWordLookup({ word: clean, meaning: '', phonetic: '', loading: true, contextLine });
+    try {
+      const res = await apiRequest('/api/v1/video/word', {
+        method: 'POST',
+        timeoutMs: 8000,
+        body: JSON.stringify({
+          word: clean,
+          sourceLang: /[\u4e00-\u9fff]/.test(clean) ? 'zh' : doc.lang === 'zh' ? 'zh' : 'en',
+          targetLang,
+        }),
+      });
+      const data = res?.data?.data || res?.data || res;
+      const entry = {
+        word: data?.word || clean,
+        meaning: data?.meaning || clean,
+        phonetic: data?.phonetic || '',
+        detectedLang: data?.detectedLang || (/[\u4e00-\u9fff]/.test(clean) ? 'zh' : 'en'),
+      };
+      wordCacheRef.current.set(cacheKey, entry);
+      setWordLookup({ ...entry, loading: false, contextLine });
+    } catch {
+      setWordLookup({ word: clean, meaning: 'Không tra được lúc này (thử lại sau)', phonetic: '', loading: false, contextLine });
+    }
   };
+
+  const handleSaveLookedUpWord = () => {
+    if (!wordLookup?.word) return;
+    const exists = doc.vocabulary.some((v) => v.word.trim().toLowerCase() === wordLookup.word.trim().toLowerCase());
+    if (exists) {
+      addToast?.(`✅ Từ "${wordLookup.word}" đã có trong bảng Từ Vựng bài học.`, 'info');
+      return;
+    }
+    updateDoc((prev) => ({
+      ...prev,
+      vocabulary: [
+        {
+          word: wordLookup.word,
+          phonetic: wordLookup.phonetic || '',
+          pos: wordLookup.detectedLang === 'zh' ? 'Từ Hán từ video' : 'Từ vựng từ video',
+          meaning: wordLookup.meaning || '',
+          example: wordLookup.contextLine || '',
+        },
+        ...prev.vocabulary,
+      ],
+    }));
+    addToast?.(`💾 Đã lưu "${wordLookup.word}" vào tab Từ Vựng & NP!`, 'success');
+  };
+
+  const handleSaveDoc = useCallback(
+    (docOverride = null, silent = false) => {
+      const target = docOverride || doc;
+      const res = saveVideoDoc(target);
+      if (!res.ok) {
+        addToast?.(`⚠️ ${res.error}`, 'error');
+        return false;
+      }
+      setDoc(res.doc);
+      setSavedDocs(res.docs);
+      setIsDirty(false);
+      setLastSavedAt(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      if (!silent) {
+        addToast?.(
+          res.trimmed
+            ? '💾 Đã lưu & đồng bộ! (Một bài quá cũ đã được dọn bớt để giữ dung lượng < 440 KB).'
+            : '💾 Đã lưu bài soạn & tự động đồng bộ toàn thiết bị!',
+          'success'
+        );
+      }
+      return true;
+    },
+    [doc, addToast]
+  );
 
   const handleCreateNew = () => {
     if (isDirty && !window.confirm('Bạn có thay đổi chưa lưu. Tạo bài soạn mới?')) return;
-    const fresh = createNewStudyDoc({ title: 'Bài Soạn Video Mới', lang: 'en', sourceType: 'youtube' });
+    const fresh = createNewStudyDoc({ title: 'Bài Dịch Video Mới', lang: 'en', sourceType: 'youtube' });
     setDoc(fresh);
     setYtInput('');
     setLocalBlobUrl('');
     setIsPlayerMounted(false);
-    setYtTimerSec(0);
-    setYtTimerRunning(false);
+    setPlayerCurrentSec(0);
+    setPlayerDurationSec(0);
+    setIsPlaying(false);
+    setLoopCueId('');
     setMetaNotice('');
     setAiError('');
+    setWordLookup(null);
     setRevealedBlanks({});
     setQuizAnswers({});
     setIsDirty(false);
@@ -361,14 +651,17 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
   const handleOpenSavedDoc = (saved) => {
     if (isDirty && saved.id !== doc.id && !window.confirm('Bạn có thay đổi chưa lưu. Mở bài soạn khác?')) return;
     setDoc(createNewStudyDoc(saved));
-    setImportMode(saved.sourceType === 'local' ? 'local' : 'youtube');
+    setImportMode(saved.sourceType === 'local' ? 'local' : saved.sourceType === 'direct' ? 'direct' : 'youtube');
     setYtInput(saved.youtubeId ? `https://www.youtube.com/watch?v=${saved.youtubeId}` : '');
+    setDirectUrlInput(saved.directMediaUrl || '');
     if (saved.sourceType !== 'local') setLocalBlobUrl('');
-    setIsPlayerMounted(false);
-    setYtTimerSec(0);
-    setYtTimerRunning(false);
+    setIsPlayerMounted(Boolean(saved.youtubeId));
+    setPlayerCurrentSec(0);
+    setIsPlaying(false);
+    setLoopCueId('');
     setMetaNotice('');
     setAiError('');
+    setWordLookup(null);
     setRevealedBlanks({});
     setQuizAnswers({});
     setIsDirty(false);
@@ -386,7 +679,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     setLocalBlobUrl('');
     localFileObjRef.current = null;
     setLocalIsAudio(isAud);
-    setLocalCurrentSec(0);
+    setPlayerCurrentSec(0);
     setAvailableTracks([]);
     updateDoc((prev) => ({
       ...prev,
@@ -396,142 +689,158 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
       localFileName: '',
       title: baseName || prev.title,
     }));
-    setMetaNotice('✅ Đã nạp trình phát video trực tiếp! Bạn có thể nạp phụ đề .SRT/.VTT, dán lời thoại hoặc bấm "🎙️ Nghe & Dịch Trực Tiếp" rồi bấm "🌐 Dịch Toàn Bộ".');
+    setMetaNotice('✅ Đã nạp trình phát video MP4/WebM trực tiếp! Bạn có thể nạp phụ đề .SRT/.VTT, bấm "🤖 AI Nghe Tab (Whisper)" hoặc "🎙️ Thu Âm Live" để dịch song ngữ từng giây.');
     addToast?.(`🎬 Đã mở video trực tiếp: ${baseName}`, 'success');
   };
 
-  const handleFetchYouTubeMeta = async (overrideSourceLang = 'auto', overrideInput = null) => {
-    const raw = String(overrideInput ?? ytInput).trim();
-    const directUrl = extractDirectMediaUrl(raw);
-    if (directUrl) {
-      setImportMode('direct');
-      setDirectUrlInput(directUrl);
-      handleLoadDirectMediaUrl(directUrl);
-      return;
-    }
-    const ytId = extractYouTubeId(raw);
-    if (!ytId) {
-      addToast?.('⚠️ Vui lòng nhập link YouTube (watch, youtu.be, shorts, live), mã ID 11 ký tự hoặc link video .mp4/.webm.', 'warning');
-      return;
-    }
-    setLoadingMeta(true);
-    setMetaNotice('⏳ Đang tải trình phát, trích xuất phụ đề YouTube và tự động dịch song ngữ...');
-    // Mount YouTube player immediately so user sees the video right away without blank delay!
-    setIsPlayerMounted(true);
-    markSubsystemActive('video_composer_player', 20);
-    updateDoc((prev) => ({
-      ...prev,
-      sourceType: 'youtube',
-      youtubeId: ytId,
-      directMediaUrl: '',
-      localFileName: '',
-    }));
-
-    try {
-      const res = await apiRequest('/api/v1/video/extract', {
-        method: 'POST',
-        timeoutMs: 25000,
-        body: JSON.stringify({
-          urlOrId: ytId,
-          sourceLang: overrideSourceLang || 'auto',
-          targetLang,
-        }),
-      });
-      const data = res?.data?.data || res?.data || res;
-      const extracted = Array.isArray(data?.lines)
-        ? data.lines.map((ln, idx) =>
-            createEmptyLine(Number(ln.startSec) || 0, {
-              id: `yt_${ytId}_${idx}_${Date.now().toString(36)}`,
-              endSec: ln.endSec != null ? Number(ln.endSec) : null,
-              text: String(ln.text || ''),
-              phonetic: String(ln.phonetic || ''),
-              translation: String(ln.translation || ''),
-              note:
-                data?.captionSource === 'description_chapters'
-                  ? 'Phân đoạn trích từ mô tả video'
-                  : data?.captionSource === 'metadata_only'
-                  ? 'Trích từ tiêu đề/mô tả video'
-                  : '',
-            })
-          )
-        : [];
-
-      const detectedDocLang = data?.detectedLang === 'zh' ? 'zh' : 'en';
-      setAvailableTracks(Array.isArray(data?.availableTracks) ? data.availableTracks : []);
-      setActiveTrackLang(data?.activeTrack?.languageCode || '');
-      if (extracted[0]?.id) setActiveCueId(extracted[0].id);
-
-      let nextDocSnapshot = null;
-      setDoc((prev) => {
-        nextDocSnapshot = {
-          ...prev,
-          sourceType: 'youtube',
-          youtubeId: ytId,
-          directMediaUrl: '',
-          localFileName: '',
-          lang: detectedDocLang,
-          title: data?.title || prev.title,
-          channel: data?.authorName || prev.channel,
-          summary:
-            data?.titleTranslated && data?.title
-              ? `🎬 ${data.title} — Dịch nghĩa: ${data.titleTranslated}`
-              : prev.summary,
-          lines: extracted.length > 0 ? extracted : prev.lines,
-        };
-        return nextDocSnapshot;
-      });
-      setIsDirty(true);
-      setActiveTab('transcript');
-      setMetaNotice(
-        data?.captionsNote ||
-          `✅ Đã trích xuất & dịch xong ${extracted.length} dòng phụ đề song ngữ!`
-      );
-      addToast?.(
-        extracted.length > 0
-          ? `🎬 Đã nạp & dịch tự động ${extracted.length} dòng phụ đề từ video "${data?.title || ytId}"!`
-          : `🎬 Đã nạp video: ${data?.title || ytId}`,
-        'success'
-      );
-      if (nextDocSnapshot && extracted.length > 0) {
-        setTimeout(() => handleSaveDoc(nextDocSnapshot, true), 250);
+  const handleFetchYouTubeMeta = useCallback(
+    async (overrideSourceLang = 'auto', overrideInput = null, { preserveCuratedMeta = false } = {}) => {
+      const raw = String(overrideInput ?? ytInput).trim();
+      const directUrl = extractDirectMediaUrl(raw);
+      if (directUrl) {
+        setImportMode('direct');
+        setDirectUrlInput(directUrl);
+        handleLoadDirectMediaUrl(directUrl);
+        return;
       }
-    } catch (err) {
-      // Fallback: still call lightweight metadata endpoint & mount player so NEVER blank!
-      try {
-        const metaRes = await apiRequest(`/api/v1/video/metadata?id=${encodeURIComponent(ytId)}`, { timeoutMs: 6000 });
-        const metaData = metaRes?.data?.data || metaRes?.data || metaRes;
-        updateDoc((prev) => ({
-          ...prev,
-          sourceType: 'youtube',
-          youtubeId: ytId,
-          title: metaData?.title || prev.title,
-          channel: metaData?.authorName || prev.channel,
-          lines:
-            prev.lines.length > 0
-              ? prev.lines
-              : [createEmptyLine(0, { text: metaData?.title || `Video YouTube (${ytId})`, note: 'Tiêu đề video — bấm Dịch Toàn Bộ hoặc dán phụ đề để bổ sung' })],
-        }));
-      } catch {
-        updateDoc((prev) => ({ ...prev, sourceType: 'youtube', youtubeId: ytId }));
+      const ytId = extractYouTubeId(raw);
+      if (!ytId) {
+        addToast?.('⚠️ Vui lòng nhập link YouTube (watch, youtu.be, shorts, live), mã ID 11 ký tự hoặc link video .mp4/.webm.', 'warning');
+        return;
       }
+      setLoadingMeta(true);
+      setMetaNotice('⏳ Đang trích xuất phụ đề YouTube (6 tầng), dịch song ngữ & tự động tạo Từ Vựng + Quiz...');
       setIsPlayerMounted(true);
-      setMetaNotice(
-        err?.message ||
-          'Đã mở trình phát YouTube. Hệ thống chưa trích được phụ đề đóng từ video này — bạn có thể bấm "🎙️ Nghe & Dịch Trực Tiếp", nạp file .SRT/.VTT hoặc dán lời thoại rồi bấm "🌐 Dịch Toàn Bộ".'
-      );
-      addToast?.(`⚠️ ${err?.message || 'Đã mở video, mời dùng Dịch Trực Tiếp hoặc nạp SRT'}`, 'warning');
-    } finally {
-      setLoadingMeta(false);
+      setPlayerCurrentSec(0);
+      setLoopCueId('');
+      markSubsystemActive('video_composer_player', 20);
+      updateDoc((prev) => ({
+        ...prev,
+        sourceType: 'youtube',
+        youtubeId: ytId,
+        directMediaUrl: '',
+        localFileName: '',
+      }));
+
+      try {
+        const res = await apiRequest('/api/v1/video/extract', {
+          method: 'POST',
+          timeoutMs: 28000,
+          body: JSON.stringify({
+            urlOrId: ytId,
+            sourceLang: overrideSourceLang || 'auto',
+            targetLang,
+          }),
+        });
+        const data = res?.data?.data || res?.data || res;
+        const extracted = Array.isArray(data?.lines)
+          ? data.lines.map((ln, idx) =>
+              createEmptyLine(Number(ln.startSec) || 0, {
+                id: `yt_${ytId}_${idx}_${Date.now().toString(36)}`,
+                endSec: ln.endSec != null ? Number(ln.endSec) : null,
+                text: String(ln.text || ''),
+                phonetic: String(ln.phonetic || ''),
+                translation: String(ln.translation || ''),
+                note:
+                  data?.captionSource === 'description_chapters'
+                    ? 'Phân đoạn trích từ mục lục video'
+                    : data?.captionSource === 'metadata_only'
+                    ? 'Trích từ tiêu đề/mô tả video'
+                    : '',
+              })
+            )
+          : [];
+
+        const detectedDocLang = data?.detectedLang === 'zh' ? 'zh' : 'en';
+        setAvailableTracks(Array.isArray(data?.availableTracks) ? data.availableTracks : []);
+        setActiveTrackLang(data?.activeTrack?.languageCode || '');
+        if (Number(data?.lengthSeconds) > 0) setPlayerDurationSec(Number(data.lengthSeconds));
+        if (extracted[0]?.id) setActiveCueId(extracted[0].id);
+
+        let nextDocSnapshot = null;
+        setDoc((prev) => {
+          const base = {
+            ...prev,
+            sourceType: 'youtube',
+            youtubeId: ytId,
+            directMediaUrl: '',
+            localFileName: '',
+            lang: preserveCuratedMeta ? prev.lang : detectedDocLang,
+            title: preserveCuratedMeta && prev.title ? prev.title : data?.title || prev.title,
+            channel: data?.authorName || prev.channel,
+            summary:
+              preserveCuratedMeta && prev.summary
+                ? prev.summary
+                : data?.titleTranslated && data?.title
+                ? `🎬 ${data.title} — Dịch nghĩa: ${data.titleTranslated}`
+                : prev.summary,
+            lines: extracted.length > 0 ? extracted : prev.lines,
+          };
+          nextDocSnapshot = mergeAutoStudyIntoDoc(base, data?.autoStudy);
+          return nextDocSnapshot;
+        });
+        setIsDirty(true);
+        setActiveTab('transcript');
+        setTranscriptViewMode('reader');
+        setMetaNotice(
+          data?.captionsNote ||
+            `✅ Đã trích xuất & dịch xong ${extracted.length} dòng phụ đề song ngữ!`
+        );
+        if (!preserveCuratedMeta) {
+          addToast?.(
+            extracted.length > 0
+              ? `🎬 Đã nạp & dịch tự động ${extracted.length} dòng phụ đề + Từ vựng + Quiz!`
+              : `🎬 Đã nạp video: ${data?.title || ytId}`,
+            'success'
+          );
+        }
+        if (nextDocSnapshot && extracted.length > 0) {
+          setTimeout(() => handleSaveDoc(nextDocSnapshot, true), 250);
+        }
+      } catch (err) {
+        try {
+          const metaRes = await apiRequest(`/api/v1/video/metadata?id=${encodeURIComponent(ytId)}`, { timeoutMs: 6000 });
+          const metaData = metaRes?.data?.data || metaRes?.data || metaRes;
+          updateDoc((prev) => ({
+            ...prev,
+            sourceType: 'youtube',
+            youtubeId: ytId,
+            title: preserveCuratedMeta && prev.title ? prev.title : metaData?.title || prev.title,
+            channel: metaData?.authorName || prev.channel,
+          }));
+        } catch {
+          updateDoc((prev) => ({ ...prev, sourceType: 'youtube', youtubeId: ytId }));
+        }
+        setIsPlayerMounted(true);
+        setMetaNotice(
+          '⚠️ Video này chưa mở phụ đề đóng (CC) tự động. Hãy bấm "🤖 AI Nghe Tab (Whisper)" để AI nghe trực tiếp âm thanh từ video & dịch từng câu, hoặc bấm "🎙️ Thu Âm Live" / nạp file .SRT!'
+        );
+        if (!preserveCuratedMeta) {
+          addToast?.(`⚠️ ${err?.message || 'Đã mở video — mời dùng AI Nghe Tab (Whisper) hoặc nạp SRT'}`, 'warning');
+        }
+      } finally {
+        setLoadingMeta(false);
+      }
+    },
+    [ytInput, targetLang, addToast, updateDoc, handleSaveDoc]
+  );
+
+  // AUTO-EXTRACT full real subtitles on first entry when opened with a YouTube video having only 0–3 starter lines!
+  useEffect(() => {
+    if (autoExtractedOnceRef.current) return;
+    if (initialBootRef.current?.shouldAutoExtract && doc.youtubeId) {
+      autoExtractedOnceRef.current = true;
+      handleFetchYouTubeMeta('auto', `https://www.youtube.com/watch?v=${doc.youtubeId}`, { preserveCuratedMeta: true });
     }
-  };
+  }, [doc.youtubeId, handleFetchYouTubeMeta]);
 
   const handleTranslateAllLines = async (forceOverwrite = false) => {
     const targets = doc.lines.filter((l) => l.text.trim().length > 0 && (forceOverwrite || !l.translation.trim()));
     if (targets.length === 0) {
       addToast?.(
         doc.lines.length === 0
-          ? '⚠️ Chưa có dòng lời thoại nào để dịch. Hãy nhập video YouTube, nạp .SRT hoặc thu âm trước!'
-          : '✅ Toàn bộ các dòng đều đã có bản dịch! Giữ nút "Dịch lại tất cả" nếu muốn dịch sang ngôn ngữ khác.',
+          ? '⚠️ Chưa có dòng lời thoại nào để dịch. Hãy nhập link YouTube, dùng AI Nghe Tab (Whisper) hoặc nạp .SRT!'
+          : '✅ Toàn bộ các dòng đều đã có bản dịch! Bấm "Dịch lại tất cả" nếu muốn dịch sang ngôn ngữ đích mới.',
         'info'
       );
       return;
@@ -581,6 +890,135 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     }
   };
 
+  // REAL-TIME BROWSER TAB AUDIO CAPTURE -> CLOUDFLARE WORKERS AI WHISPER (works on ANY captionless video!)
+  const toggleTabWhisperCapture = async () => {
+    if (isTabWhisperLive) {
+      try { tabCaptureCleanupRef.current?.(); } catch {}
+      tabCaptureCleanupRef.current = null;
+      setIsTabWhisperLive(false);
+      setMetaNotice('⏹️ Đã dừng chế độ AI Whisper nghe âm thanh tab.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      addToast?.('⚠️ Trình duyệt này không hỗ trợ thu âm tab (dùng Chrome/Edge trên máy tính hoặc chọn tệp MP4/thu âm Mic).', 'warning');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+        preferCurrentTab: true,
+      });
+      const audioTracks = stream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        stream.getTracks().forEach((t) => t.stop());
+        addToast?.('⚠️ Bạn chưa tích ô "Chia sẻ âm thanh tab (Share tab audio)". Vui lòng thử lại và bật âm thanh!', 'warning');
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(new MediaStream(audioTracks));
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      const silentGain = ctx.createGain();
+      silentGain.gain.value = 0;
+
+      let pcmBuffers = [];
+      let sampleCount = 0;
+      let chunkStartSec = Math.floor(playerCurrentSecRef.current || 0);
+      const CHUNK_SECONDS = 12;
+      let stopped = false;
+
+      const flushChunk = async () => {
+        if (pcmBuffers.length === 0) return;
+        const merged = new Float32Array(sampleCount);
+        let offset = 0;
+        for (const buf of pcmBuffers) {
+          merged.set(buf, offset);
+          offset += buf.length;
+        }
+        const sendOffsetSec = chunkStartSec;
+        pcmBuffers = [];
+        sampleCount = 0;
+        chunkStartSec = Math.floor(playerCurrentSecRef.current || sendOffsetSec + CHUNK_SECONDS);
+
+        const down16k = downsamplePcmTo16k(merged, ctx.sampleRate || 48000);
+        // Skip pure silence chunks to save bandwidth
+        let energy = 0;
+        for (let i = 0; i < down16k.length; i += 16) energy += Math.abs(down16k[i]);
+        if (energy / Math.max(1, down16k.length / 16) < 0.002) return;
+
+        const wavBase64 = encodePcmToWavBase64(down16k, 16000);
+        try {
+          const res = await apiRequest('/api/v1/video/transcribe', {
+            method: 'POST',
+            timeoutMs: 30000,
+            body: JSON.stringify({ audioBase64: wavBase64, offsetSec: sendOffsetSec, targetLang }),
+          });
+          const data = res?.data?.data || res?.data || res;
+          const incoming = (data?.lines || []).map((ln, idx) =>
+            createEmptyLine(Number(ln.startSec) || sendOffsetSec, {
+              id: `tw_${Date.now().toString(36)}_${idx}`,
+              endSec: ln.endSec != null ? Number(ln.endSec) : null,
+              text: String(ln.text || ''),
+              phonetic: String(ln.phonetic || ''),
+              translation: String(ln.translation || ''),
+              note: 'AI Whisper nghe trực tiếp từ video',
+            })
+          );
+          if (incoming.length > 0) {
+            setDoc((prev) => mergeAutoStudyIntoDoc({ ...prev, lines: [...prev.lines, ...incoming] }, data?.autoStudy));
+            setActiveCueId(incoming[incoming.length - 1].id);
+            setIsDirty(true);
+            setMetaNotice(`🤖 AI Whisper đã nghe & dịch thêm ${incoming.length} câu trực tiếp từ âm thanh video!`);
+          }
+        } catch (err) {
+          setMetaNotice(`⚠️ AI Whisper tạm gián đoạn: ${err?.message || 'Thử lại sau ít giây'}`);
+        }
+      };
+
+      processor.onaudioprocess = (ev) => {
+        if (stopped) return;
+        const ch = ev.inputBuffer.getChannelData(0);
+        pcmBuffers.push(new Float32Array(ch));
+        sampleCount += ch.length;
+        if (sampleCount >= (ctx.sampleRate || 48000) * CHUNK_SECONDS) {
+          flushChunk();
+        }
+      };
+
+      source.connect(processor);
+      processor.connect(silentGain);
+      silentGain.connect(ctx.destination);
+
+      const cleanup = () => {
+        if (stopped) return;
+        stopped = true;
+        flushChunk();
+        try { processor.disconnect(); source.disconnect(); silentGain.disconnect(); } catch {}
+        try { ctx.close(); } catch {}
+        try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+        setIsTabWhisperLive(false);
+      };
+
+      stream.getTracks().forEach((t) => {
+        t.onended = cleanup;
+      });
+      tabCaptureCleanupRef.current = cleanup;
+      setIsTabWhisperLive(true);
+      setMetaNotice('🔴 AI Whisper ĐANG NGHE ÂM THANH VIDEO: Hãy nhấn Phát video ngay! Cứ mỗi 12 giây, lời thoại + bản dịch song ngữ sẽ tự hiện ra bên phải.');
+      addToast?.('🤖 Đã bật AI Whisper nghe trực tiếp âm thanh tab! Nhấn Phát video ngay nhé.', 'success');
+    } catch (err) {
+      if (err?.name !== 'NotAllowedError') {
+        addToast?.(`⚠️ Không thể thu âm thanh tab: ${err?.message || 'Lỗi trình duyệt'}`, 'warning');
+      }
+    }
+  };
+
+  // Local Video/Audio Whisper AI Batch Transcription (15s chunks, up to 3 mins!)
   const handleTranscribeLocalMedia = async () => {
     const file = localFileObjRef.current;
     if (!file) {
@@ -588,13 +1026,14 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
       return;
     }
     setIsTranscribingLocal(true);
-    setMetaNotice('🎙️ Đang giải mã rãnh âm thanh (16kHz mono WAV) và nhờ AI Whisper tách lời + dịch song ngữ...');
+    setMetaNotice('🎙️ Đang giải mã rãnh âm thanh (16kHz mono WAV) và nhờ AI Whisper Large v3 Turbo tách lời + dịch song ngữ...');
     try {
       const { chunks, totalSec, truncated } = await extractWavChunksFromMediaFile(file, {
-        maxDurationSec: 90,
-        chunkSec: 30,
+        maxDurationSec: 180,
+        chunkSec: 15,
       });
       const collected = [];
+      let mergedAutoStudy = { vocabulary: [], grammar: [], quiz: [] };
       for (let i = 0; i < chunks.length; i += 1) {
         setMetaNotice(`🤖 AI Whisper đang nghe & dịch đoạn ${i + 1}/${chunks.length} (${totalSec}s âm thanh)...`);
         const res = await apiRequest('/api/v1/video/transcribe', {
@@ -619,22 +1058,30 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
             })
           );
         });
+        if (data?.autoStudy) {
+          mergedAutoStudy = {
+            vocabulary: [...mergedAutoStudy.vocabulary, ...(data.autoStudy.vocabulary || [])],
+            grammar: [...mergedAutoStudy.grammar, ...(data.autoStudy.grammar || [])],
+            quiz: mergedAutoStudy.quiz.length > 0 ? mergedAutoStudy.quiz : data.autoStudy.quiz || [],
+          };
+        }
       }
       if (collected.length === 0) {
         setMetaNotice('⚠️ Không phát hiện giọng nói rõ trong tệp video này. Bạn có thể nạp file .SRT/.VTT hoặc bật micro thu âm trực tiếp.');
         addToast?.('⚠️ Không tìm thấy lời nói rõ trong âm thanh video.', 'warning');
         return;
       }
-      updateDoc((prev) => ({ ...prev, lines: collected }));
+      updateDoc((prev) => mergeAutoStudyIntoDoc({ ...prev, lines: collected }, mergedAutoStudy));
       setActiveCueId(collected[0].id);
       setActiveTab('transcript');
+      setTranscriptViewMode('reader');
       setMetaNotice(
-        `✅ AI Whisper đã tách & dịch thành công ${collected.length} câu từ video cục bộ${truncated ? ' (90 giây đầu — video dài hơn có thể nạp .SRT để xem đủ 100%)' : ''}!`
+        `✅ AI Whisper đã tách & dịch thành công ${collected.length} câu từ video cục bộ${truncated ? ' (3 phút đầu — video dài hơn có thể nạp .SRT để xem đủ 100%)' : ''}!`
       );
       addToast?.(`✨ Đã tự động tách lời & dịch ${collected.length} dòng từ video!`, 'success');
     } catch (err) {
       const msg = err?.message || 'Không thể tách lời tự động trên môi trường này.';
-      setMetaNotice(`ℹ️ ${msg} Bạn có thể bấm "🎙️ Thu âm & Dịch trực tiếp" khi phát video hoặc nạp file .SRT/.VTT.`);
+      setMetaNotice(`ℹ️ ${msg} Bạn có thể bấm "🎙️ Thu Âm Live" khi phát video hoặc nạp file .SRT/.VTT.`);
       addToast?.(`⚠️ ${msg}`, 'warning');
     } finally {
       setIsTranscribingLocal(false);
@@ -645,15 +1092,13 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (localBlobUrl) {
-      try {
-        URL.revokeObjectURL(localBlobUrl);
-      } catch {}
+      try { URL.revokeObjectURL(localBlobUrl); } catch {}
     }
     localFileObjRef.current = file;
     const blobUrl = URL.createObjectURL(file);
     setLocalBlobUrl(blobUrl);
     setLocalIsAudio(file.type.startsWith('audio/'));
-    setLocalCurrentSec(0);
+    setPlayerCurrentSec(0);
     setAvailableTracks([]);
     const cleanName = file.name.replace(/\.[^.]+$/, '');
     updateDoc((prev) => ({
@@ -662,28 +1107,30 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
       localFileName: file.name,
       youtubeId: '',
       directMediaUrl: '',
-      title: prev.title === 'Bài Soạn Video Mới' || prev.title === 'Bài Soạn Video Song Ngữ Đầu Tiên' ? cleanName : prev.title,
+      title: cleanName || prev.title,
     }));
-    setMetaNotice('✅ Đã mở trình phát video/audio cục bộ! Bấm "🤖 AI Tách Lời & Dịch Video Này" bên dưới khung phát, hoặc nạp file .SRT/.VTT để xem phụ đề song ngữ chạy khớp từng giây.');
+    setMetaNotice('✅ Đã mở trình phát video/audio cục bộ! Bấm "🤖 AI Tách Lời & Dịch Video Này" bên trên hoặc nạp file .SRT/.VTT để xem phụ đề đôi chạy khớp từng giây.');
     addToast?.(`📁 Đã mở tệp cục bộ: ${file.name}`, 'success');
     e.target.value = '';
   };
 
+  // Picking a video from Kho 100 Video HD immediately loads AND auto-extracts its real YouTube subtitles!
   const handleImportFromLibrary = (video) => {
-    if (isDirty && !window.confirm('Thay thế bài đang soạn bằng bài mẫu từ kho 100 video?')) return;
     const loaded = createStudyDocFromLibraryVideo(video);
     setDoc(loaded);
     setImportMode('youtube');
-    setYtInput(`https://www.youtube.com/watch?v=${video.youtubeId}`);
+    const urlStr = `https://www.youtube.com/watch?v=${video.youtubeId}`;
+    setYtInput(urlStr);
     setLocalBlobUrl('');
     setIsPlayerMounted(true);
     markSubsystemActive('video_composer_player', 20);
-    setYtTimerSec(0);
-    setYtTimerRunning(false);
-    setMetaNotice('Đã nạp sẵn tóm tắt, mục tiêu, ý chính, mẫu câu và từ vựng của video. Bấm "Tải & Dịch Video Ngay" nếu muốn tự động lấy toàn bộ phụ đề gốc từ YouTube!');
+    setPlayerCurrentSec(0);
+    setLoopCueId('');
     setIsDirty(true);
-    addToast?.(`✨ Đã nạp "${video.title}" vào Studio Dịch Thuật Video!`, 'success');
-    if (loaded.lines?.[0]?.id) setActiveCueId(loaded.lines[0].id);
+    setActiveTab('transcript');
+    setTranscriptViewMode('reader');
+    addToast?.(`✨ Đang nạp "${video.title}" & tự động trích phụ đề song ngữ...`, 'info');
+    handleFetchYouTubeMeta('auto', urlStr, { preserveCuratedMeta: true });
   };
 
   const handleApplyPastedTranscript = () => {
@@ -699,7 +1146,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     setRawPasteText('');
     setShowPastePanel(false);
     setActiveTab('transcript');
-    addToast?.(`📝 Đã tách thành công ${parsed.length} dòng có mốc thời gian!`, 'success');
+    addToast?.(`📝 Đã tách thành công ${parsed.length} dòng! Bấm "🌐 Dịch Toàn Bộ" để dịch ngay.`, 'success');
   };
 
   const handleUploadSubtitleFile = (e) => {
@@ -719,24 +1166,24 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
       }));
       setShowPastePanel(false);
       setActiveTab('transcript');
-      addToast?.(`📄 Đã nhập ${parsed.length} dòng từ ${file.name}!`, 'success');
+      setTranscriptViewMode('reader');
+      addToast?.(`📄 Đã nhập ${parsed.length} dòng từ ${file.name}! Bấm "🌐 Dịch Toàn Bộ" để dịch song ngữ.`, 'success');
     };
     reader.readAsText(file, 'utf-8');
     e.target.value = '';
   };
 
+  // Continuous Live Mic Dictation + Auto-Translation
   const toggleDictation = () => {
     if (isDictating) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
+      try { recognitionRef.current?.stop(); } catch {}
       setIsDictating(false);
       setInterimText('');
       return;
     }
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      addToast?.('⚠️ Trình duyệt hiện tại không hỗ trợ Web Speech API. Hãy dùng Chrome/Edge/Cốc Cốc mới nhất.', 'warning');
+      addToast?.('⚠️ Trình duyệt hiện tại không hỗ trợ Web Speech API. Hãy dùng Chrome/Edge mới nhất.', 'warning');
       return;
     }
     try {
@@ -752,17 +1199,10 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
           if (event.results[i].isFinal) {
             const cleaned = transcript.trim();
             if (cleaned) {
-              const sec =
-                (sourceTypeRef.current === 'local' || sourceTypeRef.current === 'direct') && mediaRef.current
-                  ? Math.floor(mediaRef.current.currentTime || 0)
-                  : ytTimerSecRef.current;
+              const sec = Math.floor(playerCurrentSecRef.current || 0);
               const newLine = createEmptyLine(sec, { text: cleaned, note: `Thu âm trực tiếp (${dictationLang})` });
-              updateDoc((prev) => ({
-                ...prev,
-                lines: [...prev.lines, newLine],
-              }));
+              updateDoc((prev) => ({ ...prev, lines: [...prev.lines, newLine] }));
               setActiveCueId(newLine.id);
-              // Automatically translate each newly captured line into target language!
               apiRequest('/api/v1/video/translate', {
                 method: 'POST',
                 timeoutMs: 8000,
@@ -795,9 +1235,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
         setInterimText(interim.trim());
       };
       rec.onerror = (ev) => {
-        if (ev.error !== 'no-speech') {
-          addToast?.(`⚠️ Lỗi nhận diện giọng nói: ${ev.error}`, 'warning');
-        }
+        if (ev.error !== 'no-speech') addToast?.(`⚠️ Lỗi nhận diện giọng nói: ${ev.error}`, 'warning');
       };
       rec.onend = () => {
         setIsDictating(false);
@@ -806,16 +1244,57 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
       recognitionRef.current = rec;
       rec.start();
       setIsDictating(true);
-      addToast?.(`🎙️ Đang thu âm chuyển chữ (${dictationLang})...`, 'info');
+      addToast?.(`🎙️ Đang thu âm & tự động dịch (${dictationLang})...`, 'info');
     } catch (err) {
       addToast?.(`⚠️ Không thể bật micro: ${err?.message || 'Lỗi quyền truy cập'}`, 'error');
+    }
+  };
+
+  // Per-Sentence Shadowing Practice Scorer
+  const handleShadowSentence = (line) => {
+    if (!line?.text) return;
+    if (shadowingCueId === line.id) {
+      try { shadowingRecRef.current?.stop(); } catch {}
+      setShadowingCueId('');
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      addToast?.('⚠️ Trình duyệt không hỗ trợ chấm phát âm micro (hãy dùng Chrome/Edge).', 'warning');
+      return;
+    }
+    try {
+      stopSpeaking();
+      const rec = new Ctor();
+      const isZh = doc.lang === 'zh' || /[\u4e00-\u9fff]/.test(line.text);
+      rec.lang = isZh ? 'zh-CN' : 'en-US';
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.onresult = (ev) => {
+        const spoken = String(ev.results?.[0]?.[0]?.transcript || '').trim();
+        const score = scoreShadowingSpeech(line.text, spoken, isZh ? 'zh' : 'en');
+        setShadowingScores((prev) => ({ ...prev, [line.id]: { score, spoken } }));
+        addToast?.(
+          score >= 80
+            ? `🌟 Xuất sắc! Phát âm khớp ${score}% ("${spoken}")`
+            : `🎤 Khớp ${score}% — Bạn nói: "${spoken}". Thử đọc chậm lại nhé!`,
+          score >= 80 ? 'success' : 'info'
+        );
+      };
+      rec.onend = () => setShadowingCueId('');
+      rec.onerror = () => setShadowingCueId('');
+      shadowingRecRef.current = rec;
+      setShadowingCueId(line.id);
+      rec.start();
+    } catch {
+      setShadowingCueId('');
     }
   };
 
   const handleAiCompose = async () => {
     const hasLines = doc.lines.some((l) => l.text.trim().length > 0);
     if (!hasLines && !doc.summary.trim() && !doc.personalNotes.trim()) {
-      addToast?.('⚠️ Hãy dán transcript/phụ đề, thu âm hoặc thêm ít nhất 1 dòng câu gốc trước khi nhờ AI soạn bài!', 'warning');
+      addToast?.('⚠️ Hãy tải video YouTube, bật AI Nghe Tab (Whisper) hoặc nạp transcript trước khi nhờ AI soạn giáo trình!', 'warning');
       return;
     }
     setIsAiComposing(true);
@@ -835,7 +1314,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
         sampleLines.length > 0
           ? `Danh sách ${sampleLines.length} dòng transcript (giữ đúng index khi điền phonetic/translation/note):\n${JSON.stringify(sampleLines)}`
           : `Ghi chú gốc:\n${doc.personalNotes.slice(0, 4000)}`,
-        'Yêu cầu trích xuất thêm 6–12 từ vựng quan trọng nhất, 2–5 cấu trúc ngữ pháp/cụm hay và 4 câu hỏi trắc nghiệm 4 đáp án.',
+        'Yêu cầu trích xuất thêm 8–12 từ vựng quan trọng nhất, 3–5 cấu trúc ngữ pháp/cụm hay và 6 câu hỏi trắc nghiệm 4 đáp án.',
       ]
         .filter(Boolean)
         .join('\n\n')
@@ -855,7 +1334,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
       const aiPayload = res?.data || res;
       const parsed = parseAiStudyGuideJson(aiPayload?.reply || '');
       if (!parsed) {
-        setAiError('AI đã phản hồi nhưng chưa đúng định dạng JSON chuẩn. Bạn có thể bấm thử lại hoặc sao chép từ ghi chú.');
+        setAiError('AI đã phản hồi nhưng chưa đúng định dạng JSON chuẩn. Bạn có thể bấm thử lại.');
         addToast?.('⚠️ Phản hồi AI chưa đúng cấu trúc JSON, vui lòng thử lại.', 'warning');
         return;
       }
@@ -932,9 +1411,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
         `✨ AI đã soạn xong giáo trình (${aiPayload?.model ? aiPayload.model.split('/').pop() : 'Workers AI'})!`,
         'success'
       );
-      if (mergedDoc) {
-        setTimeout(() => handleSaveDoc(mergedDoc, true), 200);
-      }
+      if (mergedDoc) setTimeout(() => handleSaveDoc(mergedDoc, true), 200);
     } catch (err) {
       const msg = err?.message || 'Không thể kết nối Workers AI.';
       setAiError(msg);
@@ -944,26 +1421,15 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     }
   };
 
-  // Speech helpers using nativeSpeechEngine (respects user's Hanoi male Vietnamese voice!)
-  const speakOriginal = (text, forcedLang = null) => {
-    const clean = String(text || '').trim();
-    if (!clean) return;
-    const isZh = forcedLang === 'zh' || (doc.lang === 'zh' && !forcedLang) || /[\u4e00-\u9fff]/.test(clean);
-    if (isZh) {
-      speakChineseWord(clean, '', { bilingual: false, slow: false });
-    } else {
-      speakWord(clean, { repeat: 1 });
-    }
-  };
-
-  const speakPair = (text) => {
+  // Speech helpers
+  const speakOriginal = (text, { slow = false } = {}) => {
     const clean = String(text || '').trim();
     if (!clean) return;
     const isZh = doc.lang === 'zh' || /[\u4e00-\u9fff]/.test(clean);
     if (isZh) {
-      speakChineseWord(clean, '', { bilingual: false });
+      speakChineseWord(clean, '', { bilingual: false, slow });
     } else {
-      speakWord(clean);
+      speakWord(clean, { repeat: 1, rate: slow ? 0.72 : 1.0 });
     }
   };
 
@@ -977,18 +1443,13 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
 
   const addLineAtNow = () => {
     const sec = getCurrentCaptureSeconds();
-    updateDoc((prev) => ({
-      ...prev,
-      lines: [...prev.lines, createEmptyLine(sec)],
-    }));
+    updateDoc((prev) => ({ ...prev, lines: [...prev.lines, createEmptyLine(sec)] }));
     setActiveTab('transcript');
+    setTranscriptViewMode('edit');
   };
 
   const removeLine = (lineId) => {
-    updateDoc((prev) => ({
-      ...prev,
-      lines: prev.lines.filter((l) => l.id !== lineId),
-    }));
+    updateDoc((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.id !== lineId) }));
   };
 
   const moveLine = (idx, dir) => {
@@ -1002,7 +1463,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     });
   };
 
-  // Filtered library picker
+  // Filtered lists
   const libraryMatches = useMemo(() => {
     const q = libSearch.trim().toLowerCase();
     return VIDEO_LESSONS_DATABASE.filter((v) => {
@@ -1050,7 +1511,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
         setDoc(imported);
         setYtInput(imported.youtubeId ? `https://www.youtube.com/watch?v=${imported.youtubeId}` : '');
         setLocalBlobUrl('');
-        setIsPlayerMounted(false);
+        setIsPlayerMounted(Boolean(imported.youtubeId));
         setIsDirty(true);
         addToast?.(`📥 Đã nhập bài soạn "${imported.title}"!`, 'success');
       } catch {
@@ -1073,48 +1534,70 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     return { correct, answered, total: doc.quiz.length };
   }, [doc.quiz, quizAnswers]);
 
-  const activeCue = useMemo(() => {
-    if (!doc.lines.length) return null;
-    if (doc.sourceType === 'local' || doc.sourceType === 'direct') {
-      const current = localCurrentSec;
-      const synced = [...doc.lines]
-        .sort((a, b) => (Number(a.startSec) || 0) - (Number(b.startSec) || 0))
-        .reduce((best, ln) => ((Number(ln.startSec) || 0) <= current + 0.5 ? ln : best), null);
-      if (synced) return synced;
-    }
-    if (activeCueId) {
-      const byId = doc.lines.find((l) => l.id === activeCueId);
-      if (byId) return byId;
-    }
-    return doc.lines[0] || null;
-  }, [doc.lines, doc.sourceType, localCurrentSec, activeCueId]);
-
   const markdownPreview = useMemo(() => exportStudyDocToMarkdown(doc), [doc]);
 
+  const renderClickableTokens = (text, contextLine, large = false) => {
+    const tokens = tokenizeSubtitleLine(text, doc.lang);
+    return (
+      <span className={large ? 'text-base sm:text-lg font-black text-white leading-snug' : 'text-sm font-black text-white leading-snug'}>
+        {tokens.map((tk) =>
+          tk.clickable ? (
+            <button
+              key={tk.id}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleWordClick(tk.value, contextLine);
+              }}
+              className="inline px-0.5 rounded hover:bg-cyan-400/25 hover:text-cyan-200 transition cursor-pointer underline decoration-dotted decoration-cyan-400/40 underline-offset-4"
+              title={`Bấm để tra nghĩa nhanh "${tk.value}"`}
+            >
+              {tk.value}
+            </button>
+          ) : (
+            <span key={tk.id}>{tk.value}</span>
+          )
+        )}
+      </span>
+    );
+  };
+
   return (
-    <div className="space-y-4 animate-fadeIn">
-      {/* Top Studio Header */}
-      <div className="rounded-3xl border border-fuchsia-500/35 bg-gradient-to-br from-slate-900/95 via-indigo-950/80 to-slate-950/95 p-4 sm:p-5 shadow-2xl space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="space-y-1 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/15 border border-fuchsia-400/35 text-fuchsia-200 text-[11px] font-black">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span>DỊCH THUẬT VIDEO AI &amp; PHỤ ĐỀ SONG NGỮ • ANH – TRUNG – VIỆT</span>
+    <div className="space-y-3 animate-fadeIn">
+      {/* COMPACT PRO COMMAND HEADER (~140px total so Video + Subtitles fit ABOVE THE FOLD!) */}
+      <div className="rounded-3xl border border-fuchsia-500/35 bg-gradient-to-br from-slate-900/95 via-indigo-950/80 to-slate-950/95 p-3.5 sm:p-4 shadow-2xl space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-cyan-400 to-fuchsia-500 flex items-center justify-center text-lg shadow-lg shrink-0">
+              🎬
             </div>
-            <h1 className="text-lg sm:text-2xl font-black text-white font-heading">
-              🎬 Dịch Thuật Video Tự Động &amp; Soạn Giáo Trình Song Ngữ AI
-            </h1>
-            <p className="text-xs text-slate-300">
-              Dán link YouTube/Shorts, link MP4 trực tiếp, tải video từ máy hoặc chọn 100 Video HD → tự động trích xuất phụ đề, dịch song ngữ Anh–Trung–Việt, hiện Pinyin/IPA &amp; phụ đề đôi ngay trên trình phát!
-            </p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-base sm:text-lg font-black text-white font-heading truncate">
+                  Dịch Thuật Video AI &amp; Phụ Đề Song Ngữ Thời Gian Thực
+                </h1>
+                <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-black">
+                  {doc.lines.length} câu
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-black">
+                  {doc.vocabulary.length} từ
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-black">
+                  {doc.quiz.length} Quiz
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300 truncate">
+                {doc.title} {doc.channel ? `• ${doc.channel}` : ''}
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             {onNavigateTab && (
               <button
                 type="button"
                 onClick={() => onNavigateTab('video_academy')}
-                className="px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-slate-200 hover:text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-slate-200 hover:text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Kho 100 Video</span>
@@ -1122,16 +1605,27 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
             )}
             <button
               type="button"
+              onClick={() => setShowMetaFields((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                showMetaFields ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100' : 'bg-slate-900 border-white/15 text-slate-300 hover:text-white'
+              }`}
+              title="Sửa tiêu đề, ngôn ngữ, trình độ"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Thông tin bài</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowDocsDrawer((v) => !v)}
-              className="px-3 py-2 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-100 hover:bg-indigo-500/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-100 hover:bg-indigo-500/30 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
               <FolderOpen className="h-3.5 w-3.5" />
-              <span>Bài đã soạn ({savedDocs.length})</span>
+              <span>Đã lưu ({savedDocs.length})</span>
             </button>
             <button
               type="button"
               onClick={handleCreateNew}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Bài mới</span>
@@ -1139,32 +1633,27 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
             <button
               type="button"
               onClick={() => handleSaveDoc()}
-              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-lg cursor-pointer transition ${
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1 shadow-lg cursor-pointer transition ${
                 isDirty
                   ? 'bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 hover:brightness-110'
                   : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30'
               }`}
             >
               <Save className="h-3.5 w-3.5" />
-              <span>{isDirty ? 'Lưu ngay • Chưa lưu' : lastSavedAt ? `Đã lưu ${lastSavedAt}` : 'Lưu & Đồng bộ'}</span>
+              <span>{isDirty ? 'Lưu ngay' : lastSavedAt ? `Đã lưu ${lastSavedAt}` : 'Lưu & Đồng bộ'}</span>
             </button>
           </div>
         </div>
 
-        {/* Saved Docs Drawer (Collapsible) */}
+        {/* Collapsible Saved Docs Drawer */}
         {showDocsDrawer && (
-          <div className="rounded-2xl border border-indigo-400/35 bg-slate-950/90 p-4 space-y-3">
+          <div className="rounded-2xl border border-indigo-400/35 bg-slate-950/90 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xs font-black uppercase tracking-wider text-indigo-200 flex items-center gap-1.5">
                 <FolderOpen className="h-4 w-4" />
-                Thư Viện Bài Đã Soạn ({savedDocs.length} bài • {(storageBytes / 1024).toFixed(1)} / {Math.round(MAX_STORAGE_BYTES / 1024)} KB đồng bộ đám mây)
+                Thư Viện Bài Đã Lưu ({savedDocs.length} bài • {(storageBytes / 1024).toFixed(1)} / {Math.round(MAX_STORAGE_BYTES / 1024)} KB)
               </h2>
-              <button
-                type="button"
-                onClick={() => setShowDocsDrawer(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
-                aria-label="Đóng danh sách bài đã soạn"
-              >
+              <button type="button" onClick={() => setShowDocsDrawer(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1175,7 +1664,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   type="text"
                   value={docsSearch}
                   onChange={(e) => setDocsSearch(e.target.value)}
-                  placeholder="Tìm bài đã soạn..."
+                  placeholder="Tìm bài đã lưu..."
                   className="w-full rounded-xl bg-slate-900 border border-slate-700 pl-8 pr-3 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
                 />
               </div>
@@ -1191,27 +1680,20 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
               </select>
             </div>
             {filteredSavedDocs.length === 0 ? (
-              <div className="text-center text-xs text-slate-400 py-4">Chưa có bài soạn nào được lưu.</div>
+              <div className="text-center text-xs text-slate-400 py-3">Chưa có bài nào được lưu.</div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 max-h-52 overflow-y-auto custom-scrollbar pr-1">
                 {filteredSavedDocs.map((item) => (
                   <div
                     key={item.id}
-                    className={`rounded-xl border p-3 flex flex-col justify-between gap-2 transition ${
-                      item.id === doc.id
-                        ? 'border-cyan-400 bg-cyan-950/35'
-                        : 'border-white/10 bg-slate-900/80 hover:border-slate-600'
+                    className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 transition ${
+                      item.id === doc.id ? 'border-cyan-400 bg-cyan-950/35' : 'border-white/10 bg-slate-900/80 hover:border-slate-600'
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => handleOpenSavedDoc(item)}
-                      className="text-left space-y-1 cursor-pointer"
-                    >
+                    <button type="button" onClick={() => handleOpenSavedDoc(item)} className="text-left space-y-1 cursor-pointer">
                       <div className="text-xs font-black text-white line-clamp-2">{item.title}</div>
                       <div className="text-[10px] text-slate-400">
-                        {item.lang === 'zh' ? '🇨🇳 Trung' : item.lang === 'bilingual' ? '🌐 Song ngữ' : '🇬🇧 Anh'} •{' '}
-                        {item.lines?.length || 0} dòng • {item.vocabulary?.length || 0} từ
+                        {item.lang === 'zh' ? '🇨🇳 Trung' : item.lang === 'bilingual' ? '🌐 Song ngữ' : '🇬🇧 Anh'} • {item.lines?.length || 0} câu
                       </div>
                     </button>
                     <div className="flex items-center justify-between text-[10px] text-slate-500">
@@ -1223,7 +1705,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                             const dup = duplicateVideoDoc(item.id);
                             if (dup.ok) {
                               setSavedDocs(dup.docs);
-                              addToast?.('📄 Đã nhân bản bài soạn.', 'info');
+                              addToast?.('📄 Đã nhân bản bài.', 'info');
                             }
                           }}
                           className="p-1 text-slate-400 hover:text-cyan-300 cursor-pointer"
@@ -1234,10 +1716,9 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                         <button
                           type="button"
                           onClick={() => {
-                            if (window.confirm(`Xóa bài soạn "${item.title}"?`)) {
-                              const next = deleteVideoDoc(item.id);
-                              setSavedDocs(next);
-                              addToast?.('🗑️ Đã xóa bài soạn.', 'info');
+                            if (window.confirm(`Xóa bài "${item.title}"?`)) {
+                              setSavedDocs(deleteVideoDoc(item.id));
+                              addToast?.('🗑️ Đã xóa bài.', 'info');
                             }
                           }}
                           className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
@@ -1254,9 +1735,9 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
           </div>
         )}
 
-        {/* Source Import Strip (Strictly Even 4-Mode Grid!) */}
-        <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-3.5 space-y-3">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {/* Source Bar — Strictly Even 4-Mode Strip + Single-Line Input */}
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {[
               { id: 'youtube', icon: Link2, label: 'Link YouTube / Shorts' },
               { id: 'local', icon: Upload, label: 'Video / Audio từ máy' },
@@ -1269,10 +1750,10 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   key={m.id}
                   type="button"
                   onClick={() => setImportMode(m.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
                     importMode === m.id
-                      ? 'bg-cyan-500 text-slate-950 shadow'
-                      : 'bg-slate-900 text-slate-300 border border-white/10 hover:text-white'
+                      ? 'bg-cyan-400 text-slate-950 shadow'
+                      : 'bg-slate-900/90 text-slate-300 border border-white/10 hover:text-white'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -1283,7 +1764,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
           </div>
 
           {importMode === 'youtube' && (
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
@@ -1292,9 +1773,28 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleFetchYouTubeMeta('auto');
                   }}
-                  placeholder="Dán link YouTube (youtube.com/watch?v=..., youtu.be/..., shorts/...) hoặc mã 11 ký tự..."
-                  className="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                  placeholder="Dán link YouTube (watch?v=..., youtu.be/..., shorts/...) hoặc link .mp4..."
+                  className="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none"
                 />
+                {availableTracks.length > 0 && (
+                  <select
+                    value={activeTrackLang}
+                    disabled={loadingMeta}
+                    onChange={(e) => handleFetchYouTubeMeta(e.target.value)}
+                    className="rounded-xl bg-slate-900 border border-cyan-400/40 px-2.5 py-2 text-xs font-bold text-cyan-200 max-w-[175px] shrink-0"
+                    aria-label="Chọn ngôn ngữ phụ đề gốc YouTube"
+                    title="Chọn rãnh phụ đề gốc trên YouTube"
+                  >
+                    {availableTracks.slice(0, 12).map((tk) => {
+                      const cleanLabel = /auto/i.test(tk.name) ? tk.name : `${tk.name}${tk.kind === 'asr' ? ' (Auto)' : ''}`;
+                      return (
+                        <option key={`${tk.languageCode}_${tk.kind}`} value={tk.languageCode}>
+                          CC: {cleanLabel}
+                        </option>
+                      );
+                    })}
+                  </select>
+                )}
                 <select
                   value={targetLang}
                   onChange={(e) => setTargetLang(e.target.value)}
@@ -1309,35 +1809,12 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   type="button"
                   disabled={loadingMeta}
                   onClick={() => handleFetchYouTubeMeta('auto')}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0 shadow-lg"
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0 shadow-lg hover:brightness-110"
                 >
                   {loadingMeta ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
-                  <span>{loadingMeta ? 'Đang tải & dịch...' : 'Tải & Dịch Video Ngay'}</span>
+                  <span>{loadingMeta ? 'Đang trích & dịch...' : 'Tải & Dịch Video Ngay'}</span>
                 </button>
               </div>
-              {availableTracks.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="text-slate-400 font-bold flex items-center gap-1">
-                    <Subtitles className="h-3.5 w-3.5 text-cyan-300" />
-                    Phụ đề gốc trên YouTube:
-                  </span>
-                  {availableTracks.slice(0, 8).map((tk) => (
-                    <button
-                      key={`${tk.languageCode}_${tk.kind}`}
-                      type="button"
-                      disabled={loadingMeta}
-                      onClick={() => handleFetchYouTubeMeta(tk.languageCode)}
-                      className={`px-2 py-0.5 rounded-lg border font-bold cursor-pointer transition ${
-                        activeTrackLang === tk.languageCode
-                          ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
-                          : 'bg-slate-900 border-white/10 text-slate-300 hover:border-cyan-400/50'
-                      }`}
-                    >
-                      {tk.name} {tk.kind === 'asr' ? '(Auto)' : ''}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           )}
 
@@ -1351,7 +1828,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   if (e.key === 'Enter') handleLoadDirectMediaUrl();
                 }}
                 placeholder="Dán link video trực tiếp HTTPS (https://.../lesson.mp4, .webm, .mp3)..."
-                className="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                className="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none"
               />
               <button
                 type="button"
@@ -1365,18 +1842,12 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
           )}
 
           {importMode === 'local' && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <input
-                ref={localMediaFileRef}
-                type="file"
-                accept="video/*,audio/*"
-                onChange={handleSelectLocalMedia}
-                className="hidden"
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <input ref={localMediaFileRef} type="file" accept="video/*,audio/*" onChange={handleSelectLocalMedia} className="hidden" />
               <button
                 type="button"
                 onClick={() => localMediaFileRef.current?.click()}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>Chọn MP4 / WebM / MOV / MP3 từ máy</span>
@@ -1386,14 +1857,14 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   type="button"
                   disabled={isTranscribingLocal}
                   onClick={handleTranscribeLocalMedia}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow"
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow"
                 >
                   {isTranscribingLocal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  <span>{isTranscribingLocal ? 'AI đang tách lời & dịch...' : '🤖 AI Tự Động Tách Lời & Dịch Video Này'}</span>
+                  <span>{isTranscribingLocal ? 'AI Whisper đang tách lời...' : '🤖 AI Tách Lời & Dịch Video Này'}</span>
                 </button>
               )}
               <span className="text-xs text-slate-300">
-                {doc.localFileName ? `Đang mở: ${doc.localFileName}` : 'Hỗ trợ phát cục bộ 0.5x–2.0x + AI Whisper tách lời & dịch tức thì.'}
+                {doc.localFileName ? `Đang mở: ${doc.localFileName}` : 'Hỗ trợ AI Whisper Large v3 Turbo tách lời & dịch tối đa 3 phút tự động.'}
               </span>
             </div>
           )}
@@ -1405,7 +1876,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   type="text"
                   value={libSearch}
                   onChange={(e) => setLibSearch(e.target.value)}
-                  placeholder="Tìm trong 100 video (IPA, IELTS, Pinyin, HSK 3.0, Lucy, Grace...)"
+                  placeholder="Tìm trong 100 video (IPA, IELTS, Pinyin, HSK 3.0...)"
                   className="flex-1 min-w-[200px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white"
                 />
                 <select
@@ -1418,7 +1889,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   <option value="zh">🇨🇳 Tiếng Trung (50)</option>
                 </select>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 max-h-44 overflow-y-auto custom-scrollbar pr-1">
                 {libraryMatches.map((v) => (
                   <button
                     key={v.id}
@@ -1430,7 +1901,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                       src={`https://i.ytimg.com/vi/${v.youtubeId}/default.jpg`}
                       alt={v.title}
                       loading="lazy"
-                      className="w-14 h-10 rounded-lg object-cover shrink-0"
+                      className="w-12 h-9 rounded-lg object-cover shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="text-[11px] font-bold text-white line-clamp-2">{v.title}</div>
@@ -1442,48 +1913,55 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
             </div>
           )}
 
-          {metaNotice && (
-            <div className="rounded-xl bg-cyan-950/40 border border-cyan-400/30 px-3 py-2 text-[11px] text-cyan-100 flex items-start gap-2">
-              <AlertCircle className="h-3.5 w-3.5 text-cyan-300 shrink-0 mt-0.5" />
-              <span>{metaNotice}</span>
+          {showMetaFields && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+              <input
+                type="text"
+                value={doc.title}
+                onChange={(e) => updateDoc({ title: e.target.value })}
+                placeholder="Tiêu đề bài..."
+                className="sm:col-span-2 rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs font-bold text-white focus:border-cyan-400 focus:outline-none"
+              />
+              <select
+                value={doc.lang}
+                onChange={(e) => updateDoc({ lang: e.target.value })}
+                className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white"
+              >
+                <option value="en">🇬🇧 Tiếng Anh</option>
+                <option value="zh">🇨🇳 Tiếng Trung</option>
+                <option value="bilingual">🌐 Song ngữ Anh – Trung</option>
+              </select>
+              <input
+                type="text"
+                value={doc.level}
+                onChange={(e) => updateDoc({ level: e.target.value })}
+                placeholder="Trình độ (A2, B1, HSK 3...)"
+                className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+              />
             </div>
           )}
 
-          {/* Document Metadata Fields */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
-            <input
-              type="text"
-              value={doc.title}
-              onChange={(e) => updateDoc({ title: e.target.value })}
-              placeholder="Tiêu đề bài soạn..."
-              className="sm:col-span-2 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-bold text-white focus:border-cyan-400 focus:outline-none"
-            />
-            <select
-              value={doc.lang}
-              onChange={(e) => updateDoc({ lang: e.target.value })}
-              className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
-            >
-              <option value="en">🇬🇧 Tiếng Anh</option>
-              <option value="zh">🇨🇳 Tiếng Trung</option>
-              <option value="bilingual">🌐 Song ngữ Anh – Trung</option>
-            </select>
-            <input
-              type="text"
-              value={doc.level}
-              onChange={(e) => updateDoc({ level: e.target.value })}
-              placeholder="Trình độ (VD: B1, HSK 3...)"
-              className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
-            />
-          </div>
+          {metaNotice && (
+            <div className="rounded-xl bg-cyan-950/45 border border-cyan-400/35 px-3 py-1.5 text-[11px] text-cyan-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                <span className="truncate sm:whitespace-normal">{metaNotice}</span>
+              </div>
+              <button type="button" onClick={() => setMetaNotice('')} className="text-slate-400 hover:text-white shrink-0 cursor-pointer">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Main Split Studio */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT: Sticky Player + Capture + AI Actions */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-3">
-          <div className="rounded-3xl border border-white/10 bg-slate-950/90 overflow-hidden shadow-xl">
-            <div className="relative aspect-video bg-slate-900 flex items-center justify-center">
+      {/* MAIN SPLIT CINEMA STUDIO — IMMEDIATELY ABOVE THE FOLD */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+        {/* LEFT (6 COLS): CINEMA PLAYER + LIVE DUAL SUBTITLE BAR + UNIFIED REAL-TIME CONTROLS */}
+        <div className="lg:col-span-6 lg:sticky lg:top-20 space-y-3">
+          <div className="rounded-3xl border border-cyan-400/30 bg-[#070b1a] overflow-hidden shadow-2xl">
+            {/* 16:9 Video Frame */}
+            <div className="relative aspect-video w-full bg-black flex items-center justify-center overflow-hidden">
               {doc.sourceType === 'direct' && doc.directMediaUrl ? (
                 localIsAudio ? (
                   <div className="w-full p-6 text-center space-y-3">
@@ -1493,7 +1971,9 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                       ref={mediaRef}
                       src={doc.directMediaUrl}
                       controls
-                      onTimeUpdate={(e) => setLocalCurrentSec(Math.floor(e.currentTarget.currentTime || 0))}
+                      onPlay={() => setIsPlaying(true)}
+                      onPause={() => setIsPlaying(false)}
+                      onTimeUpdate={handleHtmlMediaTimeUpdate}
                       className="w-full"
                     />
                   </div>
@@ -1503,8 +1983,10 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                     src={doc.directMediaUrl}
                     controls
                     playsInline
-                    onTimeUpdate={(e) => setLocalCurrentSec(Math.floor(e.currentTarget.currentTime || 0))}
-                    className="w-full h-full bg-black"
+                    onPlay={() => setIsPlaying(true)}
+                    onPause={() => setIsPlaying(false)}
+                    onTimeUpdate={handleHtmlMediaTimeUpdate}
+                    className="w-full h-full object-contain bg-black"
                   />
                 )
               ) : doc.sourceType === 'local' ? (
@@ -1517,7 +1999,9 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                         ref={mediaRef}
                         src={localBlobUrl}
                         controls
-                        onTimeUpdate={(e) => setLocalCurrentSec(Math.floor(e.currentTarget.currentTime || 0))}
+                        onPlay={() => setIsPlaying(true)}
+                        onPause={() => setIsPlaying(false)}
+                        onTimeUpdate={handleHtmlMediaTimeUpdate}
                         className="w-full"
                       />
                     </div>
@@ -1527,19 +2011,21 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                       src={localBlobUrl}
                       controls
                       playsInline
-                      onTimeUpdate={(e) => setLocalCurrentSec(Math.floor(e.currentTarget.currentTime || 0))}
-                      className="w-full h-full bg-black"
+                      onPlay={() => setIsPlaying(true)}
+                      onPause={() => setIsPlaying(false)}
+                      onTimeUpdate={handleHtmlMediaTimeUpdate}
+                      className="w-full h-full object-contain bg-black"
                     />
                   )
                 ) : (
                   <div className="p-6 text-center space-y-2">
                     <div className="text-xs text-slate-300">
-                      Bài soạn này gắn tệp cục bộ: <strong>{doc.localFileName || 'Chưa chọn'}</strong>
+                      Bài này gắn tệp cục bộ: <strong>{doc.localFileName || 'Chưa chọn'}</strong>
                     </div>
                     <button
                       type="button"
                       onClick={() => localMediaFileRef.current?.click()}
-                      className="px-3 py-1.5 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-bold cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-bold cursor-pointer"
                     >
                       Chọn lại tệp trên máy để phát
                     </button>
@@ -1550,7 +2036,11 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   <iframe
                     ref={ytIframeRef}
                     key={doc.youtubeId}
-                    className="w-full h-full"
+                    onLoad={() => {
+                      handshakeYouTubeIframe();
+                      setTimeout(handshakeYouTubeIframe, 600);
+                    }}
+                    className="w-full h-full border-0"
                     src={`https://www.youtube.com/embed/${doc.youtubeId}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1${typeof window !== 'undefined' && window.location?.origin ? `&origin=${encodeURIComponent(window.location.origin)}` : ''}`}
                     title={doc.title}
                     referrerPolicy="strict-origin-when-cross-origin"
@@ -1569,7 +2059,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                     <img
                       src={`https://i.ytimg.com/vi/${doc.youtubeId}/hqdefault.jpg`}
                       alt={doc.title}
-                      className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition"
+                      className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition"
                     />
                     <span className="absolute flex h-14 w-14 items-center justify-center rounded-full bg-rose-500 text-white shadow-xl group-hover:scale-110 transition">
                       <Play className="h-6 w-6 fill-current ml-0.5" />
@@ -1577,113 +2067,209 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   </button>
                 )
               ) : (
-                <div className="p-6 text-center text-xs text-slate-400 space-y-1">
+                <div className="p-6 text-center text-xs text-slate-400 space-y-1.5">
                   <div className="text-2xl">🎬</div>
-                  <div>Dán link YouTube, link MP4, chọn 100 Video HD hoặc mở tệp video từ máy để dịch tự động ngay!</div>
+                  <div>Dán link YouTube, chọn 100 Video HD hoặc mở tệp MP4 để dịch tự động ngay!</div>
+                </div>
+              )}
+
+              {/* Floating Dual-Subtitle Overlay on HTML5 Local/MP4 Video */}
+              {showOverlaySubOnVideo && activeCue && (doc.sourceType === 'local' || doc.sourceType === 'direct') && !localIsAudio && (
+                <div className="pointer-events-none absolute bottom-12 left-3 right-3 flex justify-center">
+                  <div className="max-w-full rounded-xl bg-black/80 px-3.5 py-2 text-center border border-white/15 shadow-lg">
+                    <div className="text-xs sm:text-sm font-black text-white">{activeCue.text}</div>
+                    {activeCue.translation && (
+                      <div className="text-[11px] sm:text-xs font-bold text-emerald-300 mt-0.5">{activeCue.translation}</div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* LIVE SYNCED DUAL-SUBTITLE CINEMA BAR */}
-            {activeCue && (
-              <div
-                data-video-dual-subtitle="true"
-                className="px-3.5 py-3 bg-[#090d1f] border-t border-cyan-400/30 space-y-1"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1">
-                    <Subtitles className="h-3.5 w-3.5" />
-                    Phụ Đề Song Ngữ • [{formatTimestamp(activeCue.startSec)}]
+            {/* LIVE SYNCED CINEMA DUAL-SUBTITLE BAR (WITH CLICKABLE WORDS!) */}
+            <div
+              data-video-dual-subtitle="true"
+              className="px-4 py-3 bg-gradient-to-b from-[#0b1026] to-[#080c1d] border-t border-cyan-400/35 space-y-1.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                  <Subtitles className="h-3.5 w-3.5" />
+                  <span>
+                    Phụ Đề Song Ngữ • [{formatTimestamp(activeCue?.startSec ?? playerCurrentSec)}]
+                    {isPlaying && ytApiReady ? ' • 🟢 Đồng bộ trực tiếp' : ''}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => speakOriginal(activeCue.text)}
-                    className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 text-[10px] font-black cursor-pointer"
-                  >
-                    🔊 Đọc câu này
-                  </button>
-                </div>
-                <div className="text-sm sm:text-base font-black text-white leading-snug">
-                  {activeCue.text || 'Chưa có câu gốc'}
-                </div>
-                {activeCue.phonetic && (
-                  <div className="text-xs font-mono-code text-amber-300">{activeCue.phonetic}</div>
+                </span>
+                {activeCue && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => speakOriginal(activeCue.text)}
+                      className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 text-[10px] font-black cursor-pointer"
+                    >
+                      🔊 Đọc
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => speakOriginal(activeCue.text, { slow: true })}
+                      className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black cursor-pointer"
+                    >
+                      🐢 0.7x
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLoopCueId((prev) => (prev === activeCue.id ? '' : activeCue.id))}
+                      className={`px-2 py-0.5 rounded-lg border text-[10px] font-black flex items-center gap-1 cursor-pointer ${
+                        loopCueId === activeCue.id
+                          ? 'bg-fuchsia-500 border-fuchsia-300 text-white shadow'
+                          : 'bg-slate-800 border-white/15 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <Repeat className="h-3 w-3" />
+                      <span>{loopCueId === activeCue.id ? 'Đang lặp' : 'Lặp câu'}</span>
+                    </button>
+                  </div>
                 )}
-                <div className="text-xs sm:text-sm font-bold text-emerald-300 leading-snug">
-                  {activeCue.translation ? `🇻🇳 ${activeCue.translation}` : '⏳ Bấm "🌐 Dịch Toàn Bộ Phụ Đề" bên dưới để dịch câu này!'}
-                </div>
               </div>
-            )}
 
-            {/* Playback & Timestamp Controls */}
-            <div className="p-3 bg-slate-900/90 border-t border-white/10 space-y-2.5">
-              {(doc.sourceType === 'local' && localBlobUrl) || (doc.sourceType === 'direct' && doc.directMediaUrl) ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => seekPlayerTo(Math.max(0, localCurrentSec - 5))}
-                      className="px-2 py-1 rounded-lg bg-slate-800 text-slate-200 hover:text-white font-bold cursor-pointer"
-                    >
-                      -5s
-                    </button>
-                    <span className="px-2 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 font-mono-code font-black">
-                      {formatTimestamp(localCurrentSec)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => seekPlayerTo(localCurrentSec + 5)}
-                      className="px-2 py-1 rounded-lg bg-slate-800 text-slate-200 hover:text-white font-bold cursor-pointer"
-                    >
-                      +5s
-                    </button>
+              {activeCue ? (
+                <>
+                  <div className="leading-snug">
+                    {renderClickableTokens(activeCue.text || 'Chưa có câu gốc', activeCue.text, true)}
                   </div>
-                  <div className="flex items-center gap-1">
-                    {SPEED_OPTIONS.map((sp) => (
-                      <button
-                        key={sp}
-                        type="button"
-                        onClick={() => setPlaybackRate(sp)}
-                        className={`px-1.5 py-1 rounded-lg font-bold cursor-pointer ${
-                          playbackRate === sp ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'
-                        }`}
-                      >
-                        {sp}x
-                      </button>
-                    ))}
+                  {activeCue.phonetic && (
+                    <div className="text-xs font-mono-code text-amber-300">{activeCue.phonetic}</div>
+                  )}
+                  <div className="text-xs sm:text-sm font-bold text-emerald-300 leading-snug">
+                    {activeCue.translation
+                      ? `🇻🇳 ${activeCue.translation}`
+                      : '⏳ Bấm "🌐 Dịch Toàn Bộ" bên dưới để dịch tự động toàn bộ phụ đề!'}
                   </div>
-                </div>
+                  <div className="text-[10px] text-slate-400">
+                    💡 Mẹo: Bấm vào <strong>bất kỳ từ nào</strong> ở dòng chữ trắng phía trên để tra nghĩa tức thì &amp; lưu vào Từ Vựng!
+                  </div>
+                </>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <div className="flex items-center gap-1.5 text-slate-300">
-                    <Clock className="h-3.5 w-3.5 text-cyan-300" />
-                    <span>Đồng hồ ghi mốc YouTube:</span>
-                    <span className="font-mono-code font-black text-cyan-300">{formatTimestamp(ytTimerSec)}</span>
+                <div className="text-xs text-slate-400 py-1">
+                  Chưa có dòng phụ đề. Bấm <strong>Tải &amp; Dịch Video Ngay</strong>, <strong>AI Nghe Tab (Whisper)</strong> hoặc nạp file <code>.SRT</code>.
+                </div>
+              )}
+
+              {/* INSTANT CLICK-A-WORD POPUP CARD */}
+              {wordLookup && (
+                <div
+                  data-video-word-popup="true"
+                  className="mt-2 rounded-2xl border border-amber-400/50 bg-[#121736] p-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-black text-amber-300">{wordLookup.word}</span>
+                      {wordLookup.phonetic && (
+                        <span className="text-xs font-mono-code text-cyan-300">{wordLookup.phonetic}</span>
+                      )}
+                      {wordLookup.loading ? (
+                        <span className="text-xs text-slate-300 flex items-center gap-1">
+                          <Loader2 className="h-3 w-3 animate-spin" /> Đang tra nghĩa...
+                        </span>
+                      ) : (
+                        <span className="text-xs sm:text-sm font-bold text-emerald-300">→ {wordLookup.meaning}</span>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setYtTimerRunning((r) => !r)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold cursor-pointer"
+                      onClick={() => speakOriginal(wordLookup.word)}
+                      className="px-2 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 text-[10px] font-black cursor-pointer"
                     >
-                      {ytTimerRunning ? 'Tạm dừng' : 'Bắt đầu'}
+                      🔊 Nghe
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setYtTimerRunning(false);
-                        setYtTimerSec(0);
-                      }}
-                      className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-                      title="Đặt lại đồng hồ"
+                      onClick={handleSaveLookedUpWord}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 hover:brightness-110 text-[10px] font-black flex items-center gap-1 cursor-pointer"
                     >
-                      <RotateCcw className="h-3 w-3" />
+                      <BookmarkPlus className="h-3 w-3" />
+                      <span>Lưu từ</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWordLookup(null)}
+                      className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                      aria-label="Đóng tra từ"
+                    >
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
               )}
+            </div>
 
-              {/* Quick Capture & Instant Auto-Translate Buttons (Strictly Even 2×2 Grid!) */}
+            {/* UNIFIED REAL-TIME TRANSPORT BAR (YOUTUBE + LOCAL + DIRECT MP4!) */}
+            <div
+              data-video-realtime-controls="true"
+              className="p-3 bg-slate-900/95 border-t border-white/10 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={togglePlayPause}
+                    className="px-3 py-1.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black flex items-center gap-1 cursor-pointer shadow"
+                  >
+                    {isPlaying ? <Pause className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+                    <span>{isPlaying ? 'Tạm dừng' : 'Phát'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => seekPlayerTo(Math.max(0, playerCurrentSec - 5))}
+                    className="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center gap-0.5 cursor-pointer"
+                    title="Lùi 5 giây"
+                  >
+                    <SkipBack className="h-3 w-3" /> -5s
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => seekPlayerTo(playerCurrentSec + 5)}
+                    className="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center gap-0.5 cursor-pointer"
+                    title="Tua tới 5 giây"
+                  >
+                    +5s <SkipForward className="h-3 w-3" />
+                  </button>
+                  <span className="px-2 py-1 rounded-lg bg-slate-950 border border-white/10 font-mono-code font-black text-cyan-300">
+                    {formatTimestamp(playerCurrentSec)}
+                    {playerDurationSec > 0 ? ` / ${formatTimestamp(playerDurationSec)}` : ''}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1">
+                  {SPEED_OPTIONS.map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => setPlaybackRate(sp)}
+                      className={`px-1.5 py-1 rounded-lg font-bold cursor-pointer ${
+                        playbackRate === sp ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {sp}x
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setAutoPauseCue((v) => !v)}
+                    className={`px-2 py-1 rounded-lg font-bold border cursor-pointer ${
+                      autoPauseCue
+                        ? 'bg-fuchsia-500/30 border-fuchsia-400 text-fuchsia-200'
+                        : 'bg-slate-800 border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                    title="Tự động dừng sau mỗi câu để bạn đọc nhại theo (Shadowing)"
+                  >
+                    ⏸ Dừng từng câu
+                  </button>
+                </div>
+              </div>
+
+              {/* Strictly Even 2×2 Smart Video Translation Action Grid */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -1696,20 +2282,29 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                 </button>
                 <button
                   type="button"
-                  disabled={isTranslatingLines || doc.lines.length === 0}
-                  onClick={() => handleTranslateAllLines(true)}
-                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-400/35 text-xs font-bold text-emerald-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  onClick={toggleTabWhisperCapture}
+                  className={`px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    isTabWhisperLive
+                      ? 'bg-rose-500 text-white animate-pulse shadow-lg'
+                      : 'bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-100 hover:bg-fuchsia-500/35'
+                  }`}
+                  title="Dùng AI Whisper nghe trực tiếp âm thanh từ tab video đang phát (kể cả video không có phụ đề CC!)"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Dịch lại tất cả</span>
+                  <Radio className="h-3.5 w-3.5" />
+                  <span>{isTabWhisperLive ? '⏹ Dừng AI Nghe Tab' : '🤖 AI Nghe Tab (Whisper)'}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={addLineAtNow}
-                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                  onClick={toggleDictation}
+                  disabled={!speechSupported}
+                  className={`px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-50 ${
+                    isDictating
+                      ? 'bg-rose-500 text-white animate-pulse'
+                      : 'bg-indigo-500/25 border border-indigo-400/40 text-indigo-100 hover:bg-indigo-500/35'
+                  }`}
                 >
-                  <Plus className="h-3.5 w-3.5 text-cyan-300" />
-                  <span>+ Dòng ({formatTimestamp(getCurrentCaptureSeconds())})</span>
+                  {isDictating ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                  <span>{isDictating ? '⏹ Dừng Micro Live' : '🎙️ Thu Âm & Dịch Live'}</span>
                 </button>
                 <button
                   type="button"
@@ -1717,60 +2312,42 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ClipboardPaste className="h-3.5 w-3.5 text-amber-300" />
-                  <span>Dán / Nạp SRT</span>
+                  <span>📋 Dán / Nạp .SRT</span>
                 </button>
               </div>
 
-              {/* Voice-to-Text Dictation Bar */}
-              <div className="flex items-center gap-2">
-                <select
-                  value={dictationLang}
-                  onChange={(e) => setDictationLang(e.target.value)}
-                  disabled={isDictating}
-                  className="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-2 text-[11px] text-white"
-                  aria-label="Ngôn ngữ thu âm chuyển chữ"
-                >
-                  <option value="en-US">🇬🇧 Anh (US)</option>
-                  <option value="en-GB">🇬🇧 Anh (UK)</option>
-                  <option value="zh-CN">🇨🇳 Trung (PT)</option>
-                  <option value="vi-VN">🇻🇳 Tiếng Việt</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={toggleDictation}
-                  disabled={!speechSupported}
-                  className={`flex-1 px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-50 ${
-                    isDictating
-                      ? 'bg-rose-500 text-white animate-pulse'
-                      : 'bg-indigo-500/25 border border-indigo-400/40 text-indigo-100 hover:bg-indigo-500/35'
-                  }`}
-                >
-                  {isDictating ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                  <span>{isDictating ? 'Dừng thu âm' : 'Thu âm chuyển chữ'}</span>
-                </button>
-              </div>
-              {interimText && (
-                <div className="rounded-xl bg-rose-950/40 border border-rose-400/30 px-3 py-1.5 text-xs text-rose-100 italic">
-                  🎙️ {interimText}
+              {isDictating && (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-rose-950/45 border border-rose-400/40 px-3 py-1.5 text-xs text-rose-100">
+                  <span>🎙️ {interimText || `Đang lắng nghe (${dictationLang})...`}</span>
+                  <select
+                    value={dictationLang}
+                    onChange={(e) => setDictationLang(e.target.value)}
+                    className="rounded-lg bg-slate-950 border border-slate-700 px-2 py-0.5 text-[11px] text-white"
+                  >
+                    <option value="en-US">🇬🇧 Anh (US)</option>
+                    <option value="en-GB">🇬🇧 Anh (UK)</option>
+                    <option value="zh-CN">🇨🇳 Trung</option>
+                    <option value="vi-VN">🇻🇳 Việt</option>
+                  </select>
                 </div>
               )}
 
-              {/* AI Composer CTA */}
+              {/* Deep AI Lesson Composer CTA */}
               <button
                 type="button"
                 disabled={isAiComposing}
                 onClick={handleAiCompose}
-                className="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-indigo-500 to-cyan-500 text-white text-xs font-black shadow-lg hover:brightness-110 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full py-2 px-4 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-indigo-500 to-cyan-500 text-white text-xs font-black shadow-lg hover:brightness-110 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {isAiComposing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-amber-200" />}
                 <span>
                   {isAiComposing
-                    ? 'AI đang phân tích IPA/Pinyin, dịch & tạo Quiz...'
-                    : '✨ AI Soạn Bài Học Siêu Chi Tiết (Từ Transcript)'}
+                    ? 'AI đang phân tích IPA/Pinyin, Ngữ pháp & Quiz...'
+                    : '✨ AI Soạn Giáo Trình + IPA/Pinyin + Ngữ Pháp + Quiz Siêu Chi Tiết'}
                 </span>
               </button>
               {aiError && (
-                <div className="rounded-xl bg-rose-950/50 border border-rose-400/40 px-3 py-2 text-[11px] text-rose-200">
+                <div className="rounded-xl bg-rose-950/50 border border-rose-400/40 px-3 py-1.5 text-[11px] text-rose-200">
                   {aiError}
                 </div>
               )}
@@ -1781,24 +2358,17 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
           {showPastePanel && (
             <div className="rounded-3xl border border-amber-400/35 bg-slate-950/95 p-4 space-y-3 shadow-xl">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-black text-amber-200 uppercase">Dán Transcript / YouTube / SRT / VTT</h3>
-                <button
-                  type="button"
-                  onClick={() => setShowPastePanel(false)}
-                  className="text-slate-400 hover:text-white cursor-pointer"
-                >
+                <h3 className="text-xs font-black text-amber-200 uppercase">Dán Transcript / YouTube / File .SRT / .VTT</h3>
+                <button type="button" onClick={() => setShowPastePanel(false)} className="text-slate-400 hover:text-white cursor-pointer">
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="text-[11px] text-slate-400">
-                Hỗ trợ tự nhận diện: phụ đề <code>.srt</code> / <code>.vtt</code>, bản chép lời copy trực tiếp từ nút <em>&ldquo;Hiện bản chép lời&rdquo;</em> trên YouTube, dòng có mốc <code>[01:23]</code> hoặc văn bản thường.
-              </p>
               <textarea
-                rows={6}
+                rows={5}
                 value={rawPasteText}
                 onChange={(e) => setRawPasteText(e.target.value)}
                 placeholder={'0:00\nHello everyone, welcome back!\n0:04\nToday we will practice daily English.'}
-                className="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs text-white font-mono-code focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white font-mono-code focus:border-amber-400 focus:outline-none"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -1810,13 +2380,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                     <option value="replace">Thay thế danh sách</option>
                     <option value="append">Nối thêm vào cuối</option>
                   </select>
-                  <input
-                    ref={subtitleFileRef}
-                    type="file"
-                    accept=".srt,.vtt,.txt"
-                    onChange={handleUploadSubtitleFile}
-                    className="hidden"
-                  />
+                  <input ref={subtitleFileRef} type="file" accept=".srt,.vtt,.txt" onChange={handleUploadSubtitleFile} className="hidden" />
                   <button
                     type="button"
                     onClick={() => subtitleFileRef.current?.click()}
@@ -1837,72 +2401,213 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
           )}
         </div>
 
-        {/* RIGHT: 5-Tab Composer Workspace */}
-        <div className="lg:col-span-7 space-y-3">
-          <div className="flex flex-wrap gap-1.5 bg-slate-900/85 border border-white/10 rounded-2xl p-2">
+        {/* RIGHT (6 COLS): EVEN 6-TAB SYNCHRONIZED BILINGUAL LEARNING WORKSPACE */}
+        <div className="lg:col-span-6 space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 bg-slate-900/90 border border-white/10 rounded-2xl p-1.5">
             {[
-              { id: 'transcript', label: `📝 Transcript (${doc.lines.length})` },
-              { id: 'guide', label: '📖 Giáo Trình' },
-              { id: 'vocab', label: `🔤 Từ Vựng & NP (${doc.vocabulary.length + doc.grammar.length})` },
-              { id: 'practice', label: `🧠 Luyện Tập (${doc.quiz.length})` },
-              { id: 'export', label: '📤 Lưu & Xuất File' },
+              { id: 'transcript', label: `Transcript (${doc.lines.length})`, icon: '📝' },
+              { id: 'guide', label: 'Giáo Trình', icon: '📖' },
+              { id: 'vocab', label: `Từ Vựng (${doc.vocabulary.length + doc.grammar.length})`, icon: '🔤' },
+              { id: 'practice', label: `Luyện Tập (${doc.quiz.length})`, icon: '🧠' },
+              { id: 'export', label: 'Xuất File', icon: '📤' },
+              { id: 'library', label: 'Kho 100 Video', icon: '🎬' },
             ].map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`px-3 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+                className={`px-2.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
                   activeTab === t.id
                     ? 'bg-gradient-to-r from-cyan-500 to-indigo-500 text-white shadow'
                     : 'bg-slate-950/70 text-slate-300 hover:text-white'
                 }`}
               >
-                {t.label}
+                <span>{t.icon}</span>
+                <span>{t.label}</span>
               </button>
             ))}
           </div>
 
-          {/* TAB 1: TRANSCRIPT EDITOR */}
+          {/* TAB 1: SYNCHRONIZED BILINGUAL SUBTITLE STREAM (READER + EDITOR MODES!) */}
           {activeTab === 'transcript' && (
-            <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 space-y-3">
+            <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="relative flex-1 min-w-[180px]">
+                <div className="relative flex-1 min-w-[160px]">
                   <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={lineSearch}
                     onChange={(e) => setLineSearch(e.target.value)}
-                    placeholder="Lọc dòng transcript..."
-                    className="w-full rounded-xl bg-slate-900 border border-slate-700 pl-8 pr-3 py-1.5 text-xs text-white"
+                    placeholder="Tìm trong phụ đề song ngữ..."
+                    className="w-full rounded-xl bg-slate-900 border border-slate-700 pl-8 pr-3 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
                   />
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setCompactLines((v) => !v)}
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-[11px] font-bold text-slate-300 cursor-pointer"
+                    onClick={() => setTranscriptViewMode((m) => (m === 'reader' ? 'edit' : 'reader'))}
+                    className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-black flex items-center gap-1 cursor-pointer ${
+                      transcriptViewMode === 'reader'
+                        ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                        : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                    }`}
                   >
-                    {compactLines ? 'Mở rộng ô' : 'Thu gọn'}
+                    {transcriptViewMode === 'reader' ? <Edit3 className="h-3 w-3" /> : <Subtitles className="h-3 w-3" />}
+                    <span>{transcriptViewMode === 'reader' ? 'Sửa lời thoại' : 'Chế độ Học'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAutoScrollTranscript((v) => !v)}
+                    className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                      autoScrollTranscript ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' : 'bg-slate-900 border-white/10 text-slate-400'
+                    }`}
+                  >
+                    {autoScrollTranscript ? '🔄 Tự cuộn' : 'Tắt cuộn'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={addLineAtNow}
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-white/10 text-[11px] font-bold text-cyan-200 hover:text-white cursor-pointer"
+                  >
+                    + Dòng
                   </button>
                   <button
                     type="button"
                     onClick={() => stopSpeaking()}
-                    className="px-2.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/30 text-[11px] font-bold text-rose-200 flex items-center gap-1 cursor-pointer"
+                    className="px-2 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/30 text-[11px] font-bold text-rose-200 flex items-center gap-1 cursor-pointer"
                     title="Dừng đọc TTS"
                   >
                     <Square className="h-3 w-3 fill-current" />
-                    <span>Dừng đọc</span>
                   </button>
                 </div>
               </div>
 
               {visibleLines.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center space-y-3 text-xs text-slate-400">
+                <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center space-y-2 text-xs text-slate-400">
                   <FileText className="h-8 w-8 mx-auto text-slate-500" />
-                  <div>Chưa có dòng transcript nào. Hãy bấm <strong>+ Dòng</strong>, <strong>Dán / Nạp SRT</strong> hoặc bật <strong>Thu âm chuyển chữ</strong>.</div>
+                  <div>Chưa có phụ đề nào. Dán link YouTube bấm <strong>Tải &amp; Dịch Video Ngay</strong>, bật <strong>AI Nghe Tab (Whisper)</strong> hoặc nạp <strong>.SRT</strong>.</div>
+                </div>
+              ) : transcriptViewMode === 'reader' ? (
+                /* LANGUAGE-REACTOR STYLE LIVE BILINGUAL READER */
+                <div
+                  data-video-reader-mode="true"
+                  className="space-y-2 max-h-[650px] overflow-y-auto custom-scrollbar pr-1"
+                >
+                  {visibleLines.map(({ ln, idx }) => {
+                    const isActive = activeCue?.id === ln.id;
+                    const isLooped = loopCueId === ln.id;
+                    const shadowRes = shadowingScores[ln.id];
+                    return (
+                      <div
+                        key={ln.id}
+                        ref={(el) => {
+                          if (el) transcriptItemRefs.current.set(ln.id, el);
+                          else transcriptItemRefs.current.delete(ln.id);
+                        }}
+                        onClick={() => seekPlayerTo(ln.startSec, ln.id, true)}
+                        className={`rounded-2xl border p-3 space-y-1.5 transition cursor-pointer ${
+                          isActive
+                            ? 'border-cyan-400 bg-gradient-to-r from-cyan-950/60 via-indigo-950/50 to-slate-900/90 shadow-lg'
+                            : 'border-white/10 bg-slate-900/75 hover:border-cyan-400/40 hover:bg-slate-900'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-black text-slate-500">#{idx + 1}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                seekPlayerTo(ln.startSec, ln.id, true);
+                              }}
+                              className={`px-2 py-0.5 rounded-lg border text-[11px] font-mono-code font-black cursor-pointer ${
+                                isActive
+                                  ? 'bg-cyan-400 border-cyan-300 text-slate-950'
+                                  : 'bg-cyan-500/15 border-cyan-400/35 text-cyan-200 hover:bg-cyan-400 hover:text-slate-950'
+                              }`}
+                            >
+                              ▶ {formatTimestamp(ln.startSec)}
+                            </button>
+                            {shadowRes && (
+                              <span
+                                className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
+                                  shadowRes.score >= 80
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                                    : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
+                                }`}
+                              >
+                                🎤 {shadowRes.score}%
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakOriginal(ln.text);
+                              }}
+                              className="px-2 py-0.5 rounded-lg bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 text-[10px] font-bold cursor-pointer"
+                            >
+                              🔊
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLoopCueId((prev) => (prev === ln.id ? '' : ln.id));
+                                seekPlayerTo(ln.startSec, ln.id, true);
+                              }}
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer ${
+                                isLooped ? 'bg-fuchsia-500 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'
+                              }`}
+                              title="Lặp lại đúng câu này"
+                            >
+                              🔁
+                            </button>
+                            {speechSupported && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleShadowSentence(ln);
+                                }}
+                                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer ${
+                                  shadowingCueId === ln.id
+                                    ? 'bg-rose-500 text-white animate-pulse'
+                                    : 'bg-indigo-500/20 text-indigo-200 hover:bg-indigo-500 hover:text-white'
+                                }`}
+                                title="Đọc nhại theo câu này để chấm điểm %"
+                              >
+                                {shadowingCueId === ln.id ? '⏹ Đang nghe' : '🎤 Nói'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>{renderClickableTokens(ln.text, ln.text, false)}</div>
+                        {ln.phonetic && <div className="text-[11px] font-mono-code text-amber-300">{ln.phonetic}</div>}
+                        {ln.translation && (
+                          <div className="text-xs font-bold text-emerald-300 leading-snug">🇻🇳 {ln.translation}</div>
+                        )}
+                        {ln.note && <div className="text-[10px] text-slate-400 italic">💡 {ln.note}</div>}
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
-                <div className="space-y-2.5 max-h-[760px] overflow-y-auto custom-scrollbar pr-1">
+                /* DIRECT INLINE EDITOR MODE */
+                <div className="space-y-2.5 max-h-[650px] overflow-y-auto custom-scrollbar pr-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-amber-200 font-bold">✏️ Chế độ Chỉnh sửa trực tiếp mốc thời gian &amp; lời dịch</span>
+                    <button
+                      type="button"
+                      onClick={() => setCompactLines((v) => !v)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-[11px] font-bold text-slate-300 cursor-pointer"
+                    >
+                      {compactLines ? 'Mở rộng ô' : 'Thu gọn'}
+                    </button>
+                  </div>
                   {visibleLines.map(({ ln, idx }) => (
                     <div key={ln.id} className="rounded-2xl border border-white/10 bg-slate-900/80 p-3 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1911,12 +2616,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                           <button
                             type="button"
                             onClick={() => seekPlayerTo(ln.startSec, ln.id)}
-                            className={`px-2 py-0.5 rounded-lg border text-[11px] font-mono-code font-black transition cursor-pointer ${
-                              activeCue?.id === ln.id
-                                ? 'bg-cyan-400 border-cyan-300 text-slate-950 shadow'
-                                : 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950'
-                            }`}
-                            title="Bấm để tua video & hiện phụ đề đôi ở mốc này"
+                            className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-[11px] font-mono-code font-black text-cyan-200 cursor-pointer"
                           >
                             ▶ {formatTimestamp(ln.startSec)}
                           </button>
@@ -1926,47 +2626,23 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                             key={`${ln.id}_${ln.startSec}`}
                             onBlur={(e) => updateLine(ln.id, { startSec: parseTimestamp(e.target.value) })}
                             className="w-16 rounded-lg bg-slate-950 border border-slate-700 px-1.5 py-0.5 text-[11px] font-mono-code text-slate-200 text-center"
-                            aria-label="Sửa mốc thời gian"
                           />
                         </div>
                         <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => speakOriginal(ln.text)}
-                            className="px-2 py-1 rounded-lg bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 text-[10px] font-bold cursor-pointer"
-                            title="Đọc câu gốc"
-                          >
-                            🔊 Nghe
+                          <button type="button" onClick={() => speakOriginal(ln.text)} className="px-2 py-1 rounded-lg bg-cyan-500/15 text-cyan-200 text-[10px] font-bold cursor-pointer">
+                            🔊
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => moveLine(idx, -1)}
-                            disabled={idx === 0}
-                            className="p-1 text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
-                            title="Đưa lên"
-                          >
+                          <button type="button" onClick={() => moveLine(idx, -1)} disabled={idx === 0} className="p-1 text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer">
                             <ArrowUp className="h-3.5 w-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => moveLine(idx, 1)}
-                            disabled={idx === doc.lines.length - 1}
-                            className="p-1 text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
-                            title="Đưa xuống"
-                          >
+                          <button type="button" onClick={() => moveLine(idx, 1)} disabled={idx === doc.lines.length - 1} className="p-1 text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer">
                             <ArrowDown className="h-3.5 w-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => removeLine(ln.id)}
-                            className="p-1 text-rose-400 hover:text-rose-300 cursor-pointer"
-                            title="Xóa dòng"
-                          >
+                          <button type="button" onClick={() => removeLine(ln.id)} className="p-1 text-rose-400 hover:text-rose-300 cursor-pointer">
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
-
                       <textarea
                         rows={compactLines ? 1 : 2}
                         value={ln.text}
@@ -1981,21 +2657,21 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                             value={ln.phonetic}
                             onChange={(e) => updateLine(ln.id, { phonetic: e.target.value })}
                             placeholder="Phiên âm (IPA hoặc Pinyin)..."
-                            className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs font-mono-code text-cyan-300 focus:border-cyan-400 focus:outline-none"
+                            className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs font-mono-code text-cyan-300"
                           />
                           <input
                             type="text"
                             value={ln.translation}
                             onChange={(e) => updateLine(ln.id, { translation: e.target.value })}
                             placeholder="Dịch nghĩa tiếng Việt..."
-                            className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-emerald-200 focus:border-emerald-400 focus:outline-none"
+                            className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-emerald-200"
                           />
                           <input
                             type="text"
                             value={ln.note}
                             onChange={(e) => updateLine(ln.id, { note: e.target.value })}
-                            placeholder="Ghi chú phát âm / ngữ pháp / mẹo nhớ..."
-                            className="sm:col-span-2 rounded-xl bg-slate-950 border border-slate-800 px-3 py-1 text-[11px] text-slate-300 focus:border-indigo-400 focus:outline-none"
+                            placeholder="Ghi chú phát âm / ngữ pháp..."
+                            className="sm:col-span-2 rounded-xl bg-slate-950 border border-slate-800 px-3 py-1 text-[11px] text-slate-300"
                           />
                         </div>
                       )}
@@ -2008,17 +2684,16 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
 
           {/* TAB 2: FULL BILINGUAL STUDY GUIDE */}
           {activeTab === 'guide' && (
-            <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 sm:p-5 space-y-4">
+            <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 space-y-4">
               <div className="space-y-2">
                 <label className="text-xs font-black text-cyan-300 uppercase flex items-center gap-1.5">
-                  <BookOpen className="h-4 w-4" />
-                  1. Tóm tắt bài học
+                  <BookOpen className="h-4 w-4" /> 1. Tóm tắt bài học
                 </label>
                 <textarea
                   rows={3}
                   value={doc.summary}
                   onChange={(e) => updateDoc({ summary: e.target.value })}
-                  placeholder="Nhập tóm tắt nội dung video hoặc bấm 'AI Soạn Bài Học'..."
+                  placeholder="Nhập tóm tắt nội dung video hoặc bấm 'AI Soạn Giáo Trình'..."
                   className="w-full rounded-2xl bg-slate-900 border border-slate-700 p-3 text-xs sm:text-sm text-slate-100 leading-relaxed focus:border-cyan-400 focus:outline-none"
                 />
               </div>
@@ -2034,14 +2709,9 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                     <div key={sec.key} className="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5 space-y-2">
                       <div className="flex items-center justify-between">
                         <h3 className={`text-xs font-black uppercase flex items-center gap-1.5 ${sec.accent}`}>
-                          <Icon className="h-3.5 w-3.5" />
-                          {sec.title}
+                          <Icon className="h-3.5 w-3.5" /> {sec.title}
                         </h3>
-                        <button
-                          type="button"
-                          onClick={() => updateDoc({ [sec.key]: [...items, ''] })}
-                          className="text-[11px] font-bold text-cyan-300 hover:text-cyan-200 cursor-pointer"
-                        >
+                        <button type="button" onClick={() => updateDoc({ [sec.key]: [...items, ''] })} className="text-[11px] font-bold text-cyan-300 cursor-pointer">
                           + Thêm ý
                         </button>
                       </div>
@@ -2059,11 +2729,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                               }}
                               className="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 text-xs text-slate-200"
                             />
-                            <button
-                              type="button"
-                              onClick={() => updateDoc({ [sec.key]: items.filter((_, idx) => idx !== i) })}
-                              className="text-slate-500 hover:text-rose-400 cursor-pointer"
-                            >
+                            <button type="button" onClick={() => updateDoc({ [sec.key]: items.filter((_, idx) => idx !== i) })} className="text-slate-500 hover:text-rose-400 cursor-pointer">
                               <X className="h-3.5 w-3.5" />
                             </button>
                           </div>
@@ -2075,10 +2741,9 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                 })}
               </div>
 
-              {/* Bilingual Reading Mode */}
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-black text-amber-200 uppercase">4. Bản đọc song ngữ đầy đủ</h3>
+                  <h3 className="text-xs font-black text-amber-200 uppercase">4. Bản đọc song ngữ toàn bài</h3>
                   <div className="flex flex-wrap gap-1.5 text-[11px]">
                     {[
                       { label: 'Phiên âm', active: showPhonetic, set: setShowPhonetic },
@@ -2090,10 +2755,8 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                         key={opt.label}
                         type="button"
                         onClick={() => opt.set((v) => !v)}
-                        className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer ${
-                          opt.active
-                            ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
-                            : 'bg-slate-900 border-white/10 text-slate-400'
+                        className={`px-2 py-1 rounded-lg font-bold border cursor-pointer ${
+                          opt.active ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200' : 'bg-slate-900 border-white/10 text-slate-400'
                         }`}
                       >
                         {opt.label}
@@ -2101,60 +2764,42 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                     ))}
                   </div>
                 </div>
-                <div className="space-y-2 max-h-[420px] overflow-y-auto custom-scrollbar pr-1">
+                <div className="space-y-2 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
                   {doc.lines.map((ln) => (
                     <div key={ln.id} className="rounded-xl bg-slate-900/75 border border-white/5 p-3 flex items-start justify-between gap-3">
                       <div className="space-y-0.5 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => seekPlayerTo(ln.startSec)}
-                          className="text-[10px] font-mono-code font-bold text-cyan-400 hover:underline cursor-pointer"
-                        >
+                        <button type="button" onClick={() => seekPlayerTo(ln.startSec, ln.id)} className="text-[10px] font-mono-code font-bold text-cyan-400 hover:underline cursor-pointer">
                           [{formatTimestamp(ln.startSec)}]
                         </button>
-                        <div className={`font-black text-white leading-snug ${largeReadingFont ? 'text-lg' : 'text-sm'}`}>
-                          {ln.text}
-                        </div>
-                        {showPhonetic && ln.phonetic && (
-                          <div className="text-xs font-mono-code text-cyan-300">{ln.phonetic}</div>
-                        )}
+                        <div className={`font-black text-white leading-snug ${largeReadingFont ? 'text-lg' : 'text-sm'}`}>{ln.text}</div>
+                        {showPhonetic && ln.phonetic && <div className="text-xs font-mono-code text-cyan-300">{ln.phonetic}</div>}
                         {showTranslation && ln.translation && (
-                          <div className={`text-emerald-200 ${largeReadingFont ? 'text-base' : 'text-xs'}`}>
-                            → {ln.translation}
-                          </div>
+                          <div className={`text-emerald-200 ${largeReadingFont ? 'text-base' : 'text-xs'}`}>→ {ln.translation}</div>
                         )}
                         {showNotes && ln.note && <div className="text-[11px] text-slate-400 italic">💡 {ln.note}</div>}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => speakPair(ln.text, showTranslation ? ln.translation : '')}
-                        className="p-2 rounded-xl bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 shrink-0 cursor-pointer"
-                        title="Nghe câu này"
-                      >
+                      <button type="button" onClick={() => speakOriginal(ln.text)} className="p-2 rounded-xl bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 shrink-0 cursor-pointer">
                         <Volume2 className="h-4 w-4" />
                       </button>
                     </div>
                   ))}
-                  {doc.lines.length === 0 && (
-                    <div className="text-xs text-slate-500 italic text-center py-4">Chưa có dòng văn bản để hiển thị.</div>
-                  )}
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-black text-slate-300 uppercase">5. Ghi chú cá nhân</label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={doc.personalNotes}
                   onChange={(e) => updateDoc({ personalNotes: e.target.value })}
-                  placeholder="Viết thêm cảm nhận, ví dụ tự đặt hoặc câu hỏi cần ôn..."
-                  className="w-full rounded-2xl bg-slate-900 border border-slate-700 p-3 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none"
+                  placeholder="Viết thêm cảm nhận hoặc ví dụ tự đặt..."
+                  className="w-full rounded-2xl bg-slate-900 border border-slate-700 p-3 text-xs text-slate-200"
                 />
               </div>
             </div>
           )}
 
-          {/* TAB 3: VOCABULARY & GRAMMAR */}
+          {/* TAB 3: AUTO-EXTRACTED VOCABULARY & GRAMMAR */}
           {activeTab === 'vocab' && (
             <div className="space-y-4">
               <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 space-y-3">
@@ -2162,11 +2807,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   <h3 className="text-xs font-black text-cyan-300 uppercase">Bảng Từ Vựng Trọng Tâm ({doc.vocabulary.length})</h3>
                   <button
                     type="button"
-                    onClick={() =>
-                      updateDoc({
-                        vocabulary: [...doc.vocabulary, { word: '', phonetic: '', pos: '', meaning: '', example: '' }],
-                      })
-                    }
+                    onClick={() => updateDoc({ vocabulary: [...doc.vocabulary, { word: '', phonetic: '', pos: '', meaning: '', example: '' }] })}
                     className="px-3 py-1 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-bold cursor-pointer"
                   >
                     + Thêm từ vựng
@@ -2205,7 +2846,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                           copy[idx] = { ...copy[idx], pos: e.target.value };
                           updateDoc({ vocabulary: copy });
                         }}
-                        placeholder="Loại / Hán-Việt"
+                        placeholder="Loại từ"
                         className="sm:col-span-2 rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-[11px] text-amber-200"
                       />
                       <input
@@ -2220,20 +2861,10 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                         className="sm:col-span-3 rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-emerald-200"
                       />
                       <div className="sm:col-span-1 flex justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => speakOriginal(v.word)}
-                          className="p-1 text-cyan-300 hover:text-white cursor-pointer"
-                          title="Đọc từ"
-                        >
+                        <button type="button" onClick={() => speakOriginal(v.word)} className="p-1 text-cyan-300 hover:text-white cursor-pointer">
                           <Volume2 className="h-3.5 w-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => updateDoc({ vocabulary: doc.vocabulary.filter((_, i) => i !== idx) })}
-                          className="p-1 text-rose-400 hover:text-rose-300 cursor-pointer"
-                          title="Xóa"
-                        >
+                        <button type="button" onClick={() => updateDoc({ vocabulary: doc.vocabulary.filter((_, i) => i !== idx) })} className="p-1 text-rose-400 hover:text-rose-300 cursor-pointer">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -2245,27 +2876,23 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                           copy[idx] = { ...copy[idx], example: e.target.value };
                           updateDoc({ vocabulary: copy });
                         }}
-                        placeholder="Câu ví dụ áp dụng..."
+                        placeholder="Câu ví dụ trong video..."
                         className="sm:col-span-12 rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 text-[11px] text-slate-300"
                       />
                     </div>
                   ))}
                   {doc.vocabulary.length === 0 && (
-                    <div className="text-xs text-slate-500 italic text-center py-4">Chưa có từ vựng nào. Bấm + Thêm hoặc dùng AI Soạn Bài!</div>
+                    <div className="text-xs text-slate-500 italic text-center py-4">Bấm vào bất kỳ từ nào trong phụ đề để lưu ngay, hoặc bấm Tải &amp; Dịch Video!</div>
                   )}
                 </div>
               </div>
 
               <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black text-fuchsia-300 uppercase">Cấu Trúc Ngữ Pháp &amp; Cụm Hay ({doc.grammar.length})</h3>
+                  <h3 className="text-xs font-black text-fuchsia-300 uppercase">Cấu Trúc Ngữ Pháp &amp; Mẫu Câu Hay ({doc.grammar.length})</h3>
                   <button
                     type="button"
-                    onClick={() =>
-                      updateDoc({
-                        grammar: [...doc.grammar, { pattern: '', meaning: '', explanation: '', example: '' }],
-                      })
-                    }
+                    onClick={() => updateDoc({ grammar: [...doc.grammar, { pattern: '', meaning: '', explanation: '', example: '' }] })}
                     className="px-3 py-1 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-bold cursor-pointer"
                   >
                     + Thêm cấu trúc
@@ -2283,7 +2910,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                             copy[idx] = { ...copy[idx], pattern: e.target.value };
                             updateDoc({ grammar: copy });
                           }}
-                          placeholder="Cấu trúc / Mẫu câu (VD: 只要…就…)"
+                          placeholder="Cấu trúc / Mẫu câu"
                           className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-black text-white"
                         />
                         <input
@@ -2297,11 +2924,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                           placeholder="Nghĩa ngắn"
                           className="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-amber-200"
                         />
-                        <button
-                          type="button"
-                          onClick={() => updateDoc({ grammar: doc.grammar.filter((_, i) => i !== idx) })}
-                          className="p-1 text-rose-400 hover:text-rose-300 cursor-pointer"
-                        >
+                        <button type="button" onClick={() => updateDoc({ grammar: doc.grammar.filter((_, i) => i !== idx) })} className="p-1 text-rose-400 cursor-pointer">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -2313,42 +2936,28 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                           copy[idx] = { ...copy[idx], explanation: e.target.value };
                           updateDoc({ grammar: copy });
                         }}
-                        placeholder="Giải thích cách dùng..."
+                        placeholder="Giải thích ngữ nghĩa & cách dùng..."
                         className="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 text-xs text-slate-300"
-                      />
-                      <input
-                        type="text"
-                        value={g.example}
-                        onChange={(e) => {
-                          const copy = [...doc.grammar];
-                          copy[idx] = { ...copy[idx], example: e.target.value };
-                          updateDoc({ grammar: copy });
-                        }}
-                        placeholder="Ví dụ minh họa..."
-                        className="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 text-xs text-cyan-200"
                       />
                     </div>
                   ))}
-                  {doc.grammar.length === 0 && (
-                    <div className="text-xs text-slate-500 italic text-center py-4">Chưa có cấu trúc ngữ pháp nào.</div>
-                  )}
+                  {doc.grammar.length === 0 && <div className="text-xs text-slate-500 italic text-center py-4">Chưa có cấu trúc ngữ pháp nào.</div>}
                 </div>
               </div>
             </div>
           )}
 
-          {/* TAB 4: PRACTICE (CLOZE & QUIZ) */}
+          {/* TAB 4: PRACTICE (CLOZE LISTENING + AUTO-GENERATED QUIZ) */}
           {activeTab === 'practice' && (
             <div className="space-y-4">
-              {/* Cloze Active Recall */}
               <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-black text-cyan-300 uppercase">Luyện Nghe &amp; Che Từ (Cloze — Bấm Ô Trống Để Lật)</h3>
                   <div className="flex items-center gap-1.5 text-[11px]">
                     {[
-                      { label: 'Dễ 20%', val: 0.2 },
-                      { label: 'Vừa 30%', val: 0.3 },
-                      { label: 'Khó 45%', val: 0.45 },
+                      { label: '20%', val: 0.2 },
+                      { label: '30%', val: 0.3 },
+                      { label: '45%', val: 0.45 },
                     ].map((opt) => (
                       <button
                         key={opt.val}
@@ -2364,13 +2973,8 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                         {opt.label}
                       </button>
                     ))}
-                    <button
-                      type="button"
-                      onClick={() => setRevealedBlanks({})}
-                      className="px-2 py-1 rounded-lg bg-slate-800 text-slate-200 font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <EyeOff className="h-3 w-3" />
-                      <span>Ẩn hết</span>
+                    <button type="button" onClick={() => setRevealedBlanks({})} className="px-2 py-1 rounded-lg bg-slate-800 text-slate-200 font-bold flex items-center gap-1 cursor-pointer">
+                      <EyeOff className="h-3 w-3" /> Ẩn
                     </button>
                     <button
                       type="button"
@@ -2385,17 +2989,19 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                       }}
                       className="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 font-bold flex items-center gap-1 cursor-pointer"
                     >
-                      <Eye className="h-3 w-3" />
-                      <span>Hiện hết</span>
+                      <Eye className="h-3 w-3" /> Hiện
                     </button>
                   </div>
                 </div>
-                <div className="space-y-2 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
-                  {doc.lines.map((ln) => {
+                <div className="space-y-2 max-h-[300px] overflow-y-auto custom-scrollbar pr-1">
+                  {doc.lines.slice(0, 30).map((ln) => {
                     const tokens = buildClozeTokens(ln.text, doc.lang, clozeRatio);
                     return (
                       <div key={ln.id} className="rounded-2xl bg-slate-900/80 border border-white/10 p-3 flex items-start justify-between gap-2">
                         <div className="space-y-1">
+                          <button type="button" onClick={() => seekPlayerTo(ln.startSec, ln.id)} className="text-[10px] font-mono-code font-bold text-cyan-400 hover:underline cursor-pointer">
+                            ▶ Nghe đoạn [{formatTimestamp(ln.startSec)}] trên video
+                          </button>
                           <div className="text-sm font-bold text-white leading-relaxed">
                             {tokens.map((tk) => {
                               if (!tk.isBlank) return <span key={tk.index}>{tk.value}</span>;
@@ -2412,7 +3018,6 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                                         ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                                         : 'bg-cyan-500/20 border-cyan-400/60 text-transparent hover:bg-cyan-500/35 select-none'
                                     }`}
-                                    title={isOpen ? 'Bấm để ẩn' : 'Bấm để xem đáp án'}
                                   >
                                     {tk.value}
                                   </button>
@@ -2421,38 +3026,26 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                               );
                             })}
                           </div>
-                          {ln.translation && <div className="text-[11px] text-slate-400">{ln.translation}</div>}
+                          {ln.translation && <div className="text-[11px] text-emerald-300/80">{ln.translation}</div>}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => speakOriginal(ln.text)}
-                          className="p-2 rounded-xl bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 shrink-0 cursor-pointer"
-                        >
+                        <button type="button" onClick={() => speakOriginal(ln.text)} className="p-2 rounded-xl bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 shrink-0 cursor-pointer">
                           <Volume2 className="h-4 w-4" />
                         </button>
                       </div>
                     );
                   })}
-                  {doc.lines.length === 0 && (
-                    <div className="text-xs text-slate-500 italic text-center py-4">Cần ít nhất 1 dòng transcript để luyện điền từ.</div>
-                  )}
                 </div>
               </div>
 
-              {/* Quiz */}
               <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-black text-amber-200 uppercase flex items-center gap-1.5">
                     <HelpCircle className="h-4 w-4" />
-                    Trắc Nghiệm Ôn Tập ({quizScore.correct}/{quizScore.total} đúng)
+                    Trắc Nghiệm Từ Nội Dung Video ({quizScore.correct}/{quizScore.total} đúng)
                   </h3>
                   <div className="flex gap-1.5">
                     {quizScore.answered > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setQuizAnswers({})}
-                        className="px-2.5 py-1 rounded-xl bg-slate-800 text-xs font-bold text-slate-200 cursor-pointer"
-                      >
+                      <button type="button" onClick={() => setQuizAnswers({})} className="px-2.5 py-1 rounded-xl bg-slate-800 text-xs font-bold text-slate-200 cursor-pointer">
                         Làm lại
                       </button>
                     )}
@@ -2478,14 +3071,8 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                     return (
                       <div key={qi} className="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5 space-y-2">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="text-xs sm:text-sm font-black text-white">
-                            Câu {qi + 1}: {q.question}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => updateDoc({ quiz: doc.quiz.filter((_, idx) => idx !== qi) })}
-                            className="text-slate-500 hover:text-rose-400 cursor-pointer"
-                          >
+                          <div className="text-xs sm:text-sm font-black text-white">Câu {qi + 1}: {q.question}</div>
+                          <button type="button" onClick={() => updateDoc({ quiz: doc.quiz.filter((_, idx) => idx !== qi) })} className="text-slate-500 hover:text-rose-400 cursor-pointer">
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
@@ -2521,7 +3108,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   })}
                   {doc.quiz.length === 0 && (
                     <div className="text-xs text-slate-500 italic text-center py-4">
-                      Chưa có câu hỏi Quiz. Bấm <strong>AI Soạn Bài Học</strong> để AI tự tạo 4 câu hỏi từ transcript!
+                      Bấm <strong>Tải &amp; Dịch Video Ngay</strong> hoặc <strong>AI Soạn Giáo Trình</strong> để tự sinh 6 câu hỏi Quiz!
                     </div>
                   )}
                 </div>
@@ -2531,17 +3118,14 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
 
           {/* TAB 5: SAVE & EXPORT */}
           {activeTab === 'export' && (
-            <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 sm:p-5 space-y-4">
-              <div className="rounded-2xl bg-slate-900/80 border border-emerald-500/30 p-3.5 space-y-2">
+            <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 space-y-4">
+              <div className="rounded-2xl bg-slate-900/80 border border-emerald-500/30 p-3 space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-bold text-emerald-200">
-                  <span>☁️ Bộ nhớ đồng bộ đám mây (&lt;1s toàn thiết bị)</span>
+                  <span>☁️ Đồng bộ đám mây toàn thiết bị</span>
                   <span>{(storageBytes / 1024).toFixed(1)} / {Math.round(MAX_STORAGE_BYTES / 1024)} KB</span>
                 </div>
                 <div className="h-2 rounded-full bg-slate-950 overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400"
-                    style={{ width: `${Math.min(100, Math.round((storageBytes / MAX_STORAGE_BYTES) * 100))}%` }}
-                  />
+                  <div className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400" style={{ width: `${Math.min(100, Math.round((storageBytes / MAX_STORAGE_BYTES) * 100))}%` }} />
                 </div>
               </div>
 
@@ -2605,7 +3189,7 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
                   type="button"
                   onClick={() => {
                     navigator.clipboard?.writeText(markdownPreview).then(
-                      () => addToast?.('📋 Đã copy toàn bộ giáo trình Markdown!', 'success'),
+                      () => addToast?.('📋 Đã copy giáo trình Markdown!', 'success'),
                       () => addToast?.('⚠️ Không thể truy cập clipboard.', 'warning')
                     );
                   }}
@@ -2617,35 +3201,70 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <input
-                  ref={jsonImportRef}
-                  type="file"
-                  accept=".json"
-                  onChange={handleImportJsonDoc}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => jsonImportRef.current?.click()}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 border border-white/15 text-xs font-bold text-slate-200 hover:text-white cursor-pointer"
-                >
-                  📥 Nhập lại từ file .json
+                <input ref={jsonImportRef} type="file" accept=".json" onChange={handleImportJsonDoc} className="hidden" />
+                <button type="button" onClick={() => jsonImportRef.current?.click()} className="px-3 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-bold text-slate-200 cursor-pointer">
+                  📥 Nhập .json
+                </button>
+                <button type="button" onClick={() => window.print()} className="px-3 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                  <Printer className="h-3.5 w-3.5" /> In giáo trình
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 border border-white/15 text-xs font-bold text-slate-200 hover:text-white flex items-center gap-1.5 cursor-pointer"
+                  onClick={() => setShowOverlaySubOnVideo((v) => !v)}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-bold text-cyan-200 cursor-pointer"
                 >
-                  <Printer className="h-3.5 w-3.5" />
-                  <span>In giáo trình</span>
+                  {showOverlaySubOnVideo ? '✅ Phụ đề nổi trên MP4' : 'Ẩn phụ đề nổi MP4'}
                 </button>
               </div>
 
-              <div className="space-y-1">
-                <div className="text-[11px] font-black uppercase text-slate-400">Xem trước Markdown</div>
-                <pre className="rounded-2xl bg-slate-900 border border-white/10 p-3 text-[11px] text-slate-200 font-mono-code whitespace-pre-wrap max-h-72 overflow-y-auto custom-scrollbar">
-                  {markdownPreview}
-                </pre>
+              <pre className="rounded-2xl bg-slate-900 border border-white/10 p-3 text-[11px] text-slate-200 font-mono-code whitespace-pre-wrap max-h-64 overflow-y-auto custom-scrollbar">
+                {markdownPreview}
+              </pre>
+            </div>
+          )}
+
+          {/* TAB 6: QUICK 100-VIDEO LIBRARY SWITCHER */}
+          {activeTab === 'library' && (
+            <div className="rounded-3xl border border-white/10 bg-slate-950/90 p-4 space-y-3">
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={libSearch}
+                  onChange={(e) => setLibSearch(e.target.value)}
+                  placeholder="Tìm nhanh trong 100 Video HD (IPA, IELTS, Pinyin, HSK)..."
+                  className="flex-1 min-w-[180px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white"
+                />
+                <select
+                  value={libLang}
+                  onChange={(e) => setLibLang(e.target.value)}
+                  className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white"
+                >
+                  <option value="all">Tất cả (100)</option>
+                  <option value="en">🇬🇧 Tiếng Anh (50)</option>
+                  <option value="zh">🇨🇳 Tiếng Trung (50)</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[600px] overflow-y-auto custom-scrollbar pr-1">
+                {libraryMatches.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => handleImportFromLibrary(v)}
+                    className="text-left flex items-center gap-2.5 p-2.5 rounded-2xl bg-slate-900/85 hover:bg-slate-800 border border-white/10 hover:border-cyan-400/60 transition cursor-pointer"
+                  >
+                    <img
+                      src={`https://i.ytimg.com/vi/${v.youtubeId}/hqdefault.jpg`}
+                      alt={v.title}
+                      loading="lazy"
+                      className="w-20 h-14 rounded-xl object-cover shrink-0"
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-xs font-black text-white line-clamp-2">{v.title}</div>
+                      <div className="text-[10px] text-cyan-300 truncate">{v.lang === 'zh' ? '🇨🇳 Trung' : '🇬🇧 Anh'} • {v.channel}</div>
+                      <div className="text-[10px] text-emerald-300 font-bold">Bấm để mở &amp; dịch tự động →</div>
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
           )}
