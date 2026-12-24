@@ -142,7 +142,6 @@ export default function AdminDashboardView({
   onPreviewMotif
 }) {
   const [activeTab, setActiveTab] = useState('overview');
-  const [openNavFolder, setOpenNavFolder] = useState('1. ĐIỀU HÀNH LIVE (4)');
   const [lastLiveActionMsg, setLastLiveActionMsg] = useState('');
   const [curriculumSubTab, setCurriculumSubTab] = useState('lessons'); // 'lessons' | 'age'
   const [opsSubTab, setOpsSubTab] = useState('flags'); // 'flags' | 'releases' | 'audit' | 'trash_backup'
@@ -369,12 +368,6 @@ export default function AdminDashboardView({
       setIsSaving(false);
     }
   };
-
-  // Auto-open the matching Admin Folder whenever activeTab changes programmatically
-  useEffect(() => {
-    const ownerGroup = NAV_GROUPS.find((g) => g.items.some((it) => it.key === activeTab));
-    if (ownerGroup) setOpenNavFolder(ownerGroup.groupTitle);
-  }, [activeTab]);
 
   // Merged live datasets
   const mergedEnVocab = useMemo(
@@ -762,13 +755,12 @@ export default function AdminDashboardView({
             </div>
           </div>
 
-          <aside className="hidden lg:block w-72 bg-slate-950/85 border-r border-purple-500/20 p-3 space-y-2 shrink-0">
+          <aside className="hidden lg:block w-72 bg-slate-950/85 border-r border-purple-500/20 p-3 space-y-3 shrink-0">
             <div className="px-2 pb-1 text-[10px] font-black uppercase tracking-widest text-amber-300/90 flex items-center justify-between">
               <span>⚡ 4 Nhóm Điều Hành</span>
               <span className="text-slate-400">16 Mục</span>
             </div>
             {NAV_GROUPS.map((grp) => {
-              const isFolderOpen = openNavFolder === grp.groupTitle;
               const hasActiveItem = grp.items.some((it) => it.key === activeTab);
               return (
                 <div
@@ -779,50 +771,36 @@ export default function AdminDashboardView({
                       : 'border-white/10 bg-slate-900/40'
                   }`}
                 >
-                  <button
-                    type="button"
-                    aria-expanded={isFolderOpen}
-                    onClick={() => setOpenNavFolder((prev) => (prev === grp.groupTitle ? '' : grp.groupTitle))}
-                    className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.05] transition cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="h-6 w-6 rounded-lg bg-purple-500/20 border border-purple-400/35 flex items-center justify-center text-xs shrink-0">
-                        {grp.groupIcon || '⚡'}
-                      </span>
-                      <span className="text-[11px] font-black text-purple-100 uppercase tracking-wide truncate">
-                        {grp.groupTitle}
-                      </span>
+                  <div className="w-full px-3 py-2 flex items-center gap-2 text-left">
+                    <span className="h-6 w-6 rounded-lg bg-purple-500/20 border border-purple-400/35 flex items-center justify-center text-xs shrink-0">
+                      {grp.groupIcon || '⚡'}
                     </span>
-                    {isFolderOpen ? (
-                      <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                    ) : (
-                      <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                    )}
-                  </button>
+                    <span className="text-[11px] font-black text-purple-100 uppercase tracking-wide truncate">
+                      {grp.groupTitle}
+                    </span>
+                  </div>
 
-                  {isFolderOpen && (
-                    <div className="px-2 pb-2 pt-0.5 space-y-1 border-t border-white/[0.06]">
-                      {grp.items.map((item) => {
-                        const IconComp = item.icon;
-                        const active = activeTab === item.key;
-                        return (
-                          <button
-                            key={item.key}
-                            type="button"
-                            onClick={() => setActiveTab(item.key)}
-                            className={`w-full px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-start gap-2 cursor-pointer border ${
-                              active
-                                ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-300/60 shadow-lg'
-                                : 'bg-slate-950/60 text-slate-300 border-transparent hover:bg-slate-800 hover:text-white'
-                            }`}
-                          >
-                            <IconComp className={`h-4 w-4 shrink-0 ${active ? 'text-amber-200' : 'text-purple-400'}`} />
-                            <span className="truncate">{item.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <div className="px-2 pb-2 pt-0.5 space-y-1 border-t border-white/[0.06]">
+                    {grp.items.map((item) => {
+                      const IconComp = item.icon;
+                      const active = activeTab === item.key;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setActiveTab(item.key)}
+                          className={`w-full px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-start gap-2 cursor-pointer border ${
+                            active
+                              ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-300/60 shadow-lg'
+                              : 'bg-slate-950/60 text-slate-300 border-transparent hover:bg-slate-800 hover:text-white'
+                          }`}
+                        >
+                          <IconComp className={`h-4 w-4 shrink-0 ${active ? 'text-amber-200' : 'text-purple-400'}`} />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })}

@@ -132,16 +132,6 @@ export const SIDEBAR_ROUTE_GROUPS = [
   }
 ];
 
-function getInitialSidebarFolders(tabId) {
-  const owner = SIDEBAR_ROUTE_GROUPS.find((g) => g.items.some((it) => it.id === tabId || (it.id === 'games' && tabId === 'quiz')));
-  const activeGroupId = owner ? owner.id : 'core';
-  const map = { tools: true, system: true };
-  for (const g of SIDEBAR_ROUTE_GROUPS) {
-    map[g.id] = g.id !== activeGroupId;
-  }
-  return map;
-}
-
 function SystemVerticalSidebarInner({
   desktopMode = 'expanded',
   onChangeDesktopMode,
@@ -169,7 +159,7 @@ function SystemVerticalSidebarInner({
   addToast
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [collapsedGroups, setCollapsedGroups] = useState(() => getInitialSidebarFolders(activeTab));
+  const [collapsedGroups, setCollapsedGroups] = useState({});
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
   const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
   const [ecoSnap, setEcoSnap] = useState(() => getLifecycleSnapshot());
@@ -209,27 +199,8 @@ function SystemVerticalSidebarInner({
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileOpen, onCloseMobile]);
 
-  // Auto-open the folder containing the active route while keeping other folders cleanly folded
-  useEffect(() => {
-    const owner = SIDEBAR_ROUTE_GROUPS.find((g) => g.items.some((it) => it.id === activeTab || (it.id === 'games' && activeTab === 'quiz')));
-    if (owner) {
-      setCollapsedGroups((prev) => (prev[owner.id] ? { ...prev, [owner.id]: false } : prev));
-    }
-  }, [activeTab]);
-
   const toggleGroup = useCallback((groupId) => {
     setCollapsedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
-  }, []);
-
-  const allFoldersCollapsed = useMemo(() => {
-    const keys = [...SIDEBAR_ROUTE_GROUPS.map((g) => g.id), 'tools', 'system'];
-    return keys.every((k) => Boolean(collapsedGroups[k]));
-  }, [collapsedGroups]);
-
-  const setAllFolders = useCallback((closed) => {
-    const next = { tools: closed, system: closed };
-    for (const g of SIDEBAR_ROUTE_GROUPS) next[g.id] = closed;
-    setCollapsedGroups(next);
   }, []);
 
   const runAndCloseMobile = useCallback(
@@ -647,38 +618,28 @@ function SystemVerticalSidebarInner({
             </div>
           </div>
 
-          {/* Instant Filter Box + 1-Click Collapse/Expand All Folders */}
-          <div className="flex items-center gap-1.5">
-            <div className="relative flex-1 min-w-0">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                ref={isMobileDrawer ? undefined : searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm nhanh chức năng..."
-                aria-label="Lọc nhanh chức năng trong menu dọc"
-                className="system-vsidebar-search w-full pl-8 pr-7 py-1.5 rounded-xl bg-slate-950/75 border border-white/12 text-[12px] font-semibold text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none transition"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 h-5 w-5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center cursor-pointer"
-                  aria-label="Xóa từ khóa lọc"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setAllFolders(!allFoldersCollapsed)}
-              className="shrink-0 h-8 px-2.5 rounded-xl border border-white/12 bg-white/[0.06] hover:bg-amber-500/20 hover:border-amber-300/45 text-[10px] font-black text-amber-100 cursor-pointer transition whitespace-nowrap"
-              title={allFoldersCollapsed ? 'Mở tất cả nhóm chức năng' : 'Thu gọn tất cả nhóm chức năng'}
-            >
-              {allFoldersCollapsed ? 'Mở hết' : 'Thu gọn'}
-            </button>
+          {/* Instant Filter Box */}
+          <div className="relative">
+            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              ref={isMobileDrawer ? undefined : searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm nhanh chức năng..."
+              aria-label="Lọc nhanh chức năng trong menu dọc"
+              className="system-vsidebar-search w-full pl-8 pr-7 py-1.5 rounded-xl bg-slate-950/75 border border-white/12 text-[12px] font-semibold text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none transition"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 h-5 w-5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center cursor-pointer"
+                aria-label="Xóa từ khóa lọc"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
           </div>
         </div>
       )}

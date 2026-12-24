@@ -121,17 +121,17 @@ test('Global Real-Time Community Chat, Matryoshka Even HomeHub, Hidden Raw URLs 
   ]);
   assert.ok(liveCfgSrc.includes('export function applyAuthoritativeAdminSnapshot'), 'liveSystemConfig must commit Admin sync snapshots immediately');
   assert.ok(liveCfgSrc.includes('fresh=1'), 'refreshLiveSystemSnapshot(true) must pass fresh=1');
-  assert.ok(headerSrc.includes('data-header-tools-folder="true"'), 'Header must collapse utilities into a clean Folder popover');
-  assert.ok(sidebarSrc.includes('getInitialSidebarFolders') && sidebarSrc.includes('data-sidebar-folder='), 'Sidebar must collapse inactive groups into clean folders by default');
-  assert.ok(arenaSrc.includes('data-arena-folder-btn="filters"') && arenaSrc.includes('data-arena-folder-btn="tools"'), 'SuperArenaPage must group filters & utilities into clean folders');
+  assert.ok(headerSrc.includes('data-header-tools-folder="true"'), 'Header must collapse utilities into a clean popover');
+  assert.ok(sidebarSrc.includes('useState({})') && sidebarSrc.includes('data-sidebar-folder='), 'Sidebar must keep all menu groups expanded by default');
+  assert.ok(arenaSrc.includes('data-arena-folder-btn="filters"') && arenaSrc.includes('data-arena-folder-btn="tools"'), 'SuperArenaPage must group filters & utilities cleanly');
 
   assert.ok(chatSrc.includes('COMMUNITY_CHAT_CHANNELS') && chatSrc.includes('kids-community-chat-event'));
   assert.ok(adminChatSrc.includes('adminApi.runLogicAudit') && adminChatSrc.includes('adminApi.broadcastChatAnnouncement'));
 
-  // Admin 4×4 = 16 Command Modules (Folderized) + 20 Motifs Studio
+  // Admin 4×4 = 16 Command Modules (Always Expanded) + 20 Motifs Studio
   assert.ok(adminSrc.includes("key: 'community_chat'") && adminSrc.includes('onPublishMotif'));
   assert.ok(adminSrc.includes('1. ĐIỀU HÀNH LIVE (4)') && adminSrc.includes('4. DI SẢN, AI & OPS (4)'));
-  assert.ok(adminSrc.includes('openNavFolder') && adminSrc.includes('applyAuthoritativeAdminSnapshot'));
+  assert.ok(adminSrc.includes('applyAuthoritativeAdminSnapshot'));
 
   // Matryoshka Even HomeHub + Guided Orientation + Hidden Raw URLs
   assert.ok(homeSrc.includes('data-matryoshka-hub="true"') && homeSrc.includes('data-matryoshka-door={cap.id}'));
