@@ -259,7 +259,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     const fsNow = isFullscreenRef.current;
     setTextFast(hudDistRef.current, `${distM.toLocaleString()}m`);
     setTextFast(hudScoreRef.current, sc.toLocaleString());
-    setTextFast(hudCoinsRef.current, fsNow ? totalCoins.toLocaleString() : `${totalCoins.toLocaleString()} 🪙`);
+    setTextFast(hudCoinsRef.current, totalCoins.toLocaleString());
     setTextFast(hudShieldRef.current, `🛡️×${eng.shields}`);
     setTextFast(hudGateRef.current, fsNow ? `⛩️ ${eng.nextGateDist}m` : `⛩️ Cổng: ${eng.nextGateDist}m`);
     setTextFast(
@@ -1361,18 +1361,18 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               : 'flex flex-nowrap items-center justify-between gap-1.5 text-[10.5px] sm:text-xs'
           }
         >
-          {/* Left scrollable micro telemetry pills */}
-          <div className="dino-no-scrollbar flex flex-nowrap items-center gap-1 min-w-0 overflow-x-auto pointer-events-auto">
-            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-cyan-400/35'} text-cyan-200 font-black tabular-nums whitespace-nowrap`}>
+          {/* Left scrollable micro telemetry pills — compact on 390px phone so all 4 stats fit with crisp breathing room! */}
+          <div className="dino-no-scrollbar flex flex-nowrap items-center gap-0.5 sm:gap-1 min-w-0 overflow-x-auto pointer-events-auto">
+            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-xl bg-[#20194b] border border-cyan-300/45 text-[9.5px] sm:text-xs'} text-cyan-200 font-black tabular-nums whitespace-nowrap`}>
               🏁 <span ref={hudDistRef}>{`${summaryDist.toLocaleString()}m`}</span>
             </span>
-            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-fuchsia-400/35'} text-fuchsia-200 font-black tabular-nums whitespace-nowrap`}>
+            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-xl bg-[#20194b] border border-fuchsia-300/45 text-[9.5px] sm:text-xs'} text-fuchsia-200 font-black tabular-nums whitespace-nowrap`}>
               ⭐ <span ref={hudScoreRef}>{summaryScore.toLocaleString()}</span>
             </span>
-            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-amber-400/35'} text-amber-200 font-black tabular-nums whitespace-nowrap`}>
-              {isFullscreen ? '🪙 ' : ''}<span ref={hudCoinsRef}>{isFullscreen ? dinoSave.coins.toLocaleString() : `${dinoSave.coins.toLocaleString()} 🪙`}</span>
+            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full' : 'px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-xl bg-[#20194b] border border-amber-300/45 text-[9.5px] sm:text-xs'} text-amber-200 font-black tabular-nums whitespace-nowrap`}>
+              🪙 <span ref={hudCoinsRef}>{dinoSave.coins.toLocaleString()}</span>
             </span>
-            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-emerald-400/35'} text-emerald-200 font-black whitespace-nowrap`}>
+            <span className={`${isFullscreen ? 'dino-hud-pill text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-full' : 'px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-xl bg-[#20194b] border border-emerald-300/45 text-[9.5px] sm:text-xs'} text-emerald-200 font-black whitespace-nowrap`}>
               <span ref={hudShieldRef}>{`🛡️×${engineRef.current.shields}`}</span>
             </span>
             <span className={`hidden sm:inline-flex ${isFullscreen ? 'dino-hud-pill text-[10px] px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-rose-400/35'} font-black whitespace-nowrap ${levelConfig.isHell ? 'text-rose-200' : 'text-indigo-200'}`}>
@@ -1393,11 +1393,11 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
           {/* Right PINNED compact FX icon toggles (NEVER clips off mobile portrait screen!) */}
           <div className="flex flex-nowrap items-center gap-1 shrink-0 pointer-events-auto">
-            <div className={`hidden sm:flex items-center gap-1 ${isFullscreen ? 'dino-hud-pill px-2 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-slate-900 border border-pink-400/35'}`}>
-              <span ref={hudFeverTextRef} className="text-[10px] font-black text-pink-200 tabular-nums whitespace-nowrap">
+            <div className={`hidden sm:flex items-center gap-1.5 ${isFullscreen ? 'dino-hud-pill px-2.5 py-0.5 rounded-full' : 'px-2 py-1 rounded-xl bg-[#20194b] border border-pink-300/45'}`}>
+              <span ref={hudFeverTextRef} className="text-[10px] font-black text-pink-100 tabular-nums whitespace-nowrap">
                 {isFullscreen ? '🌈 0%' : '🌈 Fever 0%'}
               </span>
-              <div className={`${isFullscreen ? 'w-8 sm:w-12 h-1.5' : 'w-10 sm:w-14 h-2'} rounded-full bg-slate-800 overflow-hidden`}>
+              <div className={`${isFullscreen ? 'w-10 sm:w-14 h-1.5' : 'w-10 sm:w-14 h-2'} rounded-full bg-slate-900/90 border border-white/15 overflow-hidden`}>
                 <div
                   ref={hudFeverBarRef}
                   className="h-full rounded-full bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-300"

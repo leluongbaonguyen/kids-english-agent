@@ -510,7 +510,7 @@ function SystemVerticalSidebarInner({
               <div className="text-[13.5px] font-black font-heading text-white leading-tight truncate system-vsidebar-title">
                 Menu Hệ Thống
               </div>
-              <div className="text-[10px] font-bold text-pink-200/80 leading-tight mt-0.5 truncate system-vsidebar-subtitle">
+              <div className="text-[9.5px] font-bold text-pink-200/85 leading-tight mt-0.5 whitespace-nowrap system-vsidebar-subtitle">
                 {APP_VERSION} • {totalVisibleFunctions} chức năng
               </div>
             </div>

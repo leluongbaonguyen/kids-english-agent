@@ -76,10 +76,10 @@ const LANG_OPTIONS = [
 ];
 
 const SUB_TABS = [
-  { id: 'campaign', icon: '🗺️', label: 'Vượt Ải & Thăng Cấp (300 Ải)', short: 'Vượt Ải (300)' },
-  { id: 'exercises', icon: '📝', label: '6 Siêu Bài Tập (3,000/Dạng)', short: '6 Bài Tập' },
-  { id: 'games', icon: '🎮', label: '8 Siêu Game Vũ Trụ', short: '8 Siêu Game' },
-  { id: 'leaderboard', icon: '🏆', label: 'Thành Tích & Xếp Hạng', short: 'Xếp Hạng' }
+  { id: 'campaign', icon: '🗺️', label: '300 Ải Vượt Cấp', short: '300 Ải' },
+  { id: 'exercises', icon: '📝', label: '6 Siêu Bài Tập', short: '6 Bài Tập' },
+  { id: 'games', icon: '🎮', label: '8 Siêu Game 3D', short: '8 Siêu Game' },
+  { id: 'leaderboard', icon: '🏆', label: 'Bảng Xếp Hạng', short: 'Xếp Hạng' }
 ];
 
 const MODE_FEATURES = {
@@ -140,7 +140,7 @@ export default function SuperArenaPage() {
   const [syncBadge, setSyncBadge] = useState(() => getCloudSyncStatus());
   const [bannerMsg, setBannerMsg] = useState('');
   const [arenaBurstKey, setArenaBurstKey] = useState(0);
-  const [showDailyBar, setShowDailyBar] = useState(true);
+  const [showDailyBar, setShowDailyBar] = useState(false);
   const [arenaPolicy, setArenaPolicy] = useState(() => getLiveSystemSnapshot()?.arenaConfig || null);
   const [isAdminUser, setIsAdminUser] = useState(false);
   const gameStageRef = useRef(null);
@@ -674,71 +674,72 @@ export default function SuperArenaPage() {
           <div className="relative arena-hero-flagship arena-reticle rounded-[26px] overflow-hidden">
             <div className="arena-kawaii-topstripe" aria-hidden="true" />
             <CelebrationBurst burstKey={arenaBurstKey} />
-            <div className="p-4 sm:p-6 space-y-4">
-              {/* TOP SYMMETRIC COMMAND HEADER (12-COL BALANCED GRID, ZERO MISALIGNED FLOAT) */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-center">
+            <div className="p-3.5 sm:p-5 space-y-3">
+              {/* TOP SYMMETRIC COMMAND HEADER (12-COL BALANCED GRID, ZERO TRUNCATED BUTTONS!) */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-center">
                 {/* Left Identity & 4 EVEN Status Pills */}
                 <div className="xl:col-span-7 flex flex-col sm:flex-row items-center sm:items-center gap-3.5 text-center sm:text-left min-w-0">
                   <button
                     type="button"
                     onClick={() => launchBrainGame('pet')}
                     title={`Thăm ${arenaState.pet?.name || 'Bông Sao'} trong Đền Thú Cưng`}
-                    className={`shrink-0 w-16 h-16 sm:w-[76px] sm:h-[76px] rounded-2xl bg-gradient-to-br ${petEvo.aura} p-[2px] shadow-xl cursor-pointer active:scale-95 transition-transform`}
+                    className="relative shrink-0 w-[72px] h-[72px] sm:w-[82px] sm:h-[82px] rounded-[22px] kawaii-mascot-badge flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95 transition-transform"
                   >
-                    <div className="w-full h-full rounded-[14px] bg-[#130e2b] flex items-center justify-center">
-                      <KawaiiPetAvatar
-                        stage={petEvo.stage}
-                        accessory={arenaState.pet?.equippedAccessory || 'none'}
-                        mood={arenaBurstKey > 0 ? 'excited' : 'happy'}
-                        size={60}
-                        reactKey={arenaBurstKey}
-                      />
-                    </div>
+                    <KawaiiPetAvatar
+                      stage={petEvo.stage}
+                      accessory={arenaState.pet?.equippedAccessory || 'none'}
+                      mood={arenaBurstKey > 0 ? 'excited' : 'happy'}
+                      size={62}
+                      reactKey={arenaBurstKey}
+                    />
+                    <span className="absolute -bottom-1.5 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-pink-400 text-slate-950 text-[9px] font-black shadow">
+                      C{petEvo.stage}/5
+                    </span>
                   </button>
 
                   <div className="space-y-1.5 min-w-0 flex-1 w-full">
                     {/* Exact 4 EVEN Telemetry Pills */}
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center sm:justify-start gap-1.5">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 text-[9.5px] sm:text-[10.5px] font-black tracking-wider uppercase text-slate-950 shadow text-center truncate">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300 text-[10px] font-black tracking-wide uppercase text-slate-950 shadow-sm whitespace-nowrap">
                         ARENA V6.0 • 300 ẢI
                       </span>
-                      <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-[9.5px] sm:text-[10.5px] font-black text-emerald-200 text-center truncate">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/45 text-[10px] font-black text-emerald-100 whitespace-nowrap">
                         ⚡ {grandTotalBankCount.toLocaleString()}+ Bài
                       </span>
-                      <span className="px-2 py-0.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/35 text-[9.5px] sm:text-[10.5px] font-black text-fuchsia-200 text-center truncate">
+                      <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-400/20 border border-fuchsia-300/45 text-[10px] font-black text-fuchsia-100 whitespace-nowrap">
                         🎮 {BRAIN_GAMES.length} Siêu Game 3D
                       </span>
-                      <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/35 text-[9.5px] sm:text-[10.5px] font-black text-cyan-200 text-center truncate">
-                        {syncBadge?.connected ? '☁️ Sync <1s Online' : '💾 Auto-Sync'}
+                      <span className="px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/45 text-[10px] font-black text-cyan-100 whitespace-nowrap">
+                        {syncBadge?.connected ? '☁️ Sync <1s' : '💾 Auto-Sync'}
                       </span>
                     </div>
-                    <h1 className="text-lg sm:text-2xl xl:text-[28px] font-black leading-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent">
+                    <h1 className="text-lg sm:text-2xl xl:text-[26px] font-black leading-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent">
                       Đấu Trường 300 Ải • 26,000+ Bài &amp; {BRAIN_GAMES.length} Siêu Game 3D
                     </h1>
-                    <p className="text-[11px] sm:text-sm text-slate-300 leading-snug">
+                    <p className="text-[11px] sm:text-[13px] text-slate-200/90 leading-snug">
                       <strong className="text-amber-300">{rankTitle}</strong> •{' '}
-                      <strong className="text-pink-200">{arenaState.pet?.name} (C{petEvo.stage}/5)</strong> •{' '}
+                      <strong className="text-pink-200">{arenaState.pet?.name}</strong> •{' '}
                       <strong className="text-emerald-300">⭐ {campaignStarsCount}/{MAX_CAMPAIGN_STARS} Sao Ải</strong> •{' '}
                       <strong className="text-cyan-200">{(arenaState.totalSolved || 0).toLocaleString()} câu</strong>
                     </p>
                   </div>
                 </div>
 
-                {/* Right Symmetrical Command Console: 2 EVEN Gauges + 4 EVEN Utility Buttons */}
-                <div className="xl:col-span-5 flex flex-col gap-2.5 w-full">
-                  <div className="grid grid-cols-2 gap-2.5 p-2.5 rounded-2xl bg-slate-950/80 border border-white/10">
-                    <div className="flex items-center justify-center gap-2.5 py-0.5">
-                      <RadialGauge value={campaignPct} max={100} size={46} stroke={4.5} color="#34d399" centerText={`${campaignPct}%`} subText="300 Ải" />
+                {/* Right Symmetrical Command Console: 2 EVEN Gauges + 2×2 Spacious 3D Utility Buttons (ZERO TRUNCATION!) */}
+                <div className="xl:col-span-5 flex flex-col gap-2 w-full">
+                  <div className="grid grid-cols-2 gap-2 p-2 rounded-2xl bg-[#161036]/80 border border-pink-300/25 shadow-inner">
+                    <div className="flex items-center justify-center gap-2 py-0.5">
+                      <RadialGauge value={campaignPct} max={100} size={42} stroke={4.5} color="#34d399" centerText={`${campaignPct}%`} subText="300 Ải" />
                       <div className="text-left min-w-0">
-                        <div className="text-[10px] font-bold text-slate-400 uppercase">Tiến Độ Ải</div>
-                        <div className="text-xs sm:text-sm font-black text-emerald-300 truncate">{stagesClearedCount}/{TOTAL_STAGES} Ải</div>
+                        <div className="text-[9.5px] font-bold text-slate-300 uppercase">Tiến Độ Ải</div>
+                        <div className="text-xs sm:text-sm font-black text-emerald-300 whitespace-nowrap">{stagesClearedCount}/{TOTAL_STAGES} Ải</div>
                       </div>
                     </div>
-                    <div className="flex items-center justify-center gap-2.5 py-0.5 border-l border-white/10">
-                      <RadialGauge value={globalAccPct} max={100} size={46} stroke={4.5} color="#22d3ee" centerText={`${globalAccPct}%`} subText="Chính xác" />
+                    <div className="flex items-center justify-center gap-2 py-0.5 border-l border-white/10">
+                      <RadialGauge value={globalAccPct} max={100} size={42} stroke={4.5} color="#22d3ee" centerText={`${globalAccPct}%`} subText="Chính xác" />
                       <div className="text-left min-w-0">
-                        <div className="text-[10px] font-bold text-slate-400 uppercase">Độ Chính Xác</div>
-                        <div className="text-xs sm:text-sm font-black text-cyan-300 truncate">{(arenaState.totalSolved || 0).toLocaleString()} câu</div>
+                        <div className="text-[9.5px] font-bold text-slate-300 uppercase">Độ Chính Xác</div>
+                        <div className="text-xs sm:text-sm font-black text-cyan-300 whitespace-nowrap">{(arenaState.totalSolved || 0).toLocaleString()} câu</div>
                       </div>
                     </div>
                   </div>
@@ -747,7 +748,7 @@ export default function SuperArenaPage() {
                     <button
                       type="button"
                       onClick={handleAdminQuickToggleUnlockAll}
-                      className={`w-full arena-tactile-btn min-h-[38px] px-3 py-2 rounded-xl border text-[11px] sm:text-xs font-black cursor-pointer text-center ${arenaPolicy?.unlockAllArenaStages
+                      className={`w-full arena-tactile-btn min-h-[36px] px-3 py-1.5 rounded-xl border text-[11px] sm:text-xs font-black cursor-pointer text-center ${arenaPolicy?.unlockAllArenaStages
                         ? 'bg-emerald-500/30 border-emerald-300 text-emerald-100'
                         : 'bg-amber-500/25 border-amber-300 text-amber-100'
                         }`}
@@ -756,84 +757,84 @@ export default function SuperArenaPage() {
                     </button>
                   )}
 
-                  {/* EXACT 4 EVEN UTILITY BUTTONS (2x2 mobile / 4x1 desktop) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
+                  {/* 2×2 SPACIOUS KAWAII 3D UTILITY BUTTONS — ZERO ELLIPSIS TRUNCATION! */}
+                  <div className="grid grid-cols-2 gap-2 w-full">
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent('kids-open-bilingual-dict', { detail: { term: 'love', tab: 'lookup' } }))}
-                      className="w-full arena-tactile-btn min-h-[38px] px-2.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-[11px] font-black text-indigo-100 cursor-pointer flex items-center justify-center gap-1 truncate"
+                      className="w-full arena-tactile-btn min-h-[36px] px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-indigo-500/35 to-indigo-700/45 hover:from-indigo-500/50 border border-indigo-300/45 text-[11.5px] font-black text-indigo-100 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                     >
                       <span>📖</span>
-                      <span className="truncate">Từ Điển AI</span>
+                      <span>Từ Điển AI</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent('kids-open-bilingual-dict', { detail: { term: '', tab: 'translate', sl: 'hy', tl: 'vi' } }))}
-                      className="w-full arena-tactile-btn min-h-[38px] px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-[11px] font-black text-emerald-100 cursor-pointer flex items-center justify-center gap-1 truncate"
+                      className="w-full arena-tactile-btn min-h-[36px] px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-emerald-500/35 to-emerald-700/45 hover:from-emerald-500/50 border border-emerald-300/45 text-[11.5px] font-black text-emerald-100 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                     >
                       <span>🇦🇲</span>
-                      <span className="truncate">Dịch hy↔vi</span>
+                      <span>Dịch hy↔vi</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowWrongBook((s) => !s)}
-                      className="w-full arena-tactile-btn min-h-[38px] px-2.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-[11px] font-black text-rose-100 cursor-pointer flex items-center justify-center gap-1 truncate"
+                      className="w-full arena-tactile-btn min-h-[36px] px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-rose-500/35 to-rose-700/45 hover:from-rose-500/50 border border-rose-300/45 text-[11.5px] font-black text-rose-100 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                     >
                       <span>📓</span>
-                      <span className="truncate">Sổ Sai ({wrongBook.length})</span>
+                      <span>Sổ Sai ({wrongBook.length})</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleManualSync}
-                      className="w-full arena-tactile-btn min-h-[38px] px-2.5 py-2 rounded-xl bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/40 text-[11px] font-black text-cyan-100 cursor-pointer flex items-center justify-center gap-1 truncate"
+                      className="w-full arena-tactile-btn min-h-[36px] px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-cyan-500/35 to-cyan-700/45 hover:from-cyan-500/50 border border-cyan-300/45 text-[11.5px] font-black text-cyan-100 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                     >
                       <span>☁️</span>
-                      <span className="truncate">Đồng Bộ</span>
+                      <span>Đồng Bộ</span>
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* EXACT 8-STAT SYMMETRIC CENTERED LIVE KPI STRIP (FOLDABLE) */}
+              {/* COMPACT FOLDED BY DEFAULT 8-STAT KPI STRIP SO GAMES & 300-STAGE MAP SHOW IMMEDIATELY ABOVE THE FOLD! */}
               <FoldableSection
                 id="arena_kpi_strip"
                 scope="super_arena"
-                title="Bảng Chỉ Số Đấu Trường 300 Ải (8 Thông Số)"
+                title="Chỉ Số Đấu Trường (8 Thông Số)"
                 icon="📊"
                 badge={`${stagesClearedCount}/${TOTAL_STAGES} Ải • ${globalAccPct}%`}
                 accent="indigo"
                 compactHeader
-                defaultOpen={true}
+                defaultOpen={false}
                 summaryChips={[
                   `⚡ ${(arenaState.xp || 0).toLocaleString()} XP`,
                   `⭐ ${(arenaState.starsEarned || 0).toLocaleString()} Sao`,
-                  `🗺️ ${stagesClearedCount}/${TOTAL_STAGES} Ải`,
-                  `🎯 ${globalAccPct}% chính xác`
+                  `🪙 ${(arenaState.coins || 0).toLocaleString()} Xu`,
+                  `🎯 ${globalAccPct}%`
                 ]}
               >
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { label: '⚡ Điểm XP', val: (arenaState.xp || 0).toLocaleString(), cls: 'text-amber-300' },
-                  { label: '⭐ Sao', val: (arenaState.starsEarned || 0).toLocaleString(), cls: 'text-yellow-300' },
-                  { label: '🪙 Xu Đấu Trường', val: (arenaState.coins || 0).toLocaleString(), cls: 'text-amber-200' },
+                  { label: '⭐ Sao Thưởng', val: (arenaState.starsEarned || 0).toLocaleString(), cls: 'text-yellow-300' },
+                  { label: '🪙 Xu Arena', val: (arenaState.coins || 0).toLocaleString(), cls: 'text-amber-200' },
                   { label: '🎯 Chính Xác', val: `${globalAccPct}%`, cls: 'text-sky-300' },
                   { label: '🗺️ Tiến Độ Ải', val: `${stagesClearedCount}/${TOTAL_STAGES}`, cls: 'text-emerald-300' },
                   { label: '🚀 Đại Cõi Mở', val: `Cấp ${highestTier}/${TOTAL_TIERS}`, cls: 'text-pink-300' },
                   { label: '🔥 Chuỗi Max', val: String(arenaState.bestStreak || 0), cls: 'text-orange-300' },
                   { label: '🏅 Huy Hiệu', val: `${unlockedAchCount}/${ARENA_ACHIEVEMENTS.length}`, cls: 'text-cyan-300' }
                 ].map((k) => (
-                  <div key={k.label} className="rounded-2xl bg-slate-950/70 border border-white/10 px-2.5 py-2.5 flex flex-col items-center justify-center text-center">
-                    <div className="text-[10px] text-slate-300 truncate w-full">{k.label}</div>
-                    <div className={`text-[15px] sm:text-base font-black leading-tight mt-0.5 truncate w-full ${k.cls}`}>{k.val}</div>
+                  <div key={k.label} className="rounded-2xl bg-[#161036]/80 border border-pink-200/15 px-3 py-2 flex flex-col items-center justify-center text-center">
+                    <div className="text-[10.5px] font-bold text-slate-300 whitespace-nowrap">{k.label}</div>
+                    <div className={`text-[15px] sm:text-base font-black leading-tight mt-0.5 whitespace-nowrap ${k.cls}`}>{k.val}</div>
                   </div>
                 ))}
               </div>
               </FoldableSection>
 
-              {/* BOTTOM COMMAND DECK — 2 FULL-WIDTH SYMMETRICAL 4-COLUMN ROWS (ZERO RAGGED WRAP, ZERO ORPHAN!) */}
-              <div className="space-y-2.5 pt-3.5 border-t border-white/10">
+              {/* BOTTOM COMMAND DECK — 2 FULL-WIDTH SYMMETRICAL 4-COLUMN ROWS (ZERO TRUNCATION!) */}
+              <div className="space-y-2 pt-2.5 border-t border-pink-200/15">
                 {/* ROW 1: EXACT 4 EVEN PRIMARY ARENA TABS (2×2 mobile / 4×1 desktop) */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 w-full">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 w-full">
                   {SUB_TABS.map((t) => (
                     <button
                       key={t.id}
@@ -846,14 +847,14 @@ export default function SuperArenaPage() {
                         setShowWrongBook(false);
                         setSubTab(t.id);
                       }}
-                      className={`w-full arena-tactile-btn min-h-[44px] px-3 py-2.5 rounded-2xl text-xs sm:text-[13px] font-black border transition-all cursor-pointer flex items-center justify-center gap-1.5 text-center ${subTab === t.id && !activeRunner && !activeGame
-                        ? 'bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-600 text-white border-pink-300 shadow-lg'
-                        : 'bg-white/[0.08] hover:bg-white/15 text-slate-200 border-white/15'
+                      className={`w-full arena-tactile-btn min-h-[42px] px-3 py-2 rounded-2xl text-xs sm:text-[13px] font-black border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 text-center whitespace-nowrap ${subTab === t.id && !activeRunner && !activeGame
+                        ? 'bg-gradient-to-r from-pink-500 via-fuchsia-500 to-indigo-500 text-white border-pink-200 shadow-lg'
+                        : 'bg-[#21194d]/85 hover:bg-[#2d2166] text-slate-100 border-pink-200/20'
                         }`}
                     >
                       <span className="shrink-0">{t.icon}</span>
-                      <span className="sm:hidden truncate">{t.short}</span>
-                      <span className="hidden sm:inline truncate">{t.label}</span>
+                      <span className="sm:hidden">{t.short}</span>
+                      <span className="hidden sm:inline">{t.label}</span>
                     </button>
                   ))}
                 </div>
@@ -865,24 +866,24 @@ export default function SuperArenaPage() {
                       key={opt.id}
                       type="button"
                       onClick={() => handleLangChange(opt.id)}
-                      className={`w-full min-h-[38px] px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition-all cursor-pointer flex items-center justify-center text-center ${langFilter === opt.id
-                        ? 'bg-cyan-400 text-slate-950 border-cyan-200 font-black shadow'
-                        : 'bg-slate-900/80 text-slate-200 border-white/15 hover:bg-white/15'
+                      className={`w-full arena-tactile-btn min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition-all cursor-pointer flex items-center justify-center text-center whitespace-nowrap ${langFilter === opt.id
+                        ? 'bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 border-cyan-100 font-black shadow'
+                        : 'bg-[#1a143f]/85 text-slate-200 border-white/15 hover:bg-[#281e5c]'
                         }`}
                       title={opt.desc}
                     >
-                      <span className="sm:hidden truncate">{opt.short}</span>
-                      <span className="hidden sm:inline truncate">{opt.label}</span>
+                      <span className="sm:hidden">{opt.short}</span>
+                      <span className="hidden sm:inline">{opt.label}</span>
                     </button>
                   ))}
                   <button
                     type="button"
                     onClick={() => openStudyClockStudio({ subjectId: 'arena300', tab: 'clock' })}
-                    className="w-full min-h-[38px] px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black border bg-gradient-to-r from-amber-500/20 to-pink-500/20 hover:from-amber-500/35 hover:to-pink-500/35 border-amber-400/45 text-amber-100 transition-all cursor-pointer flex items-center justify-center gap-1.5 text-center"
+                    className="w-full arena-tactile-btn min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border bg-gradient-to-r from-amber-400/25 to-pink-500/25 hover:from-amber-400/40 hover:to-pink-500/40 border-amber-300/50 text-amber-100 transition-all cursor-pointer flex items-center justify-center gap-1.5 text-center whitespace-nowrap"
                     title="Bật Đồng Hồ Đếm Giờ Học Tập 3D cho Đấu Trường 300 Ải"
                   >
                     <span>⏱️</span>
-                    <span className="truncate">Đồng Hồ 3D</span>
+                    <span>Đồng Hồ 3D</span>
                   </button>
                 </div>
               </div>
@@ -1377,56 +1378,54 @@ export default function SuperArenaPage() {
 
             {/* TAB 3: 8 UNIQUE STANDALONE AAA BRAIN GAMES (2 EVEN FLAGSHIPS + 6 EVEN CLASSICS = ZERO ORPHAN!) */}
             {subTab === 'games' && (
-              <div className="space-y-4">
-                <div className="arena-panel rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3">
-                  <div className="space-y-1.5">
-                    <div className="text-xs sm:text-sm font-bold text-slate-200">
-                      🎮 Độ khó câu đố trong {BRAIN_GAMES.length} Siêu Game 3D (Cấp 1 → Cấp {highestTier}/{TOTAL_TIERS}):
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5 w-full">
-                      {ARENA_TIERS.map((t) => {
-                        const locked = t.tier > highestTier;
-                        return (
-                          <button
-                            key={t.tier}
-                            type="button"
-                            disabled={locked}
-                            onClick={() => { playClickSound(); setSelectedTier(t.tier); }}
-                            className={`w-full min-h-[34px] px-2 py-1 rounded-xl text-xs font-bold border text-center ${locked
-                              ? 'bg-slate-950/70 border-white/10 text-slate-500 cursor-not-allowed'
-                              : selectedTier === t.tier
-                                ? `bg-gradient-to-r ${t.gradient} text-white border-white/40 cursor-pointer`
-                                : 'bg-white/10 hover:bg-white/20 text-slate-200 border-white/15 cursor-pointer'
-                              }`}
-                          >
-                            {locked ? `🔒 C${t.tier}` : `${t.emoji} C${t.tier}`}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  {/* EXACT 4 EVEN CATEGORY CHIPS (2×2 mobile / 4×1 desktop) */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-2.5 border-t border-white/10 w-full">
+              <div className="space-y-3">
+                <div className="arena-panel rounded-2xl p-2.5 sm:p-3 flex flex-col gap-2">
+                  {/* Compact Category Filter + Inline Difficulty Tier Pills so Flagship Game Cards appear ABOVE THE FOLD! */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 w-full">
                     {[
                       { id: 'all', label: `✨ Tất cả (${BRAIN_GAMES.length} Game)` },
-                      { id: 'tactics', label: '⚔️ Đấu Trí & Chiến Thuật (4)' },
-                      { id: 'action', label: '🎲 Bàn Cờ & Hành Động (2)' },
-                      { id: 'creative', label: '🌱 Nuôi Dưỡng & Sáng Tạo (2)' }
+                      { id: 'tactics', label: '⚔️ Đấu Trí (4)' },
+                      { id: 'action', label: '🎲 Bàn Cờ & Chạy (2)' },
+                      { id: 'creative', label: '🌱 Nuôi Dưỡng (2)' }
                     ].map((cat) => (
                       <button
                         key={cat.id}
                         type="button"
                         aria-pressed={gameCategory === cat.id}
                         onClick={() => { playClickSound(); setGameCategory(cat.id); }}
-                        className={`w-full min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-black border transition cursor-pointer text-center truncate ${
+                        className={`w-full arena-tactile-btn min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-black border transition cursor-pointer text-center whitespace-nowrap ${
                           gameCategory === cat.id
                             ? 'arena-chip-active'
-                            : 'bg-slate-900/80 border-white/15 text-slate-300 hover:border-cyan-400/40 hover:text-white'
+                            : 'bg-[#1a143f]/85 border-white/15 text-slate-200 hover:border-cyan-400/45 hover:text-white'
                         }`}
                       >
                         {cat.label}
                       </button>
                     ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-white/10">
+                    <span className="text-[10.5px] font-black text-pink-200 mr-1 whitespace-nowrap">
+                      🎮 Cấp câu đố ({highestTier}/{TOTAL_TIERS}):
+                    </span>
+                    {ARENA_TIERS.map((t) => {
+                      const locked = t.tier > highestTier;
+                      return (
+                        <button
+                          key={t.tier}
+                          type="button"
+                          disabled={locked}
+                          onClick={() => { playClickSound(); setSelectedTier(t.tier); }}
+                          className={`px-2 py-0.5 rounded-lg text-[10.5px] font-black border transition ${locked
+                            ? 'bg-slate-950/60 border-white/10 text-slate-500 cursor-not-allowed'
+                            : selectedTier === t.tier
+                              ? `bg-gradient-to-r ${t.gradient} text-white border-white/50 shadow cursor-pointer`
+                              : 'bg-white/10 hover:bg-white/20 text-slate-200 border-white/15 cursor-pointer'
+                            }`}
+                        >
+                          {locked ? `🔒C${t.tier}` : `${t.emoji}C${t.tier}`}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

@@ -1,0 +1,239 @@
+/* ============================================================================
+   KAWAII AAA PRO 3D STUDIO DESIGN SYSTEM (V25.0)
+   Plush Celestial Candy-Velvet Dark Surfaces + Chunky Duolingo/Nintendo 3D
+   Pressable Buttons + Jewel Gloss Pills + Crisp Hierarchy (Zero GPU Blur Lag!)
+   ============================================================================ */
+
+:root {
+  --kawaii-velvet-top: rgba(44, 28, 96, 0.90);
+  --kawaii-velvet-mid: rgba(25, 20, 62, 0.92);
+  --kawaii-velvet-bot: rgba(20, 34, 74, 0.90);
+  --kawaii-gloss-rim: rgba(255, 246, 255, 0.24);
+  --kawaii-pink-rim: rgba(255, 148, 210, 0.44);
+  --kawaii-cyan-rim: rgba(114, 224, 255, 0.36);
+  --kawaii-gold-rim: rgba(255, 216, 102, 0.52);
+  --kawaii-sparkle-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='48' viewBox='0 0 96 48' fill='none'%3E%3Cpath d='M18 8 L20 14 L26 16 L20 18 L18 24 L16 18 L10 16 L16 14 Z' fill='%23fef08a' fill-opacity='0.65'/%3E%3Cpath d='M44 10 L45.4 13.6 L49 15 L45.4 16.4 L44 20 L42.6 16.4 L39 15 L42.6 13.6 Z' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='66' cy='14' r='2' fill='%237dd3fc' fill-opacity='0.65'/%3E%3Ccircle cx='30' cy='28' r='1.4' fill='%23ffffff' fill-opacity='0.5'/%3E%3C/svg%3E");
+}
+
+/* 1. Plush Velvet-Berry Shell Chrome (Header, Vertical Sidebar & Mobile Dock) */
+html body header.mobile-top-header {
+  background-image:
+    var(--kawaii-sparkle-corner),
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    linear-gradient(96deg, rgba(48, 29, 104, 0.92) 0%, rgba(28, 22, 68, 0.90) 52%, rgba(21, 42, 86, 0.92) 100%) !important;
+  background-position: 86% top, left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat !important;
+  background-size: 96px auto, 180px auto, 180px auto, cover !important;
+  border-color: var(--kawaii-pink-rim) !important;
+  box-shadow:
+    inset 0 2px 0 var(--kawaii-gloss-rim),
+    inset 0 -2px 0 rgba(10, 6, 30, 0.45),
+    0 10px 26px -10px rgba(9, 5, 28, 0.85),
+    0 0 0 1px rgba(255, 168, 220, 0.24) !important;
+}
+
+.system-vsidebar {
+  background-image:
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    linear-gradient(172deg, rgba(44, 26, 94, 0.95) 0%, rgba(23, 19, 58, 0.95) 54%, rgba(18, 30, 68, 0.95) 100%) !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 185px auto, 185px auto, cover !important;
+  border-color: var(--kawaii-pink-rim) !important;
+  box-shadow:
+    inset 0 2px 0 var(--kawaii-gloss-rim),
+    0 14px 32px -12px rgba(8, 4, 26, 0.88),
+    0 0 0 1px rgba(249, 168, 212, 0.22) !important;
+}
+
+html body .mobile-bottom-bar > div {
+  background-image:
+    var(--cloud-card-vein),
+    linear-gradient(96deg, rgba(46, 26, 96, 0.96) 0%, rgba(25, 22, 66, 0.95) 52%, rgba(20, 36, 78, 0.96) 100%) !important;
+  border-color: var(--kawaii-pink-rim) !important;
+  box-shadow:
+    inset 0 2px 0 var(--kawaii-gloss-rim),
+    0 -6px 24px -8px rgba(8, 4, 26, 0.82),
+    0 8px 20px -8px rgba(8, 4, 26, 0.86) !important;
+}
+
+/* 2. Rich Luminous Jewel-Velvet Cards & Hero Panels (Replaces Dull Muddy Slate!) */
+.studio-surface,
+.glass-panel,
+.kawaii-hero-card,
+.arena-hero-flagship,
+.arena-panel,
+.arena-panel-accent,
+[data-fold-section],
+.cloud-frost-section,
+main section[class*="rounded-3xl"],
+main section[class*="rounded-[2"] {
+  background-color: rgba(25, 20, 62, 0.90) !important;
+  background-image:
+    var(--kawaii-sparkle-corner),
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    linear-gradient(152deg, var(--kawaii-velvet-top) 0%, var(--kawaii-velvet-mid) 52%, var(--kawaii-velvet-bot) 100%) !important;
+  background-position: right 10px top 6px, left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat !important;
+  background-size: 96px auto, 210px auto, 210px auto, cover !important;
+  border-color: rgba(249, 168, 212, 0.34) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 245, 255, 0.22),
+    inset 0 -3px 0 rgba(10, 6, 30, 0.42),
+    0 12px 26px -12px rgba(7, 4, 24, 0.84) !important;
+}
+
+.arena-hero-flagship,
+.arena-panel-accent {
+  background-image:
+    var(--kawaii-sparkle-corner),
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    linear-gradient(142deg, rgba(64, 31, 118, 0.92) 0%, rgba(30, 22, 74, 0.93) 50%, rgba(20, 48, 88, 0.92) 100%) !important;
+  border-color: rgba(255, 184, 224, 0.48) !important;
+}
+
+/* Inner soft plush sub-cards — warm luminous lavender-navy instead of harsh black boxes */
+.arena-cute-card {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.arena-cute-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(253, 224, 71, 0.62) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 250, 255, 0.28),
+    inset 0 -3px 0 rgba(10, 6, 30, 0.48),
+    0 16px 32px -12px rgba(236, 72, 153, 0.32) !important;
+}
+
+/* 3. Chunky Duolingo / Nintendo 3D Plush Pressable Buttons across the Entire App! */
+.arena-tactile-btn,
+.arena-btn-3d {
+  position: relative;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.22),
+    0 4px 0 rgba(10, 6, 32, 0.62),
+    0 7px 14px -6px rgba(8, 5, 26, 0.65);
+  transition: transform 95ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 95ms ease, filter 120ms ease;
+}
+
+.arena-tactile-btn:hover:not(:disabled),
+.arena-btn-3d:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+    0 5px 0 rgba(10, 6, 32, 0.64),
+    0 10px 18px -6px rgba(236, 72, 153, 0.34);
+}
+
+.arena-tactile-btn:active:not(:disabled),
+.arena-btn-3d:active:not(:disabled) {
+  transform: translateY(2px) scale(0.985);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 1px 0 rgba(10, 6, 32, 0.65);
+}
+
+/* 4. Super-Cute Tactile 3D Quiz Answer Choices (Duolingo-grade pillow cards!) */
+.quiz-fit-choice-btn {
+  border-radius: 18px !important;
+  border-width: 2px !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.16),
+    0 4px 0 rgba(9, 6, 28, 0.72) !important;
+  transition: transform 100ms ease, border-color 120ms ease, box-shadow 100ms ease, background-color 120ms ease !important;
+}
+
+.quiz-fit-choice-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgba(125, 211, 252, 0.72) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.24),
+    0 5px 0 rgba(9, 6, 28, 0.75),
+    0 10px 20px -8px rgba(56, 189, 248, 0.32) !important;
+}
+
+.quiz-fit-choice-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 1px 0 rgba(9, 6, 28, 0.75) !important;
+}
+
+/* 5. Plush Candy-Gloss Dino Floating HUD Pills & Arcade Controls */
+.dino-hud-pill {
+  background: linear-gradient(180deg, rgba(44, 28, 96, 0.88) 0%, rgba(20, 17, 54, 0.90) 100%) !important;
+  border: 1.5px solid rgba(255, 198, 232, 0.46) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    0 3px 0 rgba(12, 8, 34, 0.55),
+    0 5px 12px rgba(0, 0, 0, 0.28) !important;
+}
+
+.dino-dpad-shell {
+  background: linear-gradient(180deg, rgba(42, 26, 94, 0.84) 0%, rgba(19, 28, 66, 0.88) 100%) !important;
+  border: 2px solid rgba(186, 230, 253, 0.65) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.34),
+    0 5px 0 rgba(12, 8, 36, 0.62),
+    0 10px 22px rgba(0, 0, 0, 0.36) !important;
+}
+
+.dino-fx-btn {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.42),
+    0 4px 0 rgba(12, 8, 36, 0.58),
+    0 6px 14px rgba(0, 0, 0, 0.32) !important;
+}
+
+.dino-fx-btn:active {
+  transform: translateY(2px) scale(0.94) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 1px 0 rgba(12, 8, 36, 0.6) !important;
+}
+
+/* 6. Cute Glossy Medallion Frame & Plush KPI Cards */
+.kawaii-mascot-badge {
+  background: radial-gradient(circle at 32% 24%, rgba(255, 214, 240, 0.36), rgba(82, 40, 152, 0.88) 62%, rgba(24, 22, 66, 0.96) 100%);
+  border: 2.5px solid rgba(253, 224, 71, 0.72);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.36),
+    0 5px 0 rgba(16, 10, 42, 0.7),
+    0 10px 24px -6px rgba(244, 114, 182, 0.5);
+}
+
+.kawaii-kpi-card {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 250, 255, 0.18),
+    0 4px 0 rgba(10, 6, 30, 0.56),
+    0 8px 18px -10px rgba(8, 5, 24, 0.72);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease;
+}
+
+.kawaii-kpi-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Soften noisy repeating cloud strokes on inner generic panels so typography & cards stay ultra-clean! */
+.arena-panel,
+.arena-panel-accent,
+.arena-hero-flagship,
+.kawaii-hero-card,
+[data-fold-section] {
+  --cloud-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='76' viewBox='0 0 180 76' fill='none'%3E%3Cpath d='M-6 52 C14 52 24 38 40 38 C50 38 56 44 66 44 C78 44 88 26 106 26 C122 26 130 36 144 36 C158 36 164 20 180 20' stroke='%23fbcfe8' stroke-opacity='0.14' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='34' cy='22' r='2' fill='%23fef08a' fill-opacity='0.34'/%3E%3Ccircle cx='120' cy='14' r='1.6' fill='%23a5f3fc' fill-opacity='0.32'/%3E%3C/svg%3E");
+  --cloud-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='76' viewBox='0 0 180 76' fill='none'%3E%3Cpath d='M186 24 C166 24 156 38 140 38 C130 38 124 32 114 32 C102 32 92 50 74 50 C58 50 50 40 36 40 C22 40 16 56 0 56' stroke='%23a5f3fc' stroke-opacity='0.14' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='148' cy='54' r='2' fill='%23f9a8d4' fill-opacity='0.34'/%3E%3C/svg%3E");
+}
+
+/* Protect opaque Dino game stage & Hanzi canvas from glass overrides */
+[data-dino-stage="true"],
+[data-hanzi-ink-stage="true"] {
+  background-image: none !important;
+}

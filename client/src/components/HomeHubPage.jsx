@@ -510,107 +510,107 @@ export default function HomeHubPage({
               )}
             </div>
 
-            {/* 4 Symmetric Primary Learning Actions (2×2 on mobile, 4×1 on tablet/desktop) */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 w-full pt-1">
+            {/* 4 Symmetric Primary Learning Actions (Chunky 3D Kawaii Pressable Buttons!) */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full pt-1">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
-                className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(56,189,248,0.3)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
+                className="arena-tactile-btn arena-btn-3d min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 border-2 border-cyan-200/70 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <BookOpen className="h-4 w-4 shrink-0" />
-                <span className="truncate">Anh Ngữ 3D</span>
+                <span>Anh Ngữ 3D</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('chinese_dict')}
-                className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(244,114,182,0.32)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
+                className="arena-tactile-btn arena-btn-3d min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 border-2 border-pink-200/70 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <span className="shrink-0">🀄</span>
-                <span className="truncate">Tiếng Trung</span>
+                <span>Tiếng Trung</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('super_arena')}
-                className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-fuchsia-500 to-violet-600 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-[0_8px_20px_rgba(192,132,252,0.32)] hover:brightness-110 hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
+                className="arena-tactile-btn arena-btn-3d min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-fuchsia-500 to-violet-600 border-2 border-amber-200/75 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <span className="shrink-0">🧠</span>
-                <span className="truncate">Siêu Game</span>
+                <span>Siêu Game</span>
               </button>
 
               {canUseDailyPlanner ? (
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.('daily_planner')}
-                  className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/25 via-fuchsia-500/20 to-pink-500/25 hover:from-violet-500/35 hover:to-pink-500/35 border border-pink-300/45 text-pink-100 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
+                  className="arena-tactile-btn min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/40 via-fuchsia-500/35 to-pink-500/40 hover:from-violet-500/55 border-2 border-pink-300/60 text-pink-50 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
                 >
-                  <Calendar className="h-4 w-4 text-pink-300 shrink-0" />
-                  <span className="truncate">Kế Hoạch</span>
+                  <Calendar className="h-4 w-4 text-pink-200 shrink-0" />
+                  <span>Kế Hoạch</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.('memory_game')}
-                  className="min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/25 via-fuchsia-500/20 to-pink-500/25 hover:from-violet-500/35 hover:to-pink-500/35 border border-pink-300/45 text-pink-100 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer touch-manipulation"
+                  className="arena-tactile-btn min-h-[46px] px-3 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500/40 via-fuchsia-500/35 to-pink-500/40 hover:from-violet-500/55 border-2 border-pink-300/60 text-pink-50 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
                 >
                   <span className="shrink-0">🃏</span>
-                  <span className="truncate">Lật Thẻ 3D</span>
+                  <span>Lật Thẻ 3D</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Right: 4 Clean Symmetrical KPI Cards */}
+          {/* Right: 4 Clean Symmetrical Luminous Candy-Plush KPI Cards */}
           <div className="lg:col-span-5 grid grid-cols-2 gap-2.5 items-stretch min-w-0 w-full">
-            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-cyan-500/25 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center justify-between gap-1 text-[10.5px] font-black text-cyan-300">
+            <div className="kawaii-kpi-card p-3 sm:p-3.5 rounded-2xl bg-[#1a1545]/85 border-2 border-cyan-300/35 flex flex-col justify-between gap-1.5 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[10.5px] font-black text-cyan-200">
                 <span className="truncate">🇬🇧 Anh 3D</span>
-                <span className="font-mono-code text-[10px] opacity-90">{enPct}%</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-cyan-400/20 font-mono-code text-[10px]">{enPct}%</span>
               </div>
               <div className="text-lg sm:text-xl font-black text-white font-mono-code leading-none">
-                {masteredEnCount} <span className="text-[11px] text-slate-400 font-normal">/ {totalEn.toLocaleString('en-US')}</span>
+                {masteredEnCount} <span className="text-[11px] text-slate-300 font-normal">/ {totalEn.toLocaleString('en-US')}</span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden">
-                <div className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full" style={{ width: `${Math.max(4, enPct)}%` }} />
+              <div className="w-full h-2 rounded-full bg-slate-950/80 overflow-hidden p-[1px]">
+                <div className="h-full bg-gradient-to-r from-cyan-300 to-sky-400 rounded-full" style={{ width: `${Math.max(6, enPct)}%` }} />
               </div>
             </div>
 
-            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-rose-500/25 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center justify-between gap-1 text-[10.5px] font-black text-rose-300">
+            <div className="kawaii-kpi-card p-3 sm:p-3.5 rounded-2xl bg-[#271544]/85 border-2 border-rose-300/35 flex flex-col justify-between gap-1.5 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[10.5px] font-black text-rose-200">
                 <span className="truncate">🇨🇳 Trung HSK</span>
-                <span className="font-mono-code text-[10px] opacity-90">{zhPct}%</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-400/20 font-mono-code text-[10px]">{zhPct}%</span>
               </div>
               <div className="text-lg sm:text-xl font-black text-white font-mono-code leading-none">
-                {masteredZhCount} <span className="text-[11px] text-slate-400 font-normal">/ {totalZh.toLocaleString('en-US')}</span>
+                {masteredZhCount} <span className="text-[11px] text-slate-300 font-normal">/ {totalZh.toLocaleString('en-US')}</span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden">
-                <div className="h-full bg-gradient-to-r from-rose-400 to-amber-400 rounded-full" style={{ width: `${Math.max(4, zhPct)}%` }} />
+              <div className="w-full h-2 rounded-full bg-slate-950/80 overflow-hidden p-[1px]">
+                <div className="h-full bg-gradient-to-r from-pink-400 to-amber-300 rounded-full" style={{ width: `${Math.max(6, zhPct)}%` }} />
               </div>
             </div>
 
-            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-amber-500/25 flex flex-col justify-between gap-1 min-w-0">
-              <div className="flex items-center gap-1 text-[10.5px] font-black text-amber-300">
+            <div className="kawaii-kpi-card p-3 sm:p-3.5 rounded-2xl bg-[#271d3d]/85 border-2 border-amber-300/35 flex flex-col justify-between gap-1 min-w-0">
+              <div className="flex items-center gap-1 text-[10.5px] font-black text-amber-200">
                 <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
                 <span className="truncate">Sao Thưởng</span>
               </div>
-              <div className="text-lg sm:text-xl font-black text-white font-mono-code leading-none">
+              <div className="text-lg sm:text-xl font-black text-amber-100 font-mono-code leading-none">
                 {effectiveStars.toLocaleString('en-US')}
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold truncate">
+              <div className="text-[10px] text-amber-200/80 font-semibold truncate">
                 {liveSnap.hskLessonsDone}/100 bài • {liveSnap.hskExamsPassed} đề
               </div>
             </div>
 
-            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-emerald-500/25 flex flex-col justify-between gap-1 min-w-0">
-              <div className="flex items-center gap-1 text-[10.5px] font-black text-emerald-300">
+            <div className="kawaii-kpi-card p-3 sm:p-3.5 rounded-2xl bg-[#152840]/85 border-2 border-emerald-300/35 flex flex-col justify-between gap-1 min-w-0">
+              <div className="flex items-center gap-1 text-[10.5px] font-black text-emerald-200">
                 <Flame className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
                 <span className="truncate">Chuỗi Ngày</span>
               </div>
-              <div className="text-lg sm:text-xl font-black text-white font-mono-code leading-none">
+              <div className="text-lg sm:text-xl font-black text-emerald-100 font-mono-code leading-none">
                 {effectiveStreak} 🔥
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold truncate">
+              <div className="text-[10px] text-emerald-200/80 font-semibold truncate">
                 Kỷ lục {attendanceInfo.longestStreak} ngày
               </div>
             </div>
