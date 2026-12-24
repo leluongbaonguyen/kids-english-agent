@@ -7,7 +7,6 @@ import {
   PanelLeftOpen,
   ChevronsLeft,
   ChevronsRight,
-  ChevronDown,
   ChevronRight,
   Star,
   Flame,
@@ -159,7 +158,6 @@ function SystemVerticalSidebarInner({
   addToast
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [collapsedGroups, setCollapsedGroups] = useState({});
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
   const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
   const [ecoSnap, setEcoSnap] = useState(() => getLifecycleSnapshot());
@@ -198,10 +196,6 @@ function SystemVerticalSidebarInner({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileOpen, onCloseMobile]);
-
-  const toggleGroup = useCallback((groupId) => {
-    setCollapsedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
-  }, []);
 
   const runAndCloseMobile = useCallback(
     (fn) => {
@@ -667,10 +661,8 @@ function SystemVerticalSidebarInner({
           </div>
         ) : (
           <>
-            {/* Route Groups (All Learning & Game Modules) */}
+            {/* Route Groups (All Learning & Game Modules — Always Expanded, No Inner Collapsing) */}
             {filteredRouteGroups.map((group, gIdx) => {
-              const isGroupClosed = !normalizedQuery && Boolean(collapsedGroups[group.id]);
-
               if (isCompactRail) {
                 return (
                   <div
@@ -720,21 +712,14 @@ function SystemVerticalSidebarInner({
               return (
                 <section
                   key={group.id}
-                  data-sidebar-folder={group.id}
-                  className={`rounded-2xl border transition overflow-hidden ${
+                  data-sidebar-group={group.id}
+                  className={`rounded-2xl border overflow-hidden ${
                     hasActiveInside
                       ? 'border-pink-300/40 bg-white/[0.055]'
-                      : isGroupClosed
-                        ? 'border-white/[0.08] bg-white/[0.025]'
-                        : 'border-white/15 bg-white/[0.04]'
+                      : 'border-white/12 bg-white/[0.035]'
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.id)}
-                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-white/[0.05] transition cursor-pointer"
-                    aria-expanded={!isGroupClosed}
-                  >
+                  <div className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2">
                     <span className="flex items-center gap-2 min-w-0">
                       <span className={`h-6 w-6 rounded-lg border flex items-center justify-center text-[13px] leading-none shrink-0 ${group.iconBgCls}`}>
                         {group.groupIcon || '✨'}
@@ -743,14 +728,12 @@ function SystemVerticalSidebarInner({
                         {group.title}
                       </span>
                     </span>
-                    <span className="flex items-center gap-1 shrink-0 text-slate-300">
-                      <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black">{group.items.length}</span>
-                      {isGroupClosed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                    <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black text-slate-300 shrink-0">
+                      {group.items.length}
                     </span>
-                  </button>
+                  </div>
 
-                  {!isGroupClosed && (
-                    <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
+                  <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
                       {group.items.map((item) => {
                         const active = isRouteActive(item.id);
                         const enabledLive = isModuleEnabled(item.id, liveSnap);
@@ -820,7 +803,6 @@ function SystemVerticalSidebarInner({
                         );
                       })}
                     </div>
-                  )}
                 </section>
               );
             })}
@@ -849,19 +831,10 @@ function SystemVerticalSidebarInner({
                 </div>
               ) : (
                 <section
-                  data-sidebar-folder="tools"
-                  className={`rounded-2xl border transition overflow-hidden ${
-                    !normalizedQuery && collapsedGroups.tools
-                      ? 'border-white/[0.08] bg-white/[0.025]'
-                      : 'border-amber-300/30 bg-white/[0.04]'
-                  }`}
+                  data-sidebar-group="tools"
+                  className="rounded-2xl border border-amber-300/25 bg-white/[0.035] overflow-hidden"
                 >
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup('tools')}
-                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-white/[0.05] transition cursor-pointer"
-                    aria-expanded={!(!normalizedQuery && collapsedGroups.tools)}
-                  >
+                  <div className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2">
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="h-6 w-6 rounded-lg border border-amber-400/35 bg-amber-500/15 flex items-center justify-center text-[13px] leading-none shrink-0">
                         ✨
@@ -870,18 +843,12 @@ function SystemVerticalSidebarInner({
                         Siêu Công Cụ &amp; Học Liệu
                       </span>
                     </span>
-                    <span className="flex items-center gap-1 shrink-0 text-slate-300">
-                      <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black">{filteredToolItems.length}</span>
-                      {!normalizedQuery && collapsedGroups.tools ? (
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      )}
+                    <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black text-slate-300 shrink-0">
+                      {filteredToolItems.length}
                     </span>
-                  </button>
+                  </div>
 
-                  {(normalizedQuery || !collapsedGroups.tools) && (
-                    <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
+                  <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
                       {filteredToolItems.map((tool) => {
                         const IconComp = tool.Icon;
                         return (
@@ -909,7 +876,6 @@ function SystemVerticalSidebarInner({
                         );
                       })}
                     </div>
-                  )}
                 </section>
               )
             )}
@@ -938,19 +904,10 @@ function SystemVerticalSidebarInner({
                 </div>
               ) : (
                 <section
-                  data-sidebar-folder="system"
-                  className={`rounded-2xl border transition overflow-hidden ${
-                    !normalizedQuery && collapsedGroups.system
-                      ? 'border-white/[0.08] bg-white/[0.025]'
-                      : 'border-emerald-300/30 bg-white/[0.04]'
-                  }`}
+                  data-sidebar-group="system"
+                  className="rounded-2xl border border-emerald-300/25 bg-white/[0.035] overflow-hidden"
                 >
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup('system')}
-                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-white/[0.05] transition cursor-pointer"
-                    aria-expanded={!(!normalizedQuery && collapsedGroups.system)}
-                  >
+                  <div className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2">
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="h-6 w-6 rounded-lg border border-emerald-400/35 bg-emerald-500/15 flex items-center justify-center text-[13px] leading-none shrink-0">
                         🛡️
@@ -959,18 +916,12 @@ function SystemVerticalSidebarInner({
                         Hệ Thống &amp; Bảo Mật
                       </span>
                     </span>
-                    <span className="flex items-center gap-1 shrink-0 text-slate-300">
-                      <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black">{filteredSystemItems.length}</span>
-                      {!normalizedQuery && collapsedGroups.system ? (
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      )}
+                    <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black text-slate-300 shrink-0">
+                      {filteredSystemItems.length}
                     </span>
-                  </button>
+                  </div>
 
-                  {(normalizedQuery || !collapsedGroups.system) && (
-                    <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
+                  <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
                       {filteredSystemItems.map((sys) => {
                         const IconComp = sys.Icon;
                         return (
@@ -990,15 +941,14 @@ function SystemVerticalSidebarInner({
                                 </span>
                                 {renderBadge(sys.badge, sys.badgeTone)}
                               </div>
-                              <div className="system-vsidebar-item-desc text-[10.5px] text-slate-300/85 leading-snug truncate mt-0.5">
-                                {sys.desc}
-                              </div>
+                            <div className="system-vsidebar-item-desc text-[10.5px] text-slate-300/85 leading-snug truncate mt-0.5">
+                              {sys.desc}
                             </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </section>
               )
             )}

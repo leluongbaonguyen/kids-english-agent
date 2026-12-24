@@ -122,7 +122,7 @@ test('Global Real-Time Community Chat, Matryoshka Even HomeHub, Hidden Raw URLs 
   assert.ok(liveCfgSrc.includes('export function applyAuthoritativeAdminSnapshot'), 'liveSystemConfig must commit Admin sync snapshots immediately');
   assert.ok(liveCfgSrc.includes('fresh=1'), 'refreshLiveSystemSnapshot(true) must pass fresh=1');
   assert.ok(headerSrc.includes('data-header-tools-folder="true"'), 'Header must collapse utilities into a clean popover');
-  assert.ok(sidebarSrc.includes('useState({})') && sidebarSrc.includes('data-sidebar-folder='), 'Sidebar must keep all menu groups expanded by default');
+  assert.ok(!sidebarSrc.includes('collapsedGroups') && sidebarSrc.includes('data-sidebar-group='), 'Sidebar must keep all inner menu groups permanently expanded without inner collapse toggles');
   assert.ok(arenaSrc.includes('data-arena-folder-btn="filters"') && arenaSrc.includes('data-arena-folder-btn="tools"'), 'SuperArenaPage must group filters & utilities cleanly');
 
   assert.ok(chatSrc.includes('COMMUNITY_CHAT_CHANNELS') && chatSrc.includes('kids-community-chat-event'));

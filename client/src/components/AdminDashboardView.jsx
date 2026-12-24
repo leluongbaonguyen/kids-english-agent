@@ -32,9 +32,7 @@ import {
   RotateCcw,
   Smartphone,
   Gamepad2,
-  Palette,
-  ChevronDown,
-  ChevronRight
+  Palette
 } from 'lucide-react';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
