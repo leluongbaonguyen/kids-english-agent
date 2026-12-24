@@ -891,7 +891,9 @@ export default function SuperExerciseRunner({
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 mb-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`px-2.5 py-1 rounded-full border text-[10.5px] sm:text-[11px] font-black ${theme.pill}`}>
-              {theme.arenaTag}
+              {current.mode === 'write_hanzi' && current.lang !== 'zh'
+                ? '✍️ ĐÁNH VẦN & CHÍNH TẢ TIẾNG ANH'
+                : theme.arenaTag}
             </span>
             <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] sm:text-[11px] font-bold text-slate-200">
               {current.lang === 'zh' ? '🇨🇳 Trung' : '🇬🇧 Anh'} • #{current.bankDisplayIdx || ((Number(current.bankIdx) % (current.bankTotal || 3000)) + 1)}/{(current.bankTotal || 3000).toLocaleString('en-US')}
@@ -1213,19 +1215,27 @@ export default function SuperExerciseRunner({
           </div>
         )}
 
-        {/* MODE INTERACTION 3: WRITE HANZI / SPELL ENGLISH (2-Column: Mi-Zi-Ge Pad + Tiles/Typing!) */}
+        {/* MODE INTERACTION 3: WRITE HANZI (ZH: Mi-Zi-Ge Pad + Tiles/Typing) / SPELL ENGLISH (Clean Centered Spelling, ZERO Hanzi Pad!) */}
         {current.interaction === 'write_construct' && (
-          <div className="mt-3 sm:mt-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
-            <div className="lg:col-span-5 flex justify-center min-w-0 max-w-full overflow-hidden">
-              <HanziScratchPad
-                targetText={current.expectedText || current.term}
-                isChinese={current.lang === 'zh'}
-                totalStrokes={current.strokes || 0}
-                revealTrace={Boolean(feedback)}
-              />
-            </div>
+          <div
+            className={
+              current.lang === 'zh'
+                ? 'mt-3 sm:mt-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start'
+                : 'mt-3 sm:mt-4 max-w-xl mx-auto'
+            }
+          >
+            {current.lang === 'zh' && (
+              <div className="lg:col-span-5 flex justify-center min-w-0 max-w-full overflow-hidden">
+                <HanziScratchPad
+                  targetText={current.expectedText || current.term}
+                  isChinese
+                  totalStrokes={current.strokes || 0}
+                  revealTrace={Boolean(feedback)}
+                />
+              </div>
+            )}
 
-            <form onSubmit={handleCheckWrite} className="lg:col-span-7 space-y-3.5">
+            <form onSubmit={handleCheckWrite} className={current.lang === 'zh' ? 'lg:col-span-7 space-y-3.5' : 'space-y-3.5'}>
               {/* Linguistic Metadata Badges */}
               <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
                 <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/30">
@@ -1265,7 +1275,7 @@ export default function SuperExerciseRunner({
                   <span className="text-xs text-slate-400 text-center">
                     {current.lang === 'zh'
                       ? '✍️ Tập viết tay ở bảng 米字格 bên trái, rồi ghép ô Hán tự bên dưới HOẶC gõ trực tiếp!'
-                      : '✍️ Tập viết tay ở bảng chữ bên trái, rồi ghép từng chữ cái Tiếng Anh bên dưới HOẶC gõ trực tiếp!'}
+                      : '✍️ Ghép từng chữ cái Tiếng Anh bên dưới HOẶC gõ trực tiếp!'}
                   </span>
                 )}
               </div>

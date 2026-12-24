@@ -133,4 +133,15 @@ test('Code Deduplication, Dead Code Removal & 1000-2000 Concurrent User Hardenin
   assert.ok(acctSrc.includes("'kids_game_levels_100_v1'"), '100-level progression must be account-isolated and vault-synced');
   const fsCss = fs.readFileSync(path.resolve('client/src/styles/gameFullscreen.css'), 'utf8');
   assert.ok(fsCss.includes('[data-sidebar-edge-trigger="true"]'), 'Fullscreen CSS must hide floating sidebar reopen tab');
+
+  // 4. HanziScratchPad (Bảng Viết Tay 米字格) must ONLY render for Chinese (lang === 'zh'), never English
+  const runnerSrc = fs.readFileSync(path.resolve('client/src/components/SuperExerciseRunner.jsx'), 'utf8');
+  assert.ok(
+    /\{current\.lang === 'zh' && \(\s*<div[^>]*>\s*<HanziScratchPad/s.test(runnerSrc),
+    'HanziScratchPad must only mount when current.lang === zh'
+  );
+  assert.ok(
+    runnerSrc.includes('ĐÁNH VẦN & CHÍNH TẢ TIẾNG ANH'),
+    'English spelling questions must use English badge instead of THƯ PHÁP 米字格'
+  );
 });

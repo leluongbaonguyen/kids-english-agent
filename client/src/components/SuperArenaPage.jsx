@@ -1306,7 +1306,10 @@ export default function SuperArenaPage() {
                     const seenCount = (arenaState.seenByMode?.[m.id] || []).length;
                     const solvedCount = arenaState.modeSolved?.[m.id] || 0;
                     const pctBank = Math.min(100, Math.round((seenCount / BANK_TARGET_PER_MODE) * 100));
-                    const feats = MODE_FEATURES[m.id] || [];
+                    const feats =
+                      m.id === 'write_hanzi' && langFilter === 'en'
+                        ? ['🔤 Đánh vần chữ cái chuẩn', '🔊 Nghe phát âm IPA', '⌨️ Gõ hoặc ghép chữ']
+                        : (MODE_FEATURES[m.id] || []);
                     const modeDisabled = arenaPolicy?.enabledModes && arenaPolicy.enabledModes[m.id] === false;
                     return (
                       <div key={m.id} data-3d-tilt="true" className="arena-panel arena-cute-card arena-card-3d rounded-3xl overflow-hidden flex flex-col justify-between shadow-xl">
