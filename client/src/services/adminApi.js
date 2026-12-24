@@ -182,6 +182,11 @@ export const adminApi = {
     adminRequest('/restore', { method: 'POST', body: JSON.stringify(backupJson) }),
   runOmniAutofix: () => adminRequest('/omni/autofix', { method: 'POST' }),
   runLogicAudit: () => adminRequest('/logic-audit', { method: 'POST' }),
+  optimizeSystem: (payload = { mode: 'ultra_smooth', pruneSessions: true, pruneLogs: true, pruneChat: true }) =>
+    adminRequest('/system/optimize', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
   listChatMutes: () => adminRequest('/community-chat/mutes', { method: 'GET' }),
   muteChatUser: (payload) =>
     adminRequest('/community-chat/mute', { method: 'POST', body: JSON.stringify(payload) }),

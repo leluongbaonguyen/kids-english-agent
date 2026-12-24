@@ -1461,6 +1461,12 @@ export default {
           return replyAdmin(await adminStub.runDeepSystemLogicAudit(actorName), 200);
         }
 
+        if (subPath === 'system/optimize' && method === 'POST') {
+          const body = await safeReadBody(request, 8192);
+          const result = await adminStub.runDeepAntiLagOptimization(body || {}, actorName);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+
         if (subPath === 'community-chat/mutes' && method === 'GET') {
           return replyAdmin(await adminStub.listCommunityChatMutes(), 200);
         }

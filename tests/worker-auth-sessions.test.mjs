@@ -357,3 +357,92 @@ test('SystemAdminDO: live Admin controls (20 motifs, 20 backdrops, modules, aren
   assert.equal(audit.totalChecks, 6);
   assert.equal(audit.passedCount, 6);
 });
+
+test('SystemAdminDO: runDeepAntiLagOptimization prunes stale SQLite clutter, keeps active sessions, persists global ultra_smooth & pushes WS boost', async () => {
+  const { doInstance, ready, makeMockSocket } = createMockDO('AntiLagTest!2026');
+  await ready();
+
+  const sql = doInstance.ctx.storage.sql;
+  const pastIso = new Date(Date.now() - 30 * 86400 * 1000).toISOString();
+  const futureIso = new Date(Date.now() + 7 * 86400 * 1000).toISOString();
+
+  // Seed 1 expired session + 1 active session (active MUST survive!)
+  sql.exec(
+    `INSERT INTO user_sessions (id, user_id, device_id, device_name, created_at, last_seen_at, expires_at)
+     VALUES ('sess_expired_1', 'usr_01', 'dev_old', 'Old Phone', ?, ?, ?)`,
+    pastIso, pastIso, pastIso
+  );
+  sql.exec(
+    `INSERT INTO user_sessions (id, user_id, device_id, device_name, created_at, last_seen_at, expires_at)
+     VALUES ('sess_active_1', 'usr_01', 'dev_live', 'Live Phone', ?, ?, ?)`,
+    pastIso, futureIso, futureIso
+  );
+
+  // Seed resolved error + open error (open MUST survive!)
+  sql.exec(
+    `INSERT INTO telemetry_errors (id, error_code, severity, message, status, last_seen_at)
+     VALUES ('err_res_1', 'E_OLD', 'P3_LOW', 'Old resolved err', 'resolved', ?)`,
+    pastIso
+  );
+  sql.exec(
+    `INSERT INTO telemetry_errors (id, error_code, severity, message, status, last_seen_at)
+     VALUES ('err_open_1', 'E_OPEN', 'P2_HIGH', 'Active open err', 'open', ?)`,
+    pastIso
+  );
+
+  // Seed old push_sent_log, old sync_idempotency, soft-deleted chat msg & expired mute
+  sql.exec(`INSERT INTO push_sent_log (sent_key, sent_at) VALUES ('old_push_1', ?)`, pastIso);
+  sql.exec(`INSERT INTO sync_idempotency (event_key, owner_id, scope, created_at) VALUES ('old_idem_1', 'usr_01', 'vault', ?)`, pastIso);
+  sql.exec(
+    `INSERT INTO community_chat_messages (id, channel, user_id, username, display_name, role, text, deleted, created_at)
+     VALUES ('msg_del_1', 'general', 'usr_01', 'kid1', 'Bé 1', 'student', 'Deleted', 1, ?)`,
+    pastIso
+  );
+  sql.exec(
+    `INSERT INTO community_chat_mutes (user_id, username, display_name, muted_until, reason, muted_by, updated_at)
+     VALUES ('usr_muted_old', 'kid2', 'Bé 2', ?, 'old', 'Admin', ?)`,
+    pastIso, pastIso
+  );
+
+  // Attach mock online WebSocket client to capture realtime push boost
+  const wsClient = makeMockSocket({ userId: 'usr_01', sessionId: 'sess_active_1' });
+
+  const res = doInstance.runDeepAntiLagOptimization({ mode: 'ultra_smooth' }, 'Super Admin');
+  assert.equal(res.ok, true);
+  assert.equal(res.mode, 'ultra_smooth');
+  assert.equal(res.motion3dMode, 'eco');
+  assert.equal(res.seq, 1);
+  assert.equal(res.pragmaOptimized, true);
+  assert.equal(res.edgeCachesFlushed, 5);
+  assert.equal(res.wsNotifiedClients, 1);
+  assert.equal(res.sqlite.prunedSessions, 1);
+  assert.equal(res.sqlite.clearedResolvedErrors, 1);
+  assert.equal(res.sqlite.prunedPushLogs, 1);
+  assert.equal(res.sqlite.prunedIdempotency, 1);
+  assert.equal(res.sqlite.prunedDeletedChat, 1);
+  assert.equal(res.sqlite.prunedExpiredMutes, 1);
+  assert.equal(res.sqlite.totalRecordsCleaned, 6);
+
+  // Active session & open error must remain completely untouched
+  assert.equal(sql.exec("SELECT COUNT(*) AS cnt FROM user_sessions WHERE id = 'sess_active_1'").one().cnt, 1);
+  assert.equal(sql.exec("SELECT COUNT(*) AS cnt FROM telemetry_errors WHERE id = 'err_open_1'").one().cnt, 1);
+
+  // Realtime WebSocket push payload delivered
+  const boostEvent = wsClient.sent.find((p) => p.type === 'system_optimize_boost');
+  assert.ok(boostEvent, 'WebSocket client must receive system_optimize_boost event');
+  assert.equal(boostEvent.mode, 'ultra_smooth');
+  assert.equal(boostEvent.seq, 1);
+
+  // Public bootstrap reflects new anti-lag mode immediately
+  const boot = doInstance.getPublicBootstrap();
+  assert.equal(boot.systemConfig.performanceOptimizeMode, 'ultra_smooth');
+  assert.equal(boot.systemConfig.performanceOptimizeSeq, 1);
+  assert.equal(boot.systemConfig.motion3dMode, 'eco');
+
+  // Reverting to standard mode increments seq cleanly
+  const resetRes = doInstance.runDeepAntiLagOptimization({ mode: 'standard' }, 'Super Admin');
+  assert.equal(resetRes.ok, true);
+  assert.equal(resetRes.mode, 'standard');
+  assert.equal(resetRes.motion3dMode, 'ultra');
+  assert.equal(resetRes.seq, 2);
+});

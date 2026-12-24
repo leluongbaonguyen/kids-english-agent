@@ -1809,6 +1809,20 @@ function connectCloudVaultWebSocket() {
               detail: { source: 'ws_broadcast', revision: Number(msg.revision) || 0, actor: msg.actor || 'admin' }
             }));
           } catch {}
+        } else if (msg?.type === 'system_optimize_boost') {
+          try {
+            window.dispatchEvent(new CustomEvent('kids-system-optimize-boost', {
+              detail: {
+                source: 'ws_broadcast',
+                mode: msg.mode || 'ultra_smooth',
+                motion3dMode: msg.motion3dMode || 'eco',
+                seq: Number(msg.seq) || 0,
+                revision: Number(msg.revision) || 0,
+                actor: msg.actor || 'admin',
+                serverTime: Number(msg.serverTime) || Date.now()
+              }
+            }));
+          } catch {}
         } else if (msg?.type === 'community_chat_event') {
           try {
             window.dispatchEvent(new CustomEvent('kids-community-chat-event', { detail: msg }));

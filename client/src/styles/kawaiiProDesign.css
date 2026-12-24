@@ -261,3 +261,62 @@ main section[class*="rounded-[2"]::before {
 [data-hanzi-ink-stage="true"] {
   background-image: none !important;
 }
+
+/* ============================================================================
+   ADMIN 1-TAP DEEP ANTI-LAG BOOST ENGINE (V25.1)
+   Triggered live across ALL online devices via Admin "Tối Ưu Chống Lag".
+   Eliminates GPU overdraw, backdrop blur layers, shadow spreads & idle loops
+   while keeping 100% of dark velvet readability, theme colors & crisp UI!
+   ============================================================================ */
+html[data-antilag-boost="ultra_smooth"] *,
+html[data-antilag-boost="ultra_smooth"] *::before,
+html[data-antilag-boost="ultra_smooth"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-antilag-boost="ultra_smooth"] .studio-surface,
+html[data-antilag-boost="ultra_smooth"] .glass-panel,
+html[data-antilag-boost="ultra_smooth"] .kawaii-hero-card,
+html[data-antilag-boost="ultra_smooth"] .arena-hero-flagship,
+html[data-antilag-boost="ultra_smooth"] .arena-panel,
+html[data-antilag-boost="ultra_smooth"] .arena-panel-accent,
+html[data-antilag-boost="ultra_smooth"] [data-fold-section],
+html[data-antilag-boost="ultra_smooth"] .cloud-frost-section,
+html[data-antilag-boost="ultra_smooth"] main section[class*="rounded-3xl"],
+html[data-antilag-boost="ultra_smooth"] main section[class*="rounded-[2"] {
+  box-shadow: 0 2px 8px rgba(7, 4, 24, 0.52) !important;
+  contain: layout style;
+}
+
+html[data-antilag-boost="ultra_smooth"] .arena-tactile-btn,
+html[data-antilag-boost="ultra_smooth"] .arena-btn-3d,
+html[data-antilag-boost="ultra_smooth"] .quiz-fit-choice-btn,
+html[data-antilag-boost="ultra_smooth"] .kawaii-kpi-card {
+  box-shadow: 0 2px 0 rgba(10, 6, 32, 0.55) !important;
+  transition: background-color 100ms ease, border-color 100ms ease, opacity 100ms ease !important;
+}
+
+html[data-antilag-boost="ultra_smooth"] .arena-cute-card:hover,
+html[data-antilag-boost="ultra_smooth"] .kawaii-kpi-card:hover,
+html[data-antilag-boost="ultra_smooth"] .arena-tactile-btn:hover:not(:disabled),
+html[data-antilag-boost="ultra_smooth"] .arena-btn-3d:hover:not(:disabled) {
+  transform: none !important;
+  filter: none !important;
+}
+
+html[data-antilag-boost="ultra_smooth"] .animate-pulse,
+html[data-antilag-boost="ultra_smooth"] .animate-bounce,
+html[data-antilag-boost="ultra_smooth"] .animate-ping,
+html[data-antilag-boost="ultra_smooth"] .vocab-smart-icon .icon-4d-body,
+html[data-antilag-boost="ultra_smooth"] .vocab-smart-icon .icon-4d-orbit {
+  animation: none !important;
+}
+
+html[data-antilag-boost="balanced"] .backdrop-blur-xl,
+html[data-antilag-boost="balanced"] .backdrop-blur-2xl,
+html[data-antilag-boost="balanced"] .backdrop-blur-3xl {
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+}

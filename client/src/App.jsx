@@ -55,6 +55,7 @@ import {
   notifyActiveRouteChange
 } from './services/resourceLifecycleManager.js';
 import { installDevicePerformanceEngine } from './services/devicePerformanceEngine.js';
+import { installGlobalAntiLagSync } from './services/systemAntiLagOptimizer.js';
 import {
   getLiveSystemSnapshot,
   installLiveSystemSync,
@@ -407,6 +408,19 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const cleanupPerf = installDevicePerformanceEngine();
     const cleanupEco = installResourceLifecycleHooks();
     const cleanupLive = installLiveSystemSync();
+    const cleanupAntiLag = installGlobalAntiLagSync({
+      getActiveTab: () => activeTabRef.current,
+      onApplied: ({ mode, source }) => {
+        if (source === 'ws_push' && !isAdminWorkspaceRef.current) {
+          addToast(
+            mode === 'ultra_smooth'
+              ? '⚡ Admin vừa kích hoạt Siêu Tối Ưu Chống Lag — Máy của bạn đã chuyển sang chế độ Siêu Mượt!'
+              : '⚡ Hệ thống vừa được Admin tối ưu hiệu năng mượt mà!',
+            'success'
+          );
+        }
+      }
+    });
     const cleanupAccountPersist = installAccountPersistenceLifecycle({
       getActiveTab: () => activeTabRef.current,
       isAuthenticatedFn: () => isAuthenticatedRef.current
@@ -425,7 +439,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       setLiveConfig((prev) =>
         prev?.revision === snap?.revision &&
         prev?.connected === snap?.connected &&
-        prev?.systemConfig?.kawaiiBackdropId === snap?.systemConfig?.kawaiiBackdropId
+        prev?.systemConfig?.kawaiiBackdropId === snap?.systemConfig?.kawaiiBackdropId &&
+        prev?.systemConfig?.layoutMotifId === snap?.systemConfig?.layoutMotifId &&
+        prev?.systemConfig?.performanceOptimizeSeq === snap?.systemConfig?.performanceOptimizeSeq
           ? prev
           : snap
       );
@@ -450,6 +466,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       cleanupPerf();
       cleanupEco();
       cleanupLive();
+      cleanupAntiLag();
       cleanupAccountPersist();
       unsubLive();
     };

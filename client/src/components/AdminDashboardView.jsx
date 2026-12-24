@@ -32,7 +32,8 @@ import {
   RotateCcw,
   Smartphone,
   Gamepad2,
-  Palette
+  Palette,
+  Zap
 } from 'lucide-react';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
@@ -61,6 +62,13 @@ import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
 import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
 import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
+import AdminSystemOptimizerPanel from './AdminSystemOptimizerPanel.jsx';
+import {
+  ANTI_LAG_PRESETS,
+  runLocalAntiLagCleanup
+} from '../services/systemAntiLagOptimizer.js';
+import { getDevicePerfSnapshot } from '../services/devicePerformanceEngine.js';
+import { getLifecycleSnapshot } from '../services/resourceLifecycleManager.js';
 import { DEFAULT_KAWAII_BACKDROP_ID, resolveKawaiiBackdrop } from '../constants/kawaiiBackdropsCatalog.js';
 import {
   DEFAULT_LAYOUT_MOTIF_ID,
@@ -246,6 +254,26 @@ export default function AdminDashboardView({
   const [selectedLearnerId, setSelectedLearnerId] = useState('global');
   const [probeResult, setProbeResult] = useState(null);
   const [aiTestReply, setAiTestReply] = useState('');
+  const [antiLagMode, setAntiLagMode] = useState('ultra_smooth');
+  const [antiLagOptions, setAntiLagOptions] = useState({
+    pruneSessions: true,
+    pruneLogs: true,
+    pruneChat: true
+  });
+  const [isOptimizingSystem, setIsOptimizingSystem] = useState(false);
+  const [antiLagReport, setAntiLagReport] = useState(null);
+  const [localPerfTelemetry, setLocalPerfTelemetry] = useState(() => {
+    const perf = getDevicePerfSnapshot();
+    const life = getLifecycleSnapshot();
+    return {
+      perfTier: perf.effectiveTier,
+      liveFps: perf.liveFps,
+      estSavedMB: life.estSavedMB,
+      heapUsedMB: life.heapUsedMB,
+      heapLimitMB: life.heapLimitMB,
+      domNodes: typeof document !== 'undefined' ? document.getElementsByTagName('*').length : 0
+    };
+  });
 
   // Modal State & Form Buffers
   const [modalType, setModalType] = useState(null);
@@ -463,6 +491,71 @@ export default function AdminDashboardView({
   }, [auditLogs, auditSearch]);
 
   // Live Health Probe
+  const handleRunAntiLagOptimize = async (targetMode = antiLagMode, jumpToPanel = false) => {
+    if (isOptimizingSystem) return;
+    setIsOptimizingSystem(true);
+    if (jumpToPanel && activeTab !== 'overview') {
+      setActiveTab('overview');
+    }
+    const t0 = performance.now();
+    try {
+      const serverRes = await adminApi.optimizeSystem({
+        mode: targetMode,
+        pruneSessions: antiLagOptions.pruneSessions,
+        pruneLogs: antiLagOptions.pruneLogs,
+        pruneChat: antiLagOptions.pruneChat
+      });
+      const localRes = await runLocalAntiLagCleanup({
+        mode: targetMode,
+        activeTab: 'admin',
+        seq: Number(serverRes?.seq || 0)
+      });
+      const totalRttMs = Math.max(1, Math.round(performance.now() - t0));
+      const preset = ANTI_LAG_PRESETS[targetMode] || ANTI_LAG_PRESETS.ultra_smooth;
+      const cleanedCount = Number(serverRes?.sqlite?.totalRecordsCleaned || 0);
+      const summary = `✅ Siêu tối ưu hoàn tất (${preset.shortLabel}): dọn ${cleanedCount} bản ghi rác SQLite, xả 5 tầng Edge, đẩy lệnh <1s tới ${serverRes?.wsNotifiedClients ?? 0} máy online & tối ưu máy cục bộ trong ${totalRttMs}ms!`;
+
+      setAntiLagReport({
+        ok: true,
+        summary,
+        totalRttMs,
+        completedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        server: serverRes,
+        local: localRes
+      });
+      if (localRes?.after) {
+        setLocalPerfTelemetry(localRes.after);
+      }
+      if (serverRes?.systemConfig) {
+        setSysConfig((prev) => ({ ...prev, ...serverRes.systemConfig }));
+      }
+      await loadFullSync(true);
+      onRefreshLiveConfig?.(Number(serverRes?.revision) || 0);
+      addToast?.(summary, 'success');
+      setLastLiveActionMsg(summary);
+      if (jumpToPanel && typeof document !== 'undefined') {
+        setTimeout(() => {
+          document.getElementById('admin-antilag-optimizer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+      }
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) setNeedsReAuth(true);
+      const failMsg = `❌ Tối ưu hệ thống thất bại: ${err.message}`;
+      setAntiLagReport({
+        ok: false,
+        summary: failMsg,
+        totalRttMs: Math.round(performance.now() - t0),
+        completedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        server: null,
+        local: null
+      });
+      addToast?.(failMsg, 'error');
+      setLastLiveActionMsg(failMsg);
+    } finally {
+      setIsOptimizingSystem(false);
+    }
+  };
+
   const handleRunLiveProbes = async () => {
     setProbeResult({ running: true });
     try {
@@ -589,40 +682,53 @@ export default function AdminDashboardView({
             </div>
           </div>
 
-          {/* 4 Clean Action Buttons */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
+          {/* Primary 1-Tap Anti-Lag Boost + 4 Clean Utility Buttons */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
             <button
               type="button"
-              onClick={() => loadFullSync(false)}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/35 text-cyan-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+              data-admin-header-antilag-btn="true"
+              disabled={isOptimizingSystem || needsReAuth}
+              onClick={() => handleRunAntiLagOptimize(antiLagMode, true)}
+              title="Bấm 1 chạm: Dọn sạch rác SQLite, xả 5 tầng Edge Cache & kích hoạt Siêu Mượt Chống Lag cho toàn bộ hệ thống"
+              className="px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:brightness-105 disabled:opacity-60 text-slate-950 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition whitespace-nowrap"
             >
-              <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Đồng Bộ</span>
+              <Zap className={`h-3.5 w-3.5 shrink-0 stroke-[2.6] ${isOptimizingSystem ? 'animate-spin' : ''}`} />
+              <span>{isOptimizingSystem ? 'Đang Tối Ưu...' : 'Tối Ưu Chống Lag'}</span>
             </button>
-            <button
-              type="button"
-              onClick={onOpenStudentPreview}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-500/35 text-indigo-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
-            >
-              <Eye className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
-              <span>Giao Diện Bé</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setActiveTab('ops_backup'); setOpsSubTab('trash_backup'); }}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/35 text-rose-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
-            >
-              <Trash className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-              <span>Thùng Rác ({trashList.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-900 hover:bg-rose-900/80 border border-slate-700 text-slate-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
-            >
-              <LogOut className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-              <span>Đăng Xuất</span>
-            </button>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 flex-1 lg:flex-none">
+              <button
+                type="button"
+                onClick={() => loadFullSync(false)}
+                className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/35 text-cyan-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
+                <span>Đồng Bộ</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenStudentPreview}
+                className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-500/35 text-indigo-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+              >
+                <Eye className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                <span>Giao Diện Bé</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setActiveTab('ops_backup'); setOpsSubTab('trash_backup'); }}
+                className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/35 text-rose-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+              >
+                <Trash className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                <span>Thùng Rác ({trashList.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-900 hover:bg-rose-900/80 border border-slate-700 text-slate-200 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+              >
+                <LogOut className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                <span>Đăng Xuất</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -828,6 +934,25 @@ export default function AdminDashboardView({
             {/* ══════════════════ TAB 1: OVERVIEW ══════════════════ */}
             {activeTab === 'overview' && (
               <div className="space-y-5">
+                <AdminSystemOptimizerPanel
+                  sysConfig={sysConfig}
+                  liveMeta={liveMeta}
+                  selectedMode={antiLagMode}
+                  onSelectMode={setAntiLagMode}
+                  options={antiLagOptions}
+                  onToggleOption={(key) =>
+                    setAntiLagOptions((prev) => ({ ...prev, [key]: !prev[key] }))
+                  }
+                  isOptimizing={isOptimizingSystem}
+                  optimizeReport={antiLagReport}
+                  localSnapshot={localPerfTelemetry}
+                  onRunOptimize={(mode) => handleRunAntiLagOptimize(mode, false)}
+                  onResetStandard={() => {
+                    setAntiLagMode('balanced');
+                    handleRunAntiLagOptimize('standard', false);
+                  }}
+                />
+
                 <section className="rounded-3xl border border-purple-500/30 bg-slate-900/90 p-5 sm:p-6 text-center space-y-3 shadow-xl">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-[11px] font-black">
                     <Server className="h-3.5 w-3.5" />

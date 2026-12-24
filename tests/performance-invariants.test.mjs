@@ -206,3 +206,27 @@ test('Boot optimization invariants: TTS engine decoupled from boot shell, chunks
     'kawaiiProDesign.css must enable content-visibility: auto on off-screen card grids'
   );
 });
+
+test('Admin 1-Tap Anti-Lag Optimize invariants: route before 404, zero heavy boot imports, GPU CSS boost & 8-tile UI', async () => {
+  const [workerSrc, optSvcSrc, vaultSrc, kawaiiCss, adminSrc, panelSrc] = await Promise.all([
+    read('worker/index.js'),
+    read('client/src/services/systemAntiLagOptimizer.js'),
+    read('client/src/services/userStateVault.js'),
+    read('client/src/styles/kawaiiProDesign.css'),
+    read('client/src/components/AdminDashboardView.jsx'),
+    read('client/src/components/AdminSystemOptimizerPanel.jsx')
+  ]);
+
+  const optRouteIdx = workerSrc.indexOf("subPath === 'system/optimize'");
+  const unknownIdx = workerSrc.indexOf('Unknown admin endpoint:');
+  assert.ok(optRouteIdx > 0 && optRouteIdx < unknownIdx, 'system/optimize route must be registered before 404 fallback in worker/index.js');
+
+  assert.ok(!optSvcSrc.includes('nativeSpeechEngine'), 'systemAntiLagOptimizer.js must never pull nativeSpeechEngine into boot bundle');
+  assert.ok(vaultSrc.includes("msg?.type === 'system_optimize_boost'"), 'userStateVault must dispatch realtime system_optimize_boost WS events');
+  assert.ok(
+    kawaiiCss.includes('html[data-antilag-boost="ultra_smooth"]') && kawaiiCss.includes('backdrop-filter: none !important'),
+    'kawaiiProDesign.css must disable GPU backdrop-filter under ultra_smooth anti-lag boost'
+  );
+  assert.ok(adminSrc.includes('data-admin-header-antilag-btn="true"'), 'Admin header must expose 1-tap Tối Ưu Chống Lag button');
+  assert.ok(panelSrc.includes('data-admin-antilag-metrics="8"'), 'AdminSystemOptimizerPanel must render symmetric 8-tile detailed report');
+});
