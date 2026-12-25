@@ -175,7 +175,8 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
       }
       const batch = getNextUniqueExerciseBatch({
         mode: 'vi_to_build', langFilter, tier: Math.min(8, effTreasureTier + 1), count: 1,
-        seenIds: arenaState?.seenByMode?.vi_to_build || [], sessionSalt: Date.now() + 999
+        seenIds: arenaState?.seenByMode?.vi_to_build || [], sessionSalt: Date.now() + 999,
+        sourceBucket: 'game_treasure'
       });
       setActiveEvent({ index: cell.index, coord, type: 'mythic', exercises: batch });
       return;
@@ -184,7 +185,8 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
     if (cell.kind === 'key') {
       const batch = getNextUniqueExerciseBatch({
         mode: 'mixed', langFilter, tier: effTreasureTier, count: 1,
-        seenIds: arenaState?.seenByMode?.mixed || [], sessionSalt: Date.now() + cell.index * 67
+        seenIds: arenaState?.seenByMode?.mixed || [], sessionSalt: Date.now() + cell.index * 67,
+        sourceBucket: 'game_treasure'
       });
       setActiveEvent({ index: cell.index, coord, type: 'key', exercises: batch });
       return;
@@ -194,7 +196,8 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
       setRevealed((prev) => new Set([...prev, cell.index]));
       const batch = getNextUniqueExerciseBatch({
         mode: 'mcq', langFilter, tier: effTreasureTier, count: 1,
-        seenIds: arenaState?.seenByMode?.mcq || [], sessionSalt: Date.now() + cell.index * 41
+        seenIds: arenaState?.seenByMode?.mcq || [], sessionSalt: Date.now() + cell.index * 41,
+        sourceBucket: 'game_treasure'
       });
       pushSonar(`[${coord}] 🕸️ Dính Bẫy Cát Lún! Giải đúng để thoát miễn phí & giữ chuỗi.`);
       setActiveEvent({ index: cell.index, coord, type: 'trap', exercises: batch });

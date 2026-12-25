@@ -99,7 +99,7 @@ const TabSuspenseFallback = <DashboardTabSkeleton />;
 class TabErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', staleUpdateDetected: false, retryCount: 0 };
   }
 
   static getDerivedStateFromError(error) {
@@ -108,20 +108,56 @@ class TabErrorBoundary extends React.Component {
 
   componentDidUpdate(prevProps) {
     if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
-      this.setState({ hasError: false, message: '' });
+      this.setState({ hasError: false, message: '', staleUpdateDetected: false, retryCount: 0 });
+    }
+  }
+
+  async purgeCachesAndReload(reason) {
+    try {
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((k) => window.caches.delete(k).catch(() => false)));
+      }
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
+        for (const reg of regs) {
+          await reg.update().catch(() => {});
+          try { reg.waiting?.postMessage({ type: 'SKIP_WAITING' }); } catch {}
+          try { reg.active?.postMessage({ type: 'PURGE_ALL_CACHES' }); } catch {}
+        }
+      }
+    } catch {}
+    if (!safeReloadForNewVersion(reason)) {
+      try { window.location.reload(); } catch {}
     }
   }
 
   componentDidCatch(error, info) {
     console.error('[KidsEnglishDashboard TabErrorBoundary]', error, info);
     if (isChunkLoadError(error)) {
-      safeReloadForNewVersion('TabErrorBoundary');
+      this.purgeCachesAndReload('TabErrorBoundary_chunk');
+      return;
+    }
+    // Auto-detect stale PWA/browser build on runtime errors (e.g. legacy TDZ chunk cached in Desktop PWA)
+    if (typeof window !== 'undefined' && typeof fetch === 'function') {
+      const localBuild = typeof __APP_BUILD_ID__ !== 'undefined' ? String(__APP_BUILD_ID__) : '';
+      if (localBuild && localBuild !== 'dev_local') {
+        fetch(`/build-meta.json?_t=${Date.now()}`, { cache: 'no-store' })
+          .then((r) => (r && r.ok ? r.json() : null))
+          .then((meta) => {
+            if (meta?.buildId && String(meta.buildId) !== localBuild) {
+              this.setState({ staleUpdateDetected: true });
+              this.purgeCachesAndReload('TabErrorBoundary_stale_build');
+            }
+          })
+          .catch(() => {});
+      }
     }
   }
 
   render() {
     if (this.state.hasError) {
-      const isChunkErr = isChunkLoadError(this.state.message);
+      const isChunkErr = isChunkLoadError(this.state.message) || this.state.staleUpdateDetected;
       return (
         <div className="my-6 mx-auto max-w-2xl rounded-3xl border border-rose-500/40 bg-slate-900/95 p-6 text-center shadow-2xl space-y-4">
           <div className="text-3xl">{isChunkErr ? '🚀✨' : '🦄💫'}</div>
@@ -130,20 +166,18 @@ class TabErrorBoundary extends React.Component {
           </h3>
           <p className="text-xs text-slate-300 font-mono-code break-words bg-slate-950/80 border border-slate-800 rounded-xl p-3">
             {isChunkErr
-              ? 'Phiên bản trình duyệt của bạn vừa đồng bộ lệch với bản deploy mới nhất. Bấm nút dưới để nạp phiên bản mới (100% giữ nguyên trạng thái & vị trí hiện tại).'
+              ? 'Phiên bản trình duyệt / App PWA của bạn đang giữ bộ nhớ đệm cũ. Bấm nút dưới để nạp phiên bản mới nhất (100% giữ nguyên dữ liệu & vị trí hiện tại).'
               : this.state.message}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => {
-                if (isChunkErr) {
-                  if (!safeReloadForNewVersion('manual_button')) {
-                    window.location.reload();
-                  }
+                if (isChunkErr || this.state.retryCount >= 1) {
+                  this.purgeCachesAndReload('TabErrorBoundary_manual_update');
                   return;
                 }
-                this.setState({ hasError: false, message: '' });
+                this.setState((prev) => ({ hasError: false, message: '', retryCount: (prev.retryCount || 0) + 1 }));
               }}
               className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black transition cursor-pointer"
             >
@@ -151,8 +185,15 @@ class TabErrorBoundary extends React.Component {
             </button>
             <button
               type="button"
+              onClick={() => this.purgeCachesAndReload('TabErrorBoundary_force_refresh')}
+              className="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-black transition cursor-pointer"
+            >
+              ⚡ Xóa Cache &amp; Nạp Bản Mới
+            </button>
+            <button
+              type="button"
               onClick={() => {
-                this.setState({ hasError: false, message: '' });
+                this.setState({ hasError: false, message: '', staleUpdateDetected: false, retryCount: 0 });
                 this.props.onResetHome?.();
               }}
               className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-xs font-bold transition cursor-pointer"
@@ -2133,8 +2174,24 @@ export function KidsEnglishDashboard({
   const [selectedQuizOption, setSelectedQuizOption] = useState(null);
   const [quizTimeLeft, setQuizTimeLeft] = useState(15);
   const [quizMode, setQuizMode] = useState('image_to_word'); // 'image_to_word' | 'word_to_meaning' | 'audio_to_word' | 'fill_sentence'
+  const [quizDeckSource, setQuizDeckSource] = useState('mixed'); // 'mixed' | 'universal_100' | 'vocab'
+  const [universalReflexCards, setUniversalReflexCards] = useState([]);
   const [customShuffledPool, setCustomShuffledPool] = useState(null);
   const autoNextTimerRef = useRef(null);
+
+  // Lazy-load the dedicated +100 Universal Reflex Communication & Academic cards only when entering Quiz/Games tab (zero boot overhead)
+  useEffect(() => {
+    if ((activeTab !== 'quiz' && activeTab !== 'games') || universalReflexCards.length > 0) return;
+    let alive = true;
+    import('../constants/universal2000ExerciseBank.js')
+      .then((mod) => {
+        if (alive && typeof mod.getUniversalReflexQuizCards === 'function') {
+          setUniversalReflexCards(mod.getUniversalReflexQuizCards());
+        }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [activeTab, universalReflexCards.length]);
 
   // Quiz Streak Engine
   const [streakCount, setStreakCount] = useState(0);
@@ -2641,7 +2698,23 @@ export function KidsEnglishDashboard({
   };
 
   // Quiz Option Generator based on current filtered dataset and selected quiz mode
-  const activeQuizSource = customShuffledPool && customShuffledPool.length > 0 ? customShuffledPool : filteredDatabase;
+  const combinedReflexSource = useMemo(() => {
+    const baseVocab = filteredDatabase && filteredDatabase.length > 0 ? filteredDatabase : VOCABULARY_DATABASE;
+    if (quizDeckSource === 'universal_100' && universalReflexCards.length > 0) {
+      return universalReflexCards;
+    }
+    if (quizDeckSource === 'mixed' && universalReflexCards.length > 0) {
+      const merged = [];
+      const maxLen = Math.max(universalReflexCards.length, Math.min(100, baseVocab.length));
+      for (let i = 0; i < maxLen; i += 1) {
+        if (i < universalReflexCards.length) merged.push(universalReflexCards[i]);
+        if (i < baseVocab.length) merged.push(baseVocab[i]);
+      }
+      return merged;
+    }
+    return baseVocab;
+  }, [quizDeckSource, universalReflexCards, filteredDatabase]);
+  const activeQuizSource = customShuffledPool && customShuffledPool.length > 0 ? customShuffledPool : combinedReflexSource;
   const quizPool = activeQuizSource.length > 0 ? activeQuizSource : VOCABULARY_DATABASE;
   const currentQuizCard = (quizPool && quizPool.length > 0) ? quizPool[quizIndex % quizPool.length] : null;
 
@@ -2717,16 +2790,22 @@ export function KidsEnglishDashboard({
     if (!currentQuizCard) return [];
     if (quizMode === 'word_to_meaning') {
       const correct = currentQuizCard.meaning;
-      const others = VOCABULARY_DATABASE.filter((c) => c.meaning !== correct).map((c) => c.meaning);
-      const shuffledOthers = [...others].sort(() => 0.5 - Math.random()).slice(0, 3);
+      const distractorSrc = currentQuizCard.isUniversal2000 && universalReflexCards.length >= 10
+        ? universalReflexCards
+        : VOCABULARY_DATABASE;
+      const others = distractorSrc.filter((c) => c.meaning !== correct).map((c) => c.meaning);
+      const shuffledOthers = [...new Set(others)].sort(() => 0.5 - Math.random()).slice(0, 3);
       return [correct, ...shuffledOthers].sort(() => 0.5 - Math.random());
     } else {
       const correct = currentQuizCard.word;
+      if (Array.isArray(currentQuizCard.customDistractors) && currentQuizCard.customDistractors.length >= 3) {
+        return [correct, ...currentQuizCard.customDistractors.slice(0, 3)].sort(() => 0.5 - Math.random());
+      }
       const others = VOCABULARY_DATABASE.filter((c) => c.word !== correct).map((c) => c.word);
       const shuffledOthers = [...others].sort(() => 0.5 - Math.random()).slice(0, 3);
       return [correct, ...shuffledOthers].sort(() => 0.5 - Math.random());
     }
-  }, [currentQuizCard, quizIndex, quizMode]);
+  }, [currentQuizCard, quizIndex, quizMode, universalReflexCards]);
 
   const handleSelectQuizAnswer = (option) => {
     if (quizAnswered) return;
@@ -3649,6 +3728,35 @@ export function KidsEnglishDashboard({
                       </div>
                     </div>
 
+                    {/* Deck Source Selector (+100 Universal Daily & Academic vs Core Vocab) */}
+                    <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-slate-950/90 border border-indigo-500/30">
+                      {[
+                        { id: 'mixed', label: '⚡ Trộn Đều (+100 Siêu Chi Tiết + Từ Vựng)' },
+                        { id: 'universal_100', label: '🎓 Chuyên Biệt +100 Giao Tiếp & Học Thuật' },
+                        { id: 'vocab', label: '📚 Kho Từ Vựng Cơ Bản' }
+                      ].map((src) => (
+                        <button
+                          key={src.id}
+                          type="button"
+                          onClick={() => {
+                            setQuizDeckSource(src.id);
+                            setCustomShuffledPool(null);
+                            setQuizIndex(0);
+                            setQuizAnswered(false);
+                            setSelectedQuizOption(null);
+                            setQuizTimeLeft(15);
+                          }}
+                          className={`py-1.5 px-2 text-[11px] font-black rounded-xl transition cursor-pointer truncate ${
+                            quizDeckSource === src.id
+                              ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-slate-950 shadow'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {src.label}
+                        </button>
+                      ))}
+                    </div>
+
                     {/* Quiz Mode Selector Bar */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-slate-950 border border-slate-800">
                       <button
@@ -3992,7 +4100,23 @@ export function KidsEnglishDashboard({
 
                         {/* Next Question Button */}
                         {quizAnswered && (
-                          <div className="pt-4 border-t border-slate-800 flex justify-between items-center animate-fadeIn">
+                          <div className="pt-4 border-t border-slate-800 space-y-3 animate-fadeIn">
+                            {currentQuizCard?.isUniversal2000 && (currentQuizCard.grammarFormula || currentQuizCard.microNote) && (
+                              <div className="rounded-2xl bg-indigo-950/70 border border-indigo-400/35 p-3.5 text-left space-y-1 text-xs">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="px-2 py-0.5 rounded-md bg-indigo-500/30 border border-indigo-300/40 font-black text-indigo-100">
+                                    📐 {currentQuizCard.grammarPatternName}
+                                  </span>
+                                  {currentQuizCard.grammarFormula && (
+                                    <span className="font-mono-code text-cyan-200 font-bold">{currentQuizCard.grammarFormula}</span>
+                                  )}
+                                </div>
+                                {currentQuizCard.microNote && (
+                                  <div className="text-slate-200 leading-relaxed">💡 {currentQuizCard.microNote}</div>
+                                )}
+                              </div>
+                            )}
+                            <div className="flex justify-between items-center">
                             <div className="text-xs font-bold text-slate-300">
                               {(() => {
                                 const correctAnswer = quizMode === 'word_to_meaning' ? currentQuizCard?.meaning : currentQuizCard?.word;
@@ -4015,6 +4139,7 @@ export function KidsEnglishDashboard({
                               <span>Bài Tập Tiếp Theo (#{(quizIndex % 100) + 2})</span>
                               <Sparkles className="h-4 w-4" />
                             </button>
+                            </div>
                           </div>
                         )}
                       </>

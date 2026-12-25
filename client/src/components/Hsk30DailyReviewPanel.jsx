@@ -30,6 +30,7 @@ import {
 import { speakChineseWord, speakChineseDetailed } from '../services/nativeSpeechEngine.js';
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { isCurrentUserMinhAnhPlanner } from '../services/accountSessionEngine.js';
+import { getUniversalHskAcademicExercises } from '../constants/universal2000ExerciseBank.js';
 
 const STORAGE_LESSON_PROGRESS_KEY = 'kids_hsk30_progress_v1';
 
@@ -53,6 +54,15 @@ export default function Hsk30DailyReviewPanel({
   const [masteredIds, setMasteredIds] = useState(() => new Set(getZhMasteredIds()));
   const [syncing, setSyncing] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [hskDrillFilter, setHskDrillFilter] = useState('all'); // 'all' | 'daily_comm' | 'academic'
+  const [hskDrillIdx, setHskDrillIdx] = useState(0);
+  const [hskDrillPicked, setHskDrillPicked] = useState(null);
+  const [hskDrillScore, setHskDrillScore] = useState({ correct: 0, total: 0 });
+  const hskAcademicPool = useMemo(
+    () => getUniversalHskAcademicExercises(hskDrillFilter, 100, 2026),
+    [hskDrillFilter]
+  );
+  const activeHskDrill = hskAcademicPool[hskDrillIdx % Math.max(1, hskAcademicPool.length)] || null;
 
   const lessonProgressMap = useMemo(() => {
     try {
@@ -649,6 +659,114 @@ export default function Hsk30DailyReviewPanel({
                   <Play className="h-4 w-4 fill-current" />
                   <span>Vào Học &amp; Làm 5 Bài Tập Bài #{String(plan.nextLesson.lessonNumber).padStart(2, '0')} Ngay</span>
                 </button>
+              )}
+            </div>
+          )}
+
+          {/* UNIVERSAL +100 HSK 3.0 DAILY COMMUNICATION & ACADEMIC DRILL */}
+          {activeHskDrill && (
+            <div className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3 border-amber-400/35">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm sm:text-base font-black text-white">
+                  🏮 Mục E • +100 Câu Giao Tiếp &amp; Học Thuật HSK 3.0
+                </h4>
+                <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[10px] font-black">
+                  Đúng {hskDrillScore.correct}/{hskDrillScore.total}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { id: 'all', label: '🌐 Tất cả (100)' },
+                  { id: 'daily_comm', label: '💬 Giao tiếp (50)' },
+                  { id: 'academic', label: '🎓 Học thuật (50)' }
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setHskDrillFilter(tab.id);
+                      setHskDrillIdx(0);
+                      setHskDrillPicked(null);
+                    }}
+                    className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border cursor-pointer ${
+                      hskDrillFilter === tab.id
+                        ? 'bg-amber-400 text-slate-950 border-amber-200'
+                        : 'bg-slate-950 text-slate-300 border-white/10'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-white/10 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]">
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/35 text-indigo-200 font-black">
+                    {activeHskDrill.registerLabel} • HSK {activeHskDrill.hsk}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => speakChineseWord(activeHskDrill.sentence, activeHskDrill.sentencePhonetic || '')}
+                    className="px-2 py-0.5 rounded-lg bg-cyan-500/20 text-cyan-200 font-black inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Volume2 className="h-3 w-3" />
+                    <span>Nghe</span>
+                  </button>
+                </div>
+                <div className="text-sm sm:text-base font-black text-white leading-snug">
+                  {activeHskDrill.prompt}
+                </div>
+                <div className="text-[11px] text-amber-200/90">{activeHskDrill.sentenceVi}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(activeHskDrill.options || []).map((opt) => {
+                  const chosen = hskDrillPicked === opt.id;
+                  let cls = 'bg-slate-900 hover:bg-slate-800 border-white/15 text-white';
+                  if (hskDrillPicked !== null) {
+                    if (opt.isCorrect) cls = 'bg-emerald-500/25 border-emerald-400 text-emerald-200';
+                    else if (chosen) cls = 'bg-rose-500/25 border-rose-400 text-rose-200';
+                    else cls = 'bg-slate-950/60 border-white/5 text-slate-500';
+                  }
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={hskDrillPicked !== null}
+                      onClick={() => {
+                        setHskDrillPicked(opt.id);
+                        setHskDrillScore((s) => ({
+                          correct: s.correct + (opt.isCorrect ? 1 : 0),
+                          total: s.total + 1
+                        }));
+                      }}
+                      className={`px-3 py-2 rounded-xl border text-xs font-black text-left transition cursor-pointer ${cls}`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {hskDrillPicked !== null && (
+                <div className="rounded-2xl bg-indigo-950/60 border border-indigo-400/35 p-3 space-y-1.5 text-[11px]">
+                  <div className="font-mono-code text-cyan-200 font-bold">
+                    {activeHskDrill.sentencePhonetic}
+                    {activeHskDrill.sentenceViPhonetic ? ` • 🗣️ ${activeHskDrill.sentenceViPhonetic}` : ''}
+                  </div>
+                  <div className="text-amber-200 font-bold">
+                    📐 {activeHskDrill.grammarPatternName} ({activeHskDrill.grammarFormula})
+                  </div>
+                  <div className="text-slate-200 leading-relaxed">💡 {activeHskDrill.microNote}</div>
+                  <div className="text-emerald-200 leading-relaxed">🔎 {activeHskDrill.semanticNuance}</div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHskDrillPicked(null);
+                      setHskDrillIdx((i) => i + 1);
+                    }}
+                    className="mt-1 w-full py-2 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black text-xs cursor-pointer"
+                  >
+                    Câu HSK Tiếp Theo ({((hskDrillIdx + 1) % Math.max(1, hskAcademicPool.length)) + 1}/{hskAcademicPool.length}) →
+                  </button>
+                </div>
               )}
             </div>
           )}

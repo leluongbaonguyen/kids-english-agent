@@ -29,6 +29,16 @@ import {
   hasAuthenticVisual
 } from '../constants/bilingual2000ArenaBank.js';
 import {
+  UNIVERSAL_2000_TOTAL,
+  UNIVERSAL_2000_PER_BUCKET,
+  UNIVERSAL_2000_BUCKETS,
+  getUniversal2000Catalog,
+  getUniversal2000BucketEntries,
+  getUniversal2000Summary,
+  getUniversal2000Batch,
+  buildUniversalExercise
+} from '../constants/universal2000ExerciseBank.js';
+import {
   CAMPAIGN_REALMS,
   CAMPAIGN_TOTAL_REALMS,
   CAMPAIGN_STAGES_PER_REALM,
@@ -48,6 +58,14 @@ export {
   buildAcademic2000Catalog,
   getAcademic2000Summary,
   hasAuthenticVisual,
+  UNIVERSAL_2000_TOTAL,
+  UNIVERSAL_2000_PER_BUCKET,
+  UNIVERSAL_2000_BUCKETS,
+  getUniversal2000Catalog,
+  getUniversal2000BucketEntries,
+  getUniversal2000Summary,
+  getUniversal2000Batch,
+  buildUniversalExercise,
   CAMPAIGN_REALMS,
   CAMPAIGN_TOTAL_REALMS,
   CAMPAIGN_STAGES_PER_REALM,
@@ -1809,10 +1827,12 @@ export function getNextUniqueExerciseBatch({
   tier = 1,
   count = 8,
   seenIds = [],
-  sessionSalt = Date.now()
+  sessionSalt = Date.now(),
+  sourceBucket = null,
+  includeUniversal2000 = true
 } = {}) {
   const seenSet = new Set(Array.isArray(seenIds) ? seenIds : []);
-  const rng = mulberry32(hashStr(`${mode}:${langFilter}:${tier}:${sessionSalt}`));
+  const rng = mulberry32(hashStr(`${mode}:${langFilter}:${tier}:${sourceBucket || ''}:${sessionSalt}`));
 
   // For 'brain_sprint' or game modes that rotate all 6 exercise types:
   if (mode === 'mixed' || mode === 'brain_sprint') {
@@ -1827,17 +1847,57 @@ export function getNextUniqueExerciseBatch({
         tier,
         count: 1,
         seenIds: [...seenSet],
-        sessionSalt: sessionSalt + i * 997
+        sessionSalt: sessionSalt + i * 997,
+        sourceBucket,
+        includeUniversal2000
       });
       if (one[0] && !usedTerms.has(one[0].term)) {
         usedTerms.add(one[0].term);
         seenSet.add(one[0].exerciseId);
         out.push(one[0]);
       } else if (one[0]) {
+        seenSet.add(one[0].exerciseId);
         out.push(one[0]);
       }
     }
     return out;
+  }
+
+  // Seamlessly weave unseen ultra-detailed exercises from the dedicated Universal +2,000 bucket
+  const resolvedBucket =
+    includeUniversal2000
+      ? (sourceBucket || (EXERCISE_MODES.some((m) => m.id === mode) ? `mode_${mode}` : null))
+      : null;
+
+  let universalPicks = [];
+  if (resolvedBucket) {
+    const bucketEntries = getUniversal2000BucketEntries(resolvedBucket).filter(
+      (e) => langFilter === 'both' || e.lang === langFilter
+    );
+    const unseenUniversal = bucketEntries.filter((e) => !seenSet.has(e.exerciseId));
+    if (unseenUniversal.length > 0) {
+      const wantUniversal =
+        count === 1
+          ? (hashStr(`u1:${resolvedBucket}:${sessionSalt}`) % 2 === 0 ? 1 : 0)
+          : Math.min(unseenUniversal.length, Math.max(1, Math.round(count * 0.4)));
+      if (wantUniversal > 0) {
+        universalPicks = getUniversal2000Batch({
+          bucketId: resolvedBucket,
+          mode,
+          langFilter,
+          tier,
+          count: wantUniversal,
+          seenIds: [...seenSet],
+          sessionSalt: sessionSalt + 401
+        }).filter((ex) => !seenSet.has(ex.exerciseId));
+        for (const u of universalPicks) seenSet.add(u.exerciseId);
+      }
+    }
+  }
+
+  const remainingNeeded = Math.max(0, count - universalPicks.length);
+  if (remainingNeeded === 0) {
+    return universalPicks.slice(0, count);
   }
 
   const catalog = buildModeCatalog(mode, langFilter);
@@ -1845,11 +1905,11 @@ export function getNextUniqueExerciseBatch({
   const nearTier = catalog.filter((s) => Math.abs(s.item.tier - tier) <= 1);
   const wideTier = catalog.filter((s) => Math.abs(s.item.tier - tier) <= 2);
   const targetPool =
-    exactTier.length >= count * 2
+    exactTier.length >= remainingNeeded * 2
       ? exactTier
-      : nearTier.length >= count
+      : nearTier.length >= remainingNeeded
         ? nearTier
-        : wideTier.length >= count
+        : wideTier.length >= remainingNeeded
           ? wideTier
           : catalog;
 
@@ -1858,21 +1918,23 @@ export function getNextUniqueExerciseBatch({
   const fallback = shuffleWithRng(targetPool.filter((s) => isSlotSeen(s)), rng);
 
   // If tier unseen pool is exhausted, also pull unseen items from full 3,000 catalog before recycling
-  let chosen = unseen.slice(0, count);
-  if (chosen.length < count) {
+  let chosen = unseen.slice(0, remainingNeeded);
+  if (chosen.length < remainingNeeded) {
     const moreUnseen = shuffleWithRng(
       catalog.filter((s) => !isSlotSeen(s) && !chosen.includes(s)),
       rng
     );
-    chosen = [...chosen, ...moreUnseen.slice(0, count - chosen.length)];
+    chosen = [...chosen, ...moreUnseen.slice(0, remainingNeeded - chosen.length)];
   }
-  if (chosen.length < count) {
-    chosen = [...chosen, ...fallback.slice(0, count - chosen.length)];
+  if (chosen.length < remainingNeeded) {
+    chosen = [...chosen, ...fallback.slice(0, remainingNeeded - chosen.length)];
   }
 
-  return chosen.slice(0, count).map((slot, idx) =>
+  const coreBuilt = chosen.slice(0, remainingNeeded).map((slot, idx) =>
     buildExerciseFromSlot(slot, mode, sessionSalt + idx * 131)
   );
+  if (universalPicks.length === 0) return coreBuilt;
+  return shuffleWithRng([...universalPicks, ...coreBuilt], rng).slice(0, count);
 }
 
 // ============================================================================
@@ -2449,6 +2511,17 @@ export function buildWrongBookBatch(wrongBook = [], maxCount = 10, seedEntropy =
     const k = `${item.lang}:${String(item.term || '').toLowerCase()}`;
     if (!byTerm.has(k)) byTerm.set(k, item);
   }
+  let universalByUid = null;
+  const getUniversalMap = () => {
+    if (!universalByUid) {
+      universalByUid = new Map();
+      for (const u of getUniversal2000Catalog()) {
+        if (u?.uid) universalByUid.set(u.uid, u);
+        if (u?.exerciseId) universalByUid.set(u.exerciseId, u);
+      }
+    }
+    return universalByUid;
+  };
   const validModes = new Set(EXERCISE_MODES.map((m) => m.id));
   const sorted = [...wrongBook].sort((a, b) => (Number(b.count) || 1) - (Number(a.count) || 1));
   const out = [];
@@ -2459,6 +2532,22 @@ export function buildWrongBookBatch(wrongBook = [], maxCount = 10, seedEntropy =
     const modeId = validModes.has(entry.mode) ? entry.mode : 'mcq';
     const dedupKey = `${modeId}:${entry.uid || entry.term}`;
     if (used.has(dedupKey)) continue;
+
+    // Support Universal +2,000 exercises saved to Wrong Book (`u2000_raw:...` or `u2000:...`)
+    if (typeof entry.uid === 'string' && entry.uid.startsWith('u2000')) {
+      const uEntry = getUniversalMap().get(entry.uid);
+      if (uEntry) {
+        try {
+          const ex = buildUniversalExercise(uEntry, modeId, seedEntropy + i * 37);
+          if (ex && ex.prompt && ex.answerDisplay) {
+            used.add(dedupKey);
+            out.push({ ...ex, _wrongBookKey: `${entry.mode}:${entry.uid}` });
+            continue;
+          }
+        } catch {}
+      }
+    }
+
     const item =
       byUid.get(entry.uid) ||
       byTerm.get(`${entry.lang || 'en'}:${String(entry.term || '').toLowerCase()}`);
@@ -2612,12 +2701,34 @@ export function getNextMonopolyExercise({
   langFilter = 'both',
   tier = 1,
   seenIds = [],
-  sessionSalt = Date.now()
+  sessionSalt = Date.now(),
+  sourceBucket = 'game_monopoly'
 } = {}) {
-  const catalog = buildMonopolyCatalog(langFilter);
   const seenSet = new Set(Array.isArray(seenIds) ? seenIds : []);
-  const rng = mulberry32(hashStr(`mono:${preferredMode}:${langFilter}:${tier}:${sessionSalt}`));
   const isValidMode = EXERCISE_MODES.some((m) => m.id === preferredMode);
+  const effectiveMode = isValidMode ? preferredMode : 'mcq';
+
+  // Alternate cleanly with the dedicated 100-exercise Universal Monopoly slice
+  if (sourceBucket && hashStr(`mono_u:${sessionSalt}`) % 2 === 0) {
+    const uEntries = getUniversal2000BucketEntries(sourceBucket).filter(
+      (e) => (langFilter === 'both' || e.lang === langFilter) && !seenSet.has(e.exerciseId)
+    );
+    if (uEntries.length > 0) {
+      const picked = getUniversal2000Batch({
+        bucketId: sourceBucket,
+        mode: effectiveMode,
+        langFilter,
+        tier,
+        count: 1,
+        seenIds: [...seenSet],
+        sessionSalt: sessionSalt + 73
+      })[0];
+      if (picked) return picked;
+    }
+  }
+
+  const catalog = buildMonopolyCatalog(langFilter);
+  const rng = mulberry32(hashStr(`mono:${preferredMode}:${langFilter}:${tier}:${sessionSalt}`));
 
   const unseen = catalog.filter((e) => !seenSet.has(e.key));
   const pool = unseen.length > 0 ? unseen : catalog;

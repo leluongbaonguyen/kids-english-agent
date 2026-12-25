@@ -387,7 +387,8 @@ export default function MonopolyArenaGame({
           langFilter,
           tier: effTier,
           seenIds: [...persistedSeen, ...sessionSeenRef.current],
-          sessionSalt: nextSalt
+          sessionSalt: nextSalt,
+          sourceBucket: 'game_monopoly'
         });
         if (!ex || !ex.exerciseId) return null;
         if (!sessionSeenRef.current.includes(ex.exerciseId)) {

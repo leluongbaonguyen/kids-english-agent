@@ -269,7 +269,8 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
     return {
       exercises: getNextUniqueExerciseBatch({
         mode: currentRound.mode, langFilter, tier: effTier, count: currentRound.count,
-        seenIds: arenaState?.seenByMode?.[currentRound.mode] || [], sessionSalt: salt + roundIdx * 409 + gameLevel * 17
+        seenIds: arenaState?.seenByMode?.[currentRound.mode] || [], sessionSalt: salt + roundIdx * 409 + gameLevel * 17,
+        sourceBucket: 'game_brain_sprint'
       })
     };
   }, [currentRound, tier, levelCfg.academicTier, gameLevel, langFilter, salt, roundIdx, arenaState]);

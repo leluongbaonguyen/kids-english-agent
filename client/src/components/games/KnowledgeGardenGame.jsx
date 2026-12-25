@@ -127,7 +127,8 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
     if (isEventHere) {
       const batch = getNextUniqueExerciseBatch({
         mode: 'mcq', langFilter, tier: effGardenTier, count: 1,
-        seenIds: arenaState?.seenByMode?.mcq || [], sessionSalt: Date.now() + idx * 17
+        seenIds: arenaState?.seenByMode?.mcq || [], sessionSalt: Date.now() + idx * 17,
+        sourceBucket: 'game_garden'
       });
       setActiveDrill({ plotIndex: idx, mode: 'mcq', eventKind: farmEvent.kind, exercises: batch });
       return;
@@ -187,7 +188,8 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
     const modeId = plot.seedType && GARDEN_SPECIES[plot.seedType] ? plot.seedType : 'mcq';
     const batch = getNextUniqueExerciseBatch({
       mode: modeId, langFilter, tier: effGardenTier, count: levelCfg.questionsPerWater || 3,
-      seenIds: arenaState?.seenByMode?.[modeId] || [], sessionSalt: Date.now() + idx * 59 + gameLevel * 11
+      seenIds: arenaState?.seenByMode?.[modeId] || [], sessionSalt: Date.now() + idx * 59 + gameLevel * 11,
+      sourceBucket: 'game_garden'
     });
     setActiveDrill({ plotIndex: idx, mode: modeId, eventKind: null, exercises: batch });
   };

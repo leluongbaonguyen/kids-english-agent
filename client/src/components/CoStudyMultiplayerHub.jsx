@@ -26,6 +26,7 @@ import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { realtimeGameService } from '../services/realtimeGameService.js';
 import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
 import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
+import { getUniversalCoStudyQuizPool } from '../constants/universal2000ExerciseBank.js';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import {
@@ -61,9 +62,16 @@ function buildQuizQuestionPool(langMode, count) {
   const safeCount = Math.max(5, Math.min(20, count || 10));
   const pool = [];
 
-  if (langMode === 'en' || langMode === 'both') {
+  // Blend 50% dedicated Universal +2,000 P2P daily-communication & academic items (100-item slice)
+  const universalCount = Math.ceil(safeCount / 2);
+  const universalItems = getUniversalCoStudyQuizPool(langMode, universalCount, Date.now());
+  pool.push(...universalItems);
+
+  const remainCount = Math.max(0, safeCount - pool.length);
+
+  if (remainCount > 0 && (langMode === 'en' || langMode === 'both')) {
     const validEn = VOCABULARY_DATABASE.filter((v) => v && v.word && v.meaning);
-    const shuffledEn = [...validEn].sort(() => Math.random() - 0.5).slice(0, langMode === 'both' ? Math.ceil(safeCount / 2) : safeCount);
+    const shuffledEn = [...validEn].sort(() => Math.random() - 0.5).slice(0, langMode === 'both' ? Math.ceil(remainCount / 2) : remainCount);
     for (const item of shuffledEn) {
       const distractors = validEn
         .filter((x) => x.word !== item.word)
@@ -83,9 +91,9 @@ function buildQuizQuestionPool(langMode, count) {
     }
   }
 
-  if (langMode === 'zh' || langMode === 'both') {
+  if (remainCount > 0 && (langMode === 'zh' || langMode === 'both')) {
     const validZh = CHINESE_DICTIONARY_DATABASE.filter((v) => v && (v.hanziClean || v.hanzi) && v.meaning);
-    const targetZhCount = langMode === 'both' ? Math.floor(safeCount / 2) : safeCount;
+    const targetZhCount = langMode === 'both' ? Math.floor(remainCount / 2) : remainCount;
     const shuffledZh = [...validZh].sort(() => Math.random() - 0.5).slice(0, targetZhCount);
     for (const item of shuffledZh) {
       const hz = item.hanziClean || item.hanzi;
@@ -1419,10 +1427,24 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
 
                   {/* Question Card */}
                   <div className="rounded-3xl bg-slate-950/80 border border-white/10 p-6 text-center space-y-2">
-                    <div className="text-4xl">{currentQuestion.emoji}</div>
-                    <div className="text-2xl sm:text-4xl font-black text-white">{currentQuestion.prompt}</div>
+                    <div className="flex items-center justify-center gap-2">
+                      <span className="text-3xl">{currentQuestion.emoji}</span>
+                      {currentQuestion.registerLabel && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-[11px] font-black">
+                          {currentQuestion.registerLabel}
+                        </span>
+                      )}
+                    </div>
+                    <div className={`${currentQuestion.isUniversal2000 ? 'text-lg sm:text-2xl leading-snug' : 'text-2xl sm:text-4xl'} font-black text-white`}>
+                      {currentQuestion.prompt}
+                    </div>
                     {currentQuestion.subPrompt && (
-                      <div className="text-sm font-mono-code text-cyan-300">{currentQuestion.subPrompt}</div>
+                      <div className="text-xs sm:text-sm font-mono-code text-cyan-300">{currentQuestion.subPrompt}</div>
+                    )}
+                    {(myQuizAnswer !== null || qTimeLeft === 0) && currentQuestion.explain && (
+                      <div className="mt-2 px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-xs text-cyan-100 text-left">
+                        💡 <strong>Giải thích:</strong> {currentQuestion.explain}
+                      </div>
                     )}
                     {isConnected && (
                       <div className="text-[11px] font-bold pt-1 text-slate-400">

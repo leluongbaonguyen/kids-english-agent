@@ -394,7 +394,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         tier: Math.min(8, Math.max(1, tier, levelConfigRef.current.academicTier || 1)),
         count: 1,
         seenIds: seenPool,
-        sessionSalt: saltRef.current
+        sessionSalt: saltRef.current,
+        sourceBucket: 'game_dino_runner'
       });
       const ex = batch?.[0];
       if (!ex) return null;

@@ -6,6 +6,7 @@ module.exports = {
     "!./src/constants/hskExamsDatabase.js",
     "!./src/constants/vocabFunnyExamples.js",
     "!./src/constants/chineseDict/**",
+    "!./src/constants/universal2000*.js",
     "!./src/data/videoLessonsDatabase.js",
   ],
   theme: {

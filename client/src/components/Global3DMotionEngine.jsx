@@ -152,8 +152,8 @@ export function Global3DMotionEngine({ enabled = true }) {
       const relX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       const relY = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
 
-      // Crisp pixel-aligned elevation (ZERO perspective/rotateX/rotateY subpixel text blur on hover!)
-      card.style.transform = 'translateY(-3px)';
+      // Crisp GPU-composited integer elevation (ZERO subpixel text blur, ZERO paint invalidation!)
+      card.style.transform = 'translate3d(0, -3px, 0)';
       if (isUltra) {
         card.style.setProperty('--gx', `${(relX * 100).toFixed(1)}%`);
         card.style.setProperty('--gy', `${(relY * 100).toFixed(1)}%`);
@@ -163,7 +163,13 @@ export function Global3DMotionEngine({ enabled = true }) {
     };
 
     const onPointerMove = (e) => {
-      if (!isFinePointer || isScrolling || document.hidden || !isMotionActive()) {
+      if (
+        !isFinePointer ||
+        isScrolling ||
+        document.hidden ||
+        document.documentElement.hasAttribute('data-fast-scrolling') ||
+        !isMotionActive()
+      ) {
         return;
       }
       const now = performance.now();

@@ -140,7 +140,8 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
           tier: effMazeTier,
           count: 1,
           seenIds: arenaState?.seenByMode?.mixed || [],
-          sessionSalt: Date.now() + nr * 97 + nc * 31 + gameLevel * 13
+          sessionSalt: Date.now() + nr * 97 + nc * 31 + gameLevel * 13,
+          sourceBucket: 'game_maze'
         });
         setActiveGate({
           r: nr,

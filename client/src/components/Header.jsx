@@ -1,8 +1,10 @@
 import { memo, useState, useEffect, Suspense } from 'react';
 import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown, Zap } from 'lucide-react';
 import {
+  AUTOPILOT_FEATURES_CATALOG,
   getAutopilotConfig,
   toggleMasterAutopilot,
+  enableAllAutopilot,
   updateAutopilotConfig,
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
@@ -586,7 +588,7 @@ export const Header = memo(function Header({
                       </button>
                     </div>
 
-                    {/* System-Wide Autopilot Micro-Control (Even 2x2 toggles) */}
+                    {/* System-Wide Autopilot Control Matrix (Strictly Even 2x4 = 8 Full-System Pillars) */}
                     <div
                       data-header-autopilot-panel="true"
                       className="rounded-2xl bg-slate-950/85 border border-emerald-400/35 p-2.5 space-y-2"
@@ -594,32 +596,41 @@ export const Header = memo(function Header({
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-black text-emerald-200 flex items-center gap-1.5">
                           <Zap className="h-3.5 w-3.5 text-emerald-300" />
-                          <span>Tự Động Toàn Hệ Thống</span>
+                          <span>Tự Động Toàn Hệ Thống (8/8)</span>
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setAutopilotCfg(toggleMasterAutopilot())}
-                          className={`px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer border ${
-                            autopilotCfg.masterEnabled
-                              ? 'bg-emerald-400 text-slate-950 border-emerald-200'
-                              : 'bg-slate-800 text-slate-300 border-white/15'
-                          }`}
-                        >
-                          {autopilotCfg.masterEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAutopilotCfg(enableAllAutopilot());
+                              addToast?.('⚡ Đã bật Tự Động 8/8 cho toàn bộ hệ thống!', 'success');
+                            }}
+                            className="px-2 py-0.5 rounded-lg text-[9.5px] font-black cursor-pointer border bg-cyan-500/20 border-cyan-400/50 text-cyan-200 hover:bg-cyan-400 hover:text-slate-950 transition"
+                            title="Bật toàn bộ 8 tính năng tự động"
+                          >
+                            Bật Hết
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAutopilotCfg(toggleMasterAutopilot())}
+                            className={`px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer border ${
+                              autopilotCfg.masterEnabled
+                                ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                                : 'bg-slate-800 text-slate-300 border-white/15'
+                            }`}
+                          >
+                            {autopilotCfg.masterEnabled ? 'BẬT' : 'TẮT'}
+                          </button>
+                        </div>
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
-                        {[
-                          { key: 'autoSpeak', label: '🔊 Tự phát âm' },
-                          { key: 'autoAdvance', label: '⏭️ Tự chuyển câu' },
-                          { key: 'autoMicDialogue', label: '🎙️ Tự bật Mic' },
-                          { key: 'autoMaintainSmooth', label: '🪶 Tự chống lag' }
-                        ].map((item) => {
+                        {AUTOPILOT_FEATURES_CATALOG.map((item) => {
                           const active = Boolean(autopilotCfg.masterEnabled && autopilotCfg[item.key]);
                           return (
                             <button
                               key={item.key}
                               type="button"
+                              title={item.desc}
                               onClick={() =>
                                 setAutopilotCfg(
                                   updateAutopilotConfig({
@@ -634,7 +645,7 @@ export const Header = memo(function Header({
                                   : 'bg-slate-900 border-white/10 text-slate-400'
                               }`}
                             >
-                              {item.label}
+                              {item.icon} {item.label}
                             </button>
                           );
                         })}

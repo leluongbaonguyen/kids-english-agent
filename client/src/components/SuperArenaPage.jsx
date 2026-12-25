@@ -24,7 +24,10 @@ import {
   computeUnlockedAchievements,
   ACADEMIC_2000_TOTAL,
   getAcademic2000Summary,
-  getNextAcademic2000Batch
+  getNextAcademic2000Batch,
+  UNIVERSAL_2000_TOTAL,
+  getUniversal2000Summary,
+  getUniversal2000Batch
 } from '../services/superArenaEngine.js';
 import {
   getSuperArenaState,
@@ -144,6 +147,8 @@ export default function SuperArenaPage() {
   const [openArenaFolder, setOpenArenaFolder] = useState(''); // '' | 'filters' | 'tools'
   const [showExerciseConfigFolder, setShowExerciseConfigFolder] = useState(false);
   const [showAcademic2000Folder, setShowAcademic2000Folder] = useState(false);
+  const [showUniversal2000Folder, setShowUniversal2000Folder] = useState(false);
+  const [universalRegFilter, setUniversalRegFilter] = useState('all'); // 'all' | 'daily_comm' | 'academic'
   const [arenaPolicy, setArenaPolicy] = useState(() => getLiveSystemSnapshot()?.arenaConfig || null);
   const [isAdminUser, setIsAdminUser] = useState(false);
   const activeMotif = useActiveLayoutMotif();
@@ -206,6 +211,21 @@ export default function SuperArenaPage() {
   const academicSummary = useMemo(
     () => getAcademic2000Summary(arenaState.seenByMode?.academic_2000 || []),
     [arenaState.seenByMode?.academic_2000]
+  );
+  const allSeenUniversalIds = useMemo(() => {
+    const merged = new Set();
+    Object.values(arenaState.seenByMode || {}).forEach((arr) => {
+      if (Array.isArray(arr)) {
+        for (const id of arr) {
+          if (String(id).startsWith('u2000:')) merged.add(id);
+        }
+      }
+    });
+    return [...merged];
+  }, [arenaState.seenByMode]);
+  const universalSummary = useMemo(
+    () => getUniversal2000Summary(allSeenUniversalIds),
+    [allSeenUniversalIds]
   );
 
   const handleLangChange = (nextLang) => {
@@ -271,7 +291,8 @@ export default function SuperArenaPage() {
       tier,
       count: customQuestions,
       seenIds: freshState.seenByMode?.[bp.modeId] || [],
-      sessionSalt: bp.seed + Date.now()
+      sessionSalt: bp.seed + Date.now(),
+      sourceBucket: 'campaign_300'
     });
     const nextTarget =
       stage < STAGES_PER_TIER
@@ -316,7 +337,8 @@ export default function SuperArenaPage() {
       tier: tierToUse,
       count: questionCount,
       seenIds: freshState.seenByMode?.[modeObj.id] || [],
-      sessionSalt: Date.now()
+      sessionSalt: Date.now(),
+      sourceBucket: `mode_${modeObj.id}`
     });
     setActiveGame(null);
     setActiveRunner({
@@ -360,6 +382,48 @@ export default function SuperArenaPage() {
       subtitle: `${levelMeta.badge} • 250 câu tuyển chọn không trùng lặp (${paceObj.label})`,
       exercises,
       replayFn: () => launchAcademicLevel(levelMeta)
+    });
+  };
+
+  const launchUniversal2000Bucket = (bucketMeta = null, regFilterOverride = null) => {
+    playClickSound();
+    const freshState = getSuperArenaState();
+    const effectiveReg = regFilterOverride || universalRegFilter || 'all';
+    const bId = bucketMeta?.id || 'all';
+    const effectiveLang =
+      bucketMeta?.langScope && bucketMeta.langScope !== 'both'
+        ? bucketMeta.langScope
+        : (freshState.langFilter || langFilter);
+    const exercises = getUniversal2000Batch({
+      bucketId: bId,
+      mode: bucketMeta?.defaultMode || 'mixed',
+      langFilter: effectiveLang,
+      registerFilter: effectiveReg,
+      count: questionCount,
+      seenIds: allSeenUniversalIds,
+      sessionSalt: Date.now()
+    });
+    const regTitle =
+      effectiveReg === 'academic'
+        ? '🎓 Học thuật chuẩn'
+        : effectiveReg === 'daily_comm'
+          ? '💬 Giao tiếp hằng ngày'
+          : '🌟 Giao tiếp + Học thuật';
+    setActiveGame(null);
+    setActiveRunner({
+      key: `univ2000_${bId}_${Date.now()}`,
+      mode: 'universal_2000',
+      gameId: null,
+      tier: Math.min(highestTier, Math.max(1, selectedTier)),
+      stage: null,
+      maxHearts: 0,
+      secondsPerQuestion: paceObj.secs,
+      title: bucketMeta
+        ? `${bucketMeta.emoji} +2,000 Chuẩn: ${bucketMeta.name} (100 câu)`
+        : `🌟 Kho +2,000 Bài Tập Giao Tiếp & Học Thuật Siêu Chi Tiết`,
+      subtitle: `${regTitle} • Đúng cấu trúc, ngữ nghĩa & sắc thái bản xứ (${paceObj.label})`,
+      exercises,
+      replayFn: () => launchUniversal2000Bucket(bucketMeta, effectiveReg)
     });
   };
 
@@ -1305,6 +1369,101 @@ export default function SuperArenaPage() {
                           ))}
                         </div>
                       )}
+                    </div>
+                  )}
+                </div>
+
+                {/* UNIVERSAL +2,000 EVENLY DISTRIBUTED COMMUNICATION & ACADEMIC BANK (20 BUCKETS × 100 = 2,000) */}
+                <div data-universal-2000-panel="true" className="arena-panel rounded-2xl border border-cyan-400/35 overflow-hidden">
+                  <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowUniversal2000Folder((v) => !v)}
+                      className="flex items-center gap-2 min-w-0 text-left cursor-pointer flex-1"
+                    >
+                      <span className="text-base shrink-0">🌟</span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-cyan-200 truncate">
+                          Kho +2,000 Bài Tập Giao Tiếp &amp; Học Thuật Siêu Chi Tiết ({universalSummary.doneTotal.toLocaleString()}/{UNIVERSAL_2000_TOTAL.toLocaleString()})
+                        </div>
+                        <div className="text-[10.5px] text-slate-300 truncate">
+                          Chia đều 20 phân hệ × 100 câu • 1,000 Giao tiếp + 1,000 Học thuật • 1,000 Anh + 1,000 Trung
+                        </div>
+                      </div>
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        data-sparkle-click="true"
+                        onClick={() => launchUniversal2000Bucket(null, universalRegFilter)}
+                        className="arena-tactile-btn px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 text-[11px] font-black cursor-pointer whitespace-nowrap"
+                      >
+                        🚀 Luyện Ngay
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowUniversal2000Folder((v) => !v)}
+                        className="px-2.5 py-1.5 rounded-xl bg-white/10 text-[11px] font-black text-cyan-200 cursor-pointer"
+                      >
+                        {showUniversal2000Folder ? 'Thu ▲' : '20 Phân Hệ ▼'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {showUniversal2000Folder && (
+                    <div className="px-3.5 pb-3.5 pt-2.5 border-t border-white/10 space-y-3 animate-fadeIn">
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { id: 'all', label: '🌐 Tất cả (2,000)' },
+                          { id: 'daily_comm', label: '💬 Giao tiếp hằng ngày (1,000)' },
+                          { id: 'academic', label: '🎓 Học thuật chuẩn (1,000)' }
+                        ].map((rf) => (
+                          <button
+                            key={rf.id}
+                            type="button"
+                            onClick={() => { playClickSound(); setUniversalRegFilter(rf.id); }}
+                            className={`py-1.5 px-2 rounded-xl text-[11px] font-black border cursor-pointer truncate ${
+                              universalRegFilter === rf.id
+                                ? 'bg-cyan-400 text-slate-950 border-cyan-200'
+                                : 'bg-slate-950/75 text-slate-300 border-white/10'
+                            }`}
+                          >
+                            {rf.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {[
+                        { title: '📝 6 Dạng Siêu Bài Tập (6 × 100 = 600 câu)', items: universalSummary.byGroup.mode },
+                        { title: '🎮 8 Siêu Game 3D (8 × 100 = 800 câu)', items: universalSummary.byGroup.game },
+                        { title: '🎓 6 Phân Hệ Chiến Dịch, Lý Thuyết, P2P, Phản Xạ & HSK (6 × 100 = 600 câu)', items: universalSummary.byGroup.hub }
+                      ].map((grp) => (
+                        <div key={grp.title} className="space-y-1.5">
+                          <div className="text-[11px] font-black text-amber-200">{grp.title}</div>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                            {grp.items.map((b) => (
+                              <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => launchUniversal2000Bucket(b, universalRegFilter)}
+                                className="text-left p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-white/10 hover:border-cyan-400/50 transition cursor-pointer flex flex-col justify-between gap-1"
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-base leading-none">{b.emoji}</span>
+                                  <span className={`px-1.5 py-0.5 rounded bg-gradient-to-r ${b.gradient} text-[8.5px] font-black text-white`}>
+                                    {b.total} câu
+                                  </span>
+                                </div>
+                                <div className="text-[11px] font-black text-white truncate">{b.shortName}</div>
+                                <div className="text-[9.5px] font-bold text-slate-300 flex items-center justify-between">
+                                  <span>{b.dailyCount} GT • {b.academicCount} HT</span>
+                                  <span className="text-cyan-300">{b.doneCount}/{b.total} →</span>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>

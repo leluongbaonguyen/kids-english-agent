@@ -1137,8 +1137,15 @@ export default function SuperExerciseRunner({
           {/* TRANSLATE & VI_TO_BUILD: Special Bilingual Quotation Stage */}
           {current.mode === 'translate' || current.mode === 'vi_to_build' ? (
             <div className="my-2 sm:my-3 rounded-2xl border border-white/20 bg-slate-950/65 p-3 sm:p-4 text-center min-w-0 w-full">
-              <div className="text-[10.5px] sm:text-[11px] font-black uppercase tracking-wider text-amber-300 mb-1">
-                {current.badge}
+              <div className="flex flex-wrap items-center justify-center gap-1.5 mb-1">
+                <span className="text-[10.5px] sm:text-[11px] font-black uppercase tracking-wider text-amber-300">
+                  {current.badge}
+                </span>
+                {current.cefr && (
+                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-[10px] font-black text-cyan-200">
+                    {current.cefr}{current.hsk ? ` • HSK ${current.hsk}` : ''}
+                  </span>
+                )}
               </div>
               <div className="quiz-fit-prompt font-black text-white">
                 “{current.prompt}”
@@ -1149,7 +1156,14 @@ export default function SuperExerciseRunner({
             </div>
           ) : (
             <div className="text-center my-1.5 sm:my-2.5 min-w-0">
-              <div className="text-[11px] sm:text-xs font-bold text-slate-300 mb-0.5">{current.badge}</div>
+              <div className="flex flex-wrap items-center justify-center gap-1.5 mb-0.5">
+                <span className="text-[11px] sm:text-xs font-bold text-slate-300">{current.badge}</span>
+                {current.cefr && (
+                  <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-[10px] font-black text-indigo-200">
+                    {current.cefr}{current.hsk ? ` • HSK ${current.hsk}` : ''}
+                  </span>
+                )}
+              </div>
               <div className="quiz-fit-prompt-xl font-black text-white">
                 {current.prompt}
               </div>
@@ -1455,8 +1469,17 @@ export default function SuperExerciseRunner({
 
               {/* Structural Grammar Blueprint & Why-Explanation Box */}
               {(current.grammarPatternName || current.structureTip) && (
-                <div className="rounded-xl bg-indigo-950/60 border border-indigo-400/35 px-3 py-2 space-y-1 text-xs">
+                <div className="rounded-xl bg-indigo-950/60 border border-indigo-400/35 px-3 py-2 space-y-1.5 text-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {current.registerLabel && (
+                      <span className={`px-2 py-0.5 rounded-md border font-black text-[10.5px] ${
+                        current.register === 'academic'
+                          ? 'bg-purple-500/25 border-purple-300/45 text-purple-100'
+                          : 'bg-emerald-500/25 border-emerald-300/45 text-emerald-100'
+                      }`}>
+                        {current.registerLabel}
+                      </span>
+                    )}
                     <span className="px-2 py-0.5 rounded-md bg-indigo-500/30 border border-indigo-300/40 font-black text-indigo-100 text-[11px]">
                       📐 {current.grammarPatternName || 'Cấu trúc câu chuẩn'}
                     </span>
@@ -1469,6 +1492,16 @@ export default function SuperExerciseRunner({
                   <div className="text-slate-200 leading-relaxed">
                     💡 {current.explanationWhy || current.structureTip}
                   </div>
+                  {current.semanticNuance && (
+                    <div className="text-emerald-200/95 leading-relaxed">
+                      🔎 <strong>Sắc thái ngữ nghĩa:</strong> {current.semanticNuance}
+                    </div>
+                  )}
+                  {current.communicativeContext && (
+                    <div className="text-amber-200/95 leading-relaxed">
+                      🌍 <strong>Ứng dụng thực tế:</strong> {current.communicativeContext}
+                    </div>
+                  )}
                 </div>
               )}
 

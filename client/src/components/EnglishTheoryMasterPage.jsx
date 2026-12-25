@@ -13,6 +13,7 @@ import {
   ENGLISH_THEORY_QUIZ_BANK,
   ENGLISH_THEORY_STATS
 } from '../data/englishTheoryEncyclopedia.js';
+import { getUniversalTheoryQuizItems } from '../constants/universal2000ExerciseBank.js';
 import {
   speakWord,
   speakVietnameseDetailed,
@@ -227,7 +228,17 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
     });
   }, [pvSearch, pvLevel]);
 
-  const currentQuiz = ENGLISH_THEORY_QUIZ_BANK[quizIdx % ENGLISH_THEORY_QUIZ_BANK.length];
+  const [quizBankFilter, setQuizBankFilter] = useState('all'); // 'all' | 'core' | 'daily_comm' | 'academic'
+  const universalEnQuizzes = useMemo(() => getUniversalTheoryQuizItems('en'), []);
+  const activeQuizBank = useMemo(() => {
+    if (quizBankFilter === 'core') return ENGLISH_THEORY_QUIZ_BANK;
+    if (quizBankFilter === 'daily_comm') return universalEnQuizzes.filter((q) => q.register === 'daily_comm');
+    if (quizBankFilter === 'academic') return universalEnQuizzes.filter((q) => q.register === 'academic');
+    return [...ENGLISH_THEORY_QUIZ_BANK, ...universalEnQuizzes];
+  }, [quizBankFilter, universalEnQuizzes]);
+  const totalEnTheoryQuizzes = ENGLISH_THEORY_STATS.totalQuizzes + universalEnQuizzes.length;
+
+  const currentQuiz = activeQuizBank[quizIdx % Math.max(1, activeQuizBank.length)];
 
   const handleSelectQuizOption = (opt) => {
     if (quizAnswer !== null || !currentQuiz) return;
@@ -323,7 +334,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
             { id: 'encyclopedia', label: `${ENGLISH_THEORY_STATS.totalDomains} Chuyên Đề (${ENGLISH_THEORY_STATS.totalTopics})`, icon: '📖' },
             { id: 'irregular', label: `Động Từ Bất Quy Tắc (${ENGLISH_THEORY_STATS.totalIrregularVerbs})`, icon: '🔤' },
             { id: 'phrasal', label: `Cụm Động Từ Vàng (${ENGLISH_THEORY_STATS.totalPhrasalVerbs})`, icon: '🚀' },
-            { id: 'quiz', label: `Kiểm Tra Lý Thuyết (${ENGLISH_THEORY_STATS.totalQuizzes})`, icon: '🧪' }
+            { id: 'quiz', label: `Kiểm Tra Lý Thuyết (${totalEnTheoryQuizzes})`, icon: '🧪' }
           ].map((tab) => (
             <button
               key={tab.id}
@@ -919,20 +930,63 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
       {/* ═══════════ TAB 4: INTERACTIVE THEORY QUIZ LAB ═══════════ */}
       {subTab === 'quiz' && currentQuiz && (
         <div className="rounded-3xl border border-purple-400/30 bg-slate-900/90 p-5 sm:p-7 max-w-3xl mx-auto space-y-5 shadow-2xl">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {[
+              { id: 'all', label: `🌐 Tất cả (${totalEnTheoryQuizzes})` },
+              { id: 'core', label: `📘 Cốt lõi (${ENGLISH_THEORY_STATS.totalQuizzes})` },
+              { id: 'daily_comm', label: '💬 Giao tiếp (+50)' },
+              { id: 'academic', label: '🎓 Học thuật (+50)' }
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  setQuizBankFilter(f.id);
+                  setQuizIdx(0);
+                  setQuizAnswer(null);
+                }}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                  quizBankFilter === f.id
+                    ? 'bg-purple-500/30 border-purple-300 text-white'
+                    : 'bg-slate-950/75 border-white/10 text-slate-400 hover:text-white'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200 text-xs font-black">
-                Câu {(quizIdx % ENGLISH_THEORY_QUIZ_BANK.length) + 1} / {ENGLISH_THEORY_QUIZ_BANK.length} • Trình độ {currentQuiz.level}
+                Câu {(quizIdx % Math.max(1, activeQuizBank.length)) + 1} / {activeQuizBank.length} • Trình độ {currentQuiz.level}
               </span>
+              {currentQuiz.registerLabel && (
+                <span className={`px-2.5 py-1 rounded-full text-[11px] font-black border ${
+                  currentQuiz.register === 'academic'
+                    ? 'bg-indigo-500/20 border-indigo-400/40 text-indigo-200'
+                    : 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                }`}>
+                  {currentQuiz.registerLabel}
+                </span>
+              )}
             </div>
             <div className="text-xs font-black text-emerald-300">
               Điểm đúng: {quizStats.correct}/{quizStats.total}
             </div>
           </div>
 
-          <h3 className="text-base sm:text-xl font-black text-white leading-snug">
-            {currentQuiz.question}
-          </h3>
+          <div className="space-y-2">
+            {currentQuiz.patternName && (
+              <div className="text-[11px] font-bold text-cyan-300">
+                📐 {currentQuiz.patternName}{currentQuiz.formula ? ` • ${currentQuiz.formula}` : ''}
+              </div>
+            )}
+            <h3 className="text-base sm:text-xl font-black text-white leading-snug">
+              {currentQuiz.question}
+            </h3>
+          </div>
 
           <div className="grid grid-cols-1 gap-2.5">
             {currentQuiz.options.map((opt, idx) => {

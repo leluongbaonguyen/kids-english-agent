@@ -62,9 +62,9 @@ function waitForApiBackendPlugin() {
 const APP_BUILT_AT = Date.now();
 const APP_BUILD_ID = process.env.VITE_APP_BUILD_ID || `b_${APP_BUILT_AT.toString(36)}`;
 const APP_RELEASE_NOTES = [
-  'Nút Cập Nhật Phiên Bản Mới Nhất 1 chạm (đồng bộ dữ liệu trước, xóa sạch cache cũ, tải lại an toàn)',
-  'Bảng Kế Hoạch Hằng Ngày gọn 1 màn hình + Bảng Siêu Tóm Tắt Chia Dọc 3/5/7 Cột + Tổng Kết Cuối Ngày',
-  'Sửa lỗi tự động cập nhật & đồng bộ xuyên thiết bị cho App Desktop (PWA) và App Mobile (PWA)'
+  'Bổ sung +2,000 bài tập Giao tiếp & Học thuật song ngữ Anh–Trung siêu chi tiết chia đều 20 phân hệ (6 dạng bài, 8 siêu game 3D, Chiến dịch 300 ải, P2P, Phản xạ, Lý thuyết Anh–Trung, HSK 3.0)',
+  'Nâng cấp Service Worker v25 & TabErrorBoundary tự động phát hiện bản cũ trên Desktop/Mobile PWA, xóa sạch cache và nạp bản mới an toàn',
+  'Khắc phục triệt để lỗi Học Chung 2 Máy (P2P) và tối ưu bundle chunk tách rời universal-2000-bank'
 ];
 
 function emitBuildMetaPlugin() {
@@ -174,6 +174,9 @@ export default defineConfig({
           }
           if (normId.includes('chineseDict') || normId.includes('chineseDictionaryDatabase')) {
             return 'chinese-dictionary';
+          }
+          if (normId.includes('universal2000')) {
+            return 'universal-2000-bank';
           }
         },
       },

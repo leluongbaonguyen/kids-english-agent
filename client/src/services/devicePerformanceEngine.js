@@ -298,14 +298,21 @@ function runShortFpsProbe() {
 
     if (userOverride === 'auto') {
       const curTier = getEffectivePerfTier();
-      if (measured < 32) {
+      if (measured < 30) {
         lowFpsStreak += 1;
         highFpsStreak = 0;
-        if (lowFpsStreak >= 2 && curTier !== 'lite') {
-          dynamicGovernorTier = curTier === 'ultra' ? 'balanced' : 'lite';
+        // Zero-Loss Policy: reclaim idle caches first & keep 'balanced' so animations/effects are NEVER stripped!
+        if (lowFpsStreak >= 2) {
+          try {
+            window.dispatchEvent(new CustomEvent('kids-zeroloss-reclaim', { detail: { measured } }));
+          } catch {}
+          if (curTier === 'ultra') {
+            dynamicGovernorTier = 'balanced';
+            lowFpsStreak = 0;
+            notifySubscribers();
+            return;
+          }
           lowFpsStreak = 0;
-          notifySubscribers();
-          return;
         }
       } else if (measured >= 54) {
         highFpsStreak += 1;

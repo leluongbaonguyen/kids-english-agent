@@ -15,6 +15,7 @@ import {
   CHINESE_THEORY_QUIZ_BANK,
   CHINESE_THEORY_STATS
 } from '../data/chineseTheoryEncyclopedia.js';
+import { getUniversalTheoryQuizItems } from '../constants/universal2000ExerciseBank.js';
 import { ALL_214_KANGXI_RADICALS, KANGXI_STROKE_GROUPS } from '../data/kangxi214Radicals.js';
 import {
   speakChineseWord,
@@ -266,7 +267,17 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
     );
   }, [cySearch]);
 
-  const currentQuiz = CHINESE_THEORY_QUIZ_BANK[quizIdx % CHINESE_THEORY_QUIZ_BANK.length];
+  const [quizBankFilter, setQuizBankFilter] = useState('all'); // 'all' | 'core' | 'daily_comm' | 'academic'
+  const universalZhQuizzes = useMemo(() => getUniversalTheoryQuizItems('zh'), []);
+  const activeQuizBank = useMemo(() => {
+    if (quizBankFilter === 'core') return CHINESE_THEORY_QUIZ_BANK;
+    if (quizBankFilter === 'daily_comm') return universalZhQuizzes.filter((q) => q.register === 'daily_comm');
+    if (quizBankFilter === 'academic') return universalZhQuizzes.filter((q) => q.register === 'academic');
+    return [...CHINESE_THEORY_QUIZ_BANK, ...universalZhQuizzes];
+  }, [quizBankFilter, universalZhQuizzes]);
+  const totalZhTheoryQuizzes = CHINESE_THEORY_STATS.totalQuizzes + universalZhQuizzes.length;
+
+  const currentQuiz = activeQuizBank[quizIdx % Math.max(1, activeQuizBank.length)];
 
   const handleSelectQuizOption = (opt) => {
     if (quizAnswer !== null || !currentQuiz) return;
@@ -370,7 +381,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             { id: 'writing', label: 'Viết Từng Nét', icon: '✍️' },
             { id: 'measure', label: `Lượng Từ (${CHINESE_THEORY_STATS.totalMeasureWords})`, icon: '📏' },
             { id: 'chengyu', label: `Thành Ngữ (${CHINESE_THEORY_STATS.totalChengyu})`, icon: '🏮' },
-            { id: 'quiz', label: `Kiểm Tra (${CHINESE_THEORY_STATS.totalQuizzes})`, icon: '🧪' }
+            { id: 'quiz', label: `Kiểm Tra (${totalZhTheoryQuizzes})`, icon: '🧪' }
           ].map((tab) => (
             <button
               key={tab.id}
@@ -1090,18 +1101,81 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       {/* ═══════════ TAB 5: CHINESE THEORY QUIZ LAB ═══════════ */}
       {subTab === 'quiz' && currentQuiz && (
         <div className="rounded-3xl border border-rose-400/30 bg-slate-900/90 p-5 sm:p-7 max-w-3xl mx-auto space-y-5 shadow-2xl">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {[
+              { id: 'all', label: `🌐 Tất cả (${totalZhTheoryQuizzes})` },
+              { id: 'core', label: `📘 Cốt lõi (${CHINESE_THEORY_STATS.totalQuizzes})` },
+              { id: 'daily_comm', label: '💬 Giao tiếp (+50)' },
+              { id: 'academic', label: '🎓 Học thuật (+50)' }
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  setQuizBankFilter(f.id);
+                  setQuizIdx(0);
+                  setQuizAnswer(null);
+                }}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                  quizBankFilter === f.id
+                    ? 'bg-rose-500/30 border-rose-300 text-white'
+                    : 'bg-slate-950/75 border-white/10 text-slate-400 hover:text-white'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-            <span className="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-black">
-              Câu {(quizIdx % CHINESE_THEORY_QUIZ_BANK.length) + 1} / {CHINESE_THEORY_QUIZ_BANK.length} • {currentQuiz.level}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-black">
+                Câu {(quizIdx % Math.max(1, activeQuizBank.length)) + 1} / {activeQuizBank.length} • {currentQuiz.level}
+              </span>
+              {currentQuiz.registerLabel && (
+                <span className={`px-2.5 py-1 rounded-full text-[11px] font-black border ${
+                  currentQuiz.register === 'academic'
+                    ? 'bg-indigo-500/20 border-indigo-400/40 text-indigo-200'
+                    : 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                }`}>
+                  {currentQuiz.registerLabel}
+                </span>
+              )}
+            </div>
             <div className="text-xs font-black text-emerald-300">
               Điểm đúng: {quizStats.correct}/{quizStats.total}
             </div>
           </div>
 
-          <h3 className="text-base sm:text-xl font-black text-white leading-snug">
-            {currentQuiz.question}
-          </h3>
+          <div className="space-y-2">
+            {currentQuiz.patternName && (
+              <div className="text-[11px] font-bold text-amber-300">
+                📐 {currentQuiz.patternName}{currentQuiz.formula ? ` • ${currentQuiz.formula}` : ''}
+              </div>
+            )}
+            <h3 className="text-base sm:text-xl font-black text-white leading-snug">
+              {currentQuiz.question}
+            </h3>
+            {currentQuiz.sentence && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-cyan-200">
+                {quizAnswer !== null && currentQuiz.sentencePinyin && (
+                  <span className="font-mono-code">{currentQuiz.sentencePinyin}</span>
+                )}
+                {quizAnswer !== null && currentQuiz.sentenceViPhonetic && (
+                  <span className="text-pink-300 font-bold">🗣️ {currentQuiz.sentenceViPhonetic}</span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => speakZh(currentQuiz.sentence, currentQuiz.sentencePinyin || '')}
+                  className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-100 text-[11px] font-black cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Nghe câu mẫu</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <div className="grid grid-cols-1 gap-2.5">
             {currentQuiz.options.map((opt, idx) => {

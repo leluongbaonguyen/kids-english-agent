@@ -118,7 +118,8 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
       tier: effTier,
       count: 1,
       seenIds: [...(arenaState?.seenByMode?.[currentModeId] || []), ...sessionIds],
-      sessionSalt: salt + floor * 911 + enemyHp * 73 + gameLevel * 17 + turnNum * 13
+      sessionSalt: salt + floor * 911 + enemyHp * 73 + gameLevel * 17 + turnNum * 13,
+      sourceBucket: 'game_tower'
     });
   }, [currentModeId, floor, enemyHp, tier, levelCfg.academicTier, gameLevel, langFilter, arenaState, sessionIds, salt, turnNum]);
 

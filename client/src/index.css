@@ -6,6 +6,7 @@
 @import "./styles/dinoFeedbackFx.css";
 @import "./styles/universalBorderSystem.css";
 @import "./styles/kawaiiProDesign.css";
+@import "./styles/zeroLossGpuPerf.css";
 
 html,
 body {

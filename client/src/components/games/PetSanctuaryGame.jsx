@@ -135,7 +135,8 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
       tier: effPetTier,
       count: 1,
       seenIds: arenaState?.seenByMode?.mcq || [],
-      sessionSalt: Date.now() + quickStreak * 37
+      sessionSalt: Date.now() + quickStreak * 37,
+      sourceBucket: 'game_pet'
     });
     if (batch?.[0]) {
       setQuickQuiz(batch[0]);
@@ -177,7 +178,8 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
     playClickSound();
     const batch = getNextUniqueExerciseBatch({
       mode: modeId, langFilter, tier: effPetTier, count: levelCfg.questionsPerDrill || 3,
-      seenIds: arenaState?.seenByMode?.[modeId] || [], sessionSalt: Date.now() + gameLevel * 19
+      seenIds: arenaState?.seenByMode?.[modeId] || [], sessionSalt: Date.now() + gameLevel * 19,
+      sourceBucket: 'game_pet'
     });
     setDrill({ mode: modeId, label, exercises: batch });
   };
