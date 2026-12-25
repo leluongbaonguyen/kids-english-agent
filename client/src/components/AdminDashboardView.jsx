@@ -677,7 +677,7 @@ export default function AdminDashboardView({
   return (
     <div className="w-full min-h-screen bg-transparent text-slate-100 font-sans flex flex-col relative z-10">
       {/* ═══════════ SLIM TOP COMMAND HEADER (CENTERED & BALANCED ACROSS ALL DEVICES) ═══════════ */}
-      <header className="sticky top-0 z-50 bg-slate-950/96 border-b border-purple-400/20 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),10px)] pb-2.5 shadow-lg">
+      <header className="tb-animated-frame sticky top-0 z-50 bg-slate-950/96 border-b border-purple-400/20 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),10px)] pb-2.5 shadow-lg">
         <div className="w-full mx-auto flex flex-col lg:flex-row items-center justify-between gap-2.5">
           {/* Brand & Concise Status Strip */}
           <div className="flex items-center gap-2.5 min-w-0">

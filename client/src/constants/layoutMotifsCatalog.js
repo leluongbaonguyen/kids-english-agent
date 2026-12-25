@@ -819,6 +819,8 @@ export function applyLayoutMotifToDocument(motifId, isPreview = false) {
   if (typeof document !== 'undefined' && document.documentElement) {
     const root = document.documentElement;
     root.dataset.layoutMotif = motif.id;
+    root.dataset.motifCategory = motif.category || 'dragon_north';
+    root.dataset.motifPattern = motif.pattern || 'ly_dragon';
     const vars = buildMotifCssVars(motif);
     for (const [k, v] of Object.entries(vars)) {
       root.style.setProperty(k, v);

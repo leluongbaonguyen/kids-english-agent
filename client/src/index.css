@@ -5,10 +5,10 @@
 @import "./styles/gameFullscreen.css";
 @import "./styles/dinoFeedbackFx.css";
 @import "./styles/universalBorderSystem.css";
-@import "./styles/animatedThemeBorders.css";
 @import "./styles/kawaiiProDesign.css";
 @import "./styles/zeroLossGpuPerf.css";
 @import "./styles/mobileAppPro.css";
+@import "./styles/animatedThemeBorders.css";
 
 html,
 body {
@@ -2773,11 +2773,11 @@ body,
   }
 }
 
-/* Respect reduced motion accessibility setting (overridable when user enables 3D/Cursor FX inside app) */
+/* Respect reduced motion accessibility setting (overridable when user enables 3D/Cursor FX/Theme Borders inside app) */
 @media (prefers-reduced-motion: reduce) {
   html:not([data-allow-motion="true"]) *:not([data-cute-cursor-layer="true"]):not([data-cute-cursor-layer="true"] *),
-  html:not([data-allow-motion="true"]) *:not([data-cute-cursor-layer="true"]):not([data-cute-cursor-layer="true"] *)::before,
-  html:not([data-allow-motion="true"]) *:not([data-cute-cursor-layer="true"]):not([data-cute-cursor-layer="true"] *)::after {
+  html:not([data-allow-motion="true"]):not([data-border-anim-active="true"]) *:not([data-cute-cursor-layer="true"]):not([data-cute-cursor-layer="true"] *)::before,
+  html:not([data-allow-motion="true"]):not([data-border-anim-active="true"]) *:not([data-cute-cursor-layer="true"]):not([data-cute-cursor-layer="true"] *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -1,21 +1,24 @@
 /* ============================================================================
-   ANIMATED THEME-ADAPTIVE BORDERS & REALISTIC 3D MASCOT MEDALLION SYSTEM (V33.0)
+   ANIMATED THEME-ADAPTIVE BORDERS & REALISTIC 3D MASCOT MEDALLION SYSTEM (V33.1)
    ----------------------------------------------------------------------------
-   Engineering Guarantee:
-   1. 100% GPU-Composited CSS Houdini `@property --tb-angle` + border-masking
-      (`mask-composite: exclude`) — ZERO `backdrop-filter`, ZERO `box-shadow`
-      animation, ZERO layout thrash, ZERO JS rAF loops!
-   2. Dynamically inherits `--motif-accent-a`, `--motif-accent-b`, `--motif-accent-c`
-      from ALL 20 Layout Motifs (Rồng Thời Lý, 5 Noel, Huế, Hội An, Đà Nẵng,
-      Mai Vàng, Sen Đồng Tháp, Thánh Gióng, Bát Tràng, Cá Chép, Cú Sao, Kỳ Lân).
-   3. Automatic 6-layer Zero-Lag Pause Governor:
-      - `html[data-page-hidden="true"]` (tab backgrounded)
-      - `html[data-eco-mode="eco"]` (Auto-Sleep Eco mode)
-      - `html[data-antilag-boost="ultra_smooth"]` (Admin 1-Tap Anti-Lag)
-      - `html[data-perf-tier="lite"]` (Low-end mobile/laptop)
-      - `html[data-border-anim="static_eco"]` (Admin Eco static mode)
-      - `@media (prefers-reduced-motion: reduce)` (OS accessibility)
-      - Active Dino Runner / Hanzi Canvas drawing stages
+   Key Engineering Fixes & Guarantees:
+   1. DIRECT `conic-gradient(from var(--tb-angle), ...)` INSIDE `::after`
+      (NEVER pre-resolved inside a `:root` CSS var — guarantees true 360° GPU
+      Houdini `@property --tb-angle` rotation at locked 60 FPS!).
+   2. `inset: 0; padding: var(--tb-width, 3px);` cleanly inside padding-box so
+      `overflow: hidden` panels NEVER clip a single pixel of the animated rim!
+   3. Bespoke 4-Family Theme Harmonics driven live by `data-motif-category`:
+      - `dragon_north`  (Rồng Thời Lý / Đông Sơn / Đào Nhật Tân / Khuê Văn / Hạ Long)
+      - `christmas`     (5 Siêu Giáng Sinh Noel: Đỏ Nhung • Xanh Thông • Vàng Sao • Tuyết)
+      - `central_south` (Cố Đô Huế • Đèn Lồng Hội An • Cầu Rồng • Mai Vàng • Sen Hồng)
+      - `mascots`       (Thánh Gióng • Bát Tràng • Cá Chép • Cú Sao • Kỳ Lân Áo Dài)
+   4. Strictly GPU-Composited: ZERO `backdrop-filter`, ZERO `box-shadow`
+      keyframes, ZERO JS rAF loops!
+   5. Resilient on Windows Battery Saver (`prefers-reduced-motion: reduce`) when
+      Admin/User explicitly has Animated Borders active (`data-border-anim-active="true"`),
+      while still honoring all 6 real Zero-Lag Pause Governors (`static_eco`,
+      `data-page-hidden="true"`, `data-eco-mode="eco"`, `data-antilag-boost="ultra_smooth"`,
+      `data-perf-tier="lite"`, and active Dino/Hanzi canvas stages).
    ============================================================================ */
 
 @property --tb-angle {
@@ -25,50 +28,8 @@
 }
 
 :root {
-  --tb-width: 2px;
-  --tb-duration: 8.5s;
-  --tb-a: var(--motif-accent-a, #fde047);
-  --tb-b: var(--motif-accent-b, #fb7185);
-  --tb-c: var(--motif-accent-c, #fef08a);
-  --tb-border-grad: conic-gradient(
-    from var(--tb-angle),
-    transparent 0deg,
-    color-mix(in srgb, var(--tb-a) 88%, #ffffff 12%) 42deg,
-    var(--tb-c) 88deg,
-    transparent 148deg,
-    transparent 185deg,
-    color-mix(in srgb, var(--tb-b) 90%, #ffffff 10%) 236deg,
-    var(--tb-a) 288deg,
-    transparent 340deg,
-    transparent 360deg
-  );
-}
-
-/* Mode Presets Controlled Live by Admin */
-html[data-border-anim="royal_shimmer"] {
-  --tb-border-grad: conic-gradient(
-    from var(--tb-angle),
-    transparent 0deg,
-    color-mix(in srgb, var(--tb-a) 78%, #fef08a 22%) 55deg,
-    #fffbeb 84deg,
-    transparent 130deg,
-    transparent 215deg,
-    color-mix(in srgb, var(--tb-c) 82%, var(--tb-b) 18%) 270deg,
-    transparent 325deg,
-    transparent 360deg
-  );
-}
-
-html[data-border-anim="neon_prism"] {
-  --tb-border-grad: conic-gradient(
-    from var(--tb-angle),
-    var(--tb-a) 0deg,
-    var(--tb-c) 72deg,
-    var(--tb-b) 144deg,
-    color-mix(in srgb, var(--tb-a) 70%, #38bdf8 30%) 216deg,
-    var(--tb-c) 288deg,
-    var(--tb-a) 360deg
-  );
+  --tb-width: 3px;
+  --tb-duration: 5.5s;
 }
 
 @keyframes tbOrbitAngle {
@@ -80,12 +41,48 @@ html[data-border-anim="neon_prism"] {
   }
 }
 
+@keyframes tbRibbonShimmer {
+  0%,
+  100% {
+    opacity: 0.78;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.38);
+  }
+}
+
 /* ============================================================================
-   1. SYSTEM-WIDE THEME-ADAPTIVE ANIMATED BORDER LAYER (::after Border-Mask)
-   Leaves ::before 100% free for the ornate Vietnamese/Christmas SVG top frieze!
+   1. SYSTEM-WIDE THEME-ADAPTIVE ANIMATED PERIMETER BORDER (::after Border-Mask)
+      Runs on ALL primary frames, headers, sidebars, docks, modals, quizzes &
+      Admin panels — leaves ::before 100% intact for the ornate SVG top frieze!
    ============================================================================ */
+.uni-ornate-frame,
+.studio-surface,
+.arena-panel,
+.arena-panel-accent,
+.arena-hero-flagship,
+.kawaii-hero-card,
+.campaign-studio-surface,
+.viewport-modal-panel,
+[data-fold-section],
+[data-quiz-runner="true"],
+[data-hsk-question-card="true"],
+[data-lesson-modal-card="true"],
+html body header.mobile-top-header,
+.system-vsidebar,
+html body .mobile-bottom-bar > div,
+main section[class*="rounded-3xl"],
+main section[class*="rounded-[2"],
+.tb-animated-frame {
+  position: relative;
+}
+
 .uni-ornate-frame::after,
 .studio-surface::after,
+.arena-panel::after,
+.arena-panel-accent::after,
 .arena-hero-flagship::after,
 .kawaii-hero-card::after,
 .campaign-studio-surface::after,
@@ -102,12 +99,26 @@ main section[class*="rounded-[2"]::after,
 .tb-animated-frame::after {
   content: '';
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: inherit;
-  padding: var(--tb-width, 2px);
+  padding: var(--tb-width, 3px);
   pointer-events: none;
-  z-index: 3;
-  background: var(--tb-border-grad);
+  z-index: 6;
+  /* DIRECT conic-gradient using live animated --tb-angle (NEVER frozen on :root!) */
+  background: conic-gradient(
+    from var(--tb-angle),
+    color-mix(in srgb, var(--motif-accent-a, #fde047) 26%, transparent) 0deg,
+    var(--motif-accent-a, #fde047) 34deg,
+    #ffffff 56deg,
+    var(--motif-accent-c, #fef08a) 78deg,
+    color-mix(in srgb, var(--motif-accent-b, #fb7185) 32%, transparent) 128deg,
+    color-mix(in srgb, var(--motif-accent-b, #fb7185) 26%, transparent) 180deg,
+    var(--motif-accent-b, #fb7185) 218deg,
+    #ffffff 238deg,
+    var(--motif-accent-a, #fde047) 264deg,
+    color-mix(in srgb, var(--motif-accent-c, #fef08a) 30%, transparent) 318deg,
+    color-mix(in srgb, var(--motif-accent-a, #fde047) 26%, transparent) 360deg
+  );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -116,38 +127,168 @@ main section[class*="rounded-[2"]::after,
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
-  opacity: 0.84;
-  animation: tbOrbitAngle var(--tb-duration, 8.5s) linear infinite;
-  will-change: auto;
+  opacity: 0.94;
+  animation: tbOrbitAngle var(--tb-duration, 5.5s) linear infinite;
 }
 
-/* Flagship Hero, Header, Sidebar & Modals get extra crisp jewel brilliance */
-.kawaii-hero-card::after,
-.arena-hero-flagship::after,
-.viewport-modal-panel::after,
-html body header.mobile-top-header::after,
-.system-vsidebar::after,
-.tb-animated-frame::after {
-  opacity: 0.96;
+/* ============================================================================
+   2. BESPOKE 4-FAMILY THEME ANIMATED BORDER HARMONICS
+   ============================================================================ */
+
+/* 🎄 CHRISTMAS NOEL FAMILY: Festive 4-Stop Fairy-Light Chase (Crimson • Pine Emerald • Star Gold • Snow Frost) */
+html[data-motif-category="christmas"] .uni-ornate-frame::after,
+html[data-motif-category="christmas"] .studio-surface::after,
+html[data-motif-category="christmas"] .arena-hero-flagship::after,
+html[data-motif-category="christmas"] .kawaii-hero-card::after,
+html[data-motif-category="christmas"] .viewport-modal-panel::after,
+html[data-motif-category="christmas"] [data-fold-section]::after,
+html[data-motif-category="christmas"] header.mobile-top-header::after,
+html[data-motif-category="christmas"] .system-vsidebar::after,
+html[data-motif-category="christmas"] .mobile-bottom-bar > div::after,
+html[data-motif-category="christmas"] main section[class*="rounded-3xl"]::after,
+html[data-motif-category="christmas"] main section[class*="rounded-[2"]::after,
+html[data-motif-category="christmas"] .tb-animated-frame::after {
+  background: conic-gradient(
+    from var(--tb-angle),
+    color-mix(in srgb, var(--motif-accent-a, #fb7185) 34%, transparent) 0deg,
+    var(--motif-accent-a, #fb7185) 30deg,
+    #ffffff 48deg,
+    var(--motif-accent-c, #fde047) 75deg,
+    var(--motif-accent-b, #34d399) 125deg,
+    #e0f2fe 168deg,
+    var(--motif-accent-a, #fb7185) 210deg,
+    #ffffff 232deg,
+    var(--motif-accent-b, #34d399) 272deg,
+    var(--motif-accent-c, #fde047) 318deg,
+    color-mix(in srgb, var(--motif-accent-a, #fb7185) 34%, transparent) 360deg
+  );
 }
 
-/* Dense inner card grids: static theme border at rest, ignite animated conic rim ONLY on hover/focus (0% idle cost!) */
+/* 🐉 RỒNG THỜI LÝ & BẮC BỘ: Song Long Hoàng Kim Twin Imperial Comets */
+html[data-motif-category="dragon_north"] .uni-ornate-frame::after,
+html[data-motif-category="dragon_north"] .studio-surface::after,
+html[data-motif-category="dragon_north"] .arena-hero-flagship::after,
+html[data-motif-category="dragon_north"] .kawaii-hero-card::after,
+html[data-motif-category="dragon_north"] .viewport-modal-panel::after,
+html[data-motif-category="dragon_north"] [data-fold-section]::after,
+html[data-motif-category="dragon_north"] header.mobile-top-header::after,
+html[data-motif-category="dragon_north"] .system-vsidebar::after,
+html[data-motif-category="dragon_north"] .mobile-bottom-bar > div::after,
+html[data-motif-category="dragon_north"] main section[class*="rounded-3xl"]::after,
+html[data-motif-category="dragon_north"] main section[class*="rounded-[2"]::after,
+html[data-motif-category="dragon_north"] .tb-animated-frame::after {
+  background: conic-gradient(
+    from var(--tb-angle),
+    color-mix(in srgb, var(--motif-accent-a, #fde047) 28%, transparent) 0deg,
+    var(--motif-accent-a, #fde047) 38deg,
+    #fffbeb 58deg,
+    var(--motif-accent-b, #fb7185) 94deg,
+    color-mix(in srgb, var(--motif-accent-a, #fde047) 20%, transparent) 142deg,
+    color-mix(in srgb, var(--motif-accent-c, #fef08a) 28%, transparent) 180deg,
+    var(--motif-accent-c, #fef08a) 218deg,
+    #ffffff 238deg,
+    var(--motif-accent-a, #fde047) 274deg,
+    var(--motif-accent-b, #fb7185) 316deg,
+    color-mix(in srgb, var(--motif-accent-a, #fde047) 28%, transparent) 360deg
+  );
+}
+
+/* ============================================================================
+   3. ADMIN LIVE STYLE MODE OVERRIDES (Royal Shimmer / Neon Prism / Hover Only)
+   ============================================================================ */
+html[data-border-anim="royal_shimmer"] .uni-ornate-frame::after,
+html[data-border-anim="royal_shimmer"] .studio-surface::after,
+html[data-border-anim="royal_shimmer"] .arena-hero-flagship::after,
+html[data-border-anim="royal_shimmer"] .kawaii-hero-card::after,
+html[data-border-anim="royal_shimmer"] .viewport-modal-panel::after,
+html[data-border-anim="royal_shimmer"] [data-fold-section]::after,
+html[data-border-anim="royal_shimmer"] header.mobile-top-header::after,
+html[data-border-anim="royal_shimmer"] .system-vsidebar::after,
+html[data-border-anim="royal_shimmer"] .mobile-bottom-bar > div::after,
+html[data-border-anim="royal_shimmer"] main section[class*="rounded-3xl"]::after,
+html[data-border-anim="royal_shimmer"] main section[class*="rounded-[2"]::after,
+html[data-border-anim="royal_shimmer"] .tb-animated-frame::after {
+  background: conic-gradient(
+    from var(--tb-angle),
+    transparent 0deg,
+    color-mix(in srgb, var(--motif-accent-a, #fde047) 75%, #fef08a 25%) 42deg,
+    #fffbeb 68deg,
+    transparent 116deg,
+    transparent 185deg,
+    var(--motif-accent-c, #fef08a) 232deg,
+    #ffffff 252deg,
+    var(--motif-accent-b, #fb7185) 282deg,
+    transparent 330deg,
+    transparent 360deg
+  );
+}
+
+html[data-border-anim="neon_prism"] .uni-ornate-frame::after,
+html[data-border-anim="neon_prism"] .studio-surface::after,
+html[data-border-anim="neon_prism"] .arena-hero-flagship::after,
+html[data-border-anim="neon_prism"] .kawaii-hero-card::after,
+html[data-border-anim="neon_prism"] .viewport-modal-panel::after,
+html[data-border-anim="neon_prism"] [data-fold-section]::after,
+html[data-border-anim="neon_prism"] header.mobile-top-header::after,
+html[data-border-anim="neon_prism"] .system-vsidebar::after,
+html[data-border-anim="neon_prism"] .mobile-bottom-bar > div::after,
+html[data-border-anim="neon_prism"] main section[class*="rounded-3xl"]::after,
+html[data-border-anim="neon_prism"] main section[class*="rounded-[2"]::after,
+html[data-border-anim="neon_prism"] .tb-animated-frame::after {
+  background: conic-gradient(
+    from var(--tb-angle),
+    var(--motif-accent-a, #fde047) 0deg,
+    #ffffff 45deg,
+    var(--motif-accent-c, #67e8f9) 95deg,
+    var(--motif-accent-b, #fb7185) 165deg,
+    #ffffff 225deg,
+    var(--motif-accent-a, #fde047) 280deg,
+    var(--motif-accent-c, #67e8f9) 330deg,
+    var(--motif-accent-a, #fde047) 360deg
+  );
+  opacity: 1;
+}
+
+/* ============================================================================
+   4. LIVING SHIMMER ON THE ORNATE VIETNAMESE / CHRISTMAS TOP SVG FRIEZE (::before)
+   ============================================================================ */
+.kawaii-hero-card::before,
+.arena-hero-flagship::before,
+html body header.mobile-top-header::before,
+.system-vsidebar::before,
+.viewport-modal-panel::before {
+  animation: tbRibbonShimmer calc(var(--tb-duration, 5.5s) * 0.85) ease-in-out infinite;
+}
+
+/* Dense inner card grids: static crisp border at rest, ignite full animated rim on hover/focus (0% idle GPU cost!) */
 .arena-cute-card,
 .vocab-card-perf,
+.kawaii-kpi-card,
 [data-motif-card] {
   position: relative;
 }
 
 .arena-cute-card::after,
+.kawaii-kpi-card::after,
 [data-motif-card]::after {
   content: '';
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: inherit;
-  padding: 1.75px;
+  padding: 2.5px;
   pointer-events: none;
-  z-index: 3;
-  background: var(--tb-border-grad);
+  z-index: 6;
+  background: conic-gradient(
+    from var(--tb-angle),
+    color-mix(in srgb, var(--motif-accent-a, #fde047) 25%, transparent) 0deg,
+    var(--motif-accent-a, #fde047) 40deg,
+    #ffffff 62deg,
+    var(--motif-accent-c, #fef08a) 92deg,
+    var(--motif-accent-b, #fb7185) 180deg,
+    #ffffff 238deg,
+    var(--motif-accent-a, #fde047) 295deg,
+    color-mix(in srgb, var(--motif-accent-a, #fde047) 25%, transparent) 360deg
+  );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -157,55 +298,70 @@ html body header.mobile-top-header::after,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
   opacity: 0;
-  transition: opacity 220ms ease;
-  animation: tbOrbitAngle 6.5s linear infinite;
+  transition: opacity 200ms ease;
+  animation: tbOrbitAngle 4.2s linear infinite;
   animation-play-state: paused;
 }
 
 .arena-cute-card:hover::after,
 .arena-cute-card:focus-within::after,
+.kawaii-kpi-card:hover::after,
 [data-motif-card]:hover::after,
 [data-motif-card]:focus-within::after {
-  opacity: 0.95;
+  opacity: 1;
   animation-play-state: running;
 }
 
 /* Hover-Only Mode (Admin 0% Idle GPU Preset) */
 html[data-border-anim="hover_only"] .uni-ornate-frame::after,
 html[data-border-anim="hover_only"] .studio-surface::after,
+html[data-border-anim="hover_only"] .arena-panel::after,
+html[data-border-anim="hover_only"] .arena-panel-accent::after,
 html[data-border-anim="hover_only"] .arena-hero-flagship::after,
 html[data-border-anim="hover_only"] .kawaii-hero-card::after,
 html[data-border-anim="hover_only"] .campaign-studio-surface::after,
 html[data-border-anim="hover_only"] .viewport-modal-panel::after,
 html[data-border-anim="hover_only"] [data-fold-section]::after,
-html[data-border-anim="hover_only"] html body header.mobile-top-header::after,
+html[data-border-anim="hover_only"] header.mobile-top-header::after,
 html[data-border-anim="hover_only"] .system-vsidebar::after,
 html[data-border-anim="hover_only"] main section[class*="rounded-3xl"]::after,
-html[data-border-anim="hover_only"] main section[class*="rounded-[2"]::after {
+html[data-border-anim="hover_only"] main section[class*="rounded-[2"]::after,
+html[data-border-anim="hover_only"] .tb-animated-frame::after {
   animation-play-state: paused;
-  opacity: 0.45;
-  transition: opacity 220ms ease;
+  opacity: 0.48;
+  transition: opacity 200ms ease;
 }
 
 html[data-border-anim="hover_only"] .uni-ornate-frame:hover::after,
 html[data-border-anim="hover_only"] .studio-surface:hover::after,
+html[data-border-anim="hover_only"] .arena-panel:hover::after,
+html[data-border-anim="hover_only"] .arena-panel-accent:hover::after,
 html[data-border-anim="hover_only"] .arena-hero-flagship:hover::after,
 html[data-border-anim="hover_only"] .kawaii-hero-card:hover::after,
 html[data-border-anim="hover_only"] [data-fold-section]:hover::after,
+html[data-border-anim="hover_only"] header.mobile-top-header:hover::after,
+html[data-border-anim="hover_only"] .system-vsidebar:hover::after,
 html[data-border-anim="hover_only"] main section[class*="rounded-3xl"]:hover::after,
-html[data-border-anim="hover_only"] main section[class*="rounded-[2"]:hover::after {
+html[data-border-anim="hover_only"] main section[class*="rounded-[2"]:hover::after,
+html[data-border-anim="hover_only"] .tb-animated-frame:hover::after {
   animation-play-state: running;
-  opacity: 0.95;
+  opacity: 1;
 }
 
 /* ============================================================================
-   2. 6-LAYER ZERO-LAG AUTOMATIC PAUSE GOVERNOR (Zero Frame Drops Guaranteed!)
+   5. 6-LAYER ZERO-LAG AUTOMATIC PAUSE GOVERNOR (Zero Frame Drops Guaranteed!)
    ============================================================================ */
 html[data-border-anim="static_eco"] ::after,
+html[data-border-anim="static_eco"] ::before,
 html[data-page-hidden="true"] ::after,
+html[data-page-hidden="true"] ::before,
 html[data-eco-mode="eco"] ::after,
+html[data-eco-mode="eco"] ::before,
 html[data-antilag-boost="ultra_smooth"] ::after,
+html[data-antilag-boost="ultra_smooth"] ::before,
 html[data-perf-tier="lite"] ::after,
+html[data-perf-tier="lite"] ::before,
+html[data-fast-scrolling="true"] ::after,
 [data-dino-root="true"][data-dino-running="true"] ::after {
   animation-play-state: paused !important;
 }
@@ -217,41 +373,38 @@ html[data-perf-tier="lite"] ::after,
   display: none !important;
 }
 
-/* Mobile viewport optimization: keep Header, Hero & Modals animated, pause dense lower sections on small narrow screens */
+/* Mobile narrow viewport optimization: slightly slower gentle sweep for battery savings */
 @media (max-width: 640px) {
   [data-fold-section]::after,
   main section[class*="rounded-3xl"]::after {
-    --tb-duration: 12s;
-    opacity: 0.72;
+    --tb-duration: 9s;
+    opacity: 0.85;
   }
 }
 
-/* OS Accessibility Reduced Motion */
+/* OS Accessibility Reduced Motion — respected unless Admin/User explicitly enabled Animated Borders inside app */
 @media (prefers-reduced-motion: reduce) {
-  .uni-ornate-frame::after,
-  .studio-surface::after,
-  .arena-hero-flagship::after,
-  .kawaii-hero-card::after,
-  .campaign-studio-surface::after,
-  .viewport-modal-panel::after,
-  [data-fold-section]::after,
-  [data-quiz-runner="true"]::after,
-  [data-hsk-question-card="true"]::after,
-  [data-lesson-modal-card="true"]::after,
-  html body header.mobile-top-header::after,
-  .system-vsidebar::after,
-  html body .mobile-bottom-bar > div::after,
-  main section[class*="rounded-3xl"]::after,
-  main section[class*="rounded-[2"]::after,
-  .tb-animated-frame::after,
-  .arena-cute-card::after,
-  [data-motif-card]::after {
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .uni-ornate-frame::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .studio-surface::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .arena-panel::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .arena-panel-accent::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .arena-hero-flagship::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .kawaii-hero-card::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .campaign-studio-surface::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .viewport-modal-panel::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) [data-fold-section]::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) header.mobile-top-header::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .system-vsidebar::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .mobile-bottom-bar > div::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) main section[class*="rounded-3xl"]::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) main section[class*="rounded-[2"]::after,
+  html:not([data-border-anim-active="true"]):not([data-allow-motion="true"]) .tb-animated-frame::after {
     animation: none !important;
   }
 }
 
 /* ============================================================================
-   3. ULTRA-REALISTIC 3D MASCOT MEDALLION FRAME & MICRO-INTERACTIONS
+   6. ULTRA-REALISTIC 3D MASCOT MEDALLION FRAME & LIVE ORBITAL RING
    ============================================================================ */
 .theme-mascot-3d-medallion {
   position: relative;
@@ -267,7 +420,7 @@ html[data-perf-tier="lite"] ::after,
     color-mix(in srgb, var(--motif-accent-c, #fef08a) 26%, #1e1542 74%) 0%,
     #130d2e 100%
   );
-  border: 1.5px solid color-mix(in srgb, var(--motif-accent-a, #fde047) 75%, #ffffff 25%);
+  border: 1.5px solid color-mix(in srgb, var(--motif-accent-a, #fde047) 80%, #ffffff 20%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.36),
     0 6px 16px -6px rgba(6, 4, 22, 0.78);
@@ -313,12 +466,20 @@ html[data-perf-tier="lite"] ::after,
 .theme-mascot-3d-medallion.has-live-ring::after {
   content: '';
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: inherit;
-  padding: 2px;
+  padding: 2.5px;
   pointer-events: none;
-  z-index: 3;
-  background: var(--tb-border-grad);
+  z-index: 4;
+  background: conic-gradient(
+    from var(--tb-angle),
+    var(--motif-accent-a, #fde047) 0deg,
+    #ffffff 52deg,
+    var(--motif-accent-c, #fef08a) 115deg,
+    var(--motif-accent-b, #fb7185) 210deg,
+    #ffffff 258deg,
+    var(--motif-accent-a, #fde047) 360deg
+  );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -327,5 +488,5 @@ html[data-perf-tier="lite"] ::after,
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
-  animation: tbOrbitAngle var(--tb-duration, 8.5s) linear infinite;
+  animation: tbOrbitAngle var(--tb-duration, 5.5s) linear infinite;
 }

@@ -161,7 +161,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
       {/* MODE A: 20 BESPOKE LAYOUT MOTIFS & MASCOT BORDERS (Rồng Thời Lý • Giáng Sinh • Bắc–Trung–Nam) */}
       {studioMode === 'motifs' && (
         <div className="space-y-4">
-          <div className="rounded-3xl border border-amber-400/40 bg-slate-900/92 p-4 sm:p-5 shadow-xl space-y-4">
+          <div className="tb-animated-frame relative rounded-3xl border border-amber-400/40 bg-slate-900/92 p-4 sm:p-5 shadow-xl space-y-4 overflow-hidden">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                 <div className="w-16 h-16 rounded-2xl kawaii-mascot-badge flex items-center justify-center shrink-0">

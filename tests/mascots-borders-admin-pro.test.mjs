@@ -46,6 +46,12 @@ test('Zero-lag animatedThemeBorders.css enforces GPU-only compositing, zero back
   assert.ok(!noComments.includes('backdrop-filter'), 'animatedThemeBorders.css must NEVER use backdrop-filter');
   assert.ok(css.includes('@property --tb-angle'), 'Must use CSS Houdini @property --tb-angle for smooth GPU orbit');
   assert.ok(css.includes('mask-composite: exclude'), 'Must use border-only mask-composite so inner content never repaints');
+  // Critical Houdini regression guard: conic-gradient(from var(--tb-angle)) MUST be declared directly inside ::after (never frozen on :root!)
+  assert.ok(!css.includes('--tb-border-grad: conic-gradient'), 'conic-gradient(from var(--tb-angle)) must NOT be frozen inside a :root variable');
+  assert.ok(css.includes('background: conic-gradient(\n    from var(--tb-angle),') || css.includes('background: conic-gradient(\r\n    from var(--tb-angle),'), '::after must declare conic-gradient(from var(--tb-angle)) directly for true 360deg rotation');
+  assert.ok(css.includes('inset: 0;'), '::after must use inset: 0 so overflow: hidden containers never clip the animated border');
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'client/src/index.css'), 'utf8');
+  assert.ok(indexSrc.includes('html:not([data-allow-motion="true"]):not([data-border-anim-active="true"])'), 'index.css reduced-motion kill must exempt actively enabled theme borders on Windows Battery Saver');
 
   // Verify zero box-shadow animations inside @keyframes
   const keyframeBlock = css.slice(css.indexOf('@keyframes tbOrbitAngle'), css.indexOf('/* ===', css.indexOf('@keyframes tbOrbitAngle')));

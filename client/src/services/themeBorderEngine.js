@@ -66,15 +66,15 @@ export const BORDER_ANIM_MODES = [
 ];
 
 export const BORDER_ANIM_SPEEDS = [
-  { id: 'calm', label: 'Êm dịu (12s)', duration: '12s' },
-  { id: 'balanced', label: 'Mượt chuẩn (8.5s)', duration: '8.5s' },
-  { id: 'vivid', label: 'Sống động (5.5s)', duration: '5.5s' }
+  { id: 'calm', label: 'Êm dịu (9s)', duration: '9s' },
+  { id: 'balanced', label: 'Mượt chuẩn (5.5s)', duration: '5.5s' },
+  { id: 'vivid', label: 'Sống động (3.4s)', duration: '3.4s' }
 ];
 
 export const BORDER_ANIM_THICKNESSES = [
-  { id: 'thin', label: 'Mảnh tinh tế (1.5px)', width: '1.5px' },
-  { id: 'medium', label: 'Chuẩn sắc nét (2px)', width: '2px' },
-  { id: 'bold', label: 'Nổi bật 3D (2.5px)', width: '2.5px' }
+  { id: 'thin', label: 'Mảnh tinh tế (2px)', width: '2px' },
+  { id: 'medium', label: 'Chuẩn nổi bật (3px)', width: '3px' },
+  { id: 'bold', label: 'Siêu rõ 3D (4px)', width: '4px' }
 ];
 
 export const VALID_BORDER_MODES = new Set(BORDER_ANIM_MODES.map((m) => m.id));
@@ -105,6 +105,7 @@ export function applyBorderAnimConfigToDocument(configInput, isPreview = false) 
   if (typeof document !== 'undefined' && document.documentElement) {
     const root = document.documentElement;
     setAttrIfDifferent(root, 'data-border-anim', cfg.mode);
+    setAttrIfDifferent(root, 'data-border-anim-active', cfg.mode === 'static_eco' ? 'false' : 'true');
     setAttrIfDifferent(root, 'data-border-speed', cfg.speed);
     setAttrIfDifferent(root, 'data-border-width', cfg.thickness);
     setAttrIfDifferent(root, 'data-mascot-style', cfg.mascotStyle);
