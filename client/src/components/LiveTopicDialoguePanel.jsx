@@ -13,7 +13,7 @@ import {
   Zap
 } from 'lucide-react';
 import { sendLiveRoleplayTurn } from '../services/dailyScenariosApi.js';
-import { speakChineseWord, speakWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
+import { speakChineseWord, speakWord, stopSpeaking, waitForSpeechToFinish } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import {
   getAutopilotConfig,
@@ -165,6 +165,8 @@ export default function LiveTopicDialoguePanel({
         try {
           const castOpts = (voiceProfileOverride || partnerVoiceRef.current)?.speechOptions || { bilingual: false };
           await speakChineseWord(String(zhText), '', castOpts);
+          // STRICT FINISH-BEFORE-SWITCH: guarantee trailing audio fully finishes before waking mic!
+          await waitForSpeechToFinish({ settleMs: 380 });
         } catch { }
       }
       if (!aliveRef.current) return;

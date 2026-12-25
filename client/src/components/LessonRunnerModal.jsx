@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 
 import { OnlineVocabFetcher } from '../services/onlineVocabFetcher';
-import { speakWord, speakBilingualWord } from '../services/nativeSpeechEngine.js';
+import { speakWord, speakBilingualWord, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
@@ -173,7 +173,11 @@ export default function LessonRunnerModal({
 
   useEffect(() => {
     return () => {
-      if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+      if (stepAdvanceTimerRef.current) {
+        if (typeof stepAdvanceTimerRef.current === 'function') stepAdvanceTimerRef.current();
+        else clearTimeout(stepAdvanceTimerRef.current);
+        stepAdvanceTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -188,7 +192,7 @@ export default function LessonRunnerModal({
     });
     if (autopilotCfg.masterEnabled && autopilotCfg.autoSpeak && currentStepIndex < 10) {
       const t = setTimeout(() => {
-        speakWord(currentWord.word, { rate: 0.94 });
+        speakWord(currentWord.word, { preserveIfSameSpeaking: true });
       }, 280);
       return () => clearTimeout(t);
     }
@@ -372,22 +376,30 @@ export default function LessonRunnerModal({
     (currentStepIndex === 7 && chatReplied) ||
     (currentStepIndex === 9 && balloonPicked === currentWord?.word);
 
+  const clearStepAdvanceTimer = () => {
+    if (stepAdvanceTimerRef.current) {
+      if (typeof stepAdvanceTimerRef.current === 'function') stepAdvanceTimerRef.current();
+      else clearTimeout(stepAdvanceTimerRef.current);
+      stepAdvanceTimerRef.current = null;
+    }
+  };
+
   useEffect(() => {
     if (!isOpen || !topicObj || !isStepCompleted || currentStepIndex >= 10) return undefined;
     if (!isAutopilotFeatureActive('autoAdvance')) return undefined;
     setIsAutoAdvancing(true);
-    stepAdvanceTimerRef.current = setTimeout(() => {
-      setIsAutoAdvancing(false);
-      setCurrentStepIndex((prev) => (prev < 10 ? prev + 1 : prev));
-      setEarnedXp((prev) => prev + 5);
-      setEarnedStars((prev) => prev + 1);
-    }, autopilotCfg.lessonAdvanceMs || 1450);
-    return () => {
-      if (stepAdvanceTimerRef.current) {
-        clearTimeout(stepAdvanceTimerRef.current);
+    clearStepAdvanceTimer();
+    stepAdvanceTimerRef.current = scheduleAfterSpeech(
+      () => {
         stepAdvanceTimerRef.current = null;
-      }
-    };
+        setIsAutoAdvancing(false);
+        setCurrentStepIndex((prev) => (prev < 10 ? prev + 1 : prev));
+        setEarnedXp((prev) => prev + 5);
+        setEarnedStars((prev) => prev + 1);
+      },
+      { minDelayMs: autopilotCfg.lessonAdvanceMs || 1450, settleMs: 380 }
+    );
+    return () => clearStepAdvanceTimer();
   }, [isOpen, topicObj, isStepCompleted, currentStepIndex, autopilotCfg.lessonAdvanceMs]);
 
   if (!isOpen || !topicObj) return null;
@@ -501,10 +513,7 @@ export default function LessonRunnerModal({
 
   // Next step transition
   const handleNextStep = () => {
-    if (stepAdvanceTimerRef.current) {
-      clearTimeout(stepAdvanceTimerRef.current);
-      stepAdvanceTimerRef.current = null;
-    }
+    clearStepAdvanceTimer();
     setIsAutoAdvancing(false);
     if (currentStepIndex < 10) {
       setCurrentStepIndex((prev) => prev + 1);
@@ -922,11 +931,14 @@ export default function LessonRunnerModal({
                           setEarnedXp((prev) => prev + 5);
                           setEarnedStars((prev) => prev + 1);
                           addToast?.(`🎉 Chính xác: "${currentWord.word}" = ${currentWord.meaning}!`, 'success');
-                          if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
-                          stepAdvanceTimerRef.current = setTimeout(() => {
-                            stepAdvanceTimerRef.current = null;
-                            handleNextStep();
-                          }, 950);
+                          clearStepAdvanceTimer();
+                          stepAdvanceTimerRef.current = scheduleAfterSpeech(
+                            () => {
+                              stepAdvanceTimerRef.current = null;
+                              handleNextStep();
+                            },
+                            { minDelayMs: 950, settleMs: 380 }
+                          );
                         } else {
                           playAudio('Oops, listen carefully and try again!');
                           setLives((l) => Math.max(1, l - 1));
@@ -1067,16 +1079,19 @@ export default function LessonRunnerModal({
                                 setEarnedXp((prev) => prev + 5);
                                 setEarnedStars((prev) => prev + 1);
                                 addToast?.(`🎉 Đánh vần chuẩn xác "${currentWord.word}"!`, 'success');
-                                if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
-                                stepAdvanceTimerRef.current = setTimeout(() => {
-                                  stepAdvanceTimerRef.current = null;
-                                  handleNextStep();
-                                }, 900);
+                                clearStepAdvanceTimer();
+                                stepAdvanceTimerRef.current = scheduleAfterSpeech(
+                                  () => {
+                                    stepAdvanceTimerRef.current = null;
+                                    handleNextStep();
+                                  },
+                                  { minDelayMs: 900, settleMs: 380 }
+                                );
                               } else {
                                 playAudio('Oops, try spelling again!');
                                 setLives((l) => Math.max(1, l - 1));
                                 addToast?.('❌ Chưa chính xác thứ tự chữ cái! Thử ghép lại nhé.', 'warning');
-                                if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
+                                clearStepAdvanceTimer();
                                 stepAdvanceTimerRef.current = setTimeout(() => {
                                   stepAdvanceTimerRef.current = null;
                                   setSpellingInput([]);
@@ -1124,11 +1139,14 @@ export default function LessonRunnerModal({
                 setEarnedXp((prev) => prev + 6);
                 setEarnedStars((prev) => prev + 1);
                 addToast?.('🎉 Ghép câu chuẩn ngữ pháp 100%!', 'success');
-                if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
-                stepAdvanceTimerRef.current = setTimeout(() => {
-                  stepAdvanceTimerRef.current = null;
-                  handleNextStep();
-                }, 1100);
+                clearStepAdvanceTimer();
+                stepAdvanceTimerRef.current = scheduleAfterSpeech(
+                  () => {
+                    stepAdvanceTimerRef.current = null;
+                    handleNextStep();
+                  },
+                  { minDelayMs: 1100, settleMs: 420 }
+                );
               } else {
                 setSentenceFeedback('wrong');
                 playAudio('Almost! Check the word order and try again.');
@@ -1400,11 +1418,14 @@ export default function LessonRunnerModal({
                             setIsAutoAdvancing(true);
                             addToast?.(`🎈 Đập bóng chuẩn xác: "${w.word}" (${w.meaning})! +10 XP`, 'success');
                             setEarnedXp((prev) => prev + 10);
-                            if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
-                            stepAdvanceTimerRef.current = setTimeout(() => {
-                              stepAdvanceTimerRef.current = null;
-                              handleNextStep();
-                            }, 900);
+                            clearStepAdvanceTimer();
+                            stepAdvanceTimerRef.current = scheduleAfterSpeech(
+                              () => {
+                                stepAdvanceTimerRef.current = null;
+                                handleNextStep();
+                              },
+                              { minDelayMs: 900, settleMs: 380 }
+                            );
                           } else {
                             setLives((l) => Math.max(1, l - 1));
                             addToast?.(`❌ "${w.word}" nghĩa là "${w.meaning}". Thử chọn quả bóng khác nhé!`, 'warning');

@@ -56,7 +56,7 @@ import PaginationControl from './PaginationControl.jsx';
 import { DashboardTabSkeleton } from './LoadingSkeleton.jsx';
 import { PageLocationBar } from './PageLocationBar.jsx';
 import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';
-import { speakWord } from '../services/nativeSpeechEngine.js';
+import { speakWord, isSpeechActiveNow, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import {
   awardLearningStars,
   subscribeLearningProgress,
@@ -990,8 +990,8 @@ export function KidsEnglishDashboard({
     setTestSelectedAnswers((prev) => {
       const updated = { ...prev, [qIndex]: choiceWord };
 
-      // Tự động chuyển câu hoặc nộp bài test sau 600ms
-      setTimeout(() => {
+      // Tự động chuyển câu hoặc nộp bài test CHỈ SAU KHI đọc xong hết câu hiện tại
+      scheduleAfterSpeech(() => {
         if (qIndex < testQuestions.length - 1) {
           setCurrentTestQIndex(qIndex + 1);
         } else {
@@ -1036,7 +1036,7 @@ export function KidsEnglishDashboard({
             addToast?.(`💪 Bé Minh Anh đạt ${score}/5 điểm. Cần đạt 4/5 điểm để đỗ. Cố lên nhé con!`, 'info');
           }
         }
-      }, 600);
+      }, { minDelayMs: 650, settleMs: 360 });
 
       return updated;
     });
@@ -1510,6 +1510,7 @@ export function KidsEnglishDashboard({
     let localIdx = posterAutoplayWordIndex;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (isSpeechActiveNow()) return;
       localIdx = (localIdx + 1) % allPageWords.length;
       setPosterAutoplayWordIndex(localIdx);
       const currentW = allPageWords[localIdx];

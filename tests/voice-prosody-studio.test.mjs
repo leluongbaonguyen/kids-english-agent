@@ -38,7 +38,10 @@ import {
 
 import {
   getNativeHumanAudioUrl,
-  DEFAULT_VOICE_SETTINGS
+  DEFAULT_VOICE_SETTINGS,
+  isSpeechActiveNow,
+  waitForSpeechToFinish,
+  scheduleAfterSpeech
 } from '../client/src/services/nativeSpeechEngine.js';
 import {
   encodeFloat32ToWavBlob,
@@ -498,4 +501,82 @@ test('Studio Master Pro V30.0: 7-stage Web Audio DSP presets, persona DNA, all 8
 
   const viteSrc = fs.readFileSync(path.join(ROOT, 'client/vite.config.js'), 'utf8');
   assert.ok(viteSrc.includes('studioAudioMastering') && viteSrc.includes('characterAudioDspEngine'), 'Studio DSP engines must be isolated inside speech-engine chunk');
+});
+
+test('Crisp bright voices & Strict Finish-Before-Switch Speech Barrier (never cuts off speech mid-sentence)', async () => {
+  // 1. Crisp, natural, non-sluggish default speeds across EN/ZH/VI
+  assert.ok(DEFAULT_VOICE_SETTINGS.rate >= 1.0 && DEFAULT_VOICE_SETTINGS.rate <= 1.15, `EN default rate should be crisp >= 1.0, got ${DEFAULT_VOICE_SETTINGS.rate}`);
+  assert.ok(DEFAULT_VOICE_SETTINGS.zhRate >= 1.0 && DEFAULT_VOICE_SETTINGS.zhRate <= 1.15, `ZH default rate should be crisp >= 1.0, got ${DEFAULT_VOICE_SETTINGS.zhRate}`);
+  assert.ok(DEFAULT_VOICE_SETTINGS.viRate >= 1.0 && DEFAULT_VOICE_SETTINGS.viRate <= 1.15, `VI default rate should be crisp >= 1.0, got ${DEFAULT_VOICE_SETTINGS.viRate}`);
+  assert.equal(DEFAULT_VOICE_SETTINGS.strictFinishBeforeSwitch, true, 'strictFinishBeforeSwitch must default to true');
+
+  // 2. Character DSP must keep crisp highs (zero muffled negative treble) and brisk natural tempo
+  const dspSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/characterAudioDspEngine.js'), 'utf8');
+  assert.ok(dspSrc.includes("highPass.type = 'highpass'") && dspSrc.includes('Math.max(-3.4,'), 'characterAudioDspEngine must apply HPF and natural human baritone cap');
+  const castSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/dialogueVoiceCastingEngine.js'), 'utf8');
+  assert.ok(!/highGainDb:\s*-\d/.test(castSrc), 'dialogueVoiceCastingEngine must never apply muffled negative highGainDb treble cuts');
+
+  // 3. Live behavioral check of scheduleAfterSpeech & waitForSpeechToFinish barrier!
+  assert.equal(isSpeechActiveNow(), false);
+  const idleRes = await waitForSpeechToFinish({ settleMs: 0 });
+  assert.equal(idleRes.completed, true);
+
+  // Mock active window.speechSynthesis.speaking = true -> barrier MUST hold callback until speaking becomes false!
+  const prevWin = globalThis.window;
+  let mockSpeaking = true;
+  globalThis.window = {
+    speechSynthesis: {
+      get speaking() { return mockSpeaking; },
+      pending: false
+    }
+  };
+  try {
+    let firedAt = 0;
+    let waitingSeen = false;
+    const t0 = Date.now();
+    const cancel = scheduleAfterSpeech(
+      () => { firedAt = Date.now(); },
+      {
+        minDelayMs: 30,
+        settleMs: 40,
+        onWaitingStateChange: (w) => { if (w) waitingSeen = true; }
+      }
+    );
+    await new Promise((r) => setTimeout(r, 120));
+    assert.equal(firedAt, 0, 'scheduleAfterSpeech must NOT fire callback while speech is still active!');
+    assert.equal(waitingSeen, true, 'scheduleAfterSpeech must signal waiting state while speech is playing');
+
+    mockSpeaking = false;
+    await new Promise((r) => setTimeout(r, 260));
+    assert.ok(firedAt >= t0 + 140, 'scheduleAfterSpeech must fire cleanly right after speech finishes + settleMs');
+    cancel();
+  } finally {
+    globalThis.window = prevWin;
+  }
+
+  // 4. Verify Strict Finish-Before-Switch wiring across ALL auto-advancing learning modules
+  const guardedFiles = [
+    'client/src/components/DailyScenariosStudioPage.jsx',
+    'client/src/components/SuperExerciseRunner.jsx',
+    'client/src/components/LessonRunnerModal.jsx',
+    'client/src/components/HskExamSuite.jsx',
+    'client/src/components/Hsk30DailyReviewPanel.jsx',
+    'client/src/components/ChineseWritingStudio.jsx',
+    'client/src/components/ChineseDictionaryPage.jsx',
+    'client/src/components/KidsEnglishDashboard.jsx'
+  ];
+  for (const rel of guardedFiles) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(src.includes('scheduleAfterSpeech'), `${rel} must use scheduleAfterSpeech so active speech is never cut off`);
+  }
+  const vocabSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/FullSystemVocabularyView.jsx'), 'utf8');
+  assert.ok(vocabSrc.includes('isSpeechActiveNow()'), 'FullSystemVocabularyView autoplay must pause while speech is active');
+  const liveSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/LiveTopicDialoguePanel.jsx'), 'utf8');
+  assert.ok(liveSrc.includes('waitForSpeechToFinish'), 'LiveTopicDialoguePanel must wait for speech completion before waking mic');
+  const hskSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/HskExamSuite.jsx'), 'utf8');
+  assert.ok(
+    hskSrc.includes('examAutoAdvanceTimerRef.current = scheduleAfterSpeech') &&
+      !/examAutoAdvanceTimerRef\.current = setTimeout\([\s\S]{0,120}stopSpeaking\(\)/.test(hskSrc),
+    'HskExamSuite auto-advance must use scheduleAfterSpeech and never call stopSpeaking() to cut off listening audio'
+  );
 });

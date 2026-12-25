@@ -44,7 +44,8 @@ import {
   speakVietnamese,
   speakSpeakerSequence,
   speakWord,
-  stopSpeaking
+  stopSpeaking,
+  scheduleAfterSpeech
 } from '../services/nativeSpeechEngine.js';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
 import {
@@ -720,22 +721,39 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
       icon: '🀄'
     });
     if (cleanZh && isAutopilotFeatureActive('autoSpeak')) {
-      speakChineseWord(cleanZh, selectedEntry.meaning || '', { bilingual: Boolean(isDictAutoPlay) });
+      speakChineseWord(cleanZh, selectedEntry.meaning || '', { bilingual: Boolean(isDictAutoPlay), preserveIfSameSpeaking: true });
     }
   }, [selectedEntry?.id, isDictAutoPlay]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Full-System Autopilot: Hands-Free Auto-Play Dictionary Slideshow
+  // Full-System Autopilot: Hands-Free Auto-Play Dictionary Slideshow — STRICT FINISH-BEFORE-SWITCH!
   useEffect(() => {
     if (!isDictAutoPlay || filteredEntries.length === 0) return undefined;
     if (!selectedEntry) {
       setSelectedEntry(filteredEntries[0]);
+      return undefined;
     }
     const secs = Math.max(2, Number(autopilotCfg.vocabSlideSeconds) || 4);
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      handleStepModal(1);
-    }, secs * 1000);
-    return () => clearInterval(timer);
+    let stopped = false;
+    let cancelPending = null;
+    const armNext = () => {
+      if (stopped) return;
+      cancelPending = scheduleAfterSpeech(
+        () => {
+          if (stopped) return;
+          if (typeof document !== 'undefined' && document.hidden) {
+            armNext();
+            return;
+          }
+          handleStepModal(1);
+        },
+        { minDelayMs: secs * 1000, settleMs: 420 }
+      );
+    };
+    armNext();
+    return () => {
+      stopped = true;
+      if (typeof cancelPending === 'function') cancelPending();
+    };
   }, [isDictAutoPlay, filteredEntries, selectedEntry, autopilotCfg.vocabSlideSeconds, handleStepModal]);
 
   useEffect(() => {

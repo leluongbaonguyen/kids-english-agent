@@ -42,7 +42,7 @@ import {
 } from '../services/hskCbtStorageService.js';
 import { HSK30_TOTAL_WORDS } from '../services/hsk30VocabService.js';
 import HskCbtQuestionBody, { playQuestionAudio } from './HskCbtQuestionBody.jsx';
-import { stopSpeaking } from '../services/nativeSpeechEngine.js';
+import { stopSpeaking, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import {
@@ -422,7 +422,11 @@ export default function HskExamSuite({
 
   useEffect(() => {
     return () => {
-      if (examAutoAdvanceTimerRef.current) clearTimeout(examAutoAdvanceTimerRef.current);
+      if (examAutoAdvanceTimerRef.current) {
+        if (typeof examAutoAdvanceTimerRef.current === 'function') examAutoAdvanceTimerRef.current();
+        else clearTimeout(examAutoAdvanceTimerRef.current);
+        examAutoAdvanceTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -1026,7 +1030,8 @@ export default function HskExamSuite({
                   onChangeAnswer={(val) => {
                     setAnswers((prev) => ({ ...prev, [currentQIdx]: val }));
                     if (examAutoAdvanceTimerRef.current) {
-                      clearTimeout(examAutoAdvanceTimerRef.current);
+                      if (typeof examAutoAdvanceTimerRef.current === 'function') examAutoAdvanceTimerRef.current();
+                      else clearTimeout(examAutoAdvanceTimerRef.current);
                       examAutoAdvanceTimerRef.current = null;
                     }
                     const isSingleChoice =
@@ -1039,10 +1044,14 @@ export default function HskExamSuite({
                       currentQIdx < questions.length - 1 &&
                       isAutopilotFeatureActive('autoAdvance')
                     ) {
-                      examAutoAdvanceTimerRef.current = setTimeout(() => {
-                        stopSpeaking();
-                        setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1));
-                      }, autopilotCfg.examAdvanceMs || 1050);
+                      // STRICT FINISH-BEFORE-SWITCH: never cut off listening audio mid-sentence!
+                      examAutoAdvanceTimerRef.current = scheduleAfterSpeech(
+                        () => {
+                          examAutoAdvanceTimerRef.current = null;
+                          setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1));
+                        },
+                        { minDelayMs: autopilotCfg.examAdvanceMs || 1050, settleMs: 400 }
+                      );
                     }
                   }}
                   submitted={submitted}

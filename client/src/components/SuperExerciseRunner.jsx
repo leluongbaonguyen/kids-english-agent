@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { speakWord, speakChineseWord, getVoiceSettings, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import {
   playClickSound,
   playMatchSound,
@@ -134,6 +134,7 @@ export default function SuperExerciseRunner({
   const [imgErr, setImgErr] = useState(false);
   const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
   const [autoAdvancePaused, setAutoAdvancePaused] = useState(false);
+  const [waitingSpeechAdvance, setWaitingSpeechAdvance] = useState(false);
   const [autoAudio, setAutoAudio] = useState(() => {
     try {
       const saved = localStorage.getItem(AUTO_AUDIO_KEY);
@@ -260,13 +261,19 @@ export default function SuperExerciseRunner({
     setTimeLeft(secondsPerQuestion || 0);
     questionStartRef.current = Date.now();
     if (singleTimerRef.current) {
-      clearTimeout(singleTimerRef.current);
+      if (typeof singleTimerRef.current === 'function') singleTimerRef.current();
+      else clearTimeout(singleTimerRef.current);
       singleTimerRef.current = null;
     }
+    setWaitingSpeechAdvance(false);
   }, [idx, exercises, secondsPerQuestion]);
 
   useEffect(() => () => {
-    if (singleTimerRef.current) clearTimeout(singleTimerRef.current);
+    if (singleTimerRef.current) {
+      if (typeof singleTimerRef.current === 'function') singleTimerRef.current();
+      else clearTimeout(singleTimerRef.current);
+      singleTimerRef.current = null;
+    }
     clearAiLiveContext('exercise_runner');
   }, []);
 
@@ -310,9 +317,11 @@ export default function SuperExerciseRunner({
     if (!text) return;
     if (!silentClick) playClickSound();
     try {
-      const rate = slow ? 0.68 : 0.94;
-      if (lang === 'zh') speakChineseWord(text, '', { rate });
-      else speakWord(text, { rate });
+      const vs = getVoiceSettings();
+      const baseRate = lang === 'zh' ? (vs.zhRate || 1.04) : (vs.rate || 1.05);
+      const rate = slow ? 0.72 : baseRate;
+      if (lang === 'zh') speakChineseWord(text, '', { rate, preserveIfSameSpeaking: silentClick });
+      else speakWord(text, { rate, preserveIfSameSpeaking: silentClick });
     } catch { }
   }, []);
 
@@ -418,9 +427,14 @@ export default function SuperExerciseRunner({
       });
 
       if (singleQuestionMode) {
-        singleTimerRef.current = setTimeout(() => {
-          finalizeSession(nextSolved, nextCorrect, nextBestStreak, nextHistory, maxHearts > 0 && nextHearts <= 0);
-        }, 900);
+        // STRICT FINISH-BEFORE-SWITCH: let active question/answer voice finish completely before returning to game!
+        singleTimerRef.current = scheduleAfterSpeech(
+          () => {
+            singleTimerRef.current = null;
+            finalizeSession(nextSolved, nextCorrect, nextBestStreak, nextHistory, maxHearts > 0 && nextHearts <= 0);
+          },
+          { minDelayMs: 900, settleMs: 360, onWaitingStateChange: setWaitingSpeechAdvance }
+        );
       }
     },
     [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession, onAnswerResult, showAnswerFx]
@@ -563,7 +577,7 @@ export default function SuperExerciseRunner({
     setIdx((prev) => prev + 1);
   }, [feedback, idx, total, solvedCount, correctCount, bestStreak, history, finalizeSession]);
 
-  // Automatic Hands-Free Question Advance (eliminates repetitive manual "Câu tiếp theo" clicks!)
+  // Automatic Hands-Free Question Advance — STRICT FINISH-BEFORE-SWITCH (NEVER cuts off speech!)
   useEffect(() => {
     if (
       !feedback ||
@@ -573,19 +587,24 @@ export default function SuperExerciseRunner({
       !autopilotCfg.masterEnabled ||
       !autopilotCfg.autoAdvance
     ) {
+      setWaitingSpeechAdvance(false);
       return undefined;
     }
     const waitMs = feedback.isCorrect
       ? (autopilotCfg.exerciseAdvanceCorrectMs || 1650)
       : (autopilotCfg.exerciseAdvanceWrongMs || 3200);
-    const t = setTimeout(() => {
-      if (feedback.outOfHearts || idx + 1 >= total) {
-        finalizeSession(solvedCount, correctCount, bestStreak, history, Boolean(feedback.outOfHearts));
-      } else {
-        setIdx((prev) => prev + 1);
-      }
-    }, waitMs);
-    return () => clearTimeout(t);
+    const cancel = scheduleAfterSpeech(
+      () => {
+        setWaitingSpeechAdvance(false);
+        if (feedback.outOfHearts || idx + 1 >= total) {
+          finalizeSession(solvedCount, correctCount, bestStreak, history, Boolean(feedback.outOfHearts));
+        } else {
+          setIdx((prev) => prev + 1);
+        }
+      },
+      { minDelayMs: waitMs, settleMs: 400, onWaitingStateChange: setWaitingSpeechAdvance }
+    );
+    return () => cancel();
   }, [
     feedback,
     finished,
@@ -1433,7 +1452,7 @@ export default function SuperExerciseRunner({
                       className="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/55 text-amber-200 font-black text-xs cursor-pointer animate-pulse"
                       title="Tạm dừng tự động sang câu tiếp để đọc kỹ lời giải"
                     >
-                      ⚡ Tự sang câu… (Dừng)
+                      {waitingSpeechAdvance ? '🔊 Đang đọc hết câu mới chuyển… (Dừng)' : '⚡ Tự sang câu… (Dừng)'}
                     </button>
                   )}
                   <button

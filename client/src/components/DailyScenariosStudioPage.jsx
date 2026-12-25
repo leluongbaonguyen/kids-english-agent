@@ -29,7 +29,7 @@ import {
   saveScenarioProgress,
   toggleScenarioSavedWord
 } from '../services/dailyScenariosApi.js';
-import { speakChineseWord, speakWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
+import { speakChineseWord, speakWord, stopSpeaking, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import { loadHanziStrokeData } from '../utils/hanziStrokeLoader.js';
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
@@ -53,9 +53,9 @@ import LiveTopicDialoguePanel from './LiveTopicDialoguePanel.jsx';
 const SMART_RESUME_STORAGE_KEY = 'kids_scenarios_smart_resume_v1';
 
 const SPEED_LIST = [
-  { label: '0.7×', rate: 0.7 },
-  { label: '1×', rate: 0.95 },
-  { label: '1.2×', rate: 1.18 }
+  { label: '0.75×', rate: 0.75 },
+  { label: '1×', rate: 1.05 },
+  { label: '1.25×', rate: 1.25 }
 ];
 
 const ACT_TABS = [
@@ -481,6 +481,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   });
   const [autoAdvancePaused, setAutoAdvancePaused] = useState(false);
   const [autoAdvancePending, setAutoAdvancePending] = useState(false);
+  const [waitingSpeechToAdvance, setWaitingSpeechToAdvance] = useState(false);
 
   const [activeScenario, setActiveScenario] = useState(null);
   const [loadingScenario, setLoadingScenario] = useState(false);
@@ -589,10 +590,15 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
 
   const clearAutoAdvanceTimer = useCallback(() => {
     if (autoAdvanceTimerRef.current) {
-      clearTimeout(autoAdvanceTimerRef.current);
+      if (typeof autoAdvanceTimerRef.current === 'function') {
+        autoAdvanceTimerRef.current();
+      } else {
+        clearTimeout(autoAdvanceTimerRef.current);
+      }
       autoAdvanceTimerRef.current = null;
     }
     setAutoAdvancePending(false);
+    setWaitingSpeechToAdvance(false);
   }, []);
 
   const stopSpeechSession = useCallback(() => {
@@ -620,7 +626,11 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   useEffect(() => {
     return () => {
       playThreadAbortRef.current = true;
-      if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
+      if (autoAdvanceTimerRef.current) {
+        if (typeof autoAdvanceTimerRef.current === 'function') autoAdvanceTimerRef.current();
+        else clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
       stopSpeaking();
       try {
         speechSessionRef.current?.cancel();
@@ -863,8 +873,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   useEffect(() => {
     if (viewMode === 'player' && autoAudio && currentTurn?.zh) {
       const castOpts = activeSpeakerVoice?.speechOptions || { bilingual: false };
-      const rateMult = SPEED_LIST[speedIdx]?.rate || 1.0;
-      speakChineseWord(currentTurn.zh, '', { ...castOpts, slow: speedIdx === 0, speedMultiplier: rateMult });
+      const rateMult = SPEED_LIST[speedIdx]?.rate || 1.05;
+      speakChineseWord(currentTurn.zh, '', { ...castOpts, slow: speedIdx === 0, speedMultiplier: rateMult, preserveIfSameSpeaking: true });
     }
   }, [viewMode, autoAudio, currentTurn?.zh, activeSpeakerVoice, speedIdx]);
 
@@ -930,11 +940,21 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
         addToast?.(`🏆 Xuất sắc! Hoàn thành trọn 20 trang "${activeScenario.titleVi}" (${pct}%)! +10 ⭐`, 'success');
       } else if (autopilotCfg.masterEnabled && autopilotCfg.autoAdvance && !showDictDrawer) {
         setAutoAdvancePending(true);
-        const delayMs = choice.isBest ? (autopilotCfg.scenarioAdvanceMs || 2800) : 3600;
-        autoAdvanceTimerRef.current = setTimeout(() => {
-          setAutoAdvancePending(false);
-          goToPage(stepIdx + 1);
-        }, delayMs);
+        const delayMs = choice.isBest ? (autopilotCfg.scenarioAdvanceMs || 2200) : 3000;
+        // STRICT FINISH-BEFORE-SWITCH: never flip page until choice audio finishes 100% completely!
+        autoAdvanceTimerRef.current = scheduleAfterSpeech(
+          () => {
+            autoAdvanceTimerRef.current = null;
+            setAutoAdvancePending(false);
+            setWaitingSpeechToAdvance(false);
+            goToPage(stepIdx + 1);
+          },
+          {
+            minDelayMs: delayMs,
+            settleMs: 420,
+            onWaitingStateChange: setWaitingSpeechToAdvance
+          }
+        );
       }
     }
   };
@@ -2124,7 +2144,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       }}
                       className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[11px] font-black cursor-pointer animate-pulse shrink-0"
                     >
-                      ⏸️ Giữ trang này
+                      {waitingSpeechToAdvance ? '🔊 Đang đọc hết câu mới sang trang… (Dừng)' : '⏸️ Giữ trang này'}
                     </button>
                   )}
                 </div>

@@ -755,6 +755,18 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
             {isSpeaking && <LiveStudioSpectrumMeter isSpeaking={isSpeaking} compact={true} />}
             <button
               type="button"
+              onClick={() => applyPatch({ strictFinishBeforeSwitch: !(settings.strictFinishBeforeSwitch !== false) })}
+              className={`px-2 py-1 rounded-lg border text-[9.5px] font-black cursor-pointer transition whitespace-nowrap ${
+                settings.strictFinishBeforeSwitch !== false
+                  ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200 hover:bg-cyan-500/30'
+                  : 'bg-slate-800 border-white/15 text-slate-400 hover:text-white'
+              }`}
+              title="Bắt buộc đọc xong 100% câu hiện tại mới tự động chuyển câu/trang/thẻ — không bao giờ cắt ngang giọng"
+            >
+              {settings.strictFinishBeforeSwitch !== false ? '🛡️ Đọc Xong Mới Chuyển' : '⏭️ Chuyển Nhanh'}
+            </button>
+            <button
+              type="button"
               onClick={() => applyPatch({ studioBypass: !settings.studioBypass })}
               className={`px-2 py-1 rounded-lg border text-[9.5px] font-black cursor-pointer transition whitespace-nowrap ${
                 masteringInfo.active
@@ -2220,7 +2232,22 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                       className="w-full accent-indigo-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => applyPatch({ strictFinishBeforeSwitch: !(settings.strictFinishBeforeSwitch !== false) })}
+                      className={`p-2 rounded-xl border flex items-center justify-between text-[10px] cursor-pointer ${
+                        settings.strictFinishBeforeSwitch !== false
+                          ? 'bg-amber-500/20 border-amber-400/55 text-amber-100 font-bold'
+                          : 'bg-slate-950/70 border-white/10 text-slate-400'
+                      }`}
+                      title="Bắt buộc đọc xong 100% câu hiện tại rồi mới tự chuyển sang câu/trang kế tiếp"
+                    >
+                      <span>Đọc hết mới chuyển</span>
+                      <span className="px-1.5 py-0.5 rounded bg-black/40 text-[8.5px] font-black">
+                        {settings.strictFinishBeforeSwitch !== false ? 'BẬT' : 'TẮT'}
+                      </span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => applyPatch({ studioClarityBoost: !(settings.studioClarityBoost !== false) })}

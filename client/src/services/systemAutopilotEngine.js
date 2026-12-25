@@ -21,7 +21,7 @@ export const AUTOPILOT_EVENT = 'kids-system-autopilot-changed';
 
 export const AUTOPILOT_FEATURES_CATALOG = [
   { key: 'autoSpeak', icon: '🔊', label: 'Tự phát âm', desc: 'Tự đọc Anh–Trung–Việt mọi bài học, đề thi & thẻ từ' },
-  { key: 'autoAdvance', icon: '⏭️', label: 'Tự chuyển câu', desc: 'Tự qua câu, trang, bước & màn chơi tiếp theo' },
+  { key: 'autoAdvance', icon: '⏭️', label: 'Tự chuyển câu', desc: 'Bắt buộc đọc xong hết mới chuyển câu/trang, không cắt ngang' },
   { key: 'autoMicDialogue', icon: '🎙️', label: 'Tự bật Mic', desc: 'Đối thoại rảnh tay với máy + chấm phát âm Whisper' },
   { key: 'autoVocabPlay', icon: '🃏', label: 'Tự chạy thẻ từ', desc: 'Tự lật & phát âm liên tục kho Anh 3D & HSK 1–9' },
   { key: 'autoWriteDemo', icon: '✍️', label: 'Tự chiếu nét', desc: 'Tự đọc chữ Hán, chạy mẫu nét & chuyển chữ kế' },
@@ -40,6 +40,7 @@ export const DEFAULT_AUTOPILOT_CONFIG = {
   autoVideoFlow: true,
   autoSmartResume: true,
   autoMaintainSmooth: true,
+  finishSpeechBeforeAdvance: true,
   exerciseAdvanceCorrectMs: 1550,
   exerciseAdvanceWrongMs: 3000,
   scenarioAdvanceMs: 2600,
@@ -67,6 +68,7 @@ function sanitizeConfig(raw) {
     autoVideoFlow: src.autoVideoFlow !== undefined ? Boolean(src.autoVideoFlow) : true,
     autoSmartResume: src.autoSmartResume !== undefined ? Boolean(src.autoSmartResume) : true,
     autoMaintainSmooth: src.autoMaintainSmooth !== undefined ? Boolean(src.autoMaintainSmooth) : true,
+    finishSpeechBeforeAdvance: src.finishSpeechBeforeAdvance !== undefined ? Boolean(src.finishSpeechBeforeAdvance) : true,
     exerciseAdvanceCorrectMs: Math.max(850, Math.min(5000, Number(src.exerciseAdvanceCorrectMs) || 1550)),
     exerciseAdvanceWrongMs: Math.max(1400, Math.min(7000, Number(src.exerciseAdvanceWrongMs) || 3000)),
     scenarioAdvanceMs: Math.max(1100, Math.min(6000, Number(src.scenarioAdvanceMs) || 2600)),
@@ -128,7 +130,8 @@ export function enableAllAutopilot() {
     autoWriteDemo: true,
     autoVideoFlow: true,
     autoSmartResume: true,
-    autoMaintainSmooth: true
+    autoMaintainSmooth: true,
+    finishSpeechBeforeAdvance: true
   });
 }
 

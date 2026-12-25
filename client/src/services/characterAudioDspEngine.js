@@ -195,10 +195,19 @@ export async function playCharacterAudioBuffer(
   }
   if (!decoded || !shouldContinue()) return false;
 
-  const semitones = !isNativeActor && Number.isFinite(Number(dsp?.semitones)) ? Number(dsp.semitones) : 0;
-  const pitchFactor = Math.max(0.62, Math.min(1.42, Math.pow(2, semitones / 12)));
-  const baseTempo = Number.isFinite(Number(dsp?.tempo)) ? Number(dsp.tempo) : 1.0;
-  const finalTempo = Math.max(0.55, Math.min(1.45, baseTempo * Math.max(0.6, Math.min(1.4, Number(userRateMultiplier) || 1.0))));
+  // Smoothly map extreme negative semitone requests into a NATURAL, CRISP human baritone curve
+  // (-3.4st max instead of muffled monster -7.0st!) so every voice stays crystal-clear & intelligible.
+  const rawSemitones = !isNativeActor && Number.isFinite(Number(dsp?.semitones)) ? Number(dsp.semitones) : 0;
+  const semitones =
+    rawSemitones < 0
+      ? +Math.max(-3.4, rawSemitones * 0.48).toFixed(2)
+      : +Math.min(2.8, rawSemitones * 0.62).toFixed(2);
+  const pitchFactor = Math.max(0.80, Math.min(1.20, Math.pow(2, semitones / 12)));
+  const rawBaseTempo = Number.isFinite(Number(dsp?.tempo)) ? Number(dsp.tempo) : 1.04;
+  // Never drag tempo below 1.0x on normal speed (eliminates sleepy/sluggish delivery!)
+  const baseTempo = Math.max(0.98, Math.min(1.18, rawBaseTempo < 1.0 ? 1.02 : rawBaseTempo));
+  const rateMult = Math.max(0.68, Math.min(1.45, Number(userRateMultiplier) || 1.04));
+  const finalTempo = Math.max(0.72, Math.min(1.45, baseTempo * rateMult));
 
   // WSOLA stretch so final playback duration = decoded.duration / finalTempo even after resampling at pitchFactor!
   const wsolaRatio = pitchFactor / finalTempo;
@@ -215,36 +224,44 @@ export async function playCharacterAudioBuffer(
   source.buffer = playBuffer;
   source.playbackRate.value = pitchFactor;
 
-  // 3-Band Vocal-Tract Formant EQ Chain
+  // High-Pass Filter (95 Hz) — strips low-end chest mud/rumble so deep voices stay crystal-clear!
+  const highPass = ctx.createBiquadFilter();
+  highPass.type = 'highpass';
+  highPass.frequency.value = 95;
+  highPass.Q.value = 0.7;
+
+  // Clean Vocal-Clarity 3-Band EQ (capped bass <= +1.8 dB, bright consonant presence +2.4..+3.2 dB, NEVER muffled negative treble!)
   const lowShelf = ctx.createBiquadFilter();
   lowShelf.type = 'lowshelf';
-  lowShelf.frequency.value = Number(dsp?.lowFreq) || 190;
-  lowShelf.gain.value = !isNativeActor ? (Number(dsp?.lowGainDb) || 0) : 0;
+  lowShelf.frequency.value = Number(dsp?.lowFreq) || 185;
+  const safeLowGain = !isNativeActor ? Math.max(-2.5, Math.min(1.8, (Number(dsp?.lowGainDb) || 0) * 0.25)) : 0;
+  lowShelf.gain.value = safeLowGain;
 
   const midPeak = ctx.createBiquadFilter();
   midPeak.type = 'peaking';
-  midPeak.frequency.value = Number(dsp?.midFreq) || 1800;
-  midPeak.Q.value = Number(dsp?.midQ) || 1.15;
-  midPeak.gain.value = !isNativeActor ? (Number(dsp?.midGainDb) || 0) : 0;
+  midPeak.frequency.value = 2650;
+  midPeak.Q.value = 1.0;
+  midPeak.gain.value = !isNativeActor ? (semitones < -1 ? 2.8 : 2.0) : 0.8;
 
   const highShelf = ctx.createBiquadFilter();
   highShelf.type = 'highshelf';
-  highShelf.frequency.value = Number(dsp?.highFreq) || 3800;
-  highShelf.gain.value = !isNativeActor ? (Number(dsp?.highGainDb) || 0) : 0;
+  highShelf.frequency.value = 4400;
+  // Bright crisp highs (+1.6 to +2.4 dB) restore consonant sparkle lost during downward pitch shifting!
+  highShelf.gain.value = !isNativeActor ? (semitones < -1 ? 2.2 : 1.5) : 0.6;
 
   const compressor = ctx.createDynamicsCompressor();
-  compressor.threshold.value = -16;
-  compressor.knee.value = 18;
-  compressor.ratio.value = 3.2;
-  compressor.attack.value = 0.005;
-  compressor.release.value = 0.14;
+  compressor.threshold.value = -14;
+  compressor.knee.value = 20;
+  compressor.ratio.value = 2.0;
+  compressor.attack.value = 0.01;
+  compressor.release.value = 0.16;
 
   const gainNode = ctx.createGain();
-  // Slight makeup gain for deep male voices so perceived loudness equals bright female/child voices
-  const makeup = semitones < -3 ? 1.16 : semitones > 2.5 ? 0.96 : 1.04;
-  gainNode.gain.value = Math.max(0.01, Math.min(1.35, volume * makeup));
+  const makeup = semitones < -1.5 ? 1.12 : 1.04;
+  gainNode.gain.value = Math.max(0.01, Math.min(1.3, volume * makeup));
 
-  source.connect(lowShelf);
+  source.connect(highPass);
+  highPass.connect(lowShelf);
   lowShelf.connect(midPeak);
   midPeak.connect(highShelf);
   highShelf.connect(compressor);
@@ -257,7 +274,8 @@ export async function playCharacterAudioBuffer(
     gainNode.connect(ctx.destination);
   }
 
-  const expectedMs = Math.ceil(((stretched.length / decoded.sampleRate) / pitchFactor) * 1000) + 3500;
+  // Generous duration headroom (+6000ms) so long sentences NEVER get cut off before onended!
+  const expectedMs = Math.ceil(((stretched.length / decoded.sampleRate) / pitchFactor) * 1000) + 6000;
 
   return new Promise((resolve) => {
     let settled = false;
@@ -268,6 +286,7 @@ export async function playCharacterAudioBuffer(
       if (guardTimer) clearTimeout(guardTimer);
       if (activeDspStopFn === stopNow) activeDspStopFn = null;
       try { source.disconnect(); } catch {}
+      try { highPass.disconnect(); } catch {}
       try { lowShelf.disconnect(); } catch {}
       try { midPeak.disconnect(); } catch {}
       try { highShelf.disconnect(); } catch {}

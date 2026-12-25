@@ -40,7 +40,7 @@ import {
   analyzeCharacterStructure,
   ensureResponsiveHanziSvg
 } from '../utils/hanziStrokeLoader.js';
-import { speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { speakChineseWord, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import {
   loadUiSlice,
@@ -1185,14 +1185,17 @@ export default function ChineseWritingStudio({
               if (curPos < currentChars.length - 1) {
                 const nextPos = curPos + 1;
                 const nextCh = currentChars[nextPos];
-                autoAdvanceTimer = setTimeout(() => {
-                  if (!cancelled) {
-                    setWriterLoadError(false);
-                    setActiveCharPos(nextPos);
-                    setActiveChar(nextCh);
-                    speakChineseWord(nextCh, '', { slow: true, zhMode: 'natural', delayMs: 0 });
-                  }
-                }, 850);
+                autoAdvanceTimer = scheduleAfterSpeech(
+                  () => {
+                    if (!cancelled) {
+                      setWriterLoadError(false);
+                      setActiveCharPos(nextPos);
+                      setActiveChar(nextCh);
+                      speakChineseWord(nextCh, '', { slow: false, zhMode: 'natural', delayMs: 0 });
+                    }
+                  },
+                  { minDelayMs: 850, settleMs: 360 }
+                );
               } else if (curPos === currentChars.length - 1) {
                 addToastRef.current?.(
                   `🏆 Tuyệt vời! Hoàn thành viết cả chuỗi "${phraseInputRef.current}" (${currentChars.length}/${currentChars.length} chữ)!`,
@@ -1209,7 +1212,10 @@ export default function ChineseWritingStudio({
 
     return () => {
       cancelled = true;
-      if (autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
+      if (autoAdvanceTimer) {
+        if (typeof autoAdvanceTimer === 'function') autoAdvanceTimer();
+        else clearTimeout(autoAdvanceTimer);
+      }
       try {
         writerInstanceRef.current?.cancelQuiz?.();
       } catch {}

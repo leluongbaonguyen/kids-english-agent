@@ -36,7 +36,7 @@ import CopyVocabButton from './CopyVocabButton.jsx';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
 import FunnyExampleCard from './FunnyExampleCard.jsx';
 import { VocabGridSkeleton } from './LoadingSkeleton.jsx';
-import { speakWord, speakBilingualWord, speakVietnamese, stopSpeaking } from '../services/nativeSpeechEngine.js';
+import { speakWord, speakBilingualWord, speakVietnamese, stopSpeaking, isSpeechActiveNow } from '../services/nativeSpeechEngine.js';
 import { scrollToVocabCards } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
@@ -710,6 +710,12 @@ export default function FullSystemVocabularyView({
       setAutoPlayTimer(secs);
       interval = setInterval(() => {
         if (typeof document !== 'undefined' && document.hidden) return;
+        // STRICT FINISH-BEFORE-SWITCH: hold slideshow cleanly until current card finishes speaking!
+        if (isSpeechActiveNow()) {
+          secs = Math.max(1, secs);
+          setAutoPlayTimer(secs);
+          return;
+        }
         secs -= 1;
         if (secs <= 0) {
           secs = autoPlaySeconds;

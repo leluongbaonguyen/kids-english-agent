@@ -127,50 +127,51 @@ export {
 };
 
 export const STORAGE_KEY = 'kids_native_voice_settings_v1';
-const VOICE_SCHEMA_VERSION = 4;
+const VOICE_SCHEMA_VERSION = 5;
 
 export const DEFAULT_VOICE_SETTINGS = {
   voiceEngineSchemaVersion: VOICE_SCHEMA_VERSION,
-  // English Studio settings
+  // English Studio settings (crisp, natural, bright conversational pace)
   accent: 'US',
   gender: 'female',
   enPersona: 'en_us_thalia',
   enMode: 'natural',
-  rate: 1.0,
-  pitch: 1.0,
-  enWarmth: 0.65,
-  enBreathPauseMs: 165,
+  rate: 1.05,
+  pitch: 1.03,
+  enWarmth: 0.55,
+  enBreathPauseMs: 145,
   enSmartPitch: true,
   enVoiceURI: '',
   volume: 1.0,
   mode: 'cloud_neural', // 'cloud_neural' | 'hybrid' | 'tts' | 'studio'
   expressive: true,
+  strictFinishBeforeSwitch: true, // NEVER cut off active speech before advancing to next card/question/page
   repeatCount: 1,
   repeatDelayMs: 500,
   startDelayMs: 0,
   autoPlayOnCardFlip: true,
   syncGlobalSpeech: true,
-  // Chinese Studio settings
+  // Chinese Studio settings (crisp, bright, natural Mandarin pace)
   zhRegion: 'zh-CN',
   zhPersona: 'xiaoxiao',
-  zhRate: 0.95,
-  zhPitch: 1.02,
+  zhRate: 1.04,
+  zhPitch: 1.03,
   zhVolume: 1.0,
   zhMode: 'natural',
   zhEngine: 'auto', // 'auto' (Clean native browser voice first -> Clean Cloud MP3 only if none) | 'cloud_hd' | 'browser'
-  zhBreathPauseMs: 155,
+  zhBreathPauseMs: 140,
   zhSmartPitch: true,
   zhVoiceURI: '',
-  // Vietnamese Studio settings (default: Anh Minh Đức — natural 6-tone-safe pitch, NO distortion!)
+  // Vietnamese Studio settings (crisp, clear, natural 6-tone-safe pace — NEVER slow or muffled!)
   viRegion: 'vi-HN',
   viPersona: 'hn_minh_duc',
-  viRate: 1.0,
-  viPitch: 0.99,
+  viRate: 1.06,
+  viPitch: 1.02,
   viVolume: 1.0,
-  viWarmth: 0.85,
+  viWarmth: 0.62,
   viMode: 'natural',
   viEngine: 'auto', // 'auto' (Cloud -> Browser vi-VN -> Local AI MMS-TTS) | 'local_ai' | 'browser'
-  viBreathPauseMs: 175,
+  viBreathPauseMs: 145,
   viSmartPitch: true,
   viVoiceURI: '',
   // Transparent Pure-Studio default (0 dB flat, 0% reverb, zero distortion; optional gentle EQ in Mixer Pro)
@@ -210,6 +211,186 @@ const ZH_PERSONA_CLOUD_MAP = {
 };
 
 let currentSpeakingState = { isSpeaking: false, word: null };
+const speechIdleResolvers = new Set();
+
+function notifySpeechIdleResolvers() {
+  if (speechIdleResolvers.size === 0) return;
+  const list = Array.from(speechIdleResolvers);
+  speechIdleResolvers.clear();
+  for (const fn of list) {
+    try { fn(); } catch {}
+  }
+}
+
+function setSpeakingState(isSpeaking, word) {
+  currentSpeakingState = { isSpeaking: Boolean(isSpeaking), word: isSpeaking ? word : null };
+  if (!isSpeaking) {
+    notifySpeechIdleResolvers();
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('kids-speaking-state-changed', { detail: currentSpeakingState }));
+  }
+}
+
+export function getSpeakingState() {
+  return { ...currentSpeakingState };
+}
+
+/**
+ * Real-time check across ALL playback engines (Cloud <audio>, Web Audio PCM/WSOLA,
+ * Local AI MMS-TTS, and browser SpeechSynthesis) to determine if a voice is still active.
+ */
+export function isSpeechActiveNow() {
+  if (currentSpeakingState.isSpeaking) return true;
+  if (currentAudioElement && !currentAudioElement.paused && !currentAudioElement.ended) return true;
+  if (currentBufferSource) return true;
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) return true;
+    } catch {}
+  }
+  return false;
+}
+
+/**
+ * Strict Finish-Before-Switch Barrier:
+ * Resolves ONLY after 100% of the active utterance finishes playing cleanly + a natural
+ * trailing breath pause (`settleMs`), re-checking so chained/bilingual speech is NEVER cut off.
+ */
+export function waitForSpeechToFinish({ maxWaitMs = 45000, settleMs = 340, signal = null } = {}) {
+  const startedAt = Date.now();
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve({ waitedMs: 0, aborted: true, completed: false });
+      return;
+    }
+    const safeMax = Math.max(1000, Math.min(90000, Number(maxWaitMs) || 45000));
+    const safeSettle = Math.max(0, Math.min(2000, Number(settleMs) || 340));
+    let settled = false;
+    let pollTimer = null;
+    let settleTimer = null;
+    let maxTimer = null;
+
+    const cleanup = () => {
+      speechIdleResolvers.delete(onIdlePing);
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
+      if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
+      if (signal && onAbort) {
+        try { signal.removeEventListener('abort', onAbort); } catch {}
+      }
+    };
+
+    const done = (result) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(result);
+    };
+
+    const onAbort = () => done({ waitedMs: Date.now() - startedAt, aborted: true, completed: false });
+    if (signal) {
+      try { signal.addEventListener('abort', onAbort, { once: true }); } catch {}
+    }
+
+    const checkAndSettle = () => {
+      if (settled) return;
+      if (isSpeechActiveNow()) {
+        if (settleTimer) {
+          clearTimeout(settleTimer);
+          settleTimer = null;
+        }
+        return;
+      }
+      if (safeSettle <= 0) {
+        done({ waitedMs: Date.now() - startedAt, aborted: false, completed: true });
+        return;
+      }
+      if (!settleTimer) {
+        settleTimer = setTimeout(() => {
+          settleTimer = null;
+          if (!isSpeechActiveNow()) {
+            done({ waitedMs: Date.now() - startedAt, aborted: false, completed: true });
+          }
+        }, safeSettle);
+      }
+    };
+
+    const onIdlePing = () => checkAndSettle();
+
+    if (!isSpeechActiveNow()) {
+      done({ waitedMs: 0, aborted: false, completed: true });
+      return;
+    }
+
+    speechIdleResolvers.add(onIdlePing);
+    pollTimer = setInterval(checkAndSettle, 140);
+    maxTimer = setTimeout(() => {
+      done({ waitedMs: Date.now() - startedAt, aborted: false, completed: false, timedOut: true });
+    }, safeMax);
+  });
+}
+
+/**
+ * Strict Non-Interrupting Transition Scheduler:
+ * Guarantees BOTH `minDelayMs` has elapsed AND active speech has finished 100% completely
+ * (plus trailing `settleMs`) before invoking `callback()`. Never cuts off speech mid-sentence!
+ * Returns a `cancel()` function for clean unmount / user-override teardown.
+ */
+export function scheduleAfterSpeech(
+  callback,
+  { minDelayMs = 450, settleMs = 380, maxWaitMs = 45000, onWaitingStateChange = null } = {}
+) {
+  if (typeof callback !== 'function') return () => {};
+  const strict = getVoiceSettings().strictFinishBeforeSwitch !== false;
+  let cancelled = false;
+  let delayTimer = null;
+  const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
+  const notifyWait = (waiting) => {
+    if (typeof onWaitingStateChange === 'function') {
+      try { onWaitingStateChange(Boolean(waiting)); } catch {}
+    }
+  };
+
+  const runAfterDelay = async () => {
+    if (cancelled) return;
+    if (strict && isSpeechActiveNow()) {
+      notifyWait(true);
+      await waitForSpeechToFinish({
+        maxWaitMs,
+        settleMs,
+        signal: abortCtrl?.signal || null
+      });
+      notifyWait(false);
+    }
+    if (cancelled) return;
+    try {
+      callback();
+    } catch (err) {
+      console.warn('[NativeSpeechEngine] scheduleAfterSpeech callback error:', err);
+    }
+  };
+
+  const safeDelay = Math.max(0, Number(minDelayMs) || 0);
+  if (strict && isSpeechActiveNow()) {
+    notifyWait(true);
+  }
+  delayTimer = setTimeout(() => {
+    delayTimer = null;
+    runAfterDelay();
+  }, safeDelay);
+
+  return () => {
+    cancelled = true;
+    notifyWait(false);
+    if (delayTimer) {
+      clearTimeout(delayTimer);
+      delayTimer = null;
+    }
+    try { abortCtrl?.abort(); } catch {}
+  };
+}
 
 const listeners = new Set();
 
@@ -317,14 +498,23 @@ function migrateLoadedSettings(rawObj) {
       merged.viBreathPauseMs = 175;
     }
   }
-  // v4 migration: reset over-processed v3 mastering defaults (heavy EQ/reverb/compression) to crystal-clear pure_raw
-  if ((rawObj?.voiceEngineSchemaVersion || 1) < VOICE_SCHEMA_VERSION) {
+  // v4 migration: reset over-processed v3 mastering defaults to crystal-clear pure_raw
+  if ((rawObj?.voiceEngineSchemaVersion || 1) < 4) {
     Object.assign(merged, DEFAULT_STUDIO_MASTERING);
-    if (merged.rate === 0.92) merged.rate = 1.0;
-    if (merged.viRate === 0.96) merged.viRate = 1.0;
     merged.zhEngine = 'auto';
+  }
+  // v5 migration: lift slow/deep defaults to crisp, bright, clear natural pace + strict finish-before-switch
+  if ((rawObj?.voiceEngineSchemaVersion || 1) < VOICE_SCHEMA_VERSION) {
+    if (Number(merged.rate) <= 1.0) merged.rate = 1.05;
+    if (Number(merged.pitch) <= 1.0) merged.pitch = 1.03;
+    if (Number(merged.zhRate) <= 0.96) merged.zhRate = 1.04;
+    if (Number(merged.zhPitch) <= 1.02) merged.zhPitch = 1.03;
+    if (Number(merged.viRate) <= 1.0) merged.viRate = 1.06;
+    if (Number(merged.viPitch) <= 1.0) merged.viPitch = 1.02;
+    merged.strictFinishBeforeSwitch = true;
     merged.voiceEngineSchemaVersion = VOICE_SCHEMA_VERSION;
   }
+  merged.strictFinishBeforeSwitch = merged.strictFinishBeforeSwitch !== false;
   // Always keep Vietnamese pitch inside safe natural range so tones are never distorted
   merged.viPitch = Math.max(0.92, Math.min(1.08, Number(merged.viPitch) || 0.98));
   // Clamp 7-stage Studio Mastering DSP parameters cleanly
@@ -349,7 +539,7 @@ function getAdminBaselineVoiceDefaults() {
 
 export function getVoiceSettings() {
   if (currentSettings) return { ...currentSettings };
-  if (typeof window === 'undefined') return getAdminBaselineVoiceDefaults();
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return getAdminBaselineVoiceDefaults();
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -490,17 +680,6 @@ export function stopSpeaking() {
   }
 
   setSpeakingState(false, null);
-}
-
-function setSpeakingState(isSpeaking, word) {
-  currentSpeakingState = { isSpeaking, word };
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('kids-speaking-state-changed', { detail: currentSpeakingState }));
-  }
-}
-
-export function getSpeakingState() {
-  return { ...currentSpeakingState };
 }
 
 /**
@@ -1201,10 +1380,11 @@ function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null, persona = 
       resolve(ok);
     };
     audio.addEventListener('playing', () => clearTimeout(stallTimer), { once: true });
+    audio.addEventListener('timeupdate', () => clearTimeout(stallTimer), { once: true });
     stallTimer = setTimeout(() => {
       try { audio.pause(); } catch {}
       tryFallbackOrDone(false, 'stall_timeout');
-    }, 7500);
+    }, 12000);
     audio.onended = () => tryFallbackOrDone(true);
     audio.onerror = (ev) => tryFallbackOrDone(false, ev);
     audio.play().then(reapplyRate).catch((err) => tryFallbackOrDone(false, err));
@@ -1656,15 +1836,22 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
   }
   const zhEnginePref = zhCfg ? (options.zhEngine || settings.zhEngine || 'auto') : 'browser';
   const isDialogueCharacterCast = Boolean(options.useCharacterVoice || options.dsp || options.cloudVoiceId);
-  // In 'auto' mode, ALWAYS prefer clean native browser Chinese voices (zero WSOLA pitch distortion!);
-  // only fall back to clean Cloud Mandarin MP3 (0 semitones) if browser has no Chinese voice or user chose 'cloud_hd'.
+  // If browser has a TRUE Neural Chinese voice matching BOTH region AND gender (e.g. Microsoft Edge Yunxi / Yunjian / Xiaoxiao / HsiaoChen),
+  // prefer that crystal-clear human Neural voice directly instead of WSOLA pitch-shifting a fallback MP3!
+  const hasNativeNeuralMatchForZh = Boolean(
+    zhCfg?.voice &&
+    zhCfg.voiceMeta?.isNeural &&
+    zhCfg.voiceMeta?.gender === zhCfg.personaObj?.gender &&
+    (zhCfg.voiceMeta?.region === zhCfg.zhRegion || (zhCfg.zhRegion === 'zh-SG' && zhCfg.voiceMeta?.region === 'zh-CN'))
+  );
   const shouldUseZhCloud =
     isChinese &&
-    (isDialogueCharacterCast ||
-      (zhEnginePref === 'cloud_hd' && zhCfg.zhRegion !== 'zh-HK') ||
-      (zhEnginePref === 'auto' && zhCfg.zhRegion !== 'zh-HK' && !zhCfg.voice));
+    zhEnginePref !== 'browser' &&
+    zhCfg.zhRegion !== 'zh-HK' &&
+    (zhEnginePref === 'cloud_hd' ||
+      (isDialogueCharacterCast && !hasNativeNeuralMatchForZh) ||
+      (!isDialogueCharacterCast && !zhCfg.voice));
   if (shouldUseZhCloud) {
-    // Keep normal Chinese speech 100% natural (0 semitones, 0 artificial pitch-warble!) unless explicitly cast in dialogue
     const zhCloudOpts = isDialogueCharacterCast
       ? options
       : { ...options, dsp: { semitones: 0, lowGainDb: 0, midGainDb: 0, highGainDb: 0 } };
@@ -1715,14 +1902,30 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
         utterance.volume = effectiveVolume;
 
         let done = false;
+        let guardTimer = null;
+        let extensionsLeft = 4;
         const finish = (ok) => {
           if (done) return;
           done = true;
-          clearTimeout(guardTimer);
+          if (guardTimer) clearTimeout(guardTimer);
           resolve(ok);
         };
-        const guardMs = Math.min(18000, Math.max(4000, Math.ceil((clauseText.length * 210) / Math.max(0.45, clampedRate))));
-        const guardTimer = setTimeout(() => finish(true), guardMs);
+        // Generous per-language duration calculation so long Hanzi/VI/EN sentences NEVER resolve early & cut off!
+        const msPerChar = isChinese ? 460 : isVietnamese ? 185 : 155;
+        const guardMs = Math.min(60000, Math.max(6000, Math.ceil((clauseText.length * msPerChar) / Math.max(0.45, clampedRate)) + 6000));
+        const scheduleGuard = (waitMs) => {
+          guardTimer = setTimeout(() => {
+            if (done) return;
+            // If browser speechSynthesis is STILL actively speaking, extend gracefully instead of cutting off!
+            if (myToken === playbackToken && extensionsLeft > 0 && window.speechSynthesis?.speaking) {
+              extensionsLeft -= 1;
+              scheduleGuard(4500);
+              return;
+            }
+            finish(true);
+          }, waitMs);
+        };
+        scheduleGuard(guardMs);
         utterance.onend = () => finish(true);
         utterance.onerror = () => finish(false);
         window.speechSynthesis.speak(utterance);
@@ -1862,6 +2065,10 @@ export async function speakWord(text, options = {}) {
   const repeatDelay = options.repeatDelayMs !== undefined ? options.repeatDelayMs : (settings.repeatDelayMs || 500);
   const cleanText = String(text).trim();
   if (!cleanText) return;
+  if (options.preserveIfSameSpeaking && isSpeechActiveNow() && currentSpeakingState.word === cleanText) {
+    await waitForSpeechToFinish({ settleMs: 120 });
+    return;
+  }
 
   stopSpeaking();
   unlockAudioOutputForGesture();
@@ -1958,6 +2165,10 @@ export async function speakChineseWord(hanzi, meaningVi = '', options = {}) {
   const viText = String(meaningVi || options.meaningVi || '').trim();
   const shouldSpeakVi = Boolean(options.bilingual && viText);
   if (!zhText) return;
+  if (options.preserveIfSameSpeaking && isSpeechActiveNow() && currentSpeakingState.word === zhText) {
+    await waitForSpeechToFinish({ settleMs: 120 });
+    return;
+  }
 
   const settings = getVoiceSettings();
   const effectiveZhMode = options.zhMode || settings.zhMode || 'natural';

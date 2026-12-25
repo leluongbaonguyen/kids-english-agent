@@ -825,7 +825,7 @@ export const VIETNAMESE_REGIONS = {
       cadence: 'Điềm đạm, tròn vành rõ chữ, nhấn nhẹ từ khóa mang nghĩa chính',
       sampleNote: 'Mã số 105: một trăm linh năm • Giá 50.000đ: năm mươi nghìn đồng'
     },
-    prosody: { rateBias: -0.02, commaPauseMs: 165, sentencePauseMs: 265, questionLift: 0.026, statementDrop: -0.028 }
+    prosody: { rateBias: 0.0, commaPauseMs: 140, sentencePauseMs: 220, questionLift: 0.026, statementDrop: -0.024 }
   },
   'vi-HUE': {
     id: 'vi-HUE',
@@ -843,7 +843,7 @@ export const VIETNAMESE_REGIONS = {
       cadence: 'Chậm rãi, mềm mại, kéo nhẹ nhịp nghỉ cuối vế đầy truyền cảm',
       sampleNote: 'Xin chào bạn, chúc bạn một buổi chiều thật nhẹ nhàng và ấm áp!'
     },
-    prosody: { rateBias: -0.06, commaPauseMs: 195, sentencePauseMs: 300, questionLift: 0.02, statementDrop: -0.024 }
+    prosody: { rateBias: -0.02, commaPauseMs: 165, sentencePauseMs: 245, questionLift: 0.02, statementDrop: -0.022 }
   },
   'vi-SG': {
     id: 'vi-SG',
@@ -878,11 +878,11 @@ export const VIETNAMESE_VOICE_PERSONAS = {
     traitTags: ['Trầm ấm', 'Chuẩn Hà Nội', 'Rõ ngữ nghĩa'],
     fptVoice: 'leminh',
     azureVoice: 'vi-VN-NamMinhNeural',
-    pitch: 0.98,
-    fallbackPitchShift: -0.02,
-    rateOffset: -0.03,
-    warmth: 0.85,
-    breathPauseMs: 185,
+    pitch: 1.01,
+    fallbackPitchShift: 0.0,
+    rateOffset: 0.02,
+    warmth: 0.62,
+    breathPauseMs: 140,
     toneStability: 0.96,
     meters: { brightness: 34, pace: 46, expressiveness: 76 },
     signatureLine: 'Chào bạn. Hôm nay mình cùng học chậm rãi, rõ từng thanh điệu và ý nghĩa của câu nhé.',
@@ -900,11 +900,11 @@ export const VIETNAMESE_VOICE_PERSONAS = {
     traitTags: ['Trong sáng', 'Thanh lịch', 'Chuẩn sư phạm'],
     fptVoice: 'banmai',
     azureVoice: 'vi-VN-HoaiMyNeural',
-    pitch: 1.0,
-    fallbackPitchShift: 0.0,
-    rateOffset: -0.01,
-    warmth: 0.72,
-    breathPauseMs: 170,
+    pitch: 1.02,
+    fallbackPitchShift: 0.01,
+    rateOffset: 0.02,
+    warmth: 0.58,
+    breathPauseMs: 135,
     toneStability: 0.95,
     meters: { brightness: 70, pace: 52, expressiveness: 74 },
     signatureLine: 'Xin chào! Cô là Hà Linh, chúng ta cùng đọc chuẩn từng dấu câu và thanh điệu tiếng Việt nhé!',

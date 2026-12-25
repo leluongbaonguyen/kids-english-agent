@@ -46,8 +46,8 @@ const DEFAULT_SNAPSHOT = {
     musicVolume: 0.45,
     soundEffectsEnabled: true,
     autoSpeakOnCard: true,
-    speechRateEn: 0.92,
-    speechRateZh: 0.88,
+    speechRateEn: 1.04,
+    speechRateZh: 1.02,
     maxDailyWords: 15,
     defaultChildLockPin: '1234',
     strictFailClosedAuth: true,
@@ -345,8 +345,8 @@ export function isFeatureFlagEnabled(flagKey, fallback = true, snap = currentSna
 export function getSystemSpeechDefaults(snap = currentSnapshot) {
   const cfg = snap?.systemConfig || {};
   return {
-    speechRateEn: Math.max(0.5, Math.min(1.6, Number(cfg.speechRateEn) || 0.92)),
-    speechRateZh: Math.max(0.5, Math.min(1.6, Number(cfg.speechRateZh) || 0.88)),
+    speechRateEn: Math.max(0.5, Math.min(1.6, Number(cfg.speechRateEn) || 1.04)),
+    speechRateZh: Math.max(0.5, Math.min(1.6, Number(cfg.speechRateZh) || 1.02)),
     autoSpeakOnCard: cfg.autoSpeakOnCard !== false,
     soundEffectsEnabled: cfg.soundEffectsEnabled !== false
   };
