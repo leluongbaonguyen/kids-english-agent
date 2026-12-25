@@ -43,6 +43,7 @@ import {
 import { HSK30_TOTAL_WORDS } from '../services/hsk30VocabService.js';
 import HskCbtQuestionBody, { playQuestionAudio } from './HskCbtQuestionBody.jsx';
 import { stopSpeaking, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
+import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import {
@@ -407,6 +408,55 @@ export default function HskExamSuite({
     });
     setCbtHistory(recorded.history);
     setWrongBook(loadWrongBook());
+    // Sync every wrong HSK CBT question (with full stem, Pinyin, ALL options & explanation) into Global Mistake Notebook Pro
+    try {
+      const qs = Array.isArray(activeExam.questions) ? activeExam.questions : [];
+      qs.forEach((q, qi) => {
+        const evalRes = evaluateCbtQuestion(q, answers[q.id ?? qi]);
+        if (!evalRes?.isCorrect) {
+          const rawOpts = Array.isArray(q.options) ? q.options : [];
+          const correctText =
+            typeof q.correctAnswer === 'string'
+              ? q.correctAnswer
+              : typeof q.answer === 'number' && rawOpts[q.answer]
+                ? (typeof rawOpts[q.answer] === 'string' ? rawOpts[q.answer] : (rawOpts[q.answer]?.text || rawOpts[q.answer]?.label || ''))
+                : String(q.answer || evalRes?.correctDisplay || '');
+          const chosenVal = answers[q.id ?? qi];
+          const chosenText =
+            typeof chosenVal === 'number' && rawOpts[chosenVal]
+              ? (typeof rawOpts[chosenVal] === 'string' ? rawOpts[chosenVal] : (rawOpts[chosenVal]?.text || rawOpts[chosenVal]?.label || ''))
+              : String(chosenVal ?? '(Bỏ trống)');
+          recordDetailedMistake({
+            exercise: {
+              uid: `hsk_cbt:${activeExam.id}:${q.id ?? qi}`,
+              mode: 'grammar_theory',
+              lang: 'zh',
+              level: `HSK ${activeExam.level || 1}`,
+              tier: Math.min(10, Number(activeExam.level) || 1),
+              term: q.targetWord || q.hanzi || correctText,
+              phonetic: q.pinyin || '',
+              meaning: q.meaningVi || q.translation || '',
+              prompt: q.question || q.prompt || q.passage || `Câu HSK #${qi + 1}`,
+              subPrompt: [q.instruction, q.pinyin, q.passage && q.passage !== q.question ? q.passage : ''].filter(Boolean).join(' • '),
+              sentence: q.sentence || q.audioText || '',
+              sentenceVi: q.translation || q.explanation || '',
+              explanation: q.explanation || q.rationale || '',
+              answerDisplay: correctText,
+              options: rawOpts.map((o, oi) => ({
+                id: `hsk_${oi}`,
+                label: typeof o === 'string' ? o : (o?.text || o?.label || String(o)),
+                sub: typeof o === 'object' ? (o?.pinyin || '') : '',
+                isCorrect: typeof q.answer === 'number' ? oi === q.answer : (typeof o === 'string' ? o : o?.text) === correctText
+              }))
+            },
+            chosenAnswer: chosenText,
+            elapsedSec: Math.round((Number(elapsedSec) || 0) / Math.max(1, qs.length)),
+            source: 'hsk_exam',
+            sourceLabel: `🀄 ${activeExam.title || `Đề Thi HSK ${activeExam.level || 1}`}`
+          });
+        }
+      });
+    } catch {}
     setLastAttemptSummary({ ...summary, wrongAdded: recorded.wrongAdded });
     setSubmitted(true);
     setConfirmSubmitWarn(false);

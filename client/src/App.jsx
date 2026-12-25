@@ -11,6 +11,7 @@ import { CuteCursorLayer } from './components/CuteCursorLayer.jsx';
 import { AutoSleepStatusPill } from './components/AutoSleepStatusPill.jsx';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { OPEN_CURSOR_PICKER_EVENT } from './services/cuteCursorEngine.js';
+import { OPEN_MISTAKE_NOTEBOOK_EVENT } from './services/mistakeNotebookService.js';
 import { ToastContainer } from './components/ToastContainer.jsx';
 import VietnameseTtsStatusPill from './components/VietnameseTtsStatusPill.jsx';
 import { MobileBottomBar } from './components/MobileBottomBar.jsx';
@@ -83,6 +84,7 @@ import {
 
 const UserVaultStatusModal = lazyWithRetry(() => import('./components/UserVaultStatusModal.jsx'));
 const CuteCursorPickerModal = lazyWithRetry(() => import('./components/CuteCursorPickerModal.jsx'));
+const MistakeNotebookProModal = lazyWithRetry(() => import('./components/MistakeNotebookProModal.jsx'));
 const EcoSleepControlModal = lazyWithRetry(() => import('./components/EcoSleepControlModal.jsx'));
 const GlobalCommandPalette = lazyWithRetry(() => import('./components/GlobalCommandPalette.jsx'));
 const BackgroundMusicPlayer = lazyWithRetry(() =>
@@ -260,6 +262,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [adminPreviewMotifId, setAdminPreviewMotifId] = useState('');
   const [adminPreviewCursorId, setAdminPreviewCursorId] = useState('');
   const [cursorPickerOpen, setCursorPickerOpen] = useState(false);
+  const [globalMistakeNotebook, setGlobalMistakeNotebook] = useState({ open: false, tab: 'questions', source: 'all' });
   const [communityChatState, setCommunityChatState] = useState({ open: false, channel: 'general', roomInviteCode: '' });
   const [longmanTrigger, setLongmanTrigger] = useState(0);
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
@@ -318,7 +321,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     window.addEventListener('kids-open-study-clock', onOpenClock);
     window.addEventListener('kids-study-timer-remote-sync', onRemoteTimerSync);
     const onOpenCursorPicker = () => setCursorPickerOpen(true);
+    const onOpenMistakeNotebook = (ev) => {
+      const d = ev?.detail || {};
+      setGlobalMistakeNotebook({
+        open: true,
+        tab: d.tab || 'questions',
+        source: d.source || 'all'
+      });
+    };
     window.addEventListener(OPEN_CURSOR_PICKER_EVENT, onOpenCursorPicker);
+    window.addEventListener(OPEN_MISTAKE_NOTEBOOK_EVENT, onOpenMistakeNotebook);
     if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener('message', onSwMessage);
     }
@@ -326,6 +338,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       window.removeEventListener('kids-open-study-clock', onOpenClock);
       window.removeEventListener('kids-study-timer-remote-sync', onRemoteTimerSync);
       window.removeEventListener(OPEN_CURSOR_PICKER_EVENT, onOpenCursorPicker);
+      window.removeEventListener(OPEN_MISTAKE_NOTEBOOK_EVENT, onOpenMistakeNotebook);
       if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
         navigator.serviceWorker.removeEventListener('message', onSwMessage);
       }
@@ -1610,6 +1623,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                   adminConfig={liveSysCfg.cuteCursorConfig}
                   role={currentUser?.role || 'student'}
                   addToast={addToast}
+                />
+              )}
+              {globalMistakeNotebook.open && (
+                <MistakeNotebookProModal
+                  isOpen={globalMistakeNotebook.open}
+                  initialTab={globalMistakeNotebook.tab}
+                  initialSource={globalMistakeNotebook.source}
+                  onClose={() => setGlobalMistakeNotebook((prev) => ({ ...prev, open: false }))}
                 />
               )}
               {canAccessSystemOps && ecoModalOpen && (

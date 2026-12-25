@@ -49,6 +49,12 @@ import {
   reclaimInactiveRouteCachesNow
 } from '../services/resourceLifecycleManager.js';
 import { getAppUpdateState, subscribeAppUpdate } from '../services/appUpdateService.js';
+import {
+  getMistakeNotebook,
+  subscribeMistakeNotebook,
+  computeNotebookAnalytics,
+  openGlobalMistakeNotebook
+} from '../services/mistakeNotebookService.js';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
@@ -165,6 +171,7 @@ function SystemVerticalSidebarInner({
   const [ecoSnap, setEcoSnap] = useState(() => getLifecycleSnapshot());
   const [updateState, setUpdateState] = useState(() => getAppUpdateState());
   const [aiReminderCount, setAiReminderCount] = useState(0);
+  const [mistakeActiveCount, setMistakeActiveCount] = useState(() => computeNotebookAnalytics(getMistakeNotebook()).activeCount);
   const activeMotif = useActiveLayoutMotif();
   const searchInputRef = useRef(null);
 
@@ -178,6 +185,9 @@ function SystemVerticalSidebarInner({
     const unsubProg = subscribeLearningProgress(setProgressSnap);
     const unsubEco = subscribeLifecycle(setEcoSnap);
     const unsubUpd = subscribeAppUpdate(setUpdateState);
+    const unsubNb = subscribeMistakeNotebook((nb) => {
+      setMistakeActiveCount(computeNotebookAnalytics(nb).activeCount);
+    });
     const onCount = (e) => setAiReminderCount(Math.max(0, Number(e?.detail?.urgentCount) || 0));
     window.addEventListener('kids-ai-reminder-count', onCount);
     return () => {
@@ -185,6 +195,7 @@ function SystemVerticalSidebarInner({
       unsubProg();
       unsubEco();
       unsubUpd();
+      unsubNb();
       window.removeEventListener('kids-ai-reminder-count', onCount);
     };
   }, []);
@@ -232,6 +243,16 @@ function SystemVerticalSidebarInner({
               detail: { channel: 'general' }
             })
           )
+      },
+      {
+        id: 'tool_mistake_notebook',
+        Icon: BookOpen,
+        iconColor: 'text-rose-300',
+        label: 'Sổ Tay Lỗi Sai Pro',
+        desc: 'Xem toàn bộ đề sai, phân tích 6 tầng & ghi chú',
+        badge: mistakeActiveCount > 0 ? String(mistakeActiveCount > 99 ? '99+' : mistakeActiveCount) : 'PRO',
+        badgeTone: mistakeActiveCount > 0 ? 'rose' : 'emerald',
+        run: () => openGlobalMistakeNotebook({ tab: 'questions', source: 'all' })
       },
       {
         id: 'tool_ai_copilot',
@@ -333,7 +354,7 @@ function SystemVerticalSidebarInner({
         run: () => onOpenCommandPalette?.()
       }
     ],
-    [aiReminderCount, activeTab, onOpenLongman, onOpenDashboardModal, onOpenHomework, onOpenCommandPalette]
+    [aiReminderCount, mistakeActiveCount, activeTab, onOpenLongman, onOpenDashboardModal, onOpenHomework, onOpenCommandPalette]
   );
 
   const systemItems = useMemo(

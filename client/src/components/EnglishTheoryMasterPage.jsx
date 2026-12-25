@@ -26,6 +26,7 @@ import {
   cleanTheoryTextForVietnameseTts
 } from '../utils/theorySpeechBuilder.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
+import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 import { loadUiSlice, saveUiSlice } from '../services/userStateVault.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
@@ -267,6 +268,33 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
       addToast?.('🎉 Chính xác tuyệt đối! +3 ⭐', 'success');
     } else {
       playMismatchSound();
+      try {
+        recordDetailedMistake({
+          exercise: {
+            uid: `en_theory:${currentQuiz.id || quizIdx}`,
+            mode: 'grammar_theory',
+            lang: 'en',
+            level: currentQuiz.level || 'A1–C2',
+            term: currentQuiz.answer || '',
+            meaning: currentQuiz.explanation || '',
+            prompt: currentQuiz.question || currentQuiz.prompt || '',
+            subPrompt: currentQuiz.topic ? `Chuyên đề: ${currentQuiz.topic}` : (currentQuiz.domain || ''),
+            sentence: currentQuiz.sentence || '',
+            sentenceVi: currentQuiz.explanation || '',
+            explanation: currentQuiz.explanation || '',
+            answerDisplay: currentQuiz.answer || '',
+            options: (currentQuiz.options || []).map((lbl, oi) => ({
+              id: `ent_${oi}`,
+              label: String(lbl),
+              isCorrect: lbl === currentQuiz.answer
+            }))
+          },
+          chosenAnswer: opt,
+          elapsedSec: 0,
+          source: 'en_theory',
+          sourceLabel: `📘 Lý Thuyết Anh (${currentQuiz.level || 'A0–C2'})`
+        });
+      } catch {}
     }
     const enReplay = currentQuiz.sentence || currentQuiz.answer;
     if (enReplay) {

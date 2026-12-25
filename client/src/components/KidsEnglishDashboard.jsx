@@ -64,6 +64,7 @@ import {
   getDailyStreakState,
   emitProgressUpdated
 } from '../services/learningProgressHub.js';
+import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
@@ -2808,6 +2809,38 @@ export function KidsEnglishDashboard({
       setQuizAnswered(true);
       setStreakCount(0);
       setShowSadOverlay(true);
+      if (currentQuizCard) {
+        try {
+          const qPrompt =
+            quizMode === 'word_to_meaning'
+              ? `Chọn nghĩa tiếng Việt chuẩn nhất của từ "${currentQuizCard.word}"${currentQuizCard.ipa ? ` (${currentQuizCard.ipa})` : ''}`
+              : quizMode === 'fill_sentence'
+                ? `Điền từ tiếng Anh thích hợp vào câu: "${String(currentQuizCard.example || '').replace(new RegExp(currentQuizCard.word || '', 'ig'), '_____')}"`
+                : `Chọn từ tiếng Anh tương ứng với nghĩa: "${currentQuizCard.meaning}"`;
+          recordDetailedMistake({
+            exercise: {
+              uid: `en_quiz:${quizMode}:${currentQuizCard.id || currentQuizCard.word}`,
+              mode: 'mcq',
+              lang: 'en',
+              level: currentQuizCard.level || 'L1',
+              term: currentQuizCard.word,
+              phonetic: currentQuizCard.ipa || '',
+              pos: currentQuizCard.category || 'Từ vựng',
+              meaning: currentQuizCard.meaning,
+              prompt: qPrompt,
+              subPrompt: currentQuizCard.exampleVi ? `Ngữ cảnh: ${currentQuizCard.exampleVi}` : '',
+              sentence: currentQuizCard.example || '',
+              sentenceVi: currentQuizCard.exampleVi || '',
+              answerDisplay: correctAnswer,
+              options: quizOptions.map((lbl, oi) => ({ id: `qz_${oi}`, label: lbl, isCorrect: lbl === correctAnswer }))
+            },
+            chosenAnswer: '⏰ Hết giờ',
+            elapsedSec: 15,
+            source: 'en_quiz',
+            sourceLabel: `🎯 100 Trắc Nghiệm Anh (${currentQuizCard.level || 'L1'})`
+          });
+        } catch {}
+      }
       if (addToast) addToast(`⏰ Hết giờ rồi Minh Anh ơi! Đáp án đúng là: ${correctAnswer}`, 'warning');
       if (currentQuizCard?.word) speakEnglishInstant(currentQuizCard.word);
       return;
@@ -2878,6 +2911,38 @@ export function KidsEnglishDashboard({
     } else {
       setStreakCount(0);
       setShowSadOverlay(true);
+      if (currentQuizCard) {
+        try {
+          const qPrompt =
+            quizMode === 'word_to_meaning'
+              ? `Chọn nghĩa tiếng Việt chuẩn nhất của từ "${currentQuizCard.word}"${currentQuizCard.ipa ? ` (${currentQuizCard.ipa})` : ''}`
+              : quizMode === 'fill_sentence'
+                ? `Điền từ tiếng Anh thích hợp vào câu: "${String(currentQuizCard.example || '').replace(new RegExp(currentQuizCard.word || '', 'ig'), '_____')}"`
+                : `Chọn từ tiếng Anh tương ứng với nghĩa: "${currentQuizCard.meaning}"`;
+          recordDetailedMistake({
+            exercise: {
+              uid: `en_quiz:${quizMode}:${currentQuizCard.id || currentQuizCard.word}`,
+              mode: 'mcq',
+              lang: 'en',
+              level: currentQuizCard.level || 'L1',
+              term: currentQuizCard.word,
+              phonetic: currentQuizCard.ipa || '',
+              pos: currentQuizCard.category || 'Từ vựng',
+              meaning: currentQuizCard.meaning,
+              prompt: qPrompt,
+              subPrompt: currentQuizCard.exampleVi ? `Ngữ cảnh: ${currentQuizCard.exampleVi}` : '',
+              sentence: currentQuizCard.example || '',
+              sentenceVi: currentQuizCard.exampleVi || '',
+              answerDisplay: correctAnswer,
+              options: quizOptions.map((lbl, oi) => ({ id: `qz_${oi}`, label: lbl, isCorrect: lbl === correctAnswer }))
+            },
+            chosenAnswer: option,
+            elapsedSec: Math.max(0.5, 15 - (quizTimeLeft || 0)),
+            source: 'en_quiz',
+            sourceLabel: `🎯 100 Trắc Nghiệm Anh (${currentQuizCard.level || 'L1'})`
+          });
+        } catch {}
+      }
       if (addToast) addToast(`Bé hãy nghe phát âm chuẩn và thử lại nhé! Đáp án là: ${correctAnswer}`, 'info');
       if (currentQuizCard?.word) {
         speakEnglishInstant(currentQuizCard.word);
@@ -6879,6 +6944,7 @@ export function KidsEnglishDashboard({
           isOpen={isUserProfileOpen}
           onClose={() => setIsUserProfileOpen(false)}
           currentActor={currentActor}
+          currentUser={currentUserProps}
           onSwitchActor={onSwitchActorProps || handleRequestSwitchActor}
           onLogout={onLogoutProps}
           stars={stars}

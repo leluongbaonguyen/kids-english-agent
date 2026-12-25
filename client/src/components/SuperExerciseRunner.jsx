@@ -504,11 +504,18 @@ export default function SuperExerciseRunner({
       } else {
         playMismatchSound();
         try {
+          const srcKind = singleQuestionMode ? 'dino_runner' : (stage ? 'campaign_300' : 'super_arena');
+          const srcLbl = singleQuestionMode
+            ? '🦖 Khủng Long Pro'
+            : stage
+              ? `🗺️ 300 Ải • Cấp ${tier} • Ải ${stage}`
+              : (title || '🧠 Siêu Bài Tập Arena');
           recordDetailedMistake({
-            exercise: current,
+            exercise: { ...current, tier, badge: current.badge || theme.arenaTag },
             chosenAnswer: entry.chosenLabel,
             elapsedSec,
-            source: singleQuestionMode ? 'dino_runner' : (stage ? 'campaign_300' : 'super_arena')
+            source: srcKind,
+            sourceLabel: srcLbl
           });
         } catch {}
         if (showAnswerFx) {

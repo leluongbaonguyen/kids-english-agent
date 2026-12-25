@@ -29,6 +29,7 @@ import {
   cleanTheoryTextForVietnameseTts
 } from '../utils/theorySpeechBuilder.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
+import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
 import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
@@ -293,6 +294,34 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       addToast?.('🎉 Chính xác tuyệt đối! +3 ⭐', 'success');
     } else {
       playMismatchSound();
+      try {
+        recordDetailedMistake({
+          exercise: {
+            uid: `zh_theory:${currentQuiz.id || quizIdx}`,
+            mode: 'grammar_theory',
+            lang: 'zh',
+            level: currentQuiz.level || 'HSK 1–9',
+            term: currentQuiz.answer || '',
+            phonetic: currentQuiz.pinyin || '',
+            meaning: currentQuiz.explanation || '',
+            prompt: currentQuiz.question || currentQuiz.prompt || '',
+            subPrompt: currentQuiz.pinyin || currentQuiz.topic || '',
+            sentence: currentQuiz.sentence || '',
+            sentenceVi: currentQuiz.explanation || '',
+            explanation: currentQuiz.explanation || '',
+            answerDisplay: currentQuiz.answer || '',
+            options: (currentQuiz.options || []).map((lbl, oi) => ({
+              id: `zht_${oi}`,
+              label: String(lbl),
+              isCorrect: lbl === currentQuiz.answer
+            }))
+          },
+          chosenAnswer: opt,
+          elapsedSec: 0,
+          source: 'zh_theory',
+          sourceLabel: `🏮 Lý Thuyết Trung (${currentQuiz.level || 'HSK'})`
+        });
+      } catch {}
     }
   };
 
