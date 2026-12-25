@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Music, Play, Pause, Volume2, VolumeX, SkipBack, SkipForward, ListMusic, Plus, Trash2, Settings, Sparkles, Upload, Shield, X, ChevronDown, GripVertical, RotateCcw } from 'lucide-react';
+import { Music, Play, Pause, Volume2, VolumeX, SkipBack, SkipForward, ListMusic, Plus, Trash2, Settings, Sparkles, Upload, Shield, X, ChevronDown, GripVertical, RotateCcw, EyeOff, Eye } from 'lucide-react';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { useFreeFloatingPosition } from '../hooks/useFreeFloatingPosition.js';
@@ -211,9 +211,32 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
       window.removeEventListener('kids-speaking-state-changed', onSpeechState);
     };
   }, []);
-  // Default collapsed to compact 3D Music Orb so it NEVER overlaps page cards; drag freely anywhere!
+  // Default collapsed to sleek low-profile Music Orb; user can drag freely OR hide completely!
   const [showWidget, setShowWidget] = useState(false);
+  const [isOrbHidden, setIsOrbHidden] = useState(() => {
+    try {
+      return localStorage.getItem('kids_float_hidden_music_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [showAdminModal, setShowAdminModal] = useState(false);
+
+  const toggleOrbHidden = (nextHidden) => {
+    const val = typeof nextHidden === 'boolean' ? nextHidden : !isOrbHidden;
+    setIsOrbHidden(val);
+    try {
+      if (val) localStorage.setItem('kids_float_hidden_music_v1', '1');
+      else localStorage.removeItem('kids_float_hidden_music_v1');
+    } catch {}
+    if (val) {
+      setShowWidget(false);
+      setShowPlaylist(false);
+      addToast?.('🔇 Đã ẩn nút Nhạc nổi cho gọn màn hình — mở lại bất cứ lúc nào ở Menu → Nhạc Chill!', 'info');
+    } else {
+      addToast?.('🎵 Đã hiện lại nút Nhạc nổi (kéo di chuyển tự do khắp màn hình).', 'success');
+    }
+  };
 
   const musicFloat = useFreeFloatingPosition({
     storageKey: 'kids_float_pos_music_v1',
@@ -553,12 +576,17 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
     <>
       <audio ref={audioElemRef} loop />
 
-      {/* Free-Floating Draggable BGM Music Player Widget (Never blocks content; drag freely anywhere!) */}
+      {/* Free-Floating Draggable BGM Music Player Widget (Never blocks content; drag freely or hide cleanly!) */}
+      {(showWidget || !isOrbHidden) && (
       <div
         ref={musicFloat.containerRef}
         data-free-pos={musicFloat.hasCustomPos ? 'true' : 'false'}
         style={musicFloat.floatingStyle}
-        className={`music-player-anchor ${musicFloat.isDragging ? '' : 'transition-[left] duration-200 ease-out'} no-print fixed bottom-[calc(env(safe-area-inset-bottom,0px)+80px)] left-2.5 md:bottom-5 md:left-5 z-[46] select-none font-sans ${!showWidget && !isPlaying ? 'hidden md:block' : 'block'}`}
+        className={`music-player-anchor no-print z-[46] select-none font-sans ${
+          musicFloat.hasCustomPos
+            ? 'fixed'
+            : `${musicFloat.isDragging ? '' : 'transition-[left] duration-200 ease-out'} fixed bottom-[calc(env(safe-area-inset-bottom,0px)+80px)] left-2.5 md:bottom-4 md:left-4`
+        } ${!showWidget && !isPlaying ? 'hidden md:block' : 'block'}`}
       >
         {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
         {showWidget && showPlaylist && (
@@ -686,6 +714,15 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
               </div>
 
               <div className="flex items-center gap-1 shrink-0" data-no-drag="true">
+                <button
+                  type="button"
+                  onClick={() => toggleOrbHidden(!isOrbHidden)}
+                  className="h-7 w-7 shrink-0 flex items-center justify-center rounded-lg bg-slate-800/90 border border-slate-700/80 text-slate-300 hover:text-amber-200 hover:bg-slate-700 transition cursor-pointer"
+                  title={isOrbHidden ? 'Hiện lại nút nhạc nổi ngoài màn hình' : 'Ẩn nút nhạc nổi cho gọn màn hình'}
+                  aria-label={isOrbHidden ? 'Hiện lại nút nhạc nổi' : 'Ẩn nút nhạc nổi'}
+                >
+                  {isOrbHidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                </button>
                 {musicFloat.hasCustomPos && (
                   <button
                     type="button"
@@ -815,37 +852,62 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
             </div>
           </div>
         ) : (
-          <button
-            type="button"
-            {...musicFloat.dragHandlers}
-            onClick={() => {
-              if (musicFloat.consumeWasDragged()) return;
-              setShowWidget(true);
-            }}
-            onDoubleClick={() => musicFloat.resetPosition()}
-            className={`music-collapse-orb group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border ${musicFloat.isDragging ? 'border-amber-300 scale-105 cursor-grabbing' : 'border-pink-400/80 hover:scale-105 active:scale-95 cursor-grab'} shadow-[0_8px_24px_rgba(236,72,153,0.42)] opacity-95 hover:opacity-100 transition-transform duration-150 touch-none`}
-            style={{
-              background: 'radial-gradient(circle at 35% 35%, #231434 0%, #0b0618 70%, #04020a 100%)'
-            }}
-            title="Kéo tự do khắp màn hình • Bấm để mở bảng điều khiển nhạc • Nhấp đúp để về góc mặc định"
-            aria-label="Mở trình phát nhạc chill"
-          >
-            <div
-              className={`relative flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-pink-500 via-rose-500 to-amber-400 text-white shadow-inner border border-white/40 ${
-                isPlaying ? 'animate-spin-slow' : ''
+          <div className="group/orb relative inline-flex items-center justify-center">
+            <button
+              type="button"
+              {...musicFloat.dragHandlers}
+              onClick={() => {
+                if (musicFloat.consumeWasDragged()) return;
+                setShowWidget(true);
+              }}
+              onDoubleClick={() => musicFloat.resetPosition()}
+              className={`music-collapse-orb relative flex items-center justify-center w-9 h-9 rounded-full border backdrop-blur-md transition-opacity duration-200 touch-none ${
+                musicFloat.isDragging
+                  ? 'border-amber-300 scale-105 cursor-grabbing opacity-100 shadow-[0_6px_18px_rgba(236,72,153,0.45)]'
+                  : isPlaying
+                    ? 'border-pink-400/75 opacity-85 hover:opacity-100 cursor-grab shadow-[0_4px_14px_rgba(236,72,153,0.3)]'
+                    : 'border-white/20 opacity-45 hover:opacity-100 hover:border-pink-400/70 cursor-grab shadow-md'
               }`}
+              style={{
+                background: 'rgba(13, 10, 31, 0.82)'
+              }}
+              title="Giữ & kéo di chuyển tự do khắp màn hình • Bấm mở nhạc • Nhấp đúp về góc mặc định"
+              aria-label="Mở trình phát nhạc chill"
             >
-              <Music className="h-3.5 w-3.5 text-white drop-shadow" />
-            </div>
+              <div
+                className={`relative flex items-center justify-center w-6 h-6 rounded-full bg-gradient-to-tr from-pink-500/90 via-rose-500/90 to-amber-400/90 text-white ${
+                  isPlaying ? 'animate-spin-slow' : ''
+                }`}
+              >
+                <Music className="h-3 w-3 text-white" />
+              </div>
 
-            {isPlaying && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-400 border-2 border-slate-950"></span>
-              </span>
-            )}
-          </button>
+              {isPlaying && (
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 border border-slate-950"></span>
+                </span>
+              )}
+            </button>
+
+            {/* Discreet hover-only 1-click Hide button so user can clear screen completely */}
+            <button
+              type="button"
+              data-no-drag="true"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleOrbHidden(true);
+              }}
+              className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-900/95 border border-white/30 text-slate-300 hover:bg-rose-500 hover:text-white hover:border-rose-300 flex items-center justify-center opacity-0 group-hover/orb:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shadow"
+              title="Ẩn nút Nhạc nổi cho gọn màn hình"
+              aria-label="Ẩn nút Nhạc nổi"
+            >
+              <X className="w-2.5 h-2.5" />
+            </button>
+          </div>
         )}
       </div>
+      )}
 
       {/* Admin Music & 3D Background Controller Modal (👨‍💼 Lê Lương Bảo Nguyên Only) */}
       {showAdminModal && currentActor === 'bao_nguyen' && (

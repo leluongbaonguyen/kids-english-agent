@@ -20,6 +20,7 @@ import {
   Target,
   Bell,
   Clock,
+  Eye,
   EyeOff,
   RotateCcw,
   Maximize2,
@@ -201,6 +202,8 @@ export default function GlobalAiCopilotDrawer({
   onNavigateTab,
   addToast,
   launchState = null,
+  isOrbHidden = false,
+  onToggleOrbHidden = null,
   onRemindersChanged,
   onClose
 }) {
@@ -741,6 +744,21 @@ export default function GlobalAiCopilotDrawer({
             >
               {isWide ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             </button>
+            {onToggleOrbHidden && (
+              <button
+                type="button"
+                onClick={() => onToggleOrbHidden(!isOrbHidden)}
+                className={`p-1.5 rounded-xl border cursor-pointer transition ${
+                  isOrbHidden
+                    ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 hover:text-white'
+                    : 'bg-slate-900 border-white/10 text-slate-300 hover:text-amber-200'
+                }`}
+                title={isOrbHidden ? 'Hiện lại nút Gia Sư AI nổi ngoài màn hình' : 'Ẩn nút Gia Sư AI nổi cho gọn màn hình'}
+                aria-label={isOrbHidden ? 'Hiện lại nút Gia Sư AI nổi' : 'Ẩn nút Gia Sư AI nổi'}
+              >
+                {isOrbHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => { playClickSound(); refreshData(); }}

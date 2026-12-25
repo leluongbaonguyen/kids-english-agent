@@ -21,6 +21,7 @@ import {
 const GlobalAiCopilotDrawer = lazyWithRetry(() => import('./GlobalAiCopilotDrawer.jsx'));
 
 const BUBBLE_STORAGE_KEY = 'kids_float_pos_ai_v1';
+const BUBBLE_HIDDEN_KEY = 'kids_float_hidden_ai_v1';
 
 export default function GlobalAiCopilotWidget({
   activeTab = 'home',
@@ -42,6 +43,28 @@ export default function GlobalAiCopilotWidget({
   const [hasLiveContext, setHasLiveContext] = useState(false);
   const [isBlinking, setIsBlinking] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [isOrbHidden, setIsOrbHidden] = useState(() => {
+    try {
+      return localStorage.getItem(BUBBLE_HIDDEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleFloatingOrb = useCallback((nextHidden) => {
+    const val = typeof nextHidden === 'boolean' ? nextHidden : !isOrbHidden;
+    setIsOrbHidden(val);
+    if (val) setActiveNudge(null);
+    try {
+      if (val) localStorage.setItem(BUBBLE_HIDDEN_KEY, '1');
+      else localStorage.removeItem(BUBBLE_HIDDEN_KEY);
+    } catch {}
+    if (val) {
+      addToast?.('✨ Đã ẩn nút Gia Sư AI nổi cho gọn màn hình — mở lại bất cứ lúc nào ở Menu → Gia Sư AI!', 'info');
+    } else {
+      addToast?.('🤖 Đã hiện lại nút Gia Sư AI nổi (kéo di chuyển tự do khắp màn hình).', 'success');
+    }
+  }, [isOrbHidden, addToast]);
 
   // Free-floating persistent dragging physics (localStorage + viewport auto-clamp)
   const aiFloat = useFreeFloatingPosition({
@@ -103,6 +126,7 @@ export default function GlobalAiCopilotWidget({
       if (
         allowNudgePopup &&
         !isOpen &&
+        !isOrbHidden &&
         !IMMERSIVE_QUIET_TABS.has(activeTab) &&
         prefs.proactiveBubble &&
         !res.suppressedByQuiet &&
@@ -124,7 +148,7 @@ export default function GlobalAiCopilotWidget({
         }
       }
     } catch {}
-  }, [isOpen]);
+  }, [isOpen, isOrbHidden, activeTab, canUseDailyPlanner]);
 
   // Initial delayed scan (3s after boot) + gentle 5-minute background sweep
   useEffect(() => {
@@ -225,7 +249,7 @@ export default function GlobalAiCopilotWidget({
 
   const ui = (
     <>
-      {!isOpen && (
+      {!isOpen && !isOrbHidden && (
         <div
           ref={aiFloat.containerRef}
           data-ai-copilot-fab="true"
@@ -242,8 +266,8 @@ export default function GlobalAiCopilotWidget({
               ? { ...aiFloat.floatingStyle, zIndex: 47 }
               : { touchAction: 'none' }
           }
-          className={`no-print select-none touch-none hidden md:block ${
-            aiFloat.hasCustomPos ? '' : 'fixed md:bottom-5 md:right-5 z-[47]'
+          className={`group/aifab no-print select-none touch-none hidden md:block ${
+            aiFloat.hasCustomPos ? '' : 'fixed md:bottom-4 md:right-4 z-[47]'
           }`}
         >
           {/* Proactive Smart Reminder Nudge Bubble (auto-flips quadrant cleanly, never clips!) */}
@@ -308,65 +332,83 @@ export default function GlobalAiCopilotWidget({
             </div>
           )}
 
-          {/* Compact 3D Floating AI Copilot Trigger */}
-          <button
-            type="button"
-            onClick={handleOpenClick}
-            className={`group relative flex items-center justify-center w-12 h-12 rounded-full p-0.5 border border-white/60 shadow-[0_5px_0_rgba(15,10,40,0.85),0_12px_26px_rgba(168,85,247,0.45)] opacity-95 hover:opacity-100 transition-transform duration-150 ${
-              aiFloat.isDragging ? 'scale-105 cursor-grabbing opacity-100' : 'cursor-grab hover:-translate-y-0.5 active:translate-y-0.5'
-            }`}
-            style={{
-              background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 48%, #06b6d4 100%)'
-            }}
-            title={
-              urgentCount > 0
-                ? `Gia Sư AI V21.0 — ${urgentCount} nhắc nhở ưu tiên (Bấm mở, kéo để di chuyển)`
-                : 'Gia Sư AI Toàn Diện V21.0 (Bấm mở, kéo để di chuyển)'
-            }
-            aria-label="Mở Gia Sư AI Toàn Diện"
-          >
-            <div className="relative w-10 h-10 rounded-full bg-slate-950/92 border border-white/20 shadow-inner flex flex-col items-center justify-center overflow-hidden">
-              <div className="flex items-center gap-1.5 mt-0.5 transition-all duration-150">
-                {isHovered ? (
-                  <>
-                    <span className="text-[10px] font-black text-cyan-300 leading-none">^</span>
-                    <span className="text-[10px] font-black text-cyan-300 leading-none">^</span>
-                  </>
-                ) : isBlinking ? (
-                  <>
-                    <div className="w-2 h-0.5 rounded-full bg-cyan-300" />
-                    <div className="w-2 h-0.5 rounded-full bg-cyan-300" />
-                  </>
-                ) : (
-                  <>
-                    <div className="relative w-2 h-2 rounded-full bg-cyan-400">
-                      <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0.5 left-0.5" />
-                    </div>
-                    <div className="relative w-2 h-2 rounded-full bg-cyan-400">
-                      <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0.5 left-0.5" />
-                    </div>
-                  </>
-                )}
-              </div>
-              <div className="flex items-center justify-between w-6 px-0.5 mt-0.5">
-                <div className="w-1 h-0.5 rounded-full bg-pink-400/80" />
-                <div className="w-2 h-1 border-b border-white/85 rounded-full" />
-                <div className="w-1 h-0.5 rounded-full bg-pink-400/80" />
-              </div>
-            </div>
-
-            <span
-              className={`absolute -top-1 -right-1 min-w-[18px] px-1 py-[1px] rounded-full font-black text-[8.5px] leading-tight text-center shadow border border-white ${
-                urgentCount > 0
-                  ? 'bg-rose-500 text-white'
-                  : hasLiveContext
-                    ? 'bg-emerald-400 text-slate-950'
-                    : 'bg-amber-400 text-slate-950'
+          {/* Sleek Compact Unobtrusive Floating AI Copilot Trigger */}
+          <div className="relative inline-flex items-center justify-center">
+            <button
+              type="button"
+              onClick={handleOpenClick}
+              className={`group relative flex items-center justify-center w-9 h-9 rounded-full p-[1.5px] border backdrop-blur-md transition-opacity duration-200 ${
+                aiFloat.isDragging
+                  ? 'border-amber-300 scale-105 cursor-grabbing opacity-100 shadow-[0_6px_18px_rgba(168,85,247,0.45)]'
+                  : activeNudge
+                    ? 'border-fuchsia-300/70 opacity-95 hover:opacity-100 cursor-grab shadow-lg'
+                    : 'border-white/25 opacity-45 hover:opacity-100 hover:border-cyan-300/70 cursor-grab shadow-md'
               }`}
+              style={{
+                background: 'linear-gradient(135deg, rgba(236,72,153,0.72) 0%, rgba(139,92,246,0.78) 50%, rgba(6,182,212,0.72) 100%)'
+              }}
+              title={
+                urgentCount > 0
+                  ? `Gia Sư AI V21.0 — ${urgentCount} nhắc nhở (Giữ & kéo di chuyển tự do • Bấm mở • Nhấp đúp về góc mặc định)`
+                  : 'Gia Sư AI V21.0 (Giữ & kéo di chuyển tự do • Bấm mở • Nhấp đúp về góc mặc định)'
+              }
+              aria-label="Mở Gia Sư AI Toàn Diện"
             >
-              {urgentCount > 0 ? (urgentCount > 9 ? '9+' : urgentCount) : hasLiveContext ? '🎯' : 'AI'}
-            </span>
-          </button>
+              <div className="relative w-full h-full rounded-full bg-slate-950/92 flex flex-col items-center justify-center overflow-hidden">
+                <div className="flex items-center gap-1 mt-0.5 transition-all duration-150">
+                  {isHovered ? (
+                    <>
+                      <span className="text-[9px] font-black text-cyan-300 leading-none">^</span>
+                      <span className="text-[9px] font-black text-cyan-300 leading-none">^</span>
+                    </>
+                  ) : isBlinking ? (
+                    <>
+                      <div className="w-1.5 h-0.5 rounded-full bg-cyan-300" />
+                      <div className="w-1.5 h-0.5 rounded-full bg-cyan-300" />
+                    </>
+                  ) : (
+                    <>
+                      <div className="relative w-1.5 h-1.5 rounded-full bg-cyan-400">
+                        <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0 left-0" />
+                      </div>
+                      <div className="relative w-1.5 h-1.5 rounded-full bg-cyan-400">
+                        <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0 left-0" />
+                      </div>
+                    </>
+                  )}
+                </div>
+                <div className="flex items-center justify-between w-5 px-0.5 mt-0.5">
+                  <div className="w-0.5 h-0.5 rounded-full bg-pink-400/75" />
+                  <div className="w-1.5 h-0.5 border-b border-white/80 rounded-full" />
+                  <div className="w-0.5 h-0.5 rounded-full bg-pink-400/75" />
+                </div>
+              </div>
+
+              {urgentCount > 0 ? (
+                <span className="absolute -bottom-0.5 -left-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500/95 text-white font-black text-[8px] leading-[15px] text-center shadow border border-slate-950">
+                  {urgentCount > 9 ? '9+' : urgentCount}
+                </span>
+              ) : hasLiveContext ? (
+                <span className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-950" />
+              ) : null}
+            </button>
+
+            {/* Discreet hover-only 1-click Hide button so user can clear screen completely */}
+            <button
+              type="button"
+              data-no-drag="true"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleFloatingOrb(true);
+              }}
+              className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-900/95 border border-white/30 text-slate-300 hover:bg-rose-500 hover:text-white hover:border-rose-300 flex items-center justify-center opacity-0 group-hover/aifab:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shadow"
+              title="Ẩn nút Gia Sư AI nổi cho gọn màn hình"
+              aria-label="Ẩn nút Gia Sư AI nổi"
+            >
+              <X className="w-2.5 h-2.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -386,6 +428,8 @@ export default function GlobalAiCopilotWidget({
             onNavigateTab={onNavigateTab}
             addToast={addToast}
             launchState={launchState}
+            isOrbHidden={isOrbHidden}
+            onToggleOrbHidden={toggleFloatingOrb}
             onRemindersChanged={() => evaluateRemindersNow(false)}
             onClose={() => setIsOpen(false)}
           />

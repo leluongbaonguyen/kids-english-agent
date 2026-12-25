@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-const DRAG_THRESHOLD_PX = 6;
+const DRAG_THRESHOLD_PX = 5;
 
 export function clampFloatingCoords(x, y, elemWidth, elemHeight, viewportW, viewportH, margins = {}) {
   const leftM = Number(margins.left ?? 8);
@@ -8,8 +8,8 @@ export function clampFloatingCoords(x, y, elemWidth, elemHeight, viewportW, view
   const topM = Number(margins.top ?? 8);
   const bottomM = Number(margins.bottom ?? 8);
 
-  const safeW = Math.max(32, Number(elemWidth) || 60);
-  const safeH = Math.max(32, Number(elemHeight) || 44);
+  const safeW = Math.max(28, Number(elemWidth) || 44);
+  const safeH = Math.max(28, Number(elemHeight) || 44);
   const maxX = Math.max(leftM, viewportW - safeW - rightM);
   const maxY = Math.max(topM, viewportH - safeH - bottomM);
 
@@ -45,11 +45,12 @@ function persistSavedPos(storageKey, pos) {
 
 /**
  * Reusable 60 FPS Free-Floating Draggable Hook (Mouse + Touch + Pen).
- * - Uses window-level pointermove/pointerup listeners during drag so dragging works
- *   flawlessly even on native <button> orbs, iOS Safari, Android Chrome, and rapid mouse flicks.
- * - Never blocks normal clicks/taps (6px deadzone threshold)
- * - Auto-clamps inside viewport on drag, resize, and orientation change
- * - Persists user-chosen free position in localStorage
+ * - Separates active drag listener cleanup from viewport ResizeObserver clamping so
+ *   updating `pos` NEVER cancels an in-progress drag.
+ * - Direct DOM left/top update + rAF React state sync for zero-lag 60 FPS tracking.
+ * - Never blocks normal clicks/taps (5px deadzone threshold).
+ * - Auto-clamps inside viewport on drag, resize, and orientation change.
+ * - Persists user-chosen free position in localStorage.
  */
 export function useFreeFloatingPosition({
   storageKey,
@@ -73,7 +74,7 @@ export function useFreeFloatingPosition({
     startY: 0,
     originX: 0,
     originY: 0,
-    elemW: 60,
+    elemW: 44,
     elemH: 44,
     moved: false,
     lastDragEndAt: 0
@@ -83,24 +84,27 @@ export function useFreeFloatingPosition({
   const cleanupListenersRef = useRef(null);
 
   const clampCurrentToViewport = useCallback(() => {
+    if (dragMetaRef.current.active) return;
     const cur = posRef.current;
     if (!cur || typeof window === 'undefined') return;
     const rect = containerRef.current?.getBoundingClientRect();
     const next = clampFloatingCoords(
       cur.x,
       cur.y,
-      rect?.width || 60,
+      rect?.width || 44,
       rect?.height || 44,
       window.innerWidth,
       window.innerHeight,
       marginsRef.current
     );
     if (next.x !== cur.x || next.y !== cur.y) {
+      posRef.current = next;
       setPos(next);
       persistSavedPos(storageKey, next);
     }
   }, [storageKey]);
 
+  // Viewport resize & ResizeObserver auto-clamp (NEVER tears down active drag listeners!)
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     clampCurrentToViewport();
@@ -121,10 +125,26 @@ export function useFreeFloatingPosition({
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
       if (ro) ro.disconnect();
-      if (cleanupListenersRef.current) cleanupListenersRef.current();
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [clampCurrentToViewport, pos]);
+  }, [clampCurrentToViewport]);
+
+  // Unmount-only cleanup for any active drag listeners & animation frames
+  useEffect(() => {
+    return () => {
+      if (cleanupListenersRef.current) {
+        cleanupListenersRef.current();
+        cleanupListenersRef.current = null;
+      }
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
+
+  const onDragStart = useCallback((e) => {
+    e.preventDefault();
+  }, []);
 
   const onPointerDown = useCallback(
     (e) => {
@@ -137,7 +157,10 @@ export function useFreeFloatingPosition({
       }
       const el = containerRef.current;
       if (!el) return;
-      if (cleanupListenersRef.current) cleanupListenersRef.current();
+      if (cleanupListenersRef.current) {
+        cleanupListenersRef.current();
+        cleanupListenersRef.current = null;
+      }
 
       const rect = el.getBoundingClientRect();
       dragMetaRef.current = {
@@ -147,12 +170,21 @@ export function useFreeFloatingPosition({
         startY: e.clientY,
         originX: rect.left,
         originY: rect.top,
-        elemW: rect.width || el.offsetWidth || 60,
+        elemW: rect.width || el.offsetWidth || 44,
         elemH: rect.height || el.offsetHeight || 44,
         moved: false,
         lastDragEndAt: dragMetaRef.current.lastDragEndAt
       };
-      setIsDragging(true);
+
+      const applyLiveDomCoords = (coords) => {
+        const node = containerRef.current;
+        if (!node || !coords) return;
+        node.style.position = 'fixed';
+        node.style.left = `${coords.x}px`;
+        node.style.top = `${coords.y}px`;
+        node.style.right = 'auto';
+        node.style.bottom = 'auto';
+      };
 
       const handleMove = (ev) => {
         const m = dragMetaRef.current;
@@ -161,9 +193,14 @@ export function useFreeFloatingPosition({
         const dx = ev.clientX - m.startX;
         const dy = ev.clientY - m.startY;
         if (!m.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
-        m.moved = true;
 
-        pendingCoordsRef.current = clampFloatingCoords(
+        if (!m.moved) {
+          m.moved = true;
+          setIsDragging(true);
+        }
+        if (ev.cancelable) ev.preventDefault();
+
+        const nextCoords = clampFloatingCoords(
           m.originX + dx,
           m.originY + dy,
           m.elemW,
@@ -172,12 +209,16 @@ export function useFreeFloatingPosition({
           window.innerHeight,
           marginsRef.current
         );
+        pendingCoordsRef.current = nextCoords;
 
         if (!rafRef.current) {
           rafRef.current = requestAnimationFrame(() => {
             rafRef.current = null;
             if (pendingCoordsRef.current) {
-              setPos(pendingCoordsRef.current);
+              const c = pendingCoordsRef.current;
+              applyLiveDomCoords(c);
+              posRef.current = c;
+              setPos(c);
             }
           });
         }
@@ -201,6 +242,8 @@ export function useFreeFloatingPosition({
           m.lastDragEndAt = Date.now();
           const finalPos = pendingCoordsRef.current || posRef.current;
           if (finalPos) {
+            applyLiveDomCoords(finalPos);
+            posRef.current = finalPos;
             setPos(finalPos);
             persistSavedPos(storageKey, finalPos);
           }
@@ -208,7 +251,7 @@ export function useFreeFloatingPosition({
         pendingCoordsRef.current = null;
       };
 
-      window.addEventListener('pointermove', handleMove, { passive: true });
+      window.addEventListener('pointermove', handleMove, { passive: false });
       window.addEventListener('pointerup', handleEnd);
       window.addEventListener('pointercancel', handleEnd);
       window.addEventListener('blur', handleEnd);
@@ -225,7 +268,7 @@ export function useFreeFloatingPosition({
 
   const consumeWasDragged = useCallback(() => {
     const m = dragMetaRef.current;
-    if (m.moved || Date.now() - m.lastDragEndAt < 220) {
+    if (m.moved || Date.now() - m.lastDragEndAt < 240) {
       m.moved = false;
       return true;
     }
@@ -233,8 +276,16 @@ export function useFreeFloatingPosition({
   }, []);
 
   const resetPosition = useCallback(() => {
+    posRef.current = null;
     setPos(null);
     persistSavedPos(storageKey, null);
+    const node = containerRef.current;
+    if (node) {
+      node.style.left = '';
+      node.style.top = '';
+      node.style.right = '';
+      node.style.bottom = '';
+    }
   }, [storageKey]);
 
   const floatingStyle = pos
@@ -255,7 +306,9 @@ export function useFreeFloatingPosition({
     hasCustomPos: Boolean(pos),
     floatingStyle,
     dragHandlers: {
-      onPointerDown
+      onPointerDown,
+      onDragStart,
+      draggable: false
     },
     consumeWasDragged,
     resetPosition

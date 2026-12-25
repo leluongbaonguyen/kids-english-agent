@@ -291,8 +291,14 @@ test('Anti-crash, free-floating drag & EVEN UI layout guards across core compone
   assert.ok(clockSrc.includes('useFreeFloatingPosition'), 'StudyClock3DStudio mini-pill must support free-floating drag');
   const bgmSrc = fs.readFileSync(path.resolve('client/src/components/BackgroundMusicPlayer.jsx'), 'utf8');
   assert.ok(bgmSrc.includes('useFreeFloatingPosition'), 'BackgroundMusicPlayer must support free-floating drag');
+  assert.ok(bgmSrc.includes('kids_float_hidden_music_v1'), 'BackgroundMusicPlayer must allow 1-click hiding the floating orb');
   const aiWidgetSrc = fs.readFileSync(path.resolve('client/src/components/GlobalAiCopilotWidget.jsx'), 'utf8');
   assert.ok(aiWidgetSrc.includes('useFreeFloatingPosition'), 'GlobalAiCopilotWidget must support free-floating persistent drag');
+  assert.ok(aiWidgetSrc.includes('kids_float_hidden_ai_v1'), 'GlobalAiCopilotWidget must allow 1-click hiding the floating orb');
+  const floatHookSrc = fs.readFileSync(path.resolve('client/src/hooks/useFreeFloatingPosition.js'), 'utf8');
+  assert.ok(!floatHookSrc.includes('[clampCurrentToViewport, pos]'), 'useFreeFloatingPosition must NEVER include pos in effect deps that tear down active drag listeners');
+  assert.ok(floatHookSrc.includes('draggable: false') && floatHookSrc.includes('onDragStart'), 'useFreeFloatingPosition must block native HTML5 drag ghosting');
+  assert.ok(floatHookSrc.includes("addEventListener('pointermove', handleMove, { passive: false })"), 'useFreeFloatingPosition must track pointermove smoothly without scroll/selection hijack');
 });
 
 test('All-device Study Clock 24/7 background engine: DO alarms, WS cross-device sync, Push routes, SW & ICS export', async () => {
