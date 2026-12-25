@@ -488,119 +488,48 @@ main section[class*="rounded-[2"]::before {
 }
 
 /* ============================================================================
-   4. UNIVERSAL FIT-EVERY-DEVICE DIVIDED DIALOGUE & INTERACTION WORKSPACE
-   Clean 2-Zone Split on Desktop/Laptop/Landscape + Crisp Stacked Zones on Mobile/Tablet.
-   Zero horizontal overflow, zero floating overlap, zero off-screen active turns!
+   4. SIMPLE, CLEAN MULTI-DEVICE DIALOGUE & VOICE CHAT SHELL
+   Fits Mobile Portrait/Landscape, Tablet, Laptop & Desktop with zero overflow
+   and safe clearance above MobileBottomBar.
    ============================================================================ */
-.dialogue-fit-shell {
+.dialogue-simple-shell {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1440px;
   min-width: 0;
-  margin-left: auto;
-  margin-right: auto;
   overflow-x: clip;
   padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
 }
 
-.dialogue-fit-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
+.dialogue-chat-card {
   width: 100%;
   min-width: 0;
+  height: clamp(410px, calc(100dvh - 210px), 630px);
 }
 
-.dialogue-fit-main,
-.dialogue-fit-sidepane {
-  min-width: 0;
-  width: 100%;
-  overflow-x: clip;
-}
-
-.dialogue-fit-viewport {
-  height: clamp(235px, 39dvh, 355px);
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
-.dialogue-scene-compact {
-  min-height: 76px;
-}
-
-/* Tablet Portrait (768px–1023px) */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .dialogue-fit-viewport {
-    height: clamp(275px, 42dvh, 420px);
+/* Tablet & Desktop (>=768px) */
+@media (min-width: 768px) {
+  .dialogue-chat-card {
+    height: clamp(500px, calc(100dvh - 155px), 780px);
   }
 }
 
-/* Laptop & Desktop (>=1024px) — Clear Side-by-Side 2-Zone Workspace fitting 100% in 1 screen! */
-@media (min-width: 1024px) {
-  .dialogue-fit-grid {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: 14px;
-    align-items: stretch;
-  }
-  .dialogue-fit-viewport {
-    height: clamp(320px, calc(100dvh - 305px), 560px);
-  }
-  .dialogue-fit-sidepane {
-    max-height: clamp(430px, calc(100dvh - 185px), 710px);
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-  }
-}
-
-/* Standard Laptops with 720px–768px vertical height (1280x720, 1366x768) */
+/* Standard 1366x768 / 1280x720 Laptops */
 @media (min-width: 1024px) and (max-height: 780px) {
-  .dialogue-fit-viewport {
-    height: clamp(280px, calc(100dvh - 285px), 445px);
-  }
-  .dialogue-fit-sidepane {
-    max-height: clamp(390px, calc(100dvh - 170px), 575px);
+  .dialogue-chat-card {
+    height: clamp(450px, calc(100dvh - 145px), 620px);
   }
 }
 
-/* Mobile Phone Landscape (844x390, 667x375) — Side-by-side compact split! */
-@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) {
-  .dialogue-fit-grid {
-    grid-template-columns: minmax(0, 6.2fr) minmax(0, 5.8fr);
-    gap: 10px;
-    align-items: stretch;
-  }
-  .dialogue-fit-viewport {
-    height: clamp(145px, calc(100dvh - 180px), 235px);
-  }
-  .dialogue-fit-sidepane {
-    max-height: clamp(205px, calc(100dvh - 110px), 315px);
-    overflow-y: auto;
-  }
-  .dialogue-scene-compact {
-    min-height: 58px;
+/* Mobile Phone Landscape (844x390, 667x375) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .dialogue-chat-card {
+    height: clamp(320px, calc(100dvh - 82px), 440px);
   }
 }
 
-/* Narrow Portrait Phones (320px–420px) — clean touch clearance above MobileBottomBar */
+/* Portrait Mobile clearance above MobileBottomBar */
 @media (max-width: 767px) {
-  .dialogue-fit-shell {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
-  }
-}
-
-.dialogue-choices-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-
-/* Full-width Tablet Portrait gets 3 even columns; narrow phones & side-by-side right panes stay crisp 1-column! */
-@media (min-width: 680px) and (max-width: 1023px) and (min-height: 521px) {
-  .dialogue-choices-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .dialogue-simple-shell {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
   }
 }

@@ -492,7 +492,7 @@ test('Whisper Speech Scoring Engine evaluates Chinese/homophone/digit pronunciat
 
   assert.ok(workerSrc.includes("'/api/v1/scenarios/speech-score'"));
   assert.ok(serverSrc.includes("'/api/v1/scenarios/speech-score'"));
-  assert.ok(studioSrc.includes('data-dialogue-vertical-slider="true"') && studioSrc.includes('data-scenario-scroll-viewport="true"') && studioSrc.includes('data-speech-score-card="true"'));
-  assert.ok(liveSrc.includes('data-dialogue-vertical-slider="true"') && liveSrc.includes('startUniversalSpeechCapture'));
-  assert.ok(cssSrc.includes('.dialogue-vertical-scrollbar') && cssSrc.includes('.dialogue-scroll-slider'));
+  assert.ok(studioSrc.includes('data-speech-score-card="true"') && studioSrc.includes('data-scenario-mic-btn="true"') && studioSrc.includes('startUniversalSpeechCapture'));
+  assert.ok(liveSrc.includes('dialogue-vertical-scrollbar') && liveSrc.includes('data-live-mic-btn="true"') && liveSrc.includes('startUniversalSpeechCapture'));
+  assert.ok(cssSrc.includes('.dialogue-vertical-scrollbar'));
 });
