@@ -23,6 +23,7 @@ import {
   generateLiveRoleplayTurn,
   listAllRoleplayProfiles
 } from '../../worker/scenarioAiDialogueEngine.js';
+import { transcribeAndScoreSpeech } from '../../worker/scenarioSpeechEngine.js';
 import {
   readKidsProgress,
   writeKidsProgress,
@@ -567,6 +568,15 @@ app.post('/api/v1/scenarios/ai-roleplay', async (req, res) => {
     return res.status(out.ok ? 200 : 400).json(out);
   } catch (err) {
     return sendV1Error(res, 'SCENARIOS_ROLEPLAY_ERROR', err?.message || 'Lỗi đối thoại AI theo chủ đề', 500);
+  }
+});
+
+app.post('/api/v1/scenarios/speech-score', async (req, res) => {
+  try {
+    const out = await transcribeAndScoreSpeech(req.body || {}, null);
+    return res.status(out.ok ? 200 : (out.status || 400)).json(out);
+  } catch (err) {
+    return sendV1Error(res, 'SCENARIOS_SPEECH_ERROR', err?.message || 'Lỗi chấm điểm phát âm', 500);
   }
 });
 

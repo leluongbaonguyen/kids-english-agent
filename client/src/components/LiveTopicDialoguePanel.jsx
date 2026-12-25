@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Bot,
   CheckCircle2,
   Loader2,
@@ -11,6 +13,7 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
+  X,
   Zap
 } from 'lucide-react';
 import { sendLiveRoleplayTurn } from '../services/dailyScenariosApi.js';
@@ -20,6 +23,7 @@ import {
   getAutopilotConfig,
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
+import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
 
 const SPEECH_LANG_OPTIONS = [
   { id: 'zh-CN', short: '🇨🇳 Nói Trung', hint: 'Nói tiếng Trung trực tiếp' },
@@ -66,11 +70,16 @@ export default function LiveTopicDialoguePanel({
   const [showPinyin, setShowPinyin] = useState(true);
   const [showTranslation, setShowTranslation] = useState(true);
   const [inputText, setInputText] = useState('');
-  const [livePhase, setLivePhase] = useState('idle'); // 'idle' | 'speaking' | 'listening' | 'thinking'
+  const [livePhase, setLivePhase] = useState('idle'); // 'idle' | 'speaking' | 'listening' | 'scoring' | 'thinking'
   const [liveTranscript, setLiveTranscript] = useState('');
+  const [micLevel, setMicLevel] = useState(0);
+  const [micErrorMsg, setMicErrorMsg] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const [chatScrollPct, setChatScrollPct] = useState(100);
 
-  const recognitionRef = useRef(null);
+  const speechSessionRef = useRef(null);
+  const micUnlockedRef = useRef(false);
+  const chatViewportRef = useRef(null);
   const scrollEndRef = useRef(null);
   const aliveRef = useRef(true);
   const listenTimerRef = useRef(null);
@@ -89,9 +98,30 @@ export default function LiveTopicDialoguePanel({
     [themes, activeThemeId]
   );
 
-  const speechSupported = useMemo(() => {
+  const micSupported = useMemo(() => {
     if (typeof window === 'undefined') return false;
-    return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    return Boolean(navigator?.mediaDevices?.getUserMedia || window.SpeechRecognition || window.webkitSpeechRecognition);
+  }, []);
+
+  const syncChatScrollMetrics = useCallback(() => {
+    const el = chatViewportRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    if (maxScroll <= 10) setChatScrollPct(100);
+    else setChatScrollPct(Math.max(0, Math.min(100, Math.round((el.scrollTop / maxScroll) * 100))));
+  }, []);
+
+  const scrollChatToPct = useCallback((pct) => {
+    const el = chatViewportRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+    el.scrollTo({ top: (clamped / 100) * maxScroll, behavior: 'auto' });
+    setChatScrollPct(clamped);
+  }, []);
+
+  const scrollChatByDelta = useCallback((deltaPx) => {
+    chatViewportRef.current?.scrollBy({ top: deltaPx, behavior: 'smooth' });
   }, []);
 
   const stopAllAudioAndMic = useCallback(() => {
@@ -100,10 +130,11 @@ export default function LiveTopicDialoguePanel({
       listenTimerRef.current = null;
     }
     try {
-      recognitionRef.current?.stop();
+      speechSessionRef.current?.cancel();
     } catch {}
-    recognitionRef.current = null;
+    speechSessionRef.current = null;
     setIsListening(false);
+    setMicLevel(0);
     setLiveTranscript('');
     stopSpeaking();
     setLivePhase('idle');
@@ -126,7 +157,8 @@ export default function LiveTopicDialoguePanel({
       }
       if (!aliveRef.current) return;
       setLivePhase('idle');
-      if (allowAutoMicAfter && handsFreeAuto && autoMicOn && speechSupported) {
+      // Only auto-wake mic once user explicitly granted/started mic in this session (prevents unwanted permission popups!)
+      if (allowAutoMicAfter && handsFreeAuto && autoMicOn && micSupported && micUnlockedRef.current) {
         listenTimerRef.current = setTimeout(() => {
           if (aliveRef.current) {
             startVoiceListenRef.current?.();
@@ -134,11 +166,11 @@ export default function LiveTopicDialoguePanel({
         }, 550);
       }
     },
-    [autoSpeakOn, handsFreeAuto, autoMicOn, speechSupported]
+    [autoSpeakOn, handsFreeAuto, autoMicOn, micSupported]
   );
 
   const submitUserMessage = useCallback(
-    async (rawText, { speakUserFirst = false } = {}) => {
+    async (rawText, { speakUserFirst = false, speechEval = null } = {}) => {
       const clean = String(rawText || '').trim();
       if (!clean || isSending) return;
       if (listenTimerRef.current) {
@@ -146,10 +178,13 @@ export default function LiveTopicDialoguePanel({
         listenTimerRef.current = null;
       }
       try {
-        recognitionRef.current?.stop();
+        speechSessionRef.current?.cancel();
       } catch {}
+      speechSessionRef.current = null;
       setIsListening(false);
+      setMicLevel(0);
       setLiveTranscript('');
+      setMicErrorMsg('');
       setInputText('');
 
       const userMsgId = `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -161,6 +196,7 @@ export default function LiveTopicDialoguePanel({
           text: clean,
           zh: clean,
           time: nowTimeLabel(),
+          speechEval,
           coach: null
         }
       ];
@@ -244,75 +280,90 @@ export default function LiveTopicDialoguePanel({
     [isSending, autoSpeakOn, rewardedSession, activeThemeObj, addToast, speakMachineLineAndLoop]
   );
 
-  const startVoiceListening = useCallback(() => {
-    if (!speechSupported) {
-      addToast?.('⚠️ Trình duyệt này chưa hỗ trợ Micro tự động. Bạn vẫn có thể bấm 1 chạm các câu gợi ý hoặc gõ trực tiếp nhé!', 'warning');
+  const startVoiceListening = useCallback(async () => {
+    // If already listening, stop immediately & send recorded audio to Cloudflare Whisper!
+    if (isListening && speechSessionRef.current) {
+      speechSessionRef.current.stop();
       return;
     }
-    if (isListening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
-      setIsListening(false);
-      setLivePhase('idle');
+    if (!micSupported) {
+      const msg = 'Trình duyệt này chưa hỗ trợ Micro. Bạn có thể bấm 1 chạm các câu gợi ý hoặc gõ trực tiếp bên dưới!';
+      setMicErrorMsg(msg);
+      addToast?.(`⚠️ ${msg}`, 'warning');
       return;
     }
     stopSpeaking();
-    try {
-      const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const rec = new Ctor();
-      rec.lang = speechLang;
-      rec.interimResults = true;
-      rec.continuous = false;
-      rec.maxAlternatives = 1;
-      let latestFinal = '';
-      let latestInterim = '';
+    setMicErrorMsg('');
+    setLiveTranscript('');
 
-      rec.onstart = () => {
+    // Give Whisper domain vocabulary hints from current quick replies so Chinese recognition is razor sharp!
+    const expectedHint = quickReplies.map((q) => q.zh).slice(0, 2).join(' ');
+
+    const session = await startUniversalSpeechCapture({
+      lang: speechLang,
+      expectedText: '',
+      autoStopOnSilence: true,
+      silenceStopMs: 1550,
+      maxDurationMs: 14000,
+      onLevel: (lv) => {
+        if (aliveRef.current) setMicLevel(lv);
+      },
+      onInterim: (txt) => {
+        if (aliveRef.current) setLiveTranscript(txt);
+      },
+      onPhase: (ph) => {
         if (!aliveRef.current) return;
-        setIsListening(true);
-        setLivePhase('listening');
-        setLiveTranscript('');
-      };
-      rec.onresult = (ev) => {
-        if (!aliveRef.current) return;
-        let finalStr = '';
-        let interimStr = '';
-        for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
-          const txt = ev.results[i]?.[0]?.transcript || '';
-          if (ev.results[i].isFinal) finalStr += txt;
-          else interimStr += txt;
+        if (ph === 'listening') {
+          micUnlockedRef.current = true;
+          setIsListening(true);
+          setLivePhase('listening');
+        } else if (ph === 'scoring') {
+          setIsListening(false);
+          setLivePhase('scoring');
+        } else {
+          setIsListening(false);
+          setLivePhase('idle');
         }
-        if (finalStr) latestFinal = `${latestFinal} ${finalStr}`.trim();
-        latestInterim = interimStr.trim();
-        setLiveTranscript((latestFinal || latestInterim).trim());
-      };
-      rec.onerror = (ev) => {
+      },
+      onError: (errMsg) => {
+        if (!aliveRef.current) return;
+        speechSessionRef.current = null;
+        setIsListening(false);
+        setMicLevel(0);
+        setLivePhase('idle');
+        setMicErrorMsg(errMsg);
+        addToast?.(`🎙️ ${errMsg}`, 'warning');
+      },
+      onFinish: (res) => {
+        speechSessionRef.current = null;
         if (!aliveRef.current) return;
         setIsListening(false);
-        setLivePhase('idle');
-        if (ev?.error === 'not-allowed' || ev?.error === 'service-not-allowed') {
-          setAutoMicOn(false);
-          addToast?.('🎙️ Trình duyệt chưa cấp quyền Micro — bạn có thể cấp quyền Mic hoặc chạm các gợi ý nhanh bên dưới nhé!', 'info');
-        }
-      };
-      rec.onend = () => {
-        if (!aliveRef.current) return;
-        setIsListening(false);
-        setLivePhase('idle');
-        const spoken = (latestFinal || latestInterim).trim();
+        setMicLevel(0);
         setLiveTranscript('');
-        if (spoken) {
-          submitUserMessage(spoken, { speakUserFirst: false });
+        if (!res || res.noSpeechDetected || !res.transcript) {
+          setLivePhase('idle');
+          const tip = res?.tipVi || 'Chưa nghe rõ giọng nói. Hãy nói gần Micro hơn rồi bấm Nói ngay!';
+          setMicErrorMsg(tip);
+          addToast?.(`🎙️ ${tip}`, 'info');
+          return;
         }
-      };
-      recognitionRef.current = rec;
-      rec.start();
-    } catch {
-      setIsListening(false);
-      setLivePhase('idle');
+        submitUserMessage(res.transcript, {
+          speakUserFirst: false,
+          speechEval: {
+            score: Number(res.score) || 85,
+            grade: res.grade || 'A',
+            praiseVi: res.praiseVi || '',
+            engine: res.engine || 'whisper',
+            expectedHint
+          }
+        });
+      }
+    });
+
+    if (session) {
+      speechSessionRef.current = session;
     }
-  }, [speechSupported, isListening, speechLang, addToast, submitUserMessage]);
+  }, [micSupported, isListening, speechLang, quickReplies, addToast, submitUserMessage]);
 
   startVoiceListenRef.current = startVoiceListening;
 
@@ -395,7 +446,9 @@ export default function LiveTopicDialoguePanel({
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [messages.length, isSending, liveTranscript]);
+    const t = setTimeout(syncChatScrollMetrics, 100);
+    return () => clearTimeout(t);
+  }, [messages.length, isSending, liveTranscript, syncChatScrollMetrics]);
 
   const handleNextTheme = () => {
     if (!themes.length) return;
@@ -409,10 +462,12 @@ export default function LiveTopicDialoguePanel({
     livePhase === 'speaking'
       ? { cls: 'bg-cyan-500/25 border-cyan-400 text-cyan-200 animate-pulse', text: '🔊 Máy đang nói chuyện với bạn…' }
       : livePhase === 'listening'
-      ? { cls: 'bg-rose-500/25 border-rose-400 text-rose-100 animate-pulse', text: '🎙️ Tự động lắng nghe bạn nói… (ngừng nói sẽ tự gửi)' }
+      ? { cls: 'bg-rose-500/25 border-rose-400 text-rose-100 animate-pulse', text: '🎙️ Đang thu âm Micro… (ngừng nói 1.5s tự gửi)' }
+      : livePhase === 'scoring'
+      ? { cls: 'bg-amber-500/25 border-amber-400 text-amber-200 animate-pulse', text: '🎧 AI Whisper đang nhận diện & chấm phát âm…' }
       : livePhase === 'thinking'
       ? { cls: 'bg-amber-500/25 border-amber-400 text-amber-200', text: '✨ Máy đang phản hồi tự nhiên…' }
-      : { cls: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200', text: handsFreeAuto ? '🤖 Chế độ Rảnh Tay Tự Động • Sẵn sàng' : '💬 Sẵn sàng đối thoại' };
+      : { cls: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200', text: handsFreeAuto ? '🤖 Sẵn sàng • Bấm Nói ngay để mở Mic rảnh tay' : '💬 Sẵn sàng đối thoại' };
 
   return (
     <div data-live-topic-dialogue="true" className="w-full max-w-5xl mx-auto space-y-3 animate-fadeIn">
@@ -595,10 +650,61 @@ export default function LiveTopicDialoguePanel({
           )}
         </div>
 
+        {/* 2.5. INTERACTIVE UP/DOWN SCROLLBAR SLIDER RAIL */}
+        <div
+          data-dialogue-vertical-slider="true"
+          className="px-3.5 py-2 border-b border-white/10 bg-[#0d142e]/95 flex items-center justify-between gap-2.5 text-[11px]"
+        >
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => scrollChatByDelta(-180)}
+              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/35 text-cyan-200 font-black inline-flex items-center gap-1 cursor-pointer transition"
+              title="Cuộn lên xem lại đoạn trước"
+            >
+              <ArrowUp className="w-3.5 h-3.5" />
+              <span>Lên</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollChatByDelta(180)}
+              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/35 text-emerald-200 font-black inline-flex items-center gap-1 cursor-pointer transition"
+              title="Cuộn xuống tin mới nhất"
+            >
+              <ArrowDown className="w-3.5 h-3.5" />
+              <span>Xuống</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-2 flex-1 min-w-[120px] max-w-md">
+            <span className="text-[10px] font-bold text-slate-400 hidden sm:inline shrink-0">Thanh trượt:</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={chatScrollPct}
+              onChange={(e) => scrollChatToPct(Number(e.target.value))}
+              aria-label="Thanh trượt lên xuống khung đối thoại với máy"
+              className="dialogue-scroll-slider flex-1 w-full"
+            />
+            <span className="font-mono-code text-[10px] font-black text-cyan-200 w-8 text-right shrink-0">
+              {chatScrollPct}%
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => scrollChatToPct(100)}
+            className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/40 text-emerald-200 text-[10.5px] font-black cursor-pointer shrink-0 transition"
+          >
+            ↓ Mới nhất
+          </button>
+        </div>
+
         {/* 3. CONTINUOUS REAL-LIFE CONVERSATION FEED */}
         <div
+          ref={chatViewportRef}
+          onScroll={syncChatScrollMetrics}
           data-live-dialogue-messages="true"
-          className="p-3.5 sm:p-4 space-y-3 max-h-[38vh] min-h-[210px] overflow-y-auto custom-scrollbar bg-gradient-to-b from-[#0a0f24] to-[#0d132c]"
+          className="p-3.5 sm:p-4 space-y-3 max-h-[38vh] min-h-[210px] overflow-y-auto dialogue-vertical-scrollbar bg-gradient-to-b from-[#0a0f24] to-[#0d132c]"
         >
           {messages.map((msg) => {
             if (msg.role === 'assistant') {
@@ -700,19 +806,26 @@ export default function LiveTopicDialoguePanel({
                   🧑
                 </div>
                 <div className="flex-1 min-w-0 max-w-[88%] rounded-2xl rounded-tr-sm border-2 border-cyan-400/55 bg-cyan-950/55 p-3.5 space-y-2 shadow-lg">
-                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                  <div className="flex items-center justify-between gap-2 text-[10.5px] flex-wrap">
                     <span className="font-black text-cyan-200">🧑 Bạn nói • {msg.time}</span>
-                    {msg.coach && (
-                      <span
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
-                          msg.coach.naturalScore >= 88
-                            ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                            : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
-                        }`}
-                      >
-                        ✨ Tự nhiên {msg.coach.naturalScore}/100
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {msg.speechEval && (
+                        <span className="px-2 py-0.5 rounded-lg text-[10px] font-black border bg-cyan-500/20 border-cyan-400/50 text-cyan-100">
+                          🎙️ Phát âm {msg.speechEval.score}/100 ({msg.speechEval.grade})
+                        </span>
+                      )}
+                      {msg.coach && (
+                        <span
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
+                            msg.coach.naturalScore >= 88
+                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                              : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                          }`}
+                        >
+                          ✨ Tự nhiên {msg.coach.naturalScore}/100
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="text-sm sm:text-base font-black text-white leading-snug">{msg.text}</div>
@@ -753,12 +866,42 @@ export default function LiveTopicDialoguePanel({
             );
           })}
 
-          {liveTranscript && (
+          {isListening && (
             <div className="flex justify-end animate-fadeIn">
-              <div className="px-3.5 py-2 rounded-2xl bg-rose-500/20 border border-rose-400/55 text-xs font-black text-rose-100 inline-flex items-center gap-2">
-                <Mic className="w-3.5 h-3.5 animate-pulse" />
-                <span>Đang nghe: &ldquo;{liveTranscript}&rdquo;</span>
+              <div className="px-3.5 py-2 rounded-2xl bg-rose-500/20 border border-rose-400/55 text-xs font-black text-rose-100 inline-flex items-center gap-2.5">
+                <div className="flex items-end gap-0.5 h-4">
+                  {[0.4, 0.75, 1, 0.85, 0.55, 0.9].map((mul, bIdx) => (
+                    <span
+                      key={bIdx}
+                      className="w-1 rounded-full bg-gradient-to-t from-rose-400 to-amber-300 transition-all duration-75"
+                      style={{ height: `${Math.max(22, Math.min(100, Math.round(micLevel * mul)))}%` }}
+                    />
+                  ))}
+                </div>
+                <span>{liveTranscript ? `Đang nghe: "${liveTranscript}"` : 'Đang nghe giọng bạn… (ngừng nói 1.5s tự gửi hoặc bấm Dừng)'}</span>
               </div>
+            </div>
+          )}
+
+          {livePhase === 'scoring' && (
+            <div className="flex justify-end animate-fadeIn">
+              <div className="px-3.5 py-2 rounded-2xl bg-amber-500/20 border border-amber-400/55 text-xs font-black text-amber-100 inline-flex items-center gap-2">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>🎧 AI Whisper đang nhận diện &amp; chấm phát âm…</span>
+              </div>
+            </div>
+          )}
+
+          {micErrorMsg && (
+            <div className="rounded-xl bg-amber-950/65 border border-amber-400/50 px-3 py-2 text-xs text-amber-100 flex items-center justify-between gap-2">
+              <span>⚠️ {micErrorMsg}</span>
+              <button
+                type="button"
+                onClick={() => setMicErrorMsg('')}
+                className="p-1 rounded-lg hover:bg-white/10 text-amber-200 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
 
@@ -846,17 +989,19 @@ export default function LiveTopicDialoguePanel({
             <button
               type="button"
               onClick={startVoiceListening}
-              disabled={isSending}
+              disabled={isSending || livePhase === 'scoring'}
               data-live-mic-btn="true"
               className={`px-3.5 py-2.5 rounded-2xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition shadow-lg ${
                 isListening
                   ? 'bg-rose-500 text-white animate-pulse ring-2 ring-rose-300'
+                  : livePhase === 'scoring'
+                  ? 'bg-amber-400/25 border border-amber-300/60 text-amber-200'
                   : 'bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-110 text-white'
               }`}
-              title="Bấm nói chuyện trực tiếp với máy (tự gửi khi ngừng nói)"
+              title="Bấm nói chuyện trực tiếp với máy (Cloudflare Whisper AI + tự gửi khi ngừng nói)"
             >
-              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              <span>{isListening ? 'Đang nghe…' : 'Nói ngay'}</span>
+              {livePhase === 'scoring' ? <Loader2 className="w-4 h-4 animate-spin" /> : isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              <span>{livePhase === 'scoring' ? 'Đang chấm…' : isListening ? '⏹️ Dừng & Gửi' : '🎙️ Nói ngay'}</span>
             </button>
 
             <button

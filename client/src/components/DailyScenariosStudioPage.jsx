@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
@@ -36,6 +38,7 @@ import {
   getAutopilotConfig,
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
+import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
 import LiveTopicDialoguePanel from './LiveTopicDialoguePanel.jsx';
 
 const SMART_RESUME_STORAGE_KEY = 'kids_scenarios_smart_resume_v1';
@@ -499,10 +502,20 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [dictSearchResult, setDictSearchResult] = useState(null);
   const [savedWordsMap, setSavedWordsMap] = useState({});
 
-  // Shadowing / Voice recognition state
+  // Shadowing / Universal Whisper + VAD Voice Scoring state
   const [isRecording, setIsRecording] = useState(false);
+  const [isScoringSpeech, setIsScoringSpeech] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [micInterim, setMicInterim] = useState('');
+  const [micErrorMsg, setMicErrorMsg] = useState('');
   const [spokenResult, setSpokenResult] = useState(null);
-  const recognitionRef = useRef(null);
+  const speechSessionRef = useRef(null);
+
+  // Scrollable Dialogue Thread Viewport & Up/Down Slider state
+  const threadScrollRef = useRef(null);
+  const threadBottomRef = useRef(null);
+  const [threadScrollPct, setThreadScrollPct] = useState(100);
+  const [threadCanScroll, setThreadCanScroll] = useState(false);
 
   const loadThemes = useCallback(async () => {
     try {
@@ -577,15 +590,54 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     setAutoAdvancePending(false);
   }, []);
 
+  const syncThreadScrollMetrics = useCallback(() => {
+    const el = threadScrollRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    setThreadCanScroll(maxScroll > 12);
+    if (maxScroll <= 12) {
+      setThreadScrollPct(100);
+    } else {
+      setThreadScrollPct(Math.max(0, Math.min(100, Math.round((el.scrollTop / maxScroll) * 100))));
+    }
+  }, []);
+
+  const scrollThreadToPct = useCallback((pct) => {
+    const el = threadScrollRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+    el.scrollTo({ top: (clamped / 100) * maxScroll, behavior: 'auto' });
+    setThreadScrollPct(clamped);
+  }, []);
+
+  const scrollThreadByDelta = useCallback((deltaPx) => {
+    const el = threadScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ top: deltaPx, behavior: 'smooth' });
+  }, []);
+
+  const stopSpeechSession = useCallback(() => {
+    try {
+      speechSessionRef.current?.cancel();
+    } catch {}
+    speechSessionRef.current = null;
+    setIsRecording(false);
+    setIsScoringSpeech(false);
+    setMicLevel(0);
+    setMicInterim('');
+  }, []);
+
   const handleOpenLiveDialogue = useCallback((themeId = 'cafe_boba', returnTo = 'themes') => {
     clearAutoAdvanceTimer();
     stopThreadPlayback();
+    stopSpeechSession();
     setLiveThemeId(themeId || 'cafe_boba');
     setLiveReturnMode(returnTo);
     setShowDictDrawer(false);
     setViewMode('live_ai');
     scrollToTop(true);
-  }, [clearAutoAdvanceTimer, stopThreadPlayback]);
+  }, [clearAutoAdvanceTimer, stopThreadPlayback, stopSpeechSession]);
 
   useEffect(() => {
     return () => {
@@ -593,7 +645,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
       stopSpeaking();
       try {
-        recognitionRef.current?.stop();
+        speechSessionRef.current?.cancel();
       } catch {}
     };
   }, []);
@@ -729,8 +781,10 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     const bounded = Math.max(0, Math.min(activeScenario.turns.length - 1, nextIdx));
     clearAutoAdvanceTimer();
     stopThreadPlayback();
+    stopSpeechSession();
     setStepIdx(bounded);
     setSpokenResult(null);
+    setMicErrorMsg('');
     setDictSearchResult(null);
     setIsChangingReply(false);
     setAutoAdvancePaused(false);
@@ -750,7 +804,20 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
         localStorage.setItem(SMART_RESUME_STORAGE_KEY, JSON.stringify(snap));
       } catch {}
     }
-  }, [activeScenario, clearAutoAdvanceTimer, stopThreadPlayback, autopilotCfg.masterEnabled, autopilotCfg.autoSmartResume]);
+  }, [activeScenario, clearAutoAdvanceTimer, stopThreadPlayback, stopSpeechSession, autopilotCfg.masterEnabled, autopilotCfg.autoSmartResume]);
+
+  // Auto-scroll conversation viewport smoothly to newest live bubble whenever page/reply updates
+  useEffect(() => {
+    if (viewMode !== 'player' || !activeScenario) return undefined;
+    const t = setTimeout(() => {
+      const el = threadScrollRef.current;
+      if (el) {
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        syncThreadScrollMetrics();
+      }
+    }, 80);
+    return () => clearTimeout(t);
+  }, [viewMode, activeScenario?.id, stepIdx, selectedChoices, showFullHistory, syncThreadScrollMetrics]);
 
   const handlePlayConversationThread = useCallback(async (lines = []) => {
     if (isPlayingThread) {
@@ -918,45 +985,92 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     addToast?.(`ℹ️ Không tìm thấy từ "${q}". Hãy bấm trực tiếp vào bất kỳ chữ Hán nào trong lời thoại!`, 'info');
   };
 
-  const handleVoiceShadowing = () => {
-    if (isRecording) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
-      setIsRecording(false);
+  const handleVoiceShadowing = async () => {
+    // If already recording, stop & immediately submit audio to AI Whisper scorer!
+    if (isRecording && speechSessionRef.current) {
+      speechSessionRef.current.stop();
       return;
     }
-    const Ctor = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
-    if (!Ctor) {
-      addToast?.('⚠️ Trình duyệt chưa hỗ trợ Web Speech API. Hãy dùng Chrome/Edge để chấm điểm phát âm!', 'warning');
-      return;
-    }
-    try {
-      stopSpeaking();
-      const rec = new Ctor();
-      rec.lang = 'zh-CN';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      rec.onresult = (ev) => {
-        const transcript = ev.results?.[0]?.[0]?.transcript || '';
-        const pickedKey = selectedChoices[stepIdx];
-        const targetChoice = currentTurn?.choices?.find((c) => c.key === pickedKey);
-        const expected = targetChoice?.zh || currentTurn?.zh || '';
-        const score = scoreSpokenOverlap(expected, transcript);
-        setSpokenResult({ transcript, score });
-        if (score >= 70) {
-          addToast?.(`🎤 Phát âm chuẩn ${score}%! ("${transcript}")`, 'success');
+    if (isScoringSpeech) return;
+
+    clearAutoAdvanceTimer();
+    setAutoAdvancePaused(true);
+    setMicErrorMsg('');
+    setMicInterim('');
+    stopSpeaking();
+
+    const pickedKey = selectedChoices[stepIdx];
+    const targetChoice = currentTurn?.choices?.find((c) => c.key === pickedKey);
+    const expected = targetChoice?.zh || currentTurn?.zh || '';
+
+    const session = await startUniversalSpeechCapture({
+      lang: 'zh-CN',
+      expectedText: expected,
+      autoStopOnSilence: true,
+      silenceStopMs: 1500,
+      maxDurationMs: 14000,
+      onLevel: (lv) => setMicLevel(lv),
+      onInterim: (txt) => setMicInterim(txt),
+      onPhase: (ph) => {
+        if (ph === 'listening') {
+          setIsRecording(true);
+          setIsScoringSpeech(false);
+        } else if (ph === 'scoring') {
+          setIsRecording(false);
+          setIsScoringSpeech(true);
         } else {
-          addToast?.(`🎤 Hệ thống nghe: "${transcript}" (${score}%) — thử đọc chậm rõ thanh điệu nhé!`, 'info');
+          setIsRecording(false);
+          setIsScoringSpeech(false);
         }
-      };
-      rec.onerror = () => setIsRecording(false);
-      rec.onend = () => setIsRecording(false);
-      recognitionRef.current = rec;
-      rec.start();
-      setIsRecording(true);
-    } catch {
-      setIsRecording(false);
+      },
+      onError: (errMsg) => {
+        setIsRecording(false);
+        setIsScoringSpeech(false);
+        setMicLevel(0);
+        setMicErrorMsg(errMsg);
+        addToast?.(`⚠️ ${errMsg}`, 'warning');
+      },
+      onFinish: (res) => {
+        speechSessionRef.current = null;
+        setIsRecording(false);
+        setIsScoringSpeech(false);
+        setMicLevel(0);
+        setMicInterim('');
+
+        if (!res || res.noSpeechDetected || !res.transcript) {
+          const tip = res?.tipVi || 'Chưa nghe rõ giọng nói. Hãy đưa miệng gần Micro, nói to rõ hơn rồi bấm dừng nhé!';
+          setMicErrorMsg(tip);
+          addToast?.(`🎙️ ${tip}`, 'info');
+          return;
+        }
+
+        const safeScore = Number.isFinite(Number(res.score))
+          ? Number(res.score)
+          : scoreSpokenOverlap(expected, res.transcript);
+        setSpokenResult({
+          transcript: res.transcript,
+          expected,
+          score: safeScore,
+          grade: res.grade || (safeScore >= 90 ? 'S' : safeScore >= 75 ? 'A' : safeScore >= 55 ? 'B' : 'C'),
+          charBreakdown: Array.isArray(res.charBreakdown) ? res.charBreakdown : [],
+          praiseVi: res.praiseVi || (safeScore >= 75 ? '🎉 Phát âm rất tốt!' : '👍 Cố lên thêm chút nhé!'),
+          tipVi: res.tipVi || '',
+          engine: res.engine || 'whisper'
+        });
+
+        if (safeScore >= 80) {
+          awardLearningStars(3, 'scenario_pronunciation', `Phát âm chuẩn ${safeScore}% (${activeScenario?.code || 'tình huống'})`);
+          addToast?.(`🌟 Phát âm chuẩn ${safeScore}/100 (Hạng ${res.grade || 'A'})! +3 ⭐`, 'success');
+        } else if (safeScore >= 55) {
+          addToast?.(`🎤 Đạt ${safeScore}/100! Xem từng chữ được tô màu bên dưới để luyện chuẩn 100% nhé!`, 'info');
+        } else {
+          addToast?.(`🎤 Máy nghe: "${res.transcript}" (${safeScore}/100) — bấm Nghe mẫu 0.7× rồi đọc lại nhé!`, 'info');
+        }
+      }
+    });
+
+    if (session) {
+      speechSessionRef.current = session;
     }
   };
 
@@ -1562,11 +1676,72 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                 </div>
               </div>
 
-              {/* CONTINUOUS REALISTIC CONVERSATION STREAM (PREVIOUS EXCHANGES -> CURRENT LIVE SPEAKER -> YOUR REPLY) */}
+              {/* INTERACTIVE UP/DOWN SCROLLBAR & SLIDER RAIL (SO HISTORY NEVER PUSHES LIVE TURN OFF-SCREEN!) */}
+              <div
+                data-dialogue-vertical-slider="true"
+                className="px-3.5 py-2 border-t border-white/10 bg-[#0d142e]/95 flex items-center justify-between gap-2.5 text-[11px]"
+              >
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-scroll-up-btn="true"
+                    onClick={() => scrollThreadByDelta(-220)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/35 text-cyan-200 font-black inline-flex items-center gap-1 cursor-pointer transition"
+                    title="Cuộn lên xem các lượt hội thoại trước"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                    <span>Lên</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-scroll-down-btn="true"
+                    onClick={() => scrollThreadByDelta(220)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/35 text-emerald-200 font-black inline-flex items-center gap-1 cursor-pointer transition"
+                    title="Cuộn xuống câu thoại mới nhất"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                    <span>Xuống</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2 flex-1 min-w-[120px] max-w-md">
+                  <span className="text-[10px] font-bold text-slate-400 hidden sm:inline shrink-0">Thanh trượt hội thoại:</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={threadScrollPct}
+                    onChange={(e) => scrollThreadToPct(Number(e.target.value))}
+                    aria-label="Thanh trượt lên xuống khung hội thoại"
+                    className="dialogue-scroll-slider flex-1 w-full"
+                  />
+                  <span className="font-mono-code text-[10px] font-black text-cyan-200 w-8 text-right shrink-0">
+                    {threadScrollPct}%
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => scrollThreadToPct(100)}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/40 text-emerald-200 text-[10.5px] font-black cursor-pointer shrink-0 transition"
+                  title="Nhảy ngay xuống lượt đối thoại hiện tại"
+                >
+                  ↓ Lượt hiện tại
+                </button>
+              </div>
+
+              {/* CONTINUOUS REALISTIC CONVERSATION STREAM (SCROLLABLE VIEWPORT + DOCKED REPLY COMPOSER) */}
               {(() => {
                 const isActiveRightSide = activeChar.slotIndex % 2 === 1;
                 return (
-                  <div className="p-4 sm:p-5 space-y-4 border-t border-white/10 bg-gradient-to-b from-[#0a0f24] to-[#0c1229]">
+                  <div className="border-t border-white/10 bg-gradient-to-b from-[#0a0f24] to-[#0c1229]">
+                    {/* SCROLLABLE CONVERSATION HISTORY + ACTIVE SPEAKER + YOUR REPLY */}
+                    <div
+                      ref={threadScrollRef}
+                      onScroll={syncThreadScrollMetrics}
+                      data-scenario-scroll-viewport="true"
+                      className="p-4 sm:p-5 space-y-4 max-h-[44vh] sm:max-h-[48vh] min-h-[240px] overflow-y-auto dialogue-vertical-scrollbar"
+                    >
                     {/* A. PREVIOUS REAL EXCHANGES IN THE SAME CONVERSATION (FULL HUMAN CHAT CONTINUITY!) */}
                     <div data-scenario-story-bridge="true" className="space-y-3">
                       {hiddenHistoryCount > 0 && (
@@ -2022,10 +2197,12 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                         </div>
                       </div>
                     )}
+                    <div ref={threadBottomRef} />
+                    </div>
 
-                    {/* D. AUTO-COLLAPSING 3-OPTION HUMAN REPLY COMPOSER (HIDES AUTOMATICALLY ONCE YOU REPLY!) */}
+                    {/* D. AUTO-COLLAPSING 3-OPTION HUMAN REPLY COMPOSER (ALWAYS VISIBLE BELOW SCROLL VIEWPORT!) */}
                     {(!pickedChoice || isChangingReply) && (
-                      <div className="pt-3 border-t border-white/10 space-y-2.5 animate-fadeIn">
+                      <div className="p-4 sm:p-4.5 border-t border-white/10 bg-[#0d132b] space-y-2.5 animate-fadeIn">
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="px-2.5 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-100">
@@ -2221,52 +2398,166 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               </div>
             )}
 
-            {/* 6. ULTRA-CLEAN MINIMAL FOOTER BAR (VOICE SHADOWING + PREV/NEXT SCENARIO) */}
-            <div className="rounded-2xl border border-white/10 bg-[#101631]/85 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleVoiceShadowing}
-                  className={`px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition shadow ${
-                    isRecording
-                      ? 'bg-rose-500 text-white animate-pulse'
-                      : 'bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-110 text-white'
-                  }`}
-                >
-                  {isRecording ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                  <span>{isRecording ? 'Đang nghe... Bấm dừng' : 'Nói luyện phát âm'}</span>
-                </button>
-                {spokenResult ? (
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-black">
-                    🎤 {spokenResult.score}% • {spokenResult.transcript}
-                  </span>
-                ) : (
-                  <span className="text-[11px] text-slate-400 hidden sm:inline">
-                    Mẹo: Bấm chữ Hán bất kỳ để tra từ &amp; nét viết • Phím ← / → lật lượt
-                  </span>
-                )}
+            {/* 6. UNIVERSAL WHISPER AI PRONUNCIATION SCORER & FOOTER BAR */}
+            <div
+              data-speech-score-card="true"
+              className="rounded-2xl border border-rose-400/30 bg-[#101631]/95 px-3.5 py-3 space-y-2.5 shadow-lg"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+                  <button
+                    type="button"
+                    data-scenario-mic-btn="true"
+                    disabled={isScoringSpeech}
+                    onClick={handleVoiceShadowing}
+                    className={`px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition shadow-lg shrink-0 ${
+                      isRecording
+                        ? 'bg-rose-500 text-white animate-pulse ring-2 ring-rose-300'
+                        : isScoringSpeech
+                        ? 'bg-amber-400/25 border border-amber-300/60 text-amber-200'
+                        : 'bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-110 text-white'
+                    }`}
+                  >
+                    {isScoringSpeech ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : isRecording ? (
+                      <MicOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Mic className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {isScoringSpeech
+                        ? 'AI đang chấm điểm phát âm…'
+                        : isRecording
+                        ? '⏹️ Dừng & Chấm điểm ngay'
+                        : '🎙️ Nói để máy chấm điểm'}
+                    </span>
+                  </button>
+
+                  {/* Live Animated Microphone Volume Bars while speaking */}
+                  {isRecording && (
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-950/60 border border-rose-400/45 text-xs">
+                      <div className="flex items-end gap-0.5 h-4">
+                        {[0.35, 0.65, 1, 0.85, 0.55, 0.9, 0.45].map((mul, bIdx) => (
+                          <span
+                            key={bIdx}
+                            className="w-1 rounded-full bg-gradient-to-t from-rose-400 to-amber-300 transition-all duration-75"
+                            style={{ height: `${Math.max(22, Math.min(100, Math.round(micLevel * mul)))}%` }}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-black text-rose-100 truncate max-w-[240px]">
+                        {micInterim ? `"${micInterim}"` : 'Đang nghe bạn đọc… (ngừng nói 1.5s tự chấm)'}
+                      </span>
+                    </div>
+                  )}
+
+                  {!isRecording && !isScoringSpeech && !spokenResult && !micErrorMsg && (
+                    <span className="text-[11px] text-slate-300 truncate">
+                      Đọc câu: <strong className="text-amber-200">{pickedChoice?.zh || currentTurn.zh}</strong>
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs shrink-0">
+                  {activeScenario.prevId && (
+                    <button
+                      type="button"
+                      onClick={() => openScenario(activeScenario.prevId)}
+                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 font-bold cursor-pointer"
+                    >
+                      ← Bài trước
+                    </button>
+                  )}
+                  {activeScenario.nextId && (
+                    <button
+                      type="button"
+                      onClick={() => openScenario(activeScenario.nextId)}
+                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 font-bold cursor-pointer"
+                    >
+                      Bài sau →
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="flex items-center gap-1.5 text-xs">
-                {activeScenario.prevId && (
+              {/* Explicit Actionable Mic Error Banner (Never Silent!) */}
+              {micErrorMsg && (
+                <div className="rounded-xl bg-amber-950/60 border border-amber-400/50 px-3 py-2 text-xs text-amber-100 flex items-center justify-between gap-2">
+                  <span>⚠️ {micErrorMsg}</span>
                   <button
                     type="button"
-                    onClick={() => openScenario(activeScenario.prevId)}
-                    className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 font-bold cursor-pointer"
+                    onClick={() => setMicErrorMsg('')}
+                    className="p-1 rounded-lg hover:bg-white/10 text-amber-200 cursor-pointer shrink-0"
                   >
-                    ← Bài trước
+                    <X className="w-3.5 h-3.5" />
                   </button>
-                )}
-                {activeScenario.nextId && (
-                  <button
-                    type="button"
-                    onClick={() => openScenario(activeScenario.nextId)}
-                    className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 font-bold cursor-pointer"
-                  >
-                    Bài sau →
-                  </button>
-                )}
-              </div>
+                </div>
+              )}
+
+              {/* Rich Per-Character Pronunciation Score Breakdown Card */}
+              {spokenResult && (
+                <div className="rounded-xl bg-slate-950/85 border border-emerald-400/40 p-3 space-y-2 animate-fadeIn">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-lg text-xs font-black ${
+                          spokenResult.score >= 85
+                            ? 'bg-emerald-400 text-slate-950'
+                            : spokenResult.score >= 60
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-rose-500 text-white'
+                        }`}
+                      >
+                        Hạng {spokenResult.grade || 'A'} • {spokenResult.score}/100 điểm
+                      </span>
+                      <span className="text-xs font-black text-emerald-200">{spokenResult.praiseVi}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => speakZh(spokenResult.expected || currentTurn.zh)}
+                      className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Volume2 className="w-3 h-3" />
+                      <span>Nghe mẫu chuẩn</span>
+                    </button>
+                  </div>
+
+                  <div className="text-xs text-slate-300">
+                    🎙️ Máy nghe bạn đọc: <strong className="text-white">&ldquo;{spokenResult.transcript}&rdquo;</strong>
+                  </div>
+
+                  {Array.isArray(spokenResult.charBreakdown) && spokenResult.charBreakdown.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {spokenResult.charBreakdown.map((item, cIdx) => (
+                        <span
+                          key={`${item.char}_${cIdx}`}
+                          className={`px-1.5 py-0.5 rounded-md text-sm font-black border ${
+                            item.status === 'match'
+                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                              : item.status === 'close'
+                              ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                              : 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                          }`}
+                          title={
+                            item.status === 'match'
+                              ? 'Phát âm chính xác'
+                              : item.status === 'close'
+                              ? 'Gần đúng — chú ý thanh điệu'
+                              : 'Chưa nghe rõ chữ này'
+                          }
+                        >
+                          {item.char}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {spokenResult.tipVi && (
+                    <div className="text-[11px] text-cyan-200/95">💡 {spokenResult.tipVi}</div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

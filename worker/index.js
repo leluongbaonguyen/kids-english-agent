@@ -21,6 +21,7 @@ import {
   generateLiveRoleplayTurn,
   listAllRoleplayProfiles
 } from './scenarioAiDialogueEngine.js';
+import { transcribeAndScoreSpeech } from './scenarioSpeechEngine.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -2113,6 +2114,15 @@ export default {
         const body = await request.json().catch(() => ({}));
         const roleplayOut = await generateLiveRoleplayTurn(body, env);
         return jsonResponse(roleplayOut, roleplayOut.ok ? 200 : 400, reqHeaders);
+      }
+      if (url.pathname === '/api/v1/scenarios/speech-score' && method === 'POST') {
+        const rlSp = checkRateLimit(request, 'scenario-speech-score', 60, 5 * 60 * 1000);
+        if (!rlSp.allowed) {
+          return jsonResponse({ ok: false, error: 'Bạn đang chấm phát âm quá nhanh. Đợi vài giây nhé!' }, 429, { ...reqHeaders, 'Retry-After': String(rlSp.retryAfterSec) });
+        }
+        const body = await request.json().catch(() => ({}));
+        const scoreOut = await transcribeAndScoreSpeech(body, env);
+        return jsonResponse(scoreOut, scoreOut.ok ? 200 : (scoreOut.status || 400), reqHeaders);
       }
       if (url.pathname === '/api/v1/scenarios/saved-words') {
         if (method === 'GET') {

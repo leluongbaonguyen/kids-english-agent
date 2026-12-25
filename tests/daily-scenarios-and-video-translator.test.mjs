@@ -43,6 +43,10 @@ import {
   generateLiveRoleplayTurn
 } from '../worker/scenarioAiDialogueEngine.js';
 import {
+  evaluatePronunciationScore,
+  transcribeAndScoreSpeech
+} from '../worker/scenarioSpeechEngine.js';
+import {
   DEFAULT_AUTOPILOT_CONFIG,
   getAutopilotConfig,
   updateAutopilotConfig,
@@ -431,4 +435,64 @@ test('Live Human <-> Machine Topic Dialogue Engine covers all 20 themes naturall
   assert.ok(headerSrc.includes('data-header-autopilot-btn="true"') && headerSrc.includes('data-header-autopilot-panel="true"'));
   assert.ok(liveSrc.includes('data-live-topic-dialogue="true"') && liveSrc.includes('data-live-handsfree-toggle="true"'));
   assert.ok(runnerSrc.includes('subscribeAutopilot') && runnerSrc.includes('exerciseAdvanceCorrectMs'));
+});
+
+test('Whisper Speech Scoring Engine evaluates Chinese/homophone/digit pronunciation accurately & wires vertical scroll sliders', async () => {
+  // Exact Chinese match -> 100 S
+  const perfect = evaluatePronunciationScore('我要一杯少冰半糖珍珠奶茶', '我要一杯少冰半糖珍珠奶茶', 'zh');
+  assert.equal(perfect.score, 100);
+  assert.equal(perfect.grade, 'S');
+  assert.equal(perfect.charBreakdown.every((c) => c.status === 'match'), true);
+
+  // Homophone fairness (在 vs 再, digit 2 vs 二) still scores high with 'close' marker
+  const homophone = evaluatePronunciationScore('再等两分钟', '在等两分钟', 'zh');
+  assert.ok(homophone.score >= 90, `Homophone score should be >= 90, got ${homophone.score}`);
+  assert.ok(homophone.charBreakdown.some((c) => c.status === 'close'));
+
+  // Digit normalization (5 -> 五)
+  const digits = evaluatePronunciationScore('提前五分钟送到', '提前5分钟送到', 'zh');
+  assert.equal(digits.score, 100);
+
+  // Mock Workers AI Whisper Large v3 Turbo transcription end-to-end
+  const mockEnv = {
+    AI: {
+      async run(model, opts) {
+        assert.equal(model, '@cf/openai/whisper-large-v3-turbo');
+        assert.equal(opts.language, 'zh');
+        assert.ok(opts.audio && opts.initial_prompt);
+        return { text: '千万别骂，保安不让骑手上楼' };
+      }
+    }
+  };
+  const whisperOut = await transcribeAndScoreSpeech(
+    {
+      audioBase64: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=',
+      expectedText: '千万别骂，保安不让骑手上楼',
+      lang: 'zh'
+    },
+    mockEnv
+  );
+  assert.equal(whisperOut.ok, true);
+  assert.equal(whisperOut.engine, 'workers_ai_whisper_v3_turbo');
+  assert.equal(whisperOut.score, 100);
+  assert.equal(whisperOut.grade, 'S');
+
+  // Empty speech handled cleanly without crashing
+  const silent = await transcribeAndScoreSpeech({ audioBase64: 'AAAA', expectedText: '你好', lang: 'zh' }, null);
+  assert.equal(silent.ok, true);
+  assert.equal(silent.noSpeechDetected, true);
+  assert.equal(silent.score, 0);
+
+  // Verify Worker, Express, CSS & UI vertical scrollbar slider + Whisper scorer wiring
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server/src/index.js'), 'utf8');
+  const studioSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/DailyScenariosStudioPage.jsx'), 'utf8');
+  const liveSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/LiveTopicDialoguePanel.jsx'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'client/src/index.css'), 'utf8');
+
+  assert.ok(workerSrc.includes("'/api/v1/scenarios/speech-score'"));
+  assert.ok(serverSrc.includes("'/api/v1/scenarios/speech-score'"));
+  assert.ok(studioSrc.includes('data-dialogue-vertical-slider="true"') && studioSrc.includes('data-scenario-scroll-viewport="true"') && studioSrc.includes('data-speech-score-card="true"'));
+  assert.ok(liveSrc.includes('data-dialogue-vertical-slider="true"') && liveSrc.includes('startUniversalSpeechCapture'));
+  assert.ok(cssSrc.includes('.dialogue-vertical-scrollbar') && cssSrc.includes('.dialogue-scroll-slider'));
 });
