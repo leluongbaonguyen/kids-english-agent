@@ -17,6 +17,7 @@ import { convertPinyinSentenceToVi, splitPinyinWordToSyllables } from './pinyinT
 import { getYiSandhiPinyin } from './zhToneUtils.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import { buildChineseAcademicProfile } from './bilingualAcademicEngine.js';
+import { getActiveLearnerIdentity, subscribeLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 const ZH_DEEP_CACHE = new Map();
 let zhLifecycleRegistered = false;
@@ -35,6 +36,9 @@ function ensureZhDeepLifecycle() {
     onSleep: () => {
       ZH_DEEP_CACHE.clear();
     }
+  });
+  subscribeLearnerIdentity(() => {
+    ZH_DEEP_CACHE.clear();
   });
 }
 
@@ -575,10 +579,12 @@ function buildChinese20Examples(entry, role, hz, py, meanVi, { mw, mwPinyin }) {
   // Context-accurate slot #6 (Grammar highlight: separable / classifier / tone-safe)
   const ex6 = (() => {
     if (sep) {
+      const learner = getActiveLearnerIdentity();
+      const viActor = learner.hasRealUser ? learner.shortName : 'mình';
       return [
-        `刚刚${isWeatherVerb ? '外面' : '明英'}${sep.vZh}了一次${sep.oZh}。`,
-        `Gānggāng ${isWeatherVerb ? 'wàimiàn' : 'Míngyīng'} ${sep.vPy} le yí cì ${sep.oPy}.`,
-        isWeatherVerb ? `Vừa nãy bên ngoài đã ${meanVi} một trận.` : `Vừa nãy Minh Anh đã ${meanVi} một lần rồi.`
+        `刚刚${isWeatherVerb ? '外面' : '我'}${sep.vZh}了一次${sep.oZh}。`,
+        `Gānggāng ${isWeatherVerb ? 'wàimiàn' : 'wǒ'} ${sep.vPy} le yí cì ${sep.oPy}.`,
+        isWeatherVerb ? `Vừa nãy bên ngoài đã ${meanVi} một trận.` : `Vừa nãy ${viActor} đã ${meanVi} một lần rồi.`
       ];
     }
     if (sub === 'small_object') {
@@ -760,7 +766,8 @@ export function getChineseDeepVocabBundle(entry) {
   markSubsystemActive('zh_deep_examples_cache');
 
   const hz = String(entry.hanziClean || entry.hanzi || '').split('/')[0].trim();
-  const cacheKey = `${entry.id || ''}_${hz}_${entry.hsk || 1}`;
+  const activeLearner = getActiveLearnerIdentity();
+  const cacheKey = `${entry.id || ''}_${hz}_${entry.hsk || 1}_${activeLearner.hasRealUser ? activeLearner.shortName : 'guest'}`;
   if (ZH_DEEP_CACHE.has(cacheKey)) {
     return ZH_DEEP_CACHE.get(cacheKey);
   }

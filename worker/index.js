@@ -3387,7 +3387,8 @@ export default {
                   : 'mở ải/game, ôn sổ sai, nhận thưởng, thu hoạch/gieo hạt vườn, chăm thú cưng, tập viết chữ Hán';
                 adminContextPrompt = [
                   '=== TRỢ LÝ AI HỌC TẬP, VƯỢT ẢI & NHẮC NHỞ V21.0 ===',
-                  `Học viên: ${actorUser.displayName} (Cấp ${actorUser.level}, ${actorUser.stars} sao, chuỗi ${actorUser.streak} ngày).`,
+                  `Học viên đang học: ${actorUser.displayName} (Cấp ${actorUser.level}, ${actorUser.stars} sao, chuỗi ${actorUser.streak} ngày).`,
+                  `QUY TẮC XƯNG HÔ BẮT BUỘC: Luôn xưng hô đúng với học viên "${actorUser.displayName}" (dùng tên gọi ngắn tự nhiên của "${actorUser.displayName}"); tuyệt đối KHÔNG gọi nhầm tên học viên khác.`,
                   ...plannerLine,
                   `Khi gợi ý hành động cụ thể (${studentActionHint}), xuất khối :::system_action với type hợp lệ thuộc: ${studentActions}. KHÔNG bao giờ xuất lệnh quản trị admin cho học viên.`
                 ].join('\n');

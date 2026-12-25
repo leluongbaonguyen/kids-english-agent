@@ -31,6 +31,10 @@ import { DBSyncEngine } from './services/dbSyncEngine.js';
 import { applyUiTheme } from './services/themeEngine.js';
 import { resolveKawaiiBackdrop } from './constants/kawaiiBackdropsCatalog.js';
 import { applyLayoutMotifToDocument, resolveLayoutMotif } from './constants/layoutMotifsCatalog.js';
+import {
+  applyBorderAnimConfigToDocument,
+  sanitizeBorderAnimConfig
+} from './services/themeBorderEngine.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
@@ -73,6 +77,11 @@ import {
   refreshLiveSystemSnapshot,
   isModuleEnabled
 } from './services/liveSystemConfig.js';
+import {
+  useLearnerIdentity,
+  syncDocumentTitleForLearner,
+  LEARNER_IDENTITY_EVENT
+} from './services/learnerIdentityEngine.js';
 import {
   installAccountPersistenceLifecycle,
   ensureCurrentAccountInitialized,
@@ -253,6 +262,20 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [currentAccountId, setCurrentAccountId] = useState(() =>
     ensureCurrentAccountInitialized(currentActor, currentUser)
   );
+  const activeLearner = useLearnerIdentity(currentUser, currentActor);
+
+  useEffect(() => {
+    const onIdentityUpdated = (ev) => {
+      const nextFullName = String(ev?.detail?.fullName || '').trim();
+      if (!nextFullName) return;
+      setCurrentUser((prev) => {
+        if (!prev || prev.displayName === nextFullName) return prev;
+        return { ...prev, displayName: nextFullName, name: nextFullName };
+      });
+    };
+    window.addEventListener(LEARNER_IDENTITY_EVENT, onIdentityUpdated);
+    return () => window.removeEventListener(LEARNER_IDENTITY_EVENT, onIdentityUpdated);
+  }, []);
   const [activeTab, setActiveTab] = useState(() => getTabFromHash());
   const [pendingTargetTab, setPendingTargetTab] = useState(() => {
     const rawTarget = getTabFromHash();
@@ -263,6 +286,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [adminPreviewBackdropId, setAdminPreviewBackdropId] = useState('');
   const [adminPreviewMotifId, setAdminPreviewMotifId] = useState('');
+  const [adminPreviewBorderCfg, setAdminPreviewBorderCfg] = useState(null);
   const [adminPreviewCursorId, setAdminPreviewCursorId] = useState('');
   const [cursorPickerOpen, setCursorPickerOpen] = useState(false);
   const [globalMistakeNotebook, setGlobalMistakeNotebook] = useState({ open: false, tab: 'questions', source: 'all' });
@@ -349,6 +373,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }, []);
   const [liveConfig, setLiveConfig] = useState(() => getLiveSystemSnapshot());
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState('');
+
+  // Live Browser Document Title Sync with Active Learner Name (declared after liveConfig — zero TDZ)
+  useEffect(() => {
+    const baseAppName = liveConfig?.systemConfig?.appName || 'Kids Academy Pro';
+    if (isAuthenticated && activeLearner?.hasRealUser) {
+      syncDocumentTitleForLearner(activeLearner, baseAppName);
+    } else if (typeof document !== 'undefined') {
+      document.title = `${baseAppName} • Học Viện Song Ngữ Anh – Trung 3D`;
+    }
+  }, [isAuthenticated, activeLearner?.signature, liveConfig?.systemConfig?.appName]);
   const allowIntroPeekRef = useRef(false);
   const activeTabRef = useRef(activeTab);
   const isAuthenticatedRef = useRef(isAuthenticated);
@@ -411,6 +445,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   useEffect(() => {
     applyLayoutMotifToDocument(adminPreviewMotifId || activeLayoutMotifId, true);
   }, [activeLayoutMotifId, adminPreviewMotifId]);
+
+  const activeBorderAnimJson = JSON.stringify(
+    sanitizeBorderAnimConfig(adminPreviewBorderCfg || liveConfig?.systemConfig?.borderAnimConfig)
+  );
+  useEffect(() => {
+    applyBorderAnimConfigToDocument(
+      adminPreviewBorderCfg || liveConfig?.systemConfig?.borderAnimConfig,
+      true
+    );
+  }, [activeBorderAnimJson]);
 
   useEffect(() => {
     const onOpenChat = (ev) => {
@@ -508,6 +552,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         prev?.connected === snap?.connected &&
         prev?.systemConfig?.kawaiiBackdropId === snap?.systemConfig?.kawaiiBackdropId &&
         prev?.systemConfig?.layoutMotifId === snap?.systemConfig?.layoutMotifId &&
+        JSON.stringify(prev?.systemConfig?.borderAnimConfig || {}) === JSON.stringify(snap?.systemConfig?.borderAnimConfig || {}) &&
         prev?.systemConfig?.performanceOptimizeSeq === snap?.systemConfig?.performanceOptimizeSeq
           ? prev
           : snap
@@ -1315,6 +1360,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onPreviewBackdrop={setAdminPreviewBackdropId}
               previewMotifId={adminPreviewMotifId}
               onPreviewMotif={setAdminPreviewMotifId}
+              previewBorderCfg={adminPreviewBorderCfg}
+              onPreviewBorderCfg={setAdminPreviewBorderCfg}
               previewCursorId={adminPreviewCursorId}
               onPreviewCursor={setAdminPreviewCursorId}
               onOpenStudentPreview={() => {

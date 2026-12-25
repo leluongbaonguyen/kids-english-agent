@@ -39,6 +39,7 @@ import {
   addTodayWaterMl
 } from '../services/dailyPlannerService.js';
 import { claimDailyQuestReward } from '../services/learningProgressHub.js';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import {
   AI_MODES,
   GEMINI_KEY_STORAGE,
@@ -208,6 +209,7 @@ export default function GlobalAiCopilotDrawer({
   onClose
 }) {
   const [activeView, setActiveView] = useState(launchState?.view || 'chat');
+  const learner = useLearnerIdentity(currentUser);
   const [mode, setMode] = useState(launchState?.mode || 'tutor');
   const [input, setInput] = useState(launchState?.prompt || '');
   const [isLoading, setIsLoading] = useState(false);
@@ -234,13 +236,14 @@ export default function GlobalAiCopilotDrawer({
   const [messages, setMessages] = useState(() => {
     const saved = safeLocalGet(VAULT_AI_HISTORY_KEY, []);
     if (Array.isArray(saved) && saved.length > 0) return saved;
+    const greetName = learner.hasRealUser ? ` **${learner.callNameCap}**` : '';
     return [
       {
         id: 'welcome_ai_v21',
         role: 'assistant',
         providerLabel: '⚡ Siêu Gia Sư & Cố Vấn AI Toàn Diện V21.0',
         content:
-          'Xin chào! Mình là **Siêu Gia Sư AI V21.0** — đồng hành xuyên suốt mọi hoạt động trên **Kids Academy Pro**.\n\n' +
+          `Xin chào${greetName}! Mình là **Siêu Gia Sư AI V21.0** — đồng hành xuyên suốt mọi hoạt động trên **Kids Academy Pro**.\n\n` +
           '• **📊 Phân tích:** Xem điểm sẵn sàng 5 trục, tiến độ Anh 3D / HSK 1–9 (11,000 từ), 300 ải Arena (10 Đại Cõi), 8 siêu game & Sổ lỗi sai.\n' +
           '• **🎯 Giải bài & Ải:** Gợi ý từng bước (chưa lộ đáp án) cho câu đang làm + chiến thuật thắng **Cờ Tỉ Phú 3D** & 7 siêu game.\n' +
           (canUseDailyPlanner

@@ -30,6 +30,7 @@ import {
 import { DBSyncEngine } from '../services/dbSyncEngine';
 import { NativePushService } from '../services/nativePushService';
 import PaginationControl from './PaginationControl.jsx';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 // Helper to repair decomposed Vietnamese diacritics (NFD -> NFC) permanently
 function fixVietnameseFont(str) {
@@ -44,7 +45,7 @@ function fixVietnameseFont(str) {
 export default function ParentDashboardModal({
   isOpen,
   onClose,
-  childName = 'Bé Minh Anh',
+  childName = '',
   totalXP = 420,
   totalStars = 36,
   streakDays = 5,
@@ -53,6 +54,12 @@ export default function ParentDashboardModal({
   selectedLevel = 'L1',
   addToast
 }) {
+  const learner = useLearnerIdentity();
+  const effectiveChildName = String(childName || '').trim() || learner.displayName;
+  const effectiveCallName = learner.callNameCap;
+  const effectiveFullUpper = learner.upperFullName || effectiveChildName.toUpperCase();
+  const effectiveGuardian = learner.guardianLabel;
+
   const [activeTab, setActiveTab] = useState('certificate');
   const [pushStatus, setPushStatus] = useState('unknown');
 
@@ -63,49 +70,86 @@ export default function ParentDashboardModal({
   // Real Database Calculated Metrics
   const [realMetrics, setRealMetrics] = useState(() => computeRealDatabaseMetrics(propsMastered));
 
-  // Certificate Management (CRUD) State with NFC Normalization
+  const buildDefaultCertificates = () => [
+    {
+      id: 'cert_1',
+      isAutoTemplate: true,
+      ownerSignature: learner.signature,
+      certificateTitle: fixVietnameseFont('CHỨNG NHẬN HOÀN THÀNH KHÓA HỌC TIẾNG ANH SIÊU CẤP'),
+      studentName: fixVietnameseFont(effectiveFullUpper),
+      achievementText: fixVietnameseFont(`Đã xuất sắc hoàn thành toàn bộ chương trình và từ vựng Tiếng Anh Super Agent với kết quả xuất sắc ${totalXP} XP và ${totalStars} ⭐!`),
+      honorBadge: fixVietnameseFont('VALEDICTORIAN • EXCELLENCE HONORS 2026'),
+      issuerName: fixVietnameseFont(`${effectiveGuardian} ✍️`),
+      issueDate: new Date().toLocaleDateString('vi-VN'),
+      serialId: 'KEA-2026-ROYAL-8899',
+      personalNote: fixVietnameseFont(`Chúc ${learner.callName} luôn tự tin, học hay làm giỏi và thật nhiều niềm vui!`),
+    },
+    {
+      id: 'cert_2',
+      isAutoTemplate: true,
+      ownerSignature: learner.signature,
+      certificateTitle: fixVietnameseFont('CHỨNG NHẬN KỶ LỤC CHUỖI HỌC TẬP HÀNG NGÀY'),
+      studentName: fixVietnameseFont(effectiveFullUpper),
+      achievementText: fixVietnameseFont(`Đã liên tục duy trì chuỗi học tập ${streakDays} ngày liên tiếp 15 phút mỗi ngày không nghỉ!`),
+      honorBadge: fixVietnameseFont('SUPER STREAK MASTER • 7 DAYS'),
+      issuerName: fixVietnameseFont(`${effectiveGuardian} ✍️`),
+      issueDate: new Date().toLocaleDateString('vi-VN'),
+      serialId: 'KEA-STREAK-ROYAL-77',
+      personalNote: fixVietnameseFont(`Kiên trì mỗi ngày 15 phút là bí kíp thành công của ${learner.callName}!`),
+    }
+  ];
+
+  // Certificate Management (CRUD) State with NFC Normalization + Dynamic Learner Name Sync
   const [certificates, setCertificates] = useState(() => {
     try {
       const saved = localStorage.getItem('kids_certificates_custom_v4');
       if (saved) {
         const parsed = JSON.parse(saved);
-        return parsed.map((c) => ({
-          ...c,
-          certificateTitle: fixVietnameseFont(c.certificateTitle),
-          studentName: fixVietnameseFont(c.studentName),
-          achievementText: fixVietnameseFont(c.achievementText),
-          honorBadge: fixVietnameseFont(c.honorBadge),
-          issuerName: fixVietnameseFont(c.issuerName),
-          personalNote: fixVietnameseFont(c.personalNote),
-        }));
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((c) => {
+            const isLegacyTemplate = (c.id === 'cert_1' || c.id === 'cert_2') && !c.manuallyEdited;
+            return {
+              ...c,
+              certificateTitle: fixVietnameseFont(c.certificateTitle),
+              studentName: fixVietnameseFont(isLegacyTemplate ? effectiveFullUpper : c.studentName),
+              achievementText: fixVietnameseFont(c.achievementText),
+              honorBadge: fixVietnameseFont(c.honorBadge),
+              issuerName: fixVietnameseFont(isLegacyTemplate ? `${effectiveGuardian} ✍️` : c.issuerName),
+              personalNote: fixVietnameseFont(
+                isLegacyTemplate
+                  ? (c.id === 'cert_2'
+                    ? `Kiên trì mỗi ngày 15 phút là bí kíp thành công của ${learner.callName}!`
+                    : `Chúc ${learner.callName} luôn tự tin, học hay làm giỏi và thật nhiều niềm vui!`)
+                  : c.personalNote
+              ),
+            };
+          });
+        }
       }
     } catch (e) {}
 
-    return [
-      {
-        id: 'cert_1',
-        certificateTitle: fixVietnameseFont('CHỨNG NHẬN HOÀN THÀNH KHÓA HỌC TIẾNG ANH SIÊU CẤP'),
-        studentName: fixVietnameseFont('NGUYỄN NGỌC MINH ANH'),
-        achievementText: fixVietnameseFont(`Đã xuất sắc hoàn thành toàn bộ chương trình và từ vựng Tiếng Anh Trẻ Em Super Agent với kết quả xuất sắc ${totalXP} XP và ${totalStars} ⭐!`),
-        honorBadge: fixVietnameseFont('VALEDICTORIAN • EXCELLENCE HONORS 2026'),
-        issuerName: fixVietnameseFont('Ba Lê Lương Bảo Nguyên ✍️'),
-        issueDate: new Date().toLocaleDateString('vi-VN'),
-        serialId: 'KEA-2026-ROYAL-8899',
-        personalNote: fixVietnameseFont('Ba chúc bé Minh Anh luôn tự tin, học hay làm giỏi và thật nhiều niềm vui!'),
-      },
-      {
-        id: 'cert_2',
-        certificateTitle: fixVietnameseFont('CHỨNG NHẬN KỶ LỤC CHUỖI HỌC TẬP HÀNG NGÀY'),
-        studentName: fixVietnameseFont('NGUYỄN NGỌC MINH ANH'),
-        achievementText: fixVietnameseFont(`Đã liên tục duy trì chuỗi học tập ${streakDays} ngày liên tiếp 15 phút mỗi ngày không nghỉ!`),
-        honorBadge: fixVietnameseFont('SUPER STREAK MASTER • 7 DAYS'),
-        issuerName: fixVietnameseFont('Ba Lê Lương Bảo Nguyên ✍️'),
-        issueDate: new Date().toLocaleDateString('vi-VN'),
-        serialId: 'KEA-STREAK-ROYAL-77',
-        personalNote: fixVietnameseFont('Kiên trì mỗi ngày 15 phút là bí kíp thành công của bé yêu!'),
-      }
-    ];
+    return buildDefaultCertificates();
   });
+
+  // Live sync default/unedited certificates whenever active learner identity changes
+  useEffect(() => {
+    setCertificates((prev) => prev.map((c) => {
+      if ((c.isAutoTemplate || c.id === 'cert_1' || c.id === 'cert_2') && !c.manuallyEdited) {
+        return {
+          ...c,
+          ownerSignature: learner.signature,
+          studentName: fixVietnameseFont(effectiveFullUpper),
+          issuerName: fixVietnameseFont(`${effectiveGuardian} ✍️`),
+          personalNote: fixVietnameseFont(
+            c.id === 'cert_2'
+              ? `Kiên trì mỗi ngày 15 phút là bí kíp thành công của ${learner.callName}!`
+              : `Chúc ${learner.callName} luôn tự tin, học hay làm giỏi và thật nhiều niềm vui!`
+          ),
+        };
+      }
+      return c;
+    }));
+  }, [learner.signature, effectiveFullUpper, effectiveGuardian, learner.callName]);
 
   const [selectedCertId, setSelectedCertId] = useState('cert_1');
   const [isEditingCert, setIsEditingCert] = useState(false);
@@ -135,7 +179,7 @@ export default function ParentDashboardModal({
   };
 
   const handleSaveCertForm = () => {
-    const updated = certificates.map((c) => (c.id === certForm.id ? { ...certForm } : c));
+    const updated = certificates.map((c) => (c.id === certForm.id ? { ...certForm, manuallyEdited: true } : c));
     saveCertificatesToStorage(updated);
     setIsEditingCert(false);
     if (addToast) addToast('💾 Đã lưu chỉnh sửa & sửa lỗi font tiếng Việt thành công!', 'success');
@@ -146,13 +190,13 @@ export default function ParentDashboardModal({
     const newCert = {
       id: newId,
       certificateTitle: fixVietnameseFont('BẰNG VINH DANH HỌC VIÊN XUẤT SẮC'),
-      studentName: fixVietnameseFont(childName.toUpperCase()),
+      studentName: fixVietnameseFont(effectiveFullUpper),
       achievementText: fixVietnameseFont('Đã đạt thành tích xuất sắc trong bài kiểm tra từ vựng và bài tập giao tiếp.'),
       honorBadge: fixVietnameseFont('ROYAL HONORS • KEA-VERIFIED'),
-      issuerName: fixVietnameseFont('Ba Lê Lương Bảo Nguyên ✍️'),
+      issuerName: fixVietnameseFont(`${effectiveGuardian} ✍️`),
       issueDate: new Date().toLocaleDateString('vi-VN'),
       serialId: `KEA-ROYAL-${Date.now().toString().slice(-6)}`,
-      personalNote: fixVietnameseFont('Chúc bé học giỏi và luôn vui vẻ!'),
+      personalNote: fixVietnameseFont(`Chúc ${learner.callName} học giỏi và luôn vui vẻ!`),
     };
     const newList = [...certificates, newCert];
     saveCertificatesToStorage(newList);
@@ -218,7 +262,7 @@ export default function ParentDashboardModal({
 
   // Export High-Res Ultra 4K PNG with Font Fix
   const handleExportPNG = async () => {
-    await exportMasterCertificate4KPNG(activeCert, totalXP, totalStars, realMetrics.masteredCount, streakDays, addToast);
+    await exportMasterCertificate4KPNG(activeCert, totalXP, totalStars, realMetrics.masteredCount, streakDays, addToast, learner);
   };
 
   // Export CSV
@@ -226,8 +270,8 @@ export default function ParentDashboardModal({
     try {
       const rows = [
         ['BÁO CÁO PHỤ HUYNH SIÊU CHI TIẾT - KIDS ENGLISH AGENT'],
-        ['Phụ Huynh:', 'Ba Bảo Nguyên'],
-        ['Học Viên:', childName],
+        ['Phụ Huynh:', effectiveGuardian],
+        ['Học Viên:', effectiveChildName],
         ['Thời Gian Xuất:', new Date().toLocaleString('vi-VN')],
         [''],
         ['CHỈ SỐ TỔNG QUAN HỌC TẬP (REAL DATABASE METRICS)'],
@@ -259,7 +303,7 @@ export default function ParentDashboardModal({
       const blobUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.setAttribute('href', blobUrl);
-      link.setAttribute('download', `Bao_Cao_Hoc_Tap_${childName.replace(/\s+/g, '_')}_${Date.now()}.csv`);
+      link.setAttribute('download', `Bao_Cao_Hoc_Tap_${effectiveChildName.replace(/\s+/g, '_')}_${Date.now()}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -277,8 +321,8 @@ export default function ParentDashboardModal({
       const dataPayload = {
         meta: {
           system: 'Kids English Agent V5.0',
-          parent: 'Ba Bảo Nguyên',
-          child: childName,
+          parent: effectiveGuardian,
+          child: effectiveChildName,
           exportDate: new Date().toISOString(),
         },
         kpis: {
@@ -301,7 +345,7 @@ export default function ParentDashboardModal({
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(dataPayload, null, 2));
       const downloadAnchor = document.createElement('a');
       downloadAnchor.setAttribute('href', dataStr);
-      downloadAnchor.setAttribute('download', `Database_Dump_${childName.replace(/\s+/g, '_')}_${Date.now()}.json`);
+      downloadAnchor.setAttribute('download', `Database_Dump_${effectiveChildName.replace(/\s+/g, '_')}_${Date.now()}.json`);
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
@@ -326,10 +370,10 @@ export default function ParentDashboardModal({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="rounded-full bg-pink-500/20 border border-pink-400 px-2.5 py-0.5 text-[10px] font-black text-pink-300">
-                    Dành Cho Phụ Huynh Ba Bảo Nguyên
+                    Dành Cho {effectiveGuardian}
                   </span>
                   <span className="rounded-full bg-amber-500/20 border border-amber-400 px-2.5 py-0.5 text-[10px] font-black text-amber-300">
-                    Học Viên: {childName} 👧
+                    Học Viên: {effectiveChildName} {learner.avatar}
                   </span>
                   <span className="rounded-full bg-emerald-500/20 border border-emerald-400 px-2.5 py-0.5 text-[9px] font-black text-emerald-300 flex items-center gap-1">
                     <Database className="h-3 w-3 text-emerald-400" /> Live Database Synced
@@ -774,7 +818,7 @@ export default function ParentDashboardModal({
               <div className="p-6 rounded-3xl border border-slate-800 bg-slate-950 space-y-4 shadow-xl">
                 <h3 className="text-sm font-black uppercase text-pink-300 tracking-wider flex items-center gap-2">
                   <BarChart3 className="h-4 w-4 text-pink-400" />
-                  <span>Phân Tích 6 Kỹ Năng Ngôn Ngữ Thực Tế Của Bé Minh Anh:</span>
+                  <span>Phân Tích 6 Kỹ Năng Ngôn Ngữ Thực Tế Của {effectiveCallName}:</span>
                 </h3>
 
                 <div className="space-y-3">
@@ -862,7 +906,7 @@ export default function ParentDashboardModal({
             <div className="space-y-4 animate-fadeIn pt-2">
               <h3 className="text-xs font-black uppercase text-purple-300 tracking-wider flex items-center gap-2">
                 <History className="h-4 w-4 text-purple-400" />
-                <span>Nhật Ký Tương Tác CSDL Thực Tế Của Bé Minh Anh (Real Database Event Logs):</span>
+                <span>Nhật Ký Tương Tác CSDL Thực Tế Của {effectiveCallName} (Real Database Event Logs):</span>
               </h3>
 
               <div className="border border-slate-800 rounded-2xl p-4 bg-slate-950 max-h-72 overflow-y-auto custom-scrollbar font-mono-code text-[11px] space-y-2">
@@ -909,7 +953,7 @@ export default function ParentDashboardModal({
                   </div>
                   <div>
                     <h3 className="text-base font-black text-white font-heading">
-                      XUẤT DỮ LIỆU BÁO CÁO THỰC TẾ DÀNH CHO BA BẢO NGUYÊN
+                      XUẤT DỮ LIỆU BÁO CÁO THỰC TẾ DÀNH CHO {effectiveGuardian.toUpperCase()}
                     </h3>
                     <p className="text-xs text-slate-300">
                       Tất cả báo cáo hiển thị và xuất file đều sử dụng dữ liệu thực tế được ghi nhận trực tiếp từ CSDL hệ thống.
@@ -979,7 +1023,7 @@ export default function ParentDashboardModal({
 }
 
 // MASTER DIPLOMA 4K CANVAS RENDERER WITH 100% NFC VIETNAMESE FONT FIX (2400 x 1550 px)
-async function exportMasterCertificate4KPNG(cert, totalXP, totalStars, masteredCount, streakDays, addToast) {
+async function exportMasterCertificate4KPNG(cert, totalXP, totalStars, masteredCount, streakDays, addToast, fallbackLearner = null) {
   try {
     if (document.fonts && document.fonts.ready) {
       await document.fonts.ready;
@@ -1130,7 +1174,7 @@ async function exportMasterCertificate4KPNG(cert, totalXP, totalStars, masteredC
     ctx.font = 'bold 92px "Times New Roman", "Georgia", serif';
     ctx.shadowColor = 'rgba(15, 23, 42, 0.2)';
     ctx.shadowBlur = 15;
-    ctx.fillText(cleanText(cert.studentName || 'BÉ MINH ANH').toUpperCase(), 1200, 565);
+    ctx.fillText(cleanText(cert.studentName || fallbackLearner?.upperFullName || 'HỌC VIÊN XUẤT SẮC').toUpperCase(), 1200, 565);
     ctx.shadowBlur = 0;
 
     // Underline Ribbon with Gold Diamond
@@ -1284,7 +1328,7 @@ async function exportMasterCertificate4KPNG(cert, totalXP, totalStars, masteredC
     ctx.font = 'bold 42px "Times New Roman", "Georgia", serif';
     ctx.shadowColor = 'rgba(15, 23, 42, 0.2)';
     ctx.shadowBlur = 8;
-    ctx.fillText(cleanText(cert.issuerName || 'Ba Lê Lương Bảo Nguyên'), 2080, 1165);
+    ctx.fillText(cleanText(cert.issuerName || fallbackLearner?.guardianLabel || 'Phụ Huynh & Giáo Viên'), 2080, 1165);
     ctx.shadowBlur = 0;
 
     // Gold Signature Line
@@ -1303,7 +1347,7 @@ async function exportMasterCertificate4KPNG(cert, totalXP, totalStars, masteredC
     const dataUrl = canvas.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = `Bung_Hoang_Gia_Master4K_${(cert.studentName || 'Minh_Anh').replace(/\s+/g, '_')}_${Date.now()}.png`;
+    a.download = `Bang_Hoang_Gia_Master4K_${(cert.studentName || fallbackLearner?.fullName || 'Hoc_Vien').replace(/\s+/g, '_')}_${Date.now()}.png`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

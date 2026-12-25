@@ -7,6 +7,7 @@ import { saveCustomVocabItem, saveCustomCourse } from '../services/localPersiste
 import PaginationControl from './PaginationControl.jsx';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 export default function CMSContentAuthoringModal({
   isOpen,
@@ -17,6 +18,7 @@ export default function CMSContentAuthoringModal({
   addToast
 }) {
   const isAdmin = currentActor === 'bao_nguyen';
+  const learner = useLearnerIdentity(null, currentActor);
 
   const [activeTab, setActiveTab] = useState('lessons'); // 'lessons' | 'fast_creator' | 'vocab' | 'overrides' | 'backup' | 'audit'
   const [selectedLevel, setSelectedLevel] = useState('L1');
@@ -43,7 +45,7 @@ export default function CMSContentAuthoringModal({
   const [isFetchingAI, setIsFetchingAI] = useState(false);
 
   // Admin Override state (BR-LP-003)
-  const [overrideUser, setOverrideUser] = useState('Bé Minh Anh');
+  const [overrideUser, setOverrideUser] = useState(() => learner.displayName || 'Học Viên');
   const [overrideTargetLevel, setOverrideTargetLevel] = useState('L2');
   const [overrideReason, setOverrideReason] = useState('Bé thi xuất sắc bài test L1, phụ huynh yêu cầu mở sớm L2');
 
@@ -130,7 +132,7 @@ export default function CMSContentAuthoringModal({
   const handleAdminOverride = (e) => {
     e.preventDefault();
     if (!isAdmin) {
-      if (addToast) addToast('⚠️ Chỉ có Quản trị viên Lê Lương Bảo Nguyên mới có quyền Override!', 'error');
+      if (addToast) addToast('⚠️ Chỉ có Quản trị viên mới có quyền Override!', 'error');
       return;
     }
 
@@ -207,7 +209,7 @@ export default function CMSContentAuthoringModal({
                   </span>
                   {isAdmin ? (
                     <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-black">
-                      👨‍💼 Admin Ba Bảo Nguyên
+                      👨‍💼 {learner.displayName || 'Quản Trị Viên'}
                     </span>
                   ) : (
                     <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px] font-bold">

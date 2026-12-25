@@ -1,12 +1,23 @@
 import { memo, useState, useEffect, useId } from 'react';
 import {
   DEFAULT_LAYOUT_MOTIF_ID,
+  LAYOUT_MOTIF_IDS,
   resolveLayoutMotif
 } from '../constants/layoutMotifsCatalog.js';
 import {
   getLiveSystemSnapshot,
   subscribeLiveSystemConfig
 } from '../services/liveSystemConfig.js';
+import { BORDER_ANIM_PREVIEW_EVENT } from '../services/themeBorderEngine.js';
+
+export const MASCOT_ART_URLS = Object.freeze(
+  Object.fromEntries(LAYOUT_MOTIF_IDS.map((id) => [id, `/mascots/${id}.webp`]))
+);
+
+export function getMascotArtUrl(motifId = '') {
+  const motif = resolveLayoutMotif(motifId);
+  return MASCOT_ART_URLS[motif.id] || `/mascots/${DEFAULT_LAYOUT_MOTIF_ID}.webp`;
+}
 
 /**
  * useActiveLayoutMotif — Subscribes any component cleanly to the live Admin-controlled
@@ -497,10 +508,64 @@ export const ThemeMascotArt = memo(function ThemeMascotArt({
   motifId = '',
   size = 44,
   className = '',
-  showGlow = true
+  showGlow = true,
+  roundedFull = false,
+  forceVector = false
 }) {
   const uid = useId().replace(/:/g, '');
   const motif = resolveLayoutMotif(motifId);
+  const [imgFailed, setImgFailed] = useState(false);
+  const [mascotStyle, setMascotStyle] = useState(
+    () => getLiveSystemSnapshot()?.systemConfig?.borderAnimConfig?.mascotStyle || 'realistic_3d'
+  );
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [motif.id]);
+
+  useEffect(() => {
+    const unsub = subscribeLiveSystemConfig((snap) => {
+      const nextStyle = snap?.systemConfig?.borderAnimConfig?.mascotStyle || 'realistic_3d';
+      setMascotStyle(nextStyle);
+    });
+    const onPreview = (ev) => {
+      const nextStyle = ev?.detail?.config?.mascotStyle;
+      if (nextStyle) setMascotStyle(nextStyle);
+    };
+    window.addEventListener(BORDER_ANIM_PREVIEW_EVENT, onPreview);
+    return () => {
+      unsub();
+      window.removeEventListener(BORDER_ANIM_PREVIEW_EVENT, onPreview);
+    };
+  }, []);
+
+  const useRealistic3D = !forceVector && !imgFailed && mascotStyle !== 'vector_kawaii';
+
+  if (useRealistic3D) {
+    const showLiveRing = Boolean(showGlow && Number(size) >= 34);
+    return (
+      <span
+        className={`theme-mascot-3d-medallion shrink-0 select-none ${roundedFull ? 'is-rounded-full' : ''} ${showLiveRing ? 'has-live-ring' : ''} ${className}`}
+        style={{ width: size, height: size }}
+        role="img"
+        aria-label={`${motif.mascotName} — ${motif.name}`}
+        data-theme-mascot={motif.id}
+        data-mascot-render="realistic_3d"
+      >
+        <img
+          src={getMascotArtUrl(motif.id)}
+          alt={`${motif.mascotName} — ${motif.name}`}
+          width={size}
+          height={size}
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onError={() => setImgFailed(true)}
+          className="theme-mascot-3d-img"
+        />
+      </span>
+    );
+  }
 
   return (
     <svg
@@ -513,6 +578,7 @@ export const ThemeMascotArt = memo(function ThemeMascotArt({
       role="img"
       aria-label={`${motif.mascotName} — ${motif.name}`}
       data-theme-mascot={motif.id}
+      data-mascot-render="vector_kawaii"
     >
       <defs>
         <radialGradient id={`${uid}_aura`} cx="50%" cy="46%" r="50%">

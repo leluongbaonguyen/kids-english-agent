@@ -43,6 +43,7 @@ import {
 } from '../constants/memoryCampaignStages.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { NativeVoiceStudioModal } from './NativeVoiceStudioModal.jsx';
+import { useLearnerIdentity, getActiveLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';
 import {
   playCardFlip,
@@ -260,6 +261,7 @@ const GAME_MODES = [
 ];
 
 export default function MemoryMatchGame({ addToast, onNavigateTab }) {
+  const learner = useLearnerIdentity();
   // 0. Progressive 10-Level Campaign Ladder State (Low -> High: L1 -> L6)
   const initialCampaign = useMemo(() => loadMemoryCampaignState(), []);
   const initialStageObj = useMemo(
@@ -339,14 +341,24 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     realtimeGameService.getState().status === 'connected' ? 'online_pvp' : 'solo'
   ); // 'solo' | 'pass_and_play' | 'online_pvp' | 'vs_ai'
   const [player1, setPlayer1] = useState(() => {
+    const active = getActiveLearnerIdentity();
     try {
-      const savedName = localStorage.getItem('kids_coop_player_name') || localStorage.getItem('kids_player_name') || 'Bé Minh Anh';
-      const savedAvatar = localStorage.getItem('kids_coop_player_avatar') || localStorage.getItem('kids_player_avatar') || '👧';
+      const savedName = localStorage.getItem('kids_coop_player_name') || localStorage.getItem('kids_player_name') || active.callNameCap;
+      const savedAvatar = localStorage.getItem('kids_coop_player_avatar') || localStorage.getItem('kids_player_avatar') || active.avatar;
       return { name: savedName, avatar: savedAvatar, score: 0, streak: 0, maxStreak: 0, pairsCount: 0 };
     } catch {
-      return { name: 'Bé Minh Anh', avatar: '👧', score: 0, streak: 0, maxStreak: 0, pairsCount: 0 };
+      return { name: active.callNameCap, avatar: active.avatar, score: 0, streak: 0, maxStreak: 0, pairsCount: 0 };
     }
   });
+
+  useEffect(() => {
+    try {
+      const hasCustom = Boolean(localStorage.getItem('kids_coop_player_name') || localStorage.getItem('kids_player_name'));
+      if (!hasCustom) {
+        setPlayer1((prev) => ({ ...prev, name: learner.callNameCap, avatar: learner.avatar }));
+      }
+    } catch {}
+  }, [learner.signature, learner.callNameCap, learner.avatar]);
 
   const [player2, setPlayer2] = useState(() => {
     const opp = realtimeGameService.getState().opponentInfo;
@@ -1741,7 +1753,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
       } else {
         const freeReward = Math.max(5, Math.min(15, Math.round((score + 200) / 150)));
         awardLearningStars(freeReward, 'en_memory_game', currentDiff.name);
-        addToast?.(`🎉 XUẤT SẮC! Bé Minh Anh đã hoàn thành xuất sắc thử thách ${currentDiff.name} (+${freeReward} ⭐)!`, 'success');
+        addToast?.(`🎉 XUẤT SẮC! ${learner.callNameCap} đã hoàn thành xuất sắc thử thách ${currentDiff.name} (+${freeReward} ⭐)!`, 'success');
       }
     } else {
       setShowPvpPodium(true);

@@ -36,6 +36,7 @@ import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/li
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
 import { openAiCopilot } from '../services/aiCoachHub.js';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import FoldableSection from './FoldableSection.jsx';
 import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
@@ -158,6 +159,7 @@ export default function HomeHubPage({
   onOpenUserProfile,
   addToast
 }) {
+  const learner = useLearnerIdentity(currentUser, currentActor);
   const canUseDailyPlanner =
     canUseDailyPlannerProp !== undefined
       ? Boolean(canUseDailyPlannerProp)
@@ -272,13 +274,7 @@ export default function HomeHubPage({
     [accountInfo, addToast]
   );
 
-  const actorDisplayName =
-    accountInfo?.displayName ||
-    (currentActor === 'parent_user'
-      ? 'Phụ Huynh Bé Minh Anh'
-      : currentActor === 'bao_nguyen'
-        ? 'Ba Bảo Nguyên'
-        : 'Bé Nguyễn Ngọc Minh Anh');
+  const actorDisplayName = learner.displayName || accountInfo?.displayName || 'Học Viên';
 
   const nameTokens = actorDisplayName.trim().split(/\s+/);
   const lastActorWord = nameTokens.pop() || actorDisplayName;

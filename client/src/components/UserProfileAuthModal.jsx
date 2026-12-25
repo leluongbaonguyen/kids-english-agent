@@ -44,6 +44,7 @@ import {
 } from '../services/accountProfileAnalytics.js';
 import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import { realtimeGameService } from '../services/realtimeGameService.js';
+import { notifyLearnerIdentityChanged } from '../services/learnerIdentityEngine.js';
 import { syncCloudVaultNow } from '../services/userStateVault.js';
 
 const AVATAR_PRESETS = ['👧', '🦄', '👨‍💼', '🦁', '🚀', '👑', '🌟', '🐱', '🐶', '🐼', '🦊', '⭐'];
@@ -223,11 +224,22 @@ export default function UserProfileAuthModal({
     setProfileData(cleaned);
     try {
       localStorage.setItem('kids_user_profile_data', JSON.stringify(cleaned));
+      // Sync displayName into live session user info so EVERY module updates immediately!
+      const rawUser = localStorage.getItem('v5_user_info');
+      if (rawUser && cleaned.fullName) {
+        const parsedUser = JSON.parse(rawUser);
+        if (parsedUser && typeof parsedUser === 'object') {
+          parsedUser.displayName = cleaned.fullName;
+          parsedUser.name = cleaned.fullName;
+          localStorage.setItem('v5_user_info', JSON.stringify(parsedUser));
+        }
+      }
       localStorage.setItem('kids_target_level', cleaned.targetLevel || 'L6 • HSK 4');
       localStorage.setItem('kids_daily_goal_minutes', String(cleaned.dailyGoalMinutes));
       localStorage.setItem('kids_coop_player_name', cleaned.nickname || cleaned.fullName);
       localStorage.setItem('kids_coop_player_avatar', cleaned.avatarIcon || '🐼');
       realtimeGameService.setPlayerInfo({ name: cleaned.nickname || cleaned.fullName, avatar: cleaned.avatarIcon || '🐼' });
+      notifyLearnerIdentityChanged({ fullName: cleaned.fullName, nickname: cleaned.nickname });
       syncCloudVaultNow(false).catch(() => {});
     } catch {}
     setCoopName(cleaned.nickname || cleaned.fullName);

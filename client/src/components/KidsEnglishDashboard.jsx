@@ -69,6 +69,7 @@ import {
 import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 const HomeHubPage = lazyWithRetry(() => import('./HomeHubPage.jsx'));
 
@@ -562,6 +563,7 @@ export function KidsEnglishDashboard({
 }) {
   const [selectedLevel, setSelectedLevel] = useState('all'); // 'all' | 'L1' | 'L2' | 'L3' | 'L4'
   const { isChildLocked } = useChildLock();
+  const learner = useLearnerIdentity(currentUserProps, currentActorProps);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [internalActiveTab, setInternalActiveTab] = useState('home');
@@ -796,7 +798,7 @@ export function KidsEnglishDashboard({
     const targetTopic = activeLevelTopics[0] || { id: 'L1-U01', name: '01. Màu sắc (Colors)' };
     setActiveRunnerTopic(targetTopic);
     setIsLessonRunnerOpen(true);
-    addToast?.('▶ Bắt đầu tiếp tục bài học dành cho Bé Minh Anh!', 'info');
+    addToast?.(`▶ Bắt đầu tiếp tục bài học dành cho ${learner.callNameCap}!`, 'info');
   };
 
   // Global AI Voice Speech Engine (0ms instant native English + smooth Vietnamese narration)
@@ -837,8 +839,8 @@ export function KidsEnglishDashboard({
         updated = [...prev, targetKey];
         const res = awardLearningStars(2, 'en_vocab_master', wordText);
         setStars(res.stars);
-        addToast?.(`⭐ Giỏi quá Minh Anh ơi! Đã thuộc từ "${wordText}" (+2 Sao)!`, 'success');
-        playWordAudio(`Xuất sắc! Bé Minh Anh đã thuộc từ ${wordText}!`);
+        addToast?.(`⭐ Giỏi quá ${learner.vocative}! Đã thuộc từ "${wordText}" (+2 Sao)!`, 'success');
+        playWordAudio(`Xuất sắc! ${learner.callNameCap} đã thuộc từ ${wordText}!`);
       }
       try {
         localStorage.setItem('kids_mastered_words_2000', JSON.stringify(updated));
@@ -895,7 +897,7 @@ export function KidsEnglishDashboard({
     try {
       localStorage.setItem('kids_admin_level_overrides', JSON.stringify(updated));
     } catch (e) { }
-    addToast?.(`👨‍💼 Ba Bảo Nguyên đã ${updated[lvlId] ? 'mở cưỡng chế' : 'bật khóa'} Cấp độ ${lvlId}`, 'info');
+    addToast?.(`👨‍💼 ${learner.guardianLabel} đã ${updated[lvlId] ? 'mở cưỡng chế' : 'bật khóa'} Cấp độ ${lvlId}`, 'info');
   };
 
   const handleAdminQuickFill90Pct = (lvlId) => {
@@ -932,7 +934,7 @@ export function KidsEnglishDashboard({
   };
 
   const handleResetAllProgress = () => {
-    if (window.confirm('⚠️ WARN: Bạn có chắc muốn XÓA SẠCH TOÀN BỘ tiến độ, sao ⭐ và thành tích của Minh Anh?')) {
+    if (window.confirm(`⚠️ WARN: Bạn có chắc muốn XÓA SẠCH TOÀN BỘ tiến độ, sao ⭐ và thành tích của ${learner.fullName}?`)) {
       setStars(0);
       setMasteredCards([]);
       setAdminLevelOverrides({ L1: true });
@@ -991,7 +993,7 @@ export function KidsEnglishDashboard({
     setTestPassed(false);
     setShowLevelUpTestModal(true);
 
-    playWordAudio(`Bắt đầu Bài Test Đánh Giá Trình Độ Cấp độ ${lvlId}! Bé Minh Anh cố lên nhé!`);
+    playWordAudio(`Bắt đầu Bài Test Đánh Giá Trình Độ Cấp độ ${lvlId}! ${learner.callNameCap} cố lên nhé!`);
   };
 
   const handleSelectTestAnswer = (qIndex, choiceWord) => {
@@ -1018,7 +1020,7 @@ export function KidsEnglishDashboard({
 
           if (passed) {
             setShowFireworksOverlay(true);
-            setCelebrationMessage(`🎉 XUẤT SẮC! BÉ MINH ANH ĐÃ THI ĐỖ BÀI TEST LEVEL UP ${testLevelId} (${score}/5 ĐIỂM)! 🏆`);
+            setCelebrationMessage(`🎉 XUẤT SẮC! ${learner.upperCallName} ĐÃ THI ĐỖ BÀI TEST LEVEL UP ${testLevelId} (${score}/5 ĐIỂM)! 🏆`);
 
             const lvlOrder = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'];
             const currentIdx = lvlOrder.indexOf(testLevelId);
@@ -1036,12 +1038,12 @@ export function KidsEnglishDashboard({
             const levelUpRw = awardLearningStars(50, 'level_up_test', testLevelId);
             setStars(levelUpRw.stars);
 
-            playWordAudio(`Chúc mừng con gái Nguyễn Ngọc Minh Anh đã xuất sắc vượt qua bài test trình độ ${testLevelId}! Con đã được mở khóa cấp độ mới và nhận thêm 50 ngôi sao!`);
-            addToast?.(`🎉 Xuất sắc! Minh Anh đã đỗ bài test ${testLevelId} (+50 ⭐) và mở khóa Cấp độ tiếp theo!`, 'success');
+            playWordAudio(`Chúc mừng ${learner.fullName} đã xuất sắc vượt qua bài test trình độ ${testLevelId}! Bạn đã được mở khóa cấp độ mới và nhận thêm 50 ngôi sao!`);
+            addToast?.(`🎉 Xuất sắc! ${learner.shortName} đã đỗ bài test ${testLevelId} (+50 ⭐) và mở khóa Cấp độ tiếp theo!`, 'success');
           } else {
             setShowSadOverlay(true);
-            playWordAudio(`Bé Minh Anh cố lên nhé! Con đạt ${score} trên 5 điểm. Hãy ôn tập lại một chút và thử lại lần nữa con nhé!`);
-            addToast?.(`💪 Bé Minh Anh đạt ${score}/5 điểm. Cần đạt 4/5 điểm để đỗ. Cố lên nhé con!`, 'info');
+            playWordAudio(`${learner.callNameCap} cố lên nhé! Bạn đạt ${score} trên 5 điểm. Hãy ôn tập lại một chút và thử lại lần nữa nhé!`);
+            addToast?.(`💪 ${learner.callNameCap} đạt ${score}/5 điểm. Cần đạt 4/5 điểm để đỗ. Cố lên nhé!`, 'info');
           }
         }
       }, { minDelayMs: 650, settleMs: 360 });
@@ -1069,7 +1071,7 @@ export function KidsEnglishDashboard({
 
       if (passed) {
         setShowFireworksOverlay(true);
-        setCelebrationMessage(`🎉 XUẤT SẮC! BÉ MINH ANH ĐÃ THI ĐỖ BÀI TEST LEVEL UP ${testLevelId} (${score}/5 ĐIỂM)! 🏆`);
+        setCelebrationMessage(`🎉 XUẤT SẮC! ${learner.upperCallName} ĐÃ THI ĐỖ BÀI TEST LEVEL UP ${testLevelId} (${score}/5 ĐIỂM)! 🏆`);
 
         const lvlOrder = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'];
         const currentIdx = lvlOrder.indexOf(testLevelId);
@@ -1085,12 +1087,12 @@ export function KidsEnglishDashboard({
         const levelUpNextRw = awardLearningStars(50, 'level_up_test', testLevelId);
         setStars(levelUpNextRw.stars);
 
-        playWordAudio(`Chúc mừng con gái Nguyễn Ngọc Minh Anh đã xuất sắc vượt qua bài test trình độ ${testLevelId}! Con đã được mở khóa cấp độ mới và nhận thêm 50 ngôi sao!`);
-        addToast?.(`🎉 Xuất sắc! Minh Anh đã đỗ bài test ${testLevelId} (+50 ⭐) và mở khóa Cấp độ tiếp theo!`, 'success');
+        playWordAudio(`Chúc mừng ${learner.fullName} đã xuất sắc vượt qua bài test trình độ ${testLevelId}! Bạn đã được mở khóa cấp độ mới và nhận thêm 50 ngôi sao!`);
+        addToast?.(`🎉 Xuất sắc! ${learner.shortName} đã đỗ bài test ${testLevelId} (+50 ⭐) và mở khóa Cấp độ tiếp theo!`, 'success');
       } else {
         setShowSadOverlay(true);
-        playWordAudio(`Bé Minh Anh cố lên nhé! Con đạt ${score} trên 5 điểm. Hãy ôn tập lại một chút và thử lại lần nữa con nhé!`);
-        addToast?.(`💪 Bé Minh Anh đạt ${score}/5 điểm. Cần đạt 4/5 điểm để đỗ. Cố lên nhé con!`, 'info');
+        playWordAudio(`${learner.callNameCap} cố lên nhé! Bạn đạt ${score} trên 5 điểm. Hãy ôn tập lại một chút và thử lại lần nữa nhé!`);
+        addToast?.(`💪 ${learner.callNameCap} đạt ${score}/5 điểm. Cần đạt 4/5 điểm để đỗ. Cố lên nhé!`, 'info');
       }
     }
   };
@@ -1450,9 +1452,9 @@ export function KidsEnglishDashboard({
   // Parent Admin Reminders State & Persistence
   const [parentReminder, setParentReminder] = useState(() => {
     try {
-      return localStorage.getItem('kids_parent_reminder') || 'Minh Anh ơi! Ba Bảo Nguyên nhắc con hôm nay hoàn thành 5 bài tập Tiếng Anh để thưởng sao nhé! 💖✨';
+      return localStorage.getItem('kids_parent_reminder') || `${learner.vocative}! ${learner.guardianLabel} nhắc bạn hôm nay hoàn thành 5 bài tập Tiếng Anh để thưởng sao nhé! 💖✨`;
     } catch {
-      return 'Minh Anh ơi! Ba Bảo Nguyên nhắc con hôm nay hoàn thành 5 bài tập Tiếng Anh để thưởng sao nhé! 💖✨';
+      return `${learner.vocative}! ${learner.guardianLabel} nhắc bạn hôm nay hoàn thành 5 bài tập Tiếng Anh để thưởng sao nhé! 💖✨`;
     }
   });
   const [parentReminderInput, setParentReminderInput] = useState('');
@@ -2246,13 +2248,13 @@ export function KidsEnglishDashboard({
     currentPrevPct: 0
   });
 
-  // Automated Target Milestones & Reward System for Minh Anh
+  // Automated Target Milestones & Reward System (Dynamic Learner Identity)
   const TARGET_MILESTONES = useMemo(() => [
-    { id: 'm1', starsNeeded: 50, title: 'Huy Hiệu 50 ⭐ - Công Chúa Ngôi Sao', reward: '🦄 Gấu Bông Kỳ Lân Hồng Minh Anh', icon: '🦄', bonus: 10 },
+    { id: 'm1', starsNeeded: 50, title: 'Huy Hiệu 50 ⭐ - Ngôi Sao Xuất Sắc', reward: `🦄 Gấu Bông Kỳ Lân Vinh Danh ${learner.shortName}`, icon: '🦄', bonus: 10 },
     { id: 'm2', starsNeeded: 100, title: 'Huy Hiệu 100 ⭐ - Thần Đồng Tiếng Anh', reward: '👑 Vương Miện Thần Đồng Tiếng Anh', icon: '👑', bonus: 20 },
-    { id: 'm3', starsNeeded: 250, title: 'Huy Hiệu 250 ⭐ - Nữ Hoàng Flashcard', reward: '🎁 Hộp Quà Bí Mật 1,000 Từ Vựng', icon: '🎁', bonus: 30 },
+    { id: 'm3', starsNeeded: 250, title: 'Huy Hiệu 250 ⭐ - Cao Thủ Flashcard', reward: '🎁 Hộp Quà Bí Mật 1,000 Từ Vựng', icon: '🎁', bonus: 30 },
     { id: 'm4', starsNeeded: 500, title: 'Huy Hiệu 500 ⭐ - Đại Sứ Tiếng Anh Toàn Cầu', reward: '🏆 Cúp Vô Địch 4,000 Từ Vựng Tiếng Anh', icon: '🏆', bonus: 50 },
-  ], []);
+  ], [learner.shortName]);
 
   const [claimedRewards, setClaimedRewards] = useState(() => {
     try {
@@ -2534,7 +2536,7 @@ export function KidsEnglishDashboard({
     let feedbackLabel = 'Cố gắng lên!';
     let badgeColor = 'text-rose-400 border-rose-500/40 bg-rose-950/60';
     if (finalScore >= 95) {
-      feedbackLabel = `🏆 HOÀN HẢO 100%! Bé Minh Anh phát âm chính xác tuyệt đối!`;
+      feedbackLabel = `🏆 HOÀN HẢO 100%! ${learner.callNameCap} phát âm chính xác tuyệt đối!`;
       badgeColor = 'text-emerald-300 border-emerald-500/50 bg-emerald-950/80';
     } else if (finalScore >= 80) {
       feedbackLabel = `🌟 RẤT CHUẨN! Bé đọc gần như người bản xứ (${finalScore}/100)!`;
@@ -2571,9 +2573,9 @@ export function KidsEnglishDashboard({
     }
 
     if (finalScore >= 80) {
-      playWordAudio(`Hoan hô Minh Anh! Phát âm từ ${target} rất chuẩn, đạt ${finalScore} điểm!`, false);
+      playWordAudio(`Hoan hô ${learner.shortName}! Phát âm từ ${target} rất chuẩn, đạt ${finalScore} điểm!`, false);
     } else {
-      playWordAudio(`Minh Anh ơi, con thử phát âm lại từ ${target} nhé!`, false);
+      playWordAudio(`${learner.vocative}, thử phát âm lại từ ${target} nhé!`, false);
     }
   };
 
@@ -2678,7 +2680,7 @@ export function KidsEnglishDashboard({
       const curPct = levelStats[reqPrev]?.pct || 0;
       const levelNames = { L1: 'L1 Khởi Động', L2: 'L2 Cơ Bản', L3: 'L3 Mở Rộng', L4: 'L4 Nâng Cao', L5: 'L5 Tiên Phong', L6: 'L6 Hội Nhập Quốc Tế', BIO: 'Bách Khoa Động Thực Vật', COLOR: 'Bách Khoa Sắc Màu', NUM: 'Bách Khoa Số Đếm & Thứ Tự' };
 
-      playWordAudio(`Cấp độ ${levelNames[levelId] || levelId} đang tạm khóa! Minh Anh ơi, bé cần đạt tối thiểu 90% ở cấp độ trước đó để tự động mở khóa nhé!`);
+      playWordAudio(`Cấp độ ${levelNames[levelId] || levelId} đang tạm khóa! ${learner.vocative}, cần đạt tối thiểu 90% ở cấp độ trước đó để tự động mở khóa nhé!`);
 
       if (addToast) {
         addToast(`🔒 Cấp độ ${levelNames[levelId] || levelId} đang khóa! Cần ≥ 90% ở ${levelNames[reqPrev]} (Hiện tại: ${curPct}%)`, 'warning');
@@ -2733,13 +2735,13 @@ export function KidsEnglishDashboard({
       const newStars = stars + 2;
       setStars(newStars);
       try { localStorage.setItem('kids_earned_stars_2000', String(newStars)); } catch {}
-      if (addToast) addToast(`🎉 Hoan hô Bé Bắp! Đã thuộc từ '${word}' (+2 Stars ⭐)`, 'success');
+      if (addToast) addToast(`🎉 Hoan hô ${learner.callNameCap}! Đã thuộc từ '${word}' (+2 Stars ⭐)`, 'success');
 
       // 🎆 Celebratory burst when mastering a multiple of 5 words!
       if (next.length > 0 && next.length % 5 === 0) {
-        setCelebrationMessage(`🎉 XUẤT SẮC MINH ANH ƠI! BÉ ĐÃ HỌC THUỘC XUẤT SẮC ${next.length} TỪ VỰNG TIẾNG ANH! 🏆⭐`);
+        setCelebrationMessage(`🎉 XUẤT SẮC ${learner.vocative.toUpperCase()}! ĐÃ HỌC THUỘC XUẤT SẮC ${next.length} TỪ VỰNG TIẾNG ANH! 🏆⭐`);
         setShowFireworksOverlay(true);
-        playWordAudio(`Hoan hô Minh Anh! Bé đã học thuộc xuất sắc ${next.length} từ vựng Tiếng Anh!`);
+        playWordAudio(`Hoan hô ${learner.shortName}! Đã học thuộc xuất sắc ${next.length} từ vựng Tiếng Anh!`);
       }
     }
     try { localStorage.setItem('kids_mastered_words_2000', JSON.stringify(next)); } catch {}
@@ -2913,7 +2915,7 @@ export function KidsEnglishDashboard({
           });
         } catch {}
       }
-      if (addToast) addToast(`⏰ Hết giờ rồi Minh Anh ơi! Đáp án đúng là: ${correctAnswer}`, 'warning');
+      if (addToast) addToast(`⏰ Hết giờ rồi ${learner.vocative}! Đáp án đúng là: ${correctAnswer}`, 'warning');
       if (currentQuizCard?.word) speakEnglishInstant(currentQuizCard.word);
       return;
     }
@@ -2965,9 +2967,9 @@ export function KidsEnglishDashboard({
       // 🎆 Trigger full-screen fireworks celebratory burst every 5 correct answers / streak!
       if (newStreak > 0 && newStreak % 5 === 0) {
         streakBonus = 15;
-        setCelebrationMessage(`🎆 TRÀNG PHÁO HOA CHÚC MỪNG MINH ANH! BÉ ĐÃ TRẢ LỜI ĐÚNG ${newStreak} CÂU LIÊN TIẾP! 🦄🎉`);
+        setCelebrationMessage(`🎆 TRÀNG PHÁO HOA CHÚC MỪNG ${learner.upperCallName}! ĐÃ TRẢ LỜI ĐÚNG ${newStreak} CÂU LIÊN TIẾP! 🦄🎉`);
         setShowFireworksOverlay(true);
-        playWordAudio(`Xuất sắc quá Minh Anh ơi! Bé đã trả lời đúng ${newStreak} câu liên tiếp!`);
+        playWordAudio(`Xuất sắc quá ${learner.vocative}! Đã trả lời đúng ${newStreak} câu liên tiếp!`);
       } else if (newStreak % 3 === 0) {
         streakBonus = 10;
         if (addToast) addToast(`🔥 COMBO STREAK x${newStreak}! Xuất sắc quá bé ơi! (+${streakBonus} Bonus Stars ⭐)`, 'success');
@@ -3064,16 +3066,16 @@ export function KidsEnglishDashboard({
           <div className="viewport-modal-panel relative z-10 max-w-xl w-full max-h-[90dvh] overflow-y-auto custom-scrollbar text-center space-y-5 bg-gradient-to-br from-pink-900/95 via-purple-900/95 to-slate-950 p-6 sm:p-8 rounded-3xl border-4 border-yellow-400 shadow-[0_0_80px_rgba(250,204,21,0.5)] cursor-default" onClick={(e) => e.stopPropagation()}>
             <div className="text-6xl md:text-7xl">🎆 🏆 🦄</div>
             <h2 className="text-2xl md:text-4xl font-black font-heading text-yellow-300 drop-shadow-lg leading-tight">
-              {celebrationMessage || 'TRÀNG PHÁO HOA CHÚC MỪNG BÉ MINH ANH! 🎉'}
+              {celebrationMessage || `TRÀNG PHÁO HOA CHÚC MỪNG ${learner.upperCallName}! 🎉`}
             </h2>
             <p className="text-sm md:text-base text-pink-200 font-bold">
-              Ba Bảo Nguyên rất tự hào về thành tích học tập xuất sắc của Minh Anh! 💖
+              {learner.guardianLabel} rất tự hào về thành tích học tập xuất sắc của {learner.shortName}! 💖
             </p>
             <button
               onClick={() => setShowFireworksOverlay(false)}
               className="btn-3d-kawaii px-8 py-3.5 rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-black text-sm shadow-2xl transition cursor-pointer"
             >
-              🌟 TIẾP TỤC HỌC CÙNG BÉ BẮP 🚀
+              🌟 TIẾP TỤC HỌC CÙNG {learner.upperCallName} 🚀
             </button>
           </div>
         </ViewportModalPortal>
@@ -3090,10 +3092,10 @@ export function KidsEnglishDashboard({
           <div className="viewport-modal-panel relative z-10 max-w-md w-full max-h-[90dvh] overflow-y-auto custom-scrollbar text-center space-y-4 bg-slate-900/95 border-2 border-rose-500/80 p-6 rounded-3xl shadow-2xl cursor-default" onClick={(e) => e.stopPropagation()}>
             <div className="text-6xl">🥺 🌧️</div>
             <h3 className="text-xl md:text-2xl font-black text-rose-300">
-              Tiếc quá! Minh Anh thử lại câu này nhé! 💔
+              Tiếc quá! {learner.shortName} thử lại câu này nhé! 💔
             </h3>
             <p className="text-xs text-slate-300 font-bold">
-              Đừng nản lòng bé ơi, Ba Bảo Nguyên luôn tin tưởng Minh Anh làm được! 💖💪
+              Đừng nản lòng {learner.vocative}, {learner.guardianLabel} luôn tin tưởng {learner.shortName} làm được! 💖💪
             </p>
             <button
               onClick={() => setShowSadOverlay(false)}
@@ -3312,7 +3314,7 @@ export function KidsEnglishDashboard({
                   </button>
 
                   <button
-                    onClick={() => playWordAudio(`Chào mừng bé Minh Anh đến với Bảng Từ Vựng Minh Họa ${posterPages.length} Trang Siêu Rực Rỡ!`)}
+                    onClick={() => playWordAudio(`Chào mừng ${learner.callName} đến với Bảng Từ Vựng Minh Họa ${posterPages.length} Trang Siêu Rực Rỡ!`)}
                     className="flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer active:scale-95 whitespace-nowrap touch-anchor-btn"
                   >
                     <Volume2 className="h-4 w-4 shrink-0" />
@@ -3470,10 +3472,10 @@ export function KidsEnglishDashboard({
                     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md text-center space-y-4 border-2 border-rose-500/50 rounded-3xl">
                       <div className="text-6xl animate-bounce">🔒</div>
                       <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight font-heading">
-                        CẤP ĐỘ {pageLvlId} DÀNH CHO MINH ANH ĐANG BỊ KHÓA!
+                        CẤP ĐỘ {pageLvlId} DÀNH CHO {learner.upperCallName} ĐANG BỊ KHÓA!
                       </h3>
                       <p className="text-xs md:text-sm text-slate-300 max-w-md leading-relaxed">
-                        Con gái ơi! Cần hoàn thành <strong>100% tiến độ</strong> từ vựng của <strong>Cấp độ {prevLvlId}</strong> để mở khóa bài học này nhé!
+                        {learner.vocative}! Cần hoàn thành <strong>100% tiến độ</strong> từ vựng của <strong>Cấp độ {prevLvlId}</strong> để mở khóa bài học này nhé!
                       </p>
 
                       {/* Live Progress Bar 0% - 100% */}
@@ -3499,7 +3501,7 @@ export function KidsEnglishDashboard({
                         onClick={() => handleAdminToggleForceUnlock(pageLvlId)}
                         className="px-4 py-2 rounded-2xl text-xs font-black bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-lg hover:scale-105 transition cursor-pointer"
                       >
-                        🔓 Ba Bảo Nguyên Mở Cưỡng Chế Ngay Cấp Độ {pageLvlId}
+                        🔓 {learner.guardianLabel} Mở Cưỡng Chế Ngay Cấp Độ {pageLvlId}
                       </button>
                     </div>
                   )}
@@ -3792,7 +3794,7 @@ export function KidsEnglishDashboard({
                       BÀI TẬP CẤP ĐỘ {selectedLevel} ĐANG BỊ KHÓA HỌC TẬP!
                     </h3>
                     <p className="text-xs md:text-sm text-slate-300 max-w-lg mx-auto leading-relaxed">
-                      Con gái Bé Minh Anh ơi! Cần hoàn thành <strong>100% tiến độ bài học</strong> của Cấp độ <strong>{getPrevLevel(selectedLevel)}</strong> để mở khóa bài tập & trò chơi của Cấp độ <strong>{selectedLevel}</strong> nhé!
+                      {learner.vocative}! Cần hoàn thành <strong>100% tiến độ bài học</strong> của Cấp độ <strong>{getPrevLevel(selectedLevel)}</strong> để mở khóa bài tập & trò chơi của Cấp độ <strong>{selectedLevel}</strong> nhé!
                     </p>
 
                     {/* Live Progress Bar 0% - 100% */}
@@ -3817,7 +3819,7 @@ export function KidsEnglishDashboard({
                       onClick={() => handleAdminToggleForceUnlock(selectedLevel)}
                       className="px-5 py-2.5 rounded-2xl text-xs font-black bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-xl hover:scale-105 transition cursor-pointer"
                     >
-                      🔓 Ba Bảo Nguyên Mở Cưỡng Chế Ngay Cấp Độ {selectedLevel}
+                      🔓 {learner.guardianLabel} Mở Cưỡng Chế Ngay Cấp Độ {selectedLevel}
                     </button>
                   </div>
                 ) : (
@@ -4011,7 +4013,7 @@ export function KidsEnglishDashboard({
                             SẴN SÀNG CHINH PHỤC 100 CÂU ĐỐ!
                           </h2>
                           <p className="max-w-xl mx-auto text-xs sm:text-sm text-slate-300 leading-relaxed">
-                            Thử thách phản xạ tiếng Anh 15 giây cho bé Minh Anh. Trả lời đúng để tích lũy điểm số, thăng hạng Sao Thưởng ⭐ và kích hoạt tràng pháo hoa rực rỡ!
+                            Thử thách phản xạ tiếng Anh 15 giây cho {learner.callName}. Trả lời đúng để tích lũy điểm số, thăng hạng Sao Thưởng ⭐ và kích hoạt tràng pháo hoa rực rỡ!
                           </p>
                         </div>
 
@@ -6452,7 +6454,7 @@ export function KidsEnglishDashboard({
                 </div>
                 <div>
                   <h3 className="text-lg font-black text-white font-heading">BẢO MẬT QUẢN TRỊ VIÊN</h3>
-                  <p className="text-xs text-purple-300">Tác nhân: Lê Lương Bảo Nguyên</p>
+                  <p className="text-xs text-purple-300">Tác nhân: Quản Trị Viên & Phụ Huynh</p>
                 </div>
               </div>
 
@@ -6475,7 +6477,7 @@ export function KidsEnglishDashboard({
                   <ShieldCheck className="h-4 w-4 text-amber-400" /> Yêu Cầu Xác Thực Quyền Quản Trị:
                 </div>
                 <p className="leading-relaxed">
-                  Vui lòng nhập mật khẩu bảo mật để mở khóa quyền Quản trị viên <strong className="text-white">Lê Lương Bảo Nguyên</strong> (Thêm, Sửa, Xóa bài tập & CSDL).
+                  Vui lòng nhập mật khẩu bảo mật để mở khóa quyền Quản trị viên <strong className="text-white">Hệ Thống Học Viện</strong> (Thêm, Sửa, Xóa bài tập & CSDL).
                 </p>
               </div>
 
@@ -6560,7 +6562,7 @@ export function KidsEnglishDashboard({
         </ViewportModalPortal>
       )}
       {/* ========================================================================= */}
-      {/* STRICT LEVEL LOCK GUIDANCE MODAL FOR MINH ANH */}
+      {/* STRICT LEVEL LOCK GUIDANCE MODAL */}
       {/* ========================================================================= */}
       {showLevelLockModal.isOpen && (
         <ViewportModalPortal
@@ -6588,7 +6590,7 @@ export function KidsEnglishDashboard({
                   CẤP ĐỘ [{showLevelLockModal.targetLevel}] ĐANG TẠM KHÓA!
                 </h3>
                 <p className="text-xs font-bold text-amber-300 mt-1">
-                  Minh Anh cần đạt tối thiểu 90% ở Level trước đó để mở khóa nhé!
+                  {learner.callNameCap} cần đạt tối thiểu 90% ở Level trước đó để mở khóa nhé!
                 </p>
               </div>
             </div>
@@ -6623,9 +6625,9 @@ export function KidsEnglishDashboard({
                     <span>Cần thêm: <strong className="text-yellow-300 font-mono-code">{remainingWords}</strong> từ nữa</span>
                   </div>
 
-                  {/* Encouraging Quote for Minh Anh */}
+                  {/* Encouraging Quote */}
                   <div className="p-3 rounded-xl bg-pink-950/60 border border-pink-500/30 text-xs font-bold text-pink-200 text-center leading-relaxed italic">
-                    "Minh Anh ơi, bé hãy làm thêm vài câu đố ⏰ hoặc lật thẻ 3D 🔄 để thuộc thêm <span className="text-yellow-300 text-sm font-extrabold">{remainingWords} từ</span> nữa là Cấp độ [{showLevelLockModal.targetLevel}] sẽ tự động mở khóa rực rỡ nhé! 💖✨"
+                    "{learner.vocative}, hãy làm thêm vài câu đố ⏰ hoặc lật thẻ 3D 🔄 để thuộc thêm <span className="text-yellow-300 text-sm font-extrabold">{remainingWords} từ</span> nữa là Cấp độ [{showLevelLockModal.targetLevel}] sẽ tự động mở khóa rực rỡ nhé! 💖✨"
                   </div>
                 </div>
               );
@@ -6637,7 +6639,7 @@ export function KidsEnglishDashboard({
                 onClick={() => setShowLevelLockModal({ isOpen: false, targetLevel: null, requiredPrevLevel: null, currentPrevPct: 0 })}
                 className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-pink-600 via-rose-500 to-purple-600 text-white font-black text-xs shadow-xl hover:scale-[1.02] transition flex items-center justify-center gap-2 border border-pink-400 cursor-pointer"
               >
-                <span>💪 Bé Minh Anh Tiếp Tục Học Thêm Từ Vựng</span>
+                <span>💪 {learner.callNameCap} Tiếp Tục Học Thêm Từ Vựng</span>
               </button>
 
               {/* Admin Override Action if Parent is logged in or wants to override */}
@@ -6650,7 +6652,7 @@ export function KidsEnglishDashboard({
                     }}
                     className="w-full py-2.5 px-3 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 font-bold transition text-center"
                   >
-                    👨‍💼 [Bảo Nguyên Admin] Mở Khóa Cưỡng Chế Cấp [{showLevelLockModal.targetLevel}] Ngay
+                    👨‍💼 [Quản Trị Viên] Mở Khóa Cưỡng Chế Cấp [{showLevelLockModal.targetLevel}] Ngay
                   </button>
                 ) : (
                   <button
@@ -6660,7 +6662,7 @@ export function KidsEnglishDashboard({
                     }}
                     className="w-full py-2 text-[11px] font-bold text-purple-300 hover:text-purple-200 transition text-center"
                   >
-                    🔑 Ba Bảo Nguyên đăng nhập mở khóa cưỡng chế cho bé →
+                    🔑 {learner.guardianLabel} đăng nhập mở khóa cưỡng chế →
                   </button>
                 )}
               </div>
@@ -6758,7 +6760,7 @@ export function KidsEnglishDashboard({
                     🎓 BÀI TEST THĂNG HẠNG {testLevelId}
                   </h2>
                   <p className="text-xs text-yellow-200">
-                    Đánh giá năng lực từ vựng bé Minh Anh • Đạt ≥ 4/5 câu để mở Level tiếp theo! 🚀
+                    Đánh giá năng lực từ vựng {learner.callName} • Đạt ≥ 4/5 câu để mở Level tiếp theo! 🚀
                   </p>
                 </div>
               </div>
@@ -6880,7 +6882,7 @@ export function KidsEnglishDashboard({
 
                 <div className="space-y-2">
                   <h3 className={`text-3xl font-black ${testPassed ? 'text-emerald-400' : 'text-amber-300'}`}>
-                    {testPassed ? '🎉 XUẤT SẮC! BÉ NGUYỄN NGỌC MINH ANH ĐÃ ĐỖ BÀI TEST!' : 'BÉ MINH ANH CỐ LÊN NHÉ!'}
+                    {testPassed ? `🎉 XUẤT SẮC! ${learner.upperFullName} ĐÃ ĐỖ BÀI TEST!` : `${learner.upperCallName} CỐ LÊN NHÉ!`}
                   </h3>
                   <p className="text-base text-slate-300">
                     Kết quả của bé: <span className="font-black text-yellow-300 text-xl">{testScore} / 5 câu đúng</span> ({Math.round((testScore / 5) * 100)}%)
@@ -6891,14 +6893,14 @@ export function KidsEnglishDashboard({
                   <div className="p-5 rounded-2xl bg-emerald-950/80 border-2 border-emerald-500/60 text-emerald-200 text-sm space-y-2">
                     <p className="font-extrabold text-base">🚀 ĐÃ MỞ KHÓA THÀNH CÔNG CẤP ĐỘ TIẾP THEO!</p>
                     <p className="text-xs text-emerald-300">
-                      Bé Minh Anh nhận được thưởng <span className="font-black text-yellow-300">+50 ⭐ Ngôi sao rực rỡ</span>! Hãy tiếp tục chinh phục kiến thức mới nhé!
+                      {learner.callNameCap} nhận được thưởng <span className="font-black text-yellow-300">+50 ⭐ Ngôi sao rực rỡ</span>! Hãy tiếp tục chinh phục kiến thức mới nhé!
                     </p>
                   </div>
                 ) : (
                   <div className="p-5 rounded-2xl bg-rose-950/80 border-2 border-rose-500/60 text-rose-200 text-sm space-y-2">
                     <p className="font-extrabold text-base">⚠️ CẦN ĐẠT TỐI THIỂU 4/5 CÂU ĐÚNG ĐỂ THĂNG HẠNG</p>
                     <p className="text-xs text-rose-300">
-                      Bé Minh Anh hãy dành ít phút ôn tập lại các thẻ từ vựng chưa thuộc rồi bấm thử lại bài test nhé!
+                      {learner.callNameCap} hãy dành ít phút ôn tập lại các thẻ từ vựng chưa thuộc rồi bấm thử lại bài test nhé!
                     </p>
                   </div>
                 )}
@@ -6973,7 +6975,7 @@ export function KidsEnglishDashboard({
           <ParentDashboardModal
             isOpen={isParentDashboardOpen}
             onClose={() => setIsParentDashboardOpen(false)}
-            childName="Bé Minh Anh"
+            childName={learner.displayName}
             totalXP={stars * 10 + 120}
             totalStars={stars}
             streakDays={dailyStreakDays}
@@ -7049,7 +7051,7 @@ export function KidsEnglishDashboard({
             isOpen={isHomeworkGradingOpen}
             onClose={() => setIsHomeworkGradingOpen(false)}
             currentActor={currentActor}
-            studentName="Nguyễn Ngọc Minh Anh"
+            studentName={learner.fullName}
             addToast={addToast}
             onAddStars={(amt) => {
               const rw = awardLearningStars(amt, 'homework_grading', 'Bài tập về nhà');

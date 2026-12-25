@@ -169,6 +169,12 @@ const DEFAULT_SYSTEM_CONFIG = {
   lastOptimizedBy: '',
   kawaiiBackdropId: 'cosmic_velvet_dream',
   layoutMotifId: 'ly_dynasty_dragon',
+  borderAnimConfig: {
+    mode: 'aurora_flow',
+    speed: 'balanced',
+    thickness: 'medium',
+    mascotStyle: 'realistic_3d'
+  },
   cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
   communityChatEnabled: true,
   communityChatSlowModeSec: 2,
@@ -2551,6 +2557,15 @@ export class SystemAdminDO extends DurableObject {
     merged.layoutMotifId = VALID_LAYOUT_MOTIF_IDS.has(candidateMotif)
       ? candidateMotif
       : 'ly_dynasty_dragon';
+    const rawBorder = merged.borderAnimConfig && typeof merged.borderAnimConfig === 'object' ? merged.borderAnimConfig : {};
+    merged.borderAnimConfig = {
+      mode: ['aurora_flow', 'royal_shimmer', 'neon_prism', 'hover_only', 'static_eco'].includes(rawBorder.mode)
+        ? rawBorder.mode
+        : 'aurora_flow',
+      speed: ['calm', 'balanced', 'vivid'].includes(rawBorder.speed) ? rawBorder.speed : 'balanced',
+      thickness: ['thin', 'medium', 'bold'].includes(rawBorder.thickness) ? rawBorder.thickness : 'medium',
+      mascotStyle: ['realistic_3d', 'vector_kawaii'].includes(rawBorder.mascotStyle) ? rawBorder.mascotStyle : 'realistic_3d'
+    };
     merged.cuteCursorConfig = sanitizeCuteCursorConfigServer(merged.cuteCursorConfig);
     merged.communityChatEnabled = merged.communityChatEnabled !== false;
     merged.communityChatSlowModeSec = Math.max(0, Math.min(60, Math.round(Number(merged.communityChatSlowModeSec) || 0)));

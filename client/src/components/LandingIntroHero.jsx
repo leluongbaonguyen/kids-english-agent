@@ -35,6 +35,8 @@ import {
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
+import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 
 const HERO_3D_SHOWCASE_WORDS = [
   {
@@ -315,6 +317,8 @@ export default function LandingIntroHero({
   liveConfig,
   addToast
 }) {
+  const learner = useLearnerIdentity(null, currentActor);
+  const activeMotif = useActiveLayoutMotif();
   const [copiedLink, setCopiedLink] = useState(false);
   const [showcaseIdx, setShowcaseIdx] = useState(0);
   const [isCardFlipped, setIsCardFlipped] = useState(false);
@@ -516,7 +520,7 @@ export default function LandingIntroHero({
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
               <div className="clay-3d-pill inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-pink-100 text-xs font-black">
                 <Heart className="w-3.5 h-3.5 text-pink-400 fill-pink-400 shrink-0" />
-                <span>Dành Riêng Cho Bé Nguyễn Ngọc Minh Anh &amp; Học Viên Song Ngữ</span>
+                <span>{learner.hasRealUser ? `Không Gian Học Song Ngữ Cá Nhân Hóa Cho ${learner.callNameCap}` : 'Học Viện Song Ngữ Anh – Trung 3D Chuẩn Quốc Tế'}</span>
                 <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               </div>
               {liveConfig?.revision && (
@@ -527,21 +531,17 @@ export default function LandingIntroHero({
             </div>
 
             {/* Flagship Symmetrical Brand Hero Lockup */}
-            <div className="w-full max-w-2xl rounded-3xl p-4 sm:p-5 bg-slate-900/60 border border-white/12 shadow-[0_18px_48px_rgba(15,23,42,0.5)] backdrop-blur-md">
+            <div className="tb-animated-frame relative w-full max-w-2xl rounded-3xl p-4 sm:p-5 bg-slate-900/80 border border-white/15 shadow-[0_18px_48px_rgba(15,23,42,0.5)]">
               <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5">
-                {/* 3D Kawaii Mascot Emblem Pedestal */}
-                <div className="relative flex items-center justify-center w-22 h-22 sm:w-24 sm:h-24 shrink-0">
+                {/* 3D Photorealistic Active Theme Mascot Pedestal */}
+                <div className="relative flex items-center justify-center w-22 h-22 sm:w-24 sm:h-24 shrink-0" title={`${activeMotif.mascotName} — ${activeMotif.name}`}>
                   <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/60 shadow-[0_0_20px_rgba(244,114,182,0.45)]" />
                   <div className="holo-3d-ring-alt absolute inset-1 rounded-full border-2 border-cyan-300/50 shadow-[0_0_18px_rgba(56,189,248,0.4)]" />
-                  <div className="icon-3d-float relative w-18 h-18 sm:w-20 sm:h-20 rounded-[22px] overflow-hidden border-2 border-white/85 shadow-[0_12px_28px_rgba(236,72,153,0.5)]">
-                    <img
-                      src="/icons/icon-192.png"
-                      alt="Kids Academy 3D Mascot"
-                      className="w-full h-full object-cover"
-                    />
+                  <div className="icon-3d-float relative flex items-center justify-center">
+                    <ThemeMascotArt motifId={activeMotif.id} size={78} showGlow />
                   </div>
                   <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 border border-white/80 text-[9px] font-black text-white tracking-wider uppercase shadow-md whitespace-nowrap">
-                    {APP_VERSION}
+                    {activeMotif.mascotEmoji} {activeMotif.mascotName}
                   </span>
                 </div>
 

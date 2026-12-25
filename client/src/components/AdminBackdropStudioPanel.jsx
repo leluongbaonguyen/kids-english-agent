@@ -17,6 +17,13 @@ import { KawaiiBackdropMiniPreview } from './KawaiiStaticBackdrop.jsx';
 import { ThemeMascotArt } from './ThemeMascotArt.jsx';
 import { AdminCursorStudioPanel } from './AdminCursorStudioPanel.jsx';
 import { DEFAULT_CUTE_CURSOR_CONFIG } from '../constants/cuteCursorsCatalog.js';
+import {
+  DEFAULT_BORDER_ANIM_CONFIG,
+  BORDER_ANIM_MODES,
+  BORDER_ANIM_SPEEDS,
+  BORDER_ANIM_THICKNESSES,
+  sanitizeBorderAnimConfig
+} from '../services/themeBorderEngine.js';
 import { normalizeSearchText } from '../services/liveSystemConfig.js';
 
 export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
@@ -28,6 +35,10 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
   previewMotifId = '',
   onPreviewMotif,
   onPublishMotif,
+  borderAnimConfig = DEFAULT_BORDER_ANIM_CONFIG,
+  previewBorderCfg = null,
+  onPreviewBorderCfg,
+  onPublishBorderAnimConfig,
   cursorConfig = DEFAULT_CUTE_CURSOR_CONFIG,
   previewCursorId = '',
   onPreviewCursor,
@@ -50,6 +61,15 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
     () => (previewMotifId ? resolveLayoutMotif(previewMotifId) : null),
     [previewMotifId]
   );
+  const effectiveBorderCfg = useMemo(
+    () => sanitizeBorderAnimConfig(previewBorderCfg || borderAnimConfig),
+    [previewBorderCfg, borderAnimConfig]
+  );
+  const liveBorderCfg = useMemo(
+    () => sanitizeBorderAnimConfig(borderAnimConfig),
+    [borderAnimConfig]
+  );
+  const isBorderDirty = JSON.stringify(effectiveBorderCfg) !== JSON.stringify(liveBorderCfg);
 
   const filteredMotifs = useMemo(() => {
     const q = normalizeSearchText(searchQuery);
@@ -145,7 +165,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                 <div className="w-16 h-16 rounded-2xl kawaii-mascot-badge flex items-center justify-center shrink-0">
-                  <ThemeMascotArt motifId={(previewMotif || liveMotif).id} size={56} />
+                  <ThemeMascotArt motifId={(previewMotif || liveMotif).id} size={58} showGlow />
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -228,6 +248,138 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                 />
               </div>
             </div>
+
+            {/* LIVE ANIMATED THEME BORDER & REALISTIC 3D MASCOT ENGINE CONTROL MATRIX (60 FPS GPU) */}
+            <div
+              data-admin-border-anim-studio="true"
+              className="rounded-2xl border border-cyan-400/35 bg-slate-950/90 p-3.5 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/45 text-cyan-200 text-[10px] font-black uppercase">
+                      ✨ Viền Động Theo Chủ Đề • 0% Lag GPU
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-black">
+                      Tự dừng khi ẩn tab / Eco / Chơi game
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300">
+                    Chỉnh kiểu viền động, tốc độ, độ dày và phong cách 20 Linh Vật — phát đồng bộ Live qua Cloudflare SQLite.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {isBorderDirty && (
+                    <button
+                      type="button"
+                      onClick={() => onPreviewBorderCfg?.(null)}
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 text-[11px] font-bold cursor-pointer"
+                    >
+                      Hoàn tác thử
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isSaving || !isBorderDirty}
+                    onClick={() => onPublishBorderAnimConfig?.(effectiveBorderCfg)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 cursor-pointer transition ${
+                      isBorderDirty
+                        ? 'bg-gradient-to-r from-emerald-400 via-cyan-400 to-sky-400 text-slate-950 shadow-lg'
+                        : 'bg-slate-800/80 text-slate-400 border border-white/10 cursor-default'
+                    }`}
+                  >
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>{isBorderDirty ? 'Lưu & Phát Viền Động Live' : '✓ Đã Đồng Bộ Live'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 1: 5 Border Modes */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                {BORDER_ANIM_MODES.map((bm) => {
+                  const active = effectiveBorderCfg.mode === bm.id;
+                  return (
+                    <button
+                      key={bm.id}
+                      type="button"
+                      onClick={() => onPreviewBorderCfg?.({ ...effectiveBorderCfg, mode: bm.id })}
+                      className={`p-2 rounded-xl border text-left transition cursor-pointer ${
+                        active
+                          ? 'bg-gradient-to-br from-cyan-500/25 via-purple-500/20 to-amber-500/20 border-cyan-300/80 text-white shadow'
+                          : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-cyan-400/45'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-black truncate">{bm.icon} {bm.shortLabel}</span>
+                        <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white/10 text-cyan-200 font-bold shrink-0">{bm.badge}</span>
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1 line-clamp-2 leading-snug">{bm.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Row 2: Speed + Thickness + Mascot Render Mode */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+                <div className="flex items-center gap-1.5 flex-wrap bg-slate-900/70 rounded-xl p-2 border border-white/10">
+                  <span className="text-[10px] font-black text-amber-300 uppercase mr-1">Tốc độ:</span>
+                  {BORDER_ANIM_SPEEDS.map((sp) => (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => onPreviewBorderCfg?.({ ...effectiveBorderCfg, speed: sp.id })}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-black cursor-pointer transition ${
+                        effectiveBorderCfg.speed === sp.id
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'bg-slate-950 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {sp.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap bg-slate-900/70 rounded-xl p-2 border border-white/10">
+                  <span className="text-[10px] font-black text-pink-300 uppercase mr-1">Độ dày:</span>
+                  {BORDER_ANIM_THICKNESSES.map((th) => (
+                    <button
+                      key={th.id}
+                      type="button"
+                      onClick={() => onPreviewBorderCfg?.({ ...effectiveBorderCfg, thickness: th.id })}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-black cursor-pointer transition ${
+                        effectiveBorderCfg.thickness === th.id
+                          ? 'bg-pink-400 text-slate-950'
+                          : 'bg-slate-950 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {th.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap bg-slate-900/70 rounded-xl p-2 border border-white/10">
+                  <span className="text-[10px] font-black text-emerald-300 uppercase mr-1">Linh vật:</span>
+                  {[
+                    { id: 'realistic_3d', label: '🌟 Siêu Chân Thật 3D' },
+                    { id: 'vector_kawaii', label: '🎨 Vector Cute' }
+                  ].map((ms) => (
+                    <button
+                      key={ms.id}
+                      type="button"
+                      onClick={() => onPreviewBorderCfg?.({ ...effectiveBorderCfg, mascotStyle: ms.id })}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-black cursor-pointer transition ${
+                        effectiveBorderCfg.mascotStyle === ms.id
+                          ? 'bg-emerald-400 text-slate-950'
+                          : 'bg-slate-950 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {ms.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
@@ -274,8 +426,8 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                     </div>
                     <div className="mt-2.5 flex items-center justify-between gap-2 relative z-10">
                       <div className="flex items-center gap-2.5">
-                        <span className="w-12 h-12 rounded-2xl kawaii-mascot-badge flex items-center justify-center shrink-0">
-                          <ThemeMascotArt motifId={m.id} size={46} showGlow={false} />
+                        <span className="w-14 h-14 rounded-2xl kawaii-mascot-badge flex items-center justify-center shrink-0">
+                          <ThemeMascotArt motifId={m.id} size={52} showGlow={isLive || isPreviewing} />
                         </span>
                         <div>
                           <div className="text-[9.5px] font-bold text-slate-300">Linh Vật Hệ Thống</div>

@@ -1,0 +1,331 @@
+/* ============================================================================
+   ANIMATED THEME-ADAPTIVE BORDERS & REALISTIC 3D MASCOT MEDALLION SYSTEM (V33.0)
+   ----------------------------------------------------------------------------
+   Engineering Guarantee:
+   1. 100% GPU-Composited CSS Houdini `@property --tb-angle` + border-masking
+      (`mask-composite: exclude`) — ZERO `backdrop-filter`, ZERO `box-shadow`
+      animation, ZERO layout thrash, ZERO JS rAF loops!
+   2. Dynamically inherits `--motif-accent-a`, `--motif-accent-b`, `--motif-accent-c`
+      from ALL 20 Layout Motifs (Rồng Thời Lý, 5 Noel, Huế, Hội An, Đà Nẵng,
+      Mai Vàng, Sen Đồng Tháp, Thánh Gióng, Bát Tràng, Cá Chép, Cú Sao, Kỳ Lân).
+   3. Automatic 6-layer Zero-Lag Pause Governor:
+      - `html[data-page-hidden="true"]` (tab backgrounded)
+      - `html[data-eco-mode="eco"]` (Auto-Sleep Eco mode)
+      - `html[data-antilag-boost="ultra_smooth"]` (Admin 1-Tap Anti-Lag)
+      - `html[data-perf-tier="lite"]` (Low-end mobile/laptop)
+      - `html[data-border-anim="static_eco"]` (Admin Eco static mode)
+      - `@media (prefers-reduced-motion: reduce)` (OS accessibility)
+      - Active Dino Runner / Hanzi Canvas drawing stages
+   ============================================================================ */
+
+@property --tb-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+:root {
+  --tb-width: 2px;
+  --tb-duration: 8.5s;
+  --tb-a: var(--motif-accent-a, #fde047);
+  --tb-b: var(--motif-accent-b, #fb7185);
+  --tb-c: var(--motif-accent-c, #fef08a);
+  --tb-border-grad: conic-gradient(
+    from var(--tb-angle),
+    transparent 0deg,
+    color-mix(in srgb, var(--tb-a) 88%, #ffffff 12%) 42deg,
+    var(--tb-c) 88deg,
+    transparent 148deg,
+    transparent 185deg,
+    color-mix(in srgb, var(--tb-b) 90%, #ffffff 10%) 236deg,
+    var(--tb-a) 288deg,
+    transparent 340deg,
+    transparent 360deg
+  );
+}
+
+/* Mode Presets Controlled Live by Admin */
+html[data-border-anim="royal_shimmer"] {
+  --tb-border-grad: conic-gradient(
+    from var(--tb-angle),
+    transparent 0deg,
+    color-mix(in srgb, var(--tb-a) 78%, #fef08a 22%) 55deg,
+    #fffbeb 84deg,
+    transparent 130deg,
+    transparent 215deg,
+    color-mix(in srgb, var(--tb-c) 82%, var(--tb-b) 18%) 270deg,
+    transparent 325deg,
+    transparent 360deg
+  );
+}
+
+html[data-border-anim="neon_prism"] {
+  --tb-border-grad: conic-gradient(
+    from var(--tb-angle),
+    var(--tb-a) 0deg,
+    var(--tb-c) 72deg,
+    var(--tb-b) 144deg,
+    color-mix(in srgb, var(--tb-a) 70%, #38bdf8 30%) 216deg,
+    var(--tb-c) 288deg,
+    var(--tb-a) 360deg
+  );
+}
+
+@keyframes tbOrbitAngle {
+  from {
+    --tb-angle: 0deg;
+  }
+  to {
+    --tb-angle: 360deg;
+  }
+}
+
+/* ============================================================================
+   1. SYSTEM-WIDE THEME-ADAPTIVE ANIMATED BORDER LAYER (::after Border-Mask)
+   Leaves ::before 100% free for the ornate Vietnamese/Christmas SVG top frieze!
+   ============================================================================ */
+.uni-ornate-frame::after,
+.studio-surface::after,
+.arena-hero-flagship::after,
+.kawaii-hero-card::after,
+.campaign-studio-surface::after,
+.viewport-modal-panel::after,
+[data-fold-section]::after,
+[data-quiz-runner="true"]::after,
+[data-hsk-question-card="true"]::after,
+[data-lesson-modal-card="true"]::after,
+html body header.mobile-top-header::after,
+.system-vsidebar::after,
+html body .mobile-bottom-bar > div::after,
+main section[class*="rounded-3xl"]::after,
+main section[class*="rounded-[2"]::after,
+.tb-animated-frame::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: var(--tb-width, 2px);
+  pointer-events: none;
+  z-index: 3;
+  background: var(--tb-border-grad);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.84;
+  animation: tbOrbitAngle var(--tb-duration, 8.5s) linear infinite;
+  will-change: auto;
+}
+
+/* Flagship Hero, Header, Sidebar & Modals get extra crisp jewel brilliance */
+.kawaii-hero-card::after,
+.arena-hero-flagship::after,
+.viewport-modal-panel::after,
+html body header.mobile-top-header::after,
+.system-vsidebar::after,
+.tb-animated-frame::after {
+  opacity: 0.96;
+}
+
+/* Dense inner card grids: static theme border at rest, ignite animated conic rim ONLY on hover/focus (0% idle cost!) */
+.arena-cute-card,
+.vocab-card-perf,
+[data-motif-card] {
+  position: relative;
+}
+
+.arena-cute-card::after,
+[data-motif-card]::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.75px;
+  pointer-events: none;
+  z-index: 3;
+  background: var(--tb-border-grad);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  animation: tbOrbitAngle 6.5s linear infinite;
+  animation-play-state: paused;
+}
+
+.arena-cute-card:hover::after,
+.arena-cute-card:focus-within::after,
+[data-motif-card]:hover::after,
+[data-motif-card]:focus-within::after {
+  opacity: 0.95;
+  animation-play-state: running;
+}
+
+/* Hover-Only Mode (Admin 0% Idle GPU Preset) */
+html[data-border-anim="hover_only"] .uni-ornate-frame::after,
+html[data-border-anim="hover_only"] .studio-surface::after,
+html[data-border-anim="hover_only"] .arena-hero-flagship::after,
+html[data-border-anim="hover_only"] .kawaii-hero-card::after,
+html[data-border-anim="hover_only"] .campaign-studio-surface::after,
+html[data-border-anim="hover_only"] .viewport-modal-panel::after,
+html[data-border-anim="hover_only"] [data-fold-section]::after,
+html[data-border-anim="hover_only"] html body header.mobile-top-header::after,
+html[data-border-anim="hover_only"] .system-vsidebar::after,
+html[data-border-anim="hover_only"] main section[class*="rounded-3xl"]::after,
+html[data-border-anim="hover_only"] main section[class*="rounded-[2"]::after {
+  animation-play-state: paused;
+  opacity: 0.45;
+  transition: opacity 220ms ease;
+}
+
+html[data-border-anim="hover_only"] .uni-ornate-frame:hover::after,
+html[data-border-anim="hover_only"] .studio-surface:hover::after,
+html[data-border-anim="hover_only"] .arena-hero-flagship:hover::after,
+html[data-border-anim="hover_only"] .kawaii-hero-card:hover::after,
+html[data-border-anim="hover_only"] [data-fold-section]:hover::after,
+html[data-border-anim="hover_only"] main section[class*="rounded-3xl"]:hover::after,
+html[data-border-anim="hover_only"] main section[class*="rounded-[2"]:hover::after {
+  animation-play-state: running;
+  opacity: 0.95;
+}
+
+/* ============================================================================
+   2. 6-LAYER ZERO-LAG AUTOMATIC PAUSE GOVERNOR (Zero Frame Drops Guaranteed!)
+   ============================================================================ */
+html[data-border-anim="static_eco"] ::after,
+html[data-page-hidden="true"] ::after,
+html[data-eco-mode="eco"] ::after,
+html[data-antilag-boost="ultra_smooth"] ::after,
+html[data-perf-tier="lite"] ::after,
+[data-dino-root="true"][data-dino-running="true"] ::after {
+  animation-play-state: paused !important;
+}
+
+/* Hide animated ::after strictly inside active ink / game canvas stages */
+[data-hanzi-ink-stage="true"]::after,
+[data-dino-canvas-box="true"]::after,
+[data-dino-root="true"][data-dino-running="true"] .uni-ornate-frame::after {
+  display: none !important;
+}
+
+/* Mobile viewport optimization: keep Header, Hero & Modals animated, pause dense lower sections on small narrow screens */
+@media (max-width: 640px) {
+  [data-fold-section]::after,
+  main section[class*="rounded-3xl"]::after {
+    --tb-duration: 12s;
+    opacity: 0.72;
+  }
+}
+
+/* OS Accessibility Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .uni-ornate-frame::after,
+  .studio-surface::after,
+  .arena-hero-flagship::after,
+  .kawaii-hero-card::after,
+  .campaign-studio-surface::after,
+  .viewport-modal-panel::after,
+  [data-fold-section]::after,
+  [data-quiz-runner="true"]::after,
+  [data-hsk-question-card="true"]::after,
+  [data-lesson-modal-card="true"]::after,
+  html body header.mobile-top-header::after,
+  .system-vsidebar::after,
+  html body .mobile-bottom-bar > div::after,
+  main section[class*="rounded-3xl"]::after,
+  main section[class*="rounded-[2"]::after,
+  .tb-animated-frame::after,
+  .arena-cute-card::after,
+  [data-motif-card]::after {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   3. ULTRA-REALISTIC 3D MASCOT MEDALLION FRAME & MICRO-INTERACTIONS
+   ============================================================================ */
+.theme-mascot-3d-medallion {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 26%;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout style paint;
+  background: radial-gradient(
+    circle at 32% 24%,
+    color-mix(in srgb, var(--motif-accent-c, #fef08a) 26%, #1e1542 74%) 0%,
+    #130d2e 100%
+  );
+  border: 1.5px solid color-mix(in srgb, var(--motif-accent-a, #fde047) 75%, #ffffff 25%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 6px 16px -6px rgba(6, 4, 22, 0.78);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
+}
+
+.theme-mascot-3d-medallion.is-rounded-full {
+  border-radius: 9999px;
+}
+
+.theme-mascot-3d-medallion:hover {
+  transform: scale(1.06) translateY(-1px);
+  border-color: var(--motif-accent-c, #fef08a);
+}
+
+.theme-mascot-3d-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Subtle glossy glass sheen on top edge of mascot medallion */
+.theme-mascot-3d-medallion::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.04) 34%,
+    transparent 52%,
+    rgba(10, 6, 28, 0.22) 100%
+  );
+}
+
+.theme-mascot-3d-medallion.has-live-ring::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 2px;
+  pointer-events: none;
+  z-index: 3;
+  background: var(--tb-border-grad);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: tbOrbitAngle var(--tb-duration, 8.5s) linear infinite;
+}

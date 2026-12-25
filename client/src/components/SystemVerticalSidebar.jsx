@@ -58,6 +58,7 @@ import {
   computeNotebookAnalytics,
   openGlobalMistakeNotebook
 } from '../services/mistakeNotebookService.js';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
@@ -169,6 +170,7 @@ function SystemVerticalSidebarInner({
   addToast
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const learner = useLearnerIdentity(currentUser, currentActor);
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
   const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
   const [ecoSnap, setEcoSnap] = useState(() => getLifecycleSnapshot());
@@ -519,11 +521,7 @@ function SystemVerticalSidebarInner({
     [filteredRouteGroups, filteredToolItems.length, filteredSystemItems.length]
   );
 
-  const displayName =
-    currentUser?.displayName ||
-    currentUser?.fullName ||
-    currentUser?.name ||
-    (canUseDailyPlanner ? 'Nguyễn Ngọc Minh Anh' : currentActor || 'Học Viên');
+  const displayName = learner.displayName;
 
   const isRouteActive = (routeId) =>
     activeTab === routeId || (routeId === 'games' && activeTab === 'quiz');

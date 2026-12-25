@@ -43,6 +43,7 @@ import {
   playComboSound
 } from '../utils/gameAudio.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
+import { useLearnerIdentity, getActiveLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';
 
 const AVATAR_CHOICES = ['👧', '👦', '🦄', '🐼', '🦊', '🦁', '🐰', '🚀'];
@@ -145,14 +146,23 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
     setPlayerInfo
   } = room;
 
+  const learner = useLearnerIdentity(null, currentActor);
   const [subView, setSubView] = useState('lobby'); // 'lobby' | 'study' | 'quiz'
   const [playerName, setPlayerName] = useState(() => {
     try {
       const saved = localStorage.getItem('kids_coop_player_name');
       if (saved) return saved;
     } catch {}
-    return currentActor === 'parent_user' ? 'Phụ Huynh' : 'Bé Minh Anh';
+    return getActiveLearnerIdentity(null, currentActor).callNameCap;
   });
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem('kids_coop_player_name')) {
+        setPlayerName(learner.callNameCap);
+      }
+    } catch {}
+  }, [learner.signature, learner.callNameCap]);
   const [playerAvatar, setPlayerAvatar] = useState(() => {
     try {
       return localStorage.getItem('kids_coop_player_avatar') || '🦄';

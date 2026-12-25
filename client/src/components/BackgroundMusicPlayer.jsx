@@ -3,6 +3,7 @@ import { Music, Play, Pause, Volume2, VolumeX, SkipBack, SkipForward, ListMusic,
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { useFreeFloatingPosition } from '../hooks/useFreeFloatingPosition.js';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 const DEFAULT_CUTE_TRACKS = [
   // === 🇬🇧 ENGLISH CHILL & LOFI STUDY TRACKS ===
@@ -166,6 +167,7 @@ function mergeWithDefaultTracks(saved) {
 }
 
 export function BackgroundMusicPlayer({ currentActor, addToast }) {
+  const learner = useLearnerIdentity(null, currentActor);
   const [tracks, setTracks] = useState(() => {
     try {
       const saved = localStorage.getItem('kids_bgm_tracks_v3');
@@ -244,7 +246,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
   });
 
   // Form states for adding tracks
-  const [trackForm, setTrackForm] = useState({ title: '', url: '', artist: 'Bé Minh Anh & Ba' });
+  const [trackForm, setTrackForm] = useState(() => ({ title: '', url: '', artist: `${learner.callNameCap} • Kids Academy` }));
 
   // Web Audio Synth Reference
   const audioCtxRef = useRef(null);
@@ -518,7 +520,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
     const newTrack = {
       id: `local_track_${Date.now()}`,
       title: `🎵 ${file.name.replace(/\.[^/.]+$/, '')} (File từ máy)`,
-      artist: 'Lê Lương Bảo Nguyên',
+      artist: learner.fullName || 'Kids Academy Pro',
       type: 'url',
       url: fileUrl,
     };
@@ -548,14 +550,14 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
       id: `track_${Date.now()}`,
       title: trackForm.title.trim(),
       url: isSafeUrl ? rawUrl : '',
-      artist: trackForm.artist.trim() || 'Lê Lương Bảo Nguyên',
+      artist: trackForm.artist.trim() || learner.fullName || 'Kids Academy Pro',
       type: isSafeUrl ? 'url' : 'synth',
       synthType: 'soothing_long',
     };
 
     const updated = [...tracks, newTrack];
     saveTracks(updated);
-    setTrackForm({ title: '', url: '', artist: 'Bé Minh Anh & Ba' });
+    setTrackForm({ title: '', url: '', artist: `${learner.callNameCap} • Kids Academy` });
     if (addToast) addToast(`🎶 Đã thêm bài hát du dương mới: "${newTrack.title}"!`, 'success');
   };
 
@@ -909,7 +911,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
       </div>
       )}
 
-      {/* Admin Music & 3D Background Controller Modal (👨‍💼 Lê Lương Bảo Nguyên Only) */}
+      {/* Admin Music & 3D Background Controller Modal */}
       {showAdminModal && currentActor === 'bao_nguyen' && (
         <ViewportModalPortal
           onClose={() => setShowAdminModal(false)}
@@ -925,7 +927,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
                 <Shield className="h-6 w-6 text-purple-400" />
                 <div>
                   <h3 className="text-lg font-black text-white uppercase tracking-wider font-heading">
-                    👨‍💼 QUẢN LÝ NHẠC NỀN HỌC TẬP (BẢO NGUYÊN ADMIN)
+                    👨‍💼 QUẢN LÝ NHẠC NỀN HỌC TẬP (ADMIN STUDIO)
                   </h3>
                   <p className="text-xs text-purple-300 font-bold">
                     Tùy chỉnh danh sách bài hát & tải file nhạc từ máy lên hệ thống

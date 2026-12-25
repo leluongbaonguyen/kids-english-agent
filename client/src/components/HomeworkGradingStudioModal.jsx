@@ -20,12 +20,13 @@ import {
   Info
 } from 'lucide-react';
 import { speakWord } from '../services/nativeSpeechEngine.js';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 // ============================================================
 // DYNAMIC STUDENTS DATABASE & METADATA SNAPSHOTS (BR-014, BR-070)
 // ============================================================
 const STUDENTS_DATABASE = [
-  { id: 'STU_000001', name: 'Nguyễn Ngọc Minh Anh', level: 'L1', avatar: '👧', totalStars: 125, status: 'active' },
+  { id: 'STU_000001', name: '{{STUDENT_NAME}}', level: 'L1', avatar: '🎓', totalStars: 125, status: 'active' },
   { id: 'STU_000002', name: 'Nguyễn Minh Triết', level: 'L2', avatar: '👦', totalStars: 98, status: 'active' },
   { id: 'STU_000003', name: 'Lê Bảo Anh', level: 'Pre-L1', avatar: '👶', totalStars: 45, status: 'active' }
 ];
@@ -35,7 +36,7 @@ const INITIAL_SUBMISSIONS = [
     id: 'hw_101',
     submissionCode: 'SUB-2026-0817-001',
     studentId: 'STU_000001',
-    studentName: 'Nguyễn Ngọc Minh Anh',
+    studentName: '{{STUDENT_NAME}}',
     studentLevelAtSubmission: 'L1',
     assignmentTitle: 'Bài Tập 01: Phát Âm AI & Từ Vựng Chủ Đề Animals 🐘',
     courseName: 'Kids English V5.0',
@@ -151,7 +152,7 @@ const INITIAL_SUBMISSIONS = [
     id: 'hw_102',
     submissionCode: 'SUB-2026-0816-002',
     studentId: 'STU_000001',
-    studentName: 'Nguyễn Ngọc Minh Anh',
+    studentName: '{{STUDENT_NAME}}',
     studentLevelAtSubmission: 'L1',
     assignmentTitle: 'Bài Tập 02: Ghép Chữ Chính Tả & Viết Mẫu Câu Colors 🎨',
     courseName: 'Kids English V5.0',
@@ -222,16 +223,16 @@ const INITIAL_SUBMISSIONS = [
     finalScore: 98,
     starReward: 5,
     bonusXP: 50,
-    adminFeedback: 'Bé Minh Anh làm bài xuất sắc tuyệt đối! Lời văn rành mạch, phát âm chuẩn ngữ điệu. Ba thưởng bé 5 sao và 50 XP nhé! 🌟💖',
+    adminFeedback: '{{CALL_NAME}} làm bài xuất sắc tuyệt đối! Lời văn rành mạch, phát âm chuẩn ngữ điệu. {{GUARDIAN}} thưởng 5 sao và 50 XP nhé! 🌟💖',
     gradedAt: '19:30:00 16/8/2026',
-    gradedBy: 'Ba Lê Lương Bảo Nguyên ✍️',
+    gradedBy: '{{GUARDIAN}} ✍️',
     revisionNotes: ''
   },
   {
     id: 'hw_103',
     submissionCode: 'SUB-2026-0815-003',
     studentId: 'STU_000001',
-    studentName: 'Nguyễn Ngọc Minh Anh',
+    studentName: '{{STUDENT_NAME}}',
     studentLevelAtSubmission: 'L1',
     assignmentTitle: 'Bài Tập 03: Thách Thức Từ Vựng Gia Đình (Family) 👨‍👩‍👧',
     courseName: 'Kids English V5.0',
@@ -286,9 +287,9 @@ const INITIAL_SUBMISSIONS = [
     finalScore: 65,
     starReward: 1,
     bonusXP: 10,
-    adminFeedback: 'Bé Minh Anh ơi, từ Brother con phát âm âm /ð/ chưa đúng nè. Con bấm nút Luyện Lại Từ Này để luyện thêm với Ba nhé! ❤️',
+    adminFeedback: '{{CALL_NAME}} ơi, từ Brother phát âm âm /ð/ chưa đúng lắm nè. Bấm nút Luyện Lại Từ Này để luyện thêm cùng {{GUARDIAN}} nhé! ❤️',
     gradedAt: '11:00:00 15/8/2026',
-    gradedBy: 'Ba Lê Lương Bảo Nguyên ✍️',
+    gradedBy: '{{GUARDIAN}} ✍️',
     revisionNotes: 'Chỉ làm lại từ Submarine & Brother'
   }
 ];
@@ -296,16 +297,25 @@ const INITIAL_SUBMISSIONS = [
 export default function HomeworkGradingStudioModal({
   isOpen,
   onClose,
-  currentActor = 'bao_nguyen', // 'bao_nguyen' (Admin/Parent) or 'minh_anh' (Student)
-  studentName = 'Nguyễn Ngọc Minh Anh',
+  currentActor = 'bao_nguyen', // 'bao_nguyen' (Admin/Parent) or student actor
+  studentName: studentNameProp = '',
   addToast,
   onAddStars
 }) {
-  const isAdmin = currentActor === 'bao_nguyen';
+  const learner = useLearnerIdentity(null, currentActor);
+  const isAdmin = currentActor === 'bao_nguyen' || learner.isAdmin;
+  const resolvedStudentFullName = String(studentNameProp || learner.fullName || 'Học Viên').trim();
+  const resolvedCallName = learner.isStudent ? learner.callNameCap : resolvedStudentFullName;
+  const guardianLabel = learner.guardianLabel || 'Phụ Huynh & Giáo Viên';
+
+  const studentsList = [
+    { id: 'STU_000001', name: resolvedStudentFullName, level: 'L1', avatar: learner.avatar || '🎓', totalStars: 125, status: 'active' },
+    ...STUDENTS_DATABASE.filter((s) => s.id !== 'STU_000001')
+  ];
 
   // Active Student State
   const [selectedStudentId, setSelectedStudentId] = useState('STU_000001');
-  const activeStudent = STUDENTS_DATABASE.find((s) => s.id === selectedStudentId) || STUDENTS_DATABASE[0];
+  const activeStudent = studentsList.find((s) => s.id === selectedStudentId) || studentsList[0];
 
   // Submissions State (Persisted in localStorage with Versioning & Audit Logs)
   const [submissions, setSubmissions] = useState(() => {
@@ -313,7 +323,17 @@ export default function HomeworkGradingStudioModal({
       const saved = localStorage.getItem('kids_homework_submissions_v2');
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return INITIAL_SUBMISSIONS;
+    return INITIAL_SUBMISSIONS.map((sub) => ({
+      ...sub,
+      studentName: resolvedStudentFullName,
+      gradedBy: sub.gradedBy ? `${guardianLabel} ✍️` : '',
+      adminFeedback: sub.adminFeedback
+        ? sub.adminFeedback
+            .replace(/\{\{STUDENT_NAME\}\}/g, resolvedStudentFullName)
+            .replace(/\{\{CALL_NAME\}\}/g, resolvedCallName)
+            .replace(/\{\{GUARDIAN\}\}/g, guardianLabel)
+        : ''
+    }));
   });
 
   // Audit Logs State
@@ -326,7 +346,7 @@ export default function HomeworkGradingStudioModal({
       {
         id: 'log_001',
         action: 'PARENT_GRADED_HOMEWORK',
-        actor: 'Ba Lê Lương Bảo Nguyên',
+        actor: guardianLabel,
         submissionCode: 'SUB-2026-0816-002',
         score: 98,
         stars: 5,
@@ -420,7 +440,7 @@ export default function HomeworkGradingStudioModal({
     const newLog = {
       id: 'log_' + Date.now(),
       action,
-      actor: isAdmin ? 'Ba Lê Lương Bảo Nguyên' : activeStudent.name,
+      actor: isAdmin ? guardianLabel : activeStudent.name,
       submissionCode: activeHw.submissionCode || 'SUB-2026',
       timestamp: new Date().toLocaleString('vi-VN'),
       ...details
@@ -469,7 +489,7 @@ export default function HomeworkGradingStudioModal({
           bonusXP: Number(gradingForm.bonusXP),
           adminFeedback: gradingForm.feedback.trim(),
           gradedAt: new Date().toLocaleString('vi-VN'),
-          gradedBy: 'Ba Lê Lương Bảo Nguyên ✍️',
+          gradedBy: `${guardianLabel} ✍️`,
           revisionNotes: isRevision ? gradingForm.revisionNotes : '',
           scoringBreakdown: {
             ...hw.scoringBreakdown,
@@ -501,8 +521,8 @@ export default function HomeworkGradingStudioModal({
     if (addToast) {
       addToast(
         isRevision
-          ? '🔄 Đã gửi yêu cầu Bé Minh Anh làm lại bài tập thành công!'
-          : `🏆 Đã chấm điểm thành công: ${finalComputedScore}/100 Điểm (+${awardedStars} ⭐)!`,
+          ? `🔄 Đã gửi yêu cầu ${activeStudent.name} làm lại bài tập thành công!`
+          : `🏆 Đã chấm điểm thành công cho ${activeStudent.name}: ${finalComputedScore}/100 Điểm (+${awardedStars} ⭐)!`,
         isRevision ? 'warning' : 'success'
       );
     }
@@ -578,7 +598,7 @@ export default function HomeworkGradingStudioModal({
       submittedAt: new Date().toISOString(),
       submittedAtLocal: new Date().toLocaleString('vi-VN'),
       status: 'WAITING_FOR_PARENT',
-      studentNote: newHwNote.trim() || 'Bé Minh Anh đã nộp bài tập mới!',
+      studentNote: newHwNote.trim() || `${activeStudent.name} đã nộp bài tập mới!`,
       speechItems: recordedWords.map((item) => ({
         wordId: 'vocab_' + Math.random(),
         word: item.word,
@@ -633,14 +653,14 @@ export default function HomeworkGradingStudioModal({
 
     addAuditLog('STUDENT_SUBMITTED_HOMEWORK', { submissionCode: newSubmission.submissionCode });
 
-    if (addToast) addToast('🚀 Bé Minh Anh nộp bài tập về nhà thành công! Chờ Ba chấm nhé 💖', 'success');
+    if (addToast) addToast(`🚀 ${activeStudent.name} nộp bài tập về nhà thành công! Chờ ${guardianLabel} chấm nhé 💖`, 'success');
   };
 
   // Open Weak Word Practice Engine
   const handleOpenWeakPractice = () => {
     const list = activeHw.speechItems ? activeHw.speechItems.filter((i) => i.overallScore < 80) : [];
     if (list.length === 0) {
-      if (addToast) addToast('🎉 Bé Minh Anh đã làm rất xuất sắc, không có từ vựng nào dưới 80%!', 'info');
+      if (addToast) addToast(`🎉 ${activeStudent.name} đã làm rất xuất sắc, không có từ vựng nào dưới 80%!`, 'info');
       return;
     }
     setWeakWordsList(list);
@@ -696,9 +716,9 @@ export default function HomeworkGradingStudioModal({
           <div className="text-center p-8 rounded-3xl bg-slate-900 border-4 border-amber-400 shadow-2xl space-y-3">
             <div className="text-6xl animate-bounce">🎉 ⭐ 🏆 ⭐ 🎉</div>
             <h2 className="text-2xl font-black text-amber-300 font-heading">
-              XUẤT SẮC! BÉ MINH ANH ĐẠT ĐIỂM CAO TUYỆT ĐỐI!
+              XUẤT SẮC! {activeStudent.name.toUpperCase()} ĐẠT ĐIỂM CAO TUYỆT ĐỐI!
             </h2>
-            <p className="text-sm font-bold text-emerald-300">Ba Lê Lương Bảo Nguyên vừa trao tặng 5 Sao Thưởng!</p>
+            <p className="text-sm font-bold text-emerald-300">{guardianLabel} vừa trao tặng 5 Sao Thưởng!</p>
           </div>
         </div>
       )}
@@ -717,7 +737,7 @@ export default function HomeworkGradingStudioModal({
                   <span className={`rounded-full px-3 py-0.5 text-[11px] font-black border flex items-center gap-1 ${
                     isAdmin ? 'bg-purple-500/20 text-purple-300 border-purple-400' : 'bg-pink-500/20 text-pink-300 border-pink-400'
                   }`}>
-                    {isAdmin ? '👑 Quản Trị Viên: Ba Lê Lương Bảo Nguyên' : `👧 Học Viên: ${activeStudent.name}`}
+                    {isAdmin ? `👑 Quản Trị Viên: ${learner.fullName}` : `${activeStudent.avatar} Học Viên: ${activeStudent.name}`}
                   </span>
 
                   <span className="rounded-full bg-emerald-500/20 border border-emerald-400 px-2.5 py-0.5 text-[10px] font-black text-emerald-300 flex items-center gap-1">
@@ -730,7 +750,7 @@ export default function HomeworkGradingStudioModal({
                     onChange={(e) => setSelectedStudentId(e.target.value)}
                     className="bg-slate-900 border border-indigo-400/50 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-amber-300 outline-none cursor-pointer"
                   >
-                    {STUDENTS_DATABASE.map((st) => (
+                    {studentsList.map((st) => (
                       <option key={st.id} value={st.id}>
                         {st.avatar} {st.name} ({st.level})
                       </option>
@@ -739,7 +759,7 @@ export default function HomeworkGradingStudioModal({
                 </div>
 
                 <h2 className="text-xl md:text-2xl font-black font-heading text-white mt-1">
-                  {isAdmin ? 'CENTRAL HOMEWORK GRADING STUDIO' : `GÓC BÀI TẬP VỀ NHÀ CỦA BÉ MINH ANH (${activeStudent.level})`}
+                  {isAdmin ? 'CENTRAL HOMEWORK GRADING STUDIO' : `GÓC BÀI TẬP VỀ NHÀ CỦA ${activeStudent.name.toUpperCase()} (${activeStudent.level})`}
                 </h2>
               </div>
             </div>
@@ -1045,7 +1065,7 @@ export default function HomeworkGradingStudioModal({
                       <div className="flex items-center justify-between border-b border-indigo-500/30 pb-2">
                         <h4 className="text-xs font-black uppercase text-indigo-300 tracking-wider flex items-center gap-2">
                           <Crown className="h-4 w-4 text-indigo-400" />
-                          <span>KHUNG CHẤM ĐIỂM & NHẬN XÉT CỦA BA BẢO NGUYÊN:</span>
+                          <span>KHUNG CHẤM ĐIỂM &amp; NHẬN XÉT CỦA {guardianLabel.toUpperCase()}:</span>
                         </h4>
                         <span className="text-[10px] text-emerald-400 font-bold">✔ Chế Độ Admin Toàn Quyền</span>
                       </div>
@@ -1142,13 +1162,13 @@ export default function HomeworkGradingStudioModal({
                         <div className="flex items-center justify-between">
                           <h4 className="text-xs font-black uppercase text-emerald-300 tracking-wider flex items-center gap-2">
                             <Heart className="h-4 w-4 text-emerald-400" />
-                            <span>Lời Nhận Xét Từ Ba Lê Lương Bảo Nguyên:</span>
+                            <span>Lời Nhận Xét Từ {activeHw.gradedBy || guardianLabel}:</span>
                           </h4>
                           <button
                             onClick={() => playFeedbackTTS(activeHw.adminFeedback)}
                             className="px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold hover:bg-emerald-500/30 transition flex items-center gap-1 cursor-pointer"
                           >
-                            <Volume2 className="h-3.5 w-3.5" /> <span>Nghe Giọng Ba Nhận Xét 🔊</span>
+                            <Volume2 className="h-3.5 w-3.5" /> <span>Nghe Đọc Nhận Xét 🔊</span>
                           </button>
                         </div>
 
@@ -1227,7 +1247,7 @@ export default function HomeworkGradingStudioModal({
               <div className="flex justify-between items-center border-b border-slate-800 pb-2">
                 <h3 className="text-base font-black text-orange-300 font-heading flex items-center gap-2">
                   <Zap className="h-5 w-5 text-orange-400" />
-                  <span>🎤 LUYỆN LẠI CÁC TỪ PHÁT ÂM YẾU CỦA BÉ MINH ANH</span>
+                  <span>🎤 LUYỆN LẠI CÁC TỪ PHÁT ÂM YẾU CỦA {activeStudent.name.toUpperCase()}</span>
                 </h3>
                 <button onClick={() => setShowWeakPracticeModal(false)} className="text-slate-400 hover:text-white">
                   <X className="h-5 w-5" />
@@ -1277,7 +1297,7 @@ export default function HomeworkGradingStudioModal({
           <div className="fixed inset-0 z-[9999999] flex items-center justify-center bg-slate-950/90 p-4">
             <div className="w-full max-w-lg rounded-3xl border-2 border-pink-400 bg-slate-900 p-6 space-y-4 shadow-2xl">
               <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-                <h3 className="text-lg font-black text-pink-300 font-heading">🚀 BÉ MINH ANH NỘP BÀI TẬP VỀ NHÀ MỚI</h3>
+                <h3 className="text-lg font-black text-pink-300 font-heading">🚀 {activeStudent.name.toUpperCase()} NỘP BÀI TẬP VỀ NHÀ MỚI</h3>
                 <button onClick={() => setShowSubmitModal(false)} className="text-slate-400 hover:text-white">
                   <X className="h-5 w-5" />
                 </button>

@@ -41,6 +41,7 @@ import {
   computeDisplayClock,
   openStudyClockStudio
 } from '../services/studyTimerService.js';
+import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 function HeaderStudyClockButton() {
   const [st, setSt] = useState(() => getStudyTimerState());
@@ -152,6 +153,7 @@ export const Header = memo(function Header({
   addToast
 }) {
   const isMinhAnh = Boolean(canUseDailyPlanner);
+  const learner = useLearnerIdentity(null, currentActor);
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
   const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState(false);
   const [voiceStudioTab, setVoiceStudioTab] = useState(null);
@@ -409,14 +411,20 @@ export const Header = memo(function Header({
             {/* 2. Live Study Clock Badge (Only shown inline when timer is actively ticking; otherwise tucked inside Tiện Ích!) */}
             {isTimerActive && <HeaderStudyClockButton />}
 
-            {/* 3. User Profile + Live Stars / Streak */}
+            {/* 3. User Profile + Live Learner Identity + Stars / Streak */}
             {onOpenUserProfile && (
               <button
                 type="button"
                 onClick={onOpenUserProfile}
                 className="inline-flex h-9 items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl bg-slate-900/90 border border-amber-400/35 text-amber-200 hover:text-white hover:border-amber-400/75 transition cursor-pointer active:scale-95 text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
-                title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
+                title={`Hồ sơ của ${learner.fullName} — Sao thành tích & Chuỗi ngày học`}
               >
+                {learner.hasRealUser && (
+                  <span className="hidden lg:inline-flex items-center gap-1 pr-1.5 border-r border-white/15 text-pink-100 max-w-[116px] truncate">
+                    <span className="shrink-0">{learner.avatar}</span>
+                    <span className="truncate">{learner.shortName}</span>
+                  </span>
+                )}
                 <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
                 <span className="font-mono-code">{progressSnap.stars}</span>
                 {progressSnap.streakDays > 0 && (

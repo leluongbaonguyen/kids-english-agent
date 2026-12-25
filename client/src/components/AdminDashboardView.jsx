@@ -62,6 +62,12 @@ import { AdminEntityModals } from './AdminEntityModals.jsx';
 import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
 import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
+import { ThemeMascotArt } from './ThemeMascotArt.jsx';
+import {
+  DEFAULT_BORDER_ANIM_CONFIG,
+  sanitizeBorderAnimConfig,
+  applyBorderAnimConfigToDocument
+} from '../services/themeBorderEngine.js';
 import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
 import AdminSystemOptimizerPanel from './AdminSystemOptimizerPanel.jsx';
 import AdminScenariosManagerPanel from './AdminScenariosManagerPanel.jsx';
@@ -152,6 +158,8 @@ export default function AdminDashboardView({
   onPreviewBackdrop,
   previewMotifId = '',
   onPreviewMotif,
+  previewBorderCfg = null,
+  onPreviewBorderCfg,
   previewCursorId = '',
   onPreviewCursor
 }) {
@@ -195,6 +203,7 @@ export default function AdminDashboardView({
     motion3dMode: 'ultra',
     kawaiiBackdropId: DEFAULT_KAWAII_BACKDROP_ID,
     layoutMotifId: DEFAULT_LAYOUT_MOTIF_ID,
+    borderAnimConfig: DEFAULT_BORDER_ANIM_CONFIG,
     cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
     communityChatEnabled: true,
     communityChatSlowModeSec: 2,
@@ -296,7 +305,7 @@ export default function AdminDashboardView({
   const [formAgeGroup, setFormAgeGroup] = useState({ code: '', label: '', icon: '🌟', focus: '', wordTarget: 250 });
   const [formFlag, setFormFlag] = useState({ key: '', name: '', description: '', rollout: 100, enabled: true });
   const [formAgent, setFormAgent] = useState({ name: '', role: '', gender: 'Female', speed: 0.9, pitch: 1.0, systemPrompt: '', status: 'active' });
-  const [formRelease, setFormRelease] = useState({ version: '', change_set: '', approved_by: 'Ba Bảo Nguyên', status: 'ACTIVE' });
+  const [formRelease, setFormRelease] = useState({ version: '', change_set: '', approved_by: currentUser?.displayName || 'Quản Trị Viên', status: 'ACTIVE' });
 
   const fileInputRef = useRef(null);
 
@@ -672,13 +681,15 @@ export default function AdminDashboardView({
         <div className="w-full mx-auto flex flex-col lg:flex-row items-center justify-between gap-2.5">
           {/* Brand & Concise Status Strip */}
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-indigo-600 flex items-center justify-center text-lg sm:text-xl shadow border border-amber-300/60">
-              ⚡
-            </div>
+            <ThemeMascotArt
+              motifId={previewMotifId || sysConfig.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID}
+              size={40}
+              showGlow
+            />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h1 className="text-xs sm:text-sm md:text-base font-black text-white font-heading truncate">
-                  {sysConfig.appName || 'KIDS ACADEMY PRO'} • Admin {APP_VERSION}
+                  {sysConfig.appName || 'KIDS ACADEMY PRO'} • Super Admin {APP_VERSION}
                 </h1>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/45 text-[9.5px] font-black uppercase flex items-center gap-1 shrink-0">
                   <span className={`w-1.5 h-1.5 rounded-full ${needsReAuth ? 'bg-amber-400' : 'bg-emerald-400'}`} />
@@ -687,6 +698,19 @@ export default function AdminDashboardView({
                 <span className="hidden md:inline-flex px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-400/30 text-[9.5px] font-mono-code font-bold shrink-0">
                   Rev #{liveMeta.revision} • {liveMeta.edgeLatencyMs || 0}ms
                 </span>
+                <button
+                  type="button"
+                  data-admin-copy-laptop-link="true"
+                  onClick={() => {
+                    const url = `${window.location.origin}/ops-baonguyen-9x7k`;
+                    try { navigator.clipboard?.writeText(url); } catch {}
+                    addToast?.(`🖥️ Đã sao chép đường dẫn Super Admin Laptop: ${url}`, 'success');
+                  }}
+                  title="Sao chép đường dẫn đăng nhập trực tiếp Super Admin trên Laptop"
+                  className="hidden xl:inline-flex px-2 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 text-[9.5px] font-black cursor-pointer shrink-0 transition"
+                >
+                  🖥️ Copy Link Admin
+                </button>
               </div>
             </div>
           </div>
@@ -1849,7 +1873,8 @@ export default function AdminDashboardView({
                       type="button"
                       onClick={() => {
                         setEditingItem(null);
-                        setFormHomework({ studentName: 'Bé Nguyễn Ngọc Minh Anh', level: 'L1', assignment: '', score: 0, feedback: '', status: 'pending' });
+                        const defaultStudent = usersList.find((u) => String(u?.role || '').toLowerCase() === 'student')?.displayName || '';
+                        setFormHomework({ studentName: defaultStudent, level: 'L1', assignment: '', score: 0, feedback: '', status: 'pending' });
                         setModalType('homework');
                       }}
                       className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-black text-xs shadow cursor-pointer flex items-center gap-1.5"
@@ -2506,7 +2531,7 @@ export default function AdminDashboardView({
                           rows="3"
                           value={sysConfig.aiCustomSystemPrompt || ''}
                           onChange={(e) => setSysConfig((p) => ({ ...p, aiCustomSystemPrompt: e.target.value }))}
-                          placeholder="VD: Luôn khen ngợi nhẹ nhàng bé Minh Anh, giải thích rõ ràng bằng tiếng Việt dễ hiểu..."
+                          placeholder="VD: Luôn khen ngợi nhẹ nhàng học viên theo đúng tên đăng nhập, giải thích rõ ràng bằng tiếng Việt dễ hiểu..."
                           className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white"
                         />
                       </div>
@@ -2712,6 +2737,9 @@ export default function AdminDashboardView({
                 activeMotifId={sysConfig.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID}
                 previewMotifId={previewMotifId}
                 onPreviewMotif={onPreviewMotif}
+                borderAnimConfig={sysConfig.borderAnimConfig || DEFAULT_BORDER_ANIM_CONFIG}
+                previewBorderCfg={previewBorderCfg}
+                onPreviewBorderCfg={onPreviewBorderCfg}
                 cursorConfig={sysConfig.cuteCursorConfig || DEFAULT_CUTE_CURSOR_CONFIG}
                 previewCursorId={previewCursorId}
                 onPreviewCursor={onPreviewCursor}
@@ -2733,6 +2761,16 @@ export default function AdminDashboardView({
                   runLiveMutation(
                     () => adminApi.updateConfig({ layoutMotifId: chosen.id }),
                     `🐉 Đã áp dụng Họa Tiết Viền & Linh Vật ${chosen.icon} #${String(chosen.number).padStart(2, '0')} ${chosen.name} toàn hệ thống!`
+                  );
+                }}
+                onPublishBorderAnimConfig={(nextBorderCfg) => {
+                  const clean = sanitizeBorderAnimConfig(nextBorderCfg);
+                  setSysConfig((prev) => ({ ...prev, borderAnimConfig: clean }));
+                  onPreviewBorderCfg?.(null);
+                  applyBorderAnimConfigToDocument(clean, true);
+                  runLiveMutation(
+                    () => adminApi.updateConfig({ borderAnimConfig: clean }),
+                    `✨ Đã phát Live cấu hình Viền Động (${clean.mode}) & Linh Vật (${clean.mascotStyle}) toàn hệ thống!`
                   );
                 }}
                 onPublishCursorConfig={(nextCursorCfg, toastMessage) => {
@@ -2824,7 +2862,7 @@ export default function AdminDashboardView({
                         type="button"
                         onClick={() => {
                           setEditingItem(null);
-                          setFormRelease({ version: `V9.${releasesList.length}.0-LIVE`, change_set: '', approved_by: currentUser?.displayName || 'Ba Bảo Nguyên', status: 'ACTIVE' });
+                          setFormRelease({ version: `V9.${releasesList.length}.0-LIVE`, change_set: '', approved_by: currentUser?.displayName || 'Quản Trị Viên', status: 'ACTIVE' });
                           setModalType('release');
                         }}
                         className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-black text-xs cursor-pointer"

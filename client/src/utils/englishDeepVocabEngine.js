@@ -7,6 +7,7 @@
 
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import { buildEnglishAcademicProfile } from './bilingualAcademicEngine.js';
+import { getActiveLearnerIdentity, subscribeLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 const EN_DEEP_CACHE = new Map();
 let enLifecycleRegistered = false;
@@ -25,6 +26,9 @@ function ensureEnDeepLifecycle() {
     onSleep: () => {
       EN_DEEP_CACHE.clear();
     }
+  });
+  subscribeLearnerIdentity(() => {
+    EN_DEEP_CACHE.clear();
   });
 }
 
@@ -268,7 +272,7 @@ function buildMorphology(item, role) {
   ];
 }
 
-function buildEnglishStructures(item, role, meanClean) {
+function buildEnglishStructures(item, role, meanClean, enSubj = 'Alex', viSubj = 'bạn') {
   const w = String(item?.word || '').trim();
   const det = getNounDeterminer(w, role);
 
@@ -327,8 +331,8 @@ function buildEnglishStructures(item, role, meanClean) {
         formula: 'Subject + am / is / are + (very / so) + [adj]',
         usage: 'Miêu tả tính chất, cảm xúc hoặc trạng thái hiện tại.',
         patternVi: `Đặt trực tiếp "${w}" sau am/is/are để nêu đặc điểm.`,
-        sampleEn: `Minh Anh feels very ${w} during English class today.`,
-        sampleVi: `Hôm nay Minh Anh cảm thấy rất ${meanClean} trong giờ học Tiếng Anh.`,
+        sampleEn: `${enSubj} feels very ${w} during English class today.`,
+        sampleVi: `Hôm nay ${viSubj} cảm thấy rất ${meanClean} trong giờ học Tiếng Anh.`,
         pitfall: `Không dùng động từ "do/does" để hỏi với tính từ — phải dùng "Are you ${w}?" hoặc "Is it ${w}?".`
       },
       {
@@ -553,7 +557,7 @@ function buildEnglishStructures(item, role, meanClean) {
   ];
 }
 
-function buildEnglish20Examples(item, role, meanClean, baseExample, baseExampleVi, funnyEx, funnyVi) {
+function buildEnglish20Examples(item, role, meanClean, baseExample, baseExampleVi, funnyEx, funnyVi, enSubj = 'Alex', viSubj = 'bạn') {
   const w = String(item?.word || '').trim();
   const det = getNounDeterminer(w, role);
   const poss = getPossessiveNoun(w, role);
@@ -583,7 +587,7 @@ function buildEnglish20Examples(item, role, meanClean, baseExample, baseExampleV
       ex(11, 'daily', 'Trong gia đình', 'favorite color', `At home, Dad says ${w} makes the living room look cozy.`, `Ở nhà, bố bảo sắc ${bareColor} khiến phòng khách trông thật ấm cúng.`),
       ex(12, 'daily', 'Ở lớp học', 'in class / poster', `On the classroom poster, we underlined key words in ${w}.`, `Trên tấm áp phích của lớp, chúng mình gạch chân các từ khóa bằng ${colorPhrase}.`),
       ex(13, 'daily', 'Thiên nhiên & Thời trang', 'in nature', `Look at the garden—the fresh petals shine with ${w} light.`, `Nhìn ra khu vườn kìa—những cánh hoa tươi tắn ánh lên sắc ${bareColor}.`),
-      ex(14, 'daily', 'Thói quen nhận biết', 'every day / look for', `Every morning, Minh Anh can spot ${w} signs on the street.`, `Mỗi buổi sáng, Minh Anh đều nhận ra ngay những biển hiệu ${colorPhrase} trên phố.`),
+      ex(14, 'daily', 'Thói quen nhận biết', 'every day / look for', `Every morning, ${enSubj} can spot ${w} signs on the street.`, `Mỗi buổi sáng, ${viSubj} đều nhận ra ngay những biển hiệu ${colorPhrase} trên phố.`),
       ex(15, 'daily', 'Luyện nói chuẩn âm', 'pronounce + spell', `Say "${w}" clearly three times and match it to the color card.`, `Hãy đọc rõ "${w}" ba lần và ghép đúng với thẻ ${colorPhrase}.`),
       ex(16, 'advanced', 'Nguyên nhân – Kết quả', 'Because + ..., S + V', `I love choosing ${w} because it feels energetic and clear.`, `Mình thích chọn ${colorPhrase} bởi vì nó mang lại cảm giác tràn đầy năng lượng và rõ nét.`),
       ex(17, 'advanced', 'Câu điều kiện', 'If + S + mix / use..., S + will...', `If you add a touch of ${w}, the whole poster stands out immediately.`, `Nếu bạn thêm một nét ${colorPhrase}, cả tấm áp phích sẽ nổi bật lên ngay lập tức.`),
@@ -600,7 +604,7 @@ function buildEnglish20Examples(item, role, meanClean, baseExample, baseExampleV
       ex(3, 'basic', 'Khẳng định hiện tại', `Subject + is/are + ${w}`, `Our study corner is always ${w} and welcoming.`, `Góc học tập của chúng mình luôn ${meanClean} và dễ chịu.`),
       ex(4, 'basic', 'Câu hỏi Yes/No', `Is / Are + S + ${w}?`, `Are you feeling ${w} after finishing the fun puzzle game?`, `Bạn có cảm thấy ${meanClean} sau khi hoàn thành trò chơi ghép hình vui nhộn không?`),
       ex(5, 'basic', 'Câu phủ định', `is not / aren't + ${w}`, `Don't rush—being careless is not ${w} when we check answers.`, `Đừng vội vàng—sự bất cẩn không hề ${meanClean} chút nào khi kiểm tra đáp án.`),
-      ex(6, 'grammar', 'Trước danh từ', `a/an + ${w} + Noun`, `Minh Anh shared ${det} story with the whole class.`, `Minh Anh đã chia sẻ một câu chuyện thật ${meanClean} với cả lớp.`),
+      ex(6, 'grammar', 'Trước danh từ', `a/an + ${w} + Noun`, `${enSubj} shared ${det} story with the whole class.`, `${viSubj === 'bạn' ? 'Bạn' : viSubj} đã chia sẻ một câu chuyện thật ${meanClean} với cả lớp.`),
       ex(7, 'grammar', 'Mức độ & Cảm quan', `look / feel + so ${w}`, `Your pronunciation sounds so ${w} and confident today!`, `Cách phát âm của bạn hôm nay nghe thật ${meanClean} và tự tin!`),
       ex(8, 'grammar', 'Quá khứ đơn', `was / felt + ${w}`, `Yesterday evening, everyone felt ${w} after the family walk.`, `Tối hôm qua, cả nhà ai cũng cảm thấy ${meanClean} sau buổi đi dạo cùng nhau.`),
       ex(9, 'grammar', 'Tương lai mong muốn', `will become / stay + ${w}`, `With steady practice, your English skills will grow ${w}.`, `Nhờ luyện tập đều đặn, kỹ năng Tiếng Anh của bạn sẽ ngày càng ${meanClean} hơn.`),
@@ -626,7 +630,7 @@ function buildEnglish20Examples(item, role, meanClean, baseExample, baseExampleV
       ex(4, 'basic', 'Câu hỏi với Do/Can', `Do you / Can you ${w}?`, `Do you like to ${w} together with your classmates?`, `Bạn có thích cùng ${meanClean} với các bạn trong lớp không?`),
       ex(5, 'basic', 'Phủ định hiện tại', `do not / cannot ${w}`, `Remember not to ${w} too fast without checking the steps.`, `Nhớ đừng ${meanClean} quá vội khi chưa kiểm tra kỹ các bước nhé.`),
       ex(6, 'grammar', 'Ngôi thứ 3 số ít', `He / She + ${v3}`, `My little sister ${v3} happily whenever she has free time.`, `Em gái mình ${meanClean} rất vui vẻ mỗi khi có thời gian rảnh.`),
-      ex(7, 'grammar', 'Hiện tại tiếp diễn', `is/are + ${ving}`, `Look over there! Minh Anh is ${ving} right now.`, `Nhìn kìa! Minh Anh đang ${meanClean} ngay lúc này đó.`),
+      ex(7, 'grammar', 'Hiện tại tiếp diễn', `is/are + ${ving}`, `Look over there! ${enSubj} is ${ving} right now.`, `Nhìn kìa! ${viSubj === 'bạn' ? 'Bạn ấy' : viSubj} đang ${meanClean} ngay lúc này đó.`),
       ex(8, 'grammar', 'Quá khứ đơn', `Yesterday + S + ${vpast}`, `Yesterday morning, we ${vpast} for twenty minutes and felt proud.`, `Sáng hôm qua, chúng mình đã ${meanClean} suốt hai mươi phút và rất tự hào.`),
       ex(9, 'grammar', 'Tương lai dự định', `will / going to + ${w}`, `Tomorrow afternoon, our group will ${w} step by step.`, `Chiều mai, nhóm của chúng mình sẽ ${meanClean} từng bước một.`),
       ex(10, 'grammar', 'Mời gọi & Khích lệ', `Let's ${w}!`, `Let's ${w} together and cheer each other on!`, `Chúng mình hãy cùng ${meanClean} và cổ vũ cho nhau nhé!`),
@@ -653,7 +657,7 @@ function buildEnglish20Examples(item, role, meanClean, baseExample, baseExampleV
       ex(5, 'basic', 'Kiểm tra chính xác', 'is not + number', isOrd ? `No, turn back one step—that wasn't the ${w} door.` : `Check again: the total is ${w}, not one less!`, isOrd ? `Không đâu, lùi lại một bước—đó chưa phải cánh cửa ${meanClean}.` : `Kiểm tra lại nào: tổng số là ${meanClean}, không phải ít hơn một đâu!`),
       ex(6, 'grammar', 'Mạo từ / Danh từ', isOrd ? `the ${w} + singular Noun` : `${w} + plural/label`, isOrd ? `Please read the ${w} sentence aloud clearly.` : `We organized ${w} neat boxes on the study shelf.`, isOrd ? `Mời bạn đọc to thật rõ câu ${meanClean} nhé.` : `Chúng mình đã sắp xếp gọn gàng theo mốc ${meanClean} trên kệ học.`),
       ex(7, 'grammar', 'Thời gian & Lịch trình', 'page / day / level', isOrd ? `On the ${w} day of the week, we review all words.` : `Open the storybook to page ${w} and trace the illustration.`, isOrd ? `Vào ngày ${meanClean} trong tuần, chúng mình ôn lại toàn bộ từ vựng.` : `Hãy mở sách truyện tới trang ${meanClean} và đồ theo hình minh họa.`),
-      ex(8, 'grammar', 'Quá khứ thành tích', 'scored / finished', isOrd ? `Last month, our team finished in ${w} place.` : `Yesterday, Minh Anh solved ${w} math riddles in a row.`, isOrd ? `Tháng trước, đội của chúng mình đã về đích ở vị trí ${meanClean}.` : `Hôm qua, Minh Anh đã giải liên tiếp tới mốc ${meanClean} câu đố toán.`),
+      ex(8, 'grammar', 'Quá khứ thành tích', 'scored / finished', isOrd ? `Last month, our team finished in ${w} place.` : `Yesterday, ${enSubj} solved ${w} math riddles in a row.`, isOrd ? `Tháng trước, đội của chúng mình đã về đích ở vị trí ${meanClean}.` : `Hôm qua, ${viSubj} đã giải liên tiếp tới mốc ${meanClean} câu đố toán.`),
       ex(9, 'grammar', 'Mục tiêu tương lai', 'aim for / reach', isOrd ? `Next time, let's unlock the ${w} stage together.` : `Tomorrow, we will practice counting up to ${w} in English.`, isOrd ? `Lần tới, chúng mình hãy cùng mở khóa chặng ${meanClean} nhé.` : `Ngày mai, chúng mình sẽ tập đếm tới ${meanClean} bằng Tiếng Anh.`),
       ex(10, 'grammar', 'Yêu cầu lịch sự', 'Please point to...', `Please write "${w}" in digits and letters in your notebook.`, `Hãy viết "${meanClean}" bằng cả chữ số và chữ cái vào vở nhé.`),
       ex(11, 'daily', 'Trong gia đình', 'counting at home', isOrd ? `I am the ${w} person in my family to wake up today!` : `Dad put ${w} fresh cups on the breakfast table.`, isOrd ? `Hôm nay mình là người ${meanClean} trong nhà thức dậy đấy!` : `Bố đặt số lượng ứng với ${meanClean} lên bàn ăn sáng.`),
@@ -707,7 +711,7 @@ function buildEnglish20Examples(item, role, meanClean, baseExample, baseExampleV
     ex(5, 'basic', 'Câu phủ định', 'is not / do not forget', isNoun ? `Wait—this isn't ${det}; let's double-check the next picture card.` : `Don't mix up "${w}" with its opposite word during the quiz!`, isNoun ? `Khoan đã—đây không phải ${meanClean}; mình kiểm tra lại thẻ tiếp theo nhé.` : `Đừng nhầm "${w}" (${meanClean}) với từ trái nghĩa của nó khi làm bài thi nhé!`),
     ex(6, 'grammar', 'Mở rộng miêu tả', isNoun ? `adjective + ${w}` : `clear context with ${w}`, isNoun ? `Everyone noticed how interesting ${focusObj} looks up close.` : `The teacher showed us how "${w}" fits neatly into a short phrase.`, isNoun ? `Ai cũng nhận ra ${meanClean} trông thật thú vị khi quan sát kỹ.` : `Cô giáo chỉ cho chúng mình cách ghép từ "${w}" thật gọn vào cụm câu ngắn.`),
     ex(7, 'grammar', 'Đang quan sát / thực hành', 'right now / today', isNoun ? `Today we are learning everything about "${w}" (${meanClean}).` : `Right now, we are practicing sentences using "${w}" carefully.`, isNoun ? `Hôm nay chúng mình đang tìm hiểu toàn bộ kiến thức về "${w}" (${meanClean}).` : `Ngay bây giờ, chúng mình đang luyện câu dùng từ "${w}" (${meanClean}) thật cẩn thận.`),
-    ex(8, 'grammar', 'Kể chuyện quá khứ', 'Yesterday / Last week', isNoun ? `Yesterday, Minh Anh drew a neat sketch of ${focusObj} in class.` : `Last week, our group practiced moving ${w} during the outdoor game.`, isNoun ? `Hôm qua, Minh Anh đã vẽ một bức phác thảo thật đẹp về ${meanClean} trên lớp.` : `Tuần trước, nhóm mình đã tập di chuyển ${meanClean} trong trò chơi ngoài trời.`),
+    ex(8, 'grammar', 'Kể chuyện quá khứ', 'Yesterday / Last week', isNoun ? `Yesterday, ${enSubj} drew a neat sketch of ${focusObj} in class.` : `Last week, our group practiced moving ${w} during the outdoor game.`, isNoun ? `Hôm qua, ${viSubj} đã vẽ một bức phác thảo thật đẹp về ${meanClean} trên lớp.` : `Tuần trước, nhóm mình đã tập di chuyển ${meanClean} trong trò chơi ngoài trời.`),
     ex(9, 'grammar', 'Dự định tương lai', 'Tomorrow / Soon', isNoun ? `Tomorrow we will review "${w}" again to keep it fresh in memory.` : `Tomorrow I will use "${w}" naturally in my morning speaking check.`, isNoun ? `Ngày mai chúng mình sẽ ôn lại từ "${w}" (${meanClean}) để nhớ thật lâu.` : `Ngày mai mình sẽ dùng tự nhiên từ "${w}" trong bài kiểm tra nói buổi sáng.`),
     ex(10, 'grammar', 'Ghi chép & Đọc to', 'Repeat 3 times', `Read "${w}" aloud three times and picture "${meanClean}" in your mind.`, `Đọc to "${w}" ba lần và hình dung ngay tới "${meanClean}" trong đầu nhé.`),
     ex(11, 'daily', 'Trong gia đình', 'sharing with family', isNoun ? `At dinner, I taught my parents how to pronounce "${w}" (${meanClean}).` : `At home, we played a fun game placing toys "${w}" the box.`, isNoun ? `Trong bữa tối, mình đã dạy bố mẹ cách phát âm chuẩn từ "${w}" (${meanClean}).` : `Ở nhà, chúng mình chơi trò đặt đồ chơi ở vị trí "${meanClean}" chiếc hộp.`),
@@ -731,7 +735,10 @@ export function getEnglishDeepVocabBundle(item) {
   ensureEnDeepLifecycle();
   markSubsystemActive('en_deep_examples_cache');
 
-  const cacheKey = `${item.id || ''}_${String(item.word).toLowerCase()}_${item.level || ''}_${item.category || ''}`;
+  const learner = getActiveLearnerIdentity();
+  const enSubj = learner.exampleSubjectEn || 'Alex';
+  const viSubj = learner.exampleSubjectVi || 'bạn';
+  const cacheKey = `${item.id || ''}_${String(item.word).toLowerCase()}_${item.level || ''}_${item.category || ''}_${enSubj}`;
   if (EN_DEEP_CACHE.has(cacheKey)) {
     return EN_DEEP_CACHE.get(cacheKey);
   }
@@ -762,8 +769,8 @@ export function getEnglishDeepVocabBundle(item) {
   const funnyVi = item.funnyExampleVi || '';
 
   const morphology = buildMorphology(item, role);
-  const structures = buildEnglishStructures(item, role, meanClean);
-  const examples20 = buildEnglish20Examples(item, role, meanClean, baseExample, baseExampleVi, funnyEx, funnyVi);
+  const structures = buildEnglishStructures(item, role, meanClean, enSubj, viSubj);
+  const examples20 = buildEnglish20Examples(item, role, meanClean, baseExample, baseExampleVi, funnyEx, funnyVi, enSubj, viSubj);
 
   const collocations = (() => {
     if (role === 'color') return [`bright ${word}`, `light ${word}`, `dark ${word}`, `${word} star`, `favorite color: ${word}`];

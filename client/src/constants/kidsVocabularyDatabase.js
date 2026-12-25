@@ -1,6 +1,7 @@
 // Official Core & World Encyclopedia English Vocabulary Database for Kids (10 Levels • 140 Units • 1,500 Unique Words • Exact Icons • Vietnamese Phonetics • Bilingual Examples)
 import { ENCYCLOPEDIA_LEVEL, ENCYCLOPEDIA_CATEGORIES, ENCYCLOPEDIA_DETAILS } from './worldEncyclopediaDatabase.js';
 import { VOCAB_FUNNY_EXAMPLES } from './vocabFunnyExamples.js';
+import { getActiveLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 const FUNNY_BY_WORD_CACHE = new Map();
 function findFunnyExample(item, word) {
@@ -21867,11 +21868,12 @@ export function getSuperDetailedVocabInfo(item) {
   if (!item) return null;
   const word = item.word ? item.word.toLowerCase().trim() : '';
 
+  const learner = getActiveLearnerIdentity();
   const defaultPhonetic = item.vietnamesePhonetic || `${item.word} (Đọc chuẩn Anh-Mỹ)`;
   const defaultSyllables = `${(item.word || '').toUpperCase()} ${item.ipa || ''}`;
-  const defaultMemoryTip = item.hint || `💡 Từ '${item.word}' có nghĩa là '${item.meaning}'. Bé hãy nghe loa và phát âm lại 3 lần để thuộc làu nhé!`;
-  const defaultDailyPhrase = item.example || `I learn the word ${item.word}. (${item.exampleVi || `Bé học từ ${item.word}.`})`;
-  const defaultFunFact = `Từ vựng '${item.word}' thuộc nhóm từ cơ bản giúp Minh Anh tự tin phát âm Tiếng Anh chuẩn!`;
+  const defaultMemoryTip = item.hint || `💡 Từ '${item.word}' có nghĩa là '${item.meaning}'. ${learner.hasRealUser ? learner.callNameCap : 'Bạn'} hãy nghe loa và phát âm lại 3 lần để thuộc làu nhé!`;
+  const defaultDailyPhrase = item.example || `I learn the word ${item.word}. (${item.exampleVi || `Học từ ${item.word}.`})`;
+  const defaultFunFact = `Từ vựng '${item.word}' thuộc nhóm từ cơ bản giúp ${learner.hasRealUser ? learner.callName : 'bạn'} tự tin phát âm Tiếng Anh chuẩn!`;
 
   const details = ENCYCLOPEDIA_DETAILS[word] || CUSTOM_VOCAB_DETAILS[word] || {};
   const fex = findFunnyExample(item, word);

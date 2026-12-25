@@ -15,6 +15,7 @@ import {
 } from './userStateVault.js';
 import { getUnifiedProgressSnapshot } from './learningProgressHub.js';
 import { isCurrentUserMinhAnhPlanner } from './accountSessionEngine.js';
+import { getActiveLearnerIdentity } from './learnerIdentityEngine.js';
 import {
   getLocalPlanItems,
   getTodayDateStr,
@@ -1244,9 +1245,11 @@ export function parseAllSystemActions(rawContent) {
 
 export function formatAnalyticsGroundingBlock(snapshot, liveCtx = null, reminders = null) {
   if (!snapshot) return '';
+  const learner = getActiveLearnerIdentity();
   const { arena, planner } = snapshot;
   const lines = [
     'HỒ SƠ PHÂN TÍCH THỰC TẾ TOÀN HỆ THỐNG:',
+    `- Học viên đang học: ${learner.fullName} (Xưng hô: "${learner.callNameCap}" / "${learner.shortName}", Vai trò: ${learner.roleLabel}) — LUÔN gọi đúng tên học viên này, tuyệt đối không nhầm tên học viên khác!`,
     `- Điểm sẵn sàng: ${snapshot.readinessScore}/100 | Hạng: ${snapshot.rankInfo.title} | Sao: ${snapshot.stars} | Chuỗi: ${snapshot.streakDays} ngày (${snapshot.activeToday ? 'đã học hôm nay' : 'CHƯA học hôm nay'})`,
     `- 5 Trục: ${snapshot.radarAxes.map((a) => `${a.label} ${a.value}%`).join(' | ')}`,
     `- Từ vựng: Anh 3D ${snapshot.enMastered}/${EN_VOCAB_TOTAL} | Trung dict ${snapshot.zhMastered}/${ZH_DICT_TOTAL} | HSK 3.0 ${snapshot.hsk30MasteredTotal}/${HSK30_TOTAL_WORDS} (đến hạn SRS: ${snapshot.hsk30DueCount})`,

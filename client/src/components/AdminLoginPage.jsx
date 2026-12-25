@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   ShieldCheck,
   Crown,
@@ -10,9 +10,14 @@ import {
   AlertTriangle,
   KeyRound,
   HelpCircle,
-  LogIn
+  LogIn,
+  Copy,
+  Check,
+  Monitor,
+  Activity
 } from 'lucide-react';
 import { DeviceIcon, formatShortTime } from './DeviceIcon.jsx';
+import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
 import {
   getDeviceProfile,
@@ -66,6 +71,58 @@ export default function AdminLoginPage({
   const [errorMsg, setErrorMsg] = useState('');
   const [deviceLimitInfo, setDeviceLimitInfo] = useState(null);
   const [showRecoveryGuide, setShowRecoveryGuide] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [edgeHealth, setEdgeHealth] = useState({ status: 'checking', latencyMs: 0 });
+  const activeMotif = useActiveLayoutMotif();
+
+  const isStandaloneDesktopApp = useMemo(() => {
+    try {
+      return Boolean(
+        typeof window !== 'undefined' &&
+        (window.matchMedia?.('(display-mode: standalone)')?.matches ||
+          window.matchMedia?.('(display-mode: minimal-ui)')?.matches)
+      );
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const directAdminUrl = useMemo(() => {
+    try {
+      const origin = typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://kids-english-agent.leluongbaonguyen.workers.dev';
+      return `${origin}/ops-baonguyen-9x7k`;
+    } catch {
+      return 'https://kids-english-agent.leluongbaonguyen.workers.dev/ops-baonguyen-9x7k';
+    }
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const t0 = performance.now();
+    fetchWithTimeout('/health', { method: 'GET', cache: 'no-store' }, 6000)
+      .then((res) => {
+        if (!alive) return;
+        setEdgeHealth({
+          status: res.ok ? 'online' : 'degraded',
+          latencyMs: Math.max(1, Math.round(performance.now() - t0))
+        });
+      })
+      .catch(() => {
+        if (alive) setEdgeHealth({ status: 'offline', latencyMs: 0 });
+      });
+    return () => { alive = false; };
+  }, []);
+
+  const handleCopyAdminUrl = () => {
+    try {
+      navigator.clipboard?.writeText(directAdminUrl);
+      setCopiedUrl(true);
+      addToast?.('🔗 Đã sao chép đường dẫn Đăng Nhập Super Admin!', 'success');
+      setTimeout(() => setCopiedUrl(false), 2200);
+    } catch {}
+  };
 
   const deviceProfile = useMemo(() => getDeviceProfile(), []);
   const alreadyAdmin = Boolean(isAuthenticated && currentUser?.role === 'admin');
@@ -183,26 +240,64 @@ export default function AdminLoginPage({
 
   return (
     <div className="relative z-10 min-h-screen min-h-[100dvh] w-full flex items-center justify-center p-3 sm:p-6 pt-[max(env(safe-area-inset-top,0px),16px)] pb-[max(env(safe-area-inset-bottom,0px),16px)]">
-      <div className="w-full max-w-md rounded-3xl bg-[#0b0f1f]/95 border-2 border-amber-400/50 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-5 sm:p-7 text-white space-y-5">
+      <div className="tb-animated-frame relative w-full max-w-md rounded-3xl bg-[#0b0f1f]/95 border-2 border-amber-400/50 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-5 sm:p-7 text-white space-y-5">
         {/* TOP EXECUTIVE HEADER */}
         <div className="text-center space-y-2.5 flex flex-col items-center">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 p-[2px] shadow-[0_0_26px_rgba(251,191,36,0.38)]">
-            <div className="w-full h-full rounded-[14px] bg-[#0b0f1f] flex items-center justify-center">
-              <Crown className="w-8 h-8 text-amber-300" />
-            </div>
+          <div className="relative flex items-center justify-center">
+            <ThemeMascotArt motifId={activeMotif.id} size={74} showGlow />
+            <span className="absolute -bottom-1.5 -right-2 w-7 h-7 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 border-2 border-[#0b0f1f] flex items-center justify-center shadow-lg">
+              <Crown className="w-3.5 h-3.5 text-slate-950" />
+            </span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-black uppercase tracking-wider">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>ADMIN CONTROL PORTAL • ĐỘC LẬP</span>
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-black uppercase tracking-wider">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>SUPER ADMIN PORTAL • ĐỘC LẬP</span>
+            </div>
+            <div className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-mono-code font-black ${
+              edgeHealth.status === 'online'
+                ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+                : edgeHealth.status === 'checking'
+                  ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+                  : 'bg-rose-500/15 border-rose-400/40 text-rose-300'
+            }`}>
+              <Activity className="w-3 h-3" />
+              <span>
+                {edgeHealth.status === 'online'
+                  ? `Edge LIVE • ${edgeHealth.latencyMs}ms`
+                  : edgeHealth.status === 'checking'
+                    ? 'Đang kiểm tra Edge...'
+                    : 'Offline'}
+              </span>
+            </div>
+            {isStandaloneDesktopApp && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-purple-500/20 border border-purple-400/45 text-purple-200 text-[10px] font-black">
+                <Monitor className="w-3 h-3" /> Laptop App
+              </span>
+            )}
           </div>
 
           <h1 className="text-xl sm:text-2xl font-black font-heading text-white tracking-wide">
-            Đăng Nhập Quản Trị Viên
+            Siêu Quản Trị Hệ Thống
           </h1>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Cổng quản trị dành riêng cho <strong className="text-amber-300">Super Admin</strong> — quản lý tài khoản học viên, nội dung 3D, Arena & cấu hình Cloudflare SQLite.
+            Cổng điều hành toàn quyền <strong className="text-amber-300">Super Admin</strong> — quản lý tài khoản học viên, 20 Linh Vật 3D, Viền Động, Arena 300 Ải &amp; Cloudflare SQLite.
           </p>
+
+          <div className="w-full rounded-xl bg-slate-950/85 border border-white/10 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px]">
+            <span className="font-mono-code text-cyan-200 truncate" title={directAdminUrl}>
+              🔗 {directAdminUrl}
+            </span>
+            <button
+              type="button"
+              onClick={handleCopyAdminUrl}
+              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-200 font-black flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              {copiedUrl ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+              <span>{copiedUrl ? 'Đã chép' : 'Copy'}</span>
+            </button>
+          </div>
         </div>
 
         {/* ALREADY AUTHENTICATED CONTEXT NOTICE */}
