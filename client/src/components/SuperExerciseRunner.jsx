@@ -30,6 +30,7 @@ import {
   getPetEvolution
 } from '../services/superArenaEngine.js';
 import { recordWrongExercises, getSuperArenaState } from '../services/superArenaStorage.js';
+import { analyzeSessionCognitiveReport } from '../services/arenaAdaptiveDirector.js';
 import HanziScratchPad from './HanziScratchPad.jsx';
 import { RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './games/GameStudioHud.jsx';
 import DinoAnswerFeedbackOverlay from './games/DinoAnswerFeedbackOverlay.jsx';
@@ -411,9 +412,41 @@ export default function SuperExerciseRunner({
         playVictorySound();
       }
       if (typeof onComplete === 'function') {
-        const wrongBookClearedKeys = (finalHistory || [])
+        const safeHist = Array.isArray(finalHistory) ? finalHistory : [];
+        const wrongBookClearedKeys = safeHist
           .filter((h) => h.isCorrect && h.exercise?._wrongBookKey)
           .map((h) => h.exercise._wrongBookKey);
+
+        const timedItems = safeHist.filter((h) => Number(h?.elapsedSec) > 0);
+        const sessionAvgElapsedSec = timedItems.length > 0
+          ? Math.round((timedItems.reduce((sum, h) => sum + Number(h.elapsedSec || 0), 0) / timedItems.length) * 10) / 10
+          : 0;
+
+        const langBreakdown = { enSolved: 0, enCorrect: 0, zhSolved: 0, zhCorrect: 0 };
+        const modeBreakdown = {};
+        for (const h of safeHist) {
+          const ex = h?.exercise || {};
+          const ok = Boolean(h?.isCorrect);
+          if (ex.lang === 'zh') {
+            langBreakdown.zhSolved += 1;
+            if (ok) langBreakdown.zhCorrect += 1;
+          } else {
+            langBreakdown.enSolved += 1;
+            if (ok) langBreakdown.enCorrect += 1;
+          }
+          const mId = ex.mode || 'mcq';
+          if (!modeBreakdown[mId]) {
+            modeBreakdown[mId] = { attempts: 0, correct: 0, totalSec: 0, timedCount: 0, results: [] };
+          }
+          modeBreakdown[mId].attempts += 1;
+          if (ok) modeBreakdown[mId].correct += 1;
+          if (Number(h?.elapsedSec) > 0) {
+            modeBreakdown[mId].totalSec += Number(h.elapsedSec);
+            modeBreakdown[mId].timedCount += 1;
+          }
+          modeBreakdown[mId].results.push(ok);
+        }
+
         onComplete({
           solved: finalSolved,
           correct: finalCorrect,
@@ -423,6 +456,9 @@ export default function SuperExerciseRunner({
           missedExercises: missed,
           wrongBookClearedKeys,
           timeLeft,
+          avgElapsedSec: sessionAvgElapsedSec,
+          langBreakdown,
+          modeBreakdown,
           exerciseIds: exercises.slice(0, finalSolved).map((e) => e.exerciseId)
         });
       }
@@ -734,6 +770,15 @@ export default function SuperExerciseRunner({
     const avgSec = history.length > 0
       ? (history.reduce((sum, h) => sum + (Number(h.elapsedSec) || 0), 0) / history.length).toFixed(1)
       : '0.0';
+    const cognitiveReport = analyzeSessionCognitiveReport({
+      history,
+      correctCount,
+      solvedCount,
+      bestStreak,
+      avgElapsedSec: Number(avgSec) || 0,
+      tier,
+      stagePassed: passed
+    });
     const filteredHistory =
       reviewFilter === 'wrong' ? missedItems :
         reviewFilter === 'correct' ? history.filter((h) => h.isCorrect) :
@@ -806,6 +851,50 @@ export default function SuperExerciseRunner({
             <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
               <div className="text-[11px] text-slate-300">Tốc độ TB</div>
               <div className="text-lg sm:text-xl font-black text-pink-300">⚡ {avgSec}s/câu</div>
+            </div>
+          </div>
+
+          {/* Pro AI Cognitive Diagnostic Summary Card */}
+          <div
+            data-session-cognitive-report="true"
+            className="mt-4 rounded-2xl border border-cyan-400/35 bg-slate-950/75 p-3.5 sm:p-4 text-left space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/45 text-[10.5px] font-black text-cyan-200">
+                  🧠 CHẨN ĐOÁN NHẬN THỨC AI
+                </span>
+                <span className="px-2 py-0.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/45 text-[10.5px] font-black text-fuchsia-200">
+                  {cognitiveReport.fluencyLabel} ({cognitiveReport.fluencyScore}/100)
+                </span>
+                <span className={`px-2 py-0.5 rounded-lg border text-[10.5px] font-black ${
+                  cognitiveReport.eloDelta >= 0
+                    ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
+                    : 'bg-rose-500/20 border-rose-400/45 text-rose-200'
+                }`}>
+                  {cognitiveReport.eloDelta >= 0 ? `+${cognitiveReport.eloDelta}` : cognitiveReport.eloDelta} Elo
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+                {cognitiveReport.enStats.solved > 0 && (
+                  <span className="px-2 py-0.5 rounded-lg bg-white/10 text-cyan-200">
+                    🇬🇧 Anh: {cognitiveReport.enStats.correct}/{cognitiveReport.enStats.solved} ({cognitiveReport.enStats.pct}%)
+                  </span>
+                )}
+                {cognitiveReport.zhStats.solved > 0 && (
+                  <span className="px-2 py-0.5 rounded-lg bg-white/10 text-pink-200">
+                    🇨🇳 Trung: {cognitiveReport.zhStats.correct}/{cognitiveReport.zhStats.solved} ({cognitiveReport.zhStats.pct}%)
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="text-xs text-slate-200 leading-relaxed">
+              <strong className="text-amber-300">🤖 Lời khuyên AI:</strong> {cognitiveReport.nextAdvice}
+              {cognitiveReport.weakestPattern && (
+                <span className="ml-1.5 inline-block px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/35 text-[10.5px] font-bold text-rose-200">
+                  Trọng tâm cần ôn: {cognitiveReport.weakestPattern}
+                </span>
+              )}
             </div>
           </div>
 
@@ -992,6 +1081,11 @@ export default function SuperExerciseRunner({
             <span className="px-2 py-1 rounded-xl bg-amber-500/20 border border-amber-400/30 text-[11px] font-black text-amber-200">
               🔥 {streak}
             </span>
+            {solvedCount >= 2 && (
+              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-200">
+                🎯 {Math.round((correctCount / solvedCount) * 100)}%{avgElapsedSec > 0 ? ` • ⚡${avgElapsedSec}s` : ''}
+              </span>
+            )}
             {comboInfo.mult > 1 && (
               <span className={`arena-pop-once px-2 py-1 rounded-xl border text-[10.5px] font-black ${comboInfo.cls}`}>
                 {comboInfo.label}
@@ -1063,6 +1157,11 @@ export default function SuperExerciseRunner({
             <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] sm:text-[11px] font-bold text-slate-200">
               {current.lang === 'zh' ? '🇨🇳 Trung' : '🇬🇧 Anh'} • #{current.bankDisplayIdx || ((Number(current.bankIdx) % (current.bankTotal || 3000)) + 1)}/{(current.bankTotal || 3000).toLocaleString('en-US')}
             </span>
+            {current._adaptiveTag && (
+              <span className="px-2 py-0.5 rounded-full bg-fuchsia-500/25 border border-fuchsia-300/50 text-[10px] font-black text-fuchsia-100">
+                {current._adaptiveTag}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">

@@ -40,6 +40,14 @@ import {
   claimDailyArenaChest,
   fetchMyArenaPolicy
 } from '../services/superArenaStorage.js';
+import {
+  computeArenaMasterPlan,
+  buildAdaptiveSmartBatch
+} from '../services/arenaAdaptiveDirector.js';
+import {
+  getAllGames100Summary,
+  subscribeGameLevelUpdates
+} from '../services/gameLevelSystem.js';
 import { getCloudSyncStatus, syncCloudVaultNow } from '../services/userStateVault.js';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig, refreshLiveSystemSnapshot } from '../services/liveSystemConfig.js';
 import { adminApi } from '../services/adminApi.js';
@@ -148,7 +156,11 @@ export default function SuperArenaPage() {
   const [showExerciseConfigFolder, setShowExerciseConfigFolder] = useState(false);
   const [showAcademic2000Folder, setShowAcademic2000Folder] = useState(false);
   const [showUniversal2000Folder, setShowUniversal2000Folder] = useState(false);
+  const [showAiDirectorMatrix, setShowAiDirectorMatrix] = useState(false);
   const [universalRegFilter, setUniversalRegFilter] = useState('all'); // 'all' | 'daily_comm' | 'academic'
+  const [games100Map, setGames100Map] = useState(() =>
+    Object.fromEntries(getAllGames100Summary().map((g) => [g.gameId, g]))
+  );
   const [arenaPolicy, setArenaPolicy] = useState(() => getLiveSystemSnapshot()?.arenaConfig || null);
   const [isAdminUser, setIsAdminUser] = useState(false);
   const activeMotif = useActiveLayoutMotif();
@@ -163,6 +175,9 @@ export default function SuperArenaPage() {
 
   useEffect(() => {
     const unsub = subscribeSuperArenaUpdates((next) => setArenaState(next));
+    const unsubLevels = subscribeGameLevelUpdates(() => {
+      setGames100Map(Object.fromEntries(getAllGames100Summary().map((g) => [g.gameId, g])));
+    });
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       if (snap?.arenaConfig) setArenaPolicy((prev) => ({ ...(prev || {}), ...snap.arenaConfig }));
     });
@@ -175,6 +190,7 @@ export default function SuperArenaPage() {
     reportArenaStatsToServer(getSuperArenaState()).catch(() => { });
     return () => {
       unsub();
+      unsubLevels();
       unsubLive();
       window.removeEventListener('kids-vault-updated', onVaultStatus);
     };
@@ -463,32 +479,45 @@ export default function SuperArenaPage() {
     });
   };
 
-  const launchSmartMixed = () => {
+  const launchAdaptiveSmartSession = useCallback((customCount = null, customTier = null) => {
     playClickSound();
     const freshState = getSuperArenaState();
-    const tierToUse = Math.min(Math.max(highestTier, freshState.highestTier || 1), Math.max(1, selectedTier));
-    const exercises = getNextUniqueExerciseBatch({
-      mode: 'mixed',
+    const countToUse = Number(customCount) || questionCount || 10;
+    const { exercises, planSummary } = buildAdaptiveSmartBatch({
+      arenaState: freshState,
+      arenaPolicy,
       langFilter: freshState.langFilter || langFilter,
-      tier: tierToUse,
-      count: questionCount,
-      seenIds: freshState.seenByMode?.mixed || [],
+      count: countToUse,
+      targetTier: customTier || null,
       sessionSalt: Date.now()
     });
+    const adaptivePace = PACE_OPTIONS.find((p) => p.id === planSummary.paceId) || paceObj;
+    const mixNote = [
+      planSummary.wrongCount > 0 ? `${planSummary.wrongCount} SRS lỗi cũ` : null,
+      `${planSummary.weakCount} kỹ năng yếu`,
+      planSummary.stretchCount > 0 ? `${planSummary.stretchCount} bứt phá` : null
+    ].filter(Boolean).join(' • ');
+
+    setShowWrongBook(false);
     setActiveGame(null);
     setActiveRunner({
-      key: `mixed_${Date.now()}`,
+      key: `adaptive_ai_${Date.now()}`,
       mode: 'mixed',
       gameId: null,
-      tier: tierToUse,
+      tier: planSummary.optimalTier,
       stage: null,
       maxHearts: 0,
-      secondsPerQuestion: paceObj.secs,
-      title: '🎲 Đề Ngẫu Nhiên Thông Minh (6 Dạng Trộn)',
-      subtitle: `Trộn đều 6 kỹ năng Anh–Trung • Cấp ${tierToUse} • ${paceObj.label}`,
+      secondsPerQuestion: adaptivePace.secs,
+      title: `🧠 Phiên AI Thích Ứng Thông Minh (Cấp ${planSummary.optimalTier})`,
+      subtitle: `${mixNote} • ${adaptivePace.label} • Đường cong tăng dần tự tin`,
       exercises,
-      replayFn: () => launchSmartMixed()
+      replayFn: () => launchAdaptiveSmartSession(countToUse, customTier)
     });
+    if (typeof window !== 'undefined') window.scrollTo?.({ top: 0, behavior: 'smooth' });
+  }, [arenaPolicy, langFilter, paceObj, questionCount]);
+
+  const launchSmartMixed = () => {
+    launchAdaptiveSmartSession(questionCount, Math.min(Math.max(highestTier, arenaState.highestTier || 1), Math.max(1, selectedTier)));
   };
 
   const launchMissedSubset = useCallback((missedExercises = []) => {
@@ -554,7 +583,10 @@ export default function SuperArenaPage() {
         solved: res.solved,
         correct: res.correct,
         sessionBestStreak: res.bestStreak,
-        exerciseIds: res.exerciseIds
+        exerciseIds: res.exerciseIds,
+        avgElapsedSec: res.avgElapsedSec || 0,
+        langBreakdown: res.langBreakdown || null,
+        modeBreakdown: res.modeBreakdown || null
       });
       setArenaState(saved.state);
       if (saved.tierPromotedTo) {
@@ -637,6 +669,38 @@ export default function SuperArenaPage() {
     }
     return { tierMeta: mergedTiers[Math.min(TOTAL_TIERS - 1, highestTier - 1)] || mergedTiers[0], stage: 1 };
   }, [mergedTiers, arenaState, arenaPolicy, highestTier]);
+
+  const aiMasterPlan = useMemo(
+    () => computeArenaMasterPlan(arenaState, arenaPolicy, nextRecommendedStage),
+    [arenaState, arenaPolicy, nextRecommendedStage]
+  );
+
+  const executeAiMission = useCallback((mission) => {
+    if (!mission) return;
+    if (mission.actionType === 'wrong_book') {
+      launchWrongBookPractice();
+      return;
+    }
+    if (mission.actionType === 'campaign_stage' && mission.payload?.tier) {
+      setSubTab('campaign');
+      launchStage(mission.payload.tier, mission.payload.stage || 1);
+      return;
+    }
+    if (mission.actionType === 'game_3d' && mission.payload?.gameId) {
+      setSubTab('games');
+      launchBrainGame(mission.payload.gameId);
+      return;
+    }
+    if (mission.actionType === 'weak_skill' && mission.payload?.modeId) {
+      const mObj = EXERCISE_MODES.find((m) => m.id === mission.payload.modeId);
+      if (mObj) {
+        launchExerciseMode(mObj);
+        return;
+      }
+    }
+    launchAdaptiveSmartSession(mission.payload?.count || questionCount, mission.payload?.tier || null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questionCount, launchAdaptiveSmartSession]);
 
   // Execute 1-click commands dispatched by AI Coach Hub (subTab, game, stage, wrong book)
   useEffect(() => {
@@ -785,14 +849,14 @@ export default function SuperArenaPage() {
                         <span>{activeMotif.mascotName}</span>
                       </span>
                     </div>
-                    <h1 className="text-lg sm:text-2xl xl:text-[26px] font-black leading-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent">
+                    <h1 className="arena-fluid-title font-black leading-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent">
                       Đấu Trường 300 Ải • 26,000+ Bài &amp; {BRAIN_GAMES.length} Siêu Game 3D
                     </h1>
-                    <p className="text-[11px] sm:text-[13px] text-slate-200/90 leading-snug">
+                    <p className="arena-fluid-subtitle text-slate-200/90 leading-snug">
                       <strong className="text-amber-300">{rankTitle}</strong> •{' '}
-                      <strong className="text-pink-200">{arenaState.pet?.name}</strong> •{' '}
+                      <strong className="text-cyan-200">🧠 Elo {aiMasterPlan.profile.elo.toLocaleString()} ({aiMasterPlan.profile.division.name})</strong> •{' '}
                       <strong className="text-emerald-300">⭐ {campaignStarsCount}/{MAX_CAMPAIGN_STARS} Sao Ải</strong> •{' '}
-                      <strong className="text-cyan-200">{(arenaState.totalSolved || 0).toLocaleString()} câu</strong>
+                      <strong className="text-pink-200">{(arenaState.totalSolved || 0).toLocaleString()} câu</strong>
                     </p>
                   </div>
                 </div>
@@ -1084,6 +1148,172 @@ export default function SuperArenaPage() {
           </div>
         )}
 
+        {/* PRO AI ADAPTIVE TACTICAL COMMAND DECK (Compact 1-Strip + Expandable 6-Skill Cognitive Matrix) */}
+        {!isFocusSession && (
+          <div data-arena-ai-director="true" className="arena-director-card rounded-[24px] p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              {/* Left: Arena Elo Shield + Primary Adaptive Recommendation */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 min-w-0 flex-1">
+                <div className="arena-elo-shield rounded-2xl px-3 py-2 flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+                  <span className="text-xl sm:text-2xl leading-none">{aiMasterPlan.profile.division.emoji}</span>
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-black uppercase tracking-wider text-amber-300">
+                      ARENA IQ • ELO
+                    </div>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-base sm:text-lg font-black text-white leading-none">
+                        {aiMasterPlan.profile.elo.toLocaleString()}
+                      </span>
+                      <span className="text-[10px] font-bold text-cyan-200 truncate">
+                        {aiMasterPlan.profile.division.name}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-md bg-cyan-400/20 border border-cyan-300/45 text-[9.5px] font-black text-cyan-100 uppercase tracking-wide">
+                      {aiMasterPlan.primaryMission.badge}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-md border text-[9.5px] font-black ${aiMasterPlan.stageReadiness.badgeCls}`}>
+                      Sẵn sàng Ải #{aiMasterPlan.stageReadiness.stageBlueprint.globalNumber}: {aiMasterPlan.stageReadiness.score}%
+                    </span>
+                    <span className="hidden sm:inline-block text-[10px] font-bold text-slate-400">
+                      ⏱️ {aiMasterPlan.primaryMission.estimatedMinutes} • {aiMasterPlan.primaryMission.expectedGain}
+                    </span>
+                  </div>
+                  <div className="text-xs sm:text-sm font-black text-white leading-snug">
+                    {aiMasterPlan.primaryMission.title}
+                  </div>
+                  <div className="text-[11px] text-slate-300 leading-snug line-clamp-2">
+                    {aiMasterPlan.primaryMission.reason}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: 1-Click Primary Launch + Smart AI Session + Expand 6-Skill Matrix */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-sparkle-click="true"
+                  onClick={() => executeAiMission(aiMasterPlan.primaryMission)}
+                  className="arena-tactile-btn arena-btn-3d min-h-[42px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-500 text-slate-950 font-black text-xs cursor-pointer whitespace-nowrap"
+                >
+                  {aiMasterPlan.primaryMission.ctaLabel}
+                </button>
+                <button
+                  type="button"
+                  data-sparkle-click="true"
+                  onClick={() => launchAdaptiveSmartSession(questionCount)}
+                  className="arena-tactile-btn min-h-[42px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500/30 to-indigo-500/35 hover:from-fuchsia-500/45 hover:to-indigo-500/50 border border-fuchsia-300/50 text-fuchsia-100 font-black text-xs cursor-pointer whitespace-nowrap"
+                >
+                  🧠 Phiên AI ({questionCount} câu)
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={showAiDirectorMatrix}
+                  onClick={() => {
+                    playClickSound();
+                    setShowAiDirectorMatrix((v) => !v);
+                  }}
+                  className="arena-tactile-btn min-h-[42px] px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-cyan-100 font-black text-xs cursor-pointer whitespace-nowrap"
+                >
+                  📊 Phân Tích AI {showAiDirectorMatrix ? '▲' : '▼'}
+                </button>
+              </div>
+            </div>
+
+            {/* Expandable 6-Skill Cognitive Mastery Matrix + EN/ZH Balance + Secondary AI Missions */}
+            {showAiDirectorMatrix && (
+              <div className="pt-3 border-t border-white/10 space-y-3 animate-fadeIn">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="text-slate-200 font-bold">
+                    🧭 <span className="text-cyan-200">{aiMasterPlan.profile.flowZone.flowZoneLabel}</span> •{' '}
+                    <span className="text-slate-300">{aiMasterPlan.coachSummary}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-lg bg-slate-950/80 border border-white/10 text-cyan-200 font-bold">
+                      🇬🇧 Anh: {aiMasterPlan.profile.langBalance.enSharePct}% ({aiMasterPlan.profile.langBalance.enAccPct}%)
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-slate-950/80 border border-white/10 text-pink-200 font-bold">
+                      🇨🇳 Trung: {aiMasterPlan.profile.langBalance.zhSharePct}% ({aiMasterPlan.profile.langBalance.zhAccPct}%)
+                    </span>
+                  </div>
+                </div>
+
+                {/* 6-Skill Cognitive Matrix (2x3 mobile / 3x2 tablet / 6x1 desktop — 100% symmetric!) */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2">
+                  {aiMasterPlan.profile.skills.map((sk) => {
+                    const isPriority = sk.id === aiMasterPlan.profile.weakestSkill?.id;
+                    const modeObj = EXERCISE_MODES.find((m) => m.id === sk.id);
+                    return (
+                      <button
+                        key={sk.id}
+                        type="button"
+                        onClick={() => modeObj && launchExerciseMode(modeObj)}
+                        className={`arena-skill-tile ${isPriority ? 'arena-skill-tile-priority' : ''} rounded-2xl p-2.5 text-left flex flex-col justify-between gap-1.5 cursor-pointer`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-base leading-none">{sk.emoji}</span>
+                          <span className={`px-1.5 py-0.5 rounded-md border text-[9.5px] font-black ${sk.badgeCls}`}>
+                            {sk.grade} • {sk.mastery}%
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-white truncate">{sk.shortName}</div>
+                          <div className="text-[9.5px] text-slate-300 truncate">
+                            {isPriority ? '🎯 Ưu tiên #1' : sk.needsRefresh ? '🔄 Cần ôn nhớ' : sk.statusLabel}
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full bg-gradient-to-r ${sk.gradient}`}
+                              style={{ width: `${Math.max(8, sk.mastery)}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[9px] font-bold text-slate-400">
+                            <span>Đúng {sk.bayesianAccPct}%</span>
+                            <span>{sk.avgSec > 0 ? `⚡${sk.avgSec}s` : `${sk.correct} câu`}</span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 2 Complementary Secondary Missions */}
+                {aiMasterPlan.secondaryMissions.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {aiMasterPlan.secondaryMissions.map((ms) => (
+                      <div
+                        key={ms.id}
+                        className="rounded-2xl border border-white/12 bg-slate-950/75 px-3 py-2.5 flex items-center justify-between gap-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[9.5px] font-black text-amber-300 uppercase tracking-wide truncate">
+                            {ms.badge}
+                          </div>
+                          <div className="text-xs font-black text-white truncate">{ms.title}</div>
+                          <div className="text-[10.5px] text-slate-400 truncate">{ms.reason}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => executeAiMission(ms)}
+                          className="arena-tactile-btn shrink-0 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-cyan-500/25 border border-white/15 hover:border-cyan-300/50 text-[11px] font-black text-cyan-100 cursor-pointer whitespace-nowrap"
+                        >
+                          Chọn ▶
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Collapsible Wrong Book Panel */}
         {showWrongBook && !activeRunner && !activeGame && (
           <div className="rounded-3xl border border-rose-400/35 bg-slate-900 p-4 sm:p-5 space-y-3">
@@ -1226,6 +1456,8 @@ export default function SuperArenaPage() {
                 highestTier={highestTier}
                 tierStats={tierStats}
                 nextRecommendedStage={nextRecommendedStage}
+                cognitiveProfile={aiMasterPlan.profile}
+                onLaunchAdaptiveSmart={() => launchAdaptiveSmartSession(questionCount)}
                 onLaunchStage={launchStage}
               />
             )}
@@ -1494,25 +1726,39 @@ export default function SuperArenaPage() {
                     const seenCount = (arenaState.seenByMode?.[m.id] || []).length;
                     const solvedCount = arenaState.modeSolved?.[m.id] || 0;
                     const pctBank = Math.min(100, Math.round((seenCount / BANK_TARGET_PER_MODE) * 100));
+                    const skillMeta = aiMasterPlan.profile.skillsById?.[m.id];
+                    const isAiWeakPriority = aiMasterPlan.profile.weakestSkill?.id === m.id;
                     const feats =
                       m.id === 'write_hanzi' && langFilter === 'en'
                         ? ['🔤 Đánh vần chữ cái chuẩn', '🔊 Nghe phát âm IPA', '⌨️ Gõ hoặc ghép chữ']
                         : (MODE_FEATURES[m.id] || []);
                     const modeDisabled = arenaPolicy?.enabledModes && arenaPolicy.enabledModes[m.id] === false;
                     return (
-                      <div key={m.id} data-3d-tilt="true" className="arena-panel arena-cute-card arena-card-3d rounded-3xl overflow-hidden flex flex-col justify-between shadow-xl">
+                      <div key={m.id} data-3d-tilt="true" className={`arena-panel arena-cute-card arena-card-3d rounded-3xl overflow-hidden flex flex-col justify-between shadow-xl ${isAiWeakPriority ? 'ring-1 ring-rose-400/60' : ''}`}>
                         <div>
-                          <div className="relative h-[76px] w-full overflow-hidden border-b border-white/10">
+                          <div className="relative h-[82px] w-full overflow-hidden border-b border-white/10">
                             <ExerciseModeBannerArt modeId={m.id} />
-                            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/50 to-transparent px-4 py-2.5 flex items-center justify-between gap-2">
+                            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/92 via-slate-950/55 to-transparent px-4 py-2.5 flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <span className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${m.gradient} flex items-center justify-center text-2xl shadow shrink-0`}>
                                   {m.emoji}
                                 </span>
                                 <div className="min-w-0">
-                                  <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-500/25 border border-emerald-400/40 text-[9.5px] font-black text-emerald-200">
-                                    3,000 BÀI CHUẨN
-                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-500/25 border border-emerald-400/40 text-[9.5px] font-black text-emerald-200">
+                                      3,000 BÀI CHUẨN
+                                    </span>
+                                    {skillMeta && (
+                                      <span className={`inline-block px-1.5 py-0.5 rounded-md border text-[9.5px] font-black ${skillMeta.badgeCls}`}>
+                                        {skillMeta.grade} • {skillMeta.mastery}%
+                                      </span>
+                                    )}
+                                    {isAiWeakPriority && (
+                                      <span className="inline-block px-1.5 py-0.5 rounded-md bg-rose-500/30 border border-rose-300/60 text-[9px] font-black text-rose-100">
+                                        🎯 ƯU TIÊN AI
+                                      </span>
+                                    )}
+                                  </div>
                                   <h3 className="text-[15px] sm:text-base font-black text-white leading-tight truncate mt-0.5">{m.name}</h3>
                                 </div>
                               </div>
@@ -1530,10 +1776,12 @@ export default function SuperArenaPage() {
                               ))}
                             </div>
 
-                            <div className="pt-1">
-                              <div className="flex justify-between text-[11px] font-bold text-slate-300 mb-1">
+                            <div className="pt-1 space-y-1.5">
+                              <div className="flex justify-between text-[11px] font-bold text-slate-300">
                                 <span>Đã mở: {seenCount.toLocaleString()} / 3,000 ({pctBank}%)</span>
-                                <span className="text-emerald-300">Đúng: {solvedCount}</span>
+                                <span className="text-emerald-300">
+                                  Đúng: {solvedCount}{skillMeta?.avgSec > 0 ? ` • ⚡${skillMeta.avgSec}s` : ''}
+                                </span>
                               </div>
                               <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
                                 <div className={`h-full rounded-full bg-gradient-to-r ${m.gradient}`} style={{ width: `${Math.max(2, pctBank)}%` }} />
@@ -1599,6 +1847,8 @@ export default function SuperArenaPage() {
                       const feats = GAME_FEATURES[flagId] || [];
                       const gameDisabled = arenaPolicy?.enabledGames && arenaPolicy.enabledGames[flagId] === false;
                       const isMono = flagId === 'monopoly';
+                      const lv100 = games100Map[flagId];
+                      const aiMatch = aiMasterPlan.profile.gameMatchById?.[flagId];
                       const statLine = isMono
                         ? `Thắng: ${arenaState.games?.monopolyWins || 0} trận • Đỉnh: $${(arenaState.games?.monopolyBestWealth || 0).toLocaleString()} • ${((arenaState.seenByMode?.monopoly || []).length).toLocaleString()}/3,000 bài`
                         : `Kỷ lục: ${dinoStats.bestDist.toLocaleString()}m • ${dinoStats.bestScore.toLocaleString()}đ • Khủng Long Lv${dinoStats.evoLv} ∞`;
@@ -1615,6 +1865,11 @@ export default function SuperArenaPage() {
                                   <span className="px-2 py-0.5 rounded-md bg-black/60 border border-amber-300/40 text-[9.5px] font-black tracking-wider text-amber-200">
                                     {meta.genre}
                                   </span>
+                                  {aiMatch?.isTopMatch && (
+                                    <span className="px-2 py-0.5 rounded-md bg-emerald-400/25 border border-emerald-300/60 text-[9.5px] font-black text-emerald-100">
+                                      🧠 AI Hợp {aiMatch.matchScore}%
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="flex items-end justify-between gap-2">
                                   <h3 className="text-base sm:text-lg font-black text-white leading-tight drop-shadow">
@@ -1638,6 +1893,22 @@ export default function SuperArenaPage() {
                                   </span>
                                 ))}
                               </div>
+                              {/* Live 100-Level Progression Track */}
+                              {lv100 && (
+                                <div className="arena-level100-bar rounded-xl px-2.5 py-2 space-y-1">
+                                  <div className="flex items-center justify-between gap-2 text-[10.5px] font-black">
+                                    <span className="text-cyan-200 truncate">
+                                      {lv100.realm?.emoji} Cấp {lv100.currentLevel}/100 • {lv100.realm?.name}
+                                    </span>
+                                    <span className="text-amber-300 shrink-0">
+                                      ⭐ {lv100.totalStars} • {lv100.clearedCount} mốc
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                                    <div className={`h-full rounded-full bg-gradient-to-r ${g.gradient}`} style={{ width: `${Math.max(3, lv100.currentLevel)}%` }} />
+                                  </div>
+                                </div>
+                              )}
                               {/* EXACT 4 EVEN SPECS */}
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
                                 <SegmentedBar label="Độ khó" value={meta.difficulty} max={5} heightCls="h-1.5" activeCls="bg-rose-400 border-rose-200" />
@@ -1648,6 +1919,11 @@ export default function SuperArenaPage() {
                               <div className="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/10 text-[11px] font-bold text-amber-200 truncate">
                                 📊 {statLine}
                               </div>
+                              {aiMatch && (
+                                <div className="text-[10.5px] text-cyan-200/90 font-semibold truncate">
+                                  🎯 {aiMatch.matchReason}
+                                </div>
+                              )}
                             </div>
                           </div>
                           <div className="px-4 pb-4">
@@ -1683,6 +1959,8 @@ export default function SuperArenaPage() {
                         const feats = GAME_FEATURES[g.id] || [];
                         const meta = GAME_META_V3[g.id] || { genre: 'ARCADE', difficulty: 3, tactic: 3, reward: 3, pace: 3, cta: 'Vào Chơi' };
                         const gameDisabled = arenaPolicy?.enabledGames && arenaPolicy.enabledGames[g.id] === false;
+                        const lv100 = games100Map[g.id];
+                        const aiMatch = aiMasterPlan.profile.gameMatchById?.[g.id];
                         const statBadge =
                           g.id === 'tower' ? `Kỷ lục: Tầng ${arenaState.games?.towerBestFloor || 0}/10 • ${arenaState.games?.towerClears || 0} lần thắng` :
                             g.id === 'maze' ? `Đã thoát: ${arenaState.games?.mazesEscaped || 0} mê cung` :
@@ -1692,14 +1970,21 @@ export default function SuperArenaPage() {
                                     `Kỷ lục: ${(arenaState.games?.sprintBestScore || 0).toLocaleString()} điểm`;
 
                         return (
-                          <div key={g.id} data-3d-tilt="true" className="arena-panel arena-cute-card arena-card-3d rounded-3xl overflow-hidden flex flex-col justify-between shadow-2xl">
+                          <div key={g.id} data-3d-tilt="true" className={`arena-panel arena-cute-card arena-card-3d rounded-3xl overflow-hidden flex flex-col justify-between shadow-2xl ${aiMatch?.isTopMatch ? 'ring-1 ring-emerald-400/55' : ''}`}>
                             <div>
                               <div className="relative h-24 w-full overflow-hidden border-b border-white/10">
                                 <GameBannerArt gameId={g.id} />
                                 <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/45 to-transparent p-4 flex flex-col justify-between">
-                                  <span className="self-start px-2 py-0.5 rounded-md bg-black/55 border border-white/20 text-[9.5px] font-black tracking-wider text-cyan-200">
-                                    {meta.genre}
-                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="self-start px-2 py-0.5 rounded-md bg-black/55 border border-white/20 text-[9.5px] font-black tracking-wider text-cyan-200">
+                                      {meta.genre}
+                                    </span>
+                                    {aiMatch?.isTopMatch && (
+                                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-400/25 border border-emerald-300/60 text-[9px] font-black text-emerald-100">
+                                        🧠 AI Hợp {aiMatch.matchScore}%
+                                      </span>
+                                    )}
+                                  </div>
                                   <div className="flex items-center gap-2">
                                     <span className="text-2xl drop-shadow">{g.emoji}</span>
                                     <h3 className="text-base font-black text-white leading-tight drop-shadow">{g.name}</h3>
@@ -1718,6 +2003,20 @@ export default function SuperArenaPage() {
                                   ))}
                                 </div>
 
+                                {lv100 && (
+                                  <div className="arena-level100-bar rounded-xl px-2.5 py-1.5 space-y-1">
+                                    <div className="flex items-center justify-between gap-2 text-[10px] font-black">
+                                      <span className="text-cyan-200 truncate">
+                                        {lv100.realm?.emoji} Cấp {lv100.currentLevel}/100 • {lv100.realm?.name}
+                                      </span>
+                                      <span className="text-amber-300 shrink-0">⭐ {lv100.totalStars}</span>
+                                    </div>
+                                    <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                                      <div className={`h-full rounded-full bg-gradient-to-r ${g.gradient}`} style={{ width: `${Math.max(3, lv100.currentLevel)}%` }} />
+                                    </div>
+                                  </div>
+                                )}
+
                                 {/* EXACT 4 EVEN GAME SPECS */}
                                 <div className="grid grid-cols-2 gap-2 pt-1">
                                   <SegmentedBar label="Độ khó" value={meta.difficulty} max={5} heightCls="h-1.5" activeCls="bg-rose-400 border-rose-200" />
@@ -1729,6 +2028,11 @@ export default function SuperArenaPage() {
                                 <div className="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/10 text-[11px] font-bold text-cyan-200 truncate">
                                   📊 {statBadge}
                                 </div>
+                                {aiMatch && (
+                                  <div className="text-[10px] text-slate-300 font-semibold truncate">
+                                    🎯 {aiMatch.matchReason}
+                                  </div>
+                                )}
                               </div>
                             </div>
 

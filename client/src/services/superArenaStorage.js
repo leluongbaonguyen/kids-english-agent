@@ -31,6 +31,54 @@ export const SUPER_ARENA_UPDATED_EVENT = 'kids-super-arena-updated';
 
 const GARDEN_PLOT_COUNT = 12;
 const MAX_SEEN_PER_MODE = 600;
+const CORE_SKILL_MODE_IDS = ['mcq', 'scramble', 'translate', 'write_hanzi', 'vi_to_build', 'image_guess'];
+const MAX_RECENT_SKILL_RESULTS = 16;
+const MAX_RECENT_SESSIONS = 20;
+
+function createDefaultSkillMetric() {
+  return {
+    attempts: 0,
+    correct: 0,
+    totalSec: 0,
+    timedCount: 0,
+    recent: [],
+    bestStreak: 0,
+    lastAt: 0
+  };
+}
+
+function createDefaultSkillMetricsMap() {
+  return CORE_SKILL_MODE_IDS.reduce((acc, id) => {
+    acc[id] = createDefaultSkillMetric();
+    return acc;
+  }, {});
+}
+
+function normalizeSkillMetric(raw) {
+  const def = createDefaultSkillMetric();
+  if (!raw || typeof raw !== 'object') return def;
+  const attempts = Math.max(0, Number(raw.attempts) || 0);
+  const correct = Math.max(0, Math.min(attempts || Number.MAX_SAFE_INTEGER, Number(raw.correct) || 0));
+  const recent = Array.isArray(raw.recent)
+    ? raw.recent.slice(-MAX_RECENT_SKILL_RESULTS).map((v) => (v ? 1 : 0))
+    : [];
+  return {
+    attempts,
+    correct,
+    totalSec: Math.max(0, Number(raw.totalSec) || 0),
+    timedCount: Math.max(0, Number(raw.timedCount) || 0),
+    recent,
+    bestStreak: Math.max(0, Number(raw.bestStreak) || 0),
+    lastAt: Math.max(0, Number(raw.lastAt) || 0)
+  };
+}
+
+function createDefaultLangMetrics() {
+  return {
+    en: { attempts: 0, correct: 0 },
+    zh: { attempts: 0, correct: 0 }
+  };
+}
 
 export function getTodayArenaDateKey(now = new Date()) {
   const d = now instanceof Date ? now : new Date(now);
@@ -81,6 +129,9 @@ export function createDefaultArenaState() {
       vi_to_build: 0,
       image_guess: 0
     },
+    skillMetrics: createDefaultSkillMetricsMap(),
+    langMetrics: createDefaultLangMetrics(),
+    recentSessions: [],
     seenByMode: {}, // { [mode]: string[] }
     wrongBook: [], // Up to 120 recent missed items for targeted review
     pet: {
@@ -148,6 +199,25 @@ function normalizeArenaState(raw) {
     highestTier,
     clearedStages,
     modeSolved: { ...def.modeSolved, ...(raw.modeSolved || {}) },
+    skillMetrics: CORE_SKILL_MODE_IDS.reduce((acc, id) => {
+      acc[id] = normalizeSkillMetric(raw.skillMetrics?.[id]);
+      return acc;
+    }, {}),
+    langMetrics: {
+      en: {
+        attempts: Math.max(0, Number(raw.langMetrics?.en?.attempts) || 0),
+        correct: Math.max(0, Number(raw.langMetrics?.en?.correct) || 0)
+      },
+      zh: {
+        attempts: Math.max(0, Number(raw.langMetrics?.zh?.attempts) || 0),
+        correct: Math.max(0, Number(raw.langMetrics?.zh?.correct) || 0)
+      }
+    },
+    recentSessions: Array.isArray(raw.recentSessions)
+      ? raw.recentSessions
+          .filter((s) => s && typeof s === 'object')
+          .slice(-MAX_RECENT_SESSIONS)
+      : [],
     seenByMode: raw.seenByMode && typeof raw.seenByMode === 'object' ? raw.seenByMode : {},
     wrongBook: Array.isArray(raw.wrongBook) ? raw.wrongBook.slice(0, 120) : [],
     pet: {
@@ -580,7 +650,10 @@ export function recordArenaSessionResult({
   monopolyWon = false,
   monopolyWealth = 0,
   monopolyLaps = 0,
-  monopolyLandmarks = 0
+  monopolyLandmarks = 0,
+  avgElapsedSec = 0,
+  langBreakdown = null,
+  modeBreakdown = null
 } = {}) {
   const cur = getSuperArenaState();
   const tierMeta = ARENA_TIERS.find((t) => t.tier === tier) || ARENA_TIERS[0];
@@ -653,9 +726,87 @@ export function recordArenaSessionResult({
   }
 
   const modeSolved = { ...cur.modeSolved };
-  if (mode && Object.prototype.hasOwnProperty.call(modeSolved, mode)) {
+  const skillMetrics = CORE_SKILL_MODE_IDS.reduce((acc, id) => {
+    acc[id] = {
+      ...normalizeSkillMetric(cur.skillMetrics?.[id]),
+      recent: [...(cur.skillMetrics?.[id]?.recent || [])]
+    };
+    return acc;
+  }, {});
+  const nowTs = Date.now();
+
+  if (modeBreakdown && typeof modeBreakdown === 'object' && Object.keys(modeBreakdown).length > 0) {
+    for (const [mId, stats] of Object.entries(modeBreakdown)) {
+      if (!CORE_SKILL_MODE_IDS.includes(mId) || !stats) continue;
+      const mAtt = Math.max(0, Number(stats.attempts) || 0);
+      const mCor = Math.max(0, Math.min(mAtt, Number(stats.correct) || 0));
+      if (mAtt <= 0) continue;
+      modeSolved[mId] = (modeSolved[mId] || 0) + mCor;
+      const prevM = skillMetrics[mId];
+      const nextRecent = Array.isArray(stats.results)
+        ? [...prevM.recent, ...stats.results.map((v) => (v ? 1 : 0))].slice(-MAX_RECENT_SKILL_RESULTS)
+        : [
+            ...prevM.recent,
+            ...Array.from({ length: Math.min(mAtt, MAX_RECENT_SKILL_RESULTS) }, (_, idx) => (idx < mCor ? 1 : 0))
+          ].slice(-MAX_RECENT_SKILL_RESULTS);
+      skillMetrics[mId] = {
+        attempts: prevM.attempts + mAtt,
+        correct: prevM.correct + mCor,
+        totalSec: Math.round((prevM.totalSec + Math.max(0, Number(stats.totalSec) || 0)) * 10) / 10,
+        timedCount: prevM.timedCount + Math.max(0, Number(stats.timedCount) || 0),
+        recent: nextRecent,
+        bestStreak: Math.max(prevM.bestStreak || 0, Number(stats.bestStreak) || 0, Number(sessionBestStreak) || 0),
+        lastAt: nowTs
+      };
+    }
+  } else if (mode && Object.prototype.hasOwnProperty.call(modeSolved, mode)) {
     modeSolved[mode] = (modeSolved[mode] || 0) + safeCorrect;
+    if (safeSolved > 0 && skillMetrics[mode]) {
+      const prevM = skillMetrics[mode];
+      const addResults = Array.from({ length: Math.min(safeSolved, MAX_RECENT_SKILL_RESULTS) }, (_, idx) =>
+        idx < safeCorrect ? 1 : 0
+      );
+      const validSec = Math.max(0, Number(avgElapsedSec) || 0);
+      skillMetrics[mode] = {
+        attempts: prevM.attempts + safeSolved,
+        correct: prevM.correct + safeCorrect,
+        totalSec: Math.round((prevM.totalSec + (validSec > 0 ? validSec * safeSolved : 0)) * 10) / 10,
+        timedCount: prevM.timedCount + (validSec > 0 ? safeSolved : 0),
+        recent: [...prevM.recent, ...addResults].slice(-MAX_RECENT_SKILL_RESULTS),
+        bestStreak: Math.max(prevM.bestStreak || 0, Number(sessionBestStreak) || 0),
+        lastAt: nowTs
+      };
+    }
   }
+
+  const nextLangMetrics = {
+    en: {
+      attempts: (cur.langMetrics?.en?.attempts || 0) + Math.max(0, Number(langBreakdown?.enSolved) || 0),
+      correct: (cur.langMetrics?.en?.correct || 0) + Math.max(0, Number(langBreakdown?.enCorrect) || 0)
+    },
+    zh: {
+      attempts: (cur.langMetrics?.zh?.attempts || 0) + Math.max(0, Number(langBreakdown?.zhSolved) || 0),
+      correct: (cur.langMetrics?.zh?.correct || 0) + Math.max(0, Number(langBreakdown?.zhCorrect) || 0)
+    }
+  };
+
+  const nextRecentSessions = safeSolved > 0
+    ? [
+        ...(Array.isArray(cur.recentSessions) ? cur.recentSessions : []),
+        {
+          mode: mode || 'mixed',
+          gameId: gameId || null,
+          tier: Number(tier) || 1,
+          stage: stage !== null ? Number(stage) : null,
+          solved: safeSolved,
+          correct: safeCorrect,
+          pct,
+          avgSec: Math.round(Math.max(0, Number(avgElapsedSec) || 0) * 10) / 10,
+          bestStreak: Math.max(0, Number(sessionBestStreak) || 0),
+          at: nowTs
+        }
+      ].slice(-MAX_RECENT_SESSIONS)
+    : (Array.isArray(cur.recentSessions) ? cur.recentSessions : []);
 
   // Pet feeding & XP growth
   const petXpGain = Math.round(safeCorrect * 12 + (stagePassed ? 35 : 0));
@@ -727,6 +878,9 @@ export function recordArenaSessionResult({
     highestTier: nextHighestTier,
     clearedStages,
     modeSolved,
+    skillMetrics,
+    langMetrics: nextLangMetrics,
+    recentSessions: nextRecentSessions,
     seenByMode,
     pet: {
       ...nextPet,

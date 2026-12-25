@@ -9,6 +9,7 @@ import {
   makeStageKey,
   isStageUnlocked
 } from '../services/superArenaEngine.js';
+import { computeStageReadiness } from '../services/arenaAdaptiveDirector.js';
 import { playClickSound } from '../utils/gameAudio.js';
 
 const CHAPTER_TABS = [
@@ -44,6 +45,8 @@ export default function Campaign300MapPanel({
   highestTier,
   tierStats,
   nextRecommendedStage,
+  cognitiveProfile = null,
+  onLaunchAdaptiveSmart = null,
   onLaunchStage
 }) {
   const frontierTier = nextRecommendedStage?.tierMeta?.tier || Math.max(1, Math.min(10, highestTier || 1));
@@ -198,6 +201,10 @@ export default function Campaign300MapPanel({
   };
 
   const focusedBp = focusedItem.bp;
+  const focusedReadiness = useMemo(
+    () => (cognitiveProfile ? computeStageReadiness(cognitiveProfile, focusedBp.tier, focusedBp.stage) : null),
+    [cognitiveProfile, focusedBp.tier, focusedBp.stage]
+  );
   const effectiveQuestions =
     activeMergedTier?.questionsPerStage && activeMergedTier.questionsPerStage !== activeRealm.questionsPerStage
       ? Math.max(3, activeMergedTier.questionsPerStage + (focusedBp.isRealmBoss ? 3 : focusedBp.isChapterBoss ? 2 : 0))
@@ -243,6 +250,22 @@ export default function Campaign300MapPanel({
             >
               ▶ Chơi Tiếp: Ải #{frontierGlobal} (C{frontierTier}–{frontierStage})
             </button>
+
+            {activeRealmTier !== frontierTier && (
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  setActiveRealmTier(frontierTier);
+                  setChapterTab(0);
+                  setStageFilter('all');
+                  setSelectedStageNum(frontierStage);
+                }}
+                className="arena-tactile-btn min-h-[44px] px-3 py-2 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-xs font-black text-emerald-200 cursor-pointer whitespace-nowrap"
+              >
+                🎯 Về Cõi #{frontierTier}
+              </button>
+            )}
 
             <form onSubmit={handleJumpToGlobal} className="flex items-center gap-1.5">
               <input
@@ -495,6 +518,11 @@ export default function Campaign300MapPanel({
                       {focusedBp.modifier.label}
                     </span>
                   )}
+                  {focusedReadiness && (
+                    <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-black ${focusedReadiness.badgeCls}`}>
+                      {focusedReadiness.label} • {focusedReadiness.score}%
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -510,6 +538,11 @@ export default function Campaign300MapPanel({
                 </div>
 
                 <p className="text-xs text-slate-300 leading-snug">{focusedBp.subtitle}</p>
+                {focusedReadiness && (
+                  <p className="text-[11px] text-cyan-200/95 font-semibold leading-snug">
+                    🤖 Phân tích AI: {focusedReadiness.tip}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] font-bold">
                   <span className="px-2 py-0.5 rounded-lg bg-slate-900/90 border border-white/10 text-cyan-200">
@@ -561,6 +594,15 @@ export default function Campaign300MapPanel({
                         : `⚔️ Chinh Phục Ải #${focusedBp.globalNumber}`
                     : `🔒 Vượt Ải #${Math.max(1, focusedBp.globalNumber - 1)} Để Mở`}
                 </button>
+                {focusedReadiness?.level === 'warmup' && typeof onLaunchAdaptiveSmart === 'function' && (
+                  <button
+                    type="button"
+                    onClick={onLaunchAdaptiveSmart}
+                    className="arena-tactile-btn min-h-[40px] px-4 py-2 rounded-xl bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-300/50 text-[11px] font-black text-fuchsia-100 cursor-pointer"
+                  >
+                    🧠 Khởi Động AI Trước
+                  </button>
+                )}
               </div>
             </div>
           </div>
