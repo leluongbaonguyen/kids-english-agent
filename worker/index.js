@@ -17,6 +17,10 @@ import {
   lookupInstantWord,
   buildAutoStudyPackage
 } from './videoTranslationEngine.js';
+import {
+  generateLiveRoleplayTurn,
+  listAllRoleplayProfiles
+} from './scenarioAiDialogueEngine.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -2101,6 +2105,14 @@ export default {
       if (url.pathname === '/api/v1/scenarios/themes' && method === 'GET') {
         const resThemes = await adminStub.listScenarioThemes(actor.id);
         return jsonResponse(resThemes, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=30' });
+      }
+      if (url.pathname === '/api/v1/scenarios/ai-roleplay/profiles' && method === 'GET') {
+        return jsonResponse({ ok: true, profiles: listAllRoleplayProfiles() }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=60' });
+      }
+      if (url.pathname === '/api/v1/scenarios/ai-roleplay' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const roleplayOut = await generateLiveRoleplayTurn(body, env);
+        return jsonResponse(roleplayOut, roleplayOut.ok ? 200 : 400, reqHeaders);
       }
       if (url.pathname === '/api/v1/scenarios/saved-words') {
         if (method === 'GET') {

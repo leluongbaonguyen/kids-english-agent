@@ -32,6 +32,10 @@ import {
   buildEnglishAcademicProfile,
   buildChineseAcademicProfile
 } from '../utils/bilingualAcademicEngine.js';
+import {
+  getAutopilotConfig,
+  subscribeAutopilot
+} from '../services/systemAutopilotEngine.js';
 
 const AUTO_AUDIO_KEY = 'kids_arena_auto_audio_v1';
 
@@ -128,8 +132,18 @@ export default function SuperExerciseRunner({
   const [burstKey, setBurstKey] = useState(0);
   const [petReactKey, setPetReactKey] = useState(0);
   const [imgErr, setImgErr] = useState(false);
+  const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
+  const [autoAdvancePaused, setAutoAdvancePaused] = useState(false);
   const [autoAudio, setAutoAudio] = useState(() => {
-    try { return localStorage.getItem(AUTO_AUDIO_KEY) === '1'; } catch { return false; }
+    try {
+      const saved = localStorage.getItem(AUTO_AUDIO_KEY);
+      if (saved === '0') return false;
+      if (saved === '1') return true;
+      const cfg = getAutopilotConfig();
+      return Boolean(cfg.masterEnabled && cfg.autoSpeak);
+    } catch {
+      return true;
+    }
   });
   const [copiedSentence, setCopiedSentence] = useState(false);
   const questionStartRef = useRef(Date.now());
@@ -228,7 +242,15 @@ export default function SuperExerciseRunner({
   const activeCheer = cheerPool[(idx + streak + solvedCount) % cheerPool.length] || PET_MOOD_CHEERS.thinking[0];
 
   useEffect(() => {
+    return subscribeAutopilot((cfg) => {
+      setAutopilotCfg(cfg);
+      if (cfg.masterEnabled && cfg.autoSpeak) setAutoAudio(true);
+    });
+  }, []);
+
+  useEffect(() => {
     setFeedback(null);
+    setAutoAdvancePaused(false);
     setSelectedChoiceId(null);
     setPickedTiles([]);
     setTypedInput('');
@@ -532,14 +554,55 @@ export default function SuperExerciseRunner({
     commitAnswer(isCorrect, candidate);
   };
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     playClickSound();
     if (feedback?.outOfHearts || idx + 1 >= total) {
       finalizeSession(solvedCount, correctCount, bestStreak, history, Boolean(feedback?.outOfHearts));
       return;
     }
     setIdx((prev) => prev + 1);
-  };
+  }, [feedback, idx, total, solvedCount, correctCount, bestStreak, history, finalizeSession]);
+
+  // Automatic Hands-Free Question Advance (eliminates repetitive manual "Câu tiếp theo" clicks!)
+  useEffect(() => {
+    if (
+      !feedback ||
+      finished ||
+      singleQuestionMode ||
+      autoAdvancePaused ||
+      !autopilotCfg.masterEnabled ||
+      !autopilotCfg.autoAdvance
+    ) {
+      return undefined;
+    }
+    const waitMs = feedback.isCorrect
+      ? (autopilotCfg.exerciseAdvanceCorrectMs || 1650)
+      : (autopilotCfg.exerciseAdvanceWrongMs || 3200);
+    const t = setTimeout(() => {
+      if (feedback.outOfHearts || idx + 1 >= total) {
+        finalizeSession(solvedCount, correctCount, bestStreak, history, Boolean(feedback.outOfHearts));
+      } else {
+        setIdx((prev) => prev + 1);
+      }
+    }, waitMs);
+    return () => clearTimeout(t);
+  }, [
+    feedback,
+    finished,
+    singleQuestionMode,
+    autoAdvancePaused,
+    autopilotCfg.masterEnabled,
+    autopilotCfg.autoAdvance,
+    autopilotCfg.exerciseAdvanceCorrectMs,
+    autopilotCfg.exerciseAdvanceWrongMs,
+    idx,
+    total,
+    solvedCount,
+    correctCount,
+    bestStreak,
+    history,
+    finalizeSession
+  ]);
 
   if (!exercises.length) {
     return (
@@ -1348,14 +1411,26 @@ export default function SuperExerciseRunner({
                 )}
               </div>
               {!singleQuestionMode && (
-                <button
-                  type="button"
-                  data-sparkle-click="true"
-                  onClick={handleNext}
-                  className="arena-tactile-btn arena-btn-3d w-full sm:w-auto min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-sm shadow cursor-pointer"
-                >
-                  {feedback.outOfHearts ? 'Xem Kết Quả →' : idx + 1 >= total ? 'Hoàn Thành 🏆' : 'Câu Tiếp Theo (Enter) →'}
-                </button>
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                  {autopilotCfg.masterEnabled && autopilotCfg.autoAdvance && !autoAdvancePaused && (
+                    <button
+                      type="button"
+                      onClick={() => setAutoAdvancePaused(true)}
+                      className="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/55 text-amber-200 font-black text-xs cursor-pointer animate-pulse"
+                      title="Tạm dừng tự động sang câu tiếp để đọc kỹ lời giải"
+                    >
+                      ⚡ Tự sang câu… (Dừng)
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-sparkle-click="true"
+                    onClick={handleNext}
+                    className="arena-tactile-btn arena-btn-3d flex-1 sm:flex-none min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-sm shadow cursor-pointer"
+                  >
+                    {feedback.outOfHearts ? 'Xem Kết Quả →' : idx + 1 >= total ? 'Hoàn Thành 🏆' : 'Câu Tiếp Theo (Enter) →'}
+                  </button>
+                </div>
               )}
             </div>
 

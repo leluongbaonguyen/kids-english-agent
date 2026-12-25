@@ -52,8 +52,10 @@ import {
 } from './services/deviceIdentity.js';
 import {
   installResourceLifecycleHooks,
-  notifyActiveRouteChange
+  notifyActiveRouteChange,
+  reclaimInactiveRouteCachesNow
 } from './services/resourceLifecycleManager.js';
+import { isAutopilotFeatureActive } from './services/systemAutopilotEngine.js';
 import { installDevicePerformanceEngine } from './services/devicePerformanceEngine.js';
 import { installGlobalAntiLagSync } from './services/systemAntiLagOptimizer.js';
 import {
@@ -824,6 +826,32 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       window.history.replaceState(null, '', window.location.pathname || '/');
     }
   }, [activeTab, isAuthenticated]);
+
+  // System-Wide Automatic Background Hygiene & Silent Sync (Zero Manual Maintenance!)
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const runSilentAutoMaintenance = () => {
+      if (!isAutopilotFeatureActive('autoMaintainSmooth')) return;
+      try {
+        reclaimInactiveRouteCachesNow(activeTab);
+        snapshotAllLocalStorageToVault(false);
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          DBSyncEngine.flushOfflineQueue().catch(() => {});
+        }
+      } catch {}
+    };
+    const onVisibility = () => {
+      if (!document.hidden) runSilentAutoMaintenance();
+    };
+    const intervalId = setInterval(() => {
+      if (!document.hidden) runSilentAutoMaintenance();
+    }, 4 * 60 * 1000);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [isAuthenticated, activeTab]);
 
   // Listen for CoStudyRoom cross-tab navigation sync (guarded by Child Lock & Session Guard)
   useEffect(() => {

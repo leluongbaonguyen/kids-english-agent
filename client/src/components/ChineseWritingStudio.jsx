@@ -55,6 +55,10 @@ import {
   markSubsystemActive,
   wakeSubsystem
 } from '../services/resourceLifecycleManager.js';
+import {
+  getAutopilotConfig,
+  subscribeAutopilot
+} from '../services/systemAutopilotEngine.js';
 
 // Exact 8 EVEN Golden Stroke-Order Rules -> balanced 2x4 / 4x2 grid (zero orphan!)
 const STROKE_ORDER_RULES = [
@@ -169,7 +173,17 @@ export default function ChineseWritingStudio({
   );
   const [speed, setSpeed] = useState(() => initialSaved.speed || 1);
   const [loopAnimate, setLoopAnimate] = useState(false);
-  const [autoAdvance, setAutoAdvance] = useState(() => initialSaved.autoAdvance ?? true);
+  const [autoAdvance, setAutoAdvance] = useState(() => {
+    const ap = getAutopilotConfig();
+    if (initialSaved.autoAdvance !== undefined) return Boolean(initialSaved.autoAdvance);
+    return Boolean(ap.masterEnabled && ap.autoAdvance);
+  });
+
+  useEffect(() => {
+    return subscribeAutopilot((cfg) => {
+      setAutoAdvance(Boolean(cfg.masterEnabled && cfg.autoAdvance));
+    });
+  }, []);
   const [showRulesPanel, setShowRulesPanel] = useState(() => initialSaved.showRulesPanel ?? false);
 
   // Writer, Stroke Data & Calligraphy State

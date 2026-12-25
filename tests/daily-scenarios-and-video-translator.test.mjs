@@ -36,6 +36,20 @@ import {
   tokenizeSubtitleLine,
   scoreShadowingSpeech
 } from '../client/src/services/videoComposerService.js';
+import {
+  THEME_ROLEPLAY_PROFILES,
+  listAllRoleplayProfiles,
+  tokenizeLiveChinese,
+  generateLiveRoleplayTurn
+} from '../worker/scenarioAiDialogueEngine.js';
+import {
+  DEFAULT_AUTOPILOT_CONFIG,
+  getAutopilotConfig,
+  updateAutopilotConfig,
+  toggleMasterAutopilot,
+  isAutopilotFeatureActive,
+  getAutopilotSummary
+} from '../client/src/services/systemAutopilotEngine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -333,4 +347,88 @@ test('Video Translator 6-tier JSON extractor, auto study package, clickable word
     assert.equal(q.options.length, 4);
     assert.ok(q.answerIndex >= 0 && q.answerIndex < 4);
   }
+});
+
+test('Live Human <-> Machine Topic Dialogue Engine covers all 20 themes naturally + System Autopilot Engine invariants', async () => {
+  const profiles = listAllRoleplayProfiles();
+  assert.equal(profiles.length, 20, 'Must expose authentic live roleplay profiles for ALL 20 themes');
+  assert.equal(Object.keys(THEME_ROLEPLAY_PROFILES).length, 20, 'Must have 20 bespoke counterpart profiles');
+
+  for (const p of profiles) {
+    assert.ok(p.personaName && p.personaRole && p.venueVi && p.missionTitleVi, `Incomplete roleplay profile for ${p.themeId}`);
+    assert.equal(p.missions.length, 4, `Theme ${p.themeId} must have exact 4 even missions`);
+
+    // Opening turn works instantaneously with tokenized Hanzi + 1-tap quick replies
+    const open = await generateLiveRoleplayTurn({ themeId: p.themeId, userMessage: '' }, null);
+    assert.equal(open.ok, true);
+    assert.ok(open.machineReply?.zh && open.machineReply?.vi && open.machineReply?.pinyin);
+    assert.ok(Array.isArray(open.machineReply.tokens) && open.machineReply.tokens.length > 0);
+    assert.equal(open.machineReply.tokens.map((t) => t.zh).join(''), open.machineReply.zh, `Token stream must reconstruct machine opening verbatim for ${p.themeId}`);
+    assert.ok(Array.isArray(open.quickReplies) && open.quickReplies.length >= 2);
+  }
+
+  // Test natural multi-turn flow in Milk Tea shop (Vietnamese input -> native Chinese coach + natural reply!)
+  const viReply = await generateLiveRoleplayTurn(
+    {
+      themeId: 'cafe_boba',
+      userMessage: 'Cho mình một ly trà sữa ít đá nửa đường nhé!',
+      history: [],
+      stageIndex: 0
+    },
+    null
+  );
+  assert.equal(viReply.ok, true);
+  assert.ok(viReply.userCoach?.betterZh && /[\u4e00-\u9fff]/.test(viReply.userCoach.betterZh), 'Must coach Vietnamese input into natural spoken Chinese');
+  assert.ok(viReply.machineReply?.zh && viReply.machineReply?.vi);
+
+  // Test slow/repeat intent
+  const slowReply = await generateLiveRoleplayTurn(
+    { themeId: 'hospital_health', userMessage: '请说慢一点，我没听懂', history: [], stageIndex: 1 },
+    null
+  );
+  assert.equal(slowReply.ok, true);
+  assert.ok(slowReply.machineReply.zh.includes('慢一点'));
+
+  // Test natural goodbye ending
+  const byeReply = await generateLiveRoleplayTurn(
+    { themeId: 'cafe_boba', userMessage: '谢谢你，再见！', history: [{ role: 'user', zh: '你好' }], stageIndex: 2 },
+    null
+  );
+  assert.equal(byeReply.ok, true);
+  assert.equal(byeReply.isNaturalEnd, true);
+  assert.equal(byeReply.missionCompletedCount, 4);
+
+  // Lexicon tokenizer reconstructs arbitrary Chinese sentence verbatim
+  const sample = '我要一杯少冰半糖珍珠奶茶，谢谢！';
+  const toks = tokenizeLiveChinese(sample);
+  assert.equal(toks.map((t) => t.zh).join(''), sample);
+
+  // System-Wide Autopilot Engine invariants (defaults ON, clean toggle & feature gates)
+  assert.equal(DEFAULT_AUTOPILOT_CONFIG.masterEnabled, true);
+  const initCfg = getAutopilotConfig();
+  assert.equal(initCfg.masterEnabled, true);
+  assert.equal(isAutopilotFeatureActive('autoSpeak'), true);
+  assert.equal(isAutopilotFeatureActive('autoAdvance'), true);
+  assert.equal(isAutopilotFeatureActive('autoMicDialogue'), true);
+  assert.equal(getAutopilotSummary(initCfg).activeCount, 5);
+
+  const offCfg = toggleMasterAutopilot();
+  assert.equal(offCfg.masterEnabled, false);
+  assert.equal(isAutopilotFeatureActive('autoAdvance'), false);
+  assert.equal(getAutopilotSummary(offCfg).activeCount, 0);
+
+  const restored = updateAutopilotConfig({ masterEnabled: true, autoSpeak: true, autoAdvance: true });
+  assert.equal(restored.masterEnabled, true);
+
+  // Verify frontend & backend wiring invariants
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server/src/index.js'), 'utf8');
+  const headerSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/Header.jsx'), 'utf8');
+  const liveSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/LiveTopicDialoguePanel.jsx'), 'utf8');
+  const runnerSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/SuperExerciseRunner.jsx'), 'utf8');
+  assert.ok(workerSrc.includes("'/api/v1/scenarios/ai-roleplay'"));
+  assert.ok(serverSrc.includes("'/api/v1/scenarios/ai-roleplay'"));
+  assert.ok(headerSrc.includes('data-header-autopilot-btn="true"') && headerSrc.includes('data-header-autopilot-panel="true"'));
+  assert.ok(liveSrc.includes('data-live-topic-dialogue="true"') && liveSrc.includes('data-live-handsfree-toggle="true"'));
+  assert.ok(runnerSrc.includes('subscribeAutopilot') && runnerSrc.includes('exerciseAdvanceCorrectMs'));
 });

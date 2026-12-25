@@ -32,6 +32,13 @@ import { loadHanziStrokeData } from '../utils/hanziStrokeLoader.js';
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
+import {
+  getAutopilotConfig,
+  subscribeAutopilot
+} from '../services/systemAutopilotEngine.js';
+import LiveTopicDialoguePanel from './LiveTopicDialoguePanel.jsx';
+
+const SMART_RESUME_STORAGE_KEY = 'kids_scenarios_smart_resume_v1';
 
 const SPEED_LIST = [
   { label: '0.7×', rate: 0.7 },
@@ -448,7 +455,21 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [loadingLobby, setLoadingLobby] = useState(true);
   const [lobbyError, setLobbyError] = useState('');
 
-  // Active 20-Page Story Player state (Minimalist Realistic Conversation defaults — hide clutter until needed!)
+  // Active 20-Page Story Player + Live Machine Dialogue state
+  const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
+  const [liveThemeId, setLiveThemeId] = useState('cafe_boba');
+  const [liveReturnMode, setLiveReturnMode] = useState('themes');
+  const [smartResumeItem, setSmartResumeItem] = useState(() => {
+    try {
+      const raw = localStorage.getItem(SMART_RESUME_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [autoAdvancePaused, setAutoAdvancePaused] = useState(false);
+  const [autoAdvancePending, setAutoAdvancePending] = useState(false);
+
   const [activeScenario, setActiveScenario] = useState(null);
   const [loadingScenario, setLoadingScenario] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
@@ -460,13 +481,17 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [showFullHistory, setShowFullHistory] = useState(false);
   const [isChangingReply, setIsChangingReply] = useState(false);
   const [isPlayingThread, setIsPlayingThread] = useState(false);
-  const [autoAudio, setAutoAudio] = useState(false);
+  const [autoAudio, setAutoAudio] = useState(() => {
+    const cfg = getAutopilotConfig();
+    return Boolean(cfg.masterEnabled && cfg.autoSpeak);
+  });
   const [showGrammarBox, setShowGrammarBox] = useState(false);
   const [showVisualExample, setShowVisualExample] = useState(true);
   const [focusedSpeaker, setFocusedSpeaker] = useState(null);
   const [speedIdx, setSpeedIdx] = useState(1);
   const [brokenImages, setBrokenImages] = useState({});
   const playThreadAbortRef = useRef(false);
+  const autoAdvanceTimerRef = useRef(null);
 
   // Right Dictionary Drawer state
   const [selectedToken, setSelectedToken] = useState(null);
@@ -538,8 +563,34 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   }, []);
 
   useEffect(() => {
+    return subscribeAutopilot((cfg) => {
+      setAutopilotCfg(cfg);
+      setAutoAudio(Boolean(cfg.masterEnabled && cfg.autoSpeak));
+    });
+  }, []);
+
+  const clearAutoAdvanceTimer = useCallback(() => {
+    if (autoAdvanceTimerRef.current) {
+      clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+    setAutoAdvancePending(false);
+  }, []);
+
+  const handleOpenLiveDialogue = useCallback((themeId = 'cafe_boba', returnTo = 'themes') => {
+    clearAutoAdvanceTimer();
+    stopThreadPlayback();
+    setLiveThemeId(themeId || 'cafe_boba');
+    setLiveReturnMode(returnTo);
+    setShowDictDrawer(false);
+    setViewMode('live_ai');
+    scrollToTop(true);
+  }, [clearAutoAdvanceTimer, stopThreadPlayback]);
+
+  useEffect(() => {
     return () => {
       playThreadAbortRef.current = true;
+      if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
       stopSpeaking();
       try {
         recognitionRef.current?.stop();
@@ -569,22 +620,43 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
         return;
       }
       setActiveScenario(res.scenario);
-      setStepIdx(0);
+      const startPage = Math.max(
+        0,
+        Math.min((res.scenario.turns?.length || 1) - 1, Number(res.scenario.lastStep || 0) > 0 && Number(res.scenario.lastStep) < (res.scenario.turns?.length || 20) ? Number(res.scenario.lastStep) : 0)
+      );
+      setStepIdx(startPage);
       setSelectedChoices({});
       setFocusedSpeaker(null);
       setShowPageDrawer(false);
       setShowFullHistory(false);
       setIsChangingReply(false);
+      setAutoAdvancePaused(false);
+      clearAutoAdvanceTimer();
       stopThreadPlayback();
       setViewMode('player');
       scrollToTop(true);
+
+      if (autopilotCfg.masterEnabled && autopilotCfg.autoSmartResume) {
+        const snap = {
+          id: res.scenario.id,
+          seq: res.scenario.seq,
+          themeId: res.scenario.themeId,
+          titleZh: res.scenario.titleZh,
+          titleVi: res.scenario.titleVi,
+          stepIdx: startPage
+        };
+        setSmartResumeItem(snap);
+        try {
+          localStorage.setItem(SMART_RESUME_STORAGE_KEY, JSON.stringify(snap));
+        } catch {}
+      }
 
       const nextSaved = {};
       (res.savedWords || []).forEach((w) => {
         if (w?.zh) nextSaved[w.zh] = true;
       });
       setSavedWordsMap(nextSaved);
-      const t0Tokens = res.scenario.turns?.[0]?.tokens || [];
+      const t0Tokens = res.scenario.turns?.[startPage]?.tokens || [];
       setSelectedToken(pickBestDefaultToken(t0Tokens));
     } catch (err) {
       addToast?.(`⚠️ ${err?.message || 'Không thể tải bài tình huống.'}`, 'error');
@@ -655,14 +727,30 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const goToPage = useCallback((nextIdx) => {
     if (!activeScenario?.turns?.length) return;
     const bounded = Math.max(0, Math.min(activeScenario.turns.length - 1, nextIdx));
+    clearAutoAdvanceTimer();
     stopThreadPlayback();
     setStepIdx(bounded);
     setSpokenResult(null);
     setDictSearchResult(null);
     setIsChangingReply(false);
+    setAutoAdvancePaused(false);
     const nextTokens = activeScenario.turns[bounded]?.tokens || [];
     setSelectedToken(pickBestDefaultToken(nextTokens));
-  }, [activeScenario, stopThreadPlayback]);
+    if (autopilotCfg.masterEnabled && autopilotCfg.autoSmartResume) {
+      const snap = {
+        id: activeScenario.id,
+        seq: activeScenario.seq,
+        themeId: activeScenario.themeId,
+        titleZh: activeScenario.titleZh,
+        titleVi: activeScenario.titleVi,
+        stepIdx: bounded
+      };
+      setSmartResumeItem(snap);
+      try {
+        localStorage.setItem(SMART_RESUME_STORAGE_KEY, JSON.stringify(snap));
+      } catch {}
+    }
+  }, [activeScenario, clearAutoAdvanceTimer, stopThreadPlayback, autopilotCfg.masterEnabled, autopilotCfg.autoSmartResume]);
 
   const handlePlayConversationThread = useCallback(async (lines = []) => {
     if (isPlayingThread) {
@@ -725,11 +813,13 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
 
   const handlePickChoice = async (choice) => {
     if (!activeScenario || !currentTurn) return;
+    clearAutoAdvanceTimer();
     setSelectedChoices((prev) => ({ ...prev, [stepIdx]: choice.key }));
     setIsChangingReply(false);
+    setAutoAdvancePaused(false);
     speakZh(choice.zh);
 
-    if (choice.isBest) {
+    if (choice.isBest || choice.isAcceptable) {
       const nextMap = { ...selectedChoices, [stepIdx]: choice.key };
       const bestCount = activeScenario.turns.reduce((acc, t, idx) => {
         const pickedKey = nextMap[idx];
@@ -752,6 +842,13 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
         setActiveScenario((prev) => (prev ? { ...prev, completed: true, bestScore: Math.max(prev.bestScore || 0, pct) } : prev));
         loadThemes();
         addToast?.(`🏆 Xuất sắc! Hoàn thành trọn 20 trang "${activeScenario.titleVi}" (${pct}%)! +10 ⭐`, 'success');
+      } else if (autopilotCfg.masterEnabled && autopilotCfg.autoAdvance && !showDictDrawer) {
+        setAutoAdvancePending(true);
+        const delayMs = choice.isBest ? (autopilotCfg.scenarioAdvanceMs || 2800) : 3600;
+        autoAdvanceTimerRef.current = setTimeout(() => {
+          setAutoAdvancePending(false);
+          goToPage(stepIdx + 1);
+        }, delayMs);
       }
     }
   };
@@ -879,6 +976,77 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   );
 
   // =========================================================================
+  // LEVEL 4: LIVE HANDS-FREE HUMAN <-> MACHINE TOPIC DIALOGUE STUDIO
+  // =========================================================================
+  if (viewMode === 'live_ai') {
+    return (
+      <div className="w-full mx-auto space-y-3 animate-fadeIn">
+        <div className={`grid grid-cols-1 ${showDictDrawer && activeDictEntry ? 'lg:grid-cols-12 gap-3.5 items-start' : ''}`}>
+          <div className={showDictDrawer && activeDictEntry ? 'lg:col-span-8' : 'w-full'}>
+            <LiveTopicDialoguePanel
+              themes={themesMeta.themes}
+              initialThemeId={liveThemeId}
+              scenarioContext={activeScenario}
+              onBack={() => {
+                setShowDictDrawer(false);
+                setViewMode(liveReturnMode === 'player' && activeScenario ? 'player' : liveReturnMode === 'list' ? 'list' : 'themes');
+                scrollToTop(true);
+              }}
+              onSelectTokenForDict={(tk) => {
+                setDictSearchResult(null);
+                setSelectedToken(tk);
+                setShowDictDrawer(true);
+              }}
+              addToast={addToast}
+            />
+          </div>
+
+          {showDictDrawer && activeDictEntry && (
+            <aside className="lg:col-span-4 rounded-3xl border border-amber-300/35 bg-[#121836]/95 p-4 shadow-2xl space-y-3">
+              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <div className="flex items-center gap-2 text-sm font-black text-amber-200">
+                  <BookOpen className="w-4 h-4 text-cyan-300" />
+                  <span>Từ điển &amp; Nét viết</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDictDrawer(false)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-3xl font-black text-white">{activeDictEntry.zh}</span>
+                <button
+                  type="button"
+                  onClick={() => handleToggleSaveWord(activeDictEntry)}
+                  className={`px-3 py-1 rounded-xl text-xs font-black flex items-center gap-1 cursor-pointer ${
+                    savedWordsMap[activeDictEntry.zh] ? 'bg-emerald-500 text-slate-950' : 'bg-rose-500 text-white'
+                  }`}
+                >
+                  <Heart className="w-3.5 h-3.5 fill-current" />
+                  <span>{savedWordsMap[activeDictEntry.zh] ? 'Đã lưu' : 'Lưu từ'}</span>
+                </button>
+              </div>
+              <div className="text-sm font-mono-code font-black text-rose-300">{activeDictEntry.pinyin || '—'}</div>
+              <MiniStrokePreviewBox wordZh={activeDictEntry.zh} onOpenFullWriting={handleJumpToFullWriting} />
+              <div className="space-y-1">
+                {(activeDictEntry.defs?.length ? activeDictEntry.defs : [activeDictEntry.vi || 'Từ giao tiếp đời thường']).map((d, i) => (
+                  <div key={i} className="text-xs text-slate-100 flex gap-2">
+                    <span className="text-amber-300 font-black">{i + 1}.</span>
+                    <span>{d}</span>
+                  </div>
+                ))}
+              </div>
+            </aside>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
   // LEVEL 3: 20-PAGE ULTRA-DETAILED INTERACTIVE STORY PLAYER
   // =========================================================================
   if (viewMode === 'player' && activeScenario && currentTurn) {
@@ -966,6 +1134,16 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
 
               {/* Clean Compact Control Cluster */}
               <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                <button
+                  type="button"
+                  data-player-switch-live-ai="true"
+                  onClick={() => handleOpenLiveDialogue(activeScenario.themeId, 'player')}
+                  className="px-2.5 h-8 rounded-xl border border-emerald-300/65 bg-gradient-to-r from-emerald-500/25 to-cyan-500/25 hover:brightness-110 text-emerald-100 text-[11px] font-black cursor-pointer transition inline-flex items-center gap-1 shadow"
+                  title="Chuyển sang đối thoại trực tiếp tự do với máy theo đúng chủ đề này (Rảnh tay)"
+                >
+                  <Mic className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>Nói với Máy</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowPageDrawer((v) => !v)}
@@ -1658,6 +1836,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                                 key={`${tk.zh}_${idx}`}
                                 type="button"
                                 onClick={() => {
+                                  clearAutoAdvanceTimer();
+                                  setAutoAdvancePaused(true);
                                   setDictSearchResult(null);
                                   setSelectedToken(tk);
                                   setShowDictDrawer(true);
@@ -1807,23 +1987,37 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                             <div className="text-xs sm:text-sm font-bold text-white/95 leading-relaxed flex-1">
                               {pickedChoice.feedback}
                             </div>
-                            {stepIdx < totalSteps - 1 ? (
-                              <button
-                                type="button"
-                                onClick={() => goToPage(stepIdx + 1)}
-                                className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black shrink-0 cursor-pointer shadow-lg"
-                              >
-                                Tiếp tục hội thoại ({stepIdx + 2}/{totalSteps}) →
-                              </button>
-                            ) : activeScenario.nextId ? (
-                              <button
-                                type="button"
-                                onClick={() => openScenario(activeScenario.nextId)}
-                                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black shrink-0 cursor-pointer shadow-lg"
-                              >
-                                Sang tình huống tiếp theo →
-                              </button>
-                            ) : null}
+                            <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                              {autoAdvancePending && !autoAdvancePaused && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    clearAutoAdvanceTimer();
+                                    setAutoAdvancePaused(true);
+                                  }}
+                                  className="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/60 text-amber-200 text-[11px] font-black cursor-pointer animate-pulse"
+                                >
+                                  ⚡ Tự chuyển trang… (Dừng)
+                                </button>
+                              )}
+                              {stepIdx < totalSteps - 1 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => goToPage(stepIdx + 1)}
+                                  className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black shrink-0 cursor-pointer shadow-lg"
+                                >
+                                  Tiếp tục hội thoại ({stepIdx + 2}/{totalSteps}) →
+                                </button>
+                              ) : activeScenario.nextId ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openScenario(activeScenario.nextId)}
+                                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black shrink-0 cursor-pointer shadow-lg"
+                                >
+                                  Sang tình huống tiếp theo →
+                                </button>
+                              ) : null}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -2527,6 +2721,15 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
           <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2 shrink-0">
             <button
               type="button"
+              data-open-live-dialogue-btn="true"
+              onClick={() => handleOpenLiveDialogue(selectedTheme !== 'all' ? selectedTheme : 'cafe_boba', 'themes')}
+              className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-sky-400 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 shadow-xl hover:brightness-110 cursor-pointer"
+            >
+              <Mic className="w-4 h-4" />
+              <span>🎙️ Đối Thoại Với Máy (Tự Động)</span>
+            </button>
+            <button
+              type="button"
               onClick={() => handleOpenThemeFolder('all')}
               className="px-3.5 py-2.5 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-100 text-xs font-black flex items-center gap-1.5 cursor-pointer"
             >
@@ -2540,10 +2743,43 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-fuchsia-500 text-slate-950 text-xs font-black flex items-center justify-center gap-2 shadow-xl hover:brightness-110 cursor-pointer"
             >
               {loadingScenario ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              <span>▶ Mở Mẫu #1: Tài xế &amp; Khách hàng (20 Trang)</span>
+              <span>▶ Mẫu #1 (20 Trang)</span>
             </button>
           </div>
         </div>
+
+        {/* 1-Tap Automatic Smart Resume Strip (Zero Searching Needed!) */}
+        {autopilotCfg.masterEnabled && autopilotCfg.autoSmartResume && smartResumeItem?.id && (
+          <div className="rounded-2xl border border-emerald-400/40 bg-emerald-950/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2 py-0.5 rounded-lg bg-emerald-400 text-slate-950 text-[10px] font-black shrink-0">
+                ⚡ TIẾP TỤC TỰ ĐỘNG
+              </span>
+              <span className="text-xs font-black text-white truncate">
+                #{smartResumeItem.seq} {smartResumeItem.titleVi}
+              </span>
+              <span className="text-[11px] font-mono-code text-emerald-300 shrink-0">
+                Trang {(Number(smartResumeItem.stepIdx) || 0) + 1}/20
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => openScenario(smartResumeItem.id)}
+                className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-[11px] font-black cursor-pointer"
+              >
+                Vào học tiếp →
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenLiveDialogue(smartResumeItem.themeId || 'cafe_boba', 'themes')}
+                className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-200 text-[11px] font-black cursor-pointer"
+              >
+                🎙️ Nói với máy
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Strictly EVEN 4-Card KPI Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -2613,11 +2849,18 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
           className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5"
         >
           {themesMeta.themes.map((t) => (
-            <button
+            <div
               key={t.id}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => handleOpenThemeFolder(t.id)}
-              className="group relative rounded-2xl border border-white/12 bg-slate-950/90 hover:border-amber-300/80 hover:-translate-y-0.5 overflow-hidden text-left transition cursor-pointer shadow-lg"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleOpenThemeFolder(t.id);
+                }
+              }}
+              className="group relative rounded-2xl border border-white/12 bg-slate-950/90 hover:border-amber-300/80 hover:-translate-y-0.5 overflow-hidden text-left transition cursor-pointer shadow-lg flex flex-col justify-between"
             >
               <div className="relative h-20 w-full overflow-hidden bg-slate-900">
                 <img
@@ -2635,17 +2878,30 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   {t.count} bài • 20tr
                 </span>
               </div>
-              <div className="p-2.5 space-y-1">
-                <div className="text-xs font-black text-white truncate group-hover:text-amber-200 transition">
-                  {t.nameVi}
+              <div className="p-2.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                <div>
+                  <div className="text-xs font-black text-white truncate group-hover:text-amber-200 transition">
+                    {t.nameVi}
+                  </div>
+                  <div className="text-[10.5px] text-cyan-300 truncate">{t.nameZh}</div>
                 </div>
-                <div className="text-[10.5px] text-cyan-300 truncate">{t.nameZh}</div>
-                <div className="flex items-center justify-between text-[10px] pt-0.5">
-                  <span className="text-slate-400">Đã học: {t.completedCount}/{t.count}</span>
-                  <span className="text-amber-300 font-black">Mở →</span>
+                <div className="flex items-center justify-between gap-1 text-[10px] pt-1 border-t border-white/5">
+                  <button
+                    type="button"
+                    data-theme-live-dialogue={t.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenLiveDialogue(t.id, 'themes');
+                    }}
+                    className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/45 text-emerald-200 font-black cursor-pointer transition"
+                    title={`Đối thoại trực tiếp với máy chủ đề ${t.nameVi}`}
+                  >
+                    🎙️ Nói máy
+                  </button>
+                  <span className="text-amber-300 font-black">50 bài →</span>
                 </div>
               </div>
-            </button>
+            </div>
           ))}
         </div>
       </section>

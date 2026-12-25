@@ -20,6 +20,10 @@ import {
   toggleLocalScenarioSavedWord
 } from '../../worker/scenarioDbLocal.js';
 import {
+  generateLiveRoleplayTurn,
+  listAllRoleplayProfiles
+} from '../../worker/scenarioAiDialogueEngine.js';
+import {
   readKidsProgress,
   writeKidsProgress,
   checkDbHealth,
@@ -546,6 +550,23 @@ app.get('/api/v1/scenarios/themes', (req, res) => {
     return res.json(listLocalScenarioThemes(db, req.user?.id || ''));
   } catch (err) {
     return sendV1Error(res, 'SCENARIOS_DB_ERROR', err?.message || 'Lỗi CSDL tình huống', 500);
+  }
+});
+
+app.get('/api/v1/scenarios/ai-roleplay/profiles', (_req, res) => {
+  try {
+    return res.json({ ok: true, profiles: listAllRoleplayProfiles() });
+  } catch (err) {
+    return sendV1Error(res, 'SCENARIOS_ROLEPLAY_ERROR', err?.message || 'Lỗi tải chủ đề đối thoại', 500);
+  }
+});
+
+app.post('/api/v1/scenarios/ai-roleplay', async (req, res) => {
+  try {
+    const out = await generateLiveRoleplayTurn(req.body || {}, null);
+    return res.status(out.ok ? 200 : 400).json(out);
+  } catch (err) {
+    return sendV1Error(res, 'SCENARIOS_ROLEPLAY_ERROR', err?.message || 'Lỗi đối thoại AI theo chủ đề', 500);
   }
 });
 

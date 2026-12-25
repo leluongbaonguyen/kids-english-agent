@@ -67,3 +67,17 @@ export async function fetchScenarioSavedWords() {
   const res = await apiRequest('/api/v1/scenarios/saved-words', { timeoutMs: 10000 });
   return unwrapEnvelope(res);
 }
+
+export async function fetchRoleplayProfiles() {
+  const res = await apiRequest('/api/v1/scenarios/ai-roleplay/profiles', { timeoutMs: 10000 });
+  return unwrapEnvelope(res);
+}
+
+export async function sendLiveRoleplayTurn(payload = {}) {
+  const res = await apiRequest('/api/v1/scenarios/ai-roleplay', {
+    method: 'POST',
+    timeoutMs: 18000,
+    body: JSON.stringify(payload)
+  });
+  return unwrapEnvelope(res);
+}

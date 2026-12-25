@@ -1,5 +1,11 @@
 import { memo, useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown, Zap } from 'lucide-react';
+import {
+  getAutopilotConfig,
+  toggleMasterAutopilot,
+  updateAutopilotConfig,
+  subscribeAutopilot
+} from '../services/systemAutopilotEngine.js';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
 import { resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
@@ -151,15 +157,18 @@ export const Header = memo(function Header({
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [aiReminderCount, setAiReminderCount] = useState(0);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
   const liveMotif = useActiveLayoutMotif();
 
   useEffect(() => {
     applySystemFoldDomAttribute();
     const unsubFold = subscribeSystemFold((st) => setCompactFold(Boolean(st?.globalCompact)));
     const unsubTimer = subscribeStudyTimerUpdates((next) => setStudyTimerSnap(next));
+    const unsubAuto = subscribeAutopilot((next) => setAutopilotCfg(next));
     return () => {
       unsubFold();
       unsubTimer();
+      unsubAuto();
     };
   }, []);
 
@@ -374,6 +383,37 @@ export const Header = memo(function Header({
               </button>
             )}
 
+            {/* 3.5. 1-Tap System-Wide Automatic Autopilot Toggle */}
+            <button
+              type="button"
+              data-header-autopilot-btn="true"
+              aria-pressed={Boolean(autopilotCfg.masterEnabled)}
+              onClick={() => {
+                const next = toggleMasterAutopilot();
+                setAutopilotCfg(next);
+                addToast?.(
+                  next.masterEnabled
+                    ? '⚡ Đã bật Tự Động Hóa Toàn Hệ Thống (Tự đọc, Tự chuyển câu/trang, Tự bật Mic đối thoại, Tự chống lag)!'
+                    : '⏸️ Đã chuyển sang chế độ điều khiển thủ công.',
+                  'info'
+                );
+              }}
+              className={`inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                autopilotCfg.masterEnabled
+                  ? 'bg-gradient-to-r from-emerald-500/30 to-cyan-500/30 border-emerald-300/70 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.28)]'
+                  : 'bg-slate-900/90 border-white/15 text-slate-400 hover:text-white'
+              }`}
+              title={
+                autopilotCfg.masterEnabled
+                  ? 'Chế độ Automatic Toàn Hệ Thống ĐANG BẬT (giảm tối đa thao tác) — Bấm để tạm tắt'
+                  : 'Bấm để bật Tự Động Toàn Hệ Thống (tự đọc, tự chuyển trang/câu, tự bật mic)'
+              }
+              aria-label="Bật tắt chế độ tự động toàn hệ thống"
+            >
+              <Zap className={`h-3.5 w-3.5 shrink-0 ${autopilotCfg.masterEnabled ? 'text-emerald-300 fill-emerald-300' : 'text-slate-400'}`} />
+              <span className="hidden lg:inline">{autopilotCfg.masterEnabled ? 'Auto' : 'Thủ công'}</span>
+            </button>
+
             {/* 4. Collapsible Popover: "Tiện Ích" (Nested group behavior without literal folder chrome!) */}
             <div className="relative">
               <button
@@ -544,6 +584,61 @@ export const Header = memo(function Header({
                           </div>
                         </div>
                       </button>
+                    </div>
+
+                    {/* System-Wide Autopilot Micro-Control (Even 2x2 toggles) */}
+                    <div
+                      data-header-autopilot-panel="true"
+                      className="rounded-2xl bg-slate-950/85 border border-emerald-400/35 p-2.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-black text-emerald-200 flex items-center gap-1.5">
+                          <Zap className="h-3.5 w-3.5 text-emerald-300" />
+                          <span>Tự Động Toàn Hệ Thống</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAutopilotCfg(toggleMasterAutopilot())}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer border ${
+                            autopilotCfg.masterEnabled
+                              ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                              : 'bg-slate-800 text-slate-300 border-white/15'
+                          }`}
+                        >
+                          {autopilotCfg.masterEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { key: 'autoSpeak', label: '🔊 Tự phát âm' },
+                          { key: 'autoAdvance', label: '⏭️ Tự chuyển câu' },
+                          { key: 'autoMicDialogue', label: '🎙️ Tự bật Mic' },
+                          { key: 'autoMaintainSmooth', label: '🪶 Tự chống lag' }
+                        ].map((item) => {
+                          const active = Boolean(autopilotCfg.masterEnabled && autopilotCfg[item.key]);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() =>
+                                setAutopilotCfg(
+                                  updateAutopilotConfig({
+                                    masterEnabled: true,
+                                    [item.key]: !autopilotCfg[item.key]
+                                  })
+                                )
+                              }
+                              className={`px-2 py-1.5 rounded-xl text-[10px] font-black border text-left transition cursor-pointer truncate ${
+                                active
+                                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                                  : 'bg-slate-900 border-white/10 text-slate-400'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
                     <button
