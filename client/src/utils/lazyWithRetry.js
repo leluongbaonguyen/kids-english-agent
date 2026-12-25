@@ -2,6 +2,7 @@ import { lazy } from 'react';
 
 const RELOAD_GUARD_KEY = 'kids_chunk_reload_ts_v1';
 const RELOAD_COOLDOWN_MS = 12000;
+export const APP_RELOADING_EVENT = 'kids-app-reloading';
 
 export function isChunkLoadError(err) {
   const msg = String(err?.message || err || '').toLowerCase();
@@ -18,6 +19,7 @@ export function isChunkLoadError(err) {
 
 /**
  * Safely cache-busts the HTML shell while preserving exact `#/route` hash & localStorage/Vault state.
+ * Emits APP_RELOADING_EVENT so the app shows ONLY a sleek Loading screen (never kicks out to Intro).
  * Guarded by a 12-second session cooldown so true offline loss never loops.
  */
 export function safeReloadForNewVersion(reason = 'chunk_mismatch') {
@@ -29,10 +31,19 @@ export function safeReloadForNewVersion(reason = 'chunk_mismatch') {
       return false;
     }
     window.sessionStorage.setItem(RELOAD_GUARD_KEY, String(now));
+    try {
+      window.dispatchEvent(new CustomEvent(APP_RELOADING_EVENT, { detail: { reason, at: now } }));
+    } catch {}
     const url = new URL(window.location.href);
     url.searchParams.set('_v', String(now));
     console.info(`[lazyWithRetry] Reloading app to sync new deployed chunks (${reason})`);
-    window.location.replace(`${url.pathname}${url.search}${url.hash}`);
+    setTimeout(() => {
+      try {
+        window.location.replace(`${url.pathname}${url.search}${url.hash}`);
+      } catch {
+        window.location.reload();
+      }
+    }, 90);
     return true;
   } catch {
     try {

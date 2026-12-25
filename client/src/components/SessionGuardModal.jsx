@@ -89,7 +89,7 @@ export default function SessionGuardModal({
             </span>
           </div>
           <ul className="space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
-            <li>✅ <strong>Giữ nguyên bài học liên tục</strong>: chuyển ứng dụng, khóa màn hình hoặc tải lại trang vẫn giữ nguyên đúng vị trí đang học.</li>
+            <li>✅ <strong>Không bao giờ tự động văng ra Trang Giới Thiệu</strong>: khi tải lại trang, cập nhật hoặc mở lại chỉ hiện màn hình Loading và giữ nguyên đúng vị trí đang học.</li>
             <li>👤 <strong>Lưu riêng từng tài khoản</strong>: điểm danh hằng ngày, sao thưởng, bài đang học &amp; nhật ký thao tác tách biệt hoàn toàn.</li>
           </ul>
         </div>

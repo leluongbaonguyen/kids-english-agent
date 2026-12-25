@@ -3,7 +3,7 @@
  * Sync-Before-Update, Cache Storage Purge & Clean Reload Engine
  */
 
-import { safeReloadForNewVersion } from '../utils/lazyWithRetry.js';
+import { safeReloadForNewVersion, APP_RELOADING_EVENT } from '../utils/lazyWithRetry.js';
 import { syncCloudVaultNow, snapshotAllLocalStorageToVault } from './userStateVault.js';
 
 export const APP_UPDATE_EVENT = 'kids-app-update-state';
@@ -262,10 +262,11 @@ export async function applyLatestAppUpdate() {
     } catch {}
     markStep(3, 'done');
 
-    // Step 5: Clean reload with cache-busting query param
+    // Step 5: Clean reload with cache-busting query param (Loading-only transition, never bounce to Intro)
     markStep(4, 'running');
     try {
       window.sessionStorage.removeItem('kids_chunk_reload_ts_v1');
+      window.dispatchEvent(new CustomEvent(APP_RELOADING_EVENT, { detail: { reason: 'manual_app_update', at: Date.now() } }));
     } catch {}
     const url = new URL(window.location.href);
     url.searchParams.set('_v', `${latestBuildId || Date.now()}_${Date.now()}`);

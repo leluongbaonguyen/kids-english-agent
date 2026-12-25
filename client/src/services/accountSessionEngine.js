@@ -1,16 +1,16 @@
 /**
  * accountSessionEngine.js — Per-Account Isolated Vault, Attendance Ledger
- * & Background-Kill / App-Close Return-to-Intro Lifecycle Engine
+ * & Continuous Session Persistence Lifecycle Engine
  *
  * Guarantees:
  * 1. Every account (Admin, Parent, Minh Anh, or any newly registered student) has
  *    100% isolated persistent storage for important actions, progress, scroll position,
  *    Daily Planner items, writing mastery, AI chat, and Daily Attendance check-ins.
- * 2. Automatic return to Intro Screen (#/gioi-thieu) ONLY when:
- *    - The app/tab is killed from background ("tắt chạy nền") or closed and freshly reopened.
- * 3. Leaving the tab open, switching apps, or F5 reload NEVER kicks you out — stays right in place!
- * 4. Every important action & attendance record is flushed to localStorage + IndexedDB
- *    BEFORE returning to Intro or switching accounts — zero data loss ever.
+ * 2. NEVER automatically kicks logged-in users out to the Intro Screen — reloading,
+ *    reopening, updating, or switching tabs shows ONLY a sleek Loading state and
+ *    restores the exact active learning tab.
+ * 3. Every important action & attendance record is flushed to localStorage + IndexedDB
+ *    BEFORE page hide, reload, or account switch — zero data loss ever.
  */
 
 import {

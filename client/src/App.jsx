@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
-import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion } from './utils/lazyWithRetry.js';
+import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion, APP_RELOADING_EVENT } from './utils/lazyWithRetry.js';
 import { Header } from './components/Header.jsx';
 import {
   SystemVerticalSidebar,
@@ -148,6 +148,16 @@ const isExplicitAdminLoginRoute = (hashValue = '', pathnameValue = '') => {
   return ADMIN_LOGIN_SLUGS.has(cleanHash) || ADMIN_LOGIN_SLUGS.has(cleanPath);
 };
 
+const getLastValidSavedTab = () => {
+  try {
+    const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
+    if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login' && lastTab !== 'not_found') {
+      return sanitizeResolvedTab(lastTab);
+    }
+  } catch { }
+  return 'home';
+};
+
 const getTabFromHash = () => {
   try {
     const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
@@ -157,29 +167,22 @@ const getTabFromHash = () => {
       return 'admin_login';
     }
     const authed = isLocalAuthActive();
-    const guardOn = isSessionGuardActive();
 
     if (REMOVED_LEGACY_TABS.has(hash)) {
-      return authed ? 'home' : 'intro';
+      return authed ? getLastValidSavedTab() : 'auth';
     }
 
+    // NEVER auto-kick authenticated users out to Intro (regardless of sessionLock toggle!)
     if (!hash || hash === 'intro' || hash === 'gioi-thieu') {
-      if (authed && guardOn) {
-        const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') {
-          return sanitizeResolvedTab(lastTab);
-        }
-        return 'home';
+      if (authed) {
+        return getLastValidSavedTab();
       }
-      return 'intro';
+      // Only open Intro when explicitly requested via #/intro or #/gioi-thieu; root `/` goes directly to Login
+      return hash === 'intro' || hash === 'gioi-thieu' ? 'intro' : 'auth';
     }
     if (hash === 'auth' || hash === 'dang-nhap') {
-      if (authed && guardOn) {
-        const lastTab = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-        if (lastTab && lastTab !== 'intro' && lastTab !== 'auth' && lastTab !== 'admin_login') {
-          return sanitizeResolvedTab(lastTab);
-        }
-        return 'home';
+      if (authed) {
+        return getLastValidSavedTab();
       }
       return 'auth';
     }
@@ -189,11 +192,11 @@ const getTabFromHash = () => {
       }
     }
     if (hash) return 'not_found';
-    if (authed && guardOn) {
-      return sanitizeResolvedTab(localStorage.getItem(STORAGE_KEY_LAST_TAB) || 'home');
+    if (authed) {
+      return getLastValidSavedTab();
     }
   } catch (e) { }
-  return 'intro';
+  return isLocalAuthActive() ? getLastValidSavedTab() : 'auth';
 };
 
 function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, setActiveSystemError }) {
@@ -268,6 +271,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [studentPreviewMode, setStudentPreviewMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [sessionLockEnabled, setSessionLockEnabled] = useState(() => isSessionGuardActive());
+  const [manualIntroOpen, setManualIntroOpen] = useState(false);
+  const [appReloadingReason, setAppReloadingReason] = useState('');
   const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [ecoModalOpen, setEcoModalOpen] = useState(false);
@@ -404,9 +409,27 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }, []);
 
   useEffect(() => {
+    const onReloading = (ev) => {
+      setAppReloadingReason(ev?.detail?.reason || 'updating');
+    };
+    window.addEventListener(APP_RELOADING_EVENT, onReloading);
+    return () => window.removeEventListener(APP_RELOADING_EVENT, onReloading);
+  }, []);
+
+  useEffect(() => {
     activeTabRef.current = activeTab;
     notifyActiveRouteChange(activeTab);
+    if (activeTab !== 'intro') {
+      setManualIntroOpen(false);
+    }
   }, [activeTab]);
+
+  // Safety invariant: authenticated user can NEVER be stranded on 'intro' automatically
+  useEffect(() => {
+    if (isAuthenticated && activeTab === 'intro' && !manualIntroOpen && !allowIntroPeekRef.current) {
+      setActiveTab(getLastValidSavedTab());
+    }
+  }, [isAuthenticated, activeTab, manualIntroOpen]);
 
   useEffect(() => {
     isAuthenticatedRef.current = isAuthenticated;
@@ -774,9 +797,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       return;
     }
     if (newTab === activeTabRef.current) return;
-    if (isAuthenticatedRef.current && sessionLockEnabled && (newTab === 'intro' || newTab === 'auth') && !allowIntroPeekRef.current) {
+    if (isAuthenticatedRef.current && (newTab === 'intro' || newTab === 'auth') && !allowIntroPeekRef.current) {
       setGuardModal({ isOpen: true, mode: 'intro' });
       return;
+    }
+    if (newTab === 'intro') {
+      setManualIntroOpen(true);
+    } else {
+      setManualIntroOpen(false);
     }
     allowIntroPeekRef.current = false;
     if (isChildLocked) {
@@ -925,17 +953,17 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return undefined;
   }, [activeTab]);
 
-  // Handle URL hash changes with child lock + anti-intro-bounce protection
+  // Handle URL hash changes with child lock + unconditional anti-intro-bounce protection
   useEffect(() => {
     const handleHashChange = () => {
       const rawHash = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim();
       const wantsIntroOrAuth = !rawHash || rawHash === 'intro' || rawHash === 'gioi-thieu' || rawHash === 'auth' || rawHash === 'dang-nhap';
 
-      // Intercept browser Back button or accidental #/gioi-thieu jump while logged in & guarded
-      if (isAuthenticated && sessionLockEnabled && wantsIntroOrAuth && !allowIntroPeekRef.current) {
-        const currentSlug = ROUTE_MAP[activeTab]?.slug || activeTab;
-        window.history.replaceState(null, '', `#/${currentSlug}`);
-        addToast('🛡️ Chế độ Giữ Phiên đang bật — đã chặn văng ra Trang Giới Thiệu!', 'info');
+      // ALWAYS block browser Back button or accidental #/gioi-thieu / empty-hash jump while logged in
+      if (isAuthenticated && wantsIntroOrAuth && !allowIntroPeekRef.current) {
+        if (window.location.hash) {
+          window.history.replaceState(null, '', window.location.pathname || '/');
+        }
         return;
       }
 
@@ -956,7 +984,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [activeTab, isChildLocked, requestUnlock, isAuthenticated, sessionLockEnabled]);
+  }, [activeTab, isChildLocked, requestUnlock, isAuthenticated]);
 
   const renderSessionGuardModal = () =>
     guardModal.isOpen ? (
@@ -972,6 +1000,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             snapshotAllLocalStorageToVault();
             setGuardModal({ isOpen: false, mode: 'logout' });
             allowIntroPeekRef.current = true;
+            setManualIntroOpen(true);
             setActiveTab('intro');
             scrollToTop(true);
           }}
@@ -991,8 +1020,28 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     </>
   );
 
-  // 1. FIRST RENDER: LANDING INTRO HERO PAGE
-  if (activeTab === 'intro' && (!isChildLocked || !isAuthenticated)) {
+  // 0. SMOOTH LOADING-ONLY SCREEN DURING VERSION UPDATE / CHUNK SYNC (NEVER OUT TO INTRO!)
+  if (appReloadingReason) {
+    return (
+      <AppShellSkeleton
+        message="Đang tải phiên bản mới..."
+        subMessage="Đang giữ nguyên tài khoản & đúng bài học hiện tại của bạn..."
+      />
+    );
+  }
+
+  // Guard: If authenticated user ever lands on 'intro' without manual request, show ONLY Loading while restoring exact tab!
+  if (isAuthenticated && activeTab === 'intro' && !manualIntroOpen && !allowIntroPeekRef.current) {
+    return (
+      <AppShellSkeleton
+        message="Đang khôi phục phiên học..."
+        subMessage="Tự động mở lại đúng bài học của bạn..."
+      />
+    );
+  }
+
+  // 1. EXPLICIT LANDING INTRO HERO PAGE (ONLY when explicitly requested — NEVER auto-bounced!)
+  if (activeTab === 'intro' && (!isAuthenticated || manualIntroOpen) && !isChildLocked) {
     const introMotionMode = liveConfig?.systemConfig?.motion3dMode || 'ultra';
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
@@ -1005,49 +1054,47 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
-        <LandingIntroHero
-          onEnterApp={() => {
-            if (isAuthenticated) {
-              checkInAccountAttendance(currentAccountId, { source: 'resume_from_intro' });
-              const backTab = (() => {
-                try {
-                  const last = localStorage.getItem(STORAGE_KEY_LAST_TAB);
-                  return last && last !== 'intro' && last !== 'auth' ? sanitizeResolvedTab(last) : 'home';
-                } catch {
-                  return 'home';
-                }
-              })();
-              handleSafeSetActiveTab(backTab);
-            } else {
+        <Suspense fallback={<AppShellSkeleton message="Đang tải trang giới thiệu..." />}>
+          <LandingIntroHero
+            onEnterApp={() => {
+              setManualIntroOpen(false);
+              if (isAuthenticated) {
+                checkInAccountAttendance(currentAccountId, { source: 'resume_from_intro' });
+                handleSafeSetActiveTab(getLastValidSavedTab());
+              } else {
+                allowIntroPeekRef.current = true;
+                setActiveTab('auth');
+              }
+            }}
+            onNavigateTab={(tab) => {
+              setManualIntroOpen(false);
+              if (!isAuthenticated && tab !== 'intro') {
+                if (tab !== 'auth') setPendingTargetTab(sanitizeResolvedTab(tab));
+                allowIntroPeekRef.current = true;
+                setActiveTab('auth');
+              } else {
+                handleSafeSetActiveTab(sanitizeResolvedTab(tab));
+              }
+            }}
+            onOpenAuth={() => {
+              setManualIntroOpen(false);
               allowIntroPeekRef.current = true;
               setActiveTab('auth');
-            }
-          }}
-          onNavigateTab={(tab) => {
-            if (!isAuthenticated && tab !== 'intro') {
-              if (tab !== 'auth') setPendingTargetTab(sanitizeResolvedTab(tab));
+              scrollToTop(true);
+            }}
+            onQuickLogin={() => {
+              setManualIntroOpen(false);
               allowIntroPeekRef.current = true;
               setActiveTab('auth');
-            } else {
-              handleSafeSetActiveTab(sanitizeResolvedTab(tab));
-            }
-          }}
-          onOpenAuth={() => {
-            allowIntroPeekRef.current = true;
-            setActiveTab('auth');
-            scrollToTop(true);
-          }}
-          onQuickLogin={() => {
-            allowIntroPeekRef.current = true;
-            setActiveTab('auth');
-            scrollToTop(true);
-            addToast('🔐 Vui lòng đăng nhập bằng tài khoản do Quản Trị Viên cấp để vào học.', 'info');
-          }}
-          isAuthenticated={isAuthenticated}
-          currentActor={currentActor}
-          liveConfig={liveConfig}
-          addToast={addToast}
-        />
+              scrollToTop(true);
+              addToast('🔐 Vui lòng đăng nhập bằng tài khoản do Quản Trị Viên cấp để vào học.', 'info');
+            }}
+            isAuthenticated={isAuthenticated}
+            currentActor={currentActor}
+            liveConfig={liveConfig}
+            addToast={addToast}
+          />
+        </Suspense>
         {!isChildLocked && (
           <Suspense fallback={null}>
             <BackgroundMusicPlayer
@@ -1093,6 +1140,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             }}
             onGoToIntro={() => {
               allowIntroPeekRef.current = true;
+              setManualIntroOpen(true);
               setActiveTab('intro');
               scrollToTop(true);
             }}
@@ -1112,15 +1160,18 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
-        <AuthGateScreen
-          onLoginSuccess={handleLoginSuccess}
-          onGoToIntro={() => {
-            allowIntroPeekRef.current = true;
-            setActiveTab('intro');
-            scrollToTop(true);
-          }}
-          addToast={addToast}
-        />
+        <Suspense fallback={<AppShellSkeleton message="Đang mở cổng đăng nhập..." />}>
+          <AuthGateScreen
+            onLoginSuccess={handleLoginSuccess}
+            onGoToIntro={() => {
+              allowIntroPeekRef.current = true;
+              setManualIntroOpen(true);
+              setActiveTab('intro');
+              scrollToTop(true);
+            }}
+            addToast={addToast}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -1222,7 +1273,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         {renderChildLockOverlays()}
         <div className="relative z-10">
           <SectionErrorBoundary sectionName="AdminDashboard">
-            <AdminDashboardView
+            <Suspense fallback={<AppShellSkeleton message="Đang tải Bảng Quản Trị Admin..." />}>
+              <AdminDashboardView
               currentActor={currentActor}
               currentUser={currentUser}
               onSwitchActor={handleSafeSwitchActor}
@@ -1243,6 +1295,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 setStudentPreviewMode(true);
               }}
             />
+            </Suspense>
           </SectionErrorBoundary>
         </div>
       </div>
@@ -1471,24 +1524,26 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             ) : (
               <div key={`dashboard_${currentAccountId}`} className="w-full">
                 <SectionErrorBoundary sectionName="LearningWorkspace" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
-                  <KidsEnglishDashboard
-                    key={currentAccountId}
-                    plan={null}
-                    addToast={addToast}
-                    activeTab={effectiveActiveTab}
-                    setActiveTab={handleSafeSetActiveTab}
-                    longmanTrigger={longmanTrigger}
-                    userProfileTrigger={userProfileTrigger}
-                    cmsTrigger={cmsTrigger}
-                    homeworkTrigger={homeworkTrigger}
-                    extraModalReq={extraModalReq}
-                    onClearModalTriggers={clearDashboardModalTriggers}
-                    currentActorProps={currentActor}
-                    currentUserProps={currentUser}
-                    canUseDailyPlanner={canUseDailyPlanner}
-                    onSwitchActorProps={handleSafeSwitchActor}
-                    onLogoutProps={handleSafeLogout}
-                  />
+                  <Suspense fallback={<DashboardTabSkeleton />}>
+                    <KidsEnglishDashboard
+                      key={currentAccountId}
+                      plan={null}
+                      addToast={addToast}
+                      activeTab={effectiveActiveTab}
+                      setActiveTab={handleSafeSetActiveTab}
+                      longmanTrigger={longmanTrigger}
+                      userProfileTrigger={userProfileTrigger}
+                      cmsTrigger={cmsTrigger}
+                      homeworkTrigger={homeworkTrigger}
+                      extraModalReq={extraModalReq}
+                      onClearModalTriggers={clearDashboardModalTriggers}
+                      currentActorProps={currentActor}
+                      currentUserProps={currentUser}
+                      canUseDailyPlanner={canUseDailyPlanner}
+                      onSwitchActorProps={handleSafeSwitchActor}
+                      onLogoutProps={handleSafeLogout}
+                    />
+                  </Suspense>
                 </SectionErrorBoundary>
               </div>
             )}

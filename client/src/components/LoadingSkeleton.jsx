@@ -91,12 +91,50 @@ export function DashboardTabSkeleton({ variant = 'grid' } = {}) {
   );
 }
 
-export function AppShellSkeleton() {
+export function AppShellSkeleton({
+  message = 'Đang tải Kids Academy Pro...',
+  subMessage = 'Đang khôi phục đúng bài học & giữ nguyên phiên của bạn...'
+} = {}) {
   return (
-    <div className="min-h-screen min-h-[100dvh] w-full bg-[#070a12] flex flex-col items-center p-2.5 sm:p-6 space-y-4">
+    <div
+      data-app-loading-screen="true"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      className="min-h-screen min-h-[100dvh] w-full bg-[#070a12] text-slate-100 flex flex-col items-center justify-center p-5 relative overflow-hidden select-none"
+    >
       <RouteHydrationBar />
-      <div className="w-full max-w-7xl h-12 sm:h-16 rounded-2xl sm:rounded-3xl bg-[#16102b]/85 border border-pink-300/20 animate-pulse" />
-      <DashboardTabSkeleton />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 28%, rgba(56, 189, 248, 0.14), transparent 52%), radial-gradient(circle at 50% 76%, rgba(244, 114, 182, 0.10), transparent 54%)'
+        }}
+        aria-hidden="true"
+      />
+      <div className="relative z-10 w-full max-w-xs sm:max-w-sm flex flex-col items-center text-center gap-4">
+        <div className="relative w-20 h-20 flex items-center justify-center">
+          <div className="absolute inset-0 rounded-full border-[3px] border-cyan-400/20 border-t-cyan-400 border-r-pink-400 animate-spin" />
+          <div className="w-14 h-14 rounded-2xl overflow-hidden border border-white/20 shadow-[0_10px_30px_rgba(0,0,0,0.65)] bg-slate-900">
+            <img
+              src="/icons/icon-192.png"
+              alt="Kids Academy Pro"
+              className="w-full h-full object-cover"
+            />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <div className="text-sm sm:text-base font-black text-white tracking-wide">
+            {message}
+          </div>
+          <div className="text-xs font-medium text-slate-400 leading-relaxed">
+            {subMessage}
+          </div>
+        </div>
+        <div className="w-44 h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div className="route-progress-bar h-full w-2/5 rounded-full bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-300" />
+        </div>
+      </div>
     </div>
   );
 }

@@ -35,7 +35,20 @@
     </noscript>
   </head>
   <body class="bg-slate-950 text-slate-100 selection:bg-pink-500 selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div
+        data-boot-loading="true"
+        style="min-height:100dvh;width:100%;background:radial-gradient(circle at 50% 25%,rgba(99,102,241,0.18),transparent 52%),#070a12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#f8fafc;text-align:center;"
+      >
+        <div style="position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;">
+          <div style="position:absolute;inset:0;border-radius:9999px;border:3px solid rgba(56,189,248,0.18);border-top-color:#38bdf8;border-right-color:#f472b6;animation:kidsBootSpin 0.9s linear infinite;"></div>
+          <img src="/icons/icon-192.png" alt="Kids Academy Pro" width="52" height="52" style="width:52px;height:52px;border-radius:16px;object-fit:cover;box-shadow:0 8px 24px rgba(0,0,0,0.55);" />
+        </div>
+        <div style="font-size:15px;font-weight:800;letter-spacing:0.01em;color:#f8fafc;">Đang tải Kids Academy Pro...</div>
+        <div style="font-size:12px;font-weight:600;color:#94a3b8;">Đang khôi phục phiên học của bạn</div>
+        <style>@keyframes kidsBootSpin{to{transform:rotate(360deg)}}</style>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
