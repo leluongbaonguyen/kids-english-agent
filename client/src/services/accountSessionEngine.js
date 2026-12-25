@@ -249,6 +249,36 @@ export function isCurrentUserSystemOpsAllowed() {
 }
 
 /**
+ * Authoritative fail-closed gate for Opening / Hosting a Zoom Classroom
+ * and viewing/editing Teacher Private Notes.
+ * Allowed ONLY for:
+ *   1. Teacher accounts (`role === 'teacher'`)
+ *   2. Admin accounts (`role === 'admin'`)
+ *   3. The Nguyễn Ngọc Minh Anh account (`isMinhAnhPlannerAccount(userObj)`)
+ * Denied for all other student accounts and all parent accounts (they may only JOIN open Zoom rooms).
+ */
+export function canHostZoomClassroom(userObj = null) {
+  if (!userObj || typeof userObj !== 'object') return false;
+  const role = String(userObj.role || '').trim().toLowerCase();
+  if (role === 'admin' || role === 'teacher') return true;
+  if (role === 'parent') return false;
+  return isMinhAnhPlannerAccount(userObj);
+}
+
+export function isCurrentUserZoomHostAllowed() {
+  if (!hasWindow()) return false;
+  try {
+    if (window.localStorage.getItem('kids_authenticated') !== 'true') return false;
+    const rawUser = window.localStorage.getItem('v5_user_info');
+    if (!rawUser) return false;
+    const userObj = JSON.parse(rawUser);
+    return canHostZoomClassroom(userObj);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Resolve a stable, collision-free canonical Account ID for any actor / user object.
  */
 export function resolveAccountId(actorId = '', userObj = null) {

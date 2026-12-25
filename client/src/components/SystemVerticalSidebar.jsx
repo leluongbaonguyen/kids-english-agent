@@ -28,8 +28,11 @@ import {
   Globe,
   BookOpen,
   UserCircle2,
-  ArrowLeft
+  ArrowLeft,
+  Video
 } from 'lucide-react';
+import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
+import { useZoomClassroom } from '../contexts/ZoomClassroomContext.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
@@ -178,6 +181,10 @@ function SystemVerticalSidebarInner({
   const coStudyRoom = useCoStudyRoom();
   const isCoStudyConnected = Boolean(coStudyRoom?.isConnected);
   const coStudyRoomCode = coStudyRoom?.roomState?.roomCode || '';
+  const zoomCtx = useZoomClassroom();
+  const zoomLiveCount = zoomCtx?.activeRooms?.length || 0;
+  const zoomInClass = Boolean(zoomCtx?.isInClass);
+  const zoomCanHost = Boolean(zoomCtx?.canHost);
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
 
   useEffect(() => {
@@ -229,6 +236,18 @@ function SystemVerticalSidebarInner({
 
   const toolItems = useMemo(
     () => [
+      {
+        id: 'tool_zoom_classroom',
+        Icon: Video,
+        iconColor: zoomInClass ? 'text-emerald-300' : 'text-cyan-300',
+        label: zoomCanHost ? 'Zoom Dạy Học & Bảng Trắng' : 'Vào Lớp Zoom Trực Tuyến',
+        desc: zoomCanHost
+          ? 'Mở lớp, Bảng trắng, Ghi chú GV & thu nhỏ PiP'
+          : 'Tham gia lớp đang mở cùng Giáo viên (thu nhỏ PiP)',
+        badge: zoomInClass ? 'ON AIR' : zoomLiveCount > 0 ? `${zoomLiveCount} LIVE` : (zoomCanHost ? 'HOST' : 'JOIN'),
+        badgeTone: zoomInClass || zoomLiveCount > 0 ? 'emerald' : 'violet',
+        run: () => openGlobalZoomClassroom()
+      },
       {
         id: 'tool_community_chat',
         Icon: Users,
@@ -354,7 +373,7 @@ function SystemVerticalSidebarInner({
         run: () => onOpenCommandPalette?.()
       }
     ],
-    [aiReminderCount, mistakeActiveCount, activeTab, onOpenLongman, onOpenDashboardModal, onOpenHomework, onOpenCommandPalette]
+    [aiReminderCount, mistakeActiveCount, zoomInClass, zoomLiveCount, zoomCanHost, activeTab, onOpenLongman, onOpenDashboardModal, onOpenHomework, onOpenCommandPalette]
   );
 
   const systemItems = useMemo(

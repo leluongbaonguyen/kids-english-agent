@@ -34,6 +34,8 @@ import { applyLayoutMotifToDocument, resolveLayoutMotif } from './constants/layo
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
+import { ZoomClassroomProvider } from './contexts/ZoomClassroomContext.jsx';
+import GlobalZoomClassroomStudio from './components/GlobalZoomClassroomStudio.jsx';
 import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
 import { AppShellSkeleton, DashboardTabSkeleton } from './components/LoadingSkeleton.jsx';
 import { SectionErrorBoundary, sanitizeCorruptedLocalState } from './components/SectionErrorBoundary.jsx';
@@ -449,6 +451,18 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   useEffect(() => {
     isAuthenticatedRef.current = isAuthenticated;
   }, [isAuthenticated]);
+
+  // Keep global ZoomClassroomProvider synchronized with live auth user & route (no remounts!)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('kids-zoom-sync-context', {
+      detail: {
+        currentUser,
+        isAuthenticated,
+        activeAppTab: activeTab
+      }
+    }));
+  }, [currentUser, isAuthenticated, activeTab]);
 
   // Boot Zero-Loss Vault + Smart Resource Auto-Sleep Manager + Live Cloudflare Admin Sync
   // + V14.0 Auto-Return-to-Intro (3-min away & background kill) + Per-Account Daily Attendance
@@ -1831,16 +1845,22 @@ export default function App() {
           addToast={addToast}
           onNavigateTab={handleCoStudyNavigate}
         >
-          <Suspense fallback={<AppShellSkeleton />}>
-            <MainAppContent
-              toasts={toasts}
-              addToast={addToast}
-              dismissToast={dismissToast}
-              activeSystemError={activeSystemError}
-              setActiveSystemError={setActiveSystemError}
-            />
-          </Suspense>
-          <VietnameseTtsStatusPill />
+          <ZoomClassroomProvider
+            addToast={addToast}
+            onNavigateTab={handleCoStudyNavigate}
+          >
+            <Suspense fallback={<AppShellSkeleton />}>
+              <MainAppContent
+                toasts={toasts}
+                addToast={addToast}
+                dismissToast={dismissToast}
+                activeSystemError={activeSystemError}
+                setActiveSystemError={setActiveSystemError}
+              />
+            </Suspense>
+            <GlobalZoomClassroomStudio addToast={addToast} />
+            <VietnameseTtsStatusPill />
+          </ZoomClassroomProvider>
         </CoStudyRoomProvider>
       </ChildLockProvider>
     </GlobalRenderBoundary>

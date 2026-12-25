@@ -35,6 +35,7 @@ import {
   Palette,
   Zap
 } from 'lucide-react';
+import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
 import { ConfirmActionModal } from './ConfirmActionModal.jsx';
@@ -690,8 +691,18 @@ export default function AdminDashboardView({
             </div>
           </div>
 
-          {/* Primary 1-Tap Anti-Lag Boost + 4 Clean Utility Buttons */}
+          {/* Primary 1-Tap Zoom Classroom + Anti-Lag Boost + 4 Clean Utility Buttons */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
+            <button
+              type="button"
+              data-admin-header-zoom-btn="true"
+              onClick={() => openGlobalZoomClassroom()}
+              title="Mở Phòng Học Zoom Toàn Hệ Thống (Video/Mic, Bảng Trắng đa trang, Sổ Ghi Chú Giáo Viên & Thu nhỏ PiP)"
+              className="px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 hover:brightness-105 text-slate-950 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition whitespace-nowrap"
+            >
+              <Video className="h-3.5 w-3.5 shrink-0 stroke-[2.6]" />
+              <span>Mở Lớp Zoom</span>
+            </button>
             <button
               type="button"
               data-admin-header-antilag-btn="true"

@@ -1,5 +1,7 @@
 import { memo, useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown, Zap, MousePointer2, Moon } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown, Zap, MousePointer2, Moon, Video } from 'lucide-react';
+import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
+import { useZoomClassroom } from '../contexts/ZoomClassroomContext.jsx';
 import { openCuteCursorPicker } from '../services/cuteCursorEngine.js';
 import {
   AUTOPILOT_FEATURES_CATALOG,
@@ -201,6 +203,10 @@ export const Header = memo(function Header({
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
   const coStudyRoom = useCoStudyRoom();
   const isCoStudyConnected = coStudyRoom?.isConnected;
+  const zoomCtx = useZoomClassroom();
+  const zoomInClass = Boolean(zoomCtx?.isInClass);
+  const zoomLiveCount = zoomCtx?.activeRooms?.length || 0;
+  const zoomCanHost = Boolean(zoomCtx?.canHost);
   const isZhRoute = activeTab === 'chinese_dict' || activeTab === 'chinese_writing' || activeTab === 'chinese_theory';
   const activeRateDisplay = isZhRoute && voiceSettings.syncGlobalSpeech === false
     ? (voiceSettings.zhRate ?? 0.9)
@@ -346,6 +352,36 @@ export const Header = memo(function Header({
 
           {/* Right: Ultra-Clean Folder-Style Utility Strip (4 calm controls instead of 10 cluttered icons!) */}
           <div className="flex items-center justify-end gap-1.5 min-w-0 shrink-0">
+            {/* 0.9. Live Zoom Classroom Button (All roles can view/join; ONLY Teacher / Admin / Minh Anh can open) */}
+            <button
+              type="button"
+              data-header-zoom-btn="true"
+              onClick={() => openGlobalZoomClassroom()}
+              className={`relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                zoomInClass
+                  ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.4)]'
+                  : zoomLiveCount > 0
+                    ? 'bg-gradient-to-r from-cyan-500/25 to-indigo-500/25 border-cyan-300/60 text-cyan-100 hover:text-white'
+                    : 'bg-slate-900/90 border-cyan-400/35 text-cyan-200 hover:text-white hover:border-cyan-300/75'
+              }`}
+              title={
+                zoomInClass
+                  ? 'Đang ở trong lớp Zoom — Bấm để mở toàn màn hình'
+                  : zoomCanHost
+                    ? 'Mở Phòng Học Zoom (Quyền Giáo viên / Admin / Minh Anh), Bảng Trắng & Ghi Chú'
+                    : 'Tham gia lớp học Zoom đang mở cùng Giáo viên'
+              }
+              aria-label="Phòng học Zoom trực tuyến"
+            >
+              <Video className={`h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0 ${zoomInClass ? 'text-emerald-300' : 'text-cyan-300'}`} />
+              <span className="hidden lg:inline">{zoomInClass ? 'Đang Học Zoom' : 'Zoom'}</span>
+              {(zoomInClass || zoomLiveCount > 0) && (
+                <span className={`absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full text-white text-[8.5px] font-black leading-none text-center border border-slate-950 ${zoomInClass ? 'bg-emerald-500' : 'bg-cyan-500'}`}>
+                  {zoomInClass ? '●' : zoomLiveCount}
+                </span>
+              )}
+            </button>
+
             {/* 1. Global Real-Time Community Chat */}
             <button
               type="button"

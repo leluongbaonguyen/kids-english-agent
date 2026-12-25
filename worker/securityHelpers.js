@@ -351,6 +351,33 @@ export function isMinhAnhPlannerAccount(userObj) {
   return false;
 }
 
+/**
+ * Authoritative fail-closed predicate:
+ * ONLY Teachers (`teacher`), Admins (`admin`), and the Nguyễn Ngọc Minh Anh account
+ * are permitted to OPEN / CREATE / HOST a Zoom classroom or access Teacher Private Notes.
+ * All other student accounts and parent accounts are strictly denied (can only JOIN open rooms).
+ */
+export function canHostZoomClassroom(userObj) {
+  if (!userObj || typeof userObj !== 'object') return false;
+  const role = String(userObj.role || '').trim().toLowerCase();
+  if (role === 'admin' || role === 'teacher') return true;
+  if (role === 'parent') return false;
+  return isMinhAnhPlannerAccount(userObj);
+}
+
+/**
+ * Normalizes a Zoom classroom room code (e.g. "ZOOM-AB12").
+ */
+export function normalizeZoomRoomCode(raw = '') {
+  const clean = String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 28);
+  if (!clean || clean.length < 3) return '';
+  return clean.startsWith('ZOOM-') ? clean : `ZOOM-${clean.replace(/^ZOOM_?/, '')}`;
+}
+
 export const BLOCKED_VAULT_KEYS = new Set([
   'v5_auth_token',
   'v5_user_info',

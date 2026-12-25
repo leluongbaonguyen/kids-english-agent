@@ -9,7 +9,9 @@ import {
   verifyAdminGateToken,
   parseCookieValue,
   timingSafeEqualBytes,
-  isMinhAnhPlannerAccount
+  isMinhAnhPlannerAccount,
+  canHostZoomClassroom,
+  normalizeZoomRoomCode
 } from './securityHelpers.js';
 import {
   extractAndTranslateYouTubeVideo,
@@ -406,7 +408,7 @@ async function getCoalescedArenaLeaderboard(getAdminStub, sortBy = 'xp', current
  * Relays real-time Co-Play, Co-Watch (Spectator) & Co-Study sessions across ALL games & exercises for 2–12 devices.
  */
 const MAX_ROOM_PEERS = 12;
-const MAX_WS_MESSAGE_BYTES = 65536;
+const MAX_WS_MESSAGE_BYTES = 131072;
 
 export class CoStudyRoomDO extends DurableObject {
   constructor(ctx, env) {
@@ -416,6 +418,30 @@ export class CoStudyRoomDO extends DurableObject {
     this._sharedGameStates = new Map();
     this._activeProposal = null;
     this._recentFeed = [];
+    // Live Zoom Classroom State (isolated per ZOOM_* DO room instance)
+    this._zoomState = {
+      isZoomRoom: false,
+      title: 'Lớp Học Zoom Song Ngữ',
+      subject: 'song_ngu',
+      hostClientId: '',
+      hostUserId: '',
+      hostName: '',
+      allowStudentDraw: false,
+      allowStudentMic: true,
+      allowStudentCam: true,
+      locked: false,
+      spotlightClientId: null,
+      sharedSummary: '',
+      activeTabHint: null,
+      startedAt: Date.now()
+    };
+    this._zoomWhiteboard = {
+      activePageIndex: 0,
+      pages: [{ id: 'p1', name: 'Trang 1', template: 'plain', strokes: [] }]
+    };
+    this._zoomChat = [];
+    this._zoomPoll = null;
+    this._zoomTeacherNotes = null;
   }
 
   _collectPeers() {
@@ -431,17 +457,51 @@ export class CoStudyRoomDO extends DurableObject {
         out.push({
           id: cid,
           clientId: cid,
+          userId: meta.userId || '',
           role: meta.role || 'guest',
+          appRole: meta.appRole || 'student',
+          isZoomHost: Boolean(meta.isZoomHost),
           name: meta.name || (meta.role === 'host' ? 'Chủ Phòng' : 'Bạn Học'),
           avatar: meta.avatar || '🐼',
           coPlayMode: meta.coPlayMode === 'spectating' ? 'spectating' : 'playing',
           watchTargetId: meta.watchTargetId || null,
+          mediaState: meta.mediaState || { micOn: false, camOn: false, screenSharing: false, handRaised: false, speaking: false },
           joinedAt: Number(meta.joinedAt) || Date.now(),
           telemetry: liveTel
         });
       } catch {}
     }
     return out;
+  }
+
+  _buildZoomSnapshotPayload(roomCode = '', includeTeacherNotes = false) {
+    const peers = this._collectPeers();
+    return {
+      type: 'ZOOM_ROOM_SNAPSHOT',
+      roomCode,
+      peerCount: peers.length,
+      peers,
+      zoomState: this._zoomState,
+      whiteboard: this._zoomWhiteboard,
+      chat: this._zoomChat.slice(-60),
+      activePoll: this._zoomPoll,
+      ...(includeTeacherNotes ? { teacherNotes: this._zoomTeacherNotes } : {}),
+      serverTime: Date.now(),
+      _msgId: `zsnap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    };
+  }
+
+  _broadcastZoomFrame(frameObj, { excludeWs = null, hostOnly = false, targetClientId = null } = {}) {
+    const raw = typeof frameObj === 'string' ? frameObj : JSON.stringify(frameObj);
+    for (const peer of this.ctx.getWebSockets()) {
+      if (excludeWs && peer === excludeWs) continue;
+      try {
+        const meta = peer.deserializeAttachment() || {};
+        if (hostOnly && !meta.isZoomHost) continue;
+        if (targetClientId && meta.clientId !== targetClientId) continue;
+        peer.send(raw);
+      } catch {}
+    }
   }
 
   _pushFeed(entry) {
@@ -527,12 +587,35 @@ export class CoStudyRoomDO extends DurableObject {
 
     const activePeers = this.ctx.getWebSockets();
     const url = new URL(request.url);
-    const role = (url.searchParams.get('role') || 'guest').slice(0, 24);
+    const isZoomChannel = request.headers.get('X-Zoom-Channel') === '1' || url.searchParams.get('channel') === 'zoom';
+    const verifiedZoomHost = request.headers.get('X-Zoom-Host') === '1';
+    const verifiedAppRole = (request.headers.get('X-Zoom-Role') || 'student').slice(0, 24);
+    const verifiedUserId = (request.headers.get('X-Zoom-UserId') || '').slice(0, 64);
+    const role = verifiedZoomHost ? 'host' : (url.searchParams.get('role') || 'guest').slice(0, 24);
     const clientId = (url.searchParams.get('clientId') || crypto.randomUUID()).slice(0, 64);
-    const name = (url.searchParams.get('name') || (role === 'host' ? 'Chủ Phòng' : 'Bạn Học')).slice(0, 32);
-    const avatar = (url.searchParams.get('avatar') || '🐼').slice(0, 12);
+    const name = (url.searchParams.get('name') || (role === 'host' ? 'Chủ Phòng' : 'Bạn Học')).slice(0, 48);
+    const avatar = (url.searchParams.get('avatar') || (verifiedZoomHost ? '👩‍🏫' : '🐼')).slice(0, 12);
     const roomCode = (url.searchParams.get('room') || '').slice(0, 32);
     const coPlayMode = url.searchParams.get('mode') === 'spectating' ? 'spectating' : 'playing';
+
+    if (isZoomChannel) {
+      this._zoomState.isZoomRoom = true;
+      const qTitle = (url.searchParams.get('title') || '').trim().slice(0, 120);
+      const qSubject = (url.searchParams.get('subject') || '').trim().slice(0, 32);
+      if (verifiedZoomHost) {
+        if (qTitle) this._zoomState.title = qTitle;
+        if (qSubject) this._zoomState.subject = qSubject;
+        if (!this._zoomState.hostClientId) {
+          this._zoomState.hostClientId = clientId;
+          this._zoomState.hostUserId = verifiedUserId;
+          this._zoomState.hostName = name;
+          this._zoomState.startedAt = Date.now();
+        }
+      }
+      if (!verifiedZoomHost && this._zoomState.locked) {
+        return new Response('Zoom room is locked by host', { status: 403 });
+      }
+    }
 
     // Replace stale socket from the same clientId on quick reconnect so slots never leak
     for (const sock of activePeers) {
@@ -554,21 +637,44 @@ export class CoStudyRoomDO extends DurableObject {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({
       role,
+      appRole: verifiedAppRole,
+      userId: verifiedUserId,
+      isZoomChannel,
+      isZoomHost: verifiedZoomHost,
       clientId,
       name,
       avatar,
       roomCode,
       coPlayMode,
       watchTargetId: null,
+      mediaState: { micOn: false, camOn: false, screenSharing: false, handRaised: false, speaking: false },
       joinedAt: Date.now()
     });
 
     // Immediately broadcast full 2–12 player roster to EVERYONE (including the new joiner!)
     this._broadcastRoster(roomCode);
 
-    // Immediately send live session & telemetry snapshot to the new joiner so late joiners can Co-Play or Spectate in 1 click!
+    // Immediately send live snapshot to the new joiner
     try {
-      server.send(JSON.stringify(this._buildSnapshotPayload(roomCode)));
+      if (isZoomChannel) {
+        server.send(JSON.stringify(this._buildZoomSnapshotPayload(roomCode, verifiedZoomHost)));
+        this._broadcastZoomFrame({
+          type: 'ZOOM_PEER_JOINED',
+          peer: {
+            clientId,
+            userId: verifiedUserId,
+            name,
+            avatar,
+            appRole: verifiedAppRole,
+            isZoomHost: verifiedZoomHost,
+            mediaState: { micOn: false, camOn: false, screenSharing: false, handRaised: false, speaking: false }
+          },
+          peers: this._collectPeers(),
+          serverTime: Date.now()
+        }, { excludeWs: server });
+      } else {
+        server.send(JSON.stringify(this._buildSnapshotPayload(roomCode)));
+      }
     } catch {}
 
     return new Response(null, {
@@ -595,6 +701,344 @@ export class CoStudyRoomDO extends DurableObject {
 
     const prevMeta = ws.deserializeAttachment() || {};
     const senderCid = String(prevMeta.clientId || parsed?._senderId || '').trim();
+
+    // ─── ZOOM CLASSROOM PROTOCOL (Server-enforced Host RBAC + WebRTC + Synced Whiteboard + Teacher Notes) ───
+    if (parsed && typeof parsed.type === 'string' && parsed.type.startsWith('ZOOM_')) {
+      const isHost = Boolean(prevMeta.isZoomHost);
+      const roomCode = prevMeta.roomCode || '';
+
+      if (parsed.type === 'ZOOM_REQUEST_SNAPSHOT') {
+        try {
+          ws.send(JSON.stringify(this._buildZoomSnapshotPayload(roomCode, isHost)));
+        } catch {}
+        return;
+      }
+
+      // Unicast WebRTC Signaling (Offer / Answer / ICE Candidate)
+      if (parsed.type === 'ZOOM_RTC_OFFER' || parsed.type === 'ZOOM_RTC_ANSWER' || parsed.type === 'ZOOM_RTC_ICE') {
+        const targetId = String(parsed.targetClientId || '').trim();
+        if (targetId && senderCid) {
+          this._broadcastZoomFrame({
+            ...parsed,
+            fromClientId: senderCid,
+            fromName: prevMeta.name || 'Học Viên',
+            fromAvatar: prevMeta.avatar || '🐼',
+            fromIsHost: isHost
+          }, { targetClientId: targetId });
+        }
+        return;
+      }
+
+      if (parsed.type === 'ZOOM_MEDIA_STATE') {
+        const st = parsed.mediaState || {};
+        const nextMedia = {
+          micOn: Boolean(st.micOn) && (isHost || this._zoomState.allowStudentMic !== false),
+          camOn: Boolean(st.camOn) && (isHost || this._zoomState.allowStudentCam !== false),
+          screenSharing: Boolean(st.screenSharing),
+          handRaised: Boolean(st.handRaised),
+          speaking: Boolean(st.speaking),
+          currentTab: st.currentTab ? String(st.currentTab).slice(0, 48) : (prevMeta.mediaState?.currentTab || '')
+        };
+        try { ws.serializeAttachment({ ...prevMeta, mediaState: nextMedia }); } catch {}
+        this._broadcastZoomFrame({
+          type: 'ZOOM_MEDIA_STATE',
+          clientId: senderCid,
+          name: prevMeta.name || 'Học Viên',
+          mediaState: nextMedia,
+          peers: this._collectPeers(),
+          serverTime: Date.now()
+        });
+        return;
+      }
+
+      if (parsed.type === 'ZOOM_CHAT_MSG') {
+        const text = String(parsed.text || '').trim().slice(0, 800);
+        if (!text) return;
+        const msg = {
+          id: `zm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          clientId: senderCid,
+          name: prevMeta.name || 'Học Viên',
+          avatar: prevMeta.avatar || '🐼',
+          appRole: prevMeta.appRole || 'student',
+          isHost,
+          text,
+          isAnnouncement: Boolean(isHost && parsed.isAnnouncement),
+          at: Date.now()
+        };
+        this._zoomChat.push(msg);
+        if (this._zoomChat.length > 100) this._zoomChat = this._zoomChat.slice(-100);
+        this._broadcastZoomFrame({ type: 'ZOOM_CHAT_MSG', message: msg });
+        return;
+      }
+
+      if (parsed.type === 'ZOOM_REACTION') {
+        const emoji = String(parsed.emoji || '👏').slice(0, 12);
+        this._broadcastZoomFrame({
+          type: 'ZOOM_REACTION',
+          clientId: senderCid,
+          name: prevMeta.name || 'Học Viên',
+          emoji,
+          at: Date.now()
+        });
+        return;
+      }
+
+      // Synced Multi-Page Whiteboard Events
+      if (parsed.type === 'ZOOM_WB_STROKE') {
+        if (!isHost && !this._zoomState.allowStudentDraw) {
+          try {
+            ws.send(JSON.stringify({
+              type: 'ZOOM_ERROR',
+              code: 'WB_DRAW_LOCKED',
+              error: 'Giáo viên đang khóa quyền vẽ bảng của học viên.'
+            }));
+          } catch {}
+          return;
+        }
+        const pageIdx = Math.max(0, Math.min(this._zoomWhiteboard.pages.length - 1, Number(parsed.pageIndex ?? this._zoomWhiteboard.activePageIndex) || 0));
+        const page = this._zoomWhiteboard.pages[pageIdx];
+        if (page && parsed.stroke && typeof parsed.stroke === 'object') {
+          const cleanStroke = {
+            ...parsed.stroke,
+            id: String(parsed.stroke.id || `st_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`).slice(0, 48),
+            authorId: senderCid,
+            authorName: prevMeta.name || 'Giáo Viên'
+          };
+          if (cleanStroke.tool !== 'laser') {
+            page.strokes.push(cleanStroke);
+            if (page.strokes.length > 450) page.strokes = page.strokes.slice(-450);
+          }
+          this._broadcastZoomFrame({
+            type: 'ZOOM_WB_STROKE',
+            pageIndex: pageIdx,
+            stroke: cleanStroke
+          }, { excludeWs: ws });
+        }
+        return;
+      }
+
+      if (parsed.type === 'ZOOM_WB_UNDO') {
+        if (!isHost && !this._zoomState.allowStudentDraw) return;
+        const pageIdx = Math.max(0, Math.min(this._zoomWhiteboard.pages.length - 1, Number(parsed.pageIndex ?? this._zoomWhiteboard.activePageIndex) || 0));
+        const page = this._zoomWhiteboard.pages[pageIdx];
+        if (page && page.strokes.length > 0) {
+          if (isHost) {
+            page.strokes.pop();
+          } else {
+            for (let i = page.strokes.length - 1; i >= 0; i -= 1) {
+              if (page.strokes[i]?.authorId === senderCid) {
+                page.strokes.splice(i, 1);
+                break;
+              }
+            }
+          }
+          this._broadcastZoomFrame({
+            type: 'ZOOM_WB_SYNC',
+            whiteboard: this._zoomWhiteboard
+          });
+        }
+        return;
+      }
+
+      if (parsed.type === 'ZOOM_WB_CLEAR' || parsed.type === 'ZOOM_WB_PAGE_ADD' || parsed.type === 'ZOOM_WB_PAGE_SELECT' || parsed.type === 'ZOOM_WB_TEMPLATE' || parsed.type === 'ZOOM_WB_PERMISSION') {
+        if (!isHost) {
+          try {
+            ws.send(JSON.stringify({
+              type: 'ZOOM_ERROR',
+              code: 'ZOOM_HOST_ONLY',
+              error: 'Chỉ Giáo viên / Admin / Minh Anh mới có quyền điều khiển trang bảng trắng.'
+            }));
+          } catch {}
+          return;
+        }
+        if (parsed.type === 'ZOOM_WB_CLEAR') {
+          const pageIdx = Math.max(0, Math.min(this._zoomWhiteboard.pages.length - 1, Number(parsed.pageIndex ?? this._zoomWhiteboard.activePageIndex) || 0));
+          if (this._zoomWhiteboard.pages[pageIdx]) {
+            this._zoomWhiteboard.pages[pageIdx].strokes = [];
+          }
+        } else if (parsed.type === 'ZOOM_WB_PAGE_ADD') {
+          if (this._zoomWhiteboard.pages.length < 15) {
+            const nextNum = this._zoomWhiteboard.pages.length + 1;
+            const tpl = String(parsed.template || 'plain').slice(0, 24);
+            this._zoomWhiteboard.pages.push({
+              id: `p_${Date.now().toString(36)}_${nextNum}`,
+              name: String(parsed.name || `Trang ${nextNum}`).slice(0, 40),
+              template: tpl,
+              strokes: []
+            });
+            this._zoomWhiteboard.activePageIndex = this._zoomWhiteboard.pages.length - 1;
+          }
+        } else if (parsed.type === 'ZOOM_WB_PAGE_SELECT') {
+          const idx = Math.max(0, Math.min(this._zoomWhiteboard.pages.length - 1, Number(parsed.pageIndex) || 0));
+          this._zoomWhiteboard.activePageIndex = idx;
+        } else if (parsed.type === 'ZOOM_WB_TEMPLATE') {
+          const pageIdx = Math.max(0, Math.min(this._zoomWhiteboard.pages.length - 1, Number(parsed.pageIndex ?? this._zoomWhiteboard.activePageIndex) || 0));
+          const allowedTpl = new Set(['plain', 'ruled', 'grid', 'tianzige', 'chalkboard']);
+          const nextTpl = allowedTpl.has(String(parsed.template || '')) ? String(parsed.template) : 'plain';
+          if (this._zoomWhiteboard.pages[pageIdx]) {
+            this._zoomWhiteboard.pages[pageIdx].template = nextTpl;
+          }
+        } else if (parsed.type === 'ZOOM_WB_PERMISSION') {
+          this._zoomState.allowStudentDraw = Boolean(parsed.allowStudentDraw);
+        }
+        this._broadcastZoomFrame({
+          type: 'ZOOM_WB_SYNC',
+          whiteboard: this._zoomWhiteboard,
+          allowStudentDraw: this._zoomState.allowStudentDraw
+        });
+        return;
+      }
+
+      // Live Poll Vote (any participant)
+      if (parsed.type === 'ZOOM_POLL_VOTE' && this._zoomPoll && parsed.pollId === this._zoomPoll.id) {
+        const optId = String(parsed.optionId || '').slice(0, 40);
+        if (senderCid && optId) {
+          this._zoomPoll.votes = {
+            ...(this._zoomPoll.votes || {}),
+            [senderCid]: { optionId: optId, name: prevMeta.name || 'Học Viên', at: Date.now() }
+          };
+          this._broadcastZoomFrame({ type: 'ZOOM_POLL_SYNC', activePoll: this._zoomPoll });
+        }
+        return;
+      }
+
+      // ─── STRICT HOST-ONLY COMMANDS (Teacher / Admin / Minh Anh ONLY) ───
+      const hostOnlyTypes = new Set([
+        'ZOOM_POLL_START',
+        'ZOOM_POLL_CLOSE',
+        'ZOOM_BROADCAST_SUMMARY',
+        'ZOOM_NAV_FOLLOW',
+        'ZOOM_TEACHER_NOTE_SYNC',
+        'ZOOM_MUTE_ALL',
+        'ZOOM_LOWER_ALL_HANDS',
+        'ZOOM_LOCK_ROOM',
+        'ZOOM_SPOTLIGHT',
+        'ZOOM_END_CLASS'
+      ]);
+      if (hostOnlyTypes.has(parsed.type)) {
+        if (!isHost) {
+          try {
+            ws.send(JSON.stringify({
+              type: 'ZOOM_ERROR',
+              code: 'ZOOM_HOST_FORBIDDEN',
+              error: 'Chỉ Giáo viên, Admin và Tài khoản Nguyễn Ngọc Minh Anh mới được thực hiện thao tác quản trị lớp Zoom!'
+            }));
+          } catch {}
+          return;
+        }
+
+        if (parsed.type === 'ZOOM_POLL_START' && parsed.poll) {
+          const p = parsed.poll;
+          this._zoomPoll = {
+            id: `zpoll_${Date.now()}`,
+            question: String(p.question || 'Câu hỏi kiểm tra nhanh').slice(0, 200),
+            options: Array.isArray(p.options)
+              ? p.options.slice(0, 6).map((o, i) => ({
+                  id: String(o?.id || `o_${i}`).slice(0, 32),
+                  label: String(o?.label || '').slice(0, 100)
+                })).filter((o) => o.label)
+              : [],
+            correctOptionId: p.correctOptionId ? String(p.correctOptionId).slice(0, 32) : null,
+            votes: {},
+            status: 'open',
+            createdAt: Date.now(),
+            hostName: prevMeta.name || 'Giáo Viên'
+          };
+          this._broadcastZoomFrame({ type: 'ZOOM_POLL_SYNC', activePoll: this._zoomPoll });
+        } else if (parsed.type === 'ZOOM_POLL_CLOSE') {
+          if (this._zoomPoll) {
+            this._zoomPoll.status = 'closed';
+            this._broadcastZoomFrame({ type: 'ZOOM_POLL_SYNC', activePoll: this._zoomPoll });
+          }
+        } else if (parsed.type === 'ZOOM_BROADCAST_SUMMARY') {
+          this._zoomState.sharedSummary = String(parsed.summary || '').slice(0, 6000);
+          this._broadcastZoomFrame({
+            type: 'ZOOM_BROADCAST_SUMMARY',
+            summary: this._zoomState.sharedSummary,
+            hostName: prevMeta.name || 'Giáo Viên',
+            at: Date.now()
+          });
+        } else if (parsed.type === 'ZOOM_NAV_FOLLOW') {
+          this._zoomState.activeTabHint = {
+            tabId: String(parsed.tabId || 'home').slice(0, 48),
+            label: String(parsed.label || 'Trang bài học').slice(0, 100),
+            hostName: prevMeta.name || 'Giáo Viên',
+            at: Date.now()
+          };
+          this._broadcastZoomFrame({
+            type: 'ZOOM_NAV_FOLLOW',
+            ...this._zoomState.activeTabHint
+          }, { excludeWs: ws });
+        } else if (parsed.type === 'ZOOM_TEACHER_NOTE_SYNC') {
+          this._zoomTeacherNotes = parsed.notes || null;
+          // STRICT PRIVACY: ONLY relay private teacher notes to other verified Host/Teacher/Admin/Minh Anh connections!
+          this._broadcastZoomFrame({
+            type: 'ZOOM_TEACHER_NOTE_SYNC',
+            notes: this._zoomTeacherNotes,
+            updatedBy: prevMeta.name || 'Giáo Viên',
+            at: Date.now()
+          }, { excludeWs: ws, hostOnly: true });
+        } else if (parsed.type === 'ZOOM_MUTE_ALL') {
+          for (const sock of this.ctx.getWebSockets()) {
+            try {
+              const m = sock.deserializeAttachment() || {};
+              if (!m.isZoomHost) {
+                sock.serializeAttachment({
+                  ...m,
+                  mediaState: { ...(m.mediaState || {}), micOn: false, speaking: false }
+                });
+              }
+            } catch {}
+          }
+          this._broadcastZoomFrame({
+            type: 'ZOOM_MUTE_ALL',
+            byName: prevMeta.name || 'Giáo Viên',
+            peers: this._collectPeers(),
+            at: Date.now()
+          });
+        } else if (parsed.type === 'ZOOM_LOWER_ALL_HANDS') {
+          for (const sock of this.ctx.getWebSockets()) {
+            try {
+              const m = sock.deserializeAttachment() || {};
+              sock.serializeAttachment({
+                ...m,
+                mediaState: { ...(m.mediaState || {}), handRaised: false }
+              });
+            } catch {}
+          }
+          this._broadcastZoomFrame({
+            type: 'ZOOM_LOWER_ALL_HANDS',
+            byName: prevMeta.name || 'Giáo Viên',
+            peers: this._collectPeers(),
+            at: Date.now()
+          });
+        } else if (parsed.type === 'ZOOM_LOCK_ROOM') {
+          this._zoomState.locked = Boolean(parsed.locked);
+          this._broadcastZoomFrame({
+            type: 'ZOOM_STATE_PATCH',
+            zoomState: this._zoomState
+          });
+        } else if (parsed.type === 'ZOOM_SPOTLIGHT') {
+          this._zoomState.spotlightClientId = parsed.targetClientId ? String(parsed.targetClientId).slice(0, 64) : null;
+          this._broadcastZoomFrame({
+            type: 'ZOOM_STATE_PATCH',
+            zoomState: this._zoomState
+          });
+        } else if (parsed.type === 'ZOOM_END_CLASS') {
+          this._broadcastZoomFrame({
+            type: 'ZOOM_END_CLASS',
+            byName: prevMeta.name || 'Giáo Viên',
+            at: Date.now()
+          });
+          this._zoomWhiteboard = { activePageIndex: 0, pages: [{ id: 'p1', name: 'Trang 1', template: 'plain', strokes: [] }] };
+          this._zoomChat = [];
+          this._zoomPoll = null;
+          this._zoomTeacherNotes = null;
+        }
+        return;
+      }
+      return;
+    }
 
     // Keep server-side attachment synchronized whenever a player announces or updates profile
     if (parsed && (parsed.type === 'HOST_WELCOME' || parsed.type === 'GUEST_HELLO' || parsed.type === 'PLAYER_INFO_UPDATE' || parsed.type === 'REQUEST_ROSTER')) {
@@ -830,9 +1274,12 @@ export class CoStudyRoomDO extends DurableObject {
       this._sharedGameStates.clear();
       this._activeProposal = null;
       this._recentFeed = [];
+      if (meta.isZoomChannel) {
+        this._zoomPoll = null;
+      }
     }
     const notice = JSON.stringify({
-      type: 'RELAY_PEER_LEFT',
+      type: meta.isZoomChannel ? 'ZOOM_PEER_LEFT' : 'RELAY_PEER_LEFT',
       clientId: meta.clientId || null,
       role: meta.role || null,
       name: meta.name || null,
@@ -947,6 +1394,50 @@ export default {
 
     // Helper: deterministic primary SystemAdminDO stub
     const getAdminStub = () => env.SYSTEM_ADMIN.getByName('primary-production-system');
+
+    // 1a. Live Zoom Classroom WebSocket Endpoint: /ws/zoom/<ROOM_CODE>
+    // Enforces strict JWT verification & Host RBAC (Teacher / Admin / Nguyễn Ngọc Minh Anh ONLY can open/host!)
+    if (url.pathname.startsWith('/ws/zoom/')) {
+      const decoded = safeDecodeUriComponent(url.pathname.slice('/ws/zoom/'.length));
+      if (!decoded.ok) {
+        return new Response('Malformed Zoom room code', { status: 400 });
+      }
+      const roomCode = normalizeZoomRoomCode(decoded.value);
+      if (!roomCode) {
+        return new Response('Invalid Zoom room code', { status: 400 });
+      }
+      const wsToken = (url.searchParams.get('token') || extractBearerToken(request) || '').trim();
+      const user = await verifyTokenCached(getAdminStub, wsToken);
+      if (!user || !user.id) {
+        return new Response('Unauthorized: Vui lòng đăng nhập để vào phòng Zoom.', { status: 401 });
+      }
+      const isZoomHost = canHostZoomClassroom(user);
+      const intent = String(url.searchParams.get('intent') || 'join').trim().toLowerCase();
+      if (intent === 'host' && !isZoomHost) {
+        return new Response('Forbidden: Chỉ Giáo viên, Admin và Tài khoản Nguyễn Ngọc Minh Anh mới được mở phòng Zoom!', { status: 403 });
+      }
+      if (!isZoomHost) {
+        const passcodeAttempt = url.searchParams.get('passcode') || '';
+        const joinCheck = await getAdminStub().getZoomJoinInfo(user, roomCode, passcodeAttempt);
+        if (!joinCheck?.ok) {
+          return new Response(joinCheck?.error || 'Phòng Zoom chưa được mở hoặc đã bị khóa.', { status: joinCheck?.status || 403 });
+        }
+      }
+      const stub = env.CO_STUDY_ROOM.getByName(`ZCLASS_${roomCode}`);
+      const fwdHeaders = new Headers(request.headers);
+      fwdHeaders.set('X-Zoom-Channel', '1');
+      fwdHeaders.set('X-Zoom-Host', isZoomHost ? '1' : '0');
+      fwdHeaders.set('X-Zoom-Role', String(user.role || 'student').toLowerCase());
+      fwdHeaders.set('X-Zoom-UserId', String(user.id || ''));
+      const fwdUrl = new URL(request.url);
+      fwdUrl.searchParams.delete('token');
+      fwdUrl.searchParams.set('channel', 'zoom');
+      fwdUrl.searchParams.set('room', roomCode);
+      return stub.fetch(new Request(fwdUrl.toString(), {
+        method: request.method,
+        headers: fwdHeaders
+      }));
+    }
 
     // 1b. Real-time Cross-Device Vault WebSocket Relay: /ws/vault
     if (url.pathname === '/ws/vault') {
@@ -3474,7 +3965,101 @@ export default {
       }
     }
 
-    // 6.4 Global Real-Time Community Chat (Connects ALL Students, Parents & Admin) + Room Status + Deep Logic Audit
+    // 6.4 Global Real-Time Community Chat (Connects ALL Students, Parents & Admin) + Room Status + Live Zoom Classroom API
+    if (url.pathname === '/api/v1/zoom/rooms/active' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) {
+        return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập để xem danh sách phòng Zoom.' }, 401, reqHeaders);
+      }
+      const res = await getAdminStub().listActiveZoomClassrooms(user);
+      return jsonResponse(res, 200, reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/zoom/rooms' && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) {
+        return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập trước.' }, 401, reqHeaders);
+      }
+      if (!canHostZoomClassroom(user)) {
+        return jsonResponse({
+          ok: false,
+          code: 'ZOOM_HOST_FORBIDDEN',
+          error: 'Chỉ Giáo viên, Quản trị viên (Admin) và Tài khoản Nguyễn Ngọc Minh Anh mới có quyền mở phòng Zoom học bài!'
+        }, 403, reqHeaders);
+      }
+      const body = await safeReadBody(request, 32768);
+      const res = await getAdminStub().createZoomClassroom(user, body);
+      return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/zoom/teacher-notes/history' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) {
+        return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      }
+      if (!canHostZoomClassroom(user)) {
+        return jsonResponse({
+          ok: false,
+          code: 'ZOOM_TEACHER_NOTES_FORBIDDEN',
+          error: 'Chỉ Giáo viên, Admin và Tài khoản Nguyễn Ngọc Minh Anh mới có quyền truy cập sổ ghi chú dạy học.'
+        }, 403, reqHeaders);
+      }
+      const limit = Number(url.searchParams.get('limit') || 25);
+      const res = await getAdminStub().listZoomTeacherNotesHistory(user, limit);
+      return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/zoom/rooms/')) {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) {
+        return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập để tham gia Zoom.' }, 401, reqHeaders);
+      }
+      const rest = url.pathname.slice('/api/v1/zoom/rooms/'.length).split('/');
+      const rawCode = safeDecodeUriComponent(rest[0] || '');
+      const subPath = rest[1] || '';
+      if (!rawCode.ok || !rawCode.value) {
+        return jsonResponse({ ok: false, error: 'Mã phòng Zoom không hợp lệ.' }, 400, reqHeaders);
+      }
+
+      if (subPath === 'join' && method === 'GET') {
+        const passcode = url.searchParams.get('passcode') || '';
+        const res = await getAdminStub().getZoomJoinInfo(user, rawCode.value, passcode);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      }
+
+      if (subPath === 'teacher-notes' && method === 'GET') {
+        if (!canHostZoomClassroom(user)) {
+          return jsonResponse({ ok: false, code: 'ZOOM_TEACHER_NOTES_FORBIDDEN', error: 'Không có quyền xem ghi chú giáo viên.' }, 403, reqHeaders);
+        }
+        const res = await getAdminStub().getZoomTeacherNotes(user, rawCode.value);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      }
+
+      if (subPath === 'teacher-notes' && (method === 'PUT' || method === 'POST')) {
+        if (!canHostZoomClassroom(user)) {
+          return jsonResponse({ ok: false, code: 'ZOOM_TEACHER_NOTES_FORBIDDEN', error: 'Không có quyền lưu ghi chú giáo viên.' }, 403, reqHeaders);
+        }
+        const body = await safeReadBody(request, 98304);
+        const res = await getAdminStub().saveZoomTeacherNotes(user, rawCode.value, body);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      }
+
+      if (!subPath && method === 'PATCH') {
+        const body = await safeReadBody(request, 32768);
+        const res = await getAdminStub().updateZoomClassroom(user, rawCode.value, body);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      }
+
+      if (!subPath && method === 'DELETE') {
+        const res = await getAdminStub().endZoomClassroom(user, rawCode.value);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      }
+    }
+
     if (url.pathname === '/api/v1/rooms/status' && method === 'GET') {
       const code = String(url.searchParams.get('code') || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
       if (!code || code.length < 2) {

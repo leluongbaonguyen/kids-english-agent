@@ -19,6 +19,8 @@ import {
   parseUserAgentInfo,
   maskIpAddress,
   isMinhAnhPlannerAccount,
+  canHostZoomClassroom,
+  normalizeZoomRoomCode,
   isVaultKeyAllowedForUser
 } from './securityHelpers.js';
 
@@ -790,6 +792,48 @@ export class SystemAdminDO extends DurableObject {
         muted_by TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS zoom_classrooms (
+        room_code TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        subject TEXT NOT NULL DEFAULT 'song_ngu',
+        host_user_id TEXT NOT NULL,
+        host_name TEXT NOT NULL,
+        host_role TEXT NOT NULL,
+        host_avatar TEXT DEFAULT '👩‍🏫',
+        status TEXT NOT NULL DEFAULT 'live',
+        allow_student_draw INTEGER NOT NULL DEFAULT 0,
+        allow_student_mic INTEGER NOT NULL DEFAULT 1,
+        allow_student_cam INTEGER NOT NULL DEFAULT 1,
+        locked INTEGER NOT NULL DEFAULT 0,
+        passcode TEXT DEFAULT '',
+        shared_summary TEXT DEFAULT '',
+        agenda_json TEXT DEFAULT '[]',
+        participant_count INTEGER NOT NULL DEFAULT 1,
+        started_at TEXT NOT NULL,
+        ended_at TEXT DEFAULT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_zoom_classrooms_status ON zoom_classrooms(status, updated_at DESC);
+
+      CREATE TABLE IF NOT EXISTS zoom_teacher_notes (
+        id TEXT PRIMARY KEY,
+        room_code TEXT NOT NULL,
+        host_user_id TEXT NOT NULL,
+        host_name TEXT DEFAULT '',
+        title TEXT NOT NULL,
+        subject TEXT DEFAULT 'song_ngu',
+        agenda_json TEXT DEFAULT '[]',
+        private_notes TEXT DEFAULT '',
+        student_evals_json TEXT DEFAULT '{}',
+        homework_summary TEXT DEFAULT '',
+        whiteboard_meta_json TEXT DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_zoom_teacher_notes_room ON zoom_teacher_notes(room_code, updated_at DESC);
     `);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
@@ -6472,6 +6516,356 @@ export class SystemAdminDO extends DurableObject {
     sql.exec('DELETE FROM daily_scenarios WHERE id = ?', cleanId);
     this._recordAudit('SCENARIO.DELETE', 'DAILY_SCENARIO', cleanId, `Xóa tình huống "${row.title_vi}"`, actor);
     return { ok: true, deletedId: cleanId };
+  }
+
+  // ============================================================================
+  // ZOOM HỌC BÀI TRỰC TUYẾN — RBAC (Teacher / Admin / Nguyễn Ngọc Minh Anh ONLY)
+  // ============================================================================
+  _formatZoomRoomRow(row, includeHostSecrets = false) {
+    if (!row) return null;
+    let agenda = [];
+    try {
+      agenda = JSON.parse(row.agenda_json || '[]');
+      if (!Array.isArray(agenda)) agenda = [];
+    } catch {
+      agenda = [];
+    }
+    return {
+      roomCode: row.room_code,
+      title: row.title,
+      subject: row.subject || 'song_ngu',
+      hostUserId: row.host_user_id,
+      hostName: row.host_name,
+      hostRole: row.host_role,
+      hostAvatar: row.host_avatar || '👩‍🏫',
+      status: row.status || 'live',
+      allowStudentDraw: Number(row.allow_student_draw) === 1,
+      allowStudentMic: Number(row.allow_student_mic) !== 0,
+      allowStudentCam: Number(row.allow_student_cam) !== 0,
+      locked: Number(row.locked) === 1,
+      hasPasscode: Boolean(String(row.passcode || '').trim()),
+      ...(includeHostSecrets ? { passcode: String(row.passcode || '') } : {}),
+      sharedSummary: row.shared_summary || '',
+      agenda,
+      participantCount: Math.max(0, Number(row.participant_count) || 0),
+      startedAt: row.started_at,
+      endedAt: row.ended_at || null,
+      updatedAt: row.updated_at
+    };
+  }
+
+  _pruneStaleZoomRooms() {
+    const sql = this.ctx.storage.sql;
+    const cutoff = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+    try {
+      sql.exec(
+        "UPDATE zoom_classrooms SET status = 'ended', ended_at = ?, updated_at = ? WHERE status = 'live' AND updated_at < ?",
+        new Date().toISOString(),
+        new Date().toISOString(),
+        cutoff
+      );
+    } catch {}
+  }
+
+  listActiveZoomClassrooms(user = null) {
+    this._pruneStaleZoomRooms();
+    const sql = this.ctx.storage.sql;
+    const isHostCapable = canHostZoomClassroom(user);
+    const rows = sql
+      .exec("SELECT * FROM zoom_classrooms WHERE status = 'live' ORDER BY updated_at DESC LIMIT 24")
+      .toArray();
+    return {
+      ok: true,
+      canHost: isHostCapable,
+      rooms: rows.map((r) => this._formatZoomRoomRow(r, isHostCapable))
+    };
+  }
+
+  createZoomClassroom(user, payload = {}) {
+    if (!canHostZoomClassroom(user)) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'ZOOM_HOST_FORBIDDEN',
+        error: 'Chỉ Giáo viên, Quản trị viên (Admin) và Tài khoản Nguyễn Ngọc Minh Anh mới có quyền mở phòng Zoom học bài!'
+      };
+    }
+    this._pruneStaleZoomRooms();
+    const sql = this.ctx.storage.sql;
+    const now = new Date().toISOString();
+    const randomSuffix = Math.random().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4).padEnd(4, '9');
+    const requestedCode = normalizeZoomRoomCode(payload.roomCode || '');
+    const roomCode = requestedCode || `ZOOM-${randomSuffix}`;
+    const title = String(payload.title || 'Lớp Học Zoom Song Ngữ Trực Tuyến').trim().slice(0, 120) || 'Lớp Học Zoom Song Ngữ';
+    const validSubjects = new Set(['song_ngu', 'english', 'chinese', 'homework_review', 'exam_prep', 'free_study']);
+    const subject = validSubjects.has(String(payload.subject || '').trim()) ? String(payload.subject).trim() : 'song_ngu';
+    const allowStudentDraw = payload.allowStudentDraw ? 1 : 0;
+    const allowStudentMic = payload.allowStudentMic === false ? 0 : 1;
+    const allowStudentCam = payload.allowStudentCam === false ? 0 : 1;
+    const passcode = String(payload.passcode || '').trim().slice(0, 16);
+    const agendaArr = Array.isArray(payload.agenda)
+      ? payload.agenda.slice(0, 20).map((item, idx) => ({
+          id: String(item?.id || `ag_${idx + 1}`).slice(0, 40),
+          text: String(item?.text || '').trim().slice(0, 160),
+          minutes: Math.max(1, Math.min(180, Number(item?.minutes) || 10)),
+          done: Boolean(item?.done)
+        })).filter((a) => a.text)
+      : [
+          { id: 'ag_1', text: 'Khởi động & kiểm tra từ vựng buổi trước', minutes: 5, done: false },
+          { id: 'ag_2', text: 'Giảng bài mới trên bảng trắng & luyện phát âm', minutes: 20, done: false },
+          { id: 'ag_3', text: 'Thực hành tương tác & sửa lỗi cho từng học viên', minutes: 15, done: false },
+          { id: 'ag_4', text: 'Tổng kết trọng tâm & giao bài tập về nhà', minutes: 5, done: false }
+        ];
+    const hostName = String(user.displayName || user.display_name || user.username || 'Giáo Viên').trim().slice(0, 80);
+    const hostRole = String(user.role || 'teacher').trim().toLowerCase();
+    const hostAvatar = hostRole === 'admin' ? '🛡️' : hostRole === 'teacher' ? '👩‍🏫' : '🦄';
+
+    sql.exec(
+      `INSERT OR REPLACE INTO zoom_classrooms (
+         room_code, title, subject, host_user_id, host_name, host_role, host_avatar,
+         status, allow_student_draw, allow_student_mic, allow_student_cam, locked,
+         passcode, shared_summary, agenda_json, participant_count, started_at, ended_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'live', ?, ?, ?, 0, ?, '', ?, 1, ?, NULL, ?)`,
+      roomCode,
+      title,
+      subject,
+      String(user.id || 'host'),
+      hostName,
+      hostRole,
+      hostAvatar,
+      allowStudentDraw,
+      allowStudentMic,
+      allowStudentCam,
+      passcode,
+      JSON.stringify(agendaArr),
+      now,
+      now
+    );
+
+    const noteId = `zn_${roomCode}`;
+    const existingNote = sql.exec('SELECT id FROM zoom_teacher_notes WHERE id = ? LIMIT 1', noteId).toArray()[0];
+    if (!existingNote) {
+      sql.exec(
+        `INSERT INTO zoom_teacher_notes (
+           id, room_code, host_user_id, host_name, title, subject,
+           agenda_json, private_notes, student_evals_json, homework_summary, whiteboard_meta_json,
+           created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, '', '{}', '', '[]', ?, ?)`,
+        noteId,
+        roomCode,
+        String(user.id || 'host'),
+        hostName,
+        title,
+        subject,
+        JSON.stringify(agendaArr),
+        now,
+        now
+      );
+    }
+
+    this._recordAudit('ZOOM.OPEN', 'ZOOM_ROOM', roomCode, `${hostName} (${hostRole}) mở phòng Zoom "${title}"`, hostName);
+    const created = sql.exec('SELECT * FROM zoom_classrooms WHERE room_code = ? LIMIT 1', roomCode).one();
+    return {
+      ok: true,
+      room: this._formatZoomRoomRow(created, true)
+    };
+  }
+
+  getZoomJoinInfo(user, rawRoomCode, passcodeAttempt = '') {
+    this._pruneStaleZoomRooms();
+    const sql = this.ctx.storage.sql;
+    const roomCode = normalizeZoomRoomCode(rawRoomCode);
+    if (!roomCode) return { ok: false, status: 400, error: 'Mã phòng Zoom không hợp lệ.' };
+    const row = sql.exec('SELECT * FROM zoom_classrooms WHERE room_code = ? LIMIT 1', roomCode).toArray()[0];
+    const isHost = canHostZoomClassroom(user);
+    if (!row || row.status !== 'live') {
+      return {
+        ok: false,
+        status: 404,
+        code: 'ZOOM_ROOM_NOT_LIVE',
+        error: isHost
+          ? `Phòng ${roomCode} hiện chưa mở hoặc đã kết thúc. Bạn có thể mở phòng mới ngay!`
+          : `Phòng ${roomCode} chưa được Giáo viên/Admin mở hoặc đã kết thúc. Vui lòng đợi Giáo viên mở lớp nhé!`
+      };
+    }
+    if (!isHost && Number(row.locked) === 1) {
+      return { ok: false, status: 403, code: 'ZOOM_ROOM_LOCKED', error: 'Phòng học này đã được Giáo viên khóa không nhận thêm người vào.' };
+    }
+    const storedPass = String(row.passcode || '').trim();
+    if (!isHost && storedPass && String(passcodeAttempt || '').trim() !== storedPass) {
+      return { ok: false, status: 403, code: 'ZOOM_PASSCODE_REQUIRED', error: 'Vui lòng nhập đúng mật khẩu phòng Zoom do Giáo viên cung cấp.' };
+    }
+    return {
+      ok: true,
+      isHost,
+      room: this._formatZoomRoomRow(row, isHost)
+    };
+  }
+
+  updateZoomClassroom(user, rawRoomCode, payload = {}) {
+    if (!canHostZoomClassroom(user)) {
+      return { ok: false, status: 403, code: 'ZOOM_HOST_FORBIDDEN', error: 'Chỉ Giáo viên, Admin và Nguyễn Ngọc Minh Anh mới có quyền điều chỉnh lớp Zoom.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const roomCode = normalizeZoomRoomCode(rawRoomCode);
+    const row = sql.exec('SELECT * FROM zoom_classrooms WHERE room_code = ? LIMIT 1', roomCode).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy phòng Zoom.' };
+    const now = new Date().toISOString();
+    const nextTitle = payload.title ? String(payload.title).trim().slice(0, 120) : row.title;
+    const nextDraw = payload.allowStudentDraw !== undefined ? (payload.allowStudentDraw ? 1 : 0) : row.allow_student_draw;
+    const nextMic = payload.allowStudentMic !== undefined ? (payload.allowStudentMic ? 1 : 0) : row.allow_student_mic;
+    const nextCam = payload.allowStudentCam !== undefined ? (payload.allowStudentCam ? 1 : 0) : row.allow_student_cam;
+    const nextLocked = payload.locked !== undefined ? (payload.locked ? 1 : 0) : row.locked;
+    const nextSummary = payload.sharedSummary !== undefined ? String(payload.sharedSummary || '').slice(0, 6000) : row.shared_summary;
+    const nextAgenda = Array.isArray(payload.agenda) ? JSON.stringify(payload.agenda.slice(0, 25)) : row.agenda_json;
+    const nextCount = payload.participantCount !== undefined ? Math.max(0, Math.min(50, Number(payload.participantCount) || 0)) : row.participant_count;
+    sql.exec(
+      `UPDATE zoom_classrooms SET
+         title = ?, allow_student_draw = ?, allow_student_mic = ?, allow_student_cam = ?,
+         locked = ?, shared_summary = ?, agenda_json = ?, participant_count = ?, updated_at = ?
+       WHERE room_code = ?`,
+      nextTitle, nextDraw, nextMic, nextCam, nextLocked, nextSummary, nextAgenda, nextCount, now, roomCode
+    );
+    const updated = sql.exec('SELECT * FROM zoom_classrooms WHERE room_code = ? LIMIT 1', roomCode).one();
+    return { ok: true, room: this._formatZoomRoomRow(updated, true) };
+  }
+
+  endZoomClassroom(user, rawRoomCode) {
+    if (!canHostZoomClassroom(user)) {
+      return { ok: false, status: 403, code: 'ZOOM_HOST_FORBIDDEN', error: 'Chỉ Giáo viên, Admin và Nguyễn Ngọc Minh Anh mới có quyền kết thúc lớp Zoom.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const roomCode = normalizeZoomRoomCode(rawRoomCode);
+    const row = sql.exec('SELECT * FROM zoom_classrooms WHERE room_code = ? LIMIT 1', roomCode).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy phòng Zoom.' };
+    const now = new Date().toISOString();
+    sql.exec(
+      "UPDATE zoom_classrooms SET status = 'ended', ended_at = ?, updated_at = ? WHERE room_code = ?",
+      now, now, roomCode
+    );
+    const actorName = String(user.displayName || user.username || 'Host').slice(0, 64);
+    this._recordAudit('ZOOM.END', 'ZOOM_ROOM', roomCode, `${actorName} đã kết thúc phòng Zoom "${row.title}"`, actorName);
+    return { ok: true, roomCode, endedAt: now };
+  }
+
+  getZoomTeacherNotes(user, rawRoomCode) {
+    if (!canHostZoomClassroom(user)) {
+      return { ok: false, status: 403, code: 'ZOOM_TEACHER_NOTES_FORBIDDEN', error: 'Ghi chú giáo viên chỉ dành riêng cho Giáo viên, Admin và Nguyễn Ngọc Minh Anh.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const roomCode = normalizeZoomRoomCode(rawRoomCode);
+    const row = sql.exec('SELECT * FROM zoom_teacher_notes WHERE room_code = ? ORDER BY updated_at DESC LIMIT 1', roomCode).toArray()[0];
+    if (!row) {
+      return {
+        ok: true,
+        notes: {
+          id: `zn_${roomCode}`,
+          roomCode,
+          title: `Buổi học ${roomCode}`,
+          subject: 'song_ngu',
+          agenda: [],
+          privateNotes: '',
+          studentEvals: {},
+          homeworkSummary: '',
+          whiteboardMeta: [],
+          updatedAt: new Date().toISOString()
+        }
+      };
+    }
+    return { ok: true, notes: this._formatZoomTeacherNoteRow(row) };
+  }
+
+  _formatZoomTeacherNoteRow(row) {
+    let agenda = [];
+    let studentEvals = {};
+    let whiteboardMeta = [];
+    try { agenda = JSON.parse(row.agenda_json || '[]'); } catch {}
+    try { studentEvals = JSON.parse(row.student_evals_json || '{}'); } catch {}
+    try { whiteboardMeta = JSON.parse(row.whiteboard_meta_json || '[]'); } catch {}
+    return {
+      id: row.id,
+      roomCode: row.room_code,
+      hostUserId: row.host_user_id,
+      hostName: row.host_name || '',
+      title: row.title || '',
+      subject: row.subject || 'song_ngu',
+      agenda: Array.isArray(agenda) ? agenda : [],
+      privateNotes: row.private_notes || '',
+      studentEvals: studentEvals && typeof studentEvals === 'object' ? studentEvals : {},
+      homeworkSummary: row.homework_summary || '',
+      whiteboardMeta: Array.isArray(whiteboardMeta) ? whiteboardMeta : [],
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    };
+  }
+
+  saveZoomTeacherNotes(user, rawRoomCode, payload = {}) {
+    if (!canHostZoomClassroom(user)) {
+      return { ok: false, status: 403, code: 'ZOOM_TEACHER_NOTES_FORBIDDEN', error: 'Không có quyền lưu ghi chú giáo viên.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const roomCode = normalizeZoomRoomCode(rawRoomCode);
+    if (!roomCode) return { ok: false, status: 400, error: 'Mã phòng không hợp lệ.' };
+    const now = new Date().toISOString();
+    const noteId = `zn_${roomCode}`;
+    const existing = sql.exec('SELECT * FROM zoom_teacher_notes WHERE id = ? LIMIT 1', noteId).toArray()[0];
+    const hostName = String(user.displayName || user.username || 'Giáo Viên').slice(0, 80);
+    const title = String(payload.title || existing?.title || `Buổi học ${roomCode}`).slice(0, 140);
+    const subject = String(payload.subject || existing?.subject || 'song_ngu').slice(0, 32);
+    const agendaJson = JSON.stringify(Array.isArray(payload.agenda) ? payload.agenda.slice(0, 30) : []);
+    const privateNotes = String(payload.privateNotes ?? '').slice(0, 30000);
+    const studentEvalsJson = JSON.stringify(payload.studentEvals && typeof payload.studentEvals === 'object' ? payload.studentEvals : {}).slice(0, 30000);
+    const homeworkSummary = String(payload.homeworkSummary ?? '').slice(0, 8000);
+    const wbMetaJson = JSON.stringify(Array.isArray(payload.whiteboardMeta) ? payload.whiteboardMeta.slice(0, 12) : []).slice(0, 8000);
+
+    sql.exec(
+      `INSERT OR REPLACE INTO zoom_teacher_notes (
+         id, room_code, host_user_id, host_name, title, subject,
+         agenda_json, private_notes, student_evals_json, homework_summary, whiteboard_meta_json,
+         created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      noteId,
+      roomCode,
+      String(user.id || existing?.host_user_id || 'host'),
+      hostName,
+      title,
+      subject,
+      agendaJson,
+      privateNotes,
+      studentEvalsJson,
+      homeworkSummary,
+      wbMetaJson,
+      existing?.created_at || now,
+      now
+    );
+
+    // Keep public homework summary mirrored on active zoom_classrooms row when requested
+    if (payload.publishSummary) {
+      try {
+        sql.exec(
+          'UPDATE zoom_classrooms SET shared_summary = ?, agenda_json = ?, updated_at = ? WHERE room_code = ?',
+          homeworkSummary, agendaJson, now, roomCode
+        );
+      } catch {}
+    }
+
+    const saved = sql.exec('SELECT * FROM zoom_teacher_notes WHERE id = ? LIMIT 1', noteId).one();
+    return { ok: true, notes: this._formatZoomTeacherNoteRow(saved) };
+  }
+
+  listZoomTeacherNotesHistory(user, limit = 25) {
+    if (!canHostZoomClassroom(user)) {
+      return { ok: false, status: 403, code: 'ZOOM_TEACHER_NOTES_FORBIDDEN', error: 'Chỉ Giáo viên, Admin và Nguyễn Ngọc Minh Anh mới xem được sổ ghi chú dạy học.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const safeLimit = Math.max(1, Math.min(60, Number(limit) || 25));
+    const rows = sql
+      .exec('SELECT * FROM zoom_teacher_notes ORDER BY updated_at DESC LIMIT ?', safeLimit)
+      .toArray();
+    return {
+      ok: true,
+      history: rows.map((r) => this._formatZoomTeacherNoteRow(r))
+    };
   }
 
   async webSocketClose(ws) {
