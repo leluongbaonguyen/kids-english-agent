@@ -41,17 +41,22 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
   const [floatingEmote, setFloatingEmote] = useState(null);
   const [pendingInviteRoom, setPendingInviteRoom] = useState(() => extractRoomCodeFromUrl());
 
-  // Universal Online Co-Play / Co-Watch (Spectator) / Co-Study State
+  // Universal Online Co-Play / Co-Watch (Spectator) / Co-Study + Interactive Action & Choice Voting State
   const [coPlaySession, setCoPlaySession] = useState(null);
   const [pendingCoPlayLaunch, setPendingCoPlayLaunch] = useState(null);
   const [coPlayTelemetryMap, setCoPlayTelemetryMap] = useState({});
   const [myCoPlayMode, setMyCoPlayMode] = useState('playing'); // 'playing' | 'spectating'
   const [watchTargetId, setWatchTargetId] = useState(null);
   const [coPlayFeed, setCoPlayFeed] = useState([]);
+  const [activeChoiceProposal, setActiveChoiceProposal] = useState(null);
+  const [lastGameStateEvent, setLastGameStateEvent] = useState(null);
+  const [lastGameActionEvent, setLastGameActionEvent] = useState(null);
+  const [lastJoinAckEvent, setLastJoinAckEvent] = useState(null);
 
   const onNavigateRef = useRef(onNavigateTab);
   const addToastRef = useRef(addToast);
   const emoteTimerRef = useRef(null);
+  const gameEventListenersRef = useRef(new Set());
 
   useEffect(() => {
     onNavigateRef.current = onNavigateTab;
@@ -168,6 +173,18 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
           setCoPlaySession(msg.activeActivity);
           setPendingCoPlayLaunch((cur) => cur || msg.activeActivity);
         }
+        if (msg.activeProposal && msg.activeProposal.status === 'open') {
+          setActiveChoiceProposal(msg.activeProposal);
+        }
+        if (msg.sharedGameStates && typeof msg.sharedGameStates === 'object') {
+          Object.values(msg.sharedGameStates).forEach((entry) => {
+            if (entry?.gameId && entry.senderId !== realtimeGameService.myInfo.id) {
+              const ev = { type: 'COPLAY_GAME_STATE', ...entry, _at: Date.now() };
+              setLastGameStateEvent(ev);
+              gameEventListenersRef.current.forEach((fn) => { try { fn(ev); } catch {} });
+            }
+          });
+        }
         if (msg.telemetry && typeof msg.telemetry === 'object') {
           setCoPlayTelemetryMap((prev) => ({ ...prev, ...msg.telemetry }));
         }
@@ -249,6 +266,59 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
           emoji: emo,
           text: `${msg.senderAvatar || '🐼'} ${msg.senderName || 'Bạn học'} cổ vũ: ${emo} ${msg.text || ''}`.trim()
         });
+      } else if (msg.type === 'COPLAY_GAME_STATE' && msg.gameId) {
+        const ev = { ...msg, _at: Date.now() };
+        setLastGameStateEvent(ev);
+        gameEventListenersRef.current.forEach((fn) => { try { fn(ev); } catch {} });
+      } else if (msg.type === 'COPLAY_GAME_ACTION' && msg.gameId) {
+        const ev = { ...msg, _at: Date.now() };
+        setLastGameActionEvent(ev);
+        gameEventListenersRef.current.forEach((fn) => { try { fn(ev); } catch {} });
+        if (msg.summary) {
+          appendFeed({ kind: 'action', emoji: msg.emoji || '⚡', text: `${msg.senderAvatar || '🐼'} ${msg.senderName || 'Bạn học'}: ${msg.summary}` });
+        }
+      } else if (msg.type === 'COPLAY_CHOICE_PROPOSAL' && msg.proposal) {
+        const p = msg.proposal;
+        const proposerId = p.proposerId || msg._senderId;
+        const initialVotes =
+          p.proposerOptionId && proposerId
+            ? { [proposerId]: { optionId: p.proposerOptionId, name: p.proposerName || 'Bạn học', avatar: p.proposerAvatar || '🐼' } }
+            : {};
+        setActiveChoiceProposal({ ...p, status: 'open', votes: initialVotes });
+        appendFeed({ kind: 'proposal', emoji: '🎯', text: `${p.proposerAvatar || '🐼'} ${p.proposerName || 'Bạn học'} đưa ra lựa chọn: ${p.title}` });
+        addToastRef.current?.(`🎯 ${p.proposerName || 'Bạn học'} đưa ra lựa chọn chung: ${p.title}`, 'info');
+      } else if (msg.type === 'COPLAY_CHOICE_VOTE' && msg.proposalId) {
+        const voterId = msg._senderId || msg.voterName || 'peer';
+        setActiveChoiceProposal((prev) => {
+          if (!prev || prev.id !== msg.proposalId) return prev;
+          const nextVotes = {
+            ...(prev.votes || {}),
+            [voterId]: { optionId: msg.optionId, name: msg.voterName || 'Bạn học', avatar: msg.voterAvatar || '🐼' }
+          };
+          return {
+            ...prev,
+            votes: nextVotes,
+            status: msg.resolved ? 'resolved' : prev.status,
+            winningOptionId: msg.resolved ? msg.optionId : prev.winningOptionId
+          };
+        });
+        const ev = { ...msg, _at: Date.now() };
+        gameEventListenersRef.current.forEach((fn) => { try { fn(ev); } catch {} });
+        appendFeed({
+          kind: 'vote',
+          emoji: '✅',
+          text: `${msg.voterAvatar || '🐼'} ${msg.voterName || 'Bạn học'} đã chọn: ${msg.optionLabel || msg.optionId}`
+        });
+      } else if (msg.type === 'COPLAY_JOIN_ACK') {
+        const ev = { ...msg, _at: Date.now() };
+        setLastJoinAckEvent(ev);
+        gameEventListenersRef.current.forEach((fn) => { try { fn(ev); } catch {} });
+        appendFeed({
+          kind: 'join_ack',
+          emoji: '🤝',
+          text: `${msg.senderAvatar || '🐼'} ${msg.senderName || 'Bạn học'} đã tham gia ván chơi trực tuyến cùng bạn!`
+        });
+        addToastRef.current?.(`🤝 ${msg.senderAvatar || '🐼'} ${msg.senderName || 'Bạn học'} đã vào ván cùng bạn!`, 'success');
       }
     });
 
@@ -264,6 +334,7 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     setCoPlaySession(null);
     setPendingCoPlayLaunch(null);
     setCoPlayTelemetryMap({});
+    setActiveChoiceProposal(null);
     setMyCoPlayMode('playing');
     setWatchTargetId(null);
     const resolved = { ...resolveDefaultProfile(), ...(profile || {}) };
@@ -306,6 +377,7 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     setCoPlaySession(null);
     setPendingCoPlayLaunch(null);
     setCoPlayTelemetryMap({});
+    setActiveChoiceProposal(null);
     setMyCoPlayMode('playing');
     setWatchTargetId(null);
     setFloatingEmote(null);
@@ -439,6 +511,66 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
   }, []);
 
   const clearPendingCoPlayLaunch = useCallback(() => setPendingCoPlayLaunch(null), []);
+  const clearChoiceProposal = useCallback(() => setActiveChoiceProposal(null), []);
+
+  const subscribeCoPlayGameEvents = useCallback((listener) => {
+    if (typeof listener !== 'function') return () => {};
+    gameEventListenersRef.current.add(listener);
+    return () => {
+      gameEventListenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const sendCoPlayGameState = useCallback((gameId, state) => {
+    realtimeGameService.sendCoPlayGameState(gameId, state);
+  }, []);
+
+  const sendCoPlayGameAction = useCallback((gameId, actionKind, payload = {}, meta = {}) => {
+    realtimeGameService.sendCoPlayGameAction(gameId, actionKind, payload, meta);
+    if (meta?.summary) {
+      const st = realtimeGameService.getState();
+      appendFeed({
+        kind: 'action',
+        emoji: meta.emoji || '⚡',
+        text: `${st.myInfo?.avatar || '👧'} ${st.myInfo?.name || 'Bạn'}: ${meta.summary}`
+      });
+    }
+  }, [appendFeed]);
+
+  const proposeCoPlayChoice = useCallback((proposal) => {
+    const sent = realtimeGameService.sendCoPlayChoiceProposal(proposal);
+    const st = realtimeGameService.getState();
+    const myId = st.myInfo?.id || 'self';
+    const initialVotes = sent.proposerOptionId
+      ? { [myId]: { optionId: sent.proposerOptionId, name: st.myInfo?.name || 'Bạn', avatar: st.myInfo?.avatar || '👧' } }
+      : {};
+    setActiveChoiceProposal({ ...sent, status: 'open', votes: initialVotes });
+    appendFeed({ kind: 'proposal', emoji: '🎯', text: `Bạn vừa đưa ra lựa chọn chung: ${sent.title}` });
+    return sent;
+  }, [appendFeed]);
+
+  const voteCoPlayChoice = useCallback((proposalId, optionId, { resolved = true, optionLabel = '' } = {}) => {
+    const st = realtimeGameService.getState();
+    const myId = st.myInfo?.id || 'self';
+    realtimeGameService.sendCoPlayChoiceVote(proposalId, optionId, { resolved, optionLabel });
+    setActiveChoiceProposal((prev) => {
+      if (!prev || prev.id !== proposalId) return prev;
+      const nextVotes = {
+        ...(prev.votes || {}),
+        [myId]: { optionId, name: st.myInfo?.name || 'Bạn', avatar: st.myInfo?.avatar || '👧' }
+      };
+      return {
+        ...prev,
+        votes: nextVotes,
+        status: resolved ? 'resolved' : prev.status,
+        winningOptionId: resolved ? optionId : prev.winningOptionId
+      };
+    });
+  }, []);
+
+  const sendCoPlayJoinAck = useCallback((sessionId = null, gameId = null) => {
+    realtimeGameService.sendCoPlayJoinAck(sessionId, gameId);
+  }, []);
 
   const navigateTogether = useCallback((tabId, activityId = null, extra = {}) => {
     if (roomState.status === 'connected' || roomState.roomCode) {
@@ -499,7 +631,6 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     sendEmote,
     navigateTogether,
     setPlayerInfo,
-    // Universal Co-Play / Co-Watch / Co-Study API
     coPlaySession,
     pendingCoPlayLaunch,
     clearPendingCoPlayLaunch,
@@ -513,7 +644,18 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     publishCoPlayTelemetry,
     publishExerciseAnswer,
     toggleCoPlayMode,
-    sendCoPlayCheer
+    sendCoPlayCheer,
+    activeChoiceProposal,
+    clearChoiceProposal,
+    lastGameStateEvent,
+    lastGameActionEvent,
+    lastJoinAckEvent,
+    subscribeCoPlayGameEvents,
+    sendCoPlayGameState,
+    sendCoPlayGameAction,
+    proposeCoPlayChoice,
+    voteCoPlayChoice,
+    sendCoPlayJoinAck
   }), [
     roomState,
     livePlayers,
@@ -542,7 +684,18 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     publishCoPlayTelemetry,
     publishExerciseAnswer,
     toggleCoPlayMode,
-    sendCoPlayCheer
+    sendCoPlayCheer,
+    activeChoiceProposal,
+    clearChoiceProposal,
+    lastGameStateEvent,
+    lastGameActionEvent,
+    lastJoinAckEvent,
+    subscribeCoPlayGameEvents,
+    sendCoPlayGameState,
+    sendCoPlayGameAction,
+    proposeCoPlayChoice,
+    voteCoPlayChoice,
+    sendCoPlayJoinAck
   ]);
 
   return (

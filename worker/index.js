@@ -413,6 +413,8 @@ export class CoStudyRoomDO extends DurableObject {
     super(ctx, env);
     this._activeActivity = null;
     this._playerTelemetry = new Map();
+    this._sharedGameStates = new Map();
+    this._activeProposal = null;
     this._recentFeed = [];
   }
 
@@ -466,6 +468,8 @@ export class CoStudyRoomDO extends DurableObject {
       peerCount: peers.length,
       peers,
       activeActivity: this._activeActivity,
+      sharedGameStates: Object.fromEntries(this._sharedGameStates.entries()),
+      activeProposal: this._activeProposal,
       telemetry: Object.fromEntries(this._playerTelemetry.entries()),
       feed: this._recentFeed.slice(-12),
       serverTime: Date.now(),
@@ -734,6 +738,76 @@ export class CoStudyRoomDO extends DurableObject {
         emoji: emo,
         text: `${prevMeta.avatar || '🐼'} ${prevMeta.name || 'Bạn học'} cổ vũ: ${emo} ${txt}`.trim()
       });
+    } else if (parsed && parsed.type === 'COPLAY_GAME_STATE' && parsed.gameId) {
+      const gid = String(parsed.gameId).slice(0, 40);
+      this._sharedGameStates.set(gid, {
+        gameId: gid,
+        senderId: senderCid,
+        senderName: prevMeta.name || 'Bạn Học',
+        senderAvatar: prevMeta.avatar || '🐼',
+        state: parsed.state || {},
+        updatedAt: Date.now()
+      });
+    } else if (parsed && parsed.type === 'COPLAY_GAME_ACTION' && parsed.gameId) {
+      const summary = String(parsed.summary || '').slice(0, 120);
+      if (summary) {
+        this._pushFeed({
+          kind: 'action',
+          emoji: String(parsed.emoji || '⚡').slice(0, 8),
+          text: `${prevMeta.avatar || '🐼'} ${prevMeta.name || 'Bạn học'}: ${summary}`
+        });
+      }
+    } else if (parsed && parsed.type === 'COPLAY_CHOICE_PROPOSAL' && parsed.proposal) {
+      const p = parsed.proposal;
+      const options = Array.isArray(p.options)
+        ? p.options.slice(0, 6).map((o, idx) => ({
+            id: String(o?.id || `opt_${idx}`).slice(0, 40),
+            label: String(o?.label || '').slice(0, 80),
+            emoji: String(o?.emoji || '🎯').slice(0, 8),
+            action: o?.action || null
+          }))
+        : [];
+      const proposerVote = p.proposerOptionId || options[0]?.id || null;
+      this._activeProposal = {
+        id: String(p.id || `prop_${Date.now()}`).slice(0, 64),
+        title: String(p.title || 'Lựa chọn chung cho cả phòng').slice(0, 120),
+        subtitle: String(p.subtitle || '').slice(0, 180),
+        kind: String(p.kind || 'poll').slice(0, 32),
+        gameId: p.gameId ? String(p.gameId).slice(0, 40) : null,
+        options,
+        proposerId: senderCid,
+        proposerName: String(p.proposerName || prevMeta.name || 'Bạn Học').slice(0, 32),
+        proposerAvatar: String(p.proposerAvatar || prevMeta.avatar || '🐼').slice(0, 12),
+        votes: proposerVote && senderCid ? { [senderCid]: { optionId: proposerVote, name: prevMeta.name || 'Bạn Học', avatar: prevMeta.avatar || '🐼' } } : {},
+        status: 'open',
+        createdAt: Date.now()
+      };
+      this._pushFeed({
+        kind: 'proposal',
+        emoji: '🎯',
+        text: `${this._activeProposal.proposerAvatar} ${this._activeProposal.proposerName} đưa ra lựa chọn: ${this._activeProposal.title}`
+      });
+    } else if (parsed && parsed.type === 'COPLAY_CHOICE_VOTE' && this._activeProposal && parsed.proposalId === this._activeProposal.id) {
+      if (senderCid && parsed.optionId) {
+        this._activeProposal.votes = {
+          ...(this._activeProposal.votes || {}),
+          [senderCid]: {
+            optionId: String(parsed.optionId).slice(0, 40),
+            name: String(parsed.voterName || prevMeta.name || 'Bạn Học').slice(0, 32),
+            avatar: String(parsed.voterAvatar || prevMeta.avatar || '🐼').slice(0, 12)
+          }
+        };
+        if (parsed.resolved) {
+          this._activeProposal.status = 'resolved';
+          this._activeProposal.winningOptionId = String(parsed.optionId).slice(0, 40);
+        }
+      }
+    } else if (parsed && parsed.type === 'COPLAY_JOIN_ACK') {
+      this._pushFeed({
+        kind: 'join_ack',
+        emoji: '🤝',
+        text: `${prevMeta.avatar || '🐼'} ${prevMeta.name || 'Bạn học'} đã tham gia ván chơi trực tiếp!`
+      });
     }
 
     const peers = this.ctx.getWebSockets();
@@ -753,6 +827,8 @@ export class CoStudyRoomDO extends DurableObject {
     const remainingPeers = this._collectPeers().filter((p) => p.clientId !== meta.clientId);
     if (remainingPeers.length === 0) {
       this._activeActivity = null;
+      this._sharedGameStates.clear();
+      this._activeProposal = null;
       this._recentFeed = [];
     }
     const notice = JSON.stringify({

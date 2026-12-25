@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Play, Star, Trophy, Eye, Volume2, Snowflake, Shield, Flame } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, RadialGauge, RadarPentagonSvg, CelebrationBurst } from './GameStudioHud.jsx';
+import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
+import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { BrainShowStageArt } from './GameArtworkKit.jsx';
 import {
   getNextUniqueExerciseBatch,
@@ -235,6 +237,8 @@ function FlashMemoryStage({ pairs, memorizeSecs = 6, safetyShield = false, onDon
 
 export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
   const [gameLevel, setGameLevel] = useState(() => brainShowLevelEngine.getProgress().currentLevel);
+  const coStudyRoom = useCoStudyRoom();
+  const [coopBanner, setCoopBanner] = useState('');
   const levelCfg = useMemo(() => brainShowLevelEngine.getConfig(gameLevel), [gameLevel]);
   const ROUNDS = useMemo(() => {
     const baseSec = levelCfg?.baseTimerSec || 18;
@@ -262,6 +266,19 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
   const [totals, setTotals] = useState({ solved: 0, correct: 0, bestStreak: 0, ids: [] });
   const [salt, setSalt] = useState(() => Date.now());
   const [finished, setFinished] = useState(false);
+
+  // Receive live Hype boost & round updates from teammates in the online room!
+  useEffect(() => {
+    if (!coStudyRoom?.subscribeCoPlayGameEvents) return undefined;
+    return coStudyRoom.subscribeCoPlayGameEvents((ev) => {
+      if (ev?.type !== 'COPLAY_GAME_ACTION' || ev.gameId !== 'brain_sprint') return;
+      if (ev.actionKind === 'team_hype') {
+        playHintSound();
+        setHypePct((h) => Math.min(100, h + 15));
+        setCoopBanner(`🔥 ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa bơm +15% Nhiệt Trường Quay (điểm bạn: ${Number(ev.payload?.score || 0).toLocaleString()})!`);
+      }
+    });
+  }, [coStudyRoom]);
 
   const currentRound = ROUNDS[roundIdx] || ROUNDS[0];
   const effectiveRoundSecs = currentRound.secs + (freezeActive ? (currentRound.mode === 'flash_memory' ? 4 : 12) : 0);
@@ -439,6 +456,38 @@ export default function SuperBrainShowGame({ tier = 1, langFilter = 'both', aren
           }
         }}
         onClose={onClose}
+      />
+
+      <CoPlayLiveActionBar
+        gameId="brain_sprint"
+        modeBadge="🧠 GAMESHOW IQ TRỰC TUYẾN 5 VÒNG"
+        statusText={`Vòng ${currentRound.num}/5 • Điểm live: ${score.toLocaleString()} • Bơm Nhiệt Hype & đấu điểm cùng bạn!`}
+        liveBanner={coopBanner}
+        quickActions={[
+          {
+            id: 'coop_hype',
+            emoji: '🔥',
+            label: 'Bơm +15% Hype Chung',
+            tone: 'bg-amber-400 text-slate-950 border-amber-200',
+            onClick: () => {
+              playHintSound();
+              setHypePct((h) => Math.min(100, h + 15));
+              coStudyRoom?.sendCoPlayGameAction('brain_sprint', 'team_hype', { score, round: currentRound.num }, { summary: `bơm +15% Nhiệt Trường Quay (Vòng ${currentRound.num})!`, emoji: '🔥' });
+              coStudyRoom?.publishCoPlayTelemetry({ kind: 'game', gameId: 'brain_sprint', activityTitle: '🧠 Siêu Trí Tuệ 5 Vòng Online', score, level: gameLevel, status: 'active' }, { force: true });
+              setCoopBanner('🔥 Đã bơm +15% Hype cho cả trường quay!');
+            }
+          }
+        ]}
+        choiceProposal={{
+          title: 'Lựa chọn vòng thi Siêu Trí Tuệ:',
+          subtitle: 'Thống nhất chiến lược trước khi bước vào vòng mới!',
+          options: [
+            { id: 'star_x2', emoji: '⭐', label: 'Dùng Ngôi Sao ×2 Điểm Vòng Này' },
+            { id: 'freeze', emoji: '⏱️', label: 'Bật Đồng Hồ Băng (+12s)' },
+            { id: 'go_now', emoji: '🚀', label: 'Cùng Bấm Bắt Đầu Ngay!' },
+            { id: 'switch_mono', emoji: '🎲', label: 'Đổi Sang Cờ Tỉ Phú PvP', action: { kind: 'launch_game', gameId: 'monopoly' } }
+          ]
+        }}
       />
 
       {/* Even 4-Item Lifeline & Hype Console */}

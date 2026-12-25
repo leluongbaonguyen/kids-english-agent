@@ -1,7 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Radar, Pickaxe, KeyRound, Crown, Flag, ScanLine } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, CelebrationBurst } from './GameStudioHud.jsx';
+import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
+import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { TreasureTileArt } from './GameArtworkKit.jsx';
 import {
   generateTreasureIsland,
@@ -48,11 +50,13 @@ function getRadarSignal(cell, cells, revealed) {
 
 export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
   const [gameLevel, setGameLevel] = useState(() => treasureLevelEngine.getProgress().currentLevel);
+  const coStudyRoom = useCoStudyRoom();
+  const [coopBanner, setCoopBanner] = useState('');
   const levelCfg = useMemo(() => treasureLevelEngine.getConfig(gameLevel), [gameLevel]);
   const effTreasureTier = Math.max(tier, levelCfg.academicTier);
   const extraTraps = Math.min(3, Math.floor((levelCfg.extraTraps || 0) / 2));
 
-  const [salt, setSalt] = useState(() => Date.now());
+  const [salt, setSalt] = useState(() => Number(coStudyRoom?.coPlaySession?.seed) || Date.now());
   const island = useMemo(() => generateTreasureIsland(effTreasureTier, salt, extraTraps), [effTreasureTier, salt, extraTraps]);
   const [revealed, setRevealed] = useState(() => new Set());
   const [scanned, setScanned] = useState(() => new Set());
@@ -76,6 +80,37 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
 
   const streakMult = Number(Math.min(2.5, 1 + Math.floor(digStreak / 2) * 0.25).toFixed(2));
   const pushSonar = (msg) => setSonarLog((prev) => [msg, ...prev].slice(0, 10));
+
+  // Sync identical 6x5 island & apply live teammate digs & shovel gifts!
+  useEffect(() => {
+    const sharedSeed = Number(coStudyRoom?.coPlaySession?.seed);
+    if (coStudyRoom?.coPlaySession?.gameId === 'treasure' && sharedSeed && sharedSeed !== salt) {
+      setSalt(sharedSeed);
+    }
+  }, [coStudyRoom?.coPlaySession?.seed, coStudyRoom?.coPlaySession?.gameId, salt]);
+
+  useEffect(() => {
+    if (!coStudyRoom?.subscribeCoPlayGameEvents) return undefined;
+    return coStudyRoom.subscribeCoPlayGameEvents((ev) => {
+      if (ev?.type !== 'COPLAY_GAME_ACTION' || ev.gameId !== 'treasure') return;
+      if (ev.actionKind === 'peer_dig' && typeof ev.payload?.index === 'number') {
+        const { index, coord, kind } = ev.payload;
+        setRevealed((prev) => new Set([...prev, index]));
+        if (kind === 'key') {
+          setKeysFound((k) => Math.min(3, k + 1));
+          setBurstKey((b) => b + 1);
+          playMatchSound();
+        }
+        const msg = `⛏️ ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} đào ô [${coord}]${kind === 'key' ? ' tìm thấy 🔑 CHÌA KHÓA!' : ' — đã mở chung trên đảo!'}`;
+        setCoopBanner(msg);
+        pushSonar(msg);
+      } else if (ev.actionKind === 'gift_shovels') {
+        setShovels((s) => s + 2);
+        playMatchSound();
+        setCoopBanner(`⛏️ ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa tiếp sức +2 Lượt Đào!`);
+      }
+    });
+  }, [coStudyRoom]);
 
   const remaining = useMemo(() => {
     const counts = { key: 0, mythic: 0, trap: 0, shovel: 0, pearl: 0, coin: 0, hiddenTotal: 0 };
@@ -206,6 +241,10 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
 
     const nextRev = new Set([...revealed, cell.index]);
     setRevealed(nextRev);
+    if (coStudyRoom?.isInRoom) {
+      coStudyRoom.sendCoPlayGameAction('treasure', 'peer_dig', { index: cell.index, coord, kind: cell.kind }, { summary: `đào ô [${coord}] trên đảo kho báu`, emoji: '⛏️' });
+      coStudyRoom.publishCoPlayTelemetry({ kind: 'game', gameId: 'treasure', activityTitle: '🏝️ Săn Kho Báu Chung 6×5', score: lootCoins + keysFound * 150, level: gameLevel, status: 'active' });
+    }
     const nextStreak = digStreak + 1;
     setDigStreak(nextStreak);
     const nextMult = Number(Math.min(2.5, 1 + Math.floor(nextStreak / 2) * 0.25).toFixed(2));
@@ -311,6 +350,35 @@ export default function TreasureArenaGame({ tier = 1, langFilter = 'both', arena
             <span>{is3DIsland ? '🧊 3D' : '🗺️ 2D'}</span>
           </button>
         }
+      />
+
+      <CoPlayLiveActionBar
+        gameId="treasure"
+        modeBadge="🏝️ CO-OP ĐÀO CHUNG ĐẢO 6×5"
+        statusText={`Chìa khóa chung: ${keysFound}/3 🔑 • Ô bạn đào sẽ mở trực tiếp trên hải đồ của cả phòng!`}
+        liveBanner={coopBanner}
+        quickActions={[
+          {
+            id: 'gift_shovels',
+            emoji: '⛏️',
+            label: 'Tiếp Sức +2 Xẻng',
+            tone: 'bg-amber-400 text-slate-950 border-amber-200',
+            onClick: () => {
+              coStudyRoom?.sendCoPlayGameAction('treasure', 'gift_shovels', {}, { summary: 'tiếp sức +2 Lượt Đào cho cả đội!', emoji: '⛏️' });
+              setCoopBanner('⛏️ Đã gửi +2 Lượt Đào hỗ trợ bạn cùng phòng!');
+            }
+          }
+        ]}
+        choiceProposal={{
+          title: 'Cùng chọn khu vực đào Kho Báu 6×5:',
+          subtitle: 'Thống nhất vùng đảo để tìm đủ 3 Chìa Khóa nhanh nhất!',
+          options: [
+            { id: 'top_left', emoji: '↖️', label: 'Đào góc trên trái (A1–C2)' },
+            { id: 'center', emoji: '🎯', label: 'Đào trung tâm đảo (C2–D4)' },
+            { id: 'radar', emoji: '📡', label: 'Dùng Radar 3×3 quét trước' },
+            { id: 'bottom', emoji: '↘️', label: 'Đào góc dưới phải (D4–F5)' }
+          ]
+        }}
       />
 
       {activeEvent ? (

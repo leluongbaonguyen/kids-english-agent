@@ -928,6 +928,77 @@ class RealtimeGameEngine {
     });
   }
 
+  // ── Shared Turn/Board State, Real-Time Co-Op Actions & Interactive Choice Voting ──
+  sendCoPlayGameState(gameId, state = {}) {
+    if (!gameId) return;
+    this.send({
+      type: 'COPLAY_GAME_STATE',
+      gameId,
+      state,
+      senderName: this.myInfo.name,
+      senderAvatar: this.myInfo.avatar
+    });
+  }
+
+  sendCoPlayGameAction(gameId, actionKind, payload = {}, { summary = '', emoji = '⚡' } = {}) {
+    if (!gameId || !actionKind) return;
+    this.send({
+      type: 'COPLAY_GAME_ACTION',
+      gameId,
+      actionKind,
+      payload,
+      summary,
+      emoji,
+      senderName: this.myInfo.name,
+      senderAvatar: this.myInfo.avatar
+    });
+  }
+
+  sendCoPlayChoiceProposal(proposal = {}) {
+    const id = proposal.id || `prop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const normalized = {
+      id,
+      title: proposal.title || 'Lựa chọn chơi chung',
+      subtitle: proposal.subtitle || 'Chọn 1 phương án để cả phòng cùng tham gia ngay!',
+      kind: proposal.kind || 'poll',
+      gameId: proposal.gameId || null,
+      options: Array.isArray(proposal.options) ? proposal.options : [],
+      proposerOptionId: proposal.proposerOptionId || proposal.options?.[0]?.id || null,
+      proposerId: this.myInfo.id,
+      proposerName: this.myInfo.name,
+      proposerAvatar: this.myInfo.avatar,
+      createdAt: Date.now()
+    };
+    this.send({
+      type: 'COPLAY_CHOICE_PROPOSAL',
+      proposal: normalized
+    });
+    return normalized;
+  }
+
+  sendCoPlayChoiceVote(proposalId, optionId, { resolved = false, optionLabel = '' } = {}) {
+    if (!proposalId || !optionId) return;
+    this.send({
+      type: 'COPLAY_CHOICE_VOTE',
+      proposalId,
+      optionId,
+      resolved: Boolean(resolved),
+      optionLabel,
+      voterName: this.myInfo.name,
+      voterAvatar: this.myInfo.avatar
+    });
+  }
+
+  sendCoPlayJoinAck(sessionId = null, gameId = null) {
+    this.send({
+      type: 'COPLAY_JOIN_ACK',
+      sessionId,
+      gameId,
+      senderName: this.myInfo.name,
+      senderAvatar: this.myInfo.avatar
+    });
+  }
+
   // Disconnect & cleanup
   disconnect() {
     clearTimeout(this.guestRetryTimer);

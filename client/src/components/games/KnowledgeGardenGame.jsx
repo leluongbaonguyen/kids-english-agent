@@ -2,6 +2,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Sparkles, ShoppingBag, CloudSun, Droplets, Leaf } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, SegmentedBar, CelebrationBurst } from './GameStudioHud.jsx';
+import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
+import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { GardenPlantArt, GardenWeatherSceneSvg } from './GameArtworkKit.jsx';
 import {
   GARDEN_SPECIES,
@@ -69,6 +71,8 @@ export function computePlotBiodiversityBonus(plots = [], idx = 0) {
 
 export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
   const [gameLevel, setGameLevel] = useState(() => gardenLevelEngine.getProgress().currentLevel);
+  const coStudyRoom = useCoStudyRoom();
+  const [coopBanner, setCoopBanner] = useState('');
   const levelCfg = useMemo(() => gardenLevelEngine.getConfig(gameLevel), [gameLevel]);
   const effGardenTier = Math.max(tier, levelCfg.academicTier);
   const plots = arenaState?.garden?.plots || [];
@@ -108,6 +112,19 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
     setToast(msg);
     setTimeout(() => setToast(''), 4000);
   };
+
+  useEffect(() => {
+    if (!coStudyRoom?.subscribeCoPlayGameEvents) return undefined;
+    return coStudyRoom.subscribeCoPlayGameEvents((ev) => {
+      if (ev?.type !== 'COPLAY_GAME_ACTION' || ev.gameId !== 'garden') return;
+      if (ev.actionKind === 'peer_water') {
+        playHarvestChimeSound(2);
+        setBurstKey((k) => k + 1);
+        setHarvestChain((c) => Math.min(6, c + 1));
+        setCoopBanner(`💧 ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa tưới nước tiếp sức nông trại (+1 Chuỗi Vàng)!`);
+      }
+    });
+  }, [coStudyRoom]);
 
   const spawnNextFarmEvent = (nextPlots, excludeIdx = -1) => {
     const candidates = nextPlots
@@ -282,6 +299,37 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
           onSelectLevel: (lv) => setGameLevel(lv)
         }}
         onClose={onClose}
+      />
+
+      <CoPlayLiveActionBar
+        gameId="garden"
+        modeBadge="🌱 CO-OP NÔNG TRẠI TRI THỨC"
+        statusText={`Chuỗi Vàng chung ×${chainMult} • Tưới nước tiếp sức & chọn giống cây cùng nhau!`}
+        liveBanner={coopBanner}
+        quickActions={[
+          {
+            id: 'coop_water',
+            emoji: '💧',
+            label: 'Tưới Tiếp Sức (+Chuỗi)',
+            tone: 'bg-emerald-400 text-slate-950 border-emerald-200',
+            onClick: () => {
+              playHarvestChimeSound(1);
+              setHarvestChain((c) => Math.min(6, c + 1));
+              coStudyRoom?.sendCoPlayGameAction('garden', 'peer_water', {}, { summary: 'tưới nước tiếp sức nông trại chung!', emoji: '💧' });
+              setCoopBanner('💧 Đã gửi cơn mưa tưới tiếp sức cho vườn bạn!');
+            }
+          }
+        ]}
+        choiceProposal={{
+          title: 'Cùng chọn hoạt động Nông Trại Tri Thức:',
+          subtitle: 'Chọn giống cây trồng xen kẽ để đạt +45% Cộng Hưởng!',
+          options: [
+            { id: 'plant_mix', emoji: '🌻', label: 'Trồng xen kẽ đa loài (+45%)' },
+            { id: 'harvest', emoji: '🌾', label: 'Thu hoạch đồng loạt' },
+            { id: 'pet', emoji: '🐾', label: 'Ghé Đền Thú Cưng', action: { kind: 'launch_game', gameId: 'pet' } },
+            { id: 'monopoly', emoji: '🎲', label: 'Đấu Cờ Tỉ Phú PvP', action: { kind: 'launch_game', gameId: 'monopoly' } }
+          ]
+        }}
       />
 
       {/* Weather Telemetry + Tools Toolbar */}

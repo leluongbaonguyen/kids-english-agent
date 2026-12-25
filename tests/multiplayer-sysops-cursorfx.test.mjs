@@ -129,6 +129,38 @@ test('Universal real-time online multiplayer (Co-Play, Co-Watch Spectator & Co-S
 
   const dashSrc = readRel('client/src/components/KidsEnglishDashboard.jsx');
   assert.match(dashSrc, /<OnlineCoPlayDock/);
+
+  // Real-time interactive shared state, co-op actions, choice voting & global invite across ALL 8 Super Games!
+  assert.match(workerSrc, /COPLAY_GAME_STATE/);
+  assert.match(workerSrc, /COPLAY_GAME_ACTION/);
+  assert.match(workerSrc, /COPLAY_CHOICE_PROPOSAL/);
+  assert.match(workerSrc, /COPLAY_CHOICE_VOTE/);
+  assert.match(workerSrc, /COPLAY_JOIN_ACK/);
+
+  const overlaySrc = readRel('client/src/components/GlobalCoPlayInviteOverlay.jsx');
+  assert.match(overlaySrc, /data-global-coplay-overlay="true"/);
+  assert.match(overlaySrc, /data-coplay-choice-card="true"/);
+  assert.match(readRel('client/src/App.jsx'), /<GlobalCoPlayInviteOverlay/);
+  assert.match(dockSrc, /data-coplay-choice-builder-btn="true"/);
+
+  // Verify Monopoly PvP replaces AI Bot when online opponent is connected & all 8 games embed CoPlayLiveActionBar
+  const monoSrc = readRel('client/src/components/games/MonopolyArenaGame.jsx');
+  assert.match(monoSrc, /if \(isOnlinePvp\) return undefined;/, 'Monopoly AI loop must yield to real online PvP opponent');
+  assert.match(monoSrc, /broadcastMonopolyState/);
+  for (const gameFile of [
+    'client/src/components/games/MonopolyArenaGame.jsx',
+    'client/src/components/games/TowerArenaGame.jsx',
+    'client/src/components/games/MazeArenaGame.jsx',
+    'client/src/components/games/TreasureArenaGame.jsx',
+    'client/src/components/games/PetSanctuaryGame.jsx',
+    'client/src/components/games/KnowledgeGardenGame.jsx',
+    'client/src/components/games/SuperBrainShowGame.jsx',
+    'client/src/components/games/DinoRunnerArenaGame.jsx'
+  ]) {
+    const src = readRel(gameFile);
+    assert.match(src, /<CoPlayLiveActionBar/, `${gameFile} must mount CoPlayLiveActionBar for live online play & choices`);
+    assert.match(src, /subscribeCoPlayGameEvents/, `${gameFile} must subscribe to live online room game events`);
+  }
 });
 
 test('30 Cute Vector HD Cursors deliver full 4-state interaction FX (Hover, Click/Dbl/Right, Hold-Charge Supernova, Drag & Scroll) with zero-lag guards', () => {

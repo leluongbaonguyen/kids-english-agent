@@ -12,6 +12,7 @@ import { AutoSleepStatusPill } from './components/AutoSleepStatusPill.jsx';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { OPEN_CURSOR_PICKER_EVENT } from './services/cuteCursorEngine.js';
 import { OPEN_MISTAKE_NOTEBOOK_EVENT } from './services/mistakeNotebookService.js';
+import GlobalCoPlayInviteOverlay from './components/GlobalCoPlayInviteOverlay.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
 import VietnameseTtsStatusPill from './components/VietnameseTtsStatusPill.jsx';
 import { MobileBottomBar } from './components/MobileBottomBar.jsx';
@@ -1343,6 +1344,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      {/* Global Real-Time Online Game Invite & Shared Choice Voting Overlay (Works on EVERY Tab!) */}
+      {!isChildLocked && <GlobalCoPlayInviteOverlay onNavigateTab={handleSafeSetActiveTab} />}
 
       {/* Real-time Ultra Smart Error Alert Banner (Admin & Minh Anh only, hidden on other student/parent accounts) */}
       {!isChildLocked && canAccessSystemOps && (

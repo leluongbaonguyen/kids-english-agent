@@ -59,6 +59,7 @@ import SuperArenaLeaderboard from './SuperArenaLeaderboard.jsx';
 import Campaign300MapPanel from './Campaign300MapPanel.jsx';
 import MistakeNotebookProModal from './MistakeNotebookProModal.jsx';
 import OnlineCoPlayDock from './OnlineCoPlayDock.jsx';
+import { COPLAY_AUTOLAUNCH_EVENT, consumePendingCoPlayAutoLaunch } from './GlobalCoPlayInviteOverlay.jsx';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import {
   GameBannerArt,
@@ -860,7 +861,7 @@ export default function SuperArenaPage() {
     [highestTier, langFilter]
   );
 
-  // Publish game start automatically when entering any of the 8 games inside an active online room
+  // Publish game start & re-publish whenever a new friend joins so nobody stays stuck on "Đang sẵn sàng..."!
   useEffect(() => {
     if (!coStudyRoom?.isInRoom || !activeGame) return;
     const gMeta = BRAIN_GAMES.find((g) => g.id === activeGame);
@@ -874,7 +875,20 @@ export default function SuperArenaPage() {
       },
       { force: true }
     );
-  }, [activeGame, coStudyRoom?.isInRoom]);
+  }, [activeGame, coStudyRoom?.isInRoom, coStudyRoom?.peerCount]);
+
+  // Listen for Global Co-Play Invite / Shared Vote Auto-Launch from ANY tab!
+  useEffect(() => {
+    const applyLaunch = (sess) => {
+      if (!sess || sess._spectateOnly) return;
+      handleJoinSharedSession(sess);
+    };
+    const pending = consumePendingCoPlayAutoLaunch();
+    if (pending) applyLaunch(pending);
+    const onAutoLaunch = (ev) => applyLaunch(ev?.detail);
+    window.addEventListener(COPLAY_AUTOLAUNCH_EVENT, onAutoLaunch);
+    return () => window.removeEventListener(COPLAY_AUTOLAUNCH_EVENT, onAutoLaunch);
+  }, [handleJoinSharedSession]);
 
   return (
     <div className={`arena-shell w-full mx-auto ${isFocusSession ? 'space-y-2.5 pb-6 sm:pb-8' : 'space-y-4 sm:space-y-5 pb-10 sm:pb-12'} text-white`}>

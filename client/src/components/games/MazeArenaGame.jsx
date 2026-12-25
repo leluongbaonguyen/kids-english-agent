@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Compass, Flame, KeyRound, Eye, EyeOff, Radio } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, CompassDialSvg, CelebrationBurst } from './GameStudioHud.jsx';
+import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
+import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { MazeTileArt } from './GameArtworkKit.jsx';
 import {
   generatePlayableMaze,
@@ -30,8 +32,11 @@ const MAZE_RULES = [
 
 export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
   const [gameLevel, setGameLevel] = useState(() => mazeLevelEngine.getProgress().currentLevel);
+  const coStudyRoom = useCoStudyRoom();
+  const [coopBanner, setCoopBanner] = useState('');
+  const [peerPos, setPeerPos] = useState(null);
   const levelCfg = useMemo(() => mazeLevelEngine.getConfig(gameLevel), [gameLevel]);
-  const [salt, setSalt] = useState(() => Date.now());
+  const [salt, setSalt] = useState(() => Number(coStudyRoom?.coPlaySession?.seed) || Date.now());
   const effMazeTier = Math.max(tier, levelCfg.academicTier);
   const maze = useMemo(() => generatePlayableMaze(effMazeTier, Math.max(1, Math.ceil(gameLevel / 10)), salt), [effMazeTier, gameLevel, salt]);
   const [pos, setPos] = useState(() => ({ ...maze.start }));
@@ -91,6 +96,35 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
   useEffect(() => () => {
     if (flareTimerRef.current) clearTimeout(flareTimerRef.current);
   }, []);
+
+  // Synchronize same seeded maze & receive live teammate position + fog reveal!
+  useEffect(() => {
+    const sharedSeed = Number(coStudyRoom?.coPlaySession?.seed);
+    if (coStudyRoom?.coPlaySession?.gameId === 'maze' && sharedSeed && sharedSeed !== salt) {
+      setSalt(sharedSeed);
+    }
+  }, [coStudyRoom?.coPlaySession?.seed, coStudyRoom?.coPlaySession?.gameId, salt]);
+
+  useEffect(() => {
+    if (!coStudyRoom?.subscribeCoPlayGameEvents) return undefined;
+    return coStudyRoom.subscribeCoPlayGameEvents((ev) => {
+      if (ev?.type !== 'COPLAY_GAME_ACTION' || ev.gameId !== 'maze') return;
+      if (ev.actionKind === 'peer_move' && ev.payload) {
+        const { r, c, coord } = ev.payload;
+        if (typeof r === 'number' && typeof c === 'number') {
+          setPeerPos({ r, c, name: ev.senderName || 'Bạn', avatar: ev.senderAvatar || '🐼' });
+          setVisited((prev) => new Set([...prev, `${r},${c}`]));
+          setCoopBanner(`🧭 ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} đang khám phá ô [${coord || `${r},${c}`}] (đã mở sương mù chung!)`);
+        }
+      } else if (ev.actionKind === 'team_flare') {
+        setFlareActive(true);
+        playHintSound();
+        setCoopBanner(`🔦 ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa bắn Pháo Sáng soi cả mê cung!`);
+        if (flareTimerRef.current) clearTimeout(flareTimerRef.current);
+        flareTimerRef.current = setTimeout(() => setFlareActive(false), 4500);
+      }
+    });
+  }, [coStudyRoom]);
 
   const useSonarPulse = useCallback(() => {
     if (escaped || activeGate || sonarCooldown > 0) return;
@@ -176,6 +210,11 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
       setPos({ r: nr, c: nc });
       setVisited((prev) => new Set([...prev, key]));
       setSteps((s) => s + 1);
+      if (coStudyRoom?.isInRoom) {
+        const coordStr = `${String.fromCharCode(65 + nc)}${nr + 1}`;
+        coStudyRoom.sendCoPlayGameAction('maze', 'peer_move', { r: nr, c: nc, coord: coordStr }, { summary: `di chuyển tới ô [${coordStr}]`, emoji: '🧭' });
+        coStudyRoom.publishCoPlayTelemetry({ kind: 'game', gameId: 'maze', activityTitle: '🧭 Mê Cung Chung Online', score: (steps + 1) * 10 + collectedGems.size * 50, level: gameLevel, status: 'active' });
+      }
       setHintOrderMap((prev) => {
         if (!prev[key]) return prev;
         const copy = { ...prev };
@@ -351,6 +390,37 @@ export default function MazeArenaGame({ tier = 1, langFilter = 'both', arenaStat
             </button>
           </div>
         }
+      />
+
+      <CoPlayLiveActionBar
+        gameId="maze"
+        modeBadge="🧭 CO-OP MÊ CUNG CHUNG BẢN ĐỒ"
+        statusText={peerPos ? `${peerPos.avatar} ${peerPos.name} đang ở [${String.fromCharCode(65 + peerPos.c)}${peerPos.r + 1}] — sương mù tự mở cho cả 2!` : 'Cùng khám phá chung 1 mê cung & chia sẻ tầm nhìn sương mù!'}
+        liveBanner={coopBanner}
+        quickActions={[
+          {
+            id: 'maze_flare',
+            emoji: '🔦',
+            label: 'Soi Sáng Cho Bạn',
+            tone: 'bg-amber-400 text-slate-950 border-amber-200',
+            onClick: () => {
+              setFlareActive(true);
+              if (flareTimerRef.current) clearTimeout(flareTimerRef.current);
+              flareTimerRef.current = setTimeout(() => setFlareActive(false), 4500);
+              coStudyRoom?.sendCoPlayGameAction('maze', 'team_flare', {}, { summary: 'bật Pháo Sáng soi cả mê cung!', emoji: '🔦' });
+            }
+          }
+        ]}
+        choiceProposal={{
+          title: 'Cùng chọn hướng đi trong Mê Cung:',
+          subtitle: 'Bấm 1 hướng để thống nhất lối thoát nhanh nhất!',
+          options: [
+            { id: 'up', emoji: '⬆️', label: 'Đi lên phía Bắc' },
+            { id: 'right', emoji: '➡️', label: 'Rẽ sang phía Đông' },
+            { id: 'down', emoji: '⬇️', label: 'Đi xuống phía Nam' },
+            { id: 'left', emoji: '⬅️', label: 'Rẽ sang phía Tây' }
+          ]
+        }}
       />
 
       {sonarMsg && !activeGate && !escaped && (

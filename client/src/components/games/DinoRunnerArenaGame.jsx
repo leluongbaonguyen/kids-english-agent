@@ -21,6 +21,7 @@ import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import MistakeNotebookProModal from '../MistakeNotebookProModal.jsx';
 import FoldableSection from '../FoldableSection.jsx';
 import { GameTopBar } from './GameStudioHud.jsx';
+import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
 import { realtimeGameService } from '../../services/realtimeGameService.js';
 import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
@@ -293,6 +294,30 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const coStudyRoomRef = useRef(coStudyRoom);
   coStudyRoomRef.current = coStudyRoom;
   const lastOnlineSyncRef = useRef(0);
+  const [dinoCoopBanner, setDinoCoopBanner] = useState('');
+
+  // Real-time Co-Op Dino Boosts: receive live +1 Shield or Boss Zap from teammates in the same room!
+  useEffect(() => {
+    if (!coStudyRoom?.subscribeCoPlayGameEvents) return undefined;
+    return coStudyRoom.subscribeCoPlayGameEvents((ev) => {
+      if (ev?.type !== 'COPLAY_GAME_ACTION' || ev.gameId !== 'dino_runner') return;
+      if (ev.actionKind === 'coop_shield') {
+        const eng = engineRef.current;
+        eng.shields = Math.min(4, (eng.shields || 0) + 1);
+        safeSfx(playMatchSound);
+        setDinoCoopBanner(`🛡️ ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa tiếp sức +1 Khiên Bảo Vệ cho bạn!`);
+      } else if (ev.actionKind === 'coop_boss_zap') {
+        const eng = engineRef.current;
+        if (eng.activeBoss?.active) {
+          DinoBossController.applyKnowledgeStrike(eng.activeBoss, 2);
+          eng.bossBeamSec = 0.4;
+        }
+        eng.feverPct = Math.min(100, (eng.feverPct || 0) + 25);
+        safeSfx(playVictorySound);
+        setDinoCoopBanner(`⚡ ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa phóng Tia Sét hỗ trợ +25% Fever & đánh Boss!`);
+      }
+    });
+  }, [coStudyRoom]);
   runStatusRef.current = runStatus;
   const sessionSeenRef = useRef(sessionSeenIds);
   sessionSeenRef.current = sessionSeenIds;
@@ -1274,6 +1299,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         } else {
           setBannerTip(`⛩️ Vượt Cổng Tri Thức! +180 điểm, +${coinBonus} 🪙 Xu & 2s an toàn!`);
           triggerAnswerFx(true, `CHÍNH XÁC • VÂN MÂY +${coinBonus} XU!`);
+          if (coStudyRoomRef.current?.isInRoom) {
+            coStudyRoomRef.current.sendCoPlayGameAction('dino_runner', 'coop_boss_zap', { dist: Math.floor(eng.dist) }, { summary: `vượt Cổng Tri Thức tại ${Math.floor(eng.dist)}m & gửi Tia Sét tiếp sức!`, emoji: '⚡' });
+          }
         }
         setRunStatus('running');
       } else {
@@ -1545,6 +1573,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
       {/* Ultra-Clean Pro Studio Top Bar — ZERO redundant text, ZERO clipped buttons on any viewport! */}
       {!focusStage && (
+        <>
         <GameTopBar
           compact
           badge={`DINO PRO • ×${(activeSpecies.mult * totalBonuses.scoreMult).toFixed(2)}Đ`}
@@ -1597,6 +1626,45 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             </>
           }
         />
+        <CoPlayLiveActionBar
+          gameId="dino_runner"
+          modeBadge="🦖 ĐUA KHỦNG LONG & TIẾP SỨC LIVE"
+          statusText="Đua quãng đường trực tiếp 60FPS — Gửi Khiên & Tia Sét hỗ trợ bạn đang chạy!"
+          liveBanner={dinoCoopBanner}
+          quickActions={[
+            {
+              id: 'dino_send_shield',
+              emoji: '🛡️',
+              label: 'Tặng +1 Khiên',
+              tone: 'bg-cyan-400 text-slate-950 border-cyan-200',
+              onClick: () => {
+                coStudyRoom?.sendCoPlayGameAction('dino_runner', 'coop_shield', {}, { summary: 'tiếp sức +1 Khiên Bảo Vệ trên đường chạy!', emoji: '🛡️' });
+                setDinoCoopBanner('🛡️ Đã gửi +1 Khiên tiếp sức cho bạn cùng phòng!');
+              }
+            },
+            {
+              id: 'dino_send_zap',
+              emoji: '⚡',
+              label: 'Phóng Sét Hỗ Trợ',
+              tone: 'bg-amber-400 text-slate-950 border-amber-200',
+              onClick: () => {
+                coStudyRoom?.sendCoPlayGameAction('dino_runner', 'coop_boss_zap', {}, { summary: 'phóng Tia Sét +25% Fever đánh Boss!', emoji: '⚡' });
+                setDinoCoopBanner('⚡ Đã phóng Tia Sét hỗ trợ cho đồng đội!');
+              }
+            }
+          ]}
+          choiceProposal={{
+            title: 'Thử thách Đua Khủng Long Pro:',
+            subtitle: 'Chọn mốc mục tiêu đua cùng bạn bè!',
+            options: [
+              { id: 'race_500', emoji: '🏁', label: 'Ai chạm 500m trước thắng!' },
+              { id: 'race_1000', emoji: '🔥', label: 'Đua chạm 1,000m vượt Boss!' },
+              { id: 'switch_mono', emoji: '🎲', label: 'Đổi sang Cờ Tỉ Phú PvP', action: { kind: 'launch_game', gameId: 'monopoly' } },
+              { id: 'switch_tower', emoji: '🏰', label: 'Đổi sang Phá Tháp Co-op', action: { kind: 'launch_game', gameId: 'tower' } }
+            ]
+          }}
+        />
+        </>
       )}
 
       {bannerTip && (

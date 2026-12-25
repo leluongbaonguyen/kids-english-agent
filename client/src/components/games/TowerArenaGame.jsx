@@ -2,6 +2,8 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { Swords, Shield, Zap, Heart, Crown, ScrollText, Sparkles, Flame } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, SegmentedBar, KawaiiPetAvatar, CelebrationBurst } from './GameStudioHud.jsx';
+import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
+import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { TowerGuardianArt } from './GameArtworkKit.jsx';
 import {
   TOWER_GUARDIANS,
@@ -40,6 +42,8 @@ const TOWER_RULES = [
 
 export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
   const [gameLevel, setGameLevel] = useState(() => towerLevelEngine.getProgress().currentLevel);
+  const coStudyRoom = useCoStudyRoom();
+  const [coopBanner, setCoopBanner] = useState('');
   const levelCfg = useMemo(() => towerLevelEngine.getConfig(gameLevel), [gameLevel]);
   const maxHeroHp = levelCfg.playerStartHp || MAX_HERO_HP;
 
@@ -194,12 +198,48 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
     pushLog('Kích hoạt Khiên Tri Thức: Chặn 100% đòn phản công (kể cả Trọng Kích -2❤️!).', 'info', '🛡️ SHIELD ON', 'bg-cyan-400 text-slate-950');
   }, [status, items.shield, shieldActive, pushLog]);
 
+  // Real-time Co-Op Tower Raid: receive teammate Boss damage, Team Heal & Shared Shield live!
+  useEffect(() => {
+    if (!coStudyRoom?.subscribeCoPlayGameEvents) return undefined;
+    return coStudyRoom.subscribeCoPlayGameEvents((ev) => {
+      if (ev?.type !== 'COPLAY_GAME_ACTION' || ev.gameId !== 'tower' || status !== 'playing') return;
+      if (ev.actionKind === 'boss_strike') {
+        const dmg = Math.max(1, Number(ev.payload?.dmg) || 1);
+        playCritHitSound();
+        setBurstKey((k) => k + 1);
+        setCoopBanner(`⚡ ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa đánh phụ -${dmg} HP lên ${guardian.name}!`);
+        pushLog(`⚡ Đồng đội ${ev.senderName || 'Bạn'} tung đòn phối hợp gây -${dmg} HP lên ${guardian.name}!`, 'gold', `🤝 -${dmg} HP`, 'bg-amber-400 text-slate-950', 'enemy');
+        setEnemyHp((prev) => {
+          const next = prev - dmg;
+          if (next <= 0) {
+            setTimeout(() => advanceFloor(totalSolved + 1, totalCorrect + 1, bestStreak, sessionIds, 15), 120);
+            return 0;
+          }
+          return next;
+        });
+      } else if (ev.actionKind === 'team_heal') {
+        playMatchSound();
+        setHeroHp((hp) => Math.min(maxHeroHp, hp + 1));
+        setCoopBanner(`❤️ ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa hồi +1 ❤️ sinh mệnh cho bạn!`);
+        pushLog(`❤️ Đồng đội ${ev.senderName || 'Bạn'} hồi +1 ❤️ cho cả đội!`, 'heal', '❤️ +1 CO-OP', 'bg-emerald-400 text-slate-950');
+      } else if (ev.actionKind === 'team_shield') {
+        playHintSound();
+        setShieldActive(true);
+        setCoopBanner(`🛡️ ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa bật Khiên Tri Thức bảo vệ cả đội!`);
+        pushLog(`🛡️ Đồng đội ${ev.senderName || 'Bạn'} kích hoạt Khiên chung!`, 'info', '🛡️ CO-OP', 'bg-cyan-400 text-slate-950');
+      }
+    });
+  }, [coStudyRoom, status, guardian.name, maxHeroHp, advanceFloor, totalSolved, totalCorrect, bestStreak, sessionIds, pushLog]);
+
   const handleUseLightning = useCallback(() => {
     if (status !== 'playing' || items.lightning <= 0) return;
     playCritHitSound();
     setItems((it) => ({ ...it, lightning: it.lightning - 1 }));
     const nextEnemyHp = enemyHp - 1;
     pushLog(`Tia Sét Xuyên Giáp gây -1 HP lên ${guardian.name}!`, 'gold', '⚡ -1 HP', 'bg-amber-400 text-slate-950', 'enemy');
+    if (coStudyRoom?.isInRoom) {
+      coStudyRoom.sendCoPlayGameAction('tower', 'boss_strike', { dmg: 1, floor }, { summary: `tung Tia Sét -1 HP Boss Tầng ${floor}`, emoji: '⚡' });
+    }
     if (nextEnemyHp <= 0) {
       advanceFloor(totalSolved + 1, totalCorrect + 1, Math.max(bestStreak, streak + 1), sessionIds);
     } else {
@@ -391,6 +431,55 @@ export default function TowerArenaGame({ tier = 1, langFilter = 'both', arenaSta
           { key: 'R', label: 'Siêu Chiêu' }
         ]}
         onClose={onClose}
+      />
+
+      <CoPlayLiveActionBar
+        gameId="tower"
+        modeBadge="⚔️ CO-OP PHÁ THÁP CHUNG BOSS"
+        statusText={`Tầng ${floor}/10 • ${guardian.name} (${enemyHp}/${guardianMaxHp} HP) — Đánh phụ & hồi máu trực tiếp cho nhau!`}
+        liveBanner={coopBanner}
+        quickActions={[
+          {
+            id: 'coop_strike',
+            emoji: '⚡',
+            label: 'Đánh Phụ Boss (-1 HP)',
+            tone: 'bg-amber-400 text-slate-950 border-amber-200',
+            onClick: () => {
+              coStudyRoom?.sendCoPlayGameAction('tower', 'boss_strike', { dmg: 1, floor }, { summary: `đánh phụ -1 HP Boss Tầng ${floor}!`, emoji: '⚡' });
+              setCoopBanner('⚡ Đã gửi Tia Sét hỗ trợ -1 HP lên Boss máy đồng đội!');
+            }
+          },
+          {
+            id: 'coop_heal',
+            emoji: '❤️',
+            label: 'Hồi +1❤️ Cho Bạn',
+            tone: 'bg-emerald-500/25 hover:bg-emerald-500/40 border-emerald-300/50 text-emerald-100',
+            onClick: () => {
+              coStudyRoom?.sendCoPlayGameAction('tower', 'team_heal', {}, { summary: 'hồi +1 ❤️ cho đồng đội!', emoji: '❤️' });
+              setCoopBanner('❤️ Đã gửi +1 ❤️ sinh mệnh tiếp sức cho đồng đội!');
+            }
+          },
+          {
+            id: 'coop_shield',
+            emoji: '🛡️',
+            label: 'Bật Khiên Chung',
+            onClick: () => {
+              setShieldActive(true);
+              coStudyRoom?.sendCoPlayGameAction('tower', 'team_shield', {}, { summary: 'bật Khiên bảo vệ cả đội!', emoji: '🛡️' });
+              setCoopBanner('🛡️ Đã bật Khiên chung cho cả đội!');
+            }
+          }
+        ]}
+        choiceProposal={{
+          title: `Chiến thuật Tầng ${floor} (${guardian.name}):`,
+          subtitle: 'Chọn hướng đánh cùng đồng đội!',
+          options: [
+            { id: 'all_in', emoji: '⚔️', label: 'Tổng lực tung Siêu Chiêu!' },
+            { id: 'defend', emoji: '🛡️', label: 'Bật Khiên thủ Trọng Kích!' },
+            { id: 'switch_mono', emoji: '🎲', label: 'Đổi sang Cờ Tỉ Phú PvP', action: { kind: 'launch_game', gameId: 'monopoly' } },
+            { id: 'switch_dino', emoji: '🦖', label: 'Đổi sang Đua Khủng Long', action: { kind: 'launch_game', gameId: 'dino_runner' } }
+          ]
+        }}
       />
 
       {/* Mobile-only Compact 10-Floor Horizontal Ribbon */}

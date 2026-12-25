@@ -1,7 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Volume2, Sparkles, GraduationCap, Utensils, Crown, Zap, HeartHandshake } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './GameStudioHud.jsx';
+import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
+import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { PetHabitatSceneSvg } from './GameArtworkKit.jsx';
 import {
   PET_EVOLUTIONS,
@@ -48,6 +50,8 @@ const PET_RULES = [
 
 export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaState, onClose, onStateUpdated }) {
   const [gameLevel, setGameLevel] = useState(() => petLevelEngine.getProgress().currentLevel);
+  const coStudyRoom = useCoStudyRoom();
+  const [coopBanner, setCoopBanner] = useState('');
   const levelCfg = useMemo(() => petLevelEngine.getConfig(gameLevel), [gameLevel]);
   const effPetTier = Math.max(tier, levelCfg.academicTier);
   const pet = arenaState?.pet || {
@@ -104,7 +108,24 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
     const updated = interactArenaPet(action);
     onStateUpdated?.({ state: updated });
     notify(action === 'rest' ? '💤 Nghỉ ngơi hồi +25⚡ Năng lượng.' : '🫧 Vuốt ve thành công (+💖 Hạnh phúc & +8 XP).');
+    if (coStudyRoom?.isInRoom) {
+      coStudyRoom.sendCoPlayGameAction('pet', 'peer_care', { action }, { summary: action === 'rest' ? 'cho thú cưng nghỉ ngơi chung' : 'vuốt ve thú cưng chung (+8 XP)', emoji: '💖' });
+    }
   };
+
+  useEffect(() => {
+    if (!coStudyRoom?.subscribeCoPlayGameEvents) return undefined;
+    return coStudyRoom.subscribeCoPlayGameEvents((ev) => {
+      if (ev?.type !== 'COPLAY_GAME_ACTION' || ev.gameId !== 'pet') return;
+      if (ev.actionKind === 'peer_care') {
+        playEmotePopSound();
+        setBurstKey((k) => k + 1);
+        const updated = interactArenaPet(ev.payload?.action === 'rest' ? 'rest' : 'pet');
+        onStateUpdated?.({ state: updated });
+        setCoopBanner(`💖 ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} vừa chăm sóc thú cưng cùng bạn (+8 XP)!`);
+      }
+    });
+  }, [coStudyRoom, onStateUpdated]);
 
   const handleFeed = (food) => {
     const res = feedPetSpecialFood(food.id);
@@ -238,6 +259,32 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
           onSelectLevel: (lv) => setGameLevel(lv)
         }}
         onClose={onClose}
+      />
+
+      <CoPlayLiveActionBar
+        gameId="pet"
+        modeBadge="🐾 CO-OP CHĂM THÚ CƯNG CHUNG"
+        statusText={`Cùng bạn bè vuốt ve, cho ăn & luyện tập tăng XP cho ${pet.name}!`}
+        liveBanner={coopBanner}
+        quickActions={[
+          {
+            id: 'pet_love',
+            emoji: '💖',
+            label: 'Vuốt Ve Chung (+8 XP)',
+            tone: 'bg-pink-500/25 hover:bg-pink-500/40 border-pink-300/50 text-pink-100',
+            onClick: () => handleInteract('pet')
+          }
+        ]}
+        choiceProposal={{
+          title: `Cùng chọn hoạt động cho ${pet.name}:`,
+          subtitle: 'Thống nhất việc chăm sóc thú cưng cùng nhau!',
+          options: [
+            { id: 'feed', emoji: '🍱', label: 'Tiệc Ăn Ngon (+XP)' },
+            { id: 'quiz', emoji: '⚡', label: 'Đố Nhanh Luyện IQ' },
+            { id: 'dress', emoji: '👑', label: 'Thử Phụ Kiện Mới' },
+            { id: 'garden', emoji: '🌱', label: 'Sang Nông Trại Chung', action: { kind: 'launch_game', gameId: 'garden' } }
+          ]
+        }}
       />
 
       {toast && (

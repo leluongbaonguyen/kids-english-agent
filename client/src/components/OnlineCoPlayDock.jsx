@@ -12,7 +12,8 @@ import {
   MessageCircle,
   Play,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Vote
 } from 'lucide-react';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 
@@ -22,6 +23,17 @@ const QUICK_CHEERS = [
   { emoji: '🎉', text: 'Chúc mừng!' },
   { emoji: '💪', text: 'Cố lên!' },
   { emoji: '🌟', text: 'Xuất sắc!' }
+];
+
+const QUICK_GAME_CHOICES = [
+  { id: 'monopoly', emoji: '🎲', label: 'Cờ Tỉ Phú 3D PvP (Theo Lượt)', action: { kind: 'launch_game', gameId: 'monopoly' } },
+  { id: 'dino_runner', emoji: '🦖', label: 'Đua Khủng Long Pro & Hỗ Trợ', action: { kind: 'launch_game', gameId: 'dino_runner' } },
+  { id: 'tower', emoji: '🏰', label: 'Phá Tháp Co-op Đánh Boss Chung', action: { kind: 'launch_game', gameId: 'tower' } },
+  { id: 'maze', emoji: '🧭', label: 'Mê Cung Chung Hiện Vị Trí Bạn', action: { kind: 'launch_game', gameId: 'maze' } },
+  { id: 'treasure', emoji: '🏝️', label: 'Săn Kho Báu 6×5 Đào Chung Đảo', action: { kind: 'launch_game', gameId: 'treasure' } },
+  { id: 'brain_sprint', emoji: '🧠', label: 'Siêu Trí Tuệ 5 Vòng Đấu Điểm', action: { kind: 'launch_game', gameId: 'brain_sprint' } },
+  { id: 'garden', emoji: '🌱', label: 'Nông Trại Tri Thức Chăm Chung', action: { kind: 'launch_game', gameId: 'garden' } },
+  { id: 'pet', emoji: '🐾', label: 'Đền Thú Cưng Nuôi Chung', action: { kind: 'launch_game', gameId: 'pet' } }
 ];
 
 /**
@@ -43,6 +55,10 @@ export default function OnlineCoPlayDock({
   const [copiedLink, setCopiedLink] = useState(false);
   const [expanded, setExpanded] = useState(!compact);
   const [showFeedChat, setShowFeedChat] = useState(false);
+  const [showChoiceBuilder, setShowChoiceBuilder] = useState(false);
+  const [customPollTitle, setCustomPollTitle] = useState('');
+  const [customOptA, setCustomOptA] = useState('');
+  const [customOptB, setCustomOptB] = useState('');
   const [chatInput, setChatInput] = useState('');
 
   const livePlayersList = room?.livePlayers || [];
@@ -79,7 +95,9 @@ export default function OnlineCoPlayDock({
     toggleCoPlayMode,
     sendCoPlayCheer,
     sendTextChat,
-    chatMessages
+    chatMessages,
+    proposeCoPlayChoice,
+    sendCoPlayJoinAck
   } = room;
 
   const roomCode = roomState?.roomCode || '';
@@ -278,6 +296,24 @@ export default function OnlineCoPlayDock({
               <span>Mời Cả Phòng Vào Chung</span>
             </button>
           )}
+
+          <button
+            type="button"
+            data-coplay-choice-builder-btn="true"
+            onClick={() => {
+              setExpanded(true);
+              setShowChoiceBuilder((v) => !v);
+            }}
+            className={`px-2.5 py-1 rounded-xl border text-[10.5px] font-black flex items-center gap-1 cursor-pointer whitespace-nowrap transition ${
+              showChoiceBuilder
+                ? 'bg-amber-400 text-slate-950 border-amber-200'
+                : 'bg-indigo-500/25 hover:bg-indigo-500/40 border-indigo-300/50 text-indigo-100'
+            }`}
+            title="Đưa ra các lựa chọn game/bài tập/hành động để đối phương chọn & tham gia ngay!"
+          >
+            <Vote className="w-3 h-3" />
+            <span>Đưa Ra Lựa Chọn</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -335,6 +371,7 @@ export default function OnlineCoPlayDock({
               type="button"
               onClick={() => {
                 toggleCoPlayMode('playing');
+                sendCoPlayJoinAck?.(pendingCoPlayLaunch.sessionId, pendingCoPlayLaunch.gameId);
                 onJoinSharedSession(pendingCoPlayLaunch, { spectate: false });
                 clearPendingCoPlayLaunch();
               }}
@@ -363,9 +400,115 @@ export default function OnlineCoPlayDock({
         </div>
       )}
 
-      {/* Expanded Live Multiplayer Standings + Spectator Broadcast + Cheer Bar */}
+      {/* Expanded Live Multiplayer Standings + Interactive Choice Builder + Spectator Broadcast + Cheer Bar */}
       {expanded && (
         <div className="p-2.5 sm:p-3 space-y-2.5">
+          {/* Interactive Shared Choice & Match Proposal Builder */}
+          {showChoiceBuilder && (
+            <div
+              data-coplay-choice-builder="true"
+              className="rounded-2xl border border-amber-400/50 bg-[#17103c] p-3 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black text-amber-200">
+                  🎯 Đưa Ra Lựa Chọn Để Đối Phương Chọn &amp; Tham Gia Ngay:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    proposeCoPlayChoice?.({
+                      title: 'Cả phòng cùng chọn Game chơi trực tuyến nào?',
+                      subtitle: 'Bấm vào 1 game bên dưới — máy mọi người sẽ tự động mở và đồng bộ chơi chung ngay!',
+                      kind: 'game_vote',
+                      options: QUICK_GAME_CHOICES.slice(0, 4)
+                    });
+                    setShowChoiceBuilder(false);
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 text-[10.5px] font-black cursor-pointer"
+                >
+                  ⚡ Gửi Bảng Chọn 4 Game Hot
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {QUICK_GAME_CHOICES.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      const seed = Date.now();
+                      const sess = {
+                        sessionId: `co_${g.id}_${seed}`,
+                        kind: 'game',
+                        gameId: g.id,
+                        tier: currentActivity?.tier || 1,
+                        seed,
+                        title: `${g.emoji} ${g.label}`
+                      };
+                      startCoPlaySession(sess);
+                      onJoinSharedSession?.(sess, { spectate: false });
+                      setShowChoiceBuilder(false);
+                    }}
+                    className="p-2 rounded-xl bg-slate-950/85 hover:bg-indigo-500/30 border border-white/15 hover:border-cyan-300/60 text-left text-[10.5px] font-black text-white cursor-pointer transition truncate"
+                    title={`Mở ngay & mời cả phòng cùng chơi ${g.label}`}
+                  >
+                    {g.emoji} {g.label}
+                  </button>
+                ))}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const title = customPollTitle.trim() || 'Mình cùng chọn phương án nào?';
+                  const optA = customOptA.trim() || '✅ Đồng ý chơi ngay!';
+                  const optB = customOptB.trim() || '🔄 Đổi trò / bài tập khác';
+                  proposeCoPlayChoice?.({
+                    title,
+                    subtitle: 'Bấm chọn 1 phương án bên dưới để đồng bộ quyết định!',
+                    kind: 'custom_poll',
+                    options: [
+                      { id: 'opt_a', emoji: '🅰️', label: optA },
+                      { id: 'opt_b', emoji: '🅱️', label: optB }
+                    ]
+                  });
+                  setCustomPollTitle('');
+                  setCustomOptA('');
+                  setCustomOptB('');
+                  setShowChoiceBuilder(false);
+                }}
+                className="grid grid-cols-1 sm:grid-cols-4 gap-1.5 pt-1 border-t border-white/10"
+              >
+                <input
+                  type="text"
+                  value={customPollTitle}
+                  onChange={(e) => setCustomPollTitle(e.target.value)}
+                  placeholder="Câu hỏi lựa chọn (VD: Chơi cấp nào?)"
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-[11px] text-white placeholder-slate-400"
+                />
+                <input
+                  type="text"
+                  value={customOptA}
+                  onChange={(e) => setCustomOptA(e.target.value)}
+                  placeholder="Lựa chọn A (VD: Cấp 1 Cơ Bản)"
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-[11px] text-white placeholder-slate-400"
+                />
+                <input
+                  type="text"
+                  value={customOptB}
+                  onChange={(e) => setCustomOptB(e.target.value)}
+                  placeholder="Lựa chọn B (VD: Cấp 5 Thử Thách)"
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-[11px] text-white placeholder-slate-400"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black cursor-pointer"
+                >
+                  📨 Gửi Lựa Chọn
+                </button>
+              </form>
+            </div>
+          )}
           {/* Live Players & Spectators Scoreboard Strip */}
           <div className="flex flex-nowrap items-stretch gap-2 overflow-x-auto pb-1">
             {livePlayers.map((p, idx) => {

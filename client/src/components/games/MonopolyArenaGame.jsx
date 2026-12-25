@@ -23,6 +23,8 @@ import {
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
+import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
+import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
 
 const monopolyLevelEngine = getGameLevelEngine('monopoly');
 import {
@@ -168,6 +170,12 @@ export default function MonopolyArenaGame({
   const pet = arenaState?.pet || { name: 'Bông Sao', xp: 0, equippedAccessory: 'none' };
   const petEvo = getPetEvolution(pet.xp || 0);
   const { portalTarget } = useActiveGameFullscreen();
+  const coStudyRoom = useCoStudyRoom();
+  const onlineOpponent = coStudyRoom?.isConnected && coStudyRoom.peers?.length > 0 ? coStudyRoom.peers[0] : null;
+  const [onlinePvpMode, setOnlinePvpMode] = useState(true);
+  const [onlineBanner, setOnlineBanner] = useState('');
+  const isOnlinePvp = Boolean(onlineOpponent && onlinePvpMode);
+  const isRoomHost = coStudyRoom?.roomState?.role === 'host';
   const [gameLevel, setGameLevel] = useState(() => monopolyLevelEngine.getProgress().currentLevel);
   const levelCfg = useMemo(() => monopolyLevelEngine.getConfig(gameLevel), [gameLevel]);
   const effMonopolyTier = Math.max(tier, levelCfg.academicTier);
@@ -325,8 +333,74 @@ export default function MonopolyArenaGame({
     phase, rival, fastMode, turnOwner, turnNum, doublesChain,
     playerPos, aiPos, playerCash, aiCash, playerLaps,
     playerSkip, playerInIsland, aiSkip, items, ownership,
-    jackpotPool, sessionSeenIds, solvedCount, correctCount, scholarStreak, rentMult: levelCfg.rentMult || 1, reported
+    jackpotPool, sessionSeenIds, solvedCount, correctCount, scholarStreak, rentMult: levelCfg.rentMult || 1, reported,
+    isOnlinePvp, onlineOpponent, dice, logs
   };
+
+  // Keep opponent display synchronized with the REAL connected player in the Online Room (replaces AI Bot!)
+  useEffect(() => {
+    if (!isOnlinePvp || !onlineOpponent) return;
+    setRival((prev) => {
+      if (prev.id === `pvp_${onlineOpponent.id}` && prev.name === onlineOpponent.name) return prev;
+      return {
+        ...prev,
+        id: `pvp_${onlineOpponent.id}`,
+        name: onlineOpponent.name || 'Bạn Cùng Phòng',
+        emoji: onlineOpponent.avatar || '🐼',
+        title: '🌐 Người Chơi Trực Tuyến • Theo Lượt Thật'
+      };
+    });
+  }, [isOnlinePvp, onlineOpponent]);
+
+  const broadcastMonopolyState = useCallback(
+    ({ nextTurnForReceiver = false, override = null, lastLogText = '', lastLogTone = 'info' } = {}) => {
+      if (!coStudyRoom?.isInRoom) return;
+      const s = stateRef.current;
+      const pCash = override?.playerCash ?? s.playerCash;
+      const aCash = override?.aiCash ?? s.aiCash;
+      const own = override?.ownership ?? s.ownership;
+      const pPos = override?.playerPos ?? s.playerPos;
+      const aPos = override?.aiPos ?? s.aiPos;
+      const tNum = override?.turnNum ?? s.turnNum;
+      const pool = override?.jackpotPool ?? s.jackpotPool;
+      const ed = override?.boardEdition ?? s.boardEdition;
+      const pWealth = computeBoardNetWorth(pCash, own, 'player', s.boardTiles);
+
+      coStudyRoom.publishCoPlayTelemetry(
+        {
+          kind: 'game',
+          gameId: 'monopoly',
+          activityTitle: `🎲 Cờ Tỉ Phú 3D (${isOnlinePvp ? 'PvP Online' : 'Solo'})`,
+          score: pWealth,
+          wealth: pWealth,
+          level: gameLevel,
+          streak: s.scholarStreak || 0,
+          status: s.phase === 'finished' ? 'finished' : 'active'
+        },
+        { force: true }
+      );
+
+      if (!isOnlinePvp) return;
+      coStudyRoom.sendCoPlayGameState('monopoly', {
+        boardEdition: ed,
+        phase: override?.phase ?? s.phase,
+        senderPos: pPos,
+        otherPos: aPos,
+        senderCash: pCash,
+        otherCash: aCash,
+        senderSkip: s.playerSkip || 0,
+        otherSkip: s.aiSkip || 0,
+        ownership: own,
+        jackpotPool: pool,
+        dice: override?.dice ?? s.dice,
+        turnNum: tNum,
+        nextTurnForReceiver: Boolean(nextTurnForReceiver),
+        lastLogText: lastLogText || s.logs?.[0]?.text || '',
+        lastLogTone
+      });
+    },
+    [coStudyRoom, isOnlinePvp, gameLevel]
+  );
 
   const triggerCashDelta = useCallback((who, amount) => {
     const delta = Math.round(Number(amount) || 0);
@@ -523,6 +597,18 @@ export default function MonopolyArenaGame({
         turnPhaseRef.current = 'ai';
         stateRef.current.turnOwner = 'ai';
         setTurnOwner('ai');
+        if (s.isOnlinePvp) {
+          const nextT = s.turnNum + 1;
+          stateRef.current.turnNum = nextT;
+          setTurnNum(nextT);
+          broadcastMonopolyState({
+            nextTurnForReceiver: true,
+            override: { playerCash: pCash, aiCash: aCash, ownership: own, turnNum: nextT },
+            lastLogText: s.logs?.[0]?.text || `Đã kết thúc lượt #${s.turnNum} — mời bạn tung xúc xắc!`
+          });
+        } else {
+          broadcastMonopolyState({ nextTurnForReceiver: false, override: { playerCash: pCash, aiCash: aCash, ownership: own } });
+        }
       } else {
         const nextT = s.turnNum + 1;
         if (checkWinOrBankrupt(pCash, aCash, own, nextT)) return;
@@ -549,7 +635,7 @@ export default function MonopolyArenaGame({
         }
       }
     },
-    [checkWinOrBankrupt, pushLog, schedule]
+    [checkWinOrBankrupt, pushLog, schedule, broadcastMonopolyState]
   );
 
   const animateSteps = useCallback(
@@ -1061,8 +1147,9 @@ export default function MonopolyArenaGame({
     return () => window.removeEventListener('keydown', onKey);
   }, [phase, magicDiceOpen, deckPreview, activeChallenge, decision, drawnCard, applyCardEffect, handleRollDice]);
 
-  // AI Rival Turn Controller (idempotent token guard + 12s anti-stall watchdog)
+  // AI Rival Turn Controller (PAUSED automatically during REAL Online PvP so real friends take turns!)
   useEffect(() => {
+    if (isOnlinePvp) return undefined;
     if (phase !== 'playing' || turnOwner !== 'ai') return undefined;
     if (aiTurnActiveRef.current) return undefined;
 
@@ -1217,7 +1304,97 @@ export default function MonopolyArenaGame({
     }, thinkMs);
 
     return undefined;
-  }, [phase, turnOwner, pushLog, schedule, animateSteps, applyCardEffect, checkWinOrBankrupt, commitCash, endCurrentTurn]);
+  }, [phase, turnOwner, isOnlinePvp, pushLog, schedule, animateSteps, applyCardEffect, checkWinOrBankrupt, commitCash, endCurrentTurn]);
+
+  // REAL-TIME ONLINE PVP RECEIVER (Perspective-Swapped Board, Dice, Cash, Ownership & Turn Handoff!)
+  useEffect(() => {
+    if (!coStudyRoom?.subscribeCoPlayGameEvents) return undefined;
+    return coStudyRoom.subscribeCoPlayGameEvents((ev) => {
+      if (!ev) return;
+      if (ev.type === 'COPLAY_JOIN_ACK' && ev.gameId === 'monopoly') {
+        setOnlineBanner(`🤝 ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} đã vào bàn Cờ Tỉ Phú Online cùng bạn!`);
+        if (stateRef.current.phase === 'playing') {
+          broadcastMonopolyState({ nextTurnForReceiver: stateRef.current.turnOwner === 'ai' });
+        }
+        return;
+      }
+      if (ev.type === 'COPLAY_GAME_ACTION' && ev.gameId === 'monopoly') {
+        if (ev.actionKind === 'sync_request' && stateRef.current.phase === 'playing') {
+          broadcastMonopolyState({ nextTurnForReceiver: stateRef.current.turnOwner === 'ai' });
+        } else if (ev.actionKind === 'gift_cash') {
+          const gift = Number(ev.payload?.amount) || 100;
+          const nextP = (stateRef.current.playerCash || START_CASH) + gift;
+          commitCash(nextP, stateRef.current.aiCash);
+          safeSfx(playMatchSound);
+          setBurstKey((k) => k + 1);
+          pushLog(`🎁 ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'} tặng bạn +$${gift} cổ vũ!`, 'gold');
+          setOnlineBanner(`🎁 ${ev.senderName || 'Bạn'} vừa gửi quà +$${gift} cho bạn!`);
+        }
+        return;
+      }
+      if (ev.type === 'COPLAY_GAME_STATE' && ev.gameId === 'monopoly' && ev.state) {
+        if (!onlinePvpMode) return;
+        const remote = ev.state;
+        // Flip ownership perspective: sender's 'player' becomes our 'ai' (opponent), sender's 'ai' becomes our 'player'!
+        const flippedOwn = {};
+        if (remote.ownership && typeof remote.ownership === 'object') {
+          for (const [tid, val] of Object.entries(remote.ownership)) {
+            if (!val) continue;
+            flippedOwn[tid] = {
+              ...val,
+              owner: val.owner === 'player' ? 'ai' : val.owner === 'ai' ? 'player' : val.owner
+            };
+          }
+        }
+        if (remote.boardEdition && ['world4x30', 'grand300', 'classic28'].includes(remote.boardEdition) && remote.boardEdition !== stateRef.current.boardEdition) {
+          setBoardEdition(remote.boardEdition);
+        }
+        const nextMyPos = Number(remote.otherPos) || 0;
+        const nextOppPos = Number(remote.senderPos) || 0;
+        const nextMyCash = typeof remote.otherCash === 'number' ? remote.otherCash : stateRef.current.playerCash;
+        const nextOppCash = typeof remote.senderCash === 'number' ? remote.senderCash : stateRef.current.aiCash;
+        const nextPool = typeof remote.jackpotPool === 'number' ? remote.jackpotPool : stateRef.current.jackpotPool;
+        const nextTurn = Number(remote.turnNum) || stateRef.current.turnNum;
+        const myTurnNow = Boolean(remote.nextTurnForReceiver);
+
+        stateRef.current.phase = 'playing';
+        stateRef.current.playerPos = nextMyPos;
+        stateRef.current.aiPos = nextOppPos;
+        stateRef.current.ownership = flippedOwn;
+        stateRef.current.jackpotPool = nextPool;
+        stateRef.current.turnNum = nextTurn;
+        stateRef.current.turnOwner = myTurnNow ? 'player' : 'ai';
+        turnPhaseRef.current = myTurnNow ? 'idle' : 'ai';
+
+        setPhase('playing');
+        setPlayerPos(nextMyPos);
+        setAiPos(nextOppPos);
+        setAiHopKey((k) => k + 1);
+        commitCash(nextMyCash, nextOppCash);
+        setOwnership(flippedOwn);
+        setJackpotPool(nextPool);
+        setTurnNum(nextTurn);
+        if (Array.isArray(remote.dice) && remote.dice.length === 2) {
+          setDice(remote.dice);
+          setDiceRollKey((k) => k + 1);
+        }
+        setTurnOwner(myTurnNow ? 'player' : 'ai');
+        setIsRolling(false);
+        setIsMoving(false);
+
+        if (remote.lastLogText) {
+          pushLog(`🌐 ${ev.senderAvatar || '🐼'} ${ev.senderName || 'Bạn'}: ${remote.lastLogText}`, remote.lastLogTone || 'ai');
+        }
+        if (myTurnNow) {
+          safeSfx(playHintSound);
+          setOnlineBanner(`🎲 ĐẾN LƯỢT BẠN! ${ev.senderName || 'Bạn cùng phòng'} vừa đi xong — bấm Tung Xúc Xắc ngay!`);
+        } else {
+          setOnlineBanner(`⏳ Đang đồng bộ nước đi của ${ev.senderName || 'Bạn cùng phòng'}...`);
+        }
+        checkWinOrBankrupt(nextMyCash, nextOppCash, flippedOwn, nextTurn);
+      }
+    });
+  }, [coStudyRoom, onlinePvpMode, broadcastMonopolyState, commitCash, pushLog, checkWinOrBankrupt]);
 
   const handleChallengeComplete = useCallback(
     (res) => {
@@ -1463,11 +1640,25 @@ export default function MonopolyArenaGame({
       reported: false
     };
 
-    setRival(chosenRival);
+    const effectiveRival = isOnlinePvp && onlineOpponent
+      ? {
+          ...chosenRival,
+          id: `pvp_${onlineOpponent.id}`,
+          name: onlineOpponent.name || 'Bạn Cùng Phòng',
+          emoji: onlineOpponent.avatar || '🐼',
+          title: '🌐 Người Chơi Trực Tuyến • Theo Lượt Thật'
+        }
+      : chosenRival;
+    const iGoFirst = !isOnlinePvp || isRoomHost;
+    turnPhaseRef.current = iGoFirst ? 'idle' : 'ai';
+
+    setRival(effectiveRival);
     setPhase('playing');
     setViewTab(isWorld120 ? 'matrix' : 'board');
     setActiveRealmIdx(0);
-    setTurnOwner('player');
+    setTurnOwner(iGoFirst ? 'player' : 'ai');
+    stateRef.current.turnOwner = iGoFirst ? 'player' : 'ai';
+    stateRef.current.rival = effectiveRival;
     setTurnNum(1);
     setDoublesChain(0);
     setPlayerPos(0);
@@ -1508,9 +1699,29 @@ export default function MonopolyArenaGame({
         id: 'init_1',
         turn: 1,
         tone: 'gold',
-        text: `🎲 Khai cuộc gặp ${chosenRival.emoji} ${chosenRival.name}! Mục tiêu: $${chosenRival.targetWealth.toLocaleString()} hoặc 2 Quận Độc Quyền.`
+        text: isOnlinePvp
+          ? `🌐 Khai cuộc Cờ Tỉ Phú PvP Online cùng ${effectiveRival.emoji} ${effectiveRival.name}! ${iGoFirst ? 'Bạn tung xúc xắc trước!' : `Đang chờ ${effectiveRival.name} tung lượt đầu!`}`
+          : `🎲 Khai cuộc gặp ${chosenRival.emoji} ${chosenRival.name}! Mục tiêu: $${chosenRival.targetWealth.toLocaleString()} hoặc 2 Quận Độc Quyền.`
       }
     ]);
+    if (isOnlinePvp) {
+      broadcastMonopolyState({
+        nextTurnForReceiver: !iGoFirst,
+        override: {
+          phase: 'playing',
+          boardEdition,
+          playerPos: 0,
+          aiPos: 0,
+          playerCash: START_CASH,
+          aiCash: START_CASH,
+          ownership: {},
+          jackpotPool: 250,
+          turnNum: 1,
+          dice: [3, 5]
+        },
+        lastLogText: `đã khai cuộc ván Cờ Tỉ Phú PvP mới (${boardEdition})!`
+      });
+    }
     if (typeof window !== 'undefined') window.scrollTo?.({ top: 0, behavior: 'smooth' });
   };
 
@@ -2379,6 +2590,71 @@ export default function MonopolyArenaGame({
             </button>
           </div>
         }
+      />
+
+      {/* REAL-TIME ONLINE PVP TURN, BOARD SYNC & INTERACTIVE CHOICE BAR */}
+      <CoPlayLiveActionBar
+        gameId="monopoly"
+        modeBadge={isOnlinePvp ? '⚔️ PVP ONLINE THEO LƯỢT THẬT' : '🤖 ĐANG ĐẤU VỚI BOT'}
+        statusText={
+          isOnlinePvp
+            ? turnOwner === 'player'
+              ? `🟢 ĐẾN LƯỢT BẠN TUNG XÚC XẮC! Đối thủ: ${onlineOpponent?.avatar || '🐼'} ${onlineOpponent?.name}`
+              : `⏳ ĐANG CHỜ ${onlineOpponent?.avatar || '🐼'} ${onlineOpponent?.name} tung xúc xắc & ra quyết định...`
+            : onlineOpponent
+              ? `Có ${onlineOpponent.name} trong phòng — bấm bật PvP Online để đấu trực tiếp!`
+              : 'Mời bạn vào phòng để biến Cờ Tỉ Phú thành đấu PvP theo lượt thật!'
+        }
+        liveBanner={onlineBanner}
+        quickActions={[
+          ...(onlineOpponent
+            ? [
+                {
+                  id: 'toggle_pvp',
+                  emoji: isOnlinePvp ? '🌐' : '🤖',
+                  label: isOnlinePvp ? `Đang Đấu Với ${onlineOpponent.name}` : `Bật Đấu Với ${onlineOpponent.name}`,
+                  tone: isOnlinePvp
+                    ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                    : 'bg-amber-400 text-slate-950 border-amber-200',
+                  onClick: () => setOnlinePvpMode((v) => !v)
+                },
+                {
+                  id: 'sync_board',
+                  emoji: '🔄',
+                  label: 'Đồng Bộ Bàn Cờ',
+                  onClick: () => {
+                    broadcastMonopolyState({ nextTurnForReceiver: turnOwner === 'ai' });
+                    coStudyRoom?.sendCoPlayGameAction('monopoly', 'sync_request', {}, { summary: 'đồng bộ lại trạng thái bàn cờ Cờ Tỉ Phú', emoji: '🔄' });
+                    setOnlineBanner('🔄 Đã đồng bộ bàn cờ, tiền mặt & ô đất giữa 2 máy!');
+                  }
+                },
+                {
+                  id: 'gift_cash',
+                  emoji: '🎁',
+                  label: 'Tặng +$100',
+                  tone: 'bg-pink-500/25 hover:bg-pink-500/40 border-pink-300/50 text-pink-100',
+                  onClick: () => {
+                    if (playerCash < 100) return;
+                    const nextP = playerCash - 100;
+                    const nextA = aiCash + 100;
+                    commitCash(nextP, nextA);
+                    coStudyRoom?.sendCoPlayGameAction('monopoly', 'gift_cash', { amount: 100 }, { summary: 'tặng $100 cổ vũ!', emoji: '🎁' });
+                    pushLog(`🎁 Bạn vừa tặng +$100 cho ${rival.name}!`, 'gold');
+                  }
+                }
+              ]
+            : [])
+        ]}
+        choiceProposal={{
+          title: 'Lựa chọn Cờ Tỉ Phú 3D cùng nhau:',
+          subtitle: 'Chọn bản đồ hoặc ván mới để cả 2 máy đồng bộ ngay!',
+          options: [
+            { id: 'world4x30', emoji: '🌍', label: 'Chơi 4×30 Thế Giới (120 QG)', action: { kind: 'launch_game', gameId: 'monopoly' } },
+            { id: 'rematch', emoji: '🎲', label: 'Khai Cuộc Ván Mới Ngay', action: { kind: 'launch_game', gameId: 'monopoly' } },
+            { id: 'dino', emoji: '🦖', label: 'Đổi Sang Đua Khủng Long', action: { kind: 'launch_game', gameId: 'dino_runner' } },
+            { id: 'tower', emoji: '🏰', label: 'Đổi Sang Phá Tháp Co-op', action: { kind: 'launch_game', gameId: 'tower' } }
+          ]
+        }}
       />
 
       {/* Mobile-only Upcoming 6-Tile Glance Ribbon */}
