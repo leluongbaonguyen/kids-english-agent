@@ -1,5 +1,6 @@
 import { memo, useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown, Zap } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown, Zap, MousePointer2 } from 'lucide-react';
+import { openCuteCursorPicker } from '../services/cuteCursorEngine.js';
 import {
   AUTOPILOT_FEATURES_CATALOG,
   getAutopilotConfig,
@@ -651,6 +652,19 @@ export const Header = memo(function Header({
                         })}
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      data-header-cursor-picker-btn="true"
+                      onClick={() => {
+                        setIsToolsFolderOpen(false);
+                        openCuteCursorPicker();
+                      }}
+                      className="w-full py-2 px-3 rounded-2xl bg-gradient-to-r from-pink-500/30 via-purple-500/28 to-amber-500/25 border border-pink-300/50 text-white text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110 transition"
+                    >
+                      <MousePointer2 className="h-3.5 w-3.5 text-pink-300 shrink-0" />
+                      <span>✨ Chọn 30 Con Trỏ Chuột Siêu Cute</span>
+                    </button>
 
                     <button
                       type="button"

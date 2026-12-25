@@ -149,6 +149,9 @@ export default defineConfig({
             normId.includes('KawaiiStaticBackdrop') ||
             normId.includes('kawaiiBackdropsCatalog') ||
             normId.includes('layoutMotifsCatalog') ||
+            normId.includes('cuteCursorsCatalog') ||
+            normId.includes('cuteCursorEngine') ||
+            normId.includes('CuteCursorLayer') ||
             normId.includes('ThemeMascotArt')
           ) {
             return 'theme-studio';

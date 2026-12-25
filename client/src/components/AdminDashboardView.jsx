@@ -76,6 +76,10 @@ import {
   resolveLayoutMotif,
   applyLayoutMotifToDocument
 } from '../constants/layoutMotifsCatalog.js';
+import {
+  DEFAULT_CUTE_CURSOR_CONFIG,
+  sanitizeCuteCursorConfig
+} from '../constants/cuteCursorsCatalog.js';
 
 function extractYouTubeId(input) {
   if (!input) return '';
@@ -120,7 +124,7 @@ const NAV_GROUPS = [
     groupIcon: '🎨',
     groupTitle: '4. DI SẢN, AI & OPS (4)',
     items: [
-      { key: 'backdrops', label: '20 Họa Tiết & 20 Nền', icon: Palette },
+      { key: 'backdrops', label: 'Họa Tiết, Nền & 30 Con Trỏ', icon: Palette },
       { key: 'homework', label: 'Bài Tập & Chấm Điểm', icon: FileText },
       { key: 'ai_tech', label: 'AI Gia Sư & Cấu Hình', icon: Bot },
       { key: 'ops_backup', label: 'Flags, Nhật Ký & Backup', icon: HardDrive }
@@ -146,7 +150,9 @@ export default function AdminDashboardView({
   previewBackdropId = '',
   onPreviewBackdrop,
   previewMotifId = '',
-  onPreviewMotif
+  onPreviewMotif,
+  previewCursorId = '',
+  onPreviewCursor
 }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [lastLiveActionMsg, setLastLiveActionMsg] = useState('');
@@ -188,6 +194,7 @@ export default function AdminDashboardView({
     motion3dMode: 'ultra',
     kawaiiBackdropId: DEFAULT_KAWAII_BACKDROP_ID,
     layoutMotifId: DEFAULT_LAYOUT_MOTIF_ID,
+    cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
     communityChatEnabled: true,
     communityChatSlowModeSec: 2,
     communityChatAnnouncement: '',
@@ -2683,7 +2690,7 @@ export default function AdminDashboardView({
               />
             )}
 
-            {/* ══════════════════ TAB 11B: STUDIO 20 HỌA TIẾT VIỀN & 20 NỀN KAWAII TỐI LIVE ══════════════════ */}
+            {/* ══════════════════ TAB 11B: STUDIO 20 HỌA TIẾT VIỀN, 20 NỀN TỐI & 30 CON TRỎ CHUỘT CUTE ══════════════════ */}
             {activeTab === 'backdrops' && (
               <AdminBackdropStudioPanel
                 activeBackdropId={sysConfig.kawaiiBackdropId || DEFAULT_KAWAII_BACKDROP_ID}
@@ -2692,6 +2699,9 @@ export default function AdminDashboardView({
                 activeMotifId={sysConfig.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID}
                 previewMotifId={previewMotifId}
                 onPreviewMotif={onPreviewMotif}
+                cursorConfig={sysConfig.cuteCursorConfig || DEFAULT_CUTE_CURSOR_CONFIG}
+                previewCursorId={previewCursorId}
+                onPreviewCursor={onPreviewCursor}
                 isSaving={isSaving}
                 onPublishBackdrop={(nextId) => {
                   const chosen = resolveKawaiiBackdrop(nextId);
@@ -2710,6 +2720,14 @@ export default function AdminDashboardView({
                   runLiveMutation(
                     () => adminApi.updateConfig({ layoutMotifId: chosen.id }),
                     `🐉 Đã áp dụng Họa Tiết Viền & Linh Vật ${chosen.icon} #${String(chosen.number).padStart(2, '0')} ${chosen.name} toàn hệ thống!`
+                  );
+                }}
+                onPublishCursorConfig={(nextCursorCfg, toastMessage) => {
+                  const clean = sanitizeCuteCursorConfig(nextCursorCfg);
+                  setSysConfig((prev) => ({ ...prev, cuteCursorConfig: clean }));
+                  runLiveMutation(
+                    () => adminApi.updateConfig({ cuteCursorConfig: clean }),
+                    toastMessage || '🖱️ Đã cập nhật cấu hình 30 Con Trỏ Cute toàn hệ thống!'
                   );
                 }}
               />

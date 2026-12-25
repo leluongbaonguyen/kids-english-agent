@@ -7,7 +7,9 @@ import {
   SIDEBAR_MODE_STORAGE_KEY
 } from './components/SystemVerticalSidebar.jsx';
 import { KawaiiStaticBackdrop } from './components/KawaiiStaticBackdrop.jsx';
+import { CuteCursorLayer } from './components/CuteCursorLayer.jsx';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
+import { OPEN_CURSOR_PICKER_EVENT } from './services/cuteCursorEngine.js';
 import { ToastContainer } from './components/ToastContainer.jsx';
 import VietnameseTtsStatusPill from './components/VietnameseTtsStatusPill.jsx';
 import { MobileBottomBar } from './components/MobileBottomBar.jsx';
@@ -78,6 +80,7 @@ import {
 } from './services/accountSessionEngine.js';
 
 const UserVaultStatusModal = lazyWithRetry(() => import('./components/UserVaultStatusModal.jsx'));
+const CuteCursorPickerModal = lazyWithRetry(() => import('./components/CuteCursorPickerModal.jsx'));
 const EcoSleepControlModal = lazyWithRetry(() => import('./components/EcoSleepControlModal.jsx'));
 const GlobalCommandPalette = lazyWithRetry(() => import('./components/GlobalCommandPalette.jsx'));
 const BackgroundMusicPlayer = lazyWithRetry(() =>
@@ -250,6 +253,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [adminPreviewBackdropId, setAdminPreviewBackdropId] = useState('');
   const [adminPreviewMotifId, setAdminPreviewMotifId] = useState('');
+  const [adminPreviewCursorId, setAdminPreviewCursorId] = useState('');
+  const [cursorPickerOpen, setCursorPickerOpen] = useState(false);
   const [communityChatState, setCommunityChatState] = useState({ open: false, channel: 'general', roomInviteCode: '' });
   const [longmanTrigger, setLongmanTrigger] = useState(0);
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
@@ -305,12 +310,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
     window.addEventListener('kids-open-study-clock', onOpenClock);
     window.addEventListener('kids-study-timer-remote-sync', onRemoteTimerSync);
+    const onOpenCursorPicker = () => setCursorPickerOpen(true);
+    window.addEventListener(OPEN_CURSOR_PICKER_EVENT, onOpenCursorPicker);
     if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener('message', onSwMessage);
     }
     return () => {
       window.removeEventListener('kids-open-study-clock', onOpenClock);
       window.removeEventListener('kids-study-timer-remote-sync', onRemoteTimerSync);
+      window.removeEventListener(OPEN_CURSOR_PICKER_EVENT, onOpenCursorPicker);
       if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
         navigator.serviceWorker.removeEventListener('message', onSwMessage);
       }
@@ -988,6 +996,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
+        <CuteCursorLayer
+          adminConfig={liveConfig?.systemConfig?.cuteCursorConfig}
+          role={currentUser?.role || 'student'}
+        />
         <Global3DMotionEngine enabled={introMotionMode !== 'eco'} />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -1056,6 +1068,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
         <KawaiiStaticBackdrop variant="admin" backdropId={activeKawaiiBackdropId} />
+        <CuteCursorLayer
+          adminConfig={liveConfig?.systemConfig?.cuteCursorConfig}
+          role="admin"
+          isAdminView
+        />
         <Global3DMotionEngine enabled={adminAuthMotionMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
@@ -1192,6 +1209,12 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           variant={adminPreviewBackdropId ? 'studio' : 'admin'}
           backdropId={adminPreviewBackdropId || activeKawaiiBackdropId}
         />
+        <CuteCursorLayer
+          adminConfig={liveSysCfg.cuteCursorConfig}
+          role="admin"
+          isAdminView
+          previewCursorId={adminPreviewCursorId}
+        />
         {renderSessionGuardModal()}
         <Global3DMotionEngine enabled={liveSysCfg.motion3dMode !== 'eco'} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -1209,9 +1232,12 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onPreviewBackdrop={setAdminPreviewBackdropId}
               previewMotifId={adminPreviewMotifId}
               onPreviewMotif={setAdminPreviewMotifId}
+              previewCursorId={adminPreviewCursorId}
+              onPreviewCursor={setAdminPreviewCursorId}
               onOpenStudentPreview={() => {
                 setAdminPreviewBackdropId('');
                 setAdminPreviewMotifId('');
+                setAdminPreviewCursorId('');
                 refreshLiveSystemSnapshot(true);
                 setStudentPreviewMode(true);
               }}
@@ -1231,6 +1257,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         }`}
     >
       <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
+      <CuteCursorLayer
+        adminConfig={liveSysCfg.cuteCursorConfig}
+        role={currentUser?.role || 'student'}
+        isAdminView={false}
+      />
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}
@@ -1507,6 +1538,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                   isOpen={vaultModalOpen}
                   onClose={() => setVaultModalOpen(false)}
                   onNavigateTab={handleSafeSetActiveTab}
+                  addToast={addToast}
+                />
+              )}
+              {cursorPickerOpen && (
+                <CuteCursorPickerModal
+                  isOpen={cursorPickerOpen}
+                  onClose={() => setCursorPickerOpen(false)}
+                  adminConfig={liveSysCfg.cuteCursorConfig}
+                  role={currentUser?.role || 'student'}
                   addToast={addToast}
                 />
               )}

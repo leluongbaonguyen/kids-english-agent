@@ -745,6 +745,21 @@ let systemConfig = {
   motion3dMode: 'ultra',
   kawaiiBackdropId: 'cosmic_velvet_dream',
   layoutMotifId: 'ly_dynasty_dragon',
+  cuteCursorConfig: {
+    enabled: true,
+    defaultCursorId: 'unicorn_rainbow',
+    forceGlobalCursor: false,
+    allowUserCustomization: true,
+    size: 'md',
+    trailEnabled: true,
+    trailDensity: 'soft',
+    clickBurstEnabled: true,
+    hoverGlowEnabled: true,
+    applyOnAdminPanel: true,
+    disabledCursorIds: [],
+    featuredCursorIds: ['unicorn_rainbow', 'kitty_mochi', 'cat_paw_pink', 'boba_milk_tea', 'sakura_blossom', 'reindeer_noel'],
+    roleDefaultCursors: { student: 'unicorn_rainbow', parent: 'sakura_blossom', admin: 'royal_crown' }
+  },
   communityChatEnabled: true,
   communityChatSlowModeSec: 2,
   maintenanceMode: false,
@@ -806,6 +821,12 @@ export async function updateSystemConfig(data) {
     cleanData.kawaiiBackdropId = VALID_KAWAII_BACKDROP_IDS.has(candidate)
       ? candidate
       : 'cosmic_velvet_dream';
+  }
+  if (Object.prototype.hasOwnProperty.call(cleanData, 'cuteCursorConfig') && cleanData.cuteCursorConfig && typeof cleanData.cuteCursorConfig === 'object') {
+    cleanData.cuteCursorConfig = {
+      ...systemConfig.cuteCursorConfig,
+      ...cleanData.cuteCursorConfig
+    };
   }
   systemConfig = { ...systemConfig, ...cleanData };
   systemConfigRevision += 1;

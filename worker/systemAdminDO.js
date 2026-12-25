@@ -74,6 +74,83 @@ const VALID_PERFORMANCE_OPTIMIZE_MODES = new Set([
   'standard'
 ]);
 
+const VALID_CUTE_CURSOR_IDS = new Set([
+  'kitty_mochi', 'cat_paw_pink', 'corgi_chubby', 'bunny_berry', 'panda_bamboo',
+  'unicorn_rainbow', 'magic_wand_star', 'cloud_rainbow', 'angel_wing', 'moon_crystal',
+  'boba_milk_tea', 'strawberry_icecream', 'pink_donut', 'mint_macaron', 'chubby_strawberry',
+  'sakura_blossom', 'cyan_butterfly', 'lucky_clover', 'reindeer_noel', 'crystal_snowflake',
+  'mini_rocket', 'tiny_astronaut', 'rainbow_pencil', 'star_scholar', 'royal_crown',
+  'pastel_gamepad', 'mini_dino', 'buddy_robot', 'kawaii_fox', 'baby_dragon'
+]);
+
+const DEFAULT_CUTE_CURSOR_CONFIG = {
+  enabled: true,
+  defaultCursorId: 'unicorn_rainbow',
+  forceGlobalCursor: false,
+  allowUserCustomization: true,
+  size: 'md',
+  trailEnabled: true,
+  trailDensity: 'soft',
+  clickBurstEnabled: true,
+  hoverGlowEnabled: true,
+  applyOnAdminPanel: true,
+  disabledCursorIds: [],
+  featuredCursorIds: [
+    'unicorn_rainbow',
+    'kitty_mochi',
+    'cat_paw_pink',
+    'boba_milk_tea',
+    'sakura_blossom',
+    'reindeer_noel'
+  ],
+  roleDefaultCursors: {
+    student: 'unicorn_rainbow',
+    parent: 'sakura_blossom',
+    admin: 'royal_crown'
+  }
+};
+
+function sanitizeCuteCursorConfigServer(raw = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const defaultCursorId = VALID_CUTE_CURSOR_IDS.has(String(src.defaultCursorId || '').trim())
+    ? String(src.defaultCursorId).trim()
+    : 'unicorn_rainbow';
+  const size = ['sm', 'md', 'lg'].includes(src.size) ? src.size : 'md';
+  const trailDensity = ['soft', 'medium', 'rich'].includes(src.trailDensity) ? src.trailDensity : 'soft';
+  const disabledSet = new Set(
+    (Array.isArray(src.disabledCursorIds) ? src.disabledCursorIds : [])
+      .map((id) => String(id || '').trim())
+      .filter((id) => VALID_CUTE_CURSOR_IDS.has(id) && id !== defaultCursorId)
+  );
+  const featuredCursorIds = Array.from(
+    new Set(
+      (Array.isArray(src.featuredCursorIds) ? src.featuredCursorIds : DEFAULT_CUTE_CURSOR_CONFIG.featuredCursorIds)
+        .map((id) => String(id || '').trim())
+        .filter((id) => VALID_CUTE_CURSOR_IDS.has(id))
+    )
+  ).slice(0, 12);
+  const roles = src.roleDefaultCursors && typeof src.roleDefaultCursors === 'object' ? src.roleDefaultCursors : {};
+  return {
+    enabled: src.enabled !== false,
+    defaultCursorId,
+    forceGlobalCursor: Boolean(src.forceGlobalCursor),
+    allowUserCustomization: src.allowUserCustomization !== false,
+    size,
+    trailEnabled: src.trailEnabled !== false,
+    trailDensity,
+    clickBurstEnabled: src.clickBurstEnabled !== false,
+    hoverGlowEnabled: src.hoverGlowEnabled !== false,
+    applyOnAdminPanel: src.applyOnAdminPanel !== false,
+    disabledCursorIds: Array.from(disabledSet),
+    featuredCursorIds,
+    roleDefaultCursors: {
+      student: VALID_CUTE_CURSOR_IDS.has(roles.student) ? roles.student : defaultCursorId,
+      parent: VALID_CUTE_CURSOR_IDS.has(roles.parent) ? roles.parent : 'sakura_blossom',
+      admin: VALID_CUTE_CURSOR_IDS.has(roles.admin) ? roles.admin : 'royal_crown'
+    }
+  };
+}
+
 const DEFAULT_SYSTEM_CONFIG = {
   appName: 'KIDS ACADEMY PRO',
   heroBadge: 'Học Viện Song Ngữ V20.0 • 3D Studio',
@@ -90,6 +167,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   lastOptimizedBy: '',
   kawaiiBackdropId: 'cosmic_velvet_dream',
   layoutMotifId: 'ly_dynasty_dragon',
+  cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
   communityChatEnabled: true,
   communityChatSlowModeSec: 2,
   communityChatAnnouncement: '',
@@ -2393,6 +2471,7 @@ export class SystemAdminDO extends DurableObject {
     merged.layoutMotifId = VALID_LAYOUT_MOTIF_IDS.has(candidateMotif)
       ? candidateMotif
       : 'ly_dynasty_dragon';
+    merged.cuteCursorConfig = sanitizeCuteCursorConfigServer(merged.cuteCursorConfig);
     merged.communityChatEnabled = merged.communityChatEnabled !== false;
     merged.communityChatSlowModeSec = Math.max(0, Math.min(60, Math.round(Number(merged.communityChatSlowModeSec) || 0)));
     merged.communityChatAnnouncement = String(merged.communityChatAnnouncement || '').trim().slice(0, 280);
@@ -5914,7 +5993,7 @@ export class SystemAdminDO extends DurableObject {
     const checks = [
       { id: 'auth_fail_closed', label: 'Chế độ khóa xác thực chặt (Fail-Closed + Tắt tự đăng ký)', ok: cfg.strictFailClosedAuth !== false && cfg.allowSelfRegistration === false },
       { id: 'backdrop_valid', label: `Nền tối Kawaii hợp lệ (${cfg.kawaiiBackdropId})`, ok: VALID_KAWAII_BACKDROP_IDS.has(cfg.kawaiiBackdropId) },
-      { id: 'motif_valid', label: `Họa tiết viền & linh vật hợp lệ (${cfg.layoutMotifId || 'ly_dynasty_dragon'})`, ok: VALID_LAYOUT_MOTIF_IDS.has(cfg.layoutMotifId || 'ly_dynasty_dragon') },
+      { id: 'motif_valid', label: `Họa tiết viền (${cfg.layoutMotifId || 'ly_dynasty_dragon'}) & 30 Con Trỏ Cute (${cfg.cuteCursorConfig?.defaultCursorId || 'unicorn_rainbow'}) hợp lệ`, ok: VALID_LAYOUT_MOTIF_IDS.has(cfg.layoutMotifId || 'ly_dynasty_dragon') && VALID_CUTE_CURSOR_IDS.has(cfg.cuteCursorConfig?.defaultCursorId || 'unicorn_rainbow') },
       { id: 'chat_engine', label: `Kênh Chat Chung Real-Time (${chatMsgCount} tin nhắn, ${wsSockets} kết nối WS)`, ok: true },
       { id: 'accounts_sessions', label: `Tài khoản & Phiên an toàn (${userCount} TK • ${activeSessCount} phiên đang mở)`, ok: userCount > 0 },
       { id: 'error_health', label: `Lỗi hệ thống chưa xử lý (${openErrCount})`, ok: openErrCount === 0 }

@@ -15,6 +15,10 @@ import {
   resolveLayoutMotif,
   applyLayoutMotifToDocument
 } from '../constants/layoutMotifsCatalog.js';
+import {
+  DEFAULT_CUTE_CURSOR_CONFIG,
+  sanitizeCuteCursorConfig
+} from '../constants/cuteCursorsCatalog.js';
 
 export const LIVE_CONFIG_EVENT = 'kids-live-config-updated';
 const STORAGE_CACHE_KEY = 'kids_live_bootstrap_cache_v9';
@@ -40,6 +44,7 @@ const DEFAULT_SNAPSHOT = {
     lastOptimizedBy: '',
     kawaiiBackdropId: DEFAULT_KAWAII_BACKDROP_ID,
     layoutMotifId: DEFAULT_LAYOUT_MOTIF_ID,
+    cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
     communityChatEnabled: true,
     communityChatSlowModeSec: 2,
     communityChatAnnouncement: '',
@@ -90,6 +95,7 @@ function sanitizeSystemConfig(rawCfg = {}) {
   const merged = { ...DEFAULT_SNAPSHOT.systemConfig, ...clean };
   merged.kawaiiBackdropId = resolveKawaiiBackdrop(merged.kawaiiBackdropId).id;
   merged.layoutMotifId = resolveLayoutMotif(merged.layoutMotifId).id;
+  merged.cuteCursorConfig = sanitizeCuteCursorConfig(merged.cuteCursorConfig);
   return merged;
 }
 

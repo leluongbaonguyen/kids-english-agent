@@ -15,6 +15,8 @@ import {
 } from '../constants/layoutMotifsCatalog.js';
 import { KawaiiBackdropMiniPreview } from './KawaiiStaticBackdrop.jsx';
 import { ThemeMascotArt } from './ThemeMascotArt.jsx';
+import { AdminCursorStudioPanel } from './AdminCursorStudioPanel.jsx';
+import { DEFAULT_CUTE_CURSOR_CONFIG } from '../constants/cuteCursorsCatalog.js';
 import { normalizeSearchText } from '../services/liveSystemConfig.js';
 
 export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
@@ -26,9 +28,14 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
   previewMotifId = '',
   onPreviewMotif,
   onPublishMotif,
+  cursorConfig = DEFAULT_CUTE_CURSOR_CONFIG,
+  previewCursorId = '',
+  onPreviewCursor,
+  onPublishCursorConfig,
+  initialMode = 'motifs',
   isSaving = false
 }) {
-  const [studioMode, setStudioMode] = useState('motifs'); // 'motifs' (20 Họa tiết Rồng Lý / Noel / VN) | 'backdrops' (20 Nền tối)
+  const [studioMode, setStudioMode] = useState(initialMode || 'motifs'); // 'motifs' | 'backdrops' | 'cursors'
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [motifCategory, setMotifCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,22 +88,22 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
       className="space-y-4 text-left"
       aria-label="Studio 20 Họa Tiết Viền & 20 Nền Tối Siêu Dễ Thương"
     >
-      {/* Even 2-Tab Switcher: 20 Layout Motifs (Rồng Thời Lý • Noel • Việt Nam) vs 20 Dark Backdrops */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-2 rounded-2xl bg-slate-900/92 border border-amber-300/35">
+      {/* Even 3-Tab Visual Studio Switcher: 20 Motifs • 20 Backdrops • 30 Cute Cursors */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-2 rounded-2xl bg-slate-900/92 border border-amber-300/35">
         <button
           type="button"
           onClick={() => {
             setStudioMode('motifs');
             setSearchQuery('');
           }}
-          className={`arena-tactile-btn py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black border flex items-center justify-center gap-2 cursor-pointer ${
+          className={`arena-tactile-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black border flex items-center justify-center gap-2 cursor-pointer ${
             studioMode === 'motifs'
               ? 'bg-gradient-to-r from-amber-400 via-rose-500 to-pink-500 text-slate-950 border-amber-200 shadow-lg'
               : 'bg-slate-950/80 text-slate-200 border-white/15 hover:bg-slate-800'
           }`}
         >
           <span>🐉🎄</span>
-          <span>20 Họa Tiết Viền &amp; Linh Vật (Rồng Lý • Noel • VN)</span>
+          <span>20 Họa Tiết Viền &amp; Linh Vật</span>
         </button>
         <button
           type="button"
@@ -104,14 +111,30 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
             setStudioMode('backdrops');
             setSearchQuery('');
           }}
-          className={`arena-tactile-btn py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black border flex items-center justify-center gap-2 cursor-pointer ${
+          className={`arena-tactile-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black border flex items-center justify-center gap-2 cursor-pointer ${
             studioMode === 'backdrops'
               ? 'bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white border-pink-200 shadow-lg'
               : 'bg-slate-950/80 text-slate-200 border-white/15 hover:bg-slate-800'
           }`}
         >
           <span>🌌✨</span>
-          <span>20 Hình Nền Tối Kawaii Pro (0% CPU)</span>
+          <span>20 Hình Nền Tối Kawaii</span>
+        </button>
+        <button
+          type="button"
+          data-admin-cursor-studio-tab="true"
+          onClick={() => {
+            setStudioMode('cursors');
+            setSearchQuery('');
+          }}
+          className={`arena-tactile-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black border flex items-center justify-center gap-2 cursor-pointer ${
+            studioMode === 'cursors'
+              ? 'bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-400 text-slate-950 border-pink-200 shadow-lg'
+              : 'bg-slate-950/80 text-slate-200 border-white/15 hover:bg-slate-800'
+          }`}
+        >
+          <span>🖱️✨</span>
+          <span>30 Con Trỏ Chuột Cute</span>
         </button>
       </div>
 
@@ -557,6 +580,17 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
         </div>
       )}
       </>
+      )}
+
+      {/* MODE C: 30 KAWAII VECTOR CURSORS SUPER-DETAILED ADMIN STUDIO */}
+      {studioMode === 'cursors' && (
+        <AdminCursorStudioPanel
+          cursorConfig={cursorConfig}
+          previewCursorId={previewCursorId}
+          onPreviewCursor={onPreviewCursor}
+          onPublishCursorConfig={onPublishCursorConfig}
+          isSaving={isSaving}
+        />
       )}
     </section>
   );
