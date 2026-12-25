@@ -46,6 +46,148 @@ const ACT_TABS = [
   { act: 4, label: 'Hồi 4: Tổng kết', range: '16–20', startIdx: 15 }
 ];
 
+/**
+ * High-contrast visual border & glow themes per cast slot so every speaker in a 20-page story
+ * is unmistakably distinguished at a glance (frame border, left/right accent bar, avatar ring,
+ * cast legend pill, 20-page bottom color strip, and character inspector card).
+ */
+const CHARACTER_BORDER_THEMES = [
+  {
+    slotCode: 'A',
+    slotLabel: 'Nhân vật A',
+    colorNameVi: 'Viền Xanh Ngọc',
+    stageBorder: 'border-2 border-emerald-400/75 shadow-[0_0_32px_-8px_rgba(16,185,129,0.55)]',
+    dialogueBox:
+      'border-2 border-emerald-400 border-l-[6px] border-l-emerald-400 bg-gradient-to-br from-[#0a2126]/95 via-[#0f1833]/95 to-[#101630]/95 shadow-[0_0_26px_-4px_rgba(16,185,129,0.52)]',
+    avatarRing:
+      'ring-2 ring-emerald-200 bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.65)]',
+    nameBadge: 'bg-emerald-400 text-slate-950 border-emerald-200',
+    rolePill: 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200',
+    castCardActive:
+      'border-2 border-emerald-400 bg-emerald-950/75 shadow-[0_0_18px_-4px_rgba(16,185,129,0.75)] ring-1 ring-emerald-300/60',
+    castCardIdle:
+      'border-2 border-emerald-500/45 bg-emerald-950/25 hover:border-emerald-300 hover:bg-emerald-950/50',
+    dot: 'bg-emerald-400',
+    bar: 'bg-emerald-400',
+    textAccent: 'text-emerald-300',
+    pageHighlight: 'border-emerald-400 ring-1 ring-emerald-300/80 bg-emerald-500/25 text-emerald-100',
+    detailBox: 'border-2 border-emerald-400/80 bg-gradient-to-r from-[#092025] via-[#0f1b35] to-[#111834]',
+    alignClass: 'sm:ml-4 sm:mr-14',
+    positionLabel: 'Bên trái • Nhân vật chính'
+  },
+  {
+    slotCode: 'B',
+    slotLabel: 'Nhân vật B',
+    colorNameVi: 'Viền Vàng Hổ Phách',
+    stageBorder: 'border-2 border-amber-400/75 shadow-[0_0_32px_-8px_rgba(251,191,36,0.55)]',
+    dialogueBox:
+      'border-2 border-amber-400 border-r-[6px] border-r-amber-400 bg-gradient-to-br from-[#241a0d]/95 via-[#181732]/95 to-[#111630]/95 shadow-[0_0_26px_-4px_rgba(251,191,36,0.52)]',
+    avatarRing:
+      'ring-2 ring-amber-200 bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.65)]',
+    nameBadge: 'bg-amber-400 text-slate-950 border-amber-200',
+    rolePill: 'bg-amber-500/20 border-amber-400/55 text-amber-200',
+    castCardActive:
+      'border-2 border-amber-400 bg-amber-950/75 shadow-[0_0_18px_-4px_rgba(251,191,36,0.75)] ring-1 ring-amber-300/60',
+    castCardIdle:
+      'border-2 border-amber-500/45 bg-amber-950/25 hover:border-amber-300 hover:bg-amber-950/50',
+    dot: 'bg-amber-400',
+    bar: 'bg-amber-400',
+    textAccent: 'text-amber-300',
+    pageHighlight: 'border-amber-400 ring-1 ring-amber-300/80 bg-amber-500/25 text-amber-100',
+    detailBox: 'border-2 border-amber-400/80 bg-gradient-to-r from-[#241a0d] via-[#1a1833] to-[#111834]',
+    alignClass: 'sm:ml-14 sm:mr-4',
+    positionLabel: 'Bên phải • Đối thoại chính'
+  },
+  {
+    slotCode: 'C',
+    slotLabel: 'Nhân vật C',
+    colorNameVi: 'Viền Tím Hồng',
+    stageBorder: 'border-2 border-fuchsia-400/75 shadow-[0_0_32px_-8px_rgba(232,121,249,0.55)]',
+    dialogueBox:
+      'border-2 border-fuchsia-400 border-l-[6px] border-l-fuchsia-400 bg-gradient-to-br from-[#23102e]/95 via-[#181434]/95 to-[#111630]/95 shadow-[0_0_26px_-4px_rgba(232,121,249,0.52)]',
+    avatarRing:
+      'ring-2 ring-fuchsia-200 bg-gradient-to-br from-fuchsia-400 to-purple-500 text-slate-950 shadow-[0_0_16px_rgba(232,121,249,0.65)]',
+    nameBadge: 'bg-fuchsia-400 text-slate-950 border-fuchsia-200',
+    rolePill: 'bg-fuchsia-500/20 border-fuchsia-400/55 text-fuchsia-200',
+    castCardActive:
+      'border-2 border-fuchsia-400 bg-fuchsia-950/75 shadow-[0_0_18px_-4px_rgba(232,121,249,0.75)] ring-1 ring-fuchsia-300/60',
+    castCardIdle:
+      'border-2 border-fuchsia-500/45 bg-fuchsia-950/25 hover:border-fuchsia-300 hover:bg-fuchsia-950/50',
+    dot: 'bg-fuchsia-400',
+    bar: 'bg-fuchsia-400',
+    textAccent: 'text-fuchsia-300',
+    pageHighlight: 'border-fuchsia-400 ring-1 ring-fuchsia-300/80 bg-fuchsia-500/25 text-fuchsia-100',
+    detailBox: 'border-2 border-fuchsia-400/80 bg-gradient-to-r from-[#24102f] via-[#1a1536] to-[#111834]',
+    alignClass: 'sm:mx-9',
+    positionLabel: 'Trung tâm • Nhân vật thứ 3'
+  },
+  {
+    slotCode: 'D',
+    slotLabel: 'Nhân vật D',
+    colorNameVi: 'Viền Xanh Da Trời',
+    stageBorder: 'border-2 border-sky-400/75 shadow-[0_0_32px_-8px_rgba(56,189,248,0.55)]',
+    dialogueBox:
+      'border-2 border-sky-400 border-r-[6px] border-r-sky-400 bg-gradient-to-br from-[#0b1f33]/95 via-[#111936]/95 to-[#111630]/95 shadow-[0_0_26px_-4px_rgba(56,189,248,0.52)]',
+    avatarRing:
+      'ring-2 ring-sky-200 bg-gradient-to-br from-sky-400 to-blue-500 text-slate-950 shadow-[0_0_16px_rgba(56,189,248,0.65)]',
+    nameBadge: 'bg-sky-400 text-slate-950 border-sky-200',
+    rolePill: 'bg-sky-500/20 border-sky-400/55 text-sky-200',
+    castCardActive:
+      'border-2 border-sky-400 bg-sky-950/75 shadow-[0_0_18px_-4px_rgba(56,189,248,0.75)] ring-1 ring-sky-300/60',
+    castCardIdle:
+      'border-2 border-sky-500/45 bg-sky-950/25 hover:border-sky-300 hover:bg-sky-950/50',
+    dot: 'bg-sky-400',
+    bar: 'bg-sky-400',
+    textAccent: 'text-sky-300',
+    pageHighlight: 'border-sky-400 ring-1 ring-sky-300/80 bg-sky-500/25 text-sky-100',
+    detailBox: 'border-2 border-sky-400/80 bg-gradient-to-r from-[#0a2034] via-[#121a38] to-[#111834]',
+    alignClass: 'sm:mx-9',
+    positionLabel: 'Hỗ trợ • Nhân vật phụ'
+  }
+];
+
+function getRoleAvatarEmoji(speaker = '', speakerRole = '') {
+  const txt = `${speaker} ${speakerRole}`.toLowerCase();
+  if (/tài xế|shipper|骑手/.test(txt)) return '🛵';
+  if (/sư phụ|thầy|cô giáo|giáo sư|giám khảo|教授|老师/.test(txt)) return '👨‍🏫';
+  if (/bảo vệ|an ninh|保安/.test(txt)) return '🛡️';
+  if (/bác sĩ|y tá|dược sĩ|医生/.test(txt)) return '🩺';
+  if (/pha chế|barista|trà sữa|cà phê/.test(txt)) return '☕';
+  if (/đầu bếp|phục vụ|nhà hàng|quán ăn/.test(txt)) return '👨‍🍳';
+  if (/ngân hàng|giao dịch viên|tài chính/.test(txt)) return '🏦';
+  if (/chủ nhà|thuê nhà|chung cư|bất động sản/.test(txt)) return '🏠';
+  if (/mẹ|mama|妈妈/.test(txt)) return '👩';
+  if (/bố|ba|爸爸/.test(txt)) return '👨';
+  if (/con|học sinh|sinh viên|ứng viên|học viên|安安/.test(txt)) return '🎓';
+  if (/trưởng bối|cô|ông|bà|姑姑|文/.test(txt)) return '🏮';
+  if (/huấn luyện|hlv|gym|chạy bộ|教练/.test(txt)) return '🏋️';
+  if (/kỹ sư|sửa máy|kỹ thuật|công nghệ|it|刘工/.test(txt)) return '💻';
+  if (/khách sạn|lễ tân|du lịch|hướng dẫn/.test(txt)) return '🏨';
+  if (/tàu điện|xe buýt|ga tàu/.test(txt)) return '🚇';
+  if (/mua sắm|thu ngân|cửa hàng|siêu thị/.test(txt)) return '🛍️';
+  if (/bạn|đồng nghiệp|sếp|nhóm|quốc tế/.test(txt)) return '🤝';
+  if (/tổng kết/.test(txt)) return '🏆';
+  return '🗣️';
+}
+
+function inferCharacterStyleNote(turns = []) {
+  const joined = turns.map((t) => String(t?.zh || '')).join(' ');
+  const roles = turns.map((t) => String(t?.speakerRole || '')).join(' ').toLowerCase();
+  if (/mẹ|bố|con|gia đình|trưởng bối/.test(roles)) {
+    return 'Xưng hô thân mật, ấm áp tình cảm gia đình';
+  }
+  if (/bạn|đồng hành|chạy bộ/.test(roles)) {
+    return 'Tự nhiên, cởi mở như bạn bè đời thực';
+  }
+  if (/tổng kết/.test(roles)) {
+    return 'Đúc kết cấu trúc & bài học giao tiếp cốt lõi';
+  }
+  if (joined.includes('您') || joined.includes('请问') || joined.includes('麻烦')) {
+    return 'Dùng kính ngữ lịch sự (您 / 请问 / 麻烦) chuẩn mực';
+  }
+  return 'Giao tiếp trực tiếp, mạch lạc theo tình huống thực tế';
+}
+
 function extractFirstHanziChars(str) {
   const matches = String(str || '').match(/[\u4e00-\u9fff]/g);
   return matches ? Array.from(new Set(matches)) : [];
@@ -292,6 +434,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [autoAudio, setAutoAudio] = useState(false);
   const [showGrammarBox, setShowGrammarBox] = useState(true);
   const [showVisualExample, setShowVisualExample] = useState(true);
+  const [focusedSpeaker, setFocusedSpeaker] = useState(null);
   const [speedIdx, setSpeedIdx] = useState(1);
   const [brokenImages, setBrokenImages] = useState({});
 
@@ -391,6 +534,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       setActiveScenario(res.scenario);
       setStepIdx(0);
       setSelectedChoices({});
+      setFocusedSpeaker(null);
       setViewMode('player');
       scrollToTop(true);
 
@@ -412,6 +556,59 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     if (!activeScenario || !Array.isArray(activeScenario.turns)) return null;
     return activeScenario.turns[stepIdx] || activeScenario.turns[0] || null;
   }, [activeScenario, stepIdx]);
+
+  // Build deterministic cast roster & color-coded border identity for every character in the 20-page story
+  const castRoster = useMemo(() => {
+    const turns = Array.isArray(activeScenario?.turns) ? activeScenario.turns : [];
+    const map = new Map();
+    turns.forEach((pg, idx) => {
+      const name = String(pg?.speaker || 'Nhân vật').trim();
+      if (!map.has(name)) {
+        const slotIndex = map.size;
+        const theme = CHARACTER_BORDER_THEMES[slotIndex % CHARACTER_BORDER_THEMES.length];
+        map.set(name, {
+          name,
+          role: pg?.speakerRole || 'Nhân vật đối thoại',
+          roles: new Set([pg?.speakerRole || 'Nhân vật đối thoại']),
+          slotIndex,
+          theme,
+          emoji: getRoleAvatarEmoji(name, pg?.speakerRole || ''),
+          pageIndices: [],
+          sampleTurns: []
+        });
+      }
+      const entry = map.get(name);
+      if (pg?.speakerRole) entry.roles.add(pg.speakerRole);
+      entry.pageIndices.push(idx);
+      entry.sampleTurns.push({
+        idx,
+        step: pg?.step || idx + 1,
+        sceneTitle: pg?.sceneTitle || '',
+        zh: pg?.zh || '',
+        vi: pg?.vi || ''
+      });
+    });
+    return Array.from(map.values()).map((c) => ({
+      ...c,
+      allRolesText: Array.from(c.roles).filter(Boolean).join(' • '),
+      styleNote: inferCharacterStyleNote(
+        c.pageIndices.map((i) => turns[i]).filter(Boolean)
+      )
+    }));
+  }, [activeScenario]);
+
+  const castByName = useMemo(() => {
+    const rec = {};
+    castRoster.forEach((c) => {
+      rec[c.name] = c;
+    });
+    return rec;
+  }, [castRoster]);
+
+  const handleToggleCharacterFocus = useCallback((speakerName) => {
+    if (!speakerName) return;
+    setFocusedSpeaker((prev) => (prev === speakerName ? null : speakerName));
+  }, []);
 
   // Update default highlighted dictionary word automatically when turning to a new page
   const goToPage = useCallback((nextIdx) => {
@@ -628,6 +825,21 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     const exImgBroken = Boolean(brokenImages[exImgKey]);
     const currentAct = currentTurn.act || Math.min(4, Math.floor(stepIdx / 5) + 1);
     const completedPagesCount = Object.keys(selectedChoices).length;
+    const activeChar =
+      castByName[currentTurn.speaker] ||
+      castRoster[0] || {
+        name: currentTurn.speaker,
+        role: currentTurn.speakerRole,
+        emoji: getRoleAvatarEmoji(currentTurn.speaker, currentTurn.speakerRole),
+        theme: CHARACTER_BORDER_THEMES[0],
+        pageIndices: [stepIdx],
+        sampleTurns: []
+      };
+    const prevTurnObj = stepIdx > 0 ? activeScenario.turns[stepIdx - 1] : null;
+    const prevChar = prevTurnObj ? castByName[prevTurnObj.speaker] || null : null;
+    const partnerChar =
+      castRoster.find((c) => c.name !== activeChar.name) || null;
+    const inspectedChar = focusedSpeaker ? castByName[focusedSpeaker] || null : null;
 
     return (
       <div data-daily-scenarios-player="true" className="w-full mx-auto space-y-3 animate-fadeIn">
@@ -763,31 +975,245 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   const picked = selectedChoices[idx];
                   const hit = picked ? pg.choices?.find((c) => c.key === picked) : null;
                   const isDoneBest = Boolean(hit?.isBest);
+                  const pgChar = castByName[pg.speaker] || activeChar;
+                  const isFocusedCharPage = Boolean(focusedSpeaker && pg.speaker === focusedSpeaker);
+                  const isDimmedByFocus = Boolean(focusedSpeaker && pg.speaker !== focusedSpeaker);
                   return (
                     <button
                       key={pg.step || idx}
                       type="button"
                       onClick={() => goToPage(idx)}
-                      className={`h-7 rounded-lg text-[10.5px] font-black font-mono-code border transition cursor-pointer ${
+                      className={`relative h-8 pb-1 rounded-lg text-[10.5px] font-black font-mono-code border transition cursor-pointer flex items-center justify-center overflow-hidden ${
                         isCur
-                          ? 'bg-amber-400 text-slate-950 border-amber-200 shadow scale-105'
+                          ? `${pgChar.theme.nameBadge} shadow scale-105 ring-2 ring-white/80`
+                          : isFocusedCharPage
+                          ? `${pgChar.theme.pageHighlight} shadow-md`
                           : isDoneBest
-                          ? 'bg-emerald-500/25 border-emerald-400/55 text-emerald-200'
+                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
                           : picked
                           ? 'bg-cyan-500/20 border-cyan-400/45 text-cyan-200'
-                          : 'bg-slate-950/85 border-white/10 text-slate-400 hover:border-amber-300/50 hover:text-white'
-                      }`}
-                      title={`Trang ${idx + 1}: ${pg.sceneTitle || ''}`}
+                          : 'bg-slate-950/85 border-white/10 text-slate-300 hover:border-amber-300/50 hover:text-white'
+                      } ${isDimmedByFocus && !isCur ? 'opacity-35 hover:opacity-80' : ''}`}
+                      title={`Trang ${idx + 1} • ${pg.speaker} (${pg.speakerRole || pgChar.theme.slotLabel}): ${pg.sceneTitle || ''}`}
                     >
-                      {idx + 1}
+                      <span>{idx + 1}</span>
+                      <span
+                        className={`absolute inset-x-1 bottom-0.5 h-1 rounded-full ${pgChar.theme.bar} ${
+                          isCur ? 'opacity-95' : 'opacity-80'
+                        }`}
+                      />
                     </button>
                   );
                 })}
               </div>
+
+              {/* INTERACTIVE CHARACTER CAST ROSTER — COLOR-CODED BORDERS TO DISTINGUISH EVERY SPEAKER */}
+              {castRoster.length > 0 && (
+                <div
+                  data-scenario-character-cast="true"
+                  className="pt-2 border-t border-white/10 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                    <span className="font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                      <span>🎭 Phân vai nhân vật theo viền màu</span>
+                      <span className="text-slate-500 font-bold normal-case">
+                        (Nhấn vào nhân vật để soi chi tiết &amp; tô sáng các trang thoại)
+                      </span>
+                    </span>
+                    {focusedSpeaker && (
+                      <button
+                        type="button"
+                        onClick={() => setFocusedSpeaker(null)}
+                        className="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-[10px] font-black text-amber-200 cursor-pointer"
+                      >
+                        ✕ Tắt lọc nhân vật
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {castRoster.map((c) => {
+                      const isSpeakingNow = c.name === activeChar.name;
+                      const isFocused = focusedSpeaker === c.name;
+                      return (
+                        <button
+                          key={c.name}
+                          type="button"
+                          onClick={() => handleToggleCharacterFocus(c.name)}
+                          className={`group rounded-2xl px-2.5 py-2 text-left transition cursor-pointer flex items-center gap-2.5 ${
+                            isSpeakingNow || isFocused
+                              ? c.theme.castCardActive
+                              : c.theme.castCardIdle
+                          }`}
+                          title={`Nhấn để xem chi tiết nhân vật ${c.name} (${c.role}) và đánh dấu ${c.pageIndices.length} trang thoại`}
+                        >
+                          <div
+                            className={`relative w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-lg font-black ${c.theme.avatarRing}`}
+                          >
+                            <span>{c.emoji}</span>
+                            {isSpeakingNow && (
+                              <span
+                                className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-white ring-2 ring-slate-950 animate-pulse"
+                                title="Đang nói ở trang hiện tại"
+                              />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`px-1.5 py-0.5 rounded-md text-[9.5px] font-black border ${c.theme.nameBadge}`}
+                              >
+                                {c.theme.slotLabel}
+                              </span>
+                              <span className="text-xs sm:text-sm font-black text-white truncate">
+                                {c.name}
+                              </span>
+                              {isSpeakingNow && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-white/15 text-[9.5px] font-black text-white animate-pulse">
+                                  🎙️ Đang nói
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center justify-between gap-1.5 text-[10.5px]">
+                              <span className={`font-bold truncate ${c.theme.textAccent}`}>
+                                {c.role}
+                              </span>
+                              <span className="font-mono-code text-[10px] font-black text-slate-300 shrink-0">
+                                {c.pageIndices.length}/20 trang
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* VISUAL SCENE STAGE + CHARACTER TAG + DIALOGUE OVERLAY */}
-            <div className="relative rounded-3xl border border-amber-300/35 bg-[#0b1026] overflow-hidden shadow-2xl">
+            {/* EXPANDABLE SUPER-DETAILED CHARACTER INSPECTOR (WHEN CLICKING ANY CHARACTER BORDER/PILL) */}
+            {inspectedChar && (
+              <div
+                data-scenario-character-detail="true"
+                className={`rounded-2xl p-3.5 shadow-2xl space-y-3 animate-fadeIn ${inspectedChar.theme.detailBox}`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center text-2xl ${inspectedChar.theme.avatarRing}`}
+                    >
+                      {inspectedChar.emoji}
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${inspectedChar.theme.nameBadge}`}
+                        >
+                          {inspectedChar.theme.slotLabel} • {inspectedChar.theme.colorNameVi}
+                        </span>
+                        <h3 className="text-base font-black text-white">{inspectedChar.name}</h3>
+                        <button
+                          type="button"
+                          onClick={() => speakZh(inspectedChar.name)}
+                          className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                          title={`Nghe tên nhân vật ${inspectedChar.name}`}
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className={`text-xs font-bold ${inspectedChar.theme.textAccent}`}>
+                        Vai trò: {inspectedChar.allRolesText} • {inspectedChar.theme.positionLabel}
+                      </div>
+                      <div className="text-[11px] text-slate-300">
+                        💬 Phong cách: <strong className="text-white">{inspectedChar.styleNote}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {(() => {
+                      const nextForChar =
+                        inspectedChar.pageIndices.find((i) => i > stepIdx) ??
+                        inspectedChar.pageIndices[0];
+                      return typeof nextForChar === 'number' ? (
+                        <button
+                          type="button"
+                          onClick={() => goToPage(nextForChar)}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer shadow transition hover:brightness-110 ${inspectedChar.theme.nameBadge}`}
+                        >
+                          ⏭️ Tới lượt Trang {nextForChar + 1}
+                        </button>
+                      ) : null;
+                    })()}
+                    <button
+                      type="button"
+                      onClick={() => setFocusedSpeaker(null)}
+                      className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-slate-300 hover:text-white cursor-pointer"
+                      aria-label="Đóng hồ sơ nhân vật"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Clickable list of ALL pages spoken by this character */}
+                <div className="space-y-1.5">
+                  <div className="text-[10.5px] font-black uppercase tracking-wider text-slate-300">
+                    📍 Các trang có lời thoại của {inspectedChar.name} ({inspectedChar.pageIndices.length} lượt — bấm để nhảy ngay):
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {inspectedChar.pageIndices.map((pgIdx) => (
+                      <button
+                        key={pgIdx}
+                        type="button"
+                        onClick={() => goToPage(pgIdx)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono-code border cursor-pointer transition ${
+                          pgIdx === stepIdx
+                            ? `${inspectedChar.theme.nameBadge} shadow`
+                            : `${inspectedChar.theme.rolePill} hover:brightness-125`
+                        }`}
+                      >
+                        Trang {pgIdx + 1}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Sample signature lines spoken by this character */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {inspectedChar.sampleTurns.slice(0, 4).map((st) => (
+                    <div
+                      key={st.step}
+                      className="rounded-xl bg-slate-950/75 border border-white/10 px-3 py-2 flex items-start justify-between gap-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => goToPage(st.idx)}
+                        className="text-left min-w-0 flex-1 space-y-0.5 cursor-pointer group"
+                      >
+                        <div className="text-[10px] font-black text-slate-400 group-hover:text-white">
+                          Trang {st.step} • {st.sceneTitle}
+                        </div>
+                        <div className="text-xs font-black text-white line-clamp-1">{st.zh}</div>
+                        <div className="text-[11px] text-slate-300 line-clamp-1">{st.vi}</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => speakZh(st.zh)}
+                        className={`p-1.5 rounded-lg border shrink-0 cursor-pointer ${inspectedChar.theme.rolePill}`}
+                        title="Nghe câu thoại này"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* VISUAL SCENE STAGE + COLOR-CODED CHARACTER BORDER + DIALOGUE OVERLAY */}
+            <div className={`relative rounded-3xl bg-[#0b1026] overflow-hidden transition-all duration-300 ${activeChar.theme.stageBorder}`}>
               <div className="relative min-h-[290px] sm:min-h-[340px] flex flex-col justify-between">
                 <div className="absolute inset-0">
                   {!imgBroken && activeSceneImg ? (
@@ -855,7 +1281,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   </div>
                 </div>
 
-                {/* Story Continuity Bridge Banner (links Page k-1 -> Page k cleanly) */}
+                {/* Story Continuity Bridge Banner (links Page k-1 character -> Page k active character cleanly) */}
                 {currentTurn.storyBridge && (
                   <div
                     data-scenario-story-bridge="true"
@@ -867,10 +1293,14 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                           <button
                             type="button"
                             onClick={() => goToPage(currentTurn.storyBridge.fromStep - 1)}
-                            className="px-2 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-300/45 text-cyan-200 text-[10px] font-black cursor-pointer transition"
+                            className="px-2 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-300/45 text-cyan-200 text-[10px] font-black cursor-pointer transition inline-flex items-center gap-1.5"
                             title={`Quay lại xem Trang ${currentTurn.storyBridge.fromStep}`}
                           >
-                            🔗 {currentTurn.storyBridge.label}
+                            {prevChar && <span className={`w-2 h-2 rounded-full ${prevChar.theme.dot}`} />}
+                            <span>🔗 {currentTurn.storyBridge.label}</span>
+                            <span className="text-slate-400">→</span>
+                            <span className={`w-2 h-2 rounded-full ${activeChar.theme.dot}`} />
+                            <span className={activeChar.theme.textAccent}>{activeChar.name}</span>
                           </button>
                         ) : (
                           <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/45 text-amber-200 text-[10px] font-black">
@@ -922,15 +1352,63 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   <ChevronRight className="w-5 h-5" />
                 </button>
 
-                {/* DIALOGUE SPEECH BOX */}
-                <div className="relative z-10 mx-3 sm:mx-14 mb-3.5 rounded-2xl bg-[#111630]/95 border border-amber-300/45 p-3.5 sm:p-4 shadow-2xl space-y-2.5">
+                {/* DIALOGUE SPEECH BOX — HIGH-CONTRAST COLOR-CODED CHARACTER BORDER & CLICKABLE IDENTITY */}
+                <div
+                  data-scenario-dialogue-box="true"
+                  data-speaker-slot={activeChar.theme.slotCode}
+                  className={`relative z-10 mx-3 mb-3.5 rounded-2xl p-3.5 sm:p-4 space-y-2.5 transition-all duration-300 ${activeChar.theme.alignClass} ${activeChar.theme.dialogueBox}`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-rose-500 text-white text-xs font-black shadow">
-                        {currentTurn.speaker}
-                      </span>
-                      <span className="text-[11px] font-bold text-slate-300">{currentTurn.speakerRole}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-amber-400/15 text-amber-200 text-[10px] font-bold">
+                    <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCharacterFocus(activeChar.name)}
+                        className="group flex items-center gap-2.5 text-left cursor-pointer rounded-2xl pr-2.5 py-0.5 hover:bg-white/5 transition"
+                        title={`Nhấn vào nhân vật ${activeChar.name} để xem hồ sơ chi tiết & tô sáng toàn bộ lượt thoại`}
+                      >
+                        <div
+                          className={`relative w-11 h-11 rounded-full shrink-0 flex items-center justify-center text-xl font-black transition group-hover:scale-105 ${activeChar.theme.avatarRing}`}
+                        >
+                          <span>{activeChar.emoji}</span>
+                          <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-slate-950 border border-white/60 text-[8.5px] font-black text-white flex items-center justify-center">
+                            {activeChar.theme.slotCode}
+                          </span>
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-lg text-xs font-black border shadow ${activeChar.theme.nameBadge}`}
+                            >
+                              {currentTurn.speaker}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-black border ${activeChar.theme.rolePill}`}
+                            >
+                              {currentTurn.speakerRole}
+                            </span>
+                            <span className="text-[10px] font-bold text-slate-400 group-hover:text-white underline decoration-dotted">
+                              {focusedSpeaker === activeChar.name ? 'Đang soi chi tiết' : 'Nhấn xem hồ sơ'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap text-[10.5px] text-slate-300">
+                            <span className={`font-black ${activeChar.theme.textAccent}`}>
+                              {activeChar.theme.slotLabel} ({activeChar.theme.colorNameVi})
+                            </span>
+                            {partnerChar && (
+                              <>
+                                <span className="text-slate-500">──▶</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <span>đang nói với</span>
+                                  <span className={`w-2 h-2 rounded-full ${partnerChar.theme.dot}`} />
+                                  <strong className={partnerChar.theme.textAccent}>{partnerChar.name}</strong>
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+
+                      <span className="px-2 py-0.5 rounded-md bg-white/10 text-amber-200 text-[10px] font-bold">
                         {currentTurn.actTitle || `Hồi ${currentAct}`}
                       </span>
                     </div>
@@ -1133,8 +1611,27 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               </div>
             )}
 
-            {/* INTERACTIVE RESPONSE CHOICE CARDS (A / B / C) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {/* INTERACTIVE RESPONSE CHOICE CARDS (A / B / C) — CLEARLY SEPARATED AS LEARNER'S REPLY */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 px-1 text-[11px] font-black">
+                <div className="flex items-center gap-2 text-cyan-200">
+                  <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-100">
+                    💬 Lượt đối đáp của bạn
+                  </span>
+                  <span className="text-slate-300 font-bold inline-flex items-center gap-1.5">
+                    <span>Trả lời</span>
+                    <span className={`w-2 h-2 rounded-full ${activeChar.theme.dot}`} />
+                    <strong className={activeChar.theme.textAccent}>
+                      {currentTurn.speaker} ({currentTurn.speakerRole})
+                    </strong>
+                  </span>
+                </div>
+                <span className="text-[10px] font-bold text-slate-400 hidden sm:inline">
+                  Chọn câu đáp tự nhiên &amp; lịch sự nhất (A / B / C)
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               {(currentTurn.choices || []).map((ch) => {
                 const isPicked = pickedKey === ch.key;
                 let cardCls = 'bg-[#121836]/95 border-white/15 hover:border-amber-300/65';
@@ -1195,6 +1692,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   </div>
                 );
               })}
+              </div>
             </div>
 
             {/* Cultural Feedback Banner */}

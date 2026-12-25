@@ -255,7 +255,10 @@ test('Zero scenario data hardcoded in client bundle + full system-wide wiring & 
       studioSrc.includes('data-scenario-20page-nav="true"') &&
       studioSrc.includes('data-scenario-grammar-box="true"') &&
       studioSrc.includes('data-scenario-visual-example="true"') &&
-      studioSrc.includes('data-scenario-story-bridge="true"')
+      studioSrc.includes('data-scenario-story-bridge="true"') &&
+      studioSrc.includes('data-scenario-character-cast="true"') &&
+      studioSrc.includes('data-scenario-dialogue-box="true"') &&
+      studioSrc.includes('data-scenario-character-detail="true"')
   );
 
   // System-wide wiring
