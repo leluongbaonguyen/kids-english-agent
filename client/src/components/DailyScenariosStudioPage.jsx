@@ -39,6 +39,13 @@ import {
   subscribeAutopilot,
   saveAutopilotResume
 } from '../services/systemAutopilotEngine.js';
+import {
+  buildScenarioCastVoices,
+  resolveCharacterVoice,
+  resolveUserDialogueVoice,
+  getUserDialogueVoicePref,
+  cycleUserDialogueVoicePref
+} from '../services/dialogueVoiceCastingEngine.js';
 import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
 import LiveTopicDialoguePanel from './LiveTopicDialoguePanel.jsx';
 
@@ -492,6 +499,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [showVisualExample, setShowVisualExample] = useState(false);
   const [focusedSpeaker, setFocusedSpeaker] = useState(null);
   const [speedIdx, setSpeedIdx] = useState(1);
+  const [userVoicePref, setUserVoicePref] = useState(() => getUserDialogueVoicePref());
   const [brokenImages, setBrokenImages] = useState({});
   const playThreadAbortRef = useRef(false);
   const autoAdvanceTimerRef = useRef(null);
@@ -744,6 +752,25 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     return rec;
   }, [castRoster]);
 
+  // Anti-collision distinct Mandarin voice profile for EVERY speaker + contrasting voice for YOU!
+  const castVoicesByName = useMemo(
+    () => buildScenarioCastVoices(activeScenario?.turns || []),
+    [activeScenario]
+  );
+
+  const activeSpeakerVoice = useMemo(() => {
+    if (!currentTurn) return resolveCharacterVoice('', '');
+    return (
+      castVoicesByName[currentTurn.speaker] ||
+      resolveCharacterVoice(currentTurn.speaker, currentTurn.speakerRole)
+    );
+  }, [castVoicesByName, currentTurn]);
+
+  const activeUserVoice = useMemo(
+    () => resolveUserDialogueVoice(activeSpeakerVoice, userVoicePref),
+    [activeSpeakerVoice, userVoicePref]
+  );
+
   const handleToggleCharacterFocus = useCallback((speakerName) => {
     if (!speakerName) return;
     setFocusedSpeaker((prev) => (prev === speakerName ? null : speakerName));
@@ -784,16 +811,23 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       stopThreadPlayback();
       return;
     }
-    const cleanLines = (Array.isArray(lines) ? lines : []).filter((s) => String(s || '').trim());
-    if (cleanLines.length === 0) return;
+    const entries = (Array.isArray(lines) ? lines : [])
+      .map((item) =>
+        typeof item === 'string'
+          ? { text: item.trim(), voice: null }
+          : { text: String(item?.text || '').trim(), voice: item?.voice || null }
+      )
+      .filter((x) => x.text);
+    if (entries.length === 0) return;
     playThreadAbortRef.current = false;
     setIsPlayingThread(true);
     try {
-      for (const line of cleanLines) {
+      for (const entry of entries) {
         if (playThreadAbortRef.current) break;
-        await speakChineseWord(String(line), '', { bilingual: false, slow: speedIdx === 0 });
+        const voiceOpts = entry.voice?.speechOptions || { bilingual: false };
+        await speakChineseWord(entry.text, '', { ...voiceOpts, slow: speedIdx === 0 });
         if (playThreadAbortRef.current) break;
-        await new Promise((r) => setTimeout(r, 320));
+        await new Promise((r) => setTimeout(r, 340));
       }
     } finally {
       if (!playThreadAbortRef.current) {
@@ -818,13 +852,15 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
 
   useEffect(() => {
     if (viewMode === 'player' && autoAudio && currentTurn?.zh) {
-      speakChineseWord(currentTurn.zh, '', { bilingual: false, slow: speedIdx === 0 });
+      const castOpts = activeSpeakerVoice?.speechOptions || { bilingual: false };
+      speakChineseWord(currentTurn.zh, '', { ...castOpts, slow: speedIdx === 0 });
     }
-  }, [viewMode, autoAudio, currentTurn?.zh, speedIdx]);
+  }, [viewMode, autoAudio, currentTurn?.zh, activeSpeakerVoice, speedIdx]);
 
-  const speakZh = (text) => {
+  const speakZh = (text, voiceProfile = null) => {
     if (!text) return;
-    speakChineseWord(String(text), '', { bilingual: false, slow: speedIdx === 0 });
+    const castOpts = voiceProfile?.speechOptions || { bilingual: false };
+    speakChineseWord(String(text), '', { ...castOpts, slow: speedIdx === 0 });
   };
 
   const handleToggleFavorite = async () => {
@@ -843,7 +879,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     clearAutoAdvanceTimer();
     setSelectedChoices((prev) => ({ ...prev, [stepIdx]: choice.key }));
     setAutoAdvancePaused(false);
-    speakZh(choice.zh);
+    speakZh(choice.zh, activeUserVoice);
 
     if (choice.isBest || choice.isAcceptable) {
       const nextMap = { ...selectedChoices, [stepIdx]: choice.key };
@@ -1143,6 +1179,9 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
         sampleTurns: []
       };
     const inspectedChar = focusedSpeaker ? castByName[focusedSpeaker] || null : null;
+    const inspectedVoice = inspectedChar
+      ? castVoicesByName[inspectedChar.name] || resolveCharacterVoice(inspectedChar.name, inspectedChar.role)
+      : null;
     const historyTurns = activeScenario.turns.slice(0, stepIdx);
     const threadAudioLines = [
       ...historyTurns.flatMap((ht, hIdx) => {
@@ -1151,13 +1190,24 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
           ht.choices?.find((c) => c.key === pickedHistKey) ||
           ht.choices?.find((c) => c.isBest) ||
           null;
-        return [ht.zh, histReply?.zh].filter(Boolean);
+        const hVoice = castVoicesByName[ht.speaker] || resolveCharacterVoice(ht.speaker, ht.speakerRole);
+        const hUserVoice = resolveUserDialogueVoice(hVoice, userVoicePref);
+        return [
+          ht.zh ? { text: ht.zh, voice: hVoice } : null,
+          histReply?.zh ? { text: histReply.zh, voice: hUserVoice } : null
+        ].filter(Boolean);
       }),
-      currentTurn.zh,
-      pickedChoice?.zh || ''
+      currentTurn.zh ? { text: currentTurn.zh, voice: activeSpeakerVoice } : null,
+      pickedChoice?.zh ? { text: pickedChoice.zh, voice: activeUserVoice } : null
+    ].filter(Boolean);
+    const bestOrPickedReply = pickedChoice || currentTurn.choices?.find((c) => c.isBest) || currentTurn.choices?.[0] || null;
+    const twoRoleSampleTurns = [
+      { text: currentTurn.zh, voice: activeSpeakerVoice },
+      bestOrPickedReply?.zh ? { text: bestOrPickedReply.zh, voice: activeUserVoice } : null
     ].filter(Boolean);
     const progressPct = Math.round(((stepIdx + 1) / Math.max(1, totalSteps)) * 100);
     const speakTargetZh = pickedChoice?.zh || currentTurn.zh;
+    const speakTargetVoice = pickedChoice ? activeUserVoice : activeSpeakerVoice;
 
     return (
       <div
@@ -1493,27 +1543,46 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               {inspectedChar && (
                 <div
                   data-scenario-character-detail="true"
-                  className={`relative z-10 rounded-xl p-2.5 shadow-xl flex items-center justify-between gap-2 animate-fadeIn ${inspectedChar.theme.detailBox}`}
+                  className={`relative z-10 rounded-xl p-2.5 shadow-xl flex flex-wrap items-center justify-between gap-2 animate-fadeIn ${inspectedChar.theme.detailBox}`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center text-base ${inspectedChar.theme.avatarRing}`}>
                       {inspectedChar.emoji}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-xs font-black text-white truncate">
-                        {inspectedChar.name}{' '}
+                      <div className="flex items-center gap-1.5 flex-wrap text-xs font-black text-white">
+                        <span>🎭 {inspectedChar.name}</span>
                         <span className={inspectedChar.theme.textAccent}>({inspectedChar.allRolesText})</span>
+                        {inspectedVoice && (
+                          <span className={`px-1.5 py-0.5 rounded border text-[10px] font-black ${inspectedVoice.badgeCls}`}>
+                            🎙️ {inspectedVoice.shortLabel}
+                          </span>
+                        )}
                       </div>
-                      <div className="text-[11px] text-slate-300 truncate">{inspectedChar.styleNote}</div>
+                      <div className="text-[11px] text-slate-300 truncate">
+                        {inspectedVoice ? `${inspectedVoice.titleVi} — ${inspectedVoice.toneDescVi}` : inspectedChar.styleNote}
+                      </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setFocusedSpeaker(null)}
-                    className="p-1 rounded-lg bg-slate-900/90 text-slate-300 hover:text-white cursor-pointer shrink-0"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {inspectedChar.sampleTurns?.[0]?.zh && (
+                      <button
+                        type="button"
+                        onClick={() => speakZh(inspectedChar.sampleTurns[0].zh, inspectedVoice)}
+                        className="px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/45 text-cyan-200 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer transition"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                        <span>Thử giọng</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setFocusedSpeaker(null)}
+                      className="p-1 rounded-lg bg-slate-900/90 text-slate-300 hover:text-white cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1673,30 +1742,37 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     <button
                       type="button"
                       onClick={() => handleToggleCharacterFocus(activeChar.name)}
-                      className="inline-flex items-center gap-1.5 cursor-pointer group"
+                      className="inline-flex items-center gap-1.5 flex-wrap cursor-pointer group"
+                      title={`Nhân vật ${currentTurn.speaker} • ${activeSpeakerVoice.titleVi}: ${activeSpeakerVoice.toneDescVi}`}
                     >
                       <span className={`w-7 h-7 rounded-full flex items-center justify-center text-sm ${activeChar.theme.avatarRing}`}>
                         {activeChar.emoji}
                       </span>
                       <span className={`px-2 py-0.5 rounded-md text-[11px] font-black border ${activeChar.theme.nameBadge}`}>
-                        {currentTurn.speaker}
+                        🎭 {currentTurn.speaker}
                       </span>
                       <span className="text-[11px] font-bold text-slate-300 group-hover:text-white">
                         {currentTurn.speakerRole}
                       </span>
+                      <span
+                        data-character-voice-badge="true"
+                        className={`px-1.5 py-0.5 rounded-md border text-[10px] font-black ${activeSpeakerVoice.badgeCls}`}
+                      >
+                        🎙️ {activeSpeakerVoice.shortLabel}
+                      </span>
                     </button>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="hidden lg:inline text-[10px] text-slate-400 mr-1">
+                      <span className="hidden xl:inline text-[10px] text-slate-400 mr-1">
                         Bấm chữ Hán để tra từ
                       </span>
                       <button
                         type="button"
-                        onClick={() => speakZh(currentTurn.zh)}
+                        onClick={() => speakZh(currentTurn.zh, activeSpeakerVoice)}
                         className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/50 text-cyan-200 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
-                        <span>Nghe</span>
+                        <span>Nghe nhân vật</span>
                       </button>
                       <button
                         type="button"
@@ -1798,8 +1874,48 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               </div>
             </div>
 
-            {/* 3. INTEGRATED 3 EQUAL A / B / C CHOICE CARDS (ZERO WASTED SPACE!) */}
-            <div className="border-t border-white/10 bg-[#0d142e]/95 px-2.5 sm:px-3.5 py-2.5 space-y-2 shrink-0">
+            {/* 3. INTEGRATED 3 EQUAL A / B / C CHOICE CARDS + CLEAR USER VOICE ROLE HEADER */}
+            <div className="border-t border-white/10 bg-[#0d142e]/95 px-2.5 sm:px-3.5 py-2 space-y-1.5 shrink-0">
+              <div
+                data-user-voice-bar="true"
+                className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]"
+              >
+                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <span className="font-black text-cyan-200">
+                    🧑 Lời đáp của Bạn (Người đối thoại)
+                  </span>
+                  <button
+                    type="button"
+                    data-user-voice-cycle-btn="true"
+                    onClick={() => {
+                      const next = cycleUserDialogueVoicePref(userVoicePref);
+                      setUserVoicePref(next);
+                      const resolved = resolveUserDialogueVoice(activeSpeakerVoice, next);
+                      addToast?.(`🧑 Giọng của Bạn: ${resolved.shortLabel} (${resolved.toneDescVi})`, 'info');
+                    }}
+                    className="px-2 py-0.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-200 font-black cursor-pointer transition"
+                    title="Bấm để đổi giọng của Bạn (Tự đối lập / Nữ / Nam / Thiếu nhi)"
+                  >
+                    🎙️ {activeUserVoice.shortLabel} ↻
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  data-two-role-play-btn="true"
+                  onClick={() => handlePlayConversationThread(twoRoleSampleTurns)}
+                  className={`px-2 py-0.5 rounded-md border font-black inline-flex items-center gap-1 cursor-pointer transition shrink-0 ${
+                    isPlayingThread
+                      ? 'bg-rose-500 border-rose-300 text-white animate-pulse'
+                      : 'bg-amber-400/15 hover:bg-amber-400 hover:text-slate-950 border-amber-300/45 text-amber-200'
+                  }`}
+                  title={`Nghe đối đáp 2 vai tách bạch: ${currentTurn.speaker} (${activeSpeakerVoice.shortLabel}) → Bạn (${activeUserVoice.shortLabel})`}
+                >
+                  <Volume2 className="w-3 h-3" />
+                  <span>{isPlayingThread ? 'Dừng' : '🎭 Nghe 2 vai đối đáp'}</span>
+                </button>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 {(currentTurn.choices || []).map((ch) => {
                   const isPicked = pickedKey === ch.key;
@@ -1848,10 +1964,10 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              speakZh(ch.zh);
+                              speakZh(ch.zh, activeUserVoice);
                             }}
                             className="p-1 rounded-md bg-slate-950/90 text-cyan-300 hover:bg-cyan-400 hover:text-slate-950 border border-white/10 cursor-pointer shrink-0 transition"
-                            title="Nghe thử câu này"
+                            title={`Nghe thử bằng giọng của Bạn (${activeUserVoice.shortLabel})`}
                           >
                             <Volume2 className="w-3 h-3" />
                           </button>
@@ -1970,9 +2086,9 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => speakZh(speakTargetZh)}
+                  onClick={() => speakZh(speakTargetZh, speakTargetVoice)}
                   className="px-3 sm:px-3.5 h-10 rounded-xl bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/45 text-cyan-200 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition"
-                  title={`Nghe mẫu: ${speakTargetZh}`}
+                  title={`Nghe mẫu (${speakTargetVoice.shortLabel}): ${speakTargetZh}`}
                 >
                   <Volume2 className="w-4 h-4" />
                   <span>Nghe mẫu</span>

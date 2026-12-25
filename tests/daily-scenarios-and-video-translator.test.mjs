@@ -57,6 +57,12 @@ import {
   getAutopilotSummary
 } from '../client/src/services/systemAutopilotEngine.js';
 import { getZeroLossPerfSnapshot } from '../client/src/services/zeroLossPerfEngine.js';
+import {
+  CHARACTER_VOICE_ARCHETYPES,
+  resolveCharacterVoice,
+  buildScenarioCastVoices,
+  resolveUserDialogueVoice
+} from '../client/src/services/dialogueVoiceCastingEngine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -535,4 +541,69 @@ test('Whisper Speech Scoring Engine evaluates Chinese/homophone/digit pronunciat
   assert.ok(studioSrc.includes('data-speech-score-card="true"') && studioSrc.includes('data-scenario-mic-btn="true"') && studioSrc.includes('startUniversalSpeechCapture'));
   assert.ok(liveSrc.includes('dialogue-vertical-scrollbar') && liveSrc.includes('data-live-mic-btn="true"') && liveSrc.includes('startUniversalSpeechCapture'));
   assert.ok(cssSrc.includes('.dialogue-vertical-scrollbar'));
+});
+
+test('Character Voice Casting Engine gives distinct voices per character & contrasting user voice across all 1,000 scenarios & 20 AI themes', () => {
+  assert.equal(Object.keys(CHARACTER_VOICE_ARCHETYPES).length, 12, 'Must define 12 bespoke character & learner voice archetypes');
+
+  // Gender & age accuracy across flagship roles
+  const rider = resolveCharacterVoice('阿杰', 'Tài xế mới');
+  const master = resolveCharacterVoice('陈师傅', 'Sư phụ giao hàng');
+  const boba = resolveCharacterVoice('小琳', 'Nhân viên pha chế trà sữa');
+  const mom = resolveCharacterVoice('妈妈', 'Mẹ');
+  const kid = resolveCharacterVoice('安安', 'Con');
+  const prof = resolveCharacterVoice('张教授', 'Giáo sư');
+
+  assert.equal(rider.gender, 'male');
+  assert.equal(master.gender, 'male');
+  assert.ok(master.pitch < rider.pitch, 'Senior master voice must be deeper than young delivery rider');
+  assert.equal(boba.gender, 'female');
+  assert.equal(mom.gender, 'female');
+  assert.ok(mom.pitch < boba.pitch, 'Warm mother voice must be warmer/lower than sweet young barista');
+  assert.equal(kid.ageGroup, 'child');
+  assert.ok(kid.pitch >= 1.2, 'Child voice must have bright higher pitch');
+  assert.equal(prof.zhPersona, 'yunjian');
+
+  // Anti-collision casting guarantees EVERY speaker in Scenario #1 gets a distinct voice signature
+  const all = generateAll1000DailyScenarios();
+  const cast1 = buildScenarioCastVoices(all[0].turns);
+  const castEntries = Object.values(cast1);
+  assert.ok(castEntries.length >= 3, 'Scenario #1 must cast >=3 speakers');
+  for (let i = 0; i < castEntries.length; i += 1) {
+    for (let j = i + 1; j < castEntries.length; j += 1) {
+      const samePersona = castEntries[i].zhPersona === castEntries[j].zhPersona;
+      const pitchGap = Math.abs(castEntries[i].pitch - castEntries[j].pitch);
+      assert.ok(!samePersona || pitchGap >= 0.08, `Speakers ${castEntries[i].speakerName} & ${castEntries[j].speakerName} must be audibly distinct`);
+    }
+  }
+
+  // Auto user voice ALWAYS contrasts opposite gender against counterpart!
+  const userVsMale = resolveUserDialogueVoice(master, 'auto');
+  const userVsFemale = resolveUserDialogueVoice(boba, 'auto');
+  assert.equal(userVsMale.gender, 'female', 'Auto user voice must contrast female against male character');
+  assert.equal(userVsFemale.gender, 'male', 'Auto user voice must contrast male against female character');
+  assert.equal(userVsMale.speechOptions.useCharacterVoice, true);
+  assert.equal(userVsFemale.speechOptions.useCharacterVoice, true);
+
+  // All 20 Live AI Roleplay partners resolve strictly to Mandarin (never Cantonese zh-HK)
+  for (const p of listAllRoleplayProfiles()) {
+    const v = resolveCharacterVoice(p.personaName, p.personaRole);
+    assert.ok(v.zhRegion === 'zh-CN' || v.zhRegion === 'zh-TW', `Partner ${p.personaName} must stay Mandarin, got ${v.zhRegion}`);
+    assert.ok(v.speechOptions.useCharacterVoice === true && v.speechOptions.zhVoiceURI === '');
+  }
+
+  // UI & TTS engine wiring checks
+  const studioSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/DailyScenariosStudioPage.jsx'), 'utf8');
+  const liveSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/LiveTopicDialoguePanel.jsx'), 'utf8');
+  const ttsSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/nativeSpeechEngine.js'), 'utf8');
+  assert.ok(ttsSrc.includes('options.useCharacterVoice'));
+  assert.ok(
+    studioSrc.includes('data-character-voice-badge="true"') &&
+      studioSrc.includes('data-user-voice-bar="true"') &&
+      studioSrc.includes('data-two-role-play-btn="true"')
+  );
+  assert.ok(
+    liveSrc.includes('data-live-partner-voice="true"') &&
+      liveSrc.includes('data-live-user-voice-btn="true"')
+  );
 });

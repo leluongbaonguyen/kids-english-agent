@@ -20,6 +20,12 @@ import {
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
 import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
+import {
+  resolveCharacterVoice,
+  resolveUserDialogueVoice,
+  getUserDialogueVoicePref,
+  cycleUserDialogueVoicePref
+} from '../services/dialogueVoiceCastingEngine.js';
 
 const SPEECH_LANG_OPTIONS = [
   { id: 'zh-CN', short: '🇨🇳 Trung', hint: 'Đang thu âm tiếng Trung' },
@@ -70,6 +76,7 @@ export default function LiveTopicDialoguePanel({
   const [micErrorMsg, setMicErrorMsg] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isScrolledUp, setIsScrolledUp] = useState(false);
+  const [userVoicePref, setUserVoicePref] = useState(() => getUserDialogueVoicePref());
 
   const speechSessionRef = useRef(null);
   const micUnlockedRef = useRef(false);
@@ -91,6 +98,19 @@ export default function LiveTopicDialoguePanel({
     () => themes.find((t) => t.id === activeThemeId) || themes[0] || null,
     [themes, activeThemeId]
   );
+
+  const partnerVoice = useMemo(
+    () => resolveCharacterVoice(profile?.personaName || '', profile?.personaRole || activeThemeObj?.nameVi || ''),
+    [profile?.personaName, profile?.personaRole, activeThemeObj?.nameVi]
+  );
+  const userVoice = useMemo(
+    () => resolveUserDialogueVoice(partnerVoice, userVoicePref),
+    [partnerVoice, userVoicePref]
+  );
+  const partnerVoiceRef = useRef(partnerVoice);
+  const userVoiceRef = useRef(userVoice);
+  partnerVoiceRef.current = partnerVoice;
+  userVoiceRef.current = userVoice;
 
   const micSupported = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -119,7 +139,7 @@ export default function LiveTopicDialoguePanel({
     }
     try {
       speechSessionRef.current?.cancel();
-    } catch {}
+    } catch { }
     speechSessionRef.current = null;
     setIsListening(false);
     setMicLevel(0);
@@ -131,7 +151,7 @@ export default function LiveTopicDialoguePanel({
   const startVoiceListenRef = useRef(null);
 
   const speakMachineLineAndLoop = useCallback(
-    async (zhText, allowAutoMicAfter = true) => {
+    async (zhText, allowAutoMicAfter = true, voiceProfileOverride = null) => {
       if (!zhText || !aliveRef.current) return;
       if (listenTimerRef.current) {
         clearTimeout(listenTimerRef.current);
@@ -140,8 +160,9 @@ export default function LiveTopicDialoguePanel({
       if (autoSpeakOn) {
         setLivePhase('speaking');
         try {
-          await speakChineseWord(String(zhText), '', { bilingual: false });
-        } catch {}
+          const castOpts = (voiceProfileOverride || partnerVoiceRef.current)?.speechOptions || { bilingual: false };
+          await speakChineseWord(String(zhText), '', castOpts);
+        } catch { }
       }
       if (!aliveRef.current) return;
       setLivePhase('idle');
@@ -166,7 +187,7 @@ export default function LiveTopicDialoguePanel({
       }
       try {
         speechSessionRef.current?.cancel();
-      } catch {}
+      } catch { }
       speechSessionRef.current = null;
       setIsListening(false);
       setMicLevel(0);
@@ -193,8 +214,8 @@ export default function LiveTopicDialoguePanel({
 
       if (speakUserFirst && /[\u4e00-\u9fff]/.test(clean) && autoSpeakOn) {
         try {
-          await speakChineseWord(clean, '', { bilingual: false });
-        } catch {}
+          await speakChineseWord(clean, '', userVoiceRef.current?.speechOptions || { bilingual: false });
+        } catch { }
       }
 
       try {
@@ -249,7 +270,10 @@ export default function LiveTopicDialoguePanel({
           addToast?.('🏆 Xuất sắc! Bạn vừa hoàn thành cuộc đối thoại với máy (+10 ⭐)!', 'success');
         }
 
-        speakMachineLineAndLoop(aiMsg.zh, !ended);
+        const nextVoice = res.profile
+          ? resolveCharacterVoice(res.profile.personaName || '', res.profile.personaRole || '')
+          : partnerVoiceRef.current;
+        speakMachineLineAndLoop(aiMsg.zh, !ended, nextVoice);
       } catch (err) {
         if (aliveRef.current) {
           addToast?.(`⚠️ ${err?.message || 'Lỗi kết nối đối thoại với máy.'}`, 'error');
@@ -381,7 +405,10 @@ export default function LiveTopicDialoguePanel({
             time: nowTimeLabel()
           };
           setMessages([openMsg]);
-          speakMachineLineAndLoop(openMsg.zh, true);
+          const openVoice = res.profile
+            ? resolveCharacterVoice(res.profile.personaName || '', res.profile.personaRole || '')
+            : partnerVoiceRef.current;
+          speakMachineLineAndLoop(openMsg.zh, true, openVoice);
         } else {
           setLivePhase('idle');
         }
@@ -430,12 +457,12 @@ export default function LiveTopicDialoguePanel({
     livePhase === 'speaking'
       ? '🔊 Đang nói…'
       : livePhase === 'listening'
-      ? '🎙️ Đang nghe bạn nói…'
-      : livePhase === 'scoring'
-      ? '🎧 Đang chấm phát âm…'
-      : livePhase === 'thinking'
-      ? '✨ Đang trả lời…'
-      : '● Sẵn sàng trò chuyện';
+        ? '🎙️ Đang nghe bạn nói…'
+        : livePhase === 'scoring'
+          ? '🎧 Đang chấm phát âm…'
+          : livePhase === 'thinking'
+            ? '✨ Đang trả lời…'
+            : '● Sẵn sàng trò chuyện';
 
   return (
     <div
@@ -466,10 +493,17 @@ export default function LiveTopicDialoguePanel({
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <h2 className="text-sm font-black text-white truncate">
-                  {profile?.personaName || 'Bạn AI'}
+                  🎭 {profile?.personaName || 'Bạn AI'}
                 </h2>
+                <span
+                  data-live-partner-voice="true"
+                  className={`px-1.5 py-0.5 rounded-md border text-[10px] font-black shrink-0 ${partnerVoice.badgeCls}`}
+                  title={partnerVoice.toneDescVi}
+                >
+                  🎙️ {partnerVoice.shortLabel}
+                </span>
                 <span className="text-[11px] font-bold text-emerald-300 truncate">
                   {statusText}
                 </span>
@@ -497,10 +531,25 @@ export default function LiveTopicDialoguePanel({
           <div className="flex items-center justify-between sm:justify-end gap-1.5 flex-wrap shrink-0">
             <button
               type="button"
+              data-live-user-voice-btn="true"
+              onClick={() => {
+                const next = cycleUserDialogueVoicePref(userVoicePref);
+                setUserVoicePref(next);
+                const resolved = resolveUserDialogueVoice(partnerVoice, next);
+                addToast?.(`🧑 Giọng của Bạn: ${resolved.shortLabel} (${resolved.toneDescVi})`, 'info');
+              }}
+              className="px-2 h-8 rounded-xl border border-cyan-400/45 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-[11px] font-black cursor-pointer transition inline-flex items-center gap-1"
+              title="Đổi giọng của Bạn (Tự đối lập / Nữ / Nam / Thiếu nhi) để phân biệt rõ với nhân vật"
+            >
+              <span>🧑</span>
+              <span className="truncate max-w-[115px]">{userVoice.shortLabel}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowPinyin((v) => !v)}
-              className={`px-2.5 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${
-                showPinyin ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900 text-slate-400 border-white/15'
-              }`}
+              className={`px-2.5 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${showPinyin ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900 text-slate-400 border-white/15'
+                }`}
             >
               Pinyin
             </button>
@@ -508,9 +557,8 @@ export default function LiveTopicDialoguePanel({
             <button
               type="button"
               onClick={() => setShowTranslation((v) => !v)}
-              className={`px-2.5 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${
-                showTranslation ? 'bg-emerald-400 text-slate-950 border-emerald-300' : 'bg-slate-900 text-slate-400 border-white/15'
-              }`}
+              className={`px-2.5 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${showTranslation ? 'bg-emerald-400 text-slate-950 border-emerald-300' : 'bg-slate-900 text-slate-400 border-white/15'
+                }`}
             >
               Dịch
             </button>
@@ -529,11 +577,10 @@ export default function LiveTopicDialoguePanel({
                   'info'
                 );
               }}
-              className={`px-2.5 h-8 rounded-xl border text-xs font-black inline-flex items-center gap-1 cursor-pointer transition ${
-                handsFreeAuto
-                  ? 'bg-cyan-400/20 border-cyan-300/60 text-cyan-100'
-                  : 'bg-slate-900 text-slate-400 border-white/15'
-              }`}
+              className={`px-2.5 h-8 rounded-xl border text-xs font-black inline-flex items-center gap-1 cursor-pointer transition ${handsFreeAuto
+                ? 'bg-cyan-400/20 border-cyan-300/60 text-cyan-100'
+                : 'bg-slate-900 text-slate-400 border-white/15'
+                }`}
               title="Bật/tắt chế độ tự đọc và tự mở Mic"
             >
               <Zap className="w-3.5 h-3.5" />
@@ -543,9 +590,8 @@ export default function LiveTopicDialoguePanel({
             <button
               type="button"
               onClick={() => setAutoSpeakOn((v) => !v)}
-              className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition ${
-                autoSpeakOn ? 'bg-pink-400 text-slate-950 border-pink-300' : 'bg-slate-900 text-slate-400 border-white/15'
-              }`}
+              className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition ${autoSpeakOn ? 'bg-pink-400 text-slate-950 border-pink-300' : 'bg-slate-900 text-slate-400 border-white/15'
+                }`}
               title={autoSpeakOn ? 'Tắt tự động đọc' : 'Bật tự động đọc'}
             >
               {autoSpeakOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -579,13 +625,18 @@ export default function LiveTopicDialoguePanel({
                       {profile?.avatar || '🗣️'}
                     </div>
                     <div className="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border border-emerald-400/45 bg-[#101e34] p-3.5 space-y-1.5 shadow-lg">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-xs font-black text-emerald-300">
-                          {profile?.personaName || 'Máy'}
-                        </span>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-black text-emerald-300">
+                            🎭 Nhân vật • {profile?.personaName || 'Máy'}
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-black border ${partnerVoice.badgeCls}`}>
+                            {partnerVoice.shortLabel}
+                          </span>
+                        </div>
                         <button
                           type="button"
-                          onClick={() => speakChineseWord(msg.zh, '', { bilingual: false })}
+                          onClick={() => speakChineseWord(msg.zh, '', partnerVoice.speechOptions)}
                           className="px-2 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition"
                         >
                           <Volume2 className="w-3 h-3" />
@@ -660,7 +711,12 @@ export default function LiveTopicDialoguePanel({
                   </div>
                   <div className="min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm border border-cyan-400/50 bg-cyan-950/60 p-3.5 space-y-2 shadow-lg">
                     <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
-                      <span className="font-black text-cyan-200">Bạn • {msg.time}</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-black text-cyan-200">🧑 Bạn (Người đối thoại) • {msg.time}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-100 text-[9.5px] font-black">
+                          {userVoice.shortLabel}
+                        </span>
+                      </div>
                       {msg.speechEval && (
                         <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-black">
                           🎙️ Phát âm {msg.speechEval.score}/100 ({msg.speechEval.grade})
@@ -680,7 +736,7 @@ export default function LiveTopicDialoguePanel({
                           {msg.coach.betterZh && (
                             <button
                               type="button"
-                              onClick={() => speakChineseWord(msg.coach.betterZh, '', { bilingual: false })}
+                              onClick={() => speakChineseWord(msg.coach.betterZh, '', userVoice.speechOptions)}
                               className="px-2 py-0.5 rounded-lg bg-amber-400/20 hover:bg-amber-400 hover:text-slate-950 text-amber-200 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer shrink-0"
                             >
                               <Volume2 className="w-3 h-3" />
@@ -831,13 +887,12 @@ export default function LiveTopicDialoguePanel({
               onClick={startVoiceListening}
               disabled={isSending || livePhase === 'scoring'}
               data-live-mic-btn="true"
-              className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition shadow-lg ${
-                isListening
-                  ? 'bg-rose-500 text-white animate-pulse ring-2 ring-rose-300'
-                  : livePhase === 'scoring'
+              className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition shadow-lg ${isListening
+                ? 'bg-rose-500 text-white animate-pulse ring-2 ring-rose-300'
+                : livePhase === 'scoring'
                   ? 'bg-amber-400/25 border border-amber-300/60 text-amber-200'
                   : 'bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-110 text-white'
-              }`}
+                }`}
               title="Bấm nói chuyện trực tiếp với máy (AI Whisper tự nghe và chấm phát âm)"
             >
               {livePhase === 'scoring' ? (

@@ -661,6 +661,7 @@ export function findBestChineseVoice(genderOrPersona = 'xiaoxiao', region = null
 
 function getChineseSpeechDefaults(options = {}) {
   const settings = getVoiceSettings();
+  const isCastVoice = Boolean(options.useCharacterVoice);
   const zhRegion = CHINESE_REGIONS[options.zhRegion]
     ? options.zhRegion
     : (CHINESE_REGIONS[settings.zhRegion] ? settings.zhRegion : 'zh-CN');
@@ -673,16 +674,21 @@ function getChineseSpeechDefaults(options = {}) {
   const baseZhRateRaw = options.rate !== undefined ? Number(options.rate) : Number(settings.zhRate ?? 0.9);
   const baseZhRate = Math.max(0.4, Math.min(1.5, Number.isFinite(baseZhRateRaw) ? baseZhRateRaw : 0.9));
   const slowFactor = options.slow ? 0.68 : 1.0;
-  const cadenceBias = (regionProfile.prosody?.rateBias || 0) + (personaObj.rateOffset || 0);
+  const personaRateBias = isCastVoice && options.rateOffset !== undefined
+    ? Number(options.rateOffset) || 0
+    : (personaObj.rateOffset || 0);
+  const cadenceBias = (regionProfile.prosody?.rateBias || 0) + personaRateBias;
   const zhRate = +Math.max(0.4, Math.min(1.55, (baseZhRate + cadenceBias) * slowFactor)).toFixed(2);
 
   const rawPitchNum = options.pitch !== undefined
     ? Number(options.pitch)
-    : Number(settings.zhPitch ?? personaObj.pitch ?? 1.02);
+    : (isCastVoice ? Number(personaObj.pitch ?? 1.02) : Number(settings.zhPitch ?? personaObj.pitch ?? 1.02));
   const rawPitch = Math.max(0.65, Math.min(1.3, Number.isFinite(rawPitchNum) ? rawPitchNum : (personaObj.pitch || 1.02)));
 
   const smartPitch = options.zhSmartPitch !== undefined ? Boolean(options.zhSmartPitch) : (settings.zhSmartPitch !== false);
-  const voiceURI = options.zhVoiceURI !== undefined ? options.zhVoiceURI : (settings.zhVoiceURI || '');
+  const voiceURI = options.zhVoiceURI !== undefined
+    ? options.zhVoiceURI
+    : (isCastVoice ? '' : (settings.zhVoiceURI || ''));
   const voice = findBestChineseVoice(zhPersona, zhRegion, voiceURI);
   const voiceMeta = classifyChineseVoice(voice);
 
@@ -691,7 +697,10 @@ function getChineseSpeechDefaults(options = {}) {
     smartPitchDelta = personaObj.fallbackPitchShift ?? (personaObj.gender === 'male' ? -0.18 : 0.06);
   }
   const zhPitch = +Math.max(0.58, Math.min(1.34, rawPitch + smartPitchDelta + (options.pitchBoost || 0))).toFixed(2);
-  const zhBreathPauseMs = Math.max(60, Math.min(400, Number(options.zhBreathPauseMs ?? settings.zhBreathPauseMs ?? personaObj.breathPauseMs ?? 155)));
+  const zhBreathPauseMs = Math.max(
+    60,
+    Math.min(400, Number(options.breathPauseMs ?? options.zhBreathPauseMs ?? (isCastVoice ? personaObj.breathPauseMs : settings.zhBreathPauseMs) ?? personaObj.breathPauseMs ?? 155))
+  );
   const zhVolume = Math.max(0, Math.min(1, Number(options.zhVolume ?? options.volume ?? settings.zhVolume ?? settings.volume ?? 1.0)));
 
   return {
